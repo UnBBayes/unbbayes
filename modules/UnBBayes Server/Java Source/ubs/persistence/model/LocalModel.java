@@ -22,6 +22,8 @@
  */
 package ubs.persistence.model;
 
+import java.util.Collection;
+
 import javax.ejb.EJBLocalObject;
 
 /**
@@ -30,5 +32,12 @@ import javax.ejb.EJBLocalObject;
  * This classe is responsible for 
  */
 public interface LocalModel extends EJBLocalObject {
+
+	public int getModelId();
+	public String getName();
+	public String getDefinition();
+	public String getDescription();
+	public LocalDomain getDomain();
+	public Collection getEvidences();
 
 }
