@@ -12,6 +12,7 @@ import unbbayes.controller.IconController;
 import unbbayes.datamining.classifiers.*;
 import unbbayes.datamining.datamanipulation.*;
 import unbbayes.datamining.classifiers.cnmentities.*;
+import unbbayes.datamining.gui.*;
 
 /**
  *  Class that implements the the panel used to make inferences on the model.
@@ -19,7 +20,7 @@ import unbbayes.datamining.classifiers.cnmentities.*;
  *  @author Rafael Moraes Noivo
  *  @version $1.0 $ (02/16/2003)
  */
-public class InferencePanel extends JPanel {
+public class InferencePanel extends JPanel implements IInferencePanel{
   private ResourceBundle resource;
   private BorderLayout borderLayout1 = new BorderLayout();
   private JPanel jPanel1 = new JPanel();
@@ -33,7 +34,7 @@ public class InferencePanel extends JPanel {
   private CombinatorialNeuralModel combinatorialNetwork;
   private JScrollPane treeScrollPane/* = new JScrollPane()*/;
   private BorderLayout borderLayout4 = new BorderLayout();
-  private InferenceTree inferenceTree;
+  private AttributesTree attributesTree;
   private JSplitPane splitPane1 = new JSplitPane();
   private BorderLayout borderLayout5 = new BorderLayout();
   private JToolBar jToolBar1 = new JToolBar();
@@ -127,14 +128,14 @@ public class InferencePanel extends JPanel {
    */
   public void setNetwork(CombinatorialNeuralModel combinatorialNetwork){
     this.combinatorialNetwork = combinatorialNetwork;
-    inferenceTree = new InferenceTree();
-    inferenceTree.setAttributes(combinatorialNetwork.getAttributeVector(), combinatorialNetwork.getClassIndex());
-    inferenceTree.expandTree();
-    inferenceTree.setController(this);
+    attributesTree = new AttributesTree();
+    attributesTree.setAttributes(combinatorialNetwork.getAttributeVector(), combinatorialNetwork.getClassIndex());
+    attributesTree.expandTree();
+    attributesTree.setController(this);
 
     splitPane1.setDividerLocation(0.4);
     splitPane2.setDividerLocation(0.6);
-    treeScrollPane = new JScrollPane(inferenceTree);
+    treeScrollPane = new JScrollPane(attributesTree);
     jPanel3.removeAll();
     jPanel3.add(treeScrollPane,  BorderLayout.CENTER);
     jPanel3.updateUI();
@@ -275,36 +276,34 @@ public class InferencePanel extends JPanel {
    *
    * @param tree the tree used to insert a new instance for classification.
    */
-  public void printRule(InferenceTree tree){
-    if(tree.equals(inferenceTree)){
-      Instance instance = inferenceTree.getInstance();
-      Attribute[] attArray = combinatorialNetwork.getAttributeVector();
-      String rule = new String();
-      int classIndex = combinatorialNetwork.getClassIndex();
-      int numAtt = attArray.length;
-      Document docRules = textPaneRules.getDocument();
-      initStylesForTextPane(textPaneRules);
+  public void printSelectedAttributes(Instance instance){
+    Attribute[] attArray = combinatorialNetwork.getAttributeVector();
+    String rule = new String();
+    int classIndex = combinatorialNetwork.getClassIndex();
+    int numAtt = attArray.length;
+    Document docRules = textPaneRules.getDocument();
+    initStylesForTextPane(textPaneRules);
 
-      for(int i=0; i<numAtt; i++){
-        if(i!=classIndex && !instance.isMissing(i)){
-          Attribute att = attArray[i];
-          byte value = instance.getValue(i);
-          rule = rule + att.getAttributeName() + ": " + att.value(value) + "\n";
-        }
+    for (int i = 0; i < numAtt; i++) {
+      if (i != classIndex && !instance.isMissing(i)) {
+        Attribute att = attArray[i];
+        byte value = instance.getValue(i);
+        rule = rule + att.getAttributeName() + ": " + att.value(value) + "\n";
       }
+    }
 
-      try {
-        docRules.remove(0, docRules.getLength());
-        docRules.insertString(docRules.getLength(), rule, textPaneRules.getStyle(/*initStyles[i]*/"bold"));
-      } catch (BadLocationException ble) {
-        System.out.println("InferencePanel - Couldn't insert initial text.");
-      }
+    try {
+      docRules.remove(0, docRules.getLength());
+      docRules.insertString(docRules.getLength(), rule, textPaneRules.getStyle( /*initStyles[i]*/"bold"));
+    }
+    catch (BadLocationException ble) {
+      System.out.println("InferencePanel - Couldn't insert initial text.");
     }
   }
 
   private void classifyButton_actionPerformed(ActionEvent e) {
     try{
-      Instance instance = inferenceTree.getInstance();
+      Instance instance = attributesTree.getInstance();
       printResults(combinatorialNetwork.inference(instance), instance);
     } catch(Exception exception){
       System.out.println(exception);
@@ -313,11 +312,11 @@ public class InferencePanel extends JPanel {
   }
 
   private void expandButton_actionPerformed(ActionEvent e) {
-    inferenceTree.expandTree();
+    attributesTree.expandTree();
     repaint();
   }
 
   private void colapseButton_actionPerformed(ActionEvent e) {
-    inferenceTree.collapseTree();
+    attributesTree.collapseTree();
   }
 }
