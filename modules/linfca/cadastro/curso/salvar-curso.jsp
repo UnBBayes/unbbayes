@@ -1,7 +1,7 @@
 <%@page 
 	import="java.sql.*,
 	linfca.*,
-	linfca.cadastro.curso.*,
+	linfca.cadastro.*,
 	org.jdom.Element"
 	errorPage="/design/erro.jsp" %>
 	
@@ -9,30 +9,35 @@
 <%@include file =  "/design/cabecalho_gerencia.jsp"%>
 
 <%
-	String codCurso = request.getParameter("cod_curso");
+	String nomeTabela = "curso";
+	String codCurso = request.getParameter("cod_elemento");
 	Element cursoXML = null;
 
-	if (codCurso != null) {	
+	if (codCurso != null) {
 		Element in = new Element("in");
-		Element codCursoXML = new Element("cod-curso");
+		Element nomeTabelaXML = new Element("nome-tabela");
+		nomeTabelaXML.setText(nomeTabela);
+		in.getChildren().add(nomeTabelaXML);	
+
+		Element codCursoXML = new Element("cod-elemento");
 		codCursoXML.setText(codCurso);
 		in.getChildren().add(codCursoXML);
 		
-		Feature  detalharCurso = new DetalharCursoFeature();
+		Feature  detalharCurso = new DetalharGenericoFeature();
 		cursoXML = detalharCurso.process(in);	
 	}
 %>
 
 
 <tr>
-  <td align="right" valign="top"><img height="86" src="<%=path%>/design/imagens/logo_curso.gif" width="174" border="0" hspace="20" alt="Salvar Curso"></td>
+  <td align="right" valign="top"><img height="86" src="<%=path%>/design/imagens/logo_<%=nomeTabela%>.gif" width="174" border="0" hspace="20" alt="Salvar <%=nomeTabela%>"></td>
   <td>
   <BR>
-	<FORM name="login" action="<%=path%>/cadastro/curso/salvar-curso-exec.jsp" METHOD="post">
+	<FORM name="login" action="<%=path%>/cadastro/salvar-generico-exec.jsp" METHOD="post">
 	<table width="100%" border="0" cellspacing="5" cellpadding="0" align="center">              
 	  <tr>
 		<td colspan=2>
-		  <P class="header">Entre com as informações do curso a ser salvo:</P>
+		  <P class="header">Entre com as informações do <%=nomeTabela%> a ser salvo:</P>
 <br>
 		</td>
 	  </tr>
@@ -43,13 +48,14 @@
 	  <tr>
 		<td width="50%">
 				<INPUT maxLength=7 name="string_cod_opcao" 
-				 value="<% if (cursoXML != null) { %><%=cursoXML.getChildTextTrim("cod-opcao")%><% } %>">
+				 value="<% if (cursoXML != null) { %><%=cursoXML.getChildTextTrim("cod_opcao")%><% } %>">
 		</td>
 		<td width="50%">
 		        <INPUT maxLength=40 name="string_desc_curso"
-				 value="<% if (cursoXML != null) { %><%=cursoXML.getChildTextTrim("descricao-curso")%><% } %>">
+				 value="<% if (cursoXML != null) { %><%=cursoXML.getChildTextTrim("desc_curso")%><% } %>">
 		</td>
 	  </tr>
+	  <INPUT type="hidden" name="nome_tabela" value="<%=nomeTabela%>">
 	  <% if (cursoXML != null) { %>
 			<INPUT type="hidden" name="int_cod_curso" value="<%=codCurso%>">
 	  <% } %>
