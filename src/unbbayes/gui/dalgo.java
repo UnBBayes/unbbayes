@@ -6,7 +6,6 @@ package unbbayes.gui;
  * @Orientador Marcelo Ladeira
  */
 
-import unbbayes.aprendizagem.TVariavel;
 import unbbayes.util.NodeList;
 import unbbayes.util.SwingWorker;
 import unbbayes.gui.janeladiscret;
@@ -216,12 +215,8 @@ for(var1=0;var1<nvar-1;var1++){
 	
 }
 public int doonce(){
-//int nvar;
-//int resultado=0;
-//boolean continua=true;
 	progresso=0;
 nvar=variables.size();
-//	int var1,var2,e1,e2,nv1,nv2;
 	var2=0;
 for(var1=0;var1<nvar-1;var1++){
 	nv1=variables.get(var1).getStatesSize();
@@ -229,42 +224,43 @@ for(var1=0;var1<nvar-1;var1++){
  for(e1=0;e1<nv1-1;e1++){
 	 e2=e1+1;
 	 continua=true;
-	var2=var1+1;
+	var2=0;
+	if(var2==var1)var2++;
 	nv2=variables.get(var2).getStatesSize();
 	progresso++;
 	while ((var2<nvar) && (continua)){
 		//para cada combinação de duas variáveis
 		//fazer: para cada tentativa de aglomerar e1,e2
 		//verificar se há perda de informação significante
-		
+		if(var2==var1)var2++;
 		matrix1 = new int[2][nv2];
-		matrix1=this.getcrosstable2(var1,e1,e2,var2,nv2);
+		matrix1=getcrosstable2(var1,e1,e2,var2,nv2);
 		float score1,score2,score12,perda;
 		//calcula escore de e1,v2
-		score1=this.score(var1,e1,e1,var2,nv2);
+		score1=score(var1,e1,e1,var2,nv2);
 		//calcula escore de e2,v2
-		score2=this.score(var1,e2,e2,var2,nv2);
+		score2=score(var1,e2,e2,var2,nv2);
 		//calcula escore de e12,v2
-		score12=this.score(var1,e1,e2,var2,nv2);
+		score12=score(var1,e1,e2,var2,nv2);
 		//calcula perda pela concatenação
-		if(this.dowh)perda=(score1+score2-score12)/this.total;
-		else perda=(score1/this.total+score2/this.total-score12/this.total);
-		if(perda>this.limiteperda){
+		if(dowh)perda=(score1+score2-score12)/total;
+		else perda=(score1/total+score2/total-score12/total);
+		if(perda>limiteperda){
 			continua=false;
 		}
 		else {
 		
 		//verifica se houve perda significante (p<alfa) de informação
 		//calcula qui² das tabelas: se p < alfa continua=falso
-		if (this.dochi2){	
+		if (dochi2){	
 		matrix1 = new int[2][nv2];
 		matrix1=this.getcrosstable2(var1,e1,e2,var2,nv2);
 		c2();
-		double c1=this.c2p;
-		matrix1=this.getcrosstable2(var1,e2,e1,var2,nv2);
+		double c1=c2p;
+		matrix1=getcrosstable2(var1,e2,e1,var2,nv2);
 		c2();
-		double c2=this.c2p;
-		if (c2<=this.alfa || c1<=this.alfa){
+		double c2=c2p;
+		if (c2<=alfa || c1<=alfa){
 		continua=false;
 		}
 		}//dochi2
@@ -278,7 +274,7 @@ for(var1=0;var1<nvar-1;var1++){
     
 	//todas as variáveis já foram consideradas por var1
 	if (continua){
-		this.concatena(var1,(byte)e1);
+		concatena(var1,(byte)e1);
 		resultado=resultado+1;
 		}
 	//se continua entao concatena e1,e2
