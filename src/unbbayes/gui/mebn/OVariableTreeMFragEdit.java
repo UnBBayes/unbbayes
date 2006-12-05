@@ -9,6 +9,14 @@ import javax.swing.tree.TreePath;
 import unbbayes.controller.NetworkController;
 import unbbayes.prs.mebn.OrdinaryVariable;
 
+/**
+ * This is the oVariable for edit (add, 
+ * remove, rename, etc). 
+ * 
+ * @author Laecio
+ *
+ */
+
 public class OVariableTreeMFragEdit extends OVariableTreeMFrag{
 	
 	private OrdinaryVariable oVariableActive; 
