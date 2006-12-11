@@ -2,9 +2,6 @@ package unbbayes.datamining.preprocessor;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Hashtable;
-import java.util.Random;
 
 import unbbayes.datamining.datamanipulation.ArffSaver;
 import unbbayes.datamining.datamanipulation.InstanceSet;
@@ -19,58 +16,30 @@ public class TrainingTestSetCreator {
 	public TrainingTestSetCreator() {
 		try {
 			run();
-//			teste();
-			
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
 
-	private void teste() {
-		int  testSize = 2000000;
-		Random randomizer = new Random();
-		Hashtable<Integer, Integer> used;
-		used = new Hashtable<Integer, Integer>(testSize);
-		int inst;
-		int[] instancesTestSet = new int[testSize];
-
-		/* Build array with the instances' indexes of the new test set */
-		int counter = 0;
-		while (counter < testSize) {
-			inst = randomizer.nextInt(testSize);
-//			if (!used.contains(inst)) {
-				instancesTestSet[counter] = inst;
-//				used.put(inst, inst);
-				++counter;
-//			}
-		}
-		
-		counter = 0;
-		for (int i = 0; i < testSize; i++) {
-			if (used.contains(i)) {
-				++counter;
-			}
-			used.put(i, i);
-		}
-		int em = 0;
+	public static void main(String[] args) {
+		new TrainingTestSetCreator();
 	}
-
+	
 	public void run() throws Exception {
 		/* Data set characteristics */
 		String inputFileName = "c:/m1t.txt";
 		String trainFileName = "c:/m1t.arff";
-		String testFileName = "c:/m1a.arff";
-		byte classIndex = 10;
-		byte counterIndex = 11;
+		String testFileName = "c:/m1av.arff";
+		byte counterIndex = -1;
+		int classIndex = 10;
 	
 		/* Opens the input dataset */
 		InstanceSet inputData = openFile(inputFileName, counterIndex);
 		if (inputData == null) {
-			String exceptionMsg = "Couldn't open input data " + trainFileName;
+			String exceptionMsg = "Couldn't open input data " + inputFileName;
 			throw new Exception(exceptionMsg);
 		}
-		inputData.setClassIndex(classIndex);
-		
+
 		/* Build the test and training instanceSets */
 		int testSize = Math.round((float) inputData.numInstances / 3);
 		InstanceSet testData = inputData.buildTrainTestSet(testSize);
@@ -103,7 +72,7 @@ public class TrainingTestSetCreator {
 
 		/* Return the instanceSet if read successfully */
 		if (loader != null) {
-			InstanceSet instanceSet = loader.getInstances();
+			InstanceSet instanceSet = loader.getInstanceSet();
 			return instanceSet;
 		}
 		
@@ -120,6 +89,31 @@ public class TrainingTestSetCreator {
 		while (saver.setInstance()) {
 			/* Wait while instances are loaded */
 		}
+	}
+
+	private float[] distribution(InstanceSet trainData) {
+		int numInstances = trainData.numInstances();
+		int numClasses = trainData.numClasses();
+		int classIndex = trainData.classIndex;
+		int counterIndex = trainData.counterIndex;
+		float distribution[] = new float[numClasses];
+//		float weight = 0;
+		int classValue;
+		
+		for (int i = 0; i < numClasses; i++) {
+			distribution[i] = 0;
+		}
+		
+		for (int i = 0; i < numInstances; i++) {
+			classValue = (int) trainData.instances[i].data[classIndex];
+			distribution[classValue] += trainData.instances[i].data[counterIndex];
+//			weight += dataset[i][counterIndex];
+		}
+
+//		for (int i = 0; i < numClasses; i++) {
+//			distribution[i] /= weight;
+//		}
+		return distribution;
 	}
 
 
