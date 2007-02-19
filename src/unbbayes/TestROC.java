@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.Date;
 import java.util.Locale;
 
 import unbbayes.datamining.datamanipulation.InstanceSet;
@@ -47,15 +48,22 @@ public class TestROC {
 	private int k;
 	
 	public TestROC() {
+		run1();
+	}
+	
+	private void run1() {
 		try {
-			for (int x = 6; x < 7; x++) {
-					run(x);
+			for (int x = 1; x < 7; x++) {
+				run(x);
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 	}
-	
+
+	private void run2() {
+	}
+
 	public static void main(String[] args) {
 		new TestROC();
 	}
@@ -97,7 +105,7 @@ public class TestROC {
 				classIndex = 5;
 				counterIndex = -1;
 				positiveClass = 1;
-				cross = true;
+				cross = false;
 				numFolds = 10;
 				numRounds = 20;
 				k = 15;
@@ -112,7 +120,7 @@ public class TestROC {
 				positiveClass = 1;
 				cross = true;
 				numFolds = 10;
-				numRounds = 20;
+				numRounds = 5;
 				k = 15;
 				break;
 			case 4:
@@ -125,7 +133,7 @@ public class TestROC {
 				positiveClass = 1;
 				cross = true;
 				numFolds = 10;
-				numRounds = 5;
+				numRounds = 1;
 				k = 15;
 				break;
 			case 5:
@@ -138,7 +146,7 @@ public class TestROC {
 				positiveClass = 1;
 				cross = true;
 				numFolds = 10;
-				numRounds = 5;
+				numRounds = 1;
 				k = 15;
 				break;
 			case 6:
@@ -151,7 +159,7 @@ public class TestROC {
 				positiveClass = 1;
 				cross = true;
 				numFolds = 10;
-				numRounds = 5;
+				numRounds = 1;
 				k = 15;
 				break;
 			case 7:
@@ -164,13 +172,16 @@ public class TestROC {
 				positiveClass = 1;
 				cross = false;
 				numFolds = 10;
-				numRounds = 100;
+				numRounds = 1;
 				k = 15;
 				break;
 		}
 	}
 	
 	public void run(int x) throws Exception {
+		long start = System.currentTimeMillis();
+		System.out.println("Inicio = " + (new java.text.SimpleDateFormat("HH:mm:ss:SSS - ")).format(new Date()));
+
 		/*
 		 * 0: banco do brasil
 		 * 1: pima
@@ -197,7 +208,7 @@ public class TestROC {
 		
 		/* Create the utils */
 		testsetUtils = new TestsetUtils();
-		testsetUtils.setInterestingClass(positiveClass);
+		testsetUtils.setPositiveClass(positiveClass);
 		testsetUtils.setK(k);
 		
 		/**** C4.5 options ****/
@@ -214,6 +225,13 @@ public class TestROC {
 		} else {
 			run();
 		}
+
+		long time = System.currentTimeMillis() - start;
+		int min = (int) (time / 1000) / 60;
+		int sec = (int) (time / 1000) - (min * 60);
+		String timeMesg;
+		timeMesg = "Time for " + x + ": " + min + "\"" + sec + "'";
+		System.out.println(timeMesg);
 	}
 
 	private void runCross() throws Exception {
@@ -418,6 +436,12 @@ public class TestROC {
 				/* AUC */
 				value = testFold.getAuc(sampleID, i)[0];
 				stdDev = testFold.getAuc(sampleID, i)[1];
+				writer.print("\t" + String.format(Locale.FRANCE, "%.2f", value));
+				writer.print("\t" + String.format(Locale.FRANCE, "%.2f", stdDev));
+				
+				/* Global error */
+				value = testFold.getGlobalError(sampleID, i)[0];
+				stdDev = testFold.getGlobalError(sampleID, i)[1];
 				writer.print("\t" + String.format(Locale.FRANCE, "%.2f", value));
 				writer.print("\t" + String.format(Locale.FRANCE, "%.2f", stdDev));
 				
