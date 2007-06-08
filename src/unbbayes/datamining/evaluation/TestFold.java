@@ -4,14 +4,9 @@ import java.util.Arrays;
 
 import unbbayes.TestsetUtils;
 import unbbayes.datamining.classifiers.Classifier;
-import unbbayes.datamining.classifiers.DistributionClassifier;
-import unbbayes.datamining.classifiers.decisiontree.DecisionTreeLearning;
 import unbbayes.datamining.datamanipulation.Instance;
 import unbbayes.datamining.datamanipulation.InstanceSet;
 import unbbayes.datamining.datamanipulation.Utils;
-import unbbayes.datamining.preprocessor.imbalanceddataset.ClusterBasedSmote;
-import unbbayes.datamining.preprocessor.imbalanceddataset.ClusterBasedUndersampling;
-import unbbayes.datamining.preprocessor.imbalanceddataset.Smote;
 
 /**
  * 
@@ -21,53 +16,23 @@ import unbbayes.datamining.preprocessor.imbalanceddataset.Smote;
 public class TestFold {
 
 	/**
-	 * first: sampleID second: classifierID third and fourth: rocPoints
+	 * first: samplingID second: classifierID third and fourth: rocPoints
 	 */
-	private float[][][][] rocPointsProbs;
+	private float[][][][] rocPointsAvg;
+	private float[][][][] rocPointsStdDev;
 
 	float[][][][][] rocPointsProbsTemp;
 
 	/**
-	 * first: sampleID second: classifierID third: meand and stdDev
+	 * first: samplingID second: classifierID third: meand and stdDev
 	 */
 	private double[][][] auc;
 
 	private double[][][] aucTemp;
 
-	/**
-	 * first: sampleID second: classifierID third: meand and stdDev
-	 */
-	private double[][][] globalError;
+	private String[] samplingName;
 
-	private double[][][] globalErrorTemp;
-
-	/**
-	 * first: sampleID second: classifierID third: meand and stdDev
-	 */
-	private double[][][] sensitivity;
-
-	private double[][][] sensitivityTemp;
-
-	/**
-	 * first: sampleID second: classifierID third: meand and stdDev
-	 */
-	private double[][][] specificity;
-
-	private double[][][] specificityTemp;
-
-	/**
-	 * first: sampleID second: classifierID third: meand and stdDev
-	 */
-	private double[][][] SE;
-
-	private double[][][] SETemp;
-
-	/**
-	 * Array for storing the confusion matrix. [trueClass][predictedClass]
-	 */
-	private int[][] confusionMatrix;
-
-	private int numSamples;
+	private int numSamplings;
 
 	private int numClassifiers;
 
@@ -75,6 +40,7 @@ public class TestFold {
 
 	private int negativeClass;
 
+	/** Class of most common settings */
 	private TestsetUtils testsetUtils;
 
 	private int pos;
@@ -85,88 +51,165 @@ public class TestFold {
 
 	private int counterIndex;
 
+	private Samplings samplings;
+
+	private int samplingID;
+	
+	private int numClasses;
+
 	public TestFold(int numFolds, int numRounds, TestsetUtils testsetUtils) {
 		this.testsetUtils = testsetUtils;
-		numSamples = Samples.getNumSamples();
-		numClassifiers = Classifiers.getNumClassifiers();
+		this.numClassifiers = Classifiers.getNumClassifiers();
 		positiveClass = testsetUtils.getPositiveClass();
 		negativeClass = testsetUtils.getNegativeClass();
-		pos = 0;
 		numRoundsTotal = numFolds * numRounds;
-
-		/* Initialize arrays */
-		rocPointsProbsTemp = new float[numSamples][numClassifiers][numRoundsTotal][][];
-		aucTemp = new double[numSamples][numClassifiers][numRoundsTotal];
-		globalErrorTemp = new double[numSamples][numClassifiers][numRoundsTotal];
-		sensitivityTemp = new double[numSamples][numClassifiers][numRoundsTotal];
-		specificityTemp = new double[numSamples][numClassifiers][numRoundsTotal];
-		SETemp = new double[numSamples][numClassifiers][numRoundsTotal];
-		confusionMatrix = new int[2][2];
+		pos = 0;
 	}
-
+	
 	public void run(InstanceSet originalTrain, InstanceSet test)
 			throws Exception {
-		classIndex = test.classIndex;
-		counterIndex = test.counterIndex;
-
 		/* Distribution of the original instanceSet */
-		float[] originalDist = TestsetUtils.distribution(originalTrain);
+		float[] originalDist = originalTrain.getClassDistribution(false);
 
-		Classifier classifier;
-		float[] probs;
-		float[] distribution;
-
-		int k = testsetUtils.getK();
-
-		float learningRate = testsetUtils.getLearningRate();
-		float momentum = testsetUtils.getMomentum();
-		float threshold;
+		/* Create Sampling strategies */
+		samplings = new Samplings(originalTrain, originalDist, testsetUtils);
 		
-		Smote smote = testsetUtils.getSmote();
-		smote.setInstanceSet(originalTrain);
-		smote.buildNN(5, positiveClass);
-
-		ClusterBasedSmote cbs;
-		cbs = new ClusterBasedSmote(originalTrain, positiveClass, k);
-		cbs.setOptionDiscretize(false);
-		cbs.setOptionDistanceFunction((byte) 1);
-		cbs.setOptionFixedGap(true);
-		cbs.setOptionNominal((byte) 0);
-		cbs.clusterizeByClass();
-
-		ClusterBasedUndersampling cbu;
-		cbu = new ClusterBasedUndersampling(originalTrain, positiveClass, k);
-		cbu.clusterizeAll(positiveClass);
-
-		/* Loop through all sample strategies */
-		for (int sampleID = 0; sampleID < numSamples; sampleID++) {
-			/* Sample train fold */
-			InstanceSet train = new InstanceSet(originalTrain);
-
-			/* Sample training instanceSet */
-			testsetUtils.sample(train, sampleID, 5, originalDist, cbs, cbu);
-
-			distribution = TestsetUtils.distribution(train);
-//			threshold = distribution[positiveClass] / (distribution[0] + distribution[1]);
-			threshold = -1;
+		/* Initialize ratios */
+		int ratioStart = testsetUtils.getRatioStart();
+		int ratioEnd = testsetUtils.getRatioEnd();
+		int numRatios = ratioEnd - ratioStart;
+		
+		/* Initialize k's */
+		int kStart = testsetUtils.getKstart();
+		int kEnd = testsetUtils.getKend();
+		int numKs = kEnd - kStart;
+		
+		/* Set number of samplings */
+		int numSamplingStrategies = samplings.getNumSamplings();
+		numSamplings = numSamplingStrategies * numRatios * numKs;
+		
+		numClasses = originalTrain.numClasses();
 			
-			for (int classfID = 0; classfID < numClassifiers; classfID++) {
-				classifier = Classifiers.buildClassifier(train, classfID,
-						distribution, positiveClass, learningRate, momentum,
-						threshold);
+		initializeArrays();
+		
+		/*
+		 * 0: no cluster and no ratio;
+		 * 1: no cluster;
+		 * 2: cluster and ratio
+		 */
+		int samplingType = 0;
 
-				probs = evaluateClassifier(classifier, test, sampleID, classfID);
-
-				rocPointsProbsTemp[sampleID][classfID][pos] = ROCAnalysis
-						.computeROCPoints(probs, test, positiveClass);
-				aucTemp[sampleID][classfID][pos] = ROCAnalysis.computeAUC(
-						probs, test, positiveClass) * 100;
+		/* Sampling strategies with ratio and with clusters */
+		samplingID = 0;
+		numSamplings = 0;
+		for (int ssID = 0; ssID < numSamplingStrategies; ssID++) {
+			for (int k = kStart; k < kEnd; k += 1) {
+				for (int ratio = ratioStart; ratio < ratioEnd; ratio++) {
+					samplingType = runAux(originalTrain, ssID, ratio, test, k);
+					++numSamplings;
+					if (samplingType == 0) {
+						break;
+					}
+				}
+				if (samplingType == 0 || samplingType == 1) {
+					break;
+				}
 			}
 		}
 		++pos;
 
 		if (pos == numRoundsTotal) {
-			runFinalizer(rocPointsProbsTemp, aucTemp);
+			average();
+		}
+	}
+	
+	public int runAux(InstanceSet originalTrain, int ssID, int ratio,
+			InstanceSet test, int k)
+	throws Exception {
+		int samplingType = -1;
+		
+		/* Get copy of original instanceSet */
+		InstanceSet train;
+		train = new InstanceSet(originalTrain);
+
+		/* Sample training instanceSet */
+		testsetUtils.setK(k);
+		try {
+			samplingType = samplings.buildSample(train, ssID, ratio);
+		} catch (Exception e) {
+			/* Do nothing. Just continue! */
+			boolean stop = true;
+		}
+		
+		/* Set sampling name */
+		samplingName[samplingID] = "k = " + k + "\t";
+		samplingName[samplingID] += "ratio = " + ratio * 10 + "%\t";
+		samplingName[samplingID] += samplings.getSamplingName(ssID);
+		
+		/* Classify and evaluate sample */
+		classifyEvaluate(train, test, samplingID);
+		
+		++samplingID;
+
+		return samplingType;
+	}
+
+	public void classifyEvaluate(InstanceSet train, InstanceSet test,
+			int samplingID)
+	throws Exception {
+		for (int classfID = 0; classfID < numClassifiers; classfID++) {
+			classifyEvaluate(train, test, samplingID, classfID);
+		}
+	}
+	
+	public void classifyEvaluate(InstanceSet train, InstanceSet test,
+			int samplingID, int classfID)
+	throws Exception {
+		Classifier classifier;
+		float[] probs;
+		float learningRate = testsetUtils.getLearningRate();
+		float momentum = testsetUtils.getMomentum();
+		float[] distribution = train.getClassDistribution(false);
+		
+		classifier = Classifiers.newClassifier(classfID);
+		Classifiers.buildClassifier(train, classifier,
+				distribution, testsetUtils);
+
+		probs = evaluateClassifier(classifier, test, samplingID, classfID);
+
+		rocPointsProbsTemp[samplingID][classfID][pos] = ROCAnalysis
+				.computeROCPoints(probs, test, positiveClass);
+
+		aucTemp[samplingID][classfID][pos] = ROCAnalysis.computeAUC(
+				probs, test, positiveClass) * 100;
+		
+		if (aucTemp[samplingID][classfID][pos] < 50) {
+			@SuppressWarnings("unused")
+			boolean fudeu = true;
+		}
+	}
+
+	public void classifyEvaluateForMisclassify(InstanceSet train,
+			InstanceSet test, int samplingID, int classfID)
+	throws Exception {
+		Classifier classifier;
+		float[] probs;
+		float[] distribution = train.getClassDistribution(false);
+		
+		classifier = Classifiers.newClassifier(classfID);
+		Classifiers.buildClassifier(train, classifier,
+				distribution, testsetUtils);
+
+		probs = evaluateClassifier(classifier, test, samplingID, 0);
+
+		rocPointsProbsTemp[samplingID][0][pos] = ROCAnalysis
+				.computeROCPoints(probs, test, positiveClass);
+		aucTemp[samplingID][0][pos] = ROCAnalysis.computeAUC(
+				probs, test, positiveClass) * 100;
+		
+		if (aucTemp[samplingID][0][pos] < 50) {
+			@SuppressWarnings("unused")
+			boolean fudeu = true;
 		}
 	}
 
@@ -177,79 +220,92 @@ public class TestFold {
 	 * 
 	 * @param classifier
 	 * @param test
-	 * @param sampleID
+	 * @param samplingID
 	 * @param classfID
 	 * @return probs
 	 * @throws Exception
 	 */
 	private float[] evaluateClassifier(Classifier classifier, InstanceSet test,
-			int sampleID, int classfID) throws Exception {
+			int samplingID, int classfID) throws Exception {
+		classIndex = test.classIndex;
+		counterIndex = test.counterIndex;
 		int numInstances;
 		float[] dist;
 		Instance instance;
-		int numClasses;
 		int actualClass;
 		int predictedClass;
 		float weight;
-		int[] total = new int[2];
-		Arrays.fill(total, 0);
-
-		/* Zero confusion matrix */
-		for (int i = 0; i < 2; i++) {
-			for (int j = 0; j < 2; j++) {
-				confusionMatrix[i][j] = 0;
-			}
-		}
 
 		/*
 		 * Get probabilistic classifier's estimate that instance i is positive.
 		 */
 		numInstances = test.numInstances();
-		numClasses = test.numClasses();
 		float[] probs = new float[numInstances];
-		if (classifier instanceof DistributionClassifier) {
-			DistributionClassifier distClassifier;
-			distClassifier = ((DistributionClassifier) classifier);
+		for (int inst = 0; inst < numInstances; inst++) {
+			instance = test.getInstance(inst);
+			weight = (int) instance.data[counterIndex];
+			actualClass = (int) instance.data[classIndex];
 
-			for (int inst = 0; inst < numInstances; inst++) {
-				instance = test.getInstance(inst);
-				weight = (int) instance.data[counterIndex];
-				actualClass = (int) instance.data[classIndex];
+			dist = classifier.distributionForInstance(instance);
+			probs[inst] = dist[positiveClass];
 
-				dist = distClassifier.distributionForInstance(instance);
-				probs[inst] = dist[positiveClass];
+			predictedClass = Utils.maxIndex(dist);
 
-				predictedClass = distClassifier.classifyInstance(dist);
-
-				confusionMatrix[actualClass][predictedClass] += weight;
-
-				total[actualClass] += weight;
-			}
-		} else {
-			DecisionTreeLearning treeClassifier;
-			treeClassifier = ((DecisionTreeLearning) classifier);
-
-			for (int inst = 0; inst < numInstances; inst++) {
-				instance = test.getInstance(inst);
-				weight = (int) instance.data[counterIndex];
-				actualClass = (int) instance.data[classIndex];
-
-				probs[inst] = treeClassifier.positiveClassProb(instance,
-						positiveClass);
-				
-				predictedClass = classifier.classifyInstance(instance);
-
-				confusionMatrix[actualClass][predictedClass] += weight;
-
-				total[actualClass] += weight;
-			}
-
-			// ArrayList<Object> aux;
-			// aux = ROCAnalysis.computeROCPointsDecisionTree(classifier,
-			// test, positiveClass);
-			// aux.add(probs);
-			// aux.add(rocPoints);
+			confusionMatrix[samplingID]
+			               [classfID]
+			               [pos]
+			               [actualClass]
+			               [predictedClass] += weight;
 		}
+
+		return probs;
+	}
+
+	private void average() {
+		rocPointsAvg = new float[numSamplings][numClassifiers][][];
+		rocPointsStdDev = new float[numSamplings][numClassifiers][][];
+		auc = new double[numSamplings][numClassifiers][];
+		float[][][] rocPointsAux;
+		
+		for (int i = 0; i < numSamplings; i++) {
+			rocPointsAvg[i] = new float[numClassifiers][][];
+			rocPointsStdDev[i] = new float[numClassifiers][][];
+			auc[i] = new double[numClassifiers][];
+			for (int j = 0; j < numClassifiers; j++) {
+				/* Average the 'numRoundsTotal' roc curves */
+				rocPointsAux = 
+					ROCAnalysis.averageROCPoints(rocPointsProbsTemp[i][j]);
+				rocPointsAvg[i][j] = rocPointsAux[0];
+				rocPointsStdDev[i][j] = rocPointsAux[1];
+
+				if (numRoundsTotal > 1) {
+					/* Average the 'numFolds' aucs */
+					auc[i][j] = Utils.computeMeanStdDev(aucTemp[i][j]);
+				} else {
+					auc[i][j] = new double[2];
+					auc[i][j][0] = aucTemp[i][j][0];
+					auc[i][j][1] = 0;
+				}
+			}
+		}
+	}
+	
+	private void generateIndexes() {
+		/**
+		 * Array for storing the confusion matrix.
+		 * first: samplingID
+		 * second: classifierID
+		 * third: true class
+		 * fourth: predicted class
+		 */
+		int[][][][] confusionMatrix;
+		
+		for
+		
+		int[] total = new int[numClasses];
+		Arrays.fill(total, 0);
+
+		total[actualClass] += weight;
 
 		int tp = confusionMatrix[positiveClass][positiveClass];
 		int fp = confusionMatrix[negativeClass][positiveClass];
@@ -267,37 +323,25 @@ public class TestFold {
 		/* SE */
 		double SE = sensitivity * specificity;
 
-		globalErrorTemp[sampleID][classfID][pos] = globalError * 100;
-		sensitivityTemp[sampleID][classfID][pos] = sensitivity * 100;
-		specificityTemp[sampleID][classfID][pos] = specificity * 100;
-		SETemp[sampleID][classfID][pos] = SE * 100;
-
-		return probs;
-	}
-
-	private void runFinalizer(float[][][][][] rocPointsProbsTemp,
-			double[][][] aucTemp) {
-		rocPointsProbs = new float[numSamples][numClassifiers][][];
-		auc = new double[numSamples][numClassifiers][];
-		globalError = new double[numSamples][numClassifiers][];
-		sensitivity = new double[numSamples][numClassifiers][];
-		specificity = new double[numSamples][numClassifiers][];
-		SE = new double[numSamples][numClassifiers][];
-		float[][] rocPoints = { { 0, 0 }, { 1, 1 } };
-
-		for (int i = 0; i < numSamples; i++) {
-			rocPointsProbs[i] = new float[numClassifiers][][];
-			auc[i] = new double[numClassifiers][];
+		if (SE < 50) {
+			@SuppressWarnings("unused")
+			boolean fudeu = true;
+		}
+		
+		globalErrorTemp[samplingID][classfID][pos] = globalError * 100;
+		sensitivityTemp[samplingID][classfID][pos] = sensitivity * 100;
+		specificityTemp[samplingID][classfID][pos] = specificity * 100;
+		SETemp[samplingID][classfID][pos] = SE * 100;
+		
+		globalError = new double[numSamplings][numClassifiers][];
+		sensitivity = new double[numSamplings][numClassifiers][];
+		specificity = new double[numSamplings][numClassifiers][];
+		SE = new double[numSamplings][numClassifiers][];
+		
+		for (int i = 0; i < numSamplings; i++) {
 			for (int j = 0; j < numClassifiers; j++) {
-				/* Average the 'numRoundsTotal' roc curves */
-				// rocPointsProbs[i][j] =
-				// ROCAnalysis.averageROCPoints(rocPointsProbsTemp[i][j],
-				// numRoundsTotal);
-				rocPointsProbs[i][j] = rocPoints;
-
 				if (numRoundsTotal > 1) {
 					/* Average the 'numFolds' aucs */
-					auc[i][j] = Utils.computeMeanStdDev(aucTemp[i][j]);
 					globalError[i][j] = Utils
 							.computeMeanStdDev(globalErrorTemp[i][j]);
 					sensitivity[i][j] = Utils
@@ -306,10 +350,6 @@ public class TestFold {
 							.computeMeanStdDev(specificityTemp[i][j]);
 					SE[i][j] = Utils.computeMeanStdDev(SETemp[i][j]);
 				} else {
-					auc[i][j] = new double[2];
-					auc[i][j][0] = aucTemp[i][j][0];
-					auc[i][j][1] = 0;
-
 					globalError[i][j] = new double[2];
 					globalError[i][j][0] = globalErrorTemp[i][j][0];
 					globalError[i][j][1] = 0;
@@ -330,28 +370,61 @@ public class TestFold {
 		}
 	}
 
-	public float[][] getRocPointsProbs(int sampleID, int classifier) {
-		return rocPointsProbs[sampleID][classifier];
+	private void initializeArrays() {
+		if (rocPointsProbsTemp == null) {
+			rocPointsProbsTemp = new float[numSamplings][numClassifiers][numRoundsTotal][][];
+			aucTemp = new double[numSamplings][numClassifiers][numRoundsTotal];
+			globalErrorTemp = new double[numSamplings][numClassifiers][numRoundsTotal];
+			sensitivityTemp = new double[numSamplings][numClassifiers][numRoundsTotal];
+			specificityTemp = new double[numSamplings][numClassifiers][numRoundsTotal];
+			SETemp = new double[numSamplings][numClassifiers][numRoundsTotal];
+			samplingName = new String[numSamplings];
+		}
 	}
 
-	public double[] getAuc(int sampleID, int classifier) {
-		return auc[sampleID][classifier];
+	public float[][] getRocPointsAvg(int samplingID, int classifier) {
+		return rocPointsAvg[samplingID][classifier];
 	}
 
-	public double[] getGlobalError(int sampleID, int classifier) {
-		return globalError[sampleID][classifier];
+	public float[][] getRocPointsStdDev(int samplingID, int classifier) {
+		return rocPointsStdDev[samplingID][classifier];
 	}
 
-	public double[] getSensitivity(int sampleID, int classifier) {
-		return sensitivity[sampleID][classifier];
+	public double[] getAuc(int samplingID, int classifier) {
+		return auc[samplingID][classifier];
 	}
 
-	public double[] getSpecificity(int sampleID, int classifier) {
-		return specificity[sampleID][classifier];
+	public double[] getAucCrude(int samplingID, int classifier) {
+		return aucTemp[samplingID][classifier];
 	}
 
-	public double[] getSE(int sampleID, int classifier) {
-		return SE[sampleID][classifier];
+	public double[] getGlobalError(int samplingID, int classifier) {
+		
+		return globalError[samplingID][classifier];
+	}
+
+	public double[] getSensitivity(int samplingID, int classifier) {
+		return sensitivity[samplingID][classifier];
+	}
+
+	public double[] getSpecificity(int samplingID, int classifier) {
+		return specificity[samplingID][classifier];
+	}
+
+	public double[] getSE(int samplingID, int classifier) {
+		return SE[samplingID][classifier];
+	}
+
+	public Samplings getSamplings() {
+		return samplings;
+	}
+
+	public String getSamplingName(int samplingID) {
+		return samplingName[samplingID];
+	}
+
+	public int getNumSamplings() {
+		return numSamplings;
 	}
 
 }
