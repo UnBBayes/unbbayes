@@ -70,7 +70,7 @@ public class PNCompilationPane extends JPanel {
         topPanel       = new JPanel(new GridLayout(0,1));
         jtbCompilation = new JToolBar();
         centerPanel    = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
-        evidenceTree   = new EvidenceTree(netWindow);
+        evidenceTree   = new EvidenceTree(netWindow.getSingleEntityNetwork(), netWindow);
         jspTree        = new JScrollPane(evidenceTree);
         bottomPanel    = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
         status         = new JLabel(resource.getString("statusReadyLabel"));
