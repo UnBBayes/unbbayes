@@ -53,7 +53,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * Company:
  * </p>
  * 
- * @author M�rio Henrique Paes Vieira
+ * @author Mario Henrique Paes Vieira
  * @version 1.0
  */
 
@@ -122,8 +122,8 @@ public class MetaphorResult extends JPanel {
 		gridLayout1.setRows(2);
 		jPanel3.setLayout(borderLayout1);
 		jPanel4.setLayout(borderLayout3);
-		jLabel1.setText("Prov�veis Diagn�sticos:");
-		jLabel2.setText("Diagn�sticos N�o Prov�veis:");
+		jLabel1.setText("Prováveis Diagnósticos:");
+		jLabel2.setText("Diagnósticos Não Prováveis:");
 		jTextArea3.setBackground(new Color(255, 255, 210));
 		jTextArea3.setEditable(false);
 		jTextArea4.setBackground(new Color(255, 255, 210));
@@ -156,7 +156,7 @@ public class MetaphorResult extends JPanel {
 		jScrollPane2.getViewport().add(jList2, null);
 		this.add(jPanel2, null);
 		jPanel2.add(jTabbedPane1, BorderLayout.CENTER);
-		jTabbedPane1.add(jScrollPane3, "Descri��o do Diagn�stico:");
+		jTabbedPane1.add(jScrollPane3, "Descrição do Diagnóstico:");
 		jTabbedPane1.add(jScrollPane4, "Laudo");
 		jScrollPane4.getViewport().add(jTextArea4, null);
 		jScrollPane3.getViewport().add(jTextArea3, null);
@@ -304,7 +304,7 @@ public class MetaphorResult extends JPanel {
 			if (source.equals(jList1)) {
 				jTabbedPane1.setTitleAt(1, "Laudo");
 			} else {
-				jTabbedPane1.setTitleAt(1, "Por que n�o?");
+				jTabbedPane1.setTitleAt(1, "Por que não?");
 			}
 			if (list.diagnostic != null) {
 				jTabbedPane1.setSelectedIndex(1);

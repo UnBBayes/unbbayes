@@ -32,7 +32,7 @@ public class MetaphorFrame extends JFrame{
   /** Serialization runtime version number */
   private static final long serialVersionUID = 0;	
 	
-  MetaphorMain jPanel1 = new MetaphorMain();
+  MetaphorMainPanel jPanel1 = new MetaphorMainPanel();
   BorderLayout borderLayout1 = new BorderLayout();
   public MetaphorFrame() {
     try {
@@ -45,7 +45,7 @@ public class MetaphorFrame extends JFrame{
   private void jbInit() throws Exception {
     Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
     this.setSize(screenSize);
-    this.setTitle("Met�fora M�dica");
+    this.setTitle("Metáfora Médica");
 
     this.getContentPane().setLayout(borderLayout1);
     this.getContentPane().add(jPanel1, BorderLayout.CENTER);

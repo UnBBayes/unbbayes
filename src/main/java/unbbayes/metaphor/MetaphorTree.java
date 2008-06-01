@@ -42,7 +42,7 @@ import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.ArrayMap;
 
 /**
- * @author M�rio Henrique Paes Vieira
+ * @author Mario Henrique Paes Vieira
  * @version 1.0
  */
 public class MetaphorTree extends JTree
@@ -308,7 +308,7 @@ public class MetaphorTree extends JTree
 	}
 	
 	/**
-	 *  Expande todos os n�s da �rvore.
+	 *  Expande todos os nos da �rvore.
 	 *
 	 * @see            JTree
 	 */
@@ -319,7 +319,7 @@ public class MetaphorTree extends JTree
 	}
 	
 	/**
-	 *  Retrai todos os n�s da �rvore.
+	 *  Retrai todos os nos da �rvore.
 	 *
 	 * @see            JTree
 	 */
@@ -330,9 +330,9 @@ public class MetaphorTree extends JTree
 	}
 	
 	/**
-	 * Modifica o formato de n�meros
+	 * Modifica o formato de numeros
 	 *
-	 * @param local localidade do formato de n�meros.
+	 * @param local localidade do formato de numeros.
 	 */
 	public void setNumberFormat(Locale local)
 	{   nf = NumberFormat.getInstance(local);
