@@ -259,8 +259,15 @@ public class Evaluation {
 		// ...
 		// i x y z
 		MonteCarloSampling mc = new MonteCarloSampling(net, sampleSize);
+		long init = System.currentTimeMillis();
 		mc.start();
+		long end = System.currentTimeMillis();
+		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
+		init = System.currentTimeMillis();
 		sampleMatrix = mc.getSampledStatesMatrix();
+		end = System.currentTimeMillis();
+		System.out.println("Time elapsed for matrix: " + (float)(end-init)/1000);
+		System.out.println();
 
 		// FIXME For now let's just consider the simple case of having just one
 		// target node!
@@ -850,8 +857,8 @@ public class Evaluation {
 	public static void main(String[] args) throws Exception {
 		
 		boolean runSmallTest = false;
-		boolean runApproximate = false;
-		boolean runExact = true;
+		boolean runApproximate = true;
+		boolean runExact = false;
 
 		List<String> targetNodeNameList = new ArrayList<String>();
 		List<String> evidenceNodeNameList = new ArrayList<String>();
@@ -865,7 +872,7 @@ public class Evaluation {
 			evidenceNodeNameList.add("Rain");
 			evidenceNodeNameList.add("Wet");
 	
-			netFileName = "../UnBBayes/examples/xml-bif/WetGrass_XMLBIF5.xml";
+			netFileName = "src/test/resources/testCases/evaluation/WetGrass.xml";
 		} else {
 			targetNodeNameList = new ArrayList<String>();
 			targetNodeNameList.add("TargetType");
