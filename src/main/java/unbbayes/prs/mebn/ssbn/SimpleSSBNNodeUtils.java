@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.ContextNode;
@@ -14,7 +15,8 @@ import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 
 /**
- * Auxiliar methods for treatment of the SimpleSSBNNode. 
+ * Auxiliar methods for treatment of the SimpleSSBNNode and conversion this for
+ * normal SSBNNode's. 
  * 
  * @author Laecio Lima dos Santos (laecio@gmail.com)
  */
@@ -55,13 +57,6 @@ public class SimpleSSBNNodeUtils {
 		
 		for(SimpleSSBNNode simple: simpleSSBNNodeList){
 			
-			//A simple extraction of barren nodes.... 
-			if(simple.getParents().size()==0){
-				if(simple.getChildNodes().size()==0){
-					continue; //This node is out of the network. 
-				}
-			}
-			
 			SSBNNode ssbnNode = SSBNNode.getInstance(pn, simple.getResidentNode()); 
 			correspondencyMap.put(simple, ssbnNode);
 			listSSBNNodes.add(ssbnNode); 
@@ -77,6 +72,7 @@ public class SimpleSSBNNodeUtils {
 			if(simple.isFinding()){
 				ssbnNode.setValue(simple.getState()); 
 			}
+			
 			
 			//Default distribution
 			if(simple.isDefaultDistribution()){
@@ -121,7 +117,10 @@ public class SimpleSSBNNodeUtils {
 							possibleValueList.add(LiteralEntityInstance.getInstance(entity, simpleContextNodeList.get(0).getOvProblematic().getValueType())); 
 						}
 						
-						contextFather.setPossibleValues(possibleValueList);
+						for(LiteralEntityInstance lei: possibleValueList){
+							contextFather.addPossibleValue(lei);
+						}
+						
 						contextFather.setOvProblematic(simpleContextNodeList.get(0).getOvProblematic()); 
 						mapContextNode.put(contextNode, contextFather); 
 					}
@@ -137,28 +136,134 @@ public class SimpleSSBNNodeUtils {
 				}
 				
 			}
+			
+			simple.setProbNode(ssbnNode.getProbNode());
 		}
 		
 		//Create the parent structure 
 		
 		for(SimpleSSBNNode simple: simpleSSBNNodeList){
 			
-			if(simple.getParents().size()==0){
-				if(simple.getChildNodes().size()==0){
-					continue; //This node is out of the network. 
-				}
-			}
+//			if(simple.getParents().size()==0){
+//				if(simple.getChildNodes().size()==0){
+//					continue; //This node is out of the network. 
+//				}
+//			}
 			
 			SSBNNode ssbnNode = correspondencyMap.get(simple); 
 			
+			Runtime rt = Runtime.getRuntime(); 
+			
+			System.out.println("SSBNNode = " + ssbnNode);
 			for(SimpleSSBNNode parent: simple.getParents()){
+				System.out.println("Free Memory = " + rt.freeMemory() / 1024 / 1024 + "MB");
+				System.out.println("   > add parent = " + parent);
 				SSBNNode parentSSBNNode = correspondencyMap.get(parent); 
 				ssbnNode.addParent(parentSSBNNode, false); 
 			}
 			
 		}
 		
+		System.out.println("end..");
+		
 		return listSSBNNodes; 
+	}
+	
+	/**
+	 * The objective of this method is separete desconected networks in singles
+	 * networks. The argument is a list of nodes that have its relations by the 
+	 * parents atributes. From this relations, the nodes are separated in singles 
+	 * networks where if two nodes have a edge between its, its are in the 
+	 * same single network. 
+	 * 
+	 * @param simpleSSBNNodeList List contain the SimpleSSBNNodes 
+	 * @return A list of lists of ssbn nodes, where each of this list are a 
+	 *         single conected network. 
+	 */
+	public static List<SimpleSSBNNode>[] individualizeDesconectedNetworks(
+			List<SimpleSSBNNode> simpleSSBNNodeList){
+		
+		List<SimpleSSBNNodeNetworkAssociation> nodeNetAssociationList = 
+			new ArrayList<SimpleSSBNNodeNetworkAssociation>(); 
+		
+		for(SimpleSSBNNode simpleSSBNNode: simpleSSBNNodeList){
+			SimpleSSBNNodeNetworkAssociation nodeNetAssociation = 
+				new SimpleSSBNNodeNetworkAssociation(simpleSSBNNode); 
+			nodeNetAssociationList.add(nodeNetAssociation); 
+		}
+		
+		int nextNetworkId = 0; 
+		
+		for(SimpleSSBNNodeNetworkAssociation nodeNetAssociation: nodeNetAssociationList){
+			
+			if(nodeNetAssociation.getNetworkId() == -1){
+				nodeNetAssociation.setNetworkId(nextNetworkId); 
+				nextNetworkId++; 
+				setNetIdToAdjacentNodes(nodeNetAssociation, nodeNetAssociationList); 
+			}
+			
+		}
+		
+		List<SimpleSSBNNode>[] nodesPerNetworkArray = new List[nextNetworkId]; 
+		
+		for(int i = 0; i < nodesPerNetworkArray.length; i++){
+			nodesPerNetworkArray[i] = new ArrayList<SimpleSSBNNode>(); 
+		}
+		
+		for(SimpleSSBNNodeNetworkAssociation nodeNetAssociation: nodeNetAssociationList){
+			nodesPerNetworkArray[nodeNetAssociation.getNetworkId()].add(nodeNetAssociation.getNode()); 
+		}
+		
+		return nodesPerNetworkArray; 
+	}
+	
+	//Recursive... 
+	private static void setNetIdToAdjacentNodes(SimpleSSBNNodeNetworkAssociation nodeNetAssociation, 
+			List<SimpleSSBNNodeNetworkAssociation> nodeNetAssociationList){
+		
+		for(SimpleSSBNNode parentNode: nodeNetAssociation.getNode().getParents()){
+			for(SimpleSSBNNodeNetworkAssociation nodeParentTest: nodeNetAssociationList){
+				if(parentNode == nodeParentTest.getNode()){
+					if(nodeParentTest.getNetworkId() == -1){
+						nodeParentTest.setNetworkId(nodeNetAssociation.getNetworkId()); 
+						setNetIdToAdjacentNodes(nodeParentTest, nodeNetAssociationList);
+					}
+				}
+			}
+		}
+		
+		for(INode parentNode: nodeNetAssociation.getNode().getChildNodes()){
+			for(SimpleSSBNNodeNetworkAssociation nodeParentTest: nodeNetAssociationList){
+				if(parentNode == nodeParentTest.getNode()){
+					if(nodeParentTest.getNetworkId() == -1){
+						nodeParentTest.setNetworkId(nodeNetAssociation.getNetworkId()); 
+						setNetIdToAdjacentNodes(nodeParentTest, nodeNetAssociationList); 
+					}
+				}
+			}
+		}
+		
+	}
+	
+	private static class SimpleSSBNNodeNetworkAssociation{
+		final SimpleSSBNNode node; 
+		int networkId = -1; 
+		
+		SimpleSSBNNodeNetworkAssociation(SimpleSSBNNode _node){
+			node = _node; 
+		}
+		
+		int getNetworkId(){
+			return networkId; 
+		}
+		
+		SimpleSSBNNode getNode(){
+			return node; 
+		}
+		
+		void setNetworkId(int _networkId){
+			this.networkId = _networkId; 
+		}
 	}
 	
 	

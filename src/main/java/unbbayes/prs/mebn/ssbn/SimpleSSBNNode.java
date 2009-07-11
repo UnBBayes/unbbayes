@@ -82,6 +82,7 @@ public class SimpleSSBNNode implements INode {
 	 * 
 	 * 1. It referes to the same Resident Node. 
 	 * 2. The instanciated entity for each ordinary variable are the same. 
+	 *
 	 */
 	@Override
 	public boolean equals(Object obj) {
@@ -417,6 +418,10 @@ public class SimpleSSBNNode implements INode {
 
 	public void setProbNode(ProbabilisticNode probNode) {
 		this.probNode = probNode;
+	}
+	
+	public int getId(){
+		return id; 
 	}
 
 	

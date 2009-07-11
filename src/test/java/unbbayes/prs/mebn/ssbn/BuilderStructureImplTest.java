@@ -366,12 +366,9 @@ public class BuilderStructureImplTest extends TestCase{
 		} catch (ImplementationRestrictionException e) {
 			e.printStackTrace();
 			fail(); 
-		} catch (SSBNNodeGeneralException e) {
+		} catch (MFragContextFailException e) {
+			// TODO Auto-generated catch block
 			e.printStackTrace();
-			fail(); 
-		} catch (OVInstanceFaultException e) {
-			e.printStackTrace();
-			fail(); 
 		} 
 		
 		for(ContextNode context: mFragInstance.getContextNodeList()){
@@ -408,12 +405,9 @@ public class BuilderStructureImplTest extends TestCase{
 		} catch (ImplementationRestrictionException e) {
 			e.printStackTrace();
 			fail(); 
-		} catch (SSBNNodeGeneralException e) {
+		} catch (MFragContextFailException e) {
+			// TODO Auto-generated catch block
 			e.printStackTrace();
-			fail(); 
-		} catch (OVInstanceFaultException e) {
-			e.printStackTrace();
-			fail(); 
 		} 
 		
 		assertEquals(true, mFragInstance.isUseDefaultDistribution()); 
@@ -446,12 +440,9 @@ public class BuilderStructureImplTest extends TestCase{
 		} catch (ImplementationRestrictionException e) {
 			e.printStackTrace();
 			fail(); 
-		} catch (SSBNNodeGeneralException e) {
+		} catch (MFragContextFailException e) {
+			// TODO Auto-generated catch block
 			e.printStackTrace();
-			fail(); 
-		} catch (OVInstanceFaultException e) {
-			e.printStackTrace();
-			fail(); 
 		} 
 		
 		assertEquals(true, mFragInstance.isUseDefaultDistribution()); 

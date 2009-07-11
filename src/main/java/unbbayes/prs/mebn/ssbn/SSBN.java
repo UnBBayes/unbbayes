@@ -49,7 +49,6 @@ public class SSBN {
 	private List<Query> queryList; 
 	
 	private List<SimpleSSBNNode> simpleSSBNNodeList; 
-	private List<SimpleEdge> edgeList; 
 	
 	private List<SSBNNode> ssbnNodeList;
 	
@@ -81,7 +80,6 @@ public class SSBN {
 		warningList = new ArrayList<SSBNWarning>();
 		simpleSSBNNodeList = new ArrayList<SimpleSSBNNode>(); 
 		ssbnNodeList = new ArrayList<SSBNNode>(); 
-		edgeList = new ArrayList<SimpleEdge>();
 		mFragInstanceList = new ArrayList<MFragInstance>(); 
 		
 		logManager = new TextLogManager(); 
@@ -91,18 +89,6 @@ public class SSBN {
 	
 	
 	//---------- METHODS FOR ADD COMPONENTS TO THE ALGORITHM EVALUATION ---
-	
-	//Be careful... this method is very hard!!! 
-	public MFragInstance addMFragIfItDontAdded(MFragInstance mFragInstance){
-		
-		for(MFragInstance mFragInstanceTest: mFragInstanceList){
-			if(mFragInstanceTest.equals(mFragInstance)){
-				return mFragInstanceTest; 
-			}
-		}
-		
-		return null; 
-	}
 	
 	/**
 	 * Verify if already exists a node in the list of nodes. If its exists, return
@@ -153,9 +139,13 @@ public class SSBN {
 	
 	private void compileNetwork() throws Exception{
 		probabilisticNetwork.compile(); 
-		state = State.COMPILED; 
+		setState(State.COMPILED); 
 	}
 	
+	private void propagateFindings() throws Exception{
+		probabilisticNetwork.updateEvidences();
+		setState(State.FINDINGS_PROPAGATED); 
+	}
 	
 	/**
 	 * Propagate the findings 
@@ -166,55 +156,53 @@ public class SSBN {
 	private void addFindings() throws SSBNNodeGeneralException{
 		
 		for(SimpleSSBNNode findingNode: findingList){
-			TreeVariable node = findingNode.getProbNode();
-
-			String nameState = findingNode.getState().getName(); 
 			
-			boolean ok = false; 
-			for(int i = 0; i < node.getStatesSize(); i++){
-				if(node.getStateAt(i).equals(nameState)){
-					node.addFinding(i);
-					ok = true; 
-					break; 
+			if(findingNode.getProbNode()!=null){ //Not all findings nodes are at the network. 
+				TreeVariable node = findingNode.getProbNode();
+
+				String nameState = findingNode.getState().getName(); 
+
+				boolean ok = false; 
+				for(int i = 0; i < node.getStatesSize(); i++){
+					if(node.getStateAt(i).equals(nameState)){
+						node.addFinding(i);
+						ok = true; 
+						break; 
+					}
+				}
+
+				if(!ok){
+					throw new SSBNNodeGeneralException(); 
 				}
 			}
 			
-			if(!ok){
-				throw new SSBNNodeGeneralException(); 
-			}
-			
 		}
 		
-		state = State.WITH_FINDINGS; 
+		setState(State.WITH_FINDINGS); 
 		
 	}
 	
-	/**
-	 * Used to mantain the compatibility for the Gia's SSBN Algorithm. 
-	 * @param findingList
-	 * 
-	 * @deprecated
-	 */
-	public void setFindingList(List<SSBNNode> findingList){
-		
-		for(SSBNNode finding: findingList){
-			SimpleSSBNNode simple = SimpleSSBNNode.getInstance(finding.getResident()); 
-			for(OVInstance argument: finding.getArguments()){
-				simple.setEntityForOv(argument.getOv(), argument.getEntity()); 
-			}
-			simple.setState(finding.getValue()); 
-			simple.setProbNode(finding.getProbNode()); 
-			
-			this.findingList.add(simple); 
-		}
+	public State getState() {
+		return state;
+	}
+
+	public void setState(State state) {
+		this.state = state;
 	}
 	
-	private void propagateFindings() throws Exception{
-		probabilisticNetwork.updateEvidences();
-		state = State.FINDINGS_PROPAGATED; 
-	}
+
 	
 	// GET AND SET'S METHODS
+	
+	/**
+	 * Add one finding to the finding list. Dont't add this node to the list of 
+	 * nodes of the SSBN (use the method addSSBNNodeIfItDontAdded for this).
+	 */
+	public void addFindingToTheFindingList(SimpleSSBNNode finding){
+		if(!this.findingList.contains(finding)){
+			this.findingList.add(finding); 
+		}
+	}
 	
 	public List<SimpleSSBNNode> getFindingList() {
 		return findingList;
@@ -232,12 +220,22 @@ public class SSBN {
 		this.probabilisticNetwork = probabilisticNetwork;
 	}
 
-	public void setQueryList(List<Query> queryList) {
-		this.queryList = queryList;
+	/**
+	 * Add a query to the query list. Dont't add this node to the list of 
+	 * nodes of the SSBN (use the method addSSBNNodeIfItDontAdded for this).
+	 */
+	public void addQueryToTheQueryList(Query query){
+		if(!this.queryList.contains(query)){
+			this.queryList.add(query); 
+		}
 	}
 	
 	public List<SimpleSSBNNode> getSimpleSsbnNodeList() {
 		return simpleSSBNNodeList;
+	}
+	
+	public void clearSimpleSsbnNodeList(){
+		this.simpleSSBNNodeList.clear(); 
 	}
 	
 	public List<SSBNNode> getSsbnNodeList(){
@@ -251,17 +249,13 @@ public class SSBN {
 	public void addSSBNNode(SimpleSSBNNode node){
 		this.simpleSSBNNodeList.add(node); 
 	}
-
-	public List<SimpleEdge> getEdgeList() {
-		return edgeList;
-	}
-	
-	public void addEdge(SimpleEdge edge) {
-		this.edgeList.add(edge);
-	}
 	
 	public List<MFragInstance> getMFragInstanceList() {
 		return mFragInstanceList;
+	}
+	
+	public void clearMFragInstanceList(){
+		this.mFragInstanceList.clear(); 
 	}
 	
 	//INFORMATIONS ABOUT THE GENERATION OF THE SSBN 
@@ -270,7 +264,6 @@ public class SSBN {
 		return warningList;
 	}
 	
-	//TODO remove this method
 	public void setWarningList(List<SSBNWarning> e){
 		this.warningList = e ; 
 	}
@@ -286,28 +279,9 @@ public class SSBN {
 		return knowledgeBase;
 	}
 
-
-
-
 	public void setKnowledgeBase(KnowledgeBase knowledgeBase) {
 		this.knowledgeBase = knowledgeBase;
 	}
-
-
-
-
-	public State getState() {
-		return state;
-	}
-
-
-
-
-	public void setState(State state) {
-		this.state = state;
-	}
-
-
 	
 	/**
 	 * Removes a specified collection of nodes from this network, regarding each

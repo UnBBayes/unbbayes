@@ -192,7 +192,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @see KnowledgeBase
 	 */
 	public synchronized void loadModule(File file, boolean findingModule) throws UBIOException{
-		Debug.println("Loading module...");
+		Debug.println("Loading module " + file);
 		
 		File tempFile = preLoad(file, findingModule);
 		PLI.load(tempFile.getAbsolutePath(), environment);
@@ -218,7 +218,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 	
 	
-	/**
+	/*
 	 * This method should be called before the load of a powerloom file. It is 
 	 * necessary to correct the names of the modules loaded. 
 	 * 
@@ -297,6 +297,13 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 	}
 	
+	/*
+	 * write: 
+	 * (CL:IN-PACKAGE "STELLA")
+	 * (DEFMODULE "moduleFindingName": CASE-SENSITIVE? FALSE)
+	 * (IN-MODULE "moduleFindingName")
+	 * (IN-DIALECT :KIF)
+	 */
 	private void writeModuleFindingDefinition(BufferedWriter writer) throws IOException{
 	    writer.write("(CL:IN-PACKAGE \"STELLA\")"); 
 	    writer.newLine();
@@ -308,6 +315,13 @@ public class PowerLoomKB implements KnowledgeBase {
 	    writer.newLine();
 	}
 	
+	/*
+	 * write:
+	 * (CL:IN-PACKAGE "STELLA")
+	 * (DEFMODULE "moduleGenerativeName": CASE-SENSITIVE? FALSE)
+	 * (IN-MODULE "moduleGenerativeName")
+	 * (IN-DIALECT :KIF)
+	 */
 	private void writeModuleGenerativeDefinition(BufferedWriter writer) throws IOException{
 	    writer.write("(CL:IN-PACKAGE \"STELLA\")"); 
 	    writer.newLine();
@@ -319,25 +333,15 @@ public class PowerLoomKB implements KnowledgeBase {
 	    writer.newLine();
 	}
 	
-	/**
-	 * This method should be called before the save of a powerloom file. 
-	 */
-	private void preSave(){
-		
-	}
-	
-	
 
 	/*-------------------------------------------------------------------------*/
 	/*Methods for insert elements in the KB                                    */
 	/*-------------------------------------------------------------------------*/	
 	
 	/**
-	 * Syntax example: 
+	 * <p>Syntax example: 
 	 * (DEFCONCEPT CATEGORY_LABEL)
-	 * 
-	 * Nota: As object entities sao salvas pelo seu tipo (label) ao inves de
-	 * pelo seu nome porque as suas instancias tem referencia apenas ao tipo. 
+	 * <p>
 	 * Note: The object entities are saved by its type (label) instead of its
 	 * name because its instances reference only its type.
 	 * 
@@ -355,10 +359,14 @@ public class PowerLoomKB implements KnowledgeBase {
 
 	/**
 	 * Syntax example: 
-	 * ;;States definition 
+	 * <p>
+	 * States definition 
+	 * <p>
 	 * (DEFCONCEPT SRDISTANCE_STATE (?Z) :<=>
 	 * (MEMBER-OF ?Z (SETOF PHASER1RANGE PULSECANONRANGE))) 
+	 * 
 	 * ;;Arguments definition 
+	 * 
 	 * (DEFFUNCTION SRDISTANCE ( (?ARG_0 SENSORREPORT_LABEL) (?ARG_1
 	 * TIMESTEP_LABEL) (?RANGE SRDISTANCE_STATE)))
 	 * 
@@ -368,7 +376,11 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		List<StateLink> links = resident.getPossibleValueLinkList(); 
 		
+		Debug.setDebug(true); 
+		
 		String range = ""; 
+		
+		System.out.println("Analising node " + resident);
 		
 		switch(resident.getTypeOfStates()){
 		
@@ -392,10 +404,16 @@ public class PowerLoomKB implements KnowledgeBase {
 			// definition of the function image
 			String residentStateListName = resident.getName()
 					+ POSSIBLE_STATE_SUFIX;
-			PLI.sEvaluate("(defconcept " + residentStateListName
+			Stella_Object result = PLI.sEvaluate("(defconcept " + residentStateListName
 					+ "(?z) :<=> (member-of ?z ( setof " + setofList + ")))",
 					moduleGenerativeName, environment);
 
+			if(result == null){
+				System.out.println("Powerloom problem in evaluation of the possible states of the resident node "  + resident);
+			}else{
+				System.out.println("Result 1 " + result.toString());
+			}
+			
 			range = "(" + "?range " + residentStateListName + ")";
 
 			break;
@@ -426,13 +444,18 @@ public class PowerLoomKB implements KnowledgeBase {
 					moduleGenerativeName, null);
 			if (result != null) {
 				Debug.println(result.toString());
+			}else{
+				System.out.println("Powerloom problem in evaluation of the types of the resident node: " + resident);
 			}
 		} else {
 			Stella_Object result = PLI.sEvaluate("(deffunction "
 					+ resident.getName() + " (" + arguments + range + "))",
 					moduleGenerativeName, null);
-			Debug.println(result.toString());
-
+			if(result != null){
+				Debug.println(result.toString());
+			}else{
+				System.out.println("Powerloom problem in evaluation of the types of the resident node: " + resident);
+			}
 		}
 		// TODO closed or open world ?
 		// PLI.sEvaluate("(assert (closed " + resident.getName() + "))",
@@ -599,7 +622,6 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		//This implementation treat only the case where have only one search variable
 		if(ovFaultList.size()>1){
-			Debug.println("--> OV Fault list grater than 1!"); 
 			throw new OVInstanceFaultException(ovFaultList); 
 		}
 		
@@ -614,7 +636,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		//Build the retrieve statement. 
 		formula+=" all ";
 		
-		//List of variables of retrieve
+		//List of variables of retrieve. Only one ordinary variable fault. 
 		formula+="(" + "?" + ovFault.getName() + " " + ovFault.getValueType() + ")"; 
 		
 		//Formula
@@ -654,12 +676,16 @@ public class PowerLoomKB implements KnowledgeBase {
 		}
 		
 		//Build the retrieve statement. 
-		formula+=" all ";
 		
 		//List of variables of retrieve
-        formula+="("; 
+		//Sample: (all ((?x Person)(?Y Person) (Likes ?x ?y)))
+		//That will be: (retrieve (all ((?x Person)(?Y Person) (Likes ?x ?y))))
+        
+		formula+=" all ";
+		
+		formula+="("; 
         for(OrdinaryVariable ov: ovFaultArray){
-        	formula+= " ?" + ov.getName(); 
+        	formula+= "(" + " ?" + ov.getName() + " " + ov.getValueType().getName() + ")"; 
         }
         
         formula+=")"; 
@@ -674,7 +700,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		PlIterator iterator = PLI.sRetrieve(formula, moduleFindingName, null);
 		
 		SearchResult searchResult; 
-		
+		Debug.println("Result = " + iterator.length());
 		if(iterator.length() != 0){
 			
 			//Create the SearchResult object. 
@@ -683,6 +709,7 @@ public class PowerLoomKB implements KnowledgeBase {
 				String[] resultN = new String[ovFaultArray.length];
 				for(int i = 0; i < ovFaultArray.length; i++){ 
 					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment); 
+					Debug.println("   > " + resultN[i]);
 				}
 				searchResult.addResult(resultN); 
 			}
@@ -961,8 +988,7 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		ResidentNodePointer node = (ResidentNodePointer)operatorNode.getNodeVariable(); 
 		   operator+= node.getResidentNode().getName(); 
-		   
-//		   operator+="("; 
+
 		   for(OrdinaryVariable ordVariable: node.getOrdinaryVariableList()){
 			   operator += " "; 
 			   OVInstance ovInstance = getOVInstanceForOV(ordVariable, ovInstances); 
@@ -973,7 +999,6 @@ public class PowerLoomKB implements KnowledgeBase {
 				   operator += "?" + ordVariable.getName(); 
 			   } 
 		   }
-//		   operator+=")";
 		   
 		return operator;
 	}
@@ -1050,8 +1075,8 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * Used for: 
 	 * AND
 	 * OR
-	 * =>
-	 * <=>
+	 * => (implies)
+	 * <=> (iff)
 	 */
 	private String makeBynaryStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
     	
@@ -1078,7 +1103,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	
 	/* 
 	 * Used for:
-	 * =
+	 * = (equal)
 	 */
 	private String makeEqualStatement(NodeFormulaTree node, String conectiveName, List<OVInstance> ovInstances){
     	
@@ -1152,7 +1177,7 @@ public class PowerLoomKB implements KnowledgeBase {
     		retorno+= "?" + ov.getName() + ",";
     	}
     	
-    	//retirar a virgula: 
+    	//delete the virgle
     	if(listExemplares.getChildren().size() > 0){
     	   retorno = retorno.substring(0, retorno.length() - 2); 
     	}

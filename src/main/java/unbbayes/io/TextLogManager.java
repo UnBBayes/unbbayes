@@ -25,8 +25,6 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ResourceBundle;
 
-import unbbayes.util.Debug;
-
 /**
  * Responsible for generating network compilation log
  * 
@@ -45,8 +43,8 @@ public class TextLogManager implements ILogManager, java.io.Serializable {
     public static final String DEFAULT_FILENAME = "aj.txt";
 
     public static final int numColumn = 80; 
-    public static final char separator = '*'; 
-    public static final String identationString = " > "; 
+    public static final String separator = "*"; 
+    public static final String identationString = "  "; 
     
     private StringBuffer log;
     
@@ -73,7 +71,8 @@ public class TextLogManager implements ILogManager, java.io.Serializable {
 
     public void append(String text) {
         log.append(text);
-        Debug.print(text);
+        
+        System.out.print(text);
     }
 
     public void appendIfTrue(boolean debug, String text) {
@@ -86,7 +85,7 @@ public class TextLogManager implements ILogManager, java.io.Serializable {
         log.append(text);
         log.append("\n");
 
-        Debug.println(text);
+        System.out.println(text);
     }
 
     public void appendlnIfTrue(boolean debug, String text) {
@@ -98,13 +97,14 @@ public class TextLogManager implements ILogManager, java.io.Serializable {
 	public void appendln(int identation, String text) {
 		
 		for(int i= 0; i < identation; i++){
-			log.append(identationString); 
+			log.append(identationString);
+			System.out.print(" ");
 		}
 		
         log.append(text);
         log.append("\n");
-
-        Debug.println(text);
+        
+        System.out.println(text);
 	}
 
 	public void appendlnIfTrue(int identation, boolean debug, String text) {
@@ -115,11 +115,9 @@ public class TextLogManager implements ILogManager, java.io.Serializable {
     
     public void appendSeparator(){
     	for(int i = 0; i < numColumn; i++){
-    		log.append(separator); 
-    		Debug.print(separator); 
+    		this.append(separator); 
     	}
-    	log.append("\n\n"); 
-    	Debug.print("\n\n"); 
+    	this.append("\n\n"); 
     }
     
     public String getLog() {
@@ -141,7 +139,18 @@ public class TextLogManager implements ILogManager, java.io.Serializable {
 	}
 
 	public void appendSectionTitle(String text) {
-		append("\n" + text.toUpperCase() + "\n\n"); 
+		append("\n" + text.toUpperCase() + "\n"); 
+	}
+
+	public void appendSpecialTitle(String text) {
+		 appendln("."); 
+		 appendln("."); 
+		 appendln("................................................................................"); 
+		 appendln(". " + text); 
+		 appendln("................................................................................"); 
+		 appendln("."); 
+		 appendln("."); 
+		 appendln(""); 
 	}
 
 

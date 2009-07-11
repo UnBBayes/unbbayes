@@ -67,10 +67,10 @@ public class ContextFatherSSBNNode {
 		this.pnet = pnet;
 		this.contextNode = contextNode;
 		this.probNode = probNode; 
-//		probNode.setName(contextNode.getFormula());
+		probNode.setName(contextNode.getName());
 //		probNode.setDescription(contextNode.getFormula());
-		probNode.setName("context");
-		probNode.setDescription("context");
+//		probNode.setName("context");
+		probNode.setDescription(contextNode.getName());
 		pnet.addNode(probNode);
 		
 		possibleValues = new ArrayList<LiteralEntityInstance>();
@@ -128,7 +128,7 @@ public class ContextFatherSSBNNode {
 	}
 
 	public void addPossibleValue(LiteralEntityInstance e){
-		Debug.println("--> Acrescentado estado ao ssbn context node = "  + e.toString());
+		Debug.println(this.contextNode.getFormula() + " --> Acrescentado estado ao ssbn context node = "  + e.toString());
 		if(possibleValues != null){
 			possibleValues.add(e);
 			probNode.appendState(e.getInstanceName());
@@ -138,11 +138,6 @@ public class ContextFatherSSBNNode {
 	public Collection<LiteralEntityInstance> getPossibleValues() {
 		return possibleValues;
 	}
-
-	public void setPossibleValues(Collection<LiteralEntityInstance> possibleValues) {
-		this.possibleValues = possibleValues;
-	}
-	
 	
 	public ContextNode getContextNode() {
 		return contextNode;

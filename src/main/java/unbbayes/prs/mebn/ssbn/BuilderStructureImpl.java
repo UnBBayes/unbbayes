@@ -15,7 +15,6 @@ import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.SearchResult;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
-import unbbayes.prs.mebn.ssbn.exception.InvalidContextNodeFormulaException;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -57,20 +56,18 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	 *     
 	 * Pos-requisites
 	 *     - All nodes of the SSBN are marked finished.     
+	 * @throws ImplementationRestrictionException 
+	 * @throws SSBNNodeGeneralException 
 	 */
-	public void buildStructure(SSBN _ssbn) {
+	public void buildStructure(SSBN _ssbn) throws ImplementationRestrictionException, 
+	                                              SSBNNodeGeneralException {
 		
 		notFinishedNodeList = new ArrayList<SimpleSSBNNode>();
 		
 		this.ssbn = _ssbn; 
 		this.kb = ssbn.getKnowledgeBase(); 
 		
-		System.out.println("Build Structure");
-		
-		//Fill the list of notFinishedNodeList
-		System.out.println("Initial list of not finished nodes: ");
 		for(SimpleSSBNNode node: ssbn.getSimpleSsbnNodeList()){
-			System.out.println("     -> " + node);
 			notFinishedNodeList.add(node);
 		}		
 		
@@ -83,31 +80,30 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		int iteration = 0; 
 		
 		while(!notFinishedNodeList.isEmpty()){
-			System.out.println("\n Not finished = false. New Iteration necessary");
-			System.out.println("Iteration = " + iteration);
+			ssbn.getLogManager().appendln("\n--------------------------------"); 
+			ssbn.getLogManager().appendln("    ---   Iteration = " + iteration + "   ---");
+			ssbn.getLogManager().appendln("--------------------------------"); 
 			
 			for(SimpleSSBNNode node: notFinishedNodeList){
 		        try {
 					evaluateUnfinishedRV(node);
 				} catch (ImplementationRestrictionException e) {
-					// TODO Auto-generated catch block 
-					//TODO throw exceptions of this method. 
 					e.printStackTrace();
+					throw e; 
 				} catch (SSBNNodeGeneralException e) {
-					// TODO Auto-generated catch block
 					e.printStackTrace();
+					throw e; 
 				} 
 			}
 			
 			//update the not finished list
 			notFinishedNodeList.clear();
 
-			System.out.println("Result after node evaluation: " +
-					"Not finished nodes: ");
+			ssbn.getLogManager().appendln("\nNot finished nodes list : ");
 			
 			for(SimpleSSBNNode node: ssbn.getSimpleSsbnNodeList()){
 				if(!node.isFinished()){
-					System.out.println("     - " + node.toString());
+					ssbn.getLogManager().appendln("   - " + node.toString());
 					notFinishedNodeList.add(node); 
 				}
 			}
@@ -115,6 +111,8 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			iteration++; 
 			
 		}
+		
+		ssbn.getLogManager().appendln("\nNot finished nodes list : ");
 		
 		System.out.println("Finished");
 	}
@@ -128,9 +126,9 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	private void evaluateUnfinishedRV(SimpleSSBNNode node) throws ImplementationRestrictionException, 
 	                  SSBNNodeGeneralException{
 		
-		ssbn.getLogManager().appendSectionTitle("Evaluate unfinished node = " + node );
+		ssbn.getLogManager().appendSectionTitle("-> Evaluate unfinished node = " + node );
 		
-		//TODO view if already exists a equal MFragInstance. 
+		//Note: In this implementation don't is averiguated if already have a equal MFragInstance. 
 		
 		//Build the MFragInstance related to the node
 		MFragInstance mFragInstance = MFragInstance.getInstance(node.getResidentNode().getMFrag()); 
@@ -140,9 +138,8 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			try {
 				mFragInstance.addOVValue(node.getOvArray()[i], node.getEntityArray()[i].getInstanceName());
 			} catch (MFragContextFailException e) {
-				//TODO throw exception
-				//internal error... 
-				e.printStackTrace();
+				//this is a bug... the context can't fail here. 
+				throw new SSBNNodeGeneralException(e.getMessage()); 
 			} 
 		}
 		
@@ -153,7 +150,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		
 		node.setFinished(true);
 		
-		System.out.println("Unfinished node = " + node + " setted true");
+		ssbn.getLogManager().appendSectionTitle("-> Unfinished node = " + node + " setted true\n");
 		
 	}
 	
@@ -168,32 +165,41 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	private void evaluateMFragInstance(MFragInstance mFragInstance, SimpleSSBNNode ssbnNode) 
 	      throws ImplementationRestrictionException, SSBNNodeGeneralException{
 
-		System.out.println("Evaluate MFragInstance " + mFragInstance);
+		ssbn.getLogManager().appendSectionTitle("-> Evaluate MFragInstance " + mFragInstance);
 		
 		// 1) Test if the MFragInstance already was evaluated
 		if(mFragInstance.isEvaluated()){
-			return; 
+			return; //Be careful here if you change the algorithm for search for
+			        //mFragInstances equal to the that are evaluated... In this case
+			        //maybe a new evaluation of the mfrag will be necessary 
+			        //because the enter node should be other. 
 		}
 		
 	    // 2) Evaluate MFragInstance context
 		try {
+			ssbn.getLogManager().appendln("1 - Evaluate MFrag Context Nodes for MFrag " + mFragInstance);
 			evaluateMFragContextNodes(mFragInstance);
-			
-			System.out.println("Context Nodes evaluateds");
-			
+			ssbn.getLogManager().appendln("Evaluate MFrag Context Nodes for MFrag " + mFragInstance + " finished");
 		} catch (ImplementationRestrictionException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		} catch (SSBNNodeGeneralException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		} catch (OVInstanceFaultException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
+			//Stop the evaluation when the context nodes fail. 
+			//TODO warning... the evaluation continue, using the default distribution
+//			throw e; 
+//		} catch (OVInstanceFaultException e) {
+//			throw new ImplementationRestrictionException(e.getMessage()); 
+		} catch (MFragContextFailException e) {
+			//TODO warning... the evaluation continue, using the default distribution
+//			throw new SSBNNodeGeneralException(e.getMessage()); 
 		} 
 		
+		ssbn.getLogManager().appendln(" "); 
+		
 		// 3) Create the nodes of the MFragInstance
+		ssbn.getLogManager().appendln("2 - Create the nodes of MFrag " + mFragInstance);		
 		evaluateNodeInMFragInstance(mFragInstance, ssbnNode);
+		ssbn.getLogManager().appendln("Create the nodes of MFrag finished");		
+		
+		ssbn.getLogManager().appendSectionTitle("-> Evaluate MFragInstance " + mFragInstance + " finished. \n");
+		
 		
 	}	
 	
@@ -248,15 +254,18 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		if(exactValue!= null){
 			//The node is a finding... 
 			node.setState(exactValue.getState());
-			ssbn.getLogManager().appendln("Node" + node + 
+			ssbn.addFindingToTheFindingList(node); 
+			
+			ssbn.getLogManager().appendln("Node " + node + 
 					" setted how a finding. Exact Value = " + exactValue.getState());
+			
 		}
 		
 		
 		//---- 2) Create the parents of node from the resident nodes
 		
 		//If the context node of the MFrag don't are evaluated, the creation of 
-		//the parents insn't possible
+		//the parents isn't possible
 		if(mFragInstance.isUseDefaultDistribution()){
 			
 			ssbn.getLogManager().appendln("Node can't be evaluated: mfrag using default distribution");
@@ -320,16 +329,19 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	}
 
 	/**
-	 * Cria SSBNNodes pais de um node para determinado nó residente. 
+	 * Create the SSBNNodes parents for a node (version when the parent is a 
+	 * resident node). 
 	 * 
-	 * @param node                    Nó para o qual o pai serão avaliados
-	 * @param ovFilledArray           Variaveis ordinarias que já possuem os seus valores definidos
-	 * @param entityFilledArray       Valores definidos para as variáveis ordinarias de ovFilledArray
-	 * @param residentNodeParent      Pai a ser avaliado. 
+	 * @param node                    Node for witch the parents will be evaluated
+	 * @param ovFilledArray           Ordinary variables that already are instanciated
+	 * @param entityFilledArray       Entity values for the ordinary variablese of the ovFilledArray
+	 * @param residentNodeParent      Parent to be evaluated
+	 * 
+	 * @throws ImplementationRestrictionException 
 	 */
 	private List<SimpleSSBNNode> createParents(SimpleSSBNNode node,
 			OrdinaryVariable[] ovFilledArray, LiteralEntityInstance[] entityFilledArray,
-			ResidentNode residentNodeParent) {
+			ResidentNode residentNodeParent) throws ImplementationRestrictionException {
 		
 		//fix a unknown Bug (mistic)... 
 		if(residentNodeParent.equals(node.getResidentNode())){
@@ -342,16 +354,18 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	}
 
 	/**
-	 * Cria SSBNNodes pais de um node para determinado nó residente. 
+	 * Create the SSBNNodes parents for a node (version when the parent is a input node)
 	 * 
-	 * @param node                    Nó para o qual o pai serão avaliados
-	 * @param ovFilledArray           Variaveis ordinarias que já possuem os seus valores definidos
-	 * @param entityFilledArray       Valores definidos para as variáveis ordinarias de ovFilledArray
-	 * @param residentNodeParent      Pai a ser avaliado. 
+	 * @param node                    Node for witch the parents will be evaluated
+	 * @param ovFilledArray           Ordinary variables that already are instanciated
+	 * @param entityFilledArray       Entity values for the ordinary variablese of the ovFilledArray
+	 * @param residentNodeParent      Parent to be evaluated
+	 * 
+	 * @throws ImplementationRestrictionException 
 	 */
 	private  List<SimpleSSBNNode> createParents(SimpleSSBNNode node,
 			OrdinaryVariable[] ovFilledArray, LiteralEntityInstance[] entityFilledArray,
-			InputNode inputNodeParent) {
+			InputNode inputNodeParent) throws ImplementationRestrictionException {
 
 		
 		JacketNode nodeParent = new JacketNode(inputNodeParent); 
@@ -359,9 +373,19 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		return createParents(node, ovFilledArray, entityFilledArray, nodeParent); 
 	}	
 	
+	/**
+	 * Create the SSBNNodes parents for a node 
+	 * 
+	 * @param node                    Node for witch the parents will be evaluated
+	 * @param ovFilledArray           Ordinary variables that already are instanciated
+	 * @param entityFilledArray       Entity values for the ordinary variablese of the ovFilledArray
+	 * @param residentNodeParent      Parent to be evaluated
+	 * 
+	 * @throws ImplementationRestrictionException 
+	 */	
 	private  List<SimpleSSBNNode> createParents(SimpleSSBNNode node,
 			OrdinaryVariable[] ovFilledArray, LiteralEntityInstance[] entityFilledArray,
-			JacketNode nodeParent) {
+			JacketNode nodeParent) throws ImplementationRestrictionException {
 		
 //		if(internalDebug){
 //			System.out.println("[In] CreateParents");
@@ -383,7 +407,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		
 		int contextParentsCount = 0; 
 		
-		List<OrdinaryVariable> newNodeOvFaultList = new ArrayList<OrdinaryVariable>(); 
+		List<OrdinaryVariable> ovFaultForNewNodeList = new ArrayList<OrdinaryVariable>(); 
 		
 		//Fill the ovFault list. 
 		for(OrdinaryVariable ov: nodeParent.getOrdinaryVariableList()){
@@ -395,7 +419,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				}
 			}
 			if(!find){
-				newNodeOvFaultList.add(ov); 
+				ovFaultForNewNodeList.add(ov); 
 			}
 		}
 		
@@ -405,31 +429,33 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		List<SimpleContextNodeFatherSSBNNode> contextNodeFatherList = 
 			new ArrayList<SimpleContextNodeFatherSSBNNode>(); 
 		
-		if(newNodeOvFaultList.size()>0){
+		if(ovFaultForNewNodeList.size()>0){
 			
-			for(OrdinaryVariable ov: newNodeOvFaultList){
+			for(OrdinaryVariable ov: ovFaultForNewNodeList){
 				
 				SimpleContextNodeFatherSSBNNode contextNodeFather = 
-					node.getMFragInstance().getContextNodeFather(ov); 
+					node.getMFragInstance().getContextNodeFatherForOv(ov); 
 				
 				if(contextNodeFather != null){
 					contextParentsCount++;
 					contextNodeFatherList.add(contextNodeFather); 
 
 					if(contextParentsCount > 1)	{
-						//TODO Exception??? Is dificult treat more than one context parent? 
+						//In this implementation, only one context node parent is accept 
+						throw new ImplementationRestrictionException(
+								ImplementationRestrictionException.MORE_THAN_ONE_CTXT_NODE_SEARCH); 
 					}
-				
+				}else{
+					//In this case the ov was solved using the IsA nodes. 
 				}
-				
 			}
 			
 			possibleCombinationsForOvFaultList = node.getMFragInstance().
 			        recoverCombinationsEntitiesPossibles(
 					    ovFilledArray, 
 				      	entityFilledArray, 
-					    newNodeOvFaultList.toArray(
-                    		 new OrdinaryVariable[newNodeOvFaultList.size()])); 
+					    ovFaultForNewNodeList.toArray(
+                    		 new OrdinaryVariable[ovFaultForNewNodeList.size()])); 
 			
 			System.out.println("Possible combinations for ov fault: ");
 			for(String[] combination: possibleCombinationsForOvFaultList){
@@ -443,10 +469,12 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			
 			
 		}else{
-			possibleCombinationsForOvFaultList.add(new String[0]); //A stub element
+			possibleCombinationsForOvFaultList.add(new String[0]); //A stub element (see for below)
 		}
 		
-		//Create the new node... 
+		//Create the new node... We pass by each combination for the ov fault list. 
+		//Note that if we don't have any ov fault, we should have one stub element
+		//in the possibleCombinationsForOvFaultList for pass for this loop one time. 
 		for(String[] possibleCombination: possibleCombinationsForOvFaultList){
 			
 			SimpleSSBNNode newNode = SimpleSSBNNode.getInstance(
@@ -455,10 +483,10 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			//1. Add the ovInstances of the children that the father also have 
 			for(int i = 0; i < node.getOvArray().length; i++){
 				
-				//Para um nó de input IX1 referente ao nó resident RX1 devemos recuperar 
-				//a variável ordinária da HomeMFrag de RX1 correspondente a V.O. 
-				//da MFrag de IX1 para então setar-mos o ssbnNode. 
-				
+				//For a input node IX1 that references the resident node RX1, we 
+				//should recover the ordinary variable of the RX1's HomeMFrag that
+				//correspond to the OV of the IX1's MFrag and then set it to the 
+				//SSBNNode. 
 				OrdinaryVariable correspondentOV = 
 					nodeParent.getCorrespondentOrdinaryVariable(node.getOvArray()[i]);
 				
@@ -470,15 +498,15 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			}
 			
 			//2. Create the new OVInstances for the combination
-			for(int index = 0; index < newNodeOvFaultList.size(); index++){
+			for(int index = 0; index < ovFaultForNewNodeList.size(); index++){
 				
 				OrdinaryVariable correspondentOV = 
-					nodeParent.getCorrespondentOrdinaryVariable(newNodeOvFaultList.get(index));
+					nodeParent.getCorrespondentOrdinaryVariable(ovFaultForNewNodeList.get(index));
 				
 				newNode.setEntityForOv(
 						correspondentOV, 
 						LiteralEntityInstance.getInstance(possibleCombination[index], 
-								newNodeOvFaultList.get(index).getValueType())); 
+								ovFaultForNewNodeList.get(index).getValueType())); 
 			}
 			
 			newNode = addNodeToMFragInstance(node, newNode); 
@@ -691,17 +719,17 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	 * @throws SSBNNodeGeneralException 
 	 * @throws ImplementationRestrictionException 
 	 * @throws OVInstanceFaultException 
+	 * @throws MFragContextFailException 
 	 */
 	public MFragInstance evaluateMFragContextNodes(MFragInstance mFragInstance) 
 	                   throws ImplementationRestrictionException, 
-	                          SSBNNodeGeneralException, 
-	                          OVInstanceFaultException{
-		
-		ssbn.getLogManager().appendln("Evaluate MFrag Context Nodes for MFrag " + mFragInstance);
+	                          MFragContextFailException{
 		
 		//Consider that the tree with the know ordinary variables are already mounted. 
 		//Consider that the only ordinary variables filled are the alread know OV
 		List<OVInstance> ovInstances = mFragInstance.getOVInstanceList(); 
+		
+		ssbn.getLogManager().appendln("1) Loop for evaluate context nodes.");
 		
 		for(ContextNode contextNode: mFragInstance.getContextNodeList()){
 			
@@ -719,13 +747,13 @@ public class BuilderStructureImpl implements IBuilderStructure{
 							ContextNodeEvaluationState.EVALUATION_OK); 
 					ssbn.getLogManager().appendln("Evaluated OK");	
 					continue; 
-				
 				}else{
-					ssbn.getLogManager().appendln(2, "Context Node Evaluation fail"); 
 					mFragInstance.setStateEvaluationOfContextNode(contextNode, 
 							ContextNodeEvaluationState.EVALUATION_FAIL);
 					mFragInstance.setUseDefaultDistribution(true); 
-					break; //TODO: the MFragInstance should continue to be evaluated?
+					ssbn.getLogManager().appendln(2, "Context Node Evaluation fail"); 
+					continue; //The MFragInstance continue to be evaluated only
+					          //to show to the user a network more complete. 
 				}
 			}else{
 			
@@ -738,14 +766,14 @@ public class BuilderStructureImpl implements IBuilderStructure{
 
 				if(searchResult!= null){  
 
-//					System.out.println("Search Result: ");
-//					for(String[] result: searchResult.getValuesResultList()){
-//						for(int i = 0; i < result.length; i++){
-//							System.out.print(result[i] + " "); 
-//						}
-//						System.out.println("");
-//					}
-//					
+					System.out.println("Search Result: ");
+					for(String[] result: searchResult.getValuesResultList()){
+						for(int i = 0; i < result.length; i++){
+							System.out.print(result[i] + " "); 
+						}
+						System.out.println("");
+					}
+					
 					//Result valid results: Add the result to the tree of result.
 					try {
 
@@ -761,13 +789,20 @@ public class BuilderStructureImpl implements IBuilderStructure{
 						e.printStackTrace(); 
 						mFragInstance.setStateEvaluationOfContextNode(contextNode, ContextNodeEvaluationState.EVALUATION_FAIL); 
 						mFragInstance.setUseDefaultDistribution(true); 
+						ssbn.getLogManager().appendln(2,"   !!!Context node fail: use the default distribution");
+						
+						//Here, the context node fail adding the values for a ordinary variable
+						//fault. This fail impossibilite the evaluation of the rest of the MFragInstance, 
+						//because, this node, used to recover the possible values, fail. 
+						throw e; 
 					}
 
-					break;
+					continue;
 
 				}else{
 
 					ssbn.getLogManager().appendln(2,"Try 2: Use the iteration strategy");
+					ssbn.getLogManager().appendln(2,"...still not implemented.\n");
 					
 					//---> 3) Use the Interation with user Strategy. 
 					//TODO To be developed yet... 
@@ -809,12 +844,14 @@ public class BuilderStructureImpl implements IBuilderStructure{
 							simpleContextNodeFather = 
 								evaluateUncertaintyReferenceCase(mFragInstance, 
 										contextNode, ovInstancesFault.get(0)); 
-							if(simpleContextNodeFather!=null){
-								break; //OK!!! Good!!! Yes!!! 
+							if(simpleContextNodeFather != null){
+								continue; //OK!!! Good!!! Yes!!! 
 							}
 						}
 						catch(ImplementationRestrictionException e){
+							mFragInstance.setUseDefaultDistribution(true); 
 							ssbn.getLogManager().appendln(3,"Fail: " + e.getMessage());
+							//TODO Warning list
 						}
 					}
 					
@@ -830,6 +867,60 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			}
 			
 		}
+		
+		
+		ssbn.getLogManager().appendln("2) Loop for evaluate the IsA nodes"); 
+		
+		//Return a list of ordinary variables of the MFrag that don't are evaluated yet. 
+		List<OrdinaryVariable> ovDontFoundYetList = new ArrayList<OrdinaryVariable>(); 
+		for(OrdinaryVariable ov: mFragInstance.getMFragOrigin().getOrdinaryVariableList()){
+			if(mFragInstance.getOVInstanceListForOrdinaryVariable(ov).size() == 0){
+				ovDontFoundYetList.add(ov);
+			}
+		}
+		
+		//Evaluate this ordinary variables
+		for(OrdinaryVariable ov: ovDontFoundYetList){
+			//no context node about this ov... the value is unknown, we should 
+			//consider all the possible values. Note the use of the Closed Word
+			//Asspetion. 
+			ssbn.getLogManager().appendln("Evaluate IsA for OV " + ov.getName());
+			
+			List<String> possibleValues = kb.getEntityByType(ov.getValueType().getName()); 
+			
+			for(String possibleValue: possibleValues){
+				ssbn.getLogManager().appendln("  > " + possibleValue);
+			}
+			
+			String possibleValuesArray[] = possibleValues.toArray(new String[possibleValues.size()]); 
+			List<String[]> entityValuesArray = new ArrayList<String[]>(); 
+			
+			for(String possibleValue: possibleValuesArray){
+				entityValuesArray.add(new String[]{possibleValue}); 
+			}
+				                                                                
+			OrdinaryVariable ovArray[] = new OrdinaryVariable[1];
+			ovArray[0] = ov; 
+			
+			try {
+				mFragInstance.addOVValuesCombination(ovArray, entityValuesArray);
+			} catch (MFragContextFailException e) {
+				e.printStackTrace(); 
+				mFragInstance.setUseDefaultDistribution(true); 
+			}
+		}
+		
+		List<String[]> possibleCombinationsList = mFragInstance.recoverAllCombinationsEntitiesPossibles(); 
+		ssbn.getLogManager().appendln("|-------------------------------------------------------"); 
+		ssbn.getLogManager().appendln("| Result of evalation of the context nodes (Possible combinations): ");
+		for(String[] possibleCombination : possibleCombinationsList){
+			ssbn.getLogManager().append("| > ");
+			for(String ordinaryVariableValue: possibleCombination){
+				ssbn.getLogManager().append(" " + ordinaryVariableValue);
+			}
+			ssbn.getLogManager().appendln(" < ");
+		}
+		ssbn.getLogManager().appendln("|-------------------------------------------------------"); 
 		
 		//Return mFragInstance with the ordinary variables filled. 
 		return mFragInstance; 
@@ -907,6 +998,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			return contextParent; 
 			
 		} catch (MFragContextFailException e) {
+			
 			//This exception don't should be throw because we assume that don't 
 			//have value for the ordinary variable at the list of OVInstances 
 			//of the MFrag and for this, don't exists a way to exists a inconsistency
