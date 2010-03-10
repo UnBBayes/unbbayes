@@ -87,10 +87,10 @@ public class KnowledgeBasePluginManager {
     			UnBBayesPluginContextHolder.newInstance().publishPlugins();
     		}
 
-    	    // loads the "mebn" plugin, which declares general extension points for core (including algorithms)
+    	    // loads the "mebn" plugin, which declares general extension points for core (including kb)
     	    PluginDescriptor core = this.getPluginManager().getRegistry().getPluginDescriptor(this.getCorePluginID());
             
-    	    // load the extension point for new algorithms (functionalities).
+    	    // load the extension point for new kb (functionalities).
     	    ExtensionPoint point = this.getPluginManager().getRegistry().getExtensionPoint(core.getId(), this.getKbExtensionPointID());
         	
     	    // iterate over the connected extension points
@@ -99,6 +99,9 @@ public class KnowledgeBasePluginManager {
     				Extension ext = it.next();
     	            PluginDescriptor descr = ext.getDeclaringPluginDescriptor();
     	            
+    	            if (this.getPluginManager().isBadPlugin(descr)) {
+    	            	continue;
+    	            }
     	            this.getPluginManager().activatePlugin(descr.getId());
     				
     				// extracting parameters
@@ -134,7 +137,7 @@ public class KnowledgeBasePluginManager {
     			} 
     		}
 		} catch (Throwable t) {
-			Debug.println(this.getClass(), "Error filling Inference Algorithm's plugins", t);
+			Debug.println(this.getClass(), "Error filling Knowledge Base's plugins", t);
 		}
 	    
     	this.setKbToOptionPanelMap(kbToOptionPanelMap);
