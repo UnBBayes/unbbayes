@@ -14,7 +14,7 @@ import org.protege.editor.owl.model.inference.ReasonerStatus;
 
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
-import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO;
+import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ontology.protege.IBundleLauncher;
 import unbbayes.prs.mebn.ontology.protege.OWLClassExpressionParserFacade;
@@ -22,13 +22,13 @@ import unbbayes.prs.mebn.ontology.protege.ProtegeBundleLauncher;
 import unbbayes.util.Debug;
 
 /**
- * This class extends {@link OWLAPICompatiblePROWLIO} in order
+ * This class extends {@link OWLAPICompatiblePROWL2IO} in order
  * to fill {@link MultiEntityBayesianNetwork#getStorageImplementor()}
  * using {@link ProtegeStorageImplementorDecorator}
  * @author Shou Matsumoto
  *
  */
-public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWLIO {
+public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 
 	private boolean initializeReasoner = true;
 	
@@ -177,6 +177,7 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWLIO {
 		
 		// load mebn using the super class
 		MultiEntityBayesianNetwork ret = this.getMEBNFactory().createMEBN(defaultMEBNName);	// instantiate using temporary name
+		
 		super.loadMEBNFromOntology(ret, this.getLastOWLOntology(), null);					// populate MEBN including its name
 		
 		
