@@ -7,11 +7,14 @@ import java.awt.FlowLayout;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 
+import unbbayes.model.umpst.requirements.GoalModel;
+
 public class GoalsMainPanel extends IUMPSTPanel{
 	
 	private JSplitPane splitPane;
 	private TableRequirements menuPanel;
-	private GoalsPanel requirementsPanel;
+	private GoalsAdd goalsPanel;
+	GoalModel goal;
 	
 	public GoalsMainPanel(UmpstModule janelaPai) {
 		super(janelaPai);
@@ -45,14 +48,14 @@ public class GoalsMainPanel extends IUMPSTPanel{
 	}
 
 	/**
-	 * @return the requirementsPanel
+	 * @return the GoalAdd Panel
 	 */
-	public GoalsPanel getGoalsPanel() {
-		if(requirementsPanel == null ){
-			requirementsPanel = new GoalsPanel(getJanelaPai());
-			requirementsPanel.setBackground(new Color(0xffffff));
+	public GoalsAdd getGoalsPanel() {
+		if(goalsPanel == null ){
+			goalsPanel = new GoalsAdd(getJanelaPai(),goal);
+			goalsPanel.setBackground(new Color(0xffffff));
 		}
-		return requirementsPanel;
+		return goalsPanel;
 	}
 	
 	
