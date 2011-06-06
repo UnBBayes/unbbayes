@@ -2,6 +2,8 @@ package unbbayes.gui.umpst;
 
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -15,6 +17,7 @@ import javax.swing.table.TableColumn;
 
 
 
+import unbbayes.model.umpst.project.SearchModelGoal;
 import unbbayes.model.umpst.project.UMPSTProject;
 import unbbayes.model.umpst.requirements.GoalModel;
 
@@ -169,6 +172,11 @@ public class TableGoals extends IUMPSTPanel{
 							String key = data[row][0].toString();
 							GoalModel goalToBeDeleted = UMPSTProject.getInstance().getMapGoal().get(key);
 							
+							/*Updating MapSearch*/
+							deleteFromSearchMap(goalToBeDeleted);
+						
+							
+							
 							
 							if(goalToBeDeleted.getSubgoals() !=null){
 								int numberSubgoal = goalToBeDeleted.getSubgoals().size();
@@ -250,6 +258,25 @@ public class TableGoals extends IUMPSTPanel{
     }
     
   
-	
+    public void deleteFromSearchMap(GoalModel goalToBeDeleted){
+    	Set<GoalModel> aux = new HashSet<GoalModel>();
+		GoalModel goalBeta;
+		String[] strAux = goalToBeDeleted.getGoalName().split(" ");
+
+	    for (int i = 0; i < strAux.length; i++) {
+    		if(UMPSTProject.getInstance().getMapSearchGoal().get(strAux[i])!=null){
+
+    			UMPSTProject.getInstance().getMapSearchGoal().get(strAux[i]).getGoalsRelated().remove(goalToBeDeleted);
+    			aux = UMPSTProject.getInstance().getMapSearchGoal().get(strAux[i]).getGoalsRelated();
+    	    	for (Iterator<GoalModel> it = aux.iterator(); it.hasNext(); ) {
+    	    		goalBeta = it.next();
+    	   		}
+    		}
+    		
+	    	
+	    }
+    }
+	    
+		/************/
 
 }
