@@ -33,7 +33,7 @@ public class TableGoals extends IUMPSTPanel{
 	
 	
 	
-	Object[] dataAux = new Object[5];
+	//Object[] dataAux = new Object[5];
 	Integer i = 0;
 
 	
@@ -63,23 +63,7 @@ public class TableGoals extends IUMPSTPanel{
     	 
     	  
     	  
-    	  /**
-    	   * SingletonHolder is loaded on the first execution of
-    	TableGoals.getInstance()
-    	   * or the first access to SingletonHolder.INSTANCE, not before.
-    	   */
-    	 private static class SingletonHolder {
-    		  	public static final TableGoals INSTANCE = new TableGoals(null);
-    	  }
-    	  
-    	  
-    	  public static TableGoals getInstance(UmpstModule janelaPai,String[] columnNames, Object[][] data) {
-
-    		TableGoals ret = SingletonHolder.INSTANCE;
-    	    ret.setJanelaPai(janelaPai,columnNames,data);
-    	    return ret;
-    	  }
-    	  
+    	
     	  public void setJanelaPai(UmpstModule janelaPai,String[] columnNames, Object[][] data){
     		// super(janelaPai);
   	    	
@@ -179,8 +163,8 @@ public class TableGoals extends IUMPSTPanel{
 							
 							
 							if(goalToBeDeleted.getSubgoals() !=null){
-								int numberSubgoal = goalToBeDeleted.getSubgoals().size();
-								for (int i = 0; i < numberSubgoal; i++) {
+								int numberSubgoal = goalToBeDeleted.getSubgoals().size()+1;
+								for (int i = 1; i < numberSubgoal; i++) {
 									goalToBeDeleted.getSubgoals().get(goalToBeDeleted.getId()+"."+i).setGoalFather(null);
 									//goalToBeDeleted.getSubgoals().get(goalToBeDeleted.getId()+"."+i).setId("D"+i);
 								}
