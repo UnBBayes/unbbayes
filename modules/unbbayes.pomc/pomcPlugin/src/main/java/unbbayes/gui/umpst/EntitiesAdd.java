@@ -16,6 +16,7 @@ import java.util.Iterator;
 import java.util.Set;
 import java.util.TreeSet;
 
+import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.DefaultListModel;
 import javax.swing.Icon;
@@ -44,7 +45,7 @@ public class EntitiesAdd extends IUMPSTPanel {
 	private ImageIcon iconAtribute = createImageIcon("images/hypo.png");
 
 	
-	private GridBagConstraints c     = new GridBagConstraints();
+	private GridBagConstraints constraint     = new GridBagConstraints();
 	private JLabel titulo            = new JLabel();
 	
 	private JButton buttonAdd 	     = new JButton();
@@ -57,13 +58,14 @@ public class EntitiesAdd extends IUMPSTPanel {
 	private EntityModel entity;
 
 	private static final long serialVersionUID = 1L;
-	private JButton buttonCopy, buttonDelete;
-	private JButton buttonSave;
 	
-
 	private JList list,listAux; 
-	private DefaultListModel listModel = new DefaultListModel();
+    private DefaultListModel listModel = new DefaultListModel();
 	private DefaultListModel listModelAux = new DefaultListModel();
+	
+	private JList listHypothesis,listHypothesisAux; 
+    private DefaultListModel listHypothesisModel = new DefaultListModel();
+	private DefaultListModel listHypothesisModelAux = new DefaultListModel();
 	
 	
 	public EntitiesAdd(UmpstModule janelaPai, EntityModel entity){
@@ -71,17 +73,20 @@ public class EntitiesAdd extends IUMPSTPanel {
 		
 		this.entity = entity;
 		this.setLayout(new GridBagLayout());
-		c.fill = GridBagConstraints.HORIZONTAL;
-		labels();
-		fields();
-		buttons();
+		constraint.fill = GridBagConstraints.BOTH;
+		constraint.gridx=0;constraint.gridy=0;constraint.weightx=0.5;constraint.weighty=0.4;
+		panelText();
+		constraint.gridx=0;constraint.gridy=1;constraint.weightx=0.5;constraint.weighty=0.3;
+		getTrackingPanel();
+		constraint.gridx=0;constraint.gridy=2;constraint.weightx=0.5;constraint.weighty=0.3;
+		getTrackingPanelHypothesis();
 		listeners();
 
 		if( entity == null){
 			titulo.setText("Add new entity");
 			buttonAdd.setText(" Add ");
 		} else {
-			titulo.setText(" Update entity");
+			titulo.setText(entity.getEntityName());
 			buttonAdd.setText(" Update ");
 			entityText.setText(entity.getEntityName());
 			commentsText.setText(entity.getComments());
@@ -91,18 +96,19 @@ public class EntitiesAdd extends IUMPSTPanel {
 		
 	}
 
-
-
-
-	public void labels(){
+	public void panelText(){
+		JPanel panel = new JPanel();
+		panel.setLayout(new GridBagLayout());
+		GridBagConstraints c = new GridBagConstraints();
+		
 		c.gridx = 0; c.gridy = 2;c.gridwidth = 1;
-		add( new JLabel("Entity Description: "), c);
+		panel.add( new JLabel("Entity Description: "), c);
 		c.gridx = 0; c.gridy = 3;c.gridwidth = 1;
-		add( new JLabel("Comments: "), c);
+		panel.add( new JLabel("Comments: "), c);
 		c.gridx = 0; c.gridy = 4;c.gridwidth = 1;
-		add( new JLabel("Author Nome: "), c);
+		panel.add( new JLabel("Author Nome: "), c);
 		c.gridx = 0; c.gridy = 5;c.gridwidth = 1;
-		add( new JLabel("Date: "), c);
+		panel.add( new JLabel("Date: "), c);
 		
 
 		GridBagConstraints d = new GridBagConstraints();
@@ -112,49 +118,39 @@ public class EntitiesAdd extends IUMPSTPanel {
 		d.insets = new Insets(0, 0, 0, 0);
 		titulo.setFont(new Font("Arial", Font.BOLD, 32));
 		titulo.setBackground(new Color(0x4169AA));
-		add( titulo, d);
-		
-	}
-	
-	
-	public void fields(){
-		
-		entityText = new JTextField(30);
-		commentsText = new JTextField(30);
-		authorText = new JTextField(30);
-		dateText = new JTextField(30);
+		panel.add( titulo, d);
+				
+		entityText = new JTextField(20);
+		commentsText = new JTextField(20);
+		authorText = new JTextField(20);
+		dateText = new JTextField(20);
  
 
 		c.gridx = 1; c.gridy = 2;c.gridwidth = 2;
-		add( entityText, c);
+		panel.add( entityText, c);
 		
 		c.gridx = 1; c.gridy = 3;c.gridwidth = 2;
-		add( commentsText, c);
+		panel.add( commentsText, c);
 		
 		c.gridx = 1; c.gridy = 4;c.gridwidth = 2;
-		add( authorText, c);
+		panel.add( authorText, c);
 		
 		c.gridx = 1; c.gridy = 5;c.gridwidth = 2;
-		add( dateText, c);
+		panel.add( dateText, c);
 		
-	}
-		
-		
-	
-	public void buttons(){
 		
 		c.gridx = 0; c.gridy = 6; c.gridwidth = 1;
-		add( buttonCancel, c);
+		panel.add( buttonCancel, c);
 		c.gridx = 1; c.gridy = 6; c.gridwidth = 1;
-		add( buttonAtribute, c);
-		
-		
-		c.gridx = 2; c.gridy = 6; c.gridwidth = 1;
-		add(buttonAdd,c);
+		panel.add( buttonAtribute, c);
 		buttonAtribute.setToolTipText("Add new Atribute");
 		
-		c.gridx=0; c.gridy = 8; c.gridwidth=9; c.gridheight = 4;c.fill = GridBagConstraints.BOTH;
-		add(getTrackingPanel(),c);
+		c.gridx = 2; c.gridy = 6; c.gridwidth = 1;
+		panel.add(buttonAdd,c);
+		
+		panel.setBorder(BorderFactory.createTitledBorder("Rule's details"));
+		
+		add(panel,constraint);
 	
 	}
 	
@@ -296,7 +292,7 @@ public class EntitiesAdd extends IUMPSTPanel {
 	
 		
 		EntityModel entityAdd = new EntityModel(idAux,entityText.getText(),commentsText.getText(), authorText.getText(), 
-				dateText.getText(),null,null,null);
+				dateText.getText(),null,null,null,null,null);
 		
 		
 	    UMPSTProject.getInstance().getMapEntity().put(entityAdd.getId(), entityAdd);	
@@ -361,8 +357,14 @@ public class EntitiesAdd extends IUMPSTPanel {
     }
 
 
-	public  Box getTrackingPanel(){
+	public  void getTrackingPanel(){
+		JButton buttonCopy, buttonDelete;
+
 		Box box = Box.createHorizontalBox();
+		JPanel panelTracking = new JPanel();
+
+	
+		
 		Set<String> keys = UMPSTProject.getInstance().getMapGoal().keySet();
 		TreeSet<String> sortedKeys = new TreeSet<String>(keys);
 		
@@ -437,10 +439,100 @@ public class EntitiesAdd extends IUMPSTPanel {
 		JScrollPane listScrollerAux = new JScrollPane(listAux);
 		listScrollerAux.setMinimumSize(new Dimension(300,200));
 		box.add(listScrollerAux);
-
-		return box;
+				
+		box.setBorder(BorderFactory.createTitledBorder("Adding backtracking from Goals"));
+		
+		add(box,constraint);
 		
 	}
+	
+	public  void getTrackingPanelHypothesis(){
+		Box box = Box.createHorizontalBox();
+		JButton buttonCopy, buttonDelete;
+
+		
+		Set<String> keys = UMPSTProject.getInstance().getMapHypothesis().keySet();
+		TreeSet<String> sortedKeys = new TreeSet<String>(keys);
+		
+		for (String key: sortedKeys){
+			listHypothesisModel.addElement(UMPSTProject.getInstance().getMapHypothesis().get(key).getHypothesisName());
+		}
+		
+		
+		/**This IF is responsable to update the first JList with all requirements elemente MINUS those 
+		 * who are already registred as backtracking.
+		 * */
+		if (entity!=null){
+			listHypothesisAux = entity.getBacktrackingHypothesis();
+			for (int i = 0; i < listHypothesisAux.getModel().getSize();i++) {
+				listHypothesisModelAux.addElement((listHypothesisAux.getModel().getElementAt(i)));
+				if (listHypothesisModel.contains(listHypothesisAux.getModel().getElementAt(i))){
+					listHypothesisModel.remove(listHypothesisModel.indexOf(listHypothesisAux.getModel().getElementAt(i)));
+				}
+			}
+			
+		}
+		
+		listHypothesis = new JList(listHypothesisModel); //data has type Object[]
+		listHypothesis.setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+		listHypothesis.setLayoutOrientation(JList.VERTICAL_WRAP);
+		listHypothesis.setVisibleRowCount(-1);
+		
+		
+		
+		
+
+		JScrollPane listHypothesisScroller = new JScrollPane(listHypothesis);
+		listHypothesisScroller.setMinimumSize(new Dimension(300,200));
+				
+		box.add(listHypothesisScroller);
+	
+	
+		
+		buttonCopy = new JButton("copy >>");
+		box.add(buttonCopy);
+		buttonCopy.addActionListener(
+				new ActionListener() {
+					
+					public void actionPerformed(ActionEvent e) {
+						listHypothesisModelAux.addElement(listHypothesis.getSelectedValue());	
+						listHypothesisModel.removeElement(listHypothesis.getSelectedValue());
+
+					}
+				}
+		
+		);
+		
+		buttonDelete = new JButton("<< delete");
+		box.add(buttonDelete);
+		buttonDelete.addActionListener(
+				new ActionListener() {
+					
+					public void actionPerformed(ActionEvent e) {
+						listHypothesisModel.addElement(listHypothesisAux.getSelectedValue());	
+						listHypothesisModelAux.removeElement(listHypothesisAux.getSelectedValue());
+					}
+				}
+		
+		);	
+		
+		listHypothesisAux = new JList(listHypothesisModelAux);
+
+		listHypothesisAux.setSelectionMode(ListSelectionModel.SINGLE_INTERVAL_SELECTION);
+		listHypothesisAux.setLayoutOrientation(JList.VERTICAL_WRAP);
+		listHypothesisAux.setVisibleRowCount(-1);
+	
+		JScrollPane listHypothesisScrollerAux = new JScrollPane(listHypothesisAux);
+		listHypothesisScrollerAux.setMinimumSize(new Dimension(300,200));
+		box.add(listHypothesisScrollerAux);
+				
+		box.setBorder(BorderFactory.createTitledBorder("Adding backtracking from Hypothesis"));
+		
+		add(box,constraint);
+		
+	}
+	
+	
 	
 	public void updateBacktracking(EntityModel entity){
 		String keyWord = "";
@@ -460,6 +552,20 @@ public class EntitiesAdd extends IUMPSTPanel {
 				}
 			}
 			entity.setBacktracking(listAux);
+
+		}
+		
+		if (listHypothesisAux !=null){
+			for (int i = 0; i < listHypothesisAux.getModel().getSize();i++) {
+				keyWord = listHypothesisAux.getModel().getElementAt(i).toString();
+				for (String key: sortedKeys){
+					if (keyWord.equals( UMPSTProject.getInstance().getMapHypothesis().get(key).getHypothesisName()) ){
+						UMPSTProject.getInstance().getMapHypothesis().get(key).getFowardTrackingEntity().add(entity);
+					}			
+				
+				}
+			}
+			entity.setBacktrackingHypothesis(listHypothesisAux);
 
 		}
 		

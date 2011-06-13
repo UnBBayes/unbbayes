@@ -36,7 +36,7 @@ public class TableAtribute extends IUMPSTPanel{
 	ImageIcon iconEdit = createImageIcon("images/edit.gif");
 
 	
-	String[] columnNames = {"id","Hypothesis","","",""};
+	String[] columnNames = {"id","Atribute","","",""};
 	Object[][] data = {};
 
 	
@@ -53,7 +53,7 @@ public class TableAtribute extends IUMPSTPanel{
     	    	this.janelaPaiAux = janelaPai;
     	    	this.entityRelated=entityRelated;
     	    	
-    	    	this.add(createScrolltableHypothesis());
+    	    	this.add(createScrolltableAtribute());
     		    
     	  }
     	
@@ -63,7 +63,7 @@ public class TableAtribute extends IUMPSTPanel{
     		// super(janelaPai);
   	    	
     		  this.setLayout(new GridLayout(1,0));
-  	          this.add(createScrolltableHypothesis());
+  	          this.add(createScrolltableAtribute());
     		  
     	  }
     
@@ -196,7 +196,7 @@ public class TableAtribute extends IUMPSTPanel{
        }
 	
 	
-	public JScrollPane createScrolltableHypothesis(){
+	public JScrollPane createScrolltableAtribute(){
 		if(scrollpanePergunta == null){
 			scrollpanePergunta = new JScrollPane(createTable());
 			scrollpanePergunta.setMinimumSize(new Dimension(300,150));
