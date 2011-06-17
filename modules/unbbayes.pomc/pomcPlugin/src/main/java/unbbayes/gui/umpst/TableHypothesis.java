@@ -2,6 +2,8 @@ package unbbayes.gui.umpst;
 
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -26,7 +28,8 @@ public class TableHypothesis extends IUMPSTPanel{
 	private UmpstModule janelaPaiAux; 
 	private GoalModel goalRelated;
 
-	
+	private Set<String> keys = new HashSet<String>();
+	private TreeSet<String> sortedKeys = new TreeSet<String>();
 	
 	ImageIcon iconAdd = createImageIcon("images/add.gif");
 	ImageIcon iconDel = createImageIcon("images/del.gif");
@@ -75,22 +78,32 @@ public class TableHypothesis extends IUMPSTPanel{
 		Integer i=0;
 
 		if (goalRelated!=null){			
-			data = new Object[goalRelated.getMapHypothesis().size()][5];
 
-			
-			Set<String> keys = goalRelated.getMapHypothesis().keySet();
-			TreeSet<String> sortedKeys = new TreeSet<String>(keys);
-			
-			
-			
+			HypothesisModel hypothesis;
+			//Set<String> keys = goalRelated.getMapHypothesis().keySet();
+			 keys = UMPSTProject.getInstance().getMapHypothesis().keySet();
+			 sortedKeys = new TreeSet<String>(keys);
 			for (String key: sortedKeys){
-		
-				data[i][0] = goalRelated.getMapHypothesis().get(key).getId();
-				data[i][1] = goalRelated.getMapHypothesis().get(key).getHypothesisName();
-				data[i][2] = "";
-				data[i][3] = "";
-				data[i][4] = "";
-				i++;
+				hypothesis = UMPSTProject.getInstance().getMapHypothesis().get(key);
+				if (hypothesis.getGoalRelated().contains(goalRelated)){
+					i++;
+				}
+			}
+			
+			data = new Object[i][5];
+			 keys = UMPSTProject.getInstance().getMapHypothesis().keySet();
+			 sortedKeys = new TreeSet<String>(keys);
+			i=0;
+			for (String key: sortedKeys){
+				hypothesis = UMPSTProject.getInstance().getMapHypothesis().get(key);
+				if (hypothesis.getGoalRelated().contains(goalRelated)){
+					data[i][0] = hypothesis.getId();
+					data[i][1] = hypothesis.getHypothesisName();
+					data[i][2] = "";
+					data[i][3] = "";
+					data[i][4] = "";
+					i++;
+				}
 			}
 		}
 		
@@ -117,7 +130,7 @@ public class TableHypothesis extends IUMPSTPanel{
 				
 				String hypothesisAdd = data[row][0].toString();
 				HypothesisModel hypothesisAux = goalRelated.getMapHypothesis().get(hypothesisAdd);
-				alterarJanelaAtual(new HypothesisAdd(getJanelaPai(), goalRelated,hypothesisAux, hypothesisAux.getFather() )   );
+				alterarJanelaAtual(new HypothesisAdd(getFatherPanel(), goalRelated,hypothesisAux, hypothesisAux.getFather() )   );
 			}
 		});
 		
@@ -142,7 +155,7 @@ public class TableHypothesis extends IUMPSTPanel{
 			public void onButtonPress(int row, int column) {
 				String key = data[row][0].toString();
 				HypothesisModel hypothesisRelated =  goalRelated.getMapHypothesis().get(key);
-				alterarJanelaAtual(new HypothesisAdd(getJanelaPai(),goalRelated,null,hypothesisRelated));
+				alterarJanelaAtual(new HypothesisAdd(getFatherPanel(),goalRelated,null,hypothesisRelated));
 			
 				
 			}
@@ -167,14 +180,20 @@ public class TableHypothesis extends IUMPSTPanel{
 			
 			public void onButtonPress(int row, int column) {
 				
-				if( JOptionPane.showConfirmDialog(null,"Confirma Remocao do goal "	+ data[row][0].toString() + "?", "UMPSTPlugin", 
+				if( JOptionPane.showConfirmDialog(null,"Do you realy want to delete Hypothesis "	+ data[row][0].toString() + "?", "UMPSTPlugin", 
 						JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION ){
 							
 							String key = data[row][0].toString();
 							goalRelated.getMapHypothesis().remove(key);
+							UMPSTProject.getInstance().getMapHypothesis().get(key).getGoalRelated().remove(goalRelated);
 							
-							UmpstModule pai = getJanelaPai();
-						    alterarJanelaAtual(pai.getMenuPanel().getRequirementsPane().getGoalsPanel().getGoalsMainPanel(goalRelated)	);
+							if (UMPSTProject.getInstance().getMapHypothesis().get(key).getGoalRelated()==null){
+								UMPSTProject.getInstance().getMapHypothesis().remove(key);
+							}
+
+							
+							UmpstModule pai = getFatherPanel();
+						    alterarJanelaAtual(pai.getMenuPanel().getRequirementsPane().getGoalsPanel().getGoalsAdd(goalRelated)	);
 							 
 							 JTable table = createTable();
 							 
@@ -222,6 +241,5 @@ public class TableHypothesis extends IUMPSTPanel{
     }
     
   
-	
 
 }

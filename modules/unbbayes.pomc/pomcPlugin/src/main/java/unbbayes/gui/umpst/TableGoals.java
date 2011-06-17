@@ -102,7 +102,7 @@ public class TableGoals extends IUMPSTPanel{
 				
 				String key = data[row][0].toString();
 				GoalModel goalAux = UMPSTProject.getInstance().getMapGoal().get(key);
-				alterarJanelaAtual(new GoalsMainPanel(getJanelaPai(), goalAux, goalAux.getGoalFather() )   );
+				alterarJanelaAtual(new GoalsAdd(getFatherPanel(), goalAux, goalAux.getGoalFather() )   );
 			}
 		});
 		
@@ -127,7 +127,7 @@ public class TableGoals extends IUMPSTPanel{
 			public void onButtonPress(int row, int column) {
 				String key = data[row][0].toString();
 				GoalModel goalAux = UMPSTProject.getInstance().getMapGoal().get(key);
-				alterarJanelaAtual(new GoalsMainPanel(getJanelaPai(),null,goalAux));
+				alterarJanelaAtual(new GoalsAdd(getFatherPanel(),null,goalAux));
 				
 			}
 		});
@@ -151,25 +151,32 @@ public class TableGoals extends IUMPSTPanel{
 			
 			public void onButtonPress(int row, int column) {
 				
-				if( JOptionPane.showConfirmDialog(null,"Confirma Remocao do goal "	+ data[row][0].toString() + "?", "UMPSTPlugin", 
+				if( JOptionPane.showConfirmDialog(null,"Do you realy want to delete goal "	+ data[row][0].toString() + "?", "UMPSTPlugin", 
 						JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION ){
 							String key = data[row][0].toString();
 							GoalModel goalToBeDeleted = UMPSTProject.getInstance().getMapGoal().get(key);
 							
+							if (goalToBeDeleted.getGoalFather()!=null){
+								goalToBeDeleted.getGoalFather().getSubgoals().remove(goalToBeDeleted.getId());
+							}
+
 							/*Updating MapSearch*/
 							deleteFromSearchMap(goalToBeDeleted);
-						
+
 							
 							
 							
 							if(goalToBeDeleted.getSubgoals() !=null){
 								int numberSubgoal = goalToBeDeleted.getSubgoals().size()+1;
 								for (int i = 1; i < numberSubgoal; i++) {
+									if (goalToBeDeleted.getSubgoals().get(goalToBeDeleted.getId()+"."+i).getGoalFather()!=null){
+										goalToBeDeleted.getSubgoals().get(goalToBeDeleted.getId()+"."+i).getGoalFather().getSubgoals().remove(goalToBeDeleted.getId());
+									}
+									
 									goalToBeDeleted.getSubgoals().get(goalToBeDeleted.getId()+"."+i).setGoalFather(null);
 									//goalToBeDeleted.getSubgoals().get(goalToBeDeleted.getId()+"."+i).setId("D"+i);
 								}
 							}
-							
 							
 							UMPSTProject.getInstance().getMapGoal().remove(goalToBeDeleted.getId());
 							
@@ -190,13 +197,14 @@ public class TableGoals extends IUMPSTPanel{
 								i++;
 							}
 							
-							
-							UmpstModule pai = getJanelaPai();
-							 alterarJanelaAtual(pai.getMenuPanel());
-							 
 							 //TableGoals goalsTable = pai.getMenuPanel().getRequirementsPane().getGoalsTable();
 							 String[] colunas = {"ID","Goal","","",""};
 							 JTable table = createTable(colunas,dataDel);
+							
+							UmpstModule pai = getFatherPanel();
+							 alterarJanelaAtual(pai.getMenuPanel());
+							 
+						
 							 
 							 getScrollPanePergunta().setViewportView(table);
 							 getScrollPanePergunta().updateUI();
