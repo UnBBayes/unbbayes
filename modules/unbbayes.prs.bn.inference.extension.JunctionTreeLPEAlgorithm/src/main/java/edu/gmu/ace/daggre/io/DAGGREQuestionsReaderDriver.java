@@ -158,7 +158,7 @@ public class DAGGREQuestionsReaderDriver extends TestCase {
 					e.printStackTrace();
 					fail (e.getMessage());
 				}
-				System.out.println("Iteration " + currentIteration 
+				System.out.println("Iteration " + currentIteration + " of " + maxIterations 
 						+ ", loaded network = " 
 						+ netFile.getName() 
 						+ ", time to load network = " + (System.currentTimeMillis() - startTime) + " ms, size of network = "

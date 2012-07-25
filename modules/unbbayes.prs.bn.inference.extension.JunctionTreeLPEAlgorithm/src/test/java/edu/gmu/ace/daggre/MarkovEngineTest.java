@@ -60,6 +60,9 @@ public class MarkovEngineTest extends TestCase {
 	protected void setUp() throws Exception {
 		super.setUp();
 		engine.initialize();
+		engine.setCurrentLogBase((float) Math.E);
+		engine.setCurrentCurrencyConstant((float) (10/Math.log(100)));
+		engine.setDefaultInitialQTableValue(engine.getQValuesFromScore(0f));
 	}
 
 	/* (non-Javadoc)
@@ -1095,7 +1098,7 @@ public class MarkovEngineTest extends TestCase {
 		me.addQuestion(transactionKey, new Date(), 1L, 2, null);
 		me.commitNetworkActions(transactionKey);
 		
-		assertFalse(Float.isInfinite(me.getCash(2L, null, null)));
+		assertFalse(Double.isInfinite(me.getCash(2L, null, null)));
 		
 		// TODO test disconnected network cases
 		
@@ -3316,6 +3319,7 @@ public class MarkovEngineTest extends TestCase {
 		assertTrue("Assumptions = " + action.getTradeId(), action.getAssumptionIds().isEmpty());
 	}
 	
+	
 
 	/**
 	 * Test method for {@link edu.gmu.ace.daggre.MarkovEngineImpl#addTrade(long, Date, String, long, long, List, List, List, boolean)}.
@@ -3747,6 +3751,449 @@ public class MarkovEngineTest extends TestCase {
 		minCash = engine.getCash(userNameToIDMap.get("Eric"), null, null);
 		assertEquals(Math.round(engine.getScoreFromQValues(35.7393f)), Math.round(minCash), ASSET_ERROR_MARGIN);
 		assertEquals(35.7393f, Math.round(engine.getQValuesFromScore(minCash)), ASSET_ERROR_MARGIN);
+		
+		// check that final LPE of Eric is d2, e2 and f2
+		
+		// check combination d1, e1, f1
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e1, f2
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e2, f1
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e2, f2
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d2, e1, f1 
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d2, e1, f2 
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d2, e2, f1
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d2, e2, f2
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Eric"), assumptionIds, assumedStates);
+		assertEquals(minCash, cash, ASSET_ERROR_MARGIN);
+		
+		
+	}
+	
+	
+
+	/**
+	 * Test method for {@link edu.gmu.ace.daggre.MarkovEngineImpl#addTrade(long, Date, String, long, long, List, List, List, boolean)}.
+	 * This method performs the same test of {@link #testAddTradeInOneTransaction()},
+	 * but q-values are set to a very high values.
+	 * but it executes everything in a single transaction.
+	 */
+	public final void testAddTradeInOneTransactionWithHighAssets () {
+		engine.setCurrentCurrencyConstant(100);
+		engine.setCurrentLogBase(2);
+		
+		double initialQ = engine.getQValuesFromScore(1000.0);
+		
+		engine.setDefaultInitialQTableValue(initialQ);
+		
+		// crate transaction
+		long transactionKey = engine.startNetworkActions();
+		
+		// create nodes D, E, F
+		engine.addQuestion(transactionKey, new Date(), 0x0D, 2, null);	// question D has ID = hexadecimal D. CPD == null -> linear distro
+		engine.addQuestion(transactionKey, new Date(), 0x0E, 2, null);	// question E has ID = hexadecimal E. CPD == null -> linear distro
+		engine.addQuestion(transactionKey, new Date(), 0x0F, 2, null);	// question F has ID = hexadecimal F. CPD == null -> linear distro
+		// create edge D->E 
+		engine.addQuestionAssumption(transactionKey, new Date(), 0x0E, Collections.singletonList((long) 0x0D), null);	// cpd == null -> linear distro
+		// create edge D->F
+		engine.addQuestionAssumption(transactionKey, new Date(), 0x0F, Collections.singletonList((long) 0x0D), null);	// cpd == null -> linear distro
+
+		// Let's use ID = 0 for the user Tom 
+		Map<String, Long> userNameToIDMap = new HashMap<String, Long>();
+		userNameToIDMap.put("Tom", (long)0);
+		
+		// Tom bets P(E=e1) = 0.5  to 0.55 (unconditional soft evidence in E)
+		List<Float> newValues = new ArrayList<Float>(2);
+		newValues.add(0.55f);		// P(E=e1) = 0.55
+		newValues.add(0.45f);		// P(E=e2) = 1 - P(E=e1) = 0.45
+		assertTrue( engine.addTrade(
+				transactionKey, 
+				new Date(), 
+				"Tom bets P(E=e1) = 0.5  to 0.55", 
+				userNameToIDMap.get("Tom"), 
+				0x0E, 	// question E
+				newValues,
+				null, 	// no assumptions
+				null, 	// no states of the assumptions
+				false	// do not allow negative
+			).isEmpty());
+		
+		
+		// Tom bets P(E=e1|D=d1) = .55 -> .9
+		
+		// set P(E=e1|D=d1) = 0.9 and P(E=e2|D=d1) = 0.1
+		newValues = new ArrayList<Float>();
+		newValues.add(.9f);
+		newValues.add(.1f);
+		assertTrue( engine.addTrade(
+				transactionKey, 
+				new Date(), 
+				"Tom bets P(E=e1|D=d1) = 0.9", 
+				userNameToIDMap.get("Tom"), 
+				0x0E, 
+				newValues, 
+				Collections.singletonList((long)0x0D), 
+				Collections.singletonList(0), 
+				false
+			).isEmpty());
+		
+
+		
+		// Let's create user Joe, ID = 1.
+		userNameToIDMap.put("Joe", (long) 1);
+		
+		// Joe bets P(E=e1|D=d2) = .55 -> .4
+		newValues = new ArrayList<Float>();
+		newValues.add(.4f);
+		newValues.add(.6f);
+		assertTrue( engine.addTrade(
+				transactionKey, 
+				new Date(), 
+				"Joe bets P(E=e1|D=d2) = 0.4", 
+				userNameToIDMap.get("Joe"), 
+				0x0E, 
+				newValues, 
+				Collections.singletonList((long)0x0D), 
+				Collections.singletonList(1), 
+				false
+			).isEmpty());
+		
+
+		// Let's create user Amy, ID = 2.
+		userNameToIDMap.put("Amy", (long) 2);
+		
+		// Amy bets P(F=f1|D=d1) = .5 -> .3
+		newValues = new ArrayList<Float>();
+		newValues.add(.3f);
+		newValues.add(.7f);
+		assertTrue( engine.addTrade(
+				transactionKey, 
+				new Date(), 
+				"Amy bets P(F=f1|D=d1) = 0.3", 
+				userNameToIDMap.get("Amy"), 
+				0x0F, 
+				newValues, 
+				Collections.singletonList((long)0x0D), 
+				Collections.singletonList(0), 
+				false
+			).isEmpty());
+		
+
+		// Joe bets P(F=f1|D=d2) = .5 -> .1
+		newValues = new ArrayList<Float>();
+		newValues.add(.1f);
+		newValues.add(.9f);
+		assertTrue( engine.addTrade(
+				transactionKey, 
+				new Date(), 
+				"Joe bets P(F=f1|D=d2) = 0.1", 
+				userNameToIDMap.get("Joe"), 
+				0x0F, 
+				newValues, 
+				Collections.singletonList((long)0x0D), 
+				Collections.singletonList(1), 
+				false
+			).isEmpty());
+		
+
+		// create new user Eric
+		userNameToIDMap.put("Eric", (long) 3);
+		
+		// Eric bets P(E=e1) = .65 -> .8
+		newValues = new ArrayList<Float>();
+		newValues.add(.8f);
+		newValues.add(.2f);
+		assertTrue( engine.addTrade(
+				transactionKey, 
+				new Date(), 
+				"Eric bets P(E=e1) = 0.8", 
+				userNameToIDMap.get("Eric"), 
+				0x0E, 
+				newValues, 
+				(List)Collections.emptyList(), 
+				(List)Collections.emptyList(), 
+				false
+			).isEmpty());
+		
+		// Eric bets  P(D=d1|F=f2) = 0.52 -> 0.7
+		newValues = new ArrayList<Float>();
+		newValues.add(.7f);
+		newValues.add(.3f);
+		assertTrue( engine.addTrade(
+				transactionKey, 
+				new Date(), 
+				"Eric bets P(D=d1|F=f2) = 0.7", 
+				userNameToIDMap.get("Eric"), 
+				0x0D, 
+				newValues, 
+				Collections.singletonList((long)0x0F), 
+				Collections.singletonList(1), 
+				false
+			).isEmpty());
+		
+		// commit all trades (including the creation of network and user)
+		engine.commitNetworkActions(transactionKey);
+		
+		// check that final marginal of E is [0.8509, 0.1491], F is  [0.2165, 0.7835], and D is [0.7232, 0.2768]
+		List<Float> probList = engine.getProbList(0x0D, null, null);
+		assertEquals(0.7232f, probList.get(0), PROB_ERROR_MARGIN);
+		assertEquals(0.2768f, probList.get(1), PROB_ERROR_MARGIN);
+		probList = engine.getProbList(0x0E, null, null);
+		assertEquals(0.8509f, probList.get(0), PROB_ERROR_MARGIN);
+		assertEquals(0.1491f, probList.get(1), PROB_ERROR_MARGIN);
+		probList = engine.getProbList(0x0F, null, null);
+		assertEquals(0.2165f, probList.get(0), PROB_ERROR_MARGIN);
+		assertEquals(0.7835f, probList.get(1), PROB_ERROR_MARGIN);
+		
+		// set assumptions to D,E,F, so that we can use it to calculate conditional min-q (in order to test consistency of LPE)
+		ArrayList<Long> assumptionIds = new ArrayList<Long>();
+		assumptionIds.add((long) 0x0D);		// 1st node is D; assumedStates must follow this order
+		assumptionIds.add((long) 0x0E);		// 2nd node is E; assumedStates must follow this order
+		assumptionIds.add((long) 0x0F);		// 3rd node is F; assumedStates must follow this order
+		// init list of states of the assumptions
+		ArrayList<Integer> assumedStates = new ArrayList<Integer>();	
+		assumedStates.add(0);	// d1
+		assumedStates.add(0);	// e1
+		assumedStates.add(0);	// f1
+		
+		// check that final min-q of Tom is 20
+		float minCash = engine.getCash(userNameToIDMap.get("Tom"), null, null);
+		assertEquals((engine.getScoreFromQValues(20*initialQ/100)), (minCash), ASSET_ERROR_MARGIN);
+		assertEquals(20*initialQ/100, engine.getQValuesFromScore(minCash), ASSET_ERROR_MARGIN*initialQ/100);
+		
+		// check that final LPE of Tom contains d1, e2 and any value F
+		
+		// check combination d1, e1, f1 (not min)
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		float cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e1, f2 (not min)
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e2, f1
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertEquals(minCash, cash, ASSET_ERROR_MARGIN);
+
+		// check combination d1, e2, f2
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertEquals(minCash, cash, ASSET_ERROR_MARGIN);
+
+		// check combination d2, e1, f1 (not min)
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d2, e1, f2 (not min)
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e2, f1 (not min)
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e2, f2 (not min)
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Tom"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		
+		// check that min-q of Amy is 60...
+		minCash = engine.getCash(userNameToIDMap.get("Amy"), null, null);
+		assertEquals((engine.getScoreFromQValues(60*initialQ/100)), (minCash), ASSET_ERROR_MARGIN);
+		assertEquals(60*initialQ/100, engine.getQValuesFromScore(minCash), ASSET_ERROR_MARGIN*initialQ/100);
+		
+		// check that LPE of Amy contains d1, f1 and any value E
+		
+		// check combination d1, e1, f1
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertEquals(minCash, cash, ASSET_ERROR_MARGIN);
+		
+		// check combination d1, e1, f2
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e2, f1
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertEquals(minCash, cash, ASSET_ERROR_MARGIN);
+
+		// check combination d1, e2, f2
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e1, f1 
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d2, e1, f2 
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e2, f1
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e2, f2
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Amy"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		
+		// check that min-q of Joe is 14.5454545...
+		minCash = engine.getCash(userNameToIDMap.get("Joe"), null, null);
+		assertEquals((engine.getScoreFromQValues(14.5454545*initialQ/100)), (minCash), ASSET_ERROR_MARGIN);
+		assertEquals(14.5454545*initialQ/100, engine.getQValuesFromScore(minCash), ASSET_ERROR_MARGIN*initialQ/100);
+		
+		// check that LPE of Joe contains d2, e1, f1
+		
+		// check combination d1, e1, f1
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e1, f2
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check combination d1, e2, f1
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d1, e2, f2
+		assumedStates.set(0, 0);	// d1
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e1, f1 
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertEquals(minCash, cash, ASSET_ERROR_MARGIN);
+		
+		// check combination d2, e1, f2 
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 0);	// e1
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e2, f1
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 0);	// f1
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+
+		// check combination d2, e2, f2
+		assumedStates.set(0, 1);	// d2
+		assumedStates.set(1, 1);	// e2
+		assumedStates.set(2, 1);	// f2
+		cash = engine.getCash(userNameToIDMap.get("Joe"), assumptionIds, assumedStates);
+		assertTrue("Obtained cash = " + cash, minCash < cash);
+		
+		// check that final min-q of Eric is 35.7393...
+		minCash = engine.getCash(userNameToIDMap.get("Eric"), null, null);
+		assertEquals(engine.getScoreFromQValues(35.7393*initialQ/100), minCash, ASSET_ERROR_MARGIN);
+		assertEquals(35.7393*initialQ/100, engine.getQValuesFromScore(minCash), ASSET_ERROR_MARGIN*initialQ/100);
 		
 		// check that final LPE of Eric is d2, e2 and f2
 		
@@ -7469,6 +7916,88 @@ public class MarkovEngineTest extends TestCase {
 			} 
 		}
 	}
+	
+	public final void testResolveAllQuestion() {
+		engine.setCurrentCurrencyConstant(100);
+		engine.setCurrentLogBase(2);
+		engine.setDefaultInitialQTableValue(engine.getQValuesFromScore(12050.81f));
+		Map<String, Long> userNameToIDMap = new HashMap<String, Long>();
+		this.createDEFNetIn1Transaction(userNameToIDMap);
+		long transactionKey = engine.startNetworkActions();
+		engine.resolveQuestion(transactionKey, new Date(), 0x0DL, 0);
+		engine.resolveQuestion(transactionKey, new Date(), 0x0EL, 0);
+		engine.resolveQuestion(transactionKey, new Date(), 0x0FL, 0);
+		engine.commitNetworkActions(transactionKey);
+
+		Map<String, Float> cashMap = new HashMap<String, Float>();
+		Map<String, Float> scoreMap = new HashMap<String, Float>();
+		
+		for (String user : userNameToIDMap.keySet()) {
+			float cash = engine.getCash(userNameToIDMap.get(user), null, null);
+			assertFalse("Cash of " + user + " = " + cash,Float.isInfinite(cash) || Float.isNaN(cash));
+			float score = engine.scoreUserEv(userNameToIDMap.get(user), null, null);
+			assertFalse("Score of " + user + " = " + score,Float.isInfinite(score) || Float.isNaN(score));
+			System.out.println("Cash of " + user + " = " + cash);
+			System.out.println("Score of " + user + " = " + score);
+			assertEquals(cash, score, ASSET_ERROR_MARGIN);
+			cashMap.put(user, cash);
+			scoreMap.put(user, score);
+		}
+		System.out.println();
+		
+		engine.initialize();
+		engine.setCurrentCurrencyConstant((float) (1000/(Math.log(10)/Math.log(2))));
+		engine.setCurrentLogBase(2);
+		engine.setDefaultInitialQTableValue(10);
+		userNameToIDMap = new HashMap<String, Long>();
+		this.createDEFNetIn1Transaction(userNameToIDMap);
+		transactionKey = engine.startNetworkActions();
+		engine.resolveQuestion(transactionKey, new Date(), 0x0DL, 0);
+		engine.resolveQuestion(transactionKey, new Date(), 0x0EL, 0);
+		engine.resolveQuestion(transactionKey, new Date(), 0x0FL, 0);
+		engine.commitNetworkActions(transactionKey);
+		
+		Map<String, Float> cashMap2 = new HashMap<String, Float>();
+		Map<String, Float> scoreMap2 = new HashMap<String, Float>();
+		
+		for (String user : userNameToIDMap.keySet()) {
+			float cash = engine.getCash(userNameToIDMap.get(user), null, null);
+			assertFalse("Cash of " + user + " = " + cash,Float.isInfinite(cash) || Float.isNaN(cash));
+			float score = engine.scoreUserEv(userNameToIDMap.get(user), null, null);
+			assertFalse("Score of " + user + " = " + score,Float.isInfinite(score) || Float.isNaN(score));
+			System.out.println("Cash of " + user + " = " + cash);
+			System.out.println("Score of " + user + " = " + score);
+			assertEquals(cash, score, ASSET_ERROR_MARGIN);
+			cashMap2.put(user, cash);
+			scoreMap2.put(user, score);
+		}
+		System.out.println();
+		
+//		engine.initialize();
+//		engine.setCurrentCurrencyConstant(1000);
+//		engine.setCurrentLogBase(2);
+//		engine.setDefaultInitialQTableValue(engine.getQValuesFromScore(12050.81f));
+//		userNameToIDMap = new HashMap<String, Long>();
+//		this.createDEFNetIn1Transaction(userNameToIDMap);
+//		transactionKey = engine.startNetworkActions();
+//		engine.resolveQuestion(transactionKey, new Date(), 0x0DL, 0);
+//		engine.resolveQuestion(transactionKey, new Date(), 0x0EL, 0);
+//		engine.resolveQuestion(transactionKey, new Date(), 0x0FL, 0);
+//		engine.commitNetworkActions(transactionKey);
+//		
+//		
+//		for (String user : userNameToIDMap.keySet()) {
+//			float cash = engine.getCash(userNameToIDMap.get(user), null, null);
+//			assertFalse("Cash of " + user + " = " + cash,Float.isInfinite(cash) || Float.isNaN(cash));
+//			float score = engine.scoreUserEv(userNameToIDMap.get(user), null, null);
+//			assertFalse("Score of " + user + " = " + score,Float.isInfinite(score) || Float.isNaN(score));
+//			System.out.println("Cash of " + user + " = " + cash);
+//			System.out.println("Score of " + user + " = " + score);
+//			assertEquals(cash, score, ASSET_ERROR_MARGIN);
+//			assertEquals("Cash of " + user + " = " + cash + ", previous = " + cashMap.get(user), cashMap.get(user)*10, cash);
+//			assertEquals("Score of " + user + " = " + score + ", previous = " + scoreMap.get(user), scoreMap.get(user)*10, score);
+//		}
+	}
 
 	private List<AddTradeNetworkAction> createDEFNetIn1Transaction(Map<String, Long> userNameToIDMap) {
 		// crate transaction
@@ -8942,6 +9471,91 @@ public class MarkovEngineTest extends TestCase {
 			assertEquals("["+i+"]",jointProbabilityManual.get(i), jointProbabilityDelegated.get(i), PROB_ERROR_MARGIN);
 		}
 		
+		
+		// test joint probability of disconnected network
+		// D = [.5,.5]; E = [.8,.2]; F = [.1,.9].
+		engine.initialize();
+		long transactionKey = engine.startNetworkActions();
+		List<Float> initProbs = new ArrayList<Float>();
+		initProbs.add(.5f); initProbs.add(.5f);
+		engine.addQuestion(transactionKey, new Date(), 0x0DL, 2, initProbs );
+		initProbs = new ArrayList<Float>();
+		initProbs.add(.8f); initProbs.add(.2f);
+		engine.addQuestion(transactionKey, new Date(), 0x0EL, 2, initProbs );
+		initProbs = new ArrayList<Float>();
+		initProbs.add(.1f); initProbs.add(.9f);
+		engine.addQuestion(transactionKey, new Date(), 0x0FL, 2, initProbs );
+		engine.commitNetworkActions(transactionKey);
+		
+		// test marginal probs
+		assertEquals(.5f, engine.getJointProbability(Collections.singletonList(0x0DL), Collections.singletonList(0)), PROB_ERROR_MARGIN);
+		assertEquals(.5f, engine.getJointProbability(Collections.singletonList(0x0DL), Collections.singletonList(1)), PROB_ERROR_MARGIN);
+		assertEquals(.8f, engine.getJointProbability(Collections.singletonList(0x0EL), Collections.singletonList(0)), PROB_ERROR_MARGIN);
+		assertEquals(.2f, engine.getJointProbability(Collections.singletonList(0x0EL), Collections.singletonList(1)), PROB_ERROR_MARGIN);
+		assertEquals(.1f, engine.getJointProbability(Collections.singletonList(0x0FL), Collections.singletonList(0)), PROB_ERROR_MARGIN);
+		assertEquals(.9f, engine.getJointProbability(Collections.singletonList(0x0FL), Collections.singletonList(1)), PROB_ERROR_MARGIN);
+		
+		// test 2-by-2
+		
+		// D and E
+		questionIds = new ArrayList<Long>();
+		questionIds.add(0x0DL);	questionIds.add(0x0EL);
+		manualAssumptionStates = new ArrayList<Integer>();
+		manualAssumptionStates.add(0); manualAssumptionStates.add(0);
+		assertEquals(.4f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,0); manualAssumptionStates.set(1,1);
+		assertEquals(.1f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,1); manualAssumptionStates.set(1,0);
+		assertEquals(.4f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,1); manualAssumptionStates.set(1,1);
+		assertEquals(.1f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+
+		// D and F
+		questionIds = new ArrayList<Long>();
+		questionIds.add(0x0DL);	questionIds.add(0x0FL);
+		manualAssumptionStates = new ArrayList<Integer>();
+		manualAssumptionStates.add(0); manualAssumptionStates.add(0);
+		assertEquals(.05f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,0); manualAssumptionStates.set(1,1);
+		assertEquals(.45f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,1); manualAssumptionStates.set(1,0);
+		assertEquals(.05f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,1); manualAssumptionStates.set(1,1);
+		assertEquals(.45f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		
+		// E and F
+		questionIds = new ArrayList<Long>();
+		questionIds.add(0x0EL);	questionIds.add(0x0FL);
+		manualAssumptionStates = new ArrayList<Integer>();
+		manualAssumptionStates.add(0); manualAssumptionStates.add(0);
+		assertEquals(.08f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,0); manualAssumptionStates.set(1,1);
+		assertEquals(.72f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,1); manualAssumptionStates.set(1,0);
+		assertEquals(.02f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.set(0,1); manualAssumptionStates.set(1,1);
+		assertEquals(.18f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		
+		// P (D,E,F)
+		questionIds = new ArrayList<Long>();
+		questionIds.add(0x0DL); questionIds.add(0x0EL);	questionIds.add(0x0FL);
+		manualAssumptionStates = new ArrayList<Integer>();
+		manualAssumptionStates.add(0); manualAssumptionStates.add(0); manualAssumptionStates.add(0);
+		assertEquals(.04f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.add(0,0); manualAssumptionStates.add(1,0); manualAssumptionStates.set(2,1);
+		assertEquals(.36f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.add(0,0); manualAssumptionStates.add(1,1); manualAssumptionStates.set(2,0);
+		assertEquals(.01f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.add(0,0); manualAssumptionStates.add(1,1); manualAssumptionStates.set(2,1);
+		assertEquals(.09f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.add(0,1); manualAssumptionStates.add(1,0); manualAssumptionStates.set(2,0);
+		assertEquals(.04f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.add(0,1); manualAssumptionStates.add(1,0); manualAssumptionStates.set(2,1);
+		assertEquals(.36f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.add(0,1); manualAssumptionStates.add(1,1); manualAssumptionStates.set(2,0);
+		assertEquals(.01f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
+		manualAssumptionStates.add(0,1); manualAssumptionStates.add(1,1); manualAssumptionStates.set(2,1);
+		assertEquals(.09f, engine.getJointProbability(questionIds, manualAssumptionStates), PROB_ERROR_MARGIN);
 	}
 	
 	/**
