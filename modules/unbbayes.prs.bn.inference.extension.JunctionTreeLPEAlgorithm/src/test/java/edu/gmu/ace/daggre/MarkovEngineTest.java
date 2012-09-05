@@ -10094,7 +10094,12 @@ public class MarkovEngineTest extends TestCase {
 		
 		for (String user : userNameToIDMap.keySet()) {
 			// extract new summary
-			summary = engine.getScoreSummaryObject(userNameToIDMap.get(user), null, assumptionIds, assumedStates);
+			try {
+				summary = engine.getScoreSummaryObject(userNameToIDMap.get(user), null, assumptionIds, assumedStates);
+			} catch (IllegalStateException e) {
+				e.printStackTrace();
+				fail("["+user+"]"+selectedNode+" : "+assumptionIds+"="+assumedStates);
+			}
 			
 			// most basic assertions
 			assertEquals(user+ ", assumptions = " + assumptionIds + assumedStates, engine.getCash(userNameToIDMap.get(user), assumptionIds, assumedStates), summary.getCash(), ASSET_ERROR_MARGIN);
@@ -13513,6 +13518,122 @@ public class MarkovEngineTest extends TestCase {
 			e.printStackTrace();
 			fail(e.getMessage());
 		}
+	}
+	
+	/**
+	 * Tests conditional min assets when user has 0 or negative assets.
+	 * This was created because the min propagation was failing to
+	 * set findings when there were non positive values
+	 * in the asset table.
+	 */
+	public final void testConditional0OrNegativeAssets() {
+		Map<String, Long> userNameToIDMap = new HashMap<String, Long>();
+		this.createDEFNetIn1Transaction(userNameToIDMap );
+		
+		List<Long> assumptionIds = new ArrayList<Long>();
+		List<Integer> assumedStates = new ArrayList<Integer>();
+		assumptionIds.add(0x0DL); assumedStates.add(1);
+		assumptionIds.add(0x0FL); assumedStates.add(0);
+		assertEquals(0f,engine.getCash(Long.MAX_VALUE, assumptionIds, assumedStates), ASSET_ERROR_MARGIN);
+		assertNotNull(engine.getScoreSummaryObject(Long.MIN_VALUE, null, assumptionIds, assumedStates));
+		
+	}
+	
+	/**
+	 * Tests the following sequence of actions in a DEF network: <br/>
+	 * 1 - Balance some question X<br/>
+	 * 2 - Resolve question X<br/>
+	 * 3 - Perform any action which rebuilds the DEF network (e.g. {@link MarkovEngineImpl#addQuestion(Long, Date, long, int, List)})<br/>
+	 * <br/><br/>
+	 * Case 2: <br/>
+	 * 1 - Balance some question X assuming Y<br/>
+	 * 2 - Resolve question Y<br/>
+	 * 3 - Perform any action which rebuilds the DEF network (e.g. {@link MarkovEngineImpl#addQuestion(Long, Date, long, int, List)})<br/>
+	 * <br/>
+	 * This was created because engine was failing to redo trades when resolved questions are present.
+	 */
+	public final void testBalanceResolveRebuild() {
+		// test with an engine which does not delete resolved nodes
+		engine.setToDeleteResolvedNode(false);
+		Map<String, Long> userNameToIDMap = new HashMap<String, Long>();
+		this.createDEFNetIn1Transaction(userNameToIDMap );
+		
+		// choose a random user
+		String user = new ArrayList<String>(userNameToIDMap.keySet()).get((int) (Math.random()*userNameToIDMap.keySet().size()));
+		
+		// choose a random question from question which user has traded at least once
+		List<Long> tradedQuestions = engine.getTradedQuestions(userNameToIDMap.get(user));
+		Long questionId = tradedQuestions.get((int) (Math.random()*tradedQuestions.size()));
+		
+		// 0 - Resolve some question which is not the selected question
+		Map<Long, List<Float>> probMap = engine.getProbLists(null, null, null);
+		probMap.remove(questionId);
+		engine.resolveQuestion(null, new Date(), probMap.keySet().iterator().next(), (Math.random()<.5)?0:1);
+		
+		// 1 - Balance question
+		assertTrue(engine.doBalanceTrade(null, new Date(), user + " balances question " + questionId, userNameToIDMap.get(user), questionId, null, null));
+		
+		// 2 - Resolve question
+		assertTrue(engine.resolveQuestion(null, new Date(), questionId, (Math.random()<.5)?0:1));
+		
+		// 3 - Perform any action which rebuilds the DEF network (e.g. {@link MarkovEngineImpl#addQuestion(Long, Date, long, int, List)})
+		assertTrue(engine.addQuestion(null, new Date(), Long.MIN_VALUE, 2, null));
+		
+		// case 2
+		engine.initialize();
+		userNameToIDMap.clear();
+		this.createDEFNetIn1Transaction(userNameToIDMap);
+		
+		List<Long> assumptionIds = Collections.singletonList(engine.getPossibleQuestionAssumptions(questionId, null).get(0));
+		
+		// 0 - Resolve some question which is not the selected questions
+		probMap = engine.getProbLists(null, null, null);
+		probMap.remove(questionId);
+		probMap.remove(assumptionIds.get(0));
+		assertFalse(probMap.isEmpty());
+		engine.resolveQuestion(null, new Date(), probMap.keySet().iterator().next(), (Math.random()<.5)?0:1);
+		
+		// 1 - Balance question given assumptions
+		assertTrue(engine.doBalanceTrade(null, new Date(), user + " balances question " + questionId, 
+				userNameToIDMap.get(user), questionId, assumptionIds, Collections.singletonList((Math.random()<.5)?0:1)));
+		
+		// 2 - Resolve assumed question
+		assertTrue(engine.resolveQuestion(null, new Date(), assumptionIds.get(0), (Math.random()<.5)?0:1));
+		
+		// 3 - Perform any action which rebuilds the DEF network (e.g. {@link MarkovEngineImpl#addQuestion(Long, Date, long, int, List)})
+		assertTrue(engine.addQuestion(null, new Date(), Long.MAX_VALUE, 2, null));
+		
+		// test with an engine which deletes resolved nodes
+		engine.setToDeleteResolvedNode(true);
+		engine.initialize();
+		userNameToIDMap.clear();
+		this.createDEFNetIn1Transaction(userNameToIDMap );
+		
+		// 1 - Balance question
+		assertTrue(engine.doBalanceTrade(null, new Date(), user + " balances question " + questionId, userNameToIDMap.get(user), questionId, null, null));
+		
+		// 2 - Resolve question
+		assertTrue(engine.resolveQuestion(null, new Date(), questionId, (Math.random()<.5)?0:1));
+		
+		// 3 - Perform any action which rebuilds the DEF network (e.g. {@link MarkovEngineImpl#addQuestion(Long, Date, long, int, List)})
+		assertTrue(engine.addQuestion(null, new Date(), Long.MIN_VALUE, 2, null));
+		
+		// case 2
+		engine.initialize();
+		userNameToIDMap.clear();
+		this.createDEFNetIn1Transaction(userNameToIDMap);
+		
+		assumptionIds = Collections.singletonList(engine.getPossibleQuestionAssumptions(questionId, null).get(0));
+		
+		// 1 - Balance question given assumptions
+		assertTrue(engine.doBalanceTrade(null, new Date(), user + " balances question " + questionId, 
+				userNameToIDMap.get(user), questionId, assumptionIds, Collections.singletonList((Math.random()<.5)?0:1)));
+		
+		// 2 - Resolve assumed question
+		assertTrue(engine.resolveQuestion(null, new Date(), assumptionIds.get(0), (Math.random()<.5)?0:1));
+		
+		// 3 - Perform any action which rebuilds the DEF network (e.g. {@link MarkovEngineImpl#addQuestion(Long, Date, long, int, List)})
+		assertTrue(engine.addQuestion(null, new Date(), Long.MAX_VALUE, 2, null));
 	}
 	
 
