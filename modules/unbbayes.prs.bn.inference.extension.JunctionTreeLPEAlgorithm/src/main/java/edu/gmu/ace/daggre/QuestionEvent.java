@@ -1,6 +1,7 @@
 
 package edu.gmu.ace.daggre;
 
+import java.io.Serializable;
 import java.util.Date;
 import java.util.List;
 
@@ -10,15 +11,16 @@ import java.util.List;
  * @author Shou Matsumoto
  * @see MarkovEngineInterface
  */
-public interface QuestionEvent {
+public interface QuestionEvent extends Serializable {
 	/**
-	 * @return the date/time when this action was created.
+	 * @return the date/time when this action request was originally created.
+	 * This is likely to be the moment a user actually requested the trade.
 	 */
 	Date getWhenCreated();
 	
 	/**
-	 * @return the date/time when this action was actually executed
-	 * (more precisely, the moment it finished executing).
+	 * @return the date/time when this action was actually executed in the currently running system
+	 * (more precisely, the moment it finished executing in the current running system).
 	 */
 	Date getWhenExecutedFirstTime();
 	
@@ -50,4 +52,15 @@ public interface QuestionEvent {
 	 * this method the settled state.
 	 */
 	Integer getSettledState();
+	
+	/**
+	 * @return true if this entry is a
+	 * "corrective" trade. That is, a 
+	 * virtual trade which will force the current probability
+	 * of the system to become equal to {@link TradeSpecification#getOldProbabilities()}.
+	 * This is useful for distinguishing whether this entry in the history was caused
+	 * by an actual trade (or question settlement), or it was automatically
+	 * performed by the engine for correcting the probabilities.
+	 */
+	Boolean isCorrectiveTrade();
 }

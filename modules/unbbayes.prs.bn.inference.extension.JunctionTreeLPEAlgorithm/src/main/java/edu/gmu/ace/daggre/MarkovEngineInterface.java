@@ -1,5 +1,7 @@
 package edu.gmu.ace.daggre;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -138,7 +140,7 @@ public interface MarkovEngineInterface {
 	 * @param numberStates : quantity of possible states (choices) for this question
 	 * @param initProbs : the prior probability of this node. If set to null, uniform distribution shall be used.
 	 * @return true if operation was successful.
-	 * @throws IllegalArgumentException when a key or Id is not found or a range of values or cpdÅfs is not legal (i.e. newValues > 100%)
+	 * @throws IllegalArgumentException when a key or Id is not found or a range of values or cpdÔøΩfs is not legal (i.e. newValues > 100%)
 	 */
 	public boolean addQuestion(Long transactionKey, Date occurredWhen, long questionId, int numberStates, List<Float> initProbs) throws IllegalArgumentException;
 	
@@ -254,11 +256,123 @@ public interface MarkovEngineInterface {
 	 * the user to go into the hole
 	 * @return the assets per state changed, if the user has sufficient assets 
 	 * (as the values returned by {@link #getAssetsIfStates(int, long, long, int, List, List, Properties)}).
-	 * If user doesn't have sufficient assets, or if the result of the trade cannot be previewed now (e.g. it is adding a trade
-	 * to a question which is still going to be created in the same transaction), it will return null.
+	 * If user doesn't have sufficient assets, it will return null.
+	 * If the result of the trade cannot be previewed now (e.g. it is adding a trade to a question which is still going to be created in the same transaction), 
+	 * it will return an empty list.
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
+	 * @deprecated use {@link #addTrade(Long, Date, String, TradeSpecification, boolean)} instead
 	 */
 	public List<Float> addTrade(Long transactionKey, Date occurredWhen, String tradeKey, long userId, long questionId, List<Float> newValues, List<Long> assumptionIds, List<Integer> assumedStates,  boolean allowNegative) throws IllegalArgumentException;
+	
+	/**
+	 * This function will add a specific trade to the system. 
+	 * Implementations shall be synchronized.
+	 * This feature is also described in
+	 * <a href="https://docs.google.com/document/d/1p1TY-paqEmJNshQYThr6H3SyR2-e6xmoXrI9HleqiPM/edit">https://docs.google.com/document/d/1p1TY-paqEmJNshQYThr6H3SyR2-e6xmoXrI9HleqiPM/edit</a>
+	 * as follows:
+	 * <br/><br/>
+	 * We use a Bayesian network (BN) to represent the prediction market of our interest. 
+	 * And we use the BN inference algorithm (Junction tree) to incorporate whatever edit P*(T=t|A=a), which is viewed as conditional soft evidence for the BN. 
+	 * Our particular procedure is the following:
+	 * <br/><br/>
+	 * First, add a binary dummy node called Dummy to the network, with {T, A} as its parents. 
+	 * The CPT for Dummy can be calculated by the equation: P*(T=t|A=a)/P(T=t|A=a). For P*(T=state other than t|A=a), we change it proportionally based on the original probabilities.
+	 * <br/><br/>
+	 * Note that Dummy is always observed at state 1. Call inference engine on this new network to update consensus probabilities for all cliques and separators, and save them into engine. 
+	 * Note that implementations may also update all CPDs for the original network with the ones from the new network with dummy node to be observed at state 1
+	 * (i.e. implementations are free to keep the dummy node or remove it, making sure that its remotion will not revert the changes). 
+	 * <br/><br/>
+	 * Identify the cliques containing A and/or T, update the q-table for the clique by Equation (4). 
+	 * <br/><br/>
+	 * Calculate the overall expected score after the edit. 
+	 * <br/><br/>
+	 * Calculate the global min-q value after the edit by min-q-propagation.
+	 * 
+	 * @param transactionKey : key returned by {@link #startNetworkActions()}
+	 * @param occurredWhen : implementations of this interface may use this timestamp to store a history of modifications.
+	 * @param tradeKey : revert and history functions can refer to specific trade actions easier, by referring to this key (identifier).
+	 * @param userId : the ID of the user (i.e. owner of the assets).
+	 * @param questionId : the id of the question to be edited (i.e. the random variable "T"  in the example)
+	 * 
+	 * @param oldValues : this is a list (ordered collection) representing the probability values before the edit. 
+	 * If the current probability is not this value, then a correction trade shall be made in order to set the current probability
+	 * to this value.
+	 * If null, the current probabilities will be used, as in {@link #addTrade(Long, Date, String, long, long, List, List, List, boolean)}.
+	 * @param newValues : this is a list (ordered collection) representing the probability values after the edit. 
+	 * For example, suppose T is the target question (i.e. a random variable) with states t1 and t2, and A1 and A2 are assumptions with states (a11, a12), and (a21 , a22) respectively.
+	 * Then, the list must be filled as follows:<br/>
+	 * index 0 - P(T=t1 | A1=a11, A2=a21)<br/>
+	 * index 1 - P(T=t2 | A1=a11, A2=a21)<br/>
+	 * index 2 - P(T=t1 | A1=a12, A2=a21)<br/>
+	 * index 3 - P(T=t2 | A1=a12, A2=a21)<br/>
+	 * index 4 - P(T=t1 | A1=a11, A2=a22)<br/>
+	 * index 5 - P(T=t2 | A1=a11, A2=a22)<br/>
+	 * index 6 - P(T=t1 | A1=a12, A2=a22)<br/>
+	 * index 7 - P(T=t2 | A1=a12, A2=a22)<br/>
+	 * <br/>
+	 * If the states of the conditions are specified in assumedStates, then this list will only specify the conditional
+	 * probabilities of each states of questionID.
+	 * E.g. Again, suppose T is the target question with states t1 and t2, and A1 and A2 are assumptions with states (a11, a12), and (a21 , a22) respectively.]
+	 * Also suppose that assumedStates = (1,0). Then, the content of newValues must be: <br/>
+	 * index 0 - P(T=t1 | A1=a12, A2=a21)<br/>
+	 * index 1 - P(T=t2 | A1=a12, A2=a21)<br/>
+	 * @param assumptionIds : list (ordered collection) representing the IDs of the questions to be assumed in this edit. The order is important,
+	 * because the ordering in this list will be used in order to identify the correct indexes in "newValues".
+	 * @param assumedStates : this shall be null if newValues contains full data (all cells of the conditional probability distribution).
+	 * If not null, this list indicates which states the nodes in assumptionIds are.
+	 * If negative, then "not" Math.abs(state + 1) will be considered as the state (i.e. the state Math.abs(state + 1) will be
+	 * considered as 0%).
+	 * @param allowNegative : If true (default is False), then checks for sufficient assets should be bypassed and we allow 
+	 * the user to go into the hole
+	 * @return the assets per state changed, if the user has sufficient assets 
+	 * (as the values returned by {@link #getAssetsIfStates(int, long, long, int, List, List, Properties)}).
+	 * If user doesn't have sufficient assets, it will return null.
+	 * If the result of the trade cannot be previewed now (e.g. it is adding a trade to a question which is still going to be created in the same transaction), 
+	 * it will return an empty list.
+	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
+	 * @deprecated use {@link #addTrade(Long, Date, String, TradeSpecification, boolean)} instead
+	 */
+	public List<Float> addTrade(Long transactionKey, Date occurredWhen, String tradeKey, long userId, long questionId, List<Float> oldValues, List<Float> newValues, List<Long> assumptionIds, List<Integer> assumedStates,  boolean allowNegative) throws IllegalArgumentException;
+
+	/**
+	 * This method will add a specific trade to the system. 
+	 * Implementations shall be synchronized.
+	 * This feature is also described in
+	 * <a href="https://docs.google.com/document/d/1p1TY-paqEmJNshQYThr6H3SyR2-e6xmoXrI9HleqiPM/edit">https://docs.google.com/document/d/1p1TY-paqEmJNshQYThr6H3SyR2-e6xmoXrI9HleqiPM/edit</a>
+	 * as follows:
+	 * <br/><br/>
+	 * We use a Bayesian network (BN) to represent the prediction market of our interest. 
+	 * And we use the BN inference algorithm (Junction tree) to incorporate whatever edit P*(T=t|A=a), which is viewed as conditional soft evidence for the BN. 
+	 * Our particular procedure is the following:
+	 * <br/><br/>
+	 * First, add a binary dummy node called Dummy to the network, with {T, A} as its parents. 
+	 * The CPT for Dummy can be calculated by the equation: P*(T=t|A=a)/P(T=t|A=a). For P*(T=state other than t|A=a), we change it proportionally based on the original probabilities.
+	 * <br/><br/>
+	 * Note that Dummy is always observed at state 1. Call inference engine on this new network to update consensus probabilities for all cliques and separators, and save them into engine. 
+	 * Note that implementations may also update all CPDs for the original network with the ones from the new network with dummy node to be observed at state 1
+	 * (i.e. implementations are free to keep the dummy node or remove it, making sure that its remotion will not revert the changes). 
+	 * <br/><br/>
+	 * Identify the cliques containing A and/or T, update the q-table for the clique by Equation (4). 
+	 * <br/><br/>
+	 * Calculate the overall expected score after the edit. 
+	 * <br/><br/>
+	 * Calculate the global min-q value after the edit by min-q-propagation.
+	 * 
+	 * @param transactionKey : key returned by {@link #startNetworkActions()}
+	 * @param occurredWhen : implementations of this interface may use this timestamp to store a history of modifications.
+	 * @param tradeKey : revert and history functions can refer to specific trade actions easier, by referring to this key (identifier).
+	 * @param tradeSpecification : instance of {@link TradeSpecification} which specifies the user ID, question ID, 
+	 * the probability values, the IDs of assumed questions and the assumed states.
+	 * @param allowNegative : If true (default is False), then checks for sufficient assets should be bypassed and we allow 
+	 * the user to go into the hole
+	 * @return the assets per state changed, if the user has sufficient assets 
+	 * (as the values returned by {@link #getAssetsIfStates(int, long, long, int, List, List, Properties)}).
+	 * If user doesn't have sufficient assets, it will return null.
+	 * If the result of the trade cannot be previewed now (e.g. it is adding a trade to a question which is still going to be created in the same transaction), 
+	 * it will return an empty list.
+	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
+	 */
+	public List<Float> addTrade(Long transactionKey, Date occurredWhen, String tradeKey, TradeSpecification tradeSpecification,  boolean allowNegative) throws IllegalArgumentException;
 
 	/**
 	 * This function will settle a specific question.
@@ -492,8 +606,26 @@ public interface MarkovEngineInterface {
 	 * @return a list of score expectations for each possible choice that could result. This is p(state)*user_assets(state).
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. inexistent question or state, or invalid assumptions).
 	 * @throws IllegalStateException : if the shared Bayesian network was not created/initialized yet.
+	 * @deprecated use {@link #scoreUserQuestionEvStates(long, long, List, List, boolean)} instead
 	 */
 	public List<Float> scoreUserQuestionEvStates(long userId, long questionId, List<Long>assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException;
+	
+	/**
+	 * @param userId : the ID of the user (owner of the assets).
+	 * @param questionId :  the ID of the question to be considered. 
+	 * @param assumptionIds : (optional) list (ordered collection) of question IDs assumed when obtaining the estimated assets. If specified,
+	 * the questions (i.e. random variables) with these IDs will be assumed to be in the states specified in the argument "assumedStates".
+	 * @param assumedStates : (mandatory if assumptionIDs is specified - must have the same size of assumptionIDs) indexes
+	 * of states (i.e. choices - if boolean, then it is either 0 or 1) of assumptionIDs to be assumed.
+	 * If it does not have the same size of assumptionIDs, MIN(assumptionIDs.size(), assumedStates.size()) shall be considered.
+	 * @param isToComputeLocally : if true, the method will not calculate global/joint expected assets.
+	 * Implementations based on cliques will attempt to calculate the expected scores given states within the cliques.
+	 * @return a list of score expectations for each possible choice that could result. This is p(state)*user_assets(state).
+	 * @throws IllegalArgumentException when any argument was invalid (e.g. inexistent question or state, or invalid assumptions).
+	 * @throws IllegalStateException : if the shared Bayesian network was not created/initialized yet.
+	 * 
+	 */
+	public List<Float> scoreUserQuestionEvStates(long userId, long questionId, List<Long>assumptionIds, List<Integer> assumedStates, boolean isToComputeLocally) throws IllegalArgumentException;
 	
 	/**
 	 * Method for calculating the global "conditional" expected score.
@@ -545,8 +677,21 @@ public interface MarkovEngineInterface {
 	 * (as the values returned by {@link #getAssetsIfStates(int, long, long, int, List, List, Properties)}).
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
 	 * @throws IllegalStateException : if the shared Bayesian network was not created/initialized yet.
+	 * @deprecated use {@link #previewTrade(TradeSpecification)} instead.
 	 */
 	public List<Float> previewTrade(long userId, long questionId, List<Float> newValues, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException;
+	
+	/**
+	 * This function will return the affect (assets per state) of this trade similar to the addTrade function,
+	 * but is a proposed what-if (non-binding) calculation only that does not impact the network.
+	 * @param tradeSpecification : instance of {@link TradeSpecification} which specifies the user ID, question ID, 
+	 * the probability values, the IDs of assumed questions and the assumed states.
+	 * @return the assets per state changed, if the user has sufficient assets 
+	 * (as the values returned by {@link #getAssetsIfStates(int, long, long, int, List, List, Properties)}).
+	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
+	 * @throws IllegalStateException : if the shared Bayesian network was not created/initialized yet.
+	 */
+	public List<Float> previewTrade(TradeSpecification tradeSpecification) throws IllegalArgumentException;
 	
 	/**
 	 * This method will determine the states of a balancing trade which would minimize impact once the question is resolved
@@ -560,7 +705,7 @@ public interface MarkovEngineInterface {
 	 * @param assumptionIds : list (ordered collection) representing the IDs of the questions to be assumed in this edit. The order is important,
 	 * because the ordering in this list will be used in order to identify the correct indexes in assumedStates.
 	 * @param assumedStates : indicates the states of the nodes in assumptionIDs.
-	 * If it does not have the same size of assumptionIDs,Å@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered. 
+	 * If it does not have the same size of assumptionIDs,ÔøΩ@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered. 
 	 * @return value to be inserted as newValue in {@link #addTrade(long, Date, long, long, long, List, List, List, List, Boolean)} to balance the trade.
 	 * For example, suppose T is the target question (i.e. a random variable) with states t1 and t2, and A1 and A2 are assumptions with states (a11, a12), and (a21 , a22) respectively.
 	 * Also suppose that assumedStates is empty or null (i.e. the returned list will represent all cells in a conditional probability distribution).
@@ -586,8 +731,35 @@ public interface MarkovEngineInterface {
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
 	 * @throws IllegalStateException : if the shared Bayesian network was not created/initialized yet.
 	 * @see #doBalanceTrade(long, Date, String, long, long, List, List)
+	 * @deprecated use {@link #doBalanceTrade(Long, Date, String, long, long, List, List)} instead.
 	 */
+	@Deprecated
 	public List<Float> previewBalancingTrade(long userId, long questionId, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException;
+	
+
+	/**
+	 * This method will determine the states of balancing trades which would minimize impact once the question is resolved.
+	 * This is different from {@link #previewBalancingTrade(long, long, List, List)} in a sense that this method
+	 * can return a set of trades in order to exit from a question given incomplete assumptions.
+	 * Ideally this balancing trade is a set of trades where all assetsifStates states where equal so settling the question would have no effect. 
+	 * <br/><br/>
+	 * CAUTION: in a multi-thread environment, use {@link #doBalanceTrade(long, Date, String, long, long, List, List)} if you want to commit a trade
+	 * which will balance the user's assets given assumptions, instead of using this method to calculate the balancing
+	 * trade and then run {@link #addTrade(long, Date, String, long, long, List, List, List, boolean)}.
+	 * @param userID: the ID of the user (i.e. owner of the assets).
+	 * @param questionId : the id of the question to be balanced.
+	 * @param assumptionIds : list (ordered collection) representing the IDs of the questions to be assumed in this edit. The order is important,
+	 * because the ordering in this list will be used in order to identify the correct indexes in assumedStates.
+	 * @param assumedStates : indicates the states of the nodes in assumptionIDs.
+	 * If it does not have the same size of assumptionIDs, {@link Math#min(assumptionIDs.size(), assumedStates.size())} shall be considered. 
+	 * @return a list of {@link TradeSpecification} which represents the sequence of trades to be executed in order to
+	 * exit from this question given assumptions.
+	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
+	 * @throws IllegalStateException : if the shared Bayesian network was not created/initialized yet.
+	 * @see #doBalanceTrade(long, Date, String, long, long, List, List)
+	 */
+	public List<TradeSpecification> previewBalancingTrades(long userId, long questionId, List<Long> originalAssumptionIds, 
+			List<Integer> originalAssumedStates) throws IllegalArgumentException;
 	
 	/**
 	 * This is similar to doing {@link #previewBalancingTrade(long, long, List, List)} and then
@@ -605,7 +777,7 @@ public interface MarkovEngineInterface {
 	 * @param assumptionIds : list (ordered collection) representing the IDs of the questions to be assumed in this edit. The order is important,
 	 * because the ordering in this list will be used in order to identify the correct indexes in assumedStates.
 	 * @param assumedStates : indicates the states of the nodes in assumptionIDs.
-	 * If it does not have the same size of assumptionIDs,Å@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered. 
+	 * If it does not have the same size of assumptionIDs,ÔøΩ@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered. 
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
 	 */
 	public boolean doBalanceTrade(Long transactionKey, Date occurredWhen, String tradeKey, long userId, long questionId, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException;
@@ -618,7 +790,7 @@ public interface MarkovEngineInterface {
 	 * {@link #revertTrade(long, Date, Date, Long)} with no question specified, and any auxiliary changes).
 	 * @param assumptionIds : filter for the history. Only histories related to questionID with these assumptions will be returned.
 	 * @param assumedStates : filter for the history. Only histories related to assumptions with these states will be returned.
-	 * If it does not have the same size of assumptionIDs,Å@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered.
+	 * If it does not have the same size of assumptionIDs,ÔøΩ@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered.
 	 * @return non-null list with the sequence of events.
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. states were invalid).
 	 * @see {@link QuestionEvent}
@@ -688,4 +860,80 @@ public interface MarkovEngineInterface {
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
 	 */
 	public List<Properties> getScoreDetails(long userId, Long questionId, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException;
+	
+	/**
+	 * Exports the current Bayes net structure into a file, so that 
+	 * it can be edited in some GUI and imported back.
+	 * @param file : file to be written.
+	 * @throws IOException : in case of Input/Output problem.
+	 * @throws IllegalStateException : if this method was called when the Markov Engine was in an
+	 * invalid state.
+	 * @see #importNetwork(File)
+	 */
+	public void exportNetwork(File file) throws IOException, IllegalStateException;
+	
+	
+	/**
+	 * Imports a network from a file.
+	 * The actual definition of "import" may depend on the implementation.
+	 * @param file : file to be read
+	 * @throws IOException : in case of Input/Output problem.
+	 * @throws IllegalStateException : if this method was called when the Markov Engine was in an
+	 * invalid state.
+	 * @see #exportNetwork(File)
+	 */
+	public void importNetwork(File file) throws IOException, IllegalStateException;
+	
+	/**
+	 * This method returns some statistics of the currently used
+	 * probabilistic network.
+	 * For example, the returned object will contain several information, including the size of the network
+	 * organized by number of possible states of a node.
+	 * In a clique-based implementation, this will also include
+	 * information related to clique size.
+	 * @return instance of {@link NetStatistics}
+	 * @see NetStatistics
+	 * @see NetStatisticsImpl
+	 */
+	public NetStatistics getNetStatistics();
+	
+	/**
+	 * If true, {@link #addTrade(Long, Date, String, long, long, List, List, List, List, boolean)}
+	 * and {@link #addTrade(Long, Date, String, TradeSpecification, boolean)}
+	 * will attempt to use house account to run corrective trades when the old probabilities provided by the caller is different
+	 * from the actual probabilities retrieved from the engine before trade.
+	 * @param isToUseCorrectiveTrades : true to use the corrective trade feature. False otherwise.
+	 * @see QuestionEvent#isCorrectiveTrade()
+	 * @see TradeSpecification#setOldProbabilities(List)
+	 */
+	public void setToUseCorrectiveTrades(boolean isToUseCorrectiveTrades);
+
+//	/**
+//	 * Note: Not required in the 1st iteration. 
+//	 * This is similar to {@link #exportNetwork(File)}.
+//	 * However, this method exports the current Bayes net structure into an output stream, so that 
+//	 * the exported network can be redirected to some other medium (e.g. network stream).
+//	 * @param stream : stream to be written.
+//	 * @throws IOException : in case of Input/Output problem.
+//	 * @throws IllegalStateException : if this method was called when the Markov Engine was in an
+//	 * invalid state.
+//	 * @see #exportNetwork(File)
+//	 * @see #importNetwork(File)
+//	 * @see #importNetwork(InputStream)
+//	 */
+//	public void exportNetwork(OutputStream stream) throws IOException, IllegalStateException;
+
+//	/**
+//	 * Note: Not required in the 1st iteration. 
+//	 * This is similar to {@link #importNetwork(File)}.
+//	 * However, this method imports the Bayes net structure from an input stream, so that 
+//	 * the network can be redirected from some other medium (e.g. network stream).
+//	 * @param stream : stream to be read
+//	 * @throws IOException : in case of Input/Output problem.
+//	 * @throws IllegalStateException : if this method was called when the Markov Engine was in an
+//	 * invalid state.
+//	 */
+//	public void importNetwork(InputStream stream)  throws IOException, IllegalStateException;
+	
+	
 }

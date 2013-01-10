@@ -88,6 +88,13 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 	 * in the probabilistic network in {@link #setRelatedProbabilisticNetwork(ProbabilisticNetwork)}.
 	 */
 	public static final String ORIGINALCLIQUE_TO_ASSETCLIQUE_MAP_PROPERTY = AssetPropagationInferenceAlgorithm.class.getName() + ".originalCliqueToAssetCliqueMap";
+	
+	/** 
+	 * Name of the property in {@link Graph#getProperty(String)} which manages the inverse mapping
+	 * of {@link #ORIGINALCLIQUE_TO_ASSETCLIQUE_MAP_PROPERTY}, that is, from asset cliques/seps to
+	 * original (probabilistic) cliques/seps.
+	 */
+	public static final String ASSETCLIQUE_TO_ORIGINALCLIQUE_MAP_PROPERTY = AssetPropagationInferenceAlgorithm.class.getName() + ".assetCliqueToOriginalCliqueMap";
 
 	private ProbabilisticNetwork relatedProbabilisticNetwork;
 	
@@ -98,7 +105,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 
 	private boolean isToPropagateForGlobalConsistency = false;
 
-	private boolean isToUpdateSeparators = true;
+	private boolean isToUpdateSeparators = false;
 	
 	private boolean isToUpdateOnlyEditClique = true;
 	
@@ -113,22 +120,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 	/** default value of {@link #getRandomVariableComparator()} */
 	public static final Comparator<IRandomVariable> DEFAULT_RV_COMPARATOR = new Comparator<IRandomVariable>() {
 		public int compare(IRandomVariable v1, IRandomVariable v2) {
-			int nameComp = v1.toString().compareTo(v2.toString());
-			if (nameComp == 0) {
-				// do special treatment on cliques with same variables
-				if ((v1 instanceof Clique) && (v2 instanceof Clique)) {
-					return ((Clique)v1).getIndex() - ((Clique)v2).getIndex();
-				} else if ((v1 instanceof Separator) && (v2 instanceof Separator)) {
-					nameComp = this.compare(((Separator)v1).getClique1(), ((Separator)v2).getClique1());
-					if (nameComp == 0) {
-						return this.compare(((Separator)v1).getClique2(), ((Separator)v2).getClique2());
-					}
-					return nameComp;
-				} else if ((v1 instanceof Separator)) {
-					return 1;
-				}
-			}
-			return nameComp;
+			return v1.getInternalIdentificator() - v2.getInternalIdentificator();
 		}
 	};
 	
@@ -158,7 +150,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 
 	private boolean isToLogAssets = false;
 
-	private Clique editClique;
+	private List<Clique> editCliques = new ArrayList<Clique>(1);
 
 //	private Map<IRandomVariable, DoublePrecisionProbabilisticTable> assetTablesBeforeLastPropagation;
 
@@ -341,6 +333,8 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 
 	private boolean isToUseQValues = IS_TO_USE_Q_VALUES;
 
+	private boolean isToRebuildOrigCliqueToAssetCliqueMapping = false;
+
 //	private AssetAwareInferenceAlgorithm assetAwareInferenceAlgorithm;
 	
 //	private IInferenceAlgorithmListener listenerToStorePriorProbability = new IInferenceAlgorithmListener() {
@@ -485,6 +479,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 	 *  This method uses the property {@link #LAST_PROBABILITY_PROPERTY} of {@link #getNetwork()} and {@link Graph#getProperty(String)}
 	 * in order to calculate the ratio of change in probability compared to the previous values.
 	 * It assumes {@link #updateProbabilityPriorToPropagation()} was called prior to this method.
+	 * This will also reset {@link #getEditCliques()}
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
 	public synchronized void propagate() {
@@ -494,9 +489,11 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 
 		// assertions
 		if (this.getNetwork() == null) {
+			getEditCliques().clear(); // reset these cliques, so that next call to propagate() does not reuse this list
 			throw new NullPointerException(this.getClass() + "#propagate() was called without setting the asset network to a non-null value." );
 		}
 		if (this.getRelatedProbabilisticNetwork() == null) {
+			getEditCliques().clear(); // reset these cliques, so that next call to propagate() does not reuse this list
 			throw new NullPointerException(this.getClass() + "#propagate() was called without setting the probabilistic network to a non-null value." );
 		}
 		
@@ -504,19 +501,31 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 //		Map<Clique, PotentialTable> currentAssetsMap = (Map<Clique, PotentialTable>) this.getNetwork().getProperty(CURRENT_ASSETS_PROPERTY);
 		
 		// cliques/separators to update
-		Set<IRandomVariable> cliquesOrSepsToUpdate = new HashSet<IRandomVariable>();
-		if (isToUpdateOnlyEditClique() && getEditClique() != null) {
-			// update only the edited clique
-			cliquesOrSepsToUpdate.add(getEditClique());
+		Set<IRandomVariable> probCliquesOrSepsToUpdate = new HashSet<IRandomVariable>();
+		if (isToUpdateOnlyEditClique()) {
+			if (getEditCliques() != null) {
+				// update only the edited clique
+				for (IRandomVariable unknownCliqueOrSep : getEditCliques()) {
+					// we don't know if unknownCliqueOrSeparator is an asset clique/sep or prob clique/sep. Use the mapping to get the prob clique
+					IRandomVariable origCliqueOrSeparator = getAssetCliqueToOriginalCliqueMap().get(unknownCliqueOrSep.getInternalIdentificator());
+					probCliquesOrSepsToUpdate.add(origCliqueOrSeparator);
+				}
+			} else {
+//				throw new IllegalStateException("isToUpdateOnlyEditClique == true, but no clique was specified in getEditCliques.");
+				Debug.println(getClass(), "isToUpdateOnlyEditClique == true, but no clique was specified in getEditCliques.");
+			}
 		} else {
 			// update all cliques
-			cliquesOrSepsToUpdate.addAll(getOriginalCliqueToAssetCliqueMap().keySet());
+			probCliquesOrSepsToUpdate.addAll(getOriginalCliqueToAssetCliqueMap().keySet());
 		}
 		
 		// backup assets before changing something, so that we can revert
-		for (IRandomVariable origCliqueOrSeparator : cliquesOrSepsToUpdate) {
+		for (IRandomVariable origCliqueOrSeparator : probCliquesOrSepsToUpdate) {
+			
+			// get the respective asset clique/sep
 			IRandomVariable assetCliqueOrSeparator = getOriginalCliqueToAssetCliqueMap().get(origCliqueOrSeparator);
 			if (assetCliqueOrSeparator == null || assetCliqueOrSeparator.getProbabilityFunction() == null) {
+				getEditCliques().clear(); // reset these cliques, so that next call to propagate() does not reuse this list
 				throw new RuntimeException("Probabilistic network and asset network are not synchronized: " + getAssetNetwork());
 			}
 			((PotentialTable)assetCliqueOrSeparator.getProbabilityFunction()).copyData();
@@ -527,7 +536,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 //		Map<IRandomVariable, DoublePrecisionProbabilisticTable> assetTableBackup = new HashMap<IRandomVariable, DoublePrecisionProbabilisticTable>();
 		
 		try {
-			for (IRandomVariable origCliqueOrSeparator : cliquesOrSepsToUpdate) {
+			for (IRandomVariable origCliqueOrSeparator : probCliquesOrSepsToUpdate) {
 				// extract clique related to the asset 
 				IRandomVariable assetCliqueOrSeparator = getOriginalCliqueToAssetCliqueMap().get(origCliqueOrSeparator);
 				if (assetCliqueOrSeparator == null) {
@@ -572,6 +581,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 						// This is an impossible state, because some complementary state is set as a finding.
 						// Impossible supposedly cannot be changed anymore, so do not update this state.
 						if (currentProbabilities.getValue(i) > 0) {
+							getEditCliques().clear(); // reset these cliques, so that next call to propagate() does not reuse this list
 							throw new RuntimeException("Invalid attempt to change probability of clique/separator " 
 									+ assetTable
 									+ ", coordinate " + assetTable.getMultidimensionalCoord(i)
@@ -602,7 +612,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 //							((TreeVariable)assetTable.getVariableAt(j)).updateMarginal();
 //						}
 //					}
-						
+						getEditCliques().clear(); // reset these cliques, so that next call to propagate() does not reuse this list
 						throw new ZeroAssetsException((isToUseQValues()?"Q-values":"Assets") + " of clique/separator " + assetCliqueOrSeparator + " went to " + newValue);
 					}
 					assetTable.setValue(i,  newValue);
@@ -618,7 +628,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 			// here, we only need to revert assets, because caller is supposed to call this.revertLastProbabilityUpdate() to revert probabilities
 			
 			// revert all changes in assets
-			for (IRandomVariable origCliqueOrSeparator : cliquesOrSepsToUpdate) {
+			for (IRandomVariable origCliqueOrSeparator : probCliquesOrSepsToUpdate) {
 				IRandomVariable assetCliqueOrSeparator = getOriginalCliqueToAssetCliqueMap().get(origCliqueOrSeparator);
 				((PotentialTable)assetCliqueOrSeparator.getProbabilityFunction()).restoreData();
 			}
@@ -629,6 +639,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 			for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 				listener.onAfterPropagate(this);
 			}
+			getEditCliques().clear(); // reset these cliques, so that next call to propagate() does not reuse this list
 			throw e;
 		}
 		
@@ -639,14 +650,17 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 			this.runMinPropagation(null);
 		}
 		
+		
 		for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
 		}
 		
 		// by now, everything went OK. Backup values
-		for (IRandomVariable origCliqueOrSeparator : cliquesOrSepsToUpdate) {
+		for (IRandomVariable origCliqueOrSeparator : probCliquesOrSepsToUpdate) {
 			((PotentialTable)origCliqueOrSeparator.getProbabilityFunction()).copyData();
 		}
+		
+		getEditCliques().clear(); // reset these cliques, so that next call to propagate() does not reuse this list
 	}
 	
 	
@@ -668,7 +682,15 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 		// property value to set
 //		Map<IRandomVariable, PotentialTable> property = new TreeMap<IRandomVariable, PotentialTable>(this.getRandomVariableComparator());
 		
-		if (isToUpdateOnlyEditClique()) {
+		// this list contains the asset cliques which shall be considered
+		List<Clique> cliqueToUpdate = getEditCliques();	// reuse the same instance of getEditCliques() whenever possible
+		if (cliqueToUpdate == null) {
+			cliqueToUpdate = new ArrayList<Clique>(1);
+			setEditCliques(cliqueToUpdate);
+		}
+		
+		// update getEditCliques() if it was not specified
+		if (isToUpdateOnlyEditClique() && cliqueToUpdate.isEmpty()) {
 			for (Node node : getRelatedProbabilisticNetwork().getNodes()) {
 				if (node instanceof TreeVariable) {
 					TreeVariable treeVar = (TreeVariable) node;
@@ -677,12 +699,10 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 						likelihoodParents.add(treeVar);
 						List<Clique> cliquesContainingAllNodes = getRelatedProbabilisticNetwork().getJunctionTree().getCliquesContainingAllNodes(likelihoodParents, 1);
 						if (cliquesContainingAllNodes.isEmpty()) {
-							setEditClique(null);
+							throw new RuntimeException("Detected a trade on node " + treeVar + " with invalid assumptions: there is no clique containing " + likelihoodParents);
 						} else {
-							setEditClique(cliquesContainingAllNodes.get(0));
+							cliqueToUpdate.add(cliquesContainingAllNodes.get(0));
 						}
-						// TODO do not assume only 1 edit per propagation
-						break;
 					}
 				}
 			}
@@ -791,11 +811,14 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 			
 			setOriginalCliqueToAssetCliqueMap(ret, new TreeMap<IRandomVariable, IRandomVariable>(this.getRandomVariableComparator()));
 //			setOriginalCliqueToAssetCliqueMap(ret, new HashMap<IRandomVariable, IRandomVariable>());
+			
+			setAssetCliqueToOriginalCliqueMap(ret, new HashMap<Integer, IRandomVariable>());
 
 			// copy cliques
 			for (Clique origClique : relatedProbabilisticNetwork.getJunctionTree().getCliques()) {
 				
 				Clique newClique = new Clique(AssetTable.getInstance());
+				newClique.setInternalIdentificator(origClique.getInternalIdentificator());
 				
 				boolean hasInvalidNode = false;	// this will be true if a clique contains a node not in AssetNetwork.
 				for (Node node : origClique.getNodes()) {
@@ -858,7 +881,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 				
 				jt.getCliques().add(newClique);
 				getOriginalCliqueToAssetCliqueMap(ret).put(origClique, newClique);
-				
+				getAssetCliqueToOriginalCliqueMap(ret).put(newClique.getInternalIdentificator(), origClique);
 			}
 			
 			// copy relationship of cliques (separators)
@@ -878,6 +901,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 				}
 				
 				Separator newSeparator = new Separator(assetClique1, assetClique2, AssetTable.getInstance());
+				newSeparator.setInternalIdentificator(origSeparator.getInternalIdentificator());
 				
 				// fill the separator's node list
 				for (Node origNode : origSeparator.getNodes()) {
@@ -916,6 +940,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 				// NOTE: this is ignoring utility table and nodes
 				jt.addSeparator(newSeparator);
 				getOriginalCliqueToAssetCliqueMap(ret).put(origSeparator, newSeparator);
+				getAssetCliqueToOriginalCliqueMap(ret).put(newSeparator.getInternalIdentificator(), origSeparator);
 			}
 			
 			// copy relationship between cliques/separator and nodes
@@ -1068,6 +1093,32 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 		}
 		return null;
 	}
+	
+	/**
+	 * This is a mapping from {@link IRandomVariable#getInternalIdentificator()} to
+	 * probabilistic clique/separator.
+	 * This can be used as the inverse mapping of {@link #getOriginalCliqueToAssetCliqueMap()}
+	 * @return
+	 */
+	public Map<Integer, IRandomVariable> getAssetCliqueToOriginalCliqueMap() {
+		return this.getAssetCliqueToOriginalCliqueMap(getAssetNetwork());
+	}
+	
+	/**
+	 * This is a mapping from {@link IRandomVariable#getInternalIdentificator()} to
+	 * probabilistic clique/separator.
+	 * This can be used as the inverse mapping of {@link #getOriginalCliqueToAssetCliqueMap()}
+	 * @param assetNet
+	 * @return
+	 */
+	protected Map<Integer, IRandomVariable> getAssetCliqueToOriginalCliqueMap(Network assetNet) {
+		try {
+			return (Map<Integer, IRandomVariable>) assetNet.getProperty(ASSETCLIQUE_TO_ORIGINALCLIQUE_MAP_PROPERTY);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return null;
+	}
 
 
 	/**
@@ -1077,16 +1128,36 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 	public void setOriginalCliqueToAssetCliqueMap(Map<IRandomVariable, IRandomVariable> originalCliqueToAssetCliqueMap) {
 		this.setOriginalCliqueToAssetCliqueMap(getAssetNetwork(), originalCliqueToAssetCliqueMap);
 	}
+	
+	/**
+	 * Calls {@link #setAssetCliqueToOriginalCliqueMap(Network, Map)} using {@link #getAssetNetwork()} as a parameter
+	 * @param map
+	 */
+	public void setAssetCliqueToOriginalCliqueMap(Map<Integer, IRandomVariable> map) {
+		this.setAssetCliqueToOriginalCliqueMap(getAssetNetwork(), map);
+	}
 
 	/**
 	 * It stores originalCliqueToAssetCliqueMap into the property {@link #ORIGINALCLIQUE_TO_ASSETCLIQUE_MAP_PROPERTY} of
-	 * the network assetNet, which is supposedly .
+	 * the network assetNet.
 	 * @param assetNet :  the network where the mapping is going to be stored.
 	 * @param originalCliqueToAssetCliqueMap : a mapping from cliques/separators of probabilities to cliques/separators of assetNet.
 	 */
 	protected void setOriginalCliqueToAssetCliqueMap(Network assetNet, Map<IRandomVariable, IRandomVariable> originalCliqueToAssetCliqueMap) {
 		if (assetNet != null) {
 			assetNet.addProperty(ORIGINALCLIQUE_TO_ASSETCLIQUE_MAP_PROPERTY, originalCliqueToAssetCliqueMap);
+		}
+	}
+	
+	/**
+	 * It stores a maping into the property {@link #ASSETCLIQUE_TO_ORIGINALCLIQUE_MAP_PROPERTY} of
+	 * the network assetNet, which is supposedly.
+	 * @param assetNet :  the network where the mapping is going to be stored.
+	 * @param map : a mapping from {@link IRandomVariable#getInternalIdentificator()} to cliques/separators of probabilities.
+	 */
+	protected void setAssetCliqueToOriginalCliqueMap(Network assetNet, Map<Integer, IRandomVariable> map) {
+		if (assetNet != null) {
+			assetNet.addProperty(ASSETCLIQUE_TO_ORIGINALCLIQUE_MAP_PROPERTY, map);
 		}
 	}
 	
@@ -1118,9 +1189,52 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 	 * (non-Javadoc)
 	 * @see unbbayes.prs.bn.inference.extension.IAssetNetAlgorithm#setAssetNetwork(unbbayes.prs.bn.AssetNetwork)
 	 */
-	public void setAssetNetwork(AssetNetwork network)
+	public void setAssetNetwork(AssetNetwork assetNet)
 			throws IllegalArgumentException {
-		this.setNetwork(network);
+		
+		this.setNetwork(assetNet);
+//		if (assetNet == null) {
+//			// do not update mappings if assetNet is null, because such mappings are stored in asset nets.
+//			return;
+//		}
+//		
+//		// update the mapping to prob cliques/seps, because cliques/seps are different
+//		Map<Integer, IRandomVariable> idToOriginal = getAssetCliqueToOriginalCliqueMap();
+//		if (idToOriginal == null) {
+//			idToOriginal = new HashMap<Integer, IRandomVariable>();
+//			setAssetCliqueToOriginalCliqueMap(assetNet, idToOriginal);
+//		} else {
+//			idToOriginal.clear();
+//		}
+//		ProbabilisticNetwork bn = getRelatedProbabilisticNetwork();
+//		if (assetNet!= null && assetNet.getJunctionTree() != null
+//				&& bn != null && bn.getJunctionTree() != null) {
+//			// only fill with cliques if we do have some asset net
+//			for (Clique clique : bn.getJunctionTree().getCliques()) {
+//				idToOriginal.put(clique.getInternalIdentificator(), clique);
+//			}
+//			for (Separator sep : bn.getJunctionTree().getSeparators()) {
+//				idToOriginal.put(sep.getInternalIdentificator(), sep);
+//			}
+//		}
+//		
+//		// also, update the inverse by using the above mapping
+//		Map<IRandomVariable, IRandomVariable> originalToAsset = getOriginalCliqueToAssetCliqueMap();
+//		if (originalToAsset == null) {
+//			originalToAsset = new HashMap<IRandomVariable, IRandomVariable>();
+//			setOriginalCliqueToAssetCliqueMap(assetNet , originalToAsset);
+//		} else {
+//			originalToAsset.clear();
+//		}
+//		if (assetNet!= null && assetNet.getJunctionTree() != null) {
+//			for (Clique assetClique : assetNet.getJunctionTree().getCliques()) {
+//				originalToAsset.put(idToOriginal.get(assetClique.getInternalIdentificator()), assetClique);
+//			}
+//			for (Separator assetSep : assetNet.getJunctionTree().getSeparators()) {
+//				originalToAsset.put(idToOriginal.get(assetSep.getInternalIdentificator()), assetSep);
+//			}
+//		}
+		
 	}
 
 	/*
@@ -1720,17 +1834,24 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 	}
 
 	/**
-	 * @param editCliquesOrSeparators the editCliquesOrSeparators to set
+	 * @param editCliques the cliques containing the nodes with soft evidences in the next call of {@link #propagate()}.
+	 * If set to null or empty, then {@link #updateProbabilityPriorToPropagation()} will
+	 * attempt to infer what cliques contains such evidences.
+	 * This list will be reset after {@link #propagate()}.
 	 */
-	protected void setEditClique(Clique editClique) {
-		this.editClique = editClique;
+	public void setEditCliques(List<Clique> editCliques) {
+		this.editCliques = editCliques;
 	}
 
 	/**
-	 * @return the editCliquesOrSeparators
+	 * 
+	 * @return the cliques containing the nodes with soft evidences in the next call of {@link #propagate()}.
+	 * If set to null or empty, then {@link #updateProbabilityPriorToPropagation()} will
+	 * attempt to infer what cliques contains such evidences.
+	 * This list will be reset after {@link #propagate()}.
 	 */
-	protected Clique getEditClique() {
-		return editClique;
+	public List<Clique> getEditCliques() {
+		return editCliques;
 	}
 
 	/*
@@ -1819,6 +1940,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 		Set<INode> evidenceNodes = evidences.keySet();
 		
 		// Set cells of clique tables to values which are ignored by the algorithm. 
+		// TODO do not run on all cliques. CAUTION: make sure we are editing asset cliques, never prob cliques
 		for (Clique clique : getAssetNetwork().getJunctionTree().getCliques()) {
 			
 			// extract clique table
@@ -1875,40 +1997,43 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 				resolvedAssetValues.put(clique, resolvedAsset);
 			}
 		}
+		
 		// Set cells of separator tables to zero as well.
-		for (Separator separator : getAssetNetwork().getJunctionTree().getSeparators()) {
-			// extract separator table
-			PotentialTable separatorTable = separator.getProbabilityFunction();
-			// consider only separator tables containing node
-			// separator.getNodes() may be different from the variables in separatorTable. 
-			// We'd like to prioritize vars in the tables rather than in separator.getNodes()
-			if (separatorTable.tableSize() <= 1) {
-				// ignore, because there is nothing to resolve
-				continue;
-			}
-			for (int indexOfNodeInSeparator = 0; indexOfNodeInSeparator < separatorTable.getVariablesSize(); indexOfNodeInSeparator++) {
-				INode node = separatorTable.getVariableAt(indexOfNodeInSeparator);
-				if (evidenceNodes.contains(node)) {
-					// Extract state of finding
-					Integer state = evidences.get(node);
-					// check consistency of findings
-					if (state == null) {
-						Debug.println(getClass(), "Finding of node "+ node + " was set to null");
-						continue;
-					}
-					if (state < 0 || state >= node.getStatesSize()) {
-						throw new ArrayIndexOutOfBoundsException(state + " is not a valid index for a state of node " + node);
-					}
-					// iterate over cells in the separator table
-					for (int i = 0; i < separatorTable.tableSize(); i++) {
-						// using "multidimensionalCoord" is easier than "i" if our objective is to compare with "state"
-						int[] multidimensionalCoord = separatorTable.getMultidimensionalCoord(i);
-						// set all cells unrelated to "state" to 0
-						if (multidimensionalCoord[separatorTable.getVariableIndex((Node) node)] != state) {
-							if (isToUseQValues()) {
-								separatorTable.setValue(i,0f);
-							} else {
-								separatorTable.setValue(i,Float.POSITIVE_INFINITY);
+		if (isToUpdateSeparators()) {
+			for (Separator separator : getAssetNetwork().getJunctionTree().getSeparators()) {
+				// extract separator table
+				PotentialTable separatorTable = separator.getProbabilityFunction();
+				// consider only separator tables containing node
+				// separator.getNodes() may be different from the variables in separatorTable. 
+				// We'd like to prioritize vars in the tables rather than in separator.getNodes()
+				if (separatorTable.tableSize() <= 1) {
+					// ignore, because there is nothing to resolve
+					continue;
+				}
+				for (int indexOfNodeInSeparator = 0; indexOfNodeInSeparator < separatorTable.getVariablesSize(); indexOfNodeInSeparator++) {
+					INode node = separatorTable.getVariableAt(indexOfNodeInSeparator);
+					if (evidenceNodes.contains(node)) {
+						// Extract state of finding
+						Integer state = evidences.get(node);
+						// check consistency of findings
+						if (state == null) {
+							Debug.println(getClass(), "Finding of node "+ node + " was set to null");
+							continue;
+						}
+						if (state < 0 || state >= node.getStatesSize()) {
+							throw new ArrayIndexOutOfBoundsException(state + " is not a valid index for a state of node " + node);
+						}
+						// iterate over cells in the separator table
+						for (int i = 0; i < separatorTable.tableSize(); i++) {
+							// using "multidimensionalCoord" is easier than "i" if our objective is to compare with "state"
+							int[] multidimensionalCoord = separatorTable.getMultidimensionalCoord(i);
+							// set all cells unrelated to "state" to 0
+							if (multidimensionalCoord[separatorTable.getVariableIndex((Node) node)] != state) {
+								if (isToUseQValues()) {
+									separatorTable.setValue(i,0f);
+								} else {
+									separatorTable.setValue(i,Float.POSITIVE_INFINITY);
+								}
 							}
 						}
 					}
@@ -1920,7 +2045,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 			// backup mapping, because a change in the cliques/seps may cause this mapping to become inaccessible (we may need to rebuild mapping)
 			// convert tree map to hash map. HashMap can correctly map elements whose name mapping is broken (because it uses hash, not name comparison)
 			Map<IRandomVariable, IRandomVariable> originalCliqueToAssetCliqueMapBackup = null;
-			if (!(getOriginalCliqueToAssetCliqueMap() instanceof HashMap)) {
+			if (isToRebuildOrigCliqueToAssetCliqueMapping() && !(getOriginalCliqueToAssetCliqueMap() instanceof HashMap)) {
 				originalCliqueToAssetCliqueMapBackup = new HashMap<IRandomVariable, IRandomVariable>(getOriginalCliqueToAssetCliqueMap());
 			}
 			
@@ -2188,7 +2313,7 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 		 * It backs up the values of probability clique tables and asset tables.
 		 */
 		public AssetPropagationInferenceAlgorithmMemento() {
-			super();
+//			super();
 			// backup probabilities
 			if (getRelatedProbabilisticNetwork() != null && getRelatedProbabilisticNetwork().getJunctionTree() != null){
 				// fill probCliques
@@ -2326,6 +2451,23 @@ public class AssetPropagationInferenceAlgorithm extends JunctionTreeLPEAlgorithm
 		} else {
 			throw new NoSuchFieldException("Expected an instance of " + AssetPropagationInferenceAlgorithmMemento.class.getName());
 		}
+	}
+
+	/**
+	 * If true, {@link #setAsPermanentEvidence(Map, boolean)} will rebuild the {@link #getOriginalCliqueToAssetCliqueMap()}
+	 * @param isToRebuildOrigCliqueToAssetCliqueMapping the isToRebuildOrigCliqueToAssetCliqueMapping to set
+	 */
+	public void setToRebuildOrigCliqueToAssetCliqueMapping(
+			boolean isToRebuildOrigCliqueToAssetCliqueMapping) {
+		this.isToRebuildOrigCliqueToAssetCliqueMapping = isToRebuildOrigCliqueToAssetCliqueMapping;
+	}
+
+	/**
+	 * If true, {@link #setAsPermanentEvidence(Map, boolean)} will rebuild the {@link #getOriginalCliqueToAssetCliqueMap()}
+	 * @return the isToRebuildOrigCliqueToAssetCliqueMapping
+	 */
+	public boolean isToRebuildOrigCliqueToAssetCliqueMapping() {
+		return isToRebuildOrigCliqueToAssetCliqueMapping;
 	}
 	
 

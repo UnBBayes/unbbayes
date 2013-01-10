@@ -13,6 +13,7 @@ import java.util.Map;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.AssetNode;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.TreeVariable;
@@ -43,6 +44,7 @@ public class BruteForceMarkovEngine extends MarkovEngineImpl {
 		this.initialize();
 		this.setToDoFullPreview(true);
 		this.setToIntegrateConsecutiveResolutions(false);
+		this.setToLazyInitializeUsers(false);
 	}
 	
 	/**
@@ -158,9 +160,9 @@ public class BruteForceMarkovEngine extends MarkovEngineImpl {
 	
 	/*
 	 * (non-Javadoc)
-	 * @see edu.gmu.ace.daggre.MarkovEngineImpl#getAssetsIfStates(long, java.util.List, java.util.List, unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm, boolean)
+	 * @see edu.gmu.ace.daggre.MarkovEngineImpl#getAssetsIfStates(long, java.util.List, java.util.List, unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm, boolean, unbbayes.prs.bn.Clique)
 	 */
-	protected List getAssetsIfStates(long questionId, List<Long> assumptionIds, List<Integer> assumedStates, AssetAwareInferenceAlgorithm alg, boolean isToReturnQValuesInsteadOfAssets)
+	protected List getAssetsIfStates(long questionId, List<Long> assumptionIds, List<Integer> assumedStates, AssetAwareInferenceAlgorithm alg, boolean isToReturnQValuesInsteadOfAssets, Clique clique)
 			throws IllegalArgumentException {
 		
 		if (assumptionIds != null && assumedStates != null && assumptionIds.size() != assumedStates.size()) {
@@ -173,6 +175,7 @@ public class BruteForceMarkovEngine extends MarkovEngineImpl {
 			throw new NullPointerException("AssetAwareInferenceAlgorithm cannot be null");
 		}
 		
+		@SuppressWarnings("rawtypes")
 		List ret = new ArrayList();
 		synchronized (algorithm.getAssetNetwork()) {
 			AssetNode mainNode = (AssetNode) algorithm.getAssetNetwork().getNode(Long.toString(questionId));
@@ -347,14 +350,22 @@ public class BruteForceMarkovEngine extends MarkovEngineImpl {
 		 */
 		@Override
 		public void execute() {
-			this.execute(getExecutedActions());
+			// execute only the actions which does not change network structure
+			List<NetworkAction> executedActions = getExecutedActions();
+			List<NetworkAction> actionsToExecuteAgain = new ArrayList<NetworkAction>();
+			for (NetworkAction action : executedActions) {
+				if (!action.isStructureConstructionAction()) {
+					actionsToExecuteAgain.add(action);
+				}
+			}
+			this.execute(actionsToExecuteAgain);
 		}
 
 		/* (non-Javadoc)
 		 * @see edu.gmu.ace.daggre.MarkovEngineImpl.RebuildNetworkAction#isToExecuteAction(edu.gmu.ace.daggre.NetworkAction)
 		 */
 		protected boolean isToExecuteAction(NetworkAction action) {
-			return !action.isStructureChangeAction();
+			return !action.isStructureConstructionAction();
 		}
 		
 	}

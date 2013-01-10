@@ -6,9 +6,11 @@ package unbbayes.prs.bn.inference.extension;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.swing.JComponent;
 
@@ -20,6 +22,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.AssetNetwork;
 import unbbayes.prs.bn.AssetNode;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.IJunctionTree;
 import unbbayes.prs.bn.ILikelihoodExtractor;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
@@ -135,6 +138,10 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 	private boolean isToResetEvidenceBeforeRun = true;
 
 	private Map<TreeVariable, Integer> permanentEvidenceMap = null;
+
+	private String name = null;
+
+	private boolean isToChangeGUI = true;
 	
 
 
@@ -216,6 +223,7 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 		if (getNetwork() instanceof SingleEntityNetwork && ((SingleEntityNetwork) getNetwork()).isID()) {
 			throw new IllegalStateException(this.getName() + " does not support Influence Diagrams.");
 		}
+		
 		// explicitly reset all evidences
 		if (isToResetEvidenceBeforeRun()) {
 			for (Node node : getNetwork().getNodes()) {
@@ -238,7 +246,7 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 		}
 		
 		// TODO migrate these GUI code to the plugin infrastructure
-		if (this.getMediator() != null) {
+		if (this.getMediator() != null && isToChangeGUI() ) {
 			AssetCompilationPanelBuilder builder = new AssetCompilationPanelBuilder();
 			JComponent component = builder.buildCompilationPanel(this, this.getMediator());
 			this.getMediator().getScreen().getContentPane().add(component, this.getMediator().getScreen().PN_PANE_PN_COMPILATION_PANE);
@@ -253,7 +261,10 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getName()
 	 */
 	public String getName() {
-		return this.getProbabilityPropagationDelegator().getName() + " + assets";
+		if (this.name  == null) {
+			this.name = this.getProbabilityPropagationDelegator().getName() + " + assets";
+		}
+		return this.name;
 	}
 
 	/* (non-Javadoc)
@@ -412,21 +423,21 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 				
 
 				public void onBeforeRun(IInferenceAlgorithm algorithm) {
-					if (algorithm == null) {
-						Debug.println(getClass(), "Algorithm == null");
-						return;
-					}
-					if ((algorithm.getNetwork() != null) && ( algorithm.getNetwork() instanceof SingleEntityNetwork)) {
-						SingleEntityNetwork net = (SingleEntityNetwork)algorithm.getNetwork();
-						
-						if (net.isHybridBN()) {
-							// TODO use resource file instead
-							throw new IllegalArgumentException(
-										algorithm.getName() 
-										+ " cannot handle continuous nodes. \n\n Please, go to the Global Options and choose another inference algorithm."
-									);
-						}
-					}
+//					if (algorithm == null) {
+//						Debug.println(getClass(), "Algorithm == null");
+//						return;
+//					}
+//					if ((algorithm.getNetwork() != null) && ( algorithm.getNetwork() instanceof SingleEntityNetwork)) {
+//						SingleEntityNetwork net = (SingleEntityNetwork)algorithm.getNetwork();
+//						
+//						if (net.isHybridBN()) {
+//							// TODO use resource file instead
+//							throw new IllegalArgumentException(
+//										algorithm.getName() 
+//										+ " cannot handle continuous nodes. \n\n Please, go to the Global Options and choose another inference algorithm."
+//									);
+//						}
+//					}
 				}
 				public void onBeforeReset(IInferenceAlgorithm algorithm) {}
 				
@@ -545,6 +556,7 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 	 * @see #runMinPropagation()
 	 * @see #calculateExplanation(List)
 	 * @see #undoMinPropagation()
+	 * @see #calculateIntervalOfAllowedEdit(boolean, float, double, double, IQValuesToAssetsConverter)
 	 */
 	public float[] calculateIntervalOfAllowedEdit(PotentialTable cpt, int indexInCPT) {
 		// initial assertions
@@ -622,6 +634,56 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 			if (Float.isInfinite(ret[1]) || Float.isNaN(ret[1])) {
 				// in this case, calculateExplanation returned min assets. Convert it to Q.
 				minValueAssumingNotTarget = this.getqToAssetConverter().getQValuesFromScore((float) minValueAssumingNotTarget);
+				// we can still try using the old equation using q-values
+				ret[1] = (float) (1-((1 - prob)/minValueAssumingNotTarget));
+			}
+		}
+		
+		return calculateIntervalOfAllowedEdit(isToUseQValues(), prob, minValue, minValueAssumingNotTarget, this.getqToAssetConverter());
+	}
+	
+	/**
+	 * Returns the array [ P(T=t|A=a)/m1 ; 1- (1 - P(T=t|A=a))/m2 ], whose index 0 is the lower bound of allowed edit (probability that guarantees that
+	 * the min-q will never become below 1), and index 1 is the respective upper bound. 
+	 * In this formula, the value m1 is the min-q assuming T=t and A=a, and m2 is the min-q
+	 * assuming T!=t and A=a.
+	 * <br/><br/>
+	 * If isToUseQValues == false (i.e. asset tables are storing assets - logarithm space - instead of q-values), then
+	 * this method returns [ P(T=t|A=a)*power(base, -m1/b) ; 1- (1 - P(T=t|A=a))*power(base,-m2/b) ]
+	 * @param isToUseQValues : if true, this method assumes that we are using q-values
+	 * @param prob : P(T=t|A=a)
+	 * @param minValue : m1
+	 * @param minValueAssumingNotTarget : m2
+	 * @param qToAssetConverter : this object converts assets to score and vice-versa
+	 * @return the calculated interval of edit
+	 * @see #calculateIntervalOfAllowedEdit(PotentialTable, int)
+	 */
+	public static float[] calculateIntervalOfAllowedEdit(boolean isToUseQValues, float prob, double minValue, double minValueAssumingNotTarget,
+			IQValuesToAssetsConverter qToAssetConverter) {
+		// this will be the value to return
+		float[] ret = new float[2];
+		
+		if (isToUseQValues) {
+			// P(T=t|A=a)/m1  
+			ret[0] = (float) (prob/minValue);
+			// 1 - (1-P(T=t|A=a))/m2
+			ret[1] = (float) (1-((1 - prob)/minValueAssumingNotTarget));
+		} else { // minQValue and minQValueAssumingNotTarget are asset values instead of q-values
+			// P(T=t|A=a)*power(base, -m1/b)
+			ret[0] = 
+				(float) (prob*(Math.pow(qToAssetConverter.getCurrentLogBase(), -minValue/qToAssetConverter.getCurrentCurrencyConstant())));
+			if (Float.isInfinite(ret[0]) || Float.isNaN(ret[0])) {
+				// in this case, calculateExplanation returned min assets. Convert it to Q.
+				minValue = qToAssetConverter.getQValuesFromScore((float) minValue);
+				// we can still try using the old equation using q-values
+				ret[0] = (float) (prob/minValue);
+			}
+			// 1- (1 - P(T=t|A=a))*power(base,-m2/b)
+			ret[1] = 
+				(float) (1-((1 - prob)*Math.pow(qToAssetConverter.getCurrentLogBase(), -minValueAssumingNotTarget/qToAssetConverter.getCurrentCurrencyConstant())));
+			if (Float.isInfinite(ret[1]) || Float.isNaN(ret[1])) {
+				// in this case, calculateExplanation returned min assets. Convert it to Q.
+				minValueAssumingNotTarget = qToAssetConverter.getQValuesFromScore((float) minValueAssumingNotTarget);
 				// we can still try using the old equation using q-values
 				ret[1] = (float) (1-((1 - prob)/minValueAssumingNotTarget));
 			}
@@ -728,6 +790,252 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 		return this.getAssetPropagationDelegator().createAssetNetFromProbabilisticNet(relatedProbabilisticNetwork);
 	}
 	
+	/**
+	 * Calculates the expected assets using only cliques containing the conditions.
+	 * This method uses {@link #getEmptySeparatorsDefaultContent()}.
+	 * This is conceptually different from {@link #calculateExpectedAssets()}, because {@link #calculateExpectedAssets()}
+	 * calculates the expected assets jointly (i.e. considers all nodes), but this method
+	 * only considers nodes in conditions.
+	 * @param conditions : set of nodes and a mapping to what states shall be considered.
+	 * It is assumed to be probabilistic nodes.
+	 * It is expected that the nodes in conditions are in the same clique.
+	 * Negative values will be considered as negative findings (e.g. -1 is "not 0", -2 is "not 1" and so on).
+	 * @return expected assets SUM(ProbCliques * AssetsClique) - SUM(ProbSeparators * AssetsSeparators).
+	 */
+	public double calculateExpectedLocalAssets(Map<INode, Integer> conditions) {
+		// this is the value to be returned by this method
+		double ret = 0 ;
+		
+		// this is the probabilistic network to be used. If there is no conditions, then this is the original network
+		SingleEntityNetwork  assetNet = this.getAssetNetwork();
+		
+		// initial assertion
+		if (assetNet.getJunctionTree() == null
+				|| assetNet.getJunctionTree().getCliques() == null) {
+			throw new IllegalStateException("Asset network is not correctly initialized. Please, generate it from a compiled Bayes net.");
+		}
+		
+		// prepare the mapping from clique ID to prob cliques/separators
+		Map<Integer, IRandomVariable> idToOriginalCliqueOrSepMap;
+		if (getAssetPropagationDelegator() instanceof AssetPropagationInferenceAlgorithm) {
+			// reuse the one from AssetPropagationInferenceAlgorithm
+			idToOriginalCliqueOrSepMap = ((AssetPropagationInferenceAlgorithm)getAssetPropagationDelegator()).getAssetCliqueToOriginalCliqueMap();
+		} else {
+			// extract the prob net to be used to extract cliques and separators
+			ProbabilisticNetwork bayesNet = (ProbabilisticNetwork) this.getNetwork();
+			if (bayesNet.getJunctionTree() == null
+					||  bayesNet.getJunctionTree().getCliques() == null) {
+				throw new IllegalStateException("Probabilistic network of " + assetNet +  " is not correctly initialized. Please, compile it.");
+			}
+			// build a new mapping from id to prob clique/separator
+			idToOriginalCliqueOrSepMap = new HashMap<Integer, IRandomVariable>();
+			for (Clique probClique : bayesNet.getJunctionTree().getCliques()) {
+				idToOriginalCliqueOrSepMap.put(probClique.getInternalIdentificator(), probClique);
+			}
+			for (Separator probSep : bayesNet.getJunctionTree().getSeparators()) {
+				idToOriginalCliqueOrSepMap.put(probSep.getInternalIdentificator(), probSep);
+			}
+		}
+		
+		// generate a list of asset nodes which is specified in conditions, so that I can extract asset cliques containing them
+		// by doing this, we can guarantee that conditions can be any type of node (assets or prob nodes)
+		List<INode> assetNodesConditions = new ArrayList<INode>();
+		for (INode unknownNode : conditions.keySet()) {
+			assetNodesConditions.add(assetNet.getNode(unknownNode.getName()));
+		}
+		
+		// extract the asset cliques which are related to the condition nodes (prob cliques can be retrieved from assetCliqueToOriginalCliqueMap)
+		List<Clique> assetCliques = assetNet.getJunctionTree().getCliquesContainingAllNodes(assetNodesConditions, Integer.MAX_VALUE);
+		if (assetCliques == null || assetCliques.isEmpty()) {
+			throw new IllegalArgumentException("Could not find clique containing " + assetNodesConditions + " simultaneously.");
+		}
+		
+		// extract the separators which are related to asset cliques. The mapping to original separators is idToOriginalCliqueMap
+		List<Separator> assetSeparators = new ArrayList<Separator>(assetCliques.size()-1);
+		// iterate on cliques 2 by 2 to see if they have separators
+		for (int i = 0; i < assetCliques.size()-1; i++) {
+			for (int j = i+1; j < assetCliques.size(); j++) {
+				// get separator connecting the 2 asset cliques
+				Separator assetSeparator = assetNet.getJunctionTree().getSeparator(assetCliques.get(i), assetCliques.get(j));
+				// note: there should be some non-empty separator, because we extracted cliques containing all specified nodes
+				assetSeparators.add(assetSeparator);
+			}
+		}
+		
+		// set impossible values of prob cliques and separators to 0 and then normalize (i.e. propagate findings locally)
+		try {
+			// integrate cliques and separators, because they will do the same thing
+			List<IRandomVariable> cliquesAndSeps = new ArrayList<IRandomVariable>(assetCliques);
+			cliquesAndSeps.addAll(assetSeparators);
+			
+			// iterate on both cliques and separators
+			for (IRandomVariable assetCliqueOrSep : cliquesAndSeps) {
+				
+				// extract the prob table using the idToOriginalCliqueMap
+				PotentialTable potential = (PotentialTable) idToOriginalCliqueOrSepMap.get(assetCliqueOrSep.getInternalIdentificator()).getProbabilityFunction();
+				
+				// backup the probabilities before any modification, so that we can revert it later.
+				potential.copyData();
+				
+				// set the impossible values (not in condition) to zero
+				for (int i = 0; i < potential.tableSize(); i++) {
+					
+					boolean isPossible = true;
+					// convert the current index in table to a coordinate related to the states of the nodes
+					int[] coord = potential.getMultidimensionalCoord(i);
+					// iterate over coord to see if the states it points matches the conditions
+					for (int nodeIndex = 0; nodeIndex < coord.length; nodeIndex++) {
+						// we assume conditions contains probabilistic nodes (i.e. nodes in bayesNet)
+						Integer state = conditions.get(potential.getVariableAt(nodeIndex));
+						if (state != null) {
+							// conditions is specifying some evidence to this node
+							if (state < 0 && (-state.intValue() - 1) == coord[nodeIndex]) {
+								// this is a "negative" evidence, and state *matches* coord (so, we shall set this to 0)
+								isPossible = false;
+								break;
+							} else if (state.intValue() != coord[nodeIndex]) {
+								// the state in coord does *not* match this state (so, we shall set this to 0)
+								isPossible = false;
+								break;
+							}
+						}
+					}
+					if (!isPossible) {
+						potential.setValue(i, 0f);
+					}
+				}
+				// normalize
+				potential.normalize();
+			}
+		} catch (Exception e) {
+			// revert the clique/separator potentials whose findings were propagated locally
+			for (Separator separator : assetSeparators) {
+				((Separator)idToOriginalCliqueOrSepMap.get(separator.getInternalIdentificator())).getProbabilityFunction().restoreData();
+			}
+			for (Clique clique : assetCliques) {
+				((Clique)idToOriginalCliqueOrSepMap.get(clique.getInternalIdentificator())).getProbabilityFunction().restoreData();
+			}
+			// exception translation is not a good habit, but we are at least including the original exception as a cause
+			throw new RuntimeException(e);
+		}
+		
+		
+		// extract iterators of cliques and separators, so that we can add cliques and subtract separators alternately
+		// so that we avoid making ret to become too huge
+		Iterator<Clique> assetCliqueIterator = assetCliques.iterator();
+		Iterator<Separator> assetSeparatorIterator = assetSeparators.iterator();
+		
+		try {
+			// at this point, assetCliqueIterator and probCliqueIterator have same size and supposedly have same ordering
+			while (assetCliqueIterator.hasNext() || assetSeparatorIterator.hasNext()) {
+				if (assetCliqueIterator.hasNext()) {
+					// add product of probabilities and assets of cliques , 
+					Clique assetClique = assetCliqueIterator.next();
+					Clique probClique  = (Clique) idToOriginalCliqueOrSepMap.get(assetClique.getInternalIdentificator());
+					for (int j = 0; j < assetClique.getProbabilityFunction().tableSize(); j++) {
+						// extract values in the cell
+						float assetValue = assetClique.getProbabilityFunction().getValue(j);
+						float probValue = 1f; 
+						if (probClique.getProbabilityFunction().tableSize() > 1) {
+							// note: if probClique has no variable, it is considered as if it has 1 variable with 100% prob
+							probValue = probClique.getProbabilityFunction().getValue(j);
+						}
+						
+						if (probValue == 0f) {
+							continue; // if probability is zero, no need to consider it
+						} 
+						if (isToUseQValues()) {
+							if (assetValue <= 0f) {
+								// revert the clique/separator potentials
+								for (Separator separator : assetSeparators) {
+									separator.getProbabilityFunction().restoreData();
+								}
+								for (Clique clique : assetCliques) {
+									clique.getProbabilityFunction().restoreData();
+								}
+								throw new ZeroAssetsException("Negative infinite asset detected in clique "+ assetClique +". User = " + getAssetNetwork());
+							}
+						} else if (Float.isInfinite(assetValue)) {
+							throw new ZeroAssetsException("Inconsistent asset detected in clique "+ assetClique +": " + assetValue + ", user = " + getAssetNetwork());
+						}
+						double value;
+						if (isToUseQValues()) {
+							value = probValue 
+								* (getqToAssetConverter().getScoreFromQValues(assetValue) - getExpectedAssetBasis());
+						} else {
+							value = probValue * (assetValue );
+						}
+						ret +=  value;
+//						this.notifyExpectedAssetCellListener(probClique, assetClique, j, j, value);
+					}			
+				}
+				if (assetSeparatorIterator.hasNext()) {
+					// subtracts the product of probabilities and assets of separators 
+					Separator assetSeparator = assetSeparatorIterator.next();
+					Separator probSeparator = (Separator) idToOriginalCliqueOrSepMap.get(assetSeparator.getInternalIdentificator());
+					if (probSeparator.getNodes() == null || probSeparator.getNodes().isEmpty()
+							|| probSeparator.getProbabilityFunction().getVariablesSize() <= 0 
+							|| probSeparator.getProbabilityFunction().tableSize() <= 0) {
+						// this is an empty separator, so it has 
+						double value;
+						if (isToUseQValues()) {
+							value = getqToAssetConverter().getScoreFromQValues(getEmptySeparatorsDefaultContent()) ;
+						} else {
+							value = getEmptySeparatorsDefaultContent();
+						}
+						ret -= value;
+//						this.notifyExpectedAssetCellListener(probSeparator, assetSeparator, -1, -1, value);
+					}
+					for (int i = 0; i < assetSeparator.getProbabilityFunction().tableSize(); i++) {	
+						if (probSeparator.getProbabilityFunction().getValue(i) == 0f) {
+							continue; // if probability is zero, no need to consider it
+						} 
+						if (isToUseQValues()) {
+							if (assetSeparator.getProbabilityFunction().getValue(i) <= 0f) {
+								throw new ZeroAssetsException("Negative infinite asset detected in separator "+ assetSeparator +  ". User = " + getAssetNetwork());
+							}
+						} else if (Float.isInfinite(assetSeparator.getProbabilityFunction().getValue(i))) {
+							throw new ZeroAssetsException("Inconsistent asset detected in separator + " + assetSeparator+  " : " + assetSeparator.getProbabilityFunction().getValue(i) + ", user = " + getAssetNetwork());
+						}
+						double value ;
+						if (isToUseQValues()) {
+							value = probSeparator.getProbabilityFunction().getValue(i) 
+								* (getqToAssetConverter().getScoreFromQValues(assetSeparator.getProbabilityFunction().getValue(i)) );
+						} else {
+							value = probSeparator.getProbabilityFunction().getValue(i) 
+								* (assetSeparator.getProbabilityFunction().getValue(i));
+						}
+						ret -= value;
+//						this.notifyExpectedAssetCellListener(probSeparator, assetSeparator, i, i, value);
+					}
+				}
+				if (Double.isInfinite(ret)) {
+					throw new ZeroAssetsException("Overflow when calculating expected assets of user " + assetNet);
+				}
+			}
+		} catch (Exception e) {
+			// revert the clique/separator potentials whose findings were propagated locally
+			for (Separator separator : assetSeparators) {
+				((Separator)idToOriginalCliqueOrSepMap.get(separator.getInternalIdentificator())).getProbabilityFunction().restoreData();
+			}
+			for (Clique clique : assetCliques) {
+				((Clique)idToOriginalCliqueOrSepMap.get(clique.getInternalIdentificator())).getProbabilityFunction().restoreData();
+			}
+			// exception translation is not a good habit, but we are at least including the original exception as a cause
+			throw new RuntimeException(e);
+		}
+		
+		
+		// revert the clique/separator potentials whose findings were propagated locally
+		for (Separator separator : assetSeparators) {
+			((Separator)idToOriginalCliqueOrSepMap.get(separator.getInternalIdentificator())).getProbabilityFunction().restoreData();
+		}
+		for (Clique clique : assetCliques) {
+			((Clique)idToOriginalCliqueOrSepMap.get(clique.getInternalIdentificator())).getProbabilityFunction().restoreData();
+		}
+		
+		return ret;
+	}
 	
 	/**
 	 * Calculates the expected assets.
@@ -749,109 +1057,139 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 		ProbabilisticNetwork bayesNet = (ProbabilisticNetwork) this.getNetwork();
 		SingleEntityNetwork  assetNet = this.getAssetNetwork();
 		
-		// initial assertion
-		if (assetNet.getJunctionTree() == null
-				|| assetNet.getJunctionTree().getCliques() == null
-				||  bayesNet.getJunctionTree() == null
-				||  bayesNet.getJunctionTree().getCliques() == null) {
-			throw new IllegalStateException("Probabilistic network or asset network of " + assetNet +  " is not correctly initialized.");
+		// initial assertion: check if network is compiled with junction tree algorithm
+		if (assetNet.getJunctionTree() == null ||  bayesNet.getJunctionTree() == null){
+			throw new IllegalStateException("Junction tree of probabilistic network or asset network of " + assetNet +  " is not correctly initialized.");
 		}
+		
+		// extract the cliques
+		List<Clique> assetCliques = assetNet.getJunctionTree().getCliques();
+		List<Clique> probCliques = bayesNet.getJunctionTree().getCliques();
+		if (assetCliques == null ||  probCliques == null) {
+			throw new IllegalStateException("Cliques of probabilistic network or asset network of " + assetNet +  " is not correctly initialized.");
+		}
+		
+		
 		
 		// guarantee that quantity of cliques matches
-		if (assetNet.getJunctionTree().getCliques().size() !=  bayesNet.getJunctionTree().getCliques().size()) {
-			throw new IllegalStateException("Probabilistic network has " + bayesNet.getJunctionTree().getCliques().size()
-					+ " cliques, but asset network has " + assetNet.getJunctionTree().getCliques().size() + " cliques.");
+		if (assetCliques.size() !=  probCliques.size()) {
+			throw new IllegalStateException("Probabilistic network has " + probCliques.size()
+					+ " cliques, but asset network has " + assetCliques.size() + " cliques.");
 		}
 		
-		/*
-		 * Since ArrayList<Separator> uses Separator#equals() for searching objects within the list, 
-		 * and Separator#equals() compares the names of nodes contained in the separator
-		 * (and nodes in prob separators and asset separator are the same),
-		 * if we convert the set of prob separators to ArrayList, it is possible to
-		 * search for prob separators using asset separators as argument.
-		 */
-		List<Separator> listOfProbSeparator = new ArrayList<Separator>( bayesNet.getJunctionTree().getSeparators() );
 		
 		// extract iterators of cliques and separators, so that we can add cliques and subtract separators alternately
-		// so that we avoid making ret to become too huge
-		Iterator<Clique> assetCliqueIterator = assetNet.getJunctionTree().getCliques().iterator();
-		Iterator<Clique> probCliqueIterator = bayesNet.getJunctionTree().getCliques().iterator();
+		// so that we avoid making ret to become too huge.
+		// Cliques can be accessed in parallel, because they are synchronized by indexes.
+		Iterator<Clique> assetCliqueIterator = assetCliques.iterator();
+		Iterator<Clique> probCliqueIterator = probCliques.iterator();
+		
 		Iterator<Separator> assetSeparatorIterator = assetNet.getJunctionTree().getSeparators().iterator();
+		
+		// separators needs mapping, because they are not stored in ordered structures.
+		Map<Integer, IRandomVariable> sepMapping = null;
+//		if (getAssetPropagationDelegator() instanceof AssetPropagationInferenceAlgorithm) {
+//			// reuse the mapping created by AssetPropagationInferenceAlgorithm, if it was using the same net
+//			sepMapping = ((AssetPropagationInferenceAlgorithm)getAssetPropagationDelegator()).getAssetCliqueToOriginalCliqueMap();
+//			// the name is getAssetCliqueToOriginalCliqueMap, but it also stores mapping to separators
+//		} else {
+			// have to create mapping from scratch, but we only need to map separators in this method
+			sepMapping = new HashMap<Integer, IRandomVariable>();
+			for (Separator probSep : bayesNet.getJunctionTree().getSeparators()) {
+				// supposedly, separators of assets and separators of probs have same internal identificator
+				sepMapping.put(probSep.getInternalIdentificator(), probSep);
+			}
+//		}
+		
 		
 		// at this point, assetCliqueIterator and probCliqueIterator have same size and supposedly have same ordering
 		while (assetCliqueIterator.hasNext() || assetSeparatorIterator.hasNext()) {
 			if (assetCliqueIterator.hasNext()) {
+				
 				// add product of probabilities and assets of cliques , 
+				
 				Clique assetClique = assetCliqueIterator.next();
-				Clique probClique  = probCliqueIterator.next();
-				for (int j = 0; j < assetClique.getProbabilityFunction().tableSize(); j++) {
+				Clique probClique = probCliqueIterator.next();
+				PotentialTable assetTable = assetClique.getProbabilityFunction();
+				PotentialTable probTable  = probClique.getProbabilityFunction();
+				
+				for (int j = 0; j < assetTable.tableSize(); j++) {
 					// extract values in the cell
-					float assetValue = assetClique.getProbabilityFunction().getValue(j);
+					float assetValue = assetTable.getValue(j);
 					float probValue = 1f; 
-					if (probClique.getProbabilityFunction().tableSize() > 1) {
+					if (probTable.tableSize() > 1) {
 						// note: if probClique has no variable, it is considered as if it has 1 variable with 100% prob
-						probValue = probClique.getProbabilityFunction().getValue(j);
+						probValue = probTable.getValue(j);
 					}
 					
 					if (probValue == 0f) {
 						continue; // if probability is zero, no need to consider it
 					} 
-					if (isToUseQValues()) {
+					if (isToUseQValues) {
 						if (assetValue <= 0f) {
-							throw new ZeroAssetsException("Negative infinite asset detected in clique "+ assetClique +". User = " + getAssetNetwork());
+							throw new ZeroAssetsException("Negative infinite asset detected in clique "+ assetTable +". User = " + getAssetNetwork());
 						}
 					} else if (Float.isInfinite(assetValue)) {
-						throw new ZeroAssetsException("Inconsistent asset detected in clique "+ assetClique +": " + assetValue + ", user = " + getAssetNetwork());
+						throw new ZeroAssetsException("Inconsistent asset detected in clique "+ assetTable +": " + assetValue + ", user = " + getAssetNetwork());
 					}
 					double value;
-					if (isToUseQValues()) {
+					if (isToUseQValues) {
 						value = probValue 
 							* (getqToAssetConverter().getScoreFromQValues(assetValue) - getExpectedAssetBasis());
 					} else {
 						value = probValue * (assetValue - getExpectedAssetBasis());
 					}
 					ret +=  value;
-					this.notifyExpectedAssetCellListener(probClique, assetClique, j, j, value);
+					if (getExpectedAssetCellListeners() != null) {
+						this.notifyExpectedAssetCellListener(assetClique, probClique, j, j, value);
+					}
 				}			
 			}
 			if (assetSeparatorIterator.hasNext()) {
 				// subtracts the product of probabilities and assets of separators 
 				Separator assetSeparator = assetSeparatorIterator.next();
-				Separator probSeparator = listOfProbSeparator.get(listOfProbSeparator.indexOf(assetSeparator));
+				Separator probSeparator = (Separator) sepMapping.get(assetSeparator.getInternalIdentificator());
+				PotentialTable assetTable = assetSeparator.getProbabilityFunction();
+				PotentialTable probTable = probSeparator.getProbabilityFunction();
+				
 				if (probSeparator.getNodes() == null || probSeparator.getNodes().isEmpty()
-						|| probSeparator.getProbabilityFunction().getVariablesSize() <= 0 
-						|| probSeparator.getProbabilityFunction().tableSize() <= 0) {
+						|| probTable.getVariablesSize() <= 0 
+						|| probTable.tableSize() <= 0) {
 					// this is an empty separator, so it has 
 					double value;
-					if (isToUseQValues()) {
+					if (isToUseQValues) {
 						value = getqToAssetConverter().getScoreFromQValues(getEmptySeparatorsDefaultContent()) - getExpectedAssetBasis();
 					} else {
 						value = getEmptySeparatorsDefaultContent() - getExpectedAssetBasis();
 					}
 					ret -= value;
-					this.notifyExpectedAssetCellListener(probSeparator, assetSeparator, -1, -1, value);
+					if (getExpectedAssetCellListeners() != null) {
+						this.notifyExpectedAssetCellListener(probSeparator, assetSeparator, -1, -1, value);
+					}
 				}
-				for (int i = 0; i < assetSeparator.getProbabilityFunction().tableSize(); i++) {	
-					if (probSeparator.getProbabilityFunction().getValue(i) == 0f) {
+				for (int i = 0; i < assetTable.tableSize(); i++) {	
+					if (probTable.getValue(i) == 0f) {
 						continue; // if probability is zero, no need to consider it
 					} 
-					if (isToUseQValues()) {
-						if (assetSeparator.getProbabilityFunction().getValue(i) <= 0f) {
+					if (isToUseQValues) {
+						if (assetTable.getValue(i) <= 0f) {
 							throw new ZeroAssetsException("Negative infinite asset detected in separator "+ assetSeparator +  ". User = " + getAssetNetwork());
 						}
-					} else if (Float.isInfinite(assetSeparator.getProbabilityFunction().getValue(i))) {
-						throw new ZeroAssetsException("Inconsistent asset detected in separator + " + assetSeparator+  " : " + assetSeparator.getProbabilityFunction().getValue(i) + ", user = " + getAssetNetwork());
+					} else if (Float.isInfinite(assetTable.getValue(i))) {
+						throw new ZeroAssetsException("Inconsistent asset detected in separator + " + assetSeparator+  " : " + assetTable.getValue(i) + ", user = " + getAssetNetwork());
 					}
 					double value ;
-					if (isToUseQValues()) {
-						value = probSeparator.getProbabilityFunction().getValue(i) 
-							* (getqToAssetConverter().getScoreFromQValues(assetSeparator.getProbabilityFunction().getValue(i))  - getExpectedAssetBasis());
+					if (isToUseQValues) {
+						value = probTable.getValue(i) 
+							* (getqToAssetConverter().getScoreFromQValues(assetTable.getValue(i))  - getExpectedAssetBasis());
 					} else {
-						value = probSeparator.getProbabilityFunction().getValue(i) 
-							* (assetSeparator.getProbabilityFunction().getValue(i)  - getExpectedAssetBasis());
+						value = probTable.getValue(i) 
+							* (assetTable.getValue(i)  - getExpectedAssetBasis());
 					}
 					ret -= value;
-					this.notifyExpectedAssetCellListener(probSeparator, assetSeparator, i, i, value);
+					if (getExpectedAssetCellListeners() != null) {
+						this.notifyExpectedAssetCellListener(probSeparator, assetSeparator, i, i, value);
+					}
 				}
 			}
 			if (Double.isInfinite(ret)) {
@@ -1176,6 +1514,9 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 		} catch (InvalidParentException e) {
 			throw new RuntimeException("Could not clone asset network of user " + getAssetNetwork(), e);
 		}
+		
+		// make sure the names are the same
+		newAssetNet.setName(this.getAssetNetwork().getName());
 		
 		// mapping between original cliques to copied cliques.
 		Map<Clique, Clique> oldCliqueToNewCliqueMap = new HashMap<Clique, Clique>();
@@ -1669,6 +2010,127 @@ public class AssetAwareInferenceAlgorithm implements IAssetNetAlgorithm {
 		
 		return ret;
 	}
+
+	/**
+	 * @param name the name to set
+	 */
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	/**
+	 * If true, {@link #run()} will attempt to change the GUI (e.g. add extra panel).
+	 * @param isToChangeGUI the isToChangeGUI to set
+	 */
+	public void setToChangeGUI(boolean isToChangeGUI) {
+		this.isToChangeGUI = isToChangeGUI;
+	}
+
+	/**
+	 * If true, {@link #run()} will attempt to change the GUI (e.g. add extra panel).
+	 * @return the isToChangeGUI
+	 */
+	public boolean isToChangeGUI() {
+		return isToChangeGUI;
+	}
+
+	/**
+	 * Just delegates to {@link #getAssetPropagationDelegator()}
+	 * @see unbbayes.prs.bn.inference.extension.IAssetNetAlgorithm#getEditCliques()
+	 */
+	public List<Clique> getEditCliques() {
+		if (getAssetPropagationDelegator() != null) {
+			return getAssetPropagationDelegator().getEditCliques();
+		}
+		return null;
+	}
+	
+	/**
+	 * @param node : node to consider. If null, an empty list will be returned.
+	 * @return list of probabilistic cliques which cannot be reached from node
+	 * @see #getCliquesConnectedToNode()
+	 */
+	public Set<Clique> getCliquesDisconnectedFromNode(ProbabilisticNode node) {
+		Set<Clique> ret = new HashSet<Clique>();
+		if (node == null) {
+			return ret;
+		}
+		// start ret with all cliques, and then remove cliques connected to node
+		try {
+			ret.addAll(getRelatedProbabilisticNetwork().getJunctionTree().getCliques());
+			ret.removeAll(getCliquesConnectedToNode(node));
+		} catch (NullPointerException e) {
+			Debug.println(getClass(), e.getMessage(), e);
+			return ret;
+		}
+		
+		return ret;
+	}
+	
+	/**
+	 * This is the opposite of {@link #getCliquesDisconnectedFromNode(INode)}
+	 * @param node : node to consider. If null, an empty list will be returned.
+	 * @return list of probabilistic cliques which can be reached from node
+	 * @see #getCliquesDisconnectedFromNode(INode)
+	 * @see #getRelatedProbabilisticNetwork()
+	 */
+	public Set<Clique> getCliquesConnectedToNode(ProbabilisticNode node) {
+		Set<Clique> ret = new HashSet<Clique>();
+		
+		// initial assertions
+		ProbabilisticNetwork probabilisticNetwork = getRelatedProbabilisticNetwork();
+		if (node == null
+				|| probabilisticNetwork == null
+				|| probabilisticNetwork.getJunctionTree() == null
+				|| probabilisticNetwork.getJunctionTree().getCliques() == null) {
+			return ret;
+		}
+		
+		IRandomVariable rv = node.getAssociatedClique();
+		if (rv instanceof Clique) {
+			visitCliquesConnectedToNodeRec((Clique) rv, ret, probabilisticNetwork.getJunctionTree());
+		} else if (rv instanceof Separator) {
+			visitCliquesConnectedToNodeRec(((Separator) rv).getClique1(), ret, probabilisticNetwork.getJunctionTree());
+		}
+		return ret;
+	}
+	
+	/**
+	 * Recursively visit cliques reachable from currentClique.
+	 * @param currentClique : clique of current iteration
+	 * @param visited : cliques already visited.
+	 * @param jt : junction tree containing the cliques and separators
+	 * @see Clique#getParent()
+	 * @see Clique#getChildren()
+	 */
+	protected void visitCliquesConnectedToNodeRec(Clique currentClique, Set<Clique> visited, IJunctionTree jt) {
+		if (currentClique != null) {
+			visited.add(currentClique);
+			Clique parent = currentClique.getParent();
+			if (parent != null && !visited.contains(parent) && !jt.getSeparator(currentClique, parent).getNodes().isEmpty()) {
+				// if we did not visit parent yet, and there is a link (separator), then visit
+				this.visitCliquesConnectedToNodeRec(parent, visited, jt);
+			}
+			if (currentClique.getChildren() != null) {
+				for (Clique child : currentClique.getChildren()) {
+					if (!visited.contains(child) && !jt.getSeparator(currentClique, child).getNodes().isEmpty()) {
+						// if we did not visit child yet, and there is a link (separator), then visit
+						this.visitCliquesConnectedToNodeRec(child, visited, jt);
+					}
+				}
+			}
+		}
+	}
+
+//	/**
+//	 * Only delegates to {@link #getProbabilityPropagationDelegator()}
+//	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#initInternalIdentificators()
+//	 */
+//	public void initInternalIdentificators() {
+//		if (getProbabilityPropagationDelegator() instanceof IRandomVariableAwareInferenceAlgorithm) {
+//			((IRandomVariableAwareInferenceAlgorithm) getProbabilityPropagationDelegator()).initInternalIdentificators();
+//		}
+//	}
 
 
 	

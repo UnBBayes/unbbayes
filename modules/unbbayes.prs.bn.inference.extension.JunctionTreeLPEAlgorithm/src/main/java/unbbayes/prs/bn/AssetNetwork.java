@@ -117,6 +117,7 @@ public class AssetNetwork extends ProbabilisticNetwork {
 					AssetNode assetNode = AssetNode.getInstance();
 					assetNode.setToCalculateMarginal(isToCalculateMarginalsOfAssetNodes());
 					assetNode.setName(node.getName());
+					assetNode.setInternalIdentificator(node.getInternalIdentificator());
 					// copy states
 					for (int i = 0; i < node.getStatesSize(); i++) {
 						assetNode.appendState(node.getStateAt(i));
@@ -184,7 +185,7 @@ public class AssetNetwork extends ProbabilisticNetwork {
 					for (Separator separator : getJunctionTree().getSeparators()) {
 						// testing presence of variable in a list has almost same comput. cost of just deleting
 						PotentialTable sepTable = separator.getProbabilityFunction();
-						sepTable.removeVariable(nodeToRemove, false);
+						sepTable.purgeVariable(nodeToRemove, false);
 						separator.getNodes().remove(nodeToRemove);
 					}
 				}
@@ -193,7 +194,7 @@ public class AssetNetwork extends ProbabilisticNetwork {
 					for (Clique clique : getJunctionTree().getCliques()) {
 						// testing presence of variable in a list has almost same comput. cost of just deleting
 						PotentialTable cliqueTable = clique.getProbabilityFunction();
-						cliqueTable.removeVariable(nodeToRemove, false);
+						cliqueTable.purgeVariable(nodeToRemove, false);
 						clique.getAssociatedProbabilisticNodes().remove(nodeToRemove);
 						clique.getNodes().remove(nodeToRemove);
 					}
@@ -207,7 +208,10 @@ public class AssetNetwork extends ProbabilisticNetwork {
 		}
 
 	    // delete node from the list of all available nodes in the network
-	    if (getNodes().remove(nodeToRemove)) {
+		int indexToRemove = this.getNodeIndex(nodeToRemove.getName());
+	    if (indexToRemove >= 0) {
+	    	getNodes().remove(indexToRemove);
+	    	
 	    	// rebuild index of names
 	    	getNodeIndexes().clear();
 	    	for (int indexOfNode = 0; indexOfNode < getNodes().size(); indexOfNode++) {
@@ -216,16 +220,23 @@ public class AssetNetwork extends ProbabilisticNetwork {
 	    	}
 	    	
 	    	// remove edges containing nodeToRemove
-	    	List<Edge> edgesContainingNodeToRemove = new ArrayList<Edge>();
-	    	for (Edge edge : getEdges()) {
-	    		if ((edge.getOriginNode().equals(nodeToRemove)) || (edge.getDestinationNode().equals(nodeToRemove))) {
-	    			edgesContainingNodeToRemove.add(edge);
+	    	List<Edge> edges = getEdges();
+	    	for (int i = 0; i < edges.size(); i++) {
+	    		Edge edge = edges.get(i);
+	    		// compare the internal identificator instead of equals (name comparison) for performance
+	    		if (((IRandomVariable)edge.getOriginNode()).getInternalIdentificator() ==  ((IRandomVariable)nodeToRemove).getInternalIdentificator()) {
+	    			// we are not removing the parents/children for performance
+	    			// TODO remove edge.getOriginNode() from parents of edge.getDestinationNode()
+	    			edges.remove(i);
+	    			i--;
+	    		} else if	(((IRandomVariable)edge.getDestinationNode()).getInternalIdentificator() ==  ((IRandomVariable)nodeToRemove).getInternalIdentificator()) {
+	    			// we are not removing the parents/children for performance
+    				// TODO remove edge.getDestinationNode() from parents of edge.getOriginNode()
+    				edges.remove(i);
+    				i--;
+	    			
 	    		}
-	    	}
-	    	for (Edge edge : edgesContainingNodeToRemove) {
-	    		// this is supposed to remove parent and child relationship as well
-	    		this.removeEdge(edge);
-	    	}
+			}
 	    }
 	}
 	
@@ -303,4 +314,14 @@ public class AssetNetwork extends ProbabilisticNetwork {
 	public boolean isToCalculateMarginalsOfAssetNodes() {
 		return isToCalculateMarginalsOfAssetNodes;
 	}
+
+	/**
+	 * Asset nets can never be hybrid bn.
+	 * @see unbbayes.prs.bn.SingleEntityNetwork#isHybridBN()
+	 */
+	public boolean isHybridBN() {
+		return false;
+	}
+	
+	
 }

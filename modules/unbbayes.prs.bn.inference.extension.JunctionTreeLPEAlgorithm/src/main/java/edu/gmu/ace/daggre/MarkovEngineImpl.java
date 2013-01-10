@@ -1,5 +1,7 @@
 package edu.gmu.ace.daggre;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -7,6 +9,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -14,6 +17,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 
+import unbbayes.io.BaseIO;
+import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -45,6 +50,7 @@ import unbbayes.prs.bn.inference.extension.IQValuesToAssetsConverter;
 import unbbayes.prs.bn.inference.extension.ZeroAssetsException;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
+import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import edu.gmu.ace.daggre.ScoreSummary.SummaryContribution;
 
@@ -55,13 +61,13 @@ import edu.gmu.ace.daggre.ScoreSummary.SummaryContribution;
  * It adds history feature and transactional behaviors to
  * {@link AssetAwareInferenceAlgorithm}.
  * @author Shou Matsumoto
- * @version July 01, 2012
+ * @version December 30, 2012
  */
 public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssetsConverter {
 	
 	private boolean isToUseQValues = false;
 	
-	
+	private boolean isToForceBalanceQuestionEntirely = false;//true;
 
 	/** 
 	 * This is used in {@link #getAssetsIfStates(long, List, List, AssetAwareInferenceAlgorithm, boolean)} 
@@ -106,6 +112,10 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	};
 
 	private float probabilityErrorMargin = 0.001f;
+	
+	private float probabilityErrorMarginBalanceTrade = 0.000000005f;
+	
+	private float assetErrorMargin = 0.5f;
 
 	private Map<Long, List<NetworkAction>> networkActionsMap;
 	
@@ -139,7 +149,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	
 	private boolean isToDeleteResolvedNode = true;
 	
-	private boolean isToThrowExceptionOnInvalidAssumptions = false;
+	private boolean isToThrowExceptionOnInvalidAssumptions = true;
 
 //	/** Set this value to < 0 to disable this feature */
 //	private float forcedInitialQValue = 100.0;
@@ -148,7 +158,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 
 	private boolean isToDoFullPreview = false;
 
-	private Map<Long, List<Long>> tradedQuestionsMap = new HashMap<Long, List<Long>>();
+	private Map<Long, Set<Long>> tradedQuestionsMap = new HashMap<Long, Set<Long>>();
 
 	private boolean isToReturnEVComponentsAsScoreSummary = false;
 
@@ -157,7 +167,6 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 
 
 	private boolean isToIntegrateConsecutiveResolutions = true;
-
 
 
 	private boolean isToRetriveOnlyTradeHistory = true;
@@ -169,11 +178,84 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 
 	private HashMap<Clique, List<ParentActionPotentialTablePair>> lastNCliquePotentialMap;
 
+
+	private BaseIO io;
+
+
+	private float nodePositionRandomRange = 800;
+	
+	public static String DEFAULT_EXPORTED_NODE_PREFIX = "N";
+	
+	private String exportedNodePrefix = DEFAULT_EXPORTED_NODE_PREFIX;
+
+
+
+	private Map<VirtualTradeAction, Set<Long>> virtualTradeToAffectedQuestionsMap = new HashMap<VirtualTradeAction, Set<Long>>();
+
+	private boolean isToStoreOnlyCliqueChangeHistory = true;
+
+	/** If set to true, all nodes in a same clique will be fully connected during {@link RebuildNetworkAction#execute()},
+	 * so that newly created cliques are always extensions of old cliques. */
+	private boolean isToFullyConnectNodesInCliquesOnRebuild = true;
+	
+	/**
+	 * If true, actions created in {@link RebuildNetworkAction#execute()} to fully connect nodes in edited clique
+	 * will be included in to history, so that next rebuild will re-use the same arcs. <br/>
+	 * CAUTION: re-using the arcs may need extra care not to include cycles.
+	 * @see #isToFullyConnectNodesInCliquesOnRebuild()
+	 */
+	private boolean isToIncludeFullConnectActionsOfRebuildIntoHistory = false;
+	
+	/** If false, {@link CliqueSensitiveTradeSpecification#getClique()} will be set to null after execution of balance trade, and
+	 * old cliques will not remain in history */
+	private boolean isToKeepCliquesOfBalanceTradeInMemory = false;
+	
+	/** If true, balancing trades will always be re-calculated (instead of precisely re-executing previous balancing trades) 
+	 * when actions are re-executed from history 
+	 * @see RebuildNetworkAction#execute()
+	 * @see BalanceTradeNetworkAction#execute()*/
+	private boolean isToRecalculateBalancingTradeOnRebuild = false;//isToForceBalanceQuestionEntirely;
+	
+	/** If true, marginals of actions executed in {@link RebuildNetworkAction#execute()} will be compared to the marginals which can be found in the history */
+	private boolean isToCompareProbOnRebuild = false;
+	
+	/** If true, users will be only initialized if they make trade. */
+	private boolean isToLazyInitializeUsers = true;
+	
+	/** This is mainly used for finding cycles in {@link RebuildNetworkAction#execute()} */
+	private MSeparationUtility mseparationUtility = MSeparationUtility.newInstance();
+
+	/** This is used in lazy user initialization. If user did never trade, but assets were queried, this map will be used. */
+	private Map<Long, Float> uninitializedUserToAssetMap = new HashMap<Long, Float>();
+
+	/** If true, {@link #previewBalancingTrades(long, long, List, List)}, {@link #previewBalancingTrade(long, long, List, List)}, and
+	 * {@link BalanceTradeNetworkAction#execute()} will also return balancing trades that may result in negative assets*/
+	private boolean isToAllowNegativeInBalanceTrade = false;
+
+	/** If true, {@link #collapseSimilarBalancingTrades(List)} will try to group similar balancing trades into 1 trade */
+	private boolean isToCollapseSimilarBalancingTrades = true;
+	
+	/** If true, {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)}
+	 * will attempt to use house account to run corrective trades when the old probabilities provided by the caller is different
+	 * from the actual probabilities retrieved from the Bayes net before trade. */
+	private boolean isToUseCorrectiveTrades = true;
+
+	/** If true, {@link #commitNetworkActions(long, boolean)} will place all {@link AddCashNetworkAction} before trades. */
+	private boolean isToSortAddCashAction = true;
+	
+	/** If true, {@link RebuildNetworkAction#execute()} will "see" trades which are in the same transaction and created after the rebuild action. */
+	private boolean isToLookAheadForTradesCreatedAfterRebuild = true;
+
+	/** If true, {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)} will
+	 * throw exception when the question has probability 0 or 1 in any state */
+	private boolean isToThrowExceptionInTradesToResolvedQuestions = false;
+
 	/**
 	 * Default constructor is protected to allow inheritance.
 	 * Use {@link #getInstance()} to actually instantiate objects of this class.
 	 */
 	protected MarkovEngineImpl() {
+		setIO(new NetIO());
 		this.initialize();
 	}
 	
@@ -337,7 +419,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		defaultAlgorithm.setToLogAssets(false);						// optimization: do not generate logs
 		defaultAlgorithm.setToUpdateOnlyEditClique(true);			// optimization: only update current clique, if it is to update at all
 		defaultAlgorithm.setToUpdateSeparators(false);				// optimization: do not touch separators of asset junction tree
-		defaultAlgorithm.setToUpdateAssets(false);					// optimization: do not update assets at all for the default (markov engine) user
+		defaultAlgorithm.setToUpdateAssets(false);					// optimization: do not update assets at all for the default (markov engine, or "house") user
 		setDefaultInferenceAlgorithm(defaultAlgorithm);				
 		
 		
@@ -349,13 +431,19 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		setUserToAssetAwareAlgorithmMap(new ConcurrentHashMap<Long, AssetAwareInferenceAlgorithm>()); // concurrent hash map is known to be thread safe yet fast.
 		
 		// initialize map which manages which questions have trades from a given user
-		setTradedQuestionsMap(new HashMap<Long, List<Long>>());
+		setTradedQuestionsMap(new HashMap<Long, Set<Long>>());
 		
 		// initialize set containing what questions were resolved
 		setResolvedQuestions(new HashMap<Long,StatePair>());
 		
 		// initialize the history of last N clique potentials, with N = getMaxConditionalProbHistorySize()
 		setLastNCliquePotentialMap(new HashMap<Clique, List<ParentActionPotentialTablePair>>());
+		
+		// list of all instances of virtual trades created by this markov engine in order to trace the marginal probabilities
+		setVirtualTradeToAffectedQuestionsMap(new HashMap<VirtualTradeAction, Set<Long>>());
+		
+		// map of users loaded lazily
+		setUninitializedUserToAssetMap(new HashMap<Long, Float>());
 		
 		return true;
 	}
@@ -391,6 +479,15 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 */
 	public synchronized boolean commitNetworkActions(long transactionKey)
 			throws IllegalArgumentException, ZeroAssetsException {
+		return this.commitNetworkActions(transactionKey, true);
+	}
+	
+	/**
+	 * @param isToRebuildNetOnStructureChange : if false, it does not rebuild network when a change in structure is detected.
+	 * If true, it will rebuild (re-generate network structure and call {@link IInferenceAlgorithm#run()}).
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#commitNetworkActions(long)
+	 */
+	public synchronized boolean commitNetworkActions(long transactionKey, boolean isToRebuildNetOnStructureChange) throws IllegalArgumentException, ZeroAssetsException {
 		
 		// TODO revert actions on error.
 		
@@ -417,12 +514,20 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		 */
 		synchronized (actions) {	// make sure actions are not changed by other threads
 			List<NetworkAction> netChangeActions = new ArrayList<NetworkAction>();	// will store actions which changes network structures
+			List<NetworkAction> addCashActions = null;	// will store actions which adds cash to users
+			if (isToSortAddCashAction) {
+				// only instantiate if we will use it
+				addCashActions = new ArrayList<NetworkAction>();
+			}
 			List<NetworkAction> otherActions = new ArrayList<NetworkAction>();	// will store actions which does not change network structure
 			// collect all network change actions and other actions, regarding their original order
 			for (NetworkAction action : actions) {
-				if (action.isStructureChangeAction()) {
+				if (action.isStructureConstructionAction()) {
 					netChangeActions.add(action);
+				} else if (isToSortAddCashAction && (action instanceof AddCashNetworkAction)) {
+					addCashActions.add(action);
 				} else {
+					// Note: if isToSortAddCashAction() == false, AddCashNetworkAction will be included here
 					otherActions.add(action);
 				}
 			}
@@ -431,7 +536,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			RebuildNetworkAction rebuildNetworkAction = null;
 			
 			// change the content of actions. Since we are using the same list object, this should also change the values stored in getNetworkActionsMap.
-			if (!netChangeActions.isEmpty()) {
+			if (!netChangeActions.isEmpty() && isToRebuildNetOnStructureChange) {
 				// only make changes (reorder actions and recompile network) if there is any action changing the structure of network.
 				actions.clear();	// reset actions first
 				
@@ -447,13 +552,24 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 						synchronized (getExecutedActions()) {
 							// this is partially ordered by NetworkAction#getWhenCreated(), because actions is ordered by NetworkAction#getWhenCreated()
 							getExecutedActions().add(action);	
-							// TODO do we need to store RebuildNetworkAction in the history?
 						}
 					}
 				}
 //				actions.addAll(netChangeActions);	// netChangeActions comes first
 				rebuildNetworkAction = new RebuildNetworkAction(netChangeActions.get(0).getTransactionKey(), new Date(), null, null);
 				actions.add(rebuildNetworkAction);	// <rebuild action> is inserted between netChangeActions and otherActions
+				if (isToSortAddCashAction) {
+					// note: if isToSortAddCashAction() == true, addCashActions was supposedly initialized and filled, but let's just make sure and use try-catch
+					try {
+						actions.addAll(addCashActions);
+					} catch (NullPointerException e) {
+						// populate message with more useful info
+						throw new RuntimeException("The flag \"isToSortAddCashAction\" is " + isToSortAddCashAction() 
+								+ ", and an attempt to sort addCash operations was performed. However, the list of actions was null. " +
+								"This is probably due to incompatible version of Markov Engine. " +
+								"Please, check version, or try changing the value of the flag \"isToSortAddCashAction\".", e);
+					}
+				}
 				actions.addAll(otherActions);	// otherActions comes later
 			}
 			
@@ -493,14 +609,24 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				}
 				
 				// actually run action
-				action.execute();
+				try {
+					action.execute();
+				} catch (ZeroAssetsException z) {
+					// do not consider this action anymore
+					removeNetworkActionFromQuestionMap(action, action.getQuestionId());
+					// remove transaction before releasing the lock to actions
+					getNetworkActionsMap().remove(transactionKey);
+					throw z;
+				}
 				
 				// mark action as executed
 				action.setWhenExecutedFirstTime(new Date());	// normal execution of action -> update attribute "whenExecutedFirst"
-				if (!(action.equals(rebuildNetworkAction))) {
+				if (!action.equals(rebuildNetworkAction)) {
 					synchronized (getExecutedActions()) {
 						// this is partially ordered by NetworkAction#getWhenCreated(), because actions is ordered by NetworkAction#getWhenCreated()
-						getExecutedActions().add(action);	
+						//if (!getExecutedActions().contains(action)) {
+							getExecutedActions().add(action);	
+						//}
 						// TODO do we need to store RebuildNetworkAction in the history?
 					}
 				}
@@ -521,6 +647,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @see MarkovEngineImpl#commitNetworkActions(long)
 	 */
 	public class RebuildNetworkAction implements NetworkAction {
+		private static final long serialVersionUID = 8411524472507631510L;
 		private final Date whenCreated;
 		private final Long transactionKey;
 		private Date whenExecutedFirst = null;
@@ -546,19 +673,87 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		/** Rebuild the BN */
 		public void execute() {
+			
+			// we must re-run all executed history.
+			// CAUTION: it is expected that the commit method has also included the new changes in network structure here in this list
 			List<NetworkAction> actions = getExecutedActions();
-			// reset network
+			
+			// network to be reset
 			ProbabilisticNetwork net = getProbabilisticNetwork();
+			
 			// the list "actions" without network change actions
 			List<NetworkAction> actionsToExecute = new ArrayList<NetworkAction>();	
+			
+			// TODO check if we really need to synchronize on actions 
+			// (because commit is supposedly synchronized already, and actions are only modified in commit)
 			synchronized (actions) {
-				synchronized (getDefaultInferenceAlgorithm()) {
-					// clear content of net
-					synchronized (net) {
-						ArrayList<Node> nodesToRemove = new ArrayList(net.getNodes());
-						for (Node node : nodesToRemove) {
-							net.removeNode(node);
+				
+				// separate the content of actions into those building network structure and those not changing structure
+				List<NetworkAction> networkConstructionActions = new ArrayList<NetworkAction>(); 
+				
+				// trace what cliques shall become fully connected.
+				Set<List<Long>> probCliquesToFullyConnect = null;	// use Ids, because the nodes may have been resolved (thus removed)
+				if (isToFullyConnectNodesInCliquesOnRebuild()) {
+					// only use extra space in memory if needed
+					probCliquesToFullyConnect = new HashSet<List<Long>>();
+				}
+				
+				// check the content of actions, and separate them by type of action (whether it changes the net structure or not)
+				for (NetworkAction action : actions) {
+					
+					if (action.isStructureConstructionAction()) {
+						
+						// this one changes network structure
+						networkConstructionActions.add(action);
+						// note: "resolve questions" are not included here 
+						
+					} else {	// this one does not change network structure or it is a "resolve question"
+						// check if action is a trade, and if so, fully connect questions used by the trade
+						probCliquesToFullyConnect = this.addActionIntoSetOfQuestionsToFullyConnect(probCliquesToFullyConnect, action);
+						
+						// this action will be executed after the network structure is re-generated
+						actionsToExecute.add(action);
+						
+					}
+				}
+				
+				// also fill probCliquesToFullyConnect regarding the actions which were not executed, but are in same transaction
+				if (getTransactionKey() != null) {
+					// Obtain the timestamp of the last action which changed network structure. 
+					// We don't need to handle trades happening after creation of such action.
+					// TODO this is a weak check, because events happening at the same millisecond will also be included.
+					Date lastNetConstructionActionTimestamp = networkConstructionActions.get(networkConstructionActions.size()-1).getWhenCreated();
+					
+					// extract the actions pertaining in the same transaction
+					List<NetworkAction> actionsInSameTransaction = getNetworkActionsMap().get(getTransactionKey());
+					// TODO perhaps we can optimize this, because getNetworkActionsMap().get(getTransactionKey()) was sweeped previously at commitNetworkAction
+					if (actionsInSameTransaction != null) {
+						// handle actions in the same transaction until we find the 1st action executed strictly after the last action which changes net structure 
+						for (NetworkAction action : actionsInSameTransaction) {
+							if (!(action instanceof AddTradeNetworkAction)){
+								// only consider trades. Ignore other types of actions.
+								// this is important, because there's no guarantee that other types of actions are sorted by action.getWhenCreated()
+								continue;
+							}
+							if (!isToLookAheadForTradesCreatedAfterRebuild()
+									&& lastNetConstructionActionTimestamp.before(action.getWhenCreated())) {
+								// do not fully connect questions regarding trades which were created strictly after the last net construction action
+								// Note: we are assuming that trades are sorted by action.getWhenCreated().
+								break;
+							}
+							probCliquesToFullyConnect = this.addActionIntoSetOfQuestionsToFullyConnect(probCliquesToFullyConnect, action);
 						}
+					}
+				}
+				
+				
+				// clear the current network and junction tree now, so that we can re-generate the structure by running networkConstructionActions posteriorly
+				synchronized (getDefaultInferenceAlgorithm()) {
+					synchronized (net) {
+						// clear content of net in a fast way
+						net.clear();
+						
+						// create a new junction tree
 						try {
 							net.setJunctionTree(net.getJunctionTreeBuilder().buildJunctionTree(net));
 						} catch (InstantiationException e) {
@@ -568,33 +763,175 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 						}
 					}
 				}
-				// separate the content of actions into those changing network structure and those not changing structure
-				List<NetworkAction> networkChangeActions = new ArrayList<NetworkAction>(); 
-				for (NetworkAction action : actions) {
-					if (action.isStructureChangeAction()) {
-						networkChangeActions.add(action);
-					} else {
-						actionsToExecute.add(action);
+				
+				// execute the trades related to network construction before actionsToExecute
+				for (NetworkAction changeAction : networkConstructionActions) {
+					// no need to call changeAction.setWhenExecutedFirstTime(whenExecutedFirst), because it was supposedly executed during commitNetworkActions(transactionKey)
+					changeAction.execute();
+					/*
+					 * Caution: do not change this behavior (recreate network structure
+					 * using the actions from the history), because
+					 * #commitNetworkAction is relying in this behavior
+					 * in order to add edges before resolution of nodes
+					 */
+				}
+				
+				// fully connect nodes in cliques only after the new structure is ready, so that we check path and avoid cycles.
+				if (isToFullyConnectNodesInCliquesOnRebuild()) {
+					
+					// fully connect nodes in cliques affected by the newly added arcs. 
+					for (List<Long> idsOfNodesInClique : probCliquesToFullyConnect) {
+						
+						// iterate over combinations of 2 questions in the list 
+						for (int i = 0; i < idsOfNodesInClique.size()-1; i++) {
+							for (int j = i+1; j < idsOfNodesInClique.size(); j++) {
+								
+								// extract the 2 nodes in the new (rebuilt) network. Same nodes supposedly have same names (ids).
+								Node node1 = getProbabilisticNetwork().getNode(idsOfNodesInClique.get(i).toString());
+								Node node2 = getProbabilisticNetwork().getNode(idsOfNodesInClique.get(j).toString());
+								
+								// basic assertion
+								if (node1 == null || node2 == null || node1.equals(node2)) {
+									Debug.println(getClass(), 
+											"Could not find "+ i + "th node or " + j + "th node in clique " + idsOfNodesInClique 
+											+ ", or they were the same node.");
+									continue;	// ignore and try the best
+								}
+								
+								// check if there is an arc between these 2 nodes
+								if (node1.getParents().contains(node2) || node2.getParents().contains(node1)){
+									// ignore this combination of nodes, because they are already connected
+									continue;
+								}
+								
+								// we shall create an arc node1->node2 or node2->node1, but without creating cycles. 
+								// Supposedly, this will connect parents of children (which are dependencies but not connected directly)
+								
+								// prepare the placeholder for the action which will add the new arc
+								AddQuestionAssumptionNetworkAction action = null;
+								
+								// use the m-separation utility component in order to find a path between node1 and node2
+								if (getMSeparationUtility().getRoutes(node1, node2, null, null, 1).isEmpty()) {
+									
+									// there is no route from node1 to node2, so we can create node2->node1 without generating cycle
+									action = new AddQuestionAssumptionNetworkAction(
+											getTransactionKey(), getWhenCreated(), Long.parseLong(node1.getName()), Collections.singletonList(Long.parseLong(node2.getName())), null);
+									
+								} else { // supposedly, we can always add edges in one of the directions (i.e. there is no way we add arc in each direction and both result in cycle)
+									
+									// there is a route from node1 to node2, so we cannot create node2->node1 (it will create a cycle if we do so), so create node1->node2
+									action = new AddQuestionAssumptionNetworkAction(
+											getTransactionKey(), getWhenCreated(), Long.parseLong(node2.getName()), Collections.singletonList(Long.parseLong(node1.getName())), null);
+								}
+								
+								// check if we should consider adding this new arc into the history, so that they reappear when rebuilding the network again
+								// CAUTION: if we add them to history, the direction will be virtually fixed 
+								// (so it may result in undesired restrictions in the future if we don't want cycles)
+								if (isToIncludeFullConnectActionsOfRebuildIntoHistory()) {
+									
+									// mark action as executed before it is actually executed 
+									// (this is the default behavior of commitNetworkTransaction on actions changing net structure)
+									action.setWhenExecutedFirstTime(new Date());	
+									
+									// add action into history
+									synchronized (getExecutedActions()) {
+										getExecutedActions().add(action);	
+									}
+								}
+								
+								// execute the new action which connects nodes in cliques
+								action.execute();
+							}
+						}
 					}
 				}
-				// execute the trades related to network construction before actionsToExecute
-				for (NetworkAction changeAction : networkChangeActions) {
-					if (this.isToExecuteAction(changeAction)) {
-						changeAction.execute();
-						/*
-						 * Caution: do not change this behavior (recreate network structure
-						 * using the actions from the history), because
-						 * #commitNetworkAction is relying in this behavior
-						 * in order to add edges before resolution of nodes
-						 */
+				
+				
+				
+			}
+			
+			// clear the mapping which stores the resolved questions, so that the actions during the rebuild do not think that questions are resolved already
+			synchronized (getResolvedQuestions()) {
+				getResolvedQuestions().clear();
+			}
+			
+			// recompile network and execute actionsToExecute (actions which does not change network structure) now
+			this.execute(actionsToExecute); 
+		}
+		
+		/**
+		 * Checks what questions (main question and assumptions) are used in the NetworkAction argument and
+		 * includes them in the Set argument.
+		 * This is used posteriorly in {@link #execute()} in order to fully connect such questions,
+		 * so that trades made previously are still in the same clique.
+		 * Basically, this method checks whether the action is a trade (balancing trades inclusively), 
+		 * and if so, it fully connects the questions used by that trade.
+		 * @param probCliquesToFullyConnect : the set argument to be modified.
+		 * @param action : the NetworkAction object to be checked.
+		 * @return probCliquesToFullyConnect
+		 */
+		protected  Set<List<Long>> addActionIntoSetOfQuestionsToFullyConnect( Set<List<Long>> probCliquesToFullyConnect, NetworkAction action) {
+			// check what cliques were affected by trades, so that I can fully connect nodes within them.
+			if (isToFullyConnectNodesInCliquesOnRebuild() && action instanceof AddTradeNetworkAction) {
+				
+				// NOTE: I'm assuming that when the action was executed, it executed on correct clique
+				// i.e. nodes were within cliques when trade was initially executed.
+				// TODO check if this assumption is reliable
+				
+				// if this is a trade, we can store which nodes should be in the same clique, and what clique is it
+				if (action instanceof BalanceTradeNetworkAction){
+					
+					// balance trades have special treatment, because it is actually a set of several trades
+					BalanceTradeNetworkAction balanceTrade = (BalanceTradeNetworkAction) action;
+					
+					// iterate over the set of trades this balance trade represents
+					for (TradeSpecification tradeSpec : balanceTrade.getExecutedTrades()) {
+						
+						// Note: since we are storing ids instead of the clique itself, we do not need to check whether this 
+						// trade specification is CliqueSensitiveTradeSpecification or not
+						
+						// variable to store the ids of the assumptions and traded question
+						List<Long> questionsInThisTradeSpec = new ArrayList<Long>();
+						
+						// questionsInThisTradeSpec will contain the traded node...
+						questionsInThisTradeSpec.add(tradeSpec.getQuestionId());
+						
+						// ... and all its assumptions
+						if (tradeSpec.getAssumptionIds() != null) {
+							// NOTE: I'm assuming that tradeSpec.getAssumptionIds() won't have repetitions and don't include the traded question itself
+							questionsInThisTradeSpec.addAll(tradeSpec.getAssumptionIds());
+						}
+						
+						// store the questions to become fully connect
+						if (questionsInThisTradeSpec.size() > 1) {
+							probCliquesToFullyConnect.add(questionsInThisTradeSpec);
+						}
+					}
+				} else { // treat all other types of trades as ordinal trades
+					
+					// variable to store the ids of the assumptions and traded question
+					List<Long> questionsInThisTrade = new ArrayList<Long>();
+					
+					// questionsInThisTrade will contain the traded node...
+					questionsInThisTrade.add(action.getQuestionId());
+					
+					// ... and all its assumptions
+					if (action.getAssumptionIds() != null) {
+						// NOTE: I'm assuming that action.getAssumptionIds() won't have repetitions and don't include the traded question itself
+						questionsInThisTrade.addAll(action.getAssumptionIds());
+					}
+					
+					// store the questions to become fully connect
+					if (questionsInThisTrade.size() > 1) {
+						probCliquesToFullyConnect.add(questionsInThisTrade);
 					}
 				}
 			}
-			// recompile network and execute actions which does not change network structure
-			this.execute(actionsToExecute); 
+			return probCliquesToFullyConnect;
 		}
+		
 		/** Rebuild the BN */
-		protected void execute(List<NetworkAction> actions) {
+		public void execute(List<NetworkAction> actions) {
 			// BN to rebuild
 			ProbabilisticNetwork net = getProbabilisticNetwork();
 			// Supposedly, only 1 transaction can commit, so we only need to block net to block threads reading net
@@ -606,6 +943,25 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					getLastNCliquePotentialMap().clear();
 				}
 			}
+			// TODO instead of clearing and re-doing virtual trades, keep them and do not add them again
+			// clean record of virtual trades created before
+			synchronized (getVirtualTradeToAffectedQuestionsMap()) {
+				synchronized (getNetworkActionsIndexedByQuestions()) {
+					// getVirtualTradeToAffectedQuestionsMap() is a mapping from virtual trade to questions
+					for (VirtualTradeAction virtualTrade : getVirtualTradeToAffectedQuestionsMap().keySet()) {
+						// getNetworkActionsIndexedByQuestions() is a mapping from questions to actions (including virtual trades)
+						for (Long relatedQuestion : getVirtualTradeToAffectedQuestionsMap().get(virtualTrade)) {
+							// delete from the "normal" mapping
+//							getNetworkActionsIndexedByQuestions().get(relatedQuestion).remove(virtualTrade);
+							removeNetworkActionFromQuestionMap(virtualTrade, relatedQuestion);
+						}
+					}
+					// clean the "inverse" mapping
+					getVirtualTradeToAffectedQuestionsMap().clear();
+				}
+			}
+			
+			
 			// rebuild all user asset nets
 			synchronized (getUserToAssetAwareAlgorithmMap()) { // do not allow getUserToAssetAwareAlgorithmMap() to be changed here. I.e. do not allow new users to be added now
 				if (!getUserToAssetAwareAlgorithmMap().isEmpty()) {	// we only need to rebuild user's assets if there were some users
@@ -639,16 +995,45 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 									if (this.getQuestionId() == null) {
 										// no filter for questions
 										break;	// stop redoing trades from here
-									} else if (action.getQuestionId() != null && action.getQuestionId().equals(this.getQuestionId())) {
+									} else if (action.getQuestionId().equals(this.getQuestionId())) {
 										break;	// stop redoing trades from here
 									}
 								}
 							}
+							
+							// compare probability before 
+							if (isToCompareProbOnRebuild()
+									&& (action instanceof AddTradeNetworkAction || action instanceof ResolveQuestionNetworkAction)) {
+								List<Float> probList = getProbList(action.getQuestionId(), null, null);
+								for (int i = 0; i < probList.size(); i++) {
+									if (Math.abs(probList.get(i) - action.getOldValues().get(i)) > getProbabilityErrorMargin()){
+										if (action instanceof AddTradeNetworkAction) {
+											throw new IllegalStateException("Re-execution before trade " + action.getTradeId() 
+													+ " has caused marginal of question " + action.getQuestionId() 
+													+ " to change from " + action.getOldValues() + " to " + probList);
+										} else {
+											throw new IllegalStateException("Re-execution of action before resolution of question " 
+													+ action.getQuestionId() + " to state " + action.getSettledState()
+													+ " has caused its probability to change from " + action.getOldValues() + " to " + probList);
+										}
+									}
+								}
+							}
+							
 							// redo all trades using the history
-							if (this.isToExecuteAction(action)) {
-								// actions with action.isStructureChangeAction() == false are supposedly the ones changing probabilities/assets and not changing structure
-								action.execute();
-								// this is not an ordinal execution of the action, so do not update attribute whenExecutedFirst.
+							// actions with action.isStructureChangeAction() == false are supposedly the ones changing probabilities/assets and not changing structure
+							action.execute(); // this is not an ordinal execution of the action, so do not update attribute whenExecutedFirst.
+							
+							// compare probability after 
+							if (isToCompareProbOnRebuild() && action instanceof AddTradeNetworkAction) {
+								List<Float> probList = getProbList(action.getQuestionId(), null, null);
+								for (int i = 0; i < probList.size(); i++) {
+									if (Math.abs(probList.get(i) - action.getNewValues().get(i)) > getProbabilityErrorMargin()){
+										throw new IllegalStateException("Re-execution of trade " + action.getTradeId() 
+												+ " has caused marginal of question " + action.getQuestionId() 
+												+ " to change from " + action.getNewValues() + " to " + probList);
+									}
+								}
 							}
 						}
 						
@@ -659,7 +1044,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 								// do not execute actions which comes after myself
 								break;
 							}
-							if (!action.isStructureChangeAction()) {
+							if (!action.isStructureConstructionAction()) {
 								// actions with action.isStructureChangeAction() == false are supposedly the ones changing probabilities/assets and not changing structure
 								if (action instanceof AddTradeNetworkAction) {
 									AddTradeNetworkAction tradeAction = (AddTradeNetworkAction) action;
@@ -677,15 +1062,17 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public void revert() throws UnsupportedOperationException {
 			throw new UnsupportedOperationException("Cannot revert a network rebuild action.");
 		}
-		/** By overwriting this method, you can control which actions are executed with assets changes */
-		protected boolean isToExecuteAction(NetworkAction action) { return true /*!action.isStructureChangeAction()*/; }
+//		/** By overwriting this method, you can control which actions are executed in {@link #execute(List)} */
+//		protected boolean isToExecuteAction(NetworkAction action) { return true; /*!action.isStructureChangeAction();*/ }
 		public Date getWhenCreated() { return whenCreated; }
 		/** This action reboots the network, but does not change the structure by itself */
-		public boolean isStructureChangeAction() { return false; }
+		public boolean isStructureConstructionAction() { return false; }
 		public Long getTransactionKey() { return transactionKey; }
 		public Long getUserId() { return null; }
 		public List<Float> getOldValues() { return null; }
+		public void setOldValues(List<Float> oldValues) {}
 		public List<Float> getNewValues() { return null; }
+		public void setNewValues(List<Float> newValues) {}
 		public String getTradeId() { return null; }
 		/** This is non-null only if this action is trying to revert a trade related to this question ID */
 		public Long getQuestionId() { return this.questionId; }
@@ -697,6 +1084,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public Date getTradesStartingWhen() { return tradesStartingWhen; }
 		public boolean isHardEvidenceAction() {return false; }
 		public Integer getSettledState() {return null;}
+		public Boolean isCorrectiveTrade() {return getCorrectedTrade() != null;}
+		public NetworkAction getCorrectedTrade() {return null; }
 	}
 	
 	/**
@@ -706,6 +1095,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @author Shou Matsumoto
 	 */
 	public class RevertTradeNetworkAction extends RebuildNetworkAction {
+		private static final long serialVersionUID = -8931208967252690587L;
+
 		/** Default constructor initializing fields */
 		public RevertTradeNetworkAction(Long transactionKey, Date whenCreated, Date tradesStartingWhen, Long questionId) {
 			super(transactionKey, whenCreated, tradesStartingWhen, questionId);
@@ -774,17 +1165,36 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		return true;
 	}
 	
+	/** Class of network actions which changes network structure */
+	public abstract class StructureChangeNetworkAction implements NetworkAction {
+		private static final long serialVersionUID = -3914118334576683558L;
+		public boolean isStructureConstructionAction() { return true; }
+		/**
+		 * Changes the structure of the current network
+		 * @see MarkovEngineImpl#getProbabilisticNetwork()
+		 */
+		public void execute() {
+			this.execute(getProbabilisticNetwork());
+		}
+		/**
+		 * Changes the structure of the specified network
+		 * @param net : the specified network
+		 */
+		public abstract void execute(ProbabilisticNetwork net);
+	}
+	
 	/**
 	 * Represents a network action for adding a question into a BN.
 	 * @author Shou Matsumoto
 	 * @see MarkovEngineImpl#addQuestion(long, Date, long, int, List)
 	 */
-	public class AddQuestionNetworkAction implements NetworkAction {
+	public class AddQuestionNetworkAction extends StructureChangeNetworkAction {
+		private static final long serialVersionUID = -945067175977550970L;
 		private final Long transactionKey;
 		private final Date occurredWhen;
 		private final long questionId;
 		private final int numberStates;
-		private final List<Float> initProbs;
+		private List<Float> initProbs;
 		private Date whenExecutedFirst;
 		/** Default constructor initializing fields */
 		public AddQuestionNetworkAction(Long transactionKey, Date occurredWhen,
@@ -802,9 +1212,35 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 		}
 		/**
-		 * Adds a new question into the current network
+		 * Adds a new question into the specified network
+		 * @param net : the specified network
 		 */
-		public void execute() {
+		public void execute(ProbabilisticNetwork net) {
+//			// do not execute action if there is a RebuildNetworkAction after this action, because it will be redundant
+//			synchronized (getNetworkActionsMap()) {
+//				List<NetworkAction> otherActionsInSameTransaction = getNetworkActionsMap().get(transactionKey);
+//				if (otherActionsInSameTransaction != null) {
+//					synchronized (otherActionsInSameTransaction) {
+//						int indexOfThisAction = otherActionsInSameTransaction.indexOf(this);
+//						if (indexOfThisAction < 0) {
+//							throw new IllegalStateException("Transaction " + transactionKey + " is in an invalid state.");
+//						}
+//						boolean hasRebuildAction = false;
+//						for (int i = indexOfThisAction + 1; i < otherActionsInSameTransaction.size(); i++) {
+//							if (otherActionsInSameTransaction.get(i) instanceof RebuildNetworkAction) {
+//								hasRebuildAction = true;
+//								break;
+//							}
+//						}
+//						if (hasRebuildAction) {
+//							Debug.println(getClass(), "Do not create node " + questionId + " now, because it will be re-executed later on rebuild action");
+//							return;
+//						}
+//					}
+//				}
+//			}
+			// the above check was migrated to commitNetworkAction
+			
 			// create new node
 			ProbabilisticNode node = new ProbabilisticNode();
 			node.setName(Long.toString(this.questionId));
@@ -821,9 +1257,13 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			for (int i = 0; i < potTable.tableSize(); i++) {
 				potTable.setValue(i, this.initProbs.get(i));
 			}
+			
+			// make sure marginal list is never null
+			node.initMarginalList();
+			
 			// add node into the network
-			synchronized (getProbabilisticNetwork()) {
-				getProbabilisticNetwork().addNode(node);
+			synchronized (net) {
+				net.addNode(node);
 			}
 		}
 		public void revert() throws UnsupportedOperationException {
@@ -834,12 +1274,12 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public Long getTransactionKey() { return transactionKey;}
 		public Long getQuestionId() { return questionId; }
 		public int getNumberStates() { return numberStates; }
-		/** Adding a new node is a structure change */
-		public boolean isStructureChangeAction() { return true; }
 		public Long getUserId() { return null; }
 		public String toString() { return super.toString() + "{" + this.transactionKey + ", " + this.getQuestionId() + "}"; }
 		public List<Float> getOldValues() { return initProbs; }
+		public void setOldValues(List<Float> oldValues) {initProbs = oldValues;}
 		public List<Float> getNewValues() { return initProbs; }
+		public void setNewValues(List<Float> newValues) {this.initProbs = newValues;}
 		public String getTradeId() { return null; }
 		public List<Long> getAssumptionIds() { return null; }
 		public List<Integer> getAssumedStates() { return null; }
@@ -847,6 +1287,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public void setWhenExecutedFirstTime(Date whenExecutedFirst) { this.whenExecutedFirst = whenExecutedFirst; }
 		/** returns {@link #getNumberStates()} */
 		public Integer getSettledState() {return numberStates;}
+		public Boolean isCorrectiveTrade() {return getCorrectedTrade() != null;}
+		public NetworkAction getCorrectedTrade() {return null; }
 	}
 
 	/* (non-Javadoc)
@@ -1016,12 +1458,13 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @author Shou Matsumoto
 	 * @see MarkovEngineImpl#addQuestionAssumption(long, Date, long, long, List)
 	 */
-	public class AddQuestionAssumptionNetworkAction implements NetworkAction {
+	public class AddQuestionAssumptionNetworkAction extends StructureChangeNetworkAction {
+		private static final long serialVersionUID = -6698600239325323921L;
 		private final Long transactionKey;
 		private final Date occurredWhen;
 		private final long sourceQuestionId;
 		private final List<Long> assumptiveQuestionIds;
-		private final List<Float> cpd;
+		private List<Float> cpd;
 		private Date whenExecutedFirst;
 
 		/** Default constructor initializing fields */
@@ -1045,10 +1488,37 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				this.cpd = null;
 			}
 		}
-		public void execute() {
-			ProbabilisticNode child;	// this is the main node (the main question we are modifying)
+		/**
+		 * Add arc to the specified network
+		 * @param net : the specified network
+		 */
+		public void execute(ProbabilisticNetwork network) {
+//			// do not execute action if there is a RebuildNetworkAction after this action, because it will be redundant
+//			synchronized (getNetworkActionsMap()) {
+//				List<NetworkAction> otherActionsInSameTransaction = getNetworkActionsMap().get(transactionKey);
+//				if (otherActionsInSameTransaction != null) {
+//					synchronized (otherActionsInSameTransaction) {
+//						int indexOfThisAction = otherActionsInSameTransaction.indexOf(this);
+//						if (indexOfThisAction < 0) {
+//							throw new IllegalStateException("Transaction " + transactionKey + " is in an invalid state.");
+//						}
+//						boolean hasRebuildAction = false;
+//						for (int i = indexOfThisAction + 1; i < otherActionsInSameTransaction.size(); i++) {
+//							if (otherActionsInSameTransaction.get(i) instanceof RebuildNetworkAction) {
+//								hasRebuildAction = true;
+//								break;
+//							}
+//						}
+//						if (hasRebuildAction) {
+//							Debug.println(getClass(), "Do not create arcs " + assumptiveQuestionIds + " -> " + sourceQuestionId + " now, because they will be created later on rebuild action");
+//							return;
+//						}
+//					}
+//				}
+//			}
+			// the above check was migrated to commitNetworkAction
 			
-			ProbabilisticNetwork network = getProbabilisticNetwork();	// network containing question
+			ProbabilisticNode child;	// this is the main node (the main question we are modifying)
 			
 			synchronized (network) {
 				child = (ProbabilisticNode) network.getNode(Long.toString(sourceQuestionId));
@@ -1106,26 +1576,31 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public Long getQuestionId() { return sourceQuestionId; }
 		public List<Long> getAssumptionIds() { return assumptiveQuestionIds; }
 		/** Adding a new edge is a structure change */
-		public boolean isStructureChangeAction() { return true; }
 		public Long getUserId() { return null; }
 		public List<Float> getOldValues() { return cpd; }
+		public void setOldValues(List<Float> cpd) { this.cpd = cpd; }
 		public List<Float> getNewValues() { return cpd; }
+		public void setNewValues(List<Float> newValues) {this.cpd = newValues;}
 		public String getTradeId() { return null; }
 		public List<Integer> getAssumedStates() { return null; }
 		public Date getWhenExecutedFirstTime() {return whenExecutedFirst ; }
 		public void setWhenExecutedFirstTime(Date whenExecutedFirst) { this.whenExecutedFirst = whenExecutedFirst; }
 		public boolean isHardEvidenceAction() {return false; }
 		public Integer getSettledState() {return null;}
+		public Boolean isCorrectiveTrade() {return getCorrectedTrade() != null;}
+		public NetworkAction getCorrectedTrade() {return null; }
 	}
-
+	
 	/**
 	 * Represents an action for adding cash to {@link AssetNetwork} (i.e. increase the min-Q value with a certain amount).
 	 * @author Shou Matsumoto
 	 * @see MarkovEngineImpl#addCash(long, Date, long, float, String)
 	 * @see MarkovEngineImpl#isToAddCashProportionally()
 	 * @see MarkovEngineImpl#setToAddCashProportionally(boolean)
+	 * TODO not to initialize user until the user makes a trade.
 	 */
 	public class AddCashNetworkAction implements NetworkAction {
+		private static final long serialVersionUID = 3388244461494885573L;
 		private final Long transactionKey;
 		private final Date occurredWhen;
 		private final long userId;
@@ -1144,6 +1619,24 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			this.description = description;
 		}
 		public void execute() {
+			
+			// add cash to the mapping of lazily loaded users, if user was not initialized yet
+			if (isToLazyInitializeUsers() && !getUserToAssetAwareAlgorithmMap().containsKey(userId)) {
+				// user was not initialized. Check if cash was added to user previously.
+				Float assetOfLazyUser = getUninitializedUserToAssetMap().get(userId);
+				if (assetOfLazyUser == null) {
+					// this is the first time we add cash to uninitialized user. So, we are adding cash to the default initial value.
+					assetOfLazyUser = getDefaultInitialAssetTableValue();
+				} 
+				// just add more cash to what the user already have
+				if (isToUseQValues()) {
+					float ratio = (float) Math.pow(getCurrentLogBase(), delta / getCurrentCurrencyConstant() );
+					getUninitializedUserToAssetMap().put(userId, assetOfLazyUser * ratio);
+				} else {
+					getUninitializedUserToAssetMap().put(userId, assetOfLazyUser + delta);
+				}
+				return;
+			}
 			
 			// extract user's asset net and related algorithm
 			AssetAwareInferenceAlgorithm inferenceAlgorithm = null;
@@ -1170,7 +1663,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		public Date getWhenCreated() { return occurredWhen; }
 		/**this operation does not change network structure*/
-		public boolean isStructureChangeAction() { return false;	 }
+		public boolean isStructureConstructionAction() { return false;	 }
 		public Long getTransactionKey() { return transactionKey; }
 		public float getAssets() { return delta; }
 		public void setAssets(float assets) { this.delta = assets; }
@@ -1179,8 +1672,17 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //		public List<Float> getOldValues() { return Collections.singletonList(oldCash ); }
 		// TODO return the cash before execution
 		public List<Float> getOldValues() { return null; }
+		public void setOldValues(List<Float> oldValues) {}
 		// TODO return the cash after execution
-		public List<Float> getNewValues() { return null; }
+		public List<Float> getNewValues() { return Collections.singletonList(delta); }
+		/** Set delta to the first element of the list. If list is invalid, set to zero. */
+		public void setNewValues(List<Float> newValues) {
+			if (newValues == null || newValues.isEmpty()) {
+				this.delta = 0;
+			} else {
+				this.delta = newValues.get(0);
+			}
+		}
 		/** Returns the description */
 		public String getTradeId() { return description; }
 		public Long getQuestionId() { return null; }
@@ -1190,6 +1692,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public void setWhenExecutedFirstTime(Date whenExecutedFirst) { this.whenExecutedFirst = whenExecutedFirst; }
 		public boolean isHardEvidenceAction() {return false; }
 		public Integer getSettledState() {return null;}
+		public Boolean isCorrectiveTrade() {return getCorrectedTrade() != null;}
+		public NetworkAction getCorrectedTrade() {return null; }
 	}
 
 	
@@ -1240,94 +1744,74 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @author Shou Matsumoto
 	 */
 	public class AddTradeNetworkAction implements NetworkAction {
+		private static final long serialVersionUID = 3286763933079436306L;
 		private final Date whenCreated;
 		private final Long transactionKey;
 		private final String tradeKey;
-		private final Long userId;
-		private final Long questionId;
-		private List<Float> newValues;
-		private List<Long> assumptionIds;
-		private final List<Integer> assumedStates;
+		private TradeSpecification tradeSpecification;
 		private final boolean allowNegative;
 //		private Map<IRandomVariable, DoublePrecisionProbabilisticTable> qTablesBeforeTrade;
 		private List<Float> oldValues = null;
 		private Date whenExecutedFirst;
+		private List<Float> newValues;
 //		/** link from this original trade to all virtual trades (representation of changes in marginals caused by this original trade) */
-//		private List<VirtualTradeAction> affectedQuestions = new ArrayList<MarkovEngineImpl.VirtualTradeAction>();
+//		private List<DummyTradeAction> affectedQuestions = new ArrayList<MarkovEngineImpl.DummyTradeAction>();
 //		private final List<Integer> originalAssumedStates;
 //		private final List<Long> originalAssumptionIds;
 		/** Default constructor initializing fields */
-		public AddTradeNetworkAction(Long transactionKey, Date occurredWhen, String tradeKey, Long userId, Long questionId, List<Float> newValues, 
+		public AddTradeNetworkAction(Long transactionKey, Date occurredWhen, String tradeKey, Long userId, Long questionId, 
+				List<Float> oldValues, List<Float> newValues, 
 				List<Long> assumptionIds, List<Integer> assumedStates,  boolean allowNegative) {
 			this.transactionKey = transactionKey;
 			this.whenCreated = occurredWhen;
 			this.tradeKey = tradeKey;
-			this.userId = userId;
-			this.questionId = questionId;
-//			if (originalAssumptionIds != null) {
-//				// use a copy, so that changes in the original do not affect this object
-//				this.originalAssumptionIds = new ArrayList<Long>(originalAssumptionIds);
-//			} else {
-//				this.originalAssumptionIds = null;
-//			}
-//			if (originalAssumedStates != null) {
-//				// use a copy, so that changes in the original do not affect this object
-//				this.originalAssumedStates = originalAssumedStates;
-//			} else {
-//				this.originalAssumedStates = null;
-//			}
-			if (newValues != null) {
-				// use a copy, so that changes in the original do not affect this object
-				this.newValues = new ArrayList<Float>(newValues);
-			} else {
-				this.newValues = null;
-			}
+			this.newValues = newValues;
+			this.allowNegative = allowNegative;
 			if (assumptionIds != null) {
-				// use a copy, so that changes in the original do not affect this object
-				this.assumptionIds = new ArrayList<Long>(assumptionIds);
-			} else {
-				this.assumptionIds = null;
+				// fill trade specification with an instance that we are sure that is mutable, because executeTrade may change its content
+				assumptionIds = new ArrayList<Long>(assumptionIds);
 			}
 			if (assumedStates != null) {
-				// use a copy, so that changes in the original do not affect this object
-				this.assumedStates = new ArrayList<Integer>(assumedStates);
-			} else {
-				this.assumedStates = null;
+				// fill trade specification with an instance that we are sure that is mutable, because executeTrade may change its content
+				assumedStates = new ArrayList<Integer>(assumedStates);
 			}
-			this.allowNegative = allowNegative;
+//			if (newValues == null || newValues.isEmpty()) {
+//				throw new IllegalArgumentException("Probability must be set to some value.");
+//			}
+			// fill trade specification
+			this.tradeSpecification = new TradeSpecificationImpl(userId, questionId, oldValues, newValues, assumptionIds, assumedStates);
 			
 		}
+		/** Calls {@link #execute(true)}
+		 * @see #execute(boolean) */
 		public void execute() {
 			this.execute(true);
 		}
+		/** Calls {@link #execute(boolean, true)}
+		 * @see #execute(boolean, boolean) */
 		public void execute(boolean isToUpdateAssets) {
+			this.execute(isToUpdateAssets, !isToThrowExceptionOnInvalidAssumptions());
+		}
+		public void execute(boolean isToUpdateAssets, boolean isToUpdateAssumptionIds) {
 			// extract user's asset network from user ID
 			AssetAwareInferenceAlgorithm algorithm = null;
 			try {
-				algorithm = getAlgorithmAndAssetNetFromUserID(userId);
+				algorithm = getAlgorithmAndAssetNetFromUserID(tradeSpecification.getUserId());
 			} catch (InvalidParentException e) {
-				throw new RuntimeException("Could not extract delta from user " + userId + ". Perhaps the Bayesian network became invalid because of a structure change previously committed.");
+				throw new RuntimeException("Could not extract delta from user " + tradeSpecification.getUserId() + ". Perhaps the Bayesian network became invalid because of a structure change previously committed.");
 			}
 			if (algorithm == null) {
-				throw new RuntimeException("Could not extract delta from user " + userId + ". You may be using old or incompatible version of Markov Engine or UnBBayes.");
+				throw new RuntimeException("Could not extract delta from user " + tradeSpecification.getUserId() + ". You may be using old or incompatible version of Markov Engine or UnBBayes.");
 			}
 			
-			// this is the marginals before this trade
-			Map<Long, List<Float>> marginalsBefore = null;
-			
 			synchronized (getProbabilisticNetwork()) {
+				Node node = null;
 				if (getWhenExecutedFirstTime() == null) {
 					// for optimization, only update history if this is first execution.
 					// first, check that node exists
-					Node node = getProbabilisticNetwork().getNode(Long.toString(questionId));
+					node = getProbabilisticNetwork().getNode(Long.toString(tradeSpecification.getQuestionId()));
 					if (node == null) {
-						throw new InexistingQuestionException("Question " + questionId + " not found.", questionId);
-					}
-					// in most of cases, questions are disconnected
-					if (!(node.getParents() == null || node.getParents().isEmpty()) 
-							|| !(node.getChildren() == null || node.getChildren().isEmpty()) ) {
-						// question connected to another question
-						marginalsBefore = getProbLists(null, null, null);
+						throw new InexistingQuestionException("Question " + tradeSpecification.getQuestionId() + " not found.", tradeSpecification.getQuestionId());
 					}
 				}
 				synchronized (algorithm.getAssetNetwork()) {
@@ -1339,33 +1823,51 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //						algorithm.setNetwork(getProbabilisticNetwork());
 					}
 					
+					// check if we should do clique-sensitive operation, like balance trade
+					if (tradeSpecification instanceof CliqueSensitiveTradeSpecification) {
+						CliqueSensitiveTradeSpecification cliqueSensitiveTradeSpecification = (CliqueSensitiveTradeSpecification) tradeSpecification;
+						// extract the clique from tradeSpecification. Note: this is supposedly an asset clique
+						if (cliqueSensitiveTradeSpecification.getClique() != null) {
+							// fortunately, the algorithm doesn't care if it is an asset or prob clique, so provide the asset clique to algorithm
+							algorithm.getEditCliques().add(cliqueSensitiveTradeSpecification.getClique());
+							// by forcing the algorithm to update only this clique, we are forcing the balance trade to balance the provided clique
+						}
+					}
+					
 					// backup config of assets
 					boolean backup = algorithm.isToUpdateAssets();
 					algorithm.setToUpdateAssets(isToUpdateAssets);
-					// do trade. Since algorithm is linked to actual networks, changes will affect the actual networks
-					// 2nd boolean == true := overwrite assumptionIds and assumedStates when necessary
-					// Note: affectedQuestions will be filled with questions whose marginals were affected by this trade
-					oldValues = executeTrade(questionId, newValues, assumptionIds, assumedStates, allowNegative, algorithm, true, false, this);
+					
+					// do trade. The var "algorithm" has a reference to the network to be changed
+					List<Float> oldConditionalProb = executeTrade(	// this method returns what was the conditional prob before trade
+							tradeSpecification.getQuestionId(), 
+							tradeSpecification.getOldProbabilities(),
+							tradeSpecification.getProbabilities(), 
+							tradeSpecification.getAssumptionIds(), 
+							tradeSpecification.getAssumedStates(), 
+							allowNegative, algorithm, 
+							isToUpdateAssumptionIds, // if this boolean is true, then it will overwrite assumptionIds and assumedStates on out-of-clique edits
+							false, this
+						);
+					
+					// store what was the conditional probability before the trade, if it was not specified in the tradeSpecification
+					if (tradeSpecification.getOldProbabilities() == null || tradeSpecification.getOldProbabilities().isEmpty()) {
+						tradeSpecification.setOldProbabilities(oldConditionalProb);
+					}
+					
 					algorithm.setToUpdateAssets(backup);	// revert config of assets
 					// backup the previous delta so that we can revert this trade
 //					qTablesBeforeTrade = algorithm.getAssetTablesBeforeLastPropagation();
 					// add this question to the mapping of questions traded by the user
-					List<Long> questions = getTradedQuestionsMap().get(userId);
+					Set<Long> questions = getTradedQuestionsMap().get(tradeSpecification.getUserId());
 					if (questions == null) {
-						questions = new ArrayList<Long>();
-						getTradedQuestionsMap().put(userId, questions);
+						questions = new HashSet<Long>();
+						getTradedQuestionsMap().put(tradeSpecification.getUserId(), questions);
 					}
-					if (!questions.contains(questionId)) {
-						questions.add(questionId);
-					}
+					questions.add(tradeSpecification.getQuestionId());
 				}
 			}
-			// compare prior and posterior marginal, and fill affectedQuestions
-			if (marginalsBefore != null) {	
-				// note: if getWhenExecutedFirstTime() == null, then marginalsBefore == null
-//				this.affectedQuestions = addVirtualTrade(this, marginalsBefore); // link from original trade to virtual trades
-				addVirtualTrade(this, marginalsBefore); // link from original trade to virtual trades
-			}
+			
 		}
 		
 		/** 
@@ -1405,12 +1907,12 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //			}
 		}
 		public Date getWhenCreated() { return whenCreated; }
-		public boolean isStructureChangeAction() { return false; }
+		public boolean isStructureConstructionAction() { return false; }
 		public Long getTransactionKey() { return transactionKey; }
-		public Long getUserId() { return userId; }
-		public Long getQuestionId() { return questionId; }
-		public List<Long> getAssumptionIds() { return assumptionIds; }
-		public List<Integer> getAssumedStates() { return assumedStates; }
+		public Long getUserId() { return tradeSpecification.getUserId(); }
+		public Long getQuestionId() { return tradeSpecification.getQuestionId(); }
+		public List<Long> getAssumptionIds() { return tradeSpecification.getAssumptionIds(); }
+		public List<Integer> getAssumedStates() { return tradeSpecification.getAssumedStates(); }
 		public boolean isAllowNegative() { return allowNegative; }
 		public List<Float> getOldValues() { return oldValues ; }
 		public void setOldValues(List<Float> oldValues) { this.oldValues = oldValues;};
@@ -1418,7 +1920,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //		/** Mapping from {@link Clique}/{@link Separator} to q-tables before {@link #execute()}*/
 //		public Map<IRandomVariable, DoublePrecisionProbabilisticTable> getqTablesBeforeTrade() { return qTablesBeforeTrade; }
 		public List<Float> getNewValues() { return newValues; }
-		public void setNewValues(List<Float> newValues) { this.newValues = newValues; }
+		public void setNewValues(List<Float> newValues) { this.newValues = newValues; /*this.tradeSpecification.setProbabilities(newValues);*/ }
+//		public void setNewValues(List<Float> newValues) { this.newValues = newValues; }
 		public Date getWhenExecutedFirstTime() {return whenExecutedFirst ; }
 		public void setWhenExecutedFirstTime(Date whenExecutedFirst) { 
 			this.whenExecutedFirst = whenExecutedFirst; 
@@ -1435,12 +1938,69 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		 * In another word, this is a link from this original trade to all virtual trades 
 		 * (representation of changes in marginals caused by this original trade)
 		 */
-//		public List<VirtualTradeAction> getAffectedQuestions() { return affectedQuestions; }
+//		public List<DummyTradeAction> getAffectedQuestions() { return affectedQuestions; }
 		public boolean isHardEvidenceAction() {return false; }
 		public Integer getSettledState() {return null;}
+		/**
+		 * @param tradeSpecification the tradeSpecification to set
+		 */
+		public void setTradeSpecification(TradeSpecification tradeSpecification) {
+			this.tradeSpecification = tradeSpecification;
+		}
+		/**
+		 * @return the tradeSpecification
+		 */
+		public TradeSpecification getTradeSpecification() {
+			return tradeSpecification;
+		}
+		public Boolean isCorrectiveTrade() {return getCorrectedTrade() != null;}
+		public NetworkAction getCorrectedTrade() {return null; }
 	}
 	
-	
+	/**
+	 * This represents a trade caused by a {@link ImportNetworkAction}.
+	 * These "virtual" trades represents changes in the probability caused
+	 * when importing a network in which the CPT is not uniform 
+	 * (in such case, the probabilities shall be adjusted in order to reflect the
+	 * imported non-uniform cpt)
+	 * @author Shou Matsumoto
+	 */
+	public class VirtualTradeAction extends AddTradeNetworkAction {
+		private static final long serialVersionUID = 8661055377387997997L;
+		private final NetworkAction parentAction;
+
+		public VirtualTradeAction(NetworkAction parentAction, Long questionId, List<Float> newValues, 
+				List<Long> assumptionIds, List<Integer> assumedStates) {
+			// initialize fields using values of parentAction mostly.
+			super(parentAction.getTransactionKey(), parentAction.getWhenCreated(), parentAction.getTradeId(), parentAction.getUserId(), 
+					questionId, null, newValues, assumptionIds, assumedStates, true);
+			this.setWhenExecutedFirstTime(parentAction.getWhenExecutedFirstTime());
+			this.parentAction = parentAction;
+		}
+
+		/* (non-Javadoc)
+		 * @see edu.gmu.ace.daggre.MarkovEngineImpl.AddTradeNetworkAction#execute(boolean)
+		 */
+		public void execute(boolean isToUpdateAssets) {
+			setOldValues(getProbList(getTradeSpecification().getQuestionId(), null, null));
+			getTradeSpecification().setOldProbabilities(
+					executeTrade(
+							getQuestionId(), 
+							getTradeSpecification().getOldProbabilities(),
+							getTradeSpecification().getProbabilities(), 
+							getAssumptionIds() , getAssumedStates() , true, 
+							getDefaultInferenceAlgorithm(), !isToThrowExceptionOnInvalidAssumptions(), 
+							false, getParentAction()
+						)
+				);
+			setNewValues(getProbList(getTradeSpecification().getQuestionId(), null, null));
+		}
+		public NetworkAction getParentAction() { return parentAction; }
+		/** Return true if {@link #getParentAction()} is a corrective trade */
+		public Boolean isCorrectiveTrade() {return parentAction.isCorrectiveTrade();}
+		/** Just delegate to parent */
+		public NetworkAction getCorrectedTrade() {return parentAction.getCorrectedTrade(); }
+	}
 	
 	/**
 	 * Objects of this class represent marginals of questions which were changed due to another trade of
@@ -1452,8 +2012,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * (trade which made the marginals of {@link #getQuestionId()} to change).<br/>
 	 * @author Shou Matsumoto
 	 */
-	public class VirtualTradeAction extends AddTradeNetworkAction {
-		private final NetworkAction parentAction;
+	public class DummyTradeAction extends VirtualTradeAction {
+		private static final long serialVersionUID = 2421096723861974085L;
 		private final Integer settledState;
 		/**
 		 * Default constructor initializing fields.
@@ -1462,32 +2022,65 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		 * @param oldMarginal : the old marginal (before the trade)
 		 * @param newMarginal :  the new marginal (after the trade)
 		 */
-		public VirtualTradeAction(NetworkAction parentAction, long questionId, List<Float> oldMarginal, List<Float> newMarginal, Integer settledState) {
+		public DummyTradeAction(NetworkAction parentAction, long questionId, List<Float> oldMarginal, List<Float> newMarginal) {
 			// initialize fields using values of parentAction mostly.
-			super(parentAction.getTransactionKey(), parentAction.getWhenCreated(), parentAction.getTradeId(), parentAction.getUserId(), 
-					questionId, newMarginal, parentAction.getAssumptionIds(), parentAction.getAssumedStates(), true);
-			this.settledState = settledState;
+			super(parentAction, questionId, newMarginal, parentAction.getAssumptionIds(), parentAction.getAssumedStates());
+			this.settledState = null;
 			this.setWhenExecutedFirstTime(parentAction.getWhenExecutedFirstTime());
 			this.setOldValues(oldMarginal);
-			this.parentAction = parentAction;
 		}
 		/**
-		 * This is the same of {@link VirtualTradeAction#VirtualTradeAction(NetworkAction, long, List, List, Integer)},
-		 * burt it ignores the parameter questionId and uses the {@link ResolveQuestionNetworkAction#getQuestionId()}
+		 * This is equivalent to {@link DummyTradeAction#DummyTradeAction(NetworkAction, long, List, List, Integer)},
+		 * but the question id will be set to {@link NetworkAction#getQuestionId()} of the parent action
+		 * @param parentAction : original resolution. {@link NetworkAction#getQuestionId()} of this parameter
+		 * will be used for {@link #getQuestionId()}.
+		 * @param settledState : settled state of a resolved question
 		 */
-		public VirtualTradeAction(ResolveQuestionNetworkAction parentAction, long questionId, List<Float> oldMarginal, List<Float> newMarginal, Integer settledState) {
+		public DummyTradeAction(ResolveQuestionNetworkAction parentAction, List<Float> oldMarginal, List<Float> newMarginal, Integer settledState) {
 			// initialize fields using values of parentAction mostly.
-			super(parentAction.getTransactionKey(), parentAction.getWhenCreated(), parentAction.getTradeId(), parentAction.getUserId(), 
-					parentAction.getQuestionId(), newMarginal, parentAction.getAssumptionIds(), parentAction.getAssumedStates(), true);
+			super(parentAction, parentAction.getQuestionId(), newMarginal, parentAction.getAssumptionIds(), parentAction.getAssumedStates());
 			this.settledState = settledState;
 			this.setWhenExecutedFirstTime(parentAction.getWhenExecutedFirstTime());
 			this.setOldValues(oldMarginal);
-			this.parentAction = parentAction;
 		}
+		
 		/** What trade caused the marginal of {@link #getQuestionId()} to change */
-		public NetworkAction getParentAction() { return parentAction; }
-		public Date getWhenExecutedFirstTime() { return (parentAction != null)?parentAction.getWhenExecutedFirstTime():null; }
+		public Date getWhenExecutedFirstTime() { return (getParentAction() != null)?getParentAction().getWhenExecutedFirstTime():null; }
 		public Integer getSettledState() { return settledState; }
+		
+	}
+	
+	/**
+	 * Objects of this class represents trades automatically executed for correction.
+	 * {@link MarkovEngineInterface#addTrade(Long, Date, String, long, long, List, List, List, List, boolean)}
+	 * and {@link MarkovEngineInterface#addTrade(Long, Date, String, TradeSpecification, boolean)}
+	 * can specify the old probabilities (in the latter case, at {@link TradeSpecification#setOldProbabilities(List)}).
+	 * If the old probabilities are specified, then {@link MarkovEngineImpl} is expected to set the probability to
+	 * that value before letting the user do the actual trade. The change of probability before the actual trade
+	 * is the corrective trade, which is represented by this class.
+	 * @author Shou Matsumoto
+	 *
+	 */
+	public class CorrectiveTradeAction extends DummyTradeAction {
+		private static final long serialVersionUID = 4348158555507387962L;
+		/**
+		 * Default constructor initializing fields.
+		 * @param correctedTrade : original trade (the trade being corrected)
+		 * @param questionId : the affected question
+		 * @param oldCondProb : the old probability (before the trade)
+		 * @param newCondProb :  the new probability (after the trade)
+		 */
+		public CorrectiveTradeAction(NetworkAction correctedTrade, long questionId, List<Float> oldCondProb, List<Float> newCondProb) {
+			// initialize fields using values of parentAction mostly.
+			super(correctedTrade, questionId, null, null);
+			this.getTradeSpecification().setOldProbabilities(oldCondProb);
+			this.getTradeSpecification().setProbabilities(newCondProb);
+		}
+		/** This is the only type of trade which is used specially to correct the probabilities when the actual
+		 * probability is different from what the caller has provided. */
+		public Boolean isCorrectiveTrade() {return Boolean.TRUE;}
+		/** The parent action is the corrected trade */
+		public NetworkAction getCorrectedTrade() {return getParentAction(); }
 	}
 	
 	/**
@@ -1498,16 +2091,20 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * the changes in marginal probabilities caused by indirect trades.
 	 * @param parentAction : the {@link AddTradeNetworkAction} which caused the marginals of
 	 * other nodes to change. {@link AddTradeNetworkAction#execute()} is expected to be executed before this method.
+	 * If {@link NetworkAction#isCorrectiveTrade()} == true, then this trade will be automatically considered as indirect trade.
 	 * @param marginalsBefore : marginal probabilities before the execution of parentAction.
 	 * @return the list of virtual trades created and inserted to {@link MarkovEngineImpl#getNetworkActionsIndexedByQuestions()}
+	 * @see MarkovEngineImpl#addNetworkActionIntoQuestionMap(NetworkAction, Long)
 	 */
-	protected List<VirtualTradeAction> addVirtualTrade( NetworkAction parentAction, Map<Long, List<Float>> marginalsBefore) {
-		List<VirtualTradeAction> ret = new ArrayList<MarkovEngineImpl.VirtualTradeAction>();
+	protected List<VirtualTradeAction> addVirtualTradeIntoMarginalHistory( NetworkAction parentAction, Map<Long, List<Float>> marginalsBefore) {
+		Debug.println(getClass(), "\n\n!!!Entered addVirtualTradeIntoMarginalHistory\n\n");
+		List<VirtualTradeAction> ret = new ArrayList<VirtualTradeAction>();
 		// get the marginals after trade
 		Map<Long, List<Float>> marginalsAfter = getProbLists(null, null, null);
 		// for each question, compare the marginals and if changed, add to affectedQuestions
 		for (Long question : marginalsBefore.keySet()) {
-			if (question.equals(parentAction.getQuestionId())) {
+			if ( !(parentAction.isCorrectiveTrade())	// corrective trades are never considered as direct trade
+					&&  question.equals(parentAction.getQuestionId())) {
 				// We are only interested on indirect trade here. Do not double-count the direct trade.
 				continue;	
 			}
@@ -1524,9 +2121,25 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				}
 				if (hasChanged) {
 					// generate a virtual trade representing a change of marginal probability of another node caused by this trade.
-					VirtualTradeAction virtualTrade = new VirtualTradeAction(parentAction, question, oldMarginal, newMarginal, parentAction.getSettledState());
+					DummyTradeAction virtualTrade = null;
+					if (parentAction instanceof DummyTradeAction) {
+						virtualTrade = (DummyTradeAction)parentAction;
+					} else {
+						virtualTrade = new DummyTradeAction(parentAction, question, oldMarginal, newMarginal);
+					}
 					// indicate that this trade is related to question (although indirectly).
 					addNetworkActionIntoQuestionMap(virtualTrade, question);
+					
+					// add virtual trade to the inverse mapping (from virtual trade, find related questions)
+					synchronized (getNetworkActionsIndexedByQuestions()) {
+						Set<Long> relatedQuestions = getVirtualTradeToAffectedQuestionsMap().get(virtualTrade);
+						if (relatedQuestions == null) {
+							relatedQuestions = new HashSet<Long>();
+							getVirtualTradeToAffectedQuestionsMap().put(virtualTrade, relatedQuestions);
+						}
+						relatedQuestions.add(question);
+					}
+					
 					ret.add(virtualTrade);
 				}
 			}
@@ -1535,10 +2148,11 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	}
 	
 	/**
-	 * This is the same of {@link #addVirtualTrade(NetworkAction, Map)}, but specialized for {@link ResolveQuestionNetworkAction}
+	 * This is the same of {@link #addVirtualTradeIntoMarginalHistory(NetworkAction, Map)}, but specialized for {@link ResolveQuestionNetworkAction}
 	 */
-	protected List<VirtualTradeAction> addVirtualTrade( ResolveQuestionNetworkAction parentAction, Map<Long, List<Float>> marginalsBefore) {
-		List<VirtualTradeAction> ret = new ArrayList<MarkovEngineImpl.VirtualTradeAction>();
+	protected List<DummyTradeAction> addVirtualTradeIntoMarginalHistory( ResolveQuestionNetworkAction parentAction, Map<Long, List<Float>> marginalsBefore) {
+		Debug.println(getClass(), "\n\n!!!Entered addVirtualTradeIntoMarginalHistory for ResolveQuestionNetworkAction\n\n");
+		List<DummyTradeAction> ret = new ArrayList<MarkovEngineImpl.DummyTradeAction>();
 		// get the marginals after trade
 		Map<Long, List<Float>> marginalsAfter = getProbLists(null, null, null);
 		// for each question, compare the marginals and if changed, add to affectedQuestions
@@ -1559,11 +2173,22 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					}
 				}
 				if (hasChanged) {
-					// generate a virtual trade representing a change of marginal probability of another node caused by this trade.
-					VirtualTradeAction virtualTrade = new VirtualTradeAction(parentAction, parentAction.getQuestionId(), oldMarginal, newMarginal, parentAction.getSettledState());
+					// generate a dummy trade representing a change of marginal probability of another node caused by this trade.
+					DummyTradeAction dummyTrade = new DummyTradeAction(parentAction, oldMarginal, newMarginal, parentAction.getSettledState());
 					// indicate that this trade is related to question (although indirectly).
-					addNetworkActionIntoQuestionMap(virtualTrade, question);
-					ret.add(virtualTrade);
+					addNetworkActionIntoQuestionMap(dummyTrade, question);
+					
+					// add virtual trade to the inverse mapping (from virtual trade, find related questions)
+					synchronized (getNetworkActionsIndexedByQuestions()) {
+						Set<Long> relatedQuestions = getVirtualTradeToAffectedQuestionsMap().get(dummyTrade);
+						if (relatedQuestions == null) {
+							relatedQuestions = new HashSet<Long>();
+							getVirtualTradeToAffectedQuestionsMap().put(dummyTrade, relatedQuestions);
+						}
+						relatedQuestions.add(question);
+					}
+					
+					ret.add(dummyTrade);
 				}
 			}
 		}
@@ -1580,39 +2205,45 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * be compared to the current clique tables.
 	 */
 	protected void addToLastNCliquePotentialMap(NetworkAction parentAction, Map<Clique, PotentialTable> previousCliquePotentials) {
+		Debug.println(getClass(), "\n\n!!!Entered addToLastNCliquePotentialMap\n\n");
 		// iterate on all cliques and compare differences
-		for (Clique clique : getProbabilisticNetwork().getJunctionTree().getCliques()) {
+		for (Clique clique : previousCliquePotentials.keySet()) {
 			
-			// extract the clique potentials before and after the trade
+			// extract the clique potentials after the trade (to be stored in potential map - the history)
 			PotentialTable currentTable = clique.getProbabilityFunction();
-			PotentialTable lastTable = previousCliquePotentials.get(clique);
-			
-			// some assertions
-			if (lastTable == null) {
-				throw new IllegalStateException("Clique " + clique + " was not found in " + previousCliquePotentials
-						+ ", which is a snapshot of cliques before a trade on question " + parentAction.getQuestionId()
-						+ ". This is an unexpected state of the system, which may have been caused by a clique modified during a trade.");
-			}
 			
 			// true if the clique potentials have changed
 			boolean isChanged = false;
 			
-			if (currentTable.tableSize() != lastTable.tableSize()) {
+			// check if clique potentials have changed
+			if (isToStoreOnlyCliqueChangeHistory()) { // if isToStoreOnlyCliqueChangeHistory() == true, then we have to compare clique potentials before and after edit
+				// extract the clique potentials before the trade
+				PotentialTable lastTable = previousCliquePotentials.get(clique);
+				if (lastTable == null) {
+					throw new IllegalStateException("Clique " + clique + " was not found in " + previousCliquePotentials
+							+ ", which is a snapshot of cliques before a trade on question " + parentAction.getQuestionId()
+							+ ". This is an unexpected state of the system, which may have been caused by a clique modified during a trade.");
+				}
+				
+				
+				if (currentTable.tableSize() != lastTable.tableSize()) {
 //				throw new IllegalStateException("The size of clique table of " + clique + " has changed from "
 //						+ lastTable.tableSize() + " to " + currentTable.tableSize()
 //						+ " during a trade. This is an unexpected behavior of the system.");
-				isChanged = true; // this can happen if we resolve a question
-			} else {
-				// check if content has changed, regarding an error margin
-				for (int i = 0; i < currentTable.tableSize(); i++) {
-					if (Math.abs(currentTable.getValue(i) - lastTable.getValue(i)) > getProbabilityErrorMargin()) {
-						isChanged = true;
-						break;
+					isChanged = true; // this can happen if we resolve a question
+				} else {
+					// check if content has changed, regarding an error margin
+					for (int i = 0; i < currentTable.tableSize(); i++) {
+						if (Math.abs(currentTable.getValue(i) - lastTable.getValue(i)) > getProbabilityErrorMargin()) {
+							isChanged = true;
+							break;
+						}
 					}
 				}
 			}
 			
-			if (isChanged) {
+			// store only the cliques which were changed. If isToStoreOnlyCliqueChangeHistory == false, then store anyway
+			if (isChanged || !isToStoreOnlyCliqueChangeHistory()) {
 				// store in the history
 				synchronized (getLastNCliquePotentialMap()) {
 					List<ParentActionPotentialTablePair> history = getLastNCliquePotentialMap().get(clique);
@@ -1624,7 +2255,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					// delete entries if the size will become greater than getMaxConditionalProbHistorySize().
 					// Note: getMaxConditionalProbHistorySize() > 0 at this point, because of "if (memento != null && getMaxConditionalProbHistorySize() > 0)"
 					while (history.size() + 1 > getMaxConditionalProbHistorySize()) {
-						history.remove(0);	// remove the initial entries (old records)
+						ParentActionPotentialTablePair removed = history.remove(0);	// remove the initial entries (old records)
+						removed.setParentAction(null);
 					}
 					// add entry in the history
 					history.add(new ParentActionPotentialTablePair(parentAction, (PotentialTable) currentTable.clone()));
@@ -1637,6 +2269,37 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#addTrade(long, java.util.Date, long, long, long, java.util.List, java.util.List, java.util.List, java.util.List, java.lang.Boolean)
 	 */
 	public List<Float> addTrade(Long transactionKey, Date occurredWhen, String tradeKey, long userId, long questionId, List<Float> newValues, List<Long> assumptionIds, List<Integer> assumedStates,  boolean allowNegative) throws IllegalArgumentException {
+		return this.addTrade(
+				transactionKey, occurredWhen, tradeKey, 
+				new TradeSpecificationImpl(userId, questionId, null, newValues, assumptionIds, assumedStates), 
+				allowNegative
+		);
+	}
+	
+	/*
+	 * (non-Javadoc)
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#addTrade(java.lang.Long, java.util.Date, java.lang.String, long, long, java.util.List, java.util.List, java.util.List, java.util.List, boolean)
+	 */
+	public List<Float> addTrade(Long transactionKey, Date occurredWhen, String tradeKey, long userId, long questionId, 
+			List<Float> oldValues, List<Float> newValues, List<Long> assumptionIds, List<Integer> assumedStates,  boolean allowNegative) 
+			throws IllegalArgumentException{
+		return this.addTrade(
+				transactionKey, occurredWhen, tradeKey, 
+				new TradeSpecificationImpl(userId, questionId, oldValues, newValues, assumptionIds, assumedStates), 
+				allowNegative
+			);
+	}
+	
+	
+	/**
+	 * Just delegates to {@link #addTrade(Long, Date, String, long, long, List, List, List, boolean)}.
+	 * This delegation is not in the opposite direction, because {@link #addTrade(Long, Date, String, long, long, List, List, List, boolean)}
+	 * is currently being used more frequently than this method, so we want to make the call stack smaller.
+	 * In future implementations, {@link #addTrade(Long, Date, String, long, long, List, List, List, boolean)} will be 
+	 * delegating to this method instead.
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#addTrade(java.lang.Long, java.util.Date, java.lang.String, edu.gmu.ace.daggre.TradeSpecification, boolean)
+	 */
+	public List<Float> addTrade(Long transactionKey, Date occurredWhen, String tradeKey, TradeSpecification tradeSpecification, boolean allowNegative) throws IllegalArgumentException {
 		
 		// initial assertions
 		if (occurredWhen == null) {
@@ -1645,6 +2308,9 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		if (transactionKey != null && this.getNetworkActionsMap().get(transactionKey) == null) {
 			// startNetworkAction should have been called.
 			throw new IllegalArgumentException("Invalid transaction key: " + transactionKey);
+		}
+		if (tradeSpecification == null) {
+			throw new IllegalArgumentException("Argument \"tradeSpecification\" is mandatory.");
 		}
 		
 		// if this.isToThrowExceptionOnInvalidAssumptions() == false, preview trade will not throw InvalidAssumptionException. 
@@ -1665,8 +2331,16 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //			}
 //		}
 		
+		// extract some values from tradeSpecification which are frequently used
+		Long userId = tradeSpecification.getUserId();
+		Long questionId = tradeSpecification.getQuestionId();
+		List<Float> newValues = tradeSpecification.getProbabilities();
+		List<Long> assumptionIds = tradeSpecification.getAssumptionIds();
+		List<Integer> assumedStates = tradeSpecification.getAssumedStates();
+		
 		// returned value is the same of preview trade
 		List<Float> ret = new ArrayList<Float>();
+		
 		try {
 			ret = this.previewTrade(userId, questionId, newValues, assumptionIds, assumedStates);
 		} catch (IllegalStateException e) {
@@ -1685,7 +2359,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			List<NetworkAction> actions = getNetworkActionsMap().get(transactionKey); // getNetworkActionsMap() is supposedly a concurrent map
 			synchronized (actions) {	// actions is not a concurrent list, so must lock it
 				for (NetworkAction action : actions) {
-					if ((action instanceof AddQuestionNetworkAction) && (e.getQuestionId() == action.getQuestionId().longValue())) {
+					if ((action instanceof AddQuestionNetworkAction) && (e.getQuestionId() != null) && (e.getQuestionId().equals(action.getQuestionId()))) {
 						// this action will create the question which was not found.
 						isNodeToBeCreatedWithinTransaction = true;
 						break;
@@ -1698,19 +2372,23 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		} catch (InvalidAssumptionException e) {
 			// If new nodes/edges are added within the same transaction, there are still some chances for the assumptions to become valid.
 			// However, it is very hard to check such conditions right now. So, ignore this exception if such chance may occur.
-			boolean isToIgnoreThisException = false;
-			List<NetworkAction> actions = getNetworkActionsMap().get(transactionKey); // getNetworkActionsMap() is supposedly a concurrent map
-			synchronized (actions) {	// actions is not a concurrent list, so must lock it
-				for (NetworkAction action : actions) {
-					if (action instanceof AddQuestionNetworkAction || action instanceof AddQuestionAssumptionNetworkAction) {
-						// there is a small chance for the assumptions to become correct
-						isToIgnoreThisException = true;
-						break;
-						// TODO implement algorithm for anticipating what #getPossibleQuestionAssumptions will return after the commitment this transaction and never ignore InvalidAssumptionException
+			if (transactionKey != null) {
+				boolean isToIgnoreThisException = false;
+				List<NetworkAction> actions = getNetworkActionsMap().get(transactionKey); // getNetworkActionsMap() is supposedly a concurrent map
+				synchronized (actions) {	// actions is not a concurrent list, so must lock it
+					for (NetworkAction action : actions) {
+						if (action instanceof AddQuestionNetworkAction || action instanceof AddQuestionAssumptionNetworkAction) {
+							// there is a small chance for the assumptions to become correct
+							isToIgnoreThisException = true;
+							break;
+							// TODO implement algorithm for anticipating what #getPossibleQuestionAssumptions will return after the commitment this transaction and never ignore InvalidAssumptionException
+						}
 					}
 				}
-			}
-			if (!isToIgnoreThisException && this.isToThrowExceptionOnInvalidAssumptions()) {
+				if (!isToIgnoreThisException && this.isToThrowExceptionOnInvalidAssumptions()) {
+					throw e;
+				}
+			} else {
 				throw e;
 			}
 		}
@@ -1734,12 +2412,20 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		
 		if (transactionKey == null) {
 			transactionKey = this.startNetworkActions();
-			AddTradeNetworkAction newAction = new AddTradeNetworkAction(transactionKey, occurredWhen, tradeKey, userId, questionId, newValues, assumptionIds, assumedStates, allowNegative);
+			AddTradeNetworkAction newAction = new AddTradeNetworkAction(
+					transactionKey, occurredWhen, tradeKey, userId, questionId, 
+					tradeSpecification.getOldProbabilities(), newValues, 
+					assumptionIds, assumedStates, allowNegative
+				);
 			this.addNetworkAction(transactionKey, newAction);
 			this.commitNetworkActions(transactionKey);
 		} else {
 			// instantiate the action object for adding trade
-			AddTradeNetworkAction newAction = new AddTradeNetworkAction(transactionKey, occurredWhen, tradeKey, userId, questionId, newValues, assumptionIds, assumedStates, allowNegative);
+			AddTradeNetworkAction newAction = new AddTradeNetworkAction(
+					transactionKey, occurredWhen, tradeKey, userId, questionId, 
+					tradeSpecification.getOldProbabilities(), newValues, 
+					assumptionIds, assumedStates, allowNegative
+				);
 			this.addNetworkAction(transactionKey, newAction);
 		}
 		
@@ -1755,6 +2441,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @author Shou Matsumoto
 	 */
 	public class ResolveQuestionNetworkAction implements NetworkAction {
+		private static final long serialVersionUID = -8173040985188570655L;
 		private final Long transactionKey;
 		private final Date occurredWhen;
 		private final long questionId;
@@ -1816,7 +2503,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 							getDefaultInferenceAlgorithm().setAsPermanentEvidence(node, settledState, isToDeleteResolvedNode());
 							
 							// store marginals in history
-							addVirtualTrade(this, marginalsBeforeResolution);	
+							addVirtualTradeIntoMarginalHistory(this, marginalsBeforeResolution);	
 							// store cliques in history of conditional probability (w/ limited size)
 							addToLastNCliquePotentialMap(this, previousCliquePotentials);	
 						} else {
@@ -1833,6 +2520,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 								// in this algorithm, setAsPermanentEvidence will only use assetNode for name comparison and to check size of states, 
 								// so we can try using a stub node
 								assetNode = new Node() {	// a node just for purpose of searching nodes in lists
+									private static final long serialVersionUID = -2789947150055767730L;
 									public int getType() { return Node.DECISION_NODE_TYPE; }	 // not important, but mandatory because this is abstract method
 									public String getName() { return Long.toString(questionId); }// important for search
 									public int getStatesSize() { return Integer.MAX_VALUE; }	 // important for state size consistency check
@@ -1867,15 +2555,17 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		public Date getWhenCreated() { return occurredWhen; }
 		/** Although this method changes the structure, we do not want to call {@link RebuildNetworkAction} after this action, so return false */
-		public boolean isStructureChangeAction() { return false; }
+		public boolean isStructureConstructionAction() { return false; }
 		public Long getTransactionKey() { return transactionKey; }
 		/** this is not an operation performed by a particular user */ 
 		public Long getUserId() { return null;}
 		public Long getQuestionId() { return questionId; }
 		public Integer getSettledState() { return settledState; }
 		public List<Float> getOldValues() { return marginalWhenResolved; }
+		public void setOldValues(List<Float> oldValues) { marginalWhenResolved = oldValues;}
 		/** Builds the list of new values (1 for the resolved state and 0 otherwise) under request */
 		public List<Float> getNewValues() {
+			//need to use this, because we cannot retrieve what was the number of states of this question locally...
 			StatePair statePair = getResolvedQuestions().get(questionId);
 			if (statePair == null) {
 				return null;
@@ -1887,6 +2577,9 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 			return ret; 
 		}
+		public void setNewValues(List<Float> newValues) { 
+			throw new UnsupportedOperationException("The probability of settled questions is always 100% to the settle state, and cannot be changed.");
+		}
 		public void setMarginalWhenResolved(List<Float> newValue) { marginalWhenResolved = newValue; }
 		public String getTradeId() { return null; }
 		public List<Long> getAssumptionIds() { return null; }
@@ -1894,6 +2587,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public Date getWhenExecutedFirstTime() {return whenExecutedFirst ; }
 		public void setWhenExecutedFirstTime(Date whenExecutedFirst) { this.whenExecutedFirst = whenExecutedFirst; }
 		public boolean isHardEvidenceAction() {return true; }
+		public Boolean isCorrectiveTrade() {return getCorrectedTrade() != null;}
+		public NetworkAction getCorrectedTrade() {return null; }
 	}
 	
 	/**
@@ -1923,6 +2618,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @author Shou Matsumoto
 	 */
 	public class ResolveSetOfQuestionsNetworkAction extends ResolveQuestionNetworkAction {
+		private static final long serialVersionUID = -5871486893244279962L;
 		/** The set of ResolveQuestionNetworkAction which this action integrates */
 		private final Collection<ResolveQuestionNetworkAction> resolutions;
 		
@@ -1948,7 +2644,11 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				// (i.e. keys - nodes - with same name will be considered as same key, although they are different instances)
 				Map<INode, Integer> mapOfEvidences = new TreeMap<INode, Integer>(new Comparator<INode>() {
 					public int compare(INode o1, INode o2) {
-						return o1.getName().compareTo(o2.getName());
+//						if (o1 instanceof IRandomVariable && o2 instanceof IRandomVariable) {
+//							return ((IRandomVariable)o1).getInternalIdentificator() - ((IRandomVariable)o2).getInternalIdentificator();
+//						}
+//						return o1.getName().compareTo(o2.getName());
+						return ((IRandomVariable)o1).getInternalIdentificator() - ((IRandomVariable)o2).getInternalIdentificator();
 					}
 				});
 				
@@ -2047,17 +2747,42 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			node = getProbabilisticNetwork().getNode(Long.toString(questionId));
 		}
 		if (node == null) {
-			throw new InexistingQuestionException("Question ID " + questionId + " was not found.", questionId);
-		}
-		if (settledState >= node.getStatesSize()) {
-			throw new IllegalArgumentException("Question " + questionId + " has no state " + settledState);
-		}
-		if (node instanceof TreeVariable) {
-			TreeVariable var = (TreeVariable) node;
-			if (var.hasEvidence()) {
-				int state = (settledState<0)?((-settledState)-1):settledState;
-				if (var.getEvidence() != state || var.getMarginalAt(state) <= 0f) {
-					throw new IllegalArgumentException("Question " + questionId + " is already resolved, hence it cannot be resolved to " + settledState);
+			// check if node will be created in same transaction
+			boolean isOK = false;
+			if (transactionKey != null) {
+				List<NetworkAction> actions = getNetworkActionsMap().get(transactionKey);
+				if (actions == null) {
+					throw new IllegalArgumentException("Transaction key " + transactionKey + " was not started or was concluded.");
+				}
+				synchronized (actions) {
+					for (NetworkAction networkAction : actions) {
+						if (networkAction instanceof AddQuestionNetworkAction
+								&& networkAction.getQuestionId() != null
+								&& networkAction.getQuestionId().longValue() == questionId) {
+							if (settledState >= ((AddQuestionNetworkAction)networkAction).getNumberStates()) {
+								throw new IllegalArgumentException("Question " + questionId + " has no state " + settledState);
+							}
+							isOK = true;
+							break;
+						}
+					}
+				}
+			}
+			if (!isOK) {
+				throw new InexistingQuestionException("Question ID " + questionId + " was not found.", questionId);
+			}
+		} else {
+			// node != null at this point. Check consistency
+			if (settledState >= node.getStatesSize()) {
+				throw new IllegalArgumentException("Question " + questionId + " has no state " + settledState);
+			}
+			if (node instanceof TreeVariable ) {
+				TreeVariable var = (TreeVariable) node;
+				if (var.hasEvidence()) {
+					int state = (settledState<0)?((-settledState)-1):settledState;
+					if (var.getEvidence() != state || var.getMarginalAt(state) <= 0f) {
+						throw new IllegalArgumentException("Question " + questionId + " is already resolved, hence it cannot be resolved to " + settledState);
+					}
 				}
 			}
 		}
@@ -2234,7 +2959,13 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 */
 	public List<Float> getProbList(long questionId, List<Long> assumptionIds,
 			List<Integer> assumedStates) throws IllegalArgumentException {
-		return this.getProbList(questionId, assumptionIds, assumedStates, true);
+		
+//		return this.getProbList(questionId, assumptionIds, assumedStates, true);
+		Map<Long, List<Float>> probLists = this.getProbLists(Collections.singletonList(questionId), assumptionIds, assumedStates, true, null, false);
+		if (probLists != null) {
+			return probLists.get(questionId);
+		}
+		return null;
 	}
 	
 	/**
@@ -2242,11 +2973,27 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * there is an additional argument to indicate whether or not to normalize the result.
 	 * @param isToNormalize : if false, the returned list will contain the clique potentials without normalization.
 	 * This may be useful for obtaining the clique potentials instead of the conditional probabilities.
+	 * @param net : network to be used in order to extract the probabilities
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getProbList(long, java.util.List, java.util.List)
 	 * @see #getProbList(long, List, List)
 	 */
 	public List<Float> getProbList(long questionId, List<Long> assumptionIds, List<Integer> assumedStates, boolean isToNormalize) throws IllegalArgumentException {
-		Map<Long, List<Float>> probLists = this.getProbLists(Collections.singletonList(questionId), assumptionIds, assumedStates, isToNormalize);
+		return this.getProbList(questionId, assumptionIds, assumedStates, isToNormalize, null);
+	}
+	/**
+	 * This method offers the same functionality of {@link #getProbList(long, List, List)}, but
+	 * there is an additional argument to indicate whether or not to normalize the result.
+	 * @param isToNormalize : if false, the returned list will contain the clique potentials without normalization.
+	 * This may be useful for obtaining the clique potentials instead of the conditional probabilities.
+	 * @param net : network to be used in order to extract the probabilities
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getProbList(long, java.util.List, java.util.List)
+	 * @see #getProbList(long, List, List)
+	 */
+	public List<Float> getProbList(long questionId, List<Long> assumptionIds, List<Integer> assumedStates, 
+			boolean isToNormalize, ProbabilisticNetwork net) throws IllegalArgumentException {
+		Map<Long, List<Float>> probLists = this.getProbLists(
+				Collections.singletonList(questionId), assumptionIds, assumedStates, isToNormalize, net,
+				net != getProbabilisticNetwork()); // if net != shared net, then we can change it
 		if (probLists != null) {
 			return probLists.get(questionId);
 		}
@@ -2259,42 +3006,76 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getProbLists(java.util.List, java.util.List, java.util.List)
 	 */
 	public Map<Long,List<Float>> getProbLists(List<Long> questionIds, List<Long>assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException {
-		return this.getProbLists(questionIds, assumptionIds, assumedStates, true);
+		return this.getProbLists(questionIds, assumptionIds, assumedStates, true, null, false);
 	}
 
+//	/**
+//	 * This method offers the same functionality of {@link #getProbLists(List, List, List)}, but
+//	 * there is an additional argument to indicate whether or not to normalize the result.
+//	 * @param isToNormalize : if false, the returned list will contain the clique potentials without normalization.
+//	 * This may be useful for obtaining the clique potentials instead of the conditional probabilities.
+//	 * @param net : net to be used to extract probabilities.
+//	 * {@link #getProbabilisticNetwork()} will be used if not specified.
+//	 * @param dontChangeNet : if false, values in net may be changed after this call. Setting this to false
+//	 * may improve speed.
+//	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getProbList(long, java.util.List, java.util.List)
+//	 */
+//	public Map<Long,List<Float>> getProbLists(List<Long> questionIds, List<Long>assumptionIds, List<Integer> assumedStates, boolean isToNormalize) throws IllegalArgumentException {
+//		return this.getProbLists(questionIds, assumptionIds, assumedStates, isToNormalize, null, true);
+//	}
+	
 	/**
 	 * This method offers the same functionality of {@link #getProbLists(List, List, List)}, but
 	 * there is an additional argument to indicate whether or not to normalize the result.
 	 * @param isToNormalize : if false, the returned list will contain the clique potentials without normalization.
 	 * This may be useful for obtaining the clique potentials instead of the conditional probabilities.
+	 * @param net : net to be used to extract probabilities.
+	 * {@link #getProbabilisticNetwork()} will be used if not specified.
+	 * @param canChangeNet : if true, values in net may be changed after this call. Setting this to true
+	 * may improve speed. This value is ignored if net == null.
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getProbList(long, java.util.List, java.util.List)
 	 */
-	public Map<Long,List<Float>> getProbLists(List<Long> questionIds, List<Long>assumptionIds, List<Integer> assumedStates, boolean isToNormalize) throws IllegalArgumentException {
+	public Map<Long,List<Float>> getProbLists(List<Long> questionIds, List<Long>assumptionIds, List<Integer> assumedStates, 
+			boolean isToNormalize, ProbabilisticNetwork net, boolean canChangeNet) throws IllegalArgumentException {
 		
 		// initial assertion: check consistency of assumptionIds and assumedStates
 		if (assumptionIds != null && assumedStates != null) {
 			if (assumedStates.size() != assumptionIds.size()) {
-				throw new IllegalArgumentException("assumptionIds.size() == " + assumptionIds.size() + ", assumedStates.size() == " + assumedStates.size());
+				throw new IllegalArgumentException("assumptionIds.size() == " + assumptionIds.size() 
+						+ ", assumedStates.size() == " + assumedStates.size());
 			}
 		}
 		
 		// this object extracts conditional probability of any nodes in same clique (it assumes prob network was compiled using junction tree algorithm)
 		IArbitraryConditionalProbabilityExtractor conditionalProbabilityExtractor = getConditionalProbabilityExtractor();	
 		if (conditionalProbabilityExtractor == null) {
-			throw new RuntimeException("Could not reuse conditional probability extractor of the current default inference algorithm. Perhaps you are using incompatible version of Markov Engine or UnBBayes.");
+			throw new RuntimeException(
+					"Could not reuse conditional probability extractor of the current default inference algorithm. " +
+					"Perhaps you are using incompatible version of Markov Engine or UnBBayes.");
 		}
 		
 		// this is the object to be returned
 		Map<Long,List<Float>> ret = new HashMap<Long, List<Float>>();
 		
 		// if assumptions are not in same clique, we can still use BN propagation to obtain probabilities.
-		ProbabilisticNetwork netToUseWhenAssumptionsAreNotInSameClique = null;	// this is going to be a clone of the shared BN
+		ProbabilisticNetwork netToUseWhenNotInSameClique = null;	// this is going to be a clone of the shared BN
 		List<PotentialTable> cptList = new ArrayList<PotentialTable>();	// will contain conditional probability within clique
+		
+		// use the shared prob net, if not specified
+		if (net == null) {
+			net = getProbabilisticNetwork();
+			// do not allow changes in the shared net
+			canChangeNet = false;
+		}
 		
 		// if we need to get probabilities of all nodes, and there are assumptions, then we need propagation anyway
 		if (questionIds == null && assumptionIds != null && assumedStates != null && !assumptionIds.isEmpty() && !assumedStates.isEmpty()) {
 			// netToUseWhenAssumptionsAreNotInSameClique != null if we need propagation
-			netToUseWhenAssumptionsAreNotInSameClique = getDefaultInferenceAlgorithm().cloneProbabilisticNetwork(getProbabilisticNetwork());
+			if (canChangeNet) {
+				netToUseWhenNotInSameClique = net;
+			} else {
+				netToUseWhenNotInSameClique = getDefaultInferenceAlgorithm().cloneProbabilisticNetwork(net);
+			}
 		} else {
 			// first, attempt to fill cptList with conditional probabilities that can be calculated without propagation.
 			int howManyIterations = getProbabilisticNetwork().getNodeCount();
@@ -2302,14 +3083,14 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				howManyIterations = questionIds.size();
 			}
 			for (int i = 0; i < howManyIterations; i++) {
-				synchronized (getProbabilisticNetwork()) {
+				synchronized (net) {
 					INode mainNode = null;
 					Long questionId = null;
 					if (questionIds != null && !questionIds.isEmpty()) {
 						questionId = questionIds.get(i);
-						mainNode = getProbabilisticNetwork().getNode(Long.toString(questionId));
+						mainNode = net.getNode(Long.toString(questionId));
 					} else {
-						mainNode = getProbabilisticNetwork().getNodeAt(i);
+						mainNode = net.getNodeAt(i);
 						questionId = Long.parseLong(mainNode.getName());
 					}
 					if (mainNode == null || questionId == null) {
@@ -2355,33 +3136,68 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					}
 					List<INode> parentNodes = new ArrayList<INode>();
 					if (assumptionIds != null) {
+						// prepare a list to store assumptions which were resolved - they will be deleted from the assumptionIds.
+						List<Long> resolvedAssumptionIds = new ArrayList<Long>();
+						List<Integer> indexesOfResolvedAssumptionIds = new ArrayList<Integer>();	// stores the index of resolved assumptions, so that we can use it in assumedStates
 						for (Long id : assumptionIds) {
-							INode node = getProbabilisticNetwork().getNode(Long.toString(id));
+							INode node = net.getNode(Long.toString(id));
 							if (node == null) {
-								throw new InexistingQuestionException("Question " + questionId + " not found", questionId);
+								// Node not in current BN. Check whether it was resolved
+								synchronized (getResolvedQuestions()) {
+									// check if id was resolved
+									StatePair statePair = getResolvedQuestions().get(id);
+									if (statePair != null) {
+										resolvedAssumptionIds.add(id);
+										indexesOfResolvedAssumptionIds.add(assumptionIds.indexOf(id));
+									} else {
+										// this question actually does not exist
+										throw new InexistingQuestionException("Question " + questionId + " not found", questionId);
+									}
+								}
+							} else {
+								parentNodes.add(node);
 							}
-							parentNodes.add(node);
+						}
+						// update the assumptionIds if there were resolved questions in it
+						if (!resolvedAssumptionIds.isEmpty()) {
+							// update assumedStates
+							List<Integer> auxAssumedStates = new ArrayList<Integer>();
+							// fill auxAssumedStates only with states which are not of resolved assumptions
+							if (assumedStates != null) {
+								for (int j = 0; j < assumedStates.size(); j++) {
+									if (!indexesOfResolvedAssumptionIds.contains(j)) {
+										auxAssumedStates.add(assumedStates.get(j));
+									}
+								}
+							}
+							assumedStates = auxAssumedStates;
+							
+							// update the assumptionIds
+							// use a clone, so that we won't change the original list
+							assumptionIds = new ArrayList<Long>(assumptionIds);
+							// filter the resolved assumptions 
+							assumptionIds.removeAll(resolvedAssumptionIds);
 						}
 					}
 					if (isToNormalize) {
 						try {
-							cptList.add((PotentialTable) conditionalProbabilityExtractor.buildCondicionalProbability(mainNode, parentNodes, getProbabilisticNetwork(), null));
+							cptList.add((PotentialTable) conditionalProbabilityExtractor.buildCondicionalProbability(mainNode, parentNodes, net, null));
 						} catch (NoCliqueException e) {
 							Debug.println(getClass(), "Could not extract potentials within clique. Trying global propagation.", e);
-							netToUseWhenAssumptionsAreNotInSameClique = getDefaultInferenceAlgorithm().cloneProbabilisticNetwork(getProbabilisticNetwork());
+							netToUseWhenNotInSameClique = getDefaultInferenceAlgorithm().cloneProbabilisticNetwork(net);
 							break;	// do not fill cptList anymore, because if we need to do 1 propagation anyway, the computational cost if the same for any quantity of nodes to propagate
 						}
 					} else {
 						// by specifying a non-normalized junction tree algorithm to conditionalProbabilityExtractor, we can force it not to normalize the result
-						cptList.add((PotentialTable) conditionalProbabilityExtractor.buildCondicionalProbability(mainNode, parentNodes, getProbabilisticNetwork(), getDefaultInferenceAlgorithm().getAssetPropagationDelegator()));
+						cptList.add((PotentialTable) conditionalProbabilityExtractor.buildCondicionalProbability(mainNode, parentNodes, net, getDefaultInferenceAlgorithm().getAssetPropagationDelegator()));
 					}
 				}	// unlock prob network
 			}	// end of loop
 		}
 		
 		// If we need to do propagation, do it in non-critical portion of code
-		if (netToUseWhenAssumptionsAreNotInSameClique != null) {
-			return this.previewProbPropagation(questionIds, assumptionIds, assumedStates, netToUseWhenAssumptionsAreNotInSameClique);
+		if (netToUseWhenNotInSameClique != null) {
+			return this.previewProbPropagation(questionIds, assumptionIds, assumedStates, netToUseWhenNotInSameClique);
 		}
 		
 		// at this point of code, all probabilities can be estimated from cptList
@@ -2416,6 +3232,22 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		return ret;
 		
+	}
+	
+	/**
+	 * This is just a method for converting {@link TreeVariable#getMarginalAt(int)} to a list of floats.
+	 * @param node a node containing marginal probability
+	 * @return the marginal probability converted to list of floats
+	 */
+	protected List<Float> getProbList(TreeVariable node) {
+		if (node == null) {
+			return null;
+		}
+		List<Float> ret = new ArrayList<Float>(node.getStatesSize());
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			ret.add(node.getMarginalAt(i));
+		}
+		return ret;
 	}
 
 
@@ -2564,9 +3396,21 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * (non-Javadoc)
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getAssetsIfStates(long, long, java.util.List, java.util.List)
 	 */
+	@SuppressWarnings("unchecked")
 	public List<Float> getAssetsIfStates(long userId, long questionId,
 			List<Long> assumptionIds, List<Integer> assumedStates)
 			throws IllegalArgumentException {
+		
+		// initial assertion
+		if (assumptionIds != null && assumptionIds.contains(questionId)) {
+			throw new IllegalArgumentException("Question " + questionId + " should not assume itself: " + assumptionIds);
+		}
+		
+		// check that user was created (lazily or completely)
+		List<Float> unitializedAssets = getListOfAssetsOfLazyOrUnInitializedUser(userId, questionId, assumptionIds, assumedStates);
+		if (unitializedAssets != null) {
+			return unitializedAssets;
+		}
 		
 		// extract user's asset network from user ID
 		AssetAwareInferenceAlgorithm algorithm = null;
@@ -2579,9 +3423,108 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			throw new RuntimeException("Could not extract delta from user " + userId + ". You may be using old or incompatible version of Markov Engine or UnBBayes.");
 		}
 		
-		return this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, false);	// false := return assets instead of q-values
+		return this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, false, null);	// false := return assets instead of q-values
 	}
 	
+	/**
+	 * This method uses checks {@link #getUserToAssetAwareAlgorithmMap()} to
+	 * see if a user was created. If not created yet, then it uses
+	 *  {@link #getUninitializedUserToAssetMap()}  in order to see if the
+	 *  user is lazily initialized.
+	 *  If the user is lazily initialized, it creates a list whose size is
+	 *  number of states of questionId * number of states of nodes in assumptionIds
+	 *  which states were not specified in assumedStates.
+	 *  The list is then filled with the content of {@link #getUninitializedUserToAssetMap()}
+	 * @param userId : this user will be tested whether user was already created or not
+	 * @param questionId : the returned list will represent the table of this question and the assumptions
+	 * @param assumptionIds 
+	 * @param assumedStates
+	 * @return
+	 */
+	protected List<Float> getListOfAssetsOfLazyOrUnInitializedUser(long userId, long questionId, List<Long> assumptionIds, List<Integer> assumedStates) {
+		if (isToLazyInitializeUsers() && !getUserToAssetAwareAlgorithmMap().containsKey(userId)) {
+			// user was not created yet. Check if user is in the collection of lazily initialized users
+			int sizeOfRet = 0;	// this will be the states of question multiplied by states of assumptions
+			synchronized (getProbabilisticNetwork()) {
+				// extract the node, so that we know how many states there are
+				Node node = getProbabilisticNetwork().getNode(Long.toString(questionId));
+				if (node == null) {
+					throw new InexistingQuestionException("Question " + questionId + " not found in the network", questionId);
+				}
+				sizeOfRet = node.getStatesSize();
+				// multiply by the sizes of the assumptions
+				if (assumptionIds != null) {
+					for (int i = 0; i < assumptionIds.size(); i++) {
+						if (assumedStates == null || assumedStates.size() <= i || assumedStates.get(i) == null) {
+							// the state of this assumption was not specified. 
+							// Hence, the size of the list to return must contain all the possible states of this assumption.
+							// So, the size will be multiplied by the number of states of this assumption
+							Node assumption = getProbabilisticNetwork().getNode(Long.toString(assumptionIds.get(i)));
+							if (assumption == null) {
+								throw new InexistingQuestionException("Assumption " + assumptionIds.get(i) + " not found in the network", assumptionIds.get(i));
+							}
+							sizeOfRet *= assumption.getStatesSize();
+						}
+					}
+				}
+			}
+			// prepare the list to return
+			List<Float> ret = new ArrayList<Float>(sizeOfRet);
+			Float asset = null;	// if user was created lazily, this will become non-null
+			synchronized (getUninitializedUserToAssetMap()) {
+				asset = getUninitializedUserToAssetMap().get(userId);
+			}
+			if (asset == null) {
+				//user was not created yet. Hence, by default, user's asset is the initial value
+				asset = getDefaultInitialAssetTableValue();
+			} // else, the user is stored in the collection of lazily initialized users. The variable "asset" will contain initial value + manna
+			
+			for (int i = 0; i < sizeOfRet; i++) {
+				ret.add(asset);
+			}
+			
+			return ret;
+		}
+		return null;
+	}
+	
+	/**
+	 * This method is similar to {@link #getListOfAssetsOfLazyOrUnInitializedUser(long, long, List, List)},
+	 * but it returns a single value instead of a list.
+	 * This method uses checks {@link #getUserToAssetAwareAlgorithmMap()} to
+	 * see if a user was created. If not created yet, then it uses
+	 *  {@link #getUninitializedUserToAssetMap()}  in order to see if the
+	 *  user is lazily initialized.
+	 *  If the user is lazily initialized, it creates a list whose size is
+	 *  number of states of questionId * number of states of nodes in assumptionIds
+	 *  which states were not specified in assumedStates.
+	 *  The list is then filled with the content of {@link #getUninitializedUserToAssetMap()}
+	 * @param userId : this user will be tested whether user was already created or not
+	 * @param questionId : the returned list will represent the table of this question and the assumptions
+	 * @param assumptionIds 
+	 * @param assumedStates
+	 * @return
+	 */
+	protected Float getAssetsOfLazyOrUnInitializedUser(long userId) {
+		if (isToLazyInitializeUsers() && !getUserToAssetAwareAlgorithmMap().containsKey(userId)) {
+			// user was not created yet. Check if user is in the collection of lazily initialized users
+			Float asset = null;	// if user was created lazily, this will become non-null
+			synchronized (getUninitializedUserToAssetMap()) {
+				asset = getUninitializedUserToAssetMap().get(userId);
+			}
+			if (asset == null) {
+				//user was not created yet. Hence, by default, user's asset is the initial value
+				asset = getDefaultInitialAssetTableValue();
+			} // else, the user is stored in the collection of lazily initialized users. The variable "asset" will contain initial value + manna
+			
+			if (isToUseQValues()) {
+				return getScoreFromQValues(asset);
+			} 
+			return asset;
+		}
+		return null;
+	}
+
 	/**
 	 * This method is used in {@link #getAssetsIfStates(long, long, List, List)} and {@link #previewTrade(long, long, List, List, List)}
 	 * in order to extract the conditional delta from the {@link AssetNetwork} related to a given algorithm.
@@ -2594,6 +3537,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @param isToReturnQValuesInsteadOfAssets : if false, the returned list will contain values returned by {@link #getScoreFromQValues(float)} 
 	 * (i.e. logarithm values, instead of the q-values stored in the asset tables). 
 	 * If true, the returned list will contain q-values (values actually stored in the delta table) instead of what the DAGGRE side call "delta" (the logarithm values).
+	 * @param clique : only assets in this clique will be considered. If null, a clique containing questionId and assumptionIds will be used
 	 * @return the change in user delta if a given states occurs if the specified assumptions are met. 
 	 * The indexes are relative to the indexes of the states.
 	 * In the case of a binary question this will return a [if_true, if_false] value, if multiple choice will return a [if_0, if_1, if_2...] value list
@@ -2603,8 +3547,10 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * question while it is in state "true".
 	 * @throws IllegalArgumentException when any argument was invalid (e.g. inexistent question or state, or invalid assumptions).
 	 */
-	protected List getAssetsIfStates(long questionId, List<Long> assumptionIds, List<Integer> assumedStates, AssetAwareInferenceAlgorithm algorithm, boolean isToReturnQValuesInsteadOfAssets)
-			throws IllegalArgumentException {
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	protected List getAssetsIfStates(long questionId, List<Long> assumptionIds, List<Integer> assumedStates, 
+			AssetAwareInferenceAlgorithm algorithm, boolean isToReturnQValuesInsteadOfAssets, Clique clique)
+				throws IllegalArgumentException {
 		// basic assertion
 		if (algorithm == null) {
 			throw new NullPointerException("AssetAwareInferenceAlgorithm cannot be null");
@@ -2627,7 +3573,11 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 			if (parentNodes.isEmpty()) { // we are not calculating the conditional delta. We are calculating delta of 1 node only (i.e. "marginal" delta)
 				boolean backup = mainNode.isToCalculateMarginal();	// backup old config
+				IRandomVariable associatedCliqueSepBkp = mainNode.getAssociatedClique();	// backup old clique/separator associated w/ this node
 				mainNode.setToCalculateMarginal(true);		// force marginalization to calculate something.
+				if (clique != null) {
+					mainNode.setAssociatedClique(clique);	// force marginalization to use the current clique
+				}
 //				double[] marginal = mainNode.(); 					
 //				mainNode.setToCalculateMarginal(backup);	// revert to previous config
 //				List ret = new ArrayList(mainNode.getStatesSize());
@@ -2643,10 +3593,15 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 //				return ret;
 				mainNode.updateMarginal(); 					// make sure values of mainNode.getMarginalAt(index) is up to date
 				mainNode.setToCalculateMarginal(backup);	// revert to previous config
+				if (clique != null) {
+					mainNode.setAssociatedClique(associatedCliqueSepBkp);	// restore to backup
+				}
 			}
 			if (conditionalProbabilityExtractor instanceof InCliqueConditionalProbabilityExtractor) {
 				InCliqueConditionalProbabilityExtractor inCliqueConditionalProbabilityExtractor = (InCliqueConditionalProbabilityExtractor) conditionalProbabilityExtractor;
-				assetTable = (PotentialTable) inCliqueConditionalProbabilityExtractor.buildCondicionalProbability(mainNode, parentNodes, algorithm.getAssetNetwork(), algorithm.getAssetPropagationDelegator(), ASSET_CLIQUE_EVIDENCE_UPDATER);
+				assetTable = (PotentialTable) inCliqueConditionalProbabilityExtractor.buildCondicionalProbability(
+						mainNode, parentNodes, algorithm.getAssetNetwork(), algorithm.getAssetPropagationDelegator(), ASSET_CLIQUE_EVIDENCE_UPDATER, clique
+					);
 			} else {
 				throw new UnsupportedOperationException("getConditionalProbabilityExtractor() with instance other than " 
 						+ InCliqueConditionalProbabilityExtractor.class.getName() + " is not supported by this version.");
@@ -2766,6 +3721,36 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 		}
 		
+		// if user was not initialized yet, try calculating the interval of edits without initializing user
+		try {
+			if (isToLazyInitializeUsers() && !getUserToAssetAwareAlgorithmMap().containsKey(userId)) {
+				// get the cash of uninitialized user
+				Float asset = getAssetsOfLazyOrUnInitializedUser(userId);
+				if (isToUseQValues()) {
+					// getAssetsOfLazyOrUnInitializedUser returns asset values, but AssetAwareInferenceAlgorithm.calculateIntervalOfAllowedEdit
+					// expects q-values if isToUseQValues() == true. So, convert assets to q-values
+					asset = (float) getQValuesFromScore(asset);
+				}
+				// user was not initialized yet
+				float editInterval[] = AssetAwareInferenceAlgorithm.calculateIntervalOfAllowedEdit(
+						isToUseQValues(), 															// just pass configuration of this object
+						getProbList(questionId, assumptionIds, assumedStates).get(questionState), 	// P(T=t|A)
+						asset, asset,																// Min(T=t|A) = Min(T!=t|A) = asset
+						this																		// MarkovEngineImpl can convert asssets<->qvalues
+					);
+				
+				// convert editInterval to a list
+				List<Float> ret = new ArrayList<Float>(editInterval.length);
+				for (float interval : editInterval) {
+					ret.add(interval);
+				}
+				return ret;
+			}
+		} catch (Throwable t) {
+			Debug.println(getClass(), t.getMessage(), t);
+			// if edit limit could not be calculated from uninitialized user, we have to initialize user anyway.
+		}
+		
 		AssetAwareInferenceAlgorithm algorithm = null;
 		try {
 			algorithm = this.getAlgorithmAndAssetNetFromUserID(userId);
@@ -2817,6 +3802,18 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getCash(long, java.util.List, java.util.List)
 	 */
 	public float getCash(long userId, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException {
+		// initial assertion: assert that the bayes net was compiled
+		if (getProbabilisticNetwork() == null || getProbabilisticNetwork().getJunctionTree() == null) {
+			throw new IllegalStateException("The Bayes net was not initialized. Nodes must be added.");
+		}
+		
+		// check if user is not initialized, or user is lazily initialized. If so, we do not need calculation
+		Float asset = getAssetsOfLazyOrUnInitializedUser(userId);
+		if (asset != null) {
+			// the user was not initialized, or it is lazily initialized.
+			return asset;
+		}
+		
 		AssetAwareInferenceAlgorithm algorithm = null;
 		try {
 			algorithm = this.getAlgorithmAndAssetNetFromUserID(userId);
@@ -2873,15 +3870,24 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	public float scoreUserQuestionEv(long userId, Long questionId,
 			List<Long> assumptionIds, List<Integer> assumedStates)
 			throws IllegalArgumentException {
-		List<Float> evPerStates = this.scoreUserQuestionEvStates(userId, questionId, assumptionIds, assumedStates);
-		if (evPerStates == null || evPerStates.isEmpty()) {
-			throw new RuntimeException("Failed to obtain estimated values.");
+		/*
+		 * Note:
+		 * Expected[ Expected( Assets(X=x1|A) ) + ... + Expected( Assets(X=xn|A) ) ] 
+		 * = P(X=x1) * Expected( Assets(X=x1|A) ) + ... + P(X=xn) * Expected(Assets(X=xn|A)) 
+		 * = expected global assets.
+		 * Hence, we can just call scoreUserEv instead.
+		 * However, we must at least check that questionId exist
+		 */
+		if (questionId != null) {
+			Node node = null;
+			synchronized (getProbabilisticNetwork()) {
+				node = getProbabilisticNetwork().getNode(questionId.toString());
+			}
+			if (node == null) {
+				throw new InexistingQuestionException("Question " + questionId + " not found.", questionId);
+			}
 		}
-		float sum = 0;
-		for (Float ev : evPerStates) {
-			sum += ev;
-		}
-		return sum;
+		return scoreUserEv(userId, assumptionIds, assumedStates);
 	}
 	
 	/*
@@ -2889,10 +3895,28 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#scoreUserQuestionEvStates(long, long, java.util.List, java.util.List)
 	 */
 	public List<Float> scoreUserQuestionEvStates(long userId, long questionId, List<Long>assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException {
+		// do not compute expected score locally (i.e. compute globally)
+		return this.scoreUserQuestionEvStates(userId, questionId, assumptionIds, assumedStates, false);
+	}
+	/*
+	 * (non-Javadoc)
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#scoreUserQuestionEvStates(long, long, java.util.List, java.util.List, boolean)
+	 */
+	public List<Float> scoreUserQuestionEvStates(long userId, long questionId, 
+			List<Long>assumptionIds, List<Integer> assumedStates, boolean isToComputeLocally) throws IllegalArgumentException {
+		// TODO not to recalculate values in disconnected cliques, because they are not likely to change
 		// initial assertion: if assumptions were specified and states were not specified
 		if (assumptionIds != null && assumedStates != null && assumedStates.size() != assumptionIds.size()) {
 			throw new IllegalArgumentException("Expected size of assumedStates is " + assumptionIds.size() + ", but was " + assumedStates.size());
 		}
+		
+		// check if user was properly initialized. If not, we can just return stored or constant values
+		List<Float> listOfAssetsOfLazyInitializedUser = this.getListOfAssetsOfLazyOrUnInitializedUser(userId, questionId, assumptionIds, assumedStates);
+		if (listOfAssetsOfLazyInitializedUser != null) {
+			// the user is not completely initialized yet, so return the content obtained from getListOfAssetsOfLazyInitializedUser
+			return listOfAssetsOfLazyInitializedUser;
+		}
+		
 		// obtain the main node
 		INode node = null;
 		synchronized (getProbabilisticNetwork()) {
@@ -2905,42 +3929,102 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		// list to return
 		List<Float> ret = new ArrayList<Float>(node.getStatesSize());
 		
-		// this is a non-null list of assumptions to pass to scoreUserEv (assumptionIds & questionId)
-		List<Long> assumptionsIncludingThisQuestion = new ArrayList<Long>();
-		// similarly, non-null list of states to pass to scoreUserEv (assumedStates and states of questionId)
-		List<Integer> assumedStatesIncludingThisState = new ArrayList<Integer>();	// do not reuse 
-		if (assumptionIds != null) {
-			assumptionsIncludingThisQuestion.addAll(assumptionIds);
-		}
-		if (assumedStates != null) {
-			assumedStatesIncludingThisState.addAll(assumedStates);
-		}
 		
-		// if questionId is in assumption, this var will have the index of questionId in assumptionsIncludingThisQuestion
-		int indexOfThisQuestion = assumptionsIncludingThisQuestion.indexOf(questionId);
+		// this is the mapt to be passetd to the local expected score calculation
+		Map<INode, Integer> conditionsForLocalExpectedScore = null;
+		AssetAwareInferenceAlgorithm algorithm = null;
+		// fill map if isToComputeLocally, or the two lists if not
+		if (isToComputeLocally) {
+			// use mapping from node to state
+			conditionsForLocalExpectedScore = new HashMap<INode, Integer>();	// mapping from prob node to assumed states
+			if (assumptionIds != null) {
+				// extract the nodes
+				synchronized (getProbabilisticNetwork()) {
+					for (int index = 0; index < assumptionIds.size(); index++) {
+						INode assumptionNode = getProbabilisticNetwork().getNode(assumptionIds.get(index).toString());
+						if (assumptionNode == null) {
+//							throw new IllegalArgumentException("Question " + assumptionIds.get(index) + " is not present in the system.");
+							Debug.println(getClass(), "Question " + assumptionIds.get(index) + " is not present in the system.");
+							continue;
+						}
+						if (assumedStates.size() <= index || assumedStates.get(index) == null) {
+							Debug.println(getClass(), "State in index " + index + " will be ignored.");
+							continue;
+						}
+						conditionsForLocalExpectedScore.put(assumptionNode, assumedStates.get(index));
+					}
+				}
+			}
+			try {
+				// extract the algorithm to be used for local calculation
+				algorithm = getAlgorithmAndAssetNetFromUserID(userId);
+			} catch (Exception e) {
+				// exception translation is not a good habit, but at least the original is included in cause
+				throw new RuntimeException(e);
+			}
+		}
 		
 		// if we assume the question itself, do different operations
-		if (indexOfThisQuestion < 0) {	// questionId is not assumed
+		if (assumptionIds == null || !assumptionIds.contains(questionId)) {	// questionId is not assumed
+			// this is a non-null list of assumptions to pass to scoreUserEv (assumptionIds & questionId) 
+			List<Long> assumptionsIncludingThisQuestion = null;
+			List<Integer> assumedStatesIncludingThisState = null;
 			
-			// the last element in the list will contain the question itself
-			assumptionsIncludingThisQuestion.add(questionId);
-			assumedStatesIncludingThisState.add(0);
+			if (!isToComputeLocally) {
+				// use 2 lists: one with assumption nodes and another with states
+				assumptionsIncludingThisQuestion = new ArrayList<Long>();
+				// similarly, non-null list of states to pass to scoreUserEv (assumedStates and states of questionId)
+				assumedStatesIncludingThisState = new ArrayList<Integer>(); // do not reuse 
+				if (assumptionIds != null) {
+					assumptionsIncludingThisQuestion.addAll(assumptionIds);
+				}
+				if (assumedStates != null) {
+					assumedStatesIncludingThisState.addAll(assumedStates);
+				}
+				// the last element in the list will contain the question itself
+				assumptionsIncludingThisQuestion.add(questionId);
+				assumedStatesIncludingThisState.add(0);
+			}
 			
 			// just calculate conditional expected score given each state of questionId... Use assumptionsIncludingThisQuestion and states
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				// TODO optimize
-				assumedStatesIncludingThisState.set(assumedStatesIncludingThisState.size()-1, i);
-				ret.add(this.scoreUserEv(userId, assumptionsIncludingThisQuestion, assumedStatesIncludingThisState));
+				if (isToComputeLocally) {
+					// set the state of main node to the current state
+					conditionsForLocalExpectedScore.put(node, i);
+					
+					// calculate expected assets locally
+					synchronized (algorithm.getRelatedProbabilisticNetwork()) {
+						synchronized (algorithm.getAssetNetwork()) {
+							ret.add((float) algorithm.calculateExpectedLocalAssets(conditionsForLocalExpectedScore));
+						}
+					}
+					
+				} else { 
+					// TODO optimize
+					assumedStatesIncludingThisState.set(assumedStatesIncludingThisState.size()-1, i);
+					ret.add(this.scoreUserEv(userId, assumptionsIncludingThisQuestion, assumedStatesIncludingThisState));
+				}
 			}
 		} else {	// questionId is assumed
-//			throw new IllegalArgumentException("Assumptions must not contain the question itself.");
-			Integer assumedStateOfThisQuestion = assumedStatesIncludingThisState.get(indexOfThisQuestion);
+			// at this point, assumptionIds is not null and contains questionId
+			// extract what was assumed
+			Integer assumedStateOfThisQuestion = assumedStates.get(assumptionIds.indexOf(questionId));
 			// calculate conditional expected score only for the evidence state, and the other states will have 0
 			for (int i = 0; i < node.getStatesSize(); i++) {
 				// TODO optimize
 				if (i == assumedStateOfThisQuestion) {
 					// the assumed state will have the value added
-					ret.add(this.scoreUserEv(userId, assumptionsIncludingThisQuestion, assumedStatesIncludingThisState));
+					if (isToComputeLocally) {
+						try {
+							// calculate expected assets locally
+							ret.add((float)algorithm.calculateExpectedLocalAssets(conditionsForLocalExpectedScore));
+						} catch (Exception e) {
+							// exception translation is not a good habit, but at least the original is included in cause
+							throw new RuntimeException(e);
+						}
+					} else {
+						ret.add(this.scoreUserEv(userId, assumptionIds, assumedStates));
+					}
 				} else {
 					// other states will have expected value = 0f
 					ret.add(0f);
@@ -2968,6 +4052,14 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		if (assumptionIds != null && assumedStates != null && assumedStates.size() != assumptionIds.size()) {
 			throw new IllegalArgumentException("Expected size of assumedStates is " + assumptionIds.size() + ", but was " + assumedStates.size());
 		}
+		
+		// check if user was properly initialized. If not, we can just return stored or constant values
+		List<Float> listOfAssetsOfLazyInitializedUser = this.getListOfAssetsOfLazyOrUnInitializedUser(userId, questionId, assumptionIds, assumedStates);
+		if (listOfAssetsOfLazyInitializedUser != null) {
+			// the user is not completely initialized yet, so return the content obtained from getListOfAssetsOfLazyInitializedUser
+			return listOfAssetsOfLazyInitializedUser;
+		}
+		
 		// obtain the main node
 		INode node = null;
 		synchronized (getProbabilisticNetwork()) {
@@ -3078,6 +4170,13 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 		}
 		
+		// check if user is not initialized, or user is lazily initialized. If so, we do not need calculation
+		Float asset = getAssetsOfLazyOrUnInitializedUser(userId);
+		if (asset != null) {
+			// the user was not initialized, or it is lazily initialized.
+			return asset;
+		}
+		
 		AssetAwareInferenceAlgorithm origAlgorithm;
 		try {
 			origAlgorithm = this.getAlgorithmAndAssetNetFromUserID(userId);
@@ -3146,15 +4245,24 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		return ret;
 	}
-
 	
-
-	/* (non-Javadoc)
-	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#previewTrade(long, long, java.util.List, java.util.List, java.util.List, java.util.List)
+	/**
+	 * Just delegates to {@link #previewTrade(long, long, List, List, List)}.
+	 * In future implementations, {@link #previewTrade(long, long, List, List, List)} will be 
+	 * delegating to this method instead.
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#previewTrade(edu.gmu.ace.daggre.TradeSpecification)
 	 */
-	public List<Float> previewTrade(long userId, long questionId,List<Float> newValues,
-			List<Long> assumptionIds, List<Integer> assumedStates)
-			throws IllegalArgumentException {
+	public List<Float> previewTrade(TradeSpecification tradeSpecification) throws IllegalArgumentException {
+		return this.previewTrade(tradeSpecification.getUserId(), tradeSpecification.getQuestionId(), tradeSpecification.getProbabilities(), 
+				tradeSpecification.getAssumptionIds(), tradeSpecification.getAssumedStates());
+	}
+
+	/*
+	 * (non-Javadoc)
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#previewTrade(long, long, java.util.List, java.util.List, java.util.List)
+	 */
+	@SuppressWarnings("unchecked")
+	public List<Float> previewTrade(long userId, long questionId,List<Float> newValues, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException {
 		
 		// initial assertions
 		if (newValues == null || newValues.isEmpty()) {
@@ -3191,6 +4299,21 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			assumedStates = this.convertAssumedStates(assumptionIds, oldAssumptionIds, assumedStates);
 		}
 		
+		// check if user was properly initialized. If not, we can just return stored or constant values
+		List<Float> assets = this.getListOfAssetsOfLazyOrUnInitializedUser(userId, questionId, assumptionIds, assumedStates);
+		if (assets != null) {
+			// the user is not completely initialized yet, so return values calculated from getListOfAssetsOfLazyInitializedUser
+			// extract the current (old) probability, in order to calculate the ratio
+			List<Float> oldValues = getProbList(questionId, assumptionIds, assumedStates);
+			// this is the list to be returned
+			List<Float> ret = new ArrayList<Float>(newValues.size());
+			for (int i = 0; i < newValues.size(); i++) {
+				// probs and assets are all supposedly related by indexes
+				ret.add(assets.get(i) + this.getScoreFromQValues(newValues.get(i)/oldValues.get(i)));
+			}
+			return ret;
+		}
+		
 		// this algorithm will be alive only during the context of this method. It will contain clones of the bayesian network and asset net
 		AssetAwareInferenceAlgorithm algorithm = null;
 		try {
@@ -3219,21 +4342,29 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		
 		// do trade on specified algorithm (which only contains link to copies of BN and asset net)
-		// 1st boolean == true := allow negative delta, since this is a preview. 
-		// 2nd boolean == false := do not overwrite assumptionIds and assumedStates
-		// last null argument indicates that we are not interested in obtaining what other questions' marginals were affected by this trade
-		List<Float> oldValues = this.executeTrade(questionId, newValues, assumptionIds, assumedStates, true, algorithm, false, !isToDoFullPreview(), null);	
+		List<Float> oldValues = this.executeTrade(
+				questionId, 
+				null,	// if this is null, it won't do corrective trades
+				newValues, 
+				assumptionIds, 
+				assumedStates, 
+				true,  // 1st boolean == true := allow negative delta, since this is a preview. 
+				algorithm, 
+				!isToThrowExceptionOnInvalidAssumptions(),  // whether do or don't overwrite assumptionIds and assumedStates
+				!isToDoFullPreview(), 
+				null // we are not interested in obtaining what other questions' marginals were affected by this trade
+			);	
 		
 		if (isToDoFullPreview()) {
 			// TODO optimize (executeTrade and getAssetsIfStates have redundant portion of code)
 			// return the asset position
-			return this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, false); // false := return assets instead of q-values
+			return this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, false, null); // false := return assets instead of q-values
 		}
 		
 		// just return estimated values
 		// obtain q-values
 //		List<Float> qValues = this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, true);
-		List<Float> assets = this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, false);
+		assets = this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, false, null);
 //		if (oldValues != null && (oldValues.size() == newValues.size()) && (qValues.size() == newValues.size())) {
 //			// they are all related by indexes
 //			List<Float> ret = new ArrayList<Float>(newValues.size());
@@ -3262,6 +4393,12 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	/**
 	 * 
 	 * @param questionId : the id of the question to be edited (i.e. the random variable "T"  in the example)
+	 * @param oldValues : this is a list (ordered collection) representing the probability values before the edit. 
+	 * If {@link #isToUseCorrectiveTrades()} == false, this value will just be ignored.
+	 * If null, these values will be simply extracted from the network referenced by the argument "algorithm".
+	 * If non-null, the house account (a special user which will not have limitations regarding assets) will add a trade
+	 * in order to set the current probability to the value specified in this argument, if the current probability
+	 * differs (with error margin {@link #getProbabilityErrorMargin()}) from the specified here.
 	 * @param newValues : this is a list (ordered collection) representing the probability values after the edit. 
 	 * For example, suppose T is the target question (i.e. a random variable) with states t1 and t2, and A1 and A2 are assumptions with states (a11, a12), and (a21 , a22) respectively.
 	 * Then, the list must be filled as follows:<br/>
@@ -3287,7 +4424,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * this list will contain only valid assumptions, if {@link #isToThrowExceptionOnInvalidAssumptions()} == false and
 	 * isToUpdateAssumptionIds == true.
 	 * @param assumedStates : this list specifies a filter for states of nodes in assumptionIDs.
-	 * If it does not have the same size of assumptionIDs,Å@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered.
+	 * If it does not have the same size of assumptionIDs,ÔøΩ@MIN(assumptionIDs.size(), assumedStates.size()) shall be considered.
 	 * The content of this list may be changed after execution of this method. After execution of this method,
 	 * this list will contain a sublist of the original assumedStates, with the indexes 
 	 * synchronized with the indexes of assumptionIDs, if {@link #isToThrowExceptionOnInvalidAssumptions()} == false and
@@ -3297,17 +4434,21 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * {@link AssetAwareInferenceAlgorithm#getNetwork()} will be used to access the Bayes net.
 	 * {@link AssetAwareInferenceAlgorithm#getAssetNetwork()} will be used to access the asset net.
 	 * @param isToUpdateAssumptionIds : if true, assumptionIds and assumedStates will be both input and output arguments.
-	 * If false, they will be only input arguments. 
+	 * If false, they will be only input arguments. Note: if  assumptionIds and assumedStates are immutable lists, then
+	 * they will be only input arguments anyway.
 	 * @param parentTrade : (optional) points to the trade action executing this method. This will be used to fill
 	 * trade history of conditional probabilities.
-	 * @see #addTrade(long, Date, String, long, long, List, List, List, boolean)
-	 * @see #previewTrade(long, long, List, List, List)
 	 * @return the probabilities before trade. This list will have the same structure of newValues, but its content will be filled
 	 * with the probabilities before applying the trade.
+	 * @see #addTrade(long, Date, String, long, long, List, List, List, boolean)
+	 * @see #previewTrade(long, long, List, List, List)
+	 * @see #getProbabilityErrorMargin()
+	 * @see #isToUseCorrectiveTrades()
 	 */
-	protected List<Float> executeTrade(long questionId,List<Float> newValues, List<Long> assumptionIds, List<Integer> assumedStates, 
+	protected List<Float> executeTrade(long questionId, List<Float> oldValues, List<Float> newValues, 
+			List<Long> assumptionIds, List<Integer> assumedStates, 
 			boolean isToAllowNegative, AssetAwareInferenceAlgorithm algorithm, boolean isToUpdateAssumptionIds, boolean isPreview, 
-			AddTradeNetworkAction parentTrade) {
+			NetworkAction parentTrade) {
 		// basic assertions
 		if (algorithm == null) {
 			throw new NullPointerException("AssetAwareInferenceAlgorithm was not specified.");
@@ -3330,7 +4471,11 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		for (int i = 0; i < child.getStatesSize(); i++) {
 			if (child.getMarginalAt(i) == 0.0f || child.getMarginalAt(i) == 1.0f) {
-				throw new IllegalArgumentException("State " + i + " of question " + child + " has probability " + child.getMarginalAt(i) + " and cannot be changed.");
+				if (isToThrowExceptionInTradesToResolvedQuestions()) {
+					throw new IllegalArgumentException("State " + i + " of question " + child + " given " + assumptionIds +  " = " + assumedStates + " has probability " + child.getMarginalAt(i) + " and cannot be changed.");
+				} else {
+					return null;
+				}
 			}
 		}
 		
@@ -3342,15 +4487,16 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		List<Long> oldAssumptionIds = null;	// this will store a copy of the original assumptions list
 		if (assumptionIds != null) {
 			oldAssumptionIds = new ArrayList<Long>(assumptionIds);
+			List<Long> validAssumptions = this.getMaximumValidAssumptionsSublists(questionId, oldAssumptionIds, 1).get(0);
 			if (isToUpdateAssumptionIds) {
 				// CAUTION: this is modifying an input argument (this is the desired behavior)
-				assumptionIds.clear();
-			}
-			List<Long> validAssumptions = this.getMaximumValidAssumptionsSublists(questionId, oldAssumptionIds, 1).get(0);
-			if (validAssumptions == null) {
-				assumptionIds = null;
-			} else {
-				if (isToUpdateAssumptionIds) {
+				try {
+					assumptionIds.clear();
+				} catch (UnsupportedOperationException e) {
+					// this list is immutable. Use a mutable instance instead.
+					assumptionIds = new ArrayList<Long>(assumptionIds.size());
+				}
+				if (validAssumptions != null) {
 					assumptionIds.addAll(validAssumptions); 
 				}
 			}
@@ -3362,7 +4508,12 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			List<Integer> oldAssumedStates = new ArrayList<Integer>(assumedStates);
 			if (isToUpdateAssumptionIds) {
 				// CAUTION: this is modifying an input argument (this is the desired behavior)
-				assumedStates.clear();
+				try {
+					assumedStates.clear();
+				} catch (UnsupportedOperationException e) {
+					// this list is immutable. Use a mutable instance instead.
+					assumedStates = new ArrayList<Integer>(assumedStates.size());
+				}
 			}
 			List<Integer> validStates = this.convertAssumedStates(assumptionIds, oldAssumptionIds, oldAssumedStates); 
 			if (validStates == null) {
@@ -3384,20 +4535,27 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			if (parent == null) {
 				throw new InexistingQuestionException("Question " + assumptiveQuestionId + " not found.", assumptiveQuestionId);
 			} 
-			if (parent.hasEvidence()) {
-				throw new IllegalArgumentException("Question " + parent + " is already resolved and cannot be changed.");
-			}
-			for (int i = 0; i < parent.getStatesSize(); i++) {
-				if (parent.getMarginalAt(i) == 0.0f || parent.getMarginalAt(i) == 1.0f) {
-					throw new IllegalArgumentException("State " + i + " of question " + parent + " has probability " + parent.getMarginalAt(i) + " and cannot be changed.");
-				}
-			}
+//			if (parent.hasEvidence()) {
+////				throw new IllegalArgumentException("Question " + parent + " is already resolved and cannot be used.");
+//				Debug.println(getClass(),"Question " + parent + " is already resolved and cannot be used.");
+//				continue;
+//			}
+//			for (int i = 0; i < parent.getStatesSize(); i++) {
+//				if (parent.getMarginalAt(i) == 0.0f || parent.getMarginalAt(i) == 1.0f) {
+////					throw new IllegalArgumentException("State " + i + " of question " + parent + " has probability " + parent.getMarginalAt(i) + " and cannot be changed.");
+//					Debug.println(getClass(),"State " + i + " of question " + parent + " has probability " + parent.getMarginalAt(i) + " and cannot be changed.");
+//					continue;
+//				}
+//			}
 			assumptionNodes.add(parent);
 			// size of cpd if  = MULT (<quantity of states of child and parents>).
 			expectedSizeOfCPD *= parent.getStatesSize();
 		}
 		
 		// check consistency of newValues
+		if (newValues == null) {
+			throw new RuntimeException("Cannot set probability to null.");
+		}
 		if (assumedStates != null && !assumedStates.isEmpty()) {
 			// note: if assumedStates is not empty, size of newValues must be equals to the quantity of states of the child (main) node
 			if (newValues.size() != child.getStatesSize()) {
@@ -3428,6 +4586,12 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 		}
 		
+		// note: at this point, newValues is consistent, so we can compare it to oldValues to see if oldValues is consistent
+		if (isToUseCorrectiveTrades() && oldValues != null && !oldValues.isEmpty()	// these are conditions for not ignoring oldValues
+				&& oldValues.size() != newValues.size()) { // if we should not ignore oldValues, then the size of oldValues must be the same of newValues
+			throw new IllegalArgumentException("Inconsistent specification of old probabilities: the size of oldValues should be the same of newValues.");
+		}
+		
 		
 		// this object extracts conditional probability of any nodes in same clique (it assumes prob network was compiled using junction tree algorithm)
 		IArbitraryConditionalProbabilityExtractor conditionalProbabilityExtractor = getConditionalProbabilityExtractor();	
@@ -3444,13 +4608,14 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			throw new RuntimeException("Could not extract current probabilities. Please, verify the version of your Markov Engine and UnBBayes.");
 		}
 		
-		// the list to be returned (the old values)
-		List<Float> oldValues = new ArrayList<Float>(newValues.size());	// force oldValues to have the same size of newValues
+		// the list to be returned (the old values). This will also be used to compare with old values specified by caller 
+		// (so that we can execute corrective trades)
+		List<Float> condProbBeforeTrade = new ArrayList<Float>(newValues.size());	// force probBeforeTrade to have the same size of newValues
 		
 		// change content of potential according to newValues and assumedStates
 		if (assumedStates == null || assumedStates.isEmpty()) {
 			for (int i = 0; i < newValues.size(); i++) {
-				oldValues.add(potential.getValue(i));
+				condProbBeforeTrade.add(potential.getValue(i));
 				potential.setValue(i, newValues.get(i));
 			}
 		} else {
@@ -3463,15 +4628,71 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			// modify content of potential table according to newValues 
 			for (int i = 0; i < newValues.size(); i++) {	// at this point, newValues.size() == child.statesSize()
 				multidimensionalCoord[0] = i; // only iterate over states of the main node (i.e. index 0 of multidimensionalCoord)
-				oldValues.add(potential.getValue(multidimensionalCoord));
+				condProbBeforeTrade.add(potential.getValue(multidimensionalCoord));
 				potential.setValue(multidimensionalCoord, newValues.get(i));
 			}
 		}
 		
+		// note: we already checked that the size of oldValues and newValues matched. 
+		if (isToUseCorrectiveTrades() && oldValues != null && !oldValues.isEmpty() // these are conditions for not ignoring oldValues
+				&& condProbBeforeTrade.size() != oldValues.size()) {	// Now, need to check whether sizes of oldValues and condProbBeforeTrade matches.
+			throw new IllegalStateException("The current Bayes net indicates that question " + questionId + " has " + condProbBeforeTrade.size()
+					+ " states, but the old probabilities provided by caller had " + oldValues.size() 
+					+ " states. This may indicate inconsistency of the Bayes net, or you may be using incompatible version of Markov Engine.");
+		}
+		
 		if (isPreview) {
 			// don't actually propagate if we only need to preview
-			return oldValues;
+			return condProbBeforeTrade;
 		}
+		
+		// if the oldValues was specified by the caller, then we have to check whether it matches with current probability. If not, we must do correction
+		if (isToUseCorrectiveTrades() && oldValues != null && !oldValues.isEmpty() ){	// these are conditions for not ignoring oldValues
+			// compare current probability with the probability specified by caller as being the probability before trade
+			boolean isDifferent = false;
+			// note: we already checked that the size of oldValues and condProbBeforeTrade matched
+			for (int i = 0; i < oldValues.size(); i++) {
+				if (Math.abs(oldValues.get(i) - condProbBeforeTrade.get(i)) > getProbabilityErrorMargin()) {
+					isDifferent = true;
+					break;
+				}
+			}
+			if (isDifferent) {	// must do a corrective trade
+				// use a house account (with infinite assets) in order to do the corrective trade
+				AssetAwareInferenceAlgorithm houseAccountAlgorithm = algorithm;
+				if (algorithm.getNetwork() == getProbabilisticNetwork()) {
+					// if this is changing the global shared net, use the default algorithm (which is for administrative/house user)
+					houseAccountAlgorithm = getDefaultInferenceAlgorithm();
+				} // or else, use the original algorithm, but setting setToUpdateAssets(false). 
+				synchronized (houseAccountAlgorithm) {
+					synchronized (houseAccountAlgorithm.getNetwork()) {
+						// store current config regarding whether to update assets
+						boolean backupConfig = houseAccountAlgorithm.isToUpdateAssets();
+						houseAccountAlgorithm.setToUpdateAssets(false);	// force algorithm not to update assets (simulate infinite assets)
+						// recursively call executeTrade in order to set the current probability to the ones specified in oldValues
+						this.executeTrade(
+								questionId, 
+								null,		// disable corrective trade this time, by setting oldValues = null, so that we don't generate loop
+								oldValues,	// the trade shall set the current probability to oldValues
+								assumptionIds, assumedStates, 
+								isToAllowNegative, houseAccountAlgorithm, isToUpdateAssumptionIds, isPreview, 
+								new CorrectiveTradeAction(parentTrade, questionId, condProbBeforeTrade, oldValues) // intantiate a network action representing the corrective trade
+						);
+						// restore config
+						houseAccountAlgorithm.setToUpdateAssets(backupConfig);
+					}
+				}
+				// Note: because this recursive call to executeTrade calls addToLastNCliquePotentialMap and addVirtualTradeIntoMarginalHistory,
+				// and these 2 methods instantiates VirtualTradeAction, whose returns isCorrectiveTrade == true when the wrapped
+				// trade is a CorrectiveTradeAction, this call guarantees that the QuestionEvent retrieved in getQuestionHistory
+				// will have isCorrectiveTrade == true (so, we can be detect that a corrective trade has changed the probability).
+				// Additionally, we won't include the CorrectiveTradeAction into getExecutedActions(), because we don't want
+				// the corrective trade to be re-executed on rebuild (we want it to be always re-calculated on-the-fly)
+			}
+		}
+		
+		// this map will hold marginal probabilities before the trade, so that we can store the history of changes in marginal probabilities of other nodes
+		Map<Long, List<Float>> marginalsBefore = null;	// note: marginalsBefore is usually different to condProbBeforeTrade, because marginalsBefore is unconditional prob
 		
 		// fill array of likelihood with values in CPT
 		float [] likelihood = new float[potential.tableSize()];
@@ -3494,16 +4715,65 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					IAssetNetAlgorithmMemento memento = null;
 					if (algorithm.getRelatedProbabilisticNetwork() == getProbabilisticNetwork()) {
 						// we are making changes in the global shared bayes net, not its clone
-						if ( !isToAllowNegative || (getMaxConditionalProbHistorySize() > 0 && (!child.getParents().isEmpty() || !child.getChildren().isEmpty()) ) ) {
+						if ( !isToAllowNegative ) {
 							// if this trade does not allow negative, or if we need to store the history of conditional probabilities, then create snapshot now
 							memento = algorithm.getMemento();
 						}
+						if (!child.getParents().isEmpty() || !child.getChildren().isEmpty()) {
+							// question connected to another question. So, we need to store changes in probabilities
+							// Store marginals
+							marginalsBefore = getProbLists(null, null, null);
+							
+							if (memento == null && getMaxConditionalProbHistorySize() > 0 ) {
+								// store cliques for conditional probabilities
+								memento = algorithm.getMemento();
+							}
+						}
 					}
 					// Note: this memento is also used in order to store clique tables, so that we can retrieve history of any conditional probabilities
+
+					// store marginal before trade, if the parent trade was not executed previously
+					if (parentTrade != null && parentTrade.getWhenExecutedFirstTime() == null) {
+						if (marginalsBefore != null) {
+							// reuse the map of marginals obtained previously
+							parentTrade.setOldValues(marginalsBefore.get(questionId));
+						} else {
+							// obtain marginal from node
+							parentTrade.setOldValues(getProbList(child));
+						}
+						// Note: the difference between oldValues and tradeSpecification.oldProbabilities is that the prior is marginal prob, and the latter can be conditional prob
+					}
 					
 					// actually update the probabilities and assets
 					algorithm.propagate();
 //					algorithm.setToAllowQValuesSmallerThan1(backup);
+					
+					// store marginal after trade, if the parent trade was not executed previously
+					if (parentTrade != null && parentTrade.getWhenExecutedFirstTime() == null) {
+						// obtain marginal from node
+						parentTrade.setNewValues(getProbList(child));
+					}
+					
+					// check that minimum is below 0
+					if (algorithm.isToUpdateAssets() && !isToAllowNegative) {
+						// calculate minimum by running min propagation and then calculating global assets posterior to min propagation
+						algorithm.runMinPropagation(null);
+						// Note: if we are using q-values, 1 means 0 (because of log scale).
+						if (algorithm.calculateExplanation(null) <= (this.isToUseQValues()?1:0)) {
+							// Only revert the last operations (the min propagation and asset/prob update) if we are updating the original network
+							if (algorithm.getRelatedProbabilisticNetwork() == getProbabilisticNetwork()) {
+								try {
+									algorithm.setMemento(memento);
+								} catch (Exception e) {
+									// this is an exception translation (a bad habit), but allows us to add personalized message.
+									throw new RuntimeException("Could not revert last trade after a negative asset was detected. The probability or assets may be inconsistent now.",e);
+								}
+							}
+							throw new ZeroAssetsException(algorithm.getAssetNetwork() + ", Cash <= 0");
+						}
+						// if successful, only revert last min propagation
+						algorithm.undoMinPropagation();
+					}
 					
 					// check if prob clique potentials have changed. If so, store in the history of conditional probabilities
 					// only store in the history if we are currently editing the shared Bayes net
@@ -3519,32 +4789,17 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 						}
 					}
 					
-					// check that minimum is below 0
-					if (!isToAllowNegative) {
-						// calculate minimum by running min propagation and then calculating global assets posterior to min propagation
-						algorithm.runMinPropagation(null);
-						// Note: if we are using q-values, 1 means 0 (because of log scale).
-						if (algorithm.calculateExplanation(null) <= (this.isToUseQValues()?1:0)) {
-							// Only revert the last operations (the min propagation and asset/prob update) if we are updating the original network
-							if (algorithm.getRelatedProbabilisticNetwork() == getProbabilisticNetwork()) {
-								try {
-									algorithm.setMemento(memento);
-								} catch (Exception e) {
-									// this is an exception translation (a bad habit), but allows us to add personalized message.
-									throw new RuntimeException("Could not revert last trade after a negative asset was detected. The probability or assets may be inconsistent now.",e);
-								}
-							}
-							throw new ZeroAssetsException("Cash <= 0");
-						}
-						// if successful, only revert last min propagation
-						algorithm.undoMinPropagation();
-					} 
-					
 				}
 			}
 		}
 		
-		return oldValues;
+		// compare prior and posterior marginal, and fill affectedQuestions
+		if (marginalsBefore != null) {	
+			// note: if getWhenExecutedFirstTime() == null, then marginalsBefore == null
+			addVirtualTradeIntoMarginalHistory(parentTrade, marginalsBefore); // link from original trade to virtual trades
+		}
+		
+		return condProbBeforeTrade;
 	}
 
 
@@ -3635,7 +4890,922 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	}
 
 	/**
-	 * The balancing trade can be obtained by calculating the probabilities 
+	 * Suppose that the asset clique structure is as the following:
+	 * <br/><br/>
+	 *    | c1 c1 c2 c2	<br/>
+	 *    | b1 b2 b1 b2	<br/>
+	 * -----------------	<br/>
+	 * a1 | x1 x3 x5 x7	<br/>
+	 * a2 | x2 x4 x6 x8	<br/>
+	 * 	<br/>	<br/>
+	 * If we are balancing a1 and a2 given assumption c1, then we shall make
+	 * x1 = x2 AND x3 = x4, 
+	 * which is equivalent to balancing a1 and a2 given b1 and c1,
+	 * and then balancing a1 and a2 given b2 and c1.
+	 * The following routines converts "balance a1 and a2 given assumption c1"
+	 * to "balance a1 and a2 given b1 and c1, and then balance a1 and a2 given b2 and c1".
+	 * @param isToAllowNegative : if false, the preview will not generate trades that will result in negative assets
+	 * 
+	 */
+	protected List<TradeSpecification> previewBalancingTrades(AssetAwareInferenceAlgorithm userAssetAlgorithm, long questionId, List<Long> originalAssumptionIds, 
+			List<Integer> originalAssumedStates, Clique clique, boolean isToAllowNegative) throws IllegalArgumentException {
+		// initial assertions
+		if (originalAssumptionIds != null && !originalAssumptionIds.isEmpty() && this.getPossibleQuestionAssumptions(questionId, originalAssumptionIds).isEmpty()) {
+			if (this.isToThrowExceptionOnInvalidAssumptions()) {
+				new InvalidAssumptionException(originalAssumptionIds + " are invalid assumptions for question " + questionId);
+			}
+			// convert the set of assumptions to a valid set
+			List<Long> oldAssumptionIds = originalAssumptionIds;
+			// note: getMaximumValidAssumptionsSublists will always return at least 1 element (at least the empty list)
+			originalAssumptionIds = this.getMaximumValidAssumptionsSublists(questionId, originalAssumptionIds, 1).get(0);
+			// change assumedStates accordingly to new assumptionIds
+			originalAssumedStates = this.convertAssumedStates(originalAssumptionIds, oldAssumptionIds, originalAssumedStates);
+
+		}
+		if (originalAssumptionIds == null) {
+			originalAssumptionIds = Collections.emptyList();
+		}
+		if (originalAssumedStates == null) {
+			originalAssumedStates = Collections.emptyList();
+		}
+		
+		List<TradeSpecification> ret = new ArrayList<TradeSpecification>();
+		
+		// asset net algorithm of the user (this will be used to extract cliques and nodes)
+//		AssetAwareInferenceAlgorithm userAssetAlgorithm = null;
+//		try {
+//			userAssetAlgorithm = getAlgorithmAndAssetNetFromUserID(userId);
+//		} catch (InvalidParentException e) {
+//			throw new RuntimeException("Could not instantiate user " + userId,e);
+//		}
+		
+		// node identified by questionId
+		AssetNode mainNode = null;	
+		synchronized (userAssetAlgorithm) {
+			mainNode = (AssetNode) userAssetAlgorithm.getAssetNetwork().getNode(Long.toString(questionId));
+		}
+		if (mainNode == null) {
+			throw new IllegalArgumentException("Could not find clique containing nodes: " + questionId + " and assumptions " + originalAssumptionIds);
+		}
+		
+		// create a list of nodes in clique without the main node
+		List<INode> fullParentNodes = new ArrayList<INode>(clique.getNodes());
+		fullParentNodes.remove(mainNode);
+		
+		// similarly, create a list of question IDs without the main node
+		List<Long> fullAssumptionIds = new ArrayList<Long>();
+		for (INode parent : fullParentNodes) {
+			if (parent instanceof ProbabilisticNode
+					&& ((ProbabilisticNode)parent).hasEvidence()) {
+				// ignore hard evidences
+				continue;
+			}
+			fullAssumptionIds.add(Long.parseLong(parent.getName()));
+		}
+		
+		// object to be used in order to extract cliques
+		InCliqueConditionalProbabilityExtractor cliqueExtractor = (InCliqueConditionalProbabilityExtractor) this.getConditionalProbabilityExtractor();
+		
+		
+		if (fullParentNodes.isEmpty()) { // we are not calculating the conditional asset. We are calculating asset of 1 node only (i.e. "marginal" asset)
+			boolean backup = mainNode.isToCalculateMarginal();	// backup old config
+			IRandomVariable cliqueSepBkp = mainNode.getAssociatedClique();	// backup the clique/separator associated with this node
+			mainNode.setToCalculateMarginal(true);		// force marginalization to calculate something.
+			if (clique.getNodes().contains(mainNode)) {
+				mainNode.setAssociatedClique(clique);		// force marginalization to use clique provided from caller of this method
+			} else if (cliqueSepBkp instanceof Separator) {
+				// make sure we are using cliques, never separators
+				mainNode.setAssociatedClique(((Separator) cliqueSepBkp).getClique1());	// use 1st clique, by default
+			}
+			mainNode.updateMarginal(); 					// make sure values of mainNode.getMarginalAt(index) is up to date
+			mainNode.setToCalculateMarginal(backup);	// revert to previous config
+			mainNode.setAssociatedClique(cliqueSepBkp);	// revert to previous clique/separator
+		}
+		// generate a table with mainNode as the 1st variable, so that we can easily iterate over all states of parents
+		// TODO use another way to iterate over parents
+		PotentialTable table = (PotentialTable) cliqueExtractor.buildCondicionalProbability(mainNode, fullParentNodes , userAssetAlgorithm.getAssetNetwork(), userAssetAlgorithm, ASSET_CLIQUE_EVIDENCE_UPDATER, clique);
+		for (int i = 0; i < table.tableSize(); i += mainNode.getStatesSize()) {	//iterate over parents, and ignore main node (that's why i += mainNode.getStatesSize())
+			
+			// convert i to states of all nodes
+			int[] coord = table.getMultidimensionalCoord(i);	
+			if (coord[0] != 0) {
+				// supposedly, the indexes starts from zero
+				throw new RuntimeException("Index of conditional assets ("+ mainNode + "|"+fullParentNodes + ") became unsynchronized. ");
+			}
+			
+			// if the assets are already close enough, no need to balance this column
+			boolean isCloseEnough = true;
+			for (int mainNodeStateIndex = 1; mainNodeStateIndex < mainNode.getStatesSize(); mainNodeStateIndex++) {
+				coord[0] = mainNodeStateIndex-1;
+				float valuePrev = table.getValue(coord);
+				coord[0] = mainNodeStateIndex;
+				float valueAfter = table.getValue(coord);
+				if (Math.abs(valueAfter - valuePrev) > getAssetErrorMargin()) {
+					isCloseEnough = false;
+					break;
+				}
+			}
+			coord[0] = 0;	// keep the index of the main node always on 1st state
+			if (isCloseEnough) {
+				// assets are already close enough, no need to balance this column
+				continue;
+			}
+			
+			// check if the states related to cell i of table matches originalAssumedStates
+			boolean matches = true;
+			for (int nodeIndex = 1; nodeIndex < coord.length; nodeIndex++) {
+				int indexInOriginalAssumptionsList = originalAssumptionIds.indexOf(Long.parseLong(table.getVariableAt(nodeIndex).getName()));
+				if (indexInOriginalAssumptionsList >= 0) {
+					// this node is specified in originalAssumptionIds. Filter it.
+					if (coord[nodeIndex] != originalAssumedStates.get(indexInOriginalAssumptionsList)) {
+						matches = false;
+						break;
+					}
+				}
+				// if some node is resolved, then we shall only consider the resolved state
+				if ((table.getVariableAt(nodeIndex) instanceof ProbabilisticNode)
+						&& ((ProbabilisticNode)table.getVariableAt(nodeIndex)).hasEvidence()) {
+					if (coord[nodeIndex] != ((ProbabilisticNode)table.getVariableAt(nodeIndex)).getEvidence()) {
+						matches = false;
+						break;
+					}
+				}
+			}
+			if (matches) {
+				// fill fullAssumedStates with current states of parents (i.e. values in coord)
+				List<Integer> fullAssumedStates = new ArrayList<Integer>();
+				for (int nodeIndex = 1; nodeIndex < coord.length; nodeIndex++) {// coord has mainNode in its 0th index, so start from 1
+					// we assume that the ordering of nodes related to fullAssumedStates and coord are the same
+					if ((table.getVariableAt(nodeIndex) instanceof ProbabilisticNode)
+							&& ((ProbabilisticNode)table.getVariableAt(nodeIndex)).hasEvidence()) {
+						// ignore hard evidences
+						continue;
+					}
+					fullAssumedStates.add(coord[nodeIndex]);
+				}
+				if (fullAssumptionIds.size() != fullAssumedStates.size()) {
+					throw new RuntimeException("Failed to consistently handle resolved questions in assumption: " 
+							+ fullAssumptionIds + " = " + fullAssumedStates);
+				}
+				List<Float> balancingTrade = this.previewBalancingTrade(userAssetAlgorithm, questionId, fullAssumptionIds, fullAssumedStates, clique, isToAllowNegative);
+				// the name of the asset net is supposedly the user ID
+				ret.add(new CliqueSensitiveTradeSpecificationImpl(Long.parseLong(userAssetAlgorithm.getAssetNetwork().getName()), questionId, balancingTrade, fullAssumptionIds, fullAssumedStates, clique));
+			}
+		}
+		
+		// reduce the quantity of balancing trades
+		return this.collapseSimilarBalancingTrades(ret);
+	}
+	
+	/**
+	 * Some set of trades with same probabilities and common set of assumptions can be
+	 * collapsed into a single trade. This method converts such set of trades into
+	 * a collapsed set of trades.
+	 * @param trades : trade specifications obtained from 
+	 * {@link #previewBalancingTrades(AssetAwareInferenceAlgorithm, long, List, List, Clique, boolean)}
+	 * @see #splitTradesByTargetQuestion(List)
+	 * @see #splitTradesByCliques(List)
+	 * @see #splitTradesByAssumptions(List)
+	 * @see #splitTradesByProbability(List)
+	 */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	protected List<TradeSpecification> collapseSimilarBalancingTrades( List<TradeSpecification> trades) {
+		if (!isToCollapseSimilarBalancingTrades()) {
+			return trades;
+		}
+		
+		// split the list of trades by using some categories (e.g. split the trades by same probabilities and same assumptions)
+		List<List<TradeSpecification>> splittedList = new ArrayList<List<TradeSpecification>>(1);
+		
+		// initialize the list with the trades
+		splittedList.add(trades);
+		
+		// TODO use dependency injection in order to create a common method for all splitTrades* methods
+		
+		// divide the trades by questions
+		splittedList = splitTradesByTargetQuestion(splittedList);
+		
+		// divide the trades by cliques
+		splittedList = (List)splitTradesByCliques((List)splittedList);
+		
+		// divide the trades by assumptions
+		splittedList = splitTradesByAssumptions(splittedList);
+		
+		// divide the trades by probability
+		splittedList = splitTradesByProbability(splittedList);
+		
+		// This list will contain the collaped trades
+		List<TradeSpecification> ret = new ArrayList<TradeSpecification>(trades.size());
+		
+		// if same probability is being applied for all states in an assumption, merge
+		for (List<TradeSpecification> list : splittedList) {
+			ret.addAll(this.mergeBalancingTradesWithSameAssumptions(list));
+		}
+		
+		return ret;
+	}
+
+	
+	/**
+	 * If a set of trades sets the probability to a same value, uses same assumptions (but the states may be different), and
+	 * some of the assumptions are using all possible states, then such assumption can be deleted from trade.
+	 * This method deletes such assumptions.
+	 * @see #mergeBalancingTradesWithSameAssumptions(List, int).
+	 */
+	protected List<TradeSpecification> mergeBalancingTradesWithSameAssumptions( List<TradeSpecification> list) {
+		return this.mergeBalancingTradesWithSameAssumptions(list, 0);
+	}
+	
+	/**
+	 * If a set of trades sets the probability to a same value, uses same assumptions (but the states may be different), and
+	 * some of the assumptions are using all possible states, then such assumption can be deleted from trade.
+	 * <br/>
+	 * <br/>
+	 * E.g.
+	 * <br/>
+	 * <br/>
+	 * Suppose that the nodes have 2 states:
+	 * <br/>
+	 * Assumptions = [0,1]
+	 * <br/>
+	 * Assumed states = [0,0], [0,1]
+	 * <br/>
+	 * Since the states for node 1 are 0 and 1 (i.e. all possible states of node 1), this assumption can be reduced to:
+	 * <br/>
+	 * <br/>
+	 * Assumptions = [0]
+	 * <br/>
+	 * Assumed states = [0].
+	 * <br/><br/>
+	 * Another example:
+	 * <br/><br/>
+	 * Suppose all questions have 3 states ([0,1,2], [3,4,5], [6,7,8] respectively), and the assumed states are:<br/>
+	 * [0,3,6] <br/>
+	 * [0,3,7]<br/>
+	 * [0,3,8]<br/>
+	 * [0,4,7]<br/>
+	 * [1,3,7]<br/>
+	 * [2,3,7]<br/>
+	 * <br/><br/>
+	 * Then the method will do:
+	 * <br/><br/>
+	 * 1st step (checks the 1st column of the assumed statess):
+	 * (mapping from the value of 1st column the respective values in the other columns)<br/>
+	 * 		0 -> [3,6], [3,7], [3,8], [4,7]	<br/>
+	 * 		1 -> [3,7]<br/>
+	 * 		2 -> [3,7]<br/>
+	 * <br/><br/>
+	 * Because all states {0,1,2} have mappings, 
+	 * and [3,7] is common to all states of 1st node, the assumptions [0,3,7], [1,3,7], [2,3,7] will be merged to [_,3,7], resulting in:
+	 * <br/><br/>
+	 * [0,3,6] <br/>
+	 * [0,3,8]<br/>
+	 * [0,4,7]<br/>
+	 * [_,3,7]<br/>
+	 * <br/><br/>
+	 * 2nd step (treats the 2nd column of the assumed states):
+	 * (mapping from the value of 2nd column the respective values in the other columns - )<br/>
+	 * 		3 -> [0,6], [0,8]; [0,7], [1,7], [2,7] (these last three actually represents line [3,7])<br/>
+	 * 		4 -> [0,7]<br/>
+	 * 		5 -> null<br/>
+	 * <br/><br/>
+	 * Because state 5 is not mapped, 2nd step does nothing
+	 * <br/><br/>
+	 * 3rd step (checks the 3rd column of the assumed statess):
+	 * (mapping from the value of 3rd column the respective values in the other columns)<br/>
+	 * 		6 -> [0,3],	<br/>
+	 * 		7 -> [0,4]; [0,3], [1,3], [2,3] (the last three actually represents line [3,7])<br/>
+	 * 		8 -> [0,3]<br/>
+	 * <br/><br/>
+	 * Because all states {6,7,8} have mappings, 
+	 * and [0,3] is common to all states of 1st node, the assumptions [0,3,6], [0,3,7], [0,3,8] will be merged to [0,3,_], resulting in:
+	 * <br/><br/>
+	 * [0,4,7]<br/>
+	 * [_,3,7]<br/>
+	 * [0,3,_]<br/>
+	 * <br/><br/>
+	 * Hence, the 6 assumed states were merged into the following 3 assumptions:
+	 * <br/><br/>
+	 * [node1, node2, node3] -> states [0,4,7]<br/>
+	 * [node2, node3] -> states [3,7]<br/>
+	 * [node1, node2] -> states [0,3]<br/>
+	 * <br/><br/>
+	 * Another simple example for one assumption with 3 possible states:
+	 * <br/><br/>
+	 * [0]
+	 * [1]
+	 * [2]
+	 * <br/><br/>
+	 * Step 1:	<br/>
+	 * 		0 -> []	<br/>
+	 * 		1 -> []<br/>
+	 * 		2 -> []<br/>
+	 * <br/><br/>
+	 * All states {0,1,2} have mapping, and [] is a common assumption. [0], [1], [2] will be merged, resulting in:
+	 * <br/><br/>
+	 * [_]
+	 * <br/><br/>
+	 * Hence, the assumption will become empty.
+	 * <br/><br/>
+	 * Another example:
+	 * <br/><br/>
+	 * [0,3,6]<br/>
+	 * [0,3,7]<br/>
+	 * [0,3,8]<br/>
+	 * [0,4,7]<br/>
+	 * [1,3,7]<br/>
+	 * [1,4,7]<br/>
+	 * [2,3,7]<br/>
+	 * [2,4,7]<br/>
+	 * <br/><br/>
+	 * Step (column) 1:
+	 * <br/><br/>
+	 * 		0 -> [3,6], [3,7], [3,8], [4,7]	<br/>
+	 * 		1 -> [3,7], [4,7]<br/>
+	 * 		2 -> [3,7], [4,7]<br/>
+	 * <br/><br/>
+	 * All states are mapped, and [3,7], [4,7] are common.
+	 * <br/><br/>
+	 * [0,3,6]<br/>
+	 * [0,3,8]<br/>
+	 * [_,3,7]<br/>
+	 * [_,4,7]<br/>
+	 * <br/><br/>
+	 * Step (column) 2:
+	 * <br/><br/>
+	 * 		3 -> [0,6], [0,7], [0,8], [1,7], [2,7]	<br/>
+	 * 		4 -> [0,7], [1,7], [2,7]<br/>
+	 * <br/><br/>
+	 * Not all states are mapped. Ignore this step.
+	 * <br/><br/>
+	 * Step (column) 3:
+	 * <br/><br/>
+	 * 		6 -> [0,3]	<br/>
+	 * 		7 -> [0,3], [1,3], [2,3], [0,4], [1,4], [2,4]<br/>
+	 * 		8 -> [0,3]<br/>
+	 * <br/><br/>
+	 * All states are mapped, and [0,3] is common.
+	 * <br/><br/>
+	 * [_,3,7]<br/>
+	 * [_,4,7]<br/>
+	 * [0,3,_]<br/>
+	 * <br/><br/>
+	 * Hence, the 6 assumed states were merged into the following 3 assumptions:
+	 * <br/><br/>
+	 * [node2, node3] -> states [3,7]<br/>
+	 * [node2, node3] -> states [4,7]<br/>
+	 * [node1, node2] -> states [0,3]<br/>
+	 * @param list :  list of TradeSpecification with same assumptions and same probabilities, of same question, and same clique.
+	 * @param indexOfAssumptionToStart : assumptions will be analysed from this index. This value should be usually set to 0
+	 * when calling this method. 
+	 * For example, if the assumptions are [3,6,8] and this argument is 1, then the assumption at index 0 (i.e. assumption 3)
+	 * will not be considered.
+	 * @return list with some TradeSpecification using all states of an assumption merged together
+	 * @see #collapseSimilarBalancingTrades(List)
+	 */
+	protected List<TradeSpecification> mergeBalancingTradesWithSameAssumptions( List<TradeSpecification> list, int indexOfAssumptionToStart) {
+		// initial assertion
+		if (list == null || list.isEmpty()) {
+			return Collections.emptyList();
+		}
+		
+		// it is assumed that all elements in the list have the same assumed questions and there is no repetitions
+		
+		/*
+		 * This matrix contains the original assumed states and will be referenced by the steps in this algorithm
+		 * [0,3,6]
+		 * [0,3,7]
+		 * [0,3,8]
+		 * [0,4,7]
+		 * [1,3,7]
+		 * [2,3,7]
+		 */
+		List<List<Integer>> originalAssumedStates = new ArrayList<List<Integer>>(list.size());
+		// it is assumed that the input argument has no repetitions.
+		
+		// fill originalAssumedStates
+		for (TradeSpecification spec : list) {
+			// check consistency
+			if (!spec.getAssumptionIds().equals(list.get(0).getAssumptionIds())) {
+				// all assumptions must be the same
+				throw new IllegalArgumentException("Expected assumptions " + list.get(0).getAssumptionIds() 
+						+ " for all trades in the argument, but found " + spec.getAssumptionIds());
+			}
+			if (spec.getAssumedStates().size() != list.get(0).getAssumptionIds().size()) {
+				// all lists (of assumed states) must be with same size = number of assumed questions
+				throw new IllegalArgumentException("The states assumed in the argument should have size " + list.get(0).getAssumptionIds().size() 
+						+ ", but the assumption " + spec.getAssumptionIds() + " had states " + spec.getAssumedStates());
+			}
+			if (originalAssumedStates.contains(spec.getAssumedStates())) {
+				// the list should not have repeated assumptions (2 trades with exactly the same assumptions - questions + states)
+				throw new IllegalArgumentException("Repeated assumption found: questions = " + spec.getAssumptionIds()
+						+ ", states = " + spec.getAssumedStates());
+			}
+			// use a cloned array instead of a reference to spec.getAssumedStates(), because we want to keep the values intact when spec.getAssumedStates() is changed
+			originalAssumedStates.add(new ArrayList<Integer>(spec.getAssumedStates()));
+		}
+		
+		/*
+		 * This will contain the resulting lists. For example,
+		 * [0,4,7]
+		 * [_,3,7]
+		 * [0,3,_]
+		 * The underscore "_" will be represented as null.
+		 * The content will be initialized with originalAssumedStates
+		 */
+//		List<List<Integer>> resultingList = new ArrayList<List<Integer>>(originalAssumedStates);
+		
+		// the list to actually return. This has index initially synchronized with originalAssumedStates
+		List<TradeSpecification> ret = new ArrayList<TradeSpecification>(list);
+		
+		// this list will contain the nodes (i.e. instances of class ProbabilisticNode) of the assumptions
+		List<ProbabilisticNode> assumptionNodes = new ArrayList<ProbabilisticNode>(originalAssumedStates.get(0).size());
+		// fill assumptionNodes
+		synchronized (getProbabilisticNetwork()) {
+			for (Long nodeId : list.get(0).getAssumptionIds()) {
+				if (nodeId == null) {
+					throw new IllegalArgumentException("Null is an invalid question ID for an assumption.");
+				}
+				// names of nodes are the ids
+				Node node = getProbabilisticNetwork().getNode(nodeId.toString());
+				if (node == null) {
+					throw new IllegalArgumentException("Could not find node with name " + nodeId);
+				}
+				assumptionNodes.add((ProbabilisticNode) node);
+			}
+		}
+		
+		// at this point, all lists in originalAssumedStates have same size and represents the same state
+		
+		// another consistency check: if there is no assumption, but there are more than 1 combination of assumptions, then there is some repetition
+		if (originalAssumedStates.get(0).size() <= 0 && originalAssumedStates.size() > 1) {
+			throw new IllegalArgumentException("There is no assumption, but there are " + originalAssumedStates.size() + " trades to the same question " + list.get(0).getQuestionId());
+		}
+		
+		// Do the steps. The number of steps is the number of assumed questions we have (size of any list in originalAssumedStates)
+		// each step treats the "column" of the originalAssumedStates.
+		int iterations = originalAssumedStates.get(0).size();	// extract this number only 1 time, to avoid change of context by calling originalAssumedStates.get(0).size() multiple times
+		
+		// we loop on indexOfAssumptionToStart until the result of a step has changed (i.e. loop ignoring columns which did not change). 
+		// If changed, call recursive.
+		// That's is: we only do a loop on indexOfAssumptionToStart because we want to increment indexOfAssumptionToStart until we get to the index of
+		// assumption which will actually change. The actual steps will be performed by a recursive call.
+		for (; indexOfAssumptionToStart < iterations; indexOfAssumptionToStart++) {
+			/*
+			 * this is the mapping which will store the results of each step. For example:
+			 * 		0 -> [3,6], [3,7], [3,8], [4,7]	
+			 * 		1 -> [3,7]
+			 * 		2 -> [3,7]
+			 */
+			Map<Integer,List<List<Integer>>> mapping = new HashMap<Integer,List<List<Integer>>>();
+			
+			// use values in originalAssumedStates (instead of resultingList) and fill mapping
+			// We use originalAssumedStates instead of resultingList because we don't want intersections of states with wildcards
+			// to be ignored (e.g. [_,3,7] and [0,3,_] have [0,3,7] as intersection, and don't want it to be ignored at each iteration).
+			for (List<Integer> assumedStates : originalAssumedStates) {
+				// this is the key to be used in the mapping (i.e. value of the current column)
+				Integer key = assumedStates.get(indexOfAssumptionToStart);
+				
+				// extract the mapped values
+				List<List<Integer>> mappedValues = mapping.get(key);
+				if (mappedValues == null) {
+					// this is the 1st time we use reference this key, so create the mappedStates
+					mappedValues = new ArrayList<List<Integer>>();
+					mapping.put(key, mappedValues);
+				}
+				
+				// generate a list containing the values except the current column
+				// e.g. if current column is the 2nd, and assumedStates = [1,2,3], then generate [1,3]
+				List<Integer> statesExceptCurrentColumn = new ArrayList<Integer>(assumedStates.size() - 1);
+				for (int i = 0; i < assumedStates.size(); i++) {
+					if (i != indexOfAssumptionToStart) {
+						statesExceptCurrentColumn.add(assumedStates.get(i));
+					}
+				}
+				
+				// add the statesExceptCurrentColumn to the mapping
+				mappedValues.add(statesExceptCurrentColumn);	// this will update mapping too, because it is a reference
+				// note: we assume that the input argument had no repetitions
+			}
+			
+			// this is the node currently being used in the key of mapping (i.e. node representing the current column of originalAssumedStates)
+			ProbabilisticNode currentNode = assumptionNodes.get(indexOfAssumptionToStart);
+			
+			// check basic consistency of key of mapping
+			if (currentNode.getStatesSize() < mapping.keySet().size()) {
+				// I cannot have more keys than the quantity of states of the currrent node, because the keys represents the states of current node...
+				throw new IllegalArgumentException("Inconsistent state found. Question " + currentNode + " has " + currentNode.getStatesSize()
+						+ ", but the trade is using " + mapping.keySet().size() + " states.");
+			}
+			
+			// check if there is any state not in key
+			if (currentNode.getStatesSize() > mapping.keySet().size()) {
+				// if the size does not match, then there is some state not being mapped.
+				continue;  // this step does nothing
+			}
+			
+			// check if there is a value common to all keys
+			List<List<Integer>> commonValues = new ArrayList<List<Integer>>();
+			if (!mapping.isEmpty()) {
+				// use this iterator to iterate over keys, so that we can compare the values in 1st key to values in the other keys
+				Iterator<Integer> keyIterator = mapping.keySet().iterator();
+				// iterate over values mapped from the 1st key.
+				for (List<Integer> valueMappedFrom1stKey : mapping.get(keyIterator.next())) {
+					boolean isCommon = true;
+					while (keyIterator.hasNext()) {
+						// extract the next key
+						Integer keyOtherThan1st = keyIterator.next();
+						if (!mapping.get(keyOtherThan1st).contains(valueMappedFrom1stKey)) {
+							// the values mapped from current key does not contain the current value of the 1st key, so this value is not common
+							isCommon = false;
+							break;
+						}
+					}
+					if (isCommon) {
+						// note: value may be an empty list
+						commonValues.add(valueMappedFrom1stKey);
+					}
+				}
+			}
+			
+			// delete trade specs with assumed states matching commonValues, pick one (last) 
+			if (!ret.isEmpty() && !commonValues.isEmpty()) {
+				// this map traces what trade specifications should have wildcards ("_")
+				// this basically contains trade specs whose assumed states contains the values in commonValues,
+				// (the keys are the values in commonValues)
+				// so that for each value in commonValues, we can pick the last specification whose assumed states contains values in commonValues.
+				// the picked trade specs will then have wildcards ("_") added, and the other trade specs will just be deleted.
+				// Note a map is used because I want only 1 trade specification for the same common value 
+				Map<List<Integer>, TradeSpecification> wildCardedSpecs = new HashMap<List<Integer>, TradeSpecification>();
+				// delete the lines regarding the common value from 
+				Set<TradeSpecification> specsToDelete = new HashSet<TradeSpecification>();	// this will also contain wildCardedSpecs
+				for (TradeSpecification spec : ret) {
+					List<Integer> line = spec.getAssumedStates();
+					
+					// use a clone, so that we can delete a column and compare
+					List<Integer> lineWithoutColumn = new ArrayList<Integer>(line);
+					lineWithoutColumn.remove(indexOfAssumptionToStart);
+					int indexOfLineToDelete = commonValues.indexOf(lineWithoutColumn);
+					if (indexOfLineToDelete >= 0) {
+						specsToDelete.add(spec);
+						// put last spec into the mapping of wildcards
+						wildCardedSpecs.put(commonValues.get(indexOfLineToDelete), spec);
+					}
+				}
+				ret.removeAll(specsToDelete);
+				
+				// pick trade spec from the map of wildcards and add to ret
+				for (TradeSpecification tradeSpecification : wildCardedSpecs.values()) {
+					// mark current column with wildcard state (i.e. delete current column from assumption).
+					tradeSpecification.getAssumptionIds().remove(indexOfAssumptionToStart);
+					tradeSpecification.getAssumedStates().remove(indexOfAssumptionToStart);
+					ret.add(tradeSpecification);
+				}
+				
+				// the results have changed. Call recursive for the new list
+				ret = this.mergeBalancingTradesWithSameAssumptions(ret, indexOfAssumptionToStart);
+				
+				// we don't need to iterate on indexOfAssumptionToStart anymore, because the recursive call did check all columns after indexOfAssumptionToStart
+				break;
+			}
+			
+//			// generate the common value with the wildcard (e.g. [_,3,7])
+//			for (List<Integer> commonValue : commonValues) {
+//				List<Integer> commonValueWithWildcard = new ArrayList<Integer>(commonValue);
+//				// note: the wildcard "_" is represented as null
+//				commonValueWithWildcard.add(columnIndex, null);
+//				// add the common value with wildcard into resultingList
+//				resultingList.add(commonValueWithWildcard);
+//			}
+		} // end of iteration for each column
+		
+		
+		return ret;
+	}
+	
+	/**
+	 * Divides the input list into a list of lists whose each
+	 * sub list has the same value of {@link TradeSpecification#getQuestionId()}.
+	 * The content will not be re-ordered
+	 * @param splittedList : it is assumed to be a list generated by {@link #previewBalancingTrades(AssetAwareInferenceAlgorithm, long, List, List, Clique, boolean)}.
+	 * @return
+	 * @see #collapseSimilarBalancingTrades(List)
+	 */
+	protected List<List<TradeSpecification>> splitTradesByTargetQuestion( List<List<TradeSpecification>> listBeforeSplit) {
+		if (listBeforeSplit == null || listBeforeSplit.isEmpty()) {
+			return Collections.emptyList();
+		}
+		
+		List<List<TradeSpecification>> ret = new ArrayList<List<TradeSpecification>>();
+		
+		for (List<TradeSpecification> list : listBeforeSplit) {
+			// instantiate a list which stores the indexes to split the list by using list.subList
+			List<Integer> splitPoints = new ArrayList<Integer>();
+			splitPoints.add(0); // by default, include the 1st element as the split point
+			for (int i = 0; i < list.size() - 1; i++) {
+				if (!list.get(i).getQuestionId().equals(list.get(i+1).getQuestionId())) {
+					// dont add split point if the cliques are equal
+					// (i.e. add split point if cliques are different)
+					splitPoints.add(i+1);
+				}
+			}
+			splitPoints.add(list.size()); // by default, include the last index (exclusive) as the split point
+			for (int i = 0; i < splitPoints.size()-1; i++) {
+				ret.add(list.subList(splitPoints.get(i), splitPoints.get(i+1)));
+			}
+		}
+		
+		return ret;
+	}
+	
+	/**
+	 * Divides the input list into a list of lists whose each
+	 * sub list has the same value of {@link CliqueSensitiveTradeSpecification#getCliqueId()}.
+	 * The content will not be re-ordered
+	 * @param splittedList : it is assumed to be a list generated by {@link #previewBalancingTrades(AssetAwareInferenceAlgorithm, long, List, List, Clique, boolean)}.
+	 * @return
+	 * @see #collapseSimilarBalancingTrades(List)
+	 */
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	protected List<List<? extends TradeSpecification>> splitTradesByCliques( List<List<CliqueSensitiveTradeSpecification>> listBeforeSplit) {
+		if (listBeforeSplit == null || listBeforeSplit.isEmpty()) {
+			return Collections.emptyList();
+		}
+		
+		List<List<? extends TradeSpecification>> ret = new ArrayList<List<? extends TradeSpecification>>();
+		
+		for (List<CliqueSensitiveTradeSpecification> list : listBeforeSplit) {
+			// instantiate a list which stores the indexes to split the list by using list.subList
+			List<Integer> splitPoints = new ArrayList<Integer>();
+			splitPoints.add(0); // by default, include the 1st element as the split point
+			for (int i = 0; i < list.size() - 1; i++) {
+				if (!list.get(i).getCliqueId().equals(list.get(i+1).getCliqueId())) {
+					// dont add split point if the cliques are equal
+					// (i.e. add split point if cliques are different)
+					splitPoints.add(i+1);
+				}
+			}
+			splitPoints.add(list.size()); // by default, include the last index (exclusive) as the split point
+			for (int i = 0; i < splitPoints.size()-1; i++) {
+				ret.add((List)list.subList(splitPoints.get(i), splitPoints.get(i+1)));
+			}
+		}
+		
+		return ret;
+	}
+
+	/**
+	 * Divides the input list into a list of lists whose each
+	 * sub list has the same value of {@link TradeSpecification#getProbabilities()}.
+	 * <br/>
+	 * <br/>
+	 * CAUTION: the contents in the sub-lists will be re-ordered by the values inside the probability vector.
+	 * Hence, this method ASSUMES THAT {@link #splitTradesByAssumptions(List)}, {@link #splitTradesByCliques(List)}, {@link #splitTradesByTargetQuestion(List)}
+	 * were called before this method, so that trades in different contexts are not mixed togather.
+	 * @param splittedList : it is assumed to be a list generated by {@link #previewBalancingTrades(AssetAwareInferenceAlgorithm, long, List, List, Clique, boolean)}.
+	 * @return
+	 * @see #collapseSimilarBalancingTrades(List)
+	 * @see #getProbabilityErrorMarginBalanceTrade()
+	 */
+	protected List<List<TradeSpecification>> splitTradesByProbability( List<List<TradeSpecification>> listBeforeSplit) {
+		if (listBeforeSplit == null || listBeforeSplit.isEmpty()) {
+			return Collections.emptyList();
+		}
+		
+		List<List<TradeSpecification>> ret = new ArrayList<List<TradeSpecification>>();
+		
+		for (List<TradeSpecification> list : listBeforeSplit) {
+			
+			// quick sort the content by the probabilities
+			Collections.sort(list, new Comparator<TradeSpecification>() {
+				/** The Comparator specifies how to compare two TradeSpecification in the quicksort.
+				 *  The compared values are the contents of the probability vector. 
+				 *  Do something similar to a string comparison (sort by 1st prob, then by 2nd prob, and so on).
+				 *  That is, the values in smaller indexes are considered to be more significative. */
+				public int compare(TradeSpecification spec1, TradeSpecification spec2) {
+					// extract the probability vectors here, so that we don't change context frequently
+					List<Float> prob1 = spec1.getProbabilities();
+					List<Float> prob2 = spec2.getProbabilities();
+					// do basic assertions
+					if (prob1 == null) {
+						if (prob2 == null) { // both are null
+							return 0;
+						} else { // only prob1 is null
+							return -1;
+						}
+					} else if (prob2 == null) { // only prob2 is null
+						return 1;
+					}
+					// at this point, both are non-null
+					for (int i = 0; i < prob1.size() && i < prob2.size(); i++) {
+						// probs differ if their differences are greater than an error margin
+						if (Math.abs(prob1.get(i) - prob2.get(i)) > getProbabilityErrorMarginBalanceTrade()) {
+							return ((prob1.get(i) - prob2.get(i)) > 0)?1:-1;
+						}
+					}
+					// If reached this point, contents of same index have matched.
+					return  prob1.size() - prob2.size(); // Size of vectors may be different. Use the size for comparison in this case.
+				}
+			});
+			
+			// instantiate a list which stores the indexes to split the list by using list.subList
+			List<Integer> splitPoints = new ArrayList<Integer>();
+			splitPoints.add(0); // by default, include the 1st element as the split point
+			for (int i = 0; i < list.size() - 1; i++) {
+				// probabilities are different if their sizes are different or their contents are different
+				boolean isDifferent = list.get(i).getProbabilities().size() != list.get(i+1).getProbabilities().size();
+				if (!isDifferent) {
+					// their sizes are equal. Now check content
+					for (int j = 0; j < list.get(i).getProbabilities().size(); j++) {
+						// contents are different if their differences is greater than error margin
+						if (Math.abs(list.get(i).getProbabilities().get(j) - list.get(i+1).getProbabilities().get(j)) > getProbabilityErrorMarginBalanceTrade()) {
+							isDifferent = true;
+							break;
+						}
+					}
+				}	// else their sizes are diffferent
+				if (isDifferent) {
+					// dont add split point if the assumptions have same size and one contain all the other 
+					// (i.e. add split point if assumptions are different)
+					splitPoints.add(i+1);
+				}
+			}
+			splitPoints.add(list.size()); // by default, include the last index (exclusive) as the split point
+			for (int i = 0; i < splitPoints.size()-1; i++) {
+				ret.add(list.subList(splitPoints.get(i), splitPoints.get(i+1)));
+			}
+		}
+		
+		return ret;
+	}
+
+	/**
+	 * Divides the input list into a list of lists whose each
+	 * sub list has the same assumptions.
+	 * The content will not be re-ordered
+	 * @param splittedList : it is assumed to be a list generated by {@link #previewBalancingTrades(AssetAwareInferenceAlgorithm, long, List, List, Clique, boolean)}.
+	 * The assumptions in {@link TradeSpecification#getAssumptionIds()} are order-sensitive 
+	 * (i.e. [1,2,3] is not equal to [3,2,1], although they are the same assumptions)
+	 * @return
+	 * @see #collapseSimilarBalancingTrades(List)
+	 */
+	protected List<List<TradeSpecification>> splitTradesByAssumptions( List<List<TradeSpecification>> listBeforeSplit) {
+		if (listBeforeSplit == null || listBeforeSplit.isEmpty()) {
+			return Collections.emptyList();
+		}
+		
+		List<List<TradeSpecification>> ret = new ArrayList<List<TradeSpecification>>();
+		
+		for (List<TradeSpecification> list : listBeforeSplit) {
+			// instantiate a list which stores the indexes to split the list by using list.subList
+			List<Integer> splitPoints = new ArrayList<Integer>();
+			splitPoints.add(0); // by default, include the 1st element as the split point
+			for (int i = 0; i < list.size() - 1; i++) {
+//				if (list.get(i).getAssumptionIds().size() != list.get(i+1).getAssumptionIds().size()
+//						|| !list.get(i).getAssumptionIds().containsAll(list.get(i+1).getAssumptionIds())) {
+				// the above check is more complete, but we assume that assumptions are order-sensitive
+				if (!list.get(i).getAssumptionIds().equals(list.get(i+1).getAssumptionIds())) {
+					// dont add split point if the assumptions have same size and one contain all the other 
+					// (i.e. add split point if assumptions are different)
+					splitPoints.add(i+1);
+				}
+			}
+			splitPoints.add(list.size()); // by default, include the last index (exclusive) as the split point
+			for (int i = 0; i < splitPoints.size()-1; i++) {
+				ret.add(list.subList(splitPoints.get(i), splitPoints.get(i+1)));
+			}
+		}
+		
+		return ret;
+	}
+
+	/**
+	 * This method will determine the states of balancing trades which would minimize impact once the question is resolved.
+	 * This is different from {@link #previewBalancingTrade(long, long, List, List)} in a sense that this method
+	 * can return a set of trades in order to exit from a question given incomplete assumptions.
+	 * Ideally this balancing trade is a set of trades where all assetsifStates states where equal so settling the question would have no effect. 
+	 * <br/><br/>
+	 * CAUTION: in a multi-thread environment, use {@link #doBalanceTrade(long, Date, String, long, long, List, List)} if you want to commit a trade
+	 * which will balance the user's assets given assumptions, instead of using this method to calculate the balancing
+	 * trade and then run {@link #addTrade(long, Date, String, long, long, List, List, List, boolean)}.
+	 * @param userID: the ID of the user (i.e. owner of the assets).
+	 * @param questionId : the id of the question to be balanced.
+	 * @param assumptionIds : list (ordered collection) representing the IDs of the questions to be assumed in this edit. The order is important,
+	 * because the ordering in this list will be used in order to identify the correct indexes in assumedStates.
+	 * @param assumedStates : indicates the states of the nodes in assumptionIDs.
+	 * If it does not have the same size of assumptionIDs, {@link Math#min(assumptionIDs.size(), assumedStates.size())} shall be considered. 
+	 * @return a list of {@link TradeSpecification} which represents the sequence of trades to be executed in order to
+	 * exit from this question given assumptions.
+	 * @throws IllegalArgumentException when any argument was invalid (e.g. ids were invalid).
+	 * @throws IllegalStateException : if the shared Bayesian network was not created/initialized yet.
+	 * @see #doBalanceTrade(long, Date, String, long, long, List, List)
+	 */
+	public List<TradeSpecification> previewBalancingTrades(long userId, long questionId, List<Long> originalAssumptionIds, 
+			List<Integer> originalAssumedStates) throws IllegalArgumentException {
+		// value to return
+		List<TradeSpecification> balancingTrades =  new ArrayList<TradeSpecification>();
+		
+		// if this user was not initialized, then user did not trade at all. In such case, there is no balancing trade
+		if (isToLazyInitializeUsers() && !getUserToAssetAwareAlgorithmMap().containsKey(userId)) {
+			return Collections.emptyList();	// return empty list.
+		}
+		
+		// algorithm to be used to extract data related to assets and probabilities
+		AssetAwareInferenceAlgorithm algorithm = null;
+		try {
+			// we need to propagate eventually, so we need clones
+			algorithm = (AssetAwareInferenceAlgorithm) getAlgorithmAndAssetNetFromUserID(userId).clone();
+		} catch (Exception e) {
+			throw new RuntimeException("Could not obtain algorithm for the user " + userId, e);
+		}
+		// obtain the cliques which will be affected by this balance operation
+		Collection<Clique> cliques = null;
+		if (isToForceBalanceQuestionEntirely()) {
+			cliques = getAssetCliqueFromQuestionIDAndAssumptions(questionId, null, algorithm);
+		} else {
+			cliques = getAssetCliqueFromQuestionIDAndAssumptions(questionId, originalAssumptionIds, algorithm);
+		}
+		for (Clique clique : cliques) {
+			// these will be the specification of balancing trades of the current clique.
+			List<TradeSpecification> balancingTradesForCurrentClique = null;
+			// obtain trade values for exiting the user from a question given assumptions, for the current clique
+			if (isToForceBalanceQuestionEntirely()) {
+				balancingTradesForCurrentClique = previewBalancingTrades(algorithm, questionId, null, null, clique, isToAllowNegativeInBalanceTrade());
+			} else {
+				balancingTradesForCurrentClique = previewBalancingTrades(algorithm, questionId, originalAssumptionIds, originalAssumedStates, clique, isToAllowNegativeInBalanceTrade());
+			}
+			if (!balancingTradesForCurrentClique.isEmpty()) {
+				// don't forget to include the current balancing trades into the global set of balancing trades
+				balancingTrades.addAll(balancingTradesForCurrentClique);
+				// we need to execute the current balancing trades now, because it will influence the balancing trades of next clique.
+				for (TradeSpecification tradeSpecification : balancingTradesForCurrentClique ) {
+					// check if we should do clique-sensitive operation
+					if (tradeSpecification instanceof CliqueSensitiveTradeSpecification) {
+						CliqueSensitiveTradeSpecification cliqueSensitiveTradeSpecification = (CliqueSensitiveTradeSpecification) tradeSpecification;
+						// extract the clique from tradeSpecification. Note: this is supposedly an asset clique
+						if (cliqueSensitiveTradeSpecification.getClique() != null) {
+							// fortunately, the algorithm doesn't care if it is an asset or prob clique, so privide the asset clique to algorithm
+							algorithm.getEditCliques().add(cliqueSensitiveTradeSpecification.getClique());
+							// by forcing the algorithm to update only this clique, we are forcing the balance trade to balance the provided clique
+						}
+					}
+					
+					// do trade. Since algorithm is linked to actual networks, changes will affect the actual networks
+					executeTrade(
+							tradeSpecification.getQuestionId(), 
+							tradeSpecification.getOldProbabilities(),
+							tradeSpecification.getProbabilities(), 
+							tradeSpecification.getAssumptionIds(), 
+							tradeSpecification.getAssumedStates(),
+							true, algorithm, true, false, null
+					);
+				}
+			}
+		}
+		return balancingTrades;
+	}
+	
+	/**
+	 * Obtains all asset cliques containing questionId and originalAssumptionIds simultaneously
+	 * @param questionId
+	 * @param originalAssumptionIds
+	 * @param userAssetAlgorithm
+	 * @return the set of asset cliques
+	 */
+	protected Collection<Clique> getAssetCliqueFromQuestionIDAndAssumptions(long questionId,  List<Long> originalAssumptionIds, AssetAwareInferenceAlgorithm userAssetAlgorithm) {
+		Collection<Clique> cliques = null;
+		synchronized (userAssetAlgorithm) {
+			// generate a list of nodes containing questionId and originalAssumptionIds
+			Collection<INode> nodes = new ArrayList<INode>();
+			// node identified by questionId
+			Node mainNode = userAssetAlgorithm.getAssetNetwork().getNode(Long.toString(questionId));
+			if (mainNode == null) {
+				throw new IllegalArgumentException("Node " + questionId + " does not exist.");
+			}
+			nodes.add(mainNode);
+			if (originalAssumptionIds != null) {
+				for (Long assumptionId : originalAssumptionIds) {
+					Node node = userAssetAlgorithm.getAssetNetwork().getNode(Long.toString(assumptionId));
+					if (node == null) {
+						throw new IllegalArgumentException("Node " + assumptionId + " does not exist.");
+					}
+					nodes.add(node);
+				}
+			}
+			if (getConditionalProbabilityExtractor() instanceof InCliqueConditionalProbabilityExtractor) {
+				cliques = ((InCliqueConditionalProbabilityExtractor)getConditionalProbabilityExtractor()).getCliquesContainingAllNodes(getProbabilisticNetwork(), nodes, Integer.MAX_VALUE);
+			} else {
+				cliques = ((InCliqueConditionalProbabilityExtractor)InCliqueConditionalProbabilityExtractor.newInstance()).getCliquesContainingAllNodes(getProbabilisticNetwork(), nodes, Integer.MAX_VALUE);
+			}
+		}
+		if (cliques == null || cliques.isEmpty()) {
+			throw new IllegalArgumentException("Could not find clique containing nodes: " + questionId + " and assumptions " + originalAssumptionIds);
+		}
+		return cliques;
+	}
+
+	/**
+	 * The balancing trade with a complete set of assumptions can be obtained by calculating the probabilities 
 	 * P1, P2 , ... , PN (N is the quantity of states of the given node), in which:
 	 * <br/><br/>
 	 * P1 + P2 + ... + PN = 1
@@ -3651,9 +5821,37 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * For  1 <= i <= N
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#previewBalancingTrade(long, long, java.util.List, java.util.List)
 	 */
-	public List<Float> previewBalancingTrade(long userId, long questionId,
-			List<Long> assumptionIds, List<Integer> assumedStates)
-			throws IllegalArgumentException {
+	public List<Float> previewBalancingTrade(long userId, long questionId, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException {
+		
+		// if user was not initialized, then we do not need to balance (i.e. return a trade which does not change probability)
+		if (isToLazyInitializeUsers() && !getUserToAssetAwareAlgorithmMap().containsKey(userId)) {
+			return this.getProbList(questionId, assumptionIds, assumedStates);
+		}
+		
+		AssetAwareInferenceAlgorithm algorithm;
+		try {
+			algorithm = this.getAlgorithmAndAssetNetFromUserID(userId);
+		} catch (InvalidParentException e) {
+			throw new RuntimeException(e);
+		}
+		
+		return this.previewBalancingTrade(algorithm, questionId, assumptionIds, assumedStates, null, isToAllowNegativeInBalanceTrade());
+	}
+	
+	/**
+	 * Performs the same as described in {@link MarkovEngineInterface#previewBalancingTrade(long, long, List, List)},
+	 * but we can specify which clique to consider.
+	 * @param algorithm: the algorithm with the asset net of the user
+	 * @param questionId
+	 * @param assumptionIds
+	 * @param assumedStates
+	 * @param clique : if set to null, then the clique containing all nodes will be picked from the junction tree
+	 * @return
+	 * @throws IllegalArgumentException
+	 */
+	public List<Float> previewBalancingTrade(AssetAwareInferenceAlgorithm algorithm, long questionId, 
+			List<Long> assumptionIds, List<Integer> assumedStates, 
+			Clique clique, boolean isToAllowNegative) throws IllegalArgumentException {
 		if (assumptionIds != null && assumedStates != null && assumptionIds.size() != assumedStates.size()) {
 			throw new IllegalArgumentException("This method does not allow assumptionIds and assumedStates with different sizes.");
 		}
@@ -3664,7 +5862,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 			// convert the set of assumptions to a valid set
 			List<Long> oldAssumptionIds = assumptionIds;
-			// note: getMaximumValidAssumptionsSublists will always return at least 1 element
+			// note: getMaximumValidAssumptionsSublists will always return at least 1 element (at least the empty list)
 			assumptionIds = this.getMaximumValidAssumptionsSublists(questionId, assumptionIds, 1).get(0);
 			// change assumedStates accordingly to new assumptionIds
 			assumedStates = this.convertAssumedStates(assumptionIds, oldAssumptionIds, assumedStates);
@@ -3672,17 +5870,22 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		
 		// extract user's asset network from user ID
-		AssetAwareInferenceAlgorithm algorithm = null;
-		try {
-			algorithm = this.getAlgorithmAndAssetNetFromUserID(userId);
-		} catch (InvalidParentException e) {
-			throw new RuntimeException("Could not extract delta from user " + userId + ". Perhaps the Bayesian network became invalid because of a structure change previously committed.");
-		}
+//		AssetAwareInferenceAlgorithm algorithm = null;
+//		try {
+//			algorithm = this.getAlgorithmAndAssetNetFromUserID(userId);
+//		} catch (InvalidParentException e) {
+//			throw new RuntimeException("Could not extract delta from user " + userId + ". Perhaps the Bayesian network became invalid because of a structure change previously committed.");
+//		}
 		if (algorithm == null) {
-			throw new RuntimeException("Could not extract delta from user " + userId + ". You may be using old or incompatible version of Markov Engine or UnBBayes.");
+//			throw new RuntimeException("Could not extract delta from user " + userId + ". You may be using old or incompatible version of Markov Engine or UnBBayes.");
+			throw new RuntimeException("The provided algorithm to a trade in question " + questionId 
+					+ " given " + assumptionIds + " = " + assumedStates 
+					+ " to clique " + clique
+					+ (isToAllowNegative?"":" not") 
+					+ " allowing negative assets is null. You may be using old or incompatible version of Markov Engine or UnBBayes.");
 		}
 		// list to be used to store list of probabilities temporary
-		List<Float> probList = this.getProbList(questionId, assumptionIds, assumedStates);
+		List<Float> probList = this.getProbList(questionId, assumptionIds, assumedStates, true, algorithm.getRelatedProbabilisticNetwork());
 		if (probList == null) {
 			throw new RuntimeException("Could not obtain probability of question " + questionId + ", with assumptions = " + assumptionIds + ", states = " + assumedStates);
 		}
@@ -3692,7 +5895,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		
 		// obtain q1, q1, ... , qn (the asset's q values)
-		List qValues = this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, true);	// true := return q-values instead of asset
+		@SuppressWarnings("rawtypes")
+		List qValues = this.getAssetsIfStates(questionId, assumptionIds, assumedStates, algorithm, true, clique);	// true := return q-values instead of asset
 		
 		// list to be used to store probabilities and products of q temporary
 		List<Double> products = new ArrayList<Double>(probList.size());
@@ -3735,7 +5939,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		
 		if (Double.isInfinite(commonDenominator)) {
-			throw new ZeroAssetsException("Overflow detected when calculating the balancing trade of user " + userId + " on question " + questionId);
+			throw new ZeroAssetsException("Overflow detected when calculating the balancing trade of user " 
+					+ algorithm.getAssetNetwork().getName() + " on question " + questionId);
 		}
 		
 		if (commonDenominator == 0.0d) {
@@ -3753,6 +5958,21 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			probList.add((float) (product/commonDenominator));
 		}
 		
+		// check that this trade may cause the cash to go negative
+//		if (!isToAllowNegative) {
+//			// for each entry in probList, 
+//			for (int state = 0; state < probList.size(); state++) {
+//				// the name of the asset net is supposedly the ID of the user
+//				List<Float> editLimits = getEditLimits(Long.parseLong(algorithm.getAssetNetwork().getName()), questionId, state, assumptionIds, assumedStates);
+//				if (probList.get(state) < editLimits.get(0) || editLimits.get(1) < probList.get(state)) {
+//					// TODO change this probability automatically in order to fit into the edit limit
+//					throw new ZeroAssetsException("Setting P("+questionId+"|"+assumptionIds+"="+assumedStates+") = " 
+//							+ probList + " may result in negative assets. The new probability at state "+state+" is not within edit limit " 
+//							+ editLimits + ".");
+//				}
+//			}
+//		}
+		
 //		return products;
 		return probList;
 	}
@@ -3764,22 +5984,123 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @author Shou Matsumoto
 	 */
 	public class BalanceTradeNetworkAction extends AddTradeNetworkAction {
+		private static final long serialVersionUID = -2802963614618187679L;
+		private List<TradeSpecification> executedTrades = null;
 		/** Default constructor initializing fields\ */
 		public BalanceTradeNetworkAction(long transactionKey, Date occurredWhen, String tradeKey, long userId, long questionId, List<Long> assumptionIds, List<Integer> assumedStates) {
-			super(transactionKey, occurredWhen, tradeKey, userId, questionId, null, assumptionIds, assumedStates, false);
+			super(transactionKey, occurredWhen, tradeKey, userId, questionId, null, null, assumptionIds, assumedStates, true);
 		}
-		/** Virtually does {@link MarkovEngineImpl#previewBalancingTrade(long, long, List, List)} and then {@link AddTradeNetworkAction#execute()} */
-		public void execute() {
+		/** Virtually does {@link MarkovEngineImpl#previewBalancingTrade(long, long, List, List)} and then {@link AddTradeNetworkAction#execute()}.
+		 * it calls super's {@link #execute(boolean, false)} 
+		 * @see #execute(boolean, boolean)*/
+		public void execute(boolean isToUpdateAssets) {
+			// if ME is set not to re-calculate the balancing trades again, and if this action was executed previously, we shall re-run getExecutedTrades(), 
+			if (!isToRecalculateBalancingTradeOnRebuild() && this.getWhenExecutedFirstTime() != null) {
+				// re-execute the same trades if getExecutedTrades() will contain something
+				if (getExecutedTrades() != null && !getExecutedTrades().isEmpty()) {
+					// backup original trade specification, because we will change it several times
+					TradeSpecification backup = this.getTradeSpecification();
+					try {
+						// re-execute old trades
+						for (TradeSpecification tradeSpecification : getExecutedTrades() ) {
+							// execute the trade without releasing lock
+							this.setTradeSpecification(tradeSpecification);
+							super.execute(isToUpdateAssets);
+						}
+					} catch (Exception e) {
+						// restore original trade specification
+						this.setTradeSpecification(backup);
+						throw new RuntimeException(e);
+					}
+					this.setTradeSpecification(backup);
+				}
+				return;
+			}
+			// store the old marginals now and call setOldValues(oldValues) later, because a call to super will overwrite this value
+			List<Float> oldMarginal = null;
+			if (this.getWhenExecutedFirstTime() == null) {
+				oldMarginal = getProbList(getQuestionId(), null, null);
+			}
+			
+			// prepare the list of trades actually executed by this balance operation
+			setExecutedTrades(new ArrayList<TradeSpecification>());
 			synchronized (getProbabilisticNetwork()) {
-				// obtain trade values for exiting the user from a question given assumptions
-				this.setNewValues(previewBalancingTrade(getUserId(), getQuestionId(), getAssumptionIds(), getAssumedStates()));
-				// execute the trade without releasing lock
-				super.execute();
+				// backup original trade specification, because we will change it several times
+				TradeSpecification backup = this.getTradeSpecification();
+				
+				// algorithm to be used to extract data related to assets and probabilities
+				AssetAwareInferenceAlgorithm algorithm = null;
+				try {
+					algorithm = getAlgorithmAndAssetNetFromUserID(getUserId());
+				} catch (InvalidParentException e) {
+					throw new RuntimeException("Could not obtain algorithm for the user " + getUserId(), e);
+				}
+				// obtain the cliques which will be affected by this balance operation
+				Collection<Clique> cliques = null;
+				if (isToForceBalanceQuestionEntirely()) {
+					cliques = getAssetCliqueFromQuestionIDAndAssumptions(getQuestionId(), null, algorithm);
+				} else {
+					cliques = getAssetCliqueFromQuestionIDAndAssumptions(getQuestionId(), getAssumptionIds(), algorithm);
+				}
+				for (Clique clique : cliques) {
+					// obtain trade values for exiting the user from a question given assumptions, for the current clique
+					List<TradeSpecification> balancingTrades = null;
+					if (isToForceBalanceQuestionEntirely()) {
+						balancingTrades = previewBalancingTrades(algorithm, getQuestionId(), null, null, clique, isToAllowNegativeInBalanceTrade());
+					} else {
+						balancingTrades = previewBalancingTrades(algorithm, getQuestionId(), getAssumptionIds(), getAssumedStates(), clique, isToAllowNegativeInBalanceTrade());
+					}
+					try {
+						for (TradeSpecification tradeSpecification : balancingTrades ) {
+							// execute the trade without releasing lock
+							this.setTradeSpecification(tradeSpecification);
+							super.execute(isToUpdateAssets);
+							// mark this trade as executed
+							if (isToKeepCliquesOfBalanceTradeInMemory()) {
+								// if tradeSpecification instanceof CliqueSensitiveTradeSpecification, then the clique will be kept in memory.
+								// if not, then tradeSpecification will not contain cliques anyway, so add to getExecutedTrades().
+								getExecutedTrades().add(tradeSpecification);
+							} else if (tradeSpecification instanceof CliqueSensitiveTradeSpecification) {
+								// if we should not keep clique in history, and tradeSpecification instanceof CliqueSensitiveTradeSpecification,
+								// then we need to discard it and substitute to a specification which does not store clique
+								getExecutedTrades().add(
+										new TradeSpecificationImpl(
+												tradeSpecification.getUserId(), 
+												tradeSpecification.getQuestionId(), 
+												tradeSpecification.getProbabilities(), 
+												tradeSpecification.getAssumptionIds(), 
+												tradeSpecification.getAssumedStates()
+										)
+								);
+								// let the garbage collector discard the tradeSpecification
+							}
+						}
+					} catch (Exception e) {
+						// restore original trade specification
+						this.setTradeSpecification(backup);
+						throw new RuntimeException(e);
+					}
+				}
+				// restore original trade specification
+				this.setTradeSpecification(backup);
+				
+				if (this.getWhenExecutedFirstTime() == null) {
+					// overwrite the old marginals, because a call to super has changed this value.
+					this.setOldValues(oldMarginal);
+					// by default, set the probabilities of this action to the marginal after trade
+					this.setNewValues(getProbList(getQuestionId(), null, null));
+					// the above code will also do the following
+//					backup.setProbabilities(getProbList(getQuestionId(), null, null));
+				}
 			}
 		}
 		public void revert() throws UnsupportedOperationException {
 			super.revert();
 		}
+		/** @param executedTrades the trades actually executed by this balance operation */
+		public void setExecutedTrades(List<TradeSpecification> executedTrades) { this.executedTrades = executedTrades; }
+		/** @return the trades actually executed by this balance operation */
+		public List<TradeSpecification> getExecutedTrades() { return executedTrades; }
 	}
 	
 	/*
@@ -3798,7 +6119,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		
 		try {
-			if (this.getPossibleQuestionAssumptions(questionId, assumptionIds).isEmpty()) {
+			if (assumptionIds != null && !assumptionIds.isEmpty() && this.getPossibleQuestionAssumptions(questionId, assumptionIds).isEmpty()) {
 				if (isToThrowExceptionOnInvalidAssumptions()) {
 					throw new InvalidAssumptionException(assumptionIds + " are invalid assumptions for question " + questionId);
 				}
@@ -3816,7 +6137,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			List<NetworkAction> actions = getNetworkActionsMap().get(transactionKey); // getNetworkActionsMap() is supposedly a concurrent map
 			synchronized (actions) {	// actions is not a concurrent list, so must lock it
 				for (NetworkAction action : actions) {
-					if ((action instanceof AddQuestionNetworkAction) && (e.getQuestionId() == action.getQuestionId().longValue())) {
+					if ((action instanceof AddQuestionNetworkAction) && (e.getQuestionId().equals(action.getQuestionId()))) {
 						// this action will create the question which was not found.
 						isNodeToBeCreatedWithinTransaction = true;
 						break;
@@ -3883,14 +6204,14 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				for (NetworkAction networkAction : actions) {
 					if (networkAction instanceof AddQuestionNetworkAction) {
 						AddQuestionNetworkAction addQuestionNetworkAction = (AddQuestionNetworkAction) networkAction;
-						if (addQuestionNetworkAction.getQuestionId() == questionId) {
+						if (addQuestionNetworkAction.getQuestionId()!= null && addQuestionNetworkAction.getQuestionId().longValue() == questionId) {
 							willCreateNodeOnCommit = true;
 							break;
 						}
 					}
 				}
 			}
-			if (willCreateNodeOnCommit) {	
+			if (!willCreateNodeOnCommit) {	
 				throw new InexistingQuestionException("Question ID " + questionId + " does not exist.", questionId);
 			}
 		}
@@ -3930,7 +6251,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 						for (NetworkAction networkAction : actions) {
 							if (networkAction instanceof AddQuestionNetworkAction) {
 								AddQuestionNetworkAction addQuestionNetworkAction = (AddQuestionNetworkAction) networkAction;
-								if (addQuestionNetworkAction.getQuestionId() == assumptiveQuestionId) {
+								if (addQuestionNetworkAction.getQuestionId().equals(assumptiveQuestionId)) {
 									hasFound = true;
 									break;
 								}
@@ -3944,6 +6265,12 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				}
 			}
 		}
+		
+		// do nothing if user was not initialized or user is lazily initialized
+		// (in both cases, user did neveer trade, so balancing is useless)
+//		if (!getUserToAssetAwareAlgorithmMap().containsKey(userId)) {
+//			return true;
+//		}
 		
 		if (transactionKey == null) {
 			transactionKey = this.startNetworkActions();
@@ -3996,7 +6323,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * {@link AddQuestionAssumptionNetworkAction} and {@link AddQuestionNetworkAction} will
 	 * also be retrieved.
 	 * <br/><br/>
-	 * If assumptionIds != null, then it will use
+	 * If assumptionIds != null, then it will use {@link #getLastNCliquePotentialMap()}
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getQuestionHistory(java.lang.Long, java.util.List, java.util.List)
 	 */
 	public List<QuestionEvent> getQuestionHistory(Long questionId, List<Long> assumptionIds, List<Integer> assumedStates) throws IllegalArgumentException {
@@ -4048,9 +6375,11 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					// never return the object itself (because we do not want the caller to change content of getNetworkActionsIndexedByQuestions())
 					return Collections.emptyList();	
 				}
-				// fill ret with values in list, but filter by assumptionIDs and assumedStates
+				// fill ret with values in list, but do basic filtering
 				for (NetworkAction action : list) {
-					if (isToRetriveOnlyTradeHistory() && !(action instanceof AddTradeNetworkAction)) {
+					if (isToRetriveOnlyTradeHistory() 
+							&& (!(action instanceof AddTradeNetworkAction) ) 
+							|| (action.getWhenExecutedFirstTime() == null)) {	// do not consider actions which were not executed
 						// do not consider AddQuestionNetworkAction if engine is configured to ignore them
 						continue;
 					}
@@ -4140,9 +6469,9 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 							// fill ret with a proper instance of QuestionEvent
 							if (tradeAndCliqueTable.getParentAction() instanceof ResolveQuestionNetworkAction) {
 								// for some reason, this type detection is not working automatically sometimes... So, I added this explicit if-then-else
-								ret.add(new VirtualTradeAction(((ResolveQuestionNetworkAction)tradeAndCliqueTable.getParentAction()), questionId, oldMarginal, newMarginal, tradeAndCliqueTable.getParentAction().getSettledState()));
+								ret.add(new DummyTradeAction(((ResolveQuestionNetworkAction)tradeAndCliqueTable.getParentAction()), oldMarginal, newMarginal, tradeAndCliqueTable.getParentAction().getSettledState()));
 							} else {
-								ret.add(new VirtualTradeAction(tradeAndCliqueTable.getParentAction(), questionId, oldMarginal, newMarginal, tradeAndCliqueTable.getParentAction().getSettledState()));
+								ret.add(new DummyTradeAction(tradeAndCliqueTable.getParentAction(), questionId, oldMarginal, newMarginal));
 							}
 							// oldMarginal of the next iteration is the current newMarginal
 							oldMarginal = newMarginal;
@@ -4295,11 +6624,12 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		final List<SummaryContribution> sepComponents = new ArrayList<ScoreSummary.SummaryContribution>();
 		
 		// this is a dummy node used just for searching nodes in a list, by using Object#equals()
-		final Node dummyNode = new Node() {
-			public int getType() { return 0; }
-			/** Object#equals() will call this method */
-			public String getName() {return ""+questionId; }
-		};
+//		final Node dummyNode = new Node() {
+//			private static final long serialVersionUID = 2328320084149877840L;
+//			public int getType() { return 0; }
+//			/** Object#equals() will call this method */
+//			public String getName() {return ""+questionId; }
+//		};
 		
 		// prepare listener to be notified when cells of asset tables and prob tables are multiplied
 		ExpectedAssetCellMultiplicationListener listener = new ExpectedAssetCellMultiplicationListener() {
@@ -4509,6 +6839,9 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	/**
 	 * This is the error margin used when comparing two probability values.
 	 * If ((prob1 - probabilityErrorMargin) < prob2) && (prob2 < (prob1 + probabilityErrorMargin)), then prob1 == prob2.
+	 * This value is also used in {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)}
+	 * in order to check whether the old probability specified in the argument differs from the probability before the trade
+	 * (if so, the house account may add a trade for correction).
 	 * @param probabilityErrorMargin the probabilityErrorMargin to set
 	 */
 	public void setProbabilityErrorMargin(float probabilityErrorMargin) {
@@ -4518,6 +6851,9 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	/**
 	 * This is the error margin used when comparing two probability values.
 	 * If ((prob1 - probabilityErrorMargin) < prob2) && (prob2 < (prob1 + probabilityErrorMargin)), then prob1 == prob2.
+	 * This value is also used in {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)}
+	 * in order to check whether the old probability specified in the argument differs from the probability before the trade
+	 * (if so, the house account may add a trade for correction).
 	 * @return the probabilityErrorMargin
 	 */
 	public float getProbabilityErrorMargin() {
@@ -4578,7 +6914,14 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				// enable soft evidence by using jeffrey rule in likelihood evidence w/ virtual nodes.
 				junctionTreeAlgorithm.setLikelihoodExtractor(AssetAwareInferenceAlgorithm.DEFAULT_JEFFREYRULE_LIKELIHOOD_EXTRACTOR);
 				// prepare default inference algorithm for asset network
-				algorithm = getAssetAwareInferenceAlgorithmBuilder().build(junctionTreeAlgorithm, getDefaultInitialAssetTableValue());
+				if (!isToLazyInitializeUsers()) {
+					algorithm = getAssetAwareInferenceAlgorithmBuilder().build(junctionTreeAlgorithm, getDefaultInitialAssetTableValue());
+				} else if (isToUseQValues()) {
+					// getAssetsOfLazyOrUnInitializedUser contains assets, but if engine is configured to use q-values, then we must convert
+					algorithm = getAssetAwareInferenceAlgorithmBuilder().build(junctionTreeAlgorithm, (float) getQValuesFromScore(getAssetsOfLazyOrUnInitializedUser(userID)));
+				} else {
+					algorithm = getAssetAwareInferenceAlgorithmBuilder().build(junctionTreeAlgorithm, getAssetsOfLazyOrUnInitializedUser(userID));
+				}
 				algorithm.setToCalculateLPE(false);	// we are only interested on min-values, never min-states
 				// set markov engine as the converter between q-values and assets
 				algorithm.setqToAssetConverter(this);
@@ -4600,6 +6943,23 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				algorithm.setAssetNetwork(assetNet);
 				
 				getUserToAssetAwareAlgorithmMap().put(userID, algorithm);
+				
+				// if me is not configured to delete nodes on resolve, we need to resolve nodes in the new assetNet
+				if (!isToDeleteResolvedNode()) {
+					// convert getResolvedQuestions() to Map<INode, Integer>, so that we can call algorithm.setAsPermanentEvidence 
+					Map<INode, Integer> evidences = new HashMap<INode, Integer>();
+					synchronized (getResolvedQuestions()) {
+						for (Long resolvedQuestionId : getResolvedQuestions().keySet()) {
+							evidences.put(algorithm.getAssetNetwork().getNode(resolvedQuestionId.toString()), getResolvedQuestions().get(resolvedQuestionId).getResolvedState());
+						}
+					}
+					algorithm.setAsPermanentEvidence(evidences, isToDeleteResolvedNode());
+				}
+				
+				// make sure this user is not considered unititialized anymore, so that methods related to lazy loading do not consider this user
+				synchronized (getUninitializedUserToAssetMap()) {
+					getUninitializedUserToAssetMap().remove(userID);
+				}
 			}
 		}
 		
@@ -4634,16 +6994,17 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		// let's add action to the managed list. 
 		synchronized (actions) {
 			// Prepare index of where in actions we should add newAction
-			int indexOfFirstActionCreatedAfterNewAction = 0;	// this will point to the first action created after occurredWhen
+			int indexOfFirstActionCreatedAfterNewAction = actions.size()-1;	// this will point to the first action created after occurredWhen
 			// Make sure the action list is ordered by the date. Insert new action to a correct position when necessary.
-			for (; indexOfFirstActionCreatedAfterNewAction < actions.size(); indexOfFirstActionCreatedAfterNewAction++) {
-				if (actions.get(indexOfFirstActionCreatedAfterNewAction).getWhenCreated().after(newAction.getWhenCreated())) {
+			for (; indexOfFirstActionCreatedAfterNewAction >= 0; indexOfFirstActionCreatedAfterNewAction--) {
+				if (!actions.get(indexOfFirstActionCreatedAfterNewAction).getWhenCreated().after(newAction.getWhenCreated())) {
+					// add here if the current action was not created after the new action (i.e. getWhenCreated is equal or before)
 					break;
 				}
 			}
 			
-			// insert new action at the correct position
-			actions.add(indexOfFirstActionCreatedAfterNewAction, newAction);
+			// insert new action at the correct position (after the last occurrence of actions created before the new action to be inserted)
+			actions.add(++indexOfFirstActionCreatedAfterNewAction, newAction);
 			
 			// insert new action into the map to be used for searching actions by question id
 			this.addNetworkActionIntoQuestionMap(newAction, null);
@@ -4681,7 +7042,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				NetworkAction action = actions.get(i);
 				if (action instanceof AddQuestionNetworkAction) {
 					AddQuestionNetworkAction addQuestionNetworkAction = (AddQuestionNetworkAction) action;
-					if (addQuestionNetworkAction.getQuestionId() == newAction.getQuestionId()) {
+					if (addQuestionNetworkAction.getQuestionId().equals(newAction.getQuestionId())) {
 						// duplicate question in the same transaction
 						throw new IllegalArgumentException("Question ID " + newAction.getQuestionId() + " is already present.");
 					}
@@ -4877,6 +7238,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	/**
 	 * @return an instance of {@link AssetAwareInferenceAlgorithm}
 	 * which is not necessary related to some user.
+	 * This can be interpreted as the "house" user
+	 * (the user which represents the Markov Engine itself, with special priviledges).
 	 */
 	public AssetAwareInferenceAlgorithm getDefaultInferenceAlgorithm() {
 		return defaultInferenceAlgorithm;
@@ -4885,6 +7248,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	/**
 	 * @param defaultInferenceAlgorithm : an instance of {@link AssetAwareInferenceAlgorithm}
 	 * which is not necessary related to some user.
+	 * This can be interpreted as the "house" user
+	 * (the user which represents the Markov Engine itself, with special priviledges).
 	 */
 	public void setDefaultInferenceAlgorithm(
 			AssetAwareInferenceAlgorithm defaultInferenceAlgorithm) {
@@ -4944,9 +7309,11 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * This method adds networkAction into {@link #getNetworkActionsIndexedByQuestions()}
 	 * so that the values (lists) in {@link #getNetworkActionsIndexedByQuestions()} are ordered by
 	 * {@link NetworkAction#getWhenCreated()}.
-	 * @param questionId : the question id to be considered as the key
-	 * Null is allowed as the key.
+	 * @param questionId : the question id to be considered as the key.
+	 * Null is allowed as the key (in this case, {@link NetworkAction#getQuestionId()} will be used as the key).
 	 * @param networkAction : the object to be inserted.
+	 * If {@link NetworkAction#isCorrectiveTrade()} == true, then the object will be inserted immediately before the
+	 * trade being corrected {@link NetworkAction#getCorrectedTrade()}.
 	 * {@link NetworkAction#getQuestionId()} will be used as the key of {@link #getNetworkActionsIndexedByQuestions()},
 	 * if questionId is null. 
 	 * @return the index where networkAction was inserted
@@ -4977,6 +7344,16 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 				indexOfNewElement = list.size();	// we shall return this value
 				list.add(networkAction);
 				// I'd like to avoid returning the method while still inside a critical portion.
+			} else if (networkAction.isCorrectiveTrade() && networkAction.getCorrectedTrade() != null) {
+				// if this is a corrective trade, always add it before the trade being corrected
+				indexOfNewElement = list.indexOf(networkAction.getCorrectedTrade());
+				if (indexOfNewElement < 0) {
+					// if the trade being corrected is not present in the list, add at the end.
+					indexOfNewElement = list.size();	// we shall return this value
+					list.add(networkAction);
+				} else {
+					list.add(indexOfNewElement, networkAction);
+				}
 			} else {
 				// NOTE: returning indexOfNewElement >= 0 indicates that the network action was added somewhere in the list
 				for (indexOfNewElement = 0; indexOfNewElement < list.size(); indexOfNewElement++) {
@@ -4994,6 +7371,40 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 			}
 		}
 		return indexOfNewElement;
+	}
+	
+	/**
+	 * This method removes networkAction from {@link #getNetworkActionsIndexedByQuestions()}.
+	 * @param questionId : the question id to be considered as the key.
+	 * Null is allowed as the key (in this case, {@link NetworkAction#getQuestionId()} will be used as the key).
+	 * @param networkAction : the object to be removed.
+	 * {@link NetworkAction#getQuestionId()} will be used as the key of {@link #getNetworkActionsIndexedByQuestions()},
+	 * if questionId is null. 
+	 * @return true if {@link #getNetworkActionsIndexedByQuestions()} was changed as a result of this method 
+	 */
+	protected boolean removeNetworkActionFromQuestionMap(NetworkAction networkAction, Long questionId) {
+		// initial assertion
+		if (networkAction == null) {
+			throw new NullPointerException("networkAction == null");
+		}
+		// get list of actions from getNetworkActionsIndexedByQuestions.
+		List<NetworkAction> list = null;
+		synchronized (getNetworkActionsIndexedByQuestions()) {
+			if (questionId == null) {
+				questionId = networkAction.getQuestionId();
+			}
+			list = getNetworkActionsIndexedByQuestions().get(questionId);
+		}
+		if (list == null || list.isEmpty()) {
+			// no entry to delete
+			return false;
+		}
+		// at this point, list != null
+		boolean hasRemoved = false;
+		synchronized (list) {
+			hasRemoved = list.remove(networkAction);
+		}
+		return hasRemoved;
 	}
 	
 	/*
@@ -5137,11 +7548,77 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		this.isToDeleteResolvedNode = isToDeleteResolvedNode;
 	}
 
-	/*
-	 * (non-Javadoc)
+	/**
 	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#getQuestionAssumptionGroups()
+	 * @see #getQuestionAssumptionGroups(List)
 	 */
 	public List<List<Long>> getQuestionAssumptionGroups() {
+		return this.getQuestionAssumptionGroups(null);
+	}
+	
+	/**
+	 * @return the list of indexes of {@link #getQuestionAssumptionGroups()} indicating
+	 * which clique is parent of which clique.
+	 * In other words, this method returns the content of the first argument (which is actually an output argument)
+	 * of {@link #getQuestionAssumptionGroups(List)}. Hence, it is equivalent to calling:
+	 * <br/><br/>
+	 * List ret = new ArrayList();
+	 * <br/>
+	 * getQuestionAssumptionGroups(ret)
+	 * <br/>
+	 * return ret;
+	 * <br/><br/>
+	 * Example:
+	 * <br/><br/>
+	 * Suppose the original junction tree is  [1,2] <- [1,3] -> [1,4]
+	 * <br/>
+	 * (i.e. [1,3] is the "parent" of [1,2] and [1,4]).
+	 * <br/><br/>
+	 * Also, suppose that {@link #getQuestionAssumptionGroups()} returns the list [ [1,2], [1,3], [1,4] ].
+	 * <br/>
+	 * In this list, clique [1,2] is at position 0; [1,3] at position 1, and [1,4] at 2.
+	 * <br/><br/>
+	 * Then, this method will return [ 1 , -1 , 1 ].
+	 * <br/><br/>
+	 * It indicates that the clique at position 0 (i.e. [1,2]) has its parent at position 1 
+	 * (clique [1,3]), the clique at position 1 (clique [1,3]) 
+	 * has parent at position -1 (which is an invalid position - indicates
+	 * that it is a root clique), and the clique at position 2 (clique [1,4])
+	 * has parent at position 1 (clique [1,3]).
+	 * @see #getQuestionAssumptionGroups()
+	 * @see #getQuestionAssumptionGroups(List)
+	 */
+	public List<Integer> getParentCliqueIndexes() {
+		List<Integer> ret = new ArrayList<Integer>();
+		this.getQuestionAssumptionGroups(ret);
+		return ret;
+	}
+	
+	/**
+	 * 
+	 * @param cliqueParentOutputList : this is actually an output argument. If not null, this list
+	 * will be filled with indexes of the parents of the returned cliques. 
+	 * <br/><br/>
+	 * Example:
+	 * <br/><br/>
+	 * Suppose the original junction tree is  [1,2] <- [1,3] -> [1,4]
+	 * <br/>
+	 * (i.e. [1,3] is the "parent" of [1,2] and [1,4]).
+	 * <br/><br/>
+	 * Also, suppose that this method returns the list [ [1,2], [1,3], [1,4] ].
+	 * <br/>
+	 * In this list, clique [1,2] is at position 0; [1,3] at position 1, and [1,4] at 2.
+	 * <br/><br/>
+	 * Then, the cliqueParentOutputList will be [ 1 , -1 , 1 ].
+	 * <br/><br/>
+	 * It indicates that the clique at position 0 (i.e. [1,2]) has its parent at position 1 
+	 * (clique [1,3]), the clique at position 1 (clique [1,3]) 
+	 * has parent at position -1 (which is an invalid position - indicates
+	 * that it is a root clique), and the clique at position 2 (clique [1,4])
+	 * has parent at position 1 (clique [1,3]).
+	 * @return a list of any possible assumptions groups (likely cliques in some implementations). 
+	 */
+	public List<List<Long>> getQuestionAssumptionGroups(List<Integer> cliqueParentOutputList) {
 		// value to be returned
 		List<List<Long>> ret = new ArrayList<List<Long>>();
 		
@@ -5151,40 +7628,81 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		}
 		
 		// extract cliques
-		List<Clique> cliques = null;
 		synchronized (getProbabilisticNetwork()) {
 			if (getProbabilisticNetwork().getJunctionTree() == null 
 					|| getProbabilisticNetwork().getJunctionTree().getCliques() == null) {
 				return ret;
 			}
+			List<Clique> cliques = null;
 			List<Clique> originalCliqueList = getProbabilisticNetwork().getJunctionTree().getCliques();
 			if (originalCliqueList != null) {
 				// we are using another instance, so that we can release the lock and let other threads change the clique structre as they wish
 				cliques = new ArrayList<Clique>(originalCliqueList);
 			}
-		}
-		// TODO check it is OK to release lock here
-		if (cliques == null) {
-			return ret;
-		}
-		
-		// populate list of question ids based on nodes in cliques
-		for (Clique clique : cliques) {
-			if (clique.getNodes().isEmpty() || clique.getProbabilityFunction().tableSize() <= 1) {
-				// this clique is empty. Do not consider this
-				continue;
+			
+			if (cliques == null) {
+				return ret;
 			}
-			List<Long> questionIds = new ArrayList<Long>();
-			for (Node node : clique.getNodes()) {
-				try {
-					questionIds.add(Long.parseLong(node.getName()));
-				} catch (Exception e) {
-					Debug.println(getClass(), e.getMessage(), e);
-					// ignore exception
+			
+			// a mapping from clique to its index which will be used to fill cliquePrentOutputList
+			Map<Clique, Integer> cliqueIndexMap = null; 
+			if (cliqueParentOutputList != null) {
+				cliqueIndexMap = new HashMap<Clique, Integer>();
+			}
+			
+			// populate list of question ids based on nodes in cliques
+			int index = 0;	// index to be used in order to fill cliqueIndexMap
+			for (Clique clique : cliques) {
+				if (clique.getNodes().isEmpty() || clique.getProbabilityFunction().tableSize() <= 1) {
+					// this clique is empty. Do not consider this
+					continue;
+				}
+				
+				// fill mapping from clique to its index. This index can be used in "ret" too, because ret and cliques are synchronized by index.
+				if (cliqueParentOutputList != null) {
+					cliqueIndexMap.put(clique, index);
+					index++;
+				}
+				
+				List<Long> questionIds = new ArrayList<Long>();
+				for (Node node : clique.getNodes()) {
+					try {
+						questionIds.add(Long.parseLong(node.getName()));
+					} catch (Exception e) {
+						Debug.println(getClass(), e.getMessage(), e);
+						// ignore exception
+					}
+				}
+				ret.add(questionIds);
+			}
+			
+			// at this point, "ret" is filled, and its ordering is the same of the ordering in "cliques", so their indexes are the same
+			
+			// use the cliqueIndexMap to fill cliquePrentOutputList
+			if (cliqueParentOutputList != null && cliqueIndexMap != null && !cliqueIndexMap.isEmpty()) {
+				for (Clique clique : cliques) {
+					if (clique.getNodes().isEmpty() || clique.getProbabilityFunction().tableSize() <= 1) {
+						// ret is not considering this clique, so cliquePrentOutputList should not
+						continue;
+					}
+					Clique parent = clique.getParent();
+					if (parent == null) {
+						cliqueParentOutputList.add(-1); // negative means no parent clique
+					} else {
+						Integer cliqueIndex = cliqueIndexMap.get(parent);
+						if (cliqueIndex != null) {
+							cliqueParentOutputList.add(cliqueIndex);
+						} else {
+							cliqueParentOutputList.add(-1); // negative means no parent clique
+						}
+					}
+				}
+				if (ret.size() != cliqueParentOutputList.size()) {
+					throw new IllegalStateException("Desync ocurred while obtaining parents of cliques.");
 				}
 			}
-			ret.add(questionIds);
 		}
+		
 		return ret;
 	}
 	
@@ -5198,10 +7716,13 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	public class ProbabilityAndAssetTablesMemento {
 		protected Map<IRandomVariable, PotentialTable> probTableMap;
 		protected Map<AssetAwareInferenceAlgorithm, Map<IRandomVariable, PotentialTable>> assetTableMap;
+		private Map<Long, Float> uninitializedUserMap;
+		private Set<Long> usersPresentInSystemBefore;
 
 		/**
 		 * Stores probability tables of cliques/separators of {@link MarkovEngineImpl#getProbabilisticNetwork()}
 		 * and asset tables of {@link MarkovEngineImpl#getUserToAssetAwareAlgorithmMap()}.
+		 * It also stores the content of {@link MarkovEngineImpl#getUninitializedUserToAssetMap()}
 		 */
 		public ProbabilityAndAssetTablesMemento() {
 			probTableMap = new HashMap<IRandomVariable, PotentialTable>();
@@ -5227,7 +7748,14 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					}
 					assetTableMap.put(algorithm, assetTables);
 				}
+				// store what users are present now, so that we can delete new users from system when we restore
+				usersPresentInSystemBefore = new HashSet<Long>(getUserToAssetAwareAlgorithmMap().keySet());
 			}
+			// also store the users which were not initialized yet.
+			synchronized (getUninitializedUserToAssetMap()) {
+				uninitializedUserMap = new HashMap<Long, Float>(getUninitializedUserToAssetMap());
+			}
+			
 		}
 		/** Restore the {@link MarkovEngineImpl} to the state of this memento */
 		protected void restore() {
@@ -5263,6 +7791,23 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 					}
 				}
 			}
+			// also, restore uninitialized users.
+			synchronized (getUninitializedUserToAssetMap()) {
+				getUninitializedUserToAssetMap().clear();
+				getUninitializedUserToAssetMap().putAll(uninitializedUserMap);
+				// remove newly created users (delete users which were not in in the system when this memento was created)
+				synchronized (getUserToAssetAwareAlgorithmMap()) {
+					Set<Long> usersToDelete = new HashSet<Long>();
+					for (Long userToCheck : getUserToAssetAwareAlgorithmMap().keySet()) {
+						if (!usersPresentInSystemBefore.contains(userToCheck)) {
+							usersToDelete.add(userToCheck);
+						}
+					}
+					for (Long userToDelete : usersToDelete) {
+						getUserToAssetAwareAlgorithmMap().remove(userToDelete);
+					}
+				}
+			}
 		}
 		public Map<IRandomVariable, PotentialTable> getProbTableMap() {
 			return new HashMap<IRandomVariable, PotentialTable>(probTableMap);
@@ -5289,6 +7834,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	}
 
 	/**
+	 * If true, methods like {@link #addTrade(long, Date, String, long, long, List, List, List, boolean)}
+	 * or {@link #previewTrade(long, long, List, List, List)} will throw exception
 	 * @param isToThrowExceptionOnInvalidAssumptions the isToThrowExceptionOnInvalidAssumptions to set
 	 */
 	public void setToThrowExceptionOnInvalidAssumptions(
@@ -5449,7 +7996,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @return a list of what questions were traded by this user. This is a non-null value.
 	 * This list is updated in {@link AddTradeNetworkAction#execute()}
 	 */
-	public List<Long> getTradedQuestions(Long userId) {
+	public Collection<Long> getTradedQuestions(Long userId) {
 		if (getTradedQuestionsMap().containsKey(userId)) {
 			// do not return the original list, because we do not want the map to be changed from external access.
 			return new ArrayList<Long>(getTradedQuestionsMap().get(userId));
@@ -5462,7 +8009,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * Map which stores which questions were traded by a user
 	 * @param tradedQuestionsMap the tradedQuestionsMap to set
 	 */
-	protected void setTradedQuestionsMap(Map<Long, List<Long>> tradedQuestionsMap) {
+	protected void setTradedQuestionsMap(Map<Long, Set<Long>> tradedQuestionsMap) {
 		this.tradedQuestionsMap = tradedQuestionsMap;
 	}
 
@@ -5470,7 +8017,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * Map which stores which questions were traded by a user
 	 * @return the tradedQuestionsMap
 	 */
-	protected Map<Long, List<Long>> getTradedQuestionsMap() {
+	protected Map<Long, Set<Long>> getTradedQuestionsMap() {
 		return tradedQuestionsMap;
 	}
 
@@ -5564,7 +8111,24 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * history of conditional probabilities (i.e. clique potentials) until the number
 	 * of stored clique tables reaches this value. 
 	 * Old histories will be deleted when new entries are added.
-	 * Set this value to 0 or below in order to disable history of conditional probabilities.
+	 * Set this value to 0 or below in order to disable history of conditional probabilities 
+	 * (this will also clear {@link #getLastNCliquePotentialMap()}).
+	 * <br/>
+	 * <br/>
+	 * CAUTION: increasing this value will not automatically fill the history. Only
+	 * trades performed after the increment will be affected.
+	 * <br/>
+	 * <br/>
+	 * {@link RebuildNetworkAction#execute()} uses this value and 
+	 * {@link #getLastNCliquePotentialMap()} in order to check
+	 * whether a clique was edited, so that it can automatically connect
+	 * the nodes of modified cliques before any change in network structure (if {@link #isToFullyConnectNodesInCliquesOnRebuild()} == true). 
+	 * Hence, starting this value with zero, performing some trades, and then
+	 * seting this value to non-zero will make {@link RebuildNetworkAction#execute()} to think that 
+	 * the feature of history of cliques is enabled (because this value is above zero), but
+	 * there is no change in the cliques (because there is no content in the history). Consequently, in such scenario,
+	 * {@link RebuildNetworkAction#execute()} will not connect the nodes in the clique.
+	 * Because of this, it is suggested to re-initialize the markov engine if you change this value.
 	 * @param maxConditionalProbHistorySize the maxConditionalProbHistorySize to set
 	 */
 	public void setMaxConditionalProbHistorySize( int maxConditionalProbHistorySize ) {
@@ -5598,6 +8162,22 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * of stored clique tables reaches this value. 
 	 * Old histories will be deleted when new entries are added.
 	 * Set this value to 0 or below in order to disable history of conditional probabilities.
+	 * <br/>
+	 * <br/>
+	 * CAUTION: increasing this value will not automatically fill the history. Only
+	 * trades performed after the increment will be affected.
+	 * <br/>
+	 * <br/>
+	 * {@link RebuildNetworkAction#execute()} uses this value and 
+	 * {@link #getLastNCliquePotentialMap()} in order to check
+	 * whether a clique was edited, so that it can automatically connect
+	 * the nodes of modified cliques before any change in network structure (if {@link #isToFullyConnectNodesInCliquesOnRebuild()} == true). 
+	 * Hence, starting this value with zero, performing some trades, and then
+	 * seting this value to non-zero will make {@link RebuildNetworkAction#execute()} to think that 
+	 * the feature of history of cliques is enabled (because this value is above zero), but
+	 * there is no change in the cliques (because there is no content in the history). Consequently, in such scenario,
+	 * {@link RebuildNetworkAction#execute()} will not connect the nodes in the clique.
+	 * Because of this, it is suggested to re-initialize the markov engine if you change this value.
 	 * @return the maxConditionalProbHistorySize
 	 */
 	public int getMaxConditionalProbHistorySize() {
@@ -5632,13 +8212,14 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 	 * @author Shou Matsumoto
 	 */
 	public class ParentActionPotentialTablePair {
-		private final NetworkAction parentAction;
-		private final PotentialTable table;
+		private NetworkAction parentAction;
+		private PotentialTable table;
 		public ParentActionPotentialTablePair(NetworkAction parentAction, PotentialTable table) {
 			this.parentAction = parentAction;
 			this.table = table;
 		}
 		public NetworkAction getParentAction() { return parentAction; }
+		public void setParentAction(NetworkAction action) { parentAction = action; }
 		public PotentialTable getTable() { return table; }
 	}
 
@@ -5659,5 +8240,938 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		public String toString() {return "["+ resolvedState +"/" + statesSize + "]";}
 		
 	}
+
+	/**
+	 * This method implements the following requirements:<br/><br/>
+	 * 1. Export the BN in a ".net" format (which can supposedly be opened in Hugin, 
+	 * UnBBayes and Netica). Tecnically, this method will use {@link MarkovEngineImpl#getIO()}
+	 * in order to store/load networks. <br/>
+	 * 1.1. It will be exported to a file in this iteration.<br/>
+	 * 1.2. The exported BN will have the CPTs with uniform distribution.<br/>
+	 * 1.3. The exported BN will contain the resolved questions 
+	 * (which will be retrieved from the history).<br/>
+	 * 1.4. The position (x and y coordinates) of the nodes will be random.<br/>
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#exportNetwork(java.io.File)
+	 */
+	public synchronized void exportNetwork(File file) throws IOException, IllegalStateException {
+		
+		// the exported net will have this name
+		String netName = "Exported_" + new Date().toString();
+		netName.replace(" ", "_");
+		netName.replace(":", "-");
+		
+		// use a new instance of the network and rebuild the structure from history, 
+		// because we want the resolved questions to be present in the exported network.
+		ProbabilisticNetwork netToSave = new ProbabilisticNetwork(netName);
+		
+		// retrieve nodes from history, because of the following requirement:
+		//		1.3. The exported BN will contain the resolved questions (which will be retrieved from the history).
+		
+		synchronized (getExecutedActions()) {
+			// since we are reusing network actions (which initializes CPT w/ uniform distribution),
+			// the following requirement is also satisfied
+			//		1.2. The exported BN will have the CPTs with uniform distribution.
+			List<NetworkAction> actions = getExecutedActions();
+			for (NetworkAction action : actions) {
+				
+				// only execute actions related to structure changes
+				if (action.isStructureConstructionAction()) {
+					
+					if (action instanceof AddQuestionNetworkAction) {
+						((AddQuestionNetworkAction)action).execute(netToSave);
+						//		1.4. The position (x and y coordinates) of the nodes will be random.
+						Node node = netToSave.getNode(action.getQuestionId().toString());
+						node.setPosition(50 + Math.random()*getNodePositionRandomRange() , 50 + Math.random()*getNodePositionRandomRange());
+					} else if (action instanceof AddQuestionAssumptionNetworkAction) {
+						((AddQuestionAssumptionNetworkAction)action).execute(netToSave);
+					} else if (action instanceof ImportNetworkAction) {
+						// drop everything and substitute with the imported network at this moment
+						// TODO optimize
+						synchronized (getDefaultInferenceAlgorithm()) {
+							netToSave = getDefaultInferenceAlgorithm().cloneProbabilisticNetwork(((ImportNetworkAction)action).getImportedNet());
+						}
+					}
+				}
+			}
+		}
+		
+		// for compatibility with hugin and netica, names of nodes should not start with numbers.
+		for (Node node : netToSave.getNodes()) {
+			node.setName(getExportedNodePrefix() + node.getName());
+		}
+		
+		//		1. Export the BN in a ".net" format (which can supposedly be opened in Hugin, UnBBayes and Netica). 
+		//		1.1. It will be exported to a file in this iteration
+		BaseIO io = this.getIO();
+		synchronized (io) {
+			io.save(file, netToSave);
+		}
+	}
+	
+
+	/**
+	 * This class represents a network action for substituting the current network
+	 * with another (imported) network.
+	 * This method will attempt to re-run all trades from the history.
+	 * @author Shou Matsumoto
+	 */
+	public class ImportNetworkAction extends StructureChangeNetworkAction {
+		private static final long serialVersionUID = 1370086072061130060L;
+		private final Long transactionKey;
+		private final Date occurredWhen;
+		private final ProbabilisticNetwork importedNet;
+		private Date whenExecutedFirstTime = null;
+
+		/** Default constructor initializing fields */
+		public ImportNetworkAction(Long transactionKey, Date occurredWhen, ProbabilisticNetwork importedNet) {
+			if (importedNet == null) {
+				throw new IllegalArgumentException("Imported network cannot be null.");
+			}
+			this.importedNet = importedNet;
+			this.transactionKey = transactionKey;
+			this.occurredWhen = occurredWhen;
+		}
+		
+		/**
+		 * Substitutes the current network and re-run trades
+		 */
+		@Override
+		public void execute(ProbabilisticNetwork net) {
+			if (net != getProbabilisticNetwork()) {
+				throw new UnsupportedOperationException("Not implemented for arbitrary network yet. Must be called for MarkovEngineImpl#getProbabilisticNetwork()");
+			}
+			this.execute();
+		}
+		
+		/** Substitutes the current network and re-run trades */
+		public void execute() {
+			// this is the network prior to import. Need to keep it, so that we can revert to it in case of exception
+			ProbabilisticNetwork previousNet = null;
+			
+			synchronized (getProbabilisticNetwork()) {
+				// this is the net to be overwritten (the current net)
+				ProbabilisticNetwork currentNet = getProbabilisticNetwork();
+				
+				// backup previous net in case of exceptions
+				synchronized (getDefaultInferenceAlgorithm()) {
+					previousNet = getDefaultInferenceAlgorithm().cloneProbabilisticNetwork(currentNet);
+				}
+				
+				try {
+					// clean current net, so that we can re-add all nodes again
+					currentNet.clear();
+					
+					// read the imported net and replicate structure
+					
+					// replicate nodes. Use clones, because we don't want the importedNet to be changed
+					for (Node node : importedNet.getNodes()) {
+						ProbabilisticNode newNode = ((ProbabilisticNode)node).basicClone();
+						if (newNode.getProbabilityFunction().getVariablesSize() <= 0) {
+							newNode.getProbabilityFunction().addVariable(newNode);
+						}
+						currentNet.addNode(newNode);
+					}
+					// replicate edges
+					for (Edge oldEdge : importedNet.getEdges()) {
+						Node node1 = currentNet.getNode(oldEdge.getOriginNode().getName());
+						Node node2 = currentNet.getNode(oldEdge.getDestinationNode().getName());
+						Edge newEdge = new Edge(node1, node2);
+						try {
+							currentNet.addEdge(newEdge);
+						} catch (InvalidParentException e) {
+							throw new RuntimeException("Could not clone edge " + oldEdge +" of network " + importedNet , e);
+						}
+					}
+					// 2.3. If the CPTs of the imported BN are not uniform, then they will be initially converted to uniform.
+					// So, make them uniform regardless of imported net.
+					for (Node node : currentNet.getNodes()) {
+						// force CPT to become uniform
+						float value = (float) (1.0/node.getStatesSize());	// calculate the uniform prob value
+						PotentialTable newCPT = ((ProbabilisticNode)node).getProbabilityFunction();
+						for (int i = 0; i < newCPT.tableSize(); i++) {
+							newCPT.setValue(i, value);
+						}
+					}
+					
+					// the following actions (re-run trades and add virtual trades) must only be executed if this is the 1st time we run this import action
+					if (this.getWhenExecutedFirstTime() == null) {
+						// and re-run all trades from the history (i.e. handle the import feature as if it is an ordinal request for changing the network structure). 
+						List<NetworkAction> actionsToExecute = new ArrayList<NetworkAction>();
+						synchronized (getExecutedActions()) {
+							for (NetworkAction action : getExecutedActions()) {
+								// only consider non-structure change actions (i.e. trades, resolutions, balance, add cash...)
+								if (!action.isStructureConstructionAction()) {
+									actionsToExecute.add(action);
+								}
+							}
+						}
+						
+						// re-use RebuildNetworkAction to re-run trades. It will rebuild junction tree (and all user's asset tables).
+						if (getExecutedActions().contains(this)) {
+							// make sure the current action is not in the history which will be executed by the RebuildNetworkAction (or else it will loop)
+							getExecutedActions().remove(this);
+							new RebuildNetworkAction(null, null, null, null).execute(actionsToExecute);
+							getExecutedActions().add(this);
+						} else {
+							new RebuildNetworkAction(null, null, null, null).execute(actionsToExecute);
+						}
+						
+						// "virtual" trades will be performed in order to set the current conditional probabilities equal to the non-uniform CPTs
+						for (Node importedNode : importedNet.getNodes()) {
+							long questionId = Long.parseLong(importedNode.getName());
+							if (getResolvedQuestions().containsKey(questionId)) {
+								continue;	// ignore trades in resolved nodes
+							}
+							
+							// CPT of the imported node
+							PotentialTable cpt = ((ProbabilisticNode)importedNode).getProbabilityFunction();
+							
+							// check if cpt is non-uniform distribution
+							boolean isUniformDistribution = true;
+							// this value is expected in a uniform distribution
+							float uniformValue = (float) (1.0/importedNode.getStatesSize());
+							for (int i = 0; i < cpt.tableSize(); i++) {
+								// it is not a uniform distribution if some value in cpt has value other than the uniformValue (with some error margin)
+								if (Math.abs(cpt.getValue(i) - uniformValue) > getProbabilityErrorMargin()) {
+									isUniformDistribution = false;
+									break;
+								}
+							}
+							if (!isUniformDistribution) {
+								// add a "virtual" trade which will make the conditional probability to match the cpt
+								
+								// use a clone, so that we can delete variables which were already resolved
+								cpt = (PotentialTable) cpt.clone();
+								
+								// set of nodes in the cpt which were already resolved
+								Set<INode> resolvedNodesInCPT = new HashSet<INode>();
+								
+								// set impossible states (i.e. complement of resolved states of resolved nodes) to zero, 
+								// so that we can sum out (remove nodes from cpt) later.
+								for (int i = 0; i < cpt.tableSize(); i++) {	// iterate over cells in cpt
+									// convert i into a vector which indicates what node is in what state at current cell of cpt
+									int[] coord = cpt.getMultidimensionalCoord(i);
+									// for each node in the cpt, check if its state matches the resolutions
+									// we are only interested in parents in the cpt, so start from index 1 (index 0 is the imported node itself)
+									for (int nodeIndex = 1; nodeIndex < cpt.variableCount(); nodeIndex++) {
+										INode nodeInCPT = cpt.getVariableAt(nodeIndex);	// this is one of the nodes pointed by the cell of this cpt
+										StatePair resolution = getResolvedQuestions().get(Long.parseLong(nodeInCPT.getName()));
+										if (resolution != null) {
+											// this node in the cpt was resolved previously 
+											resolvedNodesInCPT.add(nodeInCPT);
+											if (coord[nodeIndex] != resolution.getResolvedState().intValue()) {
+												// resolved to a state other than this, so set this cell to zero
+												cpt.setValue(i, 0f);
+											}
+										}
+									}
+								}
+								
+								// sum out the resolved node from cpt
+								for (INode node : resolvedNodesInCPT) {
+									// we do not need to normalize, because incompatible states were supposedly set to zero
+									cpt.removeVariable(node, false);	
+								}
+								
+								// at this point, cpt contains only non-resolved nodes
+								
+								// prepare list of parents according to cpt
+								List<Long> assumptionIds = new ArrayList<Long>(cpt.getVariablesSize());
+								
+								// index 0 has importedNode. We are only interested on parents of importedNode, so start from index 1
+								for (int i = 1; i < cpt.getVariablesSize(); i++) {
+									long parentId = Long.parseLong(cpt.getVariableAt(i).getName());
+									// assumptionIds will contain parents of importedNode in the same order of in cpt.
+									assumptionIds.add(parentId);
+								}
+								
+								// prepare list of states of the parents
+								List<Integer> assumedStates = new ArrayList<Integer>(assumptionIds.size());
+								for (int i = 0; i< assumptionIds.size(); i++) {
+									// initialize with invalid state
+									assumedStates.add(Integer.MAX_VALUE);
+								}
+								
+								// prepare trade value
+								List<Float> newValues = new ArrayList<Float>();
+								
+								// Do virtual trades. Extract trade value from cpt
+								for (int i = 0; i < cpt.tableSize(); i++) {
+									
+									// convert the cell index of cpt to a vector indicating states of the node and states of the parents
+									int[] coord = cpt.getMultidimensionalCoord(i);
+									
+									// values to be used as a trade
+									newValues.add(cpt.getValue(i));	
+									
+									// check whether this cell represents the last state of importedNode. 
+									// If so, the next iteration has another combination of parents' states (so run trade now).
+									// Currently, we are adding 1 trade per combination of parent's states.
+									// TODO all these trades can actually be performed in 1 propagation. Do them in 1 propagation instead of doing 1 propagation per states of parents.
+									if (coord[cpt.indexOfVariable(importedNode)] == importedNode.getStatesSize() - 1) {
+										
+										// extract from coord the current states of the parents associated with the current cell of cpt
+										for (int nodeIndex = 0; nodeIndex < assumedStates.size(); nodeIndex++) {
+											// coord has 1 additional node in index 0 (the importedNode itself),
+											// but assumedStates should only have states of its parents, so index in coord will be nodeIndex+1
+											assumedStates.set(nodeIndex, coord[nodeIndex+1]);
+										}
+										
+										// execute the "virtual" trade
+										VirtualTradeAction virtualTrade = new VirtualTradeAction(this, questionId, newValues, assumptionIds, assumedStates);
+										addNetworkActionIntoQuestionMap(virtualTrade, questionId);
+										virtualTrade.execute();
+										virtualTrade.setWhenExecutedFirstTime(new Date());
+										
+										// note virtual trades should be added to history, so that future rebuild actions can execute them again when re-running history
+										synchronized (getExecutedActions()) {
+											getExecutedActions().add(virtualTrade);
+										}
+										
+										// reset newValues, because the next iteration will fill it with different values
+										newValues = new ArrayList<Float>();
+									}
+								}
+								
+							}
+							
+							
+						} // end of iteration on each imported nodes
+					}	// end of block executed only on 1st execution of this import action
+					
+				} catch (Throwable e) {
+					// 2.2. If any trade in the history cannot be performed in the imported BN (e.g. nodes/arcs are missing), it will throw an exception.
+					
+					// revert to the previous network
+					setProbabilisticNetwork(previousNet);
+					synchronized (getDefaultInferenceAlgorithm()) {
+						try {
+							getDefaultInferenceAlgorithm().setRelatedProbabilisticNetwork(previousNet);
+						} catch (Exception e1) {
+							e.printStackTrace();
+							// Exception translation is not a good practice, but we need to convert it to runtime exception so that we can
+							// throw it to the caller without changing method signature of execute().
+							throw new RuntimeException("Fatal: could not revert bayes net of the default algorithm to the previous state after an exception.",e1);
+						}
+					}
+					
+					// make sure this action is not included in the list of executed actions
+					// or else the RebuildNetworkAction will loop
+					synchronized (getExecutedActions()) {
+						getExecutedActions().remove(this);
+					}
+					
+					// rebuild structure and re-run trades, because we don't know when the exception was thrown
+					new RebuildNetworkAction(null, null, null, null).execute();
+					
+					// Exception translation is not a good practice, but we need to convert it to runtime exception so that we can
+					// throw it to the caller without changing method signature of execute().
+					throw new RuntimeException(e);
+				}
+			}
+			
+			// we don't need the previous net (because the execution went OK). Dispose
+			try {
+				previousNet.clear();
+			} catch (Throwable t) {
+				Debug.println(getClass(), "Ignored exception " + t.getMessage(), t);
+			}
+		}
+		
+		/** Not defined */
+		public void revert() throws UnsupportedOperationException {throw new UnsupportedOperationException("Revert not supported for " + this.getClass());}
+		public Date getWhenCreated() { return occurredWhen; }
+		public Date getWhenExecutedFirstTime() { return whenExecutedFirstTime; }
+		public List<Float> getOldValues() { return null; }
+		public void setOldValues(List<Float> oldValues) { }
+		public List<Float> getNewValues() { return null; }
+		public void setNewValues(List<Float> newValues) {}
+		public String getTradeId() { return getImportedNet().getId(); }
+		public Integer getSettledState() {return null; }
+		public boolean isHardEvidenceAction() { return false; }
+		public Long getTransactionKey() { return transactionKey; }
+		public Long getUserId() { return null; }
+		public Long getQuestionId() { return null; }
+		public List<Long> getAssumptionIds() {  return null; }
+		public List<Integer> getAssumedStates() { return null; }
+		public void setWhenExecutedFirstTime(Date whenExecutedFirst) { this.whenExecutedFirstTime = whenExecutedFirst; }
+		public ProbabilisticNetwork getImportedNet() { return importedNet; }
+		public Boolean isCorrectiveTrade() {return getCorrectedTrade() != null;}
+		public NetworkAction getCorrectedTrade() {return null; }
+	}
+
+
+	/**
+	 * This method implements the following requirements: <br/> <br/>
+	 * 2. Import the BN from a ".net" format, and re-run all trades from the history 
+	 * (i.e. handle the import feature as if it is an ordinal request for changing the network structure).<br/> 
+	 * 2.1. It will be imported to a file in this iteration. Tecnically, this method will use {@link MarkovEngineImpl#getIO()}
+	 * in order to store/load networks.<br/>
+	 * 2.2. If any trade in the history cannot be performed in the imported BN 
+	 * (e.g. nodes/arcs are missing), it will throw an exception.<br/>
+	 * 2.3. If the CPTs of the imported BN are not uniform, then they will be initially converted to uniform, 
+	 * all trades will be re-run from the history, and then "virtual" trades 
+	 * (changes in probabilities which will not change user's assets) will be performed in order to set 
+	 * the current conditional probabilities equal to the non-uniform CPTs (i.e. if any CPT of the imported BN is not uniform, 
+	 * then it will be treated like a trade performed at the moment of the import).<br/>
+	 * @see edu.gmu.ace.daggre.MarkovEngineInterface#importNetwork(java.io.File)
+	 */
+	public synchronized void importNetwork(File file) throws IOException, IllegalStateException {
+		
+		ProbabilisticNetwork net = null;	// this will be the imported network
+		
+		// 2. Import the BN from a ".net" format, 
+		// 2.1. It will be imported to a file in this iteration
+		BaseIO io = this.getIO();
+		synchronized (io) {
+			net = (ProbabilisticNetwork) io.load(file);
+		}
+		
+		// make sure the prefixes of names of nodes are removed
+		for (Node node : net.getNodes()) {
+			node.setName(node.getName().replace(getExportedNodePrefix(), ""));
+		}
+		
+		// instantiate an action event for the "import" action and execute immediately
+		long transactionKey = this.startNetworkActions();
+		// this will be the action representing (and will be stored in the history)
+		ImportNetworkAction importAction = new ImportNetworkAction(transactionKey, new Date(), net);
+		// do not forget to update history of actions, so that future rebuilds can execute this action again
+		this.addNetworkAction(transactionKey, importAction);
+		// execute action. This shall update the history as well
+		this.commitNetworkActions(transactionKey, false);	
+		
+	}
+	
+	/**
+	 * This method returns some statistics of the currently used
+	 * probabilistic network.
+	 * For example, the returned object will contain several information, including the size of the network
+	 * organized by number of possible states of a node.
+	 * In a clique-based implementation, this will also include
+	 * information related to clique size.
+	 * @return instance of {@link NetStatistics}
+	 * @see NetStatistics
+	 * @see NetStatisticsImpl
+	 */
+	public NetStatistics getNetStatistics() {
+		NetStatistics ret = new NetStatisticsImpl();
+		
+		// extract network statistics
+		ProbabilisticNetwork net = this.getProbabilisticNetwork();
+		if (net == null) {
+			throw new IllegalStateException("No network is instantiated.");
+		}
+		
+		// count the quantity of nodes by quantity of states
+		Map<Integer, Integer> numberOfStatesToNumberOfNodesMap = new HashMap<Integer, Integer>();
+		// also get the max number of parents per node
+		int maxNumParents = 0;
+		synchronized (net) {
+			for (Node node : net.getNodes()) {
+				Integer count = numberOfStatesToNumberOfNodesMap.get(node.getStatesSize());
+				if (count == null) {
+					count = 0;
+				}
+				count++;
+				numberOfStatesToNumberOfNodesMap.put(node.getStatesSize(), count);
+				if (node.getParents().size() > maxNumParents) {
+					maxNumParents = node.getParents().size();
+				}
+			}
+		}
+		
+		ret.setNumberOfStatesToNumberOfNodesMap(numberOfStatesToNumberOfNodesMap);
+		ret.setMaxNumParents(maxNumParents);
+		
+		// see the maximum clique table size and degree of freedom
+		int maxCliqueTableSize = 0;
+		long df = 0;
+		int sumOfCliqueSizes = 0;
+		int sumOfCliqueSizesWithoutResolvedCliques = 0;
+		for (Clique clique : net.getJunctionTree().getCliques()) {
+			if (clique.getProbabilityFunction().tableSize() > maxCliqueTableSize) {
+				maxCliqueTableSize = clique.getProbabilityFunction().tableSize();
+			}
+			if ((clique.getProbabilityFunction().tableSize() - 1) > 0) {
+				df += (clique.getProbabilityFunction().tableSize() - 1);
+			}
+			sumOfCliqueSizes += clique.getProbabilityFunction().tableSize();
+			if (clique.getProbabilityFunction().tableSize() > 1) {
+				sumOfCliqueSizesWithoutResolvedCliques += clique.getProbabilityFunction().tableSize();
+			}
+		}
+		
+		ret.setSumOfCliqueTableSizes(sumOfCliqueSizes);
+		ret.setSumOfCliqueTableSizesWithoutResolvedCliques(sumOfCliqueSizesWithoutResolvedCliques);
+		
+		// subtract the degree of freedom from separators
+		for (Separator sep : net.getJunctionTree().getSeparators()) {
+			 sumOfCliqueSizes += sep.getProbabilityFunction().tableSize();
+			 if (sep.getProbabilityFunction().tableSize() > 1) {
+					sumOfCliqueSizesWithoutResolvedCliques += sep.getProbabilityFunction().tableSize();
+				}
+			 if (sep.getProbabilityFunction().tableSize() > 0) {
+				 df -= (sep.getProbabilityFunction().tableSize() - 1);
+			 }
+		}
+		ret.setSumOfCliqueAndSeparatorTableSizes(sumOfCliqueSizes);
+		ret.setSumOfCliqueAndSeparatorTableSizesWithoutResolvedCliques(sumOfCliqueSizesWithoutResolvedCliques);
+		ret.setDegreeOfFreedom((int) df);
+		
+		// extract other statistics of cliques
+		ret.setNumberOfCliques(net.getJunctionTree().getCliques().size());
+		ret.setNumberOfSeparators(net.getJunctionTree().getSeparators().size());
+		ret.setMaxCliqueTableSize(maxCliqueTableSize);
+		ret.setNumberOfNonEmptyCliques(this.getQuestionAssumptionGroups().size());
+		
+		// extract statistics of parents of nodes
+		
+		return ret;
+	}
+
+	/**
+	 * This object will be used by {@link #exportNetwork(File)}
+	 * and {@link #importNetwork(File)} in order to 
+	 * load/save the Bayes net from/into files.
+	 * @param io the io to set
+	 */
+	public void setIO(BaseIO io) {
+		this.io = io;
+	}
+
+	/**
+	 * This object will be used by {@link #exportNetwork(File)}
+	 * and {@link #importNetwork(File)} in order to 
+	 * load/save the Bayes net from/into files.
+	 * By changing this object, more file formats will be available.
+	 * @return the io
+	 */
+	public BaseIO getIO() {
+		return io;
+	}
+
+	/**
+	 * {@link #exportNetwork(File)} will set the position of the nodes 
+	 * using {@link Math#random()} multiplied by this value.
+	 * By changing this object, more file formats will be available.
+	 * @param nodePositionRandomRange the nodePositionRandomRange to set
+	 */
+	public void setNodePositionRandomRange(float nodePositionRandomRange) {
+		this.nodePositionRandomRange = nodePositionRandomRange;
+	}
+
+	/**
+	 * {@link #exportNetwork(File)} will set the position of the nodes 
+	 * using {@link Math#random()} multiplied by this value.
+	 * @return the nodePositionRandomRange
+	 */
+	public float getNodePositionRandomRange() {
+		return nodePositionRandomRange;
+	}
+
+	/**
+	 * The names of the nodes exported by {@link #exportNetwork(File)} will
+	 * have this string as prefix.
+	 * Additionally, {@link #importNetwork(File)} will assume that
+	 * the imported nodes have this value as prefix (hence, the prefixes will be removed before
+	 * import).
+	 * @return the exportedNodePrefix
+	 */
+	public String getExportedNodePrefix() {
+		return exportedNodePrefix;
+	}
+
+	/**
+	 * The names of the nodes exported by {@link #exportNetwork(File)} will
+	 * have this string as prefix.
+	 * Additionally, {@link #importNetwork(File)} will assume that
+	 * the imported nodes have this value as prefix (hence, the prefixes will be removed before
+	 * import).
+	 * @param exportedNodePrefix the exportedNodePrefix to set
+	 */
+	public void setExportedNodePrefix(String exportedNodePrefix) {
+		this.exportedNodePrefix = exportedNodePrefix;
+	}
+
+	/**
+	 * Stores all instances of virtual trades created by this markov engine in order to trace the marginal probabilities,
+	 * and maps to what question IDs the virtual trades are linked to.
+	 * This can be thought as a submapping of the inverse of {@link #getNetworkActionsIndexedByQuestions()}
+	 * (from virtual trades, find related questions)
+	 * @param virtualTradeToAffectedQuestionsMap the virtualTradeToAffectedQuestionsMap to set
+	 * @see #addVirtualTradeIntoMarginalHistory(ResolveQuestionNetworkAction, Map)
+	 * @see #addVirtualTradeIntoMarginalHistory(NetworkAction, Map)
+	 */
+	public void setVirtualTradeToAffectedQuestionsMap(Map<VirtualTradeAction, Set<Long>> virtualTradeToAffectedQuestionsMap) {
+		this.virtualTradeToAffectedQuestionsMap = virtualTradeToAffectedQuestionsMap;
+	}
+
+	/**
+	 * Stores all instances of virtual trades created by this markov engine in order to trace the marginal probabilities,
+	 * and maps to what question IDs the virtual trades are linked to.
+	 * This can be thought as a submapping of the inverse of {@link #getNetworkActionsIndexedByQuestions()}
+	 * (from virtual trades, find related questions)
+	 * @return the virtualTradeToAffectedQuestionsMap
+	 * @see #addVirtualTradeIntoMarginalHistory(ResolveQuestionNetworkAction, Map)
+	 * @see #addVirtualTradeIntoMarginalHistory(NetworkAction, Map)
+	 */
+	public Map<VirtualTradeAction, Set<Long>> getVirtualTradeToAffectedQuestionsMap() {
+		return virtualTradeToAffectedQuestionsMap;
+	}
+
+	/**
+	 * This is the error margin used when comparing two asset values.
+	 * If {@link Math#abs(double)} of asset1-asset2 is smaller than assetErrorMargin, then asset1 == asset2.
+	 * @param assetErrorMargin the assetErrorMargin to set
+	 */
+	public void setAssetErrorMargin(float assetErrorMargin) {
+		this.assetErrorMargin = assetErrorMargin;
+	}
+
+	/**
+	 * This is the error margin used when comparing two asset values.
+	 * If {@link Math#abs(double)} of asset1-asset2 is smaller than assetErrorMargin, then asset1 == asset2.
+	 * @return the assetErrorMargin
+	 */
+	public float getAssetErrorMargin() {
+		return assetErrorMargin;
+	}
+
+	/**
+	 * If true, {@link BalanceTradeNetworkAction} will balance a question given all
+	 * possible assumptions, no matter what was the actual assumption.
+	 * @param isToForceBalanceQuestionEntirely the isToForceBalanceQuestionEntirely to set
+	 */
+	public void setToForceBalanceQuestionEntirely(
+			boolean isToForceBalanceQuestionEntirely) {
+		this.isToForceBalanceQuestionEntirely = isToForceBalanceQuestionEntirely;
+	}
+
+	/**
+	 * If true, {@link BalanceTradeNetworkAction} will balance a question given all
+	 * possible assumptions, no matter what was the actual assumption.
+	 * @return the isToForceBalanceQuestionEntirely
+	 */
+	public boolean isToForceBalanceQuestionEntirely() {
+		return isToForceBalanceQuestionEntirely;
+	}
+
+	/**
+	 * If true, {@link #addToLastNCliquePotentialMap(NetworkAction, Map)} will
+	 * store only the {@link #getLastNCliquePotentialMap()} cliques which have actually changed
+	 * (note: checking whether a clique potential have changed may be computationally expensive).
+	 * @param isToStoreOnlyCliqueChangeHistory the isToStoreOnlyCliqueChangeHistory to set
+	 */
+	public void setToStoreOnlyCliqueChangeHistory(
+			boolean isToStoreOnlyCliqueChangeHistory) {
+		this.isToStoreOnlyCliqueChangeHistory = isToStoreOnlyCliqueChangeHistory;
+	}
+
+	/**
+	 * If true, {@link #addToLastNCliquePotentialMap(NetworkAction, Map)} will
+	 * store only the {@link #getLastNCliquePotentialMap()} cliques which have actually changed
+	 * (note: checking whether a clique potential have changed may be computationally expensive).
+	 * @return the isToStoreOnlyCliqueChangeHistory
+	 */
+	public boolean isToStoreOnlyCliqueChangeHistory() {
+		return isToStoreOnlyCliqueChangeHistory;
+	}
+
+	/**
+	 * @param isToFullyConnectNodesInCliquesOnRebuild : if set to true, 
+	 * all nodes in a same clique will be fully connected during {@link RebuildNetworkAction#execute()},
+	 * so that newly created cliques are always extensions of old cliques.
+	 */
+	public void setToFullyConnectNodesInCliquesOnRebuild(
+			boolean isToFullyConnectNodesInCliquesOnRebuild) {
+		this.isToFullyConnectNodesInCliquesOnRebuild = isToFullyConnectNodesInCliquesOnRebuild;
+	}
+
+	/**
+	 * @return if true, all nodes in a same clique will be fully connected during {@link RebuildNetworkAction#execute()},
+	 * so that newly created cliques are always extensions of old cliques.
+	 */
+	public boolean isToFullyConnectNodesInCliquesOnRebuild() {
+		return isToFullyConnectNodesInCliquesOnRebuild;
+	}
+
+	/**
+	 * This is mainly used for finding cycles in {@link RebuildNetworkAction#execute()}
+	 * @param mseparationUtility the mseparationUtility to set
+	 * @see MSeparationUtility#getRoutes(INode, INode, Map, Set, int)
+	 */
+	public void setMSeparationUtility(MSeparationUtility mseparationUtility) {
+		this.mseparationUtility = mseparationUtility;
+	}
+
+	/**
+	 * This is mainly used for finding cycles in {@link RebuildNetworkAction#execute()}
+	 * @return the mseparationUtility
+	 * @see MSeparationUtility#getRoutes(INode, INode, Map, Set, int)
+	 */
+	public MSeparationUtility getMSeparationUtility() {
+		return mseparationUtility;
+	}
+
+	/**
+	 * If true, actions created in {@link RebuildNetworkAction#execute()} to fully connect nodes in edited clique
+	 * will be included in to history, so that next rebuild will re-use the same arcs. <br/>
+	 * CAUTION: re-using the arcs may need extra care not to include cycles.
+	 * @param isToIncludeFullConnectActionsOfRebuildIntoHistory the isToIncludeFullConnectActionsOfRebuildIntoHistory to set
+	 */
+	public void setToIncludeFullConnectActionsOfRebuildIntoHistory(
+			boolean isToIncludeFullConnectActionsOfRebuildIntoHistory) {
+		this.isToIncludeFullConnectActionsOfRebuildIntoHistory = isToIncludeFullConnectActionsOfRebuildIntoHistory;
+	}
+
+	/**
+	 * If true, actions created in {@link RebuildNetworkAction#execute()} to fully connect nodes in edited clique
+	 * will be included in to history, so that next rebuild will re-use the same arcs. <br/>
+	 * CAUTION: re-using the arcs may need extra care not to include cycles.
+	 * @return the isToIncludeFullConnectActionsOfRebuildIntoHistory
+	 */
+	public boolean isToIncludeFullConnectActionsOfRebuildIntoHistory() {
+		return isToIncludeFullConnectActionsOfRebuildIntoHistory;
+	}
+
+	/**
+	 * If false, {@link CliqueSensitiveTradeSpecification#getClique()} will be set to null after execution of balance trade, and
+	 * old cliques will not remain in history
+	 * @param isToKeepCliquesOfBalanceTradeInMemory the isToKeepCliquesOfBalanceTradeInMemory to set
+	 */
+	public void setToKeepCliquesOfBalanceTradeInMemory(
+			boolean isToKeepCliquesOfBalanceTradeInMemory) {
+		this.isToKeepCliquesOfBalanceTradeInMemory = isToKeepCliquesOfBalanceTradeInMemory;
+	}
+
+	/**
+	 * If false, {@link CliqueSensitiveTradeSpecification#getClique()} will be set to null after execution of balance trade, and
+	 * old cliques will not remain in history
+	 * @return the isToKeepCliquesOfBalanceTradeInMemory
+	 */
+	public boolean isToKeepCliquesOfBalanceTradeInMemory() {
+		return isToKeepCliquesOfBalanceTradeInMemory;
+	}
+
+	/**
+	 * If true, balancing trades will always be re-calculated (instead of precisely re-executing previous balancing trades) 
+	 * when actions are re-executed from history 
+	 * @see RebuildNetworkAction#execute()
+	 * @see BalanceTradeNetworkAction#execute()
+	 * @see #isToForceBalanceQuestionEntirely()
+	 * @param isToRecalculateBalancingTradeOnRebuild the isToRecalculateBalancingTradeOnRebuild to set
+	 */
+	public void setToRecalculateBalancingTradeOnRebuild(
+			boolean isToRecalculateBalancingTradeOnRebuild) {
+		this.isToRecalculateBalancingTradeOnRebuild = isToRecalculateBalancingTradeOnRebuild;
+	}
+
+	/**
+	 * If true, balancing trades will always be re-calculated (instead of precisely re-executing previous balancing trades) 
+	 * when actions are re-executed from history 
+	 * @see RebuildNetworkAction#execute()
+	 * @see BalanceTradeNetworkAction#execute()
+	 * @see #isToForceBalanceQuestionEntirely()
+	 * @return the isToRecalculateBalancingTradeOnRebuild
+	 */
+	public boolean isToRecalculateBalancingTradeOnRebuild() {
+		return isToRecalculateBalancingTradeOnRebuild;
+	}
+
+	/**
+	 * @param isToCompareProbOnRebuild the isToCompareProbOnRebuild to set
+	 */
+	public void setToCompareProbOnRebuild(boolean isToCompareProbOnRebuild) {
+		this.isToCompareProbOnRebuild = isToCompareProbOnRebuild;
+	}
+
+	/**
+	 * @return the isToCompareProbOnRebuild
+	 */
+	public boolean isToCompareProbOnRebuild() {
+		return isToCompareProbOnRebuild;
+	}
+
+	/**
+	 * This is used in lazy user initialization. If user did never trade, but assets were queried, this map will be used.
+	 * @param uninitializedUserToAssetMap the uninitializedUserToAssetMap to set
+	 */
+	protected void setUninitializedUserToAssetMap(
+			Map<Long, Float> uninitializedUserToAssetMap) {
+		this.uninitializedUserToAssetMap = uninitializedUserToAssetMap;
+	}
+
+	/**
+	 * This is used in lazy user initialization. If user did never trade, but assets were queried, this map will be used.
+	 * @return the uninitializedUserToAssetMap
+	 */
+	protected Map<Long, Float> getUninitializedUserToAssetMap() {
+		return uninitializedUserToAssetMap;
+	}
+
+	/**
+	 *  If true, users will be only initialized if they make trade.
+	 * @param isToLazyInitializeUsers the isToLazyInitializeUsers to set
+	 */
+	public void setToLazyInitializeUsers(boolean isToLazyInitializeUsers) {
+		this.isToLazyInitializeUsers = isToLazyInitializeUsers;
+		if (!isToLazyInitializeUsers) {
+			// reset mapping of non-inintialized users, because it won't be used anymore
+			getUninitializedUserToAssetMap().clear();
+		}
+	}
+
+	/**
+	 *  If true, users will be only initialized if they make trade.
+	 * @return the isToLazyInitializeUsers
+	 */
+	public boolean isToLazyInitializeUsers() {
+		return isToLazyInitializeUsers;
+	}
+
+	/**
+	 * If true, {@link #previewBalancingTrades(long, long, List, List)},
+	 * {@link #previewBalancingTrade(long, long, List, List)}, and
+	 * {@link BalanceTradeNetworkAction#execute()} 
+	 * will also return balancing trades that may result in negative assets
+	 * @param isToAllowNegativeInBalanceTrade the isToAllowNegativeInBalanceTrade to set
+	 */
+	public void setToAllowNegativeInBalanceTrade(
+			boolean isToAllowNegativeInBalanceTrade) {
+		this.isToAllowNegativeInBalanceTrade = isToAllowNegativeInBalanceTrade;
+	}
+
+	/**
+	 * If true, {@link #previewBalancingTrades(long, long, List, List)},
+	 * {@link #previewBalancingTrade(long, long, List, List)},  and
+	 * {@link BalanceTradeNetworkAction#execute()}
+	 * will also return balancing trades that may result in negative assets
+	 * @return the isToAllowNegativeInBalanceTrade
+	 */
+	public boolean isToAllowNegativeInBalanceTrade() {
+		return isToAllowNegativeInBalanceTrade;
+	}
+
+	/**
+	 *  If true, {@link #collapseSimilarBalancingTrades(List)} will try to group similar balancing trades into 1 trade
+	 * @param isToCollapseSimilarBalancingTrades the isToCollapseSimilarBalancingTrades to set
+	 */
+	public void setToCollapseSimilarBalancingTrades(
+			boolean isToCollapseSimilarBalancingTrades) {
+		this.isToCollapseSimilarBalancingTrades = isToCollapseSimilarBalancingTrades;
+	}
+
+	/**
+	 *  If true, {@link #collapseSimilarBalancingTrades(List)} will try to group similar balancing trades into 1 trade
+	 * @return the isToCollapseSimilarBalancingTrades
+	 */
+	public boolean isToCollapseSimilarBalancingTrades() {
+		return isToCollapseSimilarBalancingTrades;
+	}
+
+	/**
+	 * @param probabilityErrorMarginBalanceTrade the probabilityErrorMarginBalanceTrade to set
+	 */
+	public void setProbabilityErrorMarginBalanceTrade(
+			float probabilityErrorMarginBalanceTrade) {
+		this.probabilityErrorMarginBalanceTrade = probabilityErrorMarginBalanceTrade;
+	}
+
+	
+	/**
+	 * This is the error margin for probabilities regarding the {@link #previewBalancingTrade(long, long, List, List)}
+	 * (because operations regarding a balancing trade requires more precision).
+	 * This value is used in {@link #splitTradesByAssumptions(List)}
+	 * so that probabilities whose differences are within this margin will be considered as equal.
+	 * @return the probabilityErrorMarginBalanceTrade
+	 */
+	public float getProbabilityErrorMarginBalanceTrade() {
+		return probabilityErrorMarginBalanceTrade;
+	}
+
+	/**
+	 * If true, {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)}
+	 * will attempt to use house account to run corrective trades when the old probabilities provided by the caller is different
+	 * from the actual probabilities retrieved from the Bayes net before trade.
+	 * @param isToUseCorrectiveTrades the isToUseCorrectiveTrades to set
+	 */
+	public void setToUseCorrectiveTrades(boolean isToUseCorrectiveTrades) {
+		this.isToUseCorrectiveTrades = isToUseCorrectiveTrades;
+	}
+
+	/**
+	 * If true, {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)}
+	 * will attempt to use house account to run corrective trades when the old probabilities provided by the caller is different
+	 * from the actual probabilities retrieved from the Bayes net before trade.
+	 * @return the isToUseCorrectiveTrades
+	 */
+	public boolean isToUseCorrectiveTrades() {
+		return isToUseCorrectiveTrades;
+	}
+
+	/**
+	 * If true, {@link #commitNetworkActions(long, boolean)} will place all {@link AddCashNetworkAction} before trades.
+	 * This is useful when {@link #isToLazyInitializeUsers()} is set to true, because when 
+	 * users are lazily initialized, calling {@link #addCash(Long, Date, long, float, String)}
+	 * before the trades is supposedly faster, because adding cash to uninitialized users is faster.
+	 * @return the isToSortAddCashAction
+	 */
+	public boolean isToSortAddCashAction() {
+		return isToSortAddCashAction;
+	}
+
+	/**
+	 * If true, {@link #commitNetworkActions(long, boolean)} will place all {@link AddCashNetworkAction} before trades.
+	 * This is useful when {@link #isToLazyInitializeUsers()} is set to true, because when 
+	 * users are lazily initialized, calling {@link #addCash(Long, Date, long, float, String)}
+	 * before the trades is supposedly faster, because adding cash to uninitialized users is faster.
+	 * @param isToSortAddCashAction the isToSortAddCashAction to set
+	 */
+	public void setToSortAddCashAction(boolean isToSortAddCashAction) {
+		this.isToSortAddCashAction = isToSortAddCashAction;
+	}
+
+	/**
+	 * If true, {@link RebuildNetworkAction#execute()} will "see" trades which are in the same transaction and created after the rebuild action.
+	 * In other words, it will attempt to connect questions used in trades which happened after the occurrence of the last
+	 * {@link AddQuestionNetworkAction} or {@link AddQuestionAssumptionNetworkAction}, if they are in the same transaction.
+	 * @return the isToLookAheadForTradesCreatedAfterRebuild
+	 */
+	public boolean isToLookAheadForTradesCreatedAfterRebuild() {
+		return isToLookAheadForTradesCreatedAfterRebuild;
+	}
+
+	/**
+	 * If true, {@link RebuildNetworkAction#execute()} will "see" trades which are in the same transaction and created after the rebuild action.
+	 * In other words, it will attempt to connect questions used in trades which happened after the occurrence of the last
+	 * {@link AddQuestionNetworkAction} or {@link AddQuestionAssumptionNetworkAction}, if they are in the same transaction.
+	 * @param isToLookAheadForTradesCreatedAfterRebuild the isToLookAheadForTradesCreatedAfterRebuild to set
+	 */
+	public void setToLookAheadForTradesCreatedAfterRebuild(
+			boolean isToLookAheadForTradesCreatedAfterRebuild) {
+		this.isToLookAheadForTradesCreatedAfterRebuild = isToLookAheadForTradesCreatedAfterRebuild;
+	}
+
+	/**
+	 * If true, {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)} will
+	 * throw exception when the question has probability 0 or 1 in any state
+	 * @return the isToThrowExceptionInTradesToResolvedQuestions
+	 */
+	public boolean isToThrowExceptionInTradesToResolvedQuestions() {
+		return isToThrowExceptionInTradesToResolvedQuestions;
+	}
+
+	/**
+	 * If true, {@link #executeTrade(long, List, List, List, List, boolean, AssetAwareInferenceAlgorithm, boolean, boolean, NetworkAction)} will
+	 * throw exception when the question has probability 0 or 1 in any state
+	 * @param isToThrowExceptionInTradesToResolvedQuestions the isToThrowExceptionInTradesToResolvedQuestions to set
+	 */
+	public void setToThrowExceptionInTradesToResolvedQuestions(
+			boolean isToThrowExceptionInTradesToResolvedQuestions) {
+		this.isToThrowExceptionInTradesToResolvedQuestions = isToThrowExceptionInTradesToResolvedQuestions;
+	}
+
+
 
 }
