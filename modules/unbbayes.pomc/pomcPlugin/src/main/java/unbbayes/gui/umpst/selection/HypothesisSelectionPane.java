@@ -18,7 +18,7 @@ import javax.swing.ListSelectionModel;
 
 import unbbayes.controller.IconController;
 import unbbayes.gui.umpst.goal.GoalsEditionPanel;
-import unbbayes.gui.umpst.goal.HypothesisAdd;
+import unbbayes.gui.umpst.goal.HypothesisEditionPanel;
 
 public class HypothesisSelectionPane extends JDialog{
 
@@ -32,17 +32,18 @@ public class HypothesisSelectionPane extends JDialog{
 
 	private final JDialog dialog; 
 	
-	private final GoalsEditionPanel goalsAdd;
+	private final GoalsEditionPanel goalsEditionPanel;
 	
 	JButton btnSelect;
 	JButton btnClose; 
 	
-	public HypothesisSelectionPane(String[] _hypothesisArray, GoalsEditionPanel _goalsAdd){
+	public HypothesisSelectionPane(String[] _hypothesisArray, 
+			GoalsEditionPanel _goalsEditionPanel){
 		
 		super();
 		
 		dialog = this;
-		this.goalsAdd = _goalsAdd; 
+		this.goalsEditionPanel = _goalsEditionPanel; 
 		this.setTitle(resource.getString("TtHypothesis")); 
 		this.setModal(true); 
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -58,7 +59,7 @@ public class HypothesisSelectionPane extends JDialog{
 		btnSelect.addActionListener(new ActionListener(){
 			public void actionPerformed(ActionEvent arg0) {
 				if(jlist.getSelectedValue() != null){
-					goalsAdd.addVinculateHypothesis((String) jlist.getSelectedValue());
+					goalsEditionPanel.addVinculateHypothesis((String) jlist.getSelectedValue());
 					dialog.dispose();
 				}
 			}
