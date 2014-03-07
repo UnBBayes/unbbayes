@@ -5,6 +5,9 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
@@ -18,7 +21,9 @@ import javax.swing.ListSelectionModel;
 
 import unbbayes.controller.IconController;
 import unbbayes.gui.umpst.goal.GoalsEditionPanel;
-import unbbayes.gui.umpst.goal.HypothesisEditionPanel;
+import unbbayes.gui.umpst.selection.interfaces.HypothesisAddition;
+import unbbayes.model.umpst.requirements.GoalModel;
+import unbbayes.model.umpst.requirements.HypothesisModel;
 
 public class HypothesisSelectionPane extends JDialog{
 
@@ -32,25 +37,30 @@ public class HypothesisSelectionPane extends JDialog{
 
 	private final JDialog dialog; 
 	
-	private final GoalsEditionPanel goalsEditionPanel;
+	private final HypothesisAddition hypothesisEditionPanel;
 	
 	JButton btnSelect;
 	JButton btnClose; 
 	
-	public HypothesisSelectionPane(String[] _hypothesisArray, 
-			GoalsEditionPanel _goalsEditionPanel){
+	public HypothesisSelectionPane(Collection<HypothesisModel> _hypothesisArray, 
+			HypothesisAddition _hypothesisEditionPanel){
 		
 		super();
 		
 		dialog = this;
-		this.goalsEditionPanel = _goalsEditionPanel; 
+		
+		this.hypothesisEditionPanel = _hypothesisEditionPanel; 
+		
 		this.setTitle(resource.getString("TtHypothesis")); 
 		this.setModal(true); 
 		this.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		
 		this.setLayout(new BorderLayout()); 
 		
-		this.jlist = new JList(_hypothesisArray); 
+		HypothesisModel[] hypothesis = (HypothesisModel[])_hypothesisArray.toArray(new HypothesisModel[0]); 
+		
+		this.jlist = new JList(hypothesis); 
+		
 		jlist.setSelectionMode(ListSelectionModel.SINGLE_SELECTION); 
 		
 		scrollListObjectEntity = new JScrollPane(jlist);
@@ -59,7 +69,10 @@ public class HypothesisSelectionPane extends JDialog{
 		btnSelect.addActionListener(new ActionListener(){
 			public void actionPerformed(ActionEvent arg0) {
 				if(jlist.getSelectedValue() != null){
-					goalsEditionPanel.addVinculateHypothesis((String) jlist.getSelectedValue());
+					List<HypothesisModel> list = new ArrayList<HypothesisModel>();
+					list.add((HypothesisModel) jlist.getSelectedValue()); 
+					hypothesisEditionPanel.addHypothesisList(list); 
+//					hypothesisEditionPanel.addVinculateHypothesis((String) jlist.getSelectedValue());
 					dialog.dispose();
 				}
 			}
