@@ -5,41 +5,39 @@ package unbbayes.prs.medg.ssid;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.ResourceBundle;
+
+import org.apache.log4j.Level;
+import org.apache.log4j.Logger;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.gui.NetworkWindow;
-import unbbayes.io.log.ISSBNLogManager;
-import unbbayes.io.log.IdentationLevel;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
-import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.IProbabilityFunction;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
-import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
-import unbbayes.prs.bn.cpt.impl.UniformTableFunction;
 import unbbayes.prs.exception.InvalidParentException;
-import unbbayes.prs.mebn.Argument;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
-import unbbayes.prs.mebn.RandomVariableFinding;
-import unbbayes.prs.mebn.ResidentNode;
-import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
-import unbbayes.prs.mebn.resources.ResourcesSSBNAlgorithmLog;
-import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -47,168 +45,546 @@ import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBN.State;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
-import unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
-import unbbayes.prs.mebn.ssbn.util.PositionAdjustmentUtils;
-import unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil;
+import unbbayes.prs.medg.MultiEntityDecisionNode;
 import unbbayes.prs.medg.MultiEntityUtilityNode;
-import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
- * This class extends LaskeySSBNGenerator in order to support continuous nodes.
- * This class reimplements most of the methods in the superclass in order
- * to adhere to template method design pattenr.
+ * This class delegates most of the operations to superclass
+ * and then substitutes probabilistic nodes to decision and utility nodes
+ * when these were originated from {@link MultiEntityDecisionNode} or
+ * {@link MultiEntityUtilityNode}.
  * @author Shou Matsumoto
- *
+ * @see DelegationSSIDGenerator
  */
 public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAwareSSBNGenerator {
 	
 	private INetworkMediator mediator = null;
+	private IInferenceAlgorithm inferenceAlgorithm;
+	
+	private Logger log = Logger.getLogger(getClass());
+	private boolean isToPreprocess = true;
+	private boolean isToPostProcessDecisionNodes = false;
+
+	/**
+	 * Default constructor with no parameters is kept protected to allow inheritance.
+	 */
+	protected SSIDGenerator() {
+		super(null);
+		
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters(); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true"); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true"); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true"); 
+		
+		super.setParameters(parameters);
+	}
 	
 	/**
-	 * @return the isToCompileFinalSSBN
+	 * Constructor method with no argument.
+	 * @return new instance of generator which will do pre-processing, delegate construction to superclass, and then perform post processing.
 	 */
-	public boolean isToCompileFinalSSBN() {
-		return isToCompileFinalSSBN;
+	public static ISSBNGenerator getInstance() {
+		return new SSIDGenerator();
 	}
-
-	/**
-	 * @param isToCompileFinalSSBN the isToCompileFinalSSBN to set
-	 */
-	public void setToCompileFinalSSBN(boolean isToSetUpFindings) {
-		this.isToCompileFinalSSBN = isToSetUpFindings;
-	}
-
-	private ResourceBundle resourceLog = 
-		unbbayes.util.ResourceController.newInstance().getBundle(ResourcesSSBNAlgorithmLog.class.getName(),
-				Locale.getDefault(), SSIDGenerator.class.getClassLoader()); 
 	
-	private Map<SSBN, INetworkMediator> ssbnToBNMediatorMap = new HashMap<SSBN, INetworkMediator>();
-
-	private final LaskeyAlgorithmParameters parameters;
-
-	private boolean isToCompileFinalSSBN = false;	// true;
-
-	private boolean isToAddAllContinuousNodes = false;
-
-	private IInferenceAlgorithm bnInferenceAlgorithm = new JunctionTreeAlgorithm();
-
-	private boolean addFindings = true;;
+	
+	
+	/*
+	 * (non-Javadoc)
+	 * @see unbbayes.prs.mebn.ssbn.ISSBNGenerator#generateSSBN(java.util.List, unbbayes.prs.mebn.kb.KnowledgeBase)
+	 */
+	public SSBN generateSSBN(List<Query> listQueries, 
+			KnowledgeBase kb) throws SSBNNodeGeneralException, 
+			                         ImplementationRestrictionException, 
+			                         MEBNException, 
+			                         OVInstanceFaultException, 
+			                         InvalidParentException {
+		// fill queries with utility nodes
+		this.preprocess(listQueries, kb);
+		// delegate to superclass
+		SSBN ssbn = super.generateSSBN(listQueries, kb);
+		// replace nodes originated from multi-entity decision/utility resident nodes with decision and utility nodes
+		ssbn = this.postprocess(listQueries, kb, ssbn);
+		return ssbn;
+	}
+	
 
 	/**
-	 * @param parameters
+	 * Performs any necessary pre-processing: populate list of queries with utility nodes
+	 * @param listQueries : queries passed to {@link #generateSSBN(List, KnowledgeBase)}. 
+	 * This will be overwritten/appended, so this is an input and output argument.
+	 * @param knowledgeBase : {@link KnowledgeBase} passed to {@link #generateSSBN(List, KnowledgeBase)}
 	 */
-	public SSIDGenerator(LaskeyAlgorithmParameters parameters) { // NOPMD by Shou Matsumoto on 15/10/16 10:14
-		super(parameters);
-		this.parameters = parameters;
-//		this.setBuilderStructure(SSIDBuilderStructure.newInstance());
-		this.setBuilderStructure(BuilderStructureImpl.newInstance());
-		this.setBuildLocalDistribution(SSIDBuilderLocalDistribution.getInstance());
-		// disable debug info by default
-		try {
-			this.setLogEnabled(false);
-			SSBNDebugInformationUtil.setEnabled(false);
-		}catch (Exception e) {
-			e.printStackTrace();
+	protected void preprocess(List<Query> listQueries, KnowledgeBase knowledgeBase) {
+		
+		if (!isToPreprocess()) {
+			getLog().debug("Skipping preprocessing, because isToPreprocess flag is " + isToPreprocess());
+			return;
 		}
+		
+		// basic assertions
+		if (listQueries == null || listQueries.isEmpty()) {
+			getLog().warn("Preprocessing skipped because no query was provided.");
+			return;
+		}
+		if (knowledgeBase == null) {
+			getLog().warn("Preprocessing skipped because null knowledge base was provided.");
+			return;
+		}
+
+		// Extract MTheory. Assume all the queries are referent to the same MTeory
+		MultiEntityBayesianNetwork mebn = listQueries.get(0).getMebn(); 
+		
+		// Use hash to keep track of what queries are already present in list
+		HashSet equivalentQueryTracker = new HashSet();
+		for (Query query : listQueries) {
+			// use generateStringIdentifier because we don't want to rely on Query#equals or Query#toString or Query#hash
+			equivalentQueryTracker.add(this.generateIdentifier(query));
+		}
+		
+		// add utility nodes to the list of initial nodes
+		for(MFrag mfrag: mebn.getMFragList()){
+			// we are creating one utility node per each possible combination of arguments in a continuous resident node
+			for (Node node : mfrag.getNodes()) {
+				if (node instanceof MultiEntityUtilityNode) {
+					
+					MultiEntityUtilityNode medgUtilityNode = (MultiEntityUtilityNode) node;
+					if (medgUtilityNode.getOrdinaryVariableList() == null 
+							|| medgUtilityNode.getOrdinaryVariableList().isEmpty()) {
+						continue;	// go to next node
+					}
+					
+					// prepare all possible combinations of arguments. The ovs are synchronized by index
+					boolean hasAtLeastOneCombination = true;	// true if all Lists in combinator were filled
+					List<List<LiteralEntityInstance>> combinator = new ArrayList<List<LiteralEntityInstance>>();
+					for (OrdinaryVariable ov : medgUtilityNode.getOrdinaryVariableList()) {
+						List<LiteralEntityInstance> contentOfCombinator = new ArrayList<LiteralEntityInstance>();
+						// get all values for ov
+						List<String> ovValues = knowledgeBase.getEntityByType(ov.getValueType().getName());
+						if (ovValues.isEmpty()) {
+							// this iterator cannot be filled, because ov has no possible values
+							hasAtLeastOneCombination = false;
+							break;
+						}
+						// add all possible values for ov
+						for (String ovValue : ovValues) {
+							contentOfCombinator.add(LiteralEntityInstance.getInstance(ovValue, ov.getValueType()));
+						}
+						combinator.add(contentOfCombinator);
+					}
+					
+					// do not add node if there is some ov with no possible value (that means, no combination can be created)
+					if (!hasAtLeastOneCombination) {
+						continue;	// go to next continuous node
+					}
+					
+					// list of indexes of combinator
+					List<Integer> indexes = new ArrayList<Integer>(combinator.size());
+					for (int i = 0; i < combinator.size(); i++) {
+						// Note that at this point, each list in combinator has at least 1 element, because hasAtLeastOneCombination == true (so, 0 is a valid index)
+						indexes.add(0);
+					}
+					
+					/*
+					 * iterate on combinator using indexes. 
+					 * E.g.:	combinator = {{a,b},{1,2}}; 
+					 * 			then indexes must iterate like:
+					 * 			{0,0}	(means (a,1));
+					 * 			{1,0}	(means (b,1));
+					 * 			{0,1}	(means (a,2));
+					 * 			{1,1}	(means (b,2));
+					 * 	
+					 */
+					while (hasAtLeastOneCombination) {
+						
+						// create a query for each possible combination of combinator
+						
+						// fill arguments of query
+						List<OVInstance> arguments = new ArrayList<OVInstance>();
+						for (int i = 0; i < medgUtilityNode.getOrdinaryVariableList().size(); i++) {
+							arguments.add(OVInstance.getInstance(medgUtilityNode.getOrdinaryVariableList().get(i), combinator.get(i).get(indexes.get(i))));
+						}
+						Query query = new Query(medgUtilityNode, arguments);
+						
+						// if equivalent query is not already present in list, include it
+						Object identifier = generateIdentifier(query);
+						if (!equivalentQueryTracker.contains(identifier)) {
+							listQueries.add(query);
+							equivalentQueryTracker.add(identifier);
+						}
+						
+						// update indexes and check condition to end loop (it ends when all possible combinations were visited)
+						for (int i = 0; i < combinator.size(); i++) {	
+							// OBS. combinator, indexes and continuousResidentNode.getOrdinaryVariableList() have same size and are synchronized.
+							Integer newIndex = indexes.get(i) + 1;	// obtain current step + 1
+							// reset index if there is no mode element in this list
+							if (newIndex >= combinator.get(i).size()) {
+								// but if this is the last list, there is no more possible combination
+								if (i >= combinator.size() - 1) {
+									// there is no more combination
+									hasAtLeastOneCombination = false;
+									break;
+								} else {
+									newIndex = 0;	// reset
+								}
+							} 
+							indexes.set(i, newIndex);	// update step 
+							if (newIndex > 0) {
+								// if we did not reset this index, we do not need to update the following indexes
+								break;
+							}
+						}
+						
+					}	// while only ends when combinator was completely iterated
+				}	// if node is a continuous resident node
+			}	// for each node in mfrag
+		}	// for each mfrag
+		
+	}
+	
+	/**
+	 * @param query : query to be used to generate identifier
+	 * @return Generates string which will be equal if a query represents same instance of situation-specific node.
+	 * It is just a string containing name of resident node and list of arguments
+	 */
+	protected Object generateIdentifier(Query query) {
+		
+		// the following is almost the same of query.toString() of MEBN plug-in, 
+		// but we should not rely on query.toString() to be the same for different implementations/plug-ins and future versions
+		// so it was re-implemented
+		
+		String string = "";
+		
+		if (query.getResidentNode() == null) {
+			string += "<NULL RESIDENT>"; 
+		} else {
+			string += query.getResidentNode().getName(); 
+		}
+		
+		string += "(";
+		if (query.getArguments() != null) {
+			for (OVInstance argument: query.getArguments()) {
+				if (argument == null) {
+					continue;
+				}
+				String ovName = "<NULL OV>";
+				if (argument.getOv() != null) {
+					ovName = argument.getOv().getName();
+				}
+				String instanceName = "<NULL INSTANCE>";
+				if (argument.getEntity() != null) {
+					instanceName = argument.getEntity().getInstanceName();
+				}
+				string += ovName + "=" + instanceName + " "; 
+			}
+		}
+		string += ")";
+		
+		return string;
 	}
 
 	/**
-	 * This method only allows access to the instance of {@link LaskeyAlgorithmParameters}
-	 * passed as an argument of the constructor {@link #SSIDGenerator(LaskeyAlgorithmParameters)}. 
-	 * @return the parameters
+	 * Performs any necessary post processing: setup of {@link #getMediator()}, propagation of findings, handling of decision nodes, etc.
+	 * @param listQueries : queries used in {@link #generateSSBN(List, KnowledgeBase)}
+	 * @param kb : kb used in {@link #generateSSBN(List, KnowledgeBase)}
+	 * @param ssbn : ssbn generated by {@link #generateSSBN(List, KnowledgeBase)} of {@link #getDelegator()}
+	 * @return {@link SSID} generated from post-processing ssbn
+	 * @throws SSBNNodeGeneralException when failed to set up findings at {@link #setUpFindings(SSBN, IInferenceAlgorithm)}
+	 * @throws InvalidParentException  from {@link #convertToInfluenceDiagram(SSBN)}
+	 * @see #convertToInfluenceDiagram(SSBN)
+	 * @see #postProcessDecisionNodes(SSID)
+	 * @see #setUpFindings(SSBN, IInferenceAlgorithm)
 	 */
-	public LaskeyAlgorithmParameters getParameters() {
-		return parameters;
-	}
-	
-	
-	
-	
-	/**
-	 * This method calls  {@link #compileNetwork(SSBN)}, {@link #initFindings(SSBN)} and then {@link #propagateFindings(SSBN)} 
-	 * @param ssbn
-	 * @throws Exception : this exception is inherent from the {@link ProbabilisticNetwork#updateEvidences()}
-	 */
-	public void compileSSBNAndPropagateFindings(SSBN ssbn) throws Exception {
+	protected SSBN postprocess(List<Query> listQueries, KnowledgeBase kb, SSBN ssbn) throws SSBNNodeGeneralException, InvalidParentException {
 		
+		// substitute some probabilistic nodes with decision and utility nodes
+		ssbn = this.convertToInfluenceDiagram(ssbn);
 		
-		// use specified algorithm.
-		IInferenceAlgorithm algorithm = getBNInferenceAlgorithm();
+		// make sure ordering of decision nodes are plausible
+		this.postProcessDecisionNodes(ssbn);
 		
-		// if we are calling this algorithm from GUI, set up the whole BN module instead of just the inference algorithm
-		NetworkWindow bnModule = null;	// this is going to hold the BN module (NetworkWindow is a UnBBayesModule)
+		// this is the actual ID (i.e. SSID) to compile
+		Network influenceDiagram = ssbn.getNetwork();
+		
+		// If it is a SingleEntityNetwork, make sure all variables are properly initialized
+		if (influenceDiagram instanceof SingleEntityNetwork) {
+			SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) influenceDiagram;
+			singleEntityNetwork.resetNodesCopy();
+			singleEntityNetwork.resetEvidences();
+		}
+		
+		// actually compile network
+		IInferenceAlgorithm algorithm = getSituationSpecificInferenceAlgorithm();
+		algorithm.setNetwork(influenceDiagram);
+		algorithm.run();
+		
+		if (algorithm.getNetwork() != null && (algorithm.getNetwork() instanceof Network)) {
+			// algorithm may create new network. SSID must be linked to the new network
+			ssbn.setNetwork((Network) algorithm.getNetwork());	
+		}
+		
+		// check if GUI is enabled (it is enabled if there is a mediator -- class making interface between this class and GUI)
+		NetworkWindow idModule = null;	// this is going to hold the ID module (NetworkWindow is a UnBBayesModule)
 		if (getMediator() != null) {
-			// Instantiate a new BN module
-			bnModule = new NetworkWindow(ssbn.getNetwork());
+			
+			// Since we are calling this algorithm from GUI, set up the whole BN module instead of just the inference algorithm
+			idModule = new NetworkWindow(ssbn.getNetwork());	// Instantiate a new BN module
 			
 			// extract controller from BN module
-			NetworkController controller = bnModule.getController();
+			NetworkController controller = idModule.getController();
 			try {
 				algorithm.setMediator(controller);
 			} catch (Exception e) {
-				// algorithm should work without mediator, so let's ignore and try going on
-				e.printStackTrace();
+				getLog().warn("BN algorithm should work OK without mediator, so let's ignore and try going on", e);
 			}
 			controller.setInferenceAlgorithm(algorithm);
 			
 			// Make sure the tree (JTree in the left side of compilation panel) is updated with the network changes, if there is any.
 			controller.getScreen().getEvidenceTree().resetTree();
+			
+			// change BN module to the "compiled" view instead of "edit" view
+			idModule.changeToPNCompilationPane();
+		
 		}
 		
-		if (this.isToCompileFinalSSBN() ) {
-			
-			// this is the actual BN (i.e. SSBN) to compile
-			Network bn = ssbn.getNetwork();
-			
-			// If it is a SingleEntityNetwork, make sure all variables are properly initialized
-			if (bn instanceof SingleEntityNetwork) {
-				SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) bn;
-				singleEntityNetwork.resetNodesCopy();
-				singleEntityNetwork.resetEvidences();
-			}
-			
-			// actually compile network
-			algorithm.setNetwork(bn);
-			algorithm.run();
-			
-			if (algorithm.getNetwork() != null && (algorithm.getNetwork() instanceof Network)) {
-				// algorithm may create new network. SSBN must be linked to the new network
-				ssbn.setNetwork((Network) algorithm.getNetwork());	
-			}
-			
-			// if we instantiated a BN module previously, then change it to the "compiled" view instead of "edit" view
-			if (bnModule != null) {
-				bnModule.changeToPNCompilationPane();
-			}
+		// fill findings and propagate. This should be performed after GUI is instantiated (if GUI is instantiated at all)
+		this.setUpFindings(ssbn, algorithm);
 		
-			// fill findings and propagate again
-			this.setUpFindings(ssbn, algorithm);
-		}
-		
-		// popup network
-		// TODO migrate this logic to showSSBN(SSBN ssbn), but in a thread-safe, state-insensitive way
-		if (getMediator() != null) {
+		// if GUI was instantiated, we need to pop-up GUI window and update screen now (because evidences were propagated)
+		if (idModule != null && getMediator() != null) {
 			if (getMediator() instanceof IMEBNMediator) {
 				// the following code forces GUI to understand that it should not display an SSBN in its card layout panel
 				// this is because the network is displayed as a popup		
 				((IMEBNMediator)getMediator()).setToTurnToSSBNMode(false);
-				((IMEBNMediator)getMediator()).setSpecificSituationBayesianNetwork(null);	// free any previous ssbn
+				((IMEBNMediator)getMediator()).setSpecificSituationBayesianNetwork(null);	// free any previous ssbn/ssid
 			}
 			// add/show popup
-			getMediator().getScreen().getUnbbayesFrame().addWindow(bnModule);
-			bnModule.setVisible(true);
-			bnModule.updateUI();
+			getMediator().getScreen().getUnbbayesFrame().addWindow(idModule);
+			idModule.setVisible(true);
+			idModule.updateUI();
 			getMediator().getScreen().getUnbbayesFrame().repaint();
-			bnModule.repaint();
+			idModule.repaint();
 		}
+		
+		return ssbn;
 	}
 	
+
+	/**
+	 * Nodes that were generated from {@link MultiEntityDecisionNode} and {@link MultiEntityUtilityNode}
+	 * will be converted to {@link DecisionNode} and {@link UtilityNode}.
+	 * This method will NOT generate new instances of {@link SSID} or {@link SSIDNode}.
+	 * It will only make changes to {@link SSBN#getNetwork()} directly.
+	 * @param ssbn : ssbn whose {@link SSBN#getNetwork()} will be modified.
+	 * @return the same instance of ssbn input argument
+	 * @throws InvalidParentException this method adds parents to nodes, and this exception will be thrown if such inclusion is invalid
+	 * @see #postprocess(List, KnowledgeBase, SSBN)
+	 */
+	protected SSBN convertToInfluenceDiagram(SSBN ssbn) throws InvalidParentException {
+		
+		// extract network to modify
+		Network net = ssbn.getNetwork();
+		
+		// make a mapping from node in net to node in ssbn
+		Map<Node, SSBNNode> ssbnNodeMap = new HashMap<Node, SSBNNode>();
+		for (SSBNNode ssbnNode : ssbn.getSsbnNodeList()) {
+			ssbnNodeMap.put(ssbnNode.getProbNode(), ssbnNode);
+		}
+		
+		// only deal with nodes that were actually included to network (i.e. ignore nodes in SSBN which were omitted in final Network)
+		// iterate on a new/cloned list, because original list of nodes can be modified in the iteration
+		for (ProbabilisticNode oldNode : new ArrayList<ProbabilisticNode>((List)net.getNodes())) {	
+			SSBNNode ssbnNode = ssbnNodeMap.get(oldNode);
+			Node newNode = null;
+			PotentialTable utilityTableToFill = null;
+			if (ssbnNode.getResident() instanceof MultiEntityDecisionNode) {
+				// substitute with decision node;
+				newNode = new DecisionNode();
+			} else if (ssbnNode.getResident() instanceof MultiEntityUtilityNode) {
+				// substitute with utility node;
+				newNode = new UtilityNode();
+				// make sure the utility table will be copied later
+				utilityTableToFill = ((UtilityNode)newNode).getProbabilityFunction();
+				utilityTableToFill.addVariable(newNode);
+				// utility node is modeled as random variable, so needs an internal identifier
+				((UtilityNode)newNode).setInternalIdentificator(oldNode.getInternalIdentificator());
+			}	// else keep unchanged (null)
+			
+			if (newNode != null) {
+				
+				newNode.setLabel(oldNode.getLabel());
+				newNode.setPosition(oldNode.getPosition().getX(), oldNode.getPosition().getY());
+				newNode.setName(oldNode.getName());
+				newNode.setDescription(oldNode.getDescription());
+				newNode.removeStates();
+				for (int stateIndex = 0; stateIndex < oldNode.getStatesSize(); stateIndex++) {
+					newNode.appendState(oldNode.getStateAt(stateIndex));
+				}
+				
+				// handle parents
+				for (Node parent : oldNode.getParents()) {
+					parent = net.getNode(parent.getName());	// make sure we only refer to newest node
+					// substitute arcs from parents
+					Edge oldEdge = net.getEdge(parent, oldNode);
+					int oldEdgeIndex = net.getEdges().indexOf(oldEdge);
+					Edge newEdge = new Edge(parent, newNode);
+					Edge substitutedEdge = net.getEdges().set(oldEdgeIndex, newEdge);
+					if (substitutedEdge != oldEdge) {
+						throw new RuntimeException("Edge to substitute was " + oldEdge + ", but actually deleted " + substitutedEdge);
+					}
+					
+					// add parent
+					newNode.addParent(parent);
+					// add parent to table;
+					if (utilityTableToFill != null) {
+						utilityTableToFill.addVariable(parent);
+					}
+					
+					// update reference from parent to newNode
+					parent.getChildren().set(parent.getChildren().indexOf(oldNode), newNode);
+				}
+				
+				// handle children
+				for (Node child : oldNode.getChildren()) {
+					child = net.getNode(child.getName());	// make sure we only refer to newest node
+					// substitute arcs to children
+					Edge oldEdge = net.getEdge(oldNode, child);
+					Edge newEdge = new Edge(newNode, child);
+					int oldEdgeIndex = net.getEdges().indexOf(oldEdge);
+					Edge substitutedEdge = net.getEdges().set(oldEdgeIndex, newEdge);
+					if (substitutedEdge != oldEdge) {
+						throw new RuntimeException("Edge to substitute was " + oldEdge + ", but actually deleted " + substitutedEdge);
+					}
+					
+					// add child
+					newNode.addChild(child);
+				
+					// set children's parent
+					// TODO consider case when child.getParents() returns immutable list or does not change original list
+					List<Node> parentsOfChild = child.getParents();
+					int oldNodeIndex = parentsOfChild.indexOf(oldNode);
+					Node substitutedNode = parentsOfChild.set(oldNodeIndex, newNode);
+					if (substitutedNode != oldNode) {
+						throw new RuntimeException("Parent of child " + child + " to substitute was " + oldNode + ", but actually deleted " + substitutedNode);
+					}
+					
+					// update children's table (replace variable)
+					if (child instanceof IRandomVariable) {
+						// extract the probability/utililty function of child
+						IProbabilityFunction childFunction = ((IRandomVariable) child).getProbabilityFunction();
+						// find index of old node in function
+						boolean found = false;	// just to make sure we found old node in child's table
+						for (int index = 0; index < childFunction.variableCount(); index++) {
+							if (childFunction.getVariableAt(index).equals(oldNode)) {
+								// found old node. Substitute
+								childFunction.setVariableAt(index, newNode);
+								found = true;
+								break;
+							}
+						}
+						if (!found) {
+							throw new RuntimeException("Old parent " + oldNode + " not found in table of child " + child);
+						}
+					}
+					
+					// update reference from child to newNode
+					child.getParents().set(child.getParents().indexOf(oldNode), newNode);
+					
+				}
+				
+				// copy table content (i.e. numbers in cells)
+				if (utilityTableToFill != null) {
+					
+					PotentialTable tableToCopy = oldNode.getProbabilityFunction();
+					
+					// sanity checks
+					if (utilityTableToFill.tableSize() != tableToCopy.tableSize()) {
+						throw new IllegalStateException("Table size inconsistency at node " + oldNode 
+								+ ". Original table's size = " + tableToCopy.tableSize() + ", cloned table's size = " + utilityTableToFill.tableSize());
+					}
+					if (utilityTableToFill.variableCount() != tableToCopy.variableCount()) {
+						throw new IllegalStateException("Inconsistency of number of variables in utility table of " + oldNode 
+								+ ". Vars in original table = " + tableToCopy.variableCount() + ", vars in cloned table = " + utilityTableToFill.variableCount());
+					}
+					for (int varIndex = 0; varIndex < tableToCopy.variableCount(); varIndex++) {
+						// compare variables and orderings by name (because they may be different)
+						if (!tableToCopy.getVariableAt(varIndex).getName().equalsIgnoreCase(utilityTableToFill.getVariableAt(varIndex).getName())) {
+							throw new IllegalStateException("Inconsistency of variable order in utility table of " + oldNode 
+									+ " at index " + varIndex
+									+ ". Var in original table = " + tableToCopy.getVariableAt(varIndex) + ", var in cloned table = " + utilityTableToFill.getVariableAt(varIndex));
+						}
+					}
+					
+					utilityTableToFill.setValues(tableToCopy.getValues());
+				}
+				
+				net.getNodes().set(net.getNodes().indexOf(oldNode), newNode);
+			}
+		}
+		
+		// just return the same instance of input argument
+		return ssbn;
+	}
+
+
+	/**
+	 * This method may reorder decision nodes or create new arcs between decision nodes if the underlying ID algorithm
+	 * requires such ordering.
+	 * This method will NOT add links/arcs/parents to {@link SSBNNode}.
+	 * It will only make changes to {@link SSBN#getNetwork()}.
+	 * @param ssid : {@link SSBN#getNetwork()} of this instance will be modified.
+	 * @see #postprocess(List, KnowledgeBase, SSBN)
+	 */
+	protected void postProcessDecisionNodes(SSBN ssid) {
+		if (!isToPostProcessDecisionNodes) {
+			getLog().debug("Skipping post processing of decision nodes, because isToPostProcessDecisionNodes flag is " + isToPostProcessDecisionNodes);
+			return;
+		}
+		
+		if (ssid == null) {
+			getLog().warn("No SSID was specified. Skip post processing of decision nodes.");
+			return;
+		}
+		
+		// extract network to process
+		ProbabilisticNetwork net = ssid.getProbabilisticNetwork();
+		if (net == null) {
+			getLog().warn("No probabilistic network associated with SSID " + ssid + ". Skip post processing of decision nodes.");
+			return;
+		}
+		
+		// TODO eventually migrate following code to core (JunctionTreeAlgorithm)
+		
+		
+		// check that reordering is needed. Use junction tree algorithm's method for checking ordering of decision nodes
+		JunctionTreeAlgorithm decisionOrderChecker = new JunctionTreeAlgorithm(net);
+		decisionOrderChecker.setDecisionTotalOrderRequired(true);
+		// the following throws exception if total ordering of nodes was not possible to establish
+		try {
+			decisionOrderChecker.sortDecisionNodes(net);
+			// if this ran fine, then decision nodes are linearly ordered
+			getLog().debug("Decision nodes are already ordered. Skip post processing of decision nodes in network " +  net);
+			return;
+		} catch (Exception e) {
+			getLog().debug("Reordering decision nodes in SSID " + ssid, e);
+		}
+		
+		// convert to net containing only decision nodes;
+		
+		// connect disconnected decision nodes;
+		
+		// for each decision node, connect parents and children;
+		
+		
+	}
+
 	/**
 	 * initializes and propagates findings.
 	 * It basically translates MEBN findings to DMP findings.
@@ -218,6 +594,7 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 	 * @param ssbn	: the network generated by the MEBN portion
 	 * @param algorithm	: the algorithm responsible for compiling the ssbn
 	 * @throws SSBNNodeGeneralException 
+	 * @see {@link #postprocess(List, KnowledgeBase, SSBN)}
 	 */
 	protected void setUpFindings(SSBN ssbn, IInferenceAlgorithm algorithm) throws SSBNNodeGeneralException {
 		// initial assertion
@@ -281,564 +658,72 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 	
 	}
 
+
 	/**
-	 * Uses mediator to display the SSBN
-	 * @param mediator : MEBNController
-	 * @param  ssbn : the ssbn to show
+	 * This class overrides this method so that SSBN is not compiled before decision nodes and utility nodes are treated.
+	 * @see unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator#compileAndInitializeSSBN(unbbayes.prs.mebn.ssbn.SSBN)
 	 */
-	protected void showSSBN(SSBN ssbn) {
-		// do nothing, because a window is popped up in compileSSBNAndPropagateFindings
+	protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
+		getLog().trace("Skipped compilation and initialization of SSBN");
 	}
-
-	/**
-	 * This is a map which works as a cache for controllers responsible for
-	 * managing the {@link SSBN#getNetwork()} associated with the SSBN generated
-	 * by {@link #generateSSBN(java.util.List, unbbayes.prs.mebn.kb.KnowledgeBase)}.
-	 * This is useful for tracking the SSBNs compiled by this generator and to
-	 * control the GUI displaying such SSBNs.
-	 * @return the ssbnToBNMediatorMap
+	
+	
+	/*
+	 * (non-Javadoc)
+	 * @see unbbayes.prs.mebn.ssbn.ISSBNGenerator#setLogEnabled(boolean)
 	 */
-	public Map<SSBN, INetworkMediator> getSSBNToBNMediatorMap() {
-		return ssbnToBNMediatorMap;
-	}
-
-	/**
-	 * This is a map which works as a cache for controllers responsible for
-	 * managing the {@link SSBN#getNetwork()} associated with the SSBN generated
-	 * by {@link #generateSSBN(java.util.List, unbbayes.prs.mebn.kb.KnowledgeBase)}.
-	 * This is useful for tracking the SSBNs compiled by this generator and to
-	 * control the GUI displaying such SSBNs.
-	 * @param ssbnToBNMediatorMap the ssbnToBNMediatorMap to set
-	 */
-	public void setSSBNToBNMediatorMap(
-			Map<SSBN, INetworkMediator> ssbnToBNMediatorMap) {
-		this.ssbnToBNMediatorMap = ssbnToBNMediatorMap;
-	}
-
-	/**
-	 * This method is a copy of {@link LaskeySSBNGenerator#generateSSBN(List, KnowledgeBase)}. However,
-	 * it was extended because some of its internal methods (which we wanted to extend)
-	 * was private (thus, impossible to extend).
-	 * @see unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator#generateSSBN(java.util.List, unbbayes.prs.mebn.kb.KnowledgeBase)
-	 */
-	public SSBN generateSSBN(List<Query> queryList, KnowledgeBase knowledgeBase)
-			throws SSBNNodeGeneralException,
-			ImplementationRestrictionException, MEBNException,
-			OVInstanceFaultException, InvalidParentException {
-
-		
-		long time0 = System.currentTimeMillis(); 
-		
-		SSID ssid = null; 
-		
-		//Step 1: instantiate SSID, queries and findings.
-		if(Boolean.valueOf(parameters.getParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION))){
-			ssid = initialization(queryList, knowledgeBase); 
-			ssid.setParameters(parameters); 
-		}
-		
-		
-		ISSBNLogManager logManager = ssid.getLogManager();
-		
-		//Step 2: build the network from queries and findings
-		if(Boolean.valueOf(parameters.getParameterValue(LaskeyAlgorithmParameters.DO_BUILDER))){
-			
-			if (logManager != null) {
-				logManager.skipLine(); 
-				logManager.printText(null, false, resourceLog.getString("004_Step2_BuildingGrandBN")); 
-				logManager.skipLine(); 
-			}
-			
-			getBuilderStructure().buildStructure(ssid); 
-			
-			if (logManager != null) {
-				logManager.printText(null, false, resourceLog.getString("010_StepFinished"));
-				logManager.skipLine(); 
-				logManager.printBox2Bar(); 
-				logManager.printBox2("List of nodes: "); 
-				
-				printSimpleSSBNNodeList(ssid); 
-				
-				logManager.printBox2Bar(); 
-				logManager.skipLine(); 
-				logManager.printSectionSeparation(); 
-			}
-			
-		}
-		
-		//Step 3: run pruners
-		if(Boolean.valueOf(parameters.getParameterValue(LaskeyAlgorithmParameters.DO_PRUNE))){
-			
-			if (logManager != null) {
-				logManager.skipLine(); 
-				ssid.getLogManager().printText(null, false, resourceLog.getString("005_Step3_PruneGrandBN")); 
-				ssid.getLogManager().skipLine(); 
-			}
-			
-			getPruneStructure().pruneStructure(ssid); 
-			
-			if (logManager != null) {
-				logManager.printText(null, false, resourceLog.getString("010_StepFinished")); 
-				logManager.skipLine(); 
-				logManager.printBox2Bar(); 
-				logManager.printBox2("List of nodes: "); 
-				
-				printSimpleSSBNNodeList(ssid); 
-				
-				logManager.printBox2Bar(); 
-				logManager.skipLine(); 
-				logManager.printSectionSeparation(); 
-			}
-		}
-		
-		//Step 4: translate SimpleSSBNNode to SSBNNode, and then compile LPDs
-		if(Boolean.valueOf(parameters.getParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION))){
-			
-			if (logManager != null) {
-				logManager.skipLine();
-				logManager.printText(null, false, resourceLog.getString("006_Step4_BuildCPT")); 
-				logManager.skipLine(); 
-			}
-			
-			getBuildLocalDistribution().buildLocalDistribution(ssid);
-			
-			if (logManager != null) {
-				logManager.printText(null, false, resourceLog.getString("010_StepFinished")); 
-				logManager.skipLine(); 
-				logManager.printSectionSeparation();
-			}
+	public void setLogEnabled(boolean isEnabled) {
+		// to disable, override log4j properties
+		if (!isEnabled) {
+			getLog().setLevel((Level)Level.OFF);
 		} else {
-			// by default, we will set to uniform distribution
-			
-			// extract the network
-			Network net =  ssid.getNetwork();
-			if (net == null) {
-				// convert ssid to probabilistic network if it was not done yet
-				net =  new ProbabilisticNetwork("SSBN");
-				List<SSBNNode> listSSBNNode = SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(ssid.getSimpleSsbnNodeList(), (ProbabilisticNetwork) net);
-				ssid.setSsbnNodeList(listSSBNNode); 
-				ssid.setNetwork(net); 
-			}
-			
-			// this table function will be used to make the cpts uniform
-			UniformTableFunction uniformDistributionGenerator = new UniformTableFunction();
-			for (Node node : net.getNodes()) {
-				if (node instanceof ProbabilisticNode) {	// we only need to make probabilistic nodes uniform
-					try {
-						ProbabilisticNode probNode = (ProbabilisticNode) node;
-						
-						// TODO the following barbarity only happens when probabilistic node is generated by unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode, so needs to be fixed there
-						// check if cpt of current node contains itself (cpt needs to contain itself --in index 0-- or else its inconsistent)
-						if (probNode.getProbabilityFunction().getVariableIndex(probNode) < 0) {	// just to avoid duplicate entry
-							probNode.getProbabilityFunction().addVariable(probNode);
-						}
-						
-						uniformDistributionGenerator.applyFunction((ProbabilisticTable) probNode.getProbabilityFunction());
-					} catch (Exception e) {
-						Debug.println(SimpleSSBNNodeUtils.class, "Failed to make the distribution uniform for node " + node, e);
-					}
-				}
+			// if it's enabled, just keep property read from log4j. 
+			// But if it's off, turn it on.
+			if (getLog().getLevel() == null || Level.OFF.isGreaterOrEqual(getLog().getLevel())) {
+				// trace is considered finer than debug
+				getLog().setLevel((Level)Level.TRACE);
 			}
 		}
-		
-		// adjust position of nodes
-		try {
-			PositionAdjustmentUtils.adjustPositionProbabilisticNetwork(ssid.getProbabilisticNetwork());
-		} catch (Exception e) {
-			Debug.println(getClass(), e.getMessage(), e);
-		}
-		
-		
-		if (logManager != null) {
-			long time1 = System.currentTimeMillis(); 
-			long deltaTime = time1 - time0; 
-			
-			SSBNDebugInformationUtil.printAndSaveCurrentNetwork(ssid); 
-			logManager.printBox1Bar(); 
-			logManager.printBox1(resourceLog.getString("007_ExecutionSucces")); 
-			logManager.printBox1(resourceLog.getString("009_Time") + ": " + deltaTime + " ms"); 
-			logManager.printBox1Bar(); 
-			logManager.skipLine(); 
-		}
-		
-		this.cleanUpSSBN(ssid);
-		
-		if (ssid.getNetwork().getNodeCount() != ssid.getNetwork().getNodeIndexes().keySet().size()) {
-			// inconsistency on the quantity of indexed nodes and actual nodes
-			// force synchronization
-			ssid.getNetwork().getNodeIndexes().clear();
-			for (int i = 0; i < ssid.getNetwork().getNodes().size(); i++) {
-				ssid.getNetwork().getNodeIndexes().put(ssid.getNetwork().getNodes().get(i).getName(), i);
-			}
-		}
-		
-		try {
-			this.reorderDecisionNodes(ssid);
-		} catch (Exception e) {
-			throw new MEBNException(e);
-		}
-		try {
-			this.compileSSBNAndPropagateFindings(ssid);
-		} catch (Exception e) {
-			throw new MEBNException(e);
-		}
-		
-		// show on display
-		this.showSSBN(ssid);
-		
-		return ssid;
+		super.setLogEnabled(isEnabled);
 	}
 	
-	/**
-	 * This method may reorder decision nodes or create new arcs between decision nodes if the underlying ID algorithm
-	 * requires such ordering
-	 * @param ssid
+	/*
+	 * (non-Javadoc)
+	 * @see unbbayes.prs.mebn.ssbn.ISSBNGenerator#isLogEnabled()
 	 */
-	public void reorderDecisionNodes(SSID ssid) {
-		
-		
-		// reorder internally by entity
-		
-		// reorder by multi-entity decision nodes
-		
-	}
-
-	/**
-	 * This method is the same as {@link LaskeySSBNGenerator#cleanUpSSBN(SSBN)}.
-	 * However, this is kept protected instead of private, so that extensions
-	 * can be made.
-	 * @param ssbn
-	 */
-	protected void cleanUpSSBN(SSBN ssbn){
-		ssbn.getSimpleSsbnNodeList().clear();
-		for (SSBNNode node : ssbn.getSsbnNodeList()) {
-			node.clearArgumentsForMFrag();
+	public boolean isLogEnabled() {
+		if (getLog() == null) {
+			return false;
 		}
-	}
-	
-	/**
-	 * This method does the same as {@link LaskeySSBNGenerator#initialization(List<Query>, KnowledgeBase)}.
-	 * However, this is protected instead of private, so that subclasses can extend only this portion of code.
-	 * @param queryList
-	 * @param knowledgeBase
-	 * @return
-	 */
-	protected SSID initialization(List<Query> queryList, KnowledgeBase knowledgeBase){
-		
-		SSID ssid = new SSID(); 
-		if (!isLogEnabled()) {
-			ssid.setLogManager(null);
-		}
-		
-//		MultiEntityBayesianNetwork mebn = null; 
-
-		//log
-		ISSBNLogManager logManager = ssid.getLogManager();
-		if (logManager != null) {
-			logManager.printBox1Bar();
-			logManager.printBox1(getResourceForHybridAlgorithm().getString("001_Title")); 
-			logManager.printBox1("Queries:"); 
-			for(int i = 0; i < queryList.size(); i++){
-				logManager.printBox1("    (" + i + ") " + queryList.get(i).toString()); 
-			}
-			logManager.printBox1(getResourceForHybridAlgorithm().getString("002_Algorithm") + ": " + 
-					getResourceForHybridAlgorithm().getString("002_001_LaskeyAlgorithm")); 
-			logManager.printBox1Bar(); 
-			
-			logManager.skipLine(); 
-			logManager.printText(null, false, getResourceForHybridAlgorithm().getString("003_Step1_Initialization")); 
-			logManager.skipLine(); 
-		}
-		
-		ssid.setKnowledgeBase(knowledgeBase); 
-		
-		//We assume that all the queries is referent to the same MEBN
-		MultiEntityBayesianNetwork mebn = queryList.get(0).getMebn(); 
-		
-		//Parameters: 
-
-		IdentationLevel in = new IdentationLevel(null); 
-		
-		//Add queries to the list of nodes
-		IdentationLevel in1 = new IdentationLevel(in); 
-		if (logManager != null) {
-			logManager.printText(in1, true, 
-					resourceLog.getString("011_BuildingSSBNForQueries")); 
-		}
-		
-		for(Query query: queryList){
-			SimpleSSBNNode ssbnNode = SimpleSSBNNode.getInstance(query.getResidentNode()); 
-			query.setSSBNNode(ssbnNode); 
-			
-			for(OVInstance argument : query.getArguments()){
-				ssbnNode.setEntityForOv(argument.getOv(), argument.getEntity()); 	
-			}
-			
-			ssbnNode.setFinished(false); 
-			ssid.addSSBNNodeIfItDontAdded(ssbnNode);
-			ssid.addQueryToQueryList(query); 
-			
-			if (logManager != null) {
-				logManager.printText(in1, false, " - " + ssbnNode); 
-			}
-			                                                                    
-		}
-		
-		if (logManager != null) {
-			logManager.skipLine(); 
-		}
-		
-		//Add findings to the list of nodes
-		
-		if (isToAddFindings()) {
-			in1 = new IdentationLevel(in); 
-			if (logManager != null) {
-				logManager.printText(in1, true, 
-						resourceLog.getString("012_BuildingSSBNForFindings")); 
-			}
-			
-			for(MFrag mFrag: mebn.getMFragList()){
-				for(ResidentNode residentNode: mFrag.getResidentNodeList()){
-					for(RandomVariableFinding finding: residentNode.getRandomVariableFindingList()){
-						
-						if (logManager != null) {
-							logManager.printText(in1, false, " - " + finding); 
-						}
-						
-						ObjectEntityInstance arguments[] = finding.getArguments(); 
-						List<OVInstance> ovInstanceList = new ArrayList<OVInstance>(); 
-						for(int i = 0; i < arguments.length ; i++){
-							OrdinaryVariable ov = residentNode.getArgumentNumber(i + 1).getOVariable();
-							LiteralEntityInstance lei = LiteralEntityInstance.getInstance(arguments[i].getName() , ov.getValueType()); 
-							ovInstanceList.add(OVInstance.getInstance(ov, lei)); 
-						}
-						
-						SimpleSSBNNode ssbnNode = SimpleSSBNNode.getInstance(residentNode); 
-						
-						for(OVInstance argument : ovInstanceList){
-							ssbnNode.setEntityForOv(argument.getOv(), argument.getEntity()); 	
-						}
-						ssbnNode = ssid.addSSBNNodeIfItDontAdded(ssbnNode); 
-						
-						ssbnNode.setState(finding.getState()); 
-						ssbnNode.setFinished(false); 
-						
-						ssid.addFindingToFindingList(ssbnNode); 
-					}
-				}
-			}
-			
-		}
-		
-		// add utility nodes to the list of initial nodes
-		for(MFrag mfrag: mebn.getMFragList()){
-			// we are creating one utility node per each possible combination of arguments in a continuous resident node
-			for (Node node : mfrag.getNodes()) {
-				if (node instanceof MultiEntityUtilityNode) {
-					
-					MultiEntityUtilityNode medgUtilityNode = (MultiEntityUtilityNode) node;
-					if (medgUtilityNode.getOrdinaryVariableList() == null 
-							|| medgUtilityNode.getOrdinaryVariableList().isEmpty()) {
-						continue;	// go to next node
-					}
-					
-					// prepare all possible combinations of arguments. The ovs are synchronized by index
-					boolean hasAtLeastOneCombination = true;	// true if all Lists in combinator were filled
-					List<List<LiteralEntityInstance>> combinator = new ArrayList<List<LiteralEntityInstance>>();
-					for (OrdinaryVariable ov : medgUtilityNode.getOrdinaryVariableList()) {
-						List<LiteralEntityInstance> contentOfCombinator = new ArrayList<LiteralEntityInstance>();
-						// get all values for ov
-						List<String> ovValues = knowledgeBase.getEntityByType(ov.getValueType().getName());
-						if (ovValues.isEmpty()) {
-							// this iterator cannot be filled, because ov has no possible values
-							hasAtLeastOneCombination = false;
-							break;
-						}
-						// add all possible values for ov
-						for (String ovValue : ovValues) {
-							contentOfCombinator.add(LiteralEntityInstance.getInstance(ovValue, ov.getValueType()));
-						}
-						combinator.add(contentOfCombinator);
-					}
-					
-					// do not add node if there is some ov with no possible value (that means, no combination can be created)
-					if (!hasAtLeastOneCombination) {
-						continue;	// go to next continuous node
-					}
-					
-					// list of indexes of combinator
-					List<Integer> indexes = new ArrayList<Integer>(combinator.size());
-					for (int i = 0; i < combinator.size(); i++) {
-						// Note that at this point, each list in combinator has at least 1 element, because hasAtLeastOneCombination == true (so, 0 is a valid index)
-						indexes.add(0);
-					}
-					
-					/*
-					 * iterate on combinator using indexes. 
-					 * E.g.:	combinator = {{a,b},{1,2}}; 
-					 * 			then indexes must iterate like:
-					 * 			{0,0}	(means (a,1));
-					 * 			{1,0}	(means (b,1));
-					 * 			{0,1}	(means (a,2));
-					 * 			{1,1}	(means (b,2));
-					 * 	
-					 */
-					while (hasAtLeastOneCombination) {
-						
-						// create a continuous ssbn node for each possible combination of combinator
-						SimpleSSBNNode ssbnNode = SimpleSSBNNode.getInstance(medgUtilityNode); 
-						ssbnNode.setFinished(false); 
-						
-						// fill arguments of ssbnNode
-						for (int i = 0; i < medgUtilityNode.getOrdinaryVariableList().size(); i++) {
-							ssbnNode.setEntityForOv(
-									medgUtilityNode.getOrdinaryVariableList().get(i), 
-									combinator.get(i).get(indexes.get(i))
-									);
-						}
-						
-						if (logManager != null) {
-							logManager.printText(in1, false, " - " + ssbnNode);
-						}
-						
-						ssid.addSSBNNodeIfItDontAdded(ssbnNode);
-						
-						List<OVInstance> arguments = new ArrayList<OVInstance>();
-						for (Argument residentArgument : ssbnNode.getResidentNode().getArgumentList()) {
-							arguments.add(OVInstance.getInstance(residentArgument.getOVariable(), ssbnNode.getEntityForOv(residentArgument.getOVariable())));
-						}
-						Query query = new Query(ssbnNode.getResidentNode(), arguments);
-						query.setSSBNNode(ssbnNode);	// force the simpleSSBNNode to be the same instance
-						ssid.addQueryToQueryList(query);
-						
-						// update indexes and check condition to end loop (it ends when all possible combinations were visited)
-						for (int i = 0; i < combinator.size(); i++) {	
-							// OBS. combinator, indexes and continuousResidentNode.getOrdinaryVariableList() have same size and are synchronized.
-							Integer newIndex = indexes.get(i) + 1;	// obtain current step + 1
-							// reset index if there is no mode element in this list
-							if (newIndex >= combinator.get(i).size()) {
-								// but if this is the last list, there is no more possible combination
-								if (i >= combinator.size() - 1) {
-									// there is no more combination
-									hasAtLeastOneCombination = false;
-									break;
-								} else {
-									newIndex = 0;	// reset
-								}
-							} 
-							indexes.set(i, newIndex);	// update step 
-							if (newIndex > 0) {
-								// if we did not reset this index, we do not need to update the following indexes
-								break;
-							}
-						}
-						
-					}	// while only ends when combinator was completely iterated
-					
-					
-				}	// if node is a continuous resident node
-			}	// for each node in mfrag
-		}	// for each mfrag
-	
-		
-		if (logManager != null) {
-			logManager.skipLine();
-			logManager.printText(null, false, getResourceForHybridAlgorithm().getString("010_StepFinished")); 
-			logManager.skipLine(); 
-			logManager.printSectionSeparation(); 
-		}
-		
-		return ssid; 
-		
+		// just check if it is not off
+		return !(getLog().getLevel() == null || Level.OFF.isGreaterOrEqual(getLog().getLevel()));
 	}
 	
 
 	/**
-	 * This method is called in {@link #generateSSBN(List, KnowledgeBase)} in order to 
-	 * create a log the ssbn using its related log manager. The content of the log
-	 * is going to be the information of all nodes in the ssbn
-	 * @param ssbn
+	 * @param inferenceAlgorithm : inference algorithm to be used to compile situation specific instances (i.e. SSID).
+	 * It is a {@link JunctionTreeAlgorithm} by default if set to null.
+	 * @see #getSituationSpecificInferenceAlgorithm()
+	 * @see #setUpFindings(SSBN, IInferenceAlgorithm)
 	 */
-	protected void printSimpleSSBNNodeList(SSBN ssbn) {
-		ISSBNLogManager logManager = ssbn.getLogManager();
-		if (logManager != null) {
-			for(SimpleSSBNNode node: ssbn.getSimpleSsbnNodeList()){
-				String parentIdList = " ";
-				for(INode nodeParent: node.getParentNodes()){
-					parentIdList+= ((SimpleSSBNNode)nodeParent).getId() + " "; 
-				}
-				logManager.printBox2(
-						"   - " + node.toString() + " Parents = [" + parentIdList +"]");
-			}
-			logManager.appendln("");
+	public void setSituationSpecificInferenceAlgorithm(IInferenceAlgorithm inferenceAlgorithm) {
+		this.inferenceAlgorithm = inferenceAlgorithm;
+		getLog().trace("SSID inference algorithm set to " + inferenceAlgorithm);
+	}
+
+	/**
+	 * @return : inference algorithm to be used to compile situation specific instances (i.e. SSID).
+	 * It is a {@link JunctionTreeAlgorithm} by default if set to null.
+	 * @see #setSituationSpecificInferenceAlgorithm(IInferenceAlgorithm)
+	 * @see #setUpFindings(SSBN, IInferenceAlgorithm)
+	 */
+	public IInferenceAlgorithm getSituationSpecificInferenceAlgorithm() {
+		if (inferenceAlgorithm == null) {
+			inferenceAlgorithm = new JunctionTreeAlgorithm();
 		}
+		return inferenceAlgorithm;
 	}
 
-	/**
-	 * Sets the resource file for the hybrid SSBN algorithm. Caution: it does not change the
-	 * resource file of routines in superclasses.
-	 * @return the resourceLog
-	 */
-	public ResourceBundle getResourceForHybridAlgorithm() {
-		return resourceLog;
-	}
-
-	/**
-	 * Sets the resource file for the hybrid SSBN algorithm. Caution: it does not change the
-	 * resource file of routines in superclasses.
-	 * @param resourceLog the resourceLog to set
-	 */
-	public void setResourceForHybridAlgorithm(ResourceBundle resourceLog) {
-		this.resourceLog = resourceLog;
-	}
-
-	/**
-	 * If this is true, {@link #initialization(List, KnowledgeBase)} will add all possible continuous nodes
-	 * to SSBN, no matter if they are barren or d-separated nodes.
-	 * @param isToAddAllContinuousNodes the isToAddAllContinuousNodes to set
-	 */
-	public void setToAddAllContinuousNodes(boolean isToAddAllContinuousNodes) {
-		this.isToAddAllContinuousNodes = isToAddAllContinuousNodes;
-	}
-
-	/**
-	 * If this is true, {@link #initialization(List, KnowledgeBase)} will add all possible continuous nodes
-	 * to SSBN, no matter if they are barren or d-separated nodes.
-	 * @return the isToAddAllContinuousNodes
-	 */
-	public boolean isToAddAllContinuousNodes() {
-		return isToAddAllContinuousNodes;
-	}
-
-	/**
-	 * @param bnInferenceAlgorithm the bnInferenceAlgorithm to set
-	 */
-	public void setBNInferenceAlgorithm(IInferenceAlgorithm bnInferenceAlgorithm) {
-		this.bnInferenceAlgorithm = bnInferenceAlgorithm;
-	}
-
-	/**
-	 * @return the bnInferenceAlgorithm
-	 */
-	public IInferenceAlgorithm getBNInferenceAlgorithm() {
-		return bnInferenceAlgorithm;
-	}
-
-	/**
-	 * @return the addFindings : if true, then {@link #initialization(List, KnowledgeBase)} will consider findings.
-	 * If false, they will ignore findings.
-	 */
-	public boolean isToAddFindings() {
-		return addFindings;
-	}
-
-	/**
-	 * @param addFindings the addFindings to set :  if true, then {@link #initialization(List, KnowledgeBase)} will consider findings.
-	 * If false, they will ignore findings.
-	 */
-	public void setToAddFindings(boolean addFindings) {
-		this.addFindings = addFindings;
-	}
 
 	/**
 	 * @return the mediator
@@ -851,8 +736,61 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 	 * @param mediator the mediator to set
 	 */
 	public void setMediator(INetworkMediator mediator) {
+		getLog().trace("Mediator changed to " + mediator);
 		this.mediator = mediator;
 	}
+	
+
+
+
+	/**
+	 * @return the log
+	 */
+	public Logger getLog() {
+		if (log == null) {
+			log = Logger.getLogger(getClass());
+		}
+		return log;
+	}
+
+	/**
+	 * @param log the log to set
+	 */
+	public void setLog(Logger log) {
+		this.log = log;
+	}
+
+	/**
+	 * This flag should be set to false if {@link #preprocess(List, KnowledgeBase)} should be skipped.
+	 * @return the isToPreprocess
+	 */
+	public boolean isToPreprocess() {
+		return isToPreprocess;
+	}
+
+	/**
+	 * This flag should be set to false if {@link #preprocess(List, KnowledgeBase)} should be skipped.
+	 * @param isToPreprocess the isToPreprocess to set
+	 */
+	public void setToPreprocess(boolean isToPreprocess) {
+		this.isToPreprocess = isToPreprocess;
+	}
+
+	/**
+	 * @return if false, {@link #postProcessDecisionNodes(SSBN)} will be skipped.
+	 */
+	public boolean isToPostProcessDecisionNodes() {
+		return isToPostProcessDecisionNodes;
+	}
+
+	/**
+	 * @param isToPostProcessDecisionNodes : if false, {@link #postProcessDecisionNodes(SSBN)} will be skipped.
+	 */
+	public void setToPostProcessDecisionNodes(boolean isToPostProcessDecisionNodes) {
+		this.isToPostProcessDecisionNodes = isToPostProcessDecisionNodes;
+	}
+	
+	
 	
 
 }
