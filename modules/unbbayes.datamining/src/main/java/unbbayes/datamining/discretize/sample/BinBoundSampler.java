@@ -15,7 +15,7 @@ import unbbayes.datamining.datamanipulation.InstanceSet;
  */
 public class BinBoundSampler extends UniformDistributionSampler {
 
-	private float lowerBinSampleProb = 0f;
+	private float lowerBoundSampleProb = 0f;
 	
 	private Random rand = new Random();
 	
@@ -38,7 +38,7 @@ public class BinBoundSampler extends UniformDistributionSampler {
 	 * @see unbbayes.datamining.discretize.sample.UniformDistributionSampler#generateSample(java.lang.String)
 	 */
 	@Override
-	protected float generateSample(String stateLabel) {
+	public float generateSample(String stateLabel) {
 		// parse the label in order to extract range (lower and upper bounds);
   		Entry<Float, Float> lowerUpperBin = getStateIntervalParser().parseLowerUpperBin(stateLabel);
   		
@@ -53,9 +53,9 @@ public class BinBoundSampler extends UniformDistributionSampler {
   			getLogger().debug("Sampling upper or lower bin. Lower = " 
   					+ lowerUpperBin.getKey() 
   					+ ", upper = " + lowerUpperBin.getValue()
-  					+ ", probability of picking upper bin = " + getLowerBinSampleProb());
+  					+ ", probability of picking lower bin = " + getLowerBoundSampleProb());
   			
-  			if (getRandom().nextFloat() < getLowerBinSampleProb()) {
+  			if (getRandom().nextFloat() < getLowerBoundSampleProb()) {
   				// return lower bin
   				return lowerUpperBin.getKey();
   			} else {
@@ -83,25 +83,25 @@ public class BinBoundSampler extends UniformDistributionSampler {
 	 * If 0, all samples will be from upper bound.
 	 * If 1, all samples will be from lower bound.
 	 */
-	public float getLowerBinSampleProb() {
-		return lowerBinSampleProb;
+	public float getLowerBoundSampleProb() {
+		return lowerBoundSampleProb;
 	}
 
 	/**
-	 * @param lowerBinSampleProb 
+	 * @param lowerBoundSampleProb 
 	 * Probability of sampling the lower bin rather than upper bin.
 	 * Set this value to something between 0 and 1.
 	 * If 0, all samples will be from upper bound.
 	 * If 1, all samples will be from lower bound.
 	 */
-	public void setLowerBinSampleProb(float lowerBinSampleProb) {
-		this.lowerBinSampleProb = lowerBinSampleProb;
+	public void setLowerBoundSampleProb(float lowerBoundSampleProb) {
+		this.lowerBoundSampleProb = lowerBoundSampleProb;
 	}
 
 	/**
 	 * @return random number generator used
 	 * for sampling upper or lower bin.
-	 * @see #getLowerBinSampleProb()
+	 * @see #getLowerBoundSampleProb()
 	 */
 	public Random getRandom() {
 		return rand;
@@ -110,7 +110,7 @@ public class BinBoundSampler extends UniformDistributionSampler {
 	/**
 	 * @param rand : random number generator used
 	 * for sampling upper or lower bin.
-	 * @see #getLowerBinSampleProb()
+	 * @see #getLowerBoundSampleProb()
 	 */
 	public void setRandom(Random rand) {
 		this.rand = rand;

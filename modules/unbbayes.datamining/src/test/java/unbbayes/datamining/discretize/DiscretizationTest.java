@@ -12,6 +12,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.log4j.ConsoleAppender;
+import org.apache.log4j.Logger;
+import org.apache.log4j.PatternLayout;
+import org.apache.log4j.Level;
 import org.junit.Test;
 
 import unbbayes.controller.FileController;
@@ -21,6 +25,7 @@ import unbbayes.datamining.datamanipulation.InstanceSet;
 import unbbayes.datamining.datamanipulation.TxtLoader;
 import unbbayes.datamining.discretize.sample.BinBoundSampler;
 import unbbayes.datamining.discretize.sample.ISampler;
+import unbbayes.datamining.discretize.sample.LastBinSamplerListener;
 import unbbayes.datamining.discretize.sample.TriangularDistributionSampler;
 import unbbayes.io.CSVMultiEvidenceIO;
 
@@ -31,8 +36,25 @@ import unbbayes.io.CSVMultiEvidenceIO;
 public class DiscretizationTest {
 
 	private int maxBinThreshold = 50;
+	
+	private boolean forceLog = false;
 
-	public DiscretizationTest() {}
+	public DiscretizationTest() {
+		
+//		Logger.getRootLogger().getLoggerRepository().resetConfiguration();
+		
+		if (forceLog) {
+			ConsoleAppender console = new ConsoleAppender(); //create appender
+			//configure the appender
+			String PATTERN = "%d [%p|%c|%C{1}] %m%n";
+			console.setLayout(new PatternLayout(PATTERN)); 
+			console.setThreshold(Level.ALL);
+			console.activateOptions();
+			//add appender to any Logger (here is root)
+			Logger.getRootLogger().addAppender(console);
+		}
+		
+	}
 
 	/**
 	 * Test of {@link FrequencyDiscretizationWithZero}
@@ -858,6 +880,14 @@ public class DiscretizationTest {
 		int expectedNumAttributes = 56; //54 observables + 2 targets
 		String regexAttributeNotToSave = "wPrev_.+";
 		
+		// how close the mode of triangular dist is to upper bound (1 is equal to upper, 0 is equal to lower)
+		float modeRatio = 1f;
+		
+		// index of bin (increasing order) to start using a listener to sample
+		// negative values are considered as "length + negativeValue"
+		Integer firstBinIndexToInterrupt = -1;
+		String interruptorLabelPattern = "wNext_0.*";
+		
 		File folder = new File(getClass().getResource("samples3a/").toURI());
 		assertTrue(folder.exists());
 		assertTrue(folder.isDirectory());
@@ -944,7 +974,21 @@ public class DiscretizationTest {
 			assertNotNull(dataSet);
 			
 			// instantiate discretizer
-			ISampler sampler = new TriangularDistributionSampler(dataSet);
+			TriangularDistributionSampler sampler = new TriangularDistributionSampler(dataSet);
+			sampler.setModeRatio(modeRatio);
+			
+			// interrupt last few bins so that they are sampled in special way
+			if (firstBinIndexToInterrupt != null) {
+				// last few bins will have samples equal to lower bound of bin
+				BinBoundSampler delegator = new BinBoundSampler(dataSet);
+				delegator.setLowerBoundSampleProb(1f);	// sample lower bound of last bins
+				LastBinSamplerListener interrupter = new LastBinSamplerListener(delegator);
+				interrupter.setFirstIndexToSample(firstBinIndexToInterrupt);
+				interrupter.setLastIndexToSample(-1);	// until end
+				interrupter.setAttributeNamePattern(interruptorLabelPattern);
+				sampler.getSamplerStateListeners().add(interrupter);
+			}
+			
 			dataSet = sampler.getInstances();	// use the exact instance used by discretizer (because it may be a clone)
 			assertNotNull(file.getName(), dataSet);
 			
@@ -1026,6 +1070,19 @@ public class DiscretizationTest {
 		int expectedNumAttributes = 56; //54 observables + 2 targets
 		String regexAttributeNotToSave = "wPrev_.+";
 		
+
+		// index of bin (increasing order) to start using a listener to sample
+		// negative values are considered as "length + negativeValue"
+		Integer firstBinIndexToInterrupt = -1;
+		String interruptorLabelPattern = "wNext_0.*";
+		
+		// finer adjustments of last bin distribution
+		String[] adjustedObsInterrupterPatterns = {"wNext_005", "wNext_006", "wNext_007", "wNext_009", "wNext_015"};
+		float[] adjustedObsRatio = {.9f, .95f, .99075f, .99075f, .9f};
+		boolean isAdjustedObsTriangular = false;
+		int exitOnFile = -3;	// just run this first few files. Negative will run all
+		
+		
 		File folder = new File(getClass().getResource("samples3a/").toURI());
 		assertTrue(folder.exists());
 		assertTrue(folder.isDirectory());
@@ -1036,7 +1093,7 @@ public class DiscretizationTest {
 		assertTrue(evidenceFile.exists());
 		assertTrue(evidenceFile.isFile());
 		
-		
+		int runNumber = 0;
 		for (File file : folder.listFiles()) {
 			// batch process files in folder
 			assertTrue(file.exists());
@@ -1113,6 +1170,48 @@ public class DiscretizationTest {
 			
 			// instantiate discretizer
 			ISampler sampler = new BinBoundSampler(dataSet);
+			
+
+
+			// interrupt last few bins so that they are sampled in special way
+			if (firstBinIndexToInterrupt != null) {
+				
+				// add special interrupters 
+				// (those that will interrupt specific attributes and use triangular dist)
+				if (adjustedObsInterrupterPatterns != null && adjustedObsInterrupterPatterns.length > 0) {
+					// 1st interrupters will override last interrupters
+					for (int interrupterIndex = 0; interrupterIndex < adjustedObsInterrupterPatterns.length; interrupterIndex++) {
+						// add interrupter which uses triangular dist
+						ISampler specialDistAtLastBins;
+						if (isAdjustedObsTriangular) {
+							specialDistAtLastBins = new TriangularDistributionSampler(dataSet);
+							((TriangularDistributionSampler)specialDistAtLastBins).setModeRatio(adjustedObsRatio[interrupterIndex]);
+						} else {
+							specialDistAtLastBins = new BinBoundSampler(dataSet);
+							((BinBoundSampler)specialDistAtLastBins).setLowerBoundSampleProb(adjustedObsRatio[interrupterIndex]);
+						}
+						// the listener/interrupter that will sample last bins from above sampler
+						LastBinSamplerListener specialInterruptor = new LastBinSamplerListener(specialDistAtLastBins);
+						specialInterruptor.setFirstIndexToSample(firstBinIndexToInterrupt);
+						specialInterruptor.setLastIndexToSample(-1);	// until end
+						specialInterruptor.setAttributeNamePattern(adjustedObsInterrupterPatterns[interrupterIndex]);
+						sampler.getSamplerStateListeners().add(specialInterruptor);
+					}
+				}
+				
+				// last few bins will have samples equal to lower bound of bin
+				BinBoundSampler lowerBoundAtLastBins = new BinBoundSampler(dataSet);
+				lowerBoundAtLastBins.setLowerBoundSampleProb(1f);	// sample lower bound of last bins
+				// the listener/interrupter that will sample last bins from above sampler
+				LastBinSamplerListener interrupter = new LastBinSamplerListener(lowerBoundAtLastBins);
+				interrupter.setFirstIndexToSample(firstBinIndexToInterrupt);
+				interrupter.setLastIndexToSample(-1);	// until end
+				interrupter.setAttributeNamePattern(interruptorLabelPattern);
+				sampler.getSamplerStateListeners().add(interrupter);
+			}
+			
+			
+			
 			dataSet = sampler.getInstances();	// use the exact instance used by discretizer (because it may be a clone)
 			assertNotNull(file.getName(), dataSet);
 			
@@ -1179,7 +1278,14 @@ public class DiscretizationTest {
 			appendedOutput.delete();
 			CSVMultiEvidenceIO.mergeEvidenceDataByColumn(evidenceFile, outputFile, appendedOutput, ',');
 			
-		}
+			// if exitOnFile is specified, only run specified number of times
+			runNumber++;
+			if (exitOnFile > 0
+					&& exitOnFile <= runNumber) {
+				break;
+			}
+		
+		}	// end of for each file
 		
 	}
 	
@@ -1192,6 +1298,15 @@ public class DiscretizationTest {
 		
 		int expectedNumData = 3582;
 		int expectedNumAttributes = 37; //36 observables + target behavior
+		
+
+		// how close the mode of triangular dist is to upper bound (1 is equal to upper, 0 is equal to lower)
+		float modeRatio = 1f;
+		
+		// index of bin (increasing order) to start using a listener to sample
+		// negative values are considered as "length + negativeValue"
+		Integer firstBinIndexToInterrupt = -1;
+		String interruptorLabelPattern = "w3_0.*";
 		
 		File folder = new File(getClass().getResource("samples3b/").toURI());
 		assertTrue(folder.exists());
@@ -1279,7 +1394,22 @@ public class DiscretizationTest {
 			assertNotNull(dataSet);
 			
 			// instantiate discretizer
-			ISampler sampler = new TriangularDistributionSampler(dataSet);
+			TriangularDistributionSampler sampler = new TriangularDistributionSampler(dataSet);
+			sampler.setModeRatio(modeRatio);
+
+			// interrupt last few bins so that they are sampled in special way
+			if (firstBinIndexToInterrupt != null) {
+				// last few bins will have samples equal to lower bound of bin
+				BinBoundSampler delegator = new BinBoundSampler(dataSet);
+				delegator.setLowerBoundSampleProb(1f);	// sample lower bound of last bins
+				LastBinSamplerListener interrupter = new LastBinSamplerListener(delegator);
+				interrupter.setFirstIndexToSample(firstBinIndexToInterrupt);
+				interrupter.setLastIndexToSample(-1);	// until end
+				interrupter.setAttributeNamePattern(interruptorLabelPattern);
+				sampler.getSamplerStateListeners().add(interrupter);
+			}
+			
+			
 			dataSet = sampler.getInstances();	// use the exact instance used by discretizer (because it may be a clone)
 			assertNotNull(file.getName(), dataSet);
 			
@@ -1357,6 +1487,17 @@ public class DiscretizationTest {
 		
 		int expectedNumData = 3582;
 		int expectedNumAttributes = 37; //36 observables + target behavior
+		
+		// index of bin (increasing order) to start using a listener to sample
+		// negative values are considered as "length + negativeValue"
+		Integer firstBinIndexToInterrupt = -1;
+		String interruptorLabelPattern = "w3_0.*";
+
+		// finer adjustments of last bin distribution
+		String[] adjustedObsInterrupterPatterns = {"w3_005", "w3_006", "w3_007", "w3_009", "w3_015"};
+		float[] adjustedObsRatio = {.9f, .95f, .99075f, .99075f, .9f};
+		boolean isAdjustedObsTriangular = false;
+		
 		
 		File folder = new File(getClass().getResource("samples3b/").toURI());
 		assertTrue(folder.exists());
@@ -1445,6 +1586,45 @@ public class DiscretizationTest {
 			
 			// instantiate discretizer
 			ISampler sampler = new BinBoundSampler(dataSet);
+			
+
+			// interrupt last few bins so that they are sampled in special way
+			if (firstBinIndexToInterrupt != null) {
+
+				// add special interrupters 
+				// (those that will interrupt specific attributes and use triangular dist)
+				if (adjustedObsInterrupterPatterns != null && adjustedObsInterrupterPatterns.length > 0) {
+					// 1st interrupters will override last interrupters
+					for (int interrupterIndex = 0; interrupterIndex < adjustedObsInterrupterPatterns.length; interrupterIndex++) {
+						// add interrupter which uses triangular dist
+						ISampler specialDistAtLastBins;
+						if (isAdjustedObsTriangular) {
+							specialDistAtLastBins = new TriangularDistributionSampler(dataSet);
+							((TriangularDistributionSampler)specialDistAtLastBins).setModeRatio(adjustedObsRatio[interrupterIndex]);
+						} else {
+							specialDistAtLastBins = new BinBoundSampler(dataSet);
+							((BinBoundSampler)specialDistAtLastBins).setLowerBoundSampleProb(adjustedObsRatio[interrupterIndex]);
+						}
+						// the listener/interrupter that will sample last bins from above sampler
+						LastBinSamplerListener specialInterruptor = new LastBinSamplerListener(specialDistAtLastBins);
+						specialInterruptor.setFirstIndexToSample(firstBinIndexToInterrupt);
+						specialInterruptor.setLastIndexToSample(-1);	// until end
+						specialInterruptor.setAttributeNamePattern(adjustedObsInterrupterPatterns[interrupterIndex]);
+						sampler.getSamplerStateListeners().add(specialInterruptor);
+					}
+				}
+				
+				// last few bins will have samples equal to lower bound of bin
+				BinBoundSampler delegator = new BinBoundSampler(dataSet);
+				delegator.setLowerBoundSampleProb(1f);	// sample lower bound of last bins
+				LastBinSamplerListener interrupter = new LastBinSamplerListener(delegator);
+				interrupter.setFirstIndexToSample(firstBinIndexToInterrupt);
+				interrupter.setLastIndexToSample(-1);	// until end
+				interrupter.setAttributeNamePattern(interruptorLabelPattern);
+				sampler.getSamplerStateListeners().add(interrupter);
+			}
+			
+			
 			dataSet = sampler.getInstances();	// use the exact instance used by discretizer (because it may be a clone)
 			assertNotNull(file.getName(), dataSet);
 			

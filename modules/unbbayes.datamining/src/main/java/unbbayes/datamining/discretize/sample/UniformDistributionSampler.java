@@ -20,13 +20,15 @@ import unbbayes.util.IStateIntervalParser;
  * based on uniform distribution.
  * @author Shou Matsumoto
  */
-public class UniformDistributionSampler implements ISampler {
+public class UniformDistributionSampler implements ISampler, ISamplerStateListener {
 
 	private IStateIntervalParser stateIntervalParser = new DefaultStateIntervalParser();
 	
 	private InstanceSet inst;
 
 	private Logger logger = Logger.getLogger(getClass());
+	
+	private List<ISamplerStateListener> samplerStateListeners = new ArrayList<ISamplerStateListener>();
 
 	/**
 	 * Default constructor kept protected for easy extension
@@ -104,24 +106,54 @@ public class UniformDistributionSampler implements ISampler {
 			// extract the original data value
       		String stateLabel = dataBackup.get(dataIndex);
       		
-      		float sample = generateSample(stateLabel);
+      		Float sample = null;
+      		
+      		// sample from listener if present
+      		List<ISamplerStateListener> samplerStateListeners = getSamplerStateListeners();
+      		if (samplerStateListeners != null) {
+      			for (ISamplerStateListener stateListener : samplerStateListeners) {
+					if (stateListener.supportsState(originalAttribute, stateLabel)) {
+						getLogger().debug("Sampling " + stateLabel + " of attribute " + originalAttribute + " from state listener " + stateListener.getClass());
+						sample = stateListener.generateSample(stateLabel);
+						break;
+					}
+				}
+      		}
+      		
+      		if (sample == null) {
+      			// use default behavior
+      			getLogger().debug("Sampling " + stateLabel + " from default sampler.");
+      			sample = generateSample(stateLabel);
+      		}
       		
       		getLogger().trace(newAttribute.getAttributeName() + ", sample = " + sample);
       		
       		// add the sample to data set
-			dataSet.getInstance(dataIndex).setValue( newAttribute.getIndex(), sample);
+			dataSet.getInstance(dataIndex).setValue( newAttribute.getIndex(), sample.floatValue());
       		
 		}	// end loop for sampling
 		
+	}
+	
+	/**
+	 * Returns true if {@link #getStateIntervalParser()} can parse this state.
+	 * @see unbbayes.datamining.discretize.sample.ISamplerStateListener#supportsState(Attribute, String)
+	 */
+	public boolean supportsState(Attribute attribute, String stateLabel) {
+		if (getStateIntervalParser() == null) {
+			return false;
+		}
+		return  getStateIntervalParser().parseLowerUpperBin(stateLabel) != null;
 	}
 
 	/**
 	 * Template method to be extended by implementations
 	 * that samples from distributions other than uniform
 	 * @param stateLabel
-	 * @return a sample from state, based on {@link #parseLowerUpperBin(String)}
+	 * @return a sample from state, based on {@link IStateIntervalParser#parseLowerUpperBin(String)}
+	 * @see unbbayes.datamining.discretize.sample.ISamplerStateListener#generateSample(java.lang.String)
 	 */
-	protected float generateSample(String stateLabel) {
+	public float generateSample(String stateLabel) {
 		// parse the label in order to extract range (lower and upper bounds);
   		Entry<Float, Float> lowerUpperBin = getStateIntervalParser().parseLowerUpperBin(stateLabel);
   		
@@ -198,6 +230,35 @@ public class UniformDistributionSampler implements ISampler {
 	 */
 	public void setStateIntervalParser(IStateIntervalParser stateIntervalParser) {
 		this.stateIntervalParser = stateIntervalParser;
+	}
+
+	/**
+	 * @return listeners to be checked one-by-one in order
+	 * (aka chain of responsibility) at
+	 * {@link #transformAttribute(Attribute, int)}
+	 * in order to generate a sample a float number
+	 * from a state label.
+	 * If nothing is specified, then {@link #generateSample(String)}
+	 * will be used by default.
+	 * @see unbbayes.datamining.discretize.sample.ISampler#getSamplerStateListeners()
+	 */
+	public List<ISamplerStateListener> getSamplerStateListeners() {
+		return samplerStateListeners;
+	}
+
+	/**
+	 * @param samplerStateListeners : 
+	 * listeners to be checked one-by-one in order
+	 * (aka chain of responsibility) at
+	 * {@link #transformAttribute(Attribute, int)}
+	 * in order to generate a sample a float number
+	 * from a state label.
+	 * If nothing is specified, then {@link #generateSample(String)}
+	 * will be used by default.
+	 * @see unbbayes.datamining.discretize.sample.ISampler#getSamplerStateListeners()
+	 */
+	public void setSamplerStateListeners(List<ISamplerStateListener> samplerStateListeners) {
+		this.samplerStateListeners = samplerStateListeners;
 	}
 
 }

@@ -15,6 +15,8 @@ import unbbayes.datamining.datamanipulation.InstanceSet;
 public class TriangularDistributionSampler extends UniformDistributionSampler {
 
 
+	private float modeRatio = 1f;
+
 	/**
 	 * Default constructor kept protected for easy extension
 	 */
@@ -33,7 +35,7 @@ public class TriangularDistributionSampler extends UniformDistributionSampler {
 	 * @see unbbayes.datamining.discretize.sample.UniformDistributionSampler#generateSample(java.lang.String)
 	 */
 	@Override
-	protected float generateSample(String stateLabel) {
+	public float generateSample(String stateLabel) {
 		// parse the label in order to extract range (lower and upper bounds);
   		Entry<Float, Float> lowerUpperBin = getStateIntervalParser().parseLowerUpperBin(stateLabel);
   		
@@ -44,15 +46,18 @@ public class TriangularDistributionSampler extends UniformDistributionSampler {
   				return lowerUpperBin.getKey();
   			}
   			
+  			float mode = lowerUpperBin.getKey() + (lowerUpperBin.getValue() - lowerUpperBin.getKey())*getModeRatio();
+  			
   			// use triangular distribution if lower/upper bins are consistent
   			getLogger().debug("Sampling from triangular distribution. Lower = " 
   					+ lowerUpperBin.getKey() 
-  					+ ", upper & mode = " + lowerUpperBin.getValue());
+  					+ ", upper = " + lowerUpperBin.getValue()
+  					+ ", mode = " + mode);
   			
   			TriangularDistribution distribution = new TriangularDistribution (
   					lowerUpperBin.getKey(), 	// lower bound
   					lowerUpperBin.getValue(), 	// upper bound
-  					lowerUpperBin.getValue() 	// use upper bound as mode
+  					lowerUpperBin.getValue() 	// mode
 					);
   			
   			return (float)distribution.sample();
@@ -67,6 +72,27 @@ public class TriangularDistributionSampler extends UniformDistributionSampler {
 	 */
 	public String getName() {
 		return "Triangular distribution";
+	}
+
+	/**
+	 * @return value between 0 and 1 which
+	 * represents how close the mode of triangular distribution
+	 * is close to the lower bound (when 0)
+	 * or to the upper bound (when 1).
+	 */
+	public float getModeRatio() {
+		return modeRatio;
+	}
+
+	/**
+	 * @param modeRatio :
+	 * value between 0 and 1 which
+	 * represents how close the mode of triangular distribution
+	 * is close to the lower bound (when 0)
+	 * or to the upper bound (when 1).
+	 */
+	public void setModeRatio(float modeRatio) {
+		this.modeRatio = modeRatio;
 	}
 
 
