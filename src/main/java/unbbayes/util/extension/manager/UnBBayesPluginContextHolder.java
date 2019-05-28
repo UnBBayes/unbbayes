@@ -115,24 +115,26 @@ public class UnBBayesPluginContextHolder {
 		File[] plugins = pluginsDir.listFiles();
 
 		// publish (load) plugins
-		try {
-	        Set<PluginLocation> locations = new HashSet<PluginLocation>(plugins.length);
-	        for (File file : plugins) {
-				try {
-					PluginLocation location = StandardPluginLocation.create(file);
-					if (location != null) {
-						locations.add(location);
+		if (plugins != null) {
+			try {
+				Set<PluginLocation> locations = new HashSet<PluginLocation>(plugins.length);
+				for (File file : plugins) {
+					try {
+						PluginLocation location = StandardPluginLocation.create(file);
+						if (location != null) {
+							locations.add(location);
+						}
+					} catch (Throwable e) {
+						Debug.println(getClass(), "Error loading plugin for file " + file, e);
+						continue;
 					}
-				} catch (Throwable e) {
-					Debug.println(getClass(), "Error loading plugin for file " + file, e);
-					continue;
 				}
+				
+				// enable plugin
+				getPluginManager().publishPlugins(locations.toArray(new PluginLocation[locations.size()]));
+			} catch (Throwable e) {
+				throw new UBIOException(e);
 			}
-	        
-	        // enable plugin
-	        getPluginManager().publishPlugins(locations.toArray(new PluginLocation[locations.size()]));
-	    } catch (Throwable e) {
-	    	throw new UBIOException(e);
 		}
 	    
 	    // if we published the plugins, they are initialized.

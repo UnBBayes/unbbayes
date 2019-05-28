@@ -109,7 +109,7 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
         		Node node = net.getNode(evidenceNodeName);
         		if (!(node instanceof TreeVariable)) {
         	        csvParser.close();
-        			throw new RuntimeException(node + " is not a variable that can have evidences.");
+        			throw new RuntimeException(evidenceNodeName + " is not a variable that can have evidences.");
         		}
         		
         		int evidenceState = getEvidenceState(record, node);
