@@ -1,8 +1,6 @@
 package unbbayes.learning;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.*;
 
 import java.io.File;
 import java.io.IOException;
@@ -514,6 +512,143 @@ public class TextModeLearningToolkitTest {
 			assertTrue(edge.toString(), learnedNet.hasEdge(originInNet, destinationInNet) >= 0);
 			
 		}
+		
+		
+	}
+	
+	/**
+	 * Test method for {@link unbbayes.learning.LearningToolkit}
+	 * with arcs added programatically before parameter learning.
+	 * @throws URISyntaxException 
+	 * @throws IOException 
+	 * @throws InvalidParentException 
+	 */
+	@Test
+	public final void testLearnNaiveBayes3A() throws Exception {
+		
+		URL url = getClass().getResource("data_freq100_3a.txt");
+		int numNodes = 36;
+		
+		assertNotNull(url);
+		File inputFile = new File(url.toURI());
+		
+		File outputFile = new File("learnedNaiveFreq100_3a.net");
+		
+		// variable with this name will be handled in special way
+		String nameClass = "wNext_tb";
+		
+		assertTrue(inputFile.exists());
+		
+		// intantiate controller and learning toolkit
+		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		
+		// initialize data in learning toolkit
+		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(), controller.getCaseNumber(), controller.isCompacted());
+		
+		// set structure learning parameter. This parameter supports EM
+//		learningKit.setParadigmAlgorithmMetricParam(PARADIGMALGORITHMMETRICPARAMSGREEDY);
+		
+		// do not perform structure learning
+		learningKit.buildNet(false);
+		
+		// retrieve the learned model
+		ProbabilisticNetwork learnedNet = learningKit.getLearnedNet();
+		
+		
+		// add arcs from classvariable
+		Node classNode = learnedNet.getNode(nameClass);
+		assertNotNull(classNode);
+		for (Node nodeTo : learnedNet.getNodes()) {
+			assertNotNull(nodeTo);
+			if (!nodeTo.equals(classNode)) {
+				Edge edge = new Edge(classNode, nodeTo);
+				learnedNet.addEdge(edge);
+			}
+		}
+		
+		// perform parameter learning
+		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(),
+				controller.getVector(), controller.getCaseNumber());
+		
+		// retrieve the learned model again
+		learnedNet = learningKit.getLearnedNet();
+		assertNotNull(learnedNet);
+		assertEquals(numNodes, learnedNet.getNodeCount());		// make sure nodes are present
+		assertEquals(numNodes - 1, learnedNet.getEdges().size());
+		
+		// save network 
+		outputFile.delete();	// delete old file
+		new CountCompatibleNetIO().save(outputFile, learnedNet);
+		assertTrue(outputFile.exists());
+		
+		
+	}
+	/**
+	 * Test method for {@link unbbayes.learning.LearningToolkit}
+	 * with arcs added programatically before parameter learning.
+	 * @throws URISyntaxException 
+	 * @throws IOException 
+	 * @throws InvalidParentException 
+	 */
+	@Test
+	public final void testLearnNaiveBayes3B() throws Exception {
+		
+		URL url = getClass().getResource("data_freq100_3b.txt");
+		int numNodes = 37;
+		
+		assertNotNull(url);
+		File inputFile = new File(url.toURI());
+		
+		File outputFile = new File("learnedNaiveFreq100_3b.net");
+		
+		// variable with this name will be handled in special way
+		String nameClass = "w3_tb";
+		
+		assertTrue(inputFile.exists());
+		
+		// intantiate controller and learning toolkit
+		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		
+		// initialize data in learning toolkit
+		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(), controller.getCaseNumber(), controller.isCompacted());
+		
+		// set structure learning parameter. This parameter supports EM
+//		learningKit.setParadigmAlgorithmMetricParam(PARADIGMALGORITHMMETRICPARAMSGREEDY);
+		
+		// do not perform structure learning
+		learningKit.buildNet(false);
+		
+		// retrieve the learned model
+		ProbabilisticNetwork learnedNet = learningKit.getLearnedNet();
+		
+		
+		// add arcs from classvariable
+		Node classNode = learnedNet.getNode(nameClass);
+		assertNotNull(classNode);
+		for (Node nodeTo : learnedNet.getNodes()) {
+			assertNotNull(nodeTo);
+			if (!nodeTo.equals(classNode)) {
+				Edge edge = new Edge(classNode, nodeTo);
+				learnedNet.addEdge(edge);
+			}
+		}
+		
+		// perform parameter learning
+		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(),
+				controller.getVector(), controller.getCaseNumber());
+		
+		// retrieve the learned model again
+		learnedNet = learningKit.getLearnedNet();
+		assertNotNull(learnedNet);
+		assertEquals(numNodes, learnedNet.getNodeCount());		// make sure nodes are present
+		assertEquals(numNodes - 1, learnedNet.getEdges().size());
+		
+		// save network 
+		outputFile.delete();	// delete old file
+		new CountCompatibleNetIO().save(outputFile, learnedNet);
+		assertTrue(outputFile.exists());
 		
 		
 	}
