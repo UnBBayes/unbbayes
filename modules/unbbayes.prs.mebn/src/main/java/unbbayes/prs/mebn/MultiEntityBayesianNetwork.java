@@ -109,7 +109,7 @@ public class MultiEntityBayesianNetwork extends Network {
 					ApplicationPropertyHolder.getProperty().get(
 							this.getClass().getCanonicalName()+".useStorageImplementor").toString()));
 		} catch (Exception e) {
-			Debug.println(getClass(), "Failed to load storage implementor configuration from application.properties. Using default.", e);
+			Debug.println(getClass(), "Failed to load storage implementor configuration from application.properties. Using default.");
 		}
 	}
 	

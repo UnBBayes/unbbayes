@@ -33,7 +33,7 @@ public class BuilderLocalDistributionImpl implements IBuilderLocalDistribution {
 			clearSimpleSSBNNodeListAtLPD = Boolean.valueOf(ApplicationPropertyHolder.getProperty().get(
 					BuilderLocalDistributionImpl.class.getCanonicalName()+".clearSimpleSSBNNodeListAtLPD").toString());
 		} catch (Exception e) {
-			Debug.println(BuilderLocalDistributionImpl.class, "Warning: failed to load application property clearSimpleSSBNNodeListAtLPD. Ignoring... " + e.getMessage(), e);
+			Debug.println(BuilderLocalDistributionImpl.class, "Warning: failed to load application property clearSimpleSSBNNodeListAtLPD. Ignoring... " + e.getMessage());
 		}
 	}
 	

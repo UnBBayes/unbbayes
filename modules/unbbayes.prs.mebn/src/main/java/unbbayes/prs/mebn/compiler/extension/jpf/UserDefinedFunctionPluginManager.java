@@ -115,12 +115,12 @@ public class UserDefinedFunctionPluginManager {
     				// filling the list
     				getFunctionBuilders().add(builder);
     			} catch (Throwable e) {
-    				e.printStackTrace();
+    				Debug.println(getClass(), "Warn: failed to instantiate extension point " + point, e);
     				continue;
     			} 
     		}
 		} catch (Throwable t) {
-			Debug.println(this.getClass(), "Error filling user-defined LPD functions' plugins", t);
+			Debug.println(this.getClass(), "Failed to load user-defined LPD functions' plugins. Ignoring...");
 		}
 	    
 	}
