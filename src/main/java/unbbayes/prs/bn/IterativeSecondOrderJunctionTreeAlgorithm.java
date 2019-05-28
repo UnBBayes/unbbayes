@@ -53,6 +53,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	
 	private Logger logger = Logger.getLogger(getClass());
 	private boolean isToPropagateOriginalTableAfterSecondOrderPropagation = true;
+
+	private float virtualCountMultiplier = 1f;
 	
 	/**
 	 * Default constructor made visible for easy inheritance
@@ -193,7 +195,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 						// number of parameters of dirichlet is equal to number of states of the associated random variable
 						double[] alphas = new double[node.getStatesSize()];		
 						for (int stateOffset = 0; stateOffset < alphas.length; stateOffset++) {
-							alphas[stateOffset] = getInitialVirtualCounts() + countTable.getValue(baseCellIndex + stateOffset);
+							alphas[stateOffset] = (getInitialVirtualCounts() + countTable.getValue(baseCellIndex + stateOffset)) * getVirtualCountMultiplier();
 						}
 						Dirichlet dirichlet = new Dirichlet(alphas);
 						dirichletByParentState.add(dirichlet);
@@ -494,6 +496,25 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	public void setToPropagateOriginalTableAfterSecondOrderPropagation(
 			boolean isToPropagateOriginalTableAfterSecondOrderPropagation) {
 		this.isToPropagateOriginalTableAfterSecondOrderPropagation = isToPropagateOriginalTableAfterSecondOrderPropagation;
+	}
+
+	/**
+	 * @return value to be multiplied to virtual counts
+	 * in order to artificially adjust variance
+	 * of the Dirichlet distribution. Default is 1.
+	 */
+	public float getVirtualCountMultiplier() {
+		return virtualCountMultiplier;
+	}
+
+	/**
+	 * @param virtualCountMultiplier :
+	 * value to be multiplied to virtual counts
+	 * in order to artificially adjust variance
+	 * of the Dirichlet distribution. Default is 1.
+	 */
+	public void setVirtualCountMultiplier(float virtualCountMultiplier) {
+		this.virtualCountMultiplier = virtualCountMultiplier;
 	}
 
 }
