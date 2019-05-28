@@ -840,6 +840,7 @@ public class SecondOrderSamplerTest {
 				assertNotNull("row = " + evidenceIndex, singleSample);
 				assertEquals("row = " + evidenceIndex, 1, singleSample.length);
 				assertEquals("row = " + evidenceIndex, net.getNodeCount(), singleSample[0].length);
+				System.out.println("Handled sample/evidence " + evidenceIndex);
 				
 				// store the current sample
 				for (int nodeIndex = 0; nodeIndex < singleSample[0].length; nodeIndex++) {
@@ -860,6 +861,153 @@ public class SecondOrderSamplerTest {
 				
 				// don't use same evidence in next iteration
 				net.resetEvidences();
+				for (Node node : net.getNodes()) {
+					assertTrue(node.toString(), !((TreeVariable)node).hasEvidence());
+				}
+				
+			}	// end of loop for CSV
+			
+			
+			// store all generated samples
+			MonteCarloIO io = new MonteCarloIO(samplesToSave, sampler.getSamplingNodeOrderQueue());
+			io.setFile(outFile);
+			io.makeFile(net.getNodes());
+			assertTrue(outFile.exists());
+			
+		}	// end of iteration for each output file
+		
+		
+	}
+	/**
+	 * Test method for {@link SecondOrderMonteCarloSampling#start(ProbabilisticNetwork, int, long)}.
+	 * Only one sample will be generated for each evidence read from a file.
+	 * The evidences won't contain N/A ("?") values.
+	 * @throws URISyntaxException 
+	 * @throws IOException 
+	 * @throws InterruptedException 
+	 */
+	@SuppressWarnings("deprecation")
+	@Test
+	public final void testMCStartWithFileEvidence3aNaiveNoNA() throws Exception {
+		
+		boolean isMonteCarlo = false;	// default = true
+		// number of outputs to generate
+		int numResults = 10;	// default = 10
+		float virtualCountMultiplier = 1f;	// default = 1
+		float initialCount = 0.0000000000001f;	// default = 1
+		
+		// files to read
+		URL netURL = getClass().getResource("./learnedNaiveFreq100_3a.net");
+		assertNotNull(netURL);
+		URL evidenceURL = getClass().getResource("./testEvidence3bNoNA.txt");
+		assertNotNull(evidenceURL);
+		
+		
+		// load net
+		final ProbabilisticNetwork net = (ProbabilisticNetwork) 
+				new CountCompatibleNetIO().load(new File(netURL.toURI()));
+		assertNotNull(net);
+		assertNotNull(net.getNodes());
+		assertEquals(36, net.getNodes().size());
+		
+		// the sampler to test
+		IMonteCarloSampling sampler = null;
+		if (isMonteCarlo) {
+			sampler = new SecondOrderMonteCarloSampling();
+			((SecondOrderMonteCarloSampling)sampler).setToClearCacheOnStart(false);
+			((SecondOrderMonteCarloSampling)sampler).setInitialVirtualCounts(initialCount);
+			((SecondOrderMonteCarloSampling)sampler).setVirtualCountsMultiplier(virtualCountMultiplier);
+		} else {
+			sampler = new IterativeSecondOrderJunctionTreeSampler();
+			assertNotNull(((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm());
+			((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().setNet(net);
+			((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().setInitialVirtualCounts(initialCount);
+			((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().setVirtualCountMultiplier(virtualCountMultiplier);
+		}
+		
+		// generate multiple results
+		for (int iteration = 0; iteration < numResults; iteration++) {
+			if (sampler instanceof SecondOrderMonteCarloSampling) {
+				((SecondOrderMonteCarloSampling)sampler).forceClearCache();
+			}
+			
+			File outFile = new File("[" + System.currentTimeMillis() + "]samples_Freq100_Naive_3a_" + iteration + ".txt");
+			outFile.delete();
+			
+			// read evidence file;
+			CSVMultiEvidenceIO evidenceIO = new CSVMultiEvidenceIO();
+			evidenceIO.loadEvidences(new File(evidenceURL.toURI()), net);
+			List<Map<String, Integer>> allEvidences = evidenceIO.getLastEvidencesRead();
+			assertNotNull(allEvidences);
+			
+			// iterate on evidences in order to generate sample for each evidence
+			byte[][] samplesToSave = new byte[allEvidences.size()][net.getNodeCount()];
+			for (int evidenceIndex = 0; evidenceIndex < samplesToSave.length; evidenceIndex++) {
+				Map<String, Integer> evidences  = allEvidences.get(evidenceIndex);
+				
+				// there should be no N/A, so all registry should be present
+				assertEquals("Evidence row = " + evidenceIndex, 16, evidences.size());
+				
+				// each record is a data entry
+				// Accessing Values by name of the node
+				Map<String, Integer> evidenceBackup = new HashMap<String,Integer>();
+				for (String evidenceNodeName : evidences.keySet()) {
+					
+					// check consistency
+					Node node = net.getNode(evidenceNodeName);
+					assertNotNull(evidenceNodeName + ", row " + evidenceIndex, node);
+					
+					// extract the state of the evidence
+					Integer evidenceState = evidences.get(evidenceNodeName);
+					assertNotNull(evidenceNodeName + ", row " + evidenceIndex, evidenceState);
+					assertTrue(evidenceNodeName + ", row " + evidenceIndex, evidenceState >= 0);
+					
+					// insert the evidence
+					assertTrue(evidenceNodeName + ", row " + evidenceIndex, node instanceof ProbabilisticNode);
+					((ProbabilisticNode)node).initMarginalList();
+					((ProbabilisticNode)node).addFinding(evidenceState);
+					evidenceBackup.put(node.getName(), evidenceState);
+					
+					// make sure evidence was inserted
+					assertTrue(evidenceNodeName + ", row " + evidenceIndex, ((ProbabilisticNode)node).hasEvidence());
+					assertEquals(evidenceNodeName + ", row " + evidenceIndex, evidenceState.intValue(), ((ProbabilisticNode)node).getEvidence());
+					
+				}
+				
+				// sample 1 row with current evidence
+				sampler.start(net, 1);
+				
+				// extract the generated single sample
+				byte[][] singleSample = sampler.getSampledStatesMatrix();
+				assertNotNull("row = " + evidenceIndex, singleSample);
+				assertEquals("row = " + evidenceIndex, 1, singleSample.length);
+				assertEquals("row = " + evidenceIndex, net.getNodeCount(), singleSample[0].length);
+				System.out.println("Generated sample/evidence " + evidenceIndex);
+				
+				// store the current sample
+				for (int nodeIndex = 0; nodeIndex < singleSample[0].length; nodeIndex++) {
+					samplesToSave[evidenceIndex][nodeIndex] = singleSample[0][nodeIndex];
+				}
+				
+				
+				// make sure all evidence nodes have evidences;
+				for (Entry<String, Integer> entry : evidenceBackup.entrySet()) {
+					
+					Node evidenceNode = net.getNode(entry.getKey());
+					
+					assertTrue(evidenceNode.toString(), evidenceNode instanceof ProbabilisticNode);
+					assertTrue(((ProbabilisticNode)evidenceNode).hasEvidence());
+					assertEquals(evidenceNode.toString(), entry.getValue().intValue(), ((ProbabilisticNode)evidenceNode).getEvidence());
+				}
+				
+				
+				// don't use same evidence in next iteration
+				if (isMonteCarlo) {
+					net.resetEvidences();
+				} else {
+		        	// don't use same evidence in next iteration
+		        	((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().resetEvidences(net);
+				}
 				for (Node node : net.getNodes()) {
 					assertTrue(node.toString(), !((TreeVariable)node).hasEvidence());
 				}
@@ -1111,6 +1259,156 @@ public class SecondOrderSamplerTest {
 				
 				// don't use same evidence in next iteration
 				net.resetEvidences();
+				for (Node node : net.getNodes()) {
+					assertTrue(node.toString(), !((TreeVariable)node).hasEvidence());
+				}
+				
+			}	// end of loop for CSV
+			
+			
+			// store all generated samples
+			MonteCarloIO io = new MonteCarloIO(samplesToSave, sampler.getSamplingNodeOrderQueue());
+			io.setFile(outFile);
+			io.makeFile(net.getNodes());
+			assertTrue(outFile.exists());
+			
+		}	// end of iteration for each output file
+		
+		
+	}
+	/**
+	 * Test method for {@link SecondOrderMonteCarloSampling#start(ProbabilisticNetwork, int, long)}.
+	 * Only one sample will be generated for each evidence read from a file.
+	 * The evidence file is expected to contain no N/A ("?").
+	 * @throws URISyntaxException 
+	 * @throws IOException 
+	 * @throws InterruptedException 
+	 */
+	@SuppressWarnings("deprecation")
+	@Test
+	public final void testMCStartWithFileEvidence3bNaiveNoNA() throws Exception {
+		boolean isMonteCarlo = false;
+		
+		// number of outputs to generate
+		int numResults = 10;	// default = 10
+		float virtualCountMultiplier = 1f;	// default = 1
+		float initialCount = 0.0000000000001f;	// default = 1
+		
+		// files to read
+		URL netURL = getClass().getResource("./learnedNaiveFreq100_3b.net");
+		assertNotNull(netURL);
+		URL evidenceURL = getClass().getResource("./testEvidence3bNoNA.txt");
+		assertNotNull(evidenceURL);
+		
+		
+		// load net
+		final ProbabilisticNetwork net = (ProbabilisticNetwork) 
+				new CountCompatibleNetIO().load(new File(netURL.toURI()));
+		assertNotNull(net);
+		assertNotNull(net.getNodes());
+		assertEquals(37, net.getNodes().size());	// 38 vars minus the uid
+
+		// the sampler to test
+		IMonteCarloSampling sampler = null;
+		if (isMonteCarlo) {
+			sampler = new SecondOrderMonteCarloSampling();
+			((SecondOrderMonteCarloSampling)sampler).setToClearCacheOnStart(false);
+			((SecondOrderMonteCarloSampling)sampler).setInitialVirtualCounts(initialCount);
+			((SecondOrderMonteCarloSampling)sampler).setVirtualCountsMultiplier(virtualCountMultiplier);
+		} else {
+			sampler = new IterativeSecondOrderJunctionTreeSampler();
+			assertNotNull(((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm());
+			((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().setNet(net);
+			((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().setInitialVirtualCounts(initialCount);
+			((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().setVirtualCountMultiplier(virtualCountMultiplier);
+		}
+		
+		// generate multiple results
+		for (int iteration = 0; iteration < numResults; iteration++) {
+			if (sampler instanceof SecondOrderMonteCarloSampling) {
+				((SecondOrderMonteCarloSampling)sampler).forceClearCache();
+			}
+			
+			File outFile = new File("[" + System.currentTimeMillis() + "]samples_Freq100_3b_Naive_" + iteration + ".txt");
+			outFile.delete();
+			
+			// read evidence file;
+			CSVMultiEvidenceIO evidenceIO = new CSVMultiEvidenceIO();
+			evidenceIO.loadEvidences(new File(evidenceURL.toURI()), net);
+			List<Map<String, Integer>> allEvidences = evidenceIO.getLastEvidencesRead();
+			assertNotNull(allEvidences);
+			
+			// iterate on evidences in order to generate sample for each evidence
+			byte[][] samplesToSave = new byte[allEvidences.size()][net.getNodeCount()];
+			for (int evidenceIndex = 0; evidenceIndex < samplesToSave.length; evidenceIndex++) {
+				Map<String, Integer> evidences  = allEvidences.get(evidenceIndex);
+				
+				// there should be no N/A, so all 16 registry should be present
+				assertEquals("Evidence row = " + evidenceIndex, 16, evidences.size());
+				
+				// each record is a data entry
+				// Accessing Values by name of the node
+				Map<String, Integer> evidenceBackup = new HashMap<String,Integer>();
+				for (String evidenceNodeName : evidences.keySet()) {
+					
+					// check consistency
+					Node node = net.getNode(evidenceNodeName);
+					assertNotNull(evidenceNodeName + ", row " + evidenceIndex, node);
+					
+					// extract the state of the evidence
+					Integer evidenceState = evidences.get(evidenceNodeName);
+					assertNotNull(evidenceNodeName + ", row " + evidenceIndex, evidenceState);
+					assertTrue(evidenceNodeName + ", row " + evidenceIndex, evidenceState >= 0);
+					
+					// insert the evidence
+					assertTrue(evidenceNodeName + ", row " + evidenceIndex, node instanceof ProbabilisticNode);
+					((ProbabilisticNode)node).initMarginalList();
+					((ProbabilisticNode)node).addFinding(evidenceState);
+					evidenceBackup.put(node.getName(), evidenceState);
+					
+					// make sure evidence was inserted
+					assertTrue(evidenceNodeName + ", row " + evidenceIndex, ((ProbabilisticNode)node).hasEvidence());
+					assertEquals(evidenceNodeName + ", row " + evidenceIndex, evidenceState.intValue(), ((ProbabilisticNode)node).getEvidence());
+					
+				}
+				
+				// sample 1 row with current evidence
+				sampler.start(net, 1);
+				
+				// extract the generated single sample
+				byte[][] singleSample = sampler.getSampledStatesMatrix();
+				assertNotNull("row = " + evidenceIndex, singleSample);
+				assertEquals("row = " + evidenceIndex, 1, singleSample.length);
+				assertEquals("row = " + evidenceIndex, net.getNodeCount(), singleSample[0].length);
+				System.out.print(evidenceIndex + " ... ");
+				if (evidenceIndex % 20 == 0) {
+					System.out.println();
+				}
+				
+				// store the current sample
+				for (int nodeIndex = 0; nodeIndex < singleSample[0].length; nodeIndex++) {
+					samplesToSave[evidenceIndex][nodeIndex] = singleSample[0][nodeIndex];
+				}
+				
+				
+				// make sure all evidence nodes have evidences;
+				for (Entry<String, Integer> entry : evidenceBackup.entrySet()) {
+					
+					Node evidenceNode = net.getNode(entry.getKey());
+					
+					assertTrue(evidenceNode.toString(), evidenceNode instanceof ProbabilisticNode);
+					assertTrue(((ProbabilisticNode)evidenceNode).hasEvidence());
+					assertEquals(evidenceNode.toString(), entry.getValue().intValue(), ((ProbabilisticNode)evidenceNode).getEvidence());
+				}
+				
+
+				// don't use same evidence in next iteration
+				if (isMonteCarlo) {
+					net.resetEvidences();
+				} else {
+		        	// don't use same evidence in next iteration
+		        	((IterativeSecondOrderJunctionTreeSampler)sampler).getAlgorithm().resetEvidences(net);
+				}
 				for (Node node : net.getNodes()) {
 					assertTrue(node.toString(), !((TreeVariable)node).hasEvidence());
 				}
