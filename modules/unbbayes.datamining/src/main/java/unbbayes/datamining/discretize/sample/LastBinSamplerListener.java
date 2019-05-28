@@ -6,10 +6,12 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 
 import org.apache.log4j.Logger;
 
 import unbbayes.datamining.datamanipulation.Attribute;
+import unbbayes.datamining.datamanipulation.InstanceSet;
 import unbbayes.util.IStateIntervalParser;
 
 /**
@@ -24,6 +26,8 @@ public class LastBinSamplerListener implements ISamplerStateListener {
 	private int lastIndexToSample = -1;	// negative is counted from end
 	private int firstIndexToSample = -3;	// negative is counted from end
 	private String attributeNamePattern = ".*";	
+	
+	private Map<Attribute, String> otherAttributeConstraints = new HashMap<Attribute, String>();
 	
 	private Map<Attribute, List<String>> sortedStatesCache = new HashMap<Attribute, List<String>>();
 
@@ -53,7 +57,7 @@ public class LastBinSamplerListener implements ISamplerStateListener {
 	 * @see unbbayes.datamining.discretize.sample.ISamplerStateListener#supportsState(unbbayes.datamining.datamanipulation.Attribute, java.lang.String)
 	 * @see #getSortedStates(Attribute)
 	 */
-	public boolean supportsState(Attribute attribute, String stateLabel) {
+	public boolean supportsState(Attribute attribute, String stateLabel, int dataIndex) {
 		
 		// extract float value of stateLabel
 //		Entry<Float, Float> binStateLabel = getStateIntervalParser().parseLowerUpperBin(stateLabel);
@@ -110,6 +114,44 @@ public class LastBinSamplerListener implements ISamplerStateListener {
 		if (indexEnd < 0 || indexEnd >= sortedStates.size()) {
 			getLogger().warn("Invalid state index " + indexEnd + " to end.");
 			return false;
+		}
+		
+		// check conditions on other attributes
+		Map<Attribute, String> otherAttributeConstraints = getOtherAttributeConstraints();
+		if (otherAttributeConstraints != null) {
+			// extract data
+			InstanceSet data = attribute.getInstanceSet();
+			
+			for (Entry<Attribute, String> entry : otherAttributeConstraints.entrySet()) {
+				Attribute otherAttrib = entry.getKey();
+				String expectedValue = entry.getValue();
+				
+				if (otherAttrib.isNominal() ) {
+					if (!expectedValue.equalsIgnoreCase(data.getInstance(dataIndex).stringValue(otherAttrib))) {
+						// current row does not match with expected value of this attribute
+						return false;
+					}
+				} else if (otherAttrib.isNumeric()) {
+					// compare number
+					Float numericExpectedValue = null;
+					try {
+						numericExpectedValue = Float.parseFloat(expectedValue);
+					} catch (Exception e) {
+						// if expected value is not numeric, then it's different from data
+						getLogger().warn(otherAttrib + " expected to be numeric, but found " + expectedValue, e);
+						return false;
+					}
+					
+					// if expected number is close enough, then consider them equal
+					if (Math.abs(numericExpectedValue.floatValue() - data.getInstance(dataIndex).getValue(otherAttrib)) > 0.00005) {
+						// current row does not match with expected value of this attribute
+						return false;
+					}
+				} else {
+					getLogger().warn("Unknown data found: " + otherAttrib + " expected to be " + expectedValue);
+				}
+				
+			}
 		}
 		
 		// return true if index is between the specified (inclusive)
@@ -313,6 +355,26 @@ public class LastBinSamplerListener implements ISamplerStateListener {
 	 */
 	public void setLogger(Logger logger) {
 		this.logger = logger;
+	}
+
+	/**
+	 * @return trigger that will cause {@link #supportsState(Attribute, String, int)}
+	 * to return false if an attribute specified  with this map
+	 * does NOT have the specified state at current data index/row.
+	 */
+	public Map<Attribute, String> getOtherAttributeConstraints() {
+		return otherAttributeConstraints;
+	}
+
+	/**
+	 * @param otherAttributeConstraints :
+	 * trigger that will cause {@link #supportsState(Attribute, String, int)}
+	 * to return false if an attribute specified  with this map
+	 * does NOT have the specified state at current data index/row.
+	 */
+	public void setOtherAttributeConstraints(
+			Map<Attribute, String> otherAttributeConstraints) {
+		this.otherAttributeConstraints = otherAttributeConstraints;
 	}
 	
 

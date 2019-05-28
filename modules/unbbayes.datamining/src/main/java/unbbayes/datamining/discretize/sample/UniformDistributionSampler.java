@@ -112,7 +112,7 @@ public class UniformDistributionSampler implements ISampler, ISamplerStateListen
       		List<ISamplerStateListener> samplerStateListeners = getSamplerStateListeners();
       		if (samplerStateListeners != null) {
       			for (ISamplerStateListener stateListener : samplerStateListeners) {
-					if (stateListener.supportsState(originalAttribute, stateLabel)) {
+					if (stateListener.supportsState(originalAttribute, stateLabel, dataIndex)) {
 						getLogger().debug("Sampling " + stateLabel + " of attribute " + originalAttribute + " from state listener " + stateListener.getClass());
 						sample = stateListener.generateSample(stateLabel);
 						break;
@@ -139,7 +139,7 @@ public class UniformDistributionSampler implements ISampler, ISamplerStateListen
 	 * Returns true if {@link #getStateIntervalParser()} can parse this state.
 	 * @see unbbayes.datamining.discretize.sample.ISamplerStateListener#supportsState(Attribute, String)
 	 */
-	public boolean supportsState(Attribute attribute, String stateLabel) {
+	public boolean supportsState(Attribute attribute, String stateLabel, int dataIndex) {
 		if (getStateIntervalParser() == null) {
 			return false;
 		}

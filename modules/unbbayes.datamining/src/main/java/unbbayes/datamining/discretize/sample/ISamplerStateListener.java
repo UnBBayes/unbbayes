@@ -16,10 +16,11 @@ public interface ISamplerStateListener {
 	 * by this sampler.
 	 * @param stateLabel : state to sample
 	 * @param attribute : attribute to consider
+	 * @param dataIndex : index (row) of current data
 	 * @return if true, then {@link #generateSample(String)}
 	 * can properly handle stateLabel. False otherwise.
 	 */
-	boolean supportsState(Attribute attribute, String stateLabel);
+	boolean supportsState(Attribute attribute, String stateLabel, int dataIndex);
 	
 	/**
 	 * Template method to sample a value from a bin

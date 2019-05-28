@@ -8,8 +8,10 @@ import java.io.File;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.apache.log4j.ConsoleAppender;
@@ -35,7 +37,6 @@ import unbbayes.io.CSVMultiEvidenceIO;
  */
 public class DiscretizationTest {
 
-	private int maxBinThreshold = 50;
 	
 	private boolean forceLog = false;
 
@@ -62,7 +63,7 @@ public class DiscretizationTest {
 	 */
 	@Test
 	public final void testFrequencyDiscretizationWithZero() throws Exception {
-		
+		int maxBinThreshold = 50;
 		
 		int expectedNumData = 3582;
 		int expectedNumAttributes = 49;
@@ -212,6 +213,7 @@ public class DiscretizationTest {
 	 */
 	@Test
 	public final void testFrequencyDiscretizationWithZero2() throws Exception {
+		int maxBinThreshold = 50;
 		
 		// nominal attributes are: Division	Age	Gender checklink	privacysetting	checkhttps	clickwocheck	phishbefore	phishinlast	loseinfo	dlmalware
 		Set<String> nominalAttributes = new HashSet<String>();
@@ -331,6 +333,342 @@ public class DiscretizationTest {
 		// check that 1st column is id
 		assertEquals("uid", dataSet.getAttribute(0).getAttributeName());
 //		assertEquals(Attribute.NOMINAL, dataSet.getAttribute(0).getAttributeType());
+		
+		
+		// check that other columns are numeric
+		for (int i = 1; i < dataSet.getAttributes().length; i++) {
+			if (attributeType[i] == 0) {
+				assertEquals(dataSet.getAttribute(i).getAttributeName(), Attribute.NUMERIC, dataSet.getAttribute(i).getAttributeType());
+			} else {
+				assertEquals(dataSet.getAttribute(i).getAttributeName(), Attribute.NOMINAL, dataSet.getAttribute(i).getAttributeType());
+			}
+		}
+		
+		
+		AttributeStats[] stats = dataSet.getAttributeStats();
+		assertNotNull(stats);
+		assertEquals(expectedNumAttributes, stats.length);
+		
+		// discretize numeric values by frequency
+		int[] allAttributeIndexes = new int[expectedNumAttributes];	// keep track of attributes that were visited
+		for (int attributeIndex = 0; attributeIndex < expectedNumAttributes; attributeIndex++) {
+			
+			// extract attribute and stats
+			Attribute attribute = dataSet.getAttribute(attributeIndex);
+			AttributeStats stat = stats[attributeIndex];
+			
+			allAttributeIndexes[attributeIndex] = attributeIndex;
+			
+			if (attribute.getAttributeType() != Attribute.NUMERIC) {
+				continue;	// ignore non-numeric
+			}
+			
+			// do not use frequency larger than distinct values
+			int numThresholds = stat.getDistinctCount();
+			if (numThresholds > maxBinThreshold) {
+				numThresholds = maxBinThreshold;
+			}
+			
+			discretization.transformAttribute(attribute, numThresholds);
+			attribute = dataSet.getAttribute(attributeIndex);
+			
+			assertEquals(attribute.getAttributeName(), Attribute.NOMINAL, attribute.getAttributeType());
+		}
+		
+		
+		// save discretized
+		FileController.getInstance().saveInstanceSet(outputFile, dataSet, allAttributeIndexes, false);
+		
+	}
+	
+	/**
+	 * Test of {@link FrequencyDiscretizationWithZero}
+	 * @throws Exception 
+	 */
+	@Test
+	public final void testFrequencyDiscretizationWithZero3() throws Exception {
+		int maxBinThreshold = 100;
+		
+		// nominal attributes are: Division	Age	Gender checklink	privacysetting	checkhttps	clickwocheck	phishbefore	phishinlast	loseinfo	dlmalware
+		Set<String> nominalAttributes = new HashSet<String>();
+		nominalAttributes.add("wNext_tb");
+		nominalAttributes.add("Division");
+		nominalAttributes.add("Age");
+		nominalAttributes.add("Gender");
+		nominalAttributes.add("checklink");
+		nominalAttributes.add("privacysetting");
+		nominalAttributes.add("checkhttps");
+		nominalAttributes.add("clickwocheck");
+		nominalAttributes.add("phishbefore");
+		nominalAttributes.add("phishinlast");
+		nominalAttributes.add("loseinfo");
+		nominalAttributes.add("dlmalware");
+		
+		int expectedNumAttributes = 36;
+		
+		// use range discretization
+//		IDiscretizationFactory discretizationFactory = new RangeDiscretizationWithZeroFactory();
+		// use frequency discretization
+		IDiscretizationFactory discretizationFactory = new FrequencyDiscretizationWithZeroFactory();
+		
+		
+		// file to output
+		File outputFile = new File("data_freq100_3a.txt");
+		outputFile.delete();	// delete old file
+		
+		// input file
+		URL url = getClass().getResource("dataToDiscretize3a.txt");
+		assertNotNull(url);
+		File file = new File(url.toURI());
+		assertTrue(file.exists());
+		
+		// read initial 4 rows in order to check for properties of the data
+		TxtLoader loader = new TxtLoader(file, 4);	
+		assertNotNull(loader);
+		
+		
+		// load header only to check if number of headers matches with expected
+		loader.buildHeader();
+		assertEquals(expectedNumAttributes, loader.getNumAttributes());
+		
+		expectedNumAttributes = loader.getNumAttributes();
+		
+		// these are some properties we need to check
+		boolean[] attributeIsString = new boolean[expectedNumAttributes];
+		byte[] attributeType = new byte[expectedNumAttributes];
+		String[] attributeNames = new String[expectedNumAttributes];
+		
+		Arrays.fill(attributeIsString, true);
+		Arrays.fill(attributeType, Attribute.NOMINAL);
+//		Arrays.fill(attributeNames, "");
+		
+		// backup properties of attributes
+		InstanceSet dataSet = loader.getInstanceSet();
+		for (int attributeIndex = 0; attributeIndex < expectedNumAttributes; attributeIndex++) {
+			
+			Attribute attribute = dataSet.getAttribute(attributeIndex);
+			attributeNames[attributeIndex] = attribute.getAttributeName();
+			
+			if (nominalAttributes.contains(attributeNames[attributeIndex])) {
+				// force this attribute to be considered as nominal
+				attributeType[attributeIndex] = Attribute.NOMINAL;
+				attributeIsString[attributeIndex] = true;
+				continue;
+			}
+			
+			// check if data of current attribute are numeric
+			boolean isNumeric = true;
+			for (String value : attribute.getDistinticNominalValues()) {
+				try {
+					Float.parseFloat(value);
+				} catch (NumberFormatException e) {
+					isNumeric = false;
+					break;
+				}
+			}
+			
+			// mark this attribute as number or name
+			attributeType[attributeIndex] = isNumeric?Attribute.NUMERIC:Attribute.NOMINAL;
+			attributeIsString[attributeIndex] = false;	// numbers cannot be string
+			
+		}
+		
+		
+		// will reload everything
+		loader = new TxtLoader(file, -1);
+		assertNotNull(loader);
+		
+		// configure loading mode (e.g. number, string, etc)
+		
+		loader.setNumAttributes(expectedNumAttributes);
+		loader.setCounterAttribute(-1);			// assume no counter in data
+		loader.setAttributeName(attributeNames);
+		loader.setAttributeIsString(attributeIsString);
+		loader.setAttributeType(attributeType);
+		
+		
+		// load all instances
+		while (loader.getInstance());
+		
+		// re extract full data set
+		dataSet = loader.getInstanceSet();
+		assertNotNull(dataSet);
+		
+		// instantiate discretizer
+		FrequencyDiscretization discretization = (FrequencyDiscretization) discretizationFactory.buildInstance(dataSet);
+		dataSet = discretization.getInstances();	// use the exact instance used by discretizer (because it may be a clone)
+		assertNotNull(dataSet);
+		
+		
+		
+		// check number of columns
+		assertEquals(expectedNumAttributes, dataSet.getAttributes().length);
+		
+		
+		// check that other columns are numeric
+		for (int i = 1; i < dataSet.getAttributes().length; i++) {
+			if (attributeType[i] == 0) {
+				assertEquals(dataSet.getAttribute(i).getAttributeName(), Attribute.NUMERIC, dataSet.getAttribute(i).getAttributeType());
+			} else {
+				assertEquals(dataSet.getAttribute(i).getAttributeName(), Attribute.NOMINAL, dataSet.getAttribute(i).getAttributeType());
+			}
+		}
+		
+		
+		AttributeStats[] stats = dataSet.getAttributeStats();
+		assertNotNull(stats);
+		assertEquals(expectedNumAttributes, stats.length);
+		
+		// discretize numeric values by frequency
+		int[] allAttributeIndexes = new int[expectedNumAttributes];	// keep track of attributes that were visited
+		for (int attributeIndex = 0; attributeIndex < expectedNumAttributes; attributeIndex++) {
+			
+			// extract attribute and stats
+			Attribute attribute = dataSet.getAttribute(attributeIndex);
+			AttributeStats stat = stats[attributeIndex];
+			
+			allAttributeIndexes[attributeIndex] = attributeIndex;
+			
+			if (attribute.getAttributeType() != Attribute.NUMERIC) {
+				continue;	// ignore non-numeric
+			}
+			
+			// do not use frequency larger than distinct values
+			int numThresholds = stat.getDistinctCount();
+			if (numThresholds > maxBinThreshold) {
+				numThresholds = maxBinThreshold;
+			}
+			
+			discretization.transformAttribute(attribute, numThresholds);
+			attribute = dataSet.getAttribute(attributeIndex);
+			
+			assertEquals(attribute.getAttributeName(), Attribute.NOMINAL, attribute.getAttributeType());
+		}
+		
+		
+		// save discretized
+		FileController.getInstance().saveInstanceSet(outputFile, dataSet, allAttributeIndexes, false);
+		
+	}
+	/**
+	 * Test of {@link FrequencyDiscretizationWithZero}
+	 * @throws Exception 
+	 */
+	@Test
+	public final void testFrequencyDiscretizationWithZero3True() throws Exception {
+		int maxBinThreshold = 100;
+		
+		// nominal attributes are: Division	Age	Gender checklink	privacysetting	checkhttps	clickwocheck	phishbefore	phishinlast	loseinfo	dlmalware
+		Set<String> nominalAttributes = new HashSet<String>();
+		nominalAttributes.add("Division");
+		nominalAttributes.add("Age");
+		nominalAttributes.add("Gender");
+		nominalAttributes.add("checklink");
+		nominalAttributes.add("privacysetting");
+		nominalAttributes.add("checkhttps");
+		nominalAttributes.add("clickwocheck");
+		nominalAttributes.add("phishbefore");
+		nominalAttributes.add("phishinlast");
+		nominalAttributes.add("loseinfo");
+		nominalAttributes.add("dlmalware");
+		
+		int expectedNumAttributes = 35;
+		
+		// use frequency discretization
+		IDiscretizationFactory discretizationFactory = new FrequencyDiscretizationWithZeroFactory();
+		
+		
+		// file to output
+		File outputFile = new File("discretizedFreq3_true" + System.currentTimeMillis() + ".txt");
+		outputFile.delete();	// delete old file
+		
+		// input file
+		URL url = getClass().getResource("dataToDiscretize3_true.txt");
+		assertNotNull(url);
+		File file = new File(url.toURI());
+		assertTrue(file.exists());
+		
+		// read initial 4 rows in order to check for properties of the data
+		TxtLoader loader = new TxtLoader(file, 4);	
+		assertNotNull(loader);
+		
+		
+		// load header only to check if number of headers matches with expected
+		loader.buildHeader();
+		assertEquals(expectedNumAttributes, loader.getNumAttributes());
+		
+		expectedNumAttributes = loader.getNumAttributes();
+		
+		// these are some properties we need to check
+		boolean[] attributeIsString = new boolean[expectedNumAttributes];
+		byte[] attributeType = new byte[expectedNumAttributes];
+		String[] attributeNames = new String[expectedNumAttributes];
+		
+		Arrays.fill(attributeIsString, true);
+		Arrays.fill(attributeType, Attribute.NOMINAL);
+//		Arrays.fill(attributeNames, "");
+		
+		// backup properties of attributes
+		InstanceSet dataSet = loader.getInstanceSet();
+		for (int attributeIndex = 0; attributeIndex < expectedNumAttributes; attributeIndex++) {
+			
+			Attribute attribute = dataSet.getAttribute(attributeIndex);
+			attributeNames[attributeIndex] = attribute.getAttributeName();
+			
+			if (nominalAttributes.contains(attributeNames[attributeIndex])) {
+				// force this attribute to be considered as nominal
+				attributeType[attributeIndex] = Attribute.NOMINAL;
+				attributeIsString[attributeIndex] = true;
+				continue;
+			}
+			
+			// check if data of current attribute are numeric
+			boolean isNumeric = true;
+			for (String value : attribute.getDistinticNominalValues()) {
+				try {
+					Float.parseFloat(value);
+				} catch (NumberFormatException e) {
+					isNumeric = false;
+					break;
+				}
+			}
+			
+			// mark this attribute as number or name
+			attributeType[attributeIndex] = isNumeric?Attribute.NUMERIC:Attribute.NOMINAL;
+			attributeIsString[attributeIndex] = false;	// numbers cannot be string
+			
+		}
+		
+		
+		// will reload everything
+		loader = new TxtLoader(file, -1);
+		assertNotNull(loader);
+		
+		// configure loading mode (e.g. number, string, etc)
+		
+		loader.setNumAttributes(expectedNumAttributes);
+		loader.setCounterAttribute(-1);			// assume no counter in data
+		loader.setAttributeName(attributeNames);
+		loader.setAttributeIsString(attributeIsString);
+		loader.setAttributeType(attributeType);
+		
+		
+		// load all instances
+		while (loader.getInstance());
+		
+		// re extract full data set
+		dataSet = loader.getInstanceSet();
+		assertNotNull(dataSet);
+		
+		// instantiate discretizer
+		FrequencyDiscretization discretization = (FrequencyDiscretization) discretizationFactory.buildInstance(dataSet);
+		dataSet = discretization.getInstances();	// use the exact instance used by discretizer (because it may be a clone)
+		assertNotNull(dataSet);
+		
+		
+		
+		// check number of columns
+		assertEquals(expectedNumAttributes, dataSet.getAttributes().length);
 		
 		
 		// check that other columns are numeric
@@ -512,9 +850,9 @@ public class DiscretizationTest {
 				
 				// do not use frequency larger than distinct values
 				int numThresholds = stat.getDistinctCount();
-				if (numThresholds > maxBinThreshold) {
-					numThresholds = maxBinThreshold;
-				}
+//				if (numThresholds > maxBinThreshold) {
+//					numThresholds = maxBinThreshold;
+//				}
 				
 				sampler.transformAttribute(attribute, numThresholds);
 				attribute = dataSet.getAttribute(attributeIndex);
@@ -674,9 +1012,9 @@ public class DiscretizationTest {
 				
 				// do not use frequency larger than distinct values
 				int numThresholds = stat.getDistinctCount();
-				if (numThresholds > maxBinThreshold) {
-					numThresholds = maxBinThreshold;
-				}
+//				if (numThresholds > maxBinThreshold) {
+//					numThresholds = maxBinThreshold;
+//				}
 				
 				// the method name is discretize, but sampler actually does the opposite
 				sampler.transformAttribute(attribute, numThresholds);
@@ -841,9 +1179,9 @@ public class DiscretizationTest {
 				
 				// do not use frequency larger than distinct values
 				int numThresholds = stat.getDistinctCount();
-				if (numThresholds > maxBinThreshold) {
-					numThresholds = maxBinThreshold;
-				}
+//				if (numThresholds > maxBinThreshold) {
+//					numThresholds = maxBinThreshold;
+//				}
 				
 				// the method name is discretize, but sampler actually does the opposite
 				sampler.transformAttribute(attribute, numThresholds);
@@ -877,7 +1215,7 @@ public class DiscretizationTest {
 	public final void testTriangularDistributionSamplerFreqBatch3aSampleNA() throws Exception {
 		
 		int expectedNumData = 3582;
-		int expectedNumAttributes = 56; //54 observables + 2 targets
+		int expectedNumAttributes = 36; //default 56 = 54 observables + 2 targets
 		String regexAttributeNotToSave = "wPrev_.+";
 		
 		// how close the mode of triangular dist is to upper bound (1 is equal to upper, 0 is equal to lower)
@@ -886,7 +1224,21 @@ public class DiscretizationTest {
 		// index of bin (increasing order) to start using a listener to sample
 		// negative values are considered as "length + negativeValue"
 		Integer firstBinIndexToInterrupt = -1;
-		String interruptorLabelPattern = "wNext_0.*";
+		String interruptorLabelPattern = "wNext_0.*";// "wNext_0.*";
+		
+		boolean isBinBoundInterrupter = true;
+		float interruptorRatio = 1f;
+
+		// finer adjustments of last bin distribution
+//		String[] adjustedObsInterrupterPatterns = {"wNext_005",	"wNext_006", "wNext_007", "wNext_009", "wNext_015"};
+		String[] adjustedObsInterrupterPatterns = {"wNext_005",	"wNext_006", "wNext_007", "wNext_009", "wNext_013", "wNext_015", "wNext_026"};
+//		float[] adjustedObsRatio 				= {.0000000001f, .000000001f, .00001f, 	   .01f, 		.0001f, 	.000000001f , .01f};
+		float[] adjustedObsRatio 				= {.9175f, 		.9915f, 	  .000001f,	   .01f, 		.0001f, 	.000000001f , .01f};
+		String[] constraintValues 				= {"1.0",		"0.0",		  "1.0", 	   "1.0",		"1.0", 		 "" , 		  "1.0"};
+//		boolean isAdjustedObsTriangular = true;//false;
+		boolean[] isAdjustedObsTriangular		= {false,		false,		  true, 	   true,		true, 		 true , 	  true};
+		String constraintAttributeName = "wNext_tb";
+		int exitOnFile = -2;	// just run this first few files. Negative will run all
 		
 		File folder = new File(getClass().getResource("samples3a/").toURI());
 		assertTrue(folder.exists());
@@ -899,6 +1251,7 @@ public class DiscretizationTest {
 		assertTrue(evidenceFile.isFile());
 		
 		
+		int runNumber = 0;
 		for (File file : folder.listFiles()) {
 			// batch process files in folder
 			assertTrue(file.exists());
@@ -979,9 +1332,60 @@ public class DiscretizationTest {
 			
 			// interrupt last few bins so that they are sampled in special way
 			if (firstBinIndexToInterrupt != null) {
+				
+				
+				// add special interrupters 
+				// (those that will interrupt specific attributes and use triangular dist)
+				if (adjustedObsInterrupterPatterns != null && adjustedObsInterrupterPatterns.length > 0) {
+					
+					// find attribute to be used in advanced constraint mapping
+					Attribute constraintAttribute = null;
+					for (Attribute attrib : dataSet.getAttributes()) {
+						if (attrib.getAttributeName().equalsIgnoreCase(constraintAttributeName)) {
+							constraintAttribute = attrib;
+							break;
+						}
+					}
+					
+					// 1st interrupters will override last interrupters
+					for (int interrupterIndex = 0; interrupterIndex < adjustedObsInterrupterPatterns.length; interrupterIndex++) {
+						// add interrupter which uses triangular dist
+						ISampler specialDistAtLastBins;
+						if (isAdjustedObsTriangular[interrupterIndex]) {
+							specialDistAtLastBins = new TriangularDistributionSampler(dataSet);
+							((TriangularDistributionSampler)specialDistAtLastBins).setModeRatio(adjustedObsRatio[interrupterIndex]);
+						} else {
+							specialDistAtLastBins = new BinBoundSampler(dataSet);
+							((BinBoundSampler)specialDistAtLastBins).setLowerBoundSampleProb(adjustedObsRatio[interrupterIndex]);
+						}
+						// the listener/interrupter that will sample last bins from above sampler
+						LastBinSamplerListener specialInterruptor = new LastBinSamplerListener(specialDistAtLastBins);
+						specialInterruptor.setFirstIndexToSample(firstBinIndexToInterrupt);
+						specialInterruptor.setLastIndexToSample(-1);	// until end
+						specialInterruptor.setAttributeNamePattern(adjustedObsInterrupterPatterns[interrupterIndex]);
+						
+						String expectedValue = constraintValues[interrupterIndex];
+						
+						if (constraintAttribute != null
+								&& expectedValue != null
+								&& !expectedValue.isEmpty()) {
+							// indicate that interruptor shall be active when this attribute is in expected state
+							specialInterruptor.getOtherAttributeConstraints().put(constraintAttribute, expectedValue);
+						}
+						
+						sampler.getSamplerStateListeners().add(specialInterruptor);
+					}
+				}
+				
 				// last few bins will have samples equal to lower bound of bin
-				BinBoundSampler delegator = new BinBoundSampler(dataSet);
-				delegator.setLowerBoundSampleProb(1f);	// sample lower bound of last bins
+				ISampler delegator = null;
+				if (isBinBoundInterrupter) {
+					delegator = new BinBoundSampler(dataSet);
+					((BinBoundSampler)delegator).setLowerBoundSampleProb(interruptorRatio);	// sample lower bound of last bins
+				} else {
+					delegator = new TriangularDistributionSampler(dataSet);
+					((TriangularDistributionSampler)delegator).setModeRatio(interruptorRatio);	// mode
+				}
 				LastBinSamplerListener interrupter = new LastBinSamplerListener(delegator);
 				interrupter.setFirstIndexToSample(firstBinIndexToInterrupt);
 				interrupter.setLastIndexToSample(-1);	// until end
@@ -1030,9 +1434,9 @@ public class DiscretizationTest {
 				
 				// do not use frequency larger than distinct values
 				int numThresholds = stat.getDistinctCount();
-				if (numThresholds > maxBinThreshold) {
-					numThresholds = maxBinThreshold;
-				}
+//				if (numThresholds > maxBinThreshold) {
+//					numThresholds = maxBinThreshold;
+//				}
 				
 				// the method name is discretize, but sampler actually does the opposite
 				sampler.transformAttribute(attribute, numThresholds);
@@ -1054,7 +1458,15 @@ public class DiscretizationTest {
 			File appendedOutput = new File(outFileName.replace(".txt", ".csv"));
 			appendedOutput.delete();
 			CSVMultiEvidenceIO.mergeEvidenceDataByColumn(evidenceFile, outputFile, appendedOutput, ',');
-			
+		
+
+			// if exitOnFile is specified, only run specified number of times
+			runNumber++;
+			if (exitOnFile > 0
+					&& exitOnFile <= runNumber) {
+				break;
+			}
+		
 		}
 		
 	}
@@ -1253,9 +1665,9 @@ public class DiscretizationTest {
 				
 				// do not use frequency larger than distinct values
 				int numThresholds = stat.getDistinctCount();
-				if (numThresholds > maxBinThreshold) {
-					numThresholds = maxBinThreshold;
-				}
+//				if (numThresholds > maxBinThreshold) {
+//					numThresholds = maxBinThreshold;
+//				}
 				
 				// the method name is discretize, but sampler actually does the opposite
 				sampler.transformAttribute(attribute, numThresholds);
@@ -1308,6 +1720,17 @@ public class DiscretizationTest {
 		Integer firstBinIndexToInterrupt = -1;
 		String interruptorLabelPattern = "w3_0.*";
 		
+		boolean isBinBoundInterrupter = true;
+		float interruptorRatio = 1f;
+
+		// finer adjustments of last bin distribution
+		String[] adjustedObsInterrupterPatterns = {"w3_006", "w3_007", "w3_009"	, "w3_013"  };
+		float[] adjustedObsRatio 				= {.95f, 	  .90f,		.00f,      0.00001f  };
+		String[] constraintValues 				= {"0.0",	  "1.0", 	"1.0",	  "1.0"};
+		boolean[] isAdjustedObsTriangular		= {false,	   false, 	 false,	   true};
+		String constraintAttributeName = "w3_tb";
+		int exitOnFile = -2;	// just run this first few files. Negative will run all
+		
 		File folder = new File(getClass().getResource("samples3b/").toURI());
 		assertTrue(folder.exists());
 		assertTrue(folder.isDirectory());
@@ -1318,7 +1741,7 @@ public class DiscretizationTest {
 		assertTrue(evidenceFile.exists());
 		assertTrue(evidenceFile.isFile());
 		
-		
+		int runNumber = 0;
 		for (File file : folder.listFiles()) {
 			// batch process files in folder
 			assertTrue(file.exists());
@@ -1392,16 +1815,67 @@ public class DiscretizationTest {
 			// re extract full data set
 			dataSet = loader.getInstanceSet();
 			assertNotNull(dataSet);
-			
+
 			// instantiate discretizer
 			TriangularDistributionSampler sampler = new TriangularDistributionSampler(dataSet);
 			sampler.setModeRatio(modeRatio);
-
+			
 			// interrupt last few bins so that they are sampled in special way
 			if (firstBinIndexToInterrupt != null) {
+				
+				
+				// add special interrupters 
+				// (those that will interrupt specific attributes and use triangular dist)
+				if (adjustedObsInterrupterPatterns != null && adjustedObsInterrupterPatterns.length > 0) {
+					
+					// find attribute to be used in advanced constraint mapping
+					Attribute constraintAttribute = null;
+					for (Attribute attrib : dataSet.getAttributes()) {
+						if (attrib.getAttributeName().equalsIgnoreCase(constraintAttributeName)) {
+							constraintAttribute = attrib;
+							break;
+						}
+					}
+					
+					// 1st interrupters will override last interrupters
+					for (int interrupterIndex = 0; interrupterIndex < adjustedObsInterrupterPatterns.length; interrupterIndex++) {
+						// add interrupter which uses triangular dist
+						ISampler specialDistAtLastBins;
+						if (isAdjustedObsTriangular[interrupterIndex]) {
+							specialDistAtLastBins = new TriangularDistributionSampler(dataSet);
+							((TriangularDistributionSampler)specialDistAtLastBins).setModeRatio(adjustedObsRatio[interrupterIndex]);
+						} else {
+							specialDistAtLastBins = new BinBoundSampler(dataSet);
+							((BinBoundSampler)specialDistAtLastBins).setLowerBoundSampleProb(adjustedObsRatio[interrupterIndex]);
+						}
+						// the listener/interrupter that will sample last bins from above sampler
+						LastBinSamplerListener specialInterruptor = new LastBinSamplerListener(specialDistAtLastBins);
+						specialInterruptor.setFirstIndexToSample(firstBinIndexToInterrupt);
+						specialInterruptor.setLastIndexToSample(-1);	// until end
+						specialInterruptor.setAttributeNamePattern(adjustedObsInterrupterPatterns[interrupterIndex]);
+						
+						String expectedValue = constraintValues[interrupterIndex];
+						
+						if (constraintAttribute != null
+								&& expectedValue != null
+								&& !expectedValue.isEmpty()) {
+							// indicate that interruptor shall be active when this attribute is in expected state
+							specialInterruptor.getOtherAttributeConstraints().put(constraintAttribute, expectedValue);
+						}
+						
+						sampler.getSamplerStateListeners().add(specialInterruptor);
+					}
+				}
+				
 				// last few bins will have samples equal to lower bound of bin
-				BinBoundSampler delegator = new BinBoundSampler(dataSet);
-				delegator.setLowerBoundSampleProb(1f);	// sample lower bound of last bins
+				ISampler delegator = null;
+				if (isBinBoundInterrupter) {
+					delegator = new BinBoundSampler(dataSet);
+					((BinBoundSampler)delegator).setLowerBoundSampleProb(interruptorRatio);	// sample lower bound of last bins
+				} else {
+					delegator = new TriangularDistributionSampler(dataSet);
+					((TriangularDistributionSampler)delegator).setModeRatio(interruptorRatio);	// mode
+				}
 				LastBinSamplerListener interrupter = new LastBinSamplerListener(delegator);
 				interrupter.setFirstIndexToSample(firstBinIndexToInterrupt);
 				interrupter.setLastIndexToSample(-1);	// until end
@@ -1448,9 +1922,9 @@ public class DiscretizationTest {
 				
 				// do not use frequency larger than distinct values
 				int numThresholds = stat.getDistinctCount();
-				if (numThresholds > maxBinThreshold) {
-					numThresholds = maxBinThreshold;
-				}
+//				if (numThresholds > maxBinThreshold) {
+//					numThresholds = maxBinThreshold;
+//				}
 				
 				// the method name is discretize, but sampler actually does the opposite
 				sampler.transformAttribute(attribute, numThresholds);
@@ -1473,6 +1947,13 @@ public class DiscretizationTest {
 			appendedOutput.delete();
 			CSVMultiEvidenceIO.mergeEvidenceDataByColumn(evidenceFile, outputFile, appendedOutput, ',');
 			
+
+			// if exitOnFile is specified, only run specified number of times
+			runNumber++;
+			if (exitOnFile > 0
+					&& exitOnFile <= runNumber) {
+				break;
+			}
 		}
 		
 	}
@@ -1663,9 +2144,9 @@ public class DiscretizationTest {
 				
 				// do not use frequency larger than distinct values
 				int numThresholds = stat.getDistinctCount();
-				if (numThresholds > maxBinThreshold) {
-					numThresholds = maxBinThreshold;
-				}
+//				if (numThresholds > maxBinThreshold) {
+//					numThresholds = maxBinThreshold;
+//				}
 				
 				// the method name is discretize, but sampler actually does the opposite
 				sampler.transformAttribute(attribute, numThresholds);
