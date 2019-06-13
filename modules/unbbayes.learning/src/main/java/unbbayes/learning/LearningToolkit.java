@@ -211,7 +211,7 @@ public abstract class LearningToolkit{
 	protected float[][] getFrequencies(LearningNode variable, List<Node> parents) {
 		float[][] arrayNijk; 
 		int position;
-		LearningNode node;
+		Node node;
 
 		// get existing data from each RV
 //		float[][] existingarrayNijk = dataBaseForEachRV.get(variable);
@@ -233,28 +233,36 @@ public abstract class LearningToolkit{
 		int maxVector[] = new int[parentsLength];
 
 		for (int i = 0; i < parentsLength; i++) {
-			node = (LearningNode) parents.get(i);
-			positionVector[i] = (byte) getPosInData(node);
+			node = parents.get(i);
+			if (node instanceof LearningNode) {
+				positionVector[i] = (byte) getPosInData((LearningNode) node);
+			} else {
+				positionVector[i] = -1;
+			}
 			maxVector[i] =  getStateSize(node);
 			stateVector[i] = maxVector[i];
 		}
 		
 		/*Posicao da Variável*/
 		int pos = getPosInData(variable);
-		int index = 0;
 		/*Linhas do arquivo que possuem algum valor faltante ou na variavel ou nos pais dessa*/
 		List<Integer> linhasFaltantes = new ArrayList<>();
 
 		for (int i = 0; i < caseNumber; i++) {
+			int index = 0;
 			for (int j = positionVector.length - 1; j >= 0; j--) {
 				position = positionVector[j];
 				if (j != positionVector.length - 1) {
-					index += dataBase[i][position] * maxVector[j + 1];
+					if (position >= 0) {
+						index += dataBase[i][position] * maxVector[j + 1];
+					}
 					if (i == 0) {
 						maxVector[j] *= maxVector[j + 1];
 					}
 				} else {
-					index = dataBase[i][position];
+					if (position >= 0) {
+						index = dataBase[i][position];
+					}
 				}
 			}
 			if (!isMissingValue(positionVector, pos, i)) {
@@ -412,6 +420,9 @@ public abstract class LearningToolkit{
 		}
 		/*Se algum dos pais da variável tiver valor faltante*/
 		for (int i = 0; i < parentPos.length; i++) {
+			if (parentPos[i] < 0) {
+				continue;
+			}
 			if (dataBase[line][parentPos[i]] == -1) {
 				return true;
 			}
@@ -524,14 +535,14 @@ public abstract class LearningToolkit{
 	protected List<List<Integer>> getInstancesAsNodes(List<Node> list){
         List<List<Integer>> instances = new ArrayList<List<Integer>>();
         List<List<Integer>> listAux = new ArrayList<List<Integer>>();;
-        LearningNode aux;
+        Node aux;
         List<Integer> array;
         List<Integer> arrayAux;
         if(list.size() == 0){
             return instances;
         }
         for(int i = 0; i < list.size(); i++){
-            aux = (LearningNode)list.get(i);
+            aux = list.get(i);
             for(int k = 0 ; k < instances.size(); k++){
                      array = (List<Integer>)instances.get(k);
                 for(int h = 0 ; h < getStateSize(aux); h++){
@@ -573,19 +584,19 @@ public abstract class LearningToolkit{
     }
     
     protected int getTotalParentStateSize(List<Node> list) {
-        LearningNode variable;
+        Node variable;
         int qi = 1;
         if(list != null){
             int length  = list.size();
             for (int i = 0; i < length; i++ ){
-                variable  = (LearningNode)list.get(i); 
+                variable  = list.get(i); 
                 qi = qi* getStateSize(variable);
             }
         }
         return qi;
     }
 
-    protected int getStateSize(LearningNode variable) {
+    protected int getStateSize(Node variable) {
     	if (emptyNet != null) {
     		return emptyNet.getNode(variable.getName()).getStatesSize();
     	}
