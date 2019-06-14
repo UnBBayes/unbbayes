@@ -3,8 +3,11 @@ package unbbayes.io;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.StreamTokenizer;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
-import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
@@ -32,6 +35,11 @@ public class CountCompatibleNetIO extends NetIO {
 	/** Prefix to be used in {@link ProbabilisticNetwork#getProperty(String)} to retrieve/store table of counts. 
 	 * The table can be retrieved with this prefix + name of the node */
 	public static final String DEFAULT_COUNT_TABLE_PREFIX = "DirichletDistributionParamTable_";
+	
+	/** Net file property name to be used to store a comma-separated list of nodes containing count tables. */
+	private static final String UNBBAYES_COUNT_TABLE_NET_PROPERTY = "UnBBayes_Count_Tables";
+
+	private List<String> nodesWithCounts = null;
 
 	/**
 	 * 
@@ -142,6 +150,7 @@ public class CountCompatibleNetIO extends NetIO {
 	 * to the count tables and then set the conditional probability tables to
 	 * the normalized values of count tables.
 	 * @see unbbayes.io.NetIO#load(java.io.File, unbbayes.prs.bn.SingleEntityNetwork, unbbayes.prs.builder.IProbabilisticNetworkBuilder)
+	 * @see #loadNetHeaderBody(StreamTokenizer, SingleEntityNetwork)
 	 */
 	@Override
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) throws IOException, LoadException {
@@ -158,9 +167,20 @@ public class CountCompatibleNetIO extends NetIO {
 				// extract the potential table (it currently stores counts)
 				ProbabilisticTable table = (ProbabilisticTable) ((ProbabilisticNode) node).getProbabilityFunction();
 				
-				// copy count table to proper place
-				PotentialTable countTable = (PotentialTable)table.clone();
-				net.addProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName(), countTable);
+				// check if this node is supposed to have count tables
+				if (nodesWithCounts == null) {
+					// Consider as if all nodes have count tables
+					// copy count table to proper place
+					PotentialTable countTable = (PotentialTable)table.clone();
+					net.addProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName(), countTable);
+				} else {
+					if (nodesWithCounts.contains(node.getName())) {
+						// copy count table to proper place
+						PotentialTable countTable = (PotentialTable)table.clone();
+						net.addProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName(), countTable);
+					}
+				}
+				
 				
 				// convert original table to table of conditional probabilities (by normalization)
 				normalizer.applyFunction(table);
@@ -178,5 +198,104 @@ public class CountCompatibleNetIO extends NetIO {
 	}
 
 	
+	/**
+	 * Extends superclass by adding code to save list
+	 * of names of nodes that have count tables.
+	 * @see unbbayes.io.NetIO#saveNetHeaderBody(java.io.PrintStream, unbbayes.prs.bn.SingleEntityNetwork)
+	 */
+	protected void saveNetHeaderBody(PrintStream stream, SingleEntityNetwork net) {
+		super.saveNetHeaderBody(stream, net);
+		saveCountTableNodeList(stream, net);
+		
+	}
 
+	/**
+	 * Writes to stream a list of nodes having count tables.
+	 * @param stream
+	 * @param net
+	 * @see #saveNetHeaderBody(PrintStream, SingleEntityNetwork)
+	 */
+	protected void saveCountTableNodeList(PrintStream stream, SingleEntityNetwork net) {
+		
+		String commaSeparatedNodeList = "";
+		
+		if (net != null) {
+			boolean hasWritten = false;
+			for (Iterator<Node> iterator = net.getNodes().iterator(); iterator.hasNext(); ) {
+				// extract node and its count table
+				Node node = iterator.next();
+				PotentialTable countTable = (PotentialTable) net.getProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName());
+				if (countTable != null) {
+					// this node has count tables
+					if (hasWritten) {
+						commaSeparatedNodeList += ",";
+					}
+					commaSeparatedNodeList += node.getName();
+					hasWritten = true;
+				}
+			}
+		}
+		
+		if (!commaSeparatedNodeList.isEmpty()) {
+			stream.println("     " + UNBBAYES_COUNT_TABLE_NET_PROPERTY +" = \"" + commaSeparatedNodeList + "\";");
+		}
+	}
+	
+	/**
+	 * Loads comma separated list of nodes with count tables.
+	 * Actual count tables are loaded at the end of {@link #load(File)}
+	 * @see #UNBBAYES_COUNT_TABLE_NET_PROPERTY
+	 * @see unbbayes.io.NetIO#loadNetHeaderBody(java.io.StreamTokenizer, unbbayes.prs.bn.SingleEntityNetwork)
+	 */
+	protected void loadNetHeaderBody(StreamTokenizer st, SingleEntityNetwork net) throws IOException {
+		if (st.sval.equals(UNBBAYES_COUNT_TABLE_NET_PROPERTY)) {
+            
+			// read value
+			getNext(st);
+            String csv = st.sval;
+            
+            // parse value assuming that it's a comma separated list of node names
+            if (csv != null && !csv.isEmpty()) {
+            	// keep track of what nodes are supposed to contain counts...
+            	if (nodesWithCounts == null) {
+            		nodesWithCounts = new ArrayList<String>();
+            	} else {
+            		nodesWithCounts.clear();
+            	}
+            	for (String name : st.sval.split(",")) {
+            		if (name != null
+            				&& !name.trim().isEmpty()) {
+            			nodesWithCounts.add(name);
+            		}
+				}
+            }
+            
+        } else {
+        	super.loadNetHeaderBody(st, net);
+        }
+		
+	}
+
+
+	/**
+	 * @return list of names of nodes that are supposed to have count tables.
+	 * These values are loaded at {@link #loadNetHeaderBody(StreamTokenizer, SingleEntityNetwork)}
+	 * from a string comma separated string property with name {@link #UNBBAYES_COUNT_TABLE_NET_PROPERTY}.
+	 * If null, all nodes will be considered as having counts.
+	 */
+	public List<String> getNodesWithCounts() {
+		return nodesWithCounts;
+	}
+
+
+	/**
+	 * @param nodesWithCounts : list of names of nodes that are supposed to have count tables.
+	 * These values are loaded at {@link #loadNetHeaderBody(StreamTokenizer, SingleEntityNetwork)}
+	 * from a string comma separated string property with name {@link #UNBBAYES_COUNT_TABLE_NET_PROPERTY}.
+	 * If null, all nodes will be considered as having counts.
+	 */
+	public void setNodesWithCounts(List<String> nodesWithCounts) {
+		this.nodesWithCounts = nodesWithCounts;
+	}
+	
 }
