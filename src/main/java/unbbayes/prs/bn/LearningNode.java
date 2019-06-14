@@ -162,6 +162,7 @@ public class LearningNode extends ProbabilisticNode implements Cloneable {
      * M�todo que retorna os pais de uma vari�vel.
      * @return List - Array de pais da vari�vel
      * @see List
+     * @deprecated use {@link #getParents()} or {@link #getParentNodes()} instead
      */
     public ArrayList<Node> getPais(){
         return parents;
