@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.io.CountCompatibleNetIO;
-
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
@@ -210,8 +209,6 @@ public abstract class LearningToolkit{
 	 */
 	protected float[][] getFrequencies(LearningNode variable, List<Node> parents) {
 		float[][] arrayNijk; 
-		int position;
-		Node node;
 
 		// get existing data from each RV
 //		float[][] existingarrayNijk = dataBaseForEachRV.get(variable);
@@ -233,7 +230,7 @@ public abstract class LearningToolkit{
 		int maxVector[] = new int[parentsLength];
 
 		for (int i = 0; i < parentsLength; i++) {
-			node = parents.get(i);
+			Node node = parents.get(i);
 			if (node instanceof LearningNode) {
 				positionVector[i] = (byte) getPosInData((LearningNode) node);
 			} else {
@@ -247,40 +244,82 @@ public abstract class LearningToolkit{
 		int pos = getPosInData(variable);
 		/*Linhas do arquivo que possuem algum valor faltante ou na variavel ou nos pais dessa*/
 		List<Integer> linhasFaltantes = new ArrayList<>();
-
-		for (int i = 0; i < caseNumber; i++) {
-			int index = 0;
-			for (int j = positionVector.length - 1; j >= 0; j--) {
-				position = positionVector[j];
-				if (j != positionVector.length - 1) {
+		
+		
+		for (int dataRow = 0; dataRow < caseNumber; dataRow++) {
+//			int index = 0;
+			List<Integer> indexesNotInData = new ArrayList<Integer>(positionVector.length);	// support parents not declared in data
+			
+			for (int parentIndex = positionVector.length - 1; parentIndex >= 0; parentIndex--) {
+				int position = positionVector[parentIndex];
+				if (parentIndex != positionVector.length - 1) {
+					// 2nd iteration and so on
 					if (position >= 0) {
-						index += dataBase[i][position] * maxVector[j + 1];
+//						index += dataBase[dataRow][position] * maxVector[parentIndex + 1];
+						for (int i = 0; i < indexesNotInData.size(); i++) {
+							indexesNotInData.set(i, indexesNotInData.get(i) + dataBase[dataRow][position] * maxVector[parentIndex + 1]);
+						}
+					} else {
+						// Negative position means parent was not in data
+						// (parent is not an instance of LearningNode).
+						// Extract current non-learning parent node
+						Node parent = parents.get(parentIndex);
+						int parentStateSize = getStateSize(parent);
+						
+						// update indexes
+						List<Integer> newIndexes = new ArrayList<Integer>(indexesNotInData.size() * parentStateSize);
+						for (int i = 0; i < indexesNotInData.size(); i++) {
+							int oldIndexOffset = indexesNotInData.get(i) + maxVector[parentIndex + 1];
+							for (int state = 0; state < parentStateSize; state++) {
+								// register all states of current parent
+								newIndexes.add(oldIndexOffset + state);
+							}
+						}
+						// new indexes are considering all previous non-learning node parents as well
+						indexesNotInData = newIndexes;
 					}
-					if (i == 0) {
-						maxVector[j] *= maxVector[j + 1];
+					if (dataRow == 0) {
+						maxVector[parentIndex] *= maxVector[parentIndex + 1];
 					}
 				} else {
+					
+					// 1st iteration
 					if (position >= 0) {
-						index = dataBase[i][position];
+//						index = dataBase[dataRow][position];
+						indexesNotInData.add(dataBase[dataRow][position]);
+					} else {
+						// Negative position means parent was not in data
+						// (parent is not an instance of LearningNode).
+						// Extract current non-learning parent node
+						Node parent = parents.get(parentIndex);
+						int parentStateSize = getStateSize(parent);
+						for (int state = 0; state < parentStateSize; state++) {
+							// register all states of current parent
+							indexesNotInData.add(state);
+						}
 					}
 				}
 			}
-			if (!isMissingValue(positionVector, pos, i)) {
+			if (!isMissingValue(positionVector, pos, dataRow)) {
 				if (parentsLength == 0) {
 					if (!compacted) {
-						arrayNijk[dataBase[i][getPosInData(variable)]][0]++;
+						arrayNijk[dataBase[dataRow][getPosInData(variable)]][0]++;
 					} else {
-						arrayNijk[dataBase[i][getPosInData(variable)]][0] += vector[i];
+						arrayNijk[dataBase[dataRow][getPosInData(variable)]][0] += vector[dataRow];
 					}
 				} else {
-					if (!compacted) {
-						arrayNijk[dataBase[i][pos]][index]++;
-					} else {
-						arrayNijk[dataBase[i][pos]][index] += vector[i];
+					for (Integer ind : indexesNotInData) {
+						if (!compacted) {
+//							arrayNijk[dataBase[i][pos]][index]++;
+							arrayNijk[dataBase[dataRow][pos]][ind] += 1f/((float)indexesNotInData.size());
+						} else {
+//							arrayNijk[dataBase[i][pos]][index] += vector[i];
+							arrayNijk[dataBase[dataRow][pos]][ind] += vector[dataRow]/((float)indexesNotInData.size());
+						}
 					}
 				}
 			} else {
-				linhasFaltantes.add(new Integer(i));
+				linhasFaltantes.add(new Integer(dataRow));
 			}
 		}
 		/*Se existir linhas faltantes*/
