@@ -279,21 +279,23 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 						
 						// iterate on number of combination of states of parent nodes 
 						// (this number is equal to number of Dirichlet objects in the list)
-						for (int dirichletListIndex = 0; dirichletListIndex < dirichletByParentState.size(); dirichletListIndex++) {
-							
-							// sample a conditional probability from respective dirichlet dist
-							// TODO check if unbbayes.util.DirichletSampler is faster
-							Dirichlet dirichlet = dirichletByParentState.get(dirichletListIndex);
-							double[] sampleConditionalProb = dirichlet.nextDistribution();
-							
-							// corresponding cell in table is the base cell index (see code below) + offset
-							int baseCellIndex = dirichletListIndex * node.getStatesSize();
-							for (int stateOffset = 0; stateOffset < sampleConditionalProb.length; stateOffset++) {
-								// overwrite cpt by accessing cells by base + offset
-								table.setValue(baseCellIndex + stateOffset, (float)sampleConditionalProb[stateOffset]);
-							}
-							
-						}	// end of iteration for each combination of states of parent nodes
+						if (dirichletByParentState != null) {
+							for (int dirichletListIndex = 0; dirichletListIndex < dirichletByParentState.size(); dirichletListIndex++) {
+								
+								// sample a conditional probability from respective dirichlet dist
+								// TODO check if unbbayes.util.DirichletSampler is faster
+								Dirichlet dirichlet = dirichletByParentState.get(dirichletListIndex);
+								double[] sampleConditionalProb = dirichlet.nextDistribution();
+								
+								// corresponding cell in table is the base cell index (see code below) + offset
+								int baseCellIndex = dirichletListIndex * node.getStatesSize();
+								for (int stateOffset = 0; stateOffset < sampleConditionalProb.length; stateOffset++) {
+									// overwrite cpt by accessing cells by base + offset
+									table.setValue(baseCellIndex + stateOffset, (float)sampleConditionalProb[stateOffset]);
+								}
+								
+							}	// end of iteration for each combination of states of parent nodes
+						}
 						
 					}	// end of if (node instanceof ProbabilisticNode)
 					
