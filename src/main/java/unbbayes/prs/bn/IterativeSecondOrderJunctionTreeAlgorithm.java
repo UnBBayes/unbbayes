@@ -159,6 +159,51 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 				}
 				mapStatisticsByState.put((ProbabilisticNode) node, statisticsByState);
 				
+
+				// keep track of evidences (note: at this point we know node is a ProbabilisticNode)
+				if (((ProbabilisticNode) node).hasEvidence()) {
+					if (((ProbabilisticNode) node).hasLikelihood()) {
+						// the following code was added here because we need current marginal to calculate soft evidence
+						// Enter the likelihood as virtual nodes
+						try {
+							// prepare list of nodes to add soft/likelihood evidence
+							List<INode> evidenceNodes = new ArrayList<INode>();
+							evidenceNodes.add(node);	// the main node is the one carrying the likelihood ratio
+							// if conditional soft evidence, add all condition nodes (if non-conditional, then this will add an empty list)
+							evidenceNodes.addAll(this.getLikelihoodExtractor().extractLikelihoodParents(this.getNetwork(), node));
+							// create the virtual node
+							INode virtual = null;
+							try {
+								virtual = this.addVirtualNode(this.getNetwork(), evidenceNodes);
+								if (virtual != null) {
+									// store the hard evidence of the new virtual node, so that it can be retrieved after reset
+									// hard evidence of virtual node is never a "NOT" evidence (evidence is always about a given particular state, and never about values "NOT" in a given state)
+									evidenceMap.put(virtual.getName(), ((TreeVariable) virtual).getEvidence());
+								}
+							} catch (Exception e) {
+								Debug.println(getClass(), "Could not create virtual node for " + node, e);
+								// backup plan: use old routine (although it is not entirely correct)
+								// backup the likelihood values
+								likelihoodMap.put(node.getName(), ((ProbabilisticNode) node).getLikelihood());
+								// putting in evidenceMap will mark this node as evidence (no matter what kind of evidence it is actually)
+								evidenceMap.put(node.getName(), 0);	
+							}
+						} catch (Exception e) {
+							throw new RuntimeException(e);
+						}
+						
+					} else {
+						// store hard evidence, so that it can be retrieved after reset
+						int evidenceIndex = ((ProbabilisticNode) node).getEvidence();
+						if (((ProbabilisticNode) node).getMarginalAt(evidenceIndex) == 0) {
+							// this is a "NOT" evidence (evidence about "NOT" in a given state)
+							negativeEvidenceNodeNames.add(node.getName());
+						}
+						evidenceMap.put(node.getName(), evidenceIndex);
+					}
+				}
+				
+				
 				// start instantiating dirichlet distribution for cells in cpt
 				if (resampleCPT) {
 					// extract count table
@@ -206,49 +251,6 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 					
 					// keep track of the dirichlet object, because we'll use it during the sampling process
 					mapDirichletCPT.put((ProbabilisticNode) node, dirichletByParentState);
-					
-					// keep track of evidences (note: at this point we know node is a ProbabilisticNode)
-					if (((ProbabilisticNode) node).hasEvidence()) {
-						if (((ProbabilisticNode) node).hasLikelihood()) {
-							// the following code was added here because we need current marginal to calculate soft evidence
-							// Enter the likelihood as virtual nodes
-							try {
-								// prepare list of nodes to add soft/likelihood evidence
-								List<INode> evidenceNodes = new ArrayList<INode>();
-								evidenceNodes.add(node);	// the main node is the one carrying the likelihood ratio
-								// if conditional soft evidence, add all condition nodes (if non-conditional, then this will add an empty list)
-								evidenceNodes.addAll(this.getLikelihoodExtractor().extractLikelihoodParents(this.getNetwork(), node));
-								// create the virtual node
-								INode virtual = null;
-								try {
-									virtual = this.addVirtualNode(this.getNetwork(), evidenceNodes);
-									if (virtual != null) {
-										// store the hard evidence of the new virtual node, so that it can be retrieved after reset
-										// hard evidence of virtual node is never a "NOT" evidence (evidence is always about a given particular state, and never about values "NOT" in a given state)
-										evidenceMap.put(virtual.getName(), ((TreeVariable) virtual).getEvidence());
-									}
-								} catch (Exception e) {
-									Debug.println(getClass(), "Could not create virtual node for " + node, e);
-									// backup plan: use old routine (although it is not entirely correct)
-									// backup the likelihood values
-									likelihoodMap.put(node.getName(), ((ProbabilisticNode) node).getLikelihood());
-									// putting in evidenceMap will mark this node as evidence (no matter what kind of evidence it is actually)
-									evidenceMap.put(node.getName(), 0);	
-								}
-							} catch (Exception e) {
-								throw new RuntimeException(e);
-							}
-							
-						} else {
-							// store hard evidence, so that it can be retrieved after reset
-							int evidenceIndex = ((ProbabilisticNode) node).getEvidence();
-							if (((ProbabilisticNode) node).getMarginalAt(evidenceIndex) == 0) {
-								// this is a "NOT" evidence (evidence about "NOT" in a given state)
-								negativeEvidenceNodeNames.add(node.getName());
-							}
-							evidenceMap.put(node.getName(), evidenceIndex);
-						}
-					}
 					
 				}	// end of if resample cpt
 				
