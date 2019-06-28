@@ -578,7 +578,7 @@ public class OWLAPICompatiblePROWL2IO
 		
 		nodeFormulaRoot = this.getMEBNFactory().createNodeFormulaTree("formula", EnumType.FORMULA, 	EnumSubType.NOTHING, null);  
     	
-		Debug.println("Entrou no build " +  contextNode.getName()); 
+		Debug.println(getClass(), "Building formula tree of context node: " + contextNode.getName());
 		
 		// the root is a builtIn 
 		
@@ -1568,7 +1568,7 @@ public class OWLAPICompatiblePROWL2IO
 			BuiltInRV builtInRV = this.getMEBNFactory().createBuiltInRV(nameBuiltIn);				// this variable will hold the instantiated BuiltInRV
 			if (builtInRV == null) {
 				try {
-					System.err.println("Unknown builtin RV found: " + builtInRVIndividual + ". It is going to be ignored...");
+					Debug.println(getClass(), "Unknown builtin RV found: " + builtInRVIndividual + ". It is going to be ignored...");
 				} catch (Throwable t) {
 					t.printStackTrace();
 				}
