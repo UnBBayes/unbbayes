@@ -26,6 +26,7 @@ import unbbayes.util.Debug;
 public class SSBNDebugInformationUtil {
 	
 	private static Boolean enabled = true;
+	private static boolean isToAssertPath = false;
 	
 	static {
 		try {
@@ -73,7 +74,16 @@ public class SSBNDebugInformationUtil {
 		
 		File directory = new File(nameDirectory); 
 		if(!directory.exists()){
-			directory.mkdir(); 
+			boolean isCreated = false;
+			if (isToAssertPath()) {
+				isCreated = directory.mkdirs(); 
+			} else {
+				isCreated = directory.mkdir(); 
+			}
+			if (!isCreated) {
+				Debug.println(SSBNDebugInformationUtil.class, "Failed to access or create folder to store log/debug and SSBN info: " + directory);
+				return;
+			}
 		}
 		
 		for(Query query: ssbn.getQueryList()){
@@ -311,6 +321,29 @@ public class SSBNDebugInformationUtil {
 	 */
 	public static void setEnabled(boolean enabled) {
 		SSBNDebugInformationUtil.enabled = enabled;
+	}
+
+	/**
+	 * @return if true, {@link #printNetworkInformation(ILogManager, SSBN)}
+	 * will create the entire folder path
+	 * before saving the network/log file to such path.
+	 * If false, it will only create network/log
+	 * file to examples/MEBN/
+	 */
+	public static boolean isToAssertPath() {
+		return isToAssertPath;
+	}
+
+	/**
+	 * @param isToAssertPath :
+	 * if true, {@link #printNetworkInformation(ILogManager, SSBN)}
+	 * will create the entire folder path
+	 * before saving the network/log file to such path.
+	 * If false, it will only create network/log
+	 * file to examples/MEBN/
+	 */
+	public static void setToAssertPath(boolean isToAssertPath) {
+		SSBNDebugInformationUtil.isToAssertPath = isToAssertPath;
 	}
 
 	
