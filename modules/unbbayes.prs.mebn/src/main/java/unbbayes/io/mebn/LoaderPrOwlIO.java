@@ -1748,7 +1748,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		nodeFormulaRoot = new NodeFormulaTree("formula", EnumType.FORMULA,
 				EnumSubType.NOTHING, null);
 
-		Debug.println("Entrou no build " + contextNode.getName());
+		Debug.println(getClass(), "Building formula tree of context node: " + contextNode.getName());
 
 		//The root is set as the builtIn in which contextnode was instantiated
 
