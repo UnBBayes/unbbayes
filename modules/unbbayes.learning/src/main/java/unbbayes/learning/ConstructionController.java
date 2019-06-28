@@ -110,6 +110,8 @@ public class ConstructionController {
 					file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
+			br.close();
+			isr.close();
 			isr = new InputStreamReader(new FileInputStream(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
@@ -124,6 +126,7 @@ public class ConstructionController {
 			matrix = new int[rows][variables.size()];
 			makeMatrix(cols, rows);
 			br.close();
+			isr.close();
 		} catch (Exception e) {
 			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
 			JOptionPane.showMessageDialog(null, msg, "ERROR",
@@ -138,6 +141,8 @@ public class ConstructionController {
 					file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
+			br.close();
+			isr.close();
 			isr = new InputStreamReader(new FileInputStream(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
@@ -155,6 +160,7 @@ public class ConstructionController {
 			UnBBayesFrame.getIUnBBayes().setCursor(
 					new Cursor(Cursor.DEFAULT_CURSOR));
 			br.close();
+			isr.close();
 		} catch (Exception e) {
 			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
 			JOptionPane.showMessageDialog(null, msg, "ERROR",
@@ -185,6 +191,8 @@ public class ConstructionController {
 					file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
+			br.close();
+			isr.close();
 			isr = new InputStreamReader(new FileInputStream(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
@@ -202,6 +210,7 @@ public class ConstructionController {
 			UnBBayesFrame.getIUnBBayes().setCursor(
 					new Cursor(Cursor.DEFAULT_CURSOR));
 			br.close();
+			isr.close();
 		} catch (Exception e) {
 			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
 			JOptionPane.showMessageDialog(null, msg, "ERROR",
@@ -248,6 +257,8 @@ public class ConstructionController {
 					file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
+			br.close();
+			isr.close();
 			isr = new InputStreamReader(new FileInputStream(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
@@ -264,6 +275,7 @@ public class ConstructionController {
 			makeMatrix(cols, rows);
 
 			br.close();
+			isr.close();
 		} catch (Exception e) {
 			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
 			JOptionPane.showMessageDialog(null, msg, "ERROR",
@@ -329,6 +341,8 @@ public class ConstructionController {
 					file));
 			BufferedReader br = new BufferedReader(isr);
 			int rows = getRowCount(br);
+			br.close();
+			isr.close();
 			isr = new InputStreamReader(new FileInputStream(file));
 			br = new BufferedReader(isr);
 			StreamTokenizer cols = new StreamTokenizer(br);
@@ -346,6 +360,7 @@ public class ConstructionController {
 			makeMatrix(cols, rows);
 
 			br.close();
+			isr.close();
 		} catch (Exception e) {
 			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
 			JOptionPane.showMessageDialog(null, msg, "ERROR",

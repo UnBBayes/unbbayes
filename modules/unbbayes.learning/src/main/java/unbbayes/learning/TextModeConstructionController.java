@@ -38,6 +38,8 @@ public class TextModeConstructionController {
 		InputStreamReader isr = new InputStreamReader(new FileInputStream(file));
 		BufferedReader br = new BufferedReader(isr);
 		int rows = getRowCount(br);
+		br.close();
+		isr.close();
 		isr = new InputStreamReader(new FileInputStream(file));
 		br = new BufferedReader(isr);
 		StreamTokenizer cols = new StreamTokenizer(br);
@@ -66,6 +68,7 @@ public class TextModeConstructionController {
 		// create a matrix data set
 		makeMatrix(cols, rows);
 		br.close();
+		isr.close();
 	}
 
 	// private void verificarConsistencia(ProbabilisticNetwork pn) {
