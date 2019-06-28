@@ -37,24 +37,24 @@ public class ApplicationPropertyHolder implements
 			property.load(new FileInputStream(new java.io.File(applicationPropertyPath)));
 		} catch (Exception e) {
 			Debug.println(ApplicationPropertyHolder.class, 
-					"Could not load properties from file system at " + applicationPropertyPath, e);
+					"Could not load properties from file system's root at " + applicationPropertyPath + ": " + e.getMessage());
 			try {
 				property.load(ApplicationPropertyHolder.class.getClassLoader().getResourceAsStream(applicationPropertyPath));
 			} catch (Exception e2) {
 				Debug.println(ApplicationPropertyHolder.class, 
-						"Could not load properties as a resource " + applicationPropertyPath, e2);
+						"Could not load properties as a resource " + applicationPropertyPath + ": " + e2);
 				try {
 					applicationPropertyPath = "src/main/resources/" + applicationPropertyPath;
 					property.load(ApplicationPropertyHolder.class.getClassLoader().getResourceAsStream(applicationPropertyPath));
 				} catch (Exception e3) {
 					Debug.println(ApplicationPropertyHolder.class, 
-							"Could not load properties as a resource " + applicationPropertyPath, e3);
+							"Could not load properties as a resource " + applicationPropertyPath + ": " + e3);
 					try {
 						applicationPropertyPath = "src/" + applicationPropertyPath;
 						property.load(ApplicationPropertyHolder.class.getClassLoader().getResourceAsStream(applicationPropertyPath));
 					} catch (Exception e4) {
 						Debug.println(ApplicationPropertyHolder.class, 
-								"Could not load properties as a resource " + applicationPropertyPath, e4);
+								"Could not load properties as a resource " + applicationPropertyPath + ": " +  e4);
 					}
 				}
 			}

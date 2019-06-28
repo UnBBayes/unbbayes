@@ -137,7 +137,8 @@ public class ResourceController {
     	    }
         	return ret;
 		} catch (Throwable e) {
-			Debug.println(this.getClass(), "Exception loading plugin resources", e);
+//			Debug.println(this.getClass(), "Exception loading plugin resources", e);
+			Debug.println(this.getClass(), "Could not load plugin resources: " + e.getMessage() + ". Will use default JRE class loader.");
 			return this.getDefaultClassLoader();
 		} 
     	

@@ -209,7 +209,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 					// extract count table
 					PotentialTable countTable = (PotentialTable) getNet().getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName());
 					if (countTable == null) {
-						getLogger().warn("Count table not found for node " + node.getName() + ". Counts will be ignored for this node.");
+						getLogger().debug("Count table not found for node " + node.getName() + ". Counts will be ignored for this node.");
 						continue;
 					}
 					

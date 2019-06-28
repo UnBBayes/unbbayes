@@ -340,11 +340,11 @@ public class CorePluginNodeManager {
 		try {
 			this.reloadPlugin();
 		} catch (Exception e) {
-			Debug.println(this.getClass(), "Failed to reload plugin node while getting all loaded plugin nodes", e);
+			Debug.println(this.getClass(), "Could not reload plugin node while getting all loaded plugin nodes: " + e.getMessage());
 		}
 		
 		if (this.getNodeClassToDtoMap() == null) {
-			System.err.println("Unexpected situation at " + this.getClass().getName() + ": nodeClassToDtoMap == null.");
+			Debug.println(this.getClass(), "Unexpected situation at " + this.getClass().getName() + ": nodeClassToDtoMap == null.");
 			// returning an empty collection
 			return Collections.emptySet();
 		}

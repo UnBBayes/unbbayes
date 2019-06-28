@@ -166,7 +166,7 @@ public class PluginAwareFileExtensionIODelegator extends
 			}
 		    
 		} catch (Throwable e) {
-			Debug.println(getClass(), "Error when loading plugins", e);
+			Debug.println(getClass(), "Could not load plugins: " + e.getMessage());
 		} 
 		
 		return ret;
