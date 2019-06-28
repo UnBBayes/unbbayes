@@ -10,6 +10,8 @@ import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
 import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
 
+import unbbayes.util.Debug;
+
 /**
  * This is the default implementation of {@link IOWLAPIStorageImplementorDecorator}
  * @author Shou Matsumoto
@@ -97,7 +99,8 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 				}
 			}
 		}catch (Exception e) {
-			e.printStackTrace();
+//			e.printStackTrace();
+			Debug.println(getClass(), "Postponing instantiation of OWL reasoner, because could not access HermiT reasoner at this moment " + e.getMessage());
 		}
 		return null;
 	}

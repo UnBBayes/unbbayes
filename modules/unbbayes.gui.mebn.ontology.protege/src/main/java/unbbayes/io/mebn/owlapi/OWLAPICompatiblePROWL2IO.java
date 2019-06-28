@@ -228,21 +228,45 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			try {
 				// load file assuming that it is a plug-in resource (in such case, we must tell plug-in classloaders to look for files).
 				prowl2DefinitionFile = new File(this.getClass().getClassLoader().getResource(this.getPROWL2ModelFilePath()).toURI());
-			} catch (Exception e1) {
+			} catch (NullPointerException npe) {
+				// do not print stack trace in NullPointerException
 				try {
-					Debug.println(this.getClass(), e1.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in plug-in's resource folder. Retry using project's root folder...", e1);
+					Debug.println(this.getClass(), "Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in plug-in's resource folder.");
 				} catch (Throwable t) {
 					t.printStackTrace();
 				}
+			} catch (Exception e1) {
+				// unknown exception
+				try {
+					Debug.println(this.getClass(), e1.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in plug-in's resource folder. ");
+				} catch (Throwable t) {
+					t.printStackTrace();
+				}
+			}
+			if (prowl2DefinitionFile == null) {
+				try {
+					Debug.println(this.getClass(), "Retry to load pr-owl2 definitions from project's root folder... ");
+				} catch (Throwable t) {
+					t.printStackTrace();
+				}
+				
 				try {
 					// retrying using file in project's root folder
 					prowl2DefinitionFile = new File(this.getPROWL2ModelFilePath());
 					if (!prowl2DefinitionFile.exists()) {
 						prowl2DefinitionFile = null;
 					}
-				} catch (Exception e) {
+				} catch (NullPointerException npe) {
+					// do not print stack trace in NullPointerException
 					try {
-						Debug.println(this.getClass(), e.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in project's root folder.", e);
+						Debug.println(this.getClass(), "Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in project's root folder... ");
+					} catch (Throwable t) {
+						t.printStackTrace();
+					}
+				} catch (Exception e) {
+					// unknown exception
+					try {
+						Debug.println(this.getClass(), e.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in project's root folder... " + e.getMessage());
 					} catch (Throwable t) {
 						t.printStackTrace();
 					}
@@ -917,7 +941,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			BuiltInRV builtInRV = this.getMEBNFactory().createBuiltInRV(nameBuiltIn);				// this variable will hold the instantiated BuiltInRV
 			if (builtInRV == null) {
 				try {
-					System.err.println("Unknown builtin RV found: " + builtInRVIndividual + ". It is going to be ignored...");
+					Debug.println(getClass(), "Unknown builtin RV found: " + builtInRVIndividual + ". It is going to be ignored...");
 				} catch (Throwable t) {
 					t.printStackTrace();
 				}

@@ -356,7 +356,8 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
 		try {
 			osgiImplEnum = this.getClass().getClassLoader().getResources("protege/bin/felix.jar");
 		} catch (IOException e1) {
-			e1.printStackTrace();
+			Debug.println(getClass(), "Could not retrieve OSGI implementation from \"protege/bin/felix.jar\". ");
+//			e1.printStackTrace();
 		}
 		URI uriOfOSGIImplUsedByProtege = null;
 		if (osgiImplEnum != null) {
@@ -368,7 +369,8 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
 						break;
 					}
 				} catch (Exception e) {
-					e.printStackTrace();
+//					e.printStackTrace();
+					Debug.println(getClass(), "Could not extract URI of OSGI implementation used by Protege at this moment: " + e.getMessage() + ". Reusing previous...");
 				}
 			}
 		}
@@ -380,7 +382,7 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
 			}
 			this.getLaunchProperties().setProperty("protege.osgi", new File(uriOfOSGIImplUsedByProtege).getCanonicalPath());
 		} catch (Exception e) {
-			Debug.println(getClass(), "Protege's OSGI launch property not changed.", e);
+			Debug.println(getClass(), "Protege's OSGI launch property not changed.");
 		}
 		
 //		File tempDir = new File("temp");
@@ -509,10 +511,9 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
     					e.printStackTrace();
     				}
     			}
-    		}
-    		catch (Exception e) {
-    			e.printStackTrace();
-    			System.err.println("Protege's Core Bundle " + ((b!=null)?(b.getSymbolicName()):"null") + " failed to start (there was an error or bundle could be already running).");
+    		} catch (Exception e) {
+//    			Debug.println(this.getClass(), "Protege's Core Bundle " + ((b!=null)?(b.getSymbolicName()):"null") + " did not start (there was an error or bundle could be already running).", e);
+    			Debug.println(this.getClass(), "Protege's Core Bundle " + ((b!=null)?(b.getSymbolicName()):"null") + " did not start (bundle could be already running): "+ e.getMessage());
     		}
     	}
     	

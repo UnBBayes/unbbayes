@@ -2023,7 +2023,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// TODO find out an effective way to obtain negative findings
-			System.err.println("WARNING: negative finding not supported yet - assertions that " + property + " will NOT happen will NOT be loaded in MEBN...");
+			Debug.println(getClass(), "Negative finding not supported yet - assertions that " + property + " will NOT happen will NOT be loaded in MEBN...");
 		} else if (resident.getTypeOfStates() == ResidentNode.BOOLEAN_RV_STATES) {
 			// this is a n-ary relationship represented as a boolean node with more than 2 arguments
 
@@ -2414,7 +2414,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 		
 			// TODO find out an effective way to obtain negative findings (negative findings are supported by BN, but SSBN compilation algorithm doesn't seem to be using it properly)
-			System.err.println("WARNING: negative finding not supported yet - assertions that " + mainProperty + " will NOT happen is NOT being loaded...");
+			Debug.println(getClass(), "Negative finding not supported yet - assertions that " + mainProperty + " will NOT happen is NOT being loaded...");
 		
 		}
 

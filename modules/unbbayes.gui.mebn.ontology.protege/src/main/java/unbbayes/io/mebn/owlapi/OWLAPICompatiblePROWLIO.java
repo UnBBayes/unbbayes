@@ -2343,7 +2343,7 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		
 		nodeFormulaRoot = this.getMEBNFactory().createNodeFormulaTree("formula", EnumType.FORMULA, 	EnumSubType.NOTHING, null);  
     	
-		Debug.println("Entrou no build " +  contextNode.getName()); 
+		Debug.println(getClass(), "Building formula tree of context node: " + contextNode.getName());
 		
 		// the root is a builtIn 
 		
