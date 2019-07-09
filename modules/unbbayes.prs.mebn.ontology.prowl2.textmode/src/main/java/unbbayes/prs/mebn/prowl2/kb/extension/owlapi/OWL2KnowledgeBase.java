@@ -77,6 +77,7 @@ import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.util.Debug;
+import unbbayes.util.IBridgeImplementor;
 
 /**
  * This knowledge base delegates inference to {@link OWLReasoner}.
@@ -1038,17 +1039,17 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		return numPrecomputedInferences > (getDefaultPrecomputedInferenceTypes().length/2f);
 	}
 
-	/* (non-Javadoc)
+	/**
+	 * TODO looks like the SSBN algorithm is not using this method at all... Check if this is required for backward compatibility...
 	 * @see unbbayes.prs.mebn.kb.KnowledgeBase#existEntity(java.lang.String)
 	 */
 	public boolean existEntity(String name) {
-		// looks like the SSBN algorithm is not using this method at all...
+		
+		// check if we can parse name of entity as expression
 		try {
-			// let's try using the simplest way (delegate entirely to protege)
-			// this should be fast, because it looks like protege is using a cache to solve this kind of search
-			return !((ProtegeStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getOWLEditorKit().getOWLModelManager().getOWLEntityFinder().getMatchingOWLEntities(name).isEmpty();
+			return this.parseExpression(name).asOWLClass().isOWLClass();
 		} catch (Exception e) {
-			Debug.println(getClass(), "Error when delegating to protege", e);
+			Debug.println(getClass(), "Unable to parse " + name + " as class expresion. Retrying by checking cache of IRIs...");
 		}
 		
 		// let's try the IRI cache (the IRIs stored in mebn)
