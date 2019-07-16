@@ -4,6 +4,7 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import org.semanticweb.HermiT.Reasoner;
+import org.semanticweb.HermiT.ReasonerFactory;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
@@ -17,7 +18,7 @@ import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
  */
 public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplementorDecorator {
 
-	private OWLOntology adaptee;
+//	private OWLOntology adaptee;
 	private OWLReasoner owlReasoner;
 	private OWLReasonerConfiguration owlReasonerConfiguration;
 	
@@ -26,25 +27,39 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	 * (this improves extensibility)
 	 * @deprecated use {@link #newInstance(OWLOntology)} instead
 	 */
-	protected OWLAPIStorageImplementorDecorator() {
-		// TODO Auto-generated constructor stub
+	protected OWLAPIStorageImplementorDecorator() {}
+	
+	/**
+	 * Implements a "Implementor" of Bridge design pattern
+	 * for storing MEBN ontologies.
+	 * @param reasoner : reasoner to wrap
+	 * @return a new instance
+	 */
+	public static OWLAPIStorageImplementorDecorator newInstance(OWLReasoner reasoner) {
+		OWLAPIStorageImplementorDecorator ret = new OWLAPIStorageImplementorDecorator();
+		ret.setOWLReasoner(reasoner);
+		try {
+			ret.setOWLReasonerConfiguration(new SimpleConfiguration());	// set default reasoner configuration
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return ret;
 	}
 	
 	/**
 	 * Implements a "Implementor" of Bridge design pattern
 	 * for storing MEBN ontologies.
-	 * Also, is an wrapper to IBridgeImplementor for storing OWL2 ontologies using Protege and OWL API.
-	 * @param adaptee : OWLModelManager containing the ontology to be stored
+	 * @param reasoner : reasoner to wrap
 	 * @return a new instance
 	 */
-	public static OWLAPIStorageImplementorDecorator newInstance(OWLOntology adaptee) {
+	public static OWLAPIStorageImplementorDecorator newInstance(OWLOntology ontology) {
 		OWLAPIStorageImplementorDecorator ret = new OWLAPIStorageImplementorDecorator();
 		try {
 			ret.setOWLReasonerConfiguration(new SimpleConfiguration());	// set default reasoner configuration
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		ret.setAdaptee(adaptee);
+		ret.setOWLReasoner(ret.generateReasoner(ontology, ret.getOWLReasonerConfiguration()));
 		return ret;
 	}
 
@@ -64,18 +79,23 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	 * @see unbbayes.io.mebn.prowl2.IOWLAPIStorageImplementorDecorator#getAdaptee()
 	 */
 	public OWLOntology getAdaptee() {
-		return adaptee;
+		OWLReasoner reasoner = getOWLReasoner();
+		if (reasoner == null) {
+			return null;
+		}
+		return reasoner.getRootOntology();
 	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.prowl2.IOWLAPIStorageImplementorDecorator#setAdaptee(org.semanticweb.owlapi.model.OWLOntology)
 	 */
 	public void setAdaptee(OWLOntology adaptee) {
-		if (this.adaptee == adaptee) {
-			return;		// do nothing if nothing is changed
-		}
-		this.adaptee = adaptee;
-		this.setOWLReasoner(this.generateReasoner(this.adaptee, this.getOWLReasonerConfiguration()));
+		throw new UnsupportedOperationException("setOWLReasoner should be used.");
+//		if (this.adaptee == adaptee) {
+//			return;		// do nothing if nothing is changed
+//		}
+//		this.adaptee = adaptee;
+//		this.setOWLReasoner(this.generateReasoner(this.adaptee, this.getOWLReasonerConfiguration()));
 	}
 
 	/**
@@ -89,7 +109,7 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	protected OWLReasoner generateReasoner(OWLOntology ontology, OWLReasonerConfiguration configuration) {
 		try {
 			if (ontology != null) {
-				OWLReasonerFactory factory = new Reasoner.ReasonerFactory();
+				OWLReasonerFactory factory = new ReasonerFactory();
 				if (configuration != null) {
 					return factory.createReasoner(ontology, configuration);
 				} else {

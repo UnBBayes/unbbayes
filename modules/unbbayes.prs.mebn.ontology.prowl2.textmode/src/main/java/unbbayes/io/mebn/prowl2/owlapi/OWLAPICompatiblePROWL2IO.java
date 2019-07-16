@@ -377,7 +377,7 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		
 		// fill the storage implementor of MEBN (a reference to an object that loaded/saved the mebn last time)
-		mebn.setStorageImplementor(OWLAPIStorageImplementorDecorator.newInstance(ontology));
+		mebn.setStorageImplementor(OWLAPIStorageImplementorDecorator.newInstance(reasoner));
 
 		// use an ObjectEntityContainer which also handles OWL classes and individuals
 		OWLAPIObjectEntityContainer owlapiObjectEntityContainer = new OWLAPIObjectEntityContainer(mebn);

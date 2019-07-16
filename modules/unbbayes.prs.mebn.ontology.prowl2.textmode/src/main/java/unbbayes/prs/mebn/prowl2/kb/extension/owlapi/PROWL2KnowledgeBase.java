@@ -1,39 +1,24 @@
-/**
- * 
- */
 package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
-import org.semanticweb.owlapi.model.AddImport;
-import org.semanticweb.owlapi.model.IRI;
-import org.semanticweb.owlapi.model.OWLClass;
-import org.semanticweb.owlapi.model.OWLClassExpression;
-import org.semanticweb.owlapi.model.OWLImportsDeclaration;
-import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.io.exception.UBIOException;
-import unbbayes.io.mebn.prowl2.owlapi.NonPROWL2ClassExtractorImpl;
+import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
+import unbbayes.io.mebn.prowl2.owlapi.ManchesterOWLExpressionParserFacade;
+import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
-import unbbayes.prs.mebn.entity.ontology.owlapi.OWLReasonerInfo;
-import unbbayes.prs.mebn.entity.ontology.owlapi.ProtegeOWLReasonerInfoAdapter;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
-import unbbayes.prs.mebn.ontology.protege.OWLClassExpressionParserFacade;
-import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.util.Debug;
 
 /**
@@ -46,7 +31,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	
 	private boolean isToUseSameOntology = true;
 	
-	private OWLAPICompatiblePROWLIO prowlIO = (OWLAPICompatiblePROWLIO)Protege41CompatiblePROWL2IO.newInstance();
+	private OWLAPICompatiblePROWL2IO prowlIO = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
 
 	private MultiEntityBayesianNetwork lastLoadedOntologyAsMEBNInstance;
 
@@ -55,9 +40,6 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 */
 	public PROWL2KnowledgeBase() {
 		super();
-		// change prowl class extractor so that it uses PROWL2-specific routines
-//		this.setNonPROWLClassExtractor(NonPROWL2ClassExtractorImpl.getInstance());
-		// the above is already done in superclass
 	}
 	/**
 	 * This is just a call to {@link #getInstance(null, MultiEntityBayesianNetwork, IMEBNMediator)}
@@ -82,125 +64,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		return ret;
 	}
 	
-//	/* (non-Javadoc)
-//	 * @see unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#getDefaultOWLReasoner()
-//	 */
-//	public OWLReasoner getDefaultOWLReasoner() {
-//		// TODO Auto-generated method stub
-//		return super.getDefaultOWLReasoner();
-//	}
 	
-	/* (non-Javadoc)
-	 * @see unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#getOWLModelManager()
-	 */
-	public OWLModelManager getOWLModelManager() {
-		// use the MEBN object loaded by #loadModule, rather than using the current MTheory
-		MultiEntityBayesianNetwork mebn = getLastLoadedOntology();
-		
-		try {
-			if (mebn != null
-					&& mebn.getStorageImplementor() != null 
-					&& mebn.getStorageImplementor() instanceof ProtegeStorageImplementorDecorator) {
-				return ((ProtegeStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLEditorKit().getModelManager();
-			}
-		} catch (Throwable t) {
-			// it is OK, because we can try extracting the reasoner when KB methods are called and MEBN is passed as arguments
-			Debug.println(this.getClass(), "Could not extract reasoner from mebn " + mebn, t);
-		}
-		return null;
-	}
-	
-//	/* (non-Javadoc)
-//	 * @see unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#getProwlModelUserDelegator()
-//	 */
-//	public IPROWL2ModelUser getProwlModelUserDelegator() {
-//		// TODO Auto-generated method stub
-//		return super.getProwlModelUserDelegator();
-//	}
-	
-	
-//	/* (non-Javadoc)
-//	 * @see unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#setDefaultOWLReasoner(org.semanticweb.owlapi.reasoner.OWLReasoner)
-//	 */
-//	public void setDefaultOWLReasoner(OWLReasoner defaultOWLReasoner) {
-//		// TODO Auto-generated method stub
-//		super.setDefaultOWLReasoner(defaultOWLReasoner);
-//	}
-	
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#getAvailableOWLReasonersInfo()
-	 */
-	public List<OWLReasonerInfo> getAvailableOWLReasonersInfo() {
-
-		// simply use the ontology we have loaded previously from #loadModule, instead of using the default MEBN object managed by current program
-		MultiEntityBayesianNetwork mebn = getLastLoadedOntology();
-		
-		
-		// only create component if mebn is carring a protege storage implementor.
-		if (mebn == null 
-				|| mebn.getStorageImplementor() == null
-				|| !(mebn.getStorageImplementor() instanceof ProtegeStorageImplementorDecorator)) {
-			return null;
-		}
-		
-		// extract implementor (if code reaches here, storage implementor is not null)
-		ProtegeStorageImplementorDecorator protegeStorageImplementor = (ProtegeStorageImplementorDecorator)mebn.getStorageImplementor();
-		
-		// obtain reasoner info
-		Set<ProtegeOWLReasonerInfo> installedReasonerFactories = protegeStorageImplementor.getOWLEditorKit().getOWLModelManager().getOWLReasonerManager().getInstalledReasonerFactories();
-		if (installedReasonerFactories == null) {
-			return Collections.emptyList();
-		}
-		
-		// prepare the list to be returned
-		List<OWLReasonerInfo> ret = new ArrayList<OWLReasonerInfo>(installedReasonerFactories.size());
-		
-		// fill the list to be returned
-		for (ProtegeOWLReasonerInfo installedReasoner : installedReasonerFactories) {
-			// use an adapter to convert protege's interface to the desired interface 
-			ret.add(ProtegeOWLReasonerInfoAdapter.getInstance(installedReasoner));
-		}
-		
-		return ret;
-	}
-	
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#buildOWLReasoner(unbbayes.prs.mebn.entity.ontology.owlapi.OWLReasonerInfo)
-	 */
-	public OWLReasoner buildOWLReasoner(OWLReasonerInfo reasonerInfo) {
-		if (reasonerInfo == null || reasonerInfo.getReasonerId() == null) {
-			return null;
-		}
-
-		// extract MEBN in order to extract storage implementor. Use the one we loaded at #loadModule
-		MultiEntityBayesianNetwork mebn = getLastLoadedOntology();
-		if (mebn == null 
-				|| mebn.getStorageImplementor() == null
-				|| !(mebn.getStorageImplementor() instanceof ProtegeStorageImplementorDecorator)) {
-			Debug.println(this.getClass(), "No Storage implementor to commit...");
-			return null;
-		}
-		
-		final String reasonerID = reasonerInfo.getReasonerId();
-
-		// create a stub OWLReasoner which its name is a Protege plugin ID (this is similar to a bundle ID in OSGi vocabulary).
-		// This is a workaround in order to send a protege plugin ID as an argument to ProtegeStorageImplementorDecorator#setOWLReasoner() without changing its interface
-		// It was needed because protege seems not to offer enough services to consistently change reasoners that was not previously loaded as a Protege plugin
-		// (so, only the reasoners already loaded by Protege/OSGi can be used).
-		// TODO find out a better solution to update Protege's reasoner 
-		OWLReasoner stubReasonerJustToSendAProtegePluginID = new NoOpReasoner(((ProtegeStorageImplementorDecorator)mebn.getStorageImplementor()).getAdaptee()) {
-			/** It returns the reasonerID. If reasonerID is null, it just delegates to the superclass */
-			public String getReasonerName() { return (reasonerID==null)?(super.getReasonerName()):reasonerID; }
-		};
-		
-		// update current reasoner using storage implementor (it is deprecated, but it does what we want - delegate to protege plug-ins)...
-		((ProtegeStorageImplementorDecorator)mebn.getStorageImplementor()).setOWLReasoner(stubReasonerJustToSendAProtegePluginID);
-		
-		// now that the reasoner managed by the storage implementor is up to date, return it
-		return ((ProtegeStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLReasoner();
-	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#supportsLocalFile(boolean)
@@ -210,7 +74,6 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			// just delegate to superclass
 			return super.supportsLocalFile(isLoad);
 		}
-//		return isLoad;	// if loading, then return true. If saving, then return false.
 		return true;	// allow saving as separate file
 	}
 	
@@ -274,7 +137,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			throw new UBIOException(file.getName() + " either does not exist or it is not a valid file.");
 		}
 		// extract the IO class to be used to load the file
-		OWLAPICompatiblePROWLIO io = getPROWLIO();
+		OWLAPICompatiblePROWL2IO io = getPROWLIO();
 		if (io == null) {
 			throw new NullPointerException("No I/O object was specified. File = " + file.getName());
 		} else if (file.getName().lastIndexOf('.') >= 0 && file.getName().length() > 1) {
@@ -299,36 +162,34 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		
 		// load the ontology as a MEBN project (it may not be actually a correct/complete MEBN theory, but we consider a PR-OWL 2 project as an instance of MultiEntityBayesianNetwork class);
 		try {
-			// before we make any further change,
-			// extract the ID of the reasoner we are currently using, so that we can use the same reasoner for the loaded ontology
-			ProtegeOWLReasonerInfo currentReasonerInfo = getOWLModelManager().getOWLReasonerManager().getCurrentReasonerFactory();
 			
 			// other methods in this class will start referencing the new MEBN object instead of the MTheory currently being edited
 			MultiEntityBayesianNetwork findingMEBN = io.loadMebn(file);
 			this.setLastLoadedOntology(findingMEBN);
 			
 			// make sure the finding ontology (the one we just loaded) imports the current MTheory (the ontology being edited by the user now);
-			
-			// this is where we will look for imports
-			OWLOntology findingOntology = ((ProtegeStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getAdaptee();
-			
-			// this is the ontology we will be looking for
-			OWLOntology baseOntology = getDefaultOWLReasoner().getRootOntology();
-			
-			// search the import closure to see if the finding ontology imports the current base ontology
-			boolean hasImport = false;
-			for (OWLOntology importedOntology : findingOntology.getImportsClosure()) {
-				// compare the IRI to check if they are equal
-				if (importedOntology.getOntologyID().getOntologyIRI().equals(baseOntology.getOntologyID().getOntologyIRI())) {
-					hasImport = true;
-					break;
-				}
-			}
-			if (!hasImport) {
-				// force the finding ontology (the one we just loaded frojm I/O class) to import the base ontology (the one currently edited by the user)
-				OWLImportsDeclaration importDeclaration = findingOntology.getOWLOntologyManager().getOWLDataFactory().getOWLImportsDeclaration(baseOntology.getOntologyID().getOntologyIRI());
-				findingOntology.getOWLOntologyManager().applyChange(new AddImport(findingOntology, importDeclaration));
-			}
+//			
+//			// this is where we will look for imports
+//			OWLOntology findingOntology = ((IOWLAPIStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getAdaptee();
+//			
+//			// this is the ontology we will be looking for
+//			OWLOntology baseOntology = getDefaultOWLReasoner().getRootOntology();
+//			
+//			// search the import closure to see if the finding ontology imports the current base ontology
+//			boolean hasImport = false;
+//			for (OWLOntology importedOntology : findingOntology.getImportsClosure()) {
+//				// compare the IRI to check if they are equal
+//				if (importedOntology.getOntologyID().getOntologyIRI().equals(baseOntology.getOntologyID().getOntologyIRI())) {
+//					hasImport = true;
+//					break;
+//				}
+//			}
+//			if (!hasImport) {
+//				// force the finding ontology (the one we just loaded frojm I/O class) to import the base ontology (the one currently edited by the user)
+//				OWLImportsDeclaration importDeclaration = findingOntology.getOWLOntologyManager().getOWLDataFactory().getOWLImportsDeclaration(baseOntology.getOntologyID().getOntologyIRI());
+//				findingOntology.getOWLOntologyManager().applyChange(new AddImport(findingOntology, importDeclaration));
+//			}
+			// The above restriction (abox declaring OWL:import to tbox) is relaxed in current version
 			
 			
 			// load entity instances (from findingMEBN to current MTheory), because caller doesn't seem to be loading them.
@@ -338,30 +199,9 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			
 			// extract the object entity container of the MTheory (the one that is being edited by the user now) and iterate on object entities
 			ObjectEntityContainer entityContainerInTBOX = getDefaultMEBN().getObjectEntityContainer();
-//			for (ObjectEntity entityInMTheory : entityContainerInTBOX.getListEntity()) {
-//				// check if there is an equivalent entity in the finding ontology we just loaded
-//				ObjectEntity entityInFinding = entityContainerInFinding.getObjectEntityByName(entityInMTheory.getName());
-//				if (entityInFinding == null) {
-//					continue; // ignore entities not common to both
-//				}
-//				// add object entity instances of finding to MTheory 
-//				for (ObjectEntityInstance findingInstance : entityInFinding.getInstanceList()) {
-//					if (entityInMTheory.getInstanceByName(findingInstance.getName()) != null) {
-//						Debug.println(getClass(), "Avoiding to add instance " + findingInstance + " more than 1 time to entity: " + entityInMTheory.getName());
-//						continue;  // but avoid duplicate inclusion to same entity
-//					}
-//					try {
-//						entityContainerInTBOX.addEntityInstance(entityInMTheory.addInstance(findingInstance.getName()));
-//					} catch (Exception e) {
-//						Debug.println(getClass(), "Unable to create instance " + findingInstance.getName() 
-//								+ " for class " + entityInMTheory.getName(), e);
-//						continue;
-//					}
-//				}
-//			}
 			
 
-			final OWLReasoner findingReasoner = ((ProtegeStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getOWLReasoner();
+			final OWLReasoner findingReasoner = ((IOWLAPIStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getOWLReasoner();
 			for (ObjectEntityInstance instanceInFinding : entityContainerInFinding.getListEntityInstances()) {
 				// look for object entity with same name in tbox
 				ObjectEntity entityInFinding = instanceInFinding.getInstanceOf();
@@ -401,7 +241,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			this.setDefaultOWLReasoner(findingReasoner);
 			
 			// force this KB to use a class expression parser which is linked to finding ontology
-			this.setOwlClassExpressionParserDelegator(OWLClassExpressionParserFacade.getInstance(((ProtegeStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getOWLEditorKit().getModelManager()));
+			this.setOwlClassExpressionParserDelegator(ManchesterOWLExpressionParserFacade.getInstance(((IOWLAPIStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getAdaptee()));
 			
 		} catch (IOException e) {
 			throw new UBIOException(e);
@@ -433,7 +273,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 * @return the prowlIO : this is the I/O class used to load OWL entities.
 	 * @see #loadModule(File, boolean).
 	 */
-	public OWLAPICompatiblePROWLIO getPROWLIO() {
+	public OWLAPICompatiblePROWL2IO getPROWLIO() {
 		return prowlIO;
 	}
 	
@@ -441,7 +281,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 * @param prowlIO :  this is the I/O class used to load OWL entities.
 	 * @see #loadModule(File, boolean).
 	 */
-	public void setPROWLIO(OWLAPICompatiblePROWLIO io) {
+	public void setPROWLIO(OWLAPICompatiblePROWL2IO io) {
 		this.prowlIO = io;
 	}
 	

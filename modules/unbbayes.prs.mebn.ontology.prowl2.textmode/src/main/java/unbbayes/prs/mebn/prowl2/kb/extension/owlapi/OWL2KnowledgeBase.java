@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -35,9 +36,11 @@ import org.semanticweb.owlapi.model.OWLOntologyChangeListener;
 import org.semanticweb.owlapi.model.OWLOntologyStorageException;
 import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.PrefixManager;
+import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.InferenceType;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
+import org.semanticweb.owlapi.search.EntitySearcher;
 
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.io.exception.UBIOException;
@@ -47,6 +50,7 @@ import unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLClassExpressionParserFacade;
 import unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser;
+import unbbayes.io.mebn.prowl2.owlapi.ManchesterOWLExpressionParserFacade;
 import unbbayes.io.mebn.prowl2.owlapi.NonPROWL2ClassExtractorImpl;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
@@ -77,7 +81,6 @@ import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.util.Debug;
-import unbbayes.util.IBridgeImplementor;
 
 /**
  * This knowledge base delegates inference to {@link OWLReasoner}.
@@ -1078,6 +1081,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.kb.KnowledgeBase#searchFinding(unbbayes.prs.mebn.ResidentNode, java.util.Collection)
 	 */
+	@SuppressWarnings("deprecation")
 	public StateLink searchFinding(ResidentNode resident, Collection<OVInstance> listArguments) {
 		
 		// initial assertions
@@ -1095,15 +1099,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			Map<Collection<OVInstance>, StateLink> cachedFindings = this.getFindingCache().get(resident);
 			if (cachedFindings != null) {
 				// there is a finding for resident, but the arguments may be different. Check if there is a finding for that arguments
-				Object valueOfFinding = this.getValueFromMapWithCollectionAsKey(cachedFindings, listArguments);
-				if (valueOfFinding instanceof NullObject) {
-					Debug.println(getClass(), resident + " is cached and its value is null");
-					return null;
-				}
-				if (valueOfFinding != null && (valueOfFinding instanceof StateLink)) {
-					Debug.println(this.getClass(), "The finding " + resident + " ( " + listArguments + " ) = " + valueOfFinding + " is cached already.");
-					return (StateLink)valueOfFinding;
-				}
+				Optional<StateLink> valueOfFinding = this.getValueFromMapWithCollectionAsKey(cachedFindings, listArguments);
+				if (valueOfFinding != null) {
+					// found in cache
+					Debug.println(getClass(), resident + " is cached and its value is " + (valueOfFinding.isEmpty()?"null":"non-null"));
+					// return null if cache was explicitly null
+					return valueOfFinding.orElse(null);
+				} // else value was not in cache
 			}
 		}
 		
@@ -1211,10 +1213,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				String expression = null;	// this variable will be filled with an expression to query the unknown variable
 				
 				// extract the isSubjectIn or isObjectIn relations
-				Map<Argument, Map<OWLProperty<?, ?>, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
+				Map<Argument, Map<OWLProperty, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
 				if (argumentMappings != null) {
 					// extract the mapping of the only argument
-					Map<OWLProperty<?, ?>, Integer> singleArgMap = argumentMappings.get(resident.getArgumentList().get(0));
+					Map<OWLProperty, Integer> singleArgMap = argumentMappings.get(resident.getArgumentList().get(0));
 					if (singleArgMap != null) {
 						// checking consistency
 						if (singleArgMap.size() != 1) {
@@ -1272,10 +1274,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// use subjectOf and objectOf in order to decide which one is subject and which one is object
 			
 			// extract the isSubjectIn or isObjectIn relations
-			Map<Argument, Map<OWLProperty<?, ?>, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
+			Map<Argument, Map<OWLProperty, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
 			if (argumentMappings != null) {
 				// we know that at this point the resident node has 2 arguments (because the number of arguments in resident and number of entries in listArguments match)
-				Map<OWLProperty<?, ?>, Integer> argMap1 = argumentMappings.get(resident.getArgumentList().get(0)); // extract the mapping of the 1st argument
+				Map<OWLProperty, Integer> argMap1 = argumentMappings.get(resident.getArgumentList().get(0)); // extract the mapping of the 1st argument
 				if (argMap1 != null) {
 					// checking consistency
 					if (argMap1.size() != 1) {
@@ -1293,7 +1295,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						subjectName = temp;
 					}	// if argument is either subject or unknown, then use default behavior
 				} 
-				Map<OWLProperty<?, ?>, Integer> argMap2 = argumentMappings.get(resident.getArgumentList().get(1)); // extract the mapping of the 2nd argument
+				Map<OWLProperty, Integer> argMap2 = argumentMappings.get(resident.getArgumentList().get(1)); // extract the mapping of the 2nd argument
 				if (argMap2 != null) {
 					// checking consistency
 					if (argMap2.size() != 1) {
@@ -1363,7 +1365,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLObjectProperty mainProperty = factory.getOWLObjectProperty(propertyIRI);
 			
 			// get the owl properties related (by subjectIn or objectIn) to the arguments of this node
-			Map<Argument, Map<OWLProperty<?, ?>, Integer>> propertiesPerArgument = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
+			Map<Argument, Map<OWLProperty, Integer>> propertiesPerArgument = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
 			if (propertiesPerArgument == null || propertiesPerArgument.isEmpty()) {
 				// a node with no arguments mapped to OWL properties cannot have findings anyway
 				Debug.println(getClass(), "There is no mapping specified for n-ary relationship of node " + resident);
@@ -1375,8 +1377,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// translate the mapping to a map of ordinary variables to properties, because listArguments uses ordinary variables as reference
-			Map<OrdinaryVariable, Map<OWLProperty<?, ?>, Integer>> propertiesPerOV = new HashMap<OrdinaryVariable, Map<OWLProperty<?, ?>,Integer>>();
-			for (Entry<Argument, Map<OWLProperty<?, ?>, Integer>> entry : propertiesPerArgument.entrySet()) {
+			Map<OrdinaryVariable, Map<OWLProperty, Integer>> propertiesPerOV = new HashMap<OrdinaryVariable, Map<OWLProperty,Integer>>();
+			for (Entry<Argument, Map<OWLProperty, Integer>> entry : propertiesPerArgument.entrySet()) {
 				propertiesPerOV.put(entry.getKey().getOVariable(), entry.getValue());
 			}
 			
@@ -1390,13 +1392,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				OVInstance argInstance = iterator.next();
 				
 				// if there is no valid mapping, use default (use the one in definesUncertaintyOf, and isSubjectIn)
-				OWLProperty<?, ?> property = mainProperty;
+				OWLProperty property = mainProperty;
 				boolean isSubjectIn = true;
 				// check if there is any argument without mapping. If not, use default behavior (use the property specified in definesUncertaintyOf)
-				Map<OWLProperty<?, ?>, Integer> propertyMap = propertiesPerOV.get(argInstance.getOv());
+				Map<OWLProperty, Integer> propertyMap = propertiesPerOV.get(argInstance.getOv());
 				if (propertyMap != null) {
 					// Note: the signature allows multiple mappings per argument, but here we use only 1 (the first one which is not IMappingArgumentExtractor.UNDEFINED_CODE). 
-					for (Entry<OWLProperty<?, ?>, Integer> entry : propertyMap.entrySet()) {
+					for (Entry<OWLProperty, Integer> entry : propertyMap.entrySet()) {
 						if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 							isSubjectIn = false;
 							property = entry.getKey();
@@ -1464,7 +1466,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLObjectProperty mainProperty = factory.getOWLObjectProperty(propertyIRI);
 			
 			// get the owl properties related (by subjectIn or objectIn) to the arguments of this node
-			Map<Argument, Map<OWLProperty<?, ?>, Integer>> propertiesPerArgument = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
+			Map<Argument, Map<OWLProperty, Integer>> propertiesPerArgument = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
 			if (propertiesPerArgument == null || propertiesPerArgument.isEmpty()) {
 				// a node with no arguments mapped to OWL properties cannot have findings anyway
 				Debug.println(getClass(), "There is no mapping specified for n-ary relationship of node " + resident);
@@ -1476,8 +1478,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// translate the mapping to a map of ordinary variables to properties, because listArguments uses ordinary variables as reference
-			Map<OrdinaryVariable, Map<OWLProperty<?, ?>, Integer>> propertiesPerOV = new HashMap<OrdinaryVariable, Map<OWLProperty<?, ?>,Integer>>();
-			for (Entry<Argument, Map<OWLProperty<?, ?>, Integer>> entry : propertiesPerArgument.entrySet()) {
+			Map<OrdinaryVariable, Map<OWLProperty, Integer>> propertiesPerOV = new HashMap<OrdinaryVariable, Map<OWLProperty,Integer>>();
+			for (Entry<Argument, Map<OWLProperty, Integer>> entry : propertiesPerArgument.entrySet()) {
 				propertiesPerOV.put(entry.getKey().getOVariable(), entry.getValue());
 			}
 			
@@ -1490,14 +1492,14 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				// I'm using an explicit iterator, because expressionToParse shall not include an "and" at the end of expression
 				OVInstance argInstance = iterator.next();
 				
-				OWLProperty<?, ?> property = null; // if there is no valid mapping, property will be null
+				OWLProperty property = null; // if there is no valid mapping, property will be null
 				boolean isSubjectIn = true;
 				
 				// check if there is any argument without mapping. If not, use default behavior (use the property specified in definesUncertaintyOf)
-				Map<OWLProperty<?, ?>, Integer> propertyMap = propertiesPerOV.get(argInstance.getOv());
+				Map<OWLProperty, Integer> propertyMap = propertiesPerOV.get(argInstance.getOv());
 				if (propertyMap != null) {
 					// Note: the signature allows multiple mappings per argument, but here we use only 1 (the first one which is not IMappingArgumentExtractor.UNDEFINED_CODE). 
-					for (Entry<OWLProperty<?, ?>, Integer> entry : propertyMap.entrySet()) {
+					for (Entry<OWLProperty, Integer> entry : propertyMap.entrySet()) {
 						if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 							isSubjectIn = false;
 							property = entry.getKey();
@@ -1733,6 +1735,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * @param rootOntology : ontology to search for
 	 * @return collection of individuals satisfying class expression.
 	 */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
 	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner, OWLOntology rootOntology) {
 		return (Collection)reasoner.getInstances(this.parseExpression(expression), false).getFlattened();
 	}
@@ -1746,12 +1749,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 *  This method uses {@link #getResidentNodeCache()} for optimizations, so we must clear this cache if we want
 	 *  to refresh the findings.
 	 * @see unbbayes.prs.mebn.kb.KnowledgeBase#fillFindings(unbbayes.prs.mebn.ResidentNode)
-	 * @deprecated : finding should be queried instead of statically filled in a collection inside the resident node.
+	 * @deprecated : finding should be queried instead of statically filled in a collection inside the resident node. 
+	 * Stop using in-memory findings and start querying the knowledge base each time we need (because the in-memory findings is deprecated)
 	 * @param resident : {@link unbbayes.prs.mebn.ResidentNode#getRandomVariableFindingList()} will be filled.
 	 * 
 	 */
 	public void fillFindings(ResidentNode resident) {
-		// TODO stop using in-memory findings and start querying the knowledge base each time we need (because the in-memory findings is deprecated)
 		
 		// assertions
 		if (resident == null) {
@@ -1762,10 +1765,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			Debug.println(this.getClass(), "Invalid attempt to search findings for node " + resident +  " with no arguments.");
 			return;	// this knowledge base has no support for such findings, but that does not mean it should throw an exception...
 		}
-//		if (resident.getArgumentList().size() > 2) {
-//			Debug.println(this.getClass(), "Invalid attempt to search findings for node " + resident +  " with " + resident.getArgumentList().size() + " arguments.");
-//			return;	// this knowledge base has no support for such findings, but that does not mean it should throw an exception...
-//		}
 		
 		// do not read again if it is already cached
 		if (this.getResidentNodeFindingCache() != null) {
@@ -1827,15 +1826,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						);
 						// add finding
 						resident.addRandomVariableFinding(finding);
-						// cache
-//						if (this.getResidentNodeFindingCache() != null) {
-//							Collection<RandomVariableFinding> findings = this.getResidentNodeFindingCache().get(resident);
-//							if (findings == null) {
-//								findings = new HashSet<RandomVariableFinding>();
-//							}
-//							findings.add(finding);
-//							this.getResidentNodeFindingCache().put(resident, findings);
-//						}
 					} catch (Exception e) {
 						// keep going on
 						System.err.println("Error in " + individual + " -> " + property + " -> xsd:boolean");
@@ -1862,15 +1852,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						);
 						// add finding
 						resident.addRandomVariableFinding(finding);
-						// cache
-//						if (this.getResidentNodeFindingCache() != null) {
-//							Collection<RandomVariableFinding> findings = this.getResidentNodeFindingCache().get(resident);
-//							if (findings == null) {
-//								findings = new HashSet<RandomVariableFinding>();
-//							}
-//							findings.add(finding);
-//							this.getResidentNodeFindingCache().put(resident, findings);
-//						}
 					} catch (Exception e) {
 						// keep going on
 						System.err.println("Error in " + individual + " -> " + property + " -> xsd:boolean");
@@ -1909,15 +1890,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 								);
 								// add finding
 								resident.addRandomVariableFinding(finding);
-								// cache
-//								if (this.getResidentNodeFindingCache() != null) {
-//									Collection<RandomVariableFinding> findings = this.getResidentNodeFindingCache().get(resident);
-//									if (findings == null) {
-//										findings = new HashSet<RandomVariableFinding>();
-//									}
-//									findings.add(finding);
-//									this.getResidentNodeFindingCache().put(resident, findings);
-//								}
 							} catch (Exception e) {
 								// keep going on
 								System.err.println("Error in " + subject + " -> " + property + " -> " + object);
@@ -1961,15 +1933,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 								);
 								// add finding
 								resident.addRandomVariableFinding(finding);
-								// cache
-//								if (this.getResidentNodeFindingCache() != null) {
-//									Collection<RandomVariableFinding> findings = this.getResidentNodeFindingCache().get(resident);
-//									if (findings == null) {
-//										findings = new HashSet<RandomVariableFinding>();
-//									}
-//									findings.add(finding);
-//									this.getResidentNodeFindingCache().put(resident, findings);
-//								}
 							} catch (Exception e) {
 								// keep going on
 								System.err.println("Error in " + subject + " -> " + property + " -> " + literal);
@@ -2024,15 +1987,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 							);
 							// add finding
 							resident.addRandomVariableFinding(finding);
-							// cache
-//							if (this.getResidentNodeFindingCache() != null) {
-//								Collection<RandomVariableFinding> findings = this.getResidentNodeFindingCache().get(resident);
-//								if (findings == null) {
-//									findings = new HashSet<RandomVariableFinding>();
-//								}
-//								findings.add(finding);
-//								this.getResidentNodeFindingCache().put(resident, findings);
-//							}
 						} catch (Exception e) {
 							// keep going on
 							System.err.println("Error in " + subject + " -> " + property + " -> " + object);
@@ -2053,14 +2007,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		} else if (resident.getTypeOfStates() == ResidentNode.BOOLEAN_RV_STATES) {
 			// this is a n-ary relationship represented as a boolean node with more than 2 arguments
 
-
 			// Extract the OWL object property pointed by definesUncertaintyOf.
 			// At least 1 argument must be using it either in subjectIn or objectIn. 
 			// If not, by default the 1st unspecified argument will be considered as the subject of this property
 			OWLObjectProperty mainProperty = factory.getOWLObjectProperty(propertyIRI);
 			
 			// get the owl properties related (by subjectIn or objectIn) to the arguments of this node
-			Map<Argument, Map<OWLProperty<?,?>, Integer>> propertiesPerArgument = 
+			Map<Argument, Map<OWLProperty, Integer>> propertiesPerArgument = 
 					getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
 			if (propertiesPerArgument == null || propertiesPerArgument.isEmpty()) {
 				// a node with no arguments mapped to OWL properties cannot have findings anyway
@@ -2077,17 +2030,17 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// Example 2: inverse inv_MTI some Thing or inverse inv_MTI_RPT or Thing and inverse inv_MTI_T or Thing
 			String expressionToParse = "";
 			// Note: we already checked at the beginning of this method that listArgument.size() == resident.getArgumentList().size()
-			for (Iterator<Entry<Argument, Map<OWLProperty<?, ?>, Integer>>> iterator = propertiesPerArgument.entrySet().iterator(); iterator.hasNext(); ) {
+			for (Iterator<Entry<Argument, Map<OWLProperty, Integer>>> iterator = propertiesPerArgument.entrySet().iterator(); iterator.hasNext(); ) {
 				// I'm using an explicit iterator, because expressionToParse shall not include an "and" at the end of expression
-				Entry<Argument, Map<OWLProperty<?, ?>, Integer>> argumentEntry = iterator.next();
+				Entry<Argument, Map<OWLProperty, Integer>> argumentEntry = iterator.next();
 				
 				// if there is no valid mapping, use default (use the one in definesUncertaintyOf, and isObjectIn)
-				OWLProperty<?, ?> property = mainProperty;
+				OWLProperty property = mainProperty;
 				boolean isSubjectIn = false;	// isSubjectIn = false means isObjectIn=true.
 				// check if there is any argument without mapping. If not, use default behavior (use the property specified in definesUncertaintyOf)
 				if (argumentEntry.getValue() != null) {
 					// Note: the signature allows multiple mappings per argument, but here we use only 1 (the first one which is not IMappingArgumentExtractor.UNDEFINED_CODE). 
-					for (Entry<OWLProperty<?, ?>, Integer> entry : argumentEntry.getValue().entrySet()) {
+					for (Entry<OWLProperty, Integer> entry : argumentEntry.getValue().entrySet()) {
 						if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 							isSubjectIn = false;
 							property = entry.getKey();
@@ -2132,11 +2085,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						// Therefore, pick only 1 associated OWL object per argument.
 						
 						// if there is no valid mapping, use default (use the one in definesUncertaintyOf, and isObjectIn)
-						OWLProperty<?, ?> property = mainProperty;
+						OWLProperty property = mainProperty;
 						boolean isSubjectIn = false; // isSubjectIn = false means isObjectIn=true.
 						
 						// pick the OWL property to query.
-						for (Entry<OWLProperty<?, ?>, Integer> entry : propertiesPerArgument.get(argument).entrySet()) {
+						for (Entry<OWLProperty, Integer> entry : propertiesPerArgument.get(argument).entrySet()) {
 							if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 								isSubjectIn = false;
 								property = entry.getKey();
@@ -2159,14 +2112,14 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						} else {
 							// check if this tuple is declaring a negative finding.
 							// a negative finding is supposedly a negative property assertion for the mainProperty.
-							// TODO use a inferred value instead of retrieving only the 
-							Map<OWLObjectPropertyExpression, Set<OWLIndividual>> negativeObjectPropertyValues = new TreeMap<OWLObjectPropertyExpression, Set<OWLIndividual>>();
+							// TODO use a inferred value instead of retrieving only the asserted ones
+							Map<OWLObjectPropertyExpression, Collection<OWLIndividual>> negativeObjectPropertyValues = new TreeMap<OWLObjectPropertyExpression, Collection<OWLIndividual>>();
 							for (OWLOntology loadedOntology : reasoner.getRootOntology().getOWLOntologyManager().getOntologies()) {
 								// collect negative finding declarations for this tuple, in loaded ontologies
-								negativeObjectPropertyValues.putAll(tuple.getNegativeObjectPropertyValues(loadedOntology));
+								negativeObjectPropertyValues.putAll(EntitySearcher.getNegativeObjectPropertyValues(tuple, loadedOntology).asMap());
 							}
 							// extract the one defined by the mainProperty
-							Set<OWLIndividual> negativeFindings = negativeObjectPropertyValues.get(mainProperty);
+							Collection<OWLIndividual> negativeFindings = negativeObjectPropertyValues.get(mainProperty);
 							if (negativeFindings != null && !negativeFindings.isEmpty()) {
 								isPositiveFinding = false; // this tuple is actually a negative finding
 								// we also need to add this argument in the list of argument instances. Just use the 1st (each tuple must declare only 1 finding)
@@ -2221,16 +2174,16 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					
 					
 					// for each triple, extract associated values and create resident node's finding
-					for (Entry<Argument, Map<OWLProperty<?, ?>, Integer>> propertyEntry : propertiesPerArgument.entrySet()) {
+					for (Entry<Argument, Map<OWLProperty, Integer>> propertyEntry : propertiesPerArgument.entrySet()) {
 						// note: we assume each tuple represents a single finding (i.e. an n-tuple relates only n entities, by using n OWL properties). 
 						// Therefore, pick only 1 associated OWL object per argument.
 						
 						// if there is no valid mapping, use default (use the one in definesUncertaintyOf, and isSubjectIn)
-						OWLProperty<?, ?> property = mainProperty;
+						OWLProperty property = mainProperty;
 						boolean isSubjectIn = true;
 						
 						// pick the OWL property to query.
-						for (Entry<OWLProperty<?, ?>, Integer> entry : propertyEntry.getValue().entrySet()) {
+						for (Entry<OWLProperty, Integer> entry : propertyEntry.getValue().entrySet()) {
 							if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 								isSubjectIn = false;
 								property = entry.getKey();
@@ -2296,7 +2249,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLObjectProperty mainProperty = factory.getOWLObjectProperty(propertyIRI);
 			
 			// get the owl properties related (by subjectIn or objectIn) to the arguments of this node
-			Map<Argument, Map<OWLProperty<?, ?>, Integer>> propertiesPerArgument = 
+			Map<Argument, Map<OWLProperty, Integer>> propertiesPerArgument = 
 					getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), ontology);
 			if (propertiesPerArgument == null || propertiesPerArgument.isEmpty()) {
 				// a node with no arguments mapped to OWL properties cannot have findings anyway
@@ -2315,17 +2268,17 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// Example 2: MTI some Thing and inverse inv_MTI_RPT some Thing and inverse inv_MTI_T some Thing
 			String expressionToParse = this.extractName(mainProperty) + " some Thing and ";
 			// Note: we already checked at the beginning of this method that listArgument.size() == resident.getArgumentList().size()
-			for (Iterator<Entry<Argument, Map<OWLProperty<?, ?>, Integer>>> iterator = propertiesPerArgument.entrySet().iterator(); iterator.hasNext(); ) {
+			for (Iterator<Entry<Argument, Map<OWLProperty, Integer>>> iterator = propertiesPerArgument.entrySet().iterator(); iterator.hasNext(); ) {
 				// I'm using an explicit iterator, because expressionToParse shall not include an "and" at the end of expression
-				Entry<Argument, Map<OWLProperty<?, ?>, Integer>> argumentEntry = iterator.next();
+				Entry<Argument, Map<OWLProperty, Integer>> argumentEntry = iterator.next();
 				
 				// if there is no valid mapping, use default (use the one in definesUncertaintyOf, and isSubjectIn)
-				OWLProperty<?, ?> property = mainProperty;
+				OWLProperty property = mainProperty;
 				boolean isSubjectIn = true;
 				// check if there is any argument without mapping. If not, use default behavior (use the property specified in definesUncertaintyOf)
 				if (argumentEntry.getValue() != null) {
 					// Note: the signature allows multiple mappings per argument, but here we use only 1 (the first one which is not IMappingArgumentExtractor.UNDEFINED_CODE). 
-					for (Entry<OWLProperty<?, ?>, Integer> entry : argumentEntry.getValue().entrySet()) {
+					for (Entry<OWLProperty, Integer> entry : argumentEntry.getValue().entrySet()) {
 						if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 							isSubjectIn = false;
 							property = entry.getKey();
@@ -2365,11 +2318,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						// Therefore, pick only 1 associated OWL object per argument.
 						
 						// if there is no valid mapping, use default (use the one in definesUncertaintyOf, and isSubjectIn)
-						OWLProperty<?, ?> property = mainProperty;
+						OWLProperty property = mainProperty;
 						boolean isSubjectIn = true;
 						
 						// pick the OWL property to query.
-						for (Entry<OWLProperty<?, ?>, Integer> entry : propertiesPerArgument.get(argument).entrySet()) {
+						for (Entry<OWLProperty, Integer> entry : propertiesPerArgument.get(argument).entrySet()) {
 							if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 								isSubjectIn = false;
 								property = entry.getKey();
@@ -2554,15 +2507,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		// check cache
 		if (this.getSearchContextCache() != null && this.getSearchContextCache().containsKey(context)) {
 			Map<Collection<OVInstance>, SearchResult> cache = this.getSearchContextCache().get(context);
-			Object val = this.getValueFromMapWithCollectionAsKey(cache,ovInstances);
-			if (val instanceof NullObject) {
-				Debug.println(getClass(), context + " is cached and its search result is null");
-				return null;
-			}
-			if (val != null && (val instanceof SearchResult)) {
-				Debug.println(getClass(), context + " is cached.");
-				return (SearchResult)val;
-			}
+			Optional<SearchResult> val = this.getValueFromMapWithCollectionAsKey(cache,ovInstances);
+			if (val != null) {
+				// key was found
+				Debug.println(getClass(), context + " is cached. Search result is " + (val.isEmpty()?"null":"non-null"));
+				return val.orElse(null);
+			} // else key was not found
 		}
 		
 		// extract context node expression
@@ -2622,37 +2572,39 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * This is the {@link Map#containsKey(Object)} method for a map having a collection as its keys.
 	 * This is implemented because most maps relies on hash values for {@link Map#containsKey(Object)},
 	 * which fails when key is a collection.
-	 * This method uses the {@link Collection}{@link #equals(Object)} instead
+	 * This method uses the {@link Collection#equals(Object)} instead
 	 * and does a linear search.
+	 * @param <K>
+	 * @param <V>
 	 * @param map
-	 * @param key
-	 * @return null if key was not found. {@link OWL2KnowledgeBase.NullObject} if key was found and value was null.
-	 * Value if the value was found.
+	 * @param keyToFind
+	 * @return null if key was not found. Empty {@link Optional} if key was found and value was null.
+	 * {@link Optional} with {@link Optional#get()} being the value if the value was found.
 	 */
-	private Object getValueFromMapWithCollectionAsKey(Map map, Collection key) {
-		for (Object obj : map.keySet()) {
-			if (key.equals(obj)) {
-				Object val = map.get(obj);
+	private <K, V> Optional<V> getValueFromMapWithCollectionAsKey(Map<Collection<K>, V> map, Collection<K> keyToFind) {
+		for (Collection<K> keyInMap : map.keySet()) {
+			if (keyToFind.equals(keyInMap)) {
+				V val = map.get(keyInMap);
 				// return a null object if key was found but value is null
-				return ((val==null)?NullObject.getInstance():val);
+				return Optional.ofNullable(val);
 			}
 		}
 		return null;	// key not found
 	}
 	
-	/**
-	 * This is an object representing a null value.
-	 * This is used by {@link OWL2KnowledgeBase#getValueFromMapWithCollectionAsKey(Map, Collection)}
-	 * in order to distinguish a null value from a key which was not found.
-	 * @author Shou Matsumoto
-	 *
-	 */
-	protected static class NullObject {
-		private static final NullObject INSTANCE = new NullObject();
-		private NullObject(){}
-		public static NullObject getInstance() {return INSTANCE;}
-		public String toString() {return "null";}
-	}
+//	/**
+//	 * This is an object representing a null value.
+//	 * This is used by {@link OWL2KnowledgeBase#getValueFromMapWithCollectionAsKey(Map, Collection)}
+//	 * in order to distinguish a null value from a key which was not found.
+//	 * @author Shou Matsumoto
+//	 *
+//	 */
+//	protected static class NullObject {
+//		private static final NullObject INSTANCE = new NullObject();
+//		private NullObject(){}
+//		public static NullObject getInstance() {return INSTANCE;}
+//		public String toString() {return "null";}
+//	}
 
 	
 	/**
@@ -2882,6 +2834,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLReasoner reasoner = this.getDefaultOWLReasoner();
 			
 			// extract IRI of the object property related to booleanNode
+			@SuppressWarnings("deprecation")
 			IRI booleanNodeIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(),booleanResidentNode);
 			if (booleanNodeIRI == null) {
 				Debug.println(this.getClass(), booleanResidentNode + " Has no related OWL property. This KB can only solve findings that has a reference to \"definesUncertaintyOf\"");
@@ -2889,11 +2842,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// extract the property by checking existence
-			OWLProperty<?, ?> booleanNodeProperty = null;
-			if (reasoner.getRootOntology().containsObjectPropertyInSignature(booleanNodeIRI, true)) {
+			OWLProperty booleanNodeProperty = null;
+			if (reasoner.getRootOntology().containsObjectPropertyInSignature(booleanNodeIRI, Imports.INCLUDED)) {
 				// this is an object property
 				booleanNodeProperty = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(booleanNodeIRI);
-			} else if (reasoner.getRootOntology().containsDataPropertyInSignature(booleanNodeIRI, true)) {
+			} else if (reasoner.getRootOntology().containsDataPropertyInSignature(booleanNodeIRI, Imports.INCLUDED)) {
 				// this is a data property
 				booleanNodeProperty = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLDataProperty(booleanNodeIRI);
 			} else {
@@ -3025,7 +2978,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				
 
 				// extract the isSubjectIn or isObjectIn relations
-				Map<Argument, Map<OWLProperty<?, ?>, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(
+				Map<Argument, Map<OWLProperty, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(
 							booleanResidentNode, 
 							booleanResidentNode.getMFrag().getMultiEntityBayesianNetwork(), 
 							reasoner.getRootOntology()
@@ -3033,7 +2986,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				
 				if (argumentMappings != null) {
 					// we know that at this point the resident node has 2 arguments
-					Map<OWLProperty<?, ?>, Integer> argMap1 = argumentMappings.get(booleanResidentNode.getArgumentList().get(0)); // extract the mapping of the 1st argument
+					Map<OWLProperty, Integer> argMap1 = argumentMappings.get(booleanResidentNode.getArgumentList().get(0)); // extract the mapping of the 1st argument
 					if (argMap1 != null) {
 						// checking consistency
 						if (argMap1.size() != 1) {
@@ -3055,7 +3008,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						}	// if argument is either subject or unknown, then use default behavior
 					} 
 
-					Map<OWLProperty<?, ?>, Integer> argMap2 = argumentMappings.get(booleanResidentNode.getArgumentList().get(1)); // extract the mapping of the 2nd argument
+					Map<OWLProperty, Integer> argMap2 = argumentMappings.get(booleanResidentNode.getArgumentList().get(1)); // extract the mapping of the 2nd argument
 					if (argMap2 != null) {
 						// checking consistency
 						if (argMap2.size() != 1) {
@@ -3247,7 +3200,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * @param possibleStateOV
 	 */
 	private SearchResult buildNTupleSearchResultFromNode(
-			ResidentNode residentNode, @SuppressWarnings("rawtypes") OWLProperty nodeProperty,
+			ResidentNode residentNode, OWLProperty nodeProperty,
 			boolean isToSolveAsPositiveOperation, OWLReasoner reasoner,
 			List<OVInstance> knownValues,
 			OrdinaryVariable[] ordinaryVariableSequence, OrdinaryVariable possibleStateOV) {
@@ -3271,8 +3224,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		// obtain a mapping from arguments of resident node to OWL properties
 		// also convert the mapping to a mapping from respective ordinary variable to OWL properties, 
 		// because knownValues is actually a list of instances of ordinary variables, not instances of arguments
-		Map<OrdinaryVariable, Map<OWLProperty<?, ?>, Integer>> ovToOWLPropertyMap = new HashMap<OrdinaryVariable, Map<OWLProperty<?, ?>,Integer>>();
-		for (Entry<Argument, Map<OWLProperty<?, ?>, Integer>> entry : getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(residentNode, residentNode.getMFrag().getMultiEntityBayesianNetwork(), reasoner.getRootOntology()).entrySet()) {
+		Map<OrdinaryVariable, Map<OWLProperty, Integer>> ovToOWLPropertyMap = new HashMap<OrdinaryVariable, Map<OWLProperty,Integer>>();
+		for (Entry<Argument, Map<OWLProperty, Integer>> entry : getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(residentNode, residentNode.getMFrag().getMultiEntityBayesianNetwork(), reasoner.getRootOntology()).entrySet()) {
 			ovToOWLPropertyMap.put(entry.getKey().getOVariable(), entry.getValue());
 		}
 		
@@ -3308,7 +3261,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		}
 		
 		// use iterators, because we want to append "and" to expression only if there is next element.
-		List<Iterator<OVInstance>> iterators = Collections.EMPTY_LIST;
+		List<Iterator<OVInstance>> iterators = Collections.emptyList();
 		if (hasOVWithMultipleValues) {
 			// TODO iterate over combinations of possible values if there are more than 1 value for the same OV.
 			// For example, if ov1 = {a,b} and ov2={c}, then iterate on [a,c], and then [b,c]. 
@@ -3328,7 +3281,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				}
 				
 				// extract the property related to current OV.
-				for (Entry<OWLProperty<?, ?>, Integer> entry : ovToOWLPropertyMap.get(knownValue.getOv()).entrySet()) {
+				for (Entry<OWLProperty, Integer> entry : ovToOWLPropertyMap.get(knownValue.getOv()).entrySet()) {
 					// only consider the 1st valid entry
 					if (entry.getValue() == IMappingArgumentExtractor.OBJECT_CODE) {
 						// if the argument is an object (instead of subject) of the property, then constrain the value of the property directly
@@ -3539,16 +3492,17 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			ret = new SearchResult(orderOfOrdinaryVariables);
 			
 			// extract IRI and the OWL property related to resident node by "defineUncertaintyOf"
+			@SuppressWarnings("deprecation")
 			IRI booleanNodeIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(),resident);
 			OWLProperty mainProperty = null;
 			if (booleanNodeIRI == null) {
 				throw new IllegalArgumentException(resident + " Has no related OWL property. This KB can only solve findings that has a reference to \"definesUncertaintyOf\"");
 			} else {
 				// extract the property by checking existence
-				if (reasoner.getRootOntology().containsObjectPropertyInSignature(booleanNodeIRI, true)) {
+				if (reasoner.getRootOntology().containsObjectPropertyInSignature(booleanNodeIRI, Imports.INCLUDED)) {
 					// this is an object property
 					mainProperty = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(booleanNodeIRI);
-				} else if (reasoner.getRootOntology().containsDataPropertyInSignature(booleanNodeIRI, true)) {
+				} else if (reasoner.getRootOntology().containsDataPropertyInSignature(booleanNodeIRI, Imports.INCLUDED)) {
 					// this is a data property
 					mainProperty = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLDataProperty(booleanNodeIRI);
 				} else {
@@ -3557,11 +3511,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// extract the mapping from arguments to owl properties, so that we can extract the values related to the tuples we found
-			Map<Argument, Map<OWLProperty<?, ?>, Integer>> owlPropertiesOfArgumentsOfSelectedNode = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), reasoner.getRootOntology());
+			Map<Argument, Map<OWLProperty, Integer>> owlPropertiesOfArgumentsOfSelectedNode = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), reasoner.getRootOntology());
 			// we need a mapping from OV to properties, instead of argument to properties, so convert.
-			Map<OrdinaryVariable, Map<OWLProperty<?, ?>, Integer>> propertyMapping = new HashMap<OrdinaryVariable, Map<OWLProperty<?, ?>,Integer>>();
+			Map<OrdinaryVariable, Map<OWLProperty, Integer>> propertyMapping = new HashMap<OrdinaryVariable, Map<OWLProperty,Integer>>();
 			if (owlPropertiesOfArgumentsOfSelectedNode != null) {
-				for (Entry<Argument, Map<OWLProperty<?, ?>, Integer>> entry : owlPropertiesOfArgumentsOfSelectedNode.entrySet()) {
+				for (Entry<Argument, Map<OWLProperty, Integer>> entry : owlPropertiesOfArgumentsOfSelectedNode.entrySet()) {
 					propertyMapping.put(entry.getKey().getOVariable(), entry.getValue());
 				}
 			}
@@ -3591,9 +3545,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 					
 					// extract the 1st valid property mapped in propertyMapping
-					OWLProperty<?, ?> property = mainProperty;	// default value is mainProperty -- the one related to definesUncertaintyOf
+					OWLProperty property = mainProperty;	// default value is mainProperty -- the one related to definesUncertaintyOf
 					boolean isSubject = false;				// by default, entity is an object/range (not a subject/domain) of the mapped property.
-					for (Entry<OWLProperty<?, ?>, Integer> entry : propertyMapping.get(ov).entrySet()) {
+					for (Entry<OWLProperty, Integer> entry : propertyMapping.get(ov).entrySet()) {
 						if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 							property = entry.getKey();
 							isSubject = false;
@@ -4068,8 +4022,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			ResidentNode residentNode = ((ResidentNodePointer)treeRepresentingNonBooleanNode.getNodeVariable()).getResidentNode();
 			
 			// extract IRI of the object property related to nonBooleanNode
+			@SuppressWarnings("deprecation")
 			IRI nonBooleanNodeIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(), residentNode);
-			if (!reasoner.getRootOntology().containsObjectPropertyInSignature(nonBooleanNodeIRI, true)) {
+			if (!reasoner.getRootOntology().containsObjectPropertyInSignature(nonBooleanNodeIRI, Imports.INCLUDED)) {
 				// this reasoner can only solve findings that has a reference to "definesUncertaintyOf"
 				return null;
 			}
@@ -4117,7 +4072,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 
 			// extract the isSubjectIn or isObjectIn relations
-			Map<Argument, Map<OWLProperty<?, ?>, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(
+			Map<Argument, Map<OWLProperty, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(
 						residentNode, 
 						residentNode.getMFrag().getMultiEntityBayesianNetwork(), 
 						reasoner.getRootOntology()
@@ -4125,7 +4080,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 			if (argumentMappings != null) {
 				// we know that at this point the resident node has 1 argument
-				Map<OWLProperty<?, ?>, Integer> argMap = argumentMappings.get(residentNode.getArgumentList().get(0)); // extract the mapping of the only argument
+				Map<OWLProperty, Integer> argMap = argumentMappings.get(residentNode.getArgumentList().get(0)); // extract the mapping of the only argument
 				if (argMap != null) {
 					// checking consistency
 					if (argMap.size() != 1) {
@@ -4415,45 +4370,45 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		return ret;
 	}
 	
-	/**
-	 * @return a list of OWL reasoners (description logic reasoners) that can be used by this knowledge base and thus listed by
-	 * {@link unbbayes.gui.mebn.extension.kb.protege.OWL2KnowledgeBaseOptionPanelBuilder}.
-	 * This information will be used by {@link #buildOWLReasoner(OWLReasonerInfo)} in order to actually instantiate {@link OWLReasoner}.
-	 * @see ProtegeOWLReasonerInfoAdapter
-	 */
-	public List<OWLReasonerInfo> getAvailableOWLReasonersInfo() {
-
-		// extract MEBN
-		MultiEntityBayesianNetwork mebn = getDefaultMEBN();
-		
-		
-		// only create component if mebn is carring a protege storage implementor.
-		if (mebn == null 
-				|| mebn.getStorageImplementor() == null
-				|| !(mebn.getStorageImplementor() instanceof ProtegeStorageImplementorDecorator)) {
-			return null;
-		}
-		
-		// extract implementor (if code reaches here, storage implementor is not null)
-		ProtegeStorageImplementorDecorator protegeStorageImplementor = (ProtegeStorageImplementorDecorator)mebn.getStorageImplementor();
-		
-		// obtain reasoner info
-		Set<ProtegeOWLReasonerInfo> installedReasonerFactories = protegeStorageImplementor.getOWLEditorKit().getOWLModelManager().getOWLReasonerManager().getInstalledReasonerFactories();
-		if (installedReasonerFactories == null) {
-			return Collections.emptyList();
-		}
-		
-		// prepare the list to be returned
-		List<OWLReasonerInfo> ret = new ArrayList<OWLReasonerInfo>(installedReasonerFactories.size());
-		
-		// fill the list to be returned
-		for (ProtegeOWLReasonerInfo installedReasoner : installedReasonerFactories) {
-			// use an adapter to convert protege's interface to the desired interface 
-			ret.add(ProtegeOWLReasonerInfoAdapter.getInstance(installedReasoner));
-		}
-		
-		return ret;
-	}
+//	/**
+//	 * @return a list of OWL reasoners (description logic reasoners) that can be used by this knowledge base and thus listed by
+//	 * {@link unbbayes.gui.mebn.extension.kb.protege.OWL2KnowledgeBaseOptionPanelBuilder}.
+//	 * This information will be used by {@link #buildOWLReasoner(OWLReasonerInfo)} in order to actually instantiate {@link OWLReasoner}.
+//	 * @see ProtegeOWLReasonerInfoAdapter
+//	 */
+//	public List<OWLReasonerInfo> getAvailableOWLReasonersInfo() {
+//
+//		// extract MEBN
+//		MultiEntityBayesianNetwork mebn = getDefaultMEBN();
+//		
+//		
+//		// only create component if mebn is carring a protege storage implementor.
+//		if (mebn == null 
+//				|| mebn.getStorageImplementor() == null
+//				|| !(mebn.getStorageImplementor() instanceof ProtegeStorageImplementorDecorator)) {
+//			return null;
+//		}
+//		
+//		// extract implementor (if code reaches here, storage implementor is not null)
+//		ProtegeStorageImplementorDecorator protegeStorageImplementor = (ProtegeStorageImplementorDecorator)mebn.getStorageImplementor();
+//		
+//		// obtain reasoner info
+//		Set<ProtegeOWLReasonerInfo> installedReasonerFactories = protegeStorageImplementor.getOWLEditorKit().getOWLModelManager().getOWLReasonerManager().getInstalledReasonerFactories();
+//		if (installedReasonerFactories == null) {
+//			return Collections.emptyList();
+//		}
+//		
+//		// prepare the list to be returned
+//		List<OWLReasonerInfo> ret = new ArrayList<OWLReasonerInfo>(installedReasonerFactories.size());
+//		
+//		// fill the list to be returned
+//		for (ProtegeOWLReasonerInfo installedReasoner : installedReasonerFactories) {
+//			// use an adapter to convert protege's interface to the desired interface 
+//			ret.add(ProtegeOWLReasonerInfoAdapter.getInstance(installedReasoner));
+//		}
+//		
+//		return ret;
+//	}
 	
 	/**
 	 * 
@@ -4469,28 +4424,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		MultiEntityBayesianNetwork mebn = getDefaultMEBN();
 		if (mebn == null 
 				|| mebn.getStorageImplementor() == null
-				|| !(mebn.getStorageImplementor() instanceof ProtegeStorageImplementorDecorator)) {
+				|| !(mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator)) {
 			Debug.println(this.getClass(), "No Storage implementor to commit...");
 			return null;
 		}
 		
-		final String reasonerID = reasonerInfo.getReasonerId();
-
-		// create a stub OWLReasoner which its name is a Protege plugin ID (this is similar to a bundle ID in OSGi vocabulary).
-		// This is a workaround in order to send a protege plugin ID as an argument to ProtegeStorageImplementorDecorator#setOWLReasoner() without changing its interface
-		// It was needed because protege seems not to offer enough services to consistently change reasoners that was not previously loaded as a Protege plugin
-		// (so, only the reasoners already loaded by Protege/OSGi can be used).
-		// TODO find out a better solution to update Protege's reasoner 
-		OWLReasoner stubReasonerJustToSendAProtegePluginID = new NoOpReasoner(((ProtegeStorageImplementorDecorator)mebn.getStorageImplementor()).getAdaptee()) {
-			/** It returns the reasonerID. If reasonerID is null, it just delegates to the superclass */
-			public String getReasonerName() { return (reasonerID==null)?(super.getReasonerName()):reasonerID; }
-		};
-		
-		// update current reasoner using storage implementor (it is deprecated, but it does what we want - delegate to protege plug-ins)...
-		((ProtegeStorageImplementorDecorator)mebn.getStorageImplementor()).setOWLReasoner(stubReasonerJustToSendAProtegePluginID);
-		
-		// now that the reasoner managed by the storage implementor is up to date, return it
-		return ((ProtegeStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLReasoner();
+		return ((IOWLAPIStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLReasoner();
 	}
 
 	/**
@@ -4593,25 +4532,25 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		this.defaultMediator = defaultMediator;
 	}
 	
-	/**
-	 * If this KB contains a {@link #getDefaultMEBN()} having {@link MultiEntityBayesianNetwork#getStorageImplementor()} an instance of 
-	 * {@link ProtegeStorageImplementorDecorator}, then it will extract an instance of {@link OWLModelManager} (the main access point
-	 * to Protege's classes) from it.
-	 * @return
-	 */
-	public OWLModelManager getOWLModelManager() {
-		try {
-			if (this.getDefaultMEBN() != null
-					&& this.getDefaultMEBN().getStorageImplementor() != null 
-					&& this.getDefaultMEBN().getStorageImplementor() instanceof ProtegeStorageImplementorDecorator) {
-				return ((ProtegeStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getOWLEditorKit().getModelManager();
-			}
-		} catch (Throwable t) {
-			// it is OK, because we can try extracting the reasoner when KB methods are called and MEBN is passed as arguments
-			Debug.println(this.getClass(), "Could not extract reasoner from mebn " + this.getDefaultMEBN(), t);
-		}
-		return null;
-	}
+//	/**
+//	 * If this KB contains a {@link #getDefaultMEBN()} having {@link MultiEntityBayesianNetwork#getStorageImplementor()} an instance of 
+//	 * {@link ProtegeStorageImplementorDecorator}, then it will extract an instance of {@link OWLModelManager} (the main access point
+//	 * to Protege's classes) from it.
+//	 * @return
+//	 */
+//	public OWLModelManager getOWLModelManager() {
+//		try {
+//			if (this.getDefaultMEBN() != null
+//					&& this.getDefaultMEBN().getStorageImplementor() != null 
+//					&& this.getDefaultMEBN().getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+//				return ((IOWLAPIStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getOWLEditorKit().getModelManager();
+//			}
+//		} catch (Throwable t) {
+//			// it is OK, because we can try extracting the reasoner when KB methods are called and MEBN is passed as arguments
+//			Debug.println(this.getClass(), "Could not extract reasoner from mebn " + this.getDefaultMEBN(), t);
+//		}
+//		return null;
+//	}
 	
 	/*
 	 * (non-Javadoc)
@@ -4644,13 +4583,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		if (owlClassExpressionParserDelegator == null) {
 			// instantiate the default OWL expression parser
 			try {
-				// try using protege
-				owlClassExpressionParserDelegator = OWLClassExpressionParserFacade.getInstance(((ProtegeStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getOWLEditorKit().getModelManager());
+				// try using storage implementor
+				owlClassExpressionParserDelegator = ManchesterOWLExpressionParserFacade.getInstance(((IOWLAPIStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getAdaptee());
 			} catch (Exception e) {
-				Debug.println(this.getClass(), "Could not extract Protege manager for " + this.getDefaultMEBN(), e);
+				Debug.println(this.getClass(), "Could not extract storage implementor for " + this.getDefaultMEBN(), e);
 				try {
-					// OK. Use OWLAPI if protege was not present
-					owlClassExpressionParserDelegator = OWLClassExpressionParserFacade.getInstance(this.getDefaultOWLReasoner().getRootOntology());
+					// OK. Access default reasoner
+					owlClassExpressionParserDelegator = ManchesterOWLExpressionParserFacade.getInstance(this.getDefaultOWLReasoner().getRootOntology());
 				} catch (Exception e2) {
 					Debug.println(getClass(), "Error when trying to get Expression Parser", e2);
 					throw new IllegalStateException(e2);
