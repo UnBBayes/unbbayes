@@ -11,6 +11,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -23,7 +24,6 @@ import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLDataFactory;
 import org.semanticweb.owlapi.model.OWLDataProperty;
-import org.semanticweb.owlapi.model.OWLException;
 import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
@@ -1737,7 +1737,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner, OWLOntology rootOntology) {
-		return (Collection)reasoner.getInstances(this.parseExpression(expression), false).getFlattened();
+//		return (Collection)reasoner.getInstances(this.parseExpression(expression), false).getFlattened();
+		return (Collection)reasoner.getInstances(this.parseExpression(expression), false).entities().collect(Collectors.toSet());
 	}
 
 	/**
@@ -3584,7 +3585,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						} else {
 							NodeSet<OWLNamedIndividual> owlIndividuals = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), property.asOWLObjectProperty());
 							if (owlIndividuals != null && !owlIndividuals.isEmpty()) {
-								result[i] = this.extractName(owlIndividuals.getFlattened().iterator().next());
+								result[i] = this.extractName(owlIndividuals.iterator().next().getRepresentativeElement());
 							}
 						}
 					}
@@ -4501,13 +4502,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		if (defaultMEBN != null
 				&& ( getDefaultMEBN().getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator)) {
 			try {
-				((IOWLAPIStorageImplementorDecorator)getDefaultMEBN().getStorageImplementor()).getAdaptee().getOWLOntologyManager().addOntologyChangeListener(new OWLOntologyChangeListener() {
-					public void ontologiesChanged(List<? extends OWLOntologyChange> changes)
-							throws OWLException {
-						// tell to reset cache on next request
-						setIsToResetCache(true);
-					}
-				});
+				((IOWLAPIStorageImplementorDecorator) getDefaultMEBN().getStorageImplementor()).getAdaptee()
+						.getOWLOntologyManager().addOntologyChangeListener(new OWLOntologyChangeListener() {
+							public void ontologiesChanged(List<? extends OWLOntologyChange> changes) {
+								// tell to reset cache on next request
+								setIsToResetCache(true);
+							}
+						});
 			} catch (Exception e) {
 				Debug.println(getClass(), e.getMessage(), e);
 			}

@@ -2,6 +2,7 @@ package unbbayes.io.mebn.prowl2;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
@@ -9,6 +10,7 @@ import junit.framework.Test;
 import junit.framework.TestCase;
 import junit.framework.TestSuite;
 import junit.textui.TestRunner;
+import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.prs.Graph;
@@ -109,19 +111,17 @@ public class UbfIO2SimpleTest extends TestCase {
 	
 	/**
 	 * Test method for {@link UbfIO2#load(java.io.File)}
+	 * @throws URISyntaxException 
+	 * @throws IOException 
+	 * @throws LoadException 
 	 */
-	public final void testLoadFile() {
+	public final void testLoadFile() throws LoadException, IOException, URISyntaxException {
 		Debug.setDebug(true);
 
 		MebnIO io = UbfIO2Simple.getInstance();
 		assertNotNull(io);
 		
-		Graph graph;
-		try {
-			graph = io.load(new File(getClass().getResource("VehicleIdentification.ubf").toURI()));
-		} catch (Exception e) {
-			throw new RuntimeException(e);
-		}
+		Graph graph = io.load(new File(getClass().getResource("VehicleIdentificationTBox/VehicleIdentification.ubf").toURI()));
 		assertNotNull(graph);
 		assertTrue(graph instanceof MultiEntityBayesianNetwork);
 		
