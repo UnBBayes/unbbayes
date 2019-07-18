@@ -4417,9 +4417,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * @return : an instance of {@link OWLReasoner} build from the information available in reasonerInfo.
 	 */
 	public OWLReasoner buildOWLReasoner(OWLReasonerInfo reasonerInfo){
-		if (reasonerInfo == null || reasonerInfo.getReasonerId() == null) {
-			return null;
-		}
 
 		// extract MEBN in order to extract storage implementor
 		MultiEntityBayesianNetwork mebn = getDefaultMEBN();

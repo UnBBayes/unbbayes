@@ -13,35 +13,48 @@
         	<export prefix="*"/>
         </library>
 
-        <library id="org.semanticweb.HermiT" path="lib/org.semanticweb.hermit-1.3.8.413.jar" type="code" >
+		<!-- Also export the classes related to OWLAPI -->
+        <library id="org.semanticweb.owl.owlapi" path="lib/org.semanticweb.hermit-1.4.3.517.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="org.semanticweb.owl.owlapi" path="lib/org.semanticweb.owl.owlapi-3.1.0.1602.jar" type="code" >
+        <library id="org.semanticweb.owl.owlapi" path="lib/owlapi-compatibility-5.1.2.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-distribution\4.2.8\owlapi-distribution-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-compatibility\4.2.8\owlapi-compatibility-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-apibinding\4.2.8\owlapi-apibinding-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-api\4.2.8\owlapi-api-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-impl\4.2.8\owlapi-impl-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-parsers\4.2.8\owlapi-parsers-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-oboformat\4.2.8\owlapi-oboformat-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-tools\4.2.8\owlapi-tools-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-fixers\4.2.8\owlapi-fixers-4.2.8.jar
-C:\Users\src-shou.matsumoto\.m2\repository\net\sourceforge\owlapi\owlapi-rio\4.2.8\owlapi-rio-4.2.8.jar
+        
+		<library id="org.semanticweb.owl.owlapi" path="lib/owlapi-apibinding-5.1.2.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+		<library id="org.semanticweb.owl.owlapi" path="lib/owlapi-impl-5.1.2.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+		<library id="org.semanticweb.owl.owlapi" path="lib/owlapi-parsers-5.1.2.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+		<library id="org.semanticweb.owl.owlapi" path="lib/owlapi-oboformat-5.1.2.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+		<library id="org.semanticweb.owl.owlapi" path="lib/owlapi-tools-5.1.2.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+		<library id="org.semanticweb.owl.owlapi" path="lib/owlapi-rio-5.1.2.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+		<library id="org.semanticweb.owl.owlapi" path="lib/owlapi-distribution-5.1.7.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+        
         
     </runtime>
-     <!-- TODO add IO and KB extension points -->
-     <!--
+    
+    
     <extension plugin-id="unbbayes.prs.mebn" point-id="KnowledgeBase" id="Protege41Reasoners4PROWL2">
-        <parameter id="class" value="unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBaseBuilder"/>
-        <parameter id="name" value="Protégé reasoners (for PR-OWL 2)"/>
-        <parameter id="optionPanel" value="unbbayes.gui.mebn.extension.kb.protege.OWL2KnowledgeBaseOptionPanelBuilder"/>
+        <parameter id="class" value="unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder"/>
+        <parameter id="name" value="OWLAPI (PR-OWL 2)"/>
+        <parameter id="optionPanel" value="unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseOptionPanelBuilder"/>
     </extension>
    
-    <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNIO" id="UbfIO2">
-        <parameter id="class" value="unbbayes.io.mebn.prowl2.UbfIO2" />
+    <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNIO" id="UbfIO2Simple">
+        <parameter id="class" value="unbbayes.io.mebn.prowl2.UbfIO2Simple" />
         <parameter id="name" value="UnBBayes File with PR-OWL 2.0" />
     </extension>
-    -->
 </plugin>
