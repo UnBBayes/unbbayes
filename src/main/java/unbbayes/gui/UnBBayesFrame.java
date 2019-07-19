@@ -2368,6 +2368,8 @@ public class UnBBayesFrame extends JFrame {
 						addWindow(mod);
 					}
 				} catch (Throwable e) {
+					e.printStackTrace();
+					// debug might be associated with a file log, so also print to it
 					Debug.println(getClass(), "Could not load Bayesian Network", e);
 					JOptionPane.showMessageDialog(UnBBayesFrame.this,
 							e.getMessage(),
