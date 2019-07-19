@@ -15,35 +15,341 @@
     <Import>http://www.pr-owl.org/pr-owl2.owl</Import>
     <Annotation>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string"></Literal>
+        <Literal></Literal>
     </Annotation>
     <Annotation>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">PR-OWL is an upper ontology to support writing probabilistic ontologies. It is based on Multi-Entity Bayesian Networks (MEBN). More information can be found at www.pr-owl.org.</Literal>
+        <Literal>PR-OWL is an upper ontology to support writing probabilistic ontologies. It is based on Multi-Entity Bayesian Networks (MEBN). More information can be found at www.pr-owl.org.</Literal>
     </Annotation>
     <Declaration>
-        <NamedIndividual IRI="#Speed_MFrag.rpt"/>
+        <Class IRI="#Object"/>
+    </Declaration>
+    <Declaration>
+        <Class IRI="#Region"/>
+    </Declaration>
+    <Declaration>
+        <Class IRI="#Report"/>
+    </Declaration>
+    <Declaration>
+        <Class IRI="#TimeStep"/>
+    </Declaration>
+    <Declaration>
+        <Class abbreviatedIRI="owl:Thing"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#GISReport"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#Location"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#MTI"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#MTI_hasReport"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#MTI_hasTimeStep"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#MTI_isReportOf"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#MTI_isTimeStepOf"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#ObjectType"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#PreviousTime"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#ReportedObject"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#ReportedRegion"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#Speed"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#TerrainType"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#Weather"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#reportsVehicleType"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasInputInstance"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty abbreviatedIRI="owl:topObjectProperty"/>
+    </Declaration>
+    <Declaration>
+        <DataProperty IRI="#isFirstTimeStep"/>
+    </Declaration>
+    <Declaration>
+        <DataProperty abbreviatedIRI="rdfs:range"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Boolean"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#CX1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#CX1_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1_2_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX2_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX2_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX2_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX2_2_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX3"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX3_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX3_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX3_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX3_2_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX4"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX4_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX4_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX4_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX4_2_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX5"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX5_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX5_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX5_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX5_2_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX6"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX6_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX6_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX6_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX6_2_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX7"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX7_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX7_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX7_2_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX9"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX9_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX9_1_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CategoryLabel"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Clear"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#TerrainType"/>
+        <NamedIndividual IRI="#Cloudy"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Object_MFrag.obj"/>
+        <NamedIndividual IRI="#Domain_MFrag.ImageTypeReport_MFrag"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#RV_MTI_2"/>
+        <NamedIndividual IRI="#Domain_MFrag.Object_MFrag"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_Location"/>
+        <NamedIndividual IRI="#Domain_MFrag.Reference_MFrag"/>
     </Declaration>
     <Declaration>
-        <ObjectProperty IRI="#Weather"/>
+        <NamedIndividual IRI="#Domain_MFrag.Region_MFrag"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_MFrag.Speed_MFrag"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_MFrag.TerrainType_MFrag"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.GISReport"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.ImageTypeReport"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.Location"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.MTI"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.ObjectType"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.PreviousTime"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.ReportedObject"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.ReportedRegion"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.Speed"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.TerrainType"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.Weather"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.isFirstTimeStep"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#FINDING_MTI_Rpt1_T0_Slow"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#FINDING_MTI_Rpt1_T1_Slow"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#FINDING_MTI_Rpt2_T0_Medium"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#FINDING_MTI_Rpt2_T1_Fast"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Fast"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#GISReport"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#GISReport_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX1_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX2_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX3"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX3_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX4"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX4_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX5"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX5_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX7"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX7_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX7_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ImageTypeReport"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ImageTypeReport_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ImageTypeReport_MFrag.obj"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ImageTypeReport_MFrag.rgn"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ImageTypeReport_MFrag.rpt"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Location"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Location_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_CX1"/>
@@ -52,571 +358,388 @@
         <NamedIndividual IRI="#MEXPRESSION_CX2"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_GISReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX5_1"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#reportsVehicleType"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.Location"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX7_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX1_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.GISReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ReportedRegion_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_PreviousTime"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Fast"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ObjectType"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ImageTypeReport_MFrag.rgn"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX5_2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX9_1_inner_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX2_1"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_CX3"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX7_2"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#GISReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.ReportedRegion"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX3"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CategoryLabel"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_Weather_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#and"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_ObjectType"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_Location_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_ReportedRegion"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ImageTypeReport_MFrag.obj"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX5_2_inner_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX4_2"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_CX4"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#PreviousTime_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX5"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#RV_GISReport_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX6"/>
     </Declaration>
     <Declaration>
-        <Class IRI="#Object"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ReportedRegion"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#forall"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#VehiclesIdentification_MTheory"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX4_2_inner_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Cloudy"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Object_MFrag.rgn"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_MTI_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_IX2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Wheeled"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ImageTypeReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#equalto"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_ReportedObject"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#Location"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ImageTypeReport_MFrag.rpt"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#FINDING_MTI_Rpt1_T0_Slow"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX5_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <DataProperty IRI="#isFirstTimeStep"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ObjectType_Table"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#MTI_isReportOf"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#ReportedObject"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Object_label"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#Speed"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX5"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Speed_MFrag.rgn"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Reference_MFrag.rpt"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_Location"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.ObjectType"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX3"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#FINDING_MTI_Rpt2_T1_Fast"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX1_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX7_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MTI_1"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#MTI"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.PreviousTime"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_PreviousTime"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX4"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_GISReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ImageTypeReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX2"/>
-    </Declaration>
-    <Declaration>
-        <Class IRI="#Report"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#ReportedRegion"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Weather_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_Weather"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX1_2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_Weather"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Weather_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_MTI"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MTI_2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Reference_MFrag.t"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_MFrag.Object_MFrag"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ReportedObject_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX7"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#TerrainType"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_TerrainType_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ReportedObject"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#not"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ObjectType_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX5"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Region_label"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Speed_2"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#PreviousTime"/>
-    </Declaration>
-    <Declaration>
-        <DataProperty abbreviatedIRI="rdfs:range"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#FINDING_MTI_Rpt2_T0_Medium"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX6_2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.Speed"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#PreviousTime_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX1_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Tracked"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX6"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ReportedObject_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX4"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.ReportedObject"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#GISReport_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Speed_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#OffRoad"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX6_1"/>
-    </Declaration>
-    <Declaration>
-        <Class IRI="#Region"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Speed_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Road"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#ObjectType"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ReportedRegion"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX4_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#iff"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX2_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_TerrainType"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX7"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_CX9"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
+        <NamedIndividual IRI="#MEXPRESSION_GISReport"/>
     </Declaration>
     <Declaration>
-        <ObjectProperty abbreviatedIRI="owl:topObjectProperty"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#TerrainType_MFrag.rpt"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX2"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Speed_MFrag.tPrev"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX3"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_Speed"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX4"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#RV_MTI"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX9"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX5"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_IX7"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#IX7"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_isFirstTimeStep"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#GISReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_MFrag.ImageTypeReport_MFrag"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ImageTypeReport_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX2_2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.ImageTypeReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#FINDING_MTI_Rpt1_T1_Slow"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX1_2_inner_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#TerrainType_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Stationary"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Weather"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.MTI"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#NoReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Region_MFrag.rgn"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Report_label"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_MFrag.TerrainType_MFrag"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ImageTypeReport_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_Speed"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Location_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX2_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_isFirstTimeStep_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_PreviousTime_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX7_2_inner_1"/>
-    </Declaration>
-    <Declaration>
-        <AnnotationProperty abbreviatedIRI="owl:versionInfo"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX2_2_inner_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_ImageTypeReport"/>
     </Declaration>
     <Declaration>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasInputInstance"/>
+        <NamedIndividual IRI="#MEXPRESSION_Location"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Domain_MFrag.Region_MFrag"/>
+        <NamedIndividual IRI="#MEXPRESSION_MTI"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#IX5_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_ObjectType"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Domain_Res.TerrainType"/>
+        <NamedIndividual IRI="#MEXPRESSION_PreviousTime"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#TimeStep_label"/>
+        <NamedIndividual IRI="#MEXPRESSION_ReportedObject"/>
     </Declaration>
     <Declaration>
-        <Class abbreviatedIRI="owl:Thing"/>
+        <NamedIndividual IRI="#MEXPRESSION_ReportedRegion"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#MTI_Table"/>
+        <NamedIndividual IRI="#MEXPRESSION_Speed"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CX4_2_inner"/>
+        <NamedIndividual IRI="#MEXPRESSION_TerrainType"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Speed_MFrag.obj"/>
+        <NamedIndividual IRI="#MEXPRESSION_Weather"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#VeryRough"/>
+        <NamedIndividual IRI="#MEXPRESSION_isFirstTimeStep"/>
     </Declaration>
     <Declaration>
-        <ObjectProperty IRI="#MTI_hasTimeStep"/>
+        <NamedIndividual IRI="#MTI"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#VeryFast"/>
+        <NamedIndividual IRI="#MTI_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MTI_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MTI_RPT3_T0_NOT_FAST"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Medium"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CX7_2"/>
+        <NamedIndividual IRI="#NoReport"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Domain_MFrag.Speed_MFrag"/>
+        <NamedIndividual IRI="#NonVehicle"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CX4_1"/>
+        <NamedIndividual IRI="#ObjectType"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#exists"/>
+        <NamedIndividual IRI="#ObjectType_1"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_CX5"/>
+        <NamedIndividual IRI="#Object_MFrag.obj"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#TypeLabel"/>
+        <NamedIndividual IRI="#Object_MFrag.rgn"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Domain_Res.isFirstTimeStep"/>
+        <NamedIndividual IRI="#Object_label"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#OffRoad"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#PreviousTime_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_GISReport"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_GISReport_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ImageTypeReport"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ImageTypeReport_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_Location"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_Location_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_MTI"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_MTI_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_MTI_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ObjectType"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ObjectType_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_PreviousTime"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_PreviousTime_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ReportedObject"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ReportedObject_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ReportedRegion"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ReportedRegion_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_Speed"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_Speed_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_Speed_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_TerrainType"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_TerrainType_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_Weather"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_Weather_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_isFirstTimeStep"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_isFirstTimeStep_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Reference_MFrag.obj"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Reference_MFrag.rpt"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Reference_MFrag.t"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Region_MFrag.rgn"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Region_label"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Report_label"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ReportedObject"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ReportedObject_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ReportedRegion"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ReportedRegion_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Road"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Slow"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed_MFrag.obj"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed_MFrag.rgn"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed_MFrag.rpt"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed_MFrag.t"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Speed_MFrag.tPrev"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Stationary"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#TerrainType"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#TerrainType_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#TerrainType_MFrag.rgn"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CX3_2_inner_1"/>
+        <NamedIndividual IRI="#TerrainType_MFrag.rpt"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Boolean"/>
+        <NamedIndividual IRI="#TimeStep_label"/>
     </Declaration>
     <Declaration>
-        <Class IRI="#TimeStep"/>
+        <NamedIndividual IRI="#Tracked"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#TypeLabel"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#VehiclesIdentification_MTheory"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#VeryFast"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#VeryRough"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Weather"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Weather_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Wheeled"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#and"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#equalto"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#exists"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#false"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#forall"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#iff"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#implies"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#isFirstTimeStep_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#not"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#or"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#RV_Speed_2"/>
+        <NamedIndividual IRI="#true"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#GISReport_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ImageTypeReport_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Location_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#MTI_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ObjectType_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#PreviousTime_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedObject_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedRegion_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Speed_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#TerrainType_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Weather_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#isFirstTimeStep_Table"/>
@@ -625,130 +748,7 @@
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Domain_MFrag.Reference_MFrag"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_IX3"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_TerrainType"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#MTI_isTimeStepOf"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX6_2_inner_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#IX3_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ReportedRegion_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_CX6"/>
-    </Declaration>
-    <Declaration>
-        <ObjectProperty IRI="#MTI_hasReport"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Reference_MFrag.obj"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedObject_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX6_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_IX4"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ObjectType"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#NonVehicle"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX3_2"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_CX7"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_isFirstTimeStep"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MTI_RPT3_T0_NOT_FAST"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Slow"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_IX5"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Location_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Speed"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#TerrainType_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ReportedObject"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_ObjectType_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX9_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Speed_MFrag.t"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX3_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Domain_Res.Weather"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Location"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#GISReport_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#MTI"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedRegion_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#RV_Speed_1"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#true"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#implies"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#false"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#CX3_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ImageTypeReport_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#isFirstTimeStep_1"/>
+        <AnnotationProperty abbreviatedIRI="owl:versionInfo"/>
     </Declaration>
     <SubClassOf>
         <Class IRI="#Object"/>
@@ -4438,7 +4438,7 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#GISReport_Table"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">if any rgn have ( TerrainType = Road ) [
+        <Literal>if any rgn have ( TerrainType = Road ) [
    Road = .85,
    OffRoad = .10,
    VeryRough = .05
@@ -4456,7 +4456,7 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ImageTypeReport_Table"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">if any obj have ( ObjectType = Tracked ) [
+        <Literal>if any obj have ( ObjectType = Tracked ) [
    if any rgn have ( Weather = Clear ) [
       Tracked = .8,
       Wheeled = .15,
@@ -4492,7 +4492,7 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#MTI_Table"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">if any obj have ( Speed = Stationary ) [
+        <Literal>if any obj have ( Speed = Stationary ) [
    Slow = .01,
    Medium = .01,
    Fast = .01,
@@ -4523,7 +4523,7 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ObjectType_Table"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">if any rgn have ( TerrainType = Road ) [
+        <Literal>if any rgn have ( TerrainType = Road ) [
    Tracked = .1,
    Wheeled = .8,
    NonVehicle = .1
@@ -4541,7 +4541,7 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Speed_Table"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">if any obj have ( ObjectType = Tracked &amp; Speed = Stationary) [
+        <Literal>if any obj have ( ObjectType = Tracked &amp; Speed = Stationary) [
    if any rgn have ( TerrainType = Road ) [
       Stationary = .85,
       Slow = .1,
@@ -4969,7 +4969,7 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#TerrainType_Table"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">[
+        <Literal>[
    Road = .50,
    OffRoad = .30,
    VeryRough = .20
@@ -4979,7 +4979,7 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
         <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Weather_Table"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">[
+        <Literal>[
    Clear = .75,
    Cloudy = .25
 ]
@@ -5056,10 +5056,10 @@
     <ObjectPropertyRange>
         <ObjectProperty IRI="#reportsVehicleType"/>
         <ObjectOneOf>
+            <NamedIndividual IRI="#NonVehicle"/>
+            <NamedIndividual IRI="#Tracked"/>
             <NamedIndividual IRI="#Wheeled"/>
             <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#absurd"/>
-            <NamedIndividual IRI="#Tracked"/>
-            <NamedIndividual IRI="#NonVehicle"/>
         </ObjectOneOf>
     </ObjectPropertyRange>
     <FunctionalDataProperty>
@@ -5076,251 +5076,251 @@
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX1</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX1</Literal>
+        <Literal>CX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX2</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX2</Literal>
+        <Literal>CX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX3</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX3</Literal>
+        <Literal>CX3</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX4</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX4</Literal>
+        <Literal>CX4</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX5</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX5</Literal>
+        <Literal>CX5</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX6</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX6</Literal>
+        <Literal>CX6</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX7</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX7</Literal>
+        <Literal>CX7</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX9</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">CX9</Literal>
+        <Literal>CX9</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_MFrag.ImageTypeReport_MFrag</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string"></Literal>
+        <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_MFrag.Object_MFrag</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string"></Literal>
+        <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_MFrag.Reference_MFrag</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">isFirstTimeStep</Literal>
+        <Literal>isFirstTimeStep</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_MFrag.Region_MFrag</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string"></Literal>
+        <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_MFrag.Speed_MFrag</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string"></Literal>
+        <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_MFrag.TerrainType_MFrag</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string"></Literal>
+        <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.GISReport</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX2</Literal>
+        <Literal>RX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.ImageTypeReport</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX5</Literal>
+        <Literal>RX5</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.Location</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX11</Literal>
+        <Literal>RX11</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.MTI</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX10</Literal>
+        <Literal>RX10</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.ObjectType</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX4</Literal>
+        <Literal>RX4</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.PreviousTime</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX14</Literal>
+        <Literal>RX14</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.ReportedObject</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX13</Literal>
+        <Literal>RX13</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.ReportedRegion</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX12</Literal>
+        <Literal>RX12</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.Speed</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX9</Literal>
+        <Literal>RX9</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.TerrainType</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX3</Literal>
+        <Literal>RX3</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.Weather</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">RX1</Literal>
+        <Literal>RX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.isFirstTimeStep</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">isFirstTimeStep</Literal>
+        <Literal>isFirstTimeStep</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#IX1</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">IX1</Literal>
+        <Literal>IX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#IX2</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">IX2</Literal>
+        <Literal>IX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#IX3</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">IX3</Literal>
+        <Literal>IX3</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#IX4</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">IX4</Literal>
+        <Literal>IX4</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#IX5</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">IX5</Literal>
+        <Literal>IX5</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#IX7</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">IX7</Literal>
+        <Literal>IX7</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#ImageTypeReport_MFrag.obj</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX1</Literal>
+        <Literal>OX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#ImageTypeReport_MFrag.rgn</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX2</Literal>
+        <Literal>OX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#ImageTypeReport_MFrag.rpt</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX3</Literal>
+        <Literal>OX3</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Object_MFrag.obj</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX1</Literal>
+        <Literal>OX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Object_MFrag.rgn</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX2</Literal>
+        <Literal>OX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Reference_MFrag.obj</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX1</Literal>
+        <Literal>OX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Reference_MFrag.rpt</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX2</Literal>
+        <Literal>OX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Reference_MFrag.t</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX3</Literal>
+        <Literal>OX3</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Region_MFrag.rgn</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX1</Literal>
+        <Literal>OX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Speed_MFrag.obj</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX1</Literal>
+        <Literal>OX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Speed_MFrag.rgn</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX2</Literal>
+        <Literal>OX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Speed_MFrag.rpt</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX3</Literal>
+        <Literal>OX3</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Speed_MFrag.t</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX4</Literal>
+        <Literal>OX4</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Speed_MFrag.tPrev</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX5</Literal>
+        <Literal>OX5</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#TerrainType_MFrag.rgn</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX1</Literal>
+        <Literal>OX1</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#TerrainType_MFrag.rpt</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string">OX2</Literal>
+        <Literal>OX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#VehiclesIdentification_MTheory</IRI>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#string"></Literal>
+        <Literal>This is a comment</Literal>
     </AnnotationAssertion>
 </Ontology>
 
 
 
-<!-- Generated by the OWL API (version 4.2.8.20170104-2310) https://github.com/owlcs/owlapi -->
+<!-- Generated by the OWL API (version 4.5.9.2019-02-01T07:24:44Z) https://github.com/owlcs/owlapi -->
 

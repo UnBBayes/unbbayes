@@ -242,6 +242,8 @@ public class OWLAPICompatiblePROWL2IO
 	
 	private OWLDocumentFormatFactory ontologyFormatFactory = new OWLXMLDocumentFormatFactory();
 	
+	private boolean isToInferDataPropertyValues = false;
+	
 	/**
 	 * @deprecated
 	 */
@@ -792,7 +794,7 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public Set<OWLIndividual> getOWLIndividuals(OWLClassExpression owlClassExpression, OWLOntology ontology) {
 		Set<OWLIndividual> ret = new HashSet<OWLIndividual>();
-		
+		Debug.println(getClass(), "Getting individuals of OWL class expression...");
 		// try using reasoner
 		if (this.getLastOWLReasoner() != null) {
 			NodeSet<OWLNamedIndividual> individuals = this.getLastOWLReasoner().getInstances(owlClassExpression, false);	// obtain indirect individuals as well
@@ -1173,7 +1175,7 @@ public class OWLAPICompatiblePROWL2IO
 		Map<String, ObjectEntityInstance> ret = new HashMap<String, ObjectEntityInstance>();
 		
 		
-		if (this.getLastOWLReasoner() != null) {
+		if (this.getLastOWLReasoner() == null) {
 			throw new UnsupportedOperationException("Current version requires an owl DL reasoner");
 		}
 		
@@ -1422,6 +1424,7 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public Collection<OWLIndividual> getObjectPropertyValues(OWLIndividual individual, OWLObjectPropertyExpression property, OWLOntology ontology) {
 		if (this.getLastOWLReasoner() != null) {
+			Debug.println(getClass(), "Getting object property values/assertions.");
 //			return (Collection)this.getLastOWLReasoner().getObjectPropertyValues(individual.asOWLNamedIndividual(), property).getFlattened();
 			return this.getLastOWLReasoner().getObjectPropertyValues(individual.asOWLNamedIndividual(), property).entities().collect(Collectors.toSet());
 		}
@@ -2047,11 +2050,25 @@ public class OWLAPICompatiblePROWL2IO
 	 * @return a non null collection
 	 */
 	public Collection<OWLLiteral> getDataPropertyValues(OWLIndividual individual, OWLDataPropertyExpression property, OWLOntology ontology) {
+		
 		// this ontology has this object property and it is not anonymous
-		if (this.getLastOWLReasoner() != null) {
-			return this.getLastOWLReasoner().getDataPropertyValues(individual.asOWLNamedIndividual(), property.asOWLDataProperty());
+		
+		Debug.println(getClass(), "Retrieving data property values of " + property + " associated with individual " + individual);
+		
+		if (isToInferDataPropertyValues()) {
+			// use reasoner
+			if (this.getLastOWLReasoner() != null) {
+				return this.getLastOWLReasoner().getDataPropertyValues(individual.asOWLNamedIndividual(), property.asOWLDataProperty());
+			}
 		}
-		throw new UnsupportedOperationException("OWL DL reasoner is required");
+		
+		// retrieve only the asserted/explicit values 
+		Stream<OWLLiteral> assertedValues = EntitySearcher.getDataPropertyValues(individual, property, ontology);
+		// filter null or empty values
+		return assertedValues.filter(literal -> 
+				((literal == null || literal.getLiteral() == null) ? false : !literal.getLiteral().trim().isEmpty()))
+				.collect(Collectors.toSet());
+		
 	}
 	
 	
@@ -6762,6 +6779,31 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public void setOntologyFormatFactory(OWLDocumentFormatFactory ontologyFormatFactory) {
 		this.ontologyFormatFactory = ontologyFormatFactory;
+	}
+
+
+
+	/**
+	 * @return if true, {@link #getDataPropertyValues(OWLIndividual, OWLDataPropertyExpression, OWLOntology)}
+	 * will use {@link #getLastOWLReasoner()} and perform DL reasoning to retrieve
+	 * data property values/literals.
+	 * If false, then only the asserted (explicitly specified) values will be retrieved.
+	 */
+	public boolean isToInferDataPropertyValues() {
+		return isToInferDataPropertyValues;
+	}
+
+
+
+	/**
+	 * @param isToInferDataPropertyValues : 
+	 * if true, {@link #getDataPropertyValues(OWLIndividual, OWLDataPropertyExpression, OWLOntology)}
+	 * will use {@link #getLastOWLReasoner()} and perform DL reasoning to retrieve
+	 * data property values/literals.
+	 * If false, then only the asserted (explicitly specified) values will be retrieved.
+	 */
+	public void setToInferDataPropertyValues(boolean isToInferDataPropertyValues) {
+		this.isToInferDataPropertyValues = isToInferDataPropertyValues;
 	}
 
 }
