@@ -314,7 +314,7 @@ public class OWLAPICompatiblePROWL2IO
 				prowl2DefinitionFile = new File(this.getClass().getClassLoader().getResource(this.getPROWL2ModelFilePath()).toURI());
 			} catch (Exception e1) {
 				try {
-					Debug.println(this.getClass(), e1.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in plug-in's resource folder. Retry using project's root folder...", e1);
+					Debug.println(this.getClass(), e1.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in plug-in's resource folder. Retry using project's root folder...");
 				} catch (Throwable t) {
 					t.printStackTrace();
 				}
@@ -326,7 +326,7 @@ public class OWLAPICompatiblePROWL2IO
 					}
 				} catch (Exception e) {
 					try {
-						Debug.println(this.getClass(), e.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in project's root folder.", e);
+						Debug.println(this.getClass(), e.getMessage() + " - Could not load pr-owl2 definitions from " + this.getPROWL2ModelFilePath() + " in project's root folder...");
 					} catch (Throwable t) {
 						t.printStackTrace();
 					}
@@ -834,7 +834,7 @@ public class OWLAPICompatiblePROWL2IO
 			// extract MTheory as individual
 			Set<OWLIndividual> instances =  this.getOWLIndividuals(owlNamedClass, ontology); // owlNamedClass.getIndividuals(ontology);
 			if (instances == null || instances.size() <= 0) {
-				System.err.println(this.getResource().getString("MTheoryNotExist") + ontology);
+				throw new IOMebnException(this.getResource().getString("MTheoryNotExist") + ontology);
 			} else {
 				mTheoryObject = instances.iterator().next();
 			}
@@ -863,7 +863,8 @@ public class OWLAPICompatiblePROWL2IO
 		mebn.setDescription(mTheoryDescription); 
 		
 		// extract instances related to the MTheory by hasMFrag and iterate over obtained individuals
-		for (OWLObject owlObject : this.getMFragsRelatedToMTheory(mTheoryObject, ontology)) {
+		Collection<OWLObject> mFragsRelatedToMTheory = this.getMFragsRelatedToMTheory(mTheoryObject, ontology);
+		for (OWLObject owlObject : mFragsRelatedToMTheory) {
 			if (!(owlObject instanceof OWLEntity)) {
 				Debug.println(this.getClass(), "A non-OWLEntity was declared as MFrag: " + owlObject);
 				continue;	// ignore objects that does not have an ID
@@ -6634,6 +6635,30 @@ public class OWLAPICompatiblePROWL2IO
 			// load ontology from file and set as active
 			try {
 				this.setLastOWLOntology(OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(file));
+//				Injector injector = Guice.createInjector(
+//						new OWLAPIImplModule(Concurrency.NON_CONCURRENT),
+//						new OWLAPIParsersModule(), 
+//						new OWLAPIServiceLoaderModule() {
+//							/** Make sure injections for constructor of OWLOntologyFactoryImpl work */
+//							protected void configure() {
+//								// do not load instance of OWLOntologyFactory from service loader.
+//								// let OWLAPIImplModule load it
+////								new OWLOntologyFactoryImpl(ontologyBuilder);
+//								
+//								// do the same of superclass, except for loadInstancesFromServiceLoader(OWLOntologyFactory.class);
+//								loadInstancesFromServiceLoader(OWLParser.class);
+//						        loadInstancesFromServiceLoader(OWLStorer.class);
+//						        loadInstancesFromServiceLoader(OWLOntologyIRIMapper.class);
+//						        loadFactories(OWLDocumentFormatFactory.class, OWLDocumentFormat.class);
+//						        loadFactories(OWLParserFactory.class, OWLParser.class);
+//						        loadFactories(OWLStorerFactory.class, OWLStorer.class);
+//						        loadOntologyManagerFactory();
+//							}
+//						}
+//					);
+//				OWLOntologyManager manager = OWLManager.createOWLOntologyManager(injector);
+//				OWLOntology ontology = manager.loadOntologyFromOntologyDocument(file);
+//				this.setLastOWLOntology(ontology);
 			} catch (OWLOntologyCreationException e) {
 				if (file != null) {
 					throw new IllegalArgumentException(file.toString(), e);
@@ -6647,6 +6672,7 @@ public class OWLAPICompatiblePROWL2IO
 		try {
 			if (this.getLastOWLReasoner() == null && this.getLastOWLOntology() != null) {
 				this.setLastOWLReasoner(new ReasonerFactory().createReasoner(this.getLastOWLOntology()));
+//				this.setLastOWLReasoner(new Reasoner.ReasonerFactory().createReasoner(this.getLastOWLOntology()));
 				this.getLastOWLReasoner().precomputeInferences();	// initialize
 			}
 		} catch (Exception e) {

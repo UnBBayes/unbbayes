@@ -1,10 +1,7 @@
-/**
- * 
- */
 package unbbayes.io.mebn.prowl2.owlapi;
 
-import org.semanticweb.HermiT.Reasoner;
 import org.semanticweb.HermiT.ReasonerFactory;
+//import org.semanticweb.HermiT.ReasonerFactory;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
@@ -109,6 +106,7 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	protected OWLReasoner generateReasoner(OWLOntology ontology, OWLReasonerConfiguration configuration) {
 		try {
 			if (ontology != null) {
+//				OWLReasonerFactory factory = new Reasoner.ReasonerFactory();
 				OWLReasonerFactory factory = new ReasonerFactory();
 				if (configuration != null) {
 					return factory.createReasoner(ontology, configuration);
