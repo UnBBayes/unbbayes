@@ -10,5 +10,11 @@ package unbbayes.util;
  *
  */
 public interface IBridgeImplementor {
+	
+	/**
+	 * Execute storage implementation
+	 * (e.g., save to file, send to stream,
+	 * backup to database, etc.)
+	 */
 	public void execute();
 }
