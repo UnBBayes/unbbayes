@@ -56,6 +56,7 @@ import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.search.EntitySearcher;
+import org.semanticweb.owlapi.util.AutoIRIMapper;
 import org.semanticweb.owlapi.util.OWLEntityRemover;
 import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWL2Datatype;
@@ -68,6 +69,7 @@ import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapper;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -2061,9 +2063,8 @@ public class OWLAPICompatiblePROWL2IO
 				return this.getLastOWLReasoner().getDataPropertyValues(individual.asOWLNamedIndividual(), property.asOWLDataProperty());
 			}
 		}
-		
-		// retrieve only the asserted/explicit values 
-		Stream<OWLLiteral> assertedValues = EntitySearcher.getDataPropertyValues(individual, property, ontology);
+		// retrieve only the asserted/explicit values in the imports closure
+		Stream<OWLLiteral> assertedValues = EntitySearcher.getDataPropertyValues(individual, property, ontology.importsClosure());
 		// filter null or empty values
 		return assertedValues.filter(literal -> 
 				((literal == null || literal.getLiteral() == null) ? false : !literal.getLiteral().trim().isEmpty()))
@@ -6651,7 +6652,18 @@ public class OWLAPICompatiblePROWL2IO
 		if (this.getLastOWLOntology()  == null) {
 			// load ontology from file and set as active
 			try {
-				this.setLastOWLOntology(OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(file));
+				
+				// Instantiate the manager to load and control ontologies
+				OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+				
+				// make sure imports to files in same folder will be automatically loaded from local file, not from web
+				manager.getIRIMappers().add(new AutoVersionIRIMapper(file.getParentFile(), false));
+				
+				// actually load the ontology and keep reference to it
+				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(file));
+				
+				// following code may be required if the loaded version of OWLAPI uses google guice
+				// this is not required for OWLAPI 5.1.11 or newer
 //				Injector injector = Guice.createInjector(
 //						new OWLAPIImplModule(Concurrency.NON_CONCURRENT),
 //						new OWLAPIParsersModule(), 
@@ -6677,19 +6689,16 @@ public class OWLAPICompatiblePROWL2IO
 //				OWLOntology ontology = manager.loadOntologyFromOntologyDocument(file);
 //				this.setLastOWLOntology(ontology);
 			} catch (OWLOntologyCreationException e) {
-				if (file != null) {
-					throw new IllegalArgumentException(file.toString(), e);
-				} else {
-					throw new IllegalArgumentException(e);
-				}
+				throw new IllegalArgumentException("Failed to load ontology file " + file, e);
 			}
 		}
 		
 		// specify reasoner if it is not set
 		try {
 			if (this.getLastOWLReasoner() == null && this.getLastOWLOntology() != null) {
-				this.setLastOWLReasoner(new ReasonerFactory().createReasoner(this.getLastOWLOntology()));
 //				this.setLastOWLReasoner(new Reasoner.ReasonerFactory().createReasoner(this.getLastOWLOntology()));
+				// the following line substitutes above line in newer versions of OWLAPI/HermiT
+				this.setLastOWLReasoner(new ReasonerFactory().createReasoner(this.getLastOWLOntology()));
 				this.getLastOWLReasoner().precomputeInferences();	// initialize
 			}
 		} catch (Exception e) {
