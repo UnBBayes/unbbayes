@@ -41,12 +41,12 @@ import unbbayes.prs.mebn.ssbn.Query;
  * @author Shou Matsumoto
  *
  */
-public class SimplePROWL2TextModeRunner extends TextModeRunner {
+public class PROWL2TextModeRunner extends TextModeRunner {
 
 	/**
 	 * Default constructor
 	 */
-	public SimplePROWL2TextModeRunner() {}
+	public PROWL2TextModeRunner() {}
 	
 	/**
 	 * @deprecated use {@link #executeQueryLaskeyAlgorithm(java.util.List, KnowledgeBase, MultiEntityBayesianNetwork)}
@@ -115,7 +115,7 @@ public class SimplePROWL2TextModeRunner extends TextModeRunner {
 		}
 		try {
 			
-			SimplePROWL2TextModeRunner textModeRunner = new SimplePROWL2TextModeRunner();
+			PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
 			
 			// load owl2 only (content in ubf is not needed when not using GUI)
 			MebnIO mebnIO = OWLAPICompatiblePROWL2IO.newInstance();

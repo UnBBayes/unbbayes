@@ -14,7 +14,6 @@ import junit.framework.Test;
 import junit.framework.TestCase;
 import junit.framework.TestSuite;
 import junit.textui.TestRunner;
-import unbbayes.TextModeRunner;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPIStorageImplementorDecorator;
@@ -28,10 +27,9 @@ import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
-import unbbayes.prs.mebn.prowl2.SimplePROWL2TextModeRunner;
+import unbbayes.prs.mebn.prowl2.PROWL2TextModeRunner;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
-import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.util.Debug;
 
 /**
@@ -70,7 +68,7 @@ public class TestPROWL2TextModeRunner extends TestCase {
 		
 		Debug.setDebug(true);
 		Debug.println("Enabled debug mode");
-		SimplePROWL2TextModeRunner textModeRunner = new SimplePROWL2TextModeRunner();
+		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
 		
 		// load owl (content in ubf is not needed when not using GUI)
 		MebnIO mebnIO = OWLAPICompatiblePROWL2IO.newInstance();
