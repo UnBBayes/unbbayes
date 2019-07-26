@@ -19,6 +19,7 @@ import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPIStorageImplementorDecorator;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.RandomVariableFinding;
@@ -148,6 +149,31 @@ public class TestPROWL2TextModeRunner extends TestCase {
 		
 		// JUnit assertions. Ignore them if not using JUnit
 		assertNotNull(net);
+
+		// basic sanity check about states and probabilities
+		for (Node node : net.getNodes()) {
+			assertNotNull(node);
+			assertNotNull(node.getName());	// the node name
+			assertFalse(node.getName().trim().isEmpty());
+			assertTrue(node.toString(), node.getStatesSize() > 0);
+			for (int state = 0; state < node.getStatesSize(); state++) {
+				// the node state
+				assertNotNull(node.getName() + ", state " + state , node.getStateAt(state));	
+				assertFalse(node.getName() + ", state " + state , node.getStateAt(state).trim().isEmpty());
+				assertTrue(node.getName() + ", class = " + node.getClass(), node instanceof ProbabilisticNode);
+				if (node instanceof ProbabilisticNode) {
+					// extract probability of current state
+					float prob = ((ProbabilisticNode)node).getMarginalAt(state);
+					// assert probability is above 0 (with some error margin)
+					assertTrue(node.getName() + ", state " + state , prob >= -0.00005);
+					// assert probability is below 1 (with some error margin)
+					assertTrue(node.getName() + ", state " + state , prob <= 1.00005);
+				}
+			}
+			
+		}
+		
+		// by the way, this query should just result in 1 node with 100% probability...
 		assertEquals(1, net.getNodeCount());
 		assertNotNull(net.getNode("ObjectType__O1"));
 		assertEquals("ObjectType__O1", net.getNodeAt(0).getName());
@@ -160,17 +186,6 @@ public class TestPROWL2TextModeRunner extends TestCase {
 		assertTrue(indexTrackedState < net.getNodeAt(0).getStatesSize());
 		assertEquals(1f, ((TreeVariable)net.getNodeAt(0)).getMarginalAt(indexTrackedState));
 		
-		// print probabilities
-		for (Node node : net.getNodes()) {
-			System.out.print(node + " : ");
-			for (int state = 0; state < node.getStatesSize(); state++) {
-				System.out.print(" " + node.getStateAt(state));
-				if (node instanceof TreeVariable) {
-					System.out.print(" " + ((TreeVariable)node).getMarginalAt(state) + ", ");
-				}
-			}
-			System.out.println();
-		}
 		
 	}
 	
