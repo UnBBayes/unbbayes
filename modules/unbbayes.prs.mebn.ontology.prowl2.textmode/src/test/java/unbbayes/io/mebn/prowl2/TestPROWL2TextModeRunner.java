@@ -6,6 +6,7 @@ package unbbayes.io.mebn.prowl2;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.Collections;
 
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
@@ -13,6 +14,7 @@ import junit.framework.Test;
 import junit.framework.TestCase;
 import junit.framework.TestSuite;
 import junit.textui.TestRunner;
+import unbbayes.TextModeRunner;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPIStorageImplementorDecorator;
@@ -29,6 +31,7 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.SimplePROWL2TextModeRunner;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
+import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.util.Debug;
 
 /**
@@ -140,12 +143,10 @@ public class TestPROWL2TextModeRunner extends TestCase {
 		
 		// Query ObjectType(O1) just for the purpose of testing a query (to make sure that the finding is considered)
 		String[] queryParam = {"O1"};
-		ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(
-					mebn, 
-					knowledgeBase, 
-					"ObjectType", 
-					queryParam
-				);
+		
+		ProbabilisticNetwork net = textModeRunner.executeQueryLaskeyAlgorithm(
+				Collections.singletonList(textModeRunner.buildQuery(mebn, "ObjectType", queryParam)), 
+				knowledgeBase, mebn);
 		
 		// JUnit assertions. Ignore them if not using JUnit
 		assertNotNull(net);

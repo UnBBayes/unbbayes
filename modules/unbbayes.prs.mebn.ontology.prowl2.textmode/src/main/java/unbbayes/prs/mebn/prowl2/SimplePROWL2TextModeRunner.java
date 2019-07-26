@@ -4,14 +4,25 @@
 package unbbayes.prs.mebn.prowl2;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 import unbbayes.TextModeRunner;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
+import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.OVInstance;
+import unbbayes.prs.mebn.ssbn.Query;
 
 /**
  * 
@@ -33,12 +44,66 @@ import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
 public class SimplePROWL2TextModeRunner extends TextModeRunner {
 
 	/**
-	 * 
+	 * Default constructor
 	 */
-	public SimplePROWL2TextModeRunner() {
-		// TODO Auto-generated constructor stub
+	public SimplePROWL2TextModeRunner() {}
+	
+	/**
+	 * @deprecated use {@link #executeQueryLaskeyAlgorithm(java.util.List, KnowledgeBase, MultiEntityBayesianNetwork)}
+	 * with {@link #buildQuery(MultiEntityBayesianNetwork, String, String...)}
+	 */
+	@Deprecated
+	@Override
+	public ProbabilisticNetwork callLaskeyAlgorithm(MultiEntityBayesianNetwork mebn, KnowledgeBase kb,
+			Collection<QueryNodeNameAndArguments> queryNodeNamesAndParameters) throws Exception {
+		return super.callLaskeyAlgorithm(mebn, kb, queryNodeNamesAndParameters);
 	}
 	
+	/**
+	 * Helper method to build an instance of {@link Query}
+	 * to be used in {@link #executeQueryLaskeyAlgorithm(List, KnowledgeBase, MultiEntityBayesianNetwork)}
+	 * @param mebn
+	 * @param nodeName
+	 * @param arguments
+	 * @return
+	 */
+	public Query buildQuery(MultiEntityBayesianNetwork mebn, String nodeName, String...arguments) {
+		
+		if (mebn == null) {
+			throw new NullPointerException("MEBN should not be null");
+		}
+		if (nodeName == null 
+				|| nodeName.isEmpty()) {
+			throw new IllegalArgumentException("Queried resident node name should not be null/empty");
+		}
+		if (arguments == null) {
+			arguments = new String[0];
+		}
+		
+		// extract the resident node to query
+		ResidentNode resident = mebn.getDomainResidentNode(nodeName);
+		
+		// check if arguments are matching
+		if (arguments.length != resident.getOrdinaryVariableList().size()) {
+			throw new IllegalArgumentException("Expected number of arguments of node " + resident 
+					+ " is " + resident.getOrdinaryVariableList().size()
+					+ ", but " + arguments.length + " was provided.");
+		}
+		
+		// convert list of names of arguments to actual arguments of OVInstance
+		List<OVInstance> actualArgs = new ArrayList<>();
+		for (int argIndex = 0; argIndex < arguments.length; argIndex++) {
+			// extract the variable of argument in current index
+			OrdinaryVariable ov = resident.getOrdinaryVariableByIndex(argIndex);
+			// create the argument
+			actualArgs.add(OVInstance.getInstance(ov,
+					LiteralEntityInstance.getInstance(arguments[argIndex], ov.getValueType())));
+		}
+		
+		// return the query
+		return new Query(resident, actualArgs);
+	}
+
 	/**
 	 * Reads a UBF + PR-OWL 2, and executes a query using laskey's algorithm + HermiT
 	 * @param args : ubfVer2File queryNodeName [argumentsOfQuery]+
@@ -77,14 +142,20 @@ public class SimplePROWL2TextModeRunner extends TextModeRunner {
 				queryParam[i] = args[i+2];
 			}
 			
-			ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(
-						mebn, 
-						knowledgeBase, 
-						args[1], 
-						queryParam
-					);
+			ProbabilisticNetwork net = textModeRunner.executeQueryLaskeyAlgorithm(
+					Collections.singletonList(textModeRunner.buildQuery(mebn, args[1], queryParam)), 
+					knowledgeBase, mebn);
 			
-			// do something to net if you want to do so
+			// printing the probabilities
+			for (Node node : net.getNodes()) {
+				if (node instanceof ProbabilisticNode) {
+					ProbabilisticNode probNode = (ProbabilisticNode) node;
+					System.out.println(probNode + " : ");
+					for (int state = 0; state < probNode.getStatesSize(); state++) {
+						System.out.println("\t State = " + probNode.getStateAt(state) + ", prob = " + probNode.getMarginalAt(state));
+					}
+				}
+			}
 			
 		} catch (Exception e) {
 			e.printStackTrace();
