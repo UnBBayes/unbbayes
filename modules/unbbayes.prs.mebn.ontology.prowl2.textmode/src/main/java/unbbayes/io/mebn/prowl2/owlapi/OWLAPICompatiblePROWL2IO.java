@@ -55,8 +55,8 @@ import org.semanticweb.owlapi.model.SetOntologyID;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
+import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 import org.semanticweb.owlapi.search.EntitySearcher;
-import org.semanticweb.owlapi.util.AutoIRIMapper;
 import org.semanticweb.owlapi.util.OWLEntityRemover;
 import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWL2Datatype;
@@ -245,6 +245,8 @@ public class OWLAPICompatiblePROWL2IO
 	private OWLDocumentFormatFactory ontologyFormatFactory = new OWLXMLDocumentFormatFactory();
 	
 	private boolean isToInferDataPropertyValues = false;
+	
+	private OWLReasonerFactory reasonerFactory;
 	
 	/**
 	 * @deprecated
@@ -795,19 +797,19 @@ public class OWLAPICompatiblePROWL2IO
 	 * @return
 	 */
 	public Set<OWLIndividual> getOWLIndividuals(OWLClassExpression owlClassExpression, OWLOntology ontology) {
+		
+		Debug.println(getClass(), "Getting individuals of OWL class expression... " + owlClassExpression);
 		Set<OWLIndividual> ret = new HashSet<OWLIndividual>();
-		Debug.println(getClass(), "Getting individuals of OWL class expression...");
-		// try using reasoner
+		
+		// try reasoner
 		if (this.getLastOWLReasoner() != null) {
 			NodeSet<OWLNamedIndividual> individuals = this.getLastOWLReasoner().getInstances(owlClassExpression, false);	// obtain indirect individuals as well
 			if (individuals != null) {
-//				ret.addAll(individuals.getFlattened());
-				// comment the following return if you want this method to be safer (returns individuals even when the reasoner detects unsolvable individuals)
-//				return ret;
 				return individuals.entities().collect(Collectors.toSet());
 			}
 		} else {
-			throw new UnsupportedOperationException("Current version cannot extract individuals without an OWL-DL reasoner.");
+			Debug.println(getClass(), "Getting individuals without a reasoner...");
+			return EntitySearcher.getInstances(owlClassExpression, ontology.importsClosure()).collect(Collectors.toSet());
 		}
 		
 		return ret;
@@ -2022,17 +2024,8 @@ public class OWLAPICompatiblePROWL2IO
 					}
 					domainResidentNode.setTableFunction(cpt);
 					
-					// Probably we do not need to trace where the CPT is declared in the ontology...
-//					try {
-//						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, cpt, element.asOWLNamedIndividual().getIRI());
-//					} catch (Exception e) {
-//						e.printStackTrace();
-//					}
 				}
 				
-				// create the link from domain resident node to owl property (definesUncertaintyOf)
-				// unfortunately, we cannot link ArgumentMapping to ResidentNode's Arguments before actually filling the content of arguments (i.e. we should call loadSimpleArgRelationships before this method)
-//				this.loadLinkFromResidentNodeToOWLProperty(domainResidentNode, residentNodeIndividual, ontology);
 				
 				// fill return (extract name again, because the extracted name may be different from the node's name)
 				ret.put(this.extractName(residentNodeIndividual.asOWLNamedIndividual()), domainResidentNode);
@@ -3556,39 +3549,6 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 
-//	/**
-//	 * This is an utility method that extracts the possible values from an input node.
-//	 * This may become particularly interesting when an input node may either point to a single
-//	 * resident node (in this case, the possible values are inherent from the resident node being pointed)
-//	 * or complex FOL expressions (in this case, the input node may be an Entity or boolean).
-//	 * @param generativeInputNode
-//	 * @return a collection of possible values or an empty collection if nothing was extracted. The returned collection is not
-//	 * a direct reference to resident node's states, so changing its values should not affect the original nodes.
-//	 */
-//	protected Collection<Entity> extractPossibleStatesFromInputNode( InputNode generativeInputNode) {
-//		Collection<Entity> ret = new ArrayList<Entity>();	// use list so that the order is not impacted
-//		
-//		// check if input node is pointing to a single resident node, and if so, extract the resident node
-//		ResidentNode residentNode = null; 
-//		if( (generativeInputNode.getInputInstanceOf() != null ) && (generativeInputNode.getInputInstanceOf() instanceof ResidentNode) ){
-//			residentNode = (ResidentNode)generativeInputNode.getInputInstanceOf();
-//		} else {
-//			//TODO handle Built-in or complex FOL expressions... 
-//			try {
-//				Debug.println(this.getClass(), generativeInputNode + " is not pointing to a single resident node. This version is going to ignore such input nodes nodes.");
-//			} catch (Throwable t) {
-//				t.printStackTrace();
-//			}
-//		}
-//		// only save states if input node is pointing to a single resident node
-//		if (residentNode != null) {
-//			// Although ResidentNode does not return direct references to the list of possible states (because such reference is a list of StateLink),
-//			// we do not want to return residentNode.getPossibleValueList() directly, because subclasses of ResidentNode may behave differently
-//			ret.addAll(residentNode.getPossibleValueList());	
-//		}
-//		
-//		return ret;
-//	}
 
 
 
@@ -6645,7 +6605,13 @@ public class OWLAPICompatiblePROWL2IO
 		return SUPPORTED_EXTENSIONS;
 	}
 	
-
+	/**
+	 * Loads a {@link MultiEntityBayesianNetwork} from the specified file.
+	 * It uses OWL reasoners to access OWL entities.
+	 * @param file : OWL file to load MTheory from.
+	 * @return new instance created with {@link #getMEBNFactory()}
+	 * @see #getReasonerFactory()
+	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException,
 			IOMebnException {
 		// the main access point to ontologies is the OWLOntology and OWLOntologyManager (both from OWL API)
@@ -6696,9 +6662,8 @@ public class OWLAPICompatiblePROWL2IO
 		// specify reasoner if it is not set
 		try {
 			if (this.getLastOWLReasoner() == null && this.getLastOWLOntology() != null) {
-//				this.setLastOWLReasoner(new Reasoner.ReasonerFactory().createReasoner(this.getLastOWLOntology()));
-				// the following line substitutes above line in newer versions of OWLAPI/HermiT
-				this.setLastOWLReasoner(new ReasonerFactory().createReasoner(this.getLastOWLOntology()));
+				OWLReasonerFactory factory = getReasonerFactory();
+				this.setLastOWLReasoner(factory.createReasoner(this.getLastOWLOntology()));
 				this.getLastOWLReasoner().precomputeInferences();	// initialize
 			}
 		} catch (Exception e) {
@@ -6813,6 +6778,33 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public void setToInferDataPropertyValues(boolean isToInferDataPropertyValues) {
 		this.isToInferDataPropertyValues = isToInferDataPropertyValues;
+	}
+
+
+
+	/**
+	 * @return the reasonerFactory :
+	 * factory to be used to instantiate OWL reasoners.
+	 * @see OWLAPIStorageImplementorDecorator#DEFAULT_REASONER_FACTORY 
+	 * @see #loadMebn(File)
+	 */
+	public OWLReasonerFactory getReasonerFactory() {
+		if (reasonerFactory == null) {
+			reasonerFactory = OWLAPIStorageImplementorDecorator.DEFAULT_REASONER_FACTORY;
+		}
+		return reasonerFactory;
+	}
+
+
+
+	/**
+	 * @param reasonerFactory 
+	 * factory to be used to instantiate OWL reasoners.
+	 * @see OWLAPIStorageImplementorDecorator#DEFAULT_REASONER_FACTORY 
+	 * @see #loadMebn(File)
+	 */
+	public void setReasonerFactory(OWLReasonerFactory reasonerFactory) {
+		this.reasonerFactory = reasonerFactory;
 	}
 
 }

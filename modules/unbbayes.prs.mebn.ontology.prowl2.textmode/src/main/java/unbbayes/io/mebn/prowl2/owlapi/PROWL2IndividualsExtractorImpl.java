@@ -1,12 +1,17 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
+import org.semanticweb.owlapi.search.EntitySearcher;
 
 import unbbayes.util.Debug;
 
@@ -46,51 +51,39 @@ public class PROWL2IndividualsExtractorImpl implements
 	 * @see unbbayes.io.mebn.prowl2.owlapi.IPROWL2IndividualsExtractor#getPROWL2Individuals(org.semanticweb.owlapi.model.OWLOntology, org.semanticweb.owlapi.reasoner.OWLReasoner)
 	 */
 	public Collection<OWLIndividual> getPROWL2Individuals(OWLOntology ontology, OWLReasoner reasoner) {
-		// this version requires a reasoner
-		if (reasoner == null) {
-			throw new NullPointerException("Current version requires a reasoner");
+		// this version does not use a reasoner
+		
+		// Extract root ontology, and perform initial assertion
+		// if ontology is non-null, use it as root. If ontology is null, use reasoner.getRootOntology()
+		// However, if ontology is null or reasoner is null or reasoner.getRootOntology is null, return empty set
+		final OWLOntology rootOntology = (ontology != null)?ontology:((reasoner != null)?reasoner.getRootOntology():null);
+		if (rootOntology == null) {
+			return Collections.emptySet();
 		}
 		
-		// return value
+		// by now, ontology should be non-null
+		
+		// OBS. because of open-world assumption, it is hard to DL query individuals that are *not* PR-OWL2 individuals, 
+		// so let's just "manually" filter out individuals
+		
+		// prepare set to return 
 		Collection<OWLIndividual> ret = new HashSet<OWLIndividual>();
 		
-		
-		// OBS. because of open-world assumption, it is impossible to query individuals that are not declared as PR-OWL2 individuals,
-		
-		// get all classes and check if they are PR-OWL 2 or PR-OWL 1 classes
-		for (OWLClass owlClass : reasoner.getSubClasses(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), false).getFlattened()) {
-			try {
-				if (isPROWLClass(owlClass)) {
-					// extract their individuals
-					for (OWLIndividual owlIndividual : reasoner.getInstances(owlClass, false).getFlattened()) {
-						try {
-							if (owlIndividual.isAnonymous()) {
-								continue;
-							}
-							// do not add individuals declared in PR-OWL2 definition ontology
-							if (!isIndividualInPROWL2Definition(owlIndividual)) {
-								ret.add(owlIndividual);
-							}
-						} catch (Exception e) {
-							try {
-								Debug.println(this.getClass(), e.getMessage(), e);
-							} catch (Throwable t) {
-								t.printStackTrace();
-							}
-							continue;
-						}
-					}
-				}
-			} catch (Exception e) {
-				try {
-					Debug.println(this.getClass(), e.getMessage(), e);
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-				continue;
-			}
-		}
-		
+		// get all classes in import closure
+		ontology.classesInSignature(Imports.INCLUDED)
+			// filter out those with isPROWLClass == false (retain PR-OWL classes)
+			.filter(owlClass -> isPROWLClass(owlClass))
+			// get individuals of the retained (PR-OWL) classes
+			.forEach(prowlClass -> ret.addAll( // for each class, add individuals to ret
+				// search for individuals of the class in import closure
+				EntitySearcher.getIndividuals(prowlClass, ontology.importsClosure())
+					// ignore anonymous individuals
+					.filter(ind -> !ind.isAnonymous())
+					// ignore those individuals defined in the prowl schema itself
+					.filter(this::isIndividualInPROWL2Definition)
+					// convert filtered stream to set
+					.collect(Collectors.toSet())));
+
 		return ret;
 	}
 

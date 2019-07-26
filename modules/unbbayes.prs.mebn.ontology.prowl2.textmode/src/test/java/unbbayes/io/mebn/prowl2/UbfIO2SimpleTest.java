@@ -121,7 +121,7 @@ public class UbfIO2SimpleTest extends TestCase {
 		MebnIO io = UbfIO2Simple.getInstance();
 		assertNotNull(io);
 		
-		Graph graph = io.load(new File(getClass().getResource("VehicleIdentificationTBox/VehicleIdentification.ubf").toURI()));
+		Graph graph = io.load(new File(getClass().getResource("/VehicleIdentificationTBox/VehicleIdentificationTBox.ubf").toURI()));
 		assertNotNull(graph);
 		assertTrue(graph instanceof MultiEntityBayesianNetwork);
 		

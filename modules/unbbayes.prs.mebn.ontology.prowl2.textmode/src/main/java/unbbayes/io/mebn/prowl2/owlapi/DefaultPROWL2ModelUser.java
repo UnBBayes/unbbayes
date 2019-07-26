@@ -5,7 +5,9 @@ package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Optional;
 
+import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLLiteral;
@@ -69,14 +71,14 @@ public class DefaultPROWL2ModelUser implements IPROWL2ModelUser {
 		} else {
 			// read prefix from ontology
 			try {
-				String defaultPrefix = ontology.getOntologyID().getDefaultDocumentIRI().toString();
+				String defaultPrefix = ontology.getOntologyID().getDefaultDocumentIRI().get().toString();
 				if (!defaultPrefix.endsWith("#")) {
 					defaultPrefix += "#";
 				}
 				PrefixManager prefixManager = new DefaultPrefixManager(defaultPrefix);
 				return prefixManager;
 			} catch (Throwable e) {
-				e.printStackTrace();
+				Debug.println(getClass(), "Failed to extract IRI from ontology " + ontology + ". Returning null. Reason: " + e.getMessage());
 			}
 		}
 		
@@ -157,10 +159,10 @@ public class DefaultPROWL2ModelUser implements IPROWL2ModelUser {
 			// extract the file name of the ontology (without the .owl extension)
 			String name = null;
 			try {
-				name = ((OWLOntology)owlObject).getOntologyID().getDefaultDocumentIRI().toString();
+				name = ((OWLOntology)owlObject).getOntologyID().getDefaultDocumentIRI().get().toString();
 				name = name.substring(name.lastIndexOf("/")+1, ((name.lastIndexOf(".") < 0)?name.length():name.lastIndexOf(".")));
 			} catch (Exception e) {
-				Debug.println(getClass(), "Failed to extract name of ontology " + owlObject + ". Using Ontology ID instead...", e);
+				Debug.println(getClass(), "Failed to extract name of ontology " + owlObject + ". Using Ontology ID instead. Reason: " + e.getMessage());
 			}
 			if (name == null) {
 				return ((OWLEntity)owlObject).toStringID();

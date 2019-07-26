@@ -8,6 +8,8 @@ import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
 import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
 
+import unbbayes.util.Debug;
+
 /**
  * This is the default implementation of {@link IOWLAPIStorageImplementorDecorator}
  * @author Shou Matsumoto
@@ -15,9 +17,13 @@ import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
  */
 public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplementorDecorator {
 
-//	private OWLOntology adaptee;
+	/** Default reasoner factory to be used.
+	 * @see #getReasonerFactory() */
+	public static final OWLReasonerFactory DEFAULT_REASONER_FACTORY = new ReasonerFactory();
+	
 	private OWLReasoner owlReasoner;
 	private OWLReasonerConfiguration owlReasonerConfiguration;
+	private OWLReasonerFactory reasonerFactory;
 	
 	/**
 	 * The default constructor is made protected in order to be visible from subclasses
@@ -106,8 +112,7 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	protected OWLReasoner generateReasoner(OWLOntology ontology, OWLReasonerConfiguration configuration) {
 		try {
 			if (ontology != null) {
-//				OWLReasonerFactory factory = new Reasoner.ReasonerFactory();
-				OWLReasonerFactory factory = new ReasonerFactory();
+				OWLReasonerFactory factory = getReasonerFactory();
 				if (configuration != null) {
 					return factory.createReasoner(ontology, configuration);
 				} else {
@@ -115,7 +120,7 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 				}
 			}
 		}catch (Exception e) {
-			e.printStackTrace();
+			Debug.println(getClass(), "Failed to generate reasoner for ontology " + ontology + ". Please, check reasoner config.", e);
 		}
 		return null;
 	}
@@ -148,6 +153,30 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	 */
 	public void setOWLReasonerConfiguration(OWLReasonerConfiguration owlReasonerConfiguration) {
 		this.owlReasonerConfiguration = owlReasonerConfiguration;
+	}
+
+	/**
+	 * @return the reasonerFactory : 
+	 * factory to be used to instantiate OWL reasoners.
+	 * @see #generateReasoner(OWLOntology, OWLReasonerConfiguration)
+	 * @see #DEFAULT_REASONER_FACTORY
+	 */
+	public OWLReasonerFactory getReasonerFactory() {
+		if (reasonerFactory == null) {
+			// Use default if not specified
+			reasonerFactory = DEFAULT_REASONER_FACTORY;
+		}
+		return reasonerFactory;
+	}
+
+	/**
+	 * @param reasonerFactory 
+	 * factory to be used to instantiate OWL reasoners.
+	 * @see #generateReasoner(OWLOntology, OWLReasonerConfiguration)
+	 * @see #DEFAULT_REASONER_FACTORY
+	 */
+	public void setReasonerFactory(OWLReasonerFactory reasonerFactory) {
+		this.reasonerFactory = reasonerFactory;
 	}
 
 }
