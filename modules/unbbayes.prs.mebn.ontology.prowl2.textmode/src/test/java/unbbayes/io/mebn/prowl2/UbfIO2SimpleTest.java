@@ -71,7 +71,7 @@ public class UbfIO2SimpleTest extends TestCase {
 		
 		MebnIO io = UbfIO2Simple.getInstance();
 		
-		File tempFolder = Files.createTempDirectory(Paths.get(new File("./").toURI()), mebn.getName()).toFile();
+		File tempFolder = Files.createTempDirectory(mebn.getName()).toFile();
 		tempFolder.deleteOnExit();
 		File tempFile = File.createTempFile(mebn.getName(), ".ubf", tempFolder);
 		tempFile.deleteOnExit();

@@ -189,7 +189,7 @@ public class UbfIO2Simple extends UbfIO {
 		try {
 			prowlFile = new File(owlFilePath);
 			if (!prowlFile.exists()) {
-				throw new IOException("No associated PR-OWL file found. UBF must point to some PR-OWL (.owl) file");
+				throw new IOException("No associated PR-OWL file found. UBF must point to some PR-OWL (.owl) file: " + prowlFile);
 			}
 		
 			mebn = this.getProwlIO().loadMebn(prowlFile);
@@ -808,8 +808,8 @@ public class UbfIO2Simple extends UbfIO {
 //		String varType = null;
 		
 		// Create .owl placeholder
-		String noExtensionFileName = file.getPath().substring(0,file.getPath().lastIndexOf(this.getUBFFileExtension()));
-		File prowlFile = new File(noExtensionFileName + this.getProwlFileExtension());
+		String noExtensionFileName = file.getName().substring(0,file.getName().lastIndexOf(this.getUBFFileExtension()));
+		File prowlFile = new File(file.getParent(), noExtensionFileName + this.getProwlFileExtension());
 		
 		// create output stream for .ubf files
 		PrintStream out = new PrintStream(new FileOutputStream(file));
@@ -826,7 +826,7 @@ public class UbfIO2Simple extends UbfIO {
 		// Extract relative prowlFile URI
 		//File root = new File("root");
 		//URI relativeURI = root.getCanonicalFile().getParentFile().toURI();
-		URI relativeURI = file.getCanonicalFile().getParentFile().toURI();
+		URI relativeURI = file.getParentFile().toURI();
 		relativeURI = relativeURI.relativize(prowlFile.toURI());
 		
 		
