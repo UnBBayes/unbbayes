@@ -1,12 +1,11 @@
-/**
- * 
- */
 package unbbayes.prs.mebn.prowl2;
 
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+
+import javax.annotation.Nonnull;
 
 import org.semanticweb.owlapi.model.IRI;
 
@@ -29,6 +28,26 @@ import unbbayes.prs.mebn.ResidentNode;
 public class IRIAwareMultiEntityBayesianNetwork extends
 		MultiEntityBayesianNetwork {
 	
+	/**
+	 * Name to be appended to property of {@link MultiEntityBayesianNetwork#getProperties()}
+	 * if handling the property "definesUncertaintyOf"
+	 * @see #getDefineUncertaintyFromMEBN(MultiEntityBayesianNetwork, Object)
+	 */
+	public static final String DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY = "definesUncertaintyOf";
+	
+	/**
+	 * Name to be appended to property of {@link MultiEntityBayesianNetwork#getProperties()}
+	 * if handling the property "isSubjectOf"
+	 * @see #addSubjectToMEBN(MultiEntityBayesianNetwork, Argument, IRI)
+	 */
+	public static final String IS_SUBJECT_OF_MAPPING_PROPERTY = "isSubjectOf";
+	/**
+	 * Name to be appended to property of {@link MultiEntityBayesianNetwork#getProperties()}
+	 * if handling the property "isObjectIn"
+	 * @see #addObjectToMEBN(MultiEntityBayesianNetwork, Argument, IRI)
+	 */
+	public static final String IS_OBJECT_IN_MAPPING_PROPERTY = "isObjectIn";
+
 	private Map<Object, IRI> iriMap = new HashMap<Object, IRI>();
 	
 	private Map<ResidentNode, IRI> defineProbabilityOfMap = new HashMap<ResidentNode, IRI>();
@@ -79,14 +98,16 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @param mebn
 	 * @param key
 	 * @param value
-	 * @deprecated static method calls should be avoided
 	 */
-	public static void addIRIToMEBN(MultiEntityBayesianNetwork mebn, Object key, IRI value) {
+	public static void addIRIToMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Object key, IRI value) {
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIriMap() == null) {
 				((IRIAwareMultiEntityBayesianNetwork)mebn).setIriMap(new HashMap<Object, IRI>());
 			}
 			((IRIAwareMultiEntityBayesianNetwork)mebn).getIriMap().put(key, value);
+		} else {
+			// store as generic property if this is not a compatible IRIAwareMultiEntityBayesianNetwork
+			mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + key.toString(), value);
 		}
 	}
 	
@@ -95,15 +116,15 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @param mebn
 	 * @param key
 	 * @return value
-	 * @deprecated static method calls should be avoided
 	 */
-	public static IRI getIRIFromMEBN(MultiEntityBayesianNetwork mebn, Object key) {
+	public static IRI getIRIFromMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Object key) {
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIriMap() != null) {
 				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getIriMap().get(key);
 			}
 		}
-		return null;
+		// return from generic property if it's not a compatible type
+		return (IRI) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + key.toString());
 	}
 	
 	/**
@@ -114,14 +135,17 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @param mebn
 	 * @param key
 	 * @param value
-	 * @deprecated static methods are deprecated
 	 */
-	public static void addDefineUncertaintyToMEBN(MultiEntityBayesianNetwork mebn, ResidentNode key, IRI value) {
+	public static void addDefineUncertaintyToMEBN(@Nonnull MultiEntityBayesianNetwork mebn, ResidentNode key, IRI value) {
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap() == null) {
 				((IRIAwareMultiEntityBayesianNetwork)mebn).setDefineUncertaintyOfMap(new HashMap<ResidentNode, IRI>());
 			}
 			((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap().put(key, value);
+		} else {
+			// add to generic properties if not a compatible type
+			mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "." + key.toString() + "#" + DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY , value);
+			
 		}
 	}
 	
@@ -133,23 +157,39 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * then {@link IRIAwareMultiEntityBayesianNetwork#getIsSubjectOfMap()} will be referenced.
 	 * @param key  : argument in {@link ResidentNode#getArgumentList()}
 	 * @param value : IRI of an OWL property referenced by isSubjectOf (with a symbolic link)
-	 * @deprecated static methods are deprecated
 	 */
-	public static void addSubjectToMEBN(MultiEntityBayesianNetwork mebn, Argument key, IRI value) {
+	@SuppressWarnings("unchecked")
+	public static void addSubjectToMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Argument key, IRI value) {
+		Map<Argument, Collection<IRI>> map = null;
+		
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
-			Map<Argument, Collection<IRI>> map =((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap();
-			if (map == null) {
-				map = new HashMap<Argument, Collection<IRI>>();
+			map = ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap();
+		} else {
+			// extract from general properties
+			Object propertyValue = mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_SUBJECT_OF_MAPPING_PROPERTY);
+			if (propertyValue instanceof Map<?, ?>) {
+				map = (Map<Argument, Collection<IRI>>) propertyValue;
 			}
-			Collection<IRI> iris = map.get(key);
-			if (iris == null) {
-				iris = new HashSet<IRI>();
-			}
-			iris.add(value);
-			// we are explicitly putting values to map again because we want to make sure that map is up to date (there could be maps returning copies in get(key) instead of references)
-			map.put(key, iris);
-			((IRIAwareMultiEntityBayesianNetwork)mebn).setIsSubjectOfMap(map);
 		}
+		
+		if (map == null) {
+			map = new HashMap<Argument, Collection<IRI>>();
+		}
+		Collection<IRI> iris = map.get(key);
+		if (iris == null) {
+			iris = new HashSet<IRI>();
+		}
+		iris.add(value);
+		// we are explicitly putting values to map again because we want to make sure that map is up to date (there could be maps returning copies in get(key) instead of references)
+		map.put(key, iris);
+		
+		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
+			((IRIAwareMultiEntityBayesianNetwork)mebn).setIsSubjectOfMap(map);
+		} else {
+			// store to general properties
+			mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_SUBJECT_OF_MAPPING_PROPERTY, map);
+		}
+		
 	}
 	
 	/**
@@ -159,22 +199,37 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @param mebn
 	 * @param key
 	 * @param value
-	 * @deprecated static methods are deprecated
 	 */
-	public static void addObjectToMEBN(MultiEntityBayesianNetwork mebn, Argument key, IRI value) {
+	@SuppressWarnings("unchecked")
+	public static void addObjectToMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Argument key, IRI value) {
+		
+		Map<Argument, Collection<IRI>> map = null;
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
-			Map<Argument, Collection<IRI>> map =((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap();
-			if (map == null) {
-				map = new HashMap<Argument, Collection<IRI>>();
+			map = ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap();
+		} else {
+			// extract from general properties
+			Object propertyValue = mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_OBJECT_IN_MAPPING_PROPERTY);
+			if (propertyValue instanceof Map<?, ?>) {
+				map = (Map<Argument, Collection<IRI>>) propertyValue;
 			}
-			Collection<IRI> iris = map.get(key);
-			if (iris == null) {
-				iris = new HashSet<IRI>();
-			}
-			iris.add(value);
-			// we are explicitly putting values to map again because we want to make sure that map is up to date (there could be maps returning copies in get(key) instead of references)
-			map.put(key, iris);
+		}
+		
+		if (map == null) {
+			map = new HashMap<Argument, Collection<IRI>>();
+		}
+		Collection<IRI> iris = map.get(key);
+		if (iris == null) {
+			iris = new HashSet<IRI>();
+		}
+		iris.add(value);
+		// we are explicitly putting values to map again because we want to make sure that map is up to date (there could be maps returning copies in get(key) instead of references)
+		map.put(key, iris);
+		
+		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			((IRIAwareMultiEntityBayesianNetwork)mebn).setIsObjectInMap(map);
+		} else {
+			// store to general properties
+			mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_OBJECT_IN_MAPPING_PROPERTY, map);
 		}
 	}
 	
@@ -185,21 +240,32 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * be initialized.
 	 * @param mebn
 	 * @param key : key to clear mapping. If set to null, all keys will be cleared.
-	 * @deprecated static methods are deprecated
 	 */
-	public static void clearObjectMappingOfMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+	@SuppressWarnings("unchecked")
+	public static void clearObjectMappingOfMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Argument key) {
+		Map<Argument, Collection<IRI>> mapping = null;
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
-			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap() != null) {
-				if (key == null) {
-					((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap().clear();
-				} else {
-					((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap().remove(key);
-				}
+			mapping = ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap();
+		} else {
+			// from general properties 
+			mapping = (Map<Argument, Collection<IRI>>) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_OBJECT_IN_MAPPING_PROPERTY);
+		}
+		if (mapping != null) {
+			if (key == null) {
+				mapping.clear();
 			} else {
-				// initialize
+				mapping.remove(key);
+			}
+		} else {
+			// initialize
+			if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 				((IRIAwareMultiEntityBayesianNetwork)mebn).setIsObjectInMap(new HashMap<Argument, Collection<IRI>>());
+			} else {
+				// from general properties 
+				mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_OBJECT_IN_MAPPING_PROPERTY, new HashMap<Argument, Collection<IRI>>() );
 			}
 		}
+		
 	}
 	
 	/**
@@ -208,21 +274,32 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * be initialized.
 	 * @param mebn
 	 * @param key : key to clear mapping. If set to null, all keys will be cleared.
-	 * @deprecated static methods are deprecated
 	 */
-	public static void clearSubjectMappingOfMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+	@SuppressWarnings("unchecked")
+	public static void clearSubjectMappingOfMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Argument key) {
+		Map<Argument, Collection<IRI>> mapping = null;
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
-			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap() != null) {
-				if (key == null) {
-					((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap().clear();
-				} else {
-					((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap().remove(key);
-				}
+			mapping = ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap();
+		} else {
+			// from general properties 
+			mapping = (Map<Argument, Collection<IRI>>) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_SUBJECT_OF_MAPPING_PROPERTY);
+		}
+		if (mapping != null) {
+			if (key == null) {
+				mapping.clear();
 			} else {
-				// initialize
+				mapping.remove(key);
+			}
+		} else {
+			// initialize
+			if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 				((IRIAwareMultiEntityBayesianNetwork)mebn).setIsSubjectOfMap(new HashMap<Argument, Collection<IRI>>());
+			} else {
+				// from general properties 
+				mebn.addProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_SUBJECT_OF_MAPPING_PROPERTY, new HashMap<Argument, Collection<IRI>>() );
 			}
 		}
+		
 	}
 	
 	/**
@@ -230,15 +307,17 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @param mebn
 	 * @param key
 	 * @return value
-	 * @deprecated static methods are deprecated
 	 */
-	public static IRI getDefineUncertaintyFromMEBN(MultiEntityBayesianNetwork mebn, Object key) {
+	public static IRI getDefineUncertaintyFromMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Object key) {
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap() != null) {
 				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap().get(key);
 			}
-		}
-		return null;
+		} 
+
+		// add to generic properties if not a compatible type
+		return (IRI) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "." + key.toString() + "#" + DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY);
+		
 	}
 	
 	/**
@@ -246,14 +325,23 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @param mebn
 	 * @param key 
 	 * @return value
-	 * @deprecated static methods are deprecated
 	 */
-	public static Collection<IRI> getIsSubjectFromMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+	@SuppressWarnings("unchecked")
+	public static Collection<IRI> getIsSubjectFromMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Argument key) {
+		
+		Map<Argument, Collection<IRI>> map = null;
+		
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
-			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap() != null) {
-				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap().get(key);
-			}
+			map = ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsSubjectOfMap();
+		} else {
+			// use general properties
+			map = (Map<Argument, Collection<IRI>>) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_SUBJECT_OF_MAPPING_PROPERTY);
 		}
+		
+		if (map != null) {
+			return map.get(key);
+		}
+		
 		return null;
 	}
 	
@@ -262,14 +350,23 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	 * @param mebn
 	 * @param key 
 	 * @return value
-	 * @deprecated static methods are deprecated
 	 */
-	public static Collection<IRI> getIsObjectFromMEBN(MultiEntityBayesianNetwork mebn, Argument key) {
+	@SuppressWarnings("unchecked")
+	public static Collection<IRI> getIsObjectFromMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Argument key) {
+
+		Map<Argument, Collection<IRI>> map = null;
+		
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
-			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap() != null) {
-				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap().get(key);
-			}
+			map = ((IRIAwareMultiEntityBayesianNetwork)mebn).getIsObjectInMap();
+		} else {
+			// use general properties
+			map = (Map<Argument, Collection<IRI>>) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "#" + IS_OBJECT_IN_MAPPING_PROPERTY);
 		}
+		
+		if (map != null) {
+			return map.get(key);
+		}
+		
 		return null;
 	}
 

@@ -12,6 +12,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -19,7 +20,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.semanticweb.HermiT.ReasonerFactory;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.OWLXMLDocumentFormatFactory;
 import org.semanticweb.owlapi.model.AddImport;
@@ -220,8 +220,8 @@ public class OWLAPICompatiblePROWL2IO
 
 	private Map<String, Argument> mapFilledSimpleArguments;
 	
-	/** @deprecated a common interface should be used instead of {@link java.lang.Object} */
-	private Map<ContextNode, Object> mapIsContextInstanceOf = new HashMap<ContextNode, Object>();
+	/** TODO a common interface should be created between {@link ResidentNode} and {@link BuiltInRV} */
+	private Map<ContextNode, ContextInstanceWrapper> mapIsContextInstanceOf = new HashMap<ContextNode, ContextInstanceWrapper>();
 	
 	private String prowl2ModelFilePath = "pr-owl/pr-owl2.owl";
 	
@@ -368,7 +368,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.IOWLAPIOntologyUser#loadMEBNFromOntology(unbbayes.prs.mebn.MultiEntityBayesianNetwork, org.semanticweb.owlapi.model.OWLOntology, org.semanticweb.owlapi.reasoner.OWLReasoner)
 	 */
-	@SuppressWarnings("deprecation")
 	public void loadMEBNFromOntology(MultiEntityBayesianNetwork mebn, OWLOntology ontology, OWLReasoner reasoner) {
 		// assertion
 		if (mebn == null) {
@@ -400,8 +399,8 @@ public class OWLAPICompatiblePROWL2IO
 			this.resetNonPROWLClassExtractor();
 			
 			// force ontology to delegate requisitions by adding a mapper (usually, it will redirect PR-OWL2 IRIs to a local file)
-			ontology.getOWLOntologyManager().removeIRIMapper(this.getProwl2DefinitionIRIMapper());	// just to avoid duplicate mapper
-			ontology.getOWLOntologyManager().addIRIMapper(this.getProwl2DefinitionIRIMapper());
+			ontology.getOWLOntologyManager().getIRIMappers().remove(this.getProwl2DefinitionIRIMapper());	// just to avoid duplicate mapper
+			ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
 			
 			// update last owl reasoner
 			if (reasoner != null) {
@@ -593,10 +592,10 @@ public class OWLAPICompatiblePROWL2IO
 		
 		// the root is a builtIn 
 		
-		Object obj = this.getMapIsContextInstanceOf().get(contextNode); 
+		ContextInstanceWrapper wrapper = this.getMapIsContextInstanceOf().get(contextNode); 
 		
-		if((obj instanceof BuiltInRV)){
-			BuiltInRV builtIn = (BuiltInRV) obj; 
+		if(wrapper.isBuiltIn()){
+			BuiltInRV builtIn = wrapper.getBuiltInRV().get(); 
 			
 			EnumType type = EnumType.EMPTY;
 			EnumSubType subType = EnumSubType.NOTHING; 
@@ -686,9 +685,9 @@ public class OWLAPICompatiblePROWL2IO
 		    
 		}
 		else{
-			if((obj instanceof ResidentNode)){
-				ResidentNodePointer residentNodePointer = this.getMEBNFactory().createResidentNodePointer((ResidentNode)obj, contextNode); 
-				nodeFormulaRoot = this.getMEBNFactory().createNodeFormulaTree(((ResidentNode)obj).getName(), EnumType.OPERAND, EnumSubType.NODE, residentNodePointer); 
+			if(wrapper.getResident().isPresent()){
+				ResidentNodePointer residentNodePointer = this.getMEBNFactory().createResidentNodePointer(wrapper.getResident().get(), contextNode); 
+				nodeFormulaRoot = this.getMEBNFactory().createNodeFormulaTree((wrapper.getResident().get()).getName(), EnumType.OPERAND, EnumSubType.NODE, residentNodePointer); 
 				
 				List<Argument> argumentList = putArgumentListInOrder(contextNode.getArgumentList()); 
 			  	for(Argument argument: argumentList){
@@ -762,21 +761,10 @@ public class OWLAPICompatiblePROWL2IO
 			owlClassDomainResidentNode = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(PROWLModelUser.DOMAIN_RESIDENT, prefixManager); 
 		}
 		
-		// iterate on individuals
-		if (owlClassDomainResidentNode != null) {
-			for (OWLIndividual residentNodeIndividual :  this.getOWLIndividuals(owlClassDomainResidentNode, ontology)){
-				ResidentNode resident = this.getMapFilledResidentNodes().get(this.extractName(residentNodeIndividual));
-				if (resident == null) {
-					try {
-						Debug.println(this.getClass(), residentNodeIndividual + " was not previously loaded. This is an error, but we'll try other resident nodes as well.");
-					} catch (Throwable t) {
-						t.printStackTrace();
-					}
-				}
-				// load link
-				this.loadLinkFromResidentNodeToOWLProperty(resident, residentNodeIndividual, ontology);
-			}
-		}
+		// iterate on individuals: load mapping argument and definesUncertaintyOf
+		this.getOWLIndividuals(owlClassDomainResidentNode, ontology)
+				.forEach(ind -> loadLinkFromResidentNodeToOWLProperty(getMapFilledResidentNodes().get(extractName(ind)),
+						ind, ontology));
 	}
 
 
@@ -796,23 +784,26 @@ public class OWLAPICompatiblePROWL2IO
 	 * @param ontology
 	 * @return
 	 */
-	public Set<OWLIndividual> getOWLIndividuals(OWLClassExpression owlClassExpression, OWLOntology ontology) {
+	public Stream<? extends OWLIndividual> getOWLIndividuals(OWLClassExpression owlClassExpression, OWLOntology ontology) {
 		
 		Debug.println(getClass(), "Getting individuals of OWL class expression... " + owlClassExpression);
-		Set<OWLIndividual> ret = new HashSet<OWLIndividual>();
+		if (owlClassExpression == null) {
+			// return nothing if class was not specified
+			return Stream.empty();
+		}
 		
 		// try reasoner
 		if (this.getLastOWLReasoner() != null) {
 			NodeSet<OWLNamedIndividual> individuals = this.getLastOWLReasoner().getInstances(owlClassExpression, false);	// obtain indirect individuals as well
 			if (individuals != null) {
-				return individuals.entities().collect(Collectors.toSet());
+				return individuals.entities().filter(ind -> ind != null);
 			}
 		} else {
 			Debug.println(getClass(), "Getting individuals without a reasoner...");
-			return EntitySearcher.getInstances(owlClassExpression, ontology.importsClosure()).collect(Collectors.toSet());
+			return EntitySearcher.getInstances(owlClassExpression, ontology.importsClosure()).filter(ind -> ind != null);
 		}
 		
-		return ret;
+		return Stream.empty();
 	}
 
 
@@ -821,7 +812,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadMTheoryAndMFrags(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, MFrag> loadMTheoryAndMFrags(OWLOntology ontology, MultiEntityBayesianNetwork mebn) throws IOMebnException {
 		
 		PrefixManager prefixManager = this.getDefaultPrefixManager();
@@ -838,12 +828,7 @@ public class OWLAPICompatiblePROWL2IO
 			mTheoryObject = classes.iterator().next();
 		} else {
 			// extract MTheory as individual
-			Set<OWLIndividual> instances =  this.getOWLIndividuals(owlNamedClass, ontology); // owlNamedClass.getIndividuals(ontology);
-			if (instances == null || instances.size() <= 0) {
-				throw new IOMebnException(this.getResource().getString("MTheoryNotExist") + ontology);
-			} else {
-				mTheoryObject = instances.iterator().next();
-			}
+			mTheoryObject = this.getOWLIndividuals(owlNamedClass, ontology).findAny().get();
 		}
 		
 		// extract name
@@ -1016,7 +1001,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadObjectEntity(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, Entity> loadObjectEntity(OWLOntology ontology, MultiEntityBayesianNetwork mebn){
 		
 //		PrefixManager prefixManager = this.getDefaultPrefixManager();
@@ -1167,7 +1151,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * This method overwrites the superclass just to add individuals of owl:Thing (nothing else) as an object entity's individual.
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadObjectEntityIndividuals(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, ObjectEntityInstance> loadObjectEntityIndividuals(
 			OWLOntology ontology, MultiEntityBayesianNetwork mebn)
 			throws TypeException {
@@ -1216,13 +1199,16 @@ public class OWLAPICompatiblePROWL2IO
 			handledEntities.add(mebnEntity);
 			
 			// The individuals to load are initialized as individuals of non-PR-OWL2 elements.
-			Set<OWLIndividual> individuals = this.getOWLIndividuals(subclassExpression, ontology);	
+			Stream<? extends OWLIndividual> individuals = this.getOWLIndividuals(subclassExpression, ontology);	
 			
 			// TODO add non-PR-OWL2 individuals of owl:Thing that were not added yet. Use asserted individuals
 			// TODO load individuals of owl:Thing that was not classified as as any other class
 			
 			// iterate over individuals
-			for (OWLIndividual individual : individuals) { 
+			for (Iterator<? extends OWLIndividual> iterator = individuals.iterator(); iterator.hasNext();) {
+				
+				OWLIndividual individual = iterator.next();
+				
 				if (individual.isNamed()) {
 					String individualName = this.extractName(individual.asOWLNamedIndividual());
 					
@@ -1439,7 +1425,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadDomainMFragContents(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, INode> loadDomainMFragContents(OWLOntology ontology, MultiEntityBayesianNetwork mebn) throws IOMebnException{
 
 		PrefixManager prefixManager = this.getDefaultPrefixManager();
@@ -1456,7 +1441,10 @@ public class OWLAPICompatiblePROWL2IO
 		
 		if (owlClassDomainMFrag != null) {
 			// iterate on individuals
-			for (OWLIndividual domainMFragIndividual : this.getOWLIndividuals(owlClassDomainMFrag, ontology)){
+			for (Iterator<? extends OWLIndividual> iterator = this.getOWLIndividuals(owlClassDomainMFrag, ontology).iterator(); 
+					iterator.hasNext();) {
+				OWLIndividual domainMFragIndividual = iterator.next();
+
 				// getMapNameToMFrag is initialized when loadMTheoryAndMFrags is called in loadMEBNFromOntology
 				MFrag domainMFrag = this.getMapNameToMFrag().get(this.extractName(domainMFragIndividual.asOWLNamedIndividual())); 
 				if (domainMFrag == null){
@@ -1548,8 +1536,7 @@ public class OWLAPICompatiblePROWL2IO
 						ovName = originalOVName;	// If its impossible to split, then no Scope id was found
 					}
 					// Create instance of OV w/o scope identifier
-					@SuppressWarnings("static-access")
-					OrdinaryVariable oVariable = this.getMEBNFactory().createOrdinaryVariable(ovName, mebn.getTypeContainer().getDefaultType(), domainMFrag); 
+					OrdinaryVariable oVariable = this.getMEBNFactory().createOrdinaryVariable(ovName, TypeContainer.getDefaultType(), domainMFrag); 
 					domainMFrag.addOrdinaryVariable(oVariable); 
 					// let's map objects w/ scope identifier included (use the original name)
 					mapMultiEntityNode.put(originalOVName, oVariable); 
@@ -1574,7 +1561,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * iff, equalsTo, not, and, ...) and initialize them. 
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadBuiltInRV(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, BuiltInRV> loadBuiltInRV(OWLOntology ontology, MultiEntityBayesianNetwork mebn) throws IOMebnException{
 
 		PrefixManager prefixManager = this.getDefaultPrefixManager();	// PR-OWL2 prefix
@@ -1582,8 +1568,11 @@ public class OWLAPICompatiblePROWL2IO
 		// return value
 		Map<String, BuiltInRV> ret = new HashMap<String, BuiltInRV>();
 		
-		// iterate on individuals
-		for (OWLIndividual builtInRVIndividual : this.getBuiltInRVIndividuals(ontology)){
+		// iterate on individuals of built in RVs
+		for (Iterator<? extends OWLIndividual> iterator = getBuiltInRVIndividuals(ontology).iterator(); iterator.hasNext();) {
+			
+			OWLIndividual builtInRVIndividual = iterator.next();
+			
 			if (!builtInRVIndividual.isNamed()) {
 				// ignore anonymous
 				try{
@@ -1699,12 +1688,9 @@ public class OWLAPICompatiblePROWL2IO
 	 * For example, boolean operators, like "and", "or", "not", "ForAll", "equals", etc.
 	 * @see #getLastOWLReasoner()
 	 */
-	protected Collection<OWLIndividual> getBuiltInRVIndividuals(OWLOntology ontology) {
+	protected Stream<? extends OWLIndividual> getBuiltInRVIndividuals(OWLOntology ontology) {
 		
 		PrefixManager prefixManager = this.getDefaultPrefixManager();	// PR-OWL2 prefix
-		
-		// return value
-//		Collection<OWLIndividual> ret = new HashSet<OWLIndividual>();
 		
 		// extract built in random variables (we assume they are only boolean random variables)
 		OWLClass builtInOWLClass = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(IPROWL2ModelUser.BOOLEANRANDOMVARIABLE, prefixManager); 
@@ -1738,7 +1724,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadDomainResidentNode(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, ResidentNode> loadDomainResidentNode(OWLOntology ontology, MultiEntityBayesianNetwork mebn)  throws IOMebnException{
 
 		Map<String, ResidentNode> ret = new HashMap<String, ResidentNode>();
@@ -1752,16 +1737,20 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		
 		if (owlClassDomainResidentNode != null) {
-			for (OWLIndividual residentNodeIndividual :  this.getOWLIndividuals(owlClassDomainResidentNode, ontology)){
+			for (Iterator<? extends OWLIndividual> iterator = this
+					.getOWLIndividuals(owlClassDomainResidentNode, ontology).filter(ind -> ind.isNamed())
+					.iterator(); iterator.hasNext();) {
+				OWLIndividual residentNodeIndividual = iterator.next();
 				// ignore anonymous
-				if (!residentNodeIndividual.isNamed()) {
-					try {
-						System.err.println(residentNodeIndividual + " is anonymous and it is going to be ignored.");
-					} catch (Throwable t) {
-						t.printStackTrace();
-					}
-					continue;
-				}
+				// already filtered in stream
+//				if (!residentNodeIndividual.isNamed()) {
+//					try {
+//						System.err.println(residentNodeIndividual + " is anonymous and it is going to be ignored.");
+//					} catch (Throwable t) {
+//						t.printStackTrace();
+//					}
+//					continue;
+//				}
 				// extract node (we assume the nodes were loaded at loadDomainMFragContent)
 				INode mappedNode = this.getMapLoadedNodes().get(this.extractName(residentNodeIndividual.asOWLNamedIndividual()));
 				if (mappedNode == null || !(mappedNode instanceof ResidentNode)){
@@ -2070,7 +2059,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadGenerativeInputNode(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, InputNode> loadGenerativeInputNode(OWLOntology ontology, MultiEntityBayesianNetwork mebn) throws IOMebnException{
 	    
 		Map<String, InputNode> ret = new HashMap<String, InputNode>();
@@ -2086,11 +2074,16 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		
 		if (inputNodePr != null) {
-			for (OWLIndividual inputIndividual : this.getOWLIndividuals(inputNodePr, ontology)){
-				if (!inputIndividual.isNamed()) {
-					Debug.println(this.getClass(), inputIndividual + " ignored because it is anonymous.");
-					continue;	// ignore anonymous
-				}
+
+			for (Iterator<? extends OWLIndividual> iterator = getOWLIndividuals(inputNodePr, ontology)
+					.filter(ind -> ind.isNamed()).iterator(); iterator.hasNext();) {
+				OWLIndividual inputIndividual = iterator.next();
+				// filter out anonymous
+				// already filtered in stream
+//				if (!inputIndividual.isNamed()) {
+//					Debug.println(this.getClass(), inputIndividual + " ignored because it is anonymous.");
+//					continue;	// ignore anonymous
+//				}
 				try {
 					Debug.println(this.getClass(), "  - Input Node to be loaded: " + inputIndividual); 			
 				} catch (Throwable t) {
@@ -2201,7 +2194,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadLinkFromResidentNodeToOWLProperty(unbbayes.prs.mebn.ResidentNode, org.semanticweb.owlapi.model.OWLObject, org.semanticweb.owlapi.model.OWLOntology)
 	 * @see #loadSimpleArgRelationship(OWLOntology, MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected void loadLinkFromResidentNodeToOWLProperty(ResidentNode domainResidentNode, OWLObject owlObject,OWLOntology ontology) {
 		if (ontology == null || owlObject == null) {
 			System.err.println("Warning: attempted to load \"definesUncertaintyOf\" from object " + owlObject + " in ontology " + ontology);
@@ -2214,10 +2206,10 @@ public class OWLAPICompatiblePROWL2IO
 			return;
 		}
 		
-//		// this method only works if a reasoner is available
-//		if (this.getLastOWLReasoner() == null) {
-//			throw new NullPointerException("Reasoner == null");
-//		}
+		if (domainResidentNode == null) {
+			Debug.println(getClass(), "Attempted to load link from resident node to OWL property for a null resident node. Ignoring...");
+			return;
+		}
 		
 		// extract MEBN
 		MultiEntityBayesianNetwork mebn = null;
@@ -2364,16 +2356,11 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		
 		if (owlClassOrdinaryVariable != null) {
-			for (OWLIndividual ordinaryVariableIndividual : this.getOWLIndividuals(owlClassOrdinaryVariable, ontology) ){
-				if (!ordinaryVariableIndividual.isNamed()) {
-					try {
-						Debug.println(this.getClass(), ordinaryVariableIndividual + " ignored because it is anonymous.");
-					} catch (Throwable t) {
-						t.printStackTrace();
-					}
-					continue;	// ignore anonymous
-				}
+
+			for (Iterator<? extends OWLIndividual> iterator = getOWLIndividuals(owlClassOrdinaryVariable, ontology)
+					.filter(ind -> ind.isNamed()).iterator(); iterator.hasNext();) {
 				
+				OWLIndividual ordinaryVariableIndividual = iterator.next();
 				String ordinaryVariableName = this.extractName(ordinaryVariableIndividual.asOWLNamedIndividual());
 				
 				INode loadedNode = this.getMapLoadedNodes().get(ordinaryVariableName);
@@ -2464,15 +2451,10 @@ public class OWLAPICompatiblePROWL2IO
 		Map<String, Argument> ret = new HashMap<String, Argument>();
 		
 		OWLClass owlClassOrdinaryVariableArgument = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(IPROWL2ModelUser.ORDINARYVARIABLEARGUMENT, prefixManager); 
-		for (OWLIndividual ordinaryVariableArgumentIndividual : this.getOWLIndividuals(owlClassOrdinaryVariableArgument,ontology) ){
-			if (!ordinaryVariableArgumentIndividual.isNamed()) {
-				try {
-					Debug.println(this.getClass(), "Ignoring anonymous individual " + ordinaryVariableArgumentIndividual);
-				}catch (Throwable t) {
-					t.printStackTrace();
-				}
-				continue;
-			}
+
+		for (Iterator<? extends OWLIndividual> iterator = getOWLIndividuals(owlClassOrdinaryVariableArgument,ontology)
+				.filter(ind -> ind.isNamed()).iterator(); iterator.hasNext();) {
+			OWLIndividual ordinaryVariableArgumentIndividual = iterator.next();
 			
 			String ordinaryVariableArgumentName = this.extractName(ordinaryVariableArgumentIndividual.asOWLNamedIndividual());
 			
@@ -2537,7 +2519,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadContextNode(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, ContextNode> loadContextNode( OWLOntology ontology, MultiEntityBayesianNetwork mebn) 
 														throws IOMebnException {
 
@@ -2552,7 +2533,9 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		
 		if (owlClassContextNode != null) {
-			for (OWLIndividual contextNodeIndividual : this.getOWLIndividuals(owlClassContextNode, ontology)){
+			for (Iterator<? extends OWLIndividual> iterator = getOWLIndividuals(owlClassContextNode, ontology)
+					.iterator(); iterator.hasNext();) {
+				OWLIndividual contextNodeIndividual = iterator.next();
 				
 				// find context node (which is already loaded) in loadDomainMFragContents
 				ContextNode contextNode = null;
@@ -2623,7 +2606,7 @@ public class OWLAPICompatiblePROWL2IO
 					OWLIndividual randomVariableIndividual = randomVariables.iterator().next();
 					String rvName = this.extractName(randomVariableIndividual.asOWLNamedIndividual());
 					if(this.getMapBuiltInRV().containsKey(rvName)){
-						this.getMapIsContextInstanceOf().put(contextNode, this.getMapBuiltInRV().get(rvName)); 
+						this.getMapIsContextInstanceOf().put(contextNode, new ContextInstanceWrapper(this.getMapBuiltInRV().get(rvName))); 
 					} else {
 						// RV is not built in. Find node related to it.
 						Collection<ResidentNode> nodesPointingToRV = this.getRandomVariableIndividualToResidentNodeSetCache().get(randomVariableIndividual);
@@ -2636,7 +2619,7 @@ public class OWLAPICompatiblePROWL2IO
 								t.printStackTrace();
 							}
 							if(auxNode != null && (auxNode instanceof ResidentNode)){
-								this.getMapIsContextInstanceOf().put(contextNode, auxNode); 
+								this.getMapIsContextInstanceOf().put(contextNode, new ContextInstanceWrapper((ResidentNode) auxNode)); 
 							} else {
 								try {
 									Debug.println(this.getClass(), rvName + " was not found at all...");
@@ -2649,7 +2632,7 @@ public class OWLAPICompatiblePROWL2IO
 							// TODO implement polymorphism
 							INode auxNode = nodesPointingToRV.iterator().next();
 							if(auxNode != null && (auxNode instanceof ResidentNode)){
-								this.getMapIsContextInstanceOf().put(contextNode, auxNode); 
+								this.getMapIsContextInstanceOf().put(contextNode, new ContextInstanceWrapper((ResidentNode) auxNode)); 
 							} else {
 								try {
 									Debug.println(this.getClass(), rvName + " was not found at all...");
@@ -2686,16 +2669,10 @@ public class OWLAPICompatiblePROWL2IO
 		// TODO ConstantArgument should be searched in order to extract arguments whose type is CategoricalEntity
 		
 		OWLClass owlClassMExpressionArgument = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(IPROWL2ModelUser.MEXPRESSIONARGUMENT, prefixManager); 
-		
-		for (OWLIndividual mExpressionArgumentIndividual : this.getOWLIndividuals(owlClassMExpressionArgument, ontology) ){	
-			if (!mExpressionArgumentIndividual.isNamed()) {
-				try {
-					Debug.println(this.getClass(), "Ignoring anonymous individual " + mExpressionArgumentIndividual);
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-				continue;	// ignore anonymous
-			}
+
+		for (Iterator<? extends OWLIndividual> iterator = getOWLIndividuals(owlClassMExpressionArgument, ontology)
+				.filter(ind -> ind.isNamed()).iterator(); iterator.hasNext();) {
+			OWLIndividual mExpressionArgumentIndividual = iterator.next();
 			
 			// extract 1st level arguments (arguments directly connected to a node) by name
 			String argumentName = this.extractName(mExpressionArgumentIndividual.asOWLNamedIndividual());
@@ -2782,7 +2759,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * @throws ArgumentOVariableAlreadySetException = when there are duplicate arguments
 	 * @throws ArgumentNodeAlreadySetException  = when argument is a duplicate ordinary variable 
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, Argument> fillTypeOfArgumentRecursivelly( OWLIndividual typeOfArgument, Argument argument,OWLOntology ontology, MultiEntityBayesianNetwork mebn) throws ArgumentOVariableAlreadySetException, ArgumentNodeAlreadySetException {
 		
 		Map<String, Argument>ret = new HashMap<String, Argument>();
@@ -2846,7 +2822,7 @@ public class OWLAPICompatiblePROWL2IO
 							// the argument is a built in RV
 							
 							// set the content of inner node in a map, so that it can be updated in buildFormulaTrees
-							this.getMapIsContextInstanceOf().put(innerNode, builtInRV);
+							this.getMapIsContextInstanceOf().put(innerNode, new ContextInstanceWrapper(builtInRV));
 							
 							argument.setArgumentTerm(innerNode); 
 							argument.setType(Argument.CONTEXT_NODE); 
@@ -2856,12 +2832,14 @@ public class OWLAPICompatiblePROWL2IO
 							
 							// extract the resident node from a random variable (assumed to be only 1)
 							// TODO implement polymorphism (stop assuming that there is only 1 resident node for a random variable)
-							Collection<OWLIndividual> residentNodeIndividuals = this.getResidentNodeIndividualsFromRandomVariable(nameOfType, ontology, 1);
-							if (residentNodeIndividuals != null && !residentNodeIndividuals.isEmpty()) {
-								// use the first resident node
-								INode auxNode = this.getMapLoadedNodes().get(this.extractName(residentNodeIndividuals.iterator().next().asOWLNamedIndividual()));
+							// use the first resident node
+							Optional<? extends OWLIndividual> residentNodeIndividual = this
+									.getResidentNodeIndividualsFromRandomVariable(nameOfType, ontology, 1)
+									.filter(ind -> ind != null && ind.isNamed()).findAny();
+							if (residentNodeIndividual.isPresent()) {
+								INode auxNode = this.getMapLoadedNodes().get(this.extractName(residentNodeIndividual.get()));
 								if(auxNode != null && (auxNode instanceof ResidentNode)){
-									this.getMapIsContextInstanceOf().put(innerNode, auxNode); 
+									this.getMapIsContextInstanceOf().put(innerNode, new ContextInstanceWrapper((ResidentNode) auxNode)); 
 									argument.setArgumentTerm(innerNode); 
 									argument.setType(Argument.RESIDENT_NODE);  
 								}
@@ -2922,13 +2900,13 @@ public class OWLAPICompatiblePROWL2IO
 	 * @return list of OWL individuals representing the resident nodes related to the specified random variable
 	 * @see #getLastOWLReasoner()
 	 */
-	protected Collection<OWLIndividual> getResidentNodeIndividualsFromRandomVariable( String nameOfRandomVariable, OWLOntology ontology, int countToStop) {
+	protected Stream<? extends OWLIndividual> getResidentNodeIndividualsFromRandomVariable( String nameOfRandomVariable, OWLOntology ontology, int countToStop) {
 		if (getLastOWLReasoner() != null) {
 			// search for resident node by using a reasoner
 			return this.getOWLIndividuals(this.parseExpression("DomainResidentNode that hasMExpression some (typeOfMExpression value " + nameOfRandomVariable + ")"), ontology);
 		} else {
 			if (countToStop <= 0) {
-				return Collections.emptySet();
+				return Stream.empty();
 			}
 			throw new UnsupportedOperationException("OWL DL reasoner is required");
 			
@@ -3155,7 +3133,6 @@ public class OWLAPICompatiblePROWL2IO
 				 // create OWL individuals (or reuse them) for each object entity instance found for that entity
 				 for ( ObjectEntityInstance entityInstance : entity.getInstanceList()) {
 					 // ignore entityInstances that were loaded from this ontology (we are not going to save them twice)
-					 @SuppressWarnings("deprecation")
 					IRI individualIRIOnLoadTime = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entityInstance);
 					 if (individualIRIOnLoadTime != null && ontology.containsIndividualInSignature(individualIRIOnLoadTime, Imports.INCLUDED)) {
 						try {
@@ -3225,7 +3202,6 @@ public class OWLAPICompatiblePROWL2IO
 				// ignore absurd, because it is implicitly added by default
 				continue;
 			} 
-			@SuppressWarnings("deprecation")
 			IRI iriWhenLoaded = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entity);
 			if (iriWhenLoaded != null && ontology.containsIndividualInSignature(iriWhenLoaded, Imports.INCLUDED)) {
 				try {
@@ -3284,7 +3260,6 @@ public class OWLAPICompatiblePROWL2IO
 				continue;	// ignore null
 			}
 			// check if entity is new or it it was loaded from the current ontology (we do not need to save to this ontology the classes loaded from this ontology)
-			@SuppressWarnings("deprecation")
 			IRI entityIRIWhenLoaded = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entity);
 			if (entityIRIWhenLoaded != null && ontology.containsClassInSignature(entityIRIWhenLoaded, Imports.INCLUDED)) {
 				// do not add entity if it is already present in ontology. 
@@ -4618,7 +4593,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * @see IPROWL2ModelUser#ISOBJECTIN
 	 * @see #getMappingArgumentCache()
 	 */
-	@SuppressWarnings("deprecation")
 	protected void saveMappingBetweenMEBNAndOWL(OWLIndividual rvIndividual, ResidentNode resident, MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
 		
 		// assertion
@@ -4916,18 +4890,13 @@ public class OWLAPICompatiblePROWL2IO
 		// check if individual exists
 		// OBS. it is easier to return all instances of MTheory and perform a search, because OWLAPI's owl data factory only looks for an individual given its prefix
 		// (thus it does not look for individuals of all possible prefixes/context).
-		OWLIndividual mTheoryIndividual = null;
-		for (OWLIndividual individual : getOWLIndividuals(mTheoryClass, ontology)) {
-			if (mebn.getName().equals(this.extractName(individual))) {
-				mTheoryIndividual = individual;
-				break;
-			}
-		}
-		if (mTheoryIndividual == null) {
+		Optional<? extends OWLIndividual> mTheoryIndividual = getOWLIndividuals(mTheoryClass, ontology)
+				.filter(ind -> mebn.getName().equals(extractName(ind))).findAny();
+		if (!mTheoryIndividual.isPresent()) {
 			// if this individual is new, create it using current prefix manager (prefix of THIS ontology - not PR-OWL2 prefix)
-			mTheoryIndividual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(mebn.getName(), currentPrefixManager); 
+			mTheoryIndividual = Optional.of(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(mebn.getName(), currentPrefixManager)); 
 			// Create an axiom that assures that mTheoryIndividual is an individual of mTheoryClass
-			OWLClassAssertionAxiom classAssertion = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClassAssertionAxiom(mTheoryClass, mTheoryIndividual);
+			OWLClassAssertionAxiom classAssertion = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClassAssertionAxiom(mTheoryClass, mTheoryIndividual.get());
 			// add axiom to ontology
 			ontology.getOWLOntologyManager().addAxiom(ontology, classAssertion);
 		}
@@ -4941,7 +4910,8 @@ public class OWLAPICompatiblePROWL2IO
 					ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()),
 					ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(mebn.getDescription()));
 			// create axiom to add annotation to mTheoryIndividual
-			OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(mTheoryIndividual.asOWLNamedIndividual().getIRI(), commentAnno);
+			OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(
+					mTheoryIndividual.get().asOWLNamedIndividual().getIRI(), commentAnno);
 			// Add the axiom to the ontology
 			ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
 		}
@@ -4985,7 +4955,7 @@ public class OWLAPICompatiblePROWL2IO
 						ontology, 
 						ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectPropertyAssertionAxiom(
 							hasMFragProperty, 
-							mTheoryIndividual, 
+							mTheoryIndividual.get(), 
 							domainMFragIndividual
 						)
 				);
@@ -4995,7 +4965,7 @@ public class OWLAPICompatiblePROWL2IO
 						ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectPropertyAssertionAxiom(
 							ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(ISMFRAGOF, prowl2PrefixManager),
 							domainMFragIndividual,
-							mTheoryIndividual
+							mTheoryIndividual.get()
 						)
 				);
 				
@@ -5732,7 +5702,6 @@ public class OWLAPICompatiblePROWL2IO
 	 * be inserted as categorical state entity
 	 * @see OWLAPICompatiblePROWLIO#loadCategoricalStateEntity(OWLOntology, MultiEntityBayesianNetwork)
 	 */
-	@SuppressWarnings("deprecation")
 	protected Map<String, CategoricalStateEntity> loadCategoricalStateEntity(
 			OWLOntology ontology, MultiEntityBayesianNetwork mebn) {
 		
@@ -6369,15 +6338,67 @@ public class OWLAPICompatiblePROWL2IO
 		this.mapFilledSimpleArguments = mapFilledSimpleArguments;
 	}
 	
+	/**
+	 * Wrapper representing common class/interface 
+	 * for {@link ResidentNode}
+	 * and {@link BuiltInRV}
+	 * @author src-shou.matsumoto
+	 * @see OWLAPICompatiblePROWL2IO#getMapIsContextInstanceOf()
+	 */
+	public static class ContextInstanceWrapper  {
+		private final Optional<? extends ResidentNode> resident;
+		private final Optional<? extends BuiltInRV> builtInRV;
+		/** 
+		 * @param resident : wrapped resident node
+		 * @see ContextInstanceWrapper#ContextInstanceWrapper(BuiltInRV) 
+		 */
+		public ContextInstanceWrapper(ResidentNode resident) {
+			this.resident = Optional.of(resident);
+			this.builtInRV = Optional.empty();
+		}
+		/** 
+		 * @param builtInRV : wrapped built-in node
+		 * @see ContextInstanceWrapper#ContextInstanceWrapper(ResidentNode)
+		 */
+		public ContextInstanceWrapper(BuiltInRV builtInRV) {
+			this.resident = Optional.empty();
+			this.builtInRV = Optional.of(builtInRV);
+		}
+		/**
+		 * @return resident : wrapped resident node
+		 * @see ContextInstanceWrapper#ContextInstanceWrapper(ResidentNode)
+		 */
+		public Optional<? extends ResidentNode> getResident() {
+			return resident;
+		}
+		/**
+		 * @return builtInRV : wrapped built-in node
+		 * @see ContextInstanceWrapper#ContextInstanceWrapper(BuiltInRV)
+		 */
+		public Optional<? extends BuiltInRV> getBuiltInRV() {
+			return builtInRV;
+		}
+		
+		/**
+		 * @return true if this wrapper represents a {@link BuiltInRV},
+		 * false if wrapper represents a {@link ResidentNode}.
+		 * @see #getBuiltInRV()
+		 * @see #getResident()
+		 */
+		public boolean isBuiltIn() {
+			return getBuiltInRV().isPresent();
+		}
+		
+	}
 
 	/**
 	 * A mapping from a context node's name to either an instance of {@link ResidentNode} or {@link BuiltInRV}.
 	 * This map is useful if data must be reused throughout the protected load methods (e.g. {@link #loadMTheoryAndMFrags(OWLOntology, MultiEntityBayesianNetwork)
 	 * and {@link #loadBuiltInRV(OWLOntology, MultiEntityBayesianNetwork)}).
+	 * TODO common interface for {@link ResidentNode} and {@link BuiltInRV} should be created
 	 * @return the mapIsContextInstanceOf
-	 * @deprecated common interface for the mapped object should be created, instead of using the generic {@link java.lang.Object}
 	 */
-	protected Map<ContextNode, Object> getMapIsContextInstanceOf() {
+	protected Map<ContextNode, ContextInstanceWrapper> getMapIsContextInstanceOf() {
 		return mapIsContextInstanceOf;
 	}
 
@@ -6385,11 +6406,11 @@ public class OWLAPICompatiblePROWL2IO
 	 * A mapping from a context node's name to either an instance of {@link ResidentNode} or {@link BuiltInRV}.
 	 * This map is useful if data must be reused throughout the protected load methods (e.g. {@link #loadMTheoryAndMFrags(OWLOntology, MultiEntityBayesianNetwork)
 	 * and {@link #loadBuiltInRV(OWLOntology, MultiEntityBayesianNetwork)}).
+	 * TODO common interface for {@link ResidentNode} and {@link BuiltInRV} should be created
 	 * @param mapIsContextInstanceOf the mapIsContextInstanceOf to set
-	 * @deprecated common interface for the mapped object should be created, instead of using the generic {@link java.lang.Object}
 	 */
 	protected void setMapIsContextInstanceOf(
-			Map<ContextNode, Object> mapIsContextInstanceOf) {
+			Map<ContextNode, ContextInstanceWrapper> mapIsContextInstanceOf) {
 		this.mapIsContextInstanceOf = mapIsContextInstanceOf;
 	}
 

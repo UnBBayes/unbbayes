@@ -36,9 +36,10 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	private MultiEntityBayesianNetwork lastLoadedOntologyAsMEBNInstance;
 
 	/**
+	 * The default constructor is only visible in order to allow inheritance
 	 * @deprecated use {@link #getInstance(MultiEntityBayesianNetwork, IMEBNMediator)} instead
 	 */
-	public PROWL2KnowledgeBase() {
+	protected PROWL2KnowledgeBase() {
 		super();
 	}
 	/**

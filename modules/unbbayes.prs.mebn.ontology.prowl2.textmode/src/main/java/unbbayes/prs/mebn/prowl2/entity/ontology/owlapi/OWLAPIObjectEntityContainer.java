@@ -96,14 +96,6 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		}
 		
 		// reset the content of this container
-//		for (ObjectEntity entity : new ArrayList<ObjectEntity>(this.getListEntity())) {	// iterate on cloned list, because original list will be changed
-//			this.clearAllInstances(entity);
-//			try {
-//				this.removeEntity(entity);
-//			} catch (Exception e) {
-//				e.printStackTrace();
-//			}
-//		}
 		this.getListEntity().clear();
 		this.getListEntityInstances().clear();
 		
@@ -152,14 +144,6 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		
 	}
 	
-//	/**
-//	 * @see unbbayes.prs.mebn.entity.ObjectEntityContainer#createObjectEntity(java.lang.String)
-//	 * @return an instance created by {@link #createObjectEntity(String, boolean)}. 
-//	 * The boolean argument will be filled with the value returned from {@link #isToCreateOWLEntity()} 
-//	 */
-//	public ObjectEntity createObjectEntity(String name) throws TypeException {
-//		return this.createObjectEntity(name, isToCreateOWLEntity());
-//	}
 
 	/** 
 	 * This method returns an instance of {@link OWLAPIObjectEntity} instead of {@link ObjectEntity}
@@ -167,27 +151,42 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 	 * @param isToCreateOWLEntity : if true, an OWL entity will be created in the owl ontology.
 	 * @see unbbayes.prs.mebn.entity.ObjectEntityContainer#createObjectEntity(java.lang.String)
 	 * @see OWLAPIObjectEntity#OWLAPIObjectEntity(String, MultiEntityBayesianNetwork, boolean)
-	 * @deprecated invoke {@link #setToCreateOWLEntity(boolean)} and then use {@link #createObjectEntity(String)}.
 	 */
 	public ObjectEntity createObjectEntity(String name, boolean isToCreateOWLEntity) throws TypeException {
-//		OWLAPIObjectEntity objEntity = new OWLAPIObjectEntity(name, getMEBN(), isToCreateOWLEntity);
-//		objEntity.getType().addUserObject(objEntity); 
-//		
-//		//	the following line is the same of superclass' private method addEntity(objEntity)
-//		getListEntity().add(objEntity);
-//	
-//		plusEntityNum(); 
-//		
-//		return objEntity; 
-		// TODO synchronize (i.e. use synchronized(Object)) this and other methods that either creates entities or sets configurations
-		boolean backup = this.isToCreateOWLEntity();
-		try {
-			this.setToCreateOWLEntity(isToCreateOWLEntity);
-			return this.createObjectEntity(name);
-		} catch (Throwable t) {
-			throw new RuntimeException(t);
-		} finally  {
-			this.setToCreateOWLEntity(backup);
+		synchronized (this) {
+			boolean backup = this.isToCreateOWLEntity();
+			try {
+				this.setToCreateOWLEntity(isToCreateOWLEntity);
+				return this.createObjectEntity(name);
+			} catch (Throwable t) {
+				throw new RuntimeException(t);
+			} finally  {
+				this.setToCreateOWLEntity(backup);
+			}
+		}
+	}
+	
+	/**
+	 * Forces synchronization with {@link #createObjectEntity(String, boolean)},
+	 * {@link #isToCreateOWLEntity()}, and {@link #createObjectEntity(String, ObjectEntity)},
+	 * then delegates to superclass.
+	 */
+	@Override
+	public ObjectEntity createObjectEntity(String name) throws TypeException {
+		synchronized (this) {
+			return super.createObjectEntity(name);
+		}
+	}
+	
+	/**
+	 * Forces synchronization with {@link #createObjectEntity(String, boolean)},
+	 * {@link #isToCreateOWLEntity()}, and {@link #createObjectEntity(String)},
+	 * then delegates to superclass.
+	 */
+	@Override
+	public ObjectEntity createObjectEntity(String name, ObjectEntity parentObjectEntity) throws TypeException{
+		synchronized (this) {
+			return super.createObjectEntity(name, parentObjectEntity);
 		}
 	}
 
@@ -198,7 +197,9 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 	 * @see #getOWLAPIObjectEntityBuilder()
 	 */
 	public boolean isToCreateOWLEntity() {
-		return getOWLAPIObjectEntityBuilder().isToCreateOWLEntity();
+		synchronized (this) {
+			return getOWLAPIObjectEntityBuilder().isToCreateOWLEntity();
+		}
 	}
 
 	/**
@@ -207,7 +208,9 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 	 * @see #createObjectEntity(String, boolean)
 	 */
 	public void setToCreateOWLEntity(boolean isToCreateOWLEntity) {
-		getOWLAPIObjectEntityBuilder().setToCreateOWLEntity(isToCreateOWLEntity);
+		synchronized (this) {
+			getOWLAPIObjectEntityBuilder().setToCreateOWLEntity(isToCreateOWLEntity);
+		}
 	}
 
 	/**
@@ -215,67 +218,38 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 	 */
 	public IOWLAPIObjectEntityBuilder getOWLAPIObjectEntityBuilder() {
 		
-		// check if we can retrieve some builder from getObjectEntityBuilder()
-		IObjectEntityBuilder builder = getObjectEntityBuilder();
-		// check if builder is compatible. 
-		// TODO see if there is a better way of doing this check.
-		if (builder != null && (builder instanceof IOWLAPIObjectEntityBuilder)) {
-			// return the instance itself
-			return (IOWLAPIObjectEntityBuilder) builder;
+		// do not allow this method to return if performing blocking operation
+		synchronized (this) {
+			// check if we can retrieve some builder from getObjectEntityBuilder()
+			IObjectEntityBuilder builder = getObjectEntityBuilder();
+			// check if builder is compatible. 
+			// TODO see if there is a better way of doing this check.
+			if (builder != null && (builder instanceof IOWLAPIObjectEntityBuilder)) {
+				// return the instance itself
+				return (IOWLAPIObjectEntityBuilder) builder;
+			}
+			
+			// return an adapted version of getObjectEntityBuilder()
+			return new IOWLAPIObjectEntityBuilder() {
+				public ObjectEntity getObjectEntity(String name) { return getObjectEntityBuilder().getObjectEntity(name); }
+				public boolean isToCreateOWLEntity() { return false; }
+				public void setToCreateOWLEntity(boolean isToCreateOWLEntity) {
+					if (isToCreateOWLEntity) {
+						// do not allow this to be true
+						throw new UnsupportedOperationException(); 
+					}
+				}
+			};
 		}
 		
-		// return an adapted version of getObjectEntityBuilder()
-		return new IOWLAPIObjectEntityBuilder() {
-			public ObjectEntity getObjectEntity(String name) { return getObjectEntityBuilder().getObjectEntity(name); }
-			public boolean isToCreateOWLEntity() { return false; }
-			public void setToCreateOWLEntity(boolean isToCreateOWLEntity) {
-				if (isToCreateOWLEntity) {
-					// do not allow this to be true
-					throw new UnsupportedOperationException(); 
-				}
-			}
-		};
 	}
 	
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.prs.mebn.entity.ObjectEntityContainer#addEntity(unbbayes.prs.mebn.entity.ObjectEntity, unbbayes.prs.mebn.entity.ObjectEntity)
 	 */
-	@SuppressWarnings("deprecation")
 	protected void addEntity(ObjectEntity entity, ObjectEntity parentObjectEntity) {
 		super.addEntity(entity, parentObjectEntity);
-		
-		
-//		if (parentObjectEntity == null) {
-//			if (entity.equals(getRootObjectEntity())) {
-//				// this is the 1st time we are adding a new entity (the root) to mebn
-//				return;
-//			}
-//			parentObjectEntity = getRootObjectEntity();
-//		}
-//		
-//		// update the type of root object entity, so that subtypes are considered
-//		Type supertype = parentObjectEntity.getType();
-//		Debug.println(getClass(), "Adding " + entity.getType() + " to list of types compatible with " + supertype);
-//		if (supertype instanceof EquivalentTypeWrapper) {
-//			// just consider child entity to have a "compatible" type (regarding Object#equals())
-//			((EquivalentTypeWrapper) supertype).addEquivalentType(entity.getType());
-//		} else {
-//			// substitute type with a wrapper that can let Object#equals() to return true for all "compatible" types
-//			Debug.println(getClass(), "Attempting to substitute old type " + supertype);
-//			try {
-//				getTypeContainer().removeType(supertype);
-//			} catch (TypeDoesNotExistException e1) {
-//				e1.printStackTrace();
-//			}
-//			try {
-//				EquivalentTypeWrapper wrapper = new EquivalentTypeWrapper(supertype, getTypeContainer(), null);
-//				wrapper.addEquivalentType(supertype);
-//				getTypeContainer().getListOfTypes().add(wrapper);
-//			} catch (TypeAlreadyExistsException e) {
-//				throw new RuntimeException(e);
-//			}
-//		}
 		
 		// we may need to handle hierarchy in OWL
 		if (parentObjectEntity == null

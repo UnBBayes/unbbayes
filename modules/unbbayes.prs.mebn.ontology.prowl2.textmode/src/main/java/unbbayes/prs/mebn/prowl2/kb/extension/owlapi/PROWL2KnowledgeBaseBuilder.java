@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.prs.mebn.prowl2.kb.extension.owlapi;
 
 import unbbayes.controller.mebn.IMEBNMediator;

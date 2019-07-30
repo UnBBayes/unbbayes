@@ -403,7 +403,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.kb.KnowledgeBase#createRandomVariableDefinition(unbbayes.prs.mebn.ResidentNode)
 	 */
-	@SuppressWarnings("deprecation")
 	public void createRandomVariableDefinition(ResidentNode resident) {
 		
 		// initial assertion
@@ -2835,7 +2834,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLReasoner reasoner = this.getDefaultOWLReasoner();
 			
 			// extract IRI of the object property related to booleanNode
-			@SuppressWarnings("deprecation")
 			IRI booleanNodeIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(),booleanResidentNode);
 			if (booleanNodeIRI == null) {
 				Debug.println(this.getClass(), booleanResidentNode + " Has no related OWL property. This KB can only solve findings that has a reference to \"definesUncertaintyOf\"");
@@ -3493,7 +3491,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			ret = new SearchResult(orderOfOrdinaryVariables);
 			
 			// extract IRI and the OWL property related to resident node by "defineUncertaintyOf"
-			@SuppressWarnings("deprecation")
 			IRI booleanNodeIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(),resident);
 			OWLProperty mainProperty = null;
 			if (booleanNodeIRI == null) {
@@ -4023,7 +4020,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			ResidentNode residentNode = ((ResidentNodePointer)treeRepresentingNonBooleanNode.getNodeVariable()).getResidentNode();
 			
 			// extract IRI of the object property related to nonBooleanNode
-			@SuppressWarnings("deprecation")
 			IRI nonBooleanNodeIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(), residentNode);
 			if (!reasoner.getRootOntology().containsObjectPropertyInSignature(nonBooleanNodeIRI, Imports.INCLUDED)) {
 				// this reasoner can only solve findings that has a reference to "definesUncertaintyOf"
