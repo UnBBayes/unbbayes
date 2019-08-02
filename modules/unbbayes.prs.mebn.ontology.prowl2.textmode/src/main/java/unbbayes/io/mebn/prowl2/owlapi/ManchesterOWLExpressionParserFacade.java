@@ -2,6 +2,7 @@ package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.apache.log4j.Logger;
 import org.semanticweb.owlapi.apibinding.OWLManager;
@@ -123,7 +124,7 @@ public class ManchesterOWLExpressionParserFacade implements IOWLClassExpressionP
 		
 		// this should enable support for short names/forms
 		BidirectionalShortFormProvider shortFormProvider = new BidirectionalShortFormProviderAdapter(
-				ontology.getOWLOntologyManager(), ontology.getImportsClosure(), new SimpleShortFormProvider());
+				ontology.getOWLOntologyManager(), ontology.importsClosure().collect(Collectors.toSet()), new SimpleShortFormProvider());
 		
 		// set a entity/syntax checker that uses the above short form map
 		parser.setOWLEntityChecker(new ShortFormEntityChecker(shortFormProvider));

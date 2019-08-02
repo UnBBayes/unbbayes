@@ -21,7 +21,6 @@ import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.entity.TypeContainer;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeAlreadyExistsException;
-import unbbayes.prs.mebn.entity.exception.TypeDoesNotExistException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.util.Debug;
@@ -82,7 +81,6 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 	/**
 	 * @param mebn the mebn to set
 	 */
-	@SuppressWarnings("deprecation")
 	public void setMEBN(MultiEntityBayesianNetwork mebn) {
 		if (this.mebn == mebn) {
 			return;	// there is no change

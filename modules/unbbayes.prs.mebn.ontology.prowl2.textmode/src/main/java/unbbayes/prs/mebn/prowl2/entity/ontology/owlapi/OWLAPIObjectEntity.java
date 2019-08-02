@@ -187,7 +187,6 @@ public class OWLAPIObjectEntity extends ObjectEntity implements IPROWL2ModelUser
 	 * @param associatedOWLEntity : the OWL entity in the {@link #getOWLOntology()} which represents this Object entity.
 	 * A MEBN object entity and an OWL entity are different things, but this field makes the connection.
 	 */
-	@SuppressWarnings("deprecation")
 	public void setAssociatedOWLEntity(OWLEntity associatedOWLEntity) {
 		this.associatedOWLEntity = associatedOWLEntity;
 		IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, this, associatedOWLEntity.getIRI());
@@ -456,7 +455,6 @@ public class OWLAPIObjectEntity extends ObjectEntity implements IPROWL2ModelUser
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.entity.ObjectEntity#delete()
 	 */
-	@SuppressWarnings("deprecation")
 	protected void delete() throws TypeDoesNotExistException {
 		super.delete();
 		// now, delete the associated owl entity

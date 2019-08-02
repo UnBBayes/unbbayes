@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.OWLXMLDocumentFormatFactory;
+import org.semanticweb.owlapi.io.OWLOntologyDocumentSource;
 import org.semanticweb.owlapi.model.AddImport;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAnnotation;
@@ -69,7 +70,10 @@ import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
-import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapper;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapperFactory;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.IRIMapperFactory;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.PROWLFileDocumentSourceFactory;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.PROWLOntologyDocumentSourceFactory;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -248,8 +252,12 @@ public class OWLAPICompatiblePROWL2IO
 	
 	private OWLReasonerFactory reasonerFactory;
 	
+	private IRIMapperFactory ontologyIRIMapperFactory = new AutoVersionIRIMapperFactory();
+	
+	private PROWLOntologyDocumentSourceFactory documentSourceFactory = new PROWLFileDocumentSourceFactory();
+	
 	/**
-	 * @deprecated
+	 * @deprecated use {@link #newInstance()} instead
 	 */
 	protected OWLAPICompatiblePROWL2IO() {
 		super();
@@ -1009,7 +1017,7 @@ public class OWLAPICompatiblePROWL2IO
 		Map<String, Entity> mapObjectEntityLabels = new HashMap<String, Entity>();
 		
 		// this is a list that will contain all the object entities (classes that are not in PR-OWL 2 definition)
-		Collection<OWLClassExpression> nonPROWLClasses = this.getNonPROWLClasses(ontology);
+		Collection<OWLClassExpression> nonPROWLClasses = this.getNonPROWLClasses(ontology).collect(Collectors.toSet());
 		if (nonPROWLClasses == null) {
 			nonPROWLClasses = new ArrayList<OWLClassExpression>();
 		}
@@ -1170,7 +1178,7 @@ public class OWLAPICompatiblePROWL2IO
 		// a collection containing all subclasses of object entities
 		// Non-PR-OWL classes are now considered as Entities.
 		// TODO remove object entities from PR-OWL definition
-		List<OWLClassExpression> objectEntities = new ArrayList<OWLClassExpression>(this.getNonPROWLClasses(ontology));
+		List<OWLClassExpression> objectEntities = new ArrayList<OWLClassExpression>(this.getNonPROWLClasses(ontology).collect(Collectors.toSet()));
 		
 		ObjectEntity mebnEntity = null;
 		Set<ObjectEntity> handledEntities = new HashSet<ObjectEntity>();	// entities that were handled
@@ -1879,10 +1887,6 @@ public class OWLAPICompatiblePROWL2IO
 									OWLClass pointedObject = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(linkIRI);
 									/* case 2:object entities */
 									Entity state = this.getMapLabelToObjectEntity().get(this.extractName(pointedObject));
-									if (state == null) {
-										// maybe getMapLabelToObjectEntity is still using "_label" as suffix (like old PR-OWL I/O)
-										state = this.getMapLabelToObjectEntity().get(this.extractName(pointedObject) + TYPE_LABEL_SUFFIX);
-									}
 									if (state != null) {
 										domainResidentNode.addPossibleValueLink(state); 
 										// TODO stop using type of states because this is mutable
@@ -1893,7 +1897,7 @@ public class OWLAPICompatiblePROWL2IO
 											e.printStackTrace();
 										}
 									} else {
-										System.err.println("Entity " + pointedObject + " was not found");
+										throw new IllegalArgumentException("Entity " + pointedObject + " was not found");
 									}
 								} else if (ontology.containsDatatypeInSignature(linkIRI, Imports.INCLUDED)) {
 									// the possible values are literals (datatypes)
@@ -5210,31 +5214,17 @@ public class OWLAPICompatiblePROWL2IO
 			// initialize individuals extractor
 			this.getPROWL2IndividualsExtractor().resetPROWL2IndividualsExtractor();
 			// we call getPROWL2Individuals setting reasoner as null so that only asserted individuals are returned
-			for (OWLIndividual individual : this.getPROWL2IndividualsExtractor().getPROWL2Individuals(ontology, null)) {
-				// mark individual as removed if it is a named individual.
-				if (individual.isNamed()) {
-					individual.asOWLNamedIndividual().accept(entityRemover);
-					try {
-						Debug.println(this.getClass(), "Warning: " + individual + " was considered a PR-OWL2 individual (thus, a MEBN component) and was removed before update.");
-					} catch (Throwable t) {
-						t.printStackTrace();
-					}
-				}
-			}
+			
+			this.getPROWL2IndividualsExtractor().getPROWL2Individuals(ontology, null)
+				.filter(ind -> ind.isNamed())
+				.forEach(ind -> ind.asOWLNamedIndividual().accept(entityRemover));
 		}
 		
 		// clear PR-OWL classes too
-		for (OWLClassExpression prowlClass : this.getPROWLClasses(ontology)) {
-			if (prowlClass instanceof OWLEntity) {
-				OWLEntity owlEntity = (OWLEntity) prowlClass;
-				owlEntity.accept(entityRemover);
-				try {
-					Debug.println(this.getClass(), "Warning: " + owlEntity + " was considered a PR-OWL class (thus, a MEBN component) and was removed before update.");
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-			}
-		}
+		this.getPROWLClasses(ontology)
+			.filter(cls -> cls.isOWLClass())
+			.peek(cls -> System.out.println(cls))
+			.forEach(cls -> cls.asOWLClass().accept(entityRemover));
 		
 		// clear pr-owl object properties including the imports
 		ontology.objectPropertiesInSignature(Imports.INCLUDED)
@@ -5875,18 +5865,18 @@ public class OWLAPICompatiblePROWL2IO
 
 	/**
 	 * Simply delegates to {@link #getNonPROWLClassExtractor()}
-	 * @see unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor#getPROWLOntologyNamespaceURIs()
+	 * @see unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor#getPROWLOntologyNamespaceIRIs()
 	 */
-	public Collection<String> getPROWLOntologyNamespaceURIs() {
-		return this.getNonPROWLClassExtractor().getPROWLOntologyNamespaceURIs();
+	public Collection<IRI> getPROWLOntologyNamespaceIRIs() {
+		return this.getNonPROWLClassExtractor().getPROWLOntologyNamespaceIRIs();
 	}
 
 	/**
 	 * Simply delegates to {@link #getNonPROWLClassExtractor()}
-	 * @see unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor#setPROWLOntologyNamespaceURIs(java.util.Collection)
+	 * @see unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor#setPROWLOntologyNamespaceIRIs(java.util.Collection)
 	 */
-	public void setPROWLOntologyNamespaceURIs(Collection<String> prowlOntologyNamespaceURIs) {
-		this.getNonPROWLClassExtractor().setPROWLOntologyNamespaceURIs(prowlOntologyNamespaceURIs);
+	public void setPROWLOntologyNamespaceIRIs(Collection<IRI> prowlOntologyNamespaceURIs) {
+		this.getNonPROWLClassExtractor().setPROWLOntologyNamespaceIRIs(prowlOntologyNamespaceURIs);
 	}
 
 
@@ -5949,7 +5939,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * Simply delegates to {@link #getNonPROWLClassExtractor()}
 	 * @see INonPROWLClassExtractor#getNonPROWLClasses(org.semanticweb.owlapi.model.OWLOntology)
 	 */
-	public Collection<OWLClassExpression> getNonPROWLClasses(OWLOntology ontology) {
+	public Stream<? extends OWLClassExpression> getNonPROWLClasses(OWLOntology ontology) {
 		return this.getNonPROWLClassExtractor().getNonPROWLClasses(ontology);
 	}
 	
@@ -6572,7 +6562,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * Simply delegates to {@link #getNonPROWLClassExtractor()}
 	 * @see unbbayes.io.mebn.owlapi.INonPROWLClassExtractor#getPROWLClasses(org.semanticweb.owlapi.model.OWLOntology)
 	 */
-	public Collection<OWLClassExpression> getPROWLClasses(OWLOntology ontology) {
+	public Stream<? extends OWLClassExpression> getPROWLClasses(OWLOntology ontology) {
 		return this.getNonPROWLClassExtractor().getPROWLClasses(ontology);
 	}
 	
@@ -6643,11 +6633,15 @@ public class OWLAPICompatiblePROWL2IO
 				// Instantiate the manager to load and control ontologies
 				OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
 				
-				// make sure imports to files in same folder will be automatically loaded from local file, not from web
-				manager.getIRIMappers().add(new AutoVersionIRIMapper(file.getParentFile(), false));
+				// converts the file to OWL ontology document source
+				OWLOntologyDocumentSource documentSource = getDocumentSourceFactory().generateSource(file);
+				
+				// sets the mapper to, for example, new AutoVersionIRIMapper(file.getParentFile(), false)
+				// this should force owl:Imports to be resolved locally in same folder
+				manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(documentSource));
 				
 				// actually load the ontology and keep reference to it
-				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(file));
+				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(documentSource));
 				
 				// following code may be required if the loaded version of OWLAPI uses google guice
 				// this is not required for OWLAPI 5.1.11 or newer
@@ -6826,6 +6820,73 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public void setReasonerFactory(OWLReasonerFactory reasonerFactory) {
 		this.reasonerFactory = reasonerFactory;
+	}
+
+
+
+	/**
+	 * @return the ontologyIRIMapperFactory
+	 * Factory that will instantiate a {@link OWLOntologyIRIMapper}
+	 * at {@link #load(File)} in order
+	 * to solve owl:Imports.
+	 * This is useful when owl:imports starting from http should not be
+	 * downloaded from web.
+	 */
+	public IRIMapperFactory getOntologyIRIMapperFactory() {
+		if (ontologyIRIMapperFactory == null) {
+			ontologyIRIMapperFactory = new AutoVersionIRIMapperFactory();
+		}
+		return ontologyIRIMapperFactory;
+	}
+
+
+
+	/**
+	 * @param ontologyIRIMapperFactory 
+	 * Factory that will instantiate a {@link OWLOntologyIRIMapper}
+	 * at {@link #load(File)} in order
+	 * to solve owl:Imports.
+	 * This is useful when owl:imports starting from http should not be
+	 * downloaded from web.
+	 */
+	public void setOntologyIRIMapperFactory(IRIMapperFactory ontologyIRIMapperFactory) {
+		this.ontologyIRIMapperFactory = ontologyIRIMapperFactory;
+	}
+
+
+
+	/**
+	 * @return the documentSourceFactory.
+	 * This can be used for extra control/layer over files provided
+	 * in {@link #loadMebn(File)}, because
+	 * implementations of {@link PROWLOntologyDocumentSourceFactory}
+	 * may simply return the file itself, or a file nearby,
+	 * or a file in same folder, or a random text (and ignore the file)
+	 * when loading an ontology at {@link #loadMebn(File)}
+	 * with {@link OWLOntologyManager#loadOntologyFromOntologyDocument(OWLOntologyDocumentSource)}.
+	 * Special attention is required, because this source is also used by
+	 * {@link #getOntologyIRIMapperFactory()}.
+	 */
+	public PROWLOntologyDocumentSourceFactory getDocumentSourceFactory() {
+		return documentSourceFactory;
+	}
+
+
+
+	/**
+	 * @param documentSourceFactory : 
+	 * This can be used for extra control/layer over files provided
+	 * in {@link #loadMebn(File)}, because
+	 * implementations of {@link PROWLOntologyDocumentSourceFactory}
+	 * may simply return the file itself, or a file nearby,
+	 * or a file in same folder, or a random text (and ignore the file)
+	 * when loading an ontology at {@link #loadMebn(File)}
+	 * with {@link OWLOntologyManager#loadOntologyFromOntologyDocument(OWLOntologyDocumentSource)}.
+	 * Special attention is required, because this source is also used by
+	 * {@link #getOntologyIRIMapperFactory()}.
+	 */
+	public void setDocumentSourceFactory(PROWLOntologyDocumentSourceFactory documentSourceFactory) {
+		this.documentSourceFactory = documentSourceFactory;
 	}
 
 }

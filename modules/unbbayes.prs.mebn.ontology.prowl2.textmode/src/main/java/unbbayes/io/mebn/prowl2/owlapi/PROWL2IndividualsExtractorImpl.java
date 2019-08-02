@@ -1,7 +1,6 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -13,15 +12,12 @@ import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.search.EntitySearcher;
 
-import unbbayes.util.Debug;
-
 /**
  * This is the default implementation of {@link IPROWL2IndividualsExtractor}
  * @author Shou Matsumoto
  *
  */
-public class PROWL2IndividualsExtractorImpl implements
-		IPROWL2IndividualsExtractor {
+public class PROWL2IndividualsExtractorImpl implements IPROWL2IndividualsExtractor {
 
 //	private INonPROWLClassExtractor nonPROWL2ClassExtractor;
 
@@ -50,7 +46,7 @@ public class PROWL2IndividualsExtractorImpl implements
 	 * string-based namespace comparisons in order to decide whether to include or exclude individuals.
 	 * @see unbbayes.io.mebn.prowl2.owlapi.IPROWL2IndividualsExtractor#getPROWL2Individuals(org.semanticweb.owlapi.model.OWLOntology, org.semanticweb.owlapi.reasoner.OWLReasoner)
 	 */
-	public Collection<OWLIndividual> getPROWL2Individuals(OWLOntology ontology, OWLReasoner reasoner) {
+	public Stream<OWLIndividual> getPROWL2Individuals(OWLOntology ontology, OWLReasoner reasoner) {
 		// this version does not use a reasoner
 		
 		// Extract root ontology, and perform initial assertion
@@ -58,7 +54,7 @@ public class PROWL2IndividualsExtractorImpl implements
 		// However, if ontology is null or reasoner is null or reasoner.getRootOntology is null, return empty set
 		final OWLOntology rootOntology = (ontology != null)?ontology:((reasoner != null)?reasoner.getRootOntology():null);
 		if (rootOntology == null) {
-			return Collections.emptySet();
+			return Stream.empty();
 		}
 		
 		// by now, ontology should be non-null
@@ -84,7 +80,7 @@ public class PROWL2IndividualsExtractorImpl implements
 					// convert filtered stream to set
 					.collect(Collectors.toSet())));
 
-		return ret;
+		return ret.stream();
 	}
 
 	/**

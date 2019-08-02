@@ -488,7 +488,6 @@ public class UbfIO2Simple extends UbfIO {
 	 * @throws IOException
 	 * @throws ClassCastException
 	 */
-	@SuppressWarnings("deprecation")
 	protected void updateObjectEntities(StreamTokenizer st, MultiEntityBayesianNetwork mebn ) 
 									throws IOException, ClassCastException {
 		

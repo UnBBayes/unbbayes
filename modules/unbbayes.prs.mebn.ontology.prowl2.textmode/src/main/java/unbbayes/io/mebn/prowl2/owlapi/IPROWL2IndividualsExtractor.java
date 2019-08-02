@@ -3,7 +3,7 @@
  */
 package unbbayes.io.mebn.prowl2.owlapi;
 
-import java.util.Collection;
+import java.util.stream.Stream;
 
 import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -26,7 +26,7 @@ public interface IPROWL2IndividualsExtractor {
 	 * @param reasoner : if set to non-null, this reasoner will be used in order to extract prowl2 individuals.
 	 * @return
 	 */
-	public Collection<OWLIndividual> getPROWL2Individuals(OWLOntology ontology, OWLReasoner reasoner);
+	public Stream<OWLIndividual> getPROWL2Individuals(OWLOntology ontology, OWLReasoner reasoner);
 	
 //	/**
 //	 * This is the opposite of {@link #getPROWL2Individuals(OWLOntology, OWLReasoner)}.

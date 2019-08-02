@@ -1,10 +1,9 @@
-/**
- * 
- */
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.util.Collection;
+import java.util.stream.Stream;
 
+import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLOntology;
 
@@ -21,7 +20,7 @@ public interface INonPROWLClassExtractor {
 	 * @param ontology
 	 * @return
 	 */
-	public Collection<OWLClassExpression> getNonPROWLClasses(OWLOntology ontology);
+	public Stream<? extends OWLClassExpression> getNonPROWLClasses(OWLOntology ontology);
 	
 
 	/**
@@ -31,7 +30,7 @@ public interface INonPROWLClassExtractor {
 	 * @param ontology
 	 * @return
 	 */
-	public Collection<OWLClassExpression> getPROWLClasses(OWLOntology ontology);
+	public Stream<? extends OWLClassExpression> getPROWLClasses(OWLOntology ontology);
 	
 	/**
 	 * This method will reset objects of this interface (e.g. clear caches).
@@ -42,12 +41,12 @@ public interface INonPROWLClassExtractor {
 	 * @return the prowlOntologyNamespaceURIs : OWL classes with URIs starting with these URIs will be considered as part of PR-OWL scheme in {@link #getPROWLClasses(OWLOntology)}.
 	 * @see #getPROWLClasses(OWLOntology)
 	 */
-	public Collection<String> getPROWLOntologyNamespaceURIs();
+	public Collection<IRI> getPROWLOntologyNamespaceIRIs();
 
 	/**
 	 * @param prowlOntologyNamespaceURIs : OWL classes with URIs starting with these URIs will be considered as part of PR-OWL scheme in {@link #getPROWLClasses(OWLOntology)}
 	 */
-	public void setPROWLOntologyNamespaceURIs(Collection<String> prowlOntologyNamespaceURIs);
+	public void setPROWLOntologyNamespaceIRIs(Collection<IRI> prowlOntologyNamespaceURIs);
 	
 	
 }

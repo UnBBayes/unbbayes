@@ -11,10 +11,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import org.apache.log4j.Logger;
 import org.semanticweb.owlapi.model.AddAxiom;
@@ -71,12 +71,12 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.TypeContainer;
-import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLReasonerInfo;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.SearchResult;
 import unbbayes.prs.mebn.prowl2.DefaultMappingArgumentExtractor;
 import unbbayes.prs.mebn.prowl2.IMappingArgumentExtractor;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLReasonerInfo;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
@@ -1658,9 +1658,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// Extracting non-PR-OWL classes 
-			for (OWLClassExpression nonPROWLClass : this.getNonPROWLClassExtractor().getNonPROWLClasses(this.getDefaultOWLReasoner().getRootOntology())) {
-				ret.add(this.extractName(nonPROWLClass));
-			}
+			this.getNonPROWLClassExtractor().getNonPROWLClasses(this.getDefaultOWLReasoner().getRootOntology())
+				.forEach(nonPROWLClass -> ret.add(this.extractName(nonPROWLClass)));
+			
+			
 		} else {	// the "default" case is usually the most common case
 			// this is a query for individuals (e.g. categorical entities or individuals of a given type/class).
 			
@@ -1685,12 +1686,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				// do search if no in-memory categorical entities could be found
 				
 				// the required type is CategoricalRVState. Build expression to extract individuals of CategoricalRVState and non-PR-OWL classes
-				expression = PROWLModelUser.CATEGORICAL_STATE;
+				StringBuilder expressionBuilder = new StringBuilder(PROWLModelUser.CATEGORICAL_STATE);
 				
 				// Obtain non-PR-OWL classes so that we can create an expression using all of them
-				for (OWLClassExpression nonPROWLClass : this.getNonPROWLClassExtractor().getNonPROWLClasses(reasoner.getRootOntology())) {
-					expression += " or " + this.extractName(nonPROWLClass);
-				}
+				this.getNonPROWLClassExtractor().getNonPROWLClasses(reasoner.getRootOntology())
+					.forEach(nonPROWLClass -> expressionBuilder.append(" or " + this.extractName(nonPROWLClass)));
+				
+				expression = expressionBuilder.toString();
 				
 			} else {
 				// find where is the suffix _label

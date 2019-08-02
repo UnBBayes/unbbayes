@@ -1,15 +1,19 @@
-/**
- * 
- */
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLOntology;
-import org.semanticweb.owlapi.model.OWLSubClassOfAxiom;
+import org.semanticweb.owlapi.model.parameters.Imports;
+import org.semanticweb.owlapi.search.EntitySearcher;
 
 import unbbayes.util.Debug;
 
@@ -22,14 +26,12 @@ import unbbayes.util.Debug;
 public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 	
 
-	private String prowlOntologyNamespaceURI = IPROWL2ModelUser.PROWL2_NAMESPACEURI;
-	private Collection<String> prowlOntologyNamespaceURIs = new HashSet<String>();
+	private Collection<IRI> prowlOntologyNamespaceIRIs = new HashSet<IRI>();
 	{
-		// by default, initialize it with 1 element
-		prowlOntologyNamespaceURIs.add(IPROWL2ModelUser.PROWL2_NAMESPACEURI);
+		// by default, initialize it with pr-owl.owl and pr-owl2.owl
+		prowlOntologyNamespaceIRIs.add(IRI.create(IPROWL2ModelUser.OLD_PROWL_NAMESPACEURI));
+		prowlOntologyNamespaceIRIs.add(IRI.create(IPROWL2ModelUser.PROWL2_NAMESPACEURI));
 	}
-	
-	private Collection<OWLClassExpression> nonPROWLClassesCache = new HashSet<OWLClassExpression>();
 	
 
 	
@@ -52,70 +54,47 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 	/**
 	 * Obtains all classes that does not contain {@link IPROWL2ModelUser#PROWL2_NAMESPACEURI} in its namespace.
 	 * OWL:Thing is not included.
-	 * @see unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor#getNonPROWLClasses(org.semanticweb.owlapi.model.OWLOntology)
 	 */
-	public Collection<OWLClassExpression> getNonPROWLClasses(OWLOntology ontology) {
-		// use cache.
-		if (this.getNonPROWLClassesCache() != null && !this.getNonPROWLClassesCache().isEmpty()) {
-			return this.getNonPROWLClassesCache();
-		}
+	@Override
+	public Stream<? extends OWLClassExpression> getNonPROWLClasses(OWLOntology ontology) {
 		
-		// the cache is clear. Reload classes 
-		Collection<OWLClassExpression> ret = new HashSet<OWLClassExpression>();
-		
-		try {
-			// TODO stop using the "find all and remove undesired" strategy
-			
-			// add all classes (note: looking for all subclasses of owl:Thing is not enough, because some top classes may not be explicitly asserted as subclass of owl:Thing)
-			ret.addAll(ontology.getClassesInSignature(true));
-			
-			// remove owl:Thing
-			ret.remove(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing());
-			
-			// remove all classes that are part of PR-OWL 2 specification
-			Collection<OWLClassExpression> classesToRemove = new HashSet<OWLClassExpression>();
-			classesToRemove.add(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing());
-			classesToRemove.addAll(getPROWLClasses(ontology));
-			
-			// remove all detected classes
-			ret.removeAll(classesToRemove);
-		} catch (Throwable t) {
-			t.printStackTrace();
-		}
-		
-		// update cache
-		this.setNonPROWLClassesCache(ret);
 
-		// do not return ret itself, because it will allow direct access to cache
-		return new HashSet<OWLClassExpression>(ret);
+		// extract namespaces to be ignored (prowl classes shall be ignored)
+		Set<String> prowlNamespaces = getPROWLOntologyNamespaceIRIs().stream()
+				.map(iri -> iri.toString())	// pr-owl shall be compared against namespace of entities
+				.map(iri -> ( (iri.endsWith("#"))?iri:(iri + "#") ) ) // force namespace to end with "#"
+				.distinct().collect(Collectors.toSet());
+
+		
+		// get classes in signature that are not owl:Thing and do not contain prowl in namespace
+		return ontology.classesInSignature(Imports.INCLUDED)
+				// do not consider owl:Thing
+				.filter(cls -> !cls.isOWLThing())
+				// make sure namespace is not same of pr-owl
+				.filter(cls -> !prowlNamespaces
+						// force namespace to end with "#"
+						.contains((cls.getIRI().getNamespace().endsWith("#")) ? (cls.getIRI().getNamespace())
+								: (cls.getIRI().getNamespace() + "#")));
+
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.io.mebn.prowl2.owlapi.DefaultNonPROWLClassExtractor#getPROWLClasses(org.semanticweb.owlapi.model.OWLOntology)
-	 */
-	public Collection<OWLClassExpression> getPROWLClasses(OWLOntology ontology) {
-		Collection<OWLClassExpression> ret = new HashSet<OWLClassExpression>();
-		for (OWLClassExpression classToRemove : ontology.getClassesInSignature(true)) {
-			// check if the URI of classToRemove starts with at least one of the URIs specified in getPROWLOntologyNamespaceURIs
-			Collection<String> prowlSchemeURIs = getPROWLOntologyNamespaceURIs();
-			if (prowlSchemeURIs != null) {
-				// check URIs one by one
-				for (String prowlSchemeURI : prowlSchemeURIs) {
-					try {
-						// compare the prefix of the class' URI and PR-OWL2's URI to determine if this class is a PR-OWL2 class
-						if (classToRemove.asOWLClass().getIRI().toString().startsWith(prowlSchemeURI)) {
-							ret.add(classToRemove);
-							break;	// if we found at least one, then we don't need to check other URIs
-						}
-					} catch (Throwable e) {
-						e.printStackTrace();
-						continue;
-					}
-				}
-			}
-		}
-		return ret;
+	@Override
+	public Stream<? extends OWLClassExpression> getPROWLClasses(OWLOntology ontology) {
+
+		// extract namespaces to be considered (prowl classes shall be included)
+		Set<String> prowlNamespaces = getPROWLOntologyNamespaceIRIs().stream()
+				.map(iri -> iri.toString())	// pr-owl shall be compared against namespace of entities
+				.map(iri -> ( (iri.endsWith("#"))?iri:(iri + "#") ) ) // force namespace to end with "#"
+				.distinct().collect(Collectors.toSet());
+
+		// get classes in signature that contain prowl in namespace
+		return ontology.classesInSignature(Imports.INCLUDED)
+				// make sure namespace is not same of pr-owl
+				.filter(cls -> prowlNamespaces
+						// force namespace to end with "#"
+						.contains((cls.getIRI().getNamespace().endsWith("#")) ? (cls.getIRI().getNamespace())
+								: (cls.getIRI().getNamespace() + "#")));
+
 	}
 
 	
@@ -144,80 +123,38 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 	 */
 	protected Collection<? extends OWLClassExpression> getAssertedDescendants(OWLClass owlClass, OWLOntology ontology) {
 		
-		Collection<OWLClassExpression> ret = new HashSet<OWLClassExpression>();
-		
 		// initial assertion
 		if (ontology == null || owlClass == null) {
-			return ret;
+			return Collections.emptySet();
 		}
 		
-		for (OWLSubClassOfAxiom axiom : ontology.getSubClassAxiomsForSuperClass(owlClass)) {
-			OWLClassExpression subclass = axiom.getSubClass();
+		Collection<OWLClassExpression> ret = new HashSet<>();
+		
+		for (Iterator<OWLClassExpression> iterator = EntitySearcher.getSubClasses(owlClass, ontology.importsClosure()).iterator(); iterator.hasNext();) {
+			OWLClassExpression subclass = iterator.next();
+			if (subclass.isAnonymous()) {
+				continue;
+			}
+			
 			ret.add(subclass);
+			
 			try {
 				ret.addAll(this.getAssertedDescendants(subclass.asOWLClass(), ontology));
 			}catch (Exception e) {
 				Debug.println(this.getClass(), "Failed to add descendants of " + subclass, e);
 			}
 		}
+		
 		return ret;
 	}
 
-	/**
-	 * This is a cache for {@link #getNonPROWLClasses(OWLOntology)}.
-	 * If this value is null or empty, then {@link #getNonPROWLClasses(OWLOntology)} will reload classes.
-	 * @return the nonPROWLClassesCache
-	 */
-	public Collection<OWLClassExpression> getNonPROWLClassesCache() {
-		return nonPROWLClassesCache;
-	}
-
-	/**
-	 * This is a cache for {@link #getNonPROWLClasses(OWLOntology)}.
-	 * If this value is null or empty, then {@link #getNonPROWLClasses(OWLOntology)} will reload classes.
-	 * @param nonPROWLClassesCache the nonPROWLClassesCache to set
-	 */
-	public void setNonPROWLClassesCache(
-			Collection<OWLClassExpression> nonPROWLClassesCache) {
-		this.nonPROWLClassesCache = nonPROWLClassesCache;
-	}
 
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor#resetNonPROWLClassExtractor()
 	 */
-	public void resetNonPROWLClassExtractor() {
-		this.setNonPROWLClassesCache(null);
-	}
+	public void resetNonPROWLClassExtractor() {}
 
-
-	/**
-	 * @deprecated use {@link #getPROWLOntologyNamespaceURIs()} instead
-	 * @see unbbayes.io.mebn.prowl2.owlapi.DefaultNonPROWLClassExtractor#getProwlOntologyNamespaceURI()
-	 */
-	@Deprecated
-	public String getProwlOntologyNamespaceURI() {
-		Collection<String> uris = getPROWLOntologyNamespaceURIs();
-		if (uris != null && !uris.isEmpty()) {
-			// just return the 1st element
-			return uris.iterator().next();
-		}
-		return prowlOntologyNamespaceURI;
-	}
-
-	/**
-	 * @deprecated use {@link #setPROWLOntologyNamespaceURIs(Collection)} or add elements in {@link #getPROWLOntologyNamespaceURIs()} instead.
-	 * @see unbbayes.io.mebn.prowl2.owlapi.DefaultNonPROWLClassExtractor#setProwlOntologyNamespaceURI(java.lang.String)
-	 */
-	@Deprecated
-	public void setProwlOntologyNamespaceURI(String prowlOntologyNamespaceURI) {
-		Collection<String> uris = getPROWLOntologyNamespaceURIs();
-		if (uris != null) {
-			// just add new element
-			uris.add(prowlOntologyNamespaceURI);
-		}
-		prowlOntologyNamespaceURI = prowlOntologyNamespaceURI;
-	}
 
 	
 	/**
@@ -225,8 +162,8 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 	 * @see #getProwlOntologyNamespaceURI()
 	 * @see #getPROWLClasses(OWLOntology)
 	 */
-	public Collection<String> getPROWLOntologyNamespaceURIs() {
-		return prowlOntologyNamespaceURIs;
+	public Collection<IRI> getPROWLOntologyNamespaceIRIs() {
+		return prowlOntologyNamespaceIRIs;
 	}
 
 	/**
@@ -234,8 +171,8 @@ public class NonPROWL2ClassExtractorImpl implements INonPROWLClassExtractor {
 	 * @see #getProwlOntologyNamespaceURI()
 	 * @see #getPROWLClasses(OWLOntology)
 	 */
-	public void setPROWLOntologyNamespaceURIs(Collection<String> prowlOntologyNamespaceURIs) {
-		this.prowlOntologyNamespaceURIs = prowlOntologyNamespaceURIs;
+	public void setPROWLOntologyNamespaceIRIs(Collection<IRI> prowlOntologyNamespaceURIs) {
+		this.prowlOntologyNamespaceIRIs = prowlOntologyNamespaceURIs;
 	}
 
 }

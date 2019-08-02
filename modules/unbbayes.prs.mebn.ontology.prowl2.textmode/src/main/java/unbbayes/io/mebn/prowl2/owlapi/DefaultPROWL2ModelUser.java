@@ -1,13 +1,8 @@
-/**
- * 
- */
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.Optional;
 
-import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLEntity;
 import org.semanticweb.owlapi.model.OWLLiteral;
