@@ -6695,6 +6695,7 @@ public class OWLAPICompatiblePROWL2IO
 		
 		// instantiate MEBN
 		MultiEntityBayesianNetwork mebn = this.getMEBNFactory().createMEBN(defaultMEBNName);
+		resetCache();  // force cache to be reset
 		
 		// populate MEBN
 		this.loadMEBNFromOntology(mebn, this.getLastOWLOntology(), this.getLastOWLReasoner());
