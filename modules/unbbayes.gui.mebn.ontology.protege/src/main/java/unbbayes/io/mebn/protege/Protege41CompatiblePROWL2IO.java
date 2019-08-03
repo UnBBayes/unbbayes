@@ -126,6 +126,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		// load mebn using the super class
 		MultiEntityBayesianNetwork ret = this.getMEBNFactory().createMEBN(defaultMEBNName);	// instantiate using temporary name
 		
+		// force cache to be reset
+		this.resetCache();
+		
 		try {
 			super.loadMEBNFromOntology(ret, this.getLastOWLOntology(), this.getLastOWLReasoner());					// populate MEBN including its name
 		} catch (RuntimeException e) {
