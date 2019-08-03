@@ -1101,7 +1101,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				Optional<StateLink> valueOfFinding = this.getValueFromMapWithCollectionAsKey(cachedFindings, listArguments);
 				if (valueOfFinding != null) {
 					// found in cache
-					Debug.println(getClass(), resident + " is cached and its value is " + (valueOfFinding.isEmpty()?"null":"non-null"));
+					Debug.println(getClass(), resident + " is cached and its value is " + (valueOfFinding.isPresent()?"non-null":"null"));
 					// return null if cache was explicitly null
 					return valueOfFinding.orElse(null);
 				} // else value was not in cache
@@ -2512,7 +2512,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			Optional<SearchResult> val = this.getValueFromMapWithCollectionAsKey(cache,ovInstances);
 			if (val != null) {
 				// key was found
-				Debug.println(getClass(), context + " is cached. Search result is " + (val.isEmpty()?"null":"non-null"));
+				Debug.println(getClass(), context + " is cached. Search result is " + (val.isPresent()?"non-null":"null"));
 				return val.orElse(null);
 			} // else key was not found
 		}
