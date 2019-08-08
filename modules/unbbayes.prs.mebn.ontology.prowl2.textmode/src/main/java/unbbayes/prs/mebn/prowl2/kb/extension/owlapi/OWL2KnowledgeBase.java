@@ -4436,21 +4436,19 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 */
 	public OWLReasoner getDefaultOWLReasoner() {
 		if (defaultOWLReasoner == null) {
-			OWLReasoner reasoner = null;
+			// if reasoner is not available, use the one extracted from MEBN
 			try {
 				if (this.getDefaultMEBN() != null
 						&& this.getDefaultMEBN().getStorageImplementor() != null 
 						&& this.getDefaultMEBN().getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
-					reasoner = ((IOWLAPIStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getOWLReasoner();
+					defaultOWLReasoner = ((IOWLAPIStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getOWLReasoner();
 				}
 			} catch (Throwable t) {
 				// it is OK, because we can try extracting the reasoner when KB methods are called and MEBN is passed as arguments
 				Debug.println(this.getClass(), "Could not extract reasoner from mebn " + this.getDefaultMEBN(), t);
 			}
-			// if reasoner is not available, use the one extracted from MEBN
-			Debug.println(this.getClass(), "Extracted reasoner from MEBN: " + reasoner);
-			this.setDefaultOWLReasoner(reasoner);
-			return reasoner;
+			Debug.println(this.getClass(), "Extracted reasoner from MEBN: " + defaultOWLReasoner);
+			return defaultOWLReasoner;
 		}
 		return defaultOWLReasoner;
 	}
