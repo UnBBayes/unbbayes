@@ -1391,11 +1391,9 @@ public class OWLAPICompatiblePROWL2IO
 //									false)
 //							.getFlattened());
 					
-					return this.getLastOWLReasoner()
-							.getInstances(this.parseExpression(IPROWL2ModelUser.DOMAINMFRAG + " and inverse "
-									+ this.getHasMFragObjectProperty() + " value " + this.extractName(mTheoryObject)),
-									false)
-							.entities().collect(Collectors.toSet());
+					return this.getOWLIndividuals(this.parseExpression(IPROWL2ModelUser.DOMAINMFRAG + " and inverse "
+							+ this.getHasMFragObjectProperty() + " value " + this.extractName(mTheoryObject)), ontology)
+							.collect(Collectors.toSet());
 					
 				} catch (Exception e) {
 					e.printStackTrace();
