@@ -31,16 +31,9 @@ import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLClassAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLClassExpression;
-import org.semanticweb.owlapi.model.OWLClassExpressionVisitor;
-import org.semanticweb.owlapi.model.OWLDataAllValuesFrom;
-import org.semanticweb.owlapi.model.OWLDataExactCardinality;
 import org.semanticweb.owlapi.model.OWLDataFactory;
-import org.semanticweb.owlapi.model.OWLDataHasValue;
-import org.semanticweb.owlapi.model.OWLDataMaxCardinality;
-import org.semanticweb.owlapi.model.OWLDataMinCardinality;
 import org.semanticweb.owlapi.model.OWLDataProperty;
 import org.semanticweb.owlapi.model.OWLDataPropertyExpression;
-import org.semanticweb.owlapi.model.OWLDataSomeValuesFrom;
 import org.semanticweb.owlapi.model.OWLDatatype;
 import org.semanticweb.owlapi.model.OWLDocumentFormatFactory;
 import org.semanticweb.owlapi.model.OWLEntity;
@@ -49,19 +42,8 @@ import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObject;
-import org.semanticweb.owlapi.model.OWLObjectAllValuesFrom;
-import org.semanticweb.owlapi.model.OWLObjectComplementOf;
-import org.semanticweb.owlapi.model.OWLObjectExactCardinality;
-import org.semanticweb.owlapi.model.OWLObjectHasSelf;
-import org.semanticweb.owlapi.model.OWLObjectHasValue;
-import org.semanticweb.owlapi.model.OWLObjectIntersectionOf;
-import org.semanticweb.owlapi.model.OWLObjectMaxCardinality;
-import org.semanticweb.owlapi.model.OWLObjectMinCardinality;
-import org.semanticweb.owlapi.model.OWLObjectOneOf;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
-import org.semanticweb.owlapi.model.OWLObjectSomeValuesFrom;
-import org.semanticweb.owlapi.model.OWLObjectUnionOf;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyChange;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
@@ -828,15 +810,10 @@ public class OWLAPICompatiblePROWL2IO
 		// try reasoner
 		OWLReasoner reasoner = this.getLastOWLReasoner();
 		if (reasoner != null) {
-			// do normal reasoning if this is a Description Logic reasoner
-			if (isOWLDefaultSemanticsReasoner(reasoner)) {
-				NodeSet<OWLNamedIndividual> individuals = reasoner.getInstances(owlClassExpression, false);	// obtain indirect individuals as well
-				if (individuals != null) {
-					return individuals.entities().filter(ind -> ind != null);
-				}
-			} else {
-				// try to visit the content of class expression
-				return getOWLIndividualStructuralDecomposition(owlClassExpression, reasoner);
+			NodeSet<OWLNamedIndividual> individuals = reasoner.getInstances(owlClassExpression, false);	// obtain indirect individuals as well
+			if (individuals != null) {
+				// avoid retrieving null individuals
+				return individuals.entities().filter(ind -> ind != null);
 			}
 		} else {
 			Debug.println(getClass(), "Getting individuals without a reasoner...");
@@ -846,141 +823,6 @@ public class OWLAPICompatiblePROWL2IO
 		return Stream.empty();
 	}
 
-
-	/**
-	 * Obtains individuals of a class expression by decomposing the expression
-	 * and using the reasoner for the leaf components only.
-	 * @param owlClassExpression : expression to be decomposed
-	 * @param reasoner : a reasoner that cannot perform complex reasoning on class expressions
-	 * @return stream of individuals
-	 */
-	protected Stream<? extends OWLIndividual> getOWLIndividualStructuralDecomposition( OWLClassExpression owlClassExpression, OWLReasoner reasoner) {
-		
-		Collection<? extends OWLIndividual> ret = new HashSet<>();
-		
-		owlClassExpression.accept(new OWLClassExpressionVisitor() {
-
-			@Override
-			public void visit(OWLObjectIntersectionOf ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectUnionOf ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectComplementOf ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectSomeValuesFrom ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectAllValuesFrom ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectHasValue ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectMinCardinality ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectExactCardinality ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectMaxCardinality ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLObjectHasSelf ce) {
-				// TODO Auto-generated method stub
-				OWLClassExpressionVisitor.super.visit(ce);
-			}
-
-			@Override
-			public void visit(OWLObjectOneOf ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLDataSomeValuesFrom ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLDataAllValuesFrom ce) {
-				// TODO Auto-generated method stub
-				OWLClassExpressionVisitor.super.visit(ce);
-			}
-
-			@Override
-			public void visit(OWLDataHasValue ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLDataMinCardinality ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLDataExactCardinality ce) {
-				// TODO Auto-generated method stub
-			}
-
-			@Override
-			public void visit(OWLDataMaxCardinality ce) {
-				// TODO Auto-generated method stub
-			}
-		});
-		
-		throw new UnsupportedOperationException("Operation not supported yet");
-		
-	}
-
-
-
-	/**
-	 * Checks if the provided reasoner is a known instance
-	 * of a reasoner that can handle OWL default semantics 
-	 * (i.e., Description Logic semantics).
-	 * Current implementation simply checks by name.
-	 * @param reasoner : reasoner to test
-	 * @return true if reasoner supports Description Logic reasoning.
-	 * False otherwise.
-	 */
-	public boolean isOWLDefaultSemanticsReasoner(OWLReasoner reasoner) {
-		
-		String[] knownReasonerNames = getKnownDLReasonerNames();
-		if (knownReasonerNames == null) {
-			Debug.println(getClass(), "No known Description Logic reasoner name was provided. Under this context, no OWL reasoner is a reasoner for Default Semantics for this class.");
-			return false;
-		}
-		
-		// if any of the known DL reasoner name matches with this reasoner, return true
-		for (String reasonerName : knownReasonerNames) {
-			if (reasoner.getReasonerName().matches(reasonerName)) {
-				return true;
-			}
-		}
-		
-		// no match found.
-		return false;
-	}
 
 
 

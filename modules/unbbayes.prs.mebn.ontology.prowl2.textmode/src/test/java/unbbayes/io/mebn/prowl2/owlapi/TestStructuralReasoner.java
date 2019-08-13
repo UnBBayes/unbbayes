@@ -12,6 +12,7 @@ import org.junit.Test;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
 
+import unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper.StructuralDecompositionReasonerFactory;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.util.Debug;
 
@@ -49,7 +50,7 @@ public class TestStructuralReasoner {
 		assertNotNull(io);
 		
 		// change io to use structural reasoner
-		io.setReasonerFactory(new StructuralReasonerFactory());
+		io.setReasonerFactory(new StructuralDecompositionReasonerFactory());
 		
 		// make sure load can be performed with no exception
 		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(
