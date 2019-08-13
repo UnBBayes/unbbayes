@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.io.mebn.prowl2;
 
 import java.io.File;
