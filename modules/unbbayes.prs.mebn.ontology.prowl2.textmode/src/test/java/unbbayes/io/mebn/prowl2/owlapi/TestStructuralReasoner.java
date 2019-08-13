@@ -8,12 +8,10 @@ import java.net.URISyntaxException;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
 
-import unbbayes.io.mebn.prowl2.UbfIO2Simple;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.util.Debug;
 
@@ -41,7 +39,6 @@ public class TestStructuralReasoner {
 	 * from ontology by using only explicit statements (structural reasoner)
 	 */
 	@Test
-	@Ignore("Still needs to be implemented.")
 	public void test() throws OWLOntologyCreationException, URISyntaxException, IOException {
 		
 		// turn on traces and debug to console
