@@ -5,6 +5,12 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.HashSet;
 
+import org.semanticweb.owlapi.apibinding.OWLManager;
+import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyCreationException;
+import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.controller.mebn.IMEBNMediator;
@@ -19,6 +25,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.util.Debug;
 
 /**
@@ -35,6 +42,8 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 
 	private MultiEntityBayesianNetwork lastLoadedOntologyAsMEBNInstance;
 
+	private boolean isToCheckLocalFile = true;
+
 	/**
 	 * The default constructor is only visible in order to allow inheritance
 	 * @deprecated use {@link #getInstance(MultiEntityBayesianNetwork, IMEBNMediator)} instead
@@ -46,7 +55,12 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 * This is just a call to {@link #getInstance(null, MultiEntityBayesianNetwork, IMEBNMediator)}
 	 */
 	public static KnowledgeBase getInstance(MultiEntityBayesianNetwork mebn, IMEBNMediator mediator) {
-		return getInstance(null, mebn, mediator);
+		OWLReasoner reasoner = null;
+		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			IOWLAPIStorageImplementorDecorator decorator = (IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor();
+			reasoner = decorator.getOWLReasoner();
+		}
+		return getInstance(reasoner, mebn, mediator);
 	}
 
 	/**
@@ -164,8 +178,14 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		// load the ontology as a MEBN project (it may not be actually a correct/complete MEBN theory, but we consider a PR-OWL 2 project as an instance of MultiEntityBayesianNetwork class);
 		try {
 			
+			
+			// check if we are loading same ontology. If so, reuse reasoner and all other references
+			MultiEntityBayesianNetwork findingMEBN = getDefaultMEBN();
+			if (!isSameReference(findingMEBN, file)) {
+				findingMEBN = io.loadMebn(file);
+			}
+			
 			// other methods in this class will start referencing the new MEBN object instead of the MTheory currently being edited
-			MultiEntityBayesianNetwork findingMEBN = io.loadMebn(file);
 			this.setLastLoadedOntology(findingMEBN);
 			
 			// make sure the finding ontology (the one we just loaded) imports the current MTheory (the ontology being edited by the user now);
@@ -237,7 +257,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			}
 			
 			
-			// init reasoner
+			// update reasoner
 //			this.setDefaultOWLReasoner(buildOWLReasoner(ProtegeOWLReasonerInfoAdapter.getInstance(currentReasonerInfo)));
 			this.setDefaultOWLReasoner(findingReasoner);
 			
@@ -249,11 +269,62 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		}
 		
 		
+		// resync reasoner if not synchronized already
+		// false := do not resync if synchronized already
+		this.syncReasoner(getDefaultOWLReasoner(), false);	
 		
-		// call superclass.
-		super.loadModule(file, findingModule);
 	}
 	
+	/**
+	 * Determines if the provided file is actually a reference to same MTheory
+	 * @param file : this file will be checked agains
+	 * @param mebn : MTheory to compare
+	 * @return : true if file and mebn are referring to same document
+	 */
+	protected boolean isSameReference(MultiEntityBayesianNetwork mebn, File file) {
+		if (mebn == null ) {
+			throw new IllegalArgumentException("Must provide MTheory to compare with file.");
+		}
+		if (file == null ) {
+			throw new IllegalArgumentException("Must provide a file to compare with MTheory.");
+		}
+		
+		// extract the IRI of MTheory
+		IRI mebnIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, mebn);
+		
+		if (isToCheckLocalFile()) {
+			// extract the IRI of the file, not the ontology
+			IRI fileDocumentIRI = IRI.create(file);
+			
+			for (OWLOntologyIRIMapper mapper : getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getIRIMappers()) {
+				IRI mebnDocumentIRI = mapper.getDocumentIRI(mebnIRI);
+				if (mebnDocumentIRI != null 
+						&& mebnDocumentIRI.equals(fileDocumentIRI)) {
+					// if they are the same file, then they are the same ontology
+					return true;
+				}
+			}
+		}
+		
+		// extract information about the file
+		// TODO find out a way that we don't have to load full resource
+		OWLOntology fileOntology = null;
+		try {
+			OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+			manager.getIRIMappers().add(getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getIRIMappers());
+			fileOntology = manager.loadOntologyFromOntologyDocument(file);
+		} catch (OWLOntologyCreationException e) {
+			throw new RuntimeException("Failed to extract information from file: " + file.getPath(), e);
+		}
+		// extract the relevant information from ontology id
+		IRI fileIRI = fileOntology.getOntologyID().getOntologyIRI().orElse(IRI.create(file));
+		IRI fileVersion = fileOntology.getOntologyID().getVersionIRI().orElse(IRI.create(file));
+		
+		
+		// they are same ontology if the IRI are matching
+		return mebnIRI.equals(fileIRI) || mebnIRI.equals(fileVersion);
+		
+	}
 	/**
 	 * Recursively obtains parents of given object entity
 	 * @param container
@@ -308,6 +379,29 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	 */
 	public void setLastLoadedOntology(MultiEntityBayesianNetwork lastLoadedOntologyAsMEBNInstance) {
 		this.lastLoadedOntologyAsMEBNInstance = lastLoadedOntologyAsMEBNInstance;
+	}
+	
+	/**
+	 * @return the isToCheckLocalFile : if true, then
+	 * {@link #isSameReference(MultiEntityBayesianNetwork, File)} will
+	 * check if MTheory and KB are same local files.
+	 * If not, then other means such as IRI comparison will
+	 * be used.
+	 * @see #isSameReference(MultiEntityBayesianNetwork, File)
+	 */
+	public boolean isToCheckLocalFile() {
+		return isToCheckLocalFile;
+	}
+	
+	/**
+	 * @param isToCheckLocalFile : if true, then
+	 * {@link #isSameReference(MultiEntityBayesianNetwork, File)} will
+	 * check if MTheory and KB are same local files.
+	 * If not, then other means such as IRI comparison will
+	 * be used.
+	 */
+	public void setToCheckLocalFile(boolean isToCheckLocalFile) {
+		this.isToCheckLocalFile = isToCheckLocalFile;
 	}
 	
 	

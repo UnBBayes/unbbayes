@@ -63,6 +63,17 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 	
 	private final StructuralReasoner wrappedReasoner;
 
+
+	/**
+	 * @param rootOntology
+	 * @param configuration
+	 * @param bufferingMode
+	 */
+	public StructuralDecompositionReasoner(StructuralReasoner wrappedReasoner) {
+		super(wrappedReasoner.getRootOntology(), wrappedReasoner.getReasonerConfiguration(), wrappedReasoner.getBufferingMode());
+		this.wrappedReasoner = wrappedReasoner;
+	}
+	
 	/**
 	 * @return
 	 * @see java.lang.Object#hashCode()
@@ -100,6 +111,11 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 	 * @see org.semanticweb.owlapi.reasoner.impl.OWLReasonerBase#getRootOntology()
 	 */
 	public OWLOntology getRootOntology() {
+		if (wrappedReasoner == null) {
+			// this can happen if getRootOntology is called in the constructor.
+			// return the root ontology provided in the constructor
+			return super.getRootOntology();
+		}
 		return wrappedReasoner.getRootOntology();
 	}
 
@@ -640,6 +656,7 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 			}
 			@Override
 			public void visit(OWLObjectOneOf ce) {
+				// this has a format like: {a,b,c,...}
 				ret.addAll(
 					ce.individuals()
 					.filter(ind -> ind.isNamed())	// retain named individual
@@ -681,14 +698,33 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 					.collect(Collectors.toSet())	// convert to set
 				);
 			}
-
 			@Override
 			public void visit(OWLDataAllValuesFrom ce) {
-				throw new UnsupportedOperationException("OWLDataAllValuesFrom is not supported in current version of Structural decomposition reasoner: " + ce);
+				// This is an expression like: "property all Filler"
+				// extract property and type of filler
+				OWLDataProperty property = ce.getProperty().asOWLDataProperty();
+				OWLDatatype fillerType = ce.getFiller().asOWLDatatype();
+				// extract individuals having property assertion to literal with specified type
+				ret.addAll(
+					// get all individuals
+					getInstances(getOWLDataFactory().getOWLThing(), direct).entities()
+					// keep only those having property assertion to literal with such type only
+					.filter(ind -> 
+						getDataPropertyValues(ind, property).stream()
+						.allMatch(literal -> literal.getDatatype().equals(fillerType)))
+					.collect(Collectors.toSet())	// convert to set
+				);
 			}
 			@Override
 			public void visit(OWLObjectComplementOf ce) {
-				throw new UnsupportedOperationException("Complement is not supported in current version of Structural decomposition reasoner: " + ce);
+				// get the complement
+				Set<OWLNamedIndividual> complements = getStructuralDecompositionIndividual(ce.getOperand(), direct);
+				// return all individuals that don't match with complement
+				ret.addAll(
+					getInstances(getOWLDataFactory().getOWLThing(), direct).entities()
+						.filter(inst -> !complements.contains(inst))
+						.collect(Collectors.toSet())
+					);
 			}
 			@Override
 			public void visit(OWLObjectMinCardinality ce) {
@@ -1551,16 +1587,6 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 		return wrappedReasoner.differentIndividuals(ind);
 	}
 
-	/**
-	 * @param rootOntology
-	 * @param configuration
-	 * @param bufferingMode
-	 */
-	public StructuralDecompositionReasoner(OWLOntology rootOntology, OWLReasonerConfiguration configuration,
-			BufferingMode bufferingMode, StructuralReasoner wrappedReasoner) {
-		super(rootOntology, configuration, bufferingMode);
-		this.wrappedReasoner = wrappedReasoner;
-	}
 
 	/**
 	 * @return the wrapped reasoner to delegate calls

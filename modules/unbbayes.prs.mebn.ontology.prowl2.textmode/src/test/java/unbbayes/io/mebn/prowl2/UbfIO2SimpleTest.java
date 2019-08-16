@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.List;
 
 import junit.framework.Test;
 import junit.framework.TestCase;
@@ -16,6 +17,8 @@ import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.prs.Graph;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -143,6 +146,13 @@ public class UbfIO2SimpleTest extends TestCase {
 		for (MFrag mfrag : mebn.getMFragList()) {
 			assertFalse(mfrag.getName(), mfrag.getResidentNodeList().isEmpty());
 			assertFalse(mfrag.getName(), mfrag.getOrdinaryVariableList().isEmpty());
+		}
+		
+		// check that all resident nodes have possible states
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			List<Entity> possibleValues = resident.getPossibleValueList();
+			assertNotNull("Node:" + resident.getName(), possibleValues);
+			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
 		}
 		
 	}

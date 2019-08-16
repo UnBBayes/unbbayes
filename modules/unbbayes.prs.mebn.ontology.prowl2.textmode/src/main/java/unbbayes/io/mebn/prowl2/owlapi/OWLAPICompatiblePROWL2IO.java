@@ -1040,7 +1040,7 @@ public class OWLAPICompatiblePROWL2IO
 //		}
 		// owl:Thing is supposedly automatically created by OWLAPIObjectEntityContainer, so we don't need to handle it again. That's why the above code is commented out
 		// however, we may need owl:Thing to be in the mapping to be returned
-		mapObjectEntityLabels.put(mebn.getObjectEntityContainer().getRootObjectEntity().getType().getName(), mebn.getObjectEntityContainer().getRootObjectEntity()); 
+		mapObjectEntityLabels.put(mebn.getObjectEntityContainer().getRootObjectEntity().getName(), mebn.getObjectEntityContainer().getRootObjectEntity()); 
 		
 		// iterate on subclasses of object entities
 		while (!subClassesOfObjectEntities.isEmpty()) {
@@ -1118,7 +1118,7 @@ public class OWLAPICompatiblePROWL2IO
 						}
 					}
 					
-					mapObjectEntityLabels.put(objectEntityMebn.getType().getName(), objectEntityMebn); 
+					mapObjectEntityLabels.put(objectEntityMebn.getName(), objectEntityMebn); 
 					
 					
 					// set the name as "used", in order for UnBBayes to avoid duplicate names.
@@ -1406,7 +1406,7 @@ public class OWLAPICompatiblePROWL2IO
 							.collect(Collectors.toSet());
 					
 				} catch (Exception e) {
-					e.printStackTrace();
+					Debug.println(getClass(), "Failed to load individuals of MFrag. Probably there were no such instances.", e);
 				}
 			} 
 		} else {
@@ -6690,7 +6690,7 @@ public class OWLAPICompatiblePROWL2IO
 				this.getLastOWLReasoner().precomputeInferences();	// initialize
 			}
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new RuntimeException("Failed to start reasoner", e);
 		}
 		
 		// extract default name

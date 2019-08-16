@@ -12,6 +12,7 @@ import junit.framework.TestCase;
 import junit.framework.TestSuite;
 import junit.textui.TestRunner;
 import unbbayes.io.mebn.MebnIO;
+import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPIStorageImplementorDecorator;
 import unbbayes.prs.Node;
@@ -183,6 +184,84 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 		assertTrue(indexTrackedState < net.getNodeAt(0).getStatesSize());
 		assertEquals(1f, ((TreeVariable)net.getNodeAt(0)).getMarginalAt(indexTrackedState));
 		
+		
+	}
+	
+	/**
+	 * Most basic test
+	 * @throws Exception
+	 */
+	public final void test() throws Exception {
+		
+		Debug.setDebug(true);
+		Debug.println("Enabled debug mode");
+		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
+		
+		// load owl (content in ubf is not needed when not using GUI)
+		MebnIO mebnIO = OWLAPICompatiblePROWL2IO.newInstance();
+		File owlFile = new File(getClass().getResource("/VehicleIdentification/VehicleIdentification.owl").toURI());
+		
+		// JUnit assertions. Ignore them if not using JUnit
+		assertNotNull(mebnIO);
+		assertNotNull(owlFile);
+		assertTrue(owlFile.exists());
+		
+		// load TBox (MTheory without findings nor entity instances)
+		MultiEntityBayesianNetwork mebn = mebnIO.loadMebn(owlFile);
+		
+		// abox is already present in the file containing MTheory
+		File aboxFile = owlFile;
+		
+		// initialize kb
+		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+		
+		// associate kb with the abox file
+		knowledgeBase.loadModule(aboxFile, true);
+		
+		// make sure mebn instance is associated with same OWL reasoner instance
+		assertTrue(mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator);
+		assertTrue(knowledgeBase instanceof PROWL2KnowledgeBase);
+		assertEquals(((IOWLAPIStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLReasoner(), ((PROWL2KnowledgeBase)knowledgeBase).getDefaultOWLReasoner());
+		
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn,knowledgeBase);
+		
+		// Query ObjectType(Obj1) just for the purpose of testing a query (to make sure that the finding is considered)
+		String[] queryParam = {"Obj1"};
+		ProbabilisticNetwork net = textModeRunner.executeQueryLaskeyAlgorithm(
+				Collections.singletonList(textModeRunner.buildQuery(mebn, "ObjectType", queryParam)), 
+				knowledgeBase, mebn);
+		assertNotNull(net);
+		assertEquals(4, net.getNodeCount());
+		assertEquals(4, net.getNodes().size());
+		
+		// by the way, this query should contain the queried node...
+		assertNotNull(net.getNode("ObjectType__Obj1"));
+		
+		// basic sanity check about states and probabilities
+		for (Node node : net.getNodes()) {
+			assertNotNull(node);
+			assertNotNull(node.getName());	// the node name
+			assertFalse(node.getName().trim().isEmpty());
+			assertTrue(node.toString(), node.getStatesSize() > 0);
+			for (int state = 0; state < node.getStatesSize(); state++) {
+				// the node state
+				assertNotNull(node.getName() + ", state " + state , node.getStateAt(state));	
+				assertFalse(node.getName() + ", state " + state , node.getStateAt(state).trim().isEmpty());
+				assertTrue(node.getName() + ", class = " + node.getClass(), node instanceof ProbabilisticNode);
+				if (node instanceof ProbabilisticNode) {
+					// extract probability of current state
+					float prob = ((ProbabilisticNode)node).getMarginalAt(state);
+					// assert probability is above 0 (with some error margin)
+					assertTrue(node.getName() + ", state " + state , prob >= -0.00005);
+					// assert probability is below 1 (with some error margin)
+					assertTrue(node.getName() + ", state " + state , prob <= 1.00005);
+				}
+			}
+			
+		}
 		
 	}
 	

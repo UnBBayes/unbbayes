@@ -1,10 +1,12 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.List;
 
 import org.junit.After;
 import org.junit.Before;
@@ -14,6 +16,8 @@ import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
 
 import unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper.StructuralDecompositionReasonerFactory;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.util.Debug;
 
 /**
@@ -57,6 +61,13 @@ public class TestStructuralReasoner {
 				new File(getClass().getResource("/VehicleIdentificationTBox/VehicleIdentificationTBox.owl").toURI()));
 		assertNotNull(mebn);
 	
+
+		// check that all resident nodes have possible states
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			List<Entity> possibleValues = resident.getPossibleValueList();
+			assertNotNull("Node:" + resident.getName(), possibleValues);
+			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
+		}
 	}
 
 }
