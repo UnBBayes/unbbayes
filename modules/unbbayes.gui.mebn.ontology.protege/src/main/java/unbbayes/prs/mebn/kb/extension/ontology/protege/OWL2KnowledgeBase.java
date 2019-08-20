@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -2097,10 +2098,19 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					// This will be the list of instances of the arguments of the resident node
 					List<ObjectEntityInstance> argumentInstancesList = new ArrayList<ObjectEntityInstance>();
 					
-					// for each triple, extract associated values and create resident node's finding
 					boolean isPositiveFinding = true;	// this will become false if we find a negative finding (an assertion for the random variable to be false)
 					
-					for (Argument argument : resident.getArgumentList()) {	// use the same ordering of arguments in resident node
+					// make sure we access arguments in correct order
+					List<Argument> orderedArgumentsList = new ArrayList<>(resident.getArgumentList());
+					Collections.sort(orderedArgumentsList, new Comparator<Argument>() {
+						/**  Will sort by {@link Argument#getArgNumber()} */
+						public int compare(Argument arg1, Argument arg2) {
+							return arg1.getArgNumber() - arg2.getArgNumber();
+						}
+					});
+					
+					// for each triple, extract associated values and create resident node's finding
+					for (Argument argument : orderedArgumentsList) {	// use the correct ordering of arguments from resident node
 					
 						// note: we assume each tuple represents a single finding (i.e. an n-tuple relates only n entities, by using n OWL properties). 
 						// Therefore, pick only 1 associated OWL object per argument.
@@ -2331,9 +2341,18 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				try {
 					// This will be the list of instances of the arguments of the resident node
 					List<ObjectEntityInstance> argumentInstancesList = new ArrayList<ObjectEntityInstance>();
+
+					// make sure we access arguments in correct order
+					List<Argument> orderedArgumentsList = new ArrayList<>(resident.getArgumentList());
+					Collections.sort(orderedArgumentsList, new Comparator<Argument>() {
+						/**  Will sort by {@link Argument#getArgNumber()} */
+						public int compare(Argument arg1, Argument arg2) {
+							return arg1.getArgNumber() - arg2.getArgNumber();
+						}
+					});
 					
 					// for each triple, extract associated values and create resident node's finding
-					for (Argument argument : resident.getArgumentList()) {	// use the same ordering of arguments from resident node
+					for (Argument argument : orderedArgumentsList) {	// use the correct ordering of arguments from resident node
 						
 						// note: we assume each tuple represents a single finding (i.e. an n-tuple relates only n entities, by using n OWL properties). 
 						// Therefore, pick only 1 associated OWL object per argument.

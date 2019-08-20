@@ -102,6 +102,7 @@ public class DefaultNonPROWL2ClassExtractorTest extends TestCase {
 	public static void main(String[] args) {
 		TestRunner runner = new TestRunner(System.out);
 		runner.run(suite());
+		System.exit(0);
 	}
 
 }

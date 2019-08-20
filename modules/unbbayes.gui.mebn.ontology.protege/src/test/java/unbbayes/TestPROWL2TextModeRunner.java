@@ -4,28 +4,23 @@
 package unbbayes;
 
 import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
+import java.util.List;
 
 import org.osgi.framework.Bundle;
-import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import junit.framework.Test;
 import junit.framework.TestCase;
 import junit.framework.TestSuite;
 import junit.textui.TestRunner;
 import unbbayes.io.mebn.MebnIO;
-import unbbayes.io.mebn.owlapi.OWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.protege.Protege41CompatiblePROWL2IO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
-import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
-import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
-import unbbayes.prs.mebn.entity.CategoricalStateEntity;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
-import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBaseBuilder;
@@ -60,13 +55,10 @@ public class TestPROWL2TextModeRunner extends TestCase {
 	}
 
 	/**
-	 * Test method for {@link unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#saveFindings(unbbayes.prs.mebn.MultiEntityBayesianNetwork, java.io.File)}
-	 * to save KB in a file other than the one containing the MTheory.
+	 * Test method for {@link PROWL2TextModeRunner#callLaskeyAlgorithm(MultiEntityBayesianNetwork, KnowledgeBase, String, String...)}
 	 * @throws Exception 
 	 */
-	public final void testSaveFindingsSeparateOWLFile() throws Exception {
-		
-		System.setProperty("unbbayes.prs.mebn.ontology.protege.ProtegeBundleLauncher.singleton", "true");
+	public final void test() throws Exception {
 		
 		Debug.setDebug(true);
 		Debug.println("Enabled debug mode");
@@ -74,75 +66,78 @@ public class TestPROWL2TextModeRunner extends TestCase {
 		
 		// load owl (content in ubf is not needed when not using GUI)
 		MebnIO mebnIO = Protege41CompatiblePROWL2IO.newInstance();
-		File owlFile = new File(getClass().getResource("/VehicleIdentificationTBox/VehicleIdentificationTBox.owl").toURI());
-		
-		// JUnit assertions. Ignore them if not using JUnit
+		File owlFile = new File(getClass().getResource("/VehicleIdentification/VehicleIdentification.owl").toURI());
 		assertNotNull(mebnIO);
 		assertNotNull(owlFile);
 		assertTrue(owlFile.exists());
 		
 		// load TBox (MTheory without findings nor entity instances)
 		MultiEntityBayesianNetwork mebn = mebnIO.loadMebn(owlFile);
-
-		// copy blank ABox file (to be filled later with evidences and entity instances) to same directory of ubf file
-		Files.copy(
-				getClass().getResourceAsStream("/VehicleIdentificationTBox/bkp/VehicleIdentificationABoxBlank.owl"), // blank source to copy
-				new File(owlFile.getParentFile(), "VehicleIdentificationABox.owl").toPath(), 	// destination directory and new file name
-				StandardCopyOption.REPLACE_EXISTING);	// overwrite existing
+		assertNotNull(mebn);
 		
-		// get java.io.File instance of the ABox file I just copied
-		File aboxFile = new File(owlFile.getParentFile(), "VehicleIdentificationABox.owl");
-		
-		// JUnit assertions. Ignore them if not using JUnit
-		assertNotNull(aboxFile);
-		assertTrue(aboxFile.exists());
+		// check that all resident nodes have possible states
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			List<Entity> possibleValues = resident.getPossibleValueList();
+			assertNotNull("Node:" + resident.getName(), possibleValues);
+			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
+		}
 		
 		// initialize kb
 		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
 		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
-		
-		// JUnit assertions. Ignore them if not using JUnit
 		assertTrue(knowledgeBase instanceof PROWL2KnowledgeBase);
 		
-		// associate kb with the blank abox file
-		knowledgeBase.loadModule(aboxFile, true);
+		// associate kb with the abox file, which is the same of tbox
+		knowledgeBase.loadModule(owlFile, true);
 		
-		// this is a tweak to make sure the mebn instance is associated with new OWL reasoner instance
-		OWLReasoner reasoner = ((PROWL2KnowledgeBase)knowledgeBase).getDefaultOWLReasoner();
-		OWLAPIStorageImplementorDecorator storageImpl = OWLAPIStorageImplementorDecorator.newInstance(reasoner.getRootOntology());
-		storageImpl.setOWLReasoner(reasoner);
-		mebn.setStorageImplementor(storageImpl);
-		
-		// (optional) copy findings from blank KB to mebn instance
+		// copy findings from blank KB to mebn instance
 		knowledgeBase = textModeRunner.fillFindings(mebn,knowledgeBase);
 		
-		// create new instance of entity "Object"
-		ObjectEntity entity = mebn.getObjectEntityContainer().getObjectEntityByName("Object");
-		String instanceName = "O1";	// I'm calling it O1 (this is o-one, not zero-one). Instance names must not start with numbers.
-		ObjectEntityInstance instance = entity.addInstance(instanceName);
-		mebn.getObjectEntityContainer().addEntityInstance(instance);
-		mebn.getNamesUsed().add(instanceName); 	// (optional) keep track of names that are already present in mebn
+		/*
+		 * Instances expected in abox:
+		 * Region = {Rgn1, Rgn2}
+		 * TimeStep = {T0, T1, T2}
+		 * Object = {Obj1, Obj2}
+		 * Report = {Rpt1, Rpt2, Rpt3, Rpt4}
+		 */
+		ObjectEntity objEntity = mebn.getObjectEntityContainer().getObjectEntityByName("Region");
+		assertEquals(2, objEntity.getInstanceList().size());
+		objEntity = mebn.getObjectEntityContainer().getObjectEntityByName("TimeStep");
+		assertEquals(3, objEntity.getInstanceList().size());
+		objEntity = mebn.getObjectEntityContainer().getObjectEntityByName("Object");
+		assertEquals(2, objEntity.getInstanceList().size());
+		objEntity = mebn.getObjectEntityContainer().getObjectEntityByName("Report");
+		assertEquals(4, objEntity.getInstanceList().size());
 		
 		
-		// create a finding ObjectType(O1) == Tracked
-		ResidentNode residentNode = mebn.getDomainResidentNode("ObjectType");
-		CategoricalStateEntity categoricalState = mebn.getCategoricalStatesEntityContainer().getCategoricalState("Tracked");
-		ObjectEntityInstance[] arguments = {instance};
-		RandomVariableFinding finding = new RandomVariableFinding(
-				residentNode, 
-				arguments , 
-				categoricalState, 
-				mebn);
-		residentNode.addRandomVariableFinding(finding); 
+		/*
+		 * Findings expected in abox:
+		 * ImageTypeReport(Rpt1) = Tracked
+		 * Location(Obj1) = Rgn1
+		 * Location(Obj2) = Rgn2
+		 * MTI(Rpt1,T0) = Slow
+		 * MTI(Rpt1,T1) = Slow
+		 * MTI(Rpt3,T0) = Medium
+		 * MTI(Rpt2,T1) = Fast
+		 * MTI(Rpt2,T0) = Medium
+		 * PreviousTime(T0) = T0
+		 * PreviousTime(T1) = T0
+		 * PreviousTime(T2) = T1
+		 * ReportedObject(Rpt1) = Obj1
+		 * ReportedObject(Rpt2) = Obj2
+		 * ReportedRegion(Rpt1) = Rgn1
+		 * ReportedRegion(Rpt2) = Rgn2
+		 * TerrainType(Rgn1) = VeryRough
+		 * TerrainType(Rgn2) = Road
+		 * isFirstTimeStep(T0) = true
+		 * isFirstTimeStep(T1) = false
+		 * isFirstTimeStep(T2) = false
+		 */
 		
-		// save the KB (it's associated with a separate file already).
-		// this should save O1 and ObjectType(O1) == Tracked in VehicleIdentificationABox.owl
-		textModeRunner.saveKnowledgeBase(aboxFile, knowledgeBase, mebn);
 		
-		
-		
-		// Query ObjectType(O1) just for the purpose of testing a query (to make sure that the finding is considered)
-		String[] queryParam = {"O1"};
+		// Query ObjectType(Obj1) just for the purpose of testing a query (to make sure that the finding is considered)
+		String[] queryParam = {"Obj1"};
+		@SuppressWarnings("deprecation")
 		ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(
 					mebn, 
 					knowledgeBase, 
@@ -150,30 +145,47 @@ public class TestPROWL2TextModeRunner extends TestCase {
 					queryParam
 				);
 		
-		// JUnit assertions. Ignore them if not using JUnit
+		/*
+		 * Net is expected to contain:
+		 *   - ObjectType__Obj1
+		 *   - MTI__Rpt1_T1
+		 *   - TerrainType__Rgn1
+		 *   - ImageTypeReport__Rpt1
+		 *   - Speed__Obj1_T1
+		 *   - Speed__Obj1_T0
+		 *   - Weather__Rgn1
+		 */
 		assertNotNull(net);
-		assertEquals(1, net.getNodeCount());
-		assertNotNull(net.getNode("ObjectType__O1"));
-		assertEquals("ObjectType__O1", net.getNodeAt(0).getName());
-		int indexTrackedState = 0;
-		for (indexTrackedState = 0; indexTrackedState < net.getNodeAt(0).getStatesSize(); indexTrackedState++) {
-			if (net.getNodeAt(0).getStateAt(indexTrackedState).equalsIgnoreCase("Tracked")) {
-				break;
-			}
-		}
-		assertTrue(indexTrackedState < net.getNodeAt(0).getStatesSize());
-		assertEquals(1f, ((TreeVariable)net.getNodeAt(0)).getMarginalAt(indexTrackedState));
-		
-		// print probabilities
+		assertEquals(7, net.getNodeCount());
+		assertNotNull(net.getNode("MTI__Rpt1_T1"));
+		assertNotNull(net.getNode("TerrainType__Rgn1"));
+		assertNotNull(net.getNode("ImageTypeReport__Rpt1"));
+		assertNotNull(net.getNode("Speed__Obj1_T1"));
+		assertNotNull(net.getNode("Speed__Obj1_T0"));
+		assertNotNull(net.getNode("Weather__Rgn1"));
+		assertNotNull(net.getNode("ObjectType__Obj1"));
+
+		// basic sanity check about states and probabilities
 		for (Node node : net.getNodes()) {
-			System.out.print(node + " : ");
+			assertNotNull(node);
+			assertNotNull(node.getName());	// the node name
+			assertFalse(node.getName().trim().isEmpty());
+			assertTrue(node.toString(), node.getStatesSize() > 0);
 			for (int state = 0; state < node.getStatesSize(); state++) {
-				System.out.print(" " + node.getStateAt(state));
-				if (node instanceof TreeVariable) {
-					System.out.print(" " + ((TreeVariable)node).getMarginalAt(state) + ", ");
+				// the node state
+				assertNotNull(node.getName() + ", state " + state , node.getStateAt(state));	
+				assertFalse(node.getName() + ", state " + state , node.getStateAt(state).trim().isEmpty());
+				assertTrue(node.getName() + ", class = " + node.getClass(), node instanceof ProbabilisticNode);
+				if (node instanceof ProbabilisticNode) {
+					// extract probability of current state
+					float prob = ((ProbabilisticNode)node).getMarginalAt(state);
+					// assert probability is above 0 (with some error margin)
+					assertTrue(node.getName() + ", state " + state , prob >= -0.00005);
+					// assert probability is below 1 (with some error margin)
+					assertTrue(node.getName() + ", state " + state , prob <= 1.00005);
 				}
 			}
-			System.out.println();
+			
 		}
 		
 		try {
@@ -198,6 +210,7 @@ public class TestPROWL2TextModeRunner extends TestCase {
 		
 	}
 	
+
 
 	/**
 	 * New versions of eclipse seem to cause conflicts between multi-thread instances of protege/owlapi
