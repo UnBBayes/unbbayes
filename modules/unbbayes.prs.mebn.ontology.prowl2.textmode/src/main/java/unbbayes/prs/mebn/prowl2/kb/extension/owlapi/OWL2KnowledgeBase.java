@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -2078,10 +2079,19 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					// This will be the list of instances of the arguments of the resident node
 					List<ObjectEntityInstance> argumentInstancesList = new ArrayList<ObjectEntityInstance>();
 					
-					// for each triple, extract associated values and create resident node's finding
 					boolean isPositiveFinding = true;	// this will become false if we find a negative finding (an assertion for the random variable to be false)
+
+					List<Argument> orderedArgumentsList = new ArrayList<>(resident.getArgumentList());
+					// make sure we access arguments in correct order
+					Collections.sort(orderedArgumentsList, new Comparator<Argument>() {
+						/**  Will sort by {@link Argument#getArgNumber()} */
+						public int compare(Argument arg1, Argument arg2) {
+							return arg1.getArgNumber() - arg2.getArgNumber();
+						}
+					});
 					
-					for (Argument argument : resident.getArgumentList()) {	// use the same ordering of arguments in resident node
+					// for each triple, extract associated values and create resident node's finding
+					for (Argument argument : orderedArgumentsList) {	// use the correct ordering of arguments from resident node
 					
 						// note: we assume each tuple represents a single finding (i.e. an n-tuple relates only n entities, by using n OWL properties). 
 						// Therefore, pick only 1 associated OWL object per argument.
@@ -2312,9 +2322,18 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				try {
 					// This will be the list of instances of the arguments of the resident node
 					List<ObjectEntityInstance> argumentInstancesList = new ArrayList<ObjectEntityInstance>();
+
+					List<Argument> orderedArgumentsList = new ArrayList<>(resident.getArgumentList());
+					// make sure we access arguments in correct order
+					Collections.sort(orderedArgumentsList, new Comparator<Argument>() {
+						/**  Will sort by {@link Argument#getArgNumber()} */
+						public int compare(Argument arg1, Argument arg2) {
+							return arg1.getArgNumber() - arg2.getArgNumber();
+						}
+					});
 					
 					// for each triple, extract associated values and create resident node's finding
-					for (Argument argument : resident.getArgumentList()) {	// use the same ordering of arguments from resident node
+					for (Argument argument : orderedArgumentsList) {	// use the correct ordering of arguments from resident node
 						
 						// note: we assume each tuple represents a single finding (i.e. an n-tuple relates only n entities, by using n OWL properties). 
 						// Therefore, pick only 1 associated OWL object per argument.
@@ -4442,12 +4461,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						&& this.getDefaultMEBN().getStorageImplementor() != null 
 						&& this.getDefaultMEBN().getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
 					defaultOWLReasoner = ((IOWLAPIStorageImplementorDecorator)this.getDefaultMEBN().getStorageImplementor()).getOWLReasoner();
+					Debug.println(this.getClass(), "Extracted reasoner from MEBN: " + defaultOWLReasoner);
 				}
 			} catch (Throwable t) {
 				// it is OK, because we can try extracting the reasoner when KB methods are called and MEBN is passed as arguments
 				Debug.println(this.getClass(), "Could not extract reasoner from mebn " + this.getDefaultMEBN(), t);
 			}
-			Debug.println(this.getClass(), "Extracted reasoner from MEBN: " + defaultOWLReasoner);
 			return defaultOWLReasoner;
 		}
 		return defaultOWLReasoner;

@@ -25,7 +25,7 @@ import unbbayes.util.Debug;
  * created with {@link StructuralReasonerFactory}
  * @author cardialfly
  */
-public class TestStructuralReasoner {
+public class StructuralReasonerTest {
 
 	/**
 	 * @throws java.lang.Exception
@@ -68,6 +68,37 @@ public class TestStructuralReasoner {
 			assertNotNull("Node:" + resident.getName(), possibleValues);
 			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
 		}
+		
+		// load KB
+		
+		/*
+		    Region = {Rgn1, Rgn2}
+		    TimeStep = {T0, T1, T2}
+		    Object = {Obj1, Obj2}
+		    Report = {Rpt1, Rpt2, Rpt3, Rpt4}
+		    
+			ImageTypeReport(Rpt1) = Tracked
+			Location(Obj1) = Rgn1
+			Location(Obj2) = Rgn2
+			MTI(Rpt1,T0) = Slow
+			MTI(Rpt1,T1) = Slow
+			MTI(Rpt3,T0) = Medium
+			MTI(Rpt2,T1) = Fast
+			MTI(Rpt2,T0) = Medium
+			PreviousTime(T0) = T0
+			PreviousTime(T1) = T0
+			PreviousTime(T2) = T1
+			ReportedObject(Rpt1) = Obj1
+			ReportedObject(Rpt2) = Obj2
+			ReportedRegion(Rpt1) = Rgn1
+			ReportedRegion(Rpt2) = Rgn2
+			TerrainType(Rgn1) = VeryRough
+			TerrainType(Rgn2) = Road
+			isFirstTimeStep(T0) = true
+			isFirstTimeStep(T1) = false
+			isFirstTimeStep(T2) = false
+		 */
+		
 	}
 
 }

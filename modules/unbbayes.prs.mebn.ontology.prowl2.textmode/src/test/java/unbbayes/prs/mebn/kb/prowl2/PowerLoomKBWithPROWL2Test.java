@@ -357,15 +357,15 @@ public class PowerLoomKBWithPROWL2Test {
 	
 
 
-	/**
-	 * New versions of eclipse seem to cause conflicts between multi-thread instances of protege/owlapi
-	 * when executing JUnit.
-	 * Please, run this main method in case you find such problems.
-	 */
-	public static void main(String[] args) {
-		JUnitCore junit = new JUnitCore();
-		junit.addListener(new TextListener(System.out));
-		junit.run(PowerLoomKBWithPROWL2Test.class);
-	}
+//	/**
+//	 * New versions of eclipse seem to cause conflicts between multi-thread instances
+//	 * when executing JUnit.
+//	 * Please, run this main method in case you find such problems.
+//	 */
+//	public static void main(String[] args) {
+//		JUnitCore junit = new JUnitCore();
+//		junit.addListener(new TextListener(System.out));
+//		junit.run(PowerLoomKBWithPROWL2Test.class);
+//	}
 
 }

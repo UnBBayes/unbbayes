@@ -58,9 +58,19 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		OWLReasoner reasoner = null;
 		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
 			IOWLAPIStorageImplementorDecorator decorator = (IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor();
-			reasoner = decorator.getOWLReasoner();
+			if (decorator != null) {
+				reasoner = decorator.getOWLReasoner();
+			}
 		}
 		return getInstance(reasoner, mebn, mediator);
+	}
+	
+	/**
+	 * This is just a call to {@link #getInstance(MultiEntityBayesianNetwork, IMEBNMediator)}
+	 * with {@link IMEBNMediator} set to null.
+	 */
+	public static KnowledgeBase getInstance(MultiEntityBayesianNetwork mebn) {
+		return getInstance(mebn, null);
 	}
 
 	/**
