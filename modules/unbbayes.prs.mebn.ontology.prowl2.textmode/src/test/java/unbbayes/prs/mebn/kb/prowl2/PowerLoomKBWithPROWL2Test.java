@@ -14,6 +14,8 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
+import org.junit.internal.TextListener;
+import org.junit.runner.JUnitCore;
 
 import unbbayes.TextModeRunner;
 import unbbayes.TextModeRunner.QueryNodeNameAndArguments;
@@ -89,7 +91,6 @@ public class PowerLoomKBWithPROWL2Test {
 	 * @throws Exception 
 	 */
 	@Test
-	@Ignore
 	public final void test() throws Exception {
 		
 		// Use protege classes to load mebn from PR-OWL 2
@@ -352,6 +353,19 @@ public class PowerLoomKBWithPROWL2Test {
 		// make sure queried node was found
 		assertTrue(hasObjectType);
 		
+	}
+	
+
+
+	/**
+	 * New versions of eclipse seem to cause conflicts between multi-thread instances of protege/owlapi
+	 * when executing JUnit.
+	 * Please, run this main method in case you find such problems.
+	 */
+	public static void main(String[] args) {
+		JUnitCore junit = new JUnitCore();
+		junit.addListener(new TextListener(System.out));
+		junit.run(PowerLoomKBWithPROWL2Test.class);
 	}
 
 }
