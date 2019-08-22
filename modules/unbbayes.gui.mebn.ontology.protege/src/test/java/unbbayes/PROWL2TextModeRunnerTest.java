@@ -31,12 +31,12 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  *
  */
-public class TestPROWL2TextModeRunner extends TestCase {
+public class PROWL2TextModeRunnerTest extends TestCase {
 
 	/**
 	 * @param name
 	 */
-	public TestPROWL2TextModeRunner(String name) {
+	public PROWL2TextModeRunnerTest(String name) {
 		super(name);
 	}
 
@@ -219,9 +219,9 @@ public class TestPROWL2TextModeRunner extends TestCase {
 	 * @return
 	 */
 	public static Test suite() {
-		TestSuite suite = new TestSuite(TestPROWL2TextModeRunner.class.getName());
+		TestSuite suite = new TestSuite(PROWL2TextModeRunnerTest.class.getName());
 		//$JUnit-BEGIN$
-		suite.addTestSuite(TestPROWL2TextModeRunner.class);
+		suite.addTestSuite(PROWL2TextModeRunnerTest.class);
 		//$JUnit-END$
 		return suite;
 	}

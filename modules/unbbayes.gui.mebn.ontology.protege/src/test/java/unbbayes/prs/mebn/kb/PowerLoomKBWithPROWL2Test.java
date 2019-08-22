@@ -51,7 +51,7 @@ import unbbayes.prs.mebn.kb.powerloom.PowerLoomKBBuilder;
  * @see PowerLoomKB
  * @see Protege41CompatiblePROWL2IO
  * @see unbbayes.prs.mebn.kb.powerloom.PowerLoomKBTest
- * @see unbbayes.TestPROWL2TextModeRunner
+ * @see unbbayes.PROWL2TextModeRunnerTest
  * @see unbbayes.io.mebn.UbfIO2Test
  */
 public class PowerLoomKBWithPROWL2Test {
