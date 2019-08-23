@@ -1,4 +1,4 @@
-package unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper;
+package unbbayes.io.mebn.prowl2.owlapi.reasoner;
 
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.BufferingMode;

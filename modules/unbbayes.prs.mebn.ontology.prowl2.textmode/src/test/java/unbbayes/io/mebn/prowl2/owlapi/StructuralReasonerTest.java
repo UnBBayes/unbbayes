@@ -14,7 +14,7 @@ import org.junit.Test;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
 
-import unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper.StructuralDecompositionReasonerFactory;
+import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;

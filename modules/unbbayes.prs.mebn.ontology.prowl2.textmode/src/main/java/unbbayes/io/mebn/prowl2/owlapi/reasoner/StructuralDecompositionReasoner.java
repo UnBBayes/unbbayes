@@ -1,4 +1,4 @@
-package unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper;
+package unbbayes.io.mebn.prowl2.owlapi.reasoner;
 
 import java.util.HashSet;
 import java.util.List;
