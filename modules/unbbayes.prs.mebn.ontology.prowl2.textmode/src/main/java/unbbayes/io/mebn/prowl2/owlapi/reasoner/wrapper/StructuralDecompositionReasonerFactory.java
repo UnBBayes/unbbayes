@@ -29,14 +29,12 @@ public class StructuralDecompositionReasonerFactory extends StructuralReasonerFa
 
 	@Override
 	public OWLReasoner createNonBufferingReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
-		StructuralReasoner wrappedObject = (StructuralReasoner) super.createNonBufferingReasoner(ontology, config);
-        return new StructuralDecompositionReasoner(wrappedObject);
+        return new StructuralDecompositionReasoner(ontology, config, BufferingMode.NON_BUFFERING);
     }
 
 	@Override
 	public OWLReasoner createReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
-		StructuralReasoner wrappedObject = (StructuralReasoner) super.createReasoner(ontology, config);
-        return new StructuralDecompositionReasoner(wrappedObject);
+        return new StructuralDecompositionReasoner(ontology, config, BufferingMode.BUFFERING);
     }
 
 	
