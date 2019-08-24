@@ -15,6 +15,7 @@ import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
 
 import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
+import unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper.PatternMatchReasonerDelegatorFactory;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
@@ -54,7 +55,11 @@ public class StructuralReasonerTest {
 		assertNotNull(io);
 		
 		// change io to use structural reasoner
-		io.setReasonerFactory(new StructuralDecompositionReasonerFactory());
+//		io.setReasonerFactory(new StructuralDecompositionReasonerFactory());
+		// reasoner that performs delegation based on string pattern occurrence
+		io.setReasonerFactory(new PatternMatchReasonerDelegatorFactory(".*Speed.*",
+				new org.semanticweb.HermiT.ReasonerFactory(),	// delegate to HermiT if pattern is found
+				new StructuralDecompositionReasonerFactory()));	// use structural reasoning by default
 		
 		// make sure load can be performed with no exception
 		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(
