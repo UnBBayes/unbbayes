@@ -2,6 +2,7 @@ package unbbayes.io.mebn.prowl2.owlapi.reasoner;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -23,19 +24,24 @@ import org.semanticweb.owlapi.model.OWLObjectExactCardinality;
 import org.semanticweb.owlapi.model.OWLObjectHasSelf;
 import org.semanticweb.owlapi.model.OWLObjectHasValue;
 import org.semanticweb.owlapi.model.OWLObjectIntersectionOf;
+import org.semanticweb.owlapi.model.OWLObjectInverseOf;
 import org.semanticweb.owlapi.model.OWLObjectMaxCardinality;
 import org.semanticweb.owlapi.model.OWLObjectMinCardinality;
 import org.semanticweb.owlapi.model.OWLObjectOneOf;
+import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
 import org.semanticweb.owlapi.model.OWLObjectSomeValuesFrom;
 import org.semanticweb.owlapi.model.OWLObjectUnionOf;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLPropertyExpressionVisitor;
 import org.semanticweb.owlapi.reasoner.BufferingMode;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
 import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
 import org.semanticweb.owlapi.reasoner.impl.OWLNamedIndividualNodeSet;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasoner;
+
+import unbbayes.util.Debug;
 
 /**
  * This class wraps a {@link StructuralReasoner}
@@ -132,10 +138,10 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 				// find individuals of Filler and all individuals related with inverse of property
 				getStructuralDecompositionIndividual(ce.getFiller(), direct).stream()
 					// for each individual of filler:
-					.forEach(fillerInd -> 
-					getInverseObjectProperties(property).entities()
-						// find inverse property assertion and add each associated individual to ret
-						.forEach(invProperty -> ret.addAll(getObjectPropertyValues(fillerInd, invProperty).entities().collect(Collectors.toSet()))));
+					.forEach(fillerInd -> getInverseObjectProperties(property).entities().findAny()
+							// get individuals associated with inverse property
+							.ifPresent(invProperty -> ret.addAll(getObjectPropertyValues(fillerInd, invProperty).entities().collect(Collectors.toSet())))
+					);
 			}
 			@Override
 			public void visit(OWLObjectAllValuesFrom ce) {
@@ -149,10 +155,13 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 				Set<OWLNamedIndividual> someValuesFrom = new HashSet<>();	// individuals of "property some Filler"
 				fillerSet.stream()
 					.forEach(fillerInd -> 
-					// for each individual of filler:
-						getInverseObjectProperties(property).entities()
-							// find inverse property assertion and add each associated individual to ret
-							.forEach(invProperty -> someValuesFrom.addAll(getObjectPropertyValues(fillerInd, invProperty).entities().collect(Collectors.toSet()))));
+						// for each individual of filler:
+						getInverseObjectProperties(property).entities().findAny().ifPresent(
+								// find inverse property assertion and add each associated individual to ret
+								invProperty -> someValuesFrom.addAll(getObjectPropertyValues(fillerInd, invProperty).entities().collect(Collectors.toSet()))
+							)
+						);
+				//invProperty -> someValuesFrom.addAll(getObjectPropertyValues(fillerInd, invProperty).entities().collect(Collectors.toSet()))
 				ret.addAll(
 					// filter those related to incompatible types
 					someValuesFrom.stream().filter(ind -> getObjectPropertyValues(ind, property).entities()
@@ -169,14 +178,10 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 				// extract the individual
 				OWLNamedIndividual individual = ce.getFiller().asOWLNamedIndividual();
 				// extract those associated with individual with inverse of property
-				ret.addAll(
-					// get all inverse properties
-					getInverseObjectProperties(property).entities()
-					// for each inverse property, extract the values related to individual
-					.flatMap( invProp -> getObjectPropertyValues(individual, invProp).entities())
-					// convert to set and add all to ret
-					.collect(Collectors.toSet())
-				);
+				// get all inverse properties
+				getInverseObjectProperties(property).entities().findAny()
+					// add inviduals associated with inverse property to ret
+					.ifPresent(invProp -> getObjectPropertyValues(individual, invProp).entities().forEach(value -> ret.add(value)));
 				
 			}
 			@Override
@@ -286,6 +291,52 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 		return ret;
 		
 	}
+	
+
+
+    @Override
+    public NodeSet<OWLNamedIndividual> getObjectPropertyValues(OWLNamedIndividual ind, OWLObjectPropertyExpression pe) {
+    	
+    	if (pe.isOWLObjectProperty()) {
+    		return super.getObjectPropertyValues(ind, pe.asOWLObjectProperty());
+    	}
+    	
+    	OWLNamedIndividualNodeSet ret = new OWLNamedIndividualNodeSet();
+    	
+    	// this is probably an inverse property
+    	pe.accept(new OWLPropertyExpressionVisitor() {
+			@Override
+			public void visit(OWLObjectInverseOf property) {
+				
+				// extract the original property (before inversion)
+				OWLObjectPropertyExpression originalProp = property.getInverse();
+				
+				// re-query inverse property to see if there is any explicit named inverse property
+				Set<OWLObjectProperty> explicitInverseProps = getInverseObjectProperties(originalProp).entities()
+						// filter out those that are not OWLObjectProperty
+						.filter(prop -> prop.isOWLObjectProperty())
+						// convert to set of OWLObjectProperty
+						.map(prop -> prop.asOWLObjectProperty()).collect(Collectors.toSet());
+				
+				// take all explicit properties, retrieve individuals from them, add them all to ret
+				if (!explicitInverseProps.isEmpty()) {
+					explicitInverseProps.stream()
+						.forEach(prop -> ret.addDifferentEntities(getObjectPropertyValues(ind, prop).entities().collect(Collectors.toSet())));
+				} else {
+					// there is no explicit named property which is inverse of the original.
+					Debug.println(getClass(), "Could not find explicit named inverse property of " + originalProp + ". ");
+					// retrieve individuals of thing and test one-by-one if they are connected to original individual
+					Set<OWLNamedIndividual> retrievedIndividuals = getInstances(getOWLDataFactory().getOWLThing(), false).entities()
+						// filter out those not related to ind
+						.filter(originalInd -> getObjectPropertyValues(originalInd, originalProp).entities().anyMatch(relatedInd -> relatedInd.equals(ind)))
+						.collect(Collectors.toSet());
+					ret.addDifferentEntities(retrievedIndividuals);
+				}
+			}
+		});
+    	
+    	return ret;
+    }
 
 
 

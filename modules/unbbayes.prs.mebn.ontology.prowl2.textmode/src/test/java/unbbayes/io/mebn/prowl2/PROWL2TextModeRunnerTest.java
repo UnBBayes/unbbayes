@@ -234,8 +234,13 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 				Collections.singletonList(textModeRunner.buildQuery(mebn, "ObjectType", queryParam)), 
 				knowledgeBase, mebn);
 		assertNotNull(net);
-		assertEquals(4, net.getNodeCount());
-		assertEquals(4, net.getNodes().size());
+		assertEquals(7, net.getNodeCount());
+		assertNotNull(net.getNode("MTI__Rpt1_T1"));
+		assertNotNull(net.getNode("TerrainType__Rgn1"));
+		assertNotNull(net.getNode("ImageTypeReport__Rpt1"));
+		assertNotNull(net.getNode("Speed__Obj1_T1"));
+		assertNotNull(net.getNode("Speed__Obj1_T0"));
+		assertNotNull(net.getNode("Weather__Rgn1"));
 		
 		// by the way, this query should contain the queried node...
 		assertNotNull(net.getNode("ObjectType__Obj1"));

@@ -586,8 +586,10 @@ public class PatternMatchReasonerDelegator implements OWLReasoner {
 	@Override
 	public NodeSet<OWLNamedIndividual> getInstances(OWLClassExpression ce, boolean direct) {
 		if (hasMatch(ce)) {
+			Debug.println(getClass(), "Retrieving instances of " + ce + " from " + getOnMatch());
 			return getOnMatch().getInstances(ce, direct);
 		} else {
+			Debug.println(getClass(), "Retrieving instances of " + ce + " from " + getOnNoMatch());
 			return getOnNoMatch().getInstances(ce, direct);
 		}
 	}
