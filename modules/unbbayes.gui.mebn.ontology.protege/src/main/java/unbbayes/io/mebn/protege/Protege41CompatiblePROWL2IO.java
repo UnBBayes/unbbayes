@@ -76,6 +76,7 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 				return null;
 			}
 			
+			
 			// indicate the super class to use the ontology loaded by protege
 			this.setLastOWLOntology(kit.getOWLModelManager().getActiveOntology());
 
@@ -179,7 +180,9 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 		this.getProtegeBundleLauncher().startProtegeBundles();
 		
 		// obtain manager. We expect it to be an instance of ProtegeManager
-		ProtegeManager manager = (ProtegeManager)this.getProtegeBundleLauncher().getProtegeManager();
+		ProtegeManager manager = getProtegeManager();
+		
+
 		
 		// verify if at least one ontology is opened. If no ontology was opened previously, there is no kit (GUI) to display...
 		if (manager.getEditorKitManager().getEditorKitCount() <= 0) {
@@ -227,6 +230,20 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 			// it is OK to ignore, because this frame will be removed from view after the ontology is created.
 		}
 		return kit;
+	}
+
+	/**
+	 * @return {@link #getProtegeBundleLauncher()}
+	 * and {@link IBundleLauncher#getProtegeManager()}
+	 * casted to {@link ProtegeManager}.
+	 * Will return null if it could not be cast.
+	 */
+	public ProtegeManager getProtegeManager() {
+		Object manager = this.getProtegeBundleLauncher().getProtegeManager();
+		if (manager instanceof ProtegeManager) {
+			return (ProtegeManager)manager;
+		}
+		return null;
 	}
 
 	/**
@@ -386,6 +403,39 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	public void setToShowProgressMonitorUI(boolean isToShowProgressMonitorUI) {
 		this.isToShowProgressMonitorUI = isToShowProgressMonitorUI;
 	}
+
+//	/**
+//	 * @return the isToRedirectHTTPS
+//	 * if true, force redirection of http to https
+//	 * in case web loading fails in http.
+//	 * This was implemented because
+//	 * old versions of Protege does not automatically
+//	 * redirect http to https in 302 error.
+//	 * @see ProtegeManager#isToRedirectHTTPS()
+//	 */
+//	public boolean isToRedirectHTTPS() {
+//		ProtegeManager manager = getProtegeManager();
+//		if (manager != null) {
+//			return manager.isToRedirectHTTPS();
+//		}
+//		return false;
+//	}
+//
+//	/**
+//	 * @param isToRedirectHTTPS :
+//	 * if true, force redirection of http to https
+//	 * in case web loading fails in http.
+//	 * This was implemented because
+//	 * old versions of Protege does not automatically
+//	 * redirect http to https in 302 error.
+//	 * @see ProtegeManager#setToRedirectHTTPS(boolean)
+//	 */
+//	public void setToRedirectHTTPS(boolean isToRedirectHTTPS) {
+//		ProtegeManager manager = getProtegeManager();
+//		if (manager != null) {
+//			manager.setToRedirectHTTPS(isToRedirectHTTPS);
+//		}
+//	}
 
 //	/* (non-Javadoc)
 //	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#saveMebn(java.io.File, unbbayes.prs.mebn.MultiEntityBayesianNetwork)

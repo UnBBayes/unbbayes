@@ -39,6 +39,7 @@ import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.PrefixManager;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
+import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.gui.InternalErrorDialog;
@@ -170,6 +171,8 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	
 
 	private boolean initializeReasoner = false;
+
+	private boolean isToLoadPROWLfromHTTPS = true;
 	
 	
 	/**
@@ -225,7 +228,39 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 		if (this.getLastOWLOntology()  == null) {
 			// load ontology from file and set as active
 			try {
-				this.setLastOWLOntology(OWLManager.createOWLOntologyManager().loadOntologyFromOntologyDocument(file));
+				OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+				if (isToLoadPROWLfromHTTPS()) {
+					// uncomment following code to pre-load PR-OWL definition.
+					// pre-loading may not work in some versions of owlapi
+//					IRI prowlIRI = IRI.create(getProwlOntologyNamespaceURI().replace("http://", "https://"));
+//					OWLOntology prowlSchema = manager.getOntology(prowlIRI);
+//					if (prowlSchema == null) {
+//						// preload schema
+//						try {
+//							prowlSchema = manager.loadOntology(prowlIRI);
+//						} catch (Exception e) {
+//							Debug.println(getClass(), "Failed to pre-load PR-OWL schema from " + prowlIRI + ": " + e.getMessage() + ". Retry with http...");
+//							prowlIRI = IRI.create(getProwlOntologyNamespaceURI().replace("https://", "http://"));
+//							prowlSchema = manager.getOntology(prowlIRI);
+//							if (prowlSchema == null) {
+//								// preload schema
+//								try {
+//									prowlSchema = manager.loadOntology(prowlIRI);
+//								} catch (Exception e2) {
+//									Debug.println(getClass(), "Failed to pre-load PR-OWL schema from " + prowlIRI + ": " + e2.getMessage() 
+//									+ ". Will attempt to lazily load it later...");
+//								}
+//							}
+//						}
+//					}
+					
+					// create an IRI mapper which will redirect http://www.pr-owl.org to https://www.pr-owl.org
+					IRI prowlIRIOriginal = IRI.create(getProwlOntologyNamespaceURI());
+					IRI prowlIRIHTTPS = IRI.create(getProwlOntologyNamespaceURI().replace("http://", "https://"));
+					manager.addIRIMapper(new SimpleIRIMapper(prowlIRIOriginal, prowlIRIHTTPS));
+				}
+				
+				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(file));
 			} catch (OWLOntologyCreationException e) {
 				if (file != null) {
 					throw new IllegalArgumentException(file.toString(), e);
@@ -3391,6 +3426,20 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	 */
 	public void setToInitializeReasoner(boolean initializeReasoner) {
 		this.initializeReasoner = initializeReasoner;
+	}
+
+	/**
+	 * @return the isToLoadPROWLfromHTTPS
+	 */
+	public boolean isToLoadPROWLfromHTTPS() {
+		return isToLoadPROWLfromHTTPS;
+	}
+
+	/**
+	 * @param isToLoadPROWLfromHTTPS the isToLoadPROWLfromHTTPS to set
+	 */
+	public void setToLoadPROWLfromHTTPS(boolean isToLoadPROWLfromHTTPS) {
+		this.isToLoadPROWLfromHTTPS = isToLoadPROWLfromHTTPS;
 	}
 
 	

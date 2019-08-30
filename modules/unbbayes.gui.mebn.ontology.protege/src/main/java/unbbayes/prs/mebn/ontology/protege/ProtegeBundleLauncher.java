@@ -55,7 +55,7 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
         {"file.encoding", "utf-8"},
         {"apple.laf.useScreenMenuBar", "true"},
         {"com.apple.mrj.application.growbox.intrudes", "true"},
-		{"swing.defaultlaf", UIManager.getSystemLookAndFeelClassName()},
+		{"swing.defaultlaf", "com.sun.java.swing.plaf.motif.MotifLookAndFeel"},
 //		{"javax.xml.transform.TransformerFactory",UnBBayesTransformerFactory.class.getName()}	// force Xalan to use this factory (which is a workaround to solve the "indent-number" bug)
     };
 
@@ -540,8 +540,8 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
 	 * @throws ClassNotFoundException
 	 */
 	protected void forceFrameworkToLoadClasses() throws ClassNotFoundException{
-		this.getFramework().getClass().getClassLoader().loadClass(ProtegeApplication.class.getName());
 		this.getFramework().getClass().getClassLoader().loadClass(ProtegeManager.class.getName());
+		this.getFramework().getClass().getClassLoader().loadClass(ProtegeApplication.class.getName());
 		this.getFramework().getClass().getClassLoader().loadClass(EditorKit.class.getName());
 		this.getFramework().getClass().getClassLoader().loadClass(Workspace.class.getName());
 		this.getFramework().getClass().getClassLoader().loadClass(OWLEditorKit.class.getName());
