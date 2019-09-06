@@ -8,6 +8,8 @@ import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
 import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
 import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
 
+import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
+import unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper.PatternMatchReasonerDelegatorFactory;
 import unbbayes.util.Debug;
 
 /**
@@ -17,13 +19,39 @@ import unbbayes.util.Debug;
  */
 public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplementorDecorator {
 
-	/** Default reasoner factory to be used.
-	 * @see #getReasonerFactory() */
-	public static final OWLReasonerFactory DEFAULT_REASONER_FACTORY = new ReasonerFactory();
+	/** 
+	 * Reasoner factory to be used for cases not requiring full DL compatibility.
+	 * {@link PatternMatchReasonerDelegatorFactory#setPattern(String)} can be used to trigger 
+	 * DL reasoning on queries matching this pattern.
+	 * For queries not matching this pattern, only explicit information will be retrieved
+	 * (faster).
+	 * @see #getReasonerFactory() 
+	 * @see #DEFAULT_REASONER_FACTORY 
+	 * @see #DESCRIPTION_LOGIC_REASONER_FACTORY 
+	 */
+	public static final OWLReasonerFactory SIMPLE_REASONER_FACTORY = new PatternMatchReasonerDelegatorFactory("",	// empty pattern
+			new org.semanticweb.HermiT.ReasonerFactory(),	// delegate to HermiT if pattern (empty) is found
+			new StructuralDecompositionReasonerFactory());	// use structural reasoning by default
+	
+	/** 
+	 * Reasoner factory which will generate a description logic reasoner by default.
+	 * @see #getReasonerFactory() 
+	 * @see #SIMPLE_REASONER_FACTORY 
+	 * @see #DEFAULT_REASONER_FACTORY 
+	 */
+	public static final OWLReasonerFactory DESCRIPTION_LOGIC_REASONER_FACTORY = new ReasonerFactory();
+	
+	/** 
+	 * Reasoner factory to be used by default.
+	 * @see #getReasonerFactory() 
+	 * @see #DESCRIPTION_LOGIC_REASONER_FACTORY 
+	 */
+	public static final OWLReasonerFactory DEFAULT_REASONER_FACTORY = DESCRIPTION_LOGIC_REASONER_FACTORY;
 	
 	private OWLReasoner owlReasoner;
 	private OWLReasonerConfiguration owlReasonerConfiguration;
-	private OWLReasonerFactory reasonerFactory;
+	
+	private OWLReasonerFactory reasonerFactory = DEFAULT_REASONER_FACTORY;
 	
 	/**
 	 * The default constructor is made protected in order to be visible from subclasses
@@ -160,6 +188,8 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	 * factory to be used to instantiate OWL reasoners.
 	 * @see #generateReasoner(OWLOntology, OWLReasonerConfiguration)
 	 * @see #DEFAULT_REASONER_FACTORY
+	 * @see #SIMPLE_REASONER_FACTORY
+	 * @see #DESCRIPTION_LOGIC_REASONER_FACTORY
 	 */
 	public OWLReasonerFactory getReasonerFactory() {
 		if (reasonerFactory == null) {
@@ -174,6 +204,8 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	 * factory to be used to instantiate OWL reasoners.
 	 * @see #generateReasoner(OWLOntology, OWLReasonerConfiguration)
 	 * @see #DEFAULT_REASONER_FACTORY
+	 * @see #SIMPLE_REASONER_FACTORY
+	 * @see #DESCRIPTION_LOGIC_REASONER_FACTORY
 	 */
 	public void setReasonerFactory(OWLReasonerFactory reasonerFactory) {
 		this.reasonerFactory = reasonerFactory;
