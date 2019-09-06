@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.OWLXMLDocumentFormatFactory;
+import org.semanticweb.owlapi.io.IRIDocumentSource;
 import org.semanticweb.owlapi.io.OWLOntologyDocumentSource;
 import org.semanticweb.owlapi.model.AddImport;
 import org.semanticweb.owlapi.model.IRI;
@@ -872,8 +873,8 @@ public class OWLAPICompatiblePROWL2IO
 		mebn.setDescription(mTheoryDescription); 
 		
 		// extract instances related to the MTheory by hasMFrag and iterate over obtained individuals
-		Collection<OWLObject> mFragsRelatedToMTheory = this.getMFragsRelatedToMTheory(mTheoryObject, ontology);
-		for (OWLObject owlObject : mFragsRelatedToMTheory) {
+		for (Iterator<? extends OWLObject> iterator = getMFragsRelatedToMTheory(mTheoryObject, ontology).iterator(); iterator.hasNext();) {
+			OWLObject owlObject = (OWLObject) iterator.next();
 			if (!(owlObject instanceof OWLEntity)) {
 				Debug.println(this.getClass(), "A non-OWLEntity was declared as MFrag: " + owlObject);
 				continue;	// ignore objects that does not have an ID
@@ -1060,7 +1061,7 @@ public class OWLAPICompatiblePROWL2IO
 				String objectEntityName = this.extractName(subClass);
 				
 				// try to handle parent of current object entity
-				ObjectEntity parentObjectEntity = null;
+				Collection<ObjectEntity> parentObjectEntities = new ArrayList<>();
 				
 				// get parent (direct ancestor) of this object property
 				Set<OWLClassExpression> ancestors = this.getOWLSuperclasses(owlClassExpression, ontology, true);	// true = direct parent
@@ -1068,14 +1069,19 @@ public class OWLAPICompatiblePROWL2IO
 				ancestors.remove(getLastOWLOntology().getOWLOntologyManager().getOWLDataFactory().getOWLThing());
 				// if the only direct ancestor was owl:Thing, then this is a root object entity right below owl:Thing (keep parent as null). Otherwise, there is a superclass
 				if (!(ancestors.isEmpty())) {
-					// TODO Current version allows only 1 superclass. Must allow multiple inheritance.
-					String superEntityName = this.extractName(ancestors.iterator().next().asOWLClass());	// extract the 1st parent
-					parentObjectEntity = mebn.getObjectEntityContainer().getObjectEntityByName(superEntityName);
-					if (parentObjectEntity == null) {
-						// parent was not loaded yet. Load later
-						Debug.println(getClass(), objectEntityName + " has superclass " + superEntityName +". Attempting to load superclass before it.");
-						subClassesOfObjectEntities.add(owlClassExpression);	// undo removal (add at end of list), so that it is considered after all root entities were handled.
-						continue;
+					for (OWLClassExpression ancestor : ancestors) {
+						String superEntityName = this.extractName(ancestor.asOWLClass());	// extract name
+						ObjectEntity parentObjEntity = mebn.getObjectEntityContainer().getObjectEntityByName(superEntityName);
+						if (parentObjEntity == null) {
+							// parent was not loaded yet. Postpone treatment of current entity (i.e., Load it later, after parent)
+							Debug.println(getClass(), objectEntityName + " has superclass " + superEntityName +". Attempting to load superclass before it.");
+							subClassesOfObjectEntities.add(owlClassExpression);	// undo removal (add at end of list), so that it is considered after all root entities were handled.
+							// go to next iteration. Current entity was moved to end of collection being iterated, 
+							// so it will be revisited eventually when all parents are resolved
+							continue;
+						} else {
+							parentObjectEntities.add(parentObjEntity);
+						}
 					}
 				}
 				
@@ -1097,7 +1103,9 @@ public class OWLAPICompatiblePROWL2IO
 						}
 						ObjectEntity referenceToObjectEntity = objectEntityMebn;
 						// add as child (this will reuse existing object entity if name is already used)
-						objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity ); 	
+						for (ObjectEntity parentObjectEntity : parentObjectEntities) {
+							objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity); 	
+						}
 						if (referenceToObjectEntity != objectEntityMebn) {
 							System.err.println("Warning: two different instances of object entities were created for same IRI " + subClass.getIRI());
 							System.err.println("The program can continue, but this is likely a bug. Please, report.");
@@ -1109,7 +1117,9 @@ public class OWLAPICompatiblePROWL2IO
 							}
 						}
 					} else {
-						objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity ); 	
+						for (ObjectEntity parentObjectEntity : parentObjectEntities) {
+							objectEntityMebn = container.createObjectEntity(objectEntityName, parentObjectEntity ); 	
+						}
 						try {
 							// register uri after container has handled everything.
 							IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, objectEntityMebn, subClass.getIRI());
@@ -1379,13 +1389,13 @@ public class OWLAPICompatiblePROWL2IO
 	 * so that it does not load MFrags as OWL classes and it ignores finding MFrags
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#getMFragsRelatedToMTheory(org.semanticweb.owlapi.model.OWLObject, org.semanticweb.owlapi.model.OWLOntology)
 	 */
-	protected Collection<OWLObject> getMFragsRelatedToMTheory(OWLObject mTheoryObject, OWLOntology ontology) {
+	protected Stream<? extends OWLObject> getMFragsRelatedToMTheory(OWLObject mTheoryObject, OWLOntology ontology) {
 		// overwrite this method so that it does not load classes or finding mfrags
 		
 		
 		if (ontology == null) {
 			Debug.println(this.getClass(), "No ontology was specified in getMFragsRelatedToMTheory");
-			return Collections.emptyList();
+			return Stream.empty();
 		}
 		
 		
@@ -1401,9 +1411,7 @@ public class OWLAPICompatiblePROWL2IO
 //									false)
 //							.getFlattened());
 					
-					return this.getOWLIndividuals(this.parseExpression(IPROWL2ModelUser.DOMAINMFRAG + " and inverse "
-							+ this.getHasMFragObjectProperty() + " value " + this.extractName(mTheoryObject)), ontology)
-							.collect(Collectors.toSet());
+					return this.getOWLIndividuals(parseExpression("inverse " +  getHasMFragObjectProperty() + " value " + extractName(mTheoryObject)), ontology);
 					
 				} catch (Exception e) {
 					Debug.println(getClass(), "Failed to load individuals of MFrag. Probably there were no such instances.", e);
@@ -1411,12 +1419,11 @@ public class OWLAPICompatiblePROWL2IO
 			} 
 		} else {
 //			throw new IllegalStateException("Reasoner is not initialized");
-			Set<OWLObject> ret = new HashSet<OWLObject>();
-			ret.addAll(this.getObjectPropertyValues((OWLIndividual)mTheoryObject, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(getHasMFragObjectProperty(), getDefaultPrefixManager()), ontology));
-			return ret;
+			return this.getObjectPropertyValues((OWLIndividual)mTheoryObject, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(getHasMFragObjectProperty(), getDefaultPrefixManager()), ontology)
+					.stream();
 		}
 		
-		return Collections.emptyList();
+		return Stream.empty();
 	}
 	
 
@@ -1447,125 +1454,117 @@ public class OWLAPICompatiblePROWL2IO
 		
 		// the return value
 		Map<String, INode> mapMultiEntityNode = new HashMap<String, INode>();
-		
-		// extract mfrag class
-		OWLClass owlClassDomainMFrag = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(IPROWL2ModelUser.DOMAINMFRAG, prefixManager); 
-		if (!ontology.containsClassInSignature(owlClassDomainMFrag.getIRI(),Imports.INCLUDED)) {
-			// use the old PR-OWL definition
-			owlClassDomainMFrag = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(PROWLModelUser.DOMAIN_MFRAG, prefixManager); 
-		}
-		
-		if (owlClassDomainMFrag != null) {
+		// extract mfrags associated with MTheory currently being loaded
+		for (Iterator<? extends OWLIndividual> iterator = this.getOWLIndividuals(parseExpression("inverse " +  getHasMFragObjectProperty() + " value " + mebn.getName()), ontology).iterator(); 
+				iterator.hasNext();) {
 			// iterate on individuals
-			for (Iterator<? extends OWLIndividual> iterator = this.getOWLIndividuals(owlClassDomainMFrag, ontology).iterator(); 
-					iterator.hasNext();) {
-				OWLIndividual domainMFragIndividual = iterator.next();
+			OWLIndividual domainMFragIndividual = iterator.next();
 
-				// getMapNameToMFrag is initialized when loadMTheoryAndMFrags is called in loadMEBNFromOntology
-				MFrag domainMFrag = this.getMapNameToMFrag().get(this.extractName(domainMFragIndividual.asOWLNamedIndividual())); 
-				if (domainMFrag == null){
-					System.err.println(this.getResource().getString("DomainMFragNotExistsInMTheory") + ". MFrag = " + domainMFragIndividual); 
-					continue;	// ignore the case when multiple MTheory reside in the same ontology.
-				}
-				
-				Debug.println(this.getClass(), "DomainMFrag loaded: " + domainMFragIndividual); 
-				
-				// fill comments
-				domainMFrag.setDescription(this.getDescription(ontology, domainMFragIndividual)); 
-				
-				/* -> hasResidentNode */
-				OWLObjectProperty objectProperty = 
-						ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(
-								this.getHasResidentNodeObjectPropertyName(), prefixManager); 
+			// getMapNameToMFrag is initialized when loadMTheoryAndMFrags is called in loadMEBNFromOntology
+			MFrag domainMFrag = this.getMapNameToMFrag().get(this.extractName(domainMFragIndividual.asOWLNamedIndividual())); 
+			if (domainMFrag == null){
+				System.err.println(this.getResource().getString("DomainMFragNotExistsInMTheory") + ". MFrag = " + domainMFragIndividual); 
+				continue;	// ignore the case when multiple MTheory reside in the same ontology.
+			}
+			
+			Debug.println(this.getClass(), "DomainMFrag loaded: " + domainMFragIndividual); 
+			
+			// fill comments
+			domainMFrag.setDescription(this.getDescription(ontology, domainMFragIndividual)); 
+			
+			/* -> hasResidentNode */
+			OWLObjectProperty objectProperty = 
+					ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(
+							this.getHasResidentNodeObjectPropertyName(), prefixManager); 
 
-				for (OWLIndividual owlIndividualResidentNode : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology) ){
-					// remove prefixes from the name
-					String name = this.extractName(owlIndividualResidentNode.asOWLNamedIndividual());
-					if (name.startsWith(SaverPrOwlIO.RESIDENT_NAME_PREFIX)) {
-						try {
-							name = name.substring(SaverPrOwlIO.RESIDENT_NAME_PREFIX.length());
-						} catch (Exception e) {
-							// ignore, because we can still try the original name
-							e.printStackTrace();
-						}
-					}
-					// create resident node
-					ResidentNode domainResidentNode = this.getMEBNFactory().createResidentNode(name, domainMFrag); 
-					mebn.getNamesUsed().add(name);  // mark name as "used"
-					// add node to mfrag
-					domainMFrag.addResidentNode(domainResidentNode); 
-					// the mappings uses the original names (no prefix removal)
-					mapMultiEntityNode.put(this.extractName(owlIndividualResidentNode.asOWLNamedIndividual()), domainResidentNode); 
-					Debug.println(this.getClass(), "-> " + domainMFragIndividual + ": " + objectProperty + " = " + owlIndividualResidentNode); 
-					
+			for (OWLIndividual owlIndividualResidentNode : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology) ){
+				// remove prefixes from the name
+				String name = this.extractName(owlIndividualResidentNode.asOWLNamedIndividual());
+				if (name.startsWith(SaverPrOwlIO.RESIDENT_NAME_PREFIX)) {
 					try {
-						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, domainResidentNode, owlIndividualResidentNode.asOWLNamedIndividual().getIRI());
+						name = name.substring(SaverPrOwlIO.RESIDENT_NAME_PREFIX.length());
 					} catch (Exception e) {
+						// ignore, because we can still try the original name
 						e.printStackTrace();
 					}
-				}	
-				
-				/* -> hasInputNode */
-				objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasInputNodeObjectPropertyName(), prefixManager); 
-				for (OWLIndividual owlIndividualInputNode : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology)){
-					// instantiate input node
-					String inputNodeName = this.extractName(owlIndividualInputNode.asOWLNamedIndividual());
-					InputNode generativeInputNode = this.getMEBNFactory().createInputNode(inputNodeName, domainMFrag); 
-					mebn.getNamesUsed().add(inputNodeName); // mark name as used
-					domainMFrag.addInputNode(generativeInputNode);  	 // add to mfrag
-					mapMultiEntityNode.put(inputNodeName, generativeInputNode); 				
-					Debug.println(this.getClass(), "-> " + domainMFragIndividual + ": " + objectProperty + " = " + owlIndividualInputNode); 
-					
-					try {
-						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, generativeInputNode, owlIndividualInputNode.asOWLNamedIndividual().getIRI());
-					} catch (Exception e) {
-						e.printStackTrace();
-					}
-				}	
-				
-				/* -> hasContextNode */
-				objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasContextNodeObjectPropertyName(), prefixManager); 
-				for (OWLIndividual owlIndividualContextNode : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology)){
-					String contextNodeName = this.extractName(owlIndividualContextNode.asOWLNamedIndividual());
-					ContextNode contextNode = this.getMEBNFactory().createContextNode(contextNodeName, domainMFrag); 
-					mebn.getNamesUsed().add(contextNodeName);  	// mark name as used
-					domainMFrag.addContextNode(contextNode); 				// add to mfrag
-					mapMultiEntityNode.put(contextNodeName, contextNode); 				
 				}
+				// create resident node
+				ResidentNode domainResidentNode = this.getMEBNFactory().createResidentNode(name, domainMFrag); 
+				mebn.getNamesUsed().add(name);  // mark name as "used"
+				// add node to mfrag
+				domainMFrag.addResidentNode(domainResidentNode); 
+				// the mappings uses the original names (no prefix removal)
+				mapMultiEntityNode.put(this.extractName(owlIndividualResidentNode.asOWLNamedIndividual()), domainResidentNode); 
+				Debug.println(this.getClass(), "-> " + domainMFragIndividual + ": " + objectProperty + " = " + owlIndividualResidentNode); 
 				
-				/* -> hasOVariable */
-				objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasOVariableObjectPropertyName(), prefixManager); 
-				if (objectProperty == null) {
-					// use the old PR-OWL definition if it was not found
-					objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty("hasOVariable", prefixManager); 
+				try {
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, domainResidentNode, owlIndividualResidentNode.asOWLNamedIndividual().getIRI());
+				} catch (Exception e) {
+					e.printStackTrace();
 				}
-				String ovName = null;
-				for (OWLIndividual owlIndividualOrdinaryVariable : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology)){
-					ovName = this.extractName(owlIndividualOrdinaryVariable.asOWLNamedIndividual());	// Name of the OV individual
-					String originalOVName = ovName;			// we are going to split a name, but we must reuse the original one in case of errors.
-					// Remove MFrag name from ovName. MFrag name is a scope identifier
-					try {
-						ovName = ovName.split(domainMFrag.getName() + LoaderPrOwlIO.ORDINARY_VAR_SCOPE_SEPARATOR)[1];
-					} catch (Exception e) {
-						e.printStackTrace();
-						//Use the original name... 
-						ovName = originalOVName;	// If its impossible to split, then no Scope id was found
-					}
-					// Create instance of OV w/o scope identifier
-					OrdinaryVariable oVariable = this.getMEBNFactory().createOrdinaryVariable(ovName, TypeContainer.getDefaultType(), domainMFrag); 
-					domainMFrag.addOrdinaryVariable(oVariable); 
-					// let's map objects w/ scope identifier included (use the original name)
-					mapMultiEntityNode.put(originalOVName, oVariable); 
-					Debug.println(this.getClass(), "-> " + domainMFragIndividual + ": " + objectProperty + " = " + owlIndividualOrdinaryVariable); 
-					
-					try {
-						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, oVariable, owlIndividualOrdinaryVariable.asOWLNamedIndividual().getIRI());
-					} catch (Exception e) {
-						e.printStackTrace();
-					}
-				}	
 			}	
-		}
+			
+			/* -> hasInputNode */
+			objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasInputNodeObjectPropertyName(), prefixManager); 
+			for (OWLIndividual owlIndividualInputNode : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology)){
+				// instantiate input node
+				String inputNodeName = this.extractName(owlIndividualInputNode.asOWLNamedIndividual());
+				InputNode generativeInputNode = this.getMEBNFactory().createInputNode(inputNodeName, domainMFrag); 
+				mebn.getNamesUsed().add(inputNodeName); // mark name as used
+				domainMFrag.addInputNode(generativeInputNode);  	 // add to mfrag
+				mapMultiEntityNode.put(inputNodeName, generativeInputNode); 				
+				Debug.println(this.getClass(), "-> " + domainMFragIndividual + ": " + objectProperty + " = " + owlIndividualInputNode); 
+				
+				try {
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, generativeInputNode, owlIndividualInputNode.asOWLNamedIndividual().getIRI());
+				} catch (Exception e) {
+					e.printStackTrace();
+				}
+			}	
+			
+			/* -> hasContextNode */
+			objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasContextNodeObjectPropertyName(), prefixManager); 
+			for (OWLIndividual owlIndividualContextNode : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology)){
+				String contextNodeName = this.extractName(owlIndividualContextNode.asOWLNamedIndividual());
+				ContextNode contextNode = this.getMEBNFactory().createContextNode(contextNodeName, domainMFrag); 
+				mebn.getNamesUsed().add(contextNodeName);  	// mark name as used
+				domainMFrag.addContextNode(contextNode); 				// add to mfrag
+				mapMultiEntityNode.put(contextNodeName, contextNode); 				
+			}
+			
+			/* -> hasOVariable */
+			objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasOVariableObjectPropertyName(), prefixManager); 
+			if (objectProperty == null) {
+				// use the old PR-OWL definition if it was not found
+				objectProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty("hasOVariable", prefixManager); 
+			}
+			String ovName = null;
+			for (OWLIndividual owlIndividualOrdinaryVariable : this.getObjectPropertyValues(domainMFragIndividual, objectProperty, ontology)){
+				ovName = this.extractName(owlIndividualOrdinaryVariable.asOWLNamedIndividual());	// Name of the OV individual
+				String originalOVName = ovName;			// we are going to split a name, but we must reuse the original one in case of errors.
+				// Remove MFrag name from ovName. MFrag name is a scope identifier
+				try {
+					ovName = ovName.split(domainMFrag.getName() + LoaderPrOwlIO.ORDINARY_VAR_SCOPE_SEPARATOR)[1];
+				} catch (Exception e) {
+					e.printStackTrace();
+					//Use the original name... 
+					ovName = originalOVName;	// If its impossible to split, then no Scope id was found
+				}
+				// Create instance of OV w/o scope identifier
+				OrdinaryVariable oVariable = this.getMEBNFactory().createOrdinaryVariable(ovName, TypeContainer.getDefaultType(), domainMFrag); 
+				domainMFrag.addOrdinaryVariable(oVariable); 
+				// let's map objects w/ scope identifier included (use the original name)
+				mapMultiEntityNode.put(originalOVName, oVariable); 
+				Debug.println(this.getClass(), "-> " + domainMFragIndividual + ": " + objectProperty + " = " + owlIndividualOrdinaryVariable); 
+				
+				try {
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, oVariable, owlIndividualOrdinaryVariable.asOWLNamedIndividual().getIRI());
+				} catch (Exception e) {
+					e.printStackTrace();
+				}
+			}	
+		}	
+	
 		
 		
 		return mapMultiEntityNode;
@@ -3020,8 +3019,9 @@ public class OWLAPICompatiblePROWL2IO
 			OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
 			
 			// create new empty ontology
+			IRI documentIRI = IRI.create(file);
 			try {
-				ontology = manager.createOntology(IRI.create(file));
+				ontology = manager.createOntology(documentIRI);
 			} catch (OWLOntologyCreationException e) {
 				// perform an exception translation to match the method signature
 				throw new IOMebnException(e);
@@ -3032,6 +3032,9 @@ public class OWLAPICompatiblePROWL2IO
 			
 			// replace the manager of object entity to an instance which also manages OWL entities.
 			mebn.setObjectEntityContainer(new OWLAPIObjectEntityContainer(mebn));
+
+			// make sure we initialize the same mapper we would have if we were loading new file
+			manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(new IRIDocumentSource(documentIRI)));
 		}
 		
 		// do not allow current ontology to use pr-owl (1) URI
@@ -3066,8 +3069,10 @@ public class OWLAPICompatiblePROWL2IO
 			OWLImportsDeclaration importsPROWL2 = ontology.getOWLOntologyManager().getOWLDataFactory()
 					.getOWLImportsDeclaration(prowl2SchemaIRI);
 			ontology.getOWLOntologyManager().applyChange(new AddImport(ontology, importsPROWL2));
+			
+			// make sure we have the import in memory, so that we can reuse the manager when loading this ontology again.
+			ontology.getOWLOntologyManager().makeLoadImportRequest(importsPROWL2);
 		}
-		
 		
 		// clear PR-OWL2 individuals (so that we can add only the ones which were not deleted from ontology during MEBN edition)
 		this.clearAllPROWLOntologyObjects(ontology, mebn);
