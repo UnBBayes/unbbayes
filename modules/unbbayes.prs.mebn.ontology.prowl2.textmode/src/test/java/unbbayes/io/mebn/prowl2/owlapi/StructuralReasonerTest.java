@@ -12,7 +12,6 @@ import java.util.List;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
 
@@ -23,8 +22,10 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.PROWL2TextModeRunner;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBase;
@@ -68,7 +69,7 @@ public class StructuralReasonerTest {
 		// change io to use structural reasoner
 //		io.setReasonerFactory(new StructuralDecompositionReasonerFactory());
 		// reasoner that performs delegation based on string pattern occurrence
-		io.setReasonerFactory(new PatternMatchReasonerDelegatorFactory(".*MTI.*",
+		io.setReasonerFactory(new PatternMatchReasonerDelegatorFactory("",
 				new org.semanticweb.HermiT.ReasonerFactory(),	// delegate to HermiT if pattern is found
 				new StructuralDecompositionReasonerFactory()));	// use structural reasoning by default
 		
@@ -85,37 +86,6 @@ public class StructuralReasonerTest {
 			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
 		}
 		
-		// load KB
-		
-		/*
-		    Region = {Rgn1, Rgn2}
-		    TimeStep = {T0, T1, T2}
-		    Object = {Obj1, Obj2}
-		    Report = {Rpt1, Rpt2, Rpt3, Rpt4}
-		    
-			ImageTypeReport(Rpt1) = Tracked
-			Location(Obj1) = Rgn1
-			Location(Obj2) = Rgn2
-			MTI(Rpt1,T0) = Slow
-			MTI(Rpt1,T1) = Slow
-			MTI(Rpt3,T0) = Medium
-			MTI(Rpt2,T1) = Fast
-			MTI(Rpt2,T0) = Medium
-			PreviousTime(T0) = T0
-			PreviousTime(T1) = T0
-			PreviousTime(T2) = T1
-			ReportedObject(Rpt1) = Obj1
-			ReportedObject(Rpt2) = Obj2
-			ReportedRegion(Rpt1) = Rgn1
-			ReportedRegion(Rpt2) = Rgn2
-			TerrainType(Rgn1) = VeryRough
-			TerrainType(Rgn2) = Road
-			isFirstTimeStep(T0) = true
-			isFirstTimeStep(T1) = false
-			isFirstTimeStep(T2) = false
-		 */
-		
-
 		// initialize kb
 		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
 		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
@@ -137,6 +107,149 @@ public class StructuralReasonerTest {
 		
 		// copy findings from blank KB to mebn instance
 		knowledgeBase = textModeRunner.fillFindings(mebn,knowledgeBase);
+		
+		
+		/* Make sure KB has loaded all following instances:
+		    Region = {Rgn1, Rgn2}
+		    TimeStep = {T0, T1, T2}
+		    Object = {Obj1, Obj2}
+		    Report = {Rpt1, Rpt2, Rpt3, Rpt4}
+		 */
+		ObjectEntity objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName("Region");
+		assertNotNull(objectEntity);
+		assertNotNull(objectEntity.getInstanceByName("Rgn1"));
+		assertNotNull(objectEntity.getInstanceByName("Rgn2"));
+		objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName("TimeStep");
+		assertNotNull(objectEntity);
+		assertNotNull(objectEntity.getInstanceByName("T0"));
+		assertNotNull(objectEntity.getInstanceByName("T1"));
+		assertNotNull(objectEntity.getInstanceByName("T2"));
+		objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName("Object");
+		assertNotNull(objectEntity);
+		assertNotNull(objectEntity.getInstanceByName("Obj1"));
+		assertNotNull(objectEntity.getInstanceByName("Obj2"));
+		objectEntity = mebn.getObjectEntityContainer().getObjectEntityByName("Report");
+		assertNotNull(objectEntity);
+		assertNotNull(objectEntity.getInstanceByName("Rpt1"));
+		assertNotNull(objectEntity.getInstanceByName("Rpt2"));
+		assertNotNull(objectEntity.getInstanceByName("Rpt3"));
+		assertNotNull(objectEntity.getInstanceByName("Rpt4"));
+		
+		// Make sure KB has loaded evidence
+		// ImageTypeReport(Rpt1) = Tracked
+		ResidentNode residentWithFinding = mebn.getDomainResidentNode("ImageTypeReport");
+		assertNotNull(residentWithFinding);
+		List<RandomVariableFinding> findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertFalse(findings.isEmpty());
+		assertEquals(residentWithFinding.getName(),findings.get(0).getNode().getName());
+		assertEquals("Tracked",findings.get(0).getState().getName());
+		assertEquals(1,findings.get(0).getArguments().length);
+		assertEquals("Rpt1",findings.get(0).getArguments()[0].getName());
+		// Location(Obj1) = Rgn1
+		// Location(Obj2) = Rgn2
+		residentWithFinding = mebn.getDomainResidentNode("Location");
+		assertNotNull(residentWithFinding);
+		findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertEquals(2, findings.size());
+		for (RandomVariableFinding finding : findings) {
+			assertNotNull(finding.getState());
+			assertEquals("Region", finding.getState().getType().getName().split("_label", 2)[0]);
+			assertNotNull(finding.getArguments());
+			assertEquals(1,finding.getArguments().length);
+			assertEquals("Object",finding.getArguments()[0].getInstanceOf().getName());
+		}
+		// PreviousTime(T0) = T0
+		// PreviousTime(T1) = T0
+		// PreviousTime(T2) = T1
+		residentWithFinding = mebn.getDomainResidentNode("PreviousTime");
+		assertNotNull(residentWithFinding);
+		findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertEquals(3, findings.size());
+		for (RandomVariableFinding finding : findings) {
+			assertNotNull(finding.getState());
+			assertEquals("TimeStep", finding.getState().getType().getName().split("_label", 2)[0]);
+			assertNotNull(finding.getArguments());
+			assertEquals(1,finding.getArguments().length);
+			assertEquals("TimeStep",finding.getArguments()[0].getInstanceOf().getName());
+		}
+		// ReportedObject(Rpt1) = Obj1
+		// ReportedObject(Rpt2) = Obj2
+		residentWithFinding = mebn.getDomainResidentNode("ReportedObject");
+		assertNotNull(residentWithFinding);
+		findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertEquals(2, findings.size());
+		for (RandomVariableFinding finding : findings) {
+			assertNotNull(finding.getState());
+			assertEquals("Object", finding.getState().getType().getName().split("_label", 2)[0]);
+			assertNotNull(finding.getArguments());
+			assertEquals(1,finding.getArguments().length);
+			assertEquals("Report",finding.getArguments()[0].getInstanceOf().getName());
+		}
+		// ReportedRegion(Rpt1) = Rgn1
+		// ReportedRegion(Rpt2) = Rgn2
+		residentWithFinding = mebn.getDomainResidentNode("ReportedRegion");
+		assertNotNull(residentWithFinding);
+		findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertEquals(2, findings.size());
+		for (RandomVariableFinding finding : findings) {
+			assertNotNull(finding.getState());
+			assertEquals("Region", finding.getState().getType().getName().split("_label", 2)[0]);
+			assertNotNull(finding.getArguments());
+			assertEquals(1,finding.getArguments().length);
+			assertEquals("Report",finding.getArguments()[0].getInstanceOf().getName());
+		}
+		// TerrainType(Rgn1) = VeryRough
+		// TerrainType(Rgn2) = Road
+		residentWithFinding = mebn.getDomainResidentNode("TerrainType");
+		assertNotNull(residentWithFinding);
+		findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertEquals(2, findings.size());
+		for (RandomVariableFinding finding : findings) {
+			assertNotNull(finding.getState());
+			assertEquals(mebn.getTypeContainer().typeCategoryLabel.getName(), finding.getState().getType().getName());
+			assertNotNull(finding.getArguments());
+			assertEquals(1,finding.getArguments().length);
+			assertEquals("Region",finding.getArguments()[0].getInstanceOf().getName());
+		}
+		// isFirstTimeStep(T0) = true
+		// isFirstTimeStep(T1) = false
+		// isFirstTimeStep(T2) = false
+		residentWithFinding = mebn.getDomainResidentNode("isFirstTimeStep");
+		assertNotNull(residentWithFinding);
+		findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertEquals(3, findings.size());
+		for (RandomVariableFinding finding : findings) {
+			assertNotNull(finding.getState());
+			assertEquals(mebn.getTypeContainer().typeBoolean.getName(), finding.getState().getType().getName());
+			assertNotNull(finding.getArguments());
+			assertEquals(1,finding.getArguments().length);
+			assertEquals("TimeStep",finding.getArguments()[0].getInstanceOf().getName());
+		}
+		// MTI(Rpt1,T0) = Slow
+		// MTI(Rpt1,T1) = Slow
+		// MTI(Rpt3,T0) = Medium
+		// MTI(Rpt2,T1) = Fast
+		// MTI(Rpt2,T0) = Medium
+		residentWithFinding = mebn.getDomainResidentNode("MTI");
+		assertNotNull(residentWithFinding);
+		findings = residentWithFinding.getRandomVariableFindingList();
+		assertNotNull(findings);
+		assertEquals(5, findings.size());
+		for (RandomVariableFinding finding : findings) {
+			assertNotNull(finding.getState());
+			assertEquals(mebn.getTypeContainer().typeCategoryLabel.getName(), finding.getState().getType().getName());
+			assertNotNull(finding.getArguments());
+			assertEquals(2,finding.getArguments().length);
+			assertEquals("Report",finding.getArguments()[0].getInstanceOf().getName());
+			assertEquals("TimeStep",finding.getArguments()[1].getInstanceOf().getName());
+		}
 		
 		// Query ObjectType(Obj1) just for the purpose of testing a query (to make sure that the finding is considered)
 		String[] queryParam = {"Obj1"};

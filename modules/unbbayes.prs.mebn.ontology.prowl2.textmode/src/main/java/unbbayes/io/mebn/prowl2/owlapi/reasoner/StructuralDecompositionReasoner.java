@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import org.semanticweb.owlapi.model.AxiomType;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLClassExpressionVisitor;
 import org.semanticweb.owlapi.model.OWLDataAllValuesFrom;
@@ -16,6 +18,7 @@ import org.semanticweb.owlapi.model.OWLDataMinCardinality;
 import org.semanticweb.owlapi.model.OWLDataProperty;
 import org.semanticweb.owlapi.model.OWLDataSomeValuesFrom;
 import org.semanticweb.owlapi.model.OWLDatatype;
+import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectAllValuesFrom;
@@ -34,12 +37,15 @@ import org.semanticweb.owlapi.model.OWLObjectSomeValuesFrom;
 import org.semanticweb.owlapi.model.OWLObjectUnionOf;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLPropertyExpressionVisitor;
+import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.BufferingMode;
 import org.semanticweb.owlapi.reasoner.NodeSet;
+import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
 import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
 import org.semanticweb.owlapi.reasoner.impl.OWLNamedIndividualNodeSet;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasoner;
+import org.semanticweb.owlapi.search.Searcher;
 
 import unbbayes.util.Debug;
 
@@ -135,13 +141,29 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 				// This is an expression like: "property some Filler"
 				// extract property
 				OWLObjectPropertyExpression property = ce.getProperty();
-				// find individuals of Filler and all individuals related with inverse of property
-				getStructuralDecompositionIndividual(ce.getFiller(), direct).stream()
-					// for each individual of filler:
-					.forEach(fillerInd -> getInverseObjectProperties(property).entities().findAny()
-							// get individuals associated with inverse property
-							.ifPresent(invProperty -> ret.addAll(getObjectPropertyValues(fillerInd, invProperty).entities().collect(Collectors.toSet())))
-					);
+				
+				Stream<OWLNamedIndividual> individualsOfFiller = null;
+				
+				if (ce.getFiller().isOWLThing()) {
+					// if this is an expression like "property some Thing", 
+					// then it is actually searching for all usage of property...
+					// consider only the individuals who actually use this property,
+					// instead of owl:Thing (which is a very large scope)
+					individualsOfFiller = Searcher.values(getRootOntology().axioms(AxiomType.OBJECT_PROPERTY_ASSERTION, Imports.INCLUDED), property)
+						// only consider named individuals 
+						.filter(fillerInd -> fillerInd.isOWLNamedIndividual())
+						.map(fillerInd -> fillerInd.asOWLNamedIndividual());
+						
+				} else {
+					// just find individuals of Filler
+					individualsOfFiller = getStructuralDecompositionIndividual(ce.getFiller(), direct).stream();
+					
+				}
+				// for each individual of filler, get individuals associated with inverse property
+				individualsOfFiller.forEach(fillerInd -> getInverseObjectProperties(property).entities().findAny()
+						.ifPresent(invProperty -> ret.addAll(getObjectPropertyValues(fillerInd, invProperty).entities().collect(Collectors.toSet()))));
+				
+				
 			}
 			@Override
 			public void visit(OWLObjectAllValuesFrom ce) {
@@ -293,13 +315,21 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 	}
 	
 
-
+	/**
+	 * Performs specialized search if superclass was unable to retrieve anything.
+	 */
     @Override
     public NodeSet<OWLNamedIndividual> getObjectPropertyValues(OWLNamedIndividual ind, OWLObjectPropertyExpression pe) {
     	
-    	if (pe.isOWLObjectProperty()) {
-    		return super.getObjectPropertyValues(ind, pe.asOWLObjectProperty());
+    	// rely on superclass
+    	NodeSet<OWLNamedIndividual> retrievedFromSuperclass = super.getObjectPropertyValues(ind, pe);
+    	if (retrievedFromSuperclass != null
+    			&& !retrievedFromSuperclass.isEmpty()) {
+    		// simply return from superclass
+    		return retrievedFromSuperclass;
     	}
+    	
+    	// use specialized code only when superclass was unable to retrieve anything
     	
     	OWLNamedIndividualNodeSet ret = new OWLNamedIndividualNodeSet();
     	
@@ -324,20 +354,104 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 						.forEach(prop -> ret.addDifferentEntities(getObjectPropertyValues(ind, prop).entities().collect(Collectors.toSet())));
 				} else {
 					// there is no explicit named property which is inverse of the original.
-					Debug.println(getClass(), "Could not find explicit named inverse property of " + originalProp + ". ");
-					// retrieve individuals of thing and test one-by-one if they are connected to original individual
-					Set<OWLNamedIndividual> retrievedIndividuals = getInstances(getOWLDataFactory().getOWLThing(), false).entities()
-						// filter out those not related to ind
-						.filter(originalInd -> getObjectPropertyValues(originalInd, originalProp).entities().anyMatch(relatedInd -> relatedInd.equals(ind)))
-						.collect(Collectors.toSet());
-					ret.addDifferentEntities(retrievedIndividuals);
+					Debug.println(getClass(), "Could not find explicit named inverse property of " + originalProp + " when handling individual " + ind);
+					
+			    	// if other methods didn't retrieve anything, try looking at the axioms in the ontology
+			    	Stream<OWLNamedIndividual> retrieved = getObjectPropertyAxiomValues(originalProp, ind, Imports.INCLUDED, true);
+			    	
+			    	// include retrieved individuals into set to return
+			    	ret.addDifferentEntities(retrieved.collect(Collectors.toSet()));
+					
 				}
 			}
+			@Override
+			public void visit(OWLObjectProperty property) {
+				
+				Stream<OWLNamedIndividual> retrieved = getObjectPropertyAxiomValues(property, ind, Imports.INCLUDED, false);
+    	
+		    	// include retrieved individuals into set to return
+		    	ret.addDifferentEntities(retrieved.collect(Collectors.toSet()));
+			}
+			
 		});
     	
     	return ret;
     }
 
+	/**
+	 * Retrieves object property values from object property axioms
+	 * 
+	 * @param mainProperty : this property and possibly equivalent properties will
+	 *                     be considered
+	 * @param ind          : assertions related to this individual will be
+	 *                     considered
+	 * @param imports      : {@link Imports#INCLUDED} to consider imports closure;
+	 *                     {@link Imports#EXCLUDED} to consider only the root
+	 *                     ontology
+	 * @param isInverse    : if true, then individual will be considered as the
+	 *                     object of the property assertion. If false, then
+	 *                     individual will be considered as the subject.
+	 * @return : stream of owl individuals retrieved from the assertions.
+	 * @see #getRootOntology()
+	 */
+    public Stream<OWLNamedIndividual> getObjectPropertyAxiomValues(OWLObjectPropertyExpression mainProperty, OWLNamedIndividual ind, Imports imports, boolean isInverse) {
+    	
+    	// retrieve the family (equivalent) of properties to be searched in axiom
+    	Set<OWLObjectProperty> propertyFamily = new HashSet<>();
+    	if (!isInverse
+    			&& mainProperty.isOWLObjectProperty()) {
+    		// include main property if applicable
+    		propertyFamily.add(mainProperty.asOWLObjectProperty());
+    	}
+    	propertyFamily.addAll(
+    			// if isInverse == true, we'll search for inverse properties
+    			(isInverse?getInverseObjectProperties(mainProperty):getEquivalentObjectProperties(mainProperty))
+				.entities()
+				// filter out anonymous
+	    		.filter(prop -> prop.isOWLObjectProperty())
+	    		.map(prop -> prop.asOWLObjectProperty())
+	    		.distinct()
+	    		.collect(Collectors.toSet())
+			);
+    	
+    	// also retrieve named inverse properties as well
+    	Set<OWLObjectProperty> inversePropertyFamily = new HashSet<>();
+    	if (isInverse
+    			&& mainProperty.isOWLObjectProperty()) {
+    		// include main property if applicable
+    		inversePropertyFamily.add(mainProperty.asOWLObjectProperty());
+    	}
+    	inversePropertyFamily.addAll(
+    			// get properties to consider as inverse of the properties to search
+    			(isInverse?getEquivalentObjectProperties(mainProperty):getInverseObjectProperties(mainProperty))
+    			.entities()
+    			// filter out anonymous
+    			.filter(prop -> prop.isOWLObjectProperty())
+	    		.map(prop -> prop.asOWLObjectProperty())
+	    		.distinct()
+    			.collect(Collectors.toSet())
+			);
+    	
+    	// this is the entire set of properties to search
+    	Set<OWLObjectProperty> allProperties = new HashSet<>(propertyFamily);
+    	allProperties.addAll(inversePropertyFamily);
+    	
+    	// retrieve all object property assertions in import closure
+		return getRootOntology().axioms(AxiomType.OBJECT_PROPERTY_ASSERTION, imports)
+	    	// ignore nulls
+			.filter(axiom -> axiom != null)
+			// consider only the assertions about those equivalent to main property
+			.filter(axiom -> allProperties.contains(axiom.getProperty()))
+			// if inverse, then consider only those in which the object is the current individual 
+			// if not inverse, then consider those in which the subject is the current individual
+			.filter(axiom -> ind.equals(inversePropertyFamily.contains(axiom.getProperty())?axiom.getObject():axiom.getSubject()))
+			// retrieve values of this inverse property
+			// (again, accordingly to whether we are considering inverse property or not)
+			.map(axiom -> inversePropertyFamily.contains(axiom.getProperty())?axiom.getSubject():axiom.getObject())
+			// only consider distinct named individuals
+			.filter(individual -> individual.isOWLNamedIndividual())
+			.map(individual -> individual.asOWLNamedIndividual()).distinct();
+    }
 
 
 	/**
