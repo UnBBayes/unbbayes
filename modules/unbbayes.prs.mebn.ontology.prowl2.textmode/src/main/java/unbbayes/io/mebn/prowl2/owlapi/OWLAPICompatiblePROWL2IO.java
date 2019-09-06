@@ -1069,19 +1069,24 @@ public class OWLAPICompatiblePROWL2IO
 				ancestors.remove(getLastOWLOntology().getOWLOntologyManager().getOWLDataFactory().getOWLThing());
 				// if the only direct ancestor was owl:Thing, then this is a root object entity right below owl:Thing (keep parent as null). Otherwise, there is a superclass
 				if (!(ancestors.isEmpty())) {
+					boolean loadLater = false;	// will become true when we detect that parent entities were not loaded yet
 					for (OWLClassExpression ancestor : ancestors) {
 						String superEntityName = this.extractName(ancestor.asOWLClass());	// extract name
 						ObjectEntity parentObjEntity = mebn.getObjectEntityContainer().getObjectEntityByName(superEntityName);
 						if (parentObjEntity == null) {
 							// parent was not loaded yet. Postpone treatment of current entity (i.e., Load it later, after parent)
 							Debug.println(getClass(), objectEntityName + " has superclass " + superEntityName +". Attempting to load superclass before it.");
-							subClassesOfObjectEntities.add(owlClassExpression);	// undo removal (add at end of list), so that it is considered after all root entities were handled.
-							// go to next iteration. Current entity was moved to end of collection being iterated, 
-							// so it will be revisited eventually when all parents are resolved
-							continue;
+							loadLater = true;
+							break;
 						} else {
 							parentObjectEntities.add(parentObjEntity);
 						}
+					}
+					if (loadLater) {
+						subClassesOfObjectEntities.add(owlClassExpression);	// undo removal (add at end of list), so that it is considered after all root entities were handled.
+						// go to next iteration. Current entity was moved to end of collection being iterated, 
+						// so it will be revisited eventually when all parents are resolved
+						continue;
 					}
 				}
 				
