@@ -2,12 +2,12 @@ package unbbayes.io.mebn.prowl2.owlapi.reasoner;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.semanticweb.owlapi.model.AxiomType;
+import org.semanticweb.owlapi.model.OWLClass;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLClassExpressionVisitor;
 import org.semanticweb.owlapi.model.OWLDataAllValuesFrom;
@@ -18,7 +18,6 @@ import org.semanticweb.owlapi.model.OWLDataMinCardinality;
 import org.semanticweb.owlapi.model.OWLDataProperty;
 import org.semanticweb.owlapi.model.OWLDataSomeValuesFrom;
 import org.semanticweb.owlapi.model.OWLDatatype;
-import org.semanticweb.owlapi.model.OWLIndividual;
 import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectAllValuesFrom;
@@ -40,7 +39,6 @@ import org.semanticweb.owlapi.model.OWLPropertyExpressionVisitor;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.BufferingMode;
 import org.semanticweb.owlapi.reasoner.NodeSet;
-import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
 import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
 import org.semanticweb.owlapi.reasoner.impl.OWLNamedIndividualNodeSet;
@@ -105,17 +103,42 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 	 */
 	public Set<OWLNamedIndividual> getStructuralDecompositionIndividual(OWLClassExpression owlClassExpression, boolean direct, boolean negativePropertyAssertion) {
 		
-		// finish recursion if OWL class is found
-		if (owlClassExpression.isOWLClass()) {
-			// if this is just a simple class, then return from structure
-			return super.getInstances(owlClassExpression.asOWLClass(), direct).entities().collect(Collectors.toSet());
-		}
-		
 		// the value to be returned
 		Set<OWLNamedIndividual> ret = new HashSet<>();
 		
+		// finish recursion if OWL class is found
+		if (owlClassExpression.isOWLClass()) {
+			// if this is just a simple class, then return from structure
+			ret.addAll(super.getInstances(owlClassExpression.asOWLClass(), direct).entities().collect(Collectors.toSet()));
+			if (!ret.isEmpty()) {
+				return ret;
+			}
+		}
+		
+		
 		// create visitor for the class expression
 		owlClassExpression.accept(new OWLClassExpressionVisitor() {
+			@Override
+			public void visit(OWLClass ce) {
+				// method in superclass could not retrieve instance.
+				// try visiting the axioms
+				Set<OWLNamedIndividual> individualsFromAxioms = 
+					getRootOntology().axioms(AxiomType.CLASS_ASSERTION, Imports.INCLUDED)
+					.filter(ax -> ax.getClassExpression().isNamed())
+					// only consider matching classes
+					.peek(ax -> System.out.println(ax.toString()))
+					.filter(ax -> ax.getClassExpression().asOWLClass().equals(ce))
+					// convert to stream of individuals
+					.map(ax -> ax.getIndividual())
+					// restrict to named individuals
+					.peek(ind -> System.out.println(ind.toString()))
+					.filter(ind -> ind.isNamed())
+					// convert to collection of named individuals
+					.map(ind -> ind.asOWLNamedIndividual())
+					.collect(Collectors.toSet());
+				ret.addAll(individualsFromAxioms);
+				
+			}
 			@Override
 			public void visit(OWLObjectIntersectionOf ce) {
 				// intersection is hard to perform directly with lambda calculus in stream, 

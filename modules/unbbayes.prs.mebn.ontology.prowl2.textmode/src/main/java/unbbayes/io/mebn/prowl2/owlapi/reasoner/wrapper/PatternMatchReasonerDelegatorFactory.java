@@ -1,5 +1,7 @@
 package unbbayes.io.mebn.prowl2.owlapi.reasoner.wrapper;
 
+import java.util.Optional;
+
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
@@ -20,6 +22,9 @@ public class PatternMatchReasonerDelegatorFactory implements OWLReasonerFactory 
 	private String pattern = "";
 	private OWLReasonerFactory onMatchReasonerFactory = null;
 	private OWLReasonerFactory defaultReasonerFactory = null;
+	
+	private Optional<OWLReasonerConfiguration> forceOnMatchReasonerConfiguration = Optional.ofNullable(null);
+	private Optional<OWLReasonerConfiguration> forceDefaultReasonerConfiguration = null;
 
 	/**
 	 * Default constructor is kept public to allow
@@ -80,20 +85,52 @@ public class PatternMatchReasonerDelegatorFactory implements OWLReasonerFactory 
 	public OWLReasoner createNonBufferingReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
 		OWLReasonerFactory onMatch = getOnMatchReasonerFactory();
 		OWLReasonerFactory noMatch = getDefaultReasonerFactory();
+		
+		// the configuration to be used by each reasoner
+		OWLReasonerConfiguration onMatchConfig = config;
+		OWLReasonerConfiguration defaultConfig = config;
+		
+		// check if we should overwrite configuration...
+		Optional<OWLReasonerConfiguration> onMatchConfigOverwrite = getForceOnMatchReasonerConfiguration();
+		if (onMatchConfigOverwrite != null) {
+			onMatchConfig = onMatchConfigOverwrite.orElse(null);
+		}
+		Optional<OWLReasonerConfiguration> defaultConfigOverwrite = getForceDefaultReasonerConfiguration();
+		if (defaultConfigOverwrite != null) {
+			defaultConfig = defaultConfigOverwrite.orElse(null);
+		}
+		
+		// finally, create reasoner with selected configuration
 		return PatternMatchReasonerDelegator.getInstance(
 				getPattern(), 
-				onMatch.createNonBufferingReasoner(ontology, config), 
-				noMatch.createNonBufferingReasoner(ontology, config));
+				onMatch.createNonBufferingReasoner(ontology, onMatchConfig), 
+				noMatch.createNonBufferingReasoner(ontology, defaultConfig));
 	}
 
 	@Override
 	public OWLReasoner createReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
 		OWLReasonerFactory onMatch = getOnMatchReasonerFactory();
 		OWLReasonerFactory noMatch = getDefaultReasonerFactory();
+		
+		// the configuration to be used by each reasoner
+		OWLReasonerConfiguration onMatchConfig = config;
+		OWLReasonerConfiguration defaultConfig = config;
+		
+		// check if we should overwrite configuration...
+		Optional<OWLReasonerConfiguration> onMatchConfigOverwrite = getForceOnMatchReasonerConfiguration();
+		if (onMatchConfigOverwrite != null) {
+			onMatchConfig = onMatchConfigOverwrite.orElse(null);
+		}
+		Optional<OWLReasonerConfiguration> defaultConfigOverwrite = getForceDefaultReasonerConfiguration();
+		if (defaultConfigOverwrite != null) {
+			defaultConfig = defaultConfigOverwrite.orElse(null);
+		}
+		
+		// finally, create reasoner with selected configuration
 		return PatternMatchReasonerDelegator.getInstance(
 				getPattern(), 
-				onMatch.createReasoner(ontology, config), 
-				noMatch.createReasoner(ontology, config));
+				onMatch.createReasoner(ontology, onMatchConfig), 
+				noMatch.createReasoner(ontology, defaultConfig));
 	}
 
 	/**
@@ -161,6 +198,52 @@ public class PatternMatchReasonerDelegatorFactory implements OWLReasonerFactory 
 	 */
 	public void setOnMatchReasonerFactory(OWLReasonerFactory onMatchReasonerFactory) {
 		this.onMatchReasonerFactory = onMatchReasonerFactory;
+	}
+
+	/**
+	 * @return 
+	 * reasoner configuration that will be forced
+	 * to be used by {@link #getOnMatchReasonerFactory()}.
+	 * The configuration passed in {@link #createNonBufferingReasoner(OWLOntology, OWLReasonerConfiguration)}
+	 * will be ignored if this is a non-null value.
+	 * Use {@link Optional#ofNullable(Object)} to force to null.
+	 */
+	public Optional<OWLReasonerConfiguration> getForceOnMatchReasonerConfiguration() {
+		return forceOnMatchReasonerConfiguration;
+	}
+
+	/**
+	 * @param forceOnMatchReasonerConfiguration :
+	 * reasoner configuration that will be forced
+	 * to be used by {@link #getOnMatchReasonerFactory()}.
+	 * The configuration passed in {@link #createNonBufferingReasoner(OWLOntology, OWLReasonerConfiguration)}
+	 * will be ignored if this is a non-null value.
+	 * Use {@link Optional#ofNullable(Object)} to force to null.
+	 */
+	public void setForceOnMatchReasonerConfiguration(Optional<OWLReasonerConfiguration> forceOnMatchReasonerConfiguration) {
+		this.forceOnMatchReasonerConfiguration = forceOnMatchReasonerConfiguration;
+	}
+
+	/**
+	 * @return reasoner configuration that will be forced
+	 * to be used by {@link #getDefaultReasonerFactory()}.
+	 * The configuration passed in {@link #createNonBufferingReasoner(OWLOntology, OWLReasonerConfiguration)}
+	 * will be ignored if this is a non-null value.
+	 * Use {@link Optional#ofNullable(Object)} to force to null.
+	 */
+	public Optional<OWLReasonerConfiguration> getForceDefaultReasonerConfiguration() {
+		return forceDefaultReasonerConfiguration;
+	}
+
+	/**
+	 * @param configuration : reasoner configuration that will be forced
+	 * to be used by {@link #getDefaultReasonerFactory()}.
+	 * The configuration passed in {@link #createNonBufferingReasoner(OWLOntology, OWLReasonerConfiguration)}
+	 * will be ignored if this is a non-null value.
+	 * Use {@link Optional#ofNullable(Object)} to force to null.
+	 */
+	public void setForceDefaultReasonerConfiguration(Optional<OWLReasonerConfiguration> configuration) {
+		this.forceDefaultReasonerConfiguration = configuration;
 	}
 
 }

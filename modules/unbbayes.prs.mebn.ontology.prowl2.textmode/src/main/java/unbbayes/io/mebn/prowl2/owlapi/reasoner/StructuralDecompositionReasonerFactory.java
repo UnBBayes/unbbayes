@@ -4,6 +4,7 @@ import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.reasoner.BufferingMode;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.reasoner.OWLReasonerConfiguration;
+import org.semanticweb.owlapi.reasoner.SimpleConfiguration;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasoner;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
 
@@ -29,11 +30,17 @@ public class StructuralDecompositionReasonerFactory extends StructuralReasonerFa
 
 	@Override
 	public OWLReasoner createNonBufferingReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
+		if (config == null) {
+			config = new SimpleConfiguration();
+		}
         return new StructuralDecompositionReasoner(ontology, config, BufferingMode.NON_BUFFERING);
     }
 
 	@Override
 	public OWLReasoner createReasoner(OWLOntology ontology, OWLReasonerConfiguration config) {
+		if (config == null) {
+			config = new SimpleConfiguration();
+		}
         return new StructuralDecompositionReasoner(ontology, config, BufferingMode.BUFFERING);
     }
 

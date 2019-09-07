@@ -12,10 +12,7 @@ import java.util.Collections;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
-import org.junit.internal.TextListener;
-import org.junit.runner.JUnitCore;
 
 import unbbayes.TextModeRunner;
 import unbbayes.TextModeRunner.QueryNodeNameAndArguments;

@@ -26,6 +26,7 @@ import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.TypeContainer;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.PROWL2TextModeRunner;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBase;
@@ -212,7 +213,7 @@ public class StructuralReasonerTest {
 		assertEquals(2, findings.size());
 		for (RandomVariableFinding finding : findings) {
 			assertNotNull(finding.getState());
-			assertEquals(mebn.getTypeContainer().typeCategoryLabel.getName(), finding.getState().getType().getName());
+			assertEquals(TypeContainer.typeCategoryLabel.getName(), finding.getState().getType().getName());
 			assertNotNull(finding.getArguments());
 			assertEquals(1,finding.getArguments().length);
 			assertEquals("Region",finding.getArguments()[0].getInstanceOf().getName());
@@ -227,7 +228,7 @@ public class StructuralReasonerTest {
 		assertEquals(3, findings.size());
 		for (RandomVariableFinding finding : findings) {
 			assertNotNull(finding.getState());
-			assertEquals(mebn.getTypeContainer().typeBoolean.getName(), finding.getState().getType().getName());
+			assertEquals(TypeContainer.typeBoolean.getName(), finding.getState().getType().getName());
 			assertNotNull(finding.getArguments());
 			assertEquals(1,finding.getArguments().length);
 			assertEquals("TimeStep",finding.getArguments()[0].getInstanceOf().getName());
@@ -244,7 +245,7 @@ public class StructuralReasonerTest {
 		assertEquals(5, findings.size());
 		for (RandomVariableFinding finding : findings) {
 			assertNotNull(finding.getState());
-			assertEquals(mebn.getTypeContainer().typeCategoryLabel.getName(), finding.getState().getType().getName());
+			assertEquals(TypeContainer.typeCategoryLabel.getName(), finding.getState().getType().getName());
 			assertNotNull(finding.getArguments());
 			assertEquals(2,finding.getArguments().length);
 			assertEquals("Report",finding.getArguments()[0].getInstanceOf().getName());

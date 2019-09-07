@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.List;
 
 import junit.framework.Test;
@@ -172,8 +171,8 @@ public class UbfIO2SimpleTest extends TestCase {
 	}
 	
 	public static void main(String[] args) {
-		TestRunner runner = new TestRunner(System.out);
-		runner.run(suite());
+		TestRunner.run(suite());
+//		System.exit(0);
 	}
 
 }
