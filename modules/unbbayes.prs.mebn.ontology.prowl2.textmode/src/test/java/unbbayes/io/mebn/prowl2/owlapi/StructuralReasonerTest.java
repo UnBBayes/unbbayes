@@ -294,5 +294,44 @@ public class StructuralReasonerTest {
 		}
 		
 	}
+	
+	/**
+	 * A test to check if URI mappers loaded from catalog-v001.xml
+	 * are working.
+	 * @throws Exception
+	 */
+	@Test
+	public void testCatalogXML() throws Exception {
+		
+		// turn on traces and debug to console
+		Debug.setDebug(true);
+		
+		// use PR-OWL 2 I/O with OWL api
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+		
+		// change io to use structural reasoner
+		// reasoner that performs delegation based on string pattern occurrence
+		io.setReasonerFactory(new PatternMatchReasonerDelegatorFactory("",
+				new org.semanticweb.HermiT.ReasonerFactory(),	// delegate to HermiT if pattern is found
+				new StructuralDecompositionReasonerFactory()));	// use structural reasoning by default
+		
+		// load an owl file which imports a file not in same folder
+		// catalog-v001.xml should specify where is the import.
+		// make sure load can be performed with no exception
+		File mebnFile = new File(getClass().getResource("/VehicleIdentificationTBox/bkp/VehicleIdentificationABoxBlank.owl").toURI());
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(mebnFile);
+		assertNotNull(mebn);
+		
+		// check that at least one resident node was loaded,
+		// and all resident nodes have possible states
+		assertTrue(mebn.getDomainResidentNodes().size() > 0);
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			List<Entity> possibleValues = resident.getPossibleValueList();
+			assertNotNull("Node:" + resident.getName(), possibleValues);
+			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
+		}
+		
+	}
 
 }
