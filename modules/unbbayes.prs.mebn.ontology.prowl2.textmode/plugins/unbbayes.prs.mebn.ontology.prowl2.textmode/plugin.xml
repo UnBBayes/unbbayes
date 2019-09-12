@@ -1,0 +1,30 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This adds support for PR-OWL 2.  -->
+<plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.0.0">
+    <requires>
+        <import plugin-id="unbbayes.prs.mebn"/>
+    </requires>
+    <runtime>
+        <library type="resources" path="icons/" id="resources">
+        	<export prefix="*"/>
+        </library>
+        <library type="resources" path="resources/" id="resources">
+        	<export prefix="*"/>
+        </library>
+        <!-- It seems that loaders does not work as expected on jar files -->
+        <!-- If you change/add the libraries, change/add these library declaration too -->
+        <library id="unbbayes.prs.mebn" path="unbbayes.prs.mebn.ontology.prowl2.textmode-0.0.1-SNAPSHOT.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+	</runtime>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNIO" id="UbfIO2Simple">
+        <parameter id="class" value="unbbayes.io.mebn.prowl2.UbfIO2Simple" />
+        <parameter id="name" value="UnBBayes File with PR-OWL 2 and structural reasoner" />
+    </extension>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="KnowledgeBase" id="PROWL2Reasoner">
+        <parameter id="class" value="unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder"/>
+        <parameter id="name" value="PR-OWL 2 adaptive reasoner"/>
+        <parameter id="optionPanel" value="unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseOptionPanelBuilder"/>
+    </extension>
+</plugin>
