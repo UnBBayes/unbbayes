@@ -362,15 +362,10 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 				for (int state = 0; state < statisticsByState.size(); state++) {
 					means[state] = statisticsByState.get(state).getMean();
 					stdev[state] = statisticsByState.get(state).getStandardDeviation();
-					
-					
-					// by default, use mean as the best estimate of marginal probability 
-//					((ProbabilisticNode) node).setMarginalAt(state, (float) means[state]);
 				}
 				// update the values in the nodes
 				node.setMean(means);	// we know this is equal to marginal, but we keep it for backward compatibility
 				node.setStandardDeviation(stdev);
-				
 			}
 		}
 		

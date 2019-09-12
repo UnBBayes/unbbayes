@@ -59,6 +59,7 @@ import unbbayes.draw.UShapeUtilityNode;
 import unbbayes.draw.extension.IPluginUShape;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -121,6 +122,10 @@ public class GraphPane extends UCanvas {
 	/* Icon Controller */
 	public final IconController iconController = IconController.getInstance();
 
+	/**
+	 * @deprecated do not access attribute publicly. Use {@link #getGraph()} instead.
+	 */
+	@Deprecated
 	public ProbabilisticNetwork net;
 
 	private JPopupMenu popup = new JPopupMenu();
@@ -329,6 +334,32 @@ public class GraphPane extends UCanvas {
 
 	public String getPaneMode() {
 		return strPaneMode;
+	}
+	
+	/**
+	 * @return 
+	 * if {@link #net} is non-null, then returns it.
+	 * If {@link #net} is null, then it returns 
+	 * reference to {@link #getController()}
+	 * and then {@link NetworkController#getGraph()}.
+	 * In the latter case, {@link #net} is updated.
+	 */
+	public Graph getGraph() {
+		if (this.net == null) {
+			NetworkController controller = getController();
+			if (controller != null) {
+				Graph graph = controller.getGraph();
+				if (graph != null) {
+					try {
+						this.net = (ProbabilisticNetwork) graph;
+					} catch (ClassCastException e) {
+						Debug.println(getClass(), "Failed to update network of GraphPane " + this , e);
+					}
+				}
+				return graph;
+			}
+		}
+		return this.net;
 	}
 
 	/**
@@ -1365,4 +1396,7 @@ public class GraphPane extends UCanvas {
 		public void keyPressed(KeyEvent e) {
 		}
 	}
+	
+	
+	
 }

@@ -41,10 +41,16 @@ import java.util.Map;
 
 import javax.swing.JLayeredPane;
 
+import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
+
 import unbbayes.controller.NetworkController;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
+/**
+ * @author Cheol Young Park
+ * @author Shou Matsumoto
+ */
 public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		MouseListener, ComponentListener, KeyListener
 
@@ -113,6 +119,11 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	protected int mouseX;
 
 	protected int mouseY;
+
+	private boolean isAssumingNormalDistMarginal = true;
+	
+
+	private float confidenceIntervalSpecification = .95f;	// 95% -> upperPercentile = .975; lowerPercentile = .025
 
 	public UCanvas() {
 		super();
@@ -997,4 +1008,74 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			}
 		}
 	}
+	
+
+
+	/**
+	 * @return if true, {@link #paintComponent(Graphics)} of {@link UShapeState}
+	 *         associated with nodes in this canvas will assume that marginal
+	 *         probabilities of hierarchical (second order) BN are near normally
+	 *         distributed, so interval will have the mean at the center, and
+	 *         half of its length will be a multiple of the standard deviation
+	 *         (just like normal distribution). If false, then
+	 *         {@link StatisticalSummary#getMax()} and
+	 *         {@link StatisticalSummary#getMin()} shall be used instead. If
+	 *         percentiles are supported, percentiles at p =
+	 *         {@link #getUpperPercentile()} and p =
+	 *         {@link #getLowerPercentile()} shall be used.
+	 * @see UShapeState#isAssumingNormalDistMarginal()
+	 * @see #getUpperPercentile()
+	 * @see #getLowerPercentile()
+	 */
+	public boolean isAssumingNormalDistMarginal() {
+		return isAssumingNormalDistMarginal;
+	}
+
+	/**
+	 * @param isAssumingNormalDistMarginal
+	 *            : if true, {@link #paintComponent(Graphics)} of
+	 *            {@link UShapeState} associated with nodes in this canvas will
+	 *            assume that marginal probabilities of hierarchical (second
+	 *            order) BN are near normally distributed, so interval will have
+	 *            the mean at the center, and half of its length will be a
+	 *            multiple of the standard deviation (just like normal
+	 *            distribution). If false, then
+	 *            {@link StatisticalSummary#getMax()} and
+	 *            {@link StatisticalSummary#getMin()} shall be used instead.If
+	 *            percentiles are supported, percentiles at p =
+	 *            {@link #getUpperPercentile()} and p =
+	 *            {@link #getLowerPercentile()} shall be used.
+	 * @see UShapeState#isAssumingNormalDistMarginal()
+	 * @see #getUpperPercentile()
+	 * @see #getLowerPercentile()
+	 */
+	public void setAssumingNormalDistMarginal(
+			boolean isAssumingNormalDistMarginal) {
+		this.isAssumingNormalDistMarginal = isAssumingNormalDistMarginal;
+	}
+	
+
+	/**
+	 * @return a confidence interval of this value will be considered when
+	 *         rendering probability intervals. For instance, implementations
+	 *         may consider setting this to .95 in order to use .975th
+	 *         percentile and .025-th percentile.
+	 * @see #isAssumingNormalDistMarginal()
+	 */
+	public float getConfidenceIntervalSpecification() {
+		return confidenceIntervalSpecification;
+	}
+
+	/**
+	 * @param ci
+	 *            : a confidence interval of this value will be considered when
+	 *            rendering probability intervals. For instance, implementations
+	 *            may consider setting this to .95 in order to use .975th
+	 *            percentile and .025-th percentile.
+	 * @see #isAssumingNormalDistMarginal()
+	 */
+	public void setConfidenceIntervalSpecification(float ci) {
+		this.confidenceIntervalSpecification = ci;
+	}
+
 }
