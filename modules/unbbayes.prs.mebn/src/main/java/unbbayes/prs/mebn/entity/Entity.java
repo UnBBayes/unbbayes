@@ -38,7 +38,7 @@ import unbbayes.util.Debug;
  * @author Rommel Carvalho
  * 
  */
-public abstract class Entity{
+public abstract class Entity implements Comparable<Entity>{
 	
 	protected String name;
 
@@ -189,5 +189,39 @@ public abstract class Entity{
 	public void setInstanceNameCheckChainOfResponsibility(
 			List<INameChecker> instanceNameCheckerChainOfResponsibility) {
 		this.instanceNameCheckChainOfResponsibility = instanceNameCheckerChainOfResponsibility;
+	}
+	
+	/**
+	 * If label/name is numeric, order by numeric order.
+	 * Otherwise, order by alphabetic order
+	 */
+	@Override
+	public int compareTo(Entity ent) {
+		if (ent == null
+				|| ent.getName() == null) {
+			// leave null to end
+			return -1;
+		}
+		if (this.getName() == null) {
+			// leave null to end
+			return 1;
+		}
+		
+		// check if it's a number
+		try {
+			float subtraction = Float.parseFloat(this.getName()) - Float.parseFloat(ent.getName());
+			if (subtraction < 0) {
+				return -1;
+			} else if (subtraction > 0) {
+				return 1;
+			} else {
+				return 0;
+			}
+		} catch (Exception e) {
+			// at least one of the entities is not a number
+		}
+		
+		// alphabetic order of name
+		return this.getName().compareTo(ent.getName());
 	}
 }

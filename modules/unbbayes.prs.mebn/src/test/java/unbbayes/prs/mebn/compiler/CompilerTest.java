@@ -799,14 +799,14 @@ public class CompilerTest extends TestCase {
 		assertNotNull(isLocatedIn__N2_R2);
 		
 		// check that indexes of states are OK
-		assertEquals("true", isLocatedIn__N1_R1.getStateAt(0));
-		assertEquals("true", isLocatedIn__N1_R2.getStateAt(0));
-		assertEquals("true", isLocatedIn__N2_R1.getStateAt(0));
-		assertEquals("true", isLocatedIn__N2_R2.getStateAt(0));
-		assertEquals("false", isLocatedIn__N1_R1.getStateAt(1));
-		assertEquals("false", isLocatedIn__N1_R2.getStateAt(1));
-		assertEquals("false", isLocatedIn__N2_R1.getStateAt(1));
-		assertEquals("false", isLocatedIn__N2_R2.getStateAt(1));
+		assertEquals("false", isLocatedIn__N1_R1.getStateAt(0));
+		assertEquals("false", isLocatedIn__N1_R2.getStateAt(0));
+		assertEquals("false", isLocatedIn__N2_R1.getStateAt(0));
+		assertEquals("false", isLocatedIn__N2_R2.getStateAt(0));
+		assertEquals("true", isLocatedIn__N1_R1.getStateAt(1));
+		assertEquals("true", isLocatedIn__N1_R2.getStateAt(1));
+		assertEquals("true", isLocatedIn__N2_R1.getStateAt(1));
+		assertEquals("true", isLocatedIn__N2_R2.getStateAt(1));
 		
 		// prepare a junction tree algorithm in order to add findings to node
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(result);
@@ -815,10 +815,10 @@ public class CompilerTest extends TestCase {
 		// check the case when IP nodes N1 and N2 are in different regions
 		
 		// set that N1 is located in R1, and N2 in R2
-		isLocatedIn__N1_R1.addFinding(0);
-		isLocatedIn__N1_R2.addFinding(1);
-		isLocatedIn__N2_R1.addFinding(1);
-		isLocatedIn__N2_R2.addFinding(0);
+		isLocatedIn__N1_R1.addFinding(1);
+		isLocatedIn__N1_R2.addFinding(0);
+		isLocatedIn__N2_R1.addFinding(0);
+		isLocatedIn__N2_R2.addFinding(1);
 		
 		// propagate finding
 		algorithm.propagate();
@@ -839,10 +839,10 @@ public class CompilerTest extends TestCase {
 		algorithm.reset();  // now, reset the probability
 		
 		// set that N1 is located in R2, and N2 in R1
-		isLocatedIn__N1_R1.addFinding(1);
-		isLocatedIn__N1_R2.addFinding(0);
-		isLocatedIn__N2_R1.addFinding(0);
-		isLocatedIn__N2_R2.addFinding(1);
+		isLocatedIn__N1_R1.addFinding(0);
+		isLocatedIn__N1_R2.addFinding(1);
+		isLocatedIn__N2_R1.addFinding(1);
+		isLocatedIn__N2_R2.addFinding(0);
 		
 		// propagate finding
 		algorithm.propagate();
@@ -855,10 +855,10 @@ public class CompilerTest extends TestCase {
 		// do the same check with a configuration when both N1 and N2 are in same regions
 		
 		// set both IP nodes to R1
-		isLocatedIn__N1_R1.addFinding(0);
-		isLocatedIn__N1_R2.addFinding(1);
-		isLocatedIn__N2_R1.addFinding(0);
-		isLocatedIn__N2_R2.addFinding(1);
+		isLocatedIn__N1_R1.addFinding(1);
+		isLocatedIn__N1_R2.addFinding(0);
+		isLocatedIn__N2_R1.addFinding(1);
+		isLocatedIn__N2_R2.addFinding(0);
 		
 		// propagate finding
 		algorithm.propagate();
@@ -879,10 +879,10 @@ public class CompilerTest extends TestCase {
 		algorithm.reset();  // reset the probability now
 		
 		// set both IP nodes to R2
-		isLocatedIn__N1_R1.addFinding(1);
-		isLocatedIn__N1_R2.addFinding(0);
-		isLocatedIn__N2_R1.addFinding(1);
-		isLocatedIn__N2_R2.addFinding(0);
+		isLocatedIn__N1_R1.addFinding(0);
+		isLocatedIn__N1_R2.addFinding(1);
+		isLocatedIn__N2_R1.addFinding(0);
+		isLocatedIn__N2_R2.addFinding(1);
 		
 		// propagate finding
 		algorithm.propagate();
@@ -941,8 +941,8 @@ public class CompilerTest extends TestCase {
 		// check that it is not absurd 100% (with error margin 0.00005)
 		assertFalse("Marginal = " + node.getMarginalAt(indexOfAbsurd), node.getMarginalAt(indexOfAbsurd) >= 1-0.00005);
 		
-		assertEquals(0.7999, node.getMarginalAt(0), 0.00005);
-		assertEquals(0.2, node.getMarginalAt(1), 0.00005);
+		assertEquals(0.2, node.getMarginalAt(0), 0.00005);
+		assertEquals(0.7999, node.getMarginalAt(1), 0.00005);
 		assertEquals(1.0E-4, node.getMarginalAt(2), 0.00005);
 		
 	}

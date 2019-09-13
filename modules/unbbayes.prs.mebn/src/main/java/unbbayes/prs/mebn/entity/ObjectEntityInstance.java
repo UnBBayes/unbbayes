@@ -85,5 +85,22 @@ public class ObjectEntityInstance extends Entity implements ILiteralEntityInstan
 	public void setInstanceName(String instanceName) {
 		this.setName(instanceName);
 	}
+	
+
+	@Override
+	public int compareTo(Entity ent) {
+		if (ent instanceof ObjectEntityInstance) {
+			ObjectEntityInstance inst = (ObjectEntityInstance) ent;
+			int objEntityCompare = this.getInstanceOf().compareTo(inst.getInstanceOf());
+			if (objEntityCompare != 0) {
+				// if they are different object entities, then return the comparison of the object entities
+				return objEntityCompare;
+			}
+			// else they are same object entity. Use superclass' compareTo
+		}
+		
+		
+		return super.compareTo(ent);
+	}
 
 }

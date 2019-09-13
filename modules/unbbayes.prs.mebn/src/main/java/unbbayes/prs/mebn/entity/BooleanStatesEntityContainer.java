@@ -29,9 +29,9 @@ public class BooleanStatesEntityContainer {
 	private BooleanStateEntity absurdStateEntity;
 	
 	public BooleanStatesEntityContainer(){
-		trueStateEntity = new BooleanStateEntity("true");
-		falseStateEntity = new BooleanStateEntity("false");
-		absurdStateEntity = new BooleanStateEntity("absurd");
+		trueStateEntity = new BooleanStateEntity(BooleanStateEntity.TRUE);
+		falseStateEntity = new BooleanStateEntity(BooleanStateEntity.FALSE);
+		absurdStateEntity = new BooleanStateEntity(BooleanStateEntity.ABSURD);
 	}
 	
 	

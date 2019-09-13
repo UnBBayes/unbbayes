@@ -23,6 +23,7 @@ package unbbayes.prs.mebn;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import unbbayes.prs.bn.IRandomVariable;
@@ -562,9 +563,32 @@ public class ResidentNode extends MultiEntityNode
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.IResidentNode#addPossibleValueLink(unbbayes.prs.mebn.entity.Entity)
 	 */
-	public StateLink addPossibleValueLink(Entity possibleValue){
-		StateLink value = new StateLink(possibleValue); 
-		possibleValueList.add(value);
+	public StateLink addPossibleValueLink(Entity newValue){
+		
+		// link to add
+		StateLink value = new StateLink(newValue);
+		
+		// find index to insert, based on insertion sort
+		int index = -1;
+		if (newValue  == null) {
+			// add at the end
+			index = possibleValueList.size();
+		} else {
+			// search first index greater than new value
+			for (index = 0; index < possibleValueList.size(); index++) {
+				StateLink currentLink = possibleValueList.get(index);
+				if (currentLink == null
+						|| currentLink.getState() == null) {
+					break;
+				}
+				if (newValue.compareTo(currentLink.getState()) <= 0) {
+					break;
+				}
+			}
+		}
+		
+		// immediately insert before it
+		possibleValueList.add(index, value);
 		return value; 
 	}
 	
@@ -654,8 +678,35 @@ public class ResidentNode extends MultiEntityNode
 	 */
 	public void setPossibleValueLinkList(List<StateLink> possibleValueList){
 		this.possibleValueList = possibleValueList ; 
+		this.sortPossibleValueLinkList();
 	}
 	
+	/**
+	 * Simply forces {@link #possibleValueList} to be
+	 * sorted by the natural order of the {@link StateLink#getState()}
+	 */
+	protected void sortPossibleValueLinkList() {
+		if (this.possibleValueList != null) {
+			Collections.sort(this.possibleValueList, new Comparator<StateLink>() {
+				public int compare(StateLink o1, StateLink o2) {
+					if (o1 == null && o2 == null) {
+						return 0;
+					} else if (o1.getState() == null && o2.getState() == null) {
+						return 0;
+					} else if (o1 == null || o1.getState() == null) {
+						// leave nulls to the end
+						return 1;
+					} else if (o2 == null || o2.getState() == null) {
+						// leave nulls to the end
+						return -1;
+					} else {
+						return o1.getState().compareTo(o2.getState());
+					}
+				}
+			});
+		}
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.MultiEntityNode#getPossibleValueList()
 	 */
@@ -704,6 +755,10 @@ public class ResidentNode extends MultiEntityNode
 				ret.add(state);
 			}
 		}
+		
+		// make sure it's sorted by the natural order of entities
+		Collections.sort(ret);
+		
 		return ret;
 	}
 	

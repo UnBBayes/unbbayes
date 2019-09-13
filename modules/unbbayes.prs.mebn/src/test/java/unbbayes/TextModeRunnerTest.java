@@ -4,17 +4,26 @@
 package unbbayes;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import junit.framework.TestCase;
 import unbbayes.TextModeRunner.QueryNodeNameAndArguments;
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.UbfIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
@@ -67,12 +76,107 @@ public class TextModeRunnerTest extends TestCase {
 	protected void tearDown() throws Exception {
 		super.tearDown();
 	}
+	
+	private boolean isBoolean(String label) {
+		return label.equalsIgnoreCase(mebn.getBooleanStatesEntityContainer().getFalseStateEntity().getName())
+				|| label.equalsIgnoreCase(mebn.getBooleanStatesEntityContainer().getTrueStateEntity().getName())
+				|| label.equalsIgnoreCase(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().getName());
+	}
+	
+
+	/** Specifies the order as {@link #FALSE}, {@link #TRUE}, and {@link #ABSURD} */
+	private static final List<String> BOOLEAN_ORDER = new ArrayList<>(3);
+	static {
+		BOOLEAN_ORDER.add("false");
+		BOOLEAN_ORDER.add("true");
+		BOOLEAN_ORDER.add("absurd");
+	}
+	private int compareBooleanLabels(String label1, String label2) {
+		return BOOLEAN_ORDER.indexOf(label1) - BOOLEAN_ORDER.indexOf(label2);
+	}
+	
+	/**
+	 * Iterates on all nodes and checks whether the (i-1)-th state
+	 * is smaller than or equal to i-th state
+	 * @param mebn : {@link MultiEntityBayesianNetwork} to look for resident nodes.
+	 */
+	private void checkStateOrder (MultiEntityBayesianNetwork mebn) {
+		
+		assertNotNull(mebn);
+		List<ResidentNode> residentNodes = mebn.getDomainResidentNodes();
+		assertNotNull(residentNodes);
+		assertFalse(residentNodes.isEmpty());
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			assertNotNull(resident);
+			
+			Entity prevState = null;
+			for (StateLink stateLink : resident.getPossibleValueLinkList()) {
+				Entity current = stateLink.getState();
+				if (prevState != null) {
+					// make sure previous state is always smaller than or equal to current
+					assertTrue("Node: " + resident + ", state = " + current + ", previous = " + prevState ,  prevState.compareTo(current) <= 0);
+				}
+				prevState = current;
+			}
+			prevState = null;
+			for (Entity current : resident.getPossibleValueList()) {
+				if (prevState != null) {
+					// make sure previous state is always smaller than or equal to current
+					assertTrue("Node: " + resident + ", state = " + current + ", previous = " + prevState ,  prevState.compareTo(current) <= 0);
+				}
+				prevState = current;
+			}
+			prevState = null;
+			for (Entity current : resident.getPossibleValueListIncludingEntityInstances()) {
+				if (prevState != null) {
+					// make sure previous state is always smaller than or equal to current
+					assertTrue("Node: " + resident + ", state = " + current + ", previous = " + prevState ,  prevState.compareTo(current) <= 0);
+				}
+				prevState = current;
+			}
+		}
+	}
+	
+	/**
+	 * Iterates on all nodes and checks whether the (i-1)-th state
+	 * is smaller than or equal to i-th state
+	 * @param net : network to look for nodes.
+	 */
+	private void checkStateOrder (ProbabilisticNetwork net) {
+		assertNotNull(net);
+		ArrayList<Node> nodes = net.getNodes();
+		assertNotNull(nodes);
+		assertFalse(nodes.isEmpty());
+		
+		for (Node node : nodes) {
+			assertNotNull(node);
+			String previous = null;
+			for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
+				String current = node.getStateAt(stateIndex);
+				if (previous != null) {
+					// make sure previous state is always smaller than or equal to current
+					if (isBoolean(current)) {
+						assertTrue("Node: " + node + ", state = " + current + ", previous = " + previous , compareBooleanLabels(previous, current) <= 0);
+					} else {
+						assertTrue("Node: " + node + ", state = " + current + ", previous = " + previous ,  previous.compareTo(current) <= 0);
+					}
+				}
+				
+				previous = current;
+			}
+		}
+		
+	}
+	
 
 	/**
 	 * Test method for {@link unbbayes.TextModeRunner#executeQueryLaskeyAlgorithm(java.util.List, unbbayes.prs.mebn.kb.KnowledgeBase, unbbayes.prs.mebn.MultiEntityBayesianNetwork)}.
 	 * @throws Exception 
 	 */
 	public final void testCallLaskeyAlgorithm() throws Exception {
+		
+		checkStateOrder(this.mebn);
+		
 		String nameOfResidentNodeInQuery = "ObjectType";
 		String argument = "Obj1";
 		
@@ -80,15 +184,20 @@ public class TextModeRunnerTest extends TestCase {
 		// single query
 		net = this.textModeRunner.callLaskeyAlgorithm(mebn, kb, Collections.singletonList(textModeRunner.new QueryNodeNameAndArguments(nameOfResidentNodeInQuery, argument)));
 		
+		checkStateOrder(net);
+		
 		// the name of generated node shall be nameOfResidentNodeInQuery + "__" + argument
 		ProbabilisticNode node = (ProbabilisticNode) net.getNode(nameOfResidentNodeInQuery + "__" + argument);
 		assertNotNull("Could not find node " + nameOfResidentNodeInQuery + "__" + argument, node);
 		
 		// check states and marginals
 		assertEquals(3, node.getStatesSize());
-		assertTrue(node + "." + node.getStateAt(0) + " is " +  node.getMarginalAt(0)*100 + ", but expected 1.81", 1.80f < node.getMarginalAt(0)*100 && node.getMarginalAt(0) < 1.82f);
-		assertTrue(node + "." + node.getStateAt(1) + " is " +  node.getMarginalAt(1)*100 + ", but expected 3.28", 3.27f < node.getMarginalAt(1)*100 && node.getMarginalAt(1) < 3.29f);
-		assertTrue(node + "." + node.getStateAt(2) + " is " +  node.getMarginalAt(2)*100 + ", but expected 94.91", 94.90f < node.getMarginalAt(2)*100 && node.getMarginalAt(2) < 94.92f);
+		assertEquals(3.28, node.getMarginalAt(0)*100, .01);
+		assertEquals(94.91, node.getMarginalAt(1)*100, .01);
+		assertEquals(1.81, node.getMarginalAt(2)*100, .01);
+//		assertTrue(node + "." + node.getStateAt(0) + " is " +  node.getMarginalAt(0)*100 + ", but expected 1.81", 1.80f < node.getMarginalAt(0)*100 && node.getMarginalAt(0) < 1.82f);
+//		assertTrue(node + "." + node.getStateAt(1) + " is " +  node.getMarginalAt(1)*100 + ", but expected 3.28", 3.27f < node.getMarginalAt(1)*100 && node.getMarginalAt(1) < 3.29f);
+//		assertTrue(node + "." + node.getStateAt(2) + " is " +  node.getMarginalAt(2)*100 + ", but expected 94.91", 94.90f < node.getMarginalAt(2)*100 && node.getMarginalAt(2) < 94.92f);
 		
 	}
 	
@@ -97,6 +206,9 @@ public class TextModeRunnerTest extends TestCase {
 	 * @throws Exception 
 	 */
 	public final void testCallLaskeyAlgorithmMultipleQuery() throws Exception {
+
+		checkStateOrder(this.mebn);
+		
 		String nameOfResidentNodeInQuery = "ObjectType";	
 		String argument1 = "Obj1";	// query 1 = ObjectType(Obj1)
 		String argument2 = "Obj2";	// query 2 = ObjectType(Obj2); we know that this is disconnected to query 1
@@ -110,6 +222,8 @@ public class TextModeRunnerTest extends TestCase {
 		ProbabilisticNetwork net = null;
 		// multiple query (2 query nodes)
 		net = this.textModeRunner.callLaskeyAlgorithm(mebn, kb, queries);
+
+		checkStateOrder(net);
 		
 		// check query 1
 		// the name of generated node shall be nameOfResidentNodeInQuery + "__" + argument
@@ -118,9 +232,12 @@ public class TextModeRunnerTest extends TestCase {
 		
 		// check states and marginals of query 1
 		assertEquals(3, node.getStatesSize());
-		assertTrue(node + "." + node.getStateAt(0) + " is " +  node.getMarginalAt(0)*100 + ", but expected 1.81", 1.80f < node.getMarginalAt(0)*100 && node.getMarginalAt(0) < 1.82f);
-		assertTrue(node + "." + node.getStateAt(1) + " is " +  node.getMarginalAt(1)*100 + ", but expected 3.28", 3.27f < node.getMarginalAt(1)*100 && node.getMarginalAt(1) < 3.29f);
-		assertTrue(node + "." + node.getStateAt(2) + " is " +  node.getMarginalAt(2)*100 + ", but expected 94.91", 94.90f < node.getMarginalAt(2)*100 && node.getMarginalAt(2) < 94.92f);
+		assertEquals(3.28, node.getMarginalAt(0)*100, .01);
+		assertEquals(94.91, node.getMarginalAt(1)*100, .01);
+		assertEquals(1.81, node.getMarginalAt(2)*100, .01);
+//		assertTrue(node + "." + node.getStateAt(0) + " is " +  node.getMarginalAt(0)*100 + ", but expected 1.81", 1.80f < node.getMarginalAt(0)*100 && node.getMarginalAt(0) < 1.82f);
+//		assertTrue(node + "." + node.getStateAt(1) + " is " +  node.getMarginalAt(1)*100 + ", but expected 3.28", 3.27f < node.getMarginalAt(1)*100 && node.getMarginalAt(1) < 3.29f);
+//		assertTrue(node + "." + node.getStateAt(2) + " is " +  node.getMarginalAt(2)*100 + ", but expected 94.91", 94.90f < node.getMarginalAt(2)*100 && node.getMarginalAt(2) < 94.92f);
 		
 		// do the same check for query 2
 		node = (ProbabilisticNode) net.getNode(nameOfResidentNodeInQuery + "__" + argument2);
@@ -128,9 +245,12 @@ public class TextModeRunnerTest extends TestCase {
 		
 		// check states and marginals of query 2
 		assertEquals(3, node.getStatesSize());
-		assertTrue(node + "." + node.getStateAt(0) + " is " +  node.getMarginalAt(0)*100 + ", but expected 86.9", 86.8f < node.getMarginalAt(0)*100 && node.getMarginalAt(0) < 87.0f);
-		assertTrue(node + "." + node.getStateAt(1) + " is " +  node.getMarginalAt(1)*100 + ", but expected 11.91", 11.90f < node.getMarginalAt(1)*100 && node.getMarginalAt(1) < 11.92f);
-		assertTrue(node + "." + node.getStateAt(2) + " is " +  node.getMarginalAt(2)*100 + ", but expected 1.19", 1.18f < node.getMarginalAt(2)*100 && node.getMarginalAt(2) < 1.20f);
+		assertEquals(11.91, node.getMarginalAt(0)*100, .01);
+		assertEquals(1.19, node.getMarginalAt(1)*100, .01);
+		assertEquals(86.9, node.getMarginalAt(2)*100, .01);
+//		assertTrue(node + "." + node.getStateAt(0) + " is " +  node.getMarginalAt(0)*100 + ", but expected 86.9", 86.8f < node.getMarginalAt(0)*100 && node.getMarginalAt(0) < 87.0f);
+//		assertTrue(node + "." + node.getStateAt(1) + " is " +  node.getMarginalAt(1)*100 + ", but expected 11.91", 11.90f < node.getMarginalAt(1)*100 && node.getMarginalAt(1) < 11.92f);
+//		assertTrue(node + "." + node.getStateAt(2) + " is " +  node.getMarginalAt(2)*100 + ", but expected 1.19", 1.18f < node.getMarginalAt(2)*100 && node.getMarginalAt(2) < 1.20f);
 		
 		
 	}
@@ -141,6 +261,9 @@ public class TextModeRunnerTest extends TestCase {
 	 * @throws Exception 
 	 */
 	public final void testDuplicateMultiplexor() throws Exception {
+
+		checkStateOrder(mebn);
+		
 		TextModeRunner textModeRunner = new TextModeRunner();
 		
 		// load ubf/owl
@@ -164,6 +287,8 @@ public class TextModeRunnerTest extends TestCase {
 				Collections.singletonList(textModeRunner.new QueryNodeNameAndArguments("Main", "E1"))
 			);
 		assertNotNull(returnedNet);
+		
+		checkStateOrder(returnedNet);
 		
 		// names of the multiplexor must not be something like CX1 or CX2
 		if (ContextFatherSSBNNode.isToGenerateSuggestiveProbabilisticNodeName()) {
@@ -202,17 +327,23 @@ public class TextModeRunnerTest extends TestCase {
 		assertEquals(groundTruthNode1.getProbabilityFunction().tableSize(), node1.getProbabilityFunction().tableSize());
 		for (int i = 0; i < groundTruthNode1.getProbabilityFunction().tableSize(); i++) {
 			// 0.00005 is the error margin for comparing two float numbers
-			assertEquals("[" + i + "]", groundTruthNode1.getProbabilityFunction().getValue(i), node1.getProbabilityFunction().getValue(i), 0.000005);	
+			int translatedIndex = node1.getProbabilityFunction().translateTableIndex(groundTruthNode1.getProbabilityFunction(), i);
+			assertEquals("[" + i + "]", groundTruthNode1.getProbabilityFunction().getValue(i), node1.getProbabilityFunction().getValue(translatedIndex), 0.000005);	
 		}
+		
 		assertEquals(groundTruthNode2.getProbabilityFunction().tableSize(), node2.getProbabilityFunction().tableSize());
 		for (int i = 0; i < groundTruthNode2.getProbabilityFunction().tableSize(); i++) {
 			// 0.00005 is the error margin for comparing two float numbers
-			assertEquals("[" + i + "]", groundTruthNode2.getProbabilityFunction().getValue(i), node2.getProbabilityFunction().getValue(i), 0.000005);
+			int translatedIndex = node2.getProbabilityFunction().translateTableIndex(groundTruthNode2.getProbabilityFunction(), i);
+			assertEquals("[" + i + "]", groundTruthNode2.getProbabilityFunction().getValue(i), node2.getProbabilityFunction().getValue(translatedIndex), 0.000005);
 		}
+		
+		
 		assertEquals(groundTruthMultiplexorNode.getProbabilityFunction().tableSize(), multiplexorNode.getProbabilityFunction().tableSize());
 		for (int i = 0; i < groundTruthMultiplexorNode.getProbabilityFunction().tableSize(); i++) {
 			// 0.00005 is the error margin for comparing two float numbers
-			assertEquals("[" + i + "]", groundTruthMultiplexorNode.getProbabilityFunction().getValue(i), multiplexorNode.getProbabilityFunction().getValue(i), 0.000005);
+			int translatedIndex = multiplexorNode.getProbabilityFunction().translateTableIndex(groundTruthMultiplexorNode.getProbabilityFunction(), i);
+			assertEquals("[" + i + "]", groundTruthMultiplexorNode.getProbabilityFunction().getValue(i), multiplexorNode.getProbabilityFunction().getValue(translatedIndex), 0.000005);
 		}
 		
 		// if multiplexor is not duplicated, then the returned network must have 9 nodes (10 if duplicated)
