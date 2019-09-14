@@ -56,9 +56,9 @@ public class ResidentNode extends MultiEntityNode
 	private List<InputNode> parentInputNodeList;
 	 
 	/**
-	 * List of fathers of this node
+	 * List of parents of this node
 	 */
-	private List<ResidentNode> residentNodeFatherList;
+	private List<ResidentNode> residentNodeParentList;
 	 
 	/**
 	 * List of children of this node
@@ -83,7 +83,7 @@ public class ResidentNode extends MultiEntityNode
 	
 	//Graphics informations 
 	
-	private static Color color = new Color(254, 250, 158); 	
+//	private static Color color = new Color(254, 250, 158); 	
 	
 	
 	private int typeOfStates = CATEGORY_RV_STATES; 
@@ -264,26 +264,82 @@ public class ResidentNode extends MultiEntityNode
 	 * @see unbbayes.prs.mebn.IResidentNode#addResidentNodeChild(unbbayes.prs.mebn.ResidentNode)
 	 */
 	
-	public void addResidentNodeChild(ResidentNode node){
-		getResidentNodeChildList().add(node); 
-		node.addResidentNodeFather(this); 
+	public void addResidentNodeChild(ResidentNode newChild){
+		
+		// do insertion sort. Find index to insert
+		int index = 0;
+		// search first index greater than or equal to new value
+		for (; index < residentNodeChildList.size(); index++) {
+			ResidentNode currentChild = residentNodeChildList.get(index);
+			if (currentChild == null || currentChild.getName() == null) {
+				break;
+			}
+			if (currentChild.getName().compareTo(newChild.getName()) >= 0) {
+				break;
+			}
+		}
+		
+		// immediately insert before it
+		residentNodeChildList.add(index, newChild);
+		
+		newChild.addResidentNodeParent(this); 
+		
 	}		
 	
 	/**
 	 * @see <code>addResidentNodeChild</code> 
-	 * @param father
+	 * @param newParent
 	 */
-	private void addResidentNodeFather(ResidentNode father){
-		getResidentNodeFatherList().add(father);
+	private void addResidentNodeParent(ResidentNode newParent){
+
+		// do insertion sort. Find index to insert
+		int index = 0;
+		// search first index greater than or equal to new value
+		for (; index < residentNodeParentList.size(); index++) {
+			ResidentNode currentParent = residentNodeParentList.get(index);
+			if (currentParent == null || currentParent.getName() == null) {
+				break;
+			}
+			if (currentParent.getName().compareTo(newParent.getName()) >= 0) {
+				break;
+			}
+		}
+		
+		// immediately insert before it
+		residentNodeParentList.add(index, newParent);
+		
+	}
+	
+	/**
+	 * @deprecated use {@link #addInputNodeParent(InputNode)} instead
+	 */
+	protected void addInputNodeFather(InputNode parent) {
+		this.addInputNodeParent(parent);
 	}
 	
 	/**
 	 * Add a node in the list of input nodes fathers of this node. In the node 
 	 * father add this node in the list of child resident nodes.  
-	 * @param father
+	 * @param parent
 	 */
-	protected void addInputNodeFather(InputNode father){
-		getParentInputNodesList().add(father); 
+	protected void addInputNodeParent(InputNode newParent){
+
+		// do insertion sort. Find index to insert
+		int index = 0;
+		// search first index greater than or equal to new value
+		for (; index < parentInputNodeList.size(); index++) {
+			InputNode currentParent = parentInputNodeList.get(index);
+			if (currentParent == null || currentParent.getName() == null) {
+				break;
+			}
+			if (currentParent.getName().compareTo(newParent.getName()) >= 0) {
+				break;
+			}
+		}
+		
+		// immediately insert before it
+		parentInputNodeList.add(index, newParent);
+		
 	}	 
 	
 	protected void addInputInstanceFromList(InputNode instance){
@@ -295,7 +351,7 @@ public class ResidentNode extends MultiEntityNode
 	 * @see unbbayes.prs.mebn.IResidentNode#getResidentNodeFatherList()
 	 */
 	public List<ResidentNode> getResidentNodeFatherList(){
-		return this.residentNodeFatherList; 
+		return this.residentNodeParentList; 
 	}
 	
 	/* (non-Javadoc)
@@ -480,7 +536,7 @@ public class ResidentNode extends MultiEntityNode
 	public List<OrdinaryVariable> getOrdinaryVariablesInArgument() {
 		List<OrdinaryVariable> list = getOrdinaryVariableList();
 		if (list == null) {
-			return Collections.EMPTY_LIST;
+			return Collections.emptyList();
 		}
 		return list;
 	}
@@ -877,18 +933,32 @@ public class ResidentNode extends MultiEntityNode
 	}
 
 	/**
-	 * @param parentInputNodeList the parentInputNodeList to set
+	 * @param parentInputNodeList the parentInputNodeList to set.
+	 * List will be sorted by name.
 	 */
 	protected void setParentInputNodeList(List<InputNode> parentInputNodeList) {
 		this.parentInputNodeList = parentInputNodeList;
+		// sort by name;
+		Collections.sort(this.parentInputNodeList, new Comparator<InputNode>() {
+			public int compare(InputNode node1, InputNode node2) {
+				return node1.getName().compareTo(node2.getName());
+			}
+		});
 	}
 
 
 	/**
-	 * @param residentNodeFatherList the residentNodeFatherList to set
+	 * @param residentParentList the residentNodeParentList to set.
+	 * List will be sorted by name.
 	 */
-	protected void setResidentNodeFatherList(List<ResidentNode> residentNodeFatherList) {
-		this.residentNodeFatherList = residentNodeFatherList;
+	protected void setResidentNodeFatherList(List<ResidentNode> residentParentList) {
+		this.residentNodeParentList = residentParentList;
+		// sort by name;
+		Collections.sort(this.residentNodeParentList, new Comparator<ResidentNode>() {
+			public int compare(ResidentNode node1, ResidentNode node2) {
+				return node1.getName().compareTo(node2.getName());
+			}
+		});
 	}
 
 	/**
@@ -896,6 +966,12 @@ public class ResidentNode extends MultiEntityNode
 	 */
 	protected void setResidentNodeChildList(List<ResidentNode> residentNodeChildList) {
 		this.residentNodeChildList = residentNodeChildList;
+		// sort by name;
+		Collections.sort(this.residentNodeChildList, new Comparator<ResidentNode>() {
+			public int compare(ResidentNode node1, ResidentNode node2) {
+				return node1.getName().compareTo(node2.getName());
+			}
+		});
 	}
 
 	/**

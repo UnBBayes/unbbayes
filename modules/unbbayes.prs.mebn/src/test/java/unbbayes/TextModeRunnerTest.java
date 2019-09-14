@@ -1,13 +1,8 @@
-/**
- * 
- */
 package unbbayes;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -17,7 +12,6 @@ import unbbayes.TextModeRunner.QueryNodeNameAndArguments;
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;

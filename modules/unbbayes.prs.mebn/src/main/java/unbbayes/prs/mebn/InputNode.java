@@ -53,7 +53,7 @@ public class InputNode extends MultiEntityNode {
 	
 	private ResidentNode inputInstanceOfNode;
 	
-	private static Color color = new Color(220, 220, 220); 	
+//	private static Color color = new Color(220, 220, 220); 	
 	
 	//DON'T USE THIS CONSTRUCTOR! IS ONLY TEMPORARY FOR CLEAR THE TESTS
 	@Deprecated
@@ -231,9 +231,25 @@ public class InputNode extends MultiEntityNode {
 		node.removeInputNodeFatherList(this);
 	}	
 	
-	public void addResidentNodeChild(ResidentNode resident){
-		residentNodeChildList.add(resident); 
-		resident.addInputNodeFather(this); 
+	public void addResidentNodeChild(ResidentNode newChild){
+
+		// do insertion sort. Find index to insert
+		int index = 0;
+		// search first index greater than or equal to new value
+		for (; index < residentNodeChildList.size(); index++) {
+			ResidentNode currentChild = residentNodeChildList.get(index);
+			if (currentChild == null || currentChild.getName() == null) {
+				break;
+			}
+			if (currentChild.getName().compareTo(newChild.getName()) >= 0) {
+				break;
+			}
+		}
+		
+		// immediately insert before it
+		residentNodeChildList.add(index, newChild);
+		
+		newChild.addInputNodeParent(this); 
 	}
 	
 	public List<ResidentNode> getResidentNodeChildList(){
@@ -257,7 +273,7 @@ public class InputNode extends MultiEntityNode {
 	public List<OrdinaryVariable> getOrdinaryVariablesInArgument() {
 		Vector<OrdinaryVariable> ordinaryVariableList = getOrdinaryVariableList();
 		if (ordinaryVariableList == null) {
-			return Collections.EMPTY_LIST;
+			return Collections.emptyList();
 		}
 		return ordinaryVariableList;
 	}
