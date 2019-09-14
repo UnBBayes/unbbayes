@@ -1413,5 +1413,45 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	
 	}
 
+	public int translateTableIndex(PotentialTable otherTable, int otherIndex) {
+		if (otherTable.tableSize() != this.tableSize()) {
+			return -1;
+		}
+		
+		int[] otherCoord = otherTable.getMultidimensionalCoord(otherIndex);
+		
+		int[] thisCoord = new int[this.getVariablesSize()];
+		
+		for (int thisVarIndex = 0; thisVarIndex < this.getVariablesSize(); thisVarIndex++) {
+			INode thisVar = this.getVariableAt(thisVarIndex);
+			
+			int otherVarIndex = otherTable.indexOfVariable(thisVar.getName());
+			if (otherVarIndex < 0 || otherVarIndex >= otherCoord.length) {
+				return -1;
+			}
+			
+			int otherStateIndex = otherCoord[otherVarIndex];
+			
+			String stateName = otherTable.getVariableAt(otherVarIndex).getStateAt(otherStateIndex);
+			
+			int thisStateIndex = -1;
+			for (int i = 0; i < thisVar.getStatesSize(); i++) {
+				if (thisVar.getStateAt(i).equals(stateName)) {
+					thisStateIndex = i;
+					break;
+				}
+			}
+			
+			if (thisStateIndex < 0) {
+				return -1;
+			} else {
+				thisCoord[thisVarIndex] = thisStateIndex;
+			}
+		}
+		
+		return this.getLinearCoord(thisCoord);
+		
+	}
+
 	
 }
