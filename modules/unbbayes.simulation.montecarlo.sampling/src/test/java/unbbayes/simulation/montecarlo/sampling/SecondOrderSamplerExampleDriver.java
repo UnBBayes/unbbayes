@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.simulation.montecarlo.sampling;
 
 import static org.junit.Assert.assertEquals;
@@ -17,9 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
 
 import unbbayes.gui.LongTaskProgressBar;
 import unbbayes.io.CSVMultiEvidenceIO;
@@ -36,24 +30,24 @@ import unbbayes.simulation.montecarlo.io.MonteCarloIO;
  * @author Shou Matsumoto
  *
  */
-public class SecondOrderSamplerTest {
+public class SecondOrderSamplerExampleDriver {
 
-	public SecondOrderSamplerTest() {
+	public SecondOrderSamplerExampleDriver() {
 	}
 
-	/**
-	 * @throws java.lang.Exception
-	 */
-	@Before
-	public void setUp() throws Exception {
-	}
-
-	/**
-	 * @throws java.lang.Exception
-	 */
-	@After
-	public void tearDown() throws Exception {
-	}
+//	/**
+//	 * @throws java.lang.Exception
+//	 */
+//	@Before
+//	public void setUp() throws Exception {
+//	}
+//
+//	/**
+//	 * @throws java.lang.Exception
+//	 */
+//	@After
+//	public void tearDown() throws Exception {
+//	}
 	
 
 	/**
@@ -92,7 +86,7 @@ public class SecondOrderSamplerTest {
 	 * @throws IOException 
 	 * @throws InterruptedException 
 	 */
-	@Test
+
 	public final void testJTStartWithFileEvidence() throws IOException, InterruptedException, URISyntaxException {
 		
 		// files to read
@@ -215,7 +209,7 @@ public class SecondOrderSamplerTest {
 	 * @throws IOException 
 	 * @throws InterruptedException 
 	 */
-	@Test
+
 	public final void testJTStartWithFileEvidenceRange() throws IOException, InterruptedException, URISyntaxException {
 		
 		// files to read
@@ -335,7 +329,7 @@ public class SecondOrderSamplerTest {
 	 * @throws IOException 
 	 * @throws InterruptedException 
 	 */
-	@Test
+
 	public final void testStartWithBaseEvidence() throws IOException, InterruptedException, URISyntaxException {
 
 		boolean isToSaveSamples = false;
@@ -425,7 +419,7 @@ public class SecondOrderSamplerTest {
 	 * @throws IOException 
 	 * @throws InterruptedException 
 	 */
-	@Test
+
 	public final void testThread() throws IOException, InterruptedException, URISyntaxException {
 		
 
@@ -510,7 +504,7 @@ public class SecondOrderSamplerTest {
 	 * @throws InterruptedException 
 	 */
 	@SuppressWarnings("deprecation")
-	@Test
+
 	public final void testMCStartWithFileEvidence2Greedy() throws IOException, InterruptedException, URISyntaxException {
 		
 		// number of outputs to generate
@@ -631,7 +625,7 @@ public class SecondOrderSamplerTest {
 	 * @throws InterruptedException 
 	 */
 	@SuppressWarnings("deprecation")
-	@Test
+
 	public final void testMCStartWithFileEvidence3aGreedy() throws Exception {
 		
 		// number of outputs to generate
@@ -757,7 +751,7 @@ public class SecondOrderSamplerTest {
 	 * @throws InterruptedException 
 	 */
 	@SuppressWarnings("deprecation")
-	@Test
+
 	public final void testMCStartWithFileEvidence3aGreedyNoNA() throws Exception {
 		
 		// number of outputs to generate
@@ -887,7 +881,7 @@ public class SecondOrderSamplerTest {
 	 * @throws InterruptedException 
 	 */
 	@SuppressWarnings("deprecation")
-	@Test
+
 	public final void testMCStartWithFileEvidence3aNaiveNoNA() throws Exception {
 		
 		boolean isMonteCarlo = false;	// default = true
@@ -1034,7 +1028,7 @@ public class SecondOrderSamplerTest {
 	 * @throws InterruptedException 
 	 */
 	@SuppressWarnings("deprecation")
-	@Test
+
 	public final void testMCStartWithFileEvidence3bGreedy() throws Exception {
 		
 		// number of outputs to generate
@@ -1156,7 +1150,7 @@ public class SecondOrderSamplerTest {
 	 * @throws InterruptedException 
 	 */
 	@SuppressWarnings("deprecation")
-	@Test
+
 	public final void testMCStartWithFileEvidence3bGreedyNoNA() throws Exception {
 		
 		// number of outputs to generate
@@ -1285,7 +1279,7 @@ public class SecondOrderSamplerTest {
 	 * @throws InterruptedException 
 	 */
 	@SuppressWarnings("deprecation")
-	@Test
+
 	public final void testMCStartWithFileEvidence3bNaiveNoNA() throws Exception {
 		boolean isMonteCarlo = false;
 		
@@ -1427,5 +1421,12 @@ public class SecondOrderSamplerTest {
 		
 	}
 	
+
+	public static void main(String[] args) throws IOException, InterruptedException, URISyntaxException {
+		SecondOrderSamplerExampleDriver test = new SecondOrderSamplerExampleDriver();
+		
+		test.testThread();
+//		test.testMCStartWithFileEvidence2Greedy();
+	}
 
 }
