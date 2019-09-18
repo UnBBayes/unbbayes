@@ -174,6 +174,13 @@ public class EmpiricalDistributionFunctionSampler implements IMonteCarloSampling
 	}
 
 	/**
+	 * Delegates to {@link #start(ProbabilisticNetwork, int, long)}
+	 */
+	public void start(ProbabilisticNetwork pn, int nTrials) {
+		this.start(pn, nTrials, Long.MAX_VALUE);
+	}
+	
+	/**
 	 * Extracts a data file (similar to learning data txt format)
 	 * and generates samples that are similar to it.
 	 * 
@@ -182,7 +189,7 @@ public class EmpiricalDistributionFunctionSampler implements IMonteCarloSampling
 	 * @see #getInputFile()
 	 * @see #getCsvFormat()
 	 */
-	public void start(ProbabilisticNetwork pn, int nTrials) {
+	public void start(ProbabilisticNetwork pn, int nTrials, long elapsedTimeMillis) {
 		
 		// retrieve input file
 		File inputFile = getInputFile();

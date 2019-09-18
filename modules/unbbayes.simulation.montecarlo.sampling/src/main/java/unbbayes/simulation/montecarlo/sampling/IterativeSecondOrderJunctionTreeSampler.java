@@ -183,6 +183,13 @@ public class IterativeSecondOrderJunctionTreeSampler implements IMonteCarloSampl
 	 * @see unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling#start(unbbayes.prs.bn.ProbabilisticNetwork, int)
 	 */
 	public void start(ProbabilisticNetwork pn, int nTrials) {
+		this.start(pn, nTrials, Long.MAX_VALUE);
+	}
+	
+	/**
+	 * @see unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling#start(ProbabilisticNetwork, int, long)
+	 */
+	public void start(ProbabilisticNetwork pn, int nTrials, long timeMillis) {
 		
 		// initial assertions
 		if (pn == null) {
