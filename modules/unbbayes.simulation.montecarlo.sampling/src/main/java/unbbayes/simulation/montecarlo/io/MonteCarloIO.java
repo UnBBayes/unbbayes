@@ -32,6 +32,7 @@ import javax.swing.JFileChooser;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.gui.SimpleFileFilter;
 import unbbayes.prs.Node;
+import unbbayes.util.Debug;
 
 /**
  * @author Administrador
@@ -113,6 +114,12 @@ public class MonteCarloIO {
 					ps.println();
 				}
 			}
+		}
+		
+		try {
+			ps.close();
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to close output file.", e);
 		}
 	}
 
