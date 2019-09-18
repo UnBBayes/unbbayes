@@ -78,11 +78,18 @@ public interface IMonteCarloSampling extends ILongTaskProgressObservable {
 	public List<Node> getSamplingNodeOrderQueue();
 	
 	/**
+	 * @deprecated use {@link #start(ProbabilisticNetwork, int, long)} instead.
+	 */
+	@Deprecated
+	public void start(ProbabilisticNetwork pn , int nTrials);
+	
+	/**
 	 * Generates the MC sample with the given size for the given probabilistic network.
 	 * @param pn Probabilistic network that will be used for sampling.
 	 * @param nTrials Number of trials to generate.
+	 * @param elapsedTimeMillis : milliseconds to stop sampling.
 	 */
-	public void start(ProbabilisticNetwork pn , int nTrials);
+	public void start(ProbabilisticNetwork pn , int nTrials, long elapsedTimeMillis);
 	
 	/**
 	 * Get the linear coordinate from the multidimensional one.

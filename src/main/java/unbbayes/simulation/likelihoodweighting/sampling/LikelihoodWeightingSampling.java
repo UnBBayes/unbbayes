@@ -21,6 +21,7 @@
 package unbbayes.simulation.likelihoodweighting.sampling;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -58,21 +59,28 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 		return probabilityEvidenceGivenParentList;
 	}
 
-	@Override
+	/**
+	 * Delegates to {@link #start(ProbabilisticNetwork, int, long)}
+	 * @deprecated use {@link #start(ProbabilisticNetwork, int, long)} instead
+	 */
+	public void start(ProbabilisticNetwork pn , int nTrials){
+		this.start(pn, nTrials, getElapsedTimeMillis());
+	}
+	
 	/**
 	 * Responsible for setting the initial variables for Likelihood Weighting.
 	 * Besides sampling (like MC), it calculates P(E|Par(E)) for each trial.
 	 * @param pn Probabilistic network that will be used for sampling.
 	 * @param nTrials Number of trials to generate.
+	 * @param timeMillis : timeout in milliseconds
 	 */
-	public void start(ProbabilisticNetwork pn , int nTrials){
+	@Override
+	public void start(ProbabilisticNetwork pn , int nTrials, long timeMillis){
 		this.probabilityEvidenceGivenParentList = new float[nTrials];
 		// Init all values as 1, because we are going to multiply these numbers for 
 		// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings).
-		for (int i = 0; i < this.probabilityEvidenceGivenParentList.length; i++) {
-			probabilityEvidenceGivenParentList[i] = 1;
-		}
-		super.start(pn, nTrials);
+		Arrays.fill(probabilityEvidenceGivenParentList, 1f);
+		super.start(pn, nTrials, timeMillis);
 	}
 	
 	@Override
