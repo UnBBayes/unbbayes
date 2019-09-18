@@ -36,22 +36,39 @@ import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.likelihoodweighting.ILikelihoodWeightingSampling;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 
+/**
+ * Inference algorithm that performs sampling/simulation
+ * with samplers that are instances of {@link ILikelihoodWeightingSampling}
+ * @author Shou Matsumoto
+ * @see LikelihoodWeightingSampling
+ * @see unbbayes.simulation.likelihoodweighting.sampling.SecondOrderLikelihoodWeightingSampling
+ */
 public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 	
+	private ILikelihoodWeightingSampling sampler;
+	
+	/** @deprecated use {@link #getLikelihoodWeightingSampler()} and {@link #setLikelihoodWeightingSampler(ILikelihoodWeightingSampling)} instead. */
 	protected LikelihoodWeightingSampling lwSampling;
+	
+	/** @deprecated use {@link #getNTrials()} and {@link #setNTrials(int)} instead. */
 	protected int nTrials;
+	
+	private long timeMillis = 60000;
+	
 	private String dataSplitter = "\t";
 	
 
 	/** Load resource file from util */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
-  			unbbayes.util.resources.UtilResources.class.getName());
+  			unbbayes.util.resources.UtilResources.class.getName(),
+  			Locale.getDefault(), LikelihoodWeightingInference.class.getClassLoader());
   	
   	/**
   	 * This is the default instance that will be added to {@link #addInferencceAlgorithmListener(IInferenceAlgorithmListener)}
@@ -80,7 +97,7 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 	 */
 	public LikelihoodWeightingInference(){
 		super();
-		this.lwSampling= new LikelihoodWeightingSampling();
+//		this.lwSampling= new LikelihoodWeightingSampling();
 		this.setNTrials(100000);
 		// uncomment following line in order to start generating file backup of samples
 //		this.addInferencceAlgorithmListener(DEFAULT_LIKELIHOOD_WEIGHTING_LISTENER);
@@ -95,9 +112,37 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 	/**
 	 * @return
 	 * Sampler used in this algorithm to simulate the distribution
+	 * @deprecated use {@link #getLikelihoodWeightingSampler()} instead
 	 */
 	public LikelihoodWeightingSampling getLikelihoodWeightingSampling() {
-		return lwSampling;
+		return (LikelihoodWeightingSampling) sampler;
+	}
+	
+	/**
+	 * @return Sampler to be used in this algorithm to simulate the distribution.
+	 * If null, this will instantiate and return {@link LikelihoodWeightingSampling}
+	 */
+	public ILikelihoodWeightingSampling getLikelihoodWeightingSampler() {
+		if (sampler == null) {
+			// lazy initialization
+			lwSampling = new LikelihoodWeightingSampling();	// updating lwSampling, for backward compatibility
+			sampler = lwSampling;
+		}
+		return sampler;
+	}
+	
+	/**
+	 * @param sampler :
+	 * Sampler to be used in this algorithm to simulate the distribution
+	 */
+	public void setLikelihoodWeightingSampler(ILikelihoodWeightingSampling sampler) {
+		this.sampler = sampler;
+		try {
+			lwSampling = (LikelihoodWeightingSampling) sampler;
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not cast sampler to " + LikelihoodWeightingSampling.class
+					+ ". Direct calls to it will be ignored: " + e.getMessage());
+		}
 	}
 	
 	/**
@@ -109,25 +154,34 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 		return (ProbabilisticNetwork) getNetwork();
 	}
 	
-	/*
-	 * (non-Javadoc)
+	/**
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
+	 * @see #runSampler()
 	 */
 	public void run() {
 		// TODO use interceptors or proxies in order to automatically invoke listeners.
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onBeforeRun(this);
 		}
-		lwSampling.start(getProbabilisticNetwork(), nTrials);
+		this.runSampler();
+		// TODO use interceptors or proxies in order to automatically invoke listeners.
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onAfterRun(this);
+		}
+	}
+	
+	/**
+	 * Runs the actual sampling
+	 * @see #run()
+	 * @see #propagate()
+	 */
+	public void runSampler() {
+		getLikelihoodWeightingSampler().start(getProbabilisticNetwork(), getNTrials(), getTimeMillis());
 		for (int i = 0; i < getProbabilisticNetwork().getNodeCount(); i++) {
 			Node node = getProbabilisticNetwork().getNodeAt(i);
 			if (!((TreeVariable)node).hasEvidence()) {
 				updateMarginal(node);
 			}
-		}
-		// TODO use interceptors or proxies in order to automatically invoke listeners.
-		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
-			listener.onAfterRun(this);
 		}
 	}
 	
@@ -138,6 +192,7 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 	protected void updateMarginal(Node node) {
 		float[] marginal = new float[node.getStatesSize()];
 		
+		ILikelihoodWeightingSampling lwSampling = getLikelihoodWeightingSampler();
 		byte[][] sampledMatrix = lwSampling.getSampledStatesMatrix();
 		float[] probEvdGivenPar = lwSampling.getFullStatesSetWeight();
 		int nodeIndex = lwSampling.getSamplingNodeOrderQueue().indexOf(node);
@@ -183,14 +238,14 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getDescription()
 	 */
 	public String getDescription() {
-		return this.resource.getString("likelihoodWeightingAlgorithmDescription");
+		return resource.getString("likelihoodWeightingAlgorithmDescription");
 	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getName()
 	 */
 	public String getName() {
-		return this.resource.getString("likelihoodWeightingAlgorithmName");
+		return resource.getString("likelihoodWeightingAlgorithmName");
 	}
 
 	/**
@@ -226,15 +281,16 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 		}
 	}
 
-	/* (non-Javadoc)
+	/**
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
+	 * @see #runSampler()
 	 */
 	public void propagate() {
 		// TODO use interceptors or proxies in order to automatically invoke listeners.
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onBeforePropagate(this);
 		}
-		this.run();
+		this.runSampler();
 		// TODO use interceptors or proxies in order to automatically invoke listeners.
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterPropagate(this);
@@ -410,6 +466,20 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 			}
 			System.out.println();
 		}
+	}
+
+	/**
+	 * @return the timeMillis
+	 */
+	public long getTimeMillis() {
+		return timeMillis;
+	}
+
+	/**
+	 * @param timeMillis the timeMillis to set
+	 */
+	public void setTimeMillis(long timeMillis) {
+		this.timeMillis = timeMillis;
 	}
 
 	

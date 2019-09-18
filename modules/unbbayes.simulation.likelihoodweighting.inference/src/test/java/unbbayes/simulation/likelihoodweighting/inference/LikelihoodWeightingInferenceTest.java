@@ -5,15 +5,22 @@ package unbbayes.simulation.likelihoodweighting.inference;
 
 import java.io.File;
 import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import junit.framework.TestCase;
 import unbbayes.io.BaseIO;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
  * @author Shou Matsumoto
@@ -23,7 +30,7 @@ public class LikelihoodWeightingInferenceTest extends TestCase {
 
 	private LikelihoodWeightingInference likelihoodWeightingInference = null;
 	private int sampleSize = 100000;
-	private String netFileName = "src/test/resources/testCases/asia.net";
+	private String netFileName = "src/test/resources/asia.net";
 	ProbabilisticNetwork probabilisticNetwork = null;
 	
 	
@@ -83,24 +90,75 @@ public class LikelihoodWeightingInferenceTest extends TestCase {
 		
 		ProbabilisticNetwork pn = this.getProbabilisticNetwork();
 		
+		Map<String, List<Float>> marginalBeforeEvidence = new HashMap<String, List<Float>>();
 		for (Node node : pn.getNodes()) {
 			System.out.println(node.getDescription());
+			String name = node.getName();
+			List<Float> marginals = new ArrayList<Float>(node.getStatesSize());
 			for (int i = 0; i < node.getStatesSize(); i++) {
 				System.out.println("	" + node.getStateAt(i) + ": " + nf.format(((TreeVariable)node).getMarginalAt(i) * 100) );
+				marginals.add(((TreeVariable)node).getMarginalAt(i));
 			}
 			System.out.println();
+			marginalBeforeEvidence.put(name, marginals);
 		}
 		
+		// add and propagate evidence
 		((TreeVariable)pn.getNodeAt(0)).addFinding(0);
+		lw.propagate();
 		
-		lw.run();
-		
+		Map<String, List<Float>> marginalAfterEvidence = new HashMap<String, List<Float>>();
 		for (Node node : pn.getNodes()) {
 			System.out.println(node.getDescription());
+			String name = node.getName();
+			List<Float> marginals = new ArrayList<Float>(node.getStatesSize());
 			for (int i = 0; i < node.getStatesSize(); i++) {
 				System.out.println("	" + node.getStateAt(i) + ": " + nf.format(((TreeVariable)node).getMarginalAt(i) * 100) );
+				marginals.add(((TreeVariable)node).getMarginalAt(i));
 			}
 			System.out.println();
+			marginalAfterEvidence.put(name, marginals);
+		}
+		
+		assertEquals(8, marginalBeforeEvidence.size());
+		assertEquals(8, marginalAfterEvidence.size());
+		
+		// reset evidence and marginals
+		for (Node node : getProbabilisticNetwork().getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				ProbabilisticNode pnode = (ProbabilisticNode) node;
+				pnode.resetEvidence();
+				pnode.initMarginalList();
+			}
+		}
+		
+		// compare with exact reasoning
+		IInferenceAlgorithm toCompare = new JunctionTreeAlgorithm(this.getProbabilisticNetwork());
+		toCompare.run();
+		
+		// compare marginals, with error margin of 5% (precision of 10%)
+		for (Node node : pn.getNodes()) {
+			String name = node.getName();
+			List<Float> marginals = marginalBeforeEvidence.get(name);
+			assertNotNull(name, marginals);
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				assertEquals(name + ", " + node.getStateAt(i), ((TreeVariable)node).getMarginalAt(i), marginals.get(i), 0.05);
+			}
+		}
+		
+		// add evidence
+		((TreeVariable)pn.getNodeAt(0)).addFinding(0);
+		toCompare.propagate();
+		
+
+		// compare marginals after evidence, with error margin of 5% (precision of 10%)
+		for (Node node : pn.getNodes()) {
+			String name = node.getName();
+			List<Float> marginals = marginalAfterEvidence.get(name);
+			assertNotNull(name, marginals);
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				assertEquals(name + ", " + node.getStateAt(i), ((TreeVariable)node).getMarginalAt(i), marginals.get(i), 0.05);
+			}
 		}
 	}
 
@@ -160,7 +218,7 @@ public class LikelihoodWeightingInferenceTest extends TestCase {
 	public void setProbabilisticNetwork(ProbabilisticNetwork probabilisticNetwork) {
 		this.probabilisticNetwork = probabilisticNetwork;
 	}
-	
+
 	
 
 }
