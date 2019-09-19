@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.simulation.likelihoodweighting.inference;
 
 import java.io.File;

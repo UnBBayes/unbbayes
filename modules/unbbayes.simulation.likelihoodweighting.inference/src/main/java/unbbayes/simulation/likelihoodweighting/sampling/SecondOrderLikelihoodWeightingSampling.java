@@ -34,6 +34,8 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 
 	private float virtualCountsMultiplier = 1f;
 
+	private int sampleCPTFrequency = 0;
+
 	/**
 	 * Default constructor is not public.
 	 * Use {@link #getInstance()} instead.
@@ -89,8 +91,15 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 		for(int i = 0 ; i < samplingNodeOrderQueue.size(); i++){			
 			ProbabilisticNode node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);									
 			parentsIndexes = getParentsIndexesInQueue(node);
-			// use dirichlet dist. to sample a cpt before we use it
-			this.sampleCPT(node, this.pn, parentsIndexes, sampledStates);
+			if (sampleCPTFrequency  > 0) {
+				if (nTrial % sampleCPTFrequency == 0) {
+					// use dirichlet dist. to sample a cpt before we use it
+					this.sampleCPT(node, this.pn, parentsIndexes, sampledStates);
+				}
+			} else {
+				// always re-sample CPT
+				this.sampleCPT(node, this.pn, parentsIndexes, sampledStates);
+			}
 			// get the CPT to be used for the sampling
 			pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);
 			// If it is an evidence node, then we do not need to sample it.
@@ -312,6 +321,32 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 	 */
 	public void setVirtualCountsMultiplier(float virtualCountsMultiplier) {
 		this.virtualCountsMultiplier = virtualCountsMultiplier;
+	}
+
+	/**
+	 * @return the sampleCPTFrequency
+	 * {@link #sampleCPT(ProbabilisticNode, ProbabilisticNetwork, List, int[])} 
+	 * will be called by {@link #simulate(int)}
+	 * with this frequency.
+	 * If set to 0 or negative, it will always be sampled.
+	 * If set to 1, then 1 iteration will skip re-sampling
+	 * of CPT.
+	 */
+	public int getSampleCPTFrequency() {
+		return sampleCPTFrequency;
+	}
+
+	/**
+	 * @param sampleCPTFrequency :
+	 * {@link #sampleCPT(ProbabilisticNode, ProbabilisticNetwork, List, int[])} 
+	 * will be called by {@link #simulate(int)}
+	 * with this frequency.
+	 * If set to 0 or negative, it will always be sampled.
+	 * If set to 1, then 1 iteration will skip re-sampling
+	 * of CPT.
+	 */
+	public void setSampleCPTFrequency(int sampleCPTFrequency) {
+		this.sampleCPTFrequency = sampleCPTFrequency;
 	}
 
 
