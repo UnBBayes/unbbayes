@@ -2,6 +2,7 @@ package unbbayes.prs.bn;
 
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -16,6 +17,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 import cc.mallet.types.Dirichlet;
 
 /**
@@ -37,7 +39,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	/** 
 	 * Invoking {@link #getNet()} and {@link Network#getProperty(String)} 
 	 * with this parameter will return {@link Map} of {@link ProbabilisticNode} to {@link List} 
-	 * (in which index is node's possible state) of {@link org.apache.commons.math3.stat.descriptive.StatisticalSummary}
+	 * (in which index is node's possible state) of {@link org.apache.commons.math3.stat.descriptive.DescriptiveStatistics}
 	 * @see #propagate()
 	 * @see Node#getStandardDeviation()
 	 * @see Node#getMean()
@@ -105,7 +107,11 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	public void run() throws IllegalStateException {
 		super.run();
 		if (isToPropagateOnFirstRun) {
+			// temporary disable listeners
+			List<IInferenceAlgorithmListener> backup = getInferenceAlgorithmListeners();
+			setInferenceAlgorithmListeners((List)Collections.emptyList());
 			this.propagate();
+			setInferenceAlgorithmListeners(backup);
 		}
 	}
 	
@@ -116,7 +122,11 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	public void reset() {
 		super.reset();
 		if (isToPropagateOnFirstRun) {
+			// temporary disable listeners
+			List<IInferenceAlgorithmListener> backup = getInferenceAlgorithmListeners();
+			setInferenceAlgorithmListeners((List)Collections.emptyList());
 			this.propagate();
+			setInferenceAlgorithmListeners(backup);
 		}
 	}
 	
