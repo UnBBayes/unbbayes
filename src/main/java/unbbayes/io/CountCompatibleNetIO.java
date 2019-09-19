@@ -33,7 +33,7 @@ import unbbayes.prs.id.UtilityNode;
 public class CountCompatibleNetIO extends NetIO {
 
 	/** Prefix to be used in {@link ProbabilisticNetwork#getProperty(String)} to retrieve/store table of counts. 
-	 * The table can be retrieved with this prefix + name of the node */
+	 * The {@link PotentialTable} can be retrieved with this prefix + name of the node */
 	public static final String DEFAULT_COUNT_TABLE_PREFIX = "DirichletDistributionParamTable_";
 	
 	/** Net file property name to be used to store a comma-separated list of nodes containing count tables. */

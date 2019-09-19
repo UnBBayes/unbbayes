@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.prs.bn;
 
 import java.util.ArrayList;
@@ -26,11 +23,14 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.IInfluenceDiagramInferenceAlgorithm;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
+import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 import unbbayes.util.extension.bn.inference.IPermanentEvidenceInferenceAlgorithm;
@@ -48,8 +48,8 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgorithm, IPermanentEvidenceInferenceAlgorithm, IInfluenceDiagramInferenceAlgorithm {
-//	 TODO fix ID bug;
+public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgorithm, IPermanentEvidenceInferenceAlgorithm, IInfluenceDiagramInferenceAlgorithm, IAlgorithmChainEntry {
+	
 	private static ResourceBundle generalResource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.controller.resources.ControllerResources.class.getName(),
 			Locale.getDefault(),
@@ -3598,6 +3598,62 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 */
 	public void setDecisionTotalOrderRequired(boolean isDecisionTotalOrderRequired) {
 		this.isDecisionTotalOrderRequired = isDecisionTotalOrderRequired;
+	}
+
+	@Override
+	public boolean supports(Graph g) {
+		// make sure this is a BN or ID
+		if ( !(g instanceof ProbabilisticNetwork) ) {
+			return false;
+		}
+		
+		// BN or ID can only contain these types of nodes
+		for (Node node : g.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				if (node.getStatesSize() <= 0) {
+					// no support for empty prob node
+					return false;
+				}
+				PotentialTable cpt = ((ProbabilisticNode) node).getProbabilityFunction();
+				if (cpt == null
+						|| cpt.tableSize() <= 0) {
+					// cannot support invalid cpts
+					return false;
+				}
+			} else if (node instanceof DecisionNode) {
+				if (node.getStatesSize() <= 0) {
+					// no support for empty prob node
+					return false;
+				}
+			} else if (node instanceof UtilityNode) {
+				PotentialTable utilTable = ((UtilityNode) node).getProbabilityFunction();
+				if (utilTable == null
+						|| utilTable.tableSize() <= 0) {
+					// cannot support invalid utility tables
+					return false;
+				}
+			} else if (node instanceof IPluginNode) {
+				// check wrapped node
+				Node wrapped = ((IPluginNode) node).getNode();
+				if (!((wrapped instanceof ProbabilisticNode)
+						|| (wrapped instanceof DecisionNode)
+						|| (wrapped instanceof UtilityNode)) ) {
+					// cannot handle
+					return false;
+				}
+			} else {
+				// unknown node
+				Debug.println(getClass(), "Unknown node type found: " + node + "; " + node.getClass());
+				return false;
+			}
+		}
+		
+		return true;
+	}
+
+	@Override
+	public IInferenceAlgorithm getInferenceAlgorithm() {
+		return this;
 	}
 
 //	/**
