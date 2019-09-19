@@ -48,6 +48,7 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 	protected List<Node> evidenceNodeList;
 	// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings). There is
 	// one probability associated with each trial.
+	/** @deprecated use {@link #getFullStatesSetWeight()} and {@link #setFullStatesSetWeight(float[])} instead */
 	protected float [] probabilityEvidenceGivenParentList;
 
 	/**
@@ -57,6 +58,15 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 	 */
 	public float[] getFullStatesSetWeight() {
 		return probabilityEvidenceGivenParentList;
+	}
+	
+	/**
+	 * @param fullStatesSetWeight :
+	 * The P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings). 
+	 * There is one probability associated with each trial.
+	 */
+	protected void setFullStatesSetWeight(float[] fullStatesSetWeight) {
+		this.probabilityEvidenceGivenParentList = fullStatesSetWeight;
 	}
 
 	/**
