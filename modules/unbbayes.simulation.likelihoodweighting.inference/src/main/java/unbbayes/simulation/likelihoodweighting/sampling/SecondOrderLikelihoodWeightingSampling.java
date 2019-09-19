@@ -12,6 +12,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.likelihoodweighting.ILikelihoodWeightingSampling;
+import unbbayes.util.Debug;
 import unbbayes.util.DirichletSampler;
 
 /**
@@ -139,10 +140,11 @@ public class SecondOrderLikelihoodWeightingSampling extends LikelihoodWeightingS
 		// extract count table (i.e. dirichlet alpha parameters)
 		PotentialTable countTable = (PotentialTable) net.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName());
 		if (countTable == null) {
-			throw new IllegalArgumentException("Count table not found for node " + node.getName() 
-					+ ". Use network property \"" + CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName() 
+			Debug.println(getClass(), "Count table not found for node " + node.getName() 
+					+ ", thus CPT will not change. Use network property \"" + CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName() 
 					+ "\" to store count tables of node " + node
 					+ " in network " + net);
+			return;
 		}
 		
 		// code assumes that the variable at index 0 of PotentialTable is the node (owner) itself, 

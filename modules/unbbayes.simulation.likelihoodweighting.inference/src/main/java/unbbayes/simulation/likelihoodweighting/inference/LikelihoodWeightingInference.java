@@ -33,13 +33,17 @@ import java.util.ResourceBundle;
 import unbbayes.io.BaseIO;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.likelihoodweighting.ILikelihoodWeightingSampling;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.AbstractInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 
@@ -50,7 +54,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * @see LikelihoodWeightingSampling
  * @see unbbayes.simulation.likelihoodweighting.sampling.SecondOrderLikelihoodWeightingSampling
  */
-public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
+public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm implements IAlgorithmChainEntry {
 	
 	private ILikelihoodWeightingSampling sampler;
 	
@@ -467,6 +471,45 @@ public class LikelihoodWeightingInference extends AbstractInferenceAlgorithm {
 			System.out.println();
 		}
 	}
+	
+	/**
+	 * Checks whether the graph is a {@link ProbabilisticNetwork}
+	 * and all nodes are valid {@link ProbabilisticNode}
+	 */
+	public boolean supports(Graph g) {
+		if (!(g instanceof ProbabilisticNetwork)) {
+			return false;
+		}
+		
+		// only probabilistic nodes are supported
+		for (Node node : g.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				if (node.getStatesSize() <= 0) {
+					// no support for empty prob node
+					return false;
+				}
+				PotentialTable cpt = ((ProbabilisticNode) node).getProbabilityFunction();
+				if (cpt == null
+						|| cpt.tableSize() <= 0) {
+					// cannot support invalid cpts
+					return false;
+				}
+			} else {
+				return false;
+			}
+		}
+		
+		return true;
+	
+	}
+
+	/**
+	 * Returns the own instance
+	 */
+	public IInferenceAlgorithm getInferenceAlgorithm() {
+		return this;
+	}
+
 
 	/**
 	 * @return the timeMillis
