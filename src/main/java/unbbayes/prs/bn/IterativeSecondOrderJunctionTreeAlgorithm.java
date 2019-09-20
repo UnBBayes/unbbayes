@@ -222,6 +222,16 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 						getLogger().debug("Count table not found for node " + node.getName() + ". Counts will be ignored for this node.");
 						continue;
 					}
+					if (node instanceof ProbabilisticNode) {
+						// compare with current cpt. If count table is different, then it is outdated
+						PotentialTable cpt = ((ProbabilisticNode) node).getProbabilityFunction();
+						if (countTable.tableSize() != cpt.tableSize()
+								|| countTable.getVariablesSize() != cpt.getVariablesSize()) {
+							getLogger().debug("Count table of node " + node.getName() + " is out of date. Counts will be ignored for this node.");
+							continue;
+						}
+					}
+						
 					
 					// code block following lines below assumes that the variable at index 0 of PotentialTable is the node (owner) itself, 
 					// and other variables are the parents of such node.
