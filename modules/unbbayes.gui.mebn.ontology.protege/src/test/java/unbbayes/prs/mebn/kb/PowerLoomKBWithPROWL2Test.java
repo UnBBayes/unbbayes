@@ -90,6 +90,10 @@ public class PowerLoomKBWithPROWL2Test {
 	 */
 	@Test
 	public final void test() throws Exception {
+
+		// This is so the JUnit test does not die on AssertionError thrown by the HermiT
+		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+				.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
 		
 		// Use protege classes to load mebn from PR-OWL 2
 		MebnIO io = Protege41CompatiblePROWL2IO.newInstance();

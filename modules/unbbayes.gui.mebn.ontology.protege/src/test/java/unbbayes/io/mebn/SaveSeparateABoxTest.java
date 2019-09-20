@@ -67,6 +67,10 @@ public class SaveSeparateABoxTest extends TestCase {
 	 * @throws Exception 
 	 */
 	public final void testSaveFindingsSeparateOWLFile() throws Exception {
+
+		// This is so the JUnit test does not die on AssertionError thrown by the HermiT
+		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+				.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
 		
 		System.setProperty("unbbayes.prs.mebn.ontology.protege.ProtegeBundleLauncher.singleton", "true");
 		

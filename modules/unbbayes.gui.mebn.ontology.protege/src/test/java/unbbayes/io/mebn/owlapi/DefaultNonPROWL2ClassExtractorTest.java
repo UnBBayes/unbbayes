@@ -38,6 +38,10 @@ public class DefaultNonPROWL2ClassExtractorTest extends TestCase {
 
 
 	public final void testGetPROWLClasses() throws LoadException, IOException, URISyntaxException {
+
+		// This is so the JUnit test does not die on AssertionError thrown by the HermiT
+		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+				.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
 		
 		UbfIO2 io = UbfIO2.getInstance();
 		Debug.setDebug(true);

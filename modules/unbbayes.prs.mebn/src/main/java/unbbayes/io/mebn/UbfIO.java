@@ -822,7 +822,8 @@ public class UbfIO implements MebnIO {
 		File prowlFile = null;	// correspondent owl file
 		
 		// set up UBF file tokenizer
-		StreamTokenizer st = new StreamTokenizer(new BufferedReader(new FileReader(file)));
+		BufferedReader reader = new BufferedReader(new FileReader(file));
+		StreamTokenizer st = new StreamTokenizer(reader);
 		st.wordChars('A', 'z');
 		st.wordChars('.', '.');
 		//st.wordChars('=','=');		
@@ -842,6 +843,7 @@ public class UbfIO implements MebnIO {
 		double version = this.readVersion(st);
 		//System.out.println("UBF version is " + version);
 		if (this.ubfVersion < version) {
+			reader.close();
 			throw new IOMebnException(resource.getString("IncompatibleVersion"));
 		}
 		
@@ -849,6 +851,7 @@ public class UbfIO implements MebnIO {
 		try {
 			owlFilePath = this.readOwlFile(st);
 		} catch (IOException e) {
+			reader.close();
 			throw e;
 		}
 		
@@ -867,6 +870,7 @@ public class UbfIO implements MebnIO {
 		
 			mebn = this.prowlIO.loadMebn(prowlFile);
 		} catch(Exception e) {
+			reader.close();
 			e.printStackTrace();
 			throw new IOException(e.getLocalizedMessage() + " : " + this.resource.getString("InvalidProwlScheme"));
 		}
@@ -885,6 +889,7 @@ public class UbfIO implements MebnIO {
 		try {
 			this.updateMFrag(st,mebn);
 		} catch (Exception e) {
+			reader.close();
 			e.printStackTrace();
 			System.err.println(e.getLocalizedMessage() + " : "
 					+ resource.getString("MFragConfigError"));
@@ -892,6 +897,8 @@ public class UbfIO implements MebnIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		updateObjectEntities(st, mebn);
+
+		reader.close();
 		
 		return mebn;
 	}
@@ -1133,6 +1140,8 @@ public class UbfIO implements MebnIO {
 			}
 		}
 		
+		// make sure we dispose the stream, or else we may not be able to delete it later.
+		out.close();
 	}
 
 

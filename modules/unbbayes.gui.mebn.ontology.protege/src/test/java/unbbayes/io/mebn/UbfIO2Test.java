@@ -43,6 +43,11 @@ public class UbfIO2Test extends TestCase {
 	 * @throws IOException 
 	 */
 	public final void testSaveEntitiesFromScratch() throws TypeException, EntityInstanceAlreadyExistsException, IOException {
+
+		// This is so the JUnit test does not die on AssertionError thrown by the HermiT
+		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+				.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
+		
 		MultiEntityBayesianNetwork mebn = new MultiEntityBayesianNetwork("MEBN_From_Scratch");
 		
 		// create object entities
@@ -69,13 +74,13 @@ public class UbfIO2Test extends TestCase {
 		
 		File tempFolder = Files.createTempDirectory(Paths.get(new File("./").toURI()), mebn.getName()).toFile();
 		tempFolder.deleteOnExit();
-		File tempFile = File.createTempFile(mebn.getName(), ".ubf", tempFolder);
-		tempFile.deleteOnExit();
+		File tempUBFFile = new File(tempFolder, mebn.getName() + ".ubf");
+		tempUBFFile.deleteOnExit();
 		
-		io.save(tempFile, mebn);
+		io.save(tempUBFFile, mebn);
 		
 		// load the project again
-		mebn = (MultiEntityBayesianNetwork) io.load(tempFile);
+		mebn = (MultiEntityBayesianNetwork) io.load(tempUBFFile);
 		assertNotNull(mebn);
 		assertNotNull(mebn.getObjectEntityContainer());
 		
@@ -100,9 +105,17 @@ public class UbfIO2Test extends TestCase {
 		assertEquals(mebn.getObjectEntityContainer().getEntityInstanceByName(childInstance.getName()).getName(), childInstance.getName());
 		assertEquals(mebn.getObjectEntityContainer().getObjectEntityByName(childInstance.getInstanceOf().getName()).getInstanceByName( childInstance.getName()).getName(), childInstance.getName());
 		
+		// delete owl file generated in same folder of UBF
+		assertTrue(new File(tempFolder, mebn.getName() + ".owl").delete());
+		// delete UBF
+		assertTrue(tempUBFFile.exists());
+		assertTrue(tempUBFFile.delete());
 		
-		tempFile.delete();
-		tempFolder.delete();
+		// delete folder after making sure its content is clean
+		for (File content : tempFolder.listFiles()) {
+			assertTrue(content.getPath(), content.delete());
+		}
+		assertTrue(tempFolder.delete());
 	}
 	
 	/**
@@ -110,6 +123,11 @@ public class UbfIO2Test extends TestCase {
 	 */
 	public final void testLoadFile() {
 		Debug.setDebug(true);
+		
+
+		// This is so the JUnit test does not die on AssertionError thrown by the HermiT
+		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+				.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
 		
 		UbfIO2 io = UbfIO2.getInstance();
 		assertNotNull(io);

@@ -107,8 +107,15 @@ public class UbfIO2SimpleTest extends TestCase {
 		assertEquals(mebn.getObjectEntityContainer().getObjectEntityByName(childInstance.getInstanceOf().getName()).getInstanceByName( childInstance.getName()).getName(), childInstance.getName());
 		
 		
-		tempFile.delete();
-		tempFolder.delete();
+		// delete UBF
+		assertTrue(tempFile.exists());
+		assertTrue(tempFile.delete());
+		
+		// delete folder after making sure its content is clean
+		for (File content : tempFolder.listFiles()) {
+			assertTrue(content.getPath(), content.delete());
+		}
+		assertTrue(tempFolder.delete());
 	}
 	
 	/**

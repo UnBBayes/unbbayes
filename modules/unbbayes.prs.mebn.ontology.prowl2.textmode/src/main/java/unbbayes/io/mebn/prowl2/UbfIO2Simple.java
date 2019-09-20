@@ -150,7 +150,8 @@ public class UbfIO2Simple extends UbfIO {
 		File prowlFile = null;	// correspondent owl file
 		
 		// set up UBF file tokenizer
-		StreamTokenizer st = new StreamTokenizer(new BufferedReader(new FileReader(file)));
+		BufferedReader reader = new BufferedReader(new FileReader(file));
+		StreamTokenizer st = new StreamTokenizer(reader);
 		st.wordChars('A', 'z');
 		st.wordChars('.', '.');
 		//st.wordChars('=','=');		
@@ -169,9 +170,12 @@ public class UbfIO2Simple extends UbfIO {
 		// Read UBF version
 		double version = this.readVersion(st);
 		if (this.ubfVersion < version) {
-			throw new IOMebnException("Incompatible UBF version found: " + version + ". Expected " + this.ubfVersion);
+			reader.close();
+			throw new IOMebnException("In"
+					+ "compatible UBF version found: " + version + ". Expected " + this.ubfVersion);
 		}
 		if (this.ubfVersion > version) {
+			reader.close();
 			// use old loader
 			return super.loadMebn(file);
 		}
@@ -189,15 +193,18 @@ public class UbfIO2Simple extends UbfIO {
 		try {
 			prowlFile = new File(owlFilePath);
 			if (!prowlFile.exists()) {
+				reader.close();
 				throw new IOException("No associated PR-OWL file found. UBF must point to some PR-OWL (.owl) file: " + prowlFile);
 			}
 		
 			mebn = this.getProwlIO().loadMebn(prowlFile);
 		} catch(Exception e) {
+			reader.close();
 			throw new IOException(e.getLocalizedMessage() + ". This can be because of invalid PR-OWL scheme.", e);
 		}
 		
 		if (mebn == null) {
+			reader.close();
 			throw new IOException(this.getResource().getString("MTheoryConfigError"));
 		}
 		
@@ -222,6 +229,8 @@ public class UbfIO2Simple extends UbfIO {
 
 	    // treating object entity (instances) information (mainly, ordenable entities)
 		this.updateObjectEntities(st, mebn);
+
+		reader.close();
 		
 		return mebn;
 	}

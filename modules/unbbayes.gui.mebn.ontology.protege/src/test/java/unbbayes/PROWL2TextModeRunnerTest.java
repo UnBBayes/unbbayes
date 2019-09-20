@@ -59,6 +59,10 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 	 * @throws Exception 
 	 */
 	public final void test() throws Exception {
+
+		// This is so the JUnit test does not die on AssertionError thrown by the HermiT
+		org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+				.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
 		
 		Debug.setDebug(true);
 		Debug.println("Enabled debug mode");
