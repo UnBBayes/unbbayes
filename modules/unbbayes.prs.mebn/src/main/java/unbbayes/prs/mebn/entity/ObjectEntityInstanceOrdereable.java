@@ -157,4 +157,47 @@ public class ObjectEntityInstanceOrdereable extends ObjectEntityInstance{
 		return finalList; 
 	}
 	
+	
+
+	@Override
+	public int compareTo(Entity ent) {
+		if (ent instanceof ObjectEntityInstanceOrdereable) {
+			ObjectEntityInstanceOrdereable inst = (ObjectEntityInstanceOrdereable) ent;
+			
+			// check if inst comes prior to this
+			boolean found = false;
+			ObjectEntityInstanceOrdereable prev = getPrev();
+			while (prev != null) {
+				if (prev.equals(inst)) {
+					found = true;
+					break;
+				}
+				prev = prev.getPrev();
+			}
+			if (found) {
+				// inst comes before this, so this is larger than inst.
+				return 1;
+			}
+			
+			// check if inst comes after this
+			found = false;
+			prev = inst.getPrev();
+			while (prev != null) {
+				if (prev.equals(this)) {
+					found = true;
+					break;
+				}
+				prev = prev.getPrev();
+			}
+			if (found) {
+				// inst comes after this, so this is smaller than inst.
+				return -1;
+			}
+			
+			// or else, call super.compareTo
+		}
+		
+		return super.compareTo(ent);
+	}
+	
 }

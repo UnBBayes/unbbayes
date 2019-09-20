@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -325,14 +327,45 @@ public class SimpleSSBNNode implements INode {
 	}
 
 	public void addParent(SimpleSSBNNode parent){
-		
-		if (!this.getParentNodes().contains(parent)) {
-			this.getParentNodes().add(parent);
+		if (!parents.contains(parent)) {
+			// do insertion sort. Find index to insert
+			int index = 0;
+			// search first index greater than or equal to new value
+			for (; index < parents.size(); index++) {
+				SimpleSSBNNode current = parents.get(index);
+				if (current == null || current.getName() == null) {
+					break;
+				}
+				if (current.getName().compareTo(parent.getName()) >= 0) {
+					break;
+				}
+			}
+			
+			// immediately insert before it
+			parents.add(index, parent);
 		}
 		
-		if (!parent.getChildNodes().contains(this)) {
-			parent.getChildNodes().add(this);
+		List<INode> childrenOfParent = parent.getChildNodes();
+		if (!childrenOfParent.contains(this)) {
+
+			// do insertion sort. Find index to insert
+			int index = 0;
+			// search first index greater than or equal to new value
+			for (; index < childrenOfParent.size(); index++) {
+				INode current = childrenOfParent.get(index);
+				if (current == null || current.getName() == null) {
+					break;
+				}
+				if (current.getName().compareTo(parent.getName()) >= 0) {
+					break;
+				}
+			}
+			
+			// immediately insert before it
+			childrenOfParent.add(index, this);
+		
 		}
+		
 		
 	}
 	
@@ -380,6 +413,18 @@ public class SimpleSSBNNode implements INode {
 	
 	public void setChildNodes(List<INode> children) {
 		this.children = children;
+
+		// make sure they are ordered by name
+		try {
+			Collections.sort(this.children, new Comparator<INode>() {
+				@Override
+				public int compare(INode o1, INode o2) {
+					return o1.getName().compareTo(o2.getName());
+				}
+			});
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to sort list of children", e);
+		}
 	}
 	
 	/*
@@ -388,6 +433,18 @@ public class SimpleSSBNNode implements INode {
 	 */
 	public void setParentNodes(List<INode> parents) {
 		this.parents = (List)parents;
+		
+		// make sure they are ordered by name
+		try {
+			Collections.sort(this.parents, new Comparator<INode>() {
+				@Override
+				public int compare(INode o1, INode o2) {
+					return o1.getName().compareTo(o2.getName());
+				}
+			});
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to sort list of parents", e);
+		}
 	}
 	
 	public String getDescription() {
