@@ -200,6 +200,13 @@
 <!-- 			    <version>5.1.2</version> -->
 			    <version>5.1.11</version>
 			</dependency>
+			<!-- https://mvnrepository.com/artifact/net.sourceforge.owlapi/owlapi-distribution -->
+			<dependency>
+			    <groupId>net.sourceforge.owlapi</groupId>
+			    <artifactId>owlapi-distribution</artifactId>
+			    <version>5.1.11</version>
+			</dependency>
+			
 
 			<!-- We use HermiT as main reasoner -->
 			<!-- https://mvnrepository.com/artifact/net.sourceforge.owlapi/org.semanticweb.hermit -->
