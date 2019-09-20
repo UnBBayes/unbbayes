@@ -8,7 +8,7 @@
 		change version and library settings on plugin.xml too, because this is
 		included as library
 	-->
-	<version>0.0.1</version>
+	<version>0.0.2-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net</url>
 	<licenses>
 		<license>
@@ -124,7 +124,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.19.15</version>
+			<version>1.19.15-SNAPSHOT</version>
 		</dependency>
 		<!--
 			This plugin deals with Noisy Max model. 
@@ -133,7 +133,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.prs.bn.inference.extension.NoisyMax</artifactId>
-			<version>0.1.1</version>
+			<version>0.1.2-SNAPSHOT</version>
 		</dependency>
 
 
