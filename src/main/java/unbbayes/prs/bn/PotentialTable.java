@@ -26,21 +26,26 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.util.FloatCollection;
-import unbbayes.util.SetToolkit;
 
 
 /**
  * This is a conditional potential table
  * 
- * @author Michael, Rommel
- * @version September, 21th, 2001
+ * @author Michael
+ * @author Rommel
+ * @author Shou Matsumoto
+ * @version September, 20th, 2019
  */
 public abstract class PotentialTable implements Cloneable, java.io.Serializable, IProbabilityFunction {
+	
+	private static final long serialVersionUID = 4732190848734569692L;
+	
 	public static final int PRODUCT_OPERATOR = 0;
 	public static final int DIVISION_OPERATOR = 1;
 	public static final int PLUS_OPERATOR = 2;
@@ -49,6 +54,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	/** Instance called when doing marginalization. This instance sum-out values in {@link PotentialTable#removeVariable(INode)} */
 	public static final ISumOperation DEFAULT_MARGINALIZATION_OP = new PotentialTable() {
 			// this is a stub implementation of PotentialTable created  just in order to instantiate SumOperation
+			private static final long serialVersionUID = -3920845642290726534L;
 			public void removeVariable(INode variable) {}
 			public void removeVariable(INode variable, boolean normalize) {}
 			public void purgeVariable(INode variable, boolean normalize) {}
@@ -60,7 +66,9 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	
 	/** Load resource file from this package */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
-  			unbbayes.prs.bn.resources.BnResources.class.getName());
+  			unbbayes.prs.bn.resources.BnResources.class.getName(),
+  			Locale.getDefault(),
+  			PotentialTable.class.getClassLoader());
 
 	/**
 	 * RVs that are in the table, including the variable that owns the table.
@@ -189,7 +197,9 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @return A copy of the variables in this table.
 	 */
 	public List<Node> cloneVariables() {
-		return SetToolkit.clone(variableList);
+//		return SetToolkit.clone(variableList);
+		// stopped using the above call to SetToolkit#clone due to lack of type safety checking
+		return new ArrayList<Node>(variableList);
 	}
 
 	public  int indexOfVariable(Node node) {
@@ -1355,7 +1365,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 */
 	public void retainVariables(Collection<INode> nodes) {
 		if (nodes == null) {
-			nodes = Collections.EMPTY_LIST;
+			nodes = Collections.emptyList();
 		}
 		
 		// check which vars we need to remove
@@ -1413,43 +1423,89 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	
 	}
 
-	public int translateTableIndex(PotentialTable otherTable, int otherIndex) {
-		if (otherTable.tableSize() != this.tableSize()) {
+	/**
+	 * Attempts to convert an index of another table to an index of
+	 * this table
+	 * @param other : the other table to consider
+	 * @param indexInOther : index in the other table
+	 * @return index of current table. Negative if the other table is completely
+	 * incompatible.
+	 * @see #getValue(int)
+	 * @see #getVariableAt(int)
+	 * @throws ArrayIndexOutOfBoundsException : if tableIndex is
+	 * negative or is greater than or equal to {@link #tableSize()}.
+	 */
+	public int translateTableIndex(PotentialTable other, int indexInOther) {
+		
+		if (indexInOther < 0 || indexInOther >= this.tableSize()) {
+			throw new ArrayIndexOutOfBoundsException(indexInOther);
+		}
+		
+		// check simple compatibility of sizes
+		if (this.tableSize() != other.tableSize()) {
+			return -1;	// incompatible tables
+		}
+		if (this.getVariablesSize() != other.getVariablesSize()) {
+			return -1;	// incompatible tables
+		}
+		
+		// check compatibility of variables
+		try {
+			// iterate on variables of this table
+			for (int varIndex = 0; varIndex < getVariablesSize(); varIndex++) {
+				INode var = getVariableAt(varIndex);
+				// extract variable with same name in other table 
+				INode otherVar = other.getVariableAt(other.indexOfVariable(var.getName()));
+				if (otherVar == null) {
+					return -1;
+				} else if (var.getStatesSize() != otherVar.getStatesSize()) {
+					// variables have different number of possible states
+					return -1;
+				}
+			}
+		} catch (Exception e) {
 			return -1;
 		}
 		
-		int[] otherCoord = otherTable.getMultidimensionalCoord(otherIndex);
 		
-		int[] thisCoord = new int[this.getVariablesSize()];
+		// now that it passed basic tests, calculate index in table
 		
-		for (int thisVarIndex = 0; thisVarIndex < this.getVariablesSize(); thisVarIndex++) {
-			INode thisVar = this.getVariableAt(thisVarIndex);
-			
-			int otherVarIndex = otherTable.indexOfVariable(thisVar.getName());
-			if (otherVarIndex < 0 || otherVarIndex >= otherCoord.length) {
-				return -1;
-			}
-			
-			int otherStateIndex = otherCoord[otherVarIndex];
-			
-			String stateName = otherTable.getVariableAt(otherVarIndex).getStateAt(otherStateIndex);
-			
-			int thisStateIndex = -1;
-			for (int i = 0; i < thisVar.getStatesSize(); i++) {
-				if (thisVar.getStateAt(i).equals(stateName)) {
-					thisStateIndex = i;
+		// get coordinate in the other table
+		int[] otherCoord = other.getMultidimensionalCoord(indexInOther);
+		
+		// instantiate coordinate in this table
+		int[] coordToFill = new int[getVariablesSize()];
+		// initialize with invalid values, so that it's easier to detect missing values
+		Arrays.fill(coordToFill, -1);	
+		
+		// for each variable in the coordinate, check what state the other table is
+		for (int varIndex = 0; varIndex < getVariablesSize(); varIndex++) {
+			// extract the var in this table
+			INode var = getVariableAt(varIndex);
+			// obtain index of the var in other table
+			int otherVarIndex = other.indexOfVariable(var.getName());
+			// the value in the coord related to this variable
+			int otherState = otherCoord[otherVarIndex];
+			// extract name of this state in the other table
+			String otherStateName = other.getVariableAt(otherVarIndex).getStateAt(otherState);
+			// extract the state index in this var corresponding to above name
+			boolean foundStateName = false;
+			for (int state = 0; state < var.getStatesSize(); state++) {
+				if (var.getStateAt(state).equals(otherStateName)) {
+					// found. Update coord
+					coordToFill[varIndex] = state;
+					foundStateName = true;
 					break;
 				}
 			}
-			
-			if (thisStateIndex < 0) {
+			if (!foundStateName) {
+				// there was a state in a node in this table which was not present in the other table
 				return -1;
-			} else {
-				thisCoord[thisVarIndex] = thisStateIndex;
 			}
 		}
 		
-		return this.getLinearCoord(thisCoord);
+		// finally, convert the coord to linear again
+		return this.getLinearCoord(coordToFill);
 		
 	}
 
