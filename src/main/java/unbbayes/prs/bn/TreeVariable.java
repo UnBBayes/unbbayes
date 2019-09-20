@@ -77,6 +77,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
    //by young end
 	
     public void copyMarginal() {
+    	if (marginalList == null) {
+    		this.initMarginalList();
+    	}
     	int size = marginalList.length;
     	marginalCopy = new float[size];
     	System.arraycopy(marginalList, 0, marginalCopy, 0, size);
