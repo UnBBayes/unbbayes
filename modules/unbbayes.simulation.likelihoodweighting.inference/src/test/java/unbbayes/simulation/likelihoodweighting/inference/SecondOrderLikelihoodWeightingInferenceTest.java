@@ -51,7 +51,7 @@ public class SecondOrderLikelihoodWeightingInferenceTest {
 
 		SecondOrderLikelihoodWeighting lw = (SecondOrderLikelihoodWeighting) SecondOrderLikelihoodWeighting.getInstance();
 		lw.setNetwork(net);
-		lw.setNTrials(10000);
+		lw.setNTrials(12000);
 		lw.setNumTrialsHyperParam(100);
 		lw.setTimeMillis(120000);	// timeout
 		
