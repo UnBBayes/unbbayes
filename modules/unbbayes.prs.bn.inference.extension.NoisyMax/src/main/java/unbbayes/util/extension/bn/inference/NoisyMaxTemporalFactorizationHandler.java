@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Random;
 
+import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -107,6 +108,8 @@ public class NoisyMaxTemporalFactorizationHandler implements ICINodeFactorizatio
 		
 		// get the CPT
 		PotentialTable table = mainNode.getProbabilityFunction();
+		// also handle count table of leak nodes if applicable.
+		PotentialTable countTable = (PotentialTable) network.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + mainNode.getName());
 		
 		// get parents. Use a clone, because the original list will be changed (we'll remove parents from main node)
 		ArrayList<INode> originalParents = new ArrayList<INode>(mainNode.getParentNodes());
@@ -138,13 +141,32 @@ public class NoisyMaxTemporalFactorizationHandler implements ICINodeFactorizatio
 			// fill CPT of leak node by using values in original node's cpt whose all nodes except parent node is at state 0
 			int[] coord = table.getMultidimensionalCoord(0);	// states of all nodes are at state zero
 			
+			PotentialTable leakNodeTable = leak.getProbabilityFunction();
+			// fill count table in parallel, if applicable
+			PotentialTable leakNodeCountTable = null;
+			if (countTable != null) {
+				// fill count table from the original node's count table
+				leakNodeCountTable = (PotentialTable) network.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + leak.getName());
+				if (leakNodeCountTable == null) {
+					leakNodeCountTable = (PotentialTable) leakNodeTable.clone();
+				}
+			}
+			
 			// iterate on states of parents (this is how many columns the cpt of leak node has)
 			int indexOfParent = table.indexOfVariable((Node) parent);
 			for (int leakTableIndex = 0; coord[indexOfParent] < parent.getStatesSize(); coord[indexOfParent]++) {
 				// iterate on rows of CPT (this is associated with states of leak table, which is equal to states of main node as well)
 				for (coord[0] = 0; coord[0] < mainNode.getStatesSize(); coord[0]++, leakTableIndex++ ) {
-					leak.getProbabilityFunction().setValue(leakTableIndex, table.getValue(coord));
+					leakNodeTable.setValue(leakTableIndex, table.getValue(coord));
+					if (countTable != null && leakNodeCountTable != null) {
+						leakNodeCountTable.setValue(leakTableIndex, countTable.getValue(coord));
+					}
 				}
+			}
+			
+			// update count table if there were counts
+			if (leakNodeCountTable != null) {
+				network.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + leak.getName(), leakNodeCountTable);
 			}
 			
 			leakNodes.add(leak);
