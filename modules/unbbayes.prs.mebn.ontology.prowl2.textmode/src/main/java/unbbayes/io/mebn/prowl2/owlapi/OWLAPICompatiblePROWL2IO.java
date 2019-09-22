@@ -5241,7 +5241,7 @@ public class OWLAPICompatiblePROWL2IO
 		// clear PR-OWL classes too
 		this.getPROWLClasses(ontology)
 			.filter(cls -> cls.isOWLClass())
-			.peek(cls -> System.out.println(cls))
+//			.peek(cls -> System.out.println(cls))
 			.forEach(cls -> cls.asOWLClass().accept(entityRemover));
 		
 		// clear pr-owl object properties including the imports

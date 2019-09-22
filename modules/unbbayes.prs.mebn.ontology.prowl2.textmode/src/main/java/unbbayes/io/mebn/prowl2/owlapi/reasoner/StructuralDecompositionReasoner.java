@@ -126,12 +126,12 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 					getRootOntology().axioms(AxiomType.CLASS_ASSERTION, Imports.INCLUDED)
 					.filter(ax -> ax.getClassExpression().isNamed())
 					// only consider matching classes
-					.peek(ax -> System.out.println(ax.toString()))
+//					.peek(ax -> System.out.println(ax.toString()))
 					.filter(ax -> ax.getClassExpression().asOWLClass().equals(ce))
 					// convert to stream of individuals
 					.map(ax -> ax.getIndividual())
 					// restrict to named individuals
-					.peek(ind -> System.out.println(ind.toString()))
+//					.peek(ind -> System.out.println(ind.toString()))
 					.filter(ind -> ind.isNamed())
 					// convert to collection of named individuals
 					.map(ind -> ind.asOWLNamedIndividual())
