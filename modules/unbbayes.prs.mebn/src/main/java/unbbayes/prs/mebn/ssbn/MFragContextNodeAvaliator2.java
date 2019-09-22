@@ -767,7 +767,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 			MFragInstance mFragInstance, List<ContextNode> possibleReferenceUncertainNodes)
 			throws MFragContextFailException {
 		
-		System.out.println("TrySimpleEvaluationOfPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
+		Debug.println("TrySimpleEvaluationOfPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
 		ISSBNLogManager logManager = ssbn.getLogManager();
 		
 		List<OVInstance> ovInstances = mFragInstance.getOVInstanceList(); 

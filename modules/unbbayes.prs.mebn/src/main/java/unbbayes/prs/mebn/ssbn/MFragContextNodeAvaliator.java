@@ -218,7 +218,7 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 		//Verify if the reference uncertain strategy is possible for the candidate nodes
 		//------------------------------------------------------------------------------
 		
-		System.out.println("Evaluate context nodes with the possibility of use reference uncertain nodes");
+		Debug.println("Evaluate context nodes with the possibility of use reference uncertain nodes");
 		
 		possibleReferenceUncertainNodes = trySimpleEvaluationOfPossibleReferenceUncertainNodes(
 				mFragInstance, possibleReferenceUncertainNodes);	
@@ -323,7 +323,7 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 			MFragInstance mFragInstance, List<ContextNode> possibleReferenceUncertainNodes)
 			throws MFragContextFailException {
 		
-		System.out.println("TrySimpleEvaluationOfPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
+		Debug.println("TrySimpleEvaluationOfPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
 		ISSBNLogManager logManager = ssbn.getLogManager();
 		
 		List<OVInstance> ovInstances = mFragInstance.getOVInstanceList(); 
@@ -341,7 +341,7 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 				
 				boolean evaluated = false; 
 
-				System.out.println("ContextNode: " + contextNode);
+				Debug.println("ContextNode: " + contextNode);
 
 				List<OrdinaryVariable> ovInstancesFaultList = contextNode.getOVFaultForOVInstanceSet(ovInstances); 
 				if (ovInstancesFaultList == null || ovInstancesFaultList.isEmpty()) {
@@ -435,7 +435,7 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 			MFragInstance mFragInstance, List<ContextNode> possibleReferenceUncertainNodes)
 			throws MFragContextFailException {
 		
-		System.out.println("trySearchStrategyForPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
+		Debug.println("trySearchStrategyForPossibleReferenceUncertainNodes: " + possibleReferenceUncertainNodes);
 
 		ISSBNLogManager logManager = ssbn.getLogManager();
 
@@ -445,7 +445,7 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 
 		for(ContextNode contextNode: possibleReferenceUncertainNodes) {
 
-			System.out.println("ContextNode: " + contextNode);
+			Debug.println("ContextNode: " + contextNode);
 			
 				//---> 2) Use the Entity Tree Strategy. 
 				SearchResult searchResult = kb.evaluateSearchContextNodeFormula(contextNode, ovInstances); 
@@ -512,18 +512,18 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 	private void tryUncertainReferenceStrategy(MFragInstance mFragInstance,
 			List<ContextNode> possibleReferenceUncertainNodes) {
 		
-		System.out.println("tryUncertainReferenceStrategy " + possibleReferenceUncertainNodes );
+		Debug.println("tryUncertainReferenceStrategy " + possibleReferenceUncertainNodes );
 		
 		ISSBNLogManager logManager = ssbn.getLogManager();
 		
 		List<OVInstance> ovInstances = mFragInstance.getOVInstanceList(); 
 		
 		for(ContextNode contextNode: possibleReferenceUncertainNodes){
-			System.out.println("ContextNode: " + contextNode);
+			Debug.println("ContextNode: " + contextNode);
 
 			List<OrdinaryVariable> ovInstancesFault = contextNode.getOVFaultForOVInstanceSet(ovInstances); 
 			
-			System.out.println("OVFault" + ovInstancesFault);
+			Debug.println("OVFault" + ovInstancesFault);
 
 			NodeFormulaTree formulaTree = (NodeFormulaTree) contextNode.getFormulaTree(); 
 			ArrayList<NodeFormulaTree> listChildren = 
@@ -654,8 +654,8 @@ public class MFragContextNodeAvaliator  implements IMFragContextNodeAvaliator {
 			
 			mFragInstance.setContextNodeForOrdinaryVariable(referenceUncertainOV, contextParent); 
 			
-			System.out.println("Add context Parent for referenceUncertainOV: ");
-			System.out.println("OV: " + referenceUncertainOV + "; ContextNode: " + contextParent);
+			Debug.println("Add context Parent for referenceUncertainOV: ");
+			Debug.println("OV: " + referenceUncertainOV + "; ContextNode: " + contextParent);
 			
 			return contextParent; 
 			

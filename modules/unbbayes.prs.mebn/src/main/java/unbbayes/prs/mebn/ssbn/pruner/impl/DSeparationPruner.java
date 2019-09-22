@@ -64,7 +64,7 @@ public class DSeparationPruner implements IPruner {
 	 * @see unbbayes.prs.mebn.ssbn.pruner.IPruner#prune(unbbayes.prs.mebn.ssbn.SSBN)
 	 */
 	public void prune(SSBN ssbn) {
-		System.out.println("Entrou no prune de D-Separation nodes!");
+		Debug.println("Entrou no prune de D-Separation nodes!");
 		// converts a list of findings into a list of INodes
 		List<INode> findingNodes = new ArrayList<INode>(ssbn.getFindingList());
 		Set<INode> findingSet = new HashSet<INode>(findingNodes);
