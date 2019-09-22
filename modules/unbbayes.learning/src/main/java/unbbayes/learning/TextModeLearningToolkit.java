@@ -287,13 +287,13 @@ public class TextModeLearningToolkit extends LearningToolkit {
         	LearningNode variable  = (LearningNode)getVariables().get(i); 
         	float[][] pre_arrayNijk =  dataBaseForEachRV.get(variable);
         	
-        	if (variable.getName().equalsIgnoreCase("asia")){
-        		System.out.println();
-        	}
+//        	if (variable.getName().equalsIgnoreCase("asia")){
+//        		System.out.println();
+//        	}
         	
-        	if (pre_arrayNijk != null) {
-        		System.out.println("");
-        	}
+//        	if (pre_arrayNijk != null) {
+//        		System.out.println("");
+//        	}
         	float[][] arrayNijk = getFrequencies(variable, variable.getParents()); // <- get array for data                         
         	PotentialTable table = variable.getProbabilidades();				   // <- get table to update it according to new added parents 
         	// probably there was garbage. Clean up
@@ -314,9 +314,9 @@ for2:       for (int j = 0; j < parentsLength; j++) {
            
             if (pre_arrayNijk != null) {										// <- Add previous data to new data
             	
-            	System.out.println(java.util.Arrays.toString(pre_arrayNijk[0]) + " " + java.util.Arrays.toString(arrayNijk[0]));
+            	Debug.println(java.util.Arrays.toString(pre_arrayNijk[0]) + " " + java.util.Arrays.toString(arrayNijk[0]));
             	addArrays(variable, arrayNijk, pre_arrayNijk);
-            	System.out.println(java.util.Arrays.toString(arrayNijk[0])); 
+            	Debug.println(java.util.Arrays.toString(arrayNijk[0])); 
             }
             
         	getProbability(arrayNijk, variable); 								// <- Calculate new probabilities

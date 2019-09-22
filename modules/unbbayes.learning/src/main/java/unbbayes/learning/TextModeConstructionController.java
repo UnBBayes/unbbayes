@@ -53,9 +53,9 @@ public class TextModeConstructionController {
 		// if there is an empty net, states are updated using the empty net.
 		if (net != null) {
 			for (Node n : variables) {
-				if (n.getName().equalsIgnoreCase("Tuberculose")) {
-					System.out.println();
-				}
+//				if (n.getName().equalsIgnoreCase("Tuberculose")) {
+//					System.out.println();
+//				}
 				Node original = net.getNode(n.getName());
 				n.removeStates();
 				for (int i = 0; i < original.getStatesSize(); i++) {
@@ -190,9 +190,9 @@ public class TextModeConstructionController {
 	public int getStatePosition(LearningNode node, String statName) {
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			if (node.getStateAt(i).equalsIgnoreCase(statName)) {
-				if (i == 2) {
-					System.out.println();
-				}
+//				if (i == 2) {
+//					System.out.println();
+//				}
 				return i;
 			}
 		}
