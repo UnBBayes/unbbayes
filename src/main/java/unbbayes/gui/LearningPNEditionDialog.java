@@ -114,7 +114,7 @@ public class LearningPNEditionDialog extends JDialog {
             	for(int i = 0; i < edgeList.size() && close; i++){
                      edge = (Edge)edgeList.get(i);
                     if(!edge.hasDirection()){
-                    	JOptionPane.showMessageDialog(null,"Todos os arcos tem que ter uma direcao.","ERROR",JOptionPane.ERROR_MESSAGE);
+                    	JOptionPane.showMessageDialog(null,"All arcs must be directed.","ERROR",JOptionPane.ERROR_MESSAGE);
                     	return;
                     }
                	}
