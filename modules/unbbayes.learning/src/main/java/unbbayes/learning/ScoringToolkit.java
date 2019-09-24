@@ -134,13 +134,13 @@ public abstract class ScoringToolkit extends LearningToolkit{
    }
    
    protected void setMetric(String metric){
-       if(metric.equalsIgnoreCase("GH")){
+       if(metric.equalsIgnoreCase(AlgorithmController.METRICS.GH.name())){
            this.metric = 0;       	
            return;
-       } else if(metric.equalsIgnoreCase("MDL")){
+       } else if(metric.equalsIgnoreCase(AlgorithmController.METRICS.MDL.name())){
        	   this.metric = 1;
        	   return;      	
-       } else if(metric.equalsIgnoreCase("GHS")){
+       } else if(metric.equalsIgnoreCase(AlgorithmController.METRICS.GHS.name())){
        	   this.metric = 2;
        	   return; 
        }	 	

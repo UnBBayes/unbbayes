@@ -72,7 +72,7 @@ public class AlgorithmController{
 	        long caseNumber, String[] pamp, boolean compacted, int classex){
 			if (pamp[0].equalsIgnoreCase(PARADIGMS.TreeAugmented.name())) {
 				// force this particular algorithm only, in case TAN was chosen
-				new B(variables, matrix, vector, caseNumber, "MDL", "", compacted);
+				new B(variables, matrix, vector, caseNumber, AlgorithmController.METRICS.MDL.name(), "", compacted);
 				CL chowliu = new CL();
 				chowliu.preparar(variables, classex, (int) caseNumber, vector,
 						compacted, matrix);

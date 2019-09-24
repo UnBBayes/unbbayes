@@ -52,10 +52,10 @@ public class OrdenationWindow extends JDialog {
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;		
 	
-    private String[] metrics = {"MDL","GH", "GHS"};		
-	private String[] paradigms = {"Scoring","IC"};	
-	private String[] scoringAlgorithms = {"K2","B"};
-	private String[] icAlgorithms = {"CBL-A","CBL-B"};     
+    private String[] metrics = {AlgorithmController.METRICS.MDL.name(),AlgorithmController.METRICS.GH.name(), AlgorithmController.METRICS.GHS.name()};		
+	private String[] paradigms = {AlgorithmController.PARADIGMS.Scoring.name(),AlgorithmController.PARADIGMS.IC.name()};	
+	private String[] scoringAlgorithms = {AlgorithmController.SCORING_ALGORITHMS.K2.name(),AlgorithmController.SCORING_ALGORITHMS.B.name()};
+	private String[] icAlgorithms = {AlgorithmController.INDEPENDENCE_ALGORITHM_CBLA,AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB};     
     private JPanel northPanel;			
     private JPanel southPanel;
     private JPanel centerPanel;
