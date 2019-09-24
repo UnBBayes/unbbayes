@@ -70,6 +70,10 @@ public class B extends BToolkit{
     descendants = new boolean[variables.size()];
     forefathers = new boolean[variables.size()];
     int IJVector[] = new int[2];    
+    if (param == null || param.trim().isEmpty()) {
+    	// force param to be some default
+    	param = "0";
+    }
     try{
         setMetric(metric);
 //        variation = Math.pow(10,Integer.parseInt(param));       

@@ -54,6 +54,10 @@ public class K2 extends K2Toolkit{
         double pNew;        
         double variation;
         int parentsLength; 
+        if (param == null || param.trim().isEmpty()) {
+        	// force param to be some default
+        	param = "0";
+        }
         try{
         	setMetric(metric);
 //            try {

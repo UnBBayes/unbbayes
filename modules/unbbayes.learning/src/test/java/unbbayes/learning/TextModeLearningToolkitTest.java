@@ -25,7 +25,7 @@ public class TextModeLearningToolkitTest {
 
 	
 	private static final String PARADIGMALGORITHMMETRICPARAMSGREEDY[] = {
-			AlgorithmController.PARADIGMS.Ponctuation.name(),	// paradigm of algorithm
+			AlgorithmController.PARADIGMS.Scoring.name(),	// paradigm of algorithm
 			AlgorithmController.SCORING_ALGORITHMS.K2.name(),	// algorithm in paradigm to use
 			AlgorithmController.METRICS.GH.name(),				// metric
 			"-1.5"												// special parameter used in algorithm

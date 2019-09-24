@@ -28,7 +28,7 @@ import unbbayes.prs.bn.LearningNode;
 import unbbayes.util.SetToolkit;
 
 
-public abstract class K2Toolkit extends PonctuationToolkit{
+public abstract class K2Toolkit extends ScoringToolkit{
 	
      
     protected void constructPredecessors(List<Node> list){ 

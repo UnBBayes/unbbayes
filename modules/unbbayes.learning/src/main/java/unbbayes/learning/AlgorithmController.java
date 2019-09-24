@@ -36,7 +36,7 @@ import unbbayes.prs.exception.InvalidParentException;
 public class AlgorithmController{
 	
 	/** Available values in pamp array at paradigm position (0) */
-	public enum PARADIGMS {Ponctuation,IC,TreeAugmented};	
+	public enum PARADIGMS {Scoring,IC,TreeAugmented};	
 	/** Available values in pamp array at algorithm position (1) */
 	public enum SCORING_ALGORITHMS {K2,B};
 	/** Available values in pamp array at metric position (2) */
@@ -45,14 +45,14 @@ public class AlgorithmController{
 	/** IC algorithm available for pamp array at algorithm position (1) */
 	public static final String INDEPENDENCE_ALGORITHM_CBLA = "CBL-A";  
 	/** IC algorithm available for pamp array at algorithm position (1) */
-	public static final String INDEPENDENCE_ALGORITHM_CBLB = "CBLB";  
+	public static final String INDEPENDENCE_ALGORITHM_CBLB = "CBL-B";  
 	
 	/**
 	 * 
 	 */
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
 	        long caseNumber, String[] pamp, boolean compacted){	        	
-	        if(pamp[0].equalsIgnoreCase(PARADIGMS.Ponctuation.name())){
+	        if(pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())){
 	        	if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.K2.name())){
 	        		K2 k2 = new K2(variables, matrix, vector, caseNumber,pamp[2],pamp[3],compacted);	        		
 	        	}
@@ -78,7 +78,7 @@ public class AlgorithmController{
 						compacted, matrix);
 				variables = new ArrayList<Node>(chowliu.variaveis); 
 				
-			} else if(pamp[0].equalsIgnoreCase(PARADIGMS.Ponctuation.name())){
+			} else if(pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())){
 	        	if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.K2.name())){
 	        		new K2(variables, matrix, vector, caseNumber,pamp[2],pamp[3],compacted);	        		
 	        	}

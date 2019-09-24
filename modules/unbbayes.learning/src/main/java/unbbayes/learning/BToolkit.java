@@ -27,7 +27,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 import unbbayes.util.SetToolkit;
 
-public abstract class BToolkit extends PonctuationToolkit{
+public abstract class BToolkit extends ScoringToolkit{
 	
 	protected double[][] gMatrix;
     protected boolean[] forefathers;

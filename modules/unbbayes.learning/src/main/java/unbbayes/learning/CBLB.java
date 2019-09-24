@@ -43,6 +43,10 @@ public class CBLB extends CBLToolkit {
 		this.vector = vector;
 		this.vector = vector;
 		this.caseNumber = caseNumber;
+        if (param == null || param.trim().isEmpty()) {
+        	// force param to be some default
+        	param = "0";
+        }
 		try {
 			this.epsilon = Double.parseDouble(param);
 			expand(scketch());
@@ -67,6 +71,10 @@ public class CBLB extends CBLToolkit {
 		this.vector = vector;
 		this.vector = vector;
 		this.caseNumber = caseNumber;
+        if (param == null || param.trim().isEmpty()) {
+        	// force param to be some default
+        	param = "0";
+        }
 		try {
 			this.epsilon = Double.parseDouble(param);
 			expand(scketch(classex), classex);

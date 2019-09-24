@@ -26,7 +26,7 @@ public class TextModeLearningToolkit extends LearningToolkit {
     
  
 	private String[] paradigmAlgorithmMetricParam = {
-			AlgorithmController.PARADIGMS.Ponctuation.name(),	// scoring paradigm
+			AlgorithmController.PARADIGMS.Scoring.name(),	// scoring paradigm
 			AlgorithmController.SCORING_ALGORITHMS.K2.name(),	// K2 algorithm
 			AlgorithmController.METRICS.MDL.name(),				// MDL metric
 			"1"													// default value of parameter is 1

@@ -57,13 +57,13 @@ public class RelationsWindow extends JDialog{
     private JPanel relationPanel;
     private JPanel buttonPanel;
     private JPanel parentsPanel;
-    private JPanel sunPanel;
+    private JPanel childPanel;
     private JList  parentsList;
-    private JList  sunList;
+    private JList  childList;
     private JList  relationList;
     private DefaultListModel relationListModel;
     private DefaultListModel parentsListModel;
-    private DefaultListModel sunListModel;
+    private DefaultListModel childListModel;
     private JButton addButton;
     private JButton removeButton;
     private JButton continueButton;
@@ -104,7 +104,7 @@ public class RelationsWindow extends JDialog{
     private JPanel getRelationBox(){
         relationBox = new JPanel(new GridLayout(1,5,10,10));
         relationBox.add(getParents());
-        relationBox.add(getSun());
+        relationBox.add(getChild());
         relationBox.add(getButtons());
         relationBox.add(getRelations());
         return relationBox;
@@ -122,16 +122,16 @@ public class RelationsWindow extends JDialog{
         return parentsPanel;
     }
 
-    private JPanel getSun(){
-        sunPanel                           = new JPanel(new BorderLayout());
-        sunListModel                       = new DefaultListModel();
-        sunList                            = new JList(sunListModel);
-        JScrollPane sunBoxJP               = new JScrollPane(sunList);
-        sunList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        sunList.setSelectedIndex(0);
-        sunPanel.add(new JLabel("Suns"),BorderLayout.NORTH);
-        sunPanel.add(sunBoxJP, BorderLayout.CENTER);
-        return sunPanel;
+    private JPanel getChild(){
+        childPanel                           = new JPanel(new BorderLayout());
+        childListModel                       = new DefaultListModel();
+        childList                            = new JList(childListModel);
+        JScrollPane childBoxJP               = new JScrollPane(childList);
+        childList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        childList.setSelectedIndex(0);
+        childPanel.add(new JLabel("Children"),BorderLayout.NORTH);
+        childPanel.add(childBoxJP, BorderLayout.CENTER);
+        return childPanel;
     }
 
     private JPanel getButtons(){
@@ -168,7 +168,7 @@ public class RelationsWindow extends JDialog{
     	for (int i = 0 ; i < variables.size(); i++ ){
            aux = (LearningNode)variables.get(i);
            parentsListModel.addElement(aux.getName());
-           sunListModel.addElement(aux.getName());
+           childListModel.addElement(aux.getName());
         }        
     }
 
@@ -188,7 +188,7 @@ public class RelationsWindow extends JDialog{
 
     ActionListener addEvent = new ActionListener(){
         public void actionPerformed(ActionEvent ae){          
-          relationController.addEvent(parentsList.getSelectedValue(),sunList.getSelectedValue());
+          relationController.addEvent(parentsList.getSelectedValue(),childList.getSelectedValue());
         }
     };
 

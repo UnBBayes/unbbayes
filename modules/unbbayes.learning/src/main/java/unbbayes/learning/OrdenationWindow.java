@@ -53,8 +53,8 @@ public class OrdenationWindow extends JDialog {
 	private static final long serialVersionUID = 0;		
 	
     private String[] metrics = {"MDL","GH", "GHS"};		
-	private String[] paradigms = {"Ponctuation","IC"};	
-	private String[] ponctuationAlgorithms = {"K2","B"};
+	private String[] paradigms = {"Scoring","IC"};	
+	private String[] scoringAlgorithms = {"K2","B"};
 	private String[] icAlgorithms = {"CBL-A","CBL-B"};     
     private JPanel northPanel;			
     private JPanel southPanel;
@@ -110,9 +110,18 @@ public class OrdenationWindow extends JDialog {
 		return icAlgorithms.length;		
 	}
 	
+	/**
+	 * @deprecated use {@link #getScoringSize()} instead.
+	 */
 	public int getPonctuationSize(){
-		return ponctuationAlgorithms.length;		
+		return scoringAlgorithms.length;		
 	}
+	
+	
+	public int getScoringSize(){
+		return scoringAlgorithms.length;		
+	}
+	
 	
 	public int getMetricsSize(){
 		return metrics.length;		
@@ -123,7 +132,7 @@ public class OrdenationWindow extends JDialog {
 	}
 	
 	public String getPonctuatioAlgorithms(int index){
-		return ponctuationAlgorithms[index];				
+		return scoringAlgorithms[index];				
 	}
 	
 	public String getMetrics(int index){
@@ -174,7 +183,7 @@ public class OrdenationWindow extends JDialog {
 		northPanel.add(new JLabel("Choose a Paradigm : "));		
 		northPanel.add(paradigmList);
 		northPanel.add(new JLabel("Choose an Algorithm : "));		
-		algorithmsList = new JComboBox(ponctuationAlgorithms);
+		algorithmsList = new JComboBox(scoringAlgorithms);
         northPanel.add(algorithmsList);  
         northPanel.add(new JLabel("Choose a Metric : "));
 	    metricList = new JComboBox(metrics);

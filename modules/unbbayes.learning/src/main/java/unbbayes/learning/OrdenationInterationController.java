@@ -147,7 +147,7 @@ public class OrdenationInterationController {
 		JComboBox metricList = frame.getMetricList();
    	    metricList.removeAllItems();    
         if(index ==0 ){            	        	
-          	for(int i = 0; i < frame.getPonctuationSize(); i++){			    
+          	for(int i = 0; i < frame.getScoringSize(); i++){			    
            		algorithmsList.addItem(frame.getPonctuatioAlgorithms(i));            		
            	}
            	for(int i = 0; i < frame.getMetricsSize(); i++){			    
