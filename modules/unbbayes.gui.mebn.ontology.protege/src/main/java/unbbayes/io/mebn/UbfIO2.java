@@ -127,16 +127,16 @@ public class UbfIO2 extends UbfIO {
 		return ret;
 	}
 	
-	/* (non-Javadoc)
-	 * @see unbbayes.io.BaseIO#load(java.io.File)
-	 */
-	public Graph load(File input) throws LoadException, IOException {
-		if (input.getName().toLowerCase().endsWith("."+this.getProwlFileExtension().toLowerCase())) {
-			return this.getProwlIO().loadMebn(input);
-		} else {
-			return this.loadMebn(input);
-		}
-	}
+//	/* (non-Javadoc)
+//	 * @see unbbayes.io.BaseIO#load(java.io.File)
+//	 */
+//	public Graph load(File input) throws LoadException, IOException {
+//		if (input.getName().toLowerCase().endsWith("."+this.getProwlFileExtension().toLowerCase())) {
+//			return this.getProwlIO().loadMebn(input);
+//		} else {
+//			return this.loadMebn(input);
+//		}
+//	}
 	
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.UbfIO#getSupportedFileExtensions(boolean)
@@ -176,6 +176,12 @@ public class UbfIO2 extends UbfIO {
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException,
 			IOMebnException {
+		
+
+		// use PR-OWL loader if this file is a .owl instead of .ubf
+		if (file.getName().toLowerCase().endsWith("."+this.getProwlFileExtension().toLowerCase())) {
+			return this.prowlIO.loadMebn(file);
+		}
 		
 		MultiEntityBayesianNetwork mebn = null;	// target mebn
 		

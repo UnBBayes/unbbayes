@@ -734,11 +734,7 @@ public class UbfIO implements MebnIO {
 	 * @see unbbayes.io.BaseIO#load(java.io.File)
 	 */
 	public Graph load(File input) throws LoadException, IOException {
-		if (input.getName().toLowerCase().endsWith("."+this.PROWL_EXTENSION.toLowerCase())) {
-			return this.prowlIO.loadMebn(input);
-		} else {
-			return this.loadMebn(input);
-		}
+		return this.loadMebn(input);
 	}
 	
 	/**
@@ -799,6 +795,11 @@ public class UbfIO implements MebnIO {
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException,
 			IOMebnException {
+		
+		// use PR-OWL loader if this file is a .owl instead of .ubf
+		if (file.getName().toLowerCase().endsWith("."+this.PROWL_EXTENSION.toLowerCase())) {
+			return this.prowlIO.loadMebn(file);
+		}
 
 //		GUICommand cancelCommand = new GUICommand(){
 //
