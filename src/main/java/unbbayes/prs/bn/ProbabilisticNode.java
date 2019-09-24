@@ -56,13 +56,19 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 					unbbayes.prs.bn.resources.BnResources.class.getName());
 
 	private int internalIdentificator = Integer.MIN_VALUE;
+	
+	private static boolean isLazyCPT = false;
 
 	/**
 	 * Constructs a ProbabilisticNode with an initialized table and an
 	 * incremented DrawElement.
 	 */
 	public ProbabilisticNode() {
-		tabelaPot = new ProbabilisticTable();
+		if (isLazyCPT()) {
+			tabelaPot = new LazyProbabilisticTable();
+		} else {
+			tabelaPot = new ProbabilisticTable();
+		}
 		// by young
 		setColor(descriptionColor);
 	}
@@ -469,10 +475,34 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				
 			} else {
 				// truncate the values of the argument (so that it fits to myCPT.tableSize())
-				System.arraycopy(cpt.getValues(), 0, myCPT.dataPT.data, 0, myCPT.tableSize());
+				myCPT.setValues(cpt.getValues());
 			}
 			
 		}
+	}
+
+	/**
+	 * @return if true, then {@link LazyProbabilisticTable}
+	 * will be instantiated. If false,
+	 * then default {@link ProbabilisticTable} will be used.
+	 */
+	public boolean isLazyCPT() {
+		return isLazyCPT;
+	}
+
+	/**
+	 * @param isLazyCPT : if true, then {@link LazyProbabilisticTable}
+	 * will be instantiated. If false,
+	 * then default {@link ProbabilisticTable} will be used.
+	 */
+	public void setLazyCPT(boolean isLazyCPT) {
+		if (isLazyCPT
+				&& !ProbabilisticNode.isLazyCPT) {
+			// changing from normal CPT to lazy cpt
+			tabelaPot = new LazyProbabilisticTable(tabelaPot);
+		}
+		ProbabilisticNode.isLazyCPT = isLazyCPT;
+		
 	}
 
 }
