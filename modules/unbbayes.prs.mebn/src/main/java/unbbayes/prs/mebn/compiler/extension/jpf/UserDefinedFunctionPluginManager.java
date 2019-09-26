@@ -120,7 +120,7 @@ public class UserDefinedFunctionPluginManager {
     			} 
     		}
 		} catch (Throwable t) {
-			Debug.println(this.getClass(), "Failed to load user-defined LPD functions' plugins. Ignoring...");
+			Debug.println(this.getClass(), "Cancelling installation of user-defined LPD functions (plug-in). Reason: " + t.getMessage());
 		}
 	    
 	}
