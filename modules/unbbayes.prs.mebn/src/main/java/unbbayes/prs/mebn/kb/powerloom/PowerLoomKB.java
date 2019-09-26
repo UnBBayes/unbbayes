@@ -911,8 +911,8 @@ public class PowerLoomKB implements KnowledgeBase {
 				Debug.print("   >"); 
 				for(int i = 0; i < ovFaultArray.length; i++){ 
 //					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment);
-					// FIXME This is just a quick fix to avoid weird names like /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/PERSON1
-					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment).replace("/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/", "").toLowerCase();
+					// This is just a quick fix to avoid weird names like /PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_1/FINDINGS_MODULE_1/PERSON1
+					resultN[i] = PLI.getNthString(iterator, i, moduleFinding, environment).replaceAll("/PL-KERNEL-KB/PL-USER/GENERATIVE_MODULE_[0-9]+/FINDINGS_MODULE_[0-9]+/", "").toLowerCase();
 					Debug.print(" " + resultN[i]);
 				}
 				Debug.println(" <   "); 
