@@ -304,6 +304,18 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 //		getCanvas().onShapeChanged(this);
 	}
 	   
+	
+	   
+	@Override
+	public void resizeToFitText() {
+		super.resizeToFitText();
+		if (isResizeToShowLongStateNames()) {
+			// resize to a width that can show long state names
+			setSize(calculateExpectedStateBarWidth(), getHeight());
+			update();
+		}
+	}
+
 	/**
 	 * @return width that is likely to show the
 	 * whole state name when names are long.

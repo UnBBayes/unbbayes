@@ -21,6 +21,7 @@
 package unbbayes.draw;
 
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -35,6 +36,8 @@ import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.geom.Line2D;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +48,6 @@ import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.prs.Node;
-import unbbayes.util.Debug;
 
 /**
  * @author Cheol Young Park
@@ -1009,6 +1011,56 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 	}
 	
+
+	/**
+	 * This method will reorganize the position of 
+	 * the {@link UShapeProbabilisticNode}
+	 * in order to avoid overlapping shapes.
+	 */
+	public void redistributeUShapeProbabilisticNode() {
+
+		List<UShapeProbabilisticNode> shapeList = new ArrayList<UShapeProbabilisticNode>();
+		List<UShapeLine> lineList = new ArrayList<UShapeLine>();
+
+		for (int i = 0; i < this.getComponentCount(); i++) {
+			Component comp = this.getComponent(i);
+			if (comp instanceof UShapeProbabilisticNode) {
+				shapeList.add((UShapeProbabilisticNode) comp);
+			} else if (comp instanceof UShapeLine) {
+				lineList.add((UShapeLine) comp);
+			}
+		}
+
+		Collections.sort(shapeList, new Comparator<UShapeProbabilisticNode>() {
+			public int compare(UShapeProbabilisticNode shape1, UShapeProbabilisticNode shape2) {
+				return shape1.getX() - shape2.getX();
+			}
+		});
+
+
+		for (int s1 = 0; s1 < (shapeList.size() - 1); s1++) {
+
+			if (((shapeList.get(s1).getX() + shapeList.get(s1).getWidth()) >= shapeList.get(s1 + 1).getX())
+					&& (((shapeList.get(s1).getY() + shapeList.get(s1).getHeight()) >= shapeList.get(s1 + 1).getY())
+							|| (shapeList.get(s1 + 1).getY() + shapeList.get(s1 + 1).getHeight()) >= shapeList.get(s1)
+									.getY())) {
+				int s2 = s1;
+				for (; s2 < shapeList.size() - 1; s2++) {
+					shapeList.get(s2 + 1).setLocation(shapeList.get(s2).getX() + shapeList.get(s2).getWidth() + 60,
+							shapeList.get(s2 + 1).getY());
+					shapeList.get(s2 + 1).repaint();
+				}
+
+			}
+		}
+
+		updateLines();
+
+		this.fitCanvasSizeToAllUShapes();
+
+		
+	}
+
 
 
 	/**
