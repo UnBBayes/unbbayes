@@ -27,6 +27,8 @@ import java.util.ResourceBundle;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
+import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
+import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 
@@ -39,9 +41,6 @@ import unbbayes.util.SetToolkit;
 public class ProbabilisticNode extends TreeVariable implements IRandomVariable, IProbabilityFunctionAdapter,
 		java.io.Serializable {
 
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = -8362313890037632119L;
 
 	private ProbabilisticTable tabelaPot;
@@ -57,16 +56,18 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 
 	private int internalIdentificator = Integer.MIN_VALUE;
 	
-	private static boolean isLazyCPT = false;
+	/** initialized with singleton instance of ProbabilisticTableFactory, which may instantiate a proxy */
+	private IProbabilityFunctionFactory probabilityTableFactory = ProbabilisticTableFactory.getInstance();
 
 	/**
 	 * Constructs a ProbabilisticNode with an initialized table and an
 	 * incremented DrawElement.
 	 */
 	public ProbabilisticNode() {
-		if (isLazyCPT()) {
-			tabelaPot = new LazyProbabilisticTable();
-		} else {
+		try {
+			tabelaPot = (ProbabilisticTable) probabilityTableFactory.getProbabilityFunction();
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not instantiate probability function. Using default...", e);
 			tabelaPot = new ProbabilisticTable();
 		}
 		// by young
@@ -482,27 +483,19 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	}
 
 	/**
-	 * @return if true, then {@link LazyProbabilisticTable}
-	 * will be instantiated. If false,
-	 * then default {@link ProbabilisticTable} will be used.
+	 * @return the factory responsible for instantiating
+	 * {@link #getProbabilityFunction()}.
 	 */
-	public boolean isLazyCPT() {
-		return isLazyCPT;
+	public IProbabilityFunctionFactory getProbabilityTableFactory() {
+		return probabilityTableFactory;
 	}
 
 	/**
-	 * @param isLazyCPT : if true, then {@link LazyProbabilisticTable}
-	 * will be instantiated. If false,
-	 * then default {@link ProbabilisticTable} will be used.
+	 * @param probabilityTableFactory : the factory responsible for instantiating
+	 * {@link #getProbabilityFunction()}.
 	 */
-	public void setLazyCPT(boolean isLazyCPT) {
-		if (isLazyCPT
-				&& !ProbabilisticNode.isLazyCPT) {
-			// changing from normal CPT to lazy cpt
-			tabelaPot = new LazyProbabilisticTable(tabelaPot);
-		}
-		ProbabilisticNode.isLazyCPT = isLazyCPT;
-		
+	public void setProbabilityTableFactory(IProbabilityFunctionFactory probabilityTableFactory) {
+		this.probabilityTableFactory = probabilityTableFactory;
 	}
 
 }

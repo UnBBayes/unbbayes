@@ -817,6 +817,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	/**
 	 * Calculate the factors necessary to transform the linear coordinate into a multidimensional 
 	 * one, which is a list containing the state of each variable in the table.
+	 * @deprecated use {@link #computeFactors()} instead
 	 */
 	protected void computeFactorsMarginal() {
 		if (! modified) {
@@ -974,9 +975,10 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	}
 
 	private void fastOpTabProd(int c, int linearA, int linearB, int index[], PotentialTable tab) {
-		// TODO stop using slow, recursive method
+		
 		if (c >= variableList.size()) {
-			dataPT.data[linearA] *= tab.dataPT.data[linearB];
+//			dataPT.data[linearA] *= tab.dataPT.data[linearB];
+			dataPT.data[linearA] *= tab.getValue(linearB);
 			return;						
 		}
 		if (index[c] == -1) {
