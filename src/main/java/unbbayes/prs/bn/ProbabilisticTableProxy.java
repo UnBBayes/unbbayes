@@ -4,7 +4,6 @@ import java.util.Arrays;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
-import unbbayes.util.Debug;
 import unbbayes.util.FloatCollection;
 
 /**
@@ -164,8 +163,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public void initializeProxy() {
 
 		if (!isInitialized()) {
-			Debug.println(getClass(),
-					"Initializing subject of proxy: " + toString());
+//			Debug.println(getClass(),
+//					"Initializing subject of proxy: " + toString());
 			
 			// extract the subject to initialize
 			PotentialTable subject = getProxySubject();
@@ -503,7 +502,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public boolean disposeProxySubject(boolean checkInitialized) {
 		
 		PotentialTable subject = getProxySubject();
-		Debug.println(getClass(), "Attempting to dispose proxy subject " + subject);
+//		Debug.println(getClass(), "Attempting to dispose proxy subject " + subject);
 
 		
 		if (checkInitialized) {
@@ -511,22 +510,22 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			// following code disposes the table if it becomes compatible with what a proxy should be.
 			if (initialized) {
 				if (isUniform(subject)) {
-					Debug.println(getClass(), "Disposing initialized proxy subject, because it became uniform.");
+//					Debug.println(getClass(), "Disposing initialized proxy subject, because it became uniform.");
 					// indicate that this proxy now represents a uniform distribution
 					this.setUniformMode(true);	
 				} else if (isConstant(subject)) {
-					Debug.println(getClass(), "Disposing initialized proxy subject, because it became constant.");
+//					Debug.println(getClass(), "Disposing initialized proxy subject, because it became constant.");
 					// indicate that this proxy now represents a table with 1st state = 100%
 					this.setUniformMode(false);	
 				} else {
 					// table was not uniform nor constant.
-					Debug.println(getClass(), "Will not dispose proxy subject, because it does not satisfy conditions for disposal: " + subject);
+//					Debug.println(getClass(), "Will not dispose proxy subject, because it does not satisfy conditions for disposal: " + subject);
 					// do not dispose
 					return false;
 				}
 			} else {
 				// we're supposed to check for initialization...
-				Debug.println(getClass(), "Will not dispose proxy subject, because it is not initialized: " + subject);
+//				Debug.println(getClass(), "Will not dispose proxy subject, because it is not initialized: " + subject);
 				// do not dispose
 				return false;
 			}
