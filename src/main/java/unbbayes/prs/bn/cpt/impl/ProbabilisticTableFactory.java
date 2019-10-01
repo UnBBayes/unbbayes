@@ -16,7 +16,11 @@ public class ProbabilisticTableFactory implements IProbabilityFunctionFactory {
 
 	private static final ProbabilisticTableFactory SINGLETON_INSTANCE = new ProbabilisticTableFactory();
 
-	private boolean useProxy = false;
+	private boolean useProxy = true;
+
+	private boolean isAllZeroConstant = true;
+
+	private boolean uniformMode = false;
 
 	/**
 	 * Default constructor made protected to allow inheritance. It's not public
@@ -56,14 +60,67 @@ public class ProbabilisticTableFactory implements IProbabilityFunctionFactory {
 	/**
 	 * @return {@link ProbabilisticTableProxy} if {@link #isUseProxy()} is true.
 	 *         {@link ProbabilisticTable} if {@link #isUseProxy()} is false.
+	 * @see #isAllZeroConstant()
 	 */
 	@Override
 	public synchronized IProbabilityFunction getProbabilityFunction() {
 		if (isUseProxy()) {
-			return ProbabilisticTableProxy.getInstance();
+			ProbabilisticTableProxy ret = ProbabilisticTableProxy.getInstance();
+			ret.setAllZeroConstant(isAllZeroConstant());
+			ret.setUniformMode(isUniformMode());
+			return ret;
 		} else {
 			return new ProbabilisticTable();
 		}
 	}
 
+
+	/**
+	 * @return if true, a CPT with all cells with 0% will also be considered as
+	 *         constant
+	 * @see ProbabilisticTableProxy#isAllZeroConstant()
+	 * @see #getProbabilityFunction()
+	 */
+	public boolean isAllZeroConstant() {
+		return isAllZeroConstant;
+	}
+
+	/**
+	 * @param isAllZeroConstant
+	 *            : if true, a CPT with all cells with 0% will also be
+	 *            considered as constant
+	 * @see ProbabilisticTableProxy#isAllZeroConstant()
+	 * @see #getProbabilityFunction()
+	 */
+	public void setAllZeroConstant(boolean isAllZeroConstant) {
+		this.isAllZeroConstant = isAllZeroConstant;
+	}
+	
+
+	/**
+	 * @return true if this CPT should be considered as uniform distribution
+	 *         when not initialized. False if this CPT should be considered as
+	 *         if the 1st state of the main node in the table is always 100% and
+	 *         all other states are 0%. This is usually the default behavior
+	 *         when we create a node from the GUI (i.e., the CPT will be 100%
+	 *         for 1st node by default), and adding new states will insert cells
+	 *         with value = 0%.
+	 */
+	public boolean isUniformMode() {
+		return uniformMode;
+	}
+
+	/**
+	 * @param uniformMode
+	 *            : true if this CPT should be considered as uniform
+	 *            distribution when not initialized. False if this CPT should be
+	 *            considered as if the 1st state of the main node in the table
+	 *            is always 100% and all other states are 0%. This is usually
+	 *            the default behavior when we create a node from the GUI (i.e.,
+	 *            the CPT will be 100% for 1st node by default), and adding new
+	 *            states will insert cells with value = 0%.
+	 */
+	public void setUniformMode(boolean uniformMode) {
+		this.uniformMode = uniformMode;
+	}
 }

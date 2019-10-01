@@ -368,13 +368,13 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	}
 	
 	/**
-	 * It returns all values you can get from {@link #getValue(int)}.
-	 * Be careful when you modify these values, because it will modify the 
-	 * original values as well.
+	 * It returns all values you can get from {@link #getValue(int)}. Be careful
+	 * when you modify these values, because implementations may or may not
+	 * modify the original values.
+	 * 
 	 * @return
-	 * @deprecated use {@link #getValue(int)} instead;
+	 * @see #getValue(int)
 	 */
-	@Deprecated
 	public float[] getValues() {
 		return dataPT.data;
 	}
@@ -402,10 +402,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 			// this is the first time we add a variable to this CPT. Initialize with zeros
 			dataPT.size = numStatesOfNewVar;
 			dataPT.data = new float[numStatesOfNewVar];
-			for (int i = 0; i < numStatesOfNewVar; i++) {
-				dataPT.data[i] = 0;	
-			}
-			// the above code substutes the following code, because dataPT.add(0) was quite slow...
+			Arrays.fill(dataPT.data, 0);
+			// the above code substutes the following code
 //			for (int i = 0; i < noEstados; i++) {
 //				dataPT.add(0);
 //			}
@@ -1142,7 +1140,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @see #setValue(int, float)
 	 */
 	public void fillTable(float value) {
-		Arrays.fill(dataPT.data, 0, dataPT.size,  value); // Arrays#fill seems to be faster than calling PotentialTable#setValue multiple times
+		Arrays.fill(dataPT.data, value);
+		// Arrays#fill seems to be faster than calling PotentialTable#setValue multiple times
 //		int tableSize = tableSize();
 //		for (int i = 0; i < tableSize; i++) {
 //			setValue(i, 1f);

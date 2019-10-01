@@ -1,6 +1,9 @@
 package unbbayes.prs.bn;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -10,7 +13,6 @@ import org.junit.Test;
 
 import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
-import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 
@@ -21,18 +23,32 @@ import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 public class ProbabilisticTableProxyTest {
 
 	/**
-	 * Test method for {@link unbbayes.prs.bn.ProbabilisticTableProxy#disposeProxySubject(java.lang.Integer)}.
+	 * Test method for {@link unbbayes.prs.bn.ProbabilisticTableProxy#disposeProxySubject(boolean)}.
 	 * @throws URISyntaxException 
 	 * @throws IOException 
 	 * @throws LoadException 
 	 */
 	@Test
-	public void testDisposeProxySubject() throws LoadException, IOException, URISyntaxException {
+	public void testDisposeProxySubject() throws Exception {
+		this.testDisposeProxySubjectFromFile(new File(getClass().getResource("/UniformTables.net").toURI()));
+		this.testDisposeProxySubjectFromFile(new File(getClass().getResource("/UnchangedAtGUI.net").toURI()));
+	}
+	
+
+	/**
+	 * This is called in {@link #testDisposeProxySubject()} to check whether 
+	 * {@link unbbayes.prs.bn.ProbabilisticTableProxy#disposeProxySubject(boolean)}
+	 * works for networks loaded from specified file.
+	 * @param netFile : file to read
+	 * @throws Exception
+	 */
+	public void testDisposeProxySubjectFromFile(File netFile) throws Exception {
 		
+		// disable proxy
 		((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).setUseProxy(false);
 		Runtime.getRuntime().gc();
 		long beforeUsedMem=Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
-		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(new File(getClass().getResource("/UniformTables.net").toURI()));
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(netFile);
 		Runtime.getRuntime().gc();
 		long afterUsedMem=Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
 		long actualMemUsed2=afterUsedMem-beforeUsedMem;
@@ -40,13 +56,14 @@ public class ProbabilisticTableProxyTest {
 		assertNotNull(net);
 		assertTrue(net.getNodes().size() > 0);
 		for (Node node : net.getNodes()) {
-			assertTrue(node.toString(), node instanceof ProbabilisticNode);
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), node instanceof ProbabilisticNode);
 			PotentialTable table = ((ProbabilisticNode)node).getProbabilityFunction();
-			assertNotNull(node.toString(), table);
-			assertTrue(node.toString(), table instanceof ProbabilisticTable);
-			assertTrue(node.toString() + " : " + table + ", " + ((ProbabilisticTable)table).dataPT.data.length, ((ProbabilisticTable)table).dataPT.data.length > 0);
+			assertNotNull("<" + netFile.toString() + "> " + node.toString(), table);
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), table instanceof ProbabilisticTable);
+			assertTrue("<" + netFile.toString() + "> " + node.toString() + " : " + table + ", " + ((ProbabilisticTable)table).dataPT.data.length, ((ProbabilisticTable)table).dataPT.data.length > 0);
 		}
 		
+		// enable proxy
 		((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).setUseProxy(true);
 		Runtime.getRuntime().gc();
 		beforeUsedMem=Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory();
@@ -58,16 +75,117 @@ public class ProbabilisticTableProxyTest {
 		assertNotNull(net);
 		assertTrue(net.getNodes().size() > 0);
 		for (Node node : net.getNodes()) {
-			assertTrue(node.toString(), node instanceof ProbabilisticNode);
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), node instanceof ProbabilisticNode);
 			PotentialTable table = ((ProbabilisticNode)node).getProbabilityFunction();
-			assertNotNull(node.toString(), table);
-			assertTrue(node.toString(), table instanceof ProbabilisticTableProxy);
-			assertFalse(node.toString(), ((ProbabilisticTableProxy)table).isInitialized());
+			assertNotNull("<" + netFile.toString() + "> " + node.toString(), table);
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), table instanceof ProbabilisticTableProxy);
+			assertFalse("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticTableProxy)table).isInitialized());
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticTableProxy)table).dataPT == null || ((ProbabilisticTableProxy)table).dataPT.data.length <= 0);
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticTableProxy)table).getProxySubject().dataPT == null || ((ProbabilisticTableProxy)table).getProxySubject().dataPT.data.length <= 0);
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticTableProxy)table).dataCopy == null || ((ProbabilisticTableProxy)table).dataCopy.data.length <= 0);
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticTableProxy)table).getProxySubject().dataCopy == null || ((ProbabilisticTableProxy)table).getProxySubject().dataCopy.data.length <= 0);
 		}
 		
-		System.out.println("Used: " + actualMemUsed2 + " VS " + actualMemUsed1);
+		System.out.println("<" + netFile.toString() + "> " + "Used: " + actualMemUsed2 + " VS " + actualMemUsed1);
 //		assertTrue(actualMemUsed1 <= actualMemUsed2);
 		
 	}
+	
+	/**
+	 * Runs junction tree algorithm with and without proxy
+	 * and checks that the outcome is the same.
+	 * @see #testExactInferenceForFile(File)
+	 */
+	@Test
+	public void testExactInference() throws Exception {
+		this.testExactInferenceForFile(new File(getClass().getResource("/testCases/asia.net").toURI()));
+		this.testExactInferenceForFile(new File(getClass().getResource("/testCases/DEF_flat.net").toURI()));
+		this.testExactInferenceForFile(new File(getClass().getResource("/testCases/testmodel_defg.net").toURI()));
+		this.testExactInferenceForFile(new File(getClass().getResource("/UniformTables.net").toURI()));
+		this.testExactInferenceForFile(new File(getClass().getResource("/UnchangedAtGUI.net").toURI()));
+		this.testExactInferenceForFile(new File(getClass().getResource("/toyNetwork.net").toURI()));
+	}
+	
+	/**
+	 * This is called in {@link #testExactInference()} to compare
+	 * inference with/without proxy and given network file.
+	 * @param netFile
+	 * @throws Exception
+	 */
+	public void testExactInferenceForFile(File netFile) throws Exception {
+
+		// disable proxy
+		((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).setUseProxy(false);
+		
+		// load net
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(netFile);
+		assertNotNull("<" + netFile.toString() + "> " + net);
+		assertNotNull("<" + netFile.toString() + "> " + net.getNodes());
+		assertEquals("<" + netFile.toString() + "> ", net.getNodes().size(), net.getNodeCount());
+		assertTrue("<" + netFile.toString() + "> ", net.getNodeCount() > 0);
+		
+		// make sure proxy is disabled
+		for (Node node : net.getNodes()) {
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), node instanceof ProbabilisticNode);
+			assertFalse("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticNode)node).getProbabilityFunction() instanceof ProbabilisticTableProxy);
+			// backup cpt of all nodes
+			assertTrue("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticNode)node).getProbabilityFunction() instanceof PotentialTable);
+			((PotentialTable)((ProbabilisticNode)node).getProbabilityFunction()).copyData();
+		}
+		
+		
+		// compile junction tree
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		
+		
+
+		// enable proxy
+		((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).setUseProxy(true);
+		
+		// load net with proxy enabled
+		ProbabilisticNetwork netWithProxy = (ProbabilisticNetwork) new NetIO().load(netFile);
+		assertNotNull("<" + netFile.toString() + "> " + netWithProxy);
+		assertNotNull("<" + netFile.toString() + "> " + netWithProxy.getNodes());
+		assertEquals("<" + netFile.toString() + "> ",  net.getNodeCount(), netWithProxy.getNodeCount());
+		
+		// compile junction tree with proxy cpt
+		JunctionTreeAlgorithm algorithmWithProxy = new JunctionTreeAlgorithm(netWithProxy);
+		algorithmWithProxy.run();
+		
+		for (Node nodeWithProxy : netWithProxy.getNodes()) {
+			assertTrue("<" + netFile.toString() + "> " + nodeWithProxy.toString(), nodeWithProxy instanceof ProbabilisticNode);
+			// make sure proxy is enabled
+			assertTrue("<" + netFile.toString() + "> " + nodeWithProxy.toString(), ((ProbabilisticNode)nodeWithProxy).getProbabilityFunction() instanceof ProbabilisticTableProxy);
+			
+			// extract node in the network without proxy
+			Node node = net.getNode(nodeWithProxy.getName());
+			assertNotNull("<" + netFile.toString() + "> " + nodeWithProxy.toString(), node);
+			
+			// compare marginals
+			for (int state = 0; state < node.getStatesSize(); state++) {
+				assertEquals("<" + netFile.toString() + "> " + node.toString() + ", state = " + state, node.getStateAt(state), nodeWithProxy.getStateAt(state));
+				assertEquals("<" + netFile.toString() + "> " + node.toString() + ", state = " + state, ((ProbabilisticNode)node).getMarginalAt(state), ((ProbabilisticNode)nodeWithProxy).getMarginalAt(state), 0.00005);
+			}
+			
+			// compare the cpts
+			PotentialTable table = ((ProbabilisticNode)node).getProbabilityFunction();
+			PotentialTable proxy = ((ProbabilisticNode)nodeWithProxy).getProbabilityFunction();
+			assertEquals("<" + netFile.toString() + "> " + node.toString(), table.getVariablesSize(), proxy.getVariablesSize());
+			assertEquals("<" + netFile.toString() + "> " + node.toString(), table.tableSize(), proxy.tableSize());
+			// compare the cells in the CPTs
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				int cellInProxy = proxy.translateTableIndex(table, cell);
+				assertTrue("<" + netFile.toString() + "> " + proxy + ", cell = " + cell , cellInProxy >= 0);
+				assertTrue("<" + netFile.toString() + "> " + proxy + ", cell = " + cell , cellInProxy < proxy.tableSize());
+				assertEquals("<" + netFile.toString() + "> " + proxy + ", cell = " + cell , table.getValue(cell), proxy.getValue(cellInProxy), 0.00005);
+			}
+			
+		}
+		
+		
+		
+	}
+
 
 }
