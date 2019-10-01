@@ -221,8 +221,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			}
 
 			// update references, so that they point to same collection
-			this.dataPT = subject.dataPT;
-			this.dataCopy = subject.dataCopy;
+//			this.dataPT = subject.dataPT;
+//			this.dataCopy = subject.dataCopy;
 			this.variableList = subject.variableList;
 			this.factorsPT = subject.factorsPT;
 
@@ -484,7 +484,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 */
 	public boolean isInitialized() {
 		PotentialTable subject = getProxySubject();
-		return subject != null && subject.getVariablesSize() > 0;
+		return subject != null && subject.getVariablesSize() > 0 /*&& subject.tableSize() > 0*/;
 	}
 	
 	/**
@@ -546,6 +546,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		variableList = subject.cloneVariables();
 		clearTable(subject);
 		setDataStubSize(tableSize);
+		super.setModified(true);	// force notification
 		// no need to resync variablelist, because they are referencing same list instance
 		
 		return true;
@@ -717,6 +718,10 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (isInitialized()) {
 			// if table is already present, perform same operation of superclass
 			getProxySubject().removeVariable(variable, normalize);
+			// if this operation has removed all variables, then dispose proxy subject
+			if (getProxySubject().getVariablesSize() <= 0) {
+				disposeProxySubject(false);	// false = dispose regardless of content of subject
+			}
 			return;
 		}
 
