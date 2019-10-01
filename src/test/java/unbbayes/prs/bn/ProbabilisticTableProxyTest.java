@@ -86,7 +86,7 @@ public class ProbabilisticTableProxyTest {
 			assertTrue("<" + netFile.toString() + "> " + node.toString(), ((ProbabilisticTableProxy)table).getProxySubject().dataCopy == null || ((ProbabilisticTableProxy)table).getProxySubject().dataCopy.data.length <= 0);
 		}
 		
-		System.out.println("<" + netFile.toString() + "> " + "Used: " + actualMemUsed2 + " VS " + actualMemUsed1);
+		System.out.println("<" + netFile.toString() + "> " + "Used: " + actualMemUsed2 + " (eager loaded) VS " + actualMemUsed1 + " (proxy)");
 //		assertTrue(actualMemUsed1 <= actualMemUsed2);
 		
 	}
