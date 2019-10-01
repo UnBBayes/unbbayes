@@ -16,7 +16,7 @@ public class ProbabilisticTableFactory implements IProbabilityFunctionFactory {
 
 	private static final ProbabilisticTableFactory SINGLETON_INSTANCE = new ProbabilisticTableFactory();
 
-	private boolean useProxy = true;
+	private boolean useProxy = false;
 
 	private boolean isAllZeroConstant = true;
 
