@@ -36,6 +36,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	private boolean uniformMode = false;	// consider constant if table is not initialized
 
 	private boolean isAllZeroConstant = true;
+	
+	private int sumOutMultiplier = 1;
 
 	/**
 	 * Default constructor is not public for encapsulation, but it is not
@@ -379,7 +381,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			INode myVar = getVariableAt(0);
 			uniform = 1f / myVar.getStatesSize();
 		}
-		return uniform;
+		return uniform * sumOutMultiplier;
 	}
 	
 	/**
@@ -412,7 +414,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		
 		// 1st state is 100%
 		if (state == 0) {
-			return 1f;
+			return 1f * sumOutMultiplier;
 		}
 		
 		// other states are 0%
@@ -624,10 +626,39 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public void setAllZeroConstant(boolean isAllZeroConstant) {
 		this.isAllZeroConstant = isAllZeroConstant;
 	}
+	
+
+	/**
+	 * @return this multiplier (initialized with 1) is incremented each time a
+	 *         sum-out operation is called, so that we can keep track of how
+	 *         many times a sum-out operation was called and return proper
+	 *         values at {@link #getUniformProb()} or
+	 *         {@link #getConstantProb(int)} as if a sum-out operation was
+	 *         performed in the stub table.
+	 */
+	public int getSumOutMultiplier() {
+		return sumOutMultiplier;
+	}
+
+	/**
+	 * @param sumOutMultiplier
+	 *            : this multiplier (initialized with 1) is incremented each
+	 *            time a sum-out operation is called, so that we can keep track
+	 *            of how many times a sum-out operation was called and return
+	 *            proper values at {@link #getUniformProb()} or
+	 *            {@link #getConstantProb(int)} as if a sum-out operation was
+	 *            performed in the stub table.
+	 */
+	public void setSumOutMultiplier(int sumOutMultiplier) {
+		this.sumOutMultiplier = sumOutMultiplier;
+	}
 
 
 	@Override
 	public void addValueAt(int index, float value) {
+		// reset counter
+		sumOutMultiplier = 1;
+		
 		if (isInitialized()) {
 			getProxySubject().addValueAt(index, value);
 			// dispose proxy if this new value caused subject to be uniform/constant
@@ -726,6 +757,13 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 
 		// This table is a stub. Just remove variable and update table size.
+		
+		if (!normalize) {
+			// shall update content of table accordingly to how many times a sum-out operation was called.
+			// this operation is a sum-out operation, so increase counter.
+			sumOutMultiplier *= variable.getStatesSize();
+		}
+		
 
 		// extract the variable
 		int index = variableList.indexOf(variable);
@@ -769,6 +807,10 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	@Override
 	public void setValue(int index, float value) {
+		
+		// reset counter
+		sumOutMultiplier = 1;
+		
 		if (isInitialized()) {
 			getProxySubject().setValue(index, value);
 			// dispose proxy if this new value caused subject to be uniform/constant
@@ -797,6 +839,9 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	@Override
 	public void setValue(int[] coord, float value) {
 
+		// reset counter
+		sumOutMultiplier = 1;
+		
 		if (isInitialized()) {
 			getProxySubject().setValue(coord, value);
 			// dispose proxy if this new value caused subject to be uniform/constant
@@ -822,6 +867,10 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	@Override
 	public void setValues(float values[]) {
+		
+		// reset counter
+		sumOutMultiplier = 1;
+		
 		if (isInitialized()) {
 			getProxySubject().setValues(values);
 			// dispose proxy if this new value caused subject to be uniform/constant
@@ -1160,5 +1209,6 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public String toString() {
 		return super.toString() + " -> " + getProxySubject();
 	}
+
 
 }
