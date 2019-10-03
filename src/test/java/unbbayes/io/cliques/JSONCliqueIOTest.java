@@ -1,0 +1,158 @@
+package unbbayes.io.cliques;
+
+import static org.junit.Assert.*;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.util.List;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+import unbbayes.io.BaseIO;
+import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Graph;
+import unbbayes.prs.bn.IJunctionTree;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/**
+ * Default test for {@link unbbayes.io.cliques.JSONCliqueIO}
+ * @author cardialfly
+ */
+public class JSONCliqueIOTest {
+
+	/**
+	 * Runs {@link #testInFileExtensionIODelegator(File)}
+	 * for different files.
+	 * @throws URISyntaxException 
+	 * @throws IOException 
+	 */
+	@Test
+	public void test() throws URISyntaxException, IOException {
+		
+		this.testInFileExtensionIODelegator(new File(getClass().getResource("/testCases/DEF_flat.net").toURI()));
+		this.testInFileExtensionIODelegator(new File(getClass().getResource("/testCases/asia.net").toURI()));
+		this.testInFileExtensionIODelegator(new File(getClass().getResource("/testCases/testmodel_defg.net").toURI()));
+		this.testInFileExtensionIODelegator(new File(getClass().getResource("/toyNetwork.net").toURI()));
+		this.testInFileExtensionIODelegator(new File(getClass().getResource("/UniformTables.net").toURI()));
+		this.testInFileExtensionIODelegator(new File(getClass().getResource("/UnchangedAtGUI.net").toURI()));
+		
+	}
+	
+	/**
+	 * Test method for {@link unbbayes.io.cliques.JSONCliqueIO#save(java.io.File, unbbayes.prs.Graph)}
+	 * in the context of {@link FileExtensionIODelegator}.
+	 * @throws IOException 
+	 * @throws URISyntaxException 
+	 */
+	public void testInFileExtensionIODelegator (File netFile) throws IOException {
+		
+		assertTrue(netFile.getPath(), netFile.exists());
+		
+		// temporary file to store json file
+		File jsonFile = File.createTempFile("cliques", ".json");
+		jsonFile.deleteOnExit();
+		
+		// an IO class that loads .net file and saves .net or .json files
+		FileExtensionIODelegator io = FileExtensionIODelegator.newInstance();
+		io.getDelegators().add(new NetIO());
+		JSONCliqueIO jsonIO = new JSONCliqueIO();
+		io.getDelegators().add(jsonIO);
+		
+		// only NetIO can load net files
+		List<BaseIO> compatibleIOs = io.getCompatibleIOs(netFile, true);
+		assertNotNull(netFile.getPath(), compatibleIOs);
+		assertEquals(netFile.getPath(), 1, compatibleIOs.size());
+		assertTrue(netFile.getPath(), compatibleIOs.get(0) instanceof NetIO);
+		
+		// only NetIO can save net files
+		compatibleIOs = io.getCompatibleIOs(netFile, false);
+		assertNotNull(netFile.getPath(), compatibleIOs);
+		assertEquals(netFile.getPath(), 1, compatibleIOs.size());
+		assertTrue(netFile.getPath(), compatibleIOs.get(0) instanceof NetIO);
+		
+		// currently, no one can load json files
+		compatibleIOs = io.getCompatibleIOs(jsonFile, true);
+		assertNotNull(netFile.getPath(), compatibleIOs);
+		assertEquals(netFile.getPath(), 0, compatibleIOs.size());
+		
+		// only JSONCliqueIO can save json files
+		compatibleIOs = io.getCompatibleIOs(jsonFile, false);
+		assertNotNull(netFile.getPath(), compatibleIOs);
+		assertEquals(netFile.getPath(), 1, compatibleIOs.size());
+		assertEquals(netFile.getPath(), jsonIO, compatibleIOs.get(0));
+		
+		
+		// load network
+		ProbabilisticNetwork net = (ProbabilisticNetwork) io.load(netFile);
+		assertNotNull(netFile.getPath(), net);
+		
+		// compile network so that junction tree is ready
+		JunctionTreeAlgorithm alg = new JunctionTreeAlgorithm(net);
+		alg.run();
+		IJunctionTree tree = alg.getJunctionTree();
+		assertNotNull(netFile.getPath(), tree);
+		assertNotNull(netFile.getPath(), tree.getCliques());
+		assertTrue(netFile.getPath(), tree.getCliques().size() > 0);
+		
+		// the junction tree from alg and net should be the same, or else the json io won't save the correct cliques
+		assertEquals(netFile.getPath(), tree, net.getJunctionTree());
+		
+		// save cliques as json
+		io.save(jsonFile, net);
+		assertTrue(jsonFile.getAbsolutePath() , jsonFile.exists());
+		
+		// load json file to check content
+		JSONArray json = new JSONArray(new String(Files.readAllBytes(jsonFile.toPath())));
+		assertNotNull(jsonFile.getPath(), json);
+		System.out.println(json.toString());
+		assertFalse(json.toString(), json.toString().trim().isEmpty());
+		
+		// must be an array of cliques and separators
+		assertEquals(tree.getCliques().size() + tree.getSeparators().size(), json.length());
+		
+		// at least 1 element must be a clique
+		boolean foundClique = false;
+		for (int i = 0; i < json.length(); i++) {
+			
+			// extract the clique/separator
+			JSONObject cliqueOrSep = json.getJSONObject(i);
+			assertNotNull(jsonFile.getPath(), cliqueOrSep);
+			
+			// must contain name
+			assertTrue(cliqueOrSep.toString(), cliqueOrSep.has(jsonIO.getNameTag()));
+			
+			// must contain type
+			assertTrue(cliqueOrSep.toString(), cliqueOrSep.has(jsonIO.getTypeTag()));
+			
+			// type must be either clique or separator
+			Object type = cliqueOrSep.get(jsonIO.getTypeTag());
+			assertNotNull(type);
+			assertTrue(cliqueOrSep.toString(), type.toString().equals(jsonIO.getCliqueTag()) 
+					|| type.toString().equals(jsonIO.getSeparatorTag()));
+			
+			// must contain nodes
+			assertTrue(cliqueOrSep.toString(), cliqueOrSep.has(jsonIO.getNodesTag()));
+			
+			// number of nodes must be above zero (but separators may be empty if net is disconnected)
+			if (!type.toString().equals(jsonIO.getSeparatorTag())) {
+				assertTrue(cliqueOrSep.toString(), cliqueOrSep.getJSONArray(jsonIO.getNodesTag()).length() > 0);
+				foundClique = true;
+			}
+		}
+		
+		assertTrue(jsonFile.getPath() + " : " + json , foundClique);
+		
+		
+		// delete temporary json file
+		assertTrue(jsonFile.getAbsolutePath() , jsonFile.delete());
+		assertFalse(jsonFile.getAbsolutePath() , jsonFile.exists());
+	}
+
+}

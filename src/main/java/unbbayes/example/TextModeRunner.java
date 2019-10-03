@@ -1,11 +1,9 @@
-/**
- * 
- */
 package unbbayes.example;
 
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,6 +19,7 @@ import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.IEvidenceIO;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
+import unbbayes.io.cliques.JSONCliqueIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -55,12 +54,19 @@ public class TextModeRunner {
 	public static final String PREAMBLE_ARGUMENT = "p";
 	/** Abbreviated name of command line argument that indicates that program must print a help. */
 	public static final String HELP_ARGUMENT = "h";
+	/** Name of command line argument that indicates that program must output a json file specifying the clique structure. */
+	public static final String JSON_CLIQUE_ARGUMENT = "json";
+	
+	/** Default name to use in output json files */
+	public static final String JSON_CLIQUE_FILE_NAME = "cliques.json";
 	
   	
-	private Map<String, String> configuration = Collections.EMPTY_MAP;
+	private Map<String, String> configuration = Collections.emptyMap();
 	
 	private BaseIO io;
 	private IEvidenceIO evidenceIO;
+	
+	private String jsonFileName = JSON_CLIQUE_FILE_NAME;
 	
 	
 	public static void main(String[] args)  {
@@ -106,6 +112,8 @@ public class TextModeRunner {
 				return true;
 			} else if (arg.equals("-"+QUERY_STATE_ARGUMENT)) {
 				return true;
+			} else if (arg.equals("-"+JSON_CLIQUE_ARGUMENT)) {
+				return true;
 			}
 		}
 		
@@ -131,6 +139,8 @@ public class TextModeRunner {
 		io.getDelegators().add(new NetIO());
 		io.getDelegators().add(new DneIO());
 		io.getDelegators().add(new XMLBIFIO());
+		// following will be used in printResults to save cliques/separators in json file
+		io.getDelegators().add(new JSONCliqueIO());	
 		ret.setIO(io);
 		
 		ret.setEvidenceIO(new EvidenceIO());
@@ -207,6 +217,8 @@ public class TextModeRunner {
 				+ "Multiple nodes can be queried by offering multiple entries of the pair -q NODE_TO_QUERY.");
 		System.out.println("\t -p : if present, a preamble will be included to output.");
 		System.out.println("\t -s INDEX : if present, only the states at spefied index will be printed to output. INDEX is an integer greater or equal to 1.");
+		System.out.println("\t -json : a JSON file describing conditionally independent network clusters (cliques) and connections (separators or common nodes) will be generated. "
+				+ "If output file was specified, then the json file will be '<output>." + JSON_CLIQUE_FILE_NAME + "'. If not specified, then the file will be " + JSON_CLIQUE_FILE_NAME);
 		System.out.println("\t -h : if present, this message will be printed to console.");
 	}
 
@@ -217,6 +229,7 @@ public class TextModeRunner {
 	 * @param algorithm : created by {@link #compileNet(ProbabilisticNetwork)} and used in {@link #insertEvidences(ProbabilisticNetwork, IInferenceAlgorithm)}
 	 * for obtaining prior and posterior probabilities.
 	 * @see #run()
+	 * @see #printJSON(OutputStream, ProbabilisticNetwork)
 	 */
 	protected void printResults(ProbabilisticNetwork net, IInferenceAlgorithm algorithm) {
 		// assertions
@@ -226,12 +239,27 @@ public class TextModeRunner {
 		
 		// check if output file was specified
 		String outputFileName = getConfiguration().get(OUT_ARGUMENT);
+		PrintStream printer = System.out;
 		if (outputFileName != null) {
-			// redirect system.out to specified output file
 			try {
-				System.setOut(new PrintStream(new File(outputFileName)));
+				printer = new PrintStream(new File(outputFileName));
 			} catch (FileNotFoundException e) {
-				Debug.println(getClass(), "Error redirecting system.out", e);
+				Debug.println(getClass(), "Could not create stream for file: " + outputFileName + ". Using default output stream...", e);
+				printer = System.out;
+			}
+		}
+		
+		if (getConfiguration().containsKey(JSON_CLIQUE_ARGUMENT)) {
+			String jsonFileName = getJSONFileName();
+			if (outputFileName != null) {
+				// use output file name as prefix of clique file
+				jsonFileName = outputFileName + "." + jsonFileName;
+			}
+			try {
+				// file with ".json" extension will be handled by JSONCliqueIO
+				getIO().save(new File(jsonFileName), net);
+			} catch (IOException e) {
+				Debug.println(getClass(), "Error saving clique structure...", e);
 			}
 		}
 		
@@ -243,22 +271,22 @@ public class TextModeRunner {
 			}
 			
 			// print the preamble
-			System.out.println("# " + net.getName() + " Results");
-			System.out.println("# " + new Date().toString());
-			System.out.println("#");
+			printer.println("# " + net.getName() + " Results");
+			printer.println("# " + new Date().toString());
+			printer.println("#");
 			// TODO check what all these inputs are for
-			System.out.println("#INPUT: #");
-			System.out.println("#INPUT: # " + inputFileName +" input file");
-			System.out.println("#INPUT: #");
-			System.out.println("#INPUT:");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT:");
-			System.out.println("#INPUT:");
-			System.out.println();
-			System.out.println("# calculated parameters");
+			printer.println("#INPUT: #");
+			printer.println("#INPUT: # " + inputFileName +" input file");
+			printer.println("#INPUT: #");
+			printer.println("#INPUT:");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT:");
+			printer.println("#INPUT:");
+			printer.println();
+			printer.println("# calculated parameters");
 		}
 		
 		// get the nodes to print probabilities
@@ -309,23 +337,28 @@ public class TextModeRunner {
 			if (stateToPrint >= 0) {
 				// print the specified state
 				if (nodesToPrint.size() == 1) {
-					System.out.print("Prob=");	// there is only 1 node being printed. Simply say "Prob" instead of name of node
+					printer.print("Prob=");	// there is only 1 node being printed. Simply say "Prob" instead of name of node
 				} else {
-					System.out.print(node.getName() + "=");
+					printer.print(node.getName() + "=");
 				}
-				System.out.print(node.getMarginalAt(stateToPrint==0?0:(stateToPrint-1)));	// if state 0 was specified, print 1st state.
+				printer.print(node.getMarginalAt(stateToPrint==0?0:(stateToPrint-1)));	// if state 0 was specified, print 1st state.
 			} else {
 				// print all states
-				System.out.print(node.getName() + "=" + node.getMarginalAt(0));
+				printer.print(node.getName() + "=" + node.getMarginalAt(0));
 				for (int i = 1; i < node.getStatesSize(); i++) {
-					System.out.print(","+node.getMarginalAt(i));
+					printer.print(","+node.getMarginalAt(i));
 				}
 			}
 			if (nodesToPrint.size() > 1) {
-				System.out.println();
+				printer.println();
 			}
 		}
+		
+		if (printer != System.out) {
+			printer.close();
+		}
 	}
+
 
 	/**
 	 * Loads evidences from an input file specified in {@link #getConfiguration()} with key {@link #INPUT_ARGUMENT},
@@ -403,7 +436,8 @@ public class TextModeRunner {
 				String arg = args[i];
 				
 				if (arg.equals("-"+HELP_ARGUMENT)
-						|| arg.equals("-"+PREAMBLE_ARGUMENT)) {	// argument without value
+						|| arg.equals("-"+PREAMBLE_ARGUMENT)
+						|| arg.equals("-"+JSON_CLIQUE_ARGUMENT) ) {	// argument without value
 					
 					ret.put(arg.substring(1), "");	// just indicate that the argument was present, by including the key to the mapping
 					
@@ -515,5 +549,23 @@ public class TextModeRunner {
 	 */
 	public void setEvidenceIO(IEvidenceIO evidenceIO) {
 		this.evidenceIO = evidenceIO;
+	}
+
+	/**
+	 * @return name to use in output json files
+	 * @see #printJSON(PrintStream, ProbabilisticNetwork, IInferenceAlgorithm)
+	 * @see #printResults(ProbabilisticNetwork, IInferenceAlgorithm)
+	 */
+	public String getJSONFileName() {
+		return jsonFileName;
+	}
+
+	/**
+	 * @param jsonFileName : name to use in output json files
+	 * @see #printJSON(PrintStream, ProbabilisticNetwork, IInferenceAlgorithm)
+	 * @see #printResults(ProbabilisticNetwork, IInferenceAlgorithm)
+	 */
+	public void setJSONFileName(String jsonFileName) {
+		this.jsonFileName = jsonFileName;
 	}
 }

@@ -602,7 +602,13 @@
 		    <artifactId>commons-csv</artifactId>
 		    <version>1.5</version>
 		</dependency>
-				
+		
+		<!-- API for reading/writing json -->
+		<dependency>
+		    <groupId>org.json</groupId>
+		    <artifactId>json</artifactId>
+		    <version>20190722</version>
+		</dependency>
 		
 	</dependencies>
 	<reporting>
