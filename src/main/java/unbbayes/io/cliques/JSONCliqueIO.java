@@ -5,9 +5,13 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,12 +20,16 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.IPrintStreamBuilder;
 import unbbayes.io.StringPrintStreamBuilder;
 import unbbayes.io.exception.LoadException;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.IJunctionTree;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.Separator;
+import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 
 /**
@@ -63,9 +71,246 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 	 */
 	public JSONCliqueIO() {}
 
+	/**
+	 * This will try to recreate a Bayes net from specification about cliques.
+	 * Probabilities (CPTs) will not be recreated (default will be uniform dist.).
+	 * Heuristics are used for reconstructing (reverse-engineering) the
+	 * Bayes nets from cliques:
+	 * <ol>
+	 * <li>All nodes in a separator will be fully connected (order of nodes will be read from position in json array of separators)</li>
+	 * <li>All nodes in a single clique (not in separator) will be fully connected (order is also read from position in json array of cliques)</li>
+	 * <li>Arcs will be created from nodes in a separator to the above nodes in a single cliques.</li>
+	 * </ol>
+	 * This heuristics does not guarantee that the resulting Bayes net will be the most factored structure.
+	 * The expected JSON file format is:
+	 * 
+	 * <pre>
+	 * {
+	 * 	"nodes" : ["D", "E", "F"]
+	 * 	"states" : ["5", "2", "3"]
+	 *	"cliques" :
+	 * 	[
+	 * 		{
+	 * 			"id" : "C1",
+	 * 			"type": "clique",
+	 *	 		"nodes": ["D", "E"],
+	 * 		}, 
+	 *	 	{
+	 *	 		"id" : "C2",
+	 * 			"type": "clique",
+	 * 			"nodes": ["D", "F"],
+	 * 		}, 
+	 *	 	{
+	 * 			"id" : "C1_C2",
+	 * 			"type": "separator",
+	 * 			"nodes": ["D"],
+	 * 		}, 
+	 * 	]
+	 * }
+	 * </pre>
+	 * @see #getNodeNames(JSONObject)
+	 */
 	@Override
 	public Graph load(File input) throws LoadException, IOException {
-		throw new UnsupportedOperationException("Load operation is not supported.");
+		
+		throw new UnsupportedOperationException();
+
+		// load json file
+//		JSONObject jsonRoot = new JSONObject(new String(Files.readAllBytes(input.toPath())));
+//		
+//		// array of all nodes and their states
+//		List<String> nodeNames = getNodeNames(jsonRoot);
+//		List<Integer> nodeStateSizes = getStates(jsonRoot, nodeNames.size());
+//		
+//		ProbabilisticNetwork net = new ProbabilisticNetwork(input.getName());
+//		
+//		// create the nodes we've got
+//		Random rand = new Random();
+//		for (int nodeIndex = 0; nodeIndex < nodeNames.size(); nodeIndex++) {
+//			
+//			ProbabilisticNode node = new ProbabilisticNode();
+//			node.setName(nodeNames.get(nodeIndex));
+//			node.setDescription(node.getName());
+//			node.setPosition(rand.nextInt(640), rand.nextInt(480));
+//			
+//			PotentialTable cpt = (PotentialTable)node.getProbabilityFunction();
+//			cpt.addVariable(node);
+//			for (int state = 0; state < nodeStateSizes.get(nodeIndex); state++) {
+//				node.appendState("" + state);
+//			}
+//			cpt.fillTable(1f/nodeStateSizes.get(nodeIndex));
+//			
+//			net.addNode(node);
+//		}
+//		
+//		// build the junction tree (cliques and separators)
+//		IJunctionTree jt = net.getJunctionTree();
+//		if (jt == null) {
+//			try {
+//				jt = net.getJunctionTreeBuilder().buildJunctionTree(net);
+//			} catch (Exception e) {
+//				throw new LoadException(e);
+//			}
+//			net.setJunctionTree(jt);
+//		}
+//
+//		
+//		// structures to trak nodes in cliques/separators and relationships
+//		Map<String, Clique> nameToCliqueMap = new HashMap<String, Clique>();
+//		
+//		// extract the array of cliques/separators
+//		JSONArray cliqueOrSepJSONArray = jsonRoot.getJSONArray(getCliquesTag());
+//		for (int i = 0; i < cliqueOrSepJSONArray.length(); i++) {
+//			
+//			JSONObject cliqueOrSep = cliqueOrSepJSONArray.getJSONObject(i);
+//			
+//			// extract the main attributes
+//			String name = cliqueOrSep.getString(getNameTag());
+//			String type = cliqueOrSep.getString(getTypeTag());
+//			JSONArray nodesJSONArray = cliqueOrSep.getJSONArray(getNodesTag());
+//			
+//			if (cliqueOrSep.getString(getTypeTag()).equals(getCliqueTag())) {
+//				
+//				// this is a clique
+//				Clique clique = new Clique();
+//				for (Object obj : nodesJSONArray) {
+//					clique.getNodesList().add((ProbabilisticNode) net.getNode(obj.toString()));
+//				}
+//				jt.getCliques().add(clique);
+//				nameToCliqueMap.put(name, clique);
+//		
+//			} else if (cliqueOrSep.getString(getTypeTag()).equals(getSeparatorTag())) {
+//				// this is a separator
+//				// extract name of cliques
+//				String[] names = name.split("[_-]");
+//				// find clique by name
+//				Clique clique1 = nameToCliqueMap.get(names[0]);
+//				Clique clique2 = nameToCliqueMap.get(names[1]);
+//				Separator sep = new Separator(clique1, clique2);
+//				for (Object obj : nodesJSONArray) {
+//					sep.getNodesList().add((ProbabilisticNode) net.getNode(obj.toString()));
+//				}
+//				jt.addSeparator(sep);
+//			}
+//			
+//		}
+//		
+//		// All nodes in a separator will be fully connected (order of nodes will be read from position in json array of separators)
+//		for (Separator sep : jt.getSeparators()) {
+//			List<Node> nodes = sep.getNodesList();
+//			for (int i = 0; i < nodes.size() - 1; i++) {
+//				for (int j = i + 1; j < nodes.size(); j++) {
+//					try {
+//						net.addEdge(new Edge(nodes.get(i), nodes.get(j)));
+//					} catch (InvalidParentException e) {
+//						throw new LoadException(e);
+//					}
+//				}
+//			}
+//		}
+//		
+//		// All nodes in a single clique (not in separator) will be fully connected (order is also read from position in json array of cliques)
+//		for (Clique clique : jt.getCliques()) {
+//			List<Node> nodes = new ArrayList<Node>(clique.getNodesList());
+//			nodes.re
+//			for (Separator sep : ) {
+//				
+//			}
+//			for (int i = 0; i < nodes.size() - 1; i++) {
+//				for (int j = i + 1; j < nodes.size(); j++) {
+//					try {
+//						net.addEdge(new Edge(nodes.get(i), nodes.get(j)));
+//					} catch (InvalidParentException e) {
+//						throw new LoadException(e);
+//					}
+//				}
+//			}
+//		}
+		
+		// Arcs will be created from nodes in a separator to the above nodes in a single cliques.
+	}
+
+	/**
+	 * Extract names of all nodes from json in the format 
+	 * expected by this class.
+	 * @param jsonRoot : root json object
+	 * @return list of all node names, either by using a json array
+	 * with key {@link #getNodesTag()}, or by iterating on all cliques.
+	 * @throws IOException if JSON format was not in the expected format
+	 * @see #load(File)
+	 */
+	protected List<String> getNodeNames(JSONObject jsonRoot) throws IOException {
+		// basic assertion
+		if (jsonRoot == null) {
+			return Collections.emptyList();
+		}
+		
+		List<String> names = new ArrayList<String>();
+		if (jsonRoot.has(getNodesTag())) {
+			// extract from "nodes" json array 
+			JSONArray nodesArray = jsonRoot.getJSONArray(getNodesTag());
+			for (Object obj : nodesArray) {
+				if (!names.contains(obj.toString())) {
+					names.add(obj.toString());
+				}
+			}
+		} else if (jsonRoot.has(getCliquesTag())) {
+			// try to extract name of nodes from cliques
+			JSONArray jsonArray = jsonRoot.getJSONArray(getCliquesTag());
+			for (int i = 0; i < jsonArray.length(); i++) {
+				JSONObject cliqueOrSeparator = jsonArray.getJSONObject(i);
+				if (cliqueOrSeparator.has(getNodesTag())) {
+					// extract from "nodes" json array 
+					JSONArray nodesArray = cliqueOrSeparator.getJSONArray(getNodesTag());
+					for (Object obj : nodesArray) {
+						if (!names.contains(obj.toString())) {
+							names.add(obj.toString());
+						}
+					}
+				}
+			}
+		} else {
+			throw new IOException("Could not find keys " + getNodesTag() + " nor " + getCliquesTag() + " in provided JSON.");
+		}
+		
+		return names;
+	}
+	
+	/**
+	 * Extract number of states (this is associated with complexity) of all nodes 
+	 * from json in the format expected by this class.
+	 * @param jsonRoot : root json object
+	 * @param minRequired : returned list will have at least this size.
+	 * Trailers will be filled with 1 (one).
+	 * @return list of integers.
+	 * @throws IOException if JSON format was not in the expected format
+	 * @see #load(File)
+	 */
+	protected List<Integer> getStates(JSONObject jsonRoot, int minRequired) throws IOException {
+		// basic assertion
+		if (jsonRoot == null) {
+			return Collections.emptyList();
+		}
+		
+		List<Integer> ret = new ArrayList<Integer>();
+		// extract from "states" json array 
+		if (jsonRoot.has(getStatesTag())) {
+			JSONArray statesArray = jsonRoot.getJSONArray(getStatesTag());
+			for (int i = 0; i < statesArray.length(); i++) {
+				ret.add(statesArray.getInt(i));
+			}
+		}
+		
+		// fill trailer. Avoid infinite loop by using a for-if-break instead of while
+		for (int i = 0; i < Integer.MAX_VALUE; i++) {
+			if (ret.size() >= minRequired) {
+				break;
+			}
+			// fill with 1 by default
+			ret.add(1);
+		}
+		
+		return ret;
 	}
 
 	/**
@@ -74,7 +319,7 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 	 * {
 	 * 	"nodes" : ["D", "E", "F"]
 	 * 	"states" : ["5", "2", "3"]
-	 *  "cliques" :
+	 *	"cliques" :
 	 * 	[
 	 * 		{
 	 * 			"id" : "C1",
@@ -243,6 +488,7 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 		// extension is supported.
 		// returning false on isLoadOnly and true on !isLoadOnly will indicate that it's supported in save-only mode.
 		return !isLoadOnly;
+//		return true;	// both save & load are supported
 	}
 
 	@Override
