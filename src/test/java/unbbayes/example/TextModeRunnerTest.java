@@ -1,13 +1,15 @@
 package unbbayes.example;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 
-import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 
 /**
@@ -42,13 +44,13 @@ public class TextModeRunnerTest {
 		assertTrue(outFile.length() > 0);
 		
 		// check that json file was generated
-		File jsonFile = new File(outFile.getAbsolutePath() + ".cliques.json");
+		File jsonFile = new File(outFile.getAbsolutePath() + ".structure.json");
 		assertTrue(jsonFile.exists());
 		assertTrue(jsonFile.isFile());
 		assertTrue(jsonFile.length() > 0);
 		
-		// make sure it's a non-empty json which can be parsed as json array
-		JSONArray json = new JSONArray(new String(Files.readAllBytes(jsonFile.toPath())));
+		// make sure it's a non-empty json which can be parsed as json object
+		JSONObject json = new JSONObject(new String(Files.readAllBytes(jsonFile.toPath())));
 		assertNotNull(json);
 		System.out.println(json.toString());
 		assertFalse(json.toString(), json.toString().trim().isEmpty());
@@ -79,13 +81,13 @@ public class TextModeRunnerTest {
 		runner.run();
 		
 		// check that json file was generated
-		File jsonFile = new File("cliques.json");
+		File jsonFile = new File("structure.json");
 		assertTrue(jsonFile.exists());
 		assertTrue(jsonFile.isFile());
 		assertTrue(jsonFile.length() > 0);
 		
 		// make sure it's a non-empty json which can be parsed as json array
-		JSONArray json = new JSONArray(new String(Files.readAllBytes(jsonFile.toPath())));
+		JSONObject json = new JSONObject(new String(Files.readAllBytes(jsonFile.toPath())));
 		assertNotNull(json);
 		System.out.println(json.toString());
 		assertFalse(json.toString(), json.toString().trim().isEmpty());

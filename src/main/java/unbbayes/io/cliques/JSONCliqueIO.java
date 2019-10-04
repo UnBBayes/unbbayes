@@ -36,10 +36,12 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 	
 	private String[] supportedExtensions = SUPPORTED_EXTENSIONS;
 
-	private String name = "JSON";
+	private String name = "JSON Cliques";
 
 	private IPrintStreamBuilder printStreamBuilder = this;
 
+	private String cliquesTag = "cliques";
+	
 	private String cliqueTag = "clique";
 
 	private String separatorTag = "separator";
@@ -51,6 +53,8 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 	private String typeTag = "type";
 
 	private String nodesTag = "nodes";
+	
+	private String statesTag = "states";
 
 
 	/**
@@ -65,35 +69,56 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 	}
 
 	/**
-	 * This will generate a JSON array/object like the following:
+	 * This will generate a JSON object like the following:
 	 * <pre>
-	 * [
-	 * 	{
-	 * 		"id" : "C1",
-	 * 		"type": "clique",
-	 * 		"nodes": ["D", "E"],
-	 * 	}, 
-	 * 	{
-	 * 		"id" : "C2",
-	 * 		"type": "clique",
-	 * 		"nodes": ["D", "F"],
-	 * 	}, 
-	 * 	{
-	 * 		"id" : "C1-C2",
-	 * 		"type": "separator",
-	 * 		"nodes": ["D"],
-	 * 	}, 
-	 * ]
+	 * {
+	 * 	"nodes" : ["D", "E", "F"]
+	 * 	"states" : ["5", "2", "3"]
+	 *  "cliques" :
+	 * 	[
+	 * 		{
+	 * 			"id" : "C1",
+	 * 			"type": "clique",
+	 *	 		"nodes": ["D", "E"],
+	 * 		}, 
+	 *	 	{
+	 *	 		"id" : "C2",
+	 * 			"type": "clique",
+	 * 			"nodes": ["D", "F"],
+	 * 		}, 
+	 *	 	{
+	 * 			"id" : "C1_C2",
+	 * 			"type": "separator",
+	 * 			"nodes": ["D"],
+	 * 		}, 
+	 * 	]
+	 * }
 	 * </pre>
 	 */
 	@Override
 	public void save(File output, Graph net) throws IOException {
 		
-		// the root of the JSON (array of cliques and separators)
-		JSONArray json = new JSONArray();
+		if (net == null) {
+			throw new NullPointerException("No network was specified...");
+		}
 		
-		// fill the json object
-		if (net != null && (net instanceof ProbabilisticNetwork)) {
+		// the root of the JSON
+		JSONObject jsonRoot = new JSONObject();
+		
+		// all available nodes: "nodes" : ["D", "E", "F"]
+		JSONArray jsonAllNodes = new JSONArray();
+		// complexity (number of states) of nodes in above array: "states" : ["5", "2", "3"]
+		JSONArray jsonNodeComplexities = new JSONArray();
+		for (Node node : net.getNodes()) {
+			jsonAllNodes.put(node.getName());
+			jsonNodeComplexities.put(node.getStatesSize());
+		}
+		jsonRoot.put(getNodesTag(), jsonAllNodes);
+		jsonRoot.put(getStatesTag(), jsonNodeComplexities);
+		
+		// initialize/fill the array of cliques/separators: "cliques" : []
+		JSONArray jsonCliquesArray = new JSONArray();
+		if (net instanceof ProbabilisticNetwork) {
 			
 			// extract junction tree where we'll extract cliques & separators
 			IJunctionTree tree = ((ProbabilisticNetwork) net).getJunctionTree();
@@ -103,7 +128,7 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 				// this will keep track of names of cliques
 				Map<Clique, String> cliqueToNameMap = new HashMap<Clique, String>();
 				
-				// iterate on cliques
+				// iterate on cliques: { "id" : "C1", "type": "clique", "nodes": ["D", "E"] }, ...
 				List<Clique> cliques = tree.getCliques();
 				for (int cliqueIndex = 0; cliqueIndex < cliques.size(); cliqueIndex++) {
 					
@@ -127,11 +152,11 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 					cliqueJSON.put(getNodesTag(), nodesJSON);
 					
 					// include current clique to root array
-					json.put(cliqueJSON);
+					jsonCliquesArray.put(cliqueJSON);
 					
 				}	// end of iteration on cliques
 				
-				// iterate on separators
+				// iterate on separators: { "id" : "C1_C2", "type": "separator", "nodes": ["D"] }, ...
 				for (Separator separator : tree.getSeparators()) {
 					
 					// the current json object
@@ -153,7 +178,7 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 					sepJSON.put(getNodesTag(), nodesJSON);
 					
 					// include current clique to root array
-					json.put(sepJSON);
+					jsonCliquesArray.put(sepJSON);
 					
 				}	// end of iteration on separators
 				
@@ -161,14 +186,17 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 			
 		}
 		
+		// finally add the cliques/separators array to root object
+		jsonRoot.put(getCliquesTag(), jsonCliquesArray);
+		
 		// choose where to print the output
 		PrintStream printStream = System.out;	// print to console by default
 		if (output != null) {
 			printStream = getPrintStreamBuilder().getPrintStreamFromFile(output);
 		}
 		
-		// print all the content to stream
-		printStream.print(json.toString());
+		// print all the json content to stream
+		printStream.print(jsonRoot.toString());
 		
 		// close, if it's not the console
 		if (printStream != System.out) {
@@ -362,6 +390,34 @@ public class JSONCliqueIO implements BaseIO, IPrintStreamBuilder {
 	 */
 	public void setNodesTag(String nodesTag) {
 		this.nodesTag = nodesTag;
+	}
+
+	/**
+	 * @return the statesTag
+	 */
+	public String getStatesTag() {
+		return statesTag;
+	}
+
+	/**
+	 * @param statesTag the complexityTag to set
+	 */
+	public void setStatesTag(String statesTag) {
+		this.statesTag = statesTag;
+	}
+
+	/**
+	 * @return the cliquesTag
+	 */
+	public String getCliquesTag() {
+		return cliquesTag;
+	}
+
+	/**
+	 * @param cliquesTag the cliquesTag to set
+	 */
+	public void setCliquesTag(String cliquesTag) {
+		this.cliquesTag = cliquesTag;
 	}
 
 }

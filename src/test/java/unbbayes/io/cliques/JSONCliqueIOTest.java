@@ -17,6 +17,7 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Graph;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.IJunctionTree;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -109,20 +110,41 @@ public class JSONCliqueIOTest {
 		assertTrue(jsonFile.getAbsolutePath() , jsonFile.exists());
 		
 		// load json file to check content
-		JSONArray json = new JSONArray(new String(Files.readAllBytes(jsonFile.toPath())));
-		assertNotNull(jsonFile.getPath(), json);
-		System.out.println(json.toString());
-		assertFalse(json.toString(), json.toString().trim().isEmpty());
+		JSONObject jsonRoot = new JSONObject(new String(Files.readAllBytes(jsonFile.toPath())));
+		assertNotNull(jsonFile.getPath(), jsonRoot);
+		System.out.println(jsonRoot.toString());
+		assertFalse(jsonRoot.toString(), jsonRoot.toString().trim().isEmpty());
 		
-		// must be an array of cliques and separators
-		assertEquals(tree.getCliques().size() + tree.getSeparators().size(), json.length());
+		// must contain an array of all nodes and their states
+		JSONArray jsonAllNodes = jsonRoot.getJSONArray(jsonIO.getNodesTag());
+		assertNotNull(jsonFile.getPath(), jsonAllNodes);
+		assertEquals(jsonFile.getPath(), net.getNodeCount(), jsonAllNodes.length());
+		JSONArray jsonNodeStates = jsonRoot.getJSONArray(jsonIO.getStatesTag());
+		assertNotNull(jsonFile.getPath(), jsonNodeStates);
+		assertEquals(jsonFile.getPath(), net.getNodeCount(), jsonNodeStates.length());
+		
+		// check that all nodes/states are there, in same ordering
+		for (int i = 0; i < jsonAllNodes.length(); i++) {
+			Node node = net.getNodeAt(i);
+			// check that node name matches
+			assertEquals(jsonFile.getPath() + ", node = " + node, node.getName(), jsonAllNodes.getString(i));
+			// check that number of states match
+			assertEquals(jsonFile.getPath() + ", node = " + node, node.getStatesSize(), jsonNodeStates.getInt(i));
+		}
+		
+		// extract the array of cliques/separators
+		JSONArray jsonCliquesArray = jsonRoot.getJSONArray(jsonIO.getCliquesTag());
+		assertNotNull(jsonFile.getPath(), jsonCliquesArray);
+		
+		// must be an array with size equal to number of cliques and separators
+		assertEquals(tree.getCliques().size() + tree.getSeparators().size(), jsonCliquesArray.length());
 		
 		// at least 1 element must be a clique
 		boolean foundClique = false;
-		for (int i = 0; i < json.length(); i++) {
+		for (int i = 0; i < jsonCliquesArray.length(); i++) {
 			
 			// extract the clique/separator
-			JSONObject cliqueOrSep = json.getJSONObject(i);
+			JSONObject cliqueOrSep = jsonCliquesArray.getJSONObject(i);
 			assertNotNull(jsonFile.getPath(), cliqueOrSep);
 			
 			// must contain name
@@ -147,7 +169,7 @@ public class JSONCliqueIOTest {
 			}
 		}
 		
-		assertTrue(jsonFile.getPath() + " : " + json , foundClique);
+		assertTrue(jsonFile.getPath() + " : " + jsonCliquesArray , foundClique);
 		
 		
 		// delete temporary json file
