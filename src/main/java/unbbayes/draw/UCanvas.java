@@ -1019,36 +1019,39 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 */
 	public void redistributeUShapeProbabilisticNode() {
 
-		List<UShapeProbabilisticNode> shapeList = new ArrayList<UShapeProbabilisticNode>();
+		List<UShape> nodeShapeList = new ArrayList<UShape>();
 		List<UShapeLine> lineList = new ArrayList<UShapeLine>();
 
 		for (int i = 0; i < this.getComponentCount(); i++) {
 			Component comp = this.getComponent(i);
-			if (comp instanceof UShapeProbabilisticNode) {
-				shapeList.add((UShapeProbabilisticNode) comp);
+			if (!(comp instanceof UShape)) {
+				continue;
+			}
+			if (comp instanceof INodeHolderShape) {
+				nodeShapeList.add((UShape) comp);
 			} else if (comp instanceof UShapeLine) {
 				lineList.add((UShapeLine) comp);
 			}
 		}
 
-		Collections.sort(shapeList, new Comparator<UShapeProbabilisticNode>() {
-			public int compare(UShapeProbabilisticNode shape1, UShapeProbabilisticNode shape2) {
+		Collections.sort(nodeShapeList, new Comparator<UShape>() {
+			public int compare(UShape shape1, UShape shape2) {
 				return shape1.getX() - shape2.getX();
 			}
 		});
 
 
-		for (int s1 = 0; s1 < (shapeList.size() - 1); s1++) {
+		for (int s1 = 0; s1 < (nodeShapeList.size() - 1); s1++) {
 
-			if (((shapeList.get(s1).getX() + shapeList.get(s1).getWidth()) >= shapeList.get(s1 + 1).getX())
-					&& (((shapeList.get(s1).getY() + shapeList.get(s1).getHeight()) >= shapeList.get(s1 + 1).getY())
-							|| (shapeList.get(s1 + 1).getY() + shapeList.get(s1 + 1).getHeight()) >= shapeList.get(s1)
+			if (((nodeShapeList.get(s1).getX() + nodeShapeList.get(s1).getWidth()) >= nodeShapeList.get(s1 + 1).getX())
+					&& (((nodeShapeList.get(s1).getY() + nodeShapeList.get(s1).getHeight()) >= nodeShapeList.get(s1 + 1).getY())
+							|| (nodeShapeList.get(s1 + 1).getY() + nodeShapeList.get(s1 + 1).getHeight()) >= nodeShapeList.get(s1)
 									.getY())) {
 				int s2 = s1;
-				for (; s2 < shapeList.size() - 1; s2++) {
-					shapeList.get(s2 + 1).setLocation(shapeList.get(s2).getX() + shapeList.get(s2).getWidth() + 60,
-							shapeList.get(s2 + 1).getY());
-					shapeList.get(s2 + 1).repaint();
+				for (; s2 < nodeShapeList.size() - 1; s2++) {
+					nodeShapeList.get(s2 + 1).setLocation(nodeShapeList.get(s2).getX() + nodeShapeList.get(s2).getWidth() + 10,
+							nodeShapeList.get(s2 + 1).getY());
+					nodeShapeList.get(s2 + 1).repaint();
 				}
 
 			}
