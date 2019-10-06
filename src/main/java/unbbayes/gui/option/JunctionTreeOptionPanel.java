@@ -65,10 +65,12 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 		boolean isSelected = false;
 		// verify if the edit panel contains the listener to remove all virtual nodes
 		try {
-			for (AncestorListener listener : this.getMediator().getScreen().getNetWindowEdition().getAncestorListeners()) {
-				if (listener.equals(getClearVirtualNodesAncestorListener())) {
-					isSelected = true;
-					break;
+			if (getMediator() != null) {
+				for (AncestorListener listener : this.getMediator().getScreen().getNetWindowEdition().getAncestorListeners()) {
+					if (listener.equals(getClearVirtualNodesAncestorListener())) {
+						isSelected = true;
+						break;
+					}
 				}
 			}
 		} catch (Exception e) {

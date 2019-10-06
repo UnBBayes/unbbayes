@@ -29,9 +29,10 @@ import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.EventObject;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.ResourceBundle;
 
@@ -49,16 +50,13 @@ import javax.swing.JTabbedPane;
 import javax.swing.border.TitledBorder;
 
 import org.java.plugin.PluginManager;
-import org.java.plugin.registry.Extension;
-import org.java.plugin.registry.Extension.Parameter;
-import org.java.plugin.registry.ExtensionPoint;
-import org.java.plugin.registry.PluginDescriptor;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.util.Debug;
-import unbbayes.util.extension.PluginCore;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
+import unbbayes.util.extension.dto.IInferenceAlgorithmOptionPanelDataTransferObject;
+import unbbayes.util.extension.manager.CoreInferenceAlgorithmOptionPanelPluginManager;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
@@ -91,13 +89,14 @@ public class GlobalOptionsDialog extends JDialog {
     private JComponent algorithmOptionPane;
     private Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithmToOptionMap = new HashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
     
-    private String pluginDirectory = "plugins";
+//    private String pluginDirectory = "plugins";
 //    private PluginManager pluginManager;
-    private String pluginCoreID = "unbbayes.util.extension.core";
-    private String algorithmExtensionPoint = "InferenceAlgorithm";
+//    private String pluginCoreID = "unbbayes.util.extension.core";
+//    private String algorithmExtensionPoint = "InferenceAlgorithm";
     
 	/** Load resource file from this package */
-  	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
+  	@SuppressWarnings("deprecation")
+	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.gui.resources.GuiResources.class.getName());
 
   	private UnBBayesPluginContextHolder unbbayesPluginContextHolder = UnBBayesPluginContextHolder.newInstance();
@@ -109,6 +108,8 @@ public class GlobalOptionsDialog extends JDialog {
 	private boolean isToUseFloatingCPTColumn;
 
 	private JCheckBox useFloatingCPTColumnCheckBox;
+
+	private CoreInferenceAlgorithmOptionPanelPluginManager algorithmOptionPanelPluginManager = CoreInferenceAlgorithmOptionPanelPluginManager.newInstance();
 
     /**
      *  Constroi a estrutura da janela que mostra as opcoes globais
@@ -147,10 +148,10 @@ public class GlobalOptionsDialog extends JDialog {
         
         
         algorithmRadioPanel       = new JPanel(new GridLayout(0,3));
-        algorithmRadioPanel.setBorder(new TitledBorder(this.resource.getString("availableAlgorithms")));
+        algorithmRadioPanel.setBorder(new TitledBorder(resource.getString("availableAlgorithms")));
         
         algorithmOptionPane = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        algorithmOptionPane.setBorder(new TitledBorder(this.resource.getString("algorithmParameters")));
+        algorithmOptionPane.setBorder(new TitledBorder(resource.getString("algorithmParameters")));
 
 		confirm = new JButton(resource.getString("confirmLabel"));
 		confirm.setToolTipText(resource.getString("confirmToolTip"));
@@ -355,48 +356,33 @@ public class GlobalOptionsDialog extends JDialog {
     	
     	Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> ret = new HashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
 		
+    	// we assume the plugins are already published at UnBBayesFrame#loadPlugins(), so, we do not have to republish them.
     	try {
-    		// initialize default algorithms (those which are not actually "plugins")
-        	ret.putAll(this.getDefaultAlgorithms());
-        	
-        	// we assume the plugins are already published at UnBBayesFrame#loadPlugins(), so, we do not have to republish them.
+    		
+        	Collection<IInferenceAlgorithmOptionPanelDataTransferObject> loadedPanelClasses = getAlgorithmOptionPanelPluginManager().getAllLoadedPluginOptionPanelClasses();
+        	if (loadedPanelClasses == null || loadedPanelClasses.isEmpty()) {
+        		// try reloading
+        		Debug.println(getClass(), "Reloading inference algorithm option panel plug-ins...");
+        		getAlgorithmOptionPanelPluginManager().reloadPlugin();
+        		loadedPanelClasses = getAlgorithmOptionPanelPluginManager().getAllLoadedPluginOptionPanelClasses();
+        	}
+        	if (loadedPanelClasses == null) {
+        		Debug.println(getClass(), "No inference algorithm option panel plug-ins found.");
+        		return Collections.emptyMap();
+        	}
 
-    	    // loads the "core" plugin, which declares general extension points for core (including algorithms)
-    	    PluginDescriptor core = this.getPluginManager().getRegistry().getPluginDescriptor(this.getPluginCoreID());
-            
-    	    // load the extension point for new algorithms (functionalities).
-    	    ExtensionPoint point = this.getPluginManager().getRegistry().getExtensionPoint(core.getId(), this.getAlgorithmExtensionPoint());
-        	
-    	    // iterate over the connected extension points
-    	    for (Iterator<Extension> it = point.getConnectedExtensions().iterator(); it.hasNext();) {
+    	    // iterate over the loaded extensions\
+    		for (IInferenceAlgorithmOptionPanelDataTransferObject dto : loadedPanelClasses) {
     			try {
-    				Extension ext = it.next();
-    	            PluginDescriptor descr = ext.getDeclaringPluginDescriptor();
     	            
-    	            this.getPluginManager().activatePlugin(descr.getId());
-    				
-    				// extracting parameters
-    				Parameter classParam = ext.getParameter(PluginCore.PARAMETER_CLASS);
-    				
-    				// extracting plugin class or builder clas
-    				ClassLoader classLoader = this.getPluginManager().getPluginClassLoader(descr);
-    	            Class pluginClass = null;	// class for the plugin (InferenceAlgorithmOptionPanel)
-    	            pluginClass = classLoader.loadClass(classParam.valueAsString());
-    				
-    	            // intantiating plugin object
-    		    	InferenceAlgorithmOptionPanel algorithmOptionPanel = null;
-    		    	algorithmOptionPanel = (InferenceAlgorithmOptionPanel)pluginClass.newInstance();
+    	            // Instantiating plug-in object
+    		    	InferenceAlgorithmOptionPanel algorithmOptionPanel = dto.getOptionPanelClass().newInstance();
     		    	
     		    	// update mediator of algorithmOptionPanel
     		    	try {
     		    		algorithmOptionPanel.setMediator(controller);
     		    	}catch (Throwable e) {
-						try {
-							Debug.println(this.getClass(), "Could not set mediator for " + algorithmOptionPanel, e);
-						}catch (Throwable t) {
-							t.printStackTrace();
-							// TODO: handle exception
-						}
+    		    		Debug.println(this.getClass(), "Could not set mediator for " + algorithmOptionPanel, e);
 					}
     		    	
     				// creating the radio buttons
@@ -430,7 +416,9 @@ public class GlobalOptionsDialog extends JDialog {
      * Those algorithms are treated like plugins, but they are not actually inside plugins directory.
      * 		Contents: {Junction Tree, Likelihood, gibbs, gaussian mixture}.
      * @return map of default plugins (usually, the default plugins are core classes).
+     * @deprecated this is done in {@link #loadAlgorithmsAsPlugins()} already. Default algorithms are automatically loaded by {@link #getAlgorithmOptionPanelPluginManager()}
      */
+    @Deprecated
 	protected Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> getDefaultAlgorithms() {
 		
 		Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> ret = new HashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
@@ -549,26 +537,32 @@ public class GlobalOptionsDialog extends JDialog {
 	 * The directory where this class will search for plugins.
 	 * 
 	 * @return the pluginDirectory
+	 * @deprecated use {@link #getAlgorithmOptionPanelPluginManager()}
 	 */
+	@Deprecated
 	public String getPluginDirectory() {
-		return pluginDirectory;
+		return getAlgorithmOptionPanelPluginManager().getUnbbayesPluginContextHolder().getPluginsDirectoryName();
 	}
 
 	/**
 	 * 
 	 * The directory where this class will search for plugins.
 	 * @param pluginDirectory the pluginDirectory to set
+	 * @deprecated use {@link #getAlgorithmOptionPanelPluginManager()}
 	 */
+	@Deprecated
 	public void setPluginDirectory(String pluginDirectory) {
-		this.pluginDirectory = pluginDirectory;
+		getAlgorithmOptionPanelPluginManager().getUnbbayesPluginContextHolder().setPluginsDirectoryName(pluginDirectory);
 	}
 
 	
 	/**
 	 * @return the pluginManager
+	 * @deprecated use {@link #getAlgorithmOptionPanelPluginManager()}
 	 */
+	@Deprecated
 	public PluginManager getPluginManager() {
-		return this.getUnBBayesPluginContextHolder().getPluginManager();
+		return getAlgorithmOptionPanelPluginManager().getUnbbayesPluginContextHolder().getPluginManager();
 	}
 
 
@@ -576,33 +570,41 @@ public class GlobalOptionsDialog extends JDialog {
 	/**
 	 * The ID of the core plugin.
 	 * @return the pluginCoreID
+	 * @deprecated use {@link #getAlgorithmOptionPanelPluginManager()}
 	 */
+	@Deprecated
 	public String getPluginCoreID() {
-		return pluginCoreID;
+		return getAlgorithmOptionPanelPluginManager().getUnbbayesPluginContextHolder().getPluginCoreID();
 	}
 
 	/**
 	 * The ID of the core plugin.
 	 * @param pluginCoreID the pluginCoreID to set
+	 * @deprecated use {@link #getAlgorithmOptionPanelPluginManager()}
 	 */
+	@Deprecated
 	public void setPluginCoreID(String pluginCoreID) {
-		this.pluginCoreID = pluginCoreID;
+		getAlgorithmOptionPanelPluginManager().getUnbbayesPluginContextHolder().setPluginCoreID(pluginCoreID);
 	}
 
 	/**
 	 * This is the extension point id for InferenceAlgorithm.
 	 * @return the algorithmExtensionPoint
+	 * @deprecated use {@link #getAlgorithmOptionPanelPluginManager()} and {@link CoreInferenceAlgorithmOptionPanelPluginManager#getMainExtensionPointID()}
 	 */
+	@Deprecated
 	public String getAlgorithmExtensionPoint() {
-		return algorithmExtensionPoint;
+		return getAlgorithmOptionPanelPluginManager().getMainExtensionPointID();
 	}
 
 	/**
 	 * This is the extension point id for InferenceAlgorithm.
 	 * @param algorithmExtensionPoint the algorithmExtensionPoint to set
+	 * @deprecated use {@link #getAlgorithmOptionPanelPluginManager()} and {@link CoreInferenceAlgorithmOptionPanelPluginManager#setMainExtensionPointID(String)}
 	 */
+	@Deprecated
 	public void setAlgorithmExtensionPoint(String algorithmExtensionPoint) {
-		this.algorithmExtensionPoint = algorithmExtensionPoint;
+		getAlgorithmOptionPanelPluginManager().setMainExtensionPointID(algorithmExtensionPoint);
 	}
 
 	
@@ -697,6 +699,24 @@ public class GlobalOptionsDialog extends JDialog {
 	public void setUseFloatingCPTColumnCheckBox(
 			JCheckBox useFloatingCPTColumnCheckBox) {
 		this.useFloatingCPTColumnCheckBox = useFloatingCPTColumnCheckBox;
+	}
+
+	/**
+	 * @return the plugin manager to be used to load {@link InferenceAlgorithmOptionPanel}.
+	 * @see #loadAlgorithmsAsPlugins()
+	 */
+	public CoreInferenceAlgorithmOptionPanelPluginManager getAlgorithmOptionPanelPluginManager() {
+		return algorithmOptionPanelPluginManager;
+	}
+
+	/**
+	 * @param algorithmOptionPanelPluginManager :
+	 * the plugin manager to be used to load {@link InferenceAlgorithmOptionPanel}.
+	 * @see #loadAlgorithmsAsPlugins()
+	 */
+	public void setAlgorithmOptionPanelPluginManager(
+			CoreInferenceAlgorithmOptionPanelPluginManager algorithmOptionPanelPluginManager) {
+		this.algorithmOptionPanelPluginManager = algorithmOptionPanelPluginManager;
 	}
 }
 
