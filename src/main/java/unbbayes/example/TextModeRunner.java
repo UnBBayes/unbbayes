@@ -3,7 +3,6 @@ package unbbayes.example;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,14 +12,16 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.io.BaseIO;
+import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.io.DneIO;
 import unbbayes.io.EvidenceIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.IEvidenceIO;
+import unbbayes.io.LibDAIFactorGraphIO;
 import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
-import unbbayes.io.cliques.JSONCliqueIO;
 import unbbayes.io.exception.LoadException;
+import unbbayes.io.structure.JSONStructureIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -136,11 +137,14 @@ public class TextModeRunner {
 		
 		// prepare an I/O object which delegates to NetIO or DneIO or XMLBIFIO accordingly to file extension
 		FileExtensionIODelegator io = FileExtensionIODelegator.newInstance();
-		io.getDelegators().add(new NetIO());
+//		io.getDelegators().add(new NetIO());
+		// CountCompatibleNetIO extends NetIO and supports CPT of dirichlet counts too.
+		io.getDelegators().add(new CountCompatibleNetIO());
 		io.getDelegators().add(new DneIO());
 		io.getDelegators().add(new XMLBIFIO());
+		io.getDelegators().add(new LibDAIFactorGraphIO());
 		// following will be used in printResults to save cliques/separators in json file
-		io.getDelegators().add(new JSONCliqueIO());	
+		io.getDelegators().add(new JSONStructureIO());	
 		ret.setIO(io);
 		
 		ret.setEvidenceIO(new EvidenceIO());
@@ -256,7 +260,7 @@ public class TextModeRunner {
 				jsonFileName = outputFileName + "." + jsonFileName;
 			}
 			try {
-				// file with ".json" extension will be handled by JSONCliqueIO
+				// file with ".json" extension will be handled by JSONStructureIO
 				getIO().save(new File(jsonFileName), net);
 			} catch (IOException e) {
 				Debug.println(getClass(), "Error saving clique structure...", e);

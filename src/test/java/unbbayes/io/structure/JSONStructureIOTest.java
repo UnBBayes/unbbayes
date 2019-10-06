@@ -1,4 +1,4 @@
-package unbbayes.io.cliques;
+package unbbayes.io.structure;
 
 import static org.junit.Assert.*;
 
@@ -16,6 +16,8 @@ import org.junit.Test;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.NetIO;
+import unbbayes.io.structure.JSONStructureIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IJunctionTree;
@@ -23,10 +25,10 @@ import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
- * Default test for {@link unbbayes.io.cliques.JSONCliqueIO}
+ * Default test for {@link unbbayes.io.structure.JSONStructureIO}
  * @author cardialfly
  */
-public class JSONCliqueIOTest {
+public class JSONStructureIOTest {
 
 	/**
 	 * Runs {@link #testInFileExtensionIODelegator(File)}
@@ -47,7 +49,7 @@ public class JSONCliqueIOTest {
 	}
 	
 	/**
-	 * Test method for {@link unbbayes.io.cliques.JSONCliqueIO#save(java.io.File, unbbayes.prs.Graph)}
+	 * Test method for {@link unbbayes.io.structure.JSONStructureIO#save(java.io.File, unbbayes.prs.Graph)}
 	 * in the context of {@link FileExtensionIODelegator}.
 	 * @throws IOException 
 	 * @throws URISyntaxException 
@@ -63,7 +65,7 @@ public class JSONCliqueIOTest {
 		// an IO class that loads .net file and saves .net or .json files
 		FileExtensionIODelegator io = FileExtensionIODelegator.newInstance();
 		io.getDelegators().add(new NetIO());
-		JSONCliqueIO jsonIO = new JSONCliqueIO();
+		JSONStructureIO jsonIO = new JSONStructureIO();
 		io.getDelegators().add(jsonIO);
 		
 		// only NetIO can load net files
@@ -78,12 +80,13 @@ public class JSONCliqueIOTest {
 		assertEquals(netFile.getPath(), 1, compatibleIOs.size());
 		assertTrue(netFile.getPath(), compatibleIOs.get(0) instanceof NetIO);
 		
-		// currently, no one can load json files
+		// only the json i/o can load json files
 		compatibleIOs = io.getCompatibleIOs(jsonFile, true);
 		assertNotNull(netFile.getPath(), compatibleIOs);
-		assertEquals(netFile.getPath(), 0, compatibleIOs.size());
+		assertEquals(netFile.getPath(), 1, compatibleIOs.size());
+		assertTrue(netFile.getPath(), compatibleIOs.get(0) instanceof JSONStructureIO);
 		
-		// only JSONCliqueIO can save json files
+		// only JSONStructureIO can save json files
 		compatibleIOs = io.getCompatibleIOs(jsonFile, false);
 		assertNotNull(netFile.getPath(), compatibleIOs);
 		assertEquals(netFile.getPath(), 1, compatibleIOs.size());
@@ -132,6 +135,19 @@ public class JSONCliqueIOTest {
 			assertEquals(jsonFile.getPath() + ", node = " + node, node.getStatesSize(), jsonNodeStates.getInt(i));
 		}
 		
+		// check arcs are there
+		assertTrue(jsonRoot.has(jsonIO.getArcsTag()));
+		JSONArray jsonArcs = jsonRoot.getJSONArray(jsonIO.getArcsTag());
+		assertNotNull(jsonArcs);
+		assertEquals(jsonFile.getPath(), net.getEdges().size(), jsonArcs.length());
+		List<Edge> edges = net.getEdges();
+		for (int i = 0; i < edges.size(); i++) {
+			Edge arc = edges.get(i);
+			String[] nodeNamesInJSON = jsonArcs.get(i).toString().split(jsonIO.getArcNodeSeparator());
+			assertEquals(jsonFile.getPath() + ", " + arc, arc.getOriginNode().getName(), nodeNamesInJSON[0]);
+			assertEquals(jsonFile.getPath() + ", " + arc, arc.getDestinationNode().getName(), nodeNamesInJSON[1]);
+		}
+		
 		// extract the array of cliques/separators
 		JSONArray jsonCliquesArray = jsonRoot.getJSONArray(jsonIO.getCliquesTag());
 		assertNotNull(jsonFile.getPath(), jsonCliquesArray);
@@ -171,6 +187,22 @@ public class JSONCliqueIOTest {
 		
 		assertTrue(jsonFile.getPath() + " : " + jsonCliquesArray , foundClique);
 		
+		// load json file with io;
+		ProbabilisticNetwork jsonNet = (ProbabilisticNetwork) io.load(jsonFile);
+		assertNotNull(jsonNet);
+		// assert that network structure is the same of the original net
+		assertEquals(net.getNodeCount(), jsonNet.getNodeCount());
+		assertEquals(net.getEdges().size(), jsonNet.getEdges().size());
+		for (Node node : net.getNodes()) {
+			assertNotNull(node.toString(), jsonNet.getNode(node.getName()));
+		}
+		for (Edge edge : net.getEdges()) {
+			Node origin = jsonNet.getNode(edge.getOriginNode().getName());
+			assertNotNull(edge.toString(), origin);
+			Node destination = jsonNet.getNode(edge.getDestinationNode().getName());
+			assertNotNull(edge.toString(), destination);
+			assertNotNull(edge.toString(), jsonNet.getEdge(origin, destination));
+		}
 		
 		// delete temporary json file
 		assertTrue(jsonFile.getAbsolutePath() , jsonFile.delete());
