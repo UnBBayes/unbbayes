@@ -12,6 +12,9 @@ import java.nio.file.Files;
 import org.json.JSONObject;
 import org.junit.Test;
 
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.util.Debug;
+
 /**
  * Very basic tests for {@link TextModeRunner}
  * @author cardialfly
@@ -25,6 +28,8 @@ public class TextModeRunnerTest {
 	 */
 	@Test
 	public void testMain() throws URISyntaxException, IOException {
+		Debug.setDebug(true);
+
 		File outFile = File.createTempFile("output", ".txt");
 		
 		// load specified network, write probs to output, and write json to <outFile>.cliques.json
@@ -66,15 +71,19 @@ public class TextModeRunnerTest {
 	
 	/**
 	 * This test is similar to {@link #testMain()},
-	 * but output will be printed to console instead of temporary file.
+	 * but output will be printed to console instead of temporary file,
+	 * and the command line argument "-a unbbayes.prs.bn.JunctionTreeAlgorithm" will be used.
 	 */
 	@Test
 	public void testMainSystemOut() throws URISyntaxException, IOException {
-		
+		Debug.setDebug(true);
+
 		// load specified network, write probs to output, and write json to <outFile>.cliques.json
 		String[] args = {
 				"-n", 
 				new File(TextModeRunner.class.getResource("/testCases/DEF_flat.net").toURI()).getAbsolutePath(),
+				"-a", 
+				JunctionTreeAlgorithm.class.getName(),
 				"-json"	// generate json of cliques & separators
 		};
 		TextModeRunner runner = TextModeRunner.newInstance(args);

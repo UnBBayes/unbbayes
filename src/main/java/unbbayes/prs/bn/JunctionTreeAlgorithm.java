@@ -1733,7 +1733,7 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 		}
 	
 		if (nodes.size() > 0) {
-			Node auxNo = weight(nodes); //auxNo: clique with maximum weight.
+			Node auxNo = getMinWeightNode(nodes); //auxNo: clique with maximum weight.
 			nodeEliminationOrder.add(auxNo);
 			if (net.isCreateLog()) {
 				net.getLogManager().append(
@@ -1749,12 +1749,11 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	/**
 	 * Method used inside {@link #triangulate(ProbabilisticNetwork)}
 	 * in order to use the minimum weight heuristic.
-	 *
-	 * @param  nodes  available nodes
+	 * @param  nodes  available nodes. {@link Node#getAdjacents()} must be filled already.
 	 * @return   a node having the set of adjacent nodes
 	 * with a minimum weight
 	 */
-	private Node weight(List<Node> nodes) {
+	protected Node getMinWeightNode(List<Node> nodes) {
 		Node v;
 		Node auxNode;
 		double p;

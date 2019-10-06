@@ -1,8 +1,10 @@
 package unbbayes.io.structure;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -16,9 +18,7 @@ import org.junit.Test;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.NetIO;
-import unbbayes.io.structure.JSONStructureIO;
 import unbbayes.prs.Edge;
-import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IJunctionTree;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -203,6 +203,51 @@ public class JSONStructureIOTest {
 			assertNotNull(edge.toString(), destination);
 			assertNotNull(edge.toString(), jsonNet.getEdge(origin, destination));
 		}
+		
+		// re-save uncompiled nework
+		io.save(jsonFile, jsonNet);
+		
+		// re-load json file (supposedly with no cliques) to check content
+		jsonRoot = new JSONObject(new String(Files.readAllBytes(jsonFile.toPath())));
+		assertNotNull(jsonFile.getPath(), jsonRoot);
+		System.out.println(jsonRoot.toString());
+		assertFalse(jsonRoot.toString(), jsonRoot.toString().trim().isEmpty());
+		
+		// must contain an array of all nodes and their states
+		jsonAllNodes = jsonRoot.getJSONArray(jsonIO.getNodesTag());
+		assertNotNull(jsonFile.getPath(), jsonAllNodes);
+		assertEquals(jsonFile.getPath(), net.getNodeCount(), jsonAllNodes.length());
+		jsonNodeStates = jsonRoot.getJSONArray(jsonIO.getStatesTag());
+		assertNotNull(jsonFile.getPath(), jsonNodeStates);
+		assertEquals(jsonFile.getPath(), net.getNodeCount(), jsonNodeStates.length());
+		
+		// check that all nodes/states are there, in same ordering
+		for (int i = 0; i < jsonAllNodes.length(); i++) {
+			Node node = net.getNodeAt(i);
+			// check that node name matches
+			assertEquals(jsonFile.getPath() + ", node = " + node, node.getName(), jsonAllNodes.getString(i));
+			// check that number of states match
+			assertEquals(jsonFile.getPath() + ", node = " + node, node.getStatesSize(), jsonNodeStates.getInt(i));
+		}
+		
+		// check arcs are there
+		assertTrue(jsonRoot.has(jsonIO.getArcsTag()));
+		jsonArcs = jsonRoot.getJSONArray(jsonIO.getArcsTag());
+		assertNotNull(jsonArcs);
+		assertEquals(jsonFile.getPath(), net.getEdges().size(), jsonArcs.length());
+		edges = net.getEdges();
+		for (int i = 0; i < edges.size(); i++) {
+			Edge arc = edges.get(i);
+			String[] nodeNamesInJSON = jsonArcs.get(i).toString().split(jsonIO.getArcNodeSeparator());
+			assertEquals(jsonFile.getPath() + ", " + arc, arc.getOriginNode().getName(), nodeNamesInJSON[0]);
+			assertEquals(jsonFile.getPath() + ", " + arc, arc.getDestinationNode().getName(), nodeNamesInJSON[1]);
+		}
+		
+		// array of cliques/separators should not be there
+		jsonCliquesArray = jsonRoot.getJSONArray(jsonIO.getCliquesTag());
+		assertTrue(jsonFile.getPath(), jsonCliquesArray == null || jsonCliquesArray.isEmpty());
+		
+		
 		
 		// delete temporary json file
 		assertTrue(jsonFile.getAbsolutePath() , jsonFile.delete());

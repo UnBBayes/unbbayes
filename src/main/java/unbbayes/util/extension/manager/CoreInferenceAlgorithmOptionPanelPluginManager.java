@@ -27,6 +27,18 @@ import unbbayes.util.extension.dto.IInferenceAlgorithmOptionPanelDataTransferObj
  */
 public class CoreInferenceAlgorithmOptionPanelPluginManager {
 
+	/**
+	 * Default algorithm to be considered as always present, regardless of the content of the plugins folder.
+	 * @see #loadDefaultAlgorithms()
+	 * @see JunctionTreeOptionPanel
+	 */
+	public static final IInferenceAlgorithmOptionPanelDataTransferObject DEFAULT_ALGORITHM_DTO = new IInferenceAlgorithmOptionPanelDataTransferObject() {
+		public void setObject(String key, Object object) {}
+		public Object getObject(String key) { return JunctionTreeOptionPanel.class; }
+		public Class<? extends InferenceAlgorithmOptionPanel> getOptionPanelClass() { return JunctionTreeOptionPanel.class; }
+		public String toString() { return "Default Junction Tree Algorithm Panel Plug-in:" + super.toString() + "[" + getOptionPanelClass() + "]"; }
+	};
+
 	private UnBBayesPluginContextHolder unbbayesPluginContextHolder = UnBBayesPluginContextHolder.newInstance();
 
 	private String mainExtensionPointID = "InferenceAlgorithm";
@@ -180,6 +192,7 @@ public class CoreInferenceAlgorithmOptionPanelPluginManager {
 							public void setObject(String key, Object object) {}
 							public Object getObject(String key) { return pluginClass; }
 							public Class<? extends InferenceAlgorithmOptionPanel> getOptionPanelClass() { return pluginClass; }
+							public String toString() { return super.toString() + "[" + getOptionPanelClass() + "]"; }
 						});
 			} catch (Throwable e) {
 				Debug.println(getClass(), "Error processing extension", e);
@@ -204,13 +217,8 @@ public class CoreInferenceAlgorithmOptionPanelPluginManager {
 		// we assume algorithm equality as class equality (if 2 algorithms uses
 		// the same class, we assume they are the same algorithm)
 
-		// create a new DTO which simply returns a class of
-		// JunctionTreeOptionPanel
-		ret.add(new IInferenceAlgorithmOptionPanelDataTransferObject() {
-			public void setObject(String key, Object object) { }
-			public Object getObject(String key) { return JunctionTreeOptionPanel.class; }
-			public Class<? extends InferenceAlgorithmOptionPanel> getOptionPanelClass() { return JunctionTreeOptionPanel.class; }
-		});
+		// create a new DTO which simply returns default object
+		ret.add(DEFAULT_ALGORITHM_DTO);
 
 		return ret;
 

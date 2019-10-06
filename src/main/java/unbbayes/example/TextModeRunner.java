@@ -5,6 +5,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -18,7 +19,6 @@ import unbbayes.io.EvidenceIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.IEvidenceIO;
 import unbbayes.io.LibDAIFactorGraphIO;
-import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.structure.JSONStructureIO;
@@ -28,6 +28,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.dto.IInferenceAlgorithmOptionPanelDataTransferObject;
+import unbbayes.util.extension.manager.CoreInferenceAlgorithmOptionPanelPluginManager;
 
 /**
  * This program runs UnBBayes in command-line mode
@@ -57,6 +59,8 @@ public class TextModeRunner {
 	public static final String HELP_ARGUMENT = "h";
 	/** Name of command line argument that indicates that program must output a json file specifying inference algorithm's internal structure (e.g. cliques). */
 	public static final String INTERNAL_STRUCTURE_JSON_ARGUMENT = "json";
+	/** Name of command line argument that indicates what reasoning algorithm should be used. */
+	public static final String ALGORITHM_ARGUMENT = "a";
 	
 	/** Default name to use in output json files */
 	public static final String JSON_FILE_NAME = "structure.json";
@@ -68,6 +72,8 @@ public class TextModeRunner {
 	private IEvidenceIO evidenceIO;
 	
 	private String jsonFileName = JSON_FILE_NAME;
+	
+	private CoreInferenceAlgorithmOptionPanelPluginManager inferenceAlgorithmPluginManager  = CoreInferenceAlgorithmOptionPanelPluginManager.newInstance();
 	
 	
 	public static void main(String[] args)  {
@@ -106,6 +112,8 @@ public class TextModeRunner {
 			} else if (arg.equals("-"+INPUT_ARGUMENT)) {
 				return true;
 			} else if (arg.equals("-"+OUT_ARGUMENT)) {
+				return true;
+			} else if (arg.equals("-"+ALGORITHM_ARGUMENT)) {
 				return true;
 			} else if (arg.equals("-"+PREAMBLE_ARGUMENT)) {
 				return true;
@@ -224,6 +232,8 @@ public class TextModeRunner {
 		System.out.println("\t -json : if this argument present, the program will also generate a JSON file describing internal structures used in inference algorithm, "
 				+ "such as conditionally independent network clusters (cliques) and connections (separators or common nodes). "
 				+ "If output file was specified, then the json file will be '<output>." + JSON_FILE_NAME + "'. If not specified, then the file will be " + JSON_FILE_NAME);
+		System.out.println("\t -a INFERENCE_ALGORITHM_CLASS : class (extends unbbayes.util.extension.bn.inference.IInferenceAlgorithm) to be used for bayesian reasoning. "
+				+ "If not specified, junction tree algorithm will be used.");
 		System.out.println("\t -h : if present, this message will be printed to console.");
 	}
 
@@ -411,9 +421,66 @@ public class TextModeRunner {
 	 * @see #run()
 	 */
 	protected IInferenceAlgorithm compileNet(ProbabilisticNetwork net) {
+		
+		// shall prepare the algorithm to compile network.
+		IInferenceAlgorithm algorithm = null;
+		
+		// try loading from name specified in command line argument
+		String algorithmClassName = getConfiguration().get(ALGORITHM_ARGUMENT);
+		if (algorithmClassName != null && !algorithmClassName.isEmpty()) {
+			
+			// attempt to load algorithm class from plugins
+			Collection<IInferenceAlgorithmOptionPanelDataTransferObject> plugins = getInferenceAlgorithmPluginManager().getAllLoadedPluginOptionPanelClasses();
+			if (plugins == null || plugins.isEmpty()) {
+				// attempt to reload at least once
+				try {
+					getInferenceAlgorithmPluginManager().reloadPlugin();
+					plugins = getInferenceAlgorithmPluginManager().getAllLoadedPluginOptionPanelClasses();
+				} catch (IOException e) {
+					Debug.println(getClass(), "Exception when reloading inference algorithm plugins." , e);
+				}
+			}
+			
+			// try to load from retrieved plugins
+			if (plugins != null) {
+				for (IInferenceAlgorithmOptionPanelDataTransferObject dto : plugins) {
+					try {
+						// extract algorithm from the data transfer object
+						IInferenceAlgorithm plugInAlgorithm = dto.getOptionPanelClass().newInstance().getInferenceAlgorithm();
+						Debug.println(getClass(), "Extracted plug-in algorithm " + plugInAlgorithm );
+						// if extracted algorithm's class match with specified in argument, use it.
+						if (plugInAlgorithm.getClass().getName().equals(algorithmClassName)) {
+							Debug.println(getClass(), "Expected " + algorithmClassName + ", found = " + plugInAlgorithm);
+							algorithm = plugInAlgorithm;
+							break;
+						}
+					} catch (Exception e) {
+						Debug.println(getClass(), "Could not retrieve algorithm " + algorithmClassName + " from " + dto.getOptionPanelClass() + ". Will try next plug-in.", e);
+					}
+				}
+			}
+			
+			// if could not load from plugins, attempt to load from default classloader
+			if (algorithm == null) {
+				try {
+					Debug.println(getClass(), "Extracting algorithm " + algorithmClassName + " from default class loader...");
+					@SuppressWarnings("unchecked")
+					Class<? extends IInferenceAlgorithm> clazz = (Class<? extends IInferenceAlgorithm>) getClass().getClassLoader().loadClass(algorithmClassName);
+					algorithm = clazz.newInstance();
+				} catch (Exception e) {
+					Debug.println(getClass(), "Could not retrieve class " + algorithmClassName + " from default classloader. Will use default inference algorithm instead." , e);
+					algorithm = null;
+				}
+			}
+			
+		}
+		
+		// use junction tree by default if no algorithm was found at this point
+		if (algorithm == null) {
+			algorithm = new JunctionTreeAlgorithm();
+			Debug.println(getClass(), "Using default algorithm: " + algorithm);
+		}
 
-		// prepare the algorithm to compile network
-		IInferenceAlgorithm algorithm = new JunctionTreeAlgorithm();
 		algorithm.setNetwork(net);
 		algorithm.run();
 		
@@ -477,6 +544,7 @@ public class TextModeRunner {
 				} else if ( arg.equals("-" + NET_FILE_ARGUMENT)
 						|| arg.equals("-" + INPUT_ARGUMENT )
 						|| arg.equals("-" + OUT_ARGUMENT )
+						|| arg.equals("-" + ALGORITHM_ARGUMENT )
 						|| arg.equals("-" + QUERY_STATE_ARGUMENT ) ) {	
 					// argument in the format "-name value"
 					
@@ -569,5 +637,20 @@ public class TextModeRunner {
 	 */
 	public void setJSONFileName(String jsonFileName) {
 		this.jsonFileName = jsonFileName;
+	}
+
+	/**
+	 * @return the inferenceAlgorithmPluginManager
+	 */
+	public CoreInferenceAlgorithmOptionPanelPluginManager getInferenceAlgorithmPluginManager() {
+		return inferenceAlgorithmPluginManager;
+	}
+
+	/**
+	 * @param inferenceAlgorithmPluginManager the inferenceAlgorithmPluginManager to set
+	 */
+	public void setInferenceAlgorithmPluginManager(
+			CoreInferenceAlgorithmOptionPanelPluginManager inferenceAlgorithmPluginManager) {
+		this.inferenceAlgorithmPluginManager = inferenceAlgorithmPluginManager;
 	}
 }
