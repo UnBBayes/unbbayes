@@ -3,6 +3,9 @@ package unbbayes.io.mebn.prowl2.owlapi.mapper;
 import static org.semanticweb.owlapi.util.OWLAPIPreconditions.verifyNotNull;
 
 import java.io.File;
+import java.net.URI;
+import java.net.URL;
+import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -192,7 +195,15 @@ public class AutoVersionIRIMapper extends AutoIRIMapper {
     		File ontFile = null;
     		String fileURI = attributes.getValue("uri");
     		if (fileURI != null) {
+    			// try relative path first
     			ontFile = new File(currentFile.getParentFile(), fileURI);
+    		}
+    		if (ontFile != null && !ontFile.exists()) {
+    			// try absolute path/uri
+    			// make sure windows backslashes are converted to URI slashes
+    			fileURI = fileURI.replace('\\', '/');
+//    			ontFile = Paths.get(new URL(fileURI).toURI()).toFile();
+    			ontFile = new File(URI.create(fileURI).getPath());
     		}
     		
     		// return mapping if both attributes were present

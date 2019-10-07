@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.io.FileWriter;
+import java.net.URI;
 import java.util.Collections;
 import java.util.List;
 
@@ -320,6 +322,130 @@ public class StructuralReasonerTest {
 		// catalog-v001.xml should specify where is the import.
 		// make sure load can be performed with no exception
 		File mebnFile = new File(getClass().getResource("/VehicleIdentificationTBox/bkp/VehicleIdentificationABoxBlank.owl").toURI());
+		
+		
+		// create a catalog file from scratch
+		String catalogContent = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\" prefer=\"public\">\r\n" + 
+				"<uri id=\"User Entered Import Resolution\" name=\"http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl\" uri=\"../VehicleIdentificationTBox.owl\"/>\r\n" + 
+				"<uri id=\"User Entered Import Resolution\" name=\"http://www.pr-owl.org/pr-owl2.owl\" uri=\"../../pr-owl2.owl\"/>\r\n" + 
+				"</catalog>\r\n";
+		File catalogFile = new File(mebnFile.getParentFile(), "catalog-v001.xml");
+		assertTrue(catalogFile.delete());
+		FileWriter writer = new FileWriter(catalogFile);
+		writer.write(catalogContent);
+		writer.close();
+		assertTrue(catalogFile.exists());
+		
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(mebnFile);
+		assertNotNull(mebn);
+		
+		// check that at least one resident node was loaded,
+		// and all resident nodes have possible states
+		assertTrue(mebn.getDomainResidentNodes().size() > 0);
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			List<Entity> possibleValues = resident.getPossibleValueList();
+			assertNotNull("Node:" + resident.getName(), possibleValues);
+			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
+		}
+		
+	}
+	
+	/**
+	 * A test to check if URI mappers loaded from catalog-v001.xml
+	 * are working. This one checks absolute path
+	 * @throws Exception
+	 */
+	@Test
+	public void testCatalogXMLAbsolutePath() throws Exception {
+		
+		// turn on traces and debug to console
+		Debug.setDebug(true);
+		
+		// use PR-OWL 2 I/O with OWL api
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+		
+		// change io to use structural reasoner
+		// reasoner that performs delegation based on string pattern occurrence
+		io.setReasonerFactory(new PatternMatchReasonerDelegatorFactory("",
+				new org.semanticweb.HermiT.ReasonerFactory(),	// delegate to HermiT if pattern is found
+				new StructuralDecompositionReasonerFactory()));	// use structural reasoning by default
+		
+		// load an owl file which imports a file not in same folder
+		// catalog-v001.xml should specify where is the import.
+		// make sure load can be performed with no exception
+		File mebnFile = new File(getClass().getResource("/VehicleIdentificationTBox/bkp/VehicleIdentificationABoxBlank.owl").toURI());
+		
+		
+		// create a catalog file from scratch
+		String catalogContent = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\" prefer=\"public\">\r\n" + 
+				"<uri id=\"User Entered Import Resolution\" name=\"http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl\" uri=\"" +
+				new File(mebnFile.getParentFile().getParentFile(), "VehicleIdentificationTBox.owl").getAbsolutePath() +
+				"\"/>\r\n" + 
+				"<uri id=\"User Entered Import Resolution\" name=\"http://www.pr-owl.org/pr-owl2.owl\" uri=\"../../pr-owl2.owl\"/>\r\n" + 
+				"</catalog>\r\n";
+		File catalogFile = new File(mebnFile.getParentFile(), "catalog-v001.xml");
+		assertTrue(catalogFile.delete());
+		FileWriter writer = new FileWriter(catalogFile);
+		writer.write(catalogContent);
+		writer.close();
+		assertTrue(catalogFile.exists());
+		
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(mebnFile);
+		assertNotNull(mebn);
+		
+		// check that at least one resident node was loaded,
+		// and all resident nodes have possible states
+		assertTrue(mebn.getDomainResidentNodes().size() > 0);
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			List<Entity> possibleValues = resident.getPossibleValueList();
+			assertNotNull("Node:" + resident.getName(), possibleValues);
+			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
+		}
+		
+	}
+	
+	/**
+	 * A test to check if URI mappers loaded from catalog-v001.xml
+	 * are working. This one checks file:// uri
+	 * @throws Exception
+	 */
+	@Test
+	public void testCatalogXMLFileURI() throws Exception {
+		
+		// turn on traces and debug to console
+		Debug.setDebug(true);
+		
+		// use PR-OWL 2 I/O with OWL api
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+		
+		// change io to use structural reasoner
+		// reasoner that performs delegation based on string pattern occurrence
+		io.setReasonerFactory(new PatternMatchReasonerDelegatorFactory("",
+				new org.semanticweb.HermiT.ReasonerFactory(),	// delegate to HermiT if pattern is found
+				new StructuralDecompositionReasonerFactory()));	// use structural reasoning by default
+		
+		// load an owl file which imports a file not in same folder
+		// catalog-v001.xml should specify where is the import.
+		// make sure load can be performed with no exception
+		File mebnFile = new File(getClass().getResource("/VehicleIdentificationTBox/bkp/VehicleIdentificationABoxBlank.owl").toURI());
+		
+		
+		// create a catalog file from scratch
+		String catalogContent = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><catalog xmlns=\"urn:oasis:names:tc:entity:xmlns:xml:catalog\" prefer=\"public\">\r\n" + 
+				"<uri id=\"User Entered Import Resolution\" name=\"http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl\" uri=\"" +
+				URI.create("file://" + new File(mebnFile.getParentFile().getParentFile(), "VehicleIdentificationTBox.owl").getAbsolutePath().replace('\\', '/')).toString() +
+				"\"/>\r\n" + 
+				"<uri id=\"User Entered Import Resolution\" name=\"http://www.pr-owl.org/pr-owl2.owl\" uri=\"../../pr-owl2.owl\"/>\r\n" + 
+				"</catalog>\r\n";
+		File catalogFile = new File(mebnFile.getParentFile(), "catalog-v001.xml");
+		assertTrue(catalogFile.delete());
+		FileWriter writer = new FileWriter(catalogFile);
+		writer.write(catalogContent);
+		writer.close();
+		assertTrue(catalogFile.exists());
+		
 		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(mebnFile);
 		assertNotNull(mebn);
 		
