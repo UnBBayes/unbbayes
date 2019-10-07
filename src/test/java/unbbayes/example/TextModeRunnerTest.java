@@ -12,7 +12,7 @@ import java.nio.file.Files;
 import org.json.JSONObject;
 import org.junit.Test;
 
-import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm;
 import unbbayes.util.Debug;
 
 /**
@@ -72,7 +72,8 @@ public class TextModeRunnerTest {
 	/**
 	 * This test is similar to {@link #testMain()},
 	 * but output will be printed to console instead of temporary file,
-	 * and the command line argument "-a unbbayes.prs.bn.JunctionTreeAlgorithm" will be used.
+	 * and the command line argument "-a unbbayes.prs.bn.EqualWeightHeuristicsJunctionTreeAlgorithm" will be used
+	 * for testing the feature for changing the inference algorithm to be used.
 	 */
 	@Test
 	public void testMainSystemOut() throws URISyntaxException, IOException {
@@ -83,7 +84,7 @@ public class TextModeRunnerTest {
 				"-n", 
 				new File(TextModeRunner.class.getResource("/testCases/DEF_flat.net").toURI()).getAbsolutePath(),
 				"-a", 
-				JunctionTreeAlgorithm.class.getName(),
+				EqualWeightHeuristicsJunctionTreeAlgorithm.class.getName(),
 				"-json"	// generate json of cliques & separators
 		};
 		TextModeRunner runner = TextModeRunner.newInstance(args);
