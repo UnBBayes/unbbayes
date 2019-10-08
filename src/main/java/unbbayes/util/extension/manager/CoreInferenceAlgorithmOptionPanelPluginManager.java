@@ -77,7 +77,7 @@ public class CoreInferenceAlgorithmOptionPanelPluginManager {
 						public void onReload(EventObject eventObject) {
 							try {
 								reloadPlugin();
-							} catch (IOException e) {
+							} catch (Exception e) {
 								Debug.println(getClass(),
 										"Exception when reloading plugins", e);
 							}
@@ -142,63 +142,67 @@ public class CoreInferenceAlgorithmOptionPanelPluginManager {
 	 * @throws IOException
 	 */
 	public void reloadPlugin() throws IOException {
-
-		// reset the registered DTOs and load default ones
-		this.pluginOptionPanelClasses = new HashSet<IInferenceAlgorithmOptionPanelDataTransferObject>(
-				this.loadDefaultAlgorithms());
-
-		// we assume the plugins are already published at
-		// UnBBayesFrame#loadPlugins(), but let's just make sure...
-		if (!this.getUnbbayesPluginContextHolder().isInitialized()) {
-			// this method may throw IOException
-			this.getUnbbayesPluginContextHolder().publishPlugins();
-		}
-
-		// loads the "core" plugin, which declares general extension points for core
-		PluginDescriptor core = this.getUnbbayesPluginContextHolder()
-				.getPluginManager().getRegistry().getPluginDescriptor(this
-						.getUnbbayesPluginContextHolder().getPluginCoreID());
-
-		// load the extension point for nodes' panel builders.
-		ExtensionPoint point = this.getUnbbayesPluginContextHolder()
-				.getPluginManager().getRegistry().getExtensionPoint(
-						core.getId(), this.getMainExtensionPointID());
-
-		// iterate over the connected extension points
-		for (Iterator<Extension> it = point.getConnectedExtensions().iterator(); it.hasNext();) {
-			try {
-				Extension ext = it.next();
-				PluginDescriptor descr = ext.getDeclaringPluginDescriptor();
-
-				this.getUnbbayesPluginContextHolder().getPluginManager()
-						.activatePlugin(descr.getId());
-
-				// extracting parameters
-				Parameter classParam = ext
-						.getParameter(PluginCore.PARAMETER_CLASS);
-
-				// extracting plugin class or builder clas
-				ClassLoader classLoader = this.getUnbbayesPluginContextHolder()
-						.getPluginManager().getPluginClassLoader(descr);
-
-				// class for the plugin (InferenceAlgorithmOptionPanel)
-				@SuppressWarnings("unchecked")
-				final Class<InferenceAlgorithmOptionPanel> pluginClass = (Class<InferenceAlgorithmOptionPanel>) classLoader
-						.loadClass(classParam.valueAsString());
-
-				// add pluginClass to set, as a data transfer object
-				this.pluginOptionPanelClasses.add(
-						new IInferenceAlgorithmOptionPanelDataTransferObject() {
-							public void setObject(String key, Object object) {}
-							public Object getObject(String key) { return pluginClass; }
-							public Class<? extends InferenceAlgorithmOptionPanel> getOptionPanelClass() { return pluginClass; }
-							public String toString() { return super.toString() + "[" + getOptionPanelClass() + "]"; }
-						});
-			} catch (Throwable e) {
-				Debug.println(getClass(), "Error processing extension", e);
-				continue;
+		try {
+			// reset the registered DTOs and load default ones
+			this.pluginOptionPanelClasses = new HashSet<IInferenceAlgorithmOptionPanelDataTransferObject>(
+					this.loadDefaultAlgorithms());
+			
+			// we assume the plugins are already published at
+			// UnBBayesFrame#loadPlugins(), but let's just make sure...
+			if (!this.getUnbbayesPluginContextHolder().isInitialized()) {
+				// this method may throw IOException
+				this.getUnbbayesPluginContextHolder().publishPlugins();
 			}
+			
+			// loads the "core" plugin, which declares general extension points for core
+			PluginDescriptor core = this.getUnbbayesPluginContextHolder()
+					.getPluginManager().getRegistry().getPluginDescriptor(this
+							.getUnbbayesPluginContextHolder().getPluginCoreID());
+			
+			// load the extension point for nodes' panel builders.
+			ExtensionPoint point = this.getUnbbayesPluginContextHolder()
+					.getPluginManager().getRegistry().getExtensionPoint(
+							core.getId(), this.getMainExtensionPointID());
+			
+			// iterate over the connected extension points
+			for (Iterator<Extension> it = point.getConnectedExtensions().iterator(); it.hasNext();) {
+				try {
+					Extension ext = it.next();
+					PluginDescriptor descr = ext.getDeclaringPluginDescriptor();
+					
+					this.getUnbbayesPluginContextHolder().getPluginManager()
+					.activatePlugin(descr.getId());
+					
+					// extracting parameters
+					Parameter classParam = ext
+							.getParameter(PluginCore.PARAMETER_CLASS);
+					
+					// extracting plugin class or builder clas
+					ClassLoader classLoader = this.getUnbbayesPluginContextHolder()
+							.getPluginManager().getPluginClassLoader(descr);
+					
+					// class for the plugin (InferenceAlgorithmOptionPanel)
+					@SuppressWarnings("unchecked")
+					final Class<InferenceAlgorithmOptionPanel> pluginClass = (Class<InferenceAlgorithmOptionPanel>) classLoader
+					.loadClass(classParam.valueAsString());
+					
+					// add pluginClass to set, as a data transfer object
+					this.pluginOptionPanelClasses.add(
+							new IInferenceAlgorithmOptionPanelDataTransferObject() {
+								public void setObject(String key, Object object) {}
+								public Object getObject(String key) { return pluginClass; }
+								public Class<? extends InferenceAlgorithmOptionPanel> getOptionPanelClass() { return pluginClass; }
+								public String toString() { return super.toString() + "[" + getOptionPanelClass() + "]"; }
+							});
+				} catch (Throwable e) {
+					Debug.println(getClass(), "Error processing extension", e);
+					continue;
+				}
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Halting algorithm plug-in loader", e);
 		}
+
 	}
 
 	/**
