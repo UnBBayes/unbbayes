@@ -82,7 +82,7 @@ public class TextModeRunnerTest {
 		// load specified network, write probs to output, and write json to <outFile>.cliques.json
 		String[] args = {
 				"-n", 
-				new File(TextModeRunner.class.getResource("/testCases/DEF_flat.net").toURI()).getAbsolutePath(),
+				new File(TextModeRunner.class.getResource("/testCases/asia.net").toURI()).getAbsolutePath(),
 				"-a", 
 				EqualWeightHeuristicsJunctionTreeAlgorithm.class.getName(),
 				"-json"	// generate json of cliques & separators
