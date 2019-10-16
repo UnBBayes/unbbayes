@@ -1,5 +1,6 @@
 package unbbayes.prs.bn;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import unbbayes.prs.Node;
@@ -69,7 +70,7 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 	 * consisting of nodes in clique).
 	 * Following criteria will be used:
 	 * <ul>
-	 * <li> If all adjacent nodes are root, then error is 0 </li>
+	 * <li> If common adjacent nodes (which are likely to become separators) are root, then error is 0 </li>
 	 * <li> If arcs adjacent nodes only have arcs going to (or from) , then error is 1 </li>
 	 * <li> Otherwise, error is 2 </li>
 	 * </ul>
@@ -94,44 +95,81 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 			
 			// divergence will be high if differs from this value
 			int desiredNumStates = currentNode.getStatesSize();
+			// use smallest among adjacents as desired num states
+			for (Node adjacent : currentNode.getAdjacents()) {
+				if (adjacent.getStatesSize() < desiredNumStates) {
+					desiredNumStates = adjacent.getStatesSize();
+				}
+			}
+			
 			
 			// calculate sum of square error
 			// with states of adjacent nodes
-			int sum = 0; 
-			// If all adjacent nodes are root, then error is 0
-			boolean isAllRoot = true;
-			// If arcs adjacent nodes only have arcs going to (or from) , then error is 1
-			boolean isAllArcSameDirection = true;	
+			int error = currentNode.getStatesSize() - desiredNumStates;
+			int sum = (error * error); 
 			for (Node adjacent : currentNode.getAdjacents()) {
 				
-				int error = (adjacent.getStatesSize() - desiredNumStates);
+				error = (adjacent.getStatesSize() - desiredNumStates);
 				sum += (error * error);	// square error
 				
 				// add error related to network topology
 				if (isToUseNetworkTopologyInWeight) {
-					if (!adjacent.getParents().isEmpty()) {
-						isAllRoot = false;
+					// If all adjacent nodes are root, then error is 0
+					boolean isAllRoot = true;
+					// If arcs adjacent nodes only have arcs going to (or from) , then error is 1
+					boolean isAllArcSameDirection = true;	
+					
+					// get common adjacents
+					// (adjacents to adjacent are likely to become neighbour clique,
+					// thus common adjacents are likely to become separators)
+					List<Node> commonAdjacents = new ArrayList<Node>(adjacent.getAdjacents());
+					commonAdjacents.retainAll(currentNode.getAdjacents());
+					// consider adjacent as part of separator
+					commonAdjacents.add(adjacent);
+					
+					if (commonAdjacents.size() >= adjacent.getAdjacents().size()) {
+						// all adjacent nodes were common adjacents.
+						// this adjacent is unlikely to belong to any neighbor clique, 
+						// (unlikely to belong to separator),
+						// so ignore
+						continue;
 					}
 					
+					
+					// at this point, it is likely that adjacent will belong to neighbor clique,
+					// and common adjacents are likely to be the separator.
+					
+					// the arc direction
 					// 1: from adjacent to other; -1: from other to adjacent
-					int previousArcDirection = 0 ; 
-					// Adjacent of adjacent are likely to be in neighbor clique
-					for (Node other : adjacent.getAdjacents()) {
-						if (other.equals(currentNode)) {
-							continue;	// ignore current node
+					int previousArcDirection = 0;
+					
+					// check separator
+					for (Node separatorNode : commonAdjacents) {
+//						if (other.equals(currentNode)) {
+//							continue;	// ignore current node
+//						}
+						if (!separatorNode.getParents().isEmpty()) {
+							isAllRoot = false;
 						}
 						
 						// check if there's an arc from/to this node
 						int currentArcDirection = 0;
-						if (adjacent.getParents().contains(other)) {
-							currentArcDirection = -1;	// from other to adjacent
-						} else if (other.getParents().contains(adjacent)) {
-							currentArcDirection = 1;	// from adjacent to other
+						if (currentNode.getParents().contains(separatorNode)) {
+							currentArcDirection = -1;	// from separatorNode to currentNode
+						} else if (separatorNode.getParents().contains(currentNode)) {
+							currentArcDirection = 1;	// from currentNode to separatorNode
+						} else if (adjacent.getParents().contains(separatorNode)) {
+							currentArcDirection = -1;	// from separatorNode to adjacent
+						} else if (separatorNode.getParents().contains(adjacent)) {
+							currentArcDirection = 1;	// from adjacent to separatorNode
 						}
 						if (currentArcDirection == 0) {
 							// no actual arc found 
 							// (it's indirected arc added with moralization/triangulation)
-							continue;
+							// consider such indirected arc as something that breaks consistent direction
+//							continue;
+							isAllArcSameDirection = false;
+							break;
 						}
 						
 						if (previousArcDirection == 0) {
@@ -142,22 +180,26 @@ public class EqualWeightHeuristicsJunctionTreeAlgorithm
 							isAllArcSameDirection = false;
 							break;
 						}
-					}
-				}
-			}
+					}	// end loop on common adjacents
+					
+					// If all adjacent nodes are root, then error is 0
+					// If arcs adjacent nodes only have arcs going to (or from) , then error is 1
+					// otherwise, error is 2
+					// TODO use variable/configurable error instead of fixed error value
+					if (!isAllRoot) {
+						if (isAllArcSameDirection) {
+							// error is 1, square error is 1^2 = 1, 
+							sum += 1;
+						} else {
+							// error is 2, square error is 2^2 = 4, 
+							sum += 4;
+						}
+					}	// else, error is 0
+					
+				}	// end if to use network topology in weight
+				
+			}	// end loop for each adjacent of current node
 			
-			// If all adjacent nodes are root, then error is 0
-			// If arcs adjacent nodes only have arcs going to (or from) , then error is 1
-			// otherwise, error is 2
-			if (!isAllRoot) {
-				if (isAllArcSameDirection) {
-					// error is 1, square error is 1^2 = 1, and this is for each adjacent
-					sum += currentNode.getAdjacents().size();
-				} else {
-					// error is 2, square error is 2^2 = 4, and this is for each adjacent
-					sum += 4 * currentNode.getAdjacents().size();
-				}
-			}	// else, error is 0
 			
 			// update best score & node
 			if (sum < bestSumSquareError) {
