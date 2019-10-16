@@ -21,7 +21,9 @@
 
 package unbbayes.gui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Point;
@@ -35,6 +37,7 @@ import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 
@@ -953,6 +956,23 @@ public class GraphPane extends UCanvas {
 
 	public void update() {
 		setPaneMode(PANEMODE_NONE);
+		
+		// keep track of stroke information for each lines in canvas
+		Map<Edge, BasicStroke> edgeToStrokeMap = new HashMap<Edge, BasicStroke>();
+		try {
+			for (Component comp : getComponents()) {
+				try {
+					if (comp instanceof UShapeLine) {
+						UShapeLine line = (UShapeLine) comp;
+						edgeToStrokeMap.put(line.getEdge(), line.getStroke());
+					}
+				} catch (Exception e) {
+					Debug.println(getClass(), "Failed to get stroke for component " + comp + ". Ignoring...", e);
+				}
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to retrieve stroke information of lines in canvas. Using default...", e);
+		}
 
 		this.removeAll();
 
@@ -1002,6 +1022,13 @@ public class GraphPane extends UCanvas {
 				// line.setUseSelection();
 				// by young 1/23/2010
 				line.setLearningLineSelection(this.isToUseSelectionForLines());
+				
+				// retrieve what was the stroke type
+				BasicStroke stroke = edgeToStrokeMap.get(e);
+				if (stroke != null) {
+					line.setStroke(stroke);
+				}
+				
 				addShape(line);
 			}
 		}
