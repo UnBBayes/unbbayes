@@ -214,6 +214,13 @@
 			  <groupId>net.sourceforge.owlapi</groupId>
 			  <artifactId>org.semanticweb.hermit</artifactId>
 			  <version>1.4.3.517</version>
+			  <exclusions>
+		        <exclusion>
+		        	<!-- force owlapi-distribution to be the same version that is loaded above -->
+		          	<groupId>net.sourceforge.owlapi</groupId>
+			    	<artifactId>owlapi-distribution</artifactId>
+		        </exclusion>
+		      </exclusions>
 			</dependency>
 			<!-- https://mvnrepository.com/artifact/com.hermit-reasoner/org.semanticweb.hermit -->
 <!-- 			<dependency> -->
