@@ -36,7 +36,8 @@ public class SSBNDebugInformationUtil {
         		enabled = false;
         	}
 		} catch (Exception e) {
-			e.printStackTrace();
+			Debug.println(SSBNDebugInformationUtil.class, "Could not load application property " + SSBNDebugInformationUtil.class.getCanonicalName()+".enabled"
+			+ ". Using default configuration instead...", e);
 		}
 	}
 	
