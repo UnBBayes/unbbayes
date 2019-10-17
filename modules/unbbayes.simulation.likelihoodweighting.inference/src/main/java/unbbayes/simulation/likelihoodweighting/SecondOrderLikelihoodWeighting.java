@@ -185,6 +185,27 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 			}
 		}
 		
+
+		// update the means and standard deviations of marginals of all nodes;
+		for (Node node : probNet.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				
+				// extract statistics of marginal prob
+				List<DescriptiveStatistics> statisticsByState = getMapStatisticsByState().get(node);
+				// allocate array of mean and standard deviation of the marginals
+				double[] means = new double[statisticsByState.size()];	// for backward compatibility
+				double[] stdev = new double[statisticsByState.size()];
+				// fill mean and standard deviation of the marginals
+				for (int state = 0; state < statisticsByState.size(); state++) {
+					means[state] = statisticsByState.get(state).getMean();
+					stdev[state] = statisticsByState.get(state).getStandardDeviation();
+				}
+				// update the values in the nodes
+				node.setMean(means);	// we know this is equal to marginal, but we keep it for backward compatibility
+				node.setStandardDeviation(stdev);
+			}
+		}
+		
 		// push the statistics to network property
 		probNet.addProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME, getMapStatisticsByState());
 	}
