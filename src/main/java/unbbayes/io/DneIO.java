@@ -759,6 +759,7 @@ public class DneIO implements BaseIO {
 		
 		PotentialTable auxPotentialTable = (PotentialTable)((IRandomVariable)node).getProbabilityFunction();
 		
+		
 		if (node.getType() == Node.DECISION_NODE_TYPE) {
 			throw new LoadException(
 				ERROR_NET
@@ -767,6 +768,11 @@ public class DneIO implements BaseIO {
 					+ resource.getString("LoadException4"));
 		}
 
+		// the while loop below assumes that the potential tables are initialized with zeros.
+		// this may not be true when using special implementations, such as the proxy tables, 
+		// so make sure table contains only zeros.
+		auxPotentialTable.fillTable(0);
+		
 		int cptIndex = 0;
 		while (getNext(st) != ';') {
 			// extract the index of the state to set to 1

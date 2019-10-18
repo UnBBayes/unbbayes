@@ -10,9 +10,13 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 
 import org.junit.Test;
+import org.junit.internal.TextListener;
+import org.junit.runner.JUnitCore;
+import org.junit.runner.Result;
 
 import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
+import unbbayes.prs.JointProbabilityTest;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 
@@ -184,6 +188,24 @@ public class ProbabilisticTableProxyTest {
 		}
 		
 		
+		
+	}
+	
+
+	/**
+	 * Makes sure that {@link JointProbabilityTest#testJointProbability2()} will run
+	 * OK with proxy.
+	 * This is actually a regression test, because it was discovered that DNEIO 
+	 * assumes that CPTs are initialized with zeros.
+	 */
+	@Test
+	public void testJointProbability() {
+		
+		// enable proxy
+		((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).setUseProxy(true);
+		
+		// make sure JointProbabilityTest#testJointProbability2 runs fine
+		new JointProbabilityTest("testJointProbability2").testJointProbability2();
 		
 	}
 
