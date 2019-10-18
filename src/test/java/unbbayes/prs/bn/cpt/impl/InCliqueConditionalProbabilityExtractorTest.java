@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.prs.bn.cpt.impl;
 
 import java.io.File;
@@ -110,7 +107,10 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		assertTrue("value = " + table.getValue(1), .429 < table.getValue(1) && table.getValue(1) < .431);
 		assertTrue("value = " + table.getValue(2), .284 < table.getValue(2) && table.getValue(2) < .286);
 		
-		new GUIPotentialTable(table).showTable("Test");
+		if (System.getenv("eclipse_IDE") != null
+				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
+			new GUIPotentialTable(table).showTable("Test");
+		}
 		
 		// D as parent
 		parents.add(net.getNode("D"));
@@ -130,7 +130,10 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		assertTrue("value = " + table.getValue(7), .299 < table.getValue(7) && table.getValue(7) < .301);
 		assertTrue("value = " + table.getValue(8), .349 < table.getValue(8) && table.getValue(8) < .351);
 		
-		new GUIPotentialTable(table).showTable("Test");
+		if (System.getenv("eclipse_IDE") != null
+				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
+			new GUIPotentialTable(table).showTable("Test");
+		}
 		
 		// D and G as parents
 		parents.add(net.getNode("G"));
@@ -140,7 +143,10 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		for (int i = 0; i < table.tableSize(); i++) {
 			assertTrue("On index " + i, nodeF.getProbabilityFunction().getValue(i) - 0.001 < table.getValue(i) && table.getValue(i) < nodeF.getProbabilityFunction().getValue(i) +  0.001);
 		}
-		new GUIPotentialTable(table).showTable("Test");
+		if (System.getenv("eclipse_IDE") != null
+				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
+			new GUIPotentialTable(table).showTable("Test");
+		}
 		
 
 		ProbabilisticNode node = new ProbabilisticNode();
@@ -154,7 +160,10 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 			throw new RuntimeException(e);
 		}
 		
-		new GUIPotentialTable(((ProbabilisticNode)net.getNode("F")).getProbabilityFunction()).showTable("Test");
+		if (System.getenv("eclipse_IDE") != null
+				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
+			new GUIPotentialTable(((ProbabilisticNode)net.getNode("F")).getProbabilityFunction()).showTable("Test");
+		}
 		
 	}
 
