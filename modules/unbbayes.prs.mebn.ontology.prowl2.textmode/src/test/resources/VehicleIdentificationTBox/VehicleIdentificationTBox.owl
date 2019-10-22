@@ -94,9 +94,6 @@
         <DataProperty abbreviatedIRI="rdfs:range"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Boolean"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#CX1"/>
     </Declaration>
     <Declaration>
@@ -196,6 +193,9 @@
         <NamedIndividual IRI="#CX7_2"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#CX7_2_inner"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#CX7_2_inner_1"/>
     </Declaration>
     <Declaration>
@@ -205,10 +205,10 @@
         <NamedIndividual IRI="#CX9_1"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CX9_1_inner_1"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CategoryLabel"/>
+        <NamedIndividual IRI="#CX9_1_inner_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Clear"/>
@@ -292,6 +292,9 @@
         <NamedIndividual IRI="#GISReport_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#GISReport_Table"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#IX1"/>
     </Declaration>
     <Declaration>
@@ -331,9 +334,6 @@
         <NamedIndividual IRI="#IX7_2"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#ImageTypeReport"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#ImageTypeReport_1"/>
     </Declaration>
     <Declaration>
@@ -346,10 +346,16 @@
         <NamedIndividual IRI="#ImageTypeReport_MFrag.rpt"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#ImageTypeReport_Table"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Location"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Location_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Location_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_CX1"/>
@@ -442,6 +448,9 @@
         <NamedIndividual IRI="#MTI_RPT3_T0_NOT_FAST"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#MTI_Table"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Medium"/>
     </Declaration>
     <Declaration>
@@ -457,19 +466,22 @@
         <NamedIndividual IRI="#ObjectType_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#ObjectType_Table"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Object_MFrag.obj"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Object_MFrag.rgn"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Object_label"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#OffRoad"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#PreviousTime_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#PreviousTime_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#RV_GISReport"/>
@@ -562,22 +574,22 @@
         <NamedIndividual IRI="#Region_MFrag.rgn"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Region_label"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Report_label"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#ReportedObject"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#ReportedObject_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#ReportedObject_Table"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#ReportedRegion"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#ReportedRegion_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ReportedRegion_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Road"/>
@@ -610,6 +622,9 @@
         <NamedIndividual IRI="#Speed_MFrag.tPrev"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#Speed_Table"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Stationary"/>
     </Declaration>
     <Declaration>
@@ -625,13 +640,10 @@
         <NamedIndividual IRI="#TerrainType_MFrag.rpt"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#TimeStep_label"/>
+        <NamedIndividual IRI="#TerrainType_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Tracked"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#TypeLabel"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#VehiclesIdentification_MTheory"/>
@@ -649,100 +661,16 @@
         <NamedIndividual IRI="#Weather_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#Weather_Table"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Wheeled"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#and"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#equalto"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#exists"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#false"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#forall"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#iff"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#implies"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#isFirstTimeStep_1"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#not"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#or"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#true"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#GISReport_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ImageTypeReport_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Location_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#MTI_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ObjectType_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#PreviousTime_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedObject_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedRegion_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Speed_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#TerrainType_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Weather_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#isFirstTimeStep_Table"/>
+        <NamedIndividual IRI="#isFirstTimeStep_Table"/>
     </Declaration>
     <Declaration>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
@@ -767,10 +695,6 @@
         <Class abbreviatedIRI="owl:Thing"/>
     </SubClassOf>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#Boolean"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#ContextNode"/>
         <NamedIndividual IRI="#CX1"/>
     </ClassAssertion>
@@ -783,7 +707,7 @@
         <NamedIndividual IRI="#CX1_2"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
         <NamedIndividual IRI="#CX1_2_inner"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -803,7 +727,7 @@
         <NamedIndividual IRI="#CX2_2"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
         <NamedIndividual IRI="#CX2_2_inner"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -823,7 +747,7 @@
         <NamedIndividual IRI="#CX3_2"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
         <NamedIndividual IRI="#CX3_2_inner"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -843,7 +767,7 @@
         <NamedIndividual IRI="#CX4_2"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
         <NamedIndividual IRI="#CX4_2_inner"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -863,7 +787,7 @@
         <NamedIndividual IRI="#CX5_2"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
         <NamedIndividual IRI="#CX5_2_inner"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -883,7 +807,7 @@
         <NamedIndividual IRI="#CX6_2"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
         <NamedIndividual IRI="#CX6_2_inner"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -903,6 +827,10 @@
         <NamedIndividual IRI="#CX7_2"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <NamedIndividual IRI="#CX7_2_inner"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#CX7_2_inner_1"/>
     </ClassAssertion>
@@ -915,12 +843,12 @@
         <NamedIndividual IRI="#CX9_1"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
-        <NamedIndividual IRI="#CX9_1_inner_1"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#CategoryLabel"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#CX9_1_inner_1"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
@@ -1031,6 +959,10 @@
         <NamedIndividual IRI="#GISReport_1"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#GISReport_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#GenerativeInputNode"/>
         <NamedIndividual IRI="#IX1"/>
     </ClassAssertion>
@@ -1083,10 +1015,6 @@
         <NamedIndividual IRI="#IX7_2"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#ImageTypeReport"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#ImageTypeReport_1"/>
     </ClassAssertion>
@@ -1103,12 +1031,20 @@
         <NamedIndividual IRI="#ImageTypeReport_MFrag.rpt"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#ImageTypeReport_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#Location"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#Location_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#Location_Table"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
@@ -1263,6 +1199,10 @@
         <NamedIndividual IRI="#MTI_RPT3_T0_NOT_FAST"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#MTI_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#Medium"/>
     </ClassAssertion>
@@ -1283,6 +1223,10 @@
         <NamedIndividual IRI="#ObjectType_1"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#ObjectType_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
         <NamedIndividual IRI="#Object_MFrag.obj"/>
     </ClassAssertion>
@@ -1292,15 +1236,15 @@
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#Object_label"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#OffRoad"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#PreviousTime_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#PreviousTime_Table"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
@@ -1428,19 +1372,15 @@
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#Region_label"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#Report_label"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#ReportedObject"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#ReportedObject_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#ReportedObject_Table"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
@@ -1449,6 +1389,10 @@
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#ReportedRegion_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#ReportedRegion_Table"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
@@ -1491,6 +1435,10 @@
         <NamedIndividual IRI="#Speed_MFrag.tPrev"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#Speed_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#Stationary"/>
     </ClassAssertion>
@@ -1511,16 +1459,12 @@
         <NamedIndividual IRI="#TerrainType_MFrag.rpt"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#TimeStep_label"/>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#TerrainType_Table"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#Tracked"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#TypeLabel"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
@@ -1543,132 +1487,20 @@
         <NamedIndividual IRI="#Weather_1"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#Weather_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#Wheeled"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#and"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#equalto"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#exists"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#false"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#forall"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#iff"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#implies"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#isFirstTimeStep_1"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#not"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#or"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#true"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#GISReport_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ImageTypeReport_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Location_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#MTI_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ObjectType_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#PreviousTime_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedObject_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ReportedRegion_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Speed_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#TerrainType_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Weather_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#isFirstTimeStep_Table"/>
+        <NamedIndividual IRI="#isFirstTimeStep_Table"/>
     </ClassAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
@@ -1698,12 +1530,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX1_2"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
+        <NamedIndividual IRI="#CX1_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX1_2_inner"/>
+        <NamedIndividual IRI="#CX1_2_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX1_2_inner"/>
+        <NamedIndividual IRI="#CX1_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX1_2_inner"/>
+        <NamedIndividual IRI="#RV_ReportedRegion"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX1_2_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
+        <NamedIndividual IRI="#CX1_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -1738,12 +1585,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX2_2"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
+        <NamedIndividual IRI="#CX2_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX2_2_inner"/>
+        <NamedIndividual IRI="#CX2_2_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX2_2_inner"/>
+        <NamedIndividual IRI="#CX2_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX2_2_inner"/>
+        <NamedIndividual IRI="#RV_Location"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX2_2_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
+        <NamedIndividual IRI="#CX2_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -1778,12 +1640,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX3_2"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
+        <NamedIndividual IRI="#CX3_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX3_2_inner"/>
+        <NamedIndividual IRI="#CX3_2_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX3_2_inner"/>
+        <NamedIndividual IRI="#CX3_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX3_2_inner"/>
+        <NamedIndividual IRI="#RV_Location"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX3_2_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
+        <NamedIndividual IRI="#CX3_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -1818,12 +1695,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX4_2"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
+        <NamedIndividual IRI="#CX4_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX4_2_inner"/>
+        <NamedIndividual IRI="#CX4_2_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX4_2_inner"/>
+        <NamedIndividual IRI="#CX4_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX4_2_inner"/>
+        <NamedIndividual IRI="#RV_ReportedObject"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX4_2_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
+        <NamedIndividual IRI="#CX4_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -1858,12 +1750,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX5_2"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
+        <NamedIndividual IRI="#CX5_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX5_2_inner"/>
+        <NamedIndividual IRI="#CX5_2_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX5_2_inner"/>
+        <NamedIndividual IRI="#CX5_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX5_2_inner"/>
+        <NamedIndividual IRI="#RV_ReportedObject"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX5_2_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
+        <NamedIndividual IRI="#CX5_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -1898,12 +1805,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX6_2"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
+        <NamedIndividual IRI="#CX6_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX6_2_inner"/>
+        <NamedIndividual IRI="#CX6_2_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX6_2_inner"/>
+        <NamedIndividual IRI="#CX6_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX6_2_inner"/>
+        <NamedIndividual IRI="#RV_Location"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX6_2_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
+        <NamedIndividual IRI="#CX6_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -1938,12 +1860,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX7_2"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
+        <NamedIndividual IRI="#CX7_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX7_2_inner"/>
+        <NamedIndividual IRI="#CX7_2_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX7_2_inner"/>
+        <NamedIndividual IRI="#CX7_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX7_2_inner"/>
+        <NamedIndividual IRI="#RV_PreviousTime"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX7_2_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
+        <NamedIndividual IRI="#CX7_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -1968,12 +1905,27 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#CX9_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
+        <NamedIndividual IRI="#CX9_1_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
+        <NamedIndividual IRI="#CX9_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
+        <NamedIndividual IRI="#RV_isFirstTimeStep"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#CX9_1_inner_1"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
@@ -2233,7 +2185,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasProbabilityDistribution"/>
         <NamedIndividual IRI="#Domain_Res.GISReport"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#GISReport_Table"/>
+        <NamedIndividual IRI="#GISReport_Table"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
@@ -2258,7 +2210,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasProbabilityDistribution"/>
         <NamedIndividual IRI="#Domain_Res.ImageTypeReport"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ImageTypeReport_Table"/>
+        <NamedIndividual IRI="#ImageTypeReport_Table"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
@@ -2288,7 +2240,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasProbabilityDistribution"/>
         <NamedIndividual IRI="#Domain_Res.MTI"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#MTI_Table"/>
+        <NamedIndividual IRI="#MTI_Table"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
@@ -2318,7 +2270,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasProbabilityDistribution"/>
         <NamedIndividual IRI="#Domain_Res.ObjectType"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ObjectType_Table"/>
+        <NamedIndividual IRI="#ObjectType_Table"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
@@ -2383,7 +2335,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasProbabilityDistribution"/>
         <NamedIndividual IRI="#Domain_Res.Speed"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Speed_Table"/>
+        <NamedIndividual IRI="#Speed_Table"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
@@ -2408,7 +2360,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasProbabilityDistribution"/>
         <NamedIndividual IRI="#Domain_Res.TerrainType"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#TerrainType_Table"/>
+        <NamedIndividual IRI="#TerrainType_Table"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
@@ -2428,7 +2380,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasProbabilityDistribution"/>
         <NamedIndividual IRI="#Domain_Res.Weather"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Weather_Table"/>
+        <NamedIndividual IRI="#Weather_Table"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
@@ -3283,22 +3235,22 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_Location"/>
+        <NamedIndividual IRI="#CX2_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_Location"/>
+        <NamedIndividual IRI="#CX3_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_Location"/>
+        <NamedIndividual IRI="#CX6_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_Location"/>
         <NamedIndividual IRI="#MEXPRESSION_Location"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
-        <NamedIndividual IRI="#RV_Location"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
-        <NamedIndividual IRI="#RV_Location"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
-        <NamedIndividual IRI="#RV_Location"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
@@ -3363,12 +3315,12 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_PreviousTime"/>
-        <NamedIndividual IRI="#MEXPRESSION_PreviousTime"/>
+        <NamedIndividual IRI="#CX7_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_PreviousTime"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
+        <NamedIndividual IRI="#MEXPRESSION_PreviousTime"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
@@ -3383,17 +3335,17 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_ReportedObject"/>
+        <NamedIndividual IRI="#CX4_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_ReportedObject"/>
+        <NamedIndividual IRI="#CX5_2_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_ReportedObject"/>
         <NamedIndividual IRI="#MEXPRESSION_ReportedObject"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
-        <NamedIndividual IRI="#RV_ReportedObject"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
-        <NamedIndividual IRI="#RV_ReportedObject"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
@@ -3408,12 +3360,12 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_ReportedRegion"/>
-        <NamedIndividual IRI="#MEXPRESSION_ReportedRegion"/>
+        <NamedIndividual IRI="#CX1_2_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_ReportedRegion"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
+        <NamedIndividual IRI="#MEXPRESSION_ReportedRegion"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
@@ -3503,12 +3455,12 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_isFirstTimeStep"/>
-        <NamedIndividual IRI="#MEXPRESSION_isFirstTimeStep"/>
+        <NamedIndividual IRI="#CX9_1_inner"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_isFirstTimeStep"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
+        <NamedIndividual IRI="#MEXPRESSION_isFirstTimeStep"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
@@ -3654,126 +3606,6 @@
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#isFirstTimeStep_1"/>
         <NamedIndividual IRI="#Reference_MFrag.t"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
-        <NamedIndividual IRI="#CX1_2_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
-        <NamedIndividual IRI="#CX1_2"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX1_2_inner"/>
-        <NamedIndividual IRI="#RV_ReportedRegion"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
-        <NamedIndividual IRI="#CX2_2_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
-        <NamedIndividual IRI="#CX2_2"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX2_2_inner"/>
-        <NamedIndividual IRI="#RV_Location"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
-        <NamedIndividual IRI="#CX3_2_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
-        <NamedIndividual IRI="#CX3_2"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX3_2_inner"/>
-        <NamedIndividual IRI="#RV_Location"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
-        <NamedIndividual IRI="#CX4_2_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
-        <NamedIndividual IRI="#CX4_2"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX4_2_inner"/>
-        <NamedIndividual IRI="#RV_ReportedObject"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
-        <NamedIndividual IRI="#CX5_2_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
-        <NamedIndividual IRI="#CX5_2"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX5_2_inner"/>
-        <NamedIndividual IRI="#RV_ReportedObject"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
-        <NamedIndividual IRI="#CX6_2_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
-        <NamedIndividual IRI="#CX6_2"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX6_2_inner"/>
-        <NamedIndividual IRI="#RV_Location"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
-        <NamedIndividual IRI="#CX7_2_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
-        <NamedIndividual IRI="#CX7_2"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX7_2_inner"/>
-        <NamedIndividual IRI="#RV_PreviousTime"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
-        <NamedIndividual IRI="#CX9_1_inner_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
-        <NamedIndividual IRI="#CX9_1"/>
-    </ObjectPropertyAssertion>
-    <ObjectPropertyAssertion>
-        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#CX9_1_inner"/>
-        <NamedIndividual IRI="#RV_isFirstTimeStep"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
@@ -3941,6 +3773,24 @@
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
+        <NamedIndividual IRI="#GISReport_Table"/>
+        <Literal>if any rgn have ( TerrainType = Road ) [
+   Road = .85,
+   OffRoad = .10,
+   VeryRough = .05
+] else if any rgn have ( TerrainType = OffRoad ) [
+   Road = .05,
+   OffRoad = .85,
+   VeryRough = .10
+] else [
+   Road = .05,
+   OffRoad = .10,
+   VeryRough = .85
+]
+</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#IX1_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
@@ -3996,6 +3846,42 @@
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl#Report</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
+        <NamedIndividual IRI="#ImageTypeReport_Table"/>
+        <Literal>if any obj have ( ObjectType = Tracked ) [
+   if any rgn have ( Weather = Clear ) [
+      Tracked = .8,
+      Wheeled = .15,
+      NonVehicle = .05
+   ] else [
+      Tracked = .6,
+      Wheeled = .3,
+      NonVehicle = .1
+   ]
+] else if any obj have ( ObjectType = Wheeled ) [
+   if any rgn have ( Weather = Clear ) [
+      Tracked = .1,
+      Wheeled = .8,
+      NonVehicle = .1
+   ] else [
+      Tracked = .2,
+      Wheeled = .6,
+      NonVehicle = .2
+   ]
+] else [
+   if any rgn have ( Weather = Clear ) [
+      Tracked = .05,
+      Wheeled = .05,
+      NonVehicle = .9
+   ] else [
+      Tracked = .15,
+      Wheeled = .15,
+      NonVehicle = .7
+   ]
+]
+</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#Location_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
@@ -4011,9 +3897,58 @@
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">2</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
+        <NamedIndividual IRI="#MTI_Table"/>
+        <Literal>if any obj have ( Speed = Stationary ) [
+   Slow = .01,
+   Medium = .01,
+   Fast = .01,
+   NoReport = .97
+] else if any obj have ( Speed = Slow ) [
+   Slow = .7,
+   Medium = .19,
+   Fast = .01,
+   NoReport = .1
+] else if any obj have ( Speed = Medium ) [
+   Slow = .1,
+   Medium = .7,
+   Fast = .12,
+   NoReport = .08
+] else if any obj have ( Speed = Fast ) [
+   Slow = .05,
+   Medium = .2,
+   Fast = .7,
+   NoReport = .05
+] else [
+   Slow = .01,
+   Medium = .05,
+   Fast = .89,
+   NoReport = .05
+]
+</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#ObjectType_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
+        <NamedIndividual IRI="#ObjectType_Table"/>
+        <Literal>if any rgn have ( TerrainType = Road ) [
+   Tracked = .1,
+   Wheeled = .8,
+   NonVehicle = .1
+] else if any rgn have ( TerrainType = OffRoad ) [
+   Tracked = .8,
+   Wheeled = .1,
+   NonVehicle = .1
+] else [
+   Tracked = .8,
+   Wheeled = .1,
+   NonVehicle = .1
+]
+</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isSubstitutedBy"/>
@@ -4411,136 +4346,8 @@
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl#TimeStep</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
-        <NamedIndividual IRI="#TerrainType_1"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isSubstitutedBy"/>
-        <NamedIndividual IRI="#TerrainType_MFrag.rgn"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl#Region</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isSubstitutedBy"/>
-        <NamedIndividual IRI="#TerrainType_MFrag.rpt"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl#Report</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
-        <NamedIndividual IRI="#Weather_1"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
-        <NamedIndividual IRI="#isFirstTimeStep_1"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#GISReport_Table"/>
-        <Literal>if any rgn have ( TerrainType = Road ) [
-   Road = .85,
-   OffRoad = .10,
-   VeryRough = .05
-] else if any rgn have ( TerrainType = OffRoad ) [
-   Road = .05,
-   OffRoad = .85,
-   VeryRough = .10
-] else [
-   Road = .05,
-   OffRoad = .10,
-   VeryRough = .85
-]
-</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ImageTypeReport_Table"/>
-        <Literal>if any obj have ( ObjectType = Tracked ) [
-   if any rgn have ( Weather = Clear ) [
-      Tracked = .8,
-      Wheeled = .15,
-      NonVehicle = .05
-   ] else [
-      Tracked = .6,
-      Wheeled = .3,
-      NonVehicle = .1
-   ]
-] else if any obj have ( ObjectType = Wheeled ) [
-   if any rgn have ( Weather = Clear ) [
-      Tracked = .1,
-      Wheeled = .8,
-      NonVehicle = .1
-   ] else [
-      Tracked = .2,
-      Wheeled = .6,
-      NonVehicle = .2
-   ]
-] else [
-   if any rgn have ( Weather = Clear ) [
-      Tracked = .05,
-      Wheeled = .05,
-      NonVehicle = .9
-   ] else [
-      Tracked = .15,
-      Wheeled = .15,
-      NonVehicle = .7
-   ]
-]
-</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#MTI_Table"/>
-        <Literal>if any obj have ( Speed = Stationary ) [
-   Slow = .01,
-   Medium = .01,
-   Fast = .01,
-   NoReport = .97
-] else if any obj have ( Speed = Slow ) [
-   Slow = .7,
-   Medium = .19,
-   Fast = .01,
-   NoReport = .1
-] else if any obj have ( Speed = Medium ) [
-   Slow = .1,
-   Medium = .7,
-   Fast = .12,
-   NoReport = .08
-] else if any obj have ( Speed = Fast ) [
-   Slow = .05,
-   Medium = .2,
-   Fast = .7,
-   NoReport = .05
-] else [
-   Slow = .01,
-   Medium = .05,
-   Fast = .89,
-   NoReport = .05
-]
-</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#ObjectType_Table"/>
-        <Literal>if any rgn have ( TerrainType = Road ) [
-   Tracked = .1,
-   Wheeled = .8,
-   NonVehicle = .1
-] else if any rgn have ( TerrainType = OffRoad ) [
-   Tracked = .8,
-   Wheeled = .1,
-   NonVehicle = .1
-] else [
-   Tracked = .8,
-   Wheeled = .1,
-   NonVehicle = .1
-]
-</Literal>
-    </DataPropertyAssertion>
-    <DataPropertyAssertion>
-        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Speed_Table"/>
+        <NamedIndividual IRI="#Speed_Table"/>
         <Literal>if any obj have ( ObjectType = Tracked &amp; Speed = Stationary) [
    if any rgn have ( TerrainType = Road ) [
       Stationary = .85,
@@ -4967,8 +4774,23 @@
 </Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#TerrainType_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isSubstitutedBy"/>
+        <NamedIndividual IRI="#TerrainType_MFrag.rgn"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl#Region</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isSubstitutedBy"/>
+        <NamedIndividual IRI="#TerrainType_MFrag.rpt"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl#Report</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#TerrainType_Table"/>
+        <NamedIndividual IRI="#TerrainType_Table"/>
         <Literal>[
    Road = .50,
    OffRoad = .30,
@@ -4977,13 +4799,23 @@
 </Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#Weather_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasDeclaration"/>
-        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#Weather_Table"/>
+        <NamedIndividual IRI="#Weather_Table"/>
         <Literal>[
    Clear = .75,
    Cloudy = .25
 ]
 </Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#isFirstTimeStep_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
     <SubObjectPropertyOf>
         <ObjectProperty IRI="#GISReport"/>
