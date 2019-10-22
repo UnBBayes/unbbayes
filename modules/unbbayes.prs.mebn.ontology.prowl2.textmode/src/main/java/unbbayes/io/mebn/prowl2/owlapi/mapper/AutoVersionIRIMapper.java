@@ -4,8 +4,6 @@ import static org.semanticweb.owlapi.util.OWLAPIPreconditions.verifyNotNull;
 
 import java.io.File;
 import java.net.URI;
-import java.net.URL;
-import java.nio.file.Paths;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -17,9 +15,12 @@ import org.semanticweb.owlapi.util.AutoIRIMapper;
 import org.semanticweb.owlapi.vocab.Namespaces;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 import org.semanticweb.owlapi.vocab.OWLXMLVocabulary;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 
+import unbbayes.io.mebn.prowl2.owlapi.mapper.exception.HaltSAXParseException;
 import unbbayes.util.Debug;
 
 /**
@@ -62,7 +63,7 @@ public class AutoVersionIRIMapper extends AutoIRIMapper {
 	/** Whether catalog tag in catalog-v001.xml is currently being processed */
 	private transient boolean foundCatalogTag = false;
 
-	
+	private static final Logger LOGGER = LoggerFactory.getLogger(AutoVersionIRIMapper.class);
 
 	/**
 	 * Default constructor initializing fiels of superclass
@@ -104,7 +105,7 @@ public class AutoVersionIRIMapper extends AutoIRIMapper {
 	    		foundCatalogTag = true;
 	    	} else {
 	    		// halt. Do not read this file anymore, because catalog file must start with catalog tag
-	    		throw new SAXException("Unexpected tag found: <" + tag + ">. Expected <" + getCatalogTagName() + ">");
+	    		throw new HaltSAXParseException("Unexpected tag found: <" + tag + ">. Expected <" + getCatalogTagName() + ">");
 	    	}
 	    } else {
 	    	if (OWLXMLVocabulary.ONTOLOGY.toString().equals(tag)) {
@@ -132,7 +133,7 @@ public class AutoVersionIRIMapper extends AutoIRIMapper {
 	    		// Now we can halt, because the processing of owl:Ontology tag is 
 	    		// supposed to be complete at this point
 	    		// (beyond this point, there is no more tag declaring ontology version IRI).
-	    		throw new SAXException("Halting SAX parser after processing version IRI tag: " + tag);
+	    		throw new HaltSAXParseException("Halting SAX parser after processing version IRI tag: " + tag);
 	    	}
 	    	try {
 	    		super.startElement(uri, localName, qName, attributes);
@@ -142,7 +143,7 @@ public class AutoVersionIRIMapper extends AutoIRIMapper {
 	    		// so only halt if this is not in the context of RDF 
 	    		if (!foundRDFTag) {
 	    			// simply pass it to caller.
-	    			throw e;
+	    			throw new HaltSAXParseException("Halting the SAX parsing process", e);
 	    		}
 	    		// Note: if we don't find owl:versionIRI, then #endElement will halt the parsing.
 	    	}
@@ -234,7 +235,12 @@ public class AutoVersionIRIMapper extends AutoIRIMapper {
 			isParsingCatalog = false;
 		}
 		foundRDFTag = false;	// indicate that we didn't find rdf:RDF tag yet
-		super.parseIfExtensionSupported(file);
+		
+		try {
+			super.parseIfExtensionSupported(file);
+		} catch (HaltSAXParseException e) {
+			LOGGER.debug("Cancelling/completing/ignoring SAX parsing of file " + currentFile + " : " + e);
+		}
 	}
 
 	/**
@@ -252,7 +258,7 @@ public class AutoVersionIRIMapper extends AutoIRIMapper {
 				|| ( isParsingCatalog 						 // Check if this is the end of <catalog> tag
 			    		&& getCatalogTagName().equalsIgnoreCase(tag) ) ) {
 	    	// halt immediately, to avoid overhead of unnecessary parsing
-	    	throw new SAXException("Halt pre-parsing of " + currentFile + " on closing tag: " + tag);
+	    	throw new HaltSAXParseException("Halt pre-parsing of " + currentFile + " on closing tag: " + tag);
 	    }
 		super.endElement(uri, localName, qName);
 	}
