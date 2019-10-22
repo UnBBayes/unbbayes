@@ -16,6 +16,7 @@ import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.prs.Graph;
+import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -212,17 +213,17 @@ public class UbfIO2SimpleTest extends TestCase {
 			}
 		}
 		
-//		// insert boolean node, to make sure boolean nodes are properly saved
-//		MFrag domainMFrag = mebn.getMFragByName("Reference_MFrag");
-//		ResidentNode resident = new ResidentNode("BoringBooleanNode", domainMFrag);
-//		domainMFrag.addResidentNode(resident);
-//		// make it boolean
-//		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
-//		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
-//		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
-//		// add any argument
-//		OrdinaryVariable ov = domainMFrag.getOrdinaryVariableList().get(0);
-//		resident.addArgument(ov, true);
+		// insert boolean node, to make sure boolean nodes are properly saved
+		MFrag domainMFrag = mebn.getMFragByName("Reference_MFrag");
+		ResidentNode resident = new ResidentNode("BoringBooleanNode", domainMFrag);
+		domainMFrag.addResidentNode(resident);
+		// make it boolean
+		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+		// add any argument
+		OrdinaryVariable ov = domainMFrag.getOrdinaryVariableList().get(0);
+		resident.addArgument(ov, true);
 		
 		File output = File.createTempFile(mebn.getName(), ".ubf");
 		output.deleteOnExit();
@@ -245,18 +246,43 @@ public class UbfIO2SimpleTest extends TestCase {
 		for (MFrag mfrag : mebn.getDomainMFragList()) {
 			assertEquals(commentMap.get(mfrag.getName()), mfrag.getDescription());
 			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				assertEquals(commentMap.get(node.getName()), node.getDescription());
+				String expected = commentMap.get(node.getName());
+				if (expected == null) {
+					expected = "";
+				}
+				assertEquals(expected, node.getDescription());
 			}
 			for (InputNode node : mfrag.getInputNodeList()) {
-				assertEquals(commentMap.get(node.getName()), node.getDescription());
+				String expected = commentMap.get(node.getName());
+				if (expected == null) {
+					expected = "";
+				}
+				assertEquals(expected, node.getDescription());
 			}
 			for (ContextNode node : mfrag.getContextNodeList()) {
-				assertEquals(commentMap.get(node.getName()), node.getDescription());
+				String expected = commentMap.get(node.getName());
+				if (expected == null) {
+					expected = "";
+				}
+				assertEquals(expected, node.getDescription());
 			}
 		}
 		
 		// make sure the new boolean resident node is there
+		resident = mebn.getDomainResidentNode("BoringBooleanNode");
+		assertNotNull(resident);
 		
+		// make sure arguments were loaded
+		List<Argument> arguments = resident.getArgumentList();
+		assertNotNull(arguments);
+		assertEquals(1, arguments.size());
+		assertEquals(ov.getName(), arguments.get(0).getOVariable().getName());
+		
+		// make sure boolean states (false, true, absurd) were loaded
+		assertEquals(3, resident.getPossibleValueLinkList().size());
+		assertTrue(resident.getPossibleValueIndex("false") >= 0);
+		assertTrue(resident.getPossibleValueIndex("true") >= 0);
+		assertTrue(resident.getPossibleValueIndex("absurd") >= 0);
 		
 		// make sure we can delete it 
 		// (i.e., stream is properly closed)

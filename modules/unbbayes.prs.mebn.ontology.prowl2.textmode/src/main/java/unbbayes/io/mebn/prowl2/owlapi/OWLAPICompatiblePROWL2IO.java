@@ -3126,6 +3126,16 @@ public class OWLAPICompatiblePROWL2IO
 		// mark it as the last used ontology
 		this.setLastOWLOntology(ontology);
 		
+
+		// Extract reasoner, because if it exists, then we must flush (because ontology has changed).
+		if (mebn.getStorageImplementor() != null  && mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+			OWLReasoner reasoner = ((IOWLAPIStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLReasoner();
+			if (reasoner != null) {
+				Debug.println(getClass(), "Flushing reasoner, because ontology has changed.");
+				reasoner.flush();
+			}
+		} 
+		
 	}
 
 
@@ -4484,12 +4494,29 @@ public class OWLAPICompatiblePROWL2IO
 		/* Get BooleanRandomVariable class */
 		OWLClass booleanRandomVariableClass = factory.getOWLClass(BOOLEANRANDOMVARIABLE, prowl2Prefix);
 		
+		// check if node is boolean
+		for (StateLink state : resident.getPossibleValueLinkList()) {
+			// this for is just to make sure we obtain the 1st non-null state
+			if (state == null || state.getState() == null) {
+				continue;
+			}
+			
+			// at this point, found 1st non-null state.
+			// check if this is boolean
+			if (TypeContainer.typeBoolean.equals(state.getState().getType())) {
+				// connect node to boolean random variable class instead of general random variable
+				randomVariableClass = booleanRandomVariableClass;
+			}
+			
+			// no need to check for other states, because nodes are either boolean or not
+			break;
+		}
+		
+		
 		// get an instance of RandomVariable. This object will hold the currently evaluated rv
 		OWLIndividual rv = factory.getOWLNamedIndividual(RANDOMVARIABLE_PREFIX + resident.getName(), currentPrefix);
 		// specify that randomVariableClass is the class of rv, if it is not done already
-		if (!ontology.containsIndividualInSignature(rv.asOWLNamedIndividual().getIRI())
-//				|| !rv.getTypes(ontology).contains(randomVariableClass)
-				) {
+		if (!ontology.containsIndividualInSignature(rv.asOWLNamedIndividual().getIRI())) {
 			ontology.getOWLOntologyManager().addAxiom(
 					ontology, 
 					factory.getOWLClassAssertionAxiom(randomVariableClass, rv)
@@ -4566,15 +4593,9 @@ public class OWLAPICompatiblePROWL2IO
 					}
 				}
 			} else if(state instanceof BooleanStateEntity){	// boolean
-				// specify that booleanRandomVariableClass is the class of rv, if it is not done already
-				if (!ontology.containsIndividualInSignature(rv.asOWLNamedIndividual().getIRI())
-//						|| !rv.getTypes(ontology).contains(booleanRandomVariableClass)
-						) {
-					ontology.getOWLOntologyManager().addAxiom(
-							ontology, 
-							factory.getOWLClassAssertionAxiom(booleanRandomVariableClass, rv)
-					);
-				}
+				// force booleanRandomVariableClass to be the class of rv
+//				ontology.getOWLOntologyManager().addAxiom(ontology,
+//						factory.getOWLClassAssertionAxiom(booleanRandomVariableClass, rv));
 				// it is not necessary to specify possible value, because BOOLEANRANDOMVARIABLE adds XSD:boolean automatically
 			}  else {
 				try {
