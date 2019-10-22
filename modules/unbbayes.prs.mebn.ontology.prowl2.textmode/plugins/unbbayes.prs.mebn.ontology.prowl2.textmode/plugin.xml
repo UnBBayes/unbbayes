@@ -6,7 +6,7 @@
         <import plugin-id="unbbayes.prs.mebn"/>
     </requires>
     <runtime>
-        <library type="resources" path="icons/" id="resources">
+        <library type="resources" path="icons/" id="icons">
         	<export prefix="*"/>
         </library>
         <library type="resources" path="resources/" id="resources">
@@ -14,7 +14,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mebn" path="unbbayes.prs.mebn.ontology.prowl2.textmode-0.0.1-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-0.0.1-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
 	</runtime>
