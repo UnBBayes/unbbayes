@@ -4,7 +4,9 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import junit.framework.Test;
 import junit.framework.TestCase;
@@ -14,8 +16,11 @@ import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.prs.Graph;
+import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -23,6 +28,8 @@ import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
+import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
+import unbbayes.prs.mebn.exception.OVariableAlreadyExistsInArgumentList;
 import unbbayes.util.Debug;
 
 public class UbfIO2SimpleTest extends TestCase {
@@ -119,7 +126,7 @@ public class UbfIO2SimpleTest extends TestCase {
 	}
 	
 	/**
-	 * Test method for {@link UbfIO2#load(java.io.File)}
+	 * Test method for {@link UbfIO2Simple#load(java.io.File)}
 	 * @throws URISyntaxException 
 	 * @throws IOException 
 	 * @throws LoadException 
@@ -161,6 +168,100 @@ public class UbfIO2SimpleTest extends TestCase {
 			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
 		}
 		
+	}
+	
+	/**
+	 * Test method for {@link UbfIO2Simple#load(java.io.File)}
+	 * and {@link UbfIO2Simple#save(File, Graph)}
+	 * @throws URISyntaxException 
+	 * @throws IOException 
+	 * @throws LoadException 
+	 * @throws OVariableAlreadyExistsInArgumentList 
+	 * @throws ArgumentNodeAlreadySetException 
+	 */
+	public final void testSaveLoadedFile() throws LoadException, IOException, URISyntaxException, ArgumentNodeAlreadySetException, OVariableAlreadyExistsInArgumentList {
+		Debug.setDebug(true);
+		
+		MebnIO io = UbfIO2Simple.getInstance();
+		assertNotNull(io);
+		
+		Graph graph = io.load(new File(getClass().getResource("/VehicleIdentificationTBox/VehicleIdentificationTBox.ubf").toURI()));
+		assertNotNull(graph);
+		assertTrue(graph instanceof MultiEntityBayesianNetwork);
+		
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) graph;
+		
+		// make sure comments are not duplicated when saving
+		String expectedComment = "This is a comment";
+		String description = mebn.getDescription();
+		assertNotNull(description);
+		assertFalse(description.trim().isEmpty());
+		assertEquals(expectedComment, description);
+		
+		Map<String, String> commentMap = new HashMap<String, String>();
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			commentMap.put(mfrag.getName(), mfrag.getDescription());
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				commentMap.put(node.getName(), node.getDescription());
+			}
+			for (InputNode node : mfrag.getInputNodeList()) {
+				commentMap.put(node.getName(), node.getDescription());
+			}
+			for (ContextNode node : mfrag.getContextNodeList()) {
+				commentMap.put(node.getName(), node.getDescription());
+			}
+		}
+		
+//		// insert boolean node, to make sure boolean nodes are properly saved
+//		MFrag domainMFrag = mebn.getMFragByName("Reference_MFrag");
+//		ResidentNode resident = new ResidentNode("BoringBooleanNode", domainMFrag);
+//		domainMFrag.addResidentNode(resident);
+//		// make it boolean
+//		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+//		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+//		resident.addPossibleValueLink(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+//		// add any argument
+//		OrdinaryVariable ov = domainMFrag.getOrdinaryVariableList().get(0);
+//		resident.addArgument(ov, true);
+		
+		File output = File.createTempFile(mebn.getName(), ".ubf");
+		output.deleteOnExit();
+		
+		io.save(output, mebn);
+		assertTrue(output.exists());
+		
+		// load the file we just saved
+		graph = io.load(output);
+		assertNotNull(graph);
+		assertTrue(graph instanceof MultiEntityBayesianNetwork);
+		
+		mebn = (MultiEntityBayesianNetwork) graph;
+		
+		// make sure comment is unchanged
+		description = mebn.getDescription();
+		assertNotNull(description);
+		assertFalse(description.trim().isEmpty());
+		assertEquals(expectedComment, description);
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			assertEquals(commentMap.get(mfrag.getName()), mfrag.getDescription());
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				assertEquals(commentMap.get(node.getName()), node.getDescription());
+			}
+			for (InputNode node : mfrag.getInputNodeList()) {
+				assertEquals(commentMap.get(node.getName()), node.getDescription());
+			}
+			for (ContextNode node : mfrag.getContextNodeList()) {
+				assertEquals(commentMap.get(node.getName()), node.getDescription());
+			}
+		}
+		
+		// make sure the new boolean resident node is there
+		
+		
+		// make sure we can delete it 
+		// (i.e., stream is properly closed)
+		output.delete();
+		assertFalse(output.exists());
 	}
 	
 	/**

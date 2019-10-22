@@ -27,6 +27,7 @@ import org.semanticweb.owlapi.io.OWLOntologyDocumentSource;
 import org.semanticweb.owlapi.model.AddImport;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAnnotation;
+import org.semanticweb.owlapi.model.OWLAnnotationAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLAnnotationProperty;
 import org.semanticweb.owlapi.model.OWLAxiom;
 import org.semanticweb.owlapi.model.OWLClass;
@@ -953,13 +954,13 @@ public class OWLAPICompatiblePROWL2IO
 				.forEach(annot -> appendedComments.append(((OWLLiteral)annot.getValue()).getLiteral() + "\n"));
 			
 			if (appendedComments.length() > 0) {
-				return appendedComments.toString();
+				return appendedComments.toString().trim();
 			}
 		}
 		
 		// if valid comment was not found, return full IRI
 		Debug.println("Consumable rdfs:comment property not found for entity " + entity + ". Comment property was " + commentProperty);
-		return entity.toString();
+		return entity.toString().trim();
 	}
 	
 	/**
@@ -4926,17 +4927,7 @@ public class OWLAPICompatiblePROWL2IO
 		Debug.println(this.getClass(), "MTheory = " + mebn.getName());
 		
 		// add comment 
-		if(mebn.getDescription() != null){
-			// create comment annotation
-			OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
-					ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()),
-					ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(mebn.getDescription()));
-			// create axiom to add annotation to mTheoryIndividual
-			OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(
-					mTheoryIndividual.get().asOWLNamedIndividual().getIRI(), commentAnno);
-			// Add the axiom to the ontology
-			ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
-		}
+		this.saveDescription(ontology, mTheoryIndividual.orElse(null), mebn.getDescription());
 		
 		/* hasMFrag */
 		
@@ -4992,16 +4983,7 @@ public class OWLAPICompatiblePROWL2IO
 				);
 				
 				// add comment
-				if(domainMFrag.getDescription()!=null){
-					// create comment annotation
-					OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
-							ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()),
-							ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(domainMFrag.getDescription()));
-					// create axiom to add annotation to mTheoryIndividual
-					OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(domainMFragIndividual.asOWLNamedIndividual().getIRI(), commentAnno);
-					// Add the axiom to the ontology
-					ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
-				}
+				this.saveDescription(ontology, domainMFragIndividual, domainMFrag.getDescription());
 				
 				/* hasResidentNode */
 				OWLObjectProperty hasResidentNodeProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasResidentNodeObjectPropertyName(), prowl2PrefixManager); 	
@@ -5043,17 +5025,10 @@ public class OWLAPICompatiblePROWL2IO
 								domainMFragIndividual
 							)
 					);
+					
 					// add comment
-					if(residentNode.getDescription()!=null){
-						// create comment annotation
-						OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()),
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(residentNode.getDescription()));
-						// create axiom to add annotation to individual
-						OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(domainResIndividual.asOWLNamedIndividual().getIRI(), commentAnno);
-						// Add the axiom to the ontology
-						ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
-					}
+					this.saveDescription(ontology, domainResIndividual, residentNode.getDescription());
+					
 					// add node to cache
 					this.getDomainResidentCache().put(residentNode, domainResIndividual); 
 					
@@ -5093,17 +5068,10 @@ public class OWLAPICompatiblePROWL2IO
 								domainMFragIndividual
 							)
 					);
+					
 					// add comment
-					if(inputNode.getDescription()!=null){
-						// create comment annotation
-						OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()),
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(inputNode.getDescription()));
-						// create axiom to add annotation to individual
-						OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(generativeInputIndividual.asOWLNamedIndividual().getIRI(), commentAnno);
-						// Add the axiom to the ontology
-						ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
-					}
+					this.saveDescription(ontology, generativeInputIndividual, inputNode.getDescription());
+					
 					// update cache
 					this.getGenerativeInputCache().put(inputNode, generativeInputIndividual); 		
 				}				
@@ -5138,17 +5106,10 @@ public class OWLAPICompatiblePROWL2IO
 								domainMFragIndividual
 							)
 					);
+					
 					// add comment
-					if(contextNode.getDescription()!=null){
-						// create comment annotation
-						OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()),
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(contextNode.getDescription()));
-						// create axiom to add annotation to individual
-						OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(contextIndividual.asOWLNamedIndividual().getIRI(), commentAnno);
-						// Add the axiom to the ontology
-						ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
-					}
+					this.saveDescription(ontology, contextIndividual, contextNode.getDescription());
+					
 					// update cache
 					this.getContextCache().put(contextNode, contextIndividual); 	
 				}				
@@ -5198,16 +5159,7 @@ public class OWLAPICompatiblePROWL2IO
 					}
 					
 					// add comment
-					if(oVariable.getDescription()!=null){
-						// create comment annotation
-						OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()),
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(oVariable.getDescription()));
-						// create axiom to add annotation to individual
-						OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationAssertionAxiom(oVariableIndividual.asOWLNamedIndividual().getIRI(), commentAnno);
-						// Add the axiom to the ontology
-						ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
-					}
+					this.saveDescription(ontology, oVariableIndividual, oVariable.getDescription());
 					
 					// update cache
 					this.getOrdinaryVariableCache().put(oVariable, oVariableIndividual); 				
@@ -5216,6 +5168,55 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		
 	}
+
+	/**
+	 * Saves a description (comment) to ontology
+	 * @param ontology : ontology to save
+	 * @param individual : where to insert the comment
+	 * @param description : the comment to be written
+	 */
+	public void saveDescription(OWLOntology ontology, OWLIndividual individual, String description) {
+		if (description == null || individual == null || ontology == null) {
+			// don't save null description
+			return;
+		}
+
+		if (individual.isAnonymous()) {
+			throw new IllegalArgumentException("Current version does not support comments in anonymous individuals.");
+		}
+
+		// this is the RDFS_COMMENT property
+		OWLAnnotationProperty commentProperty = ontology.getOWLOntologyManager().getOWLDataFactory()
+				.getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI());
+
+		// extract axioms of RDFS_COMMENT in order to delete them
+		Stream<OWLAnnotationAssertionAxiom> axioms = EntitySearcher
+				.getAnnotationAssertionAxioms((OWLEntity) individual.asOWLNamedIndividual(), ontology);
+
+		// clean comments that were previously inserted
+		if (axioms != null) {
+			// use lambda expressions to delete existing comments
+			axioms
+					// only consider RDFS_COMMENT
+					.filter(axiom -> axiom.getProperty().equals(commentProperty))
+					// remove the axiom here
+					.forEach(axiom -> ontology.removeAxiom(axiom));
+		}
+
+		// create comment annotation
+		OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
+				commentProperty, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(description.trim()));
+
+		// create axiom to add annotation to mTheoryIndividual
+		OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory()
+				.getOWLAnnotationAssertionAxiom(individual.asOWLNamedIndividual().getIRI(), commentAnno);
+
+		// Add the axiom to the ontology
+		ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
+
+	}
+
+
 
 	/**
 	 * This method clears all PR-OWL2 individuals, and all PR-OWL classes and properties, so that new ones can be inserted without
