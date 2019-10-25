@@ -269,10 +269,9 @@ public abstract class LearningToolkit{
 						// update indexes
 						List<Integer> newIndexes = new ArrayList<Integer>(indexesNotInData.size() * parentStateSize);
 						for (int i = 0; i < indexesNotInData.size(); i++) {
-							int oldIndexOffset = indexesNotInData.get(i) + maxVector[parentIndex + 1];
 							for (int state = 0; state < parentStateSize; state++) {
 								// register all states of current parent
-								newIndexes.add(oldIndexOffset + state);
+								newIndexes.add(indexesNotInData.get(i) + state * maxVector[parentIndex + 1]);
 							}
 						}
 						// new indexes are considering all previous non-learning node parents as well
