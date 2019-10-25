@@ -7,6 +7,14 @@ import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLNamedIndividual;
+import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
+import org.semanticweb.owlapi.reasoner.NodeSet;
+import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import junit.framework.Test;
 import junit.framework.TestCase;
@@ -15,6 +23,8 @@ import junit.textui.TestRunner;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.PROWLModelUser;
+import unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser;
+import unbbayes.io.mebn.prowl2.owlapi.OWLAPIStorageImplementorDecorator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
@@ -32,6 +42,7 @@ import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.OVariableAlreadyExistsInArgumentList;
 import unbbayes.util.Debug;
+import unbbayes.util.IBridgeImplementor;
 
 public class UbfIO2SimpleTest extends TestCase {
 
@@ -180,7 +191,7 @@ public class UbfIO2SimpleTest extends TestCase {
 	 * @throws OVariableAlreadyExistsInArgumentList 
 	 * @throws ArgumentNodeAlreadySetException 
 	 */
-	public final void testSaveLoadedFile() throws LoadException, IOException, URISyntaxException, ArgumentNodeAlreadySetException, OVariableAlreadyExistsInArgumentList {
+	public final void testSaveLoadedFile() throws Exception {
 		Debug.setDebug(true);
 		
 		MebnIO io = UbfIO2Simple.getInstance();
@@ -283,6 +294,46 @@ public class UbfIO2SimpleTest extends TestCase {
 		assertTrue(resident.getPossibleValueIndex("false") >= 0);
 		assertTrue(resident.getPossibleValueIndex("true") >= 0);
 		assertTrue(resident.getPossibleValueIndex("absurd") >= 0);
+		
+		
+		// extract reasoner and manager, so that we can make assertions on stored OWL objects
+		OWLAPIStorageImplementorDecorator decorator = (OWLAPIStorageImplementorDecorator) mebn.getStorageImplementor();
+		assertNotNull(decorator);
+		OWLReasoner reasoner = decorator.getOWLReasoner();
+		assertNotNull(reasoner);
+		OWLOntology ontology = decorator.getAdaptee();
+		assertNotNull(ontology);
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		assertNotNull(manager);
+
+		assertEquals("http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl",
+				ontology.getOntologyID().getOntologyIRI().get().getIRIString());
+
+		// make sure the instances of prowl2:DeclarativeDistribution
+		// have the same namespace of the main ontology
+		NodeSet<OWLNamedIndividual> instances = reasoner.getInstances(
+				manager.getOWLDataFactory()
+						.getOWLClass(IRI.create(
+								IPROWL2ModelUser.PROWL2_NAMESPACEURI + "#" + IPROWL2ModelUser.DECLARATIVEDISTRIBUTION)),
+				false);
+		for (OWLNamedIndividual individual : instances.entities().collect(Collectors.toList())) {
+			assertEquals("Ind = " + individual.toString(),
+					ontology.getOntologyID().getOntologyIRI().get().getIRIString() + "#", individual.getIRI().getNamespace());
+		}
+		
+		
+		// make sure the mexpressions representing inner expressions in context nodes
+		// have the same namespace of the main ontology
+		instances = reasoner.getInstances(
+				manager.getOWLDataFactory()
+						.getOWLClass(IRI.create(
+								IPROWL2ModelUser.PROWL2_NAMESPACEURI + "#" + IPROWL2ModelUser.MEXPRESSION)),
+				false);
+		for (OWLNamedIndividual individual : instances.entities().collect(Collectors.toList())) {
+			assertEquals("Ind = " + individual.toString(),
+					ontology.getOntologyID().getOntologyIRI().get().getIRIString() + "#", individual.getIRI().getNamespace());
+		}
+		
 		
 		// make sure we can delete it 
 		// (i.e., stream is properly closed)

@@ -3502,7 +3502,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		
 		// the type of this argument (MExpressionArgument) is another MExpression
 		OWLIndividual innerMExpression = factory.getOWLNamedIndividual(
-				node.getName() + ARGUMENT_NUMBER_SEPARATOR + argNumber + INNERMEXPRESSION_SUFFIX, prowl2Prefix);
+				node.getName() + ARGUMENT_NUMBER_SEPARATOR + argNumber + INNERMEXPRESSION_SUFFIX, currentPrefix);
 		
 		// assure innerMExpression is a MExpression
 		ontology.getOWLOntologyManager().addAxiom(
@@ -3729,14 +3729,14 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
     			OWLClass declarativeDist = factory.getOWLClass(IPROWL2ModelUser.DECLARATIVEDISTRIBUTION, prowl2Prefix);
     			
     			// get individual of DeclarativeDist
-    			OWLIndividual declarativeDistThisNode = factory.getOWLNamedIndividual(residentNode.getName() + DECLARATIVE_DISTRO_SUFIX, prowl2Prefix);
+    			OWLIndividual declarativeDistThisNode = factory.getOWLNamedIndividual(residentNode.getName() + DECLARATIVE_DISTRO_SUFIX, currentPrefix);
     			
     			// remove individual if it exists, because we want to overwrite an existing one, instead of reusing all distributions
     			if (ontology.containsIndividualInSignature(declarativeDistThisNode.asOWLNamedIndividual().getIRI(), true)) {
     				OWLEntityRemover remover = new OWLEntityRemover(ontology.getOWLOntologyManager(), Collections.singleton(ontology));
     				declarativeDistThisNode.asOWLNamedIndividual().accept(remover);
     				ontology.getOWLOntologyManager().applyChanges(remover.getChanges());
-    				declarativeDistThisNode = factory.getOWLNamedIndividual(residentNode.getName() + DECLARATIVE_DISTRO_SUFIX, prowl2Prefix);
+    				declarativeDistThisNode = factory.getOWLNamedIndividual(residentNode.getName() + DECLARATIVE_DISTRO_SUFIX, currentPrefix);
     			}
     			
     			// add axiom forcing that declarativeDistThisNode has declarativeDist as its type
