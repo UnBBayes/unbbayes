@@ -15,10 +15,6 @@
     <Import>http://www.pr-owl.org/pr-owl2.owl</Import>
     <Annotation>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
-        <Literal></Literal>
-    </Annotation>
-    <Annotation>
-        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <Literal>PR-OWL is an upper ontology to support writing probabilistic ontologies. It is based on Multi-Entity Bayesian Networks (MEBN). More information can be found at www.pr-owl.org.</Literal>
     </Annotation>
     <Declaration>
@@ -286,9 +282,6 @@
         <NamedIndividual IRI="#Fast"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#GISReport"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#GISReport_1"/>
     </Declaration>
     <Declaration>
@@ -347,9 +340,6 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#ImageTypeReport_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Location"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Location_1"/>
@@ -436,9 +426,6 @@
         <NamedIndividual IRI="#MEXPRESSION_isFirstTimeStep"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#MTI"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#MTI_1"/>
     </Declaration>
     <Declaration>
@@ -458,9 +445,6 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#NonVehicle"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ObjectType"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#ObjectType_1"/>
@@ -574,16 +558,10 @@
         <NamedIndividual IRI="#Region_MFrag.rgn"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#ReportedObject"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#ReportedObject_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#ReportedObject_Table"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#ReportedRegion"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#ReportedRegion_1"/>
@@ -596,9 +574,6 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Slow"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Speed"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Speed_1"/>
@@ -628,9 +603,6 @@
         <NamedIndividual IRI="#Stationary"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#TerrainType"/>
-    </Declaration>
-    <Declaration>
         <NamedIndividual IRI="#TerrainType_1"/>
     </Declaration>
     <Declaration>
@@ -653,9 +625,6 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#VeryRough"/>
-    </Declaration>
-    <Declaration>
-        <NamedIndividual IRI="#Weather"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Weather_1"/>
@@ -951,10 +920,6 @@
         <NamedIndividual IRI="#Fast"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#GISReport"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#GISReport_1"/>
     </ClassAssertion>
@@ -1033,10 +998,6 @@
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
         <NamedIndividual IRI="#ImageTypeReport_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#Location"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
@@ -1183,10 +1144,6 @@
         <NamedIndividual IRI="#MEXPRESSION_isFirstTimeStep"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#MTI"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#MTI_1"/>
     </ClassAssertion>
@@ -1213,10 +1170,6 @@
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#NonVehicle"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#ObjectType"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
@@ -1371,20 +1324,12 @@
         <NamedIndividual IRI="#Region_MFrag.rgn"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#ReportedObject"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#ReportedObject_1"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
         <NamedIndividual IRI="#ReportedObject_Table"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#ReportedRegion"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
@@ -1401,10 +1346,6 @@
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#Slow"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#Speed"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
@@ -1443,10 +1384,6 @@
         <NamedIndividual IRI="#Stationary"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#TerrainType"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#TerrainType_1"/>
     </ClassAssertion>
@@ -1477,10 +1414,6 @@
     <ClassAssertion>
         <Class abbreviatedIRI="owl:Thing"/>
         <NamedIndividual IRI="#VeryRough"/>
-    </ClassAssertion>
-    <ClassAssertion>
-        <Class abbreviatedIRI="owl:Thing"/>
-        <NamedIndividual IRI="#Weather"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
