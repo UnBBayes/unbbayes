@@ -21,6 +21,7 @@
 package unbbayes.prs.mebn.context;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -83,6 +84,28 @@ public class NodeFormulaTree{
 		
 		for(NodeFormulaTree child: this.getChildren()){
 			set.addAll(child.getVariableList()); 
+		}
+		
+		return set; 
+	}
+	
+	/**
+	 * Recursivelly access nodes in this formula tree
+	 * and returns those in which {@link #getNodeVariable()}
+	 * are valid elements
+	 * @return
+	 */
+	public Collection<NodeFormulaTree> getNodeVariableRecursive(){
+		
+		Set<NodeFormulaTree> set = new HashSet<NodeFormulaTree>(); 
+		
+		if (getNodeVariable() != null) {
+			set.add(this);
+		}
+		
+		// recursive calls to children
+		for(NodeFormulaTree child: this.getChildren()){
+			set.addAll(child.getNodeVariableRecursive()); 
 		}
 		
 		return set; 
