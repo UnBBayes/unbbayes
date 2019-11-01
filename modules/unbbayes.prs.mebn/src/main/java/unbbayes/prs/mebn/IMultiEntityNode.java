@@ -3,10 +3,11 @@ package unbbayes.prs.mebn;
 import java.awt.geom.Point2D;
 import java.util.List;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.entity.Entity;
 
-public interface IMultiEntityNode {
+public interface IMultiEntityNode extends INode {
 
 	/**
 	 * It returns the node's type. Not used for this node.

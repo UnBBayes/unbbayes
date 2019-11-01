@@ -25,6 +25,7 @@ import java.awt.Point;
 import java.util.ArrayList;
 import java.util.List;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.entity.Type;
 import unbbayes.util.SerializablePoint2D;
@@ -57,7 +58,7 @@ public class OrdinaryVariable extends Node{
 	 * consistency when this OV is removed. 
 	 */
 	
-	private List<Node> isOVariableOfList; 
+	private List<INode> isOVariableOfList; 
 	
 	private List<ResidentNodePointer> isArgumentOfList; 
 	
@@ -87,7 +88,7 @@ public class OrdinaryVariable extends Node{
 		this.type = type; 
 		type.addUserObject(this);
 		
-		isOVariableOfList = new ArrayList<Node>(); 
+		isOVariableOfList = new ArrayList<INode>(); 
 		isArgumentOfList = new  ArrayList<ResidentNodePointer>(); 
 		
     	/* draw */
@@ -121,7 +122,7 @@ public class OrdinaryVariable extends Node{
 	public void setName(String name){
 		this.name = name; 
 	
-	    for(Node node: isOVariableOfList){
+	    for(INode node: isOVariableOfList){
 	    	if(node instanceof IResidentNode){
 	    		((IResidentNode)node).updateLabel(); 
 	    	}
@@ -153,7 +154,7 @@ public class OrdinaryVariable extends Node{
 	 * do nothing). 
 	 * @param node Node to be added.
 	 */
-	public void addIsOVariableOfList(Node node){
+	public void addIsOVariableOfList(INode node){
 	   if(!isOVariableOfList.contains(node)){
 	      isOVariableOfList.add(node);
 	   }
@@ -163,7 +164,7 @@ public class OrdinaryVariable extends Node{
 	 * Remove a node of the IsOVariableList. 
 	 * @param node Node to be removed.
 	 */
-	public void removeIsOVariableOfList(Node node){
+	public void removeIsOVariableOfList(INode node){
 		isOVariableOfList.remove(node);
 	}
 	
@@ -192,7 +193,7 @@ public class OrdinaryVariable extends Node{
     	mFrag.removeOrdinaryVariable(this); 
 	    type.removeUserObject(this); 
 	    
-	    for(Node node: isOVariableOfList){
+	    for(INode node: isOVariableOfList){
 	    	if(node instanceof IResidentNode){
 	    		((IResidentNode) node).removeArgument(this); 
 	    	}else{
