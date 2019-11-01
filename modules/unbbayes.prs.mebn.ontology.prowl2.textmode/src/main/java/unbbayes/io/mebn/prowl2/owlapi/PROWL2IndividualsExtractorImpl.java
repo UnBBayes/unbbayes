@@ -76,7 +76,7 @@ public class PROWL2IndividualsExtractorImpl implements IPROWL2IndividualsExtract
 					// ignore anonymous individuals
 					.filter(ind -> !ind.isAnonymous())
 					// ignore those individuals defined in the prowl schema itself
-					.filter(this::isIndividualInPROWL2Definition)
+					.filter(ind -> !isIndividualInPROWL2Definition(ind))
 					// convert filtered stream to set
 					.collect(Collectors.toSet())));
 

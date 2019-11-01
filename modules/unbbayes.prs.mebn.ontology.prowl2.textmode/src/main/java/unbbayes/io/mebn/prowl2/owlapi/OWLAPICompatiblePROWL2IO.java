@@ -79,10 +79,12 @@ import unbbayes.io.mebn.prowl2.owlapi.mapper.PROWLOntologyDocumentSourceFactory;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.Node;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -494,6 +496,8 @@ public class OWLAPICompatiblePROWL2IO
 			// load the content of the formulas inside context nodes
 			this.buildFormulaTrees(this.getMapTopLevelContextNodes(), mebn);
 			
+			// make sure OVs in arguments are pointing to OVs in correct MFrag
+			this.fixOrdinaryVariablesInArguments(mebn);
 			
 		} catch (Exception e) {
 			owlapiObjectEntityContainer.setToCreateOWLEntity(true); // re-enable automatic creation of entities
@@ -506,76 +510,185 @@ public class OWLAPICompatiblePROWL2IO
 	
 
 	/**
-	 * This damn complex mechanism must be executed because the arguments may not
-	 * be inserted into resident nodes in the correct order. Since these changes
-	 * in order may cause input nodes to fail, we must adjust or reorder them.
-	 * Additionally, it looks like resident nodes are using {@link ResidentNode#getOrdinaryVariableList()} to manage
-	 * arguments instead of using only {@link ResidentNode#getArgumentList()}. This method synchronizes
-	 * the content of {@link ResidentNode#getOrdinaryVariableList()} and {@link ResidentNode#getArgumentList()} too.
-	 * @deprecated it sounds like a tremendously dirty workaround. Argument's order can be adjusted more consistently
-	 * allocating all arguments first (this is possible by calculating the total quantity of arguments)
-	 * and then filling their contents in order (depending to the value of hasArgumentNumber).
-	 * This method is used in this class only because super classes were doing this in the same way (and we are
-	 * trying to use template methods), but it should be fixed in future releases, because this is extremely
-	 * thread-unsafe and hard to extend.
+	 * Make sure ordinary variables in arguments are pointing to correct mfrags.
+	 * 
+	 * @param mebn
+	 * @throws ArgumentNodeAlreadySetException
+	 * @throws OVDontIsOfTypeExpected
 	 */
-	private void adjustArgumentOfNodes(MultiEntityBayesianNetwork mebn){
-		// TODO This is inefficient. 
-		
-		for(ResidentNode resident: this.getMapFilledResidentNodes().values()){
-			int argNumberActual = 1; 
-			int tamArgumentList = resident.getArgumentList().size(); 
-			
-			while(argNumberActual <= tamArgumentList){
-				boolean find = false; 
-				Argument argumentOfPosition = null; 
-				for(Argument argument: resident.getArgumentList()){
-					if(argument.getArgNumber() == argNumberActual){
-						find = true; 
-						argumentOfPosition = argument; 
-						break; 
+	protected void fixOrdinaryVariablesInArguments(MultiEntityBayesianNetwork mebn) throws Exception {
+
+		// make sure arguments in nodes are only using OVs from correct MFrag
+		for (MFrag mfrag : mebn.getMFragList()) {
+
+			for (Node node : mfrag.getNodeList()) {
+
+				// ignore nodes with no arguments
+				if (!(node instanceof IMultiEntityNode)) {
+					continue;
+				}
+
+				for (Argument arg : ((IMultiEntityNode) node).getArgumentList()) {
+					if (arg.getType() != Argument.ORDINARY_VARIABLE) {
+						// only consider simple arguments in this loop.
+						// complex nested arguments can happen in context nodes, which is handled later.
+						// TODO support complex nested arguments in nodes other than context as well
+						continue;
+					}
+					OrdinaryVariable ovInArg = arg.getOVariable();
+					if (!mfrag.equals(ovInArg.getMFrag())) {
+						// ordinary variable is not the one declared in this MFrag
+						// (probably, this is a variable with same name which was linked by accident)
+						OrdinaryVariable ovInMFrag = mfrag.getOrdinaryVariableByName(ovInArg.getName());
+						if (ovInMFrag == null) {
+							throw new IllegalArgumentException("Unexpected argument " + ovInArg + " in node " + node);
+						}
+
+						// reorganize pointers
+						ovInArg.removeIsOVariableOfList(node);
+						if (node instanceof ResidentNode) {
+							List<OrdinaryVariable> reference = ((ResidentNode) node).getOrdinaryVariableList();
+							int indexOfOV = reference.indexOf(ovInArg);
+							if (indexOfOV >= 0) {
+								((ResidentNode) node).getOrdinaryVariableList().set(indexOfOV, ovInMFrag);
+							} else {
+								// argument and getOrdinaryVariableList are not in sync...
+								throw new IllegalArgumentException("Inconsistent OV argument list found in node " + node + ". Expected OV " + ovInArg);
+							}
+						}
+						arg.setOVariable(ovInMFrag);
+
+					}
+				} // end of iteration on arguments
+
+				// context nodes have different schema
+				if (node instanceof ContextNode) {
+					for (NodeFormulaTree formula : ((ContextNode) node).getFormulaTree().getNodeVariableRecursive()) {
+						Object nodeVar = formula.getNodeVariable();
+						if (nodeVar instanceof OrdinaryVariable) {
+							OrdinaryVariable ovInArg = (OrdinaryVariable) nodeVar;
+							if (!mfrag.equals(ovInArg.getMFrag())) {
+								OrdinaryVariable ovInMFrag = mfrag.getOrdinaryVariableByName(ovInArg.getName());
+								if (ovInMFrag == null) {
+									throw new IllegalArgumentException(
+											"Unexpected argument " + ovInArg + " in node " + node);
+								}
+								formula.setNodeVariable(ovInMFrag);
+							}
+						} else if (nodeVar instanceof ResidentNodePointer) {
+							// extract the arguments of pointer
+
+							ResidentNodePointer pointer = (ResidentNodePointer) nodeVar;
+							OrdinaryVariable[] arguments = pointer.getOrdinaryVariableArray();
+
+							// substitute argument by index
+							for (int index = 0; index < arguments.length; index++) {
+
+								OrdinaryVariable ovInArg = arguments[index];
+
+								if (!mfrag.equals(ovInArg.getMFrag())) {
+									OrdinaryVariable ovInMFrag = mfrag.getOrdinaryVariableByName(ovInArg.getName());
+									if (ovInMFrag == null) {
+										throw new IllegalArgumentException(
+												"Unexpected argument " + ovInArg + " in node " + node);
+									}
+
+									// clear existing OV (this will also remove the link from OV to pointer)
+									pointer.removeOrdinaryVariable(index);
+
+									// re-insert correct OV
+									pointer.addOrdinaryVariable(ovInMFrag, index);
+								}
+
+							}
+						} else {
+							Debug.println(getClass(), "Unknown node variable " + nodeVar
+									+ " found in formula tree of context node " + node + ". Ignoring...");
+						}
 					}
 				}
-				if(!find){
+
+			} // end of iteration on nodes in mfrag
+			
+		} // end of iteration on mfrags
+
+	}
+
+
+
+	/**
+	 * This damn complex mechanism must be executed because the arguments may not be
+	 * inserted into resident nodes in the correct order. Since these changes in
+	 * order may cause input nodes to fail, we must adjust or reorder them.
+	 * Additionally, it looks like resident nodes are using
+	 * {@link ResidentNode#getOrdinaryVariableList()} to manage arguments instead of
+	 * using only {@link ResidentNode#getArgumentList()}. This method synchronizes
+	 * the content of {@link ResidentNode#getOrdinaryVariableList()} and
+	 * {@link ResidentNode#getArgumentList()} too.
+	 * 
+	 * @deprecated it sounds like a tremendously dirty workaround. Argument's order
+	 *             can be adjusted more consistently allocating all arguments first
+	 *             (this is possible by calculating the total quantity of arguments)
+	 *             and then filling their contents in order (depending to the value
+	 *             of hasArgumentNumber). This method is used in this class only
+	 *             because super classes were doing this in the same way (and we are
+	 *             trying to use template methods), but it should be fixed in future
+	 *             releases, because this is extremely thread-unsafe and hard to
+	 *             extend.
+	 */
+	protected void adjustArgumentOfNodes(MultiEntityBayesianNetwork mebn) {
+
+		for (ResidentNode resident : this.getMapFilledResidentNodes().values()) {
+			int argNumberActual = 1;
+			int tamArgumentList = resident.getArgumentList().size();
+
+			while (argNumberActual <= tamArgumentList) {
+				boolean find = false;
+				Argument argumentOfPosition = null;
+				for (Argument argument : resident.getArgumentList()) {
+					if (argument.getArgNumber() == argNumberActual) {
+						find = true;
+						argumentOfPosition = argument;
+						break;
+					}
+				}
+				if (!find) {
 					throw new IllegalStateException(resident + " has no argument in position " + argNumberActual);
-				}
-				else{
-					try{
-					   resident.addArgument(argumentOfPosition.getOVariable(), false);
-					}
-					catch(Exception e){
-						throw new IllegalStateException(""+resident,e);
+				} else {
+					try {
+						resident.addArgument(argumentOfPosition.getOVariable(), false);
+					} catch (Exception e) {
+						throw new IllegalStateException("" + resident, e);
 					}
 				}
-				argNumberActual++; 
+				argNumberActual++;
 			}
 		}
-		
-		for(InputNode input: this.getMapFilledInputNodes().values()){
-			
-			if(input.getInputInstanceOf() instanceof ResidentNode){
-				input.updateResidentNodePointer(); 
-				for(Argument argument: input.getArgumentList()){
-					try{
-					   input.getResidentNodePointer().addOrdinaryVariable(
-							   argument.getOVariable(), argument.getArgNumber() - 1);
-					   input.updateLabel(); 
-					}
-					catch(OVDontIsOfTypeExpected e){
-						new InternalErrorDialog(); 
-						e.printStackTrace(); 
-					}
-					catch(Exception e){
+
+		for (InputNode input : this.getMapFilledInputNodes().values()) {
+
+			if (input.getInputInstanceOf() instanceof ResidentNode) {
+				input.updateResidentNodePointer();
+				for (Argument argument : input.getArgumentList()) {
+					try {
+						input.getResidentNodePointer().addOrdinaryVariable(argument.getOVariable(),
+								argument.getArgNumber() - 1);
+						input.updateLabel();
+					} catch (OVDontIsOfTypeExpected e) {
+						new InternalErrorDialog();
 						e.printStackTrace();
-						Debug.println(this.getClass(), "Error: the argument " + argument.getName() 
-								+ " in node " + input.getName() + " is not set..."); 
-						// TODO... problems when the arguments of the resident node aren't set... 
+					} catch (Exception e) {
+						e.printStackTrace();
+						Debug.println(this.getClass(), "Error: the argument " + argument.getName() + " in node "
+								+ input.getName() + " is not set...");
+						// TODO... problems when the arguments of the resident node aren't set...
 					}
-					
+
 				}
 			}
-			
+
 		}
+
 	}
 	
 

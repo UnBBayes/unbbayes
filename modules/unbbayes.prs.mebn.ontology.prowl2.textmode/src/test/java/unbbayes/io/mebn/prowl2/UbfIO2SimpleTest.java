@@ -26,8 +26,10 @@ import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPIStorageImplementorDecorator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.Node;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IMultiEntityNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -180,6 +182,27 @@ public class UbfIO2SimpleTest extends TestCase {
 			assertFalse("Node:" + resident.getName(), possibleValues.isEmpty());
 		}
 		
+		// check that OVs in arguments are pointing to correct MFrag
+		for (MFrag mfrag : mebn.getMFragList()) {
+			boolean hasMultiEntityNode = false;
+			for (Node node : mfrag.getNodeList()) {
+				if (node instanceof IMultiEntityNode) {
+					hasMultiEntityNode = true;
+					for (Argument arg : ((IMultiEntityNode)node).getArgumentList()) {
+						assertEquals(mfrag + "." + node + "." + arg.getOVariable(), mfrag.getOrdinaryVariableByName(arg.getOVariable().getName()), arg.getOVariable());
+						assertEquals(mfrag + "." + node + "." + arg.getOVariable(), mfrag, arg.getOVariable().getMFrag());
+					}
+					// context nodes have different schema
+					if (node instanceof ContextNode) {
+						for (OrdinaryVariable ov : ((ContextNode) node).getFormulaTree().getVariableList()) {
+							assertEquals(mfrag + "." + node + "." + ov, mfrag.getOrdinaryVariableByName(ov.getName()), ov);
+							assertEquals(mfrag + "." + node + "." + ov, mfrag, ov.getMFrag());
+						}
+					}
+				}
+			}
+			assertTrue(mfrag.toString(), hasMultiEntityNode);
+		}
 	}
 	
 	/**
@@ -212,15 +235,18 @@ public class UbfIO2SimpleTest extends TestCase {
 		
 		Map<String, String> commentMap = new HashMap<String, String>();
 		for (MFrag mfrag : mebn.getDomainMFragList()) {
-			commentMap.put(mfrag.getName(), mfrag.getDescription());
+			commentMap.put("MFRAG."+mfrag.getName(), mfrag.getDescription());
 			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				commentMap.put(node.getName(), node.getDescription());
+				commentMap.put("RESIDENT."+node.getName(), node.getDescription());
 			}
 			for (InputNode node : mfrag.getInputNodeList()) {
-				commentMap.put(node.getName(), node.getDescription());
+				commentMap.put("INPUT."+node.getName(), node.getDescription());
 			}
 			for (ContextNode node : mfrag.getContextNodeList()) {
-				commentMap.put(node.getName(), node.getDescription());
+				commentMap.put("CONTEXT."+node.getName(), node.getDescription());
+			}
+			for (OrdinaryVariable node : mfrag.getOrdinaryVariableList()) {
+				commentMap.put("ORDINARYVARIABLE." + node.getMFrag().getName() + "." + node.getName(), node.getDescription());
 			}
 		}
 		
@@ -243,6 +269,7 @@ public class UbfIO2SimpleTest extends TestCase {
 		assertTrue(output.exists());
 		
 		// load the file we just saved
+		io = UbfIO2Simple.getInstance();
 		graph = io.load(output);
 		assertNotNull(graph);
 		assertTrue(graph instanceof MultiEntityBayesianNetwork);
@@ -255,23 +282,30 @@ public class UbfIO2SimpleTest extends TestCase {
 		assertFalse(description.trim().isEmpty());
 		assertEquals(expectedComment, description);
 		for (MFrag mfrag : mebn.getDomainMFragList()) {
-			assertEquals(commentMap.get(mfrag.getName()), mfrag.getDescription());
+			assertEquals(commentMap.get("MFRAG." + mfrag.getName()), mfrag.getDescription());
 			for (ResidentNode node : mfrag.getResidentNodeList()) {
-				String expected = commentMap.get(node.getName());
+				String expected = commentMap.get("RESIDENT." + node.getName());
 				if (expected == null) {
 					expected = "";
 				}
 				assertEquals(expected, node.getDescription());
 			}
 			for (InputNode node : mfrag.getInputNodeList()) {
-				String expected = commentMap.get(node.getName());
+				String expected = commentMap.get("INPUT." + node.getName());
 				if (expected == null) {
 					expected = "";
 				}
 				assertEquals(expected, node.getDescription());
 			}
 			for (ContextNode node : mfrag.getContextNodeList()) {
-				String expected = commentMap.get(node.getName());
+				String expected = commentMap.get("CONTEXT." + node.getName());
+				if (expected == null) {
+					expected = "";
+				}
+				assertEquals(expected, node.getDescription());
+			}
+			for (OrdinaryVariable node : mfrag.getOrdinaryVariableList()) {
+				String expected = commentMap.get("ORDINARYVARIABLE." + node.getMFrag().getName() + "." + node.getName());
 				if (expected == null) {
 					expected = "";
 				}
