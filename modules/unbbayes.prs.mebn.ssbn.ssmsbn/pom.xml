@@ -252,7 +252,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.14.13</version>
+			<version>1.19.15-SNAPSHOT</version>
 		</dependency>
 		<!--
 			This plugin generates a new MSBN, so it has a dependency to MSBN
