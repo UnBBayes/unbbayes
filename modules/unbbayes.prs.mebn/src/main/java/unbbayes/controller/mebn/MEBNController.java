@@ -463,24 +463,22 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 
 	}
 
-	// Old version, that not allow duplicated entities
-//	private void checkName(String name) throws DuplicatedNameException,
-//			ReservedWordException {
-//		if(multiEntityBayesianNetwork.getNamesUsed().contains(name)){
-//			throw new DuplicatedNameException(name); 
-//		}
-//		if(mebnFactory.getReservedWords().contains(name)){
-//			throw new ReservedWordException(name); 
-//		}
-//	}
+	private void checkName(String name) throws DuplicatedNameException,
+			ReservedWordException {
+		if(multiEntityBayesianNetwork.getNamesUsed().contains(name)){
+			throw new DuplicatedNameException(name); 
+		}
+		checkReservedWord(name);
+	}
 	
-	// Allows duplicated name in entities
-	private void checkName(String name) throws ReservedWordException {
-		
+	private void checkReservedWord(String name) throws ReservedWordException {
 		if(mebnFactory.getReservedWords().contains(name)){
 			throw new ReservedWordException(name); 
 		}
 	}
+	
+	
+	
 	
 	/* (non-Javadoc)
 	 * @see unbbayes.controller.mebn.IMEBNMediator#setDescriptionTextForSelectedObject(java.lang.String)
@@ -1650,7 +1648,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 		Set<String> namesUsed = multiEntityBayesianNetwork.getNamesUsed();
 		ObjectEntityContainer container = multiEntityBayesianNetwork.getObjectEntityContainer();
 		
-		checkName(name);
+		checkReservedWord(name);
 		
 		namesUsed.remove(entity.getName());
 		//multiEntityBayesianNetwork.getNamesUsed().remove(name); 
@@ -1731,7 +1729,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 			throw new InvalidOperationException();
 		}
 		
-		checkName(nameInstance); 
+		checkReservedWord(nameInstance); 
 		
 		if(multiEntityBayesianNetwork.getObjectEntityContainer().getEntityInstanceByName(nameInstance)!=null){
 			throw new EntityInstanceAlreadyExistsException();
@@ -1761,7 +1759,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 			throw new InvalidOperationException();
 		}
 		
-		checkName(nameInstance); 
+		checkReservedWord(nameInstance); 
 		
 		if(multiEntityBayesianNetwork.getObjectEntityContainer().getEntityInstanceByName(nameInstance)!=null){
 			throw new EntityInstanceAlreadyExistsException();
@@ -1791,7 +1789,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 	public void renameEntityIntance(ObjectEntityInstance entity, String newName) throws EntityInstanceAlreadyExistsException, 
 																						DuplicatedNameException, ReservedWordException{
 
-		checkName(newName); 
+		checkReservedWord(newName); 
 		
 		if(multiEntityBayesianNetwork.getObjectEntityContainer().getEntityInstanceByName(newName)!=null){
 			throw new EntityInstanceAlreadyExistsException();
