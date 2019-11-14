@@ -22,11 +22,9 @@ package unbbayes.prs.mebn;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-import unbbayes.prs.Edge;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
@@ -87,6 +85,9 @@ public class MultiEntityBayesianNetwork extends Network {
     
     //Controller of the names of the objects in this MTheory for avoid duplicated names. 
     private Set<String> namesUsed; 
+    
+    // whether to automatically add prefixes to names of resident node in case of name conflicts.
+//    private boolean isToAutoPrefix = true;
     
     /**
 	 * Contructs a new MEBN with empty mFrag's lists.
@@ -572,6 +573,24 @@ public class MultiEntityBayesianNetwork extends Network {
 		// TODO check if we need to remove edge containing node, if there is
 	    
 	}
+
+//	/**
+//	 * @return true if prefixes should be added automatically to names of resident
+//	 *         node when there are conflicts in names. False otherwise.
+//	 */
+//	public boolean isToAutoPrefix() {
+//		return isToAutoPrefix;
+//	}
+//
+//	/**
+//	 * @param isToAutoPrefix : true if prefixes should be added automatically to
+//	 *                       names of resident node when there are conflicts in
+//	 *                       names. False otherwise.
+//	 */
+//	public void setToAutoPrefix(boolean isToAutoPrefix) {
+//		this.isToAutoPrefix = isToAutoPrefix;
+//	}
+
 
 
 

@@ -88,7 +88,8 @@ public class MFrag implements Graph{
 	private Map<String, Object> properties = new HashMap<String, Object>();
 
 	/** Load resource file from this package */
-  	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
+  	@SuppressWarnings("deprecation")
+	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.prs.mebn.resources.Resources.class.getName());  		
 	
 	/**
@@ -829,7 +830,7 @@ public class MFrag implements Graph{
 		 * ordinária ser adicionada a lista (não foi adicionado nenhum nó de 
 		 * contexto que contenha uma variável ordinária inédica). (SFTE)
 		*/
-		int i = 0; 
+//		int i = 0; 
 		while(ordinaryVariableAdded){
 			
 			ordinaryVariableAdded = false; 
@@ -982,5 +983,19 @@ public class MFrag implements Graph{
 	public void setProperties(Map<String, Object> properties) {
 		this.properties = properties;
 	}
+
+//	/**
+//	 * Delegates to {@link #getMultiEntityBayesianNetwork()}
+//	 */
+//	public boolean isToAutoPrefix() {
+//		// extract mtheory
+//		MultiEntityBayesianNetwork mtheory = getMultiEntityBayesianNetwork();
+//		if (mtheory != null) {
+//			return mtheory.isToAutoPrefix();
+//		}
+//		return false;
+//	}
+
+	
 
 }

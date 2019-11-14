@@ -112,7 +112,7 @@ public class ResidentNode extends MultiEntityNode
 		setPossibleValueLinkList(new ArrayList<StateLink>()); 
 		
 		setName(name); 
-		updateLabel(); 		
+//		updateLabel();	// updateLabel is already called within setName, so no need to call twice
 		//by young
 		setColor(new Color(254, 250, 158));
 		
@@ -185,6 +185,22 @@ public class ResidentNode extends MultiEntityNode
 	 */
 	public void setName(String name){
 		
+		// check if we should add prefix to name
+//		if (isToAutoPrefix()) {
+//			// extract mfrag, then the mtheory
+//			MFrag mfrag = getMFrag();
+//			if (mfrag != null) {
+//				MultiEntityBayesianNetwork mtheory = mfrag.getMultiEntityBayesianNetwork();
+//				if (mtheory != null) {
+//					// check if name already exists
+//					if (mtheory.getNamesUsed().contains(name)) {
+//						// if so, automatically add prefix (name of mfrag)
+//						name = mfrag.getName() + unbbayes.io.mebn.SaverPrOwlIO.SCOPE_SEPARATOR  + name;
+//					}
+//				}
+//			}
+//		}
+		
 		super.setName(name); 
 		updateLabel(); 
 		
@@ -192,7 +208,18 @@ public class ResidentNode extends MultiEntityNode
     
     
 	
-	
+//	/**
+//	 * Delegate to {@link #getMFrag()}
+//	 */
+//	public boolean isToAutoPrefix() {
+//		// get the MFrag
+//		MFrag mfrag = getMFrag();
+//		if (mfrag != null) {
+//			return mfrag.isToAutoPrefix();
+//		}
+//		return false;
+//	}
+
 	public ResidentNode clone(){
 		ResidentNode cloned = new ResidentNode(this.getName(), this.getMFrag());
 		cloned.setAdjacents(this.getAdjacents());
