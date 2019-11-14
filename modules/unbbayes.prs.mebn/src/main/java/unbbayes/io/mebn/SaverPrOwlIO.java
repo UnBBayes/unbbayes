@@ -104,9 +104,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 	public static final String INNER_SUFIX = "_Inner";
 	
 	/** This is a prefix to be added to MFrag's names to avoid conflicts with other frames. */
-	public static final String MFRAG_NAME_PREFIX = DOMAIN_MFRAG + ".";
+	public static final String MFRAG_NAME_PREFIX = DOMAIN_MFRAG + SCOPE_SEPARATOR;
 	/** This is a prefix to be added to Resident node's names to avoid conflicts with other frames. */
-	public static final String RESIDENT_NAME_PREFIX = DOMAIN_RESIDENT + ".";
+	public static final String RESIDENT_NAME_PREFIX = DOMAIN_RESIDENT + SCOPE_SEPARATOR;
 	
 	private MultiEntityBayesianNetwork mebn; 
 	
