@@ -142,5 +142,16 @@ public class Resources_pt extends GuiResources_pt {
 		{"csvSoftEvidence" , "Insira os valores da evidência (números reais separados por vírgula para probabilidades/verossimilhança)"},
 		{"nonNegativeError" , "Somente números não negativos são permitidos"},
 		
+
+		{"isPolymorphismEnabled" , "Habilitar alias (polimorfismo)"},
+		
+		{"btnEquivalentPolymorphicNodeTip" , "Editar nós equivalentes (polimorfismo)"},
+		{"AliasTitle" , "Alias (polimorfismo)"},
+		{"EquivalentNodesTitle" , "Nós Equivalentes"},
+		{"SelectAliasBorderLabel" , "Selecione nó a considerar como equivalente (polimorfismo)"},
+
+		{"AddAliasToolTip" , "Adiciona o nó selecionado ao alias"},
+		{"RemoveAliasToolTip" , "Remove o nó selecionado da lista de alias"},
+		
 	};
 }

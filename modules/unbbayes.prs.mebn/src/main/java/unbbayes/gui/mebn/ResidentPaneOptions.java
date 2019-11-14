@@ -60,6 +60,9 @@ public class ResidentPaneOptions extends JToolBar{
 		btnEditTable.setBackground(MebnToolkit.getColorTabPanelButton()); 
 		JButton btnEditArguments = new JButton(iconController.getArgumentsIcon());
 		btnEditArguments.setBackground(MebnToolkit.getColorTabPanelButton()); 
+		
+		JButton btnEquivalentPolymorphicNode = new JButton(iconController.getYellowNodeIcon());
+		btnEquivalentPolymorphicNode.setBackground(MebnToolkit.getColorTabPanelButton()); 
 
 		JLabel btnTriangle = new JLabel(iconController.getTriangleIcon());
 		btnTriangle.setBackground(MebnToolkit.getColorTabPanelButton()); 
@@ -84,15 +87,25 @@ public class ResidentPaneOptions extends JToolBar{
 			}
 
 		});
+		
+		btnEquivalentPolymorphicNode.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				ResidentPaneOptions.this.mebnController.getMebnEditionPane().setEditAliasNodeTabActive();
+			}
+		});
 
 		btnEditStates.setToolTipText(resource.getString("stateEditionTip")); 
 		btnEditTable.setToolTipText(resource.getString("tableEditionTip")); 
 		btnEditArguments.setToolTipText(resource.getString("argumentEditionTip")); 
+		btnEquivalentPolymorphicNode.setToolTipText(resource.getString("btnEquivalentPolymorphicNodeTip")); 
 		
 		add(btnTriangle);
 		add(btnEditStates);
 		add(btnEditArguments);
 		add(btnEditTable);
+		if (this.mebnController.isPolymorphismEnabled()) {
+			add(btnEquivalentPolymorphicNode);
+		}
 		setFloatable(false); 
 	}
 }

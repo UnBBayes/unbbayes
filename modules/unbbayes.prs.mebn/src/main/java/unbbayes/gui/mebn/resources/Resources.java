@@ -138,6 +138,16 @@ public class Resources extends GuiResources {
 		{"likelihoodEvidence" , "Likelihood Evidence"},
 		{"csvSoftEvidence" , "Please, provide the evidence (probabilities/likelihoods separated by comma)"},
 		{"nonNegativeError" , "Only non-negative numbers are allowed"},
+		
+		{"isPolymorphismEnabled" , "Enable node aliases (polymorphism)"},
+		
+		{"btnEquivalentPolymorphicNodeTip" , "Edit node aliases (polymorphism)"},
+		{"AliasTitle" , "Aliases (polymorphism)"},
+		{"EquivalentNodesTitle" , "Current aliases"},
+		{"SelectAliasBorderLabel" , "Select node to include"},
+		
+		{"AddAliasToolTip" , "Add selected node to alias"},
+		{"RemoveAliasToolTip" , "Remove selected node from alias"},
 
 		
 	};

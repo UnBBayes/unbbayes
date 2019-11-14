@@ -2569,6 +2569,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 			unbbayes.controller.mebn.resources.Resources.class.getName());
 
 	private ICPTFrameFactory lpdFrameFactory = DEFAULT_CPT_FRAME_FACTORY;
+
+	private boolean isPolymorphismEnabled = false;
 	
 	/* (non-Javadoc)
 	 * @see unbbayes.controller.mebn.IMEBNMediator#compileNetwork(unbbayes.prs.bn.ProbabilisticNetwork)
@@ -3115,6 +3117,28 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 	 */
 	public void setEnableLPDEditorCache(boolean enableLPDEditorCache) {
 		this.enableLPDEditorCache = enableLPDEditorCache;
+	}
+
+	public void addEquivalentResidentNode(IResidentNode resident, IResidentNode alias) {
+		resident.addEquivalentNode(alias);
+	}
+
+	public void removeEquivalentResidentNode(IResidentNode resident, IResidentNode alias) {
+		resident.removeEquivalentNode(alias);
+	}
+
+	/**
+	 * @return the isPolymorphismEnabled
+	 */
+	public boolean isPolymorphismEnabled() {
+		return isPolymorphismEnabled;
+	}
+
+	/**
+	 * @param isPolymorphismEnabled the isPolymorphismEnabled to set
+	 */
+	public void setPolymorphismEnabled(boolean isPolymorphismEnabled) {
+		this.isPolymorphismEnabled = isPolymorphismEnabled;
 	}
 
 	

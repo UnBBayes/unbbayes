@@ -22,8 +22,10 @@ package unbbayes.prs.mebn;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 
 import unbbayes.prs.bn.IRandomVariable;
@@ -91,6 +93,8 @@ public class ResidentNode extends MultiEntityNode
 	private ICompiler compiler = null;
 	
 	private int internalIdentificator = Integer.MIN_VALUE;
+	
+	private Collection<IResidentNode> equivalentNodes = new HashSet<>();
 	
 	/**
 	 * @deprecated DON'T USE THIS CONSTRUCTOR! IS ONLY TEMPORARY FOR CLEAR THE TESTS.
@@ -1080,6 +1084,107 @@ public class ResidentNode extends MultiEntityNode
 	 */
 	public void setInternalIdentificator(int internalIdentificator) {
 		this.internalIdentificator = internalIdentificator;
+	}
+
+	@Override
+	public boolean addEquivalentNode(IResidentNode node) {
+		
+		// basic assertions
+		if (node == null) {
+			return false;
+		}
+		
+		// do not allow self reference
+		if (node == this) {
+			return false;
+		}
+		
+		boolean ret = false;
+		if (!hasEquivalentNode(node)) {
+			// actually insert the node
+			ret = getEquivalentNodes().add(node);
+		}
+		
+		
+		if (!node.hasEquivalentNode(this)) {
+			// recursive loop shall eventually end, because we added the node before recursive call
+			boolean recursive = node.addEquivalentNode(this);
+			ret = recursive || ret;
+		}
+		
+		return ret;
+	}
+	
+	@Override
+	public boolean removeEquivalentNode(IResidentNode node) {
+		
+		// basic assertions
+		if (node == null) {
+			return false;
+		}
+		
+		// do not allow self reference
+		if (node == this) {
+			return false;
+		}
+		
+		boolean ret = false;
+		if (hasEquivalentNode(node)) {
+			// actually remove the node
+			ret = getEquivalentNodes().remove(node);
+		}
+		
+		
+		if (node.hasEquivalentNode(this)) {
+			// recursive loop shall eventually end, because we removed the node before recursive call
+			boolean recursive = node.removeEquivalentNode(this);
+			ret = recursive || ret;
+		}
+		
+		return ret;
+	}
+	
+	@Override
+	public boolean hasEquivalentNode(IResidentNode node) {
+		return getEquivalentNodes().contains(node);
+	}
+	
+	@Override
+	public void clearEquivalentNodes() {
+		
+		// iterate on new collection, because original collection will be changed
+		for (IResidentNode node : new HashSet<>(getEquivalentNodes())) {
+			// this should also remove the reference from node to this
+			removeEquivalentNode(node);
+		}
+		
+		// just to make sure
+		getEquivalentNodes().clear();
+	}
+	
+	@Override
+	public Collection<IResidentNode> getAllEquivalentNodes() {
+		return new HashSet<>(equivalentNodes);
+	}
+	
+	/**
+	 * @return the equivalentNodes:
+	 * these are other resident nodes that should be 
+	 * considered as equivalent to this node, in
+	 * terms of node polymorphism.
+	 */
+	protected Collection<IResidentNode> getEquivalentNodes() {
+		return equivalentNodes;
+	}
+
+	/**
+	 * @param equivalentNodes :
+	 * these are other resident nodes that should be 
+	 * considered as equivalent to this node, in
+	 * terms of node polymorphism.
+	 */
+	protected void setEquivalentNodes(Collection<IResidentNode> equivalentNodes) {
+		this.equivalentNodes = equivalentNodes;
 	}
 	
 }

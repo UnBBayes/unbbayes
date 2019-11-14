@@ -25,7 +25,10 @@ package unbbayes.gui.mebn;
 import java.awt.Component;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.util.Collection;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
 
 import javax.swing.ImageIcon;
@@ -67,11 +70,14 @@ public class InputInstanceOfTree extends JTree{
 	
 	private ArrayMap<Object, ResidentNode> residentNodeMap = new ArrayMap<Object, ResidentNode>();
 	private ArrayMap<Object, MFrag> mFragMap = new ArrayMap<Object, MFrag>(); 
-	private ArrayMap<Object, Object> nodeMap = new ArrayMap<Object, Object>(); 
+//	private ArrayMap<Object, Object> nodeMap = new ArrayMap<Object, Object>(); 
 	
 	protected IconController iconController = IconController.getInstance();
 	
-	private final MEBNController controller;	
+	private final MEBNController controller;
+
+	private Collection<MouseListener> insertedListeners;
+
 	
 	public InputInstanceOfTree(final MEBNController controller) {
 		
@@ -90,61 +96,66 @@ public class InputInstanceOfTree extends JTree{
 		
 		/*------------------ Adicionar listeners -----------------------*/
 		
-		addMouseListener(new MouseAdapter() {
+		MouseListener connectInputToResidentListener = new MouseAdapter() {
 			
 			public void mousePressed(MouseEvent e) {
-				
-				int selRow = getRowForLocation(e.getX(), e.getY());
-				if (selRow == -1) {
-					return;
-				}
-				
-				TreePath selPath = getPathForLocation(e.getX(), e.getY());
-				DefaultMutableTreeNode node = (DefaultMutableTreeNode) selPath
-				.getLastPathComponent();
-				
-				if (node.isLeaf()) {
 					
-					ResidentNode residentNode = residentNodeMap.get(node); 
-					
-					if (e.getModifiers() == MouseEvent.BUTTON3_MASK) {
-						
-					} else if (e.getClickCount() == 2
-							&& e.getModifiers() == MouseEvent.BUTTON1_MASK) {
-						
-						InputNode inputNode = (InputNode)controller.getInputNodeActive(); 
-						try{
-						   controller.setInputInstanceOf(inputNode, residentNode); 
-						}
-						catch(Exception ex){
-							JOptionPane.showMessageDialog(null,
-									ex.getMessage(),
-								    "MEBN Construction Error",
-								    JOptionPane.ERROR_MESSAGE);	
-						}
-						
-					} else if (e.getClickCount() == 1) {
-						
+					int selRow = getRowForLocation(e.getX(), e.getY());
+					if (selRow == -1) {
+						return;
 					}
-				} 
-				else {
-				   if (e.getModifiers() == MouseEvent.BUTTON3_MASK) {
 					
+					TreePath selPath = getPathForLocation(e.getX(), e.getY());
+					DefaultMutableTreeNode node = (DefaultMutableTreeNode) selPath
+					.getLastPathComponent();
 					
-					
-				   }
-				   if (e.getClickCount() == 1) {
-					
-					
-				  } else if (e.getClickCount() == 2) {
-				  	DefaultMutableTreeNode root = (DefaultMutableTreeNode) getModel()
-					.getRoot();
-				  	int index = root.getIndex(node);
-			 	}
+					if (node.isLeaf()) {
+						
+						ResidentNode residentNode = residentNodeMap.get(node); 
+						
+						if (e.getModifiers() == MouseEvent.BUTTON3_MASK) {
+							
+						} else if (e.getClickCount() == 2
+								&& e.getModifiers() == MouseEvent.BUTTON1_MASK) {
+							
+							InputNode inputNode = (InputNode)controller.getInputNodeActive(); 
+							try{
+							   controller.setInputInstanceOf(inputNode, residentNode); 
+							}
+							catch(Exception ex){
+								JOptionPane.showMessageDialog(null,
+										ex.getMessage(),
+									    "MEBN Construction Error",
+									    JOptionPane.ERROR_MESSAGE);	
+							}
+							
+						} else if (e.getClickCount() == 1) {
+							
+						}
+					} 
+					else {
+					   if (e.getModifiers() == MouseEvent.BUTTON3_MASK) {
+						
+						
+						
+					   }
+					   if (e.getClickCount() == 1) {
+						
+						
+					  } else if (e.getClickCount() == 2) {
+					  	DefaultMutableTreeNode root = (DefaultMutableTreeNode) getModel()
+						.getRoot();
+					  	int index = root.getIndex(node);
+				 	}
+				}
 			}
-			}
+			
+		};
 		
-	});		
+		// keep track of what listeners were those added by this class, so that we can control (remove) them from outside
+		insertedListeners = new HashSet<>();
+		insertedListeners.add(connectInputToResidentListener);
+		addMouseListener(connectInputToResidentListener);
 		
 		super.treeDidChange();
 		expandTree();
@@ -158,91 +169,28 @@ public class InputInstanceOfTree extends JTree{
 		
 		for (MFrag domainMFrag : domainMFragList){
 			
-			DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(domainMFrag.getName()); 
+//			DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(domainMFrag.getName()); 
+			DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(domainMFrag); 
 			mFragMap.put(mFragTreeNode, domainMFrag); 
-			nodeMap.put(mFragTreeNode, domainMFrag); 
+//			nodeMap.put(mFragTreeNode, domainMFrag); 
 			
 			root.add(mFragTreeNode); 
 			
 			List<ResidentNode> residentNodeList = domainMFrag.getResidentNodeList(); 
 			
 			for (ResidentNode domainResidentNode : residentNodeList) {
-				DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(domainResidentNode.getName());
+//				DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(domainResidentNode.getName());
+				DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(domainResidentNode);
 				mFragTreeNode.add(treeNode);
 				residentNodeMap.put(treeNode, domainResidentNode);
-				nodeMap.put(treeNode, domainResidentNode); 				
+//				nodeMap.put(treeNode, domainResidentNode); 				
 			}
 		}
 		
 		expandedNodes = new boolean[net.getMFragCount()];
 	}
 	
-	private class InputInstanceTreeCellRenderer extends DefaultTreeCellRenderer {
-		
-		/** Serialization runtime version number */
-		private static final long serialVersionUID = 0;
-
-		private ImageIcon yellowNodeIcon = iconController.getYellowNodeIcon();
-		private ImageIcon greenNodeIcon = iconController.getGreenNodeIcon(); 
-		private ImageIcon blueNodeIcon = iconController.getBlueNodeIcon(); 
-		
-		private ImageIcon orangeNodeIcon = iconController.getOrangeNodeIcon(); 
-		private ImageIcon mTheoryNodeIcon = iconController.getMTheoryNodeIcon(); 
-		
-		/**
-		 * Return a tree cell for the object value. 
-		 */
-		
-		public Component getTreeCellRendererComponent(JTree tree, Object value,
-				boolean sel, boolean expanded, boolean leaf, int row,
-				boolean hasFocus) {
-			super.getTreeCellRendererComponent(tree, value, sel, expanded,
-					leaf, row, hasFocus);
-			
-			Object obj = nodeMap.get((DefaultMutableTreeNode) value);
-			
-			
-			if (leaf) {
-				/*DefaultMutableTreeNode parent = (DefaultMutableTreeNode) (((DefaultMutableTreeNode) value)
-						.getParent());
-				Object obj = mFragMap.get((DefaultMutableTreeNode) parent);*/
-
-				if (obj != null) {
-					
-					if (obj instanceof IResidentNode){ 
-						setIcon(yellowNodeIcon);
-						}			
-					else{
-							if (obj instanceof ContextNode){
-						       setIcon(greenNodeIcon);
-							}
-							else{ 
-                                if (obj instanceof MFrag){ 
-								   setIcon(orangeNodeIcon); 
-                                }
-                                else{
-                                	setIcon(mTheoryNodeIcon); 
-                                }
-							}
-						}
-					}
-				}
-			else {
-                if (obj instanceof MFrag){ 
-    				setOpenIcon(orangeNodeIcon);
-    				setClosedIcon(orangeNodeIcon);
-    				setIcon(orangeNodeIcon);
-                 }
-                 else{
-     				setOpenIcon(mTheoryNodeIcon);
-    				setClosedIcon(mTheoryNodeIcon);                	 
-                 	setIcon(mTheoryNodeIcon); 
-                 }	
-			}
-			return this;
-		}
-	}
-		
+	
 		/**
 		 * Retrai todos os n�s da �rvore desejada.
 		 * 
@@ -306,25 +254,27 @@ public class InputInstanceOfTree extends JTree{
 			root.removeAllChildren();
 			mFragMap.clear(); 
 			residentNodeMap.clear();
-			nodeMap.clear(); 
+//			nodeMap.clear(); 
 			
 			List<MFrag> domainMFragList = net.getDomainMFragList(); 
 			
 			for (MFrag domainMFrag : domainMFragList){
 				
-				DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(domainMFrag.getName()); 
+//				DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(domainMFrag.getName()); 
+				DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(domainMFrag); 
 				mFragMap.put(mFragTreeNode, domainMFrag); 
-				nodeMap.put(mFragTreeNode, domainMFrag); 
+//				nodeMap.put(mFragTreeNode, domainMFrag); 
 				
 				root.add(mFragTreeNode); 
 				
 				List<ResidentNode> residentNodeList = domainMFrag.getResidentNodeList(); 
 				
 				for (ResidentNode domainResidentNode : residentNodeList) {
-					DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(domainResidentNode.getName());
+//					DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(domainResidentNode.getName());
+					DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(domainResidentNode);
 					mFragTreeNode.add(treeNode);
 					residentNodeMap.put(treeNode, domainResidentNode);
-					nodeMap.put(treeNode, domainResidentNode); 				
+//					nodeMap.put(treeNode, domainResidentNode); 				
 				}
 			}
 			
@@ -382,6 +332,24 @@ public class InputInstanceOfTree extends JTree{
 			  }
 			  }*/
 		}
+
+
+		/**
+		 * @return the insertedListeners
+		 */
+		public Collection<MouseListener> getInsertedListeners() {
+			return insertedListeners;
+		}
+
+
+		/**
+		 * @param insertedListeners the insertedListeners to set
+		 */
+		public void setInsertedListeners(Collection<MouseListener> insertedListeners) {
+			this.insertedListeners = insertedListeners;
+		}
+
+
 		
 		
 	}

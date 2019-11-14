@@ -1,5 +1,7 @@
 package unbbayes.prs.mebn;
 
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 
 import unbbayes.prs.INode;
@@ -238,6 +240,54 @@ public interface IResidentNode extends INode {
 	 * @see unbbayes.prs.mebn.MultiEntityNode#hasPossibleValue(java.lang.String)
 	 */
 	public boolean hasPossibleValue(String stateName);
+	
+	
+
+	/**
+	 * Add another resident nodes that should be 
+	 * considered as equivalent to this node, in
+	 * terms of node polymorphism.
+	 * @param node : equivalent node to add
+	 * @return true if collection changed as a result of the call
+	 * @see #removeEquivalentNode(IResidentNode)
+	 * @see #clearEquivalentNodes()
+	 */
+	public boolean addEquivalentNode(IResidentNode node);
+	
+	/**
+	 * Remove a resident node previously 
+	 * considered as equivalent to this node, in
+	 * terms of node polymorphism.
+	 * @param node : equivalent node to add
+	 * @return true if collection changed as a result of the call
+	 * @see #addEquivalentNode(IResidentNode)
+	 * @see #clearEquivalentNodes()
+	 */
+	public boolean removeEquivalentNode(IResidentNode node);
+	
+	/**
+	 * Checks if node is already in list of equivalent nodes
+	 * @param node : node to check
+	 * @return : true if node is already in {@link #getAllEquivalentNodes()}.
+	 * False otherwise.
+	 */
+	public boolean hasEquivalentNode(IResidentNode node);
+	
+	/**
+	 * Virtually performs {@link #removeEquivalentNode(ResidentNode)}
+	 * for all registered equivalent nodes.
+	 * @return true if collection changed as a result of the call
+	 */
+	public void clearEquivalentNodes();
+
+	/**
+	 * @return 
+	 * other resident nodes that should be 
+	 * considered as equivalent to this node, in
+	 * terms of node polymorphism.
+	 * This returns a copy of the original collection.
+	 */
+	public Collection<IResidentNode> getAllEquivalentNodes();
 
 
 }

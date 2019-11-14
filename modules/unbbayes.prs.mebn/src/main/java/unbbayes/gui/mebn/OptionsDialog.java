@@ -142,6 +142,8 @@ public class OptionsDialog extends JDialog {
 	private JCheckBox useSoftEvidence;
 
 	private JCheckBox useNewLPDEditorCheckbox;
+
+	private JCheckBox isPolymorphismEnabledCheckbox;
   	
 	/**
 	 * Constructor initializing fields
@@ -239,6 +241,9 @@ public class OptionsDialog extends JDialog {
 		
 		useNewLPDEditorCheckbox = new JCheckBox(resource.getString("useNewLPDEditor"), getController().getLPDFrameFactory() != MEBNController.DEFAULT_CPT_FRAME_FACTORY);
 		miscellaneousPanel.add(useNewLPDEditorCheckbox);
+		
+		isPolymorphismEnabledCheckbox = new JCheckBox(resource.getString("isPolymorphismEnabled"), getController().isPolymorphismEnabled());
+		miscellaneousPanel.add(isPolymorphismEnabledCheckbox);
 
 	    // fill miscellaneous action listeners
 	    
@@ -255,6 +260,8 @@ public class OptionsDialog extends JDialog {
 	                		// if marked, keep using default 
 	                		getController().setLPDFrameFactory(MEBNController.DEFAULT_CPT_FRAME_FACTORY);
 	                	}
+	                	
+	                	getController().setPolymorphismEnabled(isPolymorphismEnabledCheckbox.isSelected());
 	                }
 	            });
 
@@ -1171,5 +1178,19 @@ public class OptionsDialog extends JDialog {
 	 */
 	public void setUseNewLPDEditorCheckbox(JCheckBox useNewLPDEditor) {
 		this.useNewLPDEditorCheckbox = useNewLPDEditor;
+	}
+
+	/**
+	 * @return the isPolymorphismEnabledCheckbox
+	 */
+	public JCheckBox getIsPolymorphismEnabledCheckbox() {
+		return isPolymorphismEnabledCheckbox;
+	}
+
+	/**
+	 * @param isPolymorphismEnabledCheckbox the isPolymorphismEnabledCheckbox to set
+	 */
+	public void setIsPolymorphismEnabledCheckbox(JCheckBox isPolymorphismEnabledCheckbox) {
+		this.isPolymorphismEnabledCheckbox = isPolymorphismEnabledCheckbox;
 	}
 }

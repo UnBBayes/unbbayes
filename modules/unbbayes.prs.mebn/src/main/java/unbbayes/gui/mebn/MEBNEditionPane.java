@@ -201,6 +201,7 @@ public class MEBNEditionPane extends JPanel {
     private final String FORMULA_TAB = "FormulaEdtion";
     private final String ENTITY_FINDING_TAB = "EntityFindingTab";
     private final String NODE_FINDING_TAB = "NodeFindingTab";
+    private final String NODE_ALIAS_EDITION_TAB = "EditNodeAliasTab";
     
     private ToolBarGlobalOptions toolBarGlobalOptions; 
 
@@ -223,7 +224,9 @@ public class MEBNEditionPane extends JPanel {
   	private static ResourceBundle resource = ResourceController.newInstance().getBundle(
 			unbbayes.gui.mebn.resources.Resources.class.getName());
 
-	private JSplitPane jspTabSelectedAndDescription;; 
+	private JSplitPane jspTabSelectedAndDescription;
+
+	private EditAliasNodePanel editAliasNodeTab;; 
 
   	public MEBNEditionPane(MEBNNetworkWindow _netWindow,
             MEBNController _controller) {
@@ -341,6 +344,9 @@ public class MEBNEditionPane extends JPanel {
 
         editArgumentsTab = new ArgumentEditionPane();
         jpTabSelected.add(ARGUMENTS_EDITION_TAB, editArgumentsTab);
+        
+        editAliasNodeTab = new EditAliasNodePanel(mebnController);
+        jpTabSelected.add(NODE_ALIAS_EDITION_TAB, editAliasNodeTab);
 
         residentNodePane = new ResidentNodePane();
         jpTabSelected.add(RESIDENT_NODE_TAB, residentNodePane);
@@ -638,7 +644,7 @@ public class MEBNEditionPane extends JPanel {
 
         jpTabSelected.remove(editArgumentsTab);
     	editArgumentsTab = new ArgumentEditionPane(mebnController, resident);
-    	jpTabSelected.add("EditArgumentsTab", editArgumentsTab);
+    	jpTabSelected.add(ARGUMENTS_EDITION_TAB, editArgumentsTab);
 
     	cardLayout.show(jpTabSelected, "EditArgumentsTab");
 // 	    unselectButtonsGroupButtonsTabs(); 
@@ -646,8 +652,13 @@ public class MEBNEditionPane extends JPanel {
 
     public void setEditArgumentsTabActive(){
     	editArgumentsTab.update();
-        cardLayout.show(jpTabSelected, "EditArgumentsTab");
+        cardLayout.show(jpTabSelected, ARGUMENTS_EDITION_TAB);
 
+    }
+    
+    public void setEditAliasNodeTabActive(){
+    	editAliasNodeTab.updateUI();
+    	cardLayout.show(jpTabSelected, NODE_ALIAS_EDITION_TAB);
     }
 
     public void setEditOVariableTabActive(){
@@ -2135,6 +2146,20 @@ public class MEBNEditionPane extends JPanel {
 //		this.panelToolBar.removeAll();
 		DefaultKBToolBar defaultKnowledgeBase = new DefaultKBToolBar();
 		this.setKnowledgeBaseToolBar(defaultKnowledgeBase);
+	}
+
+	/**
+	 * @return the editAliasNodeTab
+	 */
+	public EditAliasNodePanel getEditAliasNodeTab() {
+		return editAliasNodeTab;
+	}
+
+	/**
+	 * @param editAliasNodeTab the editAliasNodeTab to set
+	 */
+	public void setEditAliasNodeTab(EditAliasNodePanel editAliasNodeTab) {
+		this.editAliasNodeTab = editAliasNodeTab;
 	}
 
 }
