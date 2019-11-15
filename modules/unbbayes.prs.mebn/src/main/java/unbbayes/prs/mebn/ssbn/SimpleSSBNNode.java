@@ -28,7 +28,7 @@ public class SimpleSSBNNode implements INode {
 	private static int ssbnNodeCount = 0; 
 	private int id; 
 	
-	private final ResidentNode residentNode;
+	private ResidentNode residentNode;
 	
 	private MFragInstance mFragInstance;
 	
@@ -192,6 +192,9 @@ public class SimpleSSBNNode implements INode {
 	
 	public ResidentNode getResidentNode() {
 		return residentNode;
+	}
+	public void setResidentNode(ResidentNode resident) {
+		this.residentNode= resident ;
 	}
 
 	public boolean isFinished() {
