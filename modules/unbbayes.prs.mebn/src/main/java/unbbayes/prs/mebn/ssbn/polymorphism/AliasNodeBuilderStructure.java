@@ -1,19 +1,23 @@
 package unbbayes.prs.mebn.ssbn.polymorphism;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Set;
+import java.util.TreeMap;
 
 import unbbayes.prs.mebn.IResidentNode;
-import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
-import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
-import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.MFragInstance;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -47,26 +51,247 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 		return new AliasNodeBuilderStructure();
 	}
 
-	/**
-	 * Override superclass' method so that aliases can be used to get multiple
-	 * resident nodes from input parent.
-	 */
+//	/**
+//	 * Override superclass' method so that aliases can be used to get multiple
+//	 * resident nodes from input parent.
+//	 */
+//	@Override
+//	protected void evaluateInputNodeParent(SimpleSSBNNode node, InputNode inputNodeParent)
+//			throws ImplementationRestrictionException, SSBNNodeGeneralException {
+//		
+//		// extract the main resident node
+//		ResidentNode mainResident = inputNodeParent.getResidentNodePointer().getResidentNode();
+//		
+//		// extract aliases (won't contain the main resident), transitively
+//		Collection<IResidentNode> aliases = getAllAliases(mainResident);
+//		
+//		if (aliases == null 
+//				|| aliases.isEmpty()) {
+//			// no need to handle aliases/polymorphism. We can do the same of superclass
+//			super.evaluateInputNodeParent(node, inputNodeParent);
+//			return;
+//		}
+//		
+//		// iterate on all equivalent resident nodes,
+//		// but make sure main resident is also considered in the loop
+//		if (!aliases.contains(mainResident)) {
+//			aliases.add(mainResident);
+//		}
+//		Map<InputNode, List<SimpleSSBNNode>> generatedNodes = new TreeMap<>();
+//		for (IResidentNode alias : aliases) {
+//			// create a temporary input node pointing to alias instead
+//			InputNode inputAlias = new InputNode(inputNodeParent.getName() + "_" + alias.getName(), inputNodeParent.getMFrag());
+//			try {
+//				inputAlias.setInputInstanceOf(alias.asResidentNode().get());
+//			} catch (OVDontIsOfTypeExpected | ArgumentNodeAlreadySetException e) {
+//				throw new SSBNNodeGeneralException(e);
+//			}
+//			// make sure the arguments are the same of the original input node
+//			OrdinaryVariable[] args = inputNodeParent.getResidentNodePointer().getOrdinaryVariableArray();
+//			for (int i = 0; i < args.length; i++) {
+//				try {
+//					inputAlias.getResidentNodePointer().addOrdinaryVariable(args[i], i);
+//				} catch (OVDontIsOfTypeExpected e) {
+//					throw new SSBNNodeGeneralException(e);
+//				}
+//			}
+//			
+//			// instantiate node without adding to mfrag instance,
+//			// so that we can check for its arguments.
+//			// use createParents for this purpose,
+//			// but use false in last argument not to actually add these nodes
+//			List<SimpleSSBNNode> instances = createParents(node, node.getOvArray(), node.getEntityArray(), new JacketNode(inputAlias), false);
+//			generatedNodes.put(inputAlias, instances);
+//			
+//			
+//		}
+//		
+//		
+//
+//		// order aliases by distance of instances to expected type.
+//		// criteria: use 1st arg as most significative in the ordering
+//
+//		// test context node
+//
+//		// use 1st that context node didn't fail
+//
+//		super.evaluateInputNodeParent(node, inputNodeParent);
+//	}
+
 	@Override
-	protected void evaluateInputNodeParent(SimpleSSBNNode node, InputNode inputNodeParent)
+	protected void evaluateUnfinishedRV(final SimpleSSBNNode node)
 			throws ImplementationRestrictionException, SSBNNodeGeneralException {
-		// extract resident nodes from aliases, transitively
 
-		// instantiate node without adding to mfrag instance,
-		// so that we can check for its arguments
+		// backup original resident node
+		ResidentNode mainResident = node.getResidentNode();
 
-		// order aliases by distance of instances to expected type.
-		// criteria: use 1st arg as most significative in the ordering
+		// extract aliases
+		Collection<IResidentNode> aliases = getAllAliases(mainResident);
+		if (aliases.isEmpty()) {
+			// no alias to handle. Just run same code of superclass
+			super.evaluateUnfinishedRV(node);
+			return;
+		}
 
-		// test context node
+		// make sure we consider all resident nodes
+		if (!aliases.contains(mainResident)) {
+			aliases.add(mainResident);
+		}
 
-		// use 1st that context node didn't fail
+		// sort resident nodes by how close its arguments are with argument in home
+		// mfrag
+		aliases = filterAndSortByArgument(mainResident.getMFrag().getMultiEntityBayesianNetwork(), node, aliases);
 
-		super.evaluateInputNodeParent(node, inputNodeParent);
+		for (IResidentNode alias : aliases) {
+			ResidentNode optResident = alias.asResidentNode();
+			if (optResident == null) {
+				// ignore incompatible nodes
+				continue;
+			}
+			// indicate that we'll instantiate alias, not the original resident node
+			node.setResidentNode(optResident);
+
+			// instantiate mfrag so that we can evaluate context nodes in it
+			MFragInstance mFragInstance = newMFragInstance(node);
+			MFragInstance mFragInstanceBkp = node.getMFragInstance(); // keep backup so that we can revert
+			node.setMFragInstance(mFragInstance);
+
+			// evaluate mfrag instance to see if context nodes are passing
+			evaluateMFragInstance(mFragInstance, node);
+
+			// ignore this alias if context is not passing
+			if (mFragInstance.isUsingDefaultDistribution()) {
+				// revert change and go to next alias
+				node.setMFragInstance(mFragInstanceBkp);
+				continue;
+			}
+
+			// execute same code of superclass, but using the alias
+			// I'm afraid logs may not look the same of superclass...
+			evaluateNodeInMFragInstance(mFragInstance, node); // will create parents
+			node.setFinished(true);
+
+			// if we reached this point, we don't need to evaluate other aliases
+			return;
+
+		} // end of loop for each alias (until 1st compatible alias is evaluated)
+
+		// if code reached this point without returning in previous loop, then no alias
+		// was compatible with context nodes
+		// if all aliases have context nodes failing, use default: distribution from
+		// main resident.
+		node.setResidentNode(mainResident); // revert reference to main resident
+		// run same code of superclass
+		super.evaluateUnfinishedRV(node);
+	}
+
+	/**
+	 * Filter out aliases that are incompatible with node, and returns a list of
+	 * remaining aliases ordered by how close the arguments in node are with those
+	 * expected by the aliases.
+	 * 
+	 * @param mebn
+	 * @param currentNode
+	 * @param aliases
+	 * @return
+	 */
+	protected List<IResidentNode> filterAndSortByArgument(MultiEntityBayesianNetwork mebn, SimpleSSBNNode currentNode,
+			Collection<IResidentNode> aliases) {
+
+		// create a map representing the distance by argument
+		final Map<IResidentNode, List<Integer>> distMap = new TreeMap<>();
+
+		// iteration on each alias
+		for (IResidentNode alias : aliases) {
+			// TODO this assumes that number of arguments in aliases are the same of number
+			// of arguments of node
+
+			// iteration on arguments of alias
+			for (int argIndex = 0; argIndex < currentNode.getEntityArray().length; argIndex++) {
+
+				// the entity that represents the type expected by alias
+				ObjectEntity aliasArgEntity = mebn.getObjectEntityContainer()
+						.getObjectEntityByType(alias.getOrdinaryVariableByIndex(argIndex).getValueType());
+
+				// iterate on the leaf entities of the argument in node
+				int min = -1;
+				for (ObjectEntity currentArgEntity : getLeafEntities(mebn, currentNode.getEntityArray()[argIndex])) {
+
+					// will find minimum of the distances between entity of node and entity of alias
+					int distance = getAncestorObjectEntityDistrance(mebn, currentArgEntity, aliasArgEntity);
+					if (distance < 0) {
+						continue; // ignore
+					}
+					if (min < 0 || distance < min) {
+						// track minimum value
+						min = distance;
+					}
+				}
+
+				List<Integer> argDistances = distMap.get(alias);
+				if (argDistances == null) {
+					argDistances = new ArrayList<>();
+				}
+				argDistances.add(argIndex, min);
+				distMap.put(alias, argDistances);
+
+			}
+		}
+
+		// filter out aliases with incompatible arguments (i.e., those containing -1 in
+		// any argument)
+		Collection<IResidentNode> aliasesToRemove = new ArrayList<>();
+		for (Entry<IResidentNode, List<Integer>> entry : distMap.entrySet()) {
+			boolean hasNegative = false;
+			for (Integer dist : entry.getValue()) {
+				if (dist < 0) {
+					// found an argument incompatible with current node
+					hasNegative = true;
+					break;
+				}
+			}
+			if (hasNegative) {
+				// this node must be filtered out
+				aliasesToRemove.add(entry.getKey());
+			}
+		}
+
+		// convert aliases to list
+		List<IResidentNode> aliasList = new ArrayList<>(aliases);
+
+		// filter out the incompatible aliases.
+		aliasList.removeAll(aliasesToRemove);
+		// no need to keep track of distances of removed aliases
+		for (IResidentNode key : aliasesToRemove) {
+			distMap.remove(key);
+		}
+
+		// sort the alias accordingly to calculated distance
+		aliasList.sort(new Comparator<IResidentNode>() {
+			public int compare(IResidentNode r1, IResidentNode r2) {
+				// extract the list of distances per each arg
+				List<Integer> distByArg1 = distMap.get(r1);
+				List<Integer> distByArg2 = distMap.get(r2);
+
+				// find index of 1st argument with different value
+				int indexToCompare = -1;
+				for (int index = 0; index < distByArg1.size(); index++) {
+					if (distByArg1.get(index).intValue() != distByArg2.get(index).intValue()) {
+						indexToCompare = index;
+						break;
+					}
+				}
+				if (indexToCompare < 0) {
+					// all distances were identical
+					return 0;
+				}
+
+				// compare the distance at specified index
+				return distByArg1.get(indexToCompare).intValue() - distByArg2.get(indexToCompare).intValue();
+			}
+		});
+
+		return aliasList;
 	}
 
 	/**
@@ -111,51 +336,53 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 		}
 
 	}
-	
+
 	/**
-	 * Obtains the object entity associated with the type
-	 * of the literal which is most close to leaf type in a hierarchical
-	 * type model.
-	 * It assumes that hierarchy of types causes individuals to be
-	 * allocated to multiple object entity, thus searching for
-	 * children with no children compatible with the individuals'
-	 * type should yield the desired entity.
+	 * Obtains the object entity associated with the type of the literal which is
+	 * most close to leaf type in a hierarchical type model. It assumes that
+	 * hierarchy of types causes individuals to be allocated to multiple object
+	 * entity, thus searching for children with no children compatible with the
+	 * individuals' type should yield the desired entity.
 	 * 
 	 * @param mebn
 	 * @param literal
 	 * @return
 	 */
 	public Collection<ObjectEntity> getLeafEntities(MultiEntityBayesianNetwork mebn, ILiteralEntityInstance literal) {
-		
+
 		// extract the 1st match
 		ObjectEntity pivot = mebn.getObjectEntityContainer().getObjectEntityByType(literal.getType());
 		if (pivot == null) {
 			throw new RuntimeException("No object entity is associated with type " + literal.getType().getName());
 		}
-		
+
 		// make sure it has an instance with same name of literal.
 		if (pivot.getInstanceByName(literal.getInstanceName()) == null) {
-			throw new RuntimeException("Entity " + pivot.getName() + " has no indivdual of name" + literal.getInstanceName());
+			throw new RuntimeException(
+					"Entity " + pivot.getName() + " has no indivdual of name" + literal.getInstanceName());
 		}
-		
+
 		// first, go to top compatible entities and then go down in subtree,
 		// so that we capture the entire scope
 		pivot = mebn.getObjectEntityContainer().getRootObjectEntity();
-		
+
 		// visit children recursively
 		return getLeafEntitiesRecursive(mebn, pivot, literal.getInstanceName());
 	}
 
 	/**
-	 * Recursively visits children of provided entity until it finds
-	 * no children compatible with instance's type.
-	 * @param mebn : MTheory containing the entities.
-	 * @param pivot : current entity being evaluated in recursive call. 
-	 * It is assumed that this pivot is compatible
-	 * @param instanceName : entities containing instances with this name are considered compatible
+	 * Recursively visits children of provided entity until it finds no children
+	 * compatible with instance's type.
+	 * 
+	 * @param mebn         : MTheory containing the entities.
+	 * @param pivot        : current entity being evaluated in recursive call. It is
+	 *                     assumed that this pivot is compatible
+	 * @param instanceName : entities containing instances with this name are
+	 *                     considered compatible
 	 */
-	protected Collection<ObjectEntity> getLeafEntitiesRecursive(MultiEntityBayesianNetwork mebn, ObjectEntity pivot, String instanceName) {
-		
+	protected Collection<ObjectEntity> getLeafEntitiesRecursive(MultiEntityBayesianNetwork mebn, ObjectEntity pivot,
+			String instanceName) {
+
 		// return pivot if all children do not match of provide instance
 		Collection<ObjectEntity> compatibleChildren = new HashSet<>();
 		for (ObjectEntity child : mebn.getObjectEntityContainer().getChildrenOfObjectEntity(pivot)) {
@@ -163,20 +390,86 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 				compatibleChildren.add(child);
 			}
 		}
-		
+
 		// current entity is the last compatible entity in the subtree,
 		// because no more compatible entities were found in children
 		if (compatibleChildren.isEmpty()) {
 			return Collections.singleton(pivot);
 		}
-		
+
 		// recursively visit compatible children
 		Collection<ObjectEntity> ret = new HashSet<>();
 		for (ObjectEntity child : compatibleChildren) {
 			ret.addAll(getLeafEntitiesRecursive(mebn, child, instanceName));
 		}
-		
+
 		return ret;
+	}
+
+	/**
+	 * Calculates a metric which indicates the distance between two object entities
+	 * in the type tree.
+	 * 
+	 * @param mebn     :
+	 *                 {@link MultiEntityBayesianNetwork#getObjectEntityContainer()}
+	 *                 will be used to access the tree of types.
+	 * @param entity   : the entity to consider
+	 * @param ancestor : the target. This will be an ancestor of the other entity if
+	 *                 path is found.
+	 * @return non-negative integer indicating how many steps are required to reach
+	 *         an object entity from the other, or -1 if the target was not an
+	 *         ancestor.
+	 */
+	public int getAncestorObjectEntityDistrance(MultiEntityBayesianNetwork mebn, ObjectEntity entity,
+			ObjectEntity ancestor) {
+
+		return getAncestorObjectEntityDistranceRec(mebn, entity, ancestor, 0);
+
+	}
+
+	/**
+	 * Recursively visits ancestors in type tree until reaches root or target.
+	 * 
+	 * @param current     : current entity in recursion
+	 * @param target      : target to find
+	 * @param currentStep : current step in recursion
+	 * @return how many steps it took to reach target, or -1 if reached root without
+	 *         reaching target
+	 */
+	protected int getAncestorObjectEntityDistranceRec(MultiEntityBayesianNetwork mebn, ObjectEntity current,
+			ObjectEntity target, int currentStep) {
+
+		if (current.equals(target)) {
+			return currentStep;
+		}
+
+		// go recursively on parents, return smallest non-negative
+		int smallestNonNegative = -1;
+		for (ObjectEntity parent : mebn.getObjectEntityContainer().getParentsOfObjectEntity(current)) {
+
+			if (parent.equals(target)) {
+				// found
+				return currentStep + 1;
+			}
+			if (parent.equals(mebn.getObjectEntityContainer().getRootObjectEntity())) {
+				// reached end of type tree without finding target.
+				return -1;
+			}
+
+			// go recursive, and check if this path is smaller
+			int ret = getAncestorObjectEntityDistranceRec(mebn, parent, target, currentStep + 1);
+			if (smallestNonNegative < 0) {
+				// first evaluation
+				smallestNonNegative = ret;
+				// this will still be negative if ret < 0
+			} else if (ret >= 0 && ret < smallestNonNegative) {
+				// first non-negative value
+				smallestNonNegative = ret;
+			} // if ret < 0, smallestNonNegative is unchanged
+		}
+
+		return smallestNonNegative;
+
 	}
 
 }

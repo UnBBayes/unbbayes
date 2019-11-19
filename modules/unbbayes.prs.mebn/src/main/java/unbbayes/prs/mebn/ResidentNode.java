@@ -1099,6 +1099,14 @@ public class ResidentNode extends MultiEntityNode
 			return false;
 		}
 		
+		// make sure they have same number of arguments, 
+		if (node.getOrdinaryVariableList().size() 
+				!= this.getOrdinaryVariableList().size()) {
+			return false;
+		}
+		// TODO make sure possible values are compatible
+		
+		
 		boolean ret = false;
 		if (!hasEquivalentNode(node)) {
 			// actually insert the node
@@ -1185,6 +1193,11 @@ public class ResidentNode extends MultiEntityNode
 	 */
 	protected void setEquivalentNodes(Collection<IResidentNode> equivalentNodes) {
 		this.equivalentNodes = equivalentNodes;
+	}
+
+	@Override
+	public ResidentNode asResidentNode() {
+		return this;
 	}
 	
 }
