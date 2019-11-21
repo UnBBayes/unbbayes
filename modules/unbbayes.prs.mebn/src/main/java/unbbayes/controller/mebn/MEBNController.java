@@ -107,6 +107,8 @@ import unbbayes.prs.mebn.exception.ReservedWordException;
 import unbbayes.prs.mebn.extension.IMEBNPluginNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
+import unbbayes.prs.mebn.ssbn.IBuilderStructure;
 import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.Query;
@@ -117,6 +119,7 @@ import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -2272,16 +2275,49 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 	    	System.out.println("Used memory in bytes: " + memory);
 	    }
 	    
-	    ssbn = this.getSSBNGenerator().generateSSBN(listQueries, getKnowledgeBase()); 
-	    if (Debug.isDebugMode()) {
-	    	Runtime runtime = Runtime.getRuntime();
-	    	long memory = runtime.totalMemory() - runtime.freeMemory();
-	    	System.out.println("Used memory in bytes: " + memory);
-	    	runtime.gc();
-	    	memory = runtime.totalMemory() - runtime.freeMemory();
-	    	System.out.println("Used memory in bytes: " + memory);
-	    }
-	    
+
+	    IBuilderStructure backup = null;
+	    try {
+	    	
+	    	if (this.isPolymorphismEnabled()) {
+	    		// customize default MEBN reasoner
+	    		ISSBNGenerator generator = getSSBNGenerator();
+	    		if (generator != null
+	    				&& (generator instanceof LaskeySSBNGenerator)) {
+	    			backup = ((LaskeySSBNGenerator) generator).getBuilderStructure();
+	    			((LaskeySSBNGenerator) generator).setBuilderStructure(AliasNodeBuilderStructure.newInstance());
+	    			Debug.println(getClass(), "Enabled simple polymorfism in builder structure.");
+	    		}
+	    	}
+	    	
+	    	ssbn = this.getSSBNGenerator().generateSSBN(listQueries, getKnowledgeBase());
+	    	
+	    	if (Debug.isDebugMode()) {
+	    		Runtime runtime = Runtime.getRuntime();
+	    		long memory = runtime.totalMemory() - runtime.freeMemory();
+	    		System.out.println("Used memory in bytes: " + memory);
+	    		runtime.gc();
+	    		memory = runtime.totalMemory() - runtime.freeMemory();
+	    		System.out.println("Used memory in bytes: " + memory);
+	    	}
+	    	
+		} catch (Exception e) {
+			
+	    	throw new MEBNException(e);
+	    	
+		} finally {
+			
+			// restore backup
+			if (backup != null) {
+				ISSBNGenerator generator = getSSBNGenerator();
+				if (generator != null 
+						&& (generator instanceof LaskeySSBNGenerator)) {
+					((LaskeySSBNGenerator) generator).setBuilderStructure(backup);
+					Debug.println(getClass(), "Enabled simple polymorfism in builder structure.");
+				}
+			}
+			
+		}
 	    
 	    
 		// show on display
@@ -3139,6 +3175,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator{
 	 */
 	public void setPolymorphismEnabled(boolean isPolymorphismEnabled) {
 		this.isPolymorphismEnabled = isPolymorphismEnabled;
+		
 	}
 
 	

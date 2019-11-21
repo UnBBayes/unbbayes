@@ -143,7 +143,7 @@ public class Resources_pt extends GuiResources_pt {
 		{"nonNegativeError" , "Somente números não negativos são permitidos"},
 		
 
-		{"isPolymorphismEnabled" , "Habilitar alias (polimorfismo)"},
+		{"isPolymorphismEnabled" , "Habilitar alias/polimorfismo (beta)"},
 		
 		{"btnEquivalentPolymorphicNodeTip" , "Editar nós equivalentes (polimorfismo)"},
 		{"AliasTitle" , "Alias (polimorfismo)"},

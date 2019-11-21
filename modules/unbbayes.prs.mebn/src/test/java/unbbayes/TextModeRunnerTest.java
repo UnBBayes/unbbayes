@@ -20,7 +20,11 @@ import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
 
 /**
  * @author Shou Matsumoto
@@ -44,7 +48,21 @@ public class TextModeRunnerTest extends TestCase {
 	 */
 	protected void setUp() throws Exception {
 		super.setUp();
+		
+
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters(); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true"); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true"); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true"); 
+		LaskeySSBNGenerator ssbngenerator = new LaskeySSBNGenerator(parameters);
+		ssbngenerator.setBuilderStructure(AliasNodeBuilderStructure.newInstance());
+		
+		// prepare the facade to run reasoning
 		textModeRunner = new TextModeRunner();
+		textModeRunner.setSSBNgenerator(ssbngenerator);
+		ssbngenerator.setBuilderStructure(BuilderStructureImpl.newInstance());
+		
 		
 		// load ubf/owl
 		

@@ -139,7 +139,7 @@ public class Resources extends GuiResources {
 		{"csvSoftEvidence" , "Please, provide the evidence (probabilities/likelihoods separated by comma)"},
 		{"nonNegativeError" , "Only non-negative numbers are allowed"},
 		
-		{"isPolymorphismEnabled" , "Enable node aliases (polymorphism)"},
+		{"isPolymorphismEnabled" , "Enable node aliases/polymorphism (beta)"},
 		
 		{"btnEquivalentPolymorphicNodeTip" , "Edit node aliases (polymorphism)"},
 		{"AliasTitle" , "Aliases (polymorphism)"},
