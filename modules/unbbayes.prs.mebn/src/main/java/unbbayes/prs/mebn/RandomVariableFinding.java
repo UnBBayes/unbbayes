@@ -54,9 +54,10 @@ public class RandomVariableFinding {
 			Entity state, MultiEntityBayesianNetwork mebn){
 
 		this.node = node;
-		this.arguments = arguments;
 		this.state = state;
 		this.mebn = mebn;
+		// store a clone, so that changes in the elements in array won't effect the arguments afterwards
+		this.arguments = arguments.clone();	
 
 		name = "RVF" + "_" + rvfNumber; //this object don't is saved... 
 	    rvfNumber++; 

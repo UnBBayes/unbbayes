@@ -59,7 +59,11 @@ public class SimpleSSBNNode implements INode {
 		id = this.ssbnNodeCount; 
 		this.ssbnNodeCount++; 
 		
-		this.residentNode = residentNode; 
+		try {
+			setResidentNode(residentNode);
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not set resident node of SimpleSSBNNode in constructor.", e);
+		}
 		
 		this.finished = false;
 		
@@ -69,14 +73,7 @@ public class SimpleSSBNNode implements INode {
 		
 		this.state = null; 
 		
-		ovArray = new OrdinaryVariable[residentNode.getOrdinaryVariableList().size()]; 
-		int index = 0; 
-		for(OrdinaryVariable ordinaryVariable: residentNode.getOrdinaryVariableList()){
-			ovArray[index] = ordinaryVariable; 
-			index++; 
-		}
 		
-		entityArray = new ILiteralEntityInstance[residentNode.getOrdinaryVariableList().size()]; 
 		
 		ovArrayForMFrag = new HashMap<MFrag, OrdinaryVariable[]>(); 
 		
@@ -193,8 +190,33 @@ public class SimpleSSBNNode implements INode {
 	public ResidentNode getResidentNode() {
 		return residentNode;
 	}
+	
 	public void setResidentNode(ResidentNode resident) {
 		this.residentNode= resident ;
+		
+		// initialize attributes associated with OV of new resident node
+		if (residentNode != null) {
+			List<OrdinaryVariable> residentOVList = residentNode.getOrdinaryVariableList();
+			if (ovArray == null
+					|| ovArray.length != residentOVList.size()) {
+				ovArray = new OrdinaryVariable[residentOVList.size()]; 
+			}
+			int index = 0; 
+			for(OrdinaryVariable ordinaryVariable: residentOVList){
+				ovArray[index] = ordinaryVariable; 
+				index++; 
+			}
+			
+			if (entityArray == null
+					|| entityArray.length != residentOVList.size()) {
+				ILiteralEntityInstance[] bkp = entityArray;
+				entityArray = new ILiteralEntityInstance[residentOVList.size()]; 
+				if (bkp != null) {
+					// initialize with old values
+					System.arraycopy(bkp, 0, entityArray, 0, bkp.length);
+				}
+			}
+		}
 	}
 
 	public boolean isFinished() {
@@ -307,6 +329,23 @@ public class SimpleSSBNNode implements INode {
 	public void setOVArrayForMFrag(MFrag mFrag, OrdinaryVariable[] ovArray){
 		this.ovArrayForMFrag.put(mFrag, ovArray); 
 	}
+	
+
+	/**
+	 * @return the ovArrayForMFrag
+	 */
+	public Map<MFrag, OrdinaryVariable[]> getMapOvArrayForMFrag() {
+		return ovArrayForMFrag;
+	}
+
+	/**
+	 * @param ovArrayForMFrag the ovArrayForMFrag to set
+	 */
+	protected void setMapOvArrayForMFrag(Map<MFrag, OrdinaryVariable[]> ovArrayForMFrag) {
+		this.ovArrayForMFrag = ovArrayForMFrag;
+	}
+
+	
 
 	/*
 	 * (non-Javadoc)
@@ -617,5 +656,4 @@ public class SimpleSSBNNode implements INode {
 		this.stepsForChainNodeToReachMainNode = stepsForChainNodeToReachMainNode;
 	}
 
-	
 }

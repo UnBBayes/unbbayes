@@ -1,7 +1,7 @@
 /**
  * 
  */
-package unbbayes.prs.mebn.entity.test;
+package unbbayes.prs.mebn.entity;
 
 import static org.junit.Assert.*;
 

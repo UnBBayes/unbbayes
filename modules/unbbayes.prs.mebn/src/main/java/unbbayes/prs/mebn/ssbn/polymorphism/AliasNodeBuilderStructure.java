@@ -170,6 +170,10 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 			// I'm afraid logs may not look the same of superclass...
 			evaluateNodeInMFragInstance(mFragInstance, node); // will create parents
 			node.setFinished(true);
+			
+			// for compatibility, make sure current mfrag is in the mappings
+			node.setOVArrayForMFrag(mFragInstance.getMFragOrigin(), node.getOvArray());
+			node.getResidentNode().getInputInstanceFromList().addAll(mainResident.getInputInstanceFromList());
 
 			// if we reached this point, we don't need to evaluate other aliases
 			return;
