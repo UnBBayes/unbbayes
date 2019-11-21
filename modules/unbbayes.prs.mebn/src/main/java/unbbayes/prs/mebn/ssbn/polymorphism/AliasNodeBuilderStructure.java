@@ -21,6 +21,7 @@ import unbbayes.prs.mebn.ssbn.MFragInstance;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.util.Debug;
 
 /**
  * Extension of {@link BuilderStructureImpl} which uses node aliases
@@ -51,72 +52,6 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 		return new AliasNodeBuilderStructure();
 	}
 
-//	/**
-//	 * Override superclass' method so that aliases can be used to get multiple
-//	 * resident nodes from input parent.
-//	 */
-//	@Override
-//	protected void evaluateInputNodeParent(SimpleSSBNNode node, InputNode inputNodeParent)
-//			throws ImplementationRestrictionException, SSBNNodeGeneralException {
-//		
-//		// extract the main resident node
-//		ResidentNode mainResident = inputNodeParent.getResidentNodePointer().getResidentNode();
-//		
-//		// extract aliases (won't contain the main resident), transitively
-//		Collection<IResidentNode> aliases = getAllAliases(mainResident);
-//		
-//		if (aliases == null 
-//				|| aliases.isEmpty()) {
-//			// no need to handle aliases/polymorphism. We can do the same of superclass
-//			super.evaluateInputNodeParent(node, inputNodeParent);
-//			return;
-//		}
-//		
-//		// iterate on all equivalent resident nodes,
-//		// but make sure main resident is also considered in the loop
-//		if (!aliases.contains(mainResident)) {
-//			aliases.add(mainResident);
-//		}
-//		Map<InputNode, List<SimpleSSBNNode>> generatedNodes = new TreeMap<>();
-//		for (IResidentNode alias : aliases) {
-//			// create a temporary input node pointing to alias instead
-//			InputNode inputAlias = new InputNode(inputNodeParent.getName() + "_" + alias.getName(), inputNodeParent.getMFrag());
-//			try {
-//				inputAlias.setInputInstanceOf(alias.asResidentNode().get());
-//			} catch (OVDontIsOfTypeExpected | ArgumentNodeAlreadySetException e) {
-//				throw new SSBNNodeGeneralException(e);
-//			}
-//			// make sure the arguments are the same of the original input node
-//			OrdinaryVariable[] args = inputNodeParent.getResidentNodePointer().getOrdinaryVariableArray();
-//			for (int i = 0; i < args.length; i++) {
-//				try {
-//					inputAlias.getResidentNodePointer().addOrdinaryVariable(args[i], i);
-//				} catch (OVDontIsOfTypeExpected e) {
-//					throw new SSBNNodeGeneralException(e);
-//				}
-//			}
-//			
-//			// instantiate node without adding to mfrag instance,
-//			// so that we can check for its arguments.
-//			// use createParents for this purpose,
-//			// but use false in last argument not to actually add these nodes
-//			List<SimpleSSBNNode> instances = createParents(node, node.getOvArray(), node.getEntityArray(), new JacketNode(inputAlias), false);
-//			generatedNodes.put(inputAlias, instances);
-//			
-//			
-//		}
-//		
-//		
-//
-//		// order aliases by distance of instances to expected type.
-//		// criteria: use 1st arg as most significative in the ordering
-//
-//		// test context node
-//
-//		// use 1st that context node didn't fail
-//
-//		super.evaluateInputNodeParent(node, inputNodeParent);
-//	}
 
 	@Override
 	protected void evaluateUnfinishedRV(final SimpleSSBNNode node)
@@ -140,39 +75,73 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 
 		// sort resident nodes by how close its arguments are with argument in home
 		// mfrag
-		aliases = filterAndSortByArgument(mainResident.getMFrag().getMultiEntityBayesianNetwork(), node, aliases);
+		List<Set<IResidentNode>> sorted = filterAndSortByArgument(
+				mainResident.getMFrag().getMultiEntityBayesianNetwork(), node, aliases);
 
-		for (IResidentNode alias : aliases) {
-			ResidentNode optResident = alias.asResidentNode();
-			if (optResident == null) {
-				// ignore incompatible nodes
+		for (Set<IResidentNode> ties : sorted) {
+
+			// tie-break by evaluating context nodes
+			ResidentNode chosenAlias = null;
+			MFragInstance chosenMFragInstance = null;
+
+			boolean found = false;
+			for (IResidentNode alias : ties) {
+				ResidentNode res = alias.asResidentNode();
+				if (res == null) {
+					// ignore incompatible nodes
+					continue;
+				}
+				// indicate that we'll instantiate alias, not the original resident node
+				node.setResidentNode(res);
+
+				// instantiate mfrag so that we can evaluate context nodes in it
+				MFragInstance mFragInstance = newMFragInstance(node);
+				MFragInstance mFragInstanceBkp = node.getMFragInstance(); // keep backup so that we can revert
+				node.setMFragInstance(mFragInstance);
+
+				// evaluate mfrag instance to see if context nodes are passing
+				evaluateMFragInstance(mFragInstance, node);
+
+				// ignore this alias if context is not passing
+				if (mFragInstance.isUsingDefaultDistribution()) {
+					// revert change and go to next alias
+					node.setMFragInstance(mFragInstanceBkp);
+					continue;
+				}
+
+				// if code reached this point, we found a compatible mfrag
+
+				if (!found) {
+					// indicate that we found a compatible mfrag instance
+					found = true;
+					chosenAlias = res;
+					chosenMFragInstance = mFragInstance;
+				} else {
+					// this is the second compatible mfrag instance. A consistent MTheory should
+					// have only 1 within tie ranks.
+					throw new ImplementationRestrictionException(
+							"Error in evaluating simple polymorphism. No distinguishable MFrags found: "
+									+ ties.toString());
+				}
+
+			}
+
+			if (chosenAlias == null || chosenMFragInstance == null) {
+				// try next set
 				continue;
 			}
-			// indicate that we'll instantiate alias, not the original resident node
-			node.setResidentNode(optResident);
 
-			// instantiate mfrag so that we can evaluate context nodes in it
-			MFragInstance mFragInstance = newMFragInstance(node);
-			MFragInstance mFragInstanceBkp = node.getMFragInstance(); // keep backup so that we can revert
-			node.setMFragInstance(mFragInstance);
-
-			// evaluate mfrag instance to see if context nodes are passing
-			evaluateMFragInstance(mFragInstance, node);
-
-			// ignore this alias if context is not passing
-			if (mFragInstance.isUsingDefaultDistribution()) {
-				// revert change and go to next alias
-				node.setMFragInstance(mFragInstanceBkp);
-				continue;
-			}
+			// use the selected one
+			node.setResidentNode(chosenAlias);
+			node.setMFragInstance(chosenMFragInstance);
 
 			// execute same code of superclass, but using the alias
 			// I'm afraid logs may not look the same of superclass...
-			evaluateNodeInMFragInstance(mFragInstance, node); // will create parents
+			evaluateNodeInMFragInstance(chosenMFragInstance, node); // will create parents
 			node.setFinished(true);
-			
+
 			// for compatibility, make sure current mfrag is in the mappings
-			node.setOVArrayForMFrag(mFragInstance.getMFragOrigin(), node.getOvArray());
+			node.setOVArrayForMFrag(chosenMFragInstance.getMFragOrigin(), node.getOvArray());
 			node.getResidentNode().getInputInstanceFromList().addAll(mainResident.getInputInstanceFromList());
 
 			// if we reached this point, we don't need to evaluate other aliases
@@ -197,10 +166,11 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 	 * @param mebn
 	 * @param currentNode
 	 * @param aliases
-	 * @return
+	 * @return list of nodes ordered by type rank. Contents of list are sets because
+	 *         there can be draw ranks.
 	 */
-	protected List<IResidentNode> filterAndSortByArgument(MultiEntityBayesianNetwork mebn, SimpleSSBNNode currentNode,
-			Collection<IResidentNode> aliases) {
+	protected List<Set<IResidentNode>> filterAndSortByArgument(MultiEntityBayesianNetwork mebn,
+			SimpleSSBNNode currentNode, Collection<IResidentNode> aliases) {
 
 		// create a map representing the distance by argument
 		final Map<IResidentNode, List<Integer>> distMap = new TreeMap<>();
@@ -271,7 +241,7 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 		}
 
 		// sort the alias accordingly to calculated distance
-		aliasList.sort(new Comparator<IResidentNode>() {
+		Comparator<IResidentNode> comparator = new Comparator<IResidentNode>() {
 			public int compare(IResidentNode r1, IResidentNode r2) {
 				// extract the list of distances per each arg
 				List<Integer> distByArg1 = distMap.get(r1);
@@ -293,9 +263,29 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 				// compare the distance at specified index
 				return distByArg1.get(indexToCompare).intValue() - distByArg2.get(indexToCompare).intValue();
 			}
-		});
+		};
+		aliasList.sort(comparator);
 
-		return aliasList;
+		// organize by putting ties in same set
+		List<Set<IResidentNode>> ret = new ArrayList<>(aliasList.size()); // preallocate enough space to hold all
+																			// aliases.
+		for (int aliasIndex = 0; aliasIndex < aliasList.size(); aliasIndex++) {
+			// collect all aliases which is a tie to current alias
+			Set<IResidentNode> ties = new HashSet<>();
+			ties.add(aliasList.get(aliasIndex));
+			int tieIndex = aliasIndex + 1;
+			for (; tieIndex < aliasList.size(); tieIndex++) {
+				if (comparator.compare(aliasList.get(aliasIndex), aliasList.get(tieIndex)) == 0) {
+					ties.add(aliasList.get(tieIndex));
+				} else {
+					break;
+				}
+			}
+			aliasIndex = tieIndex - 1; // -1, so that in next loop we have aliasIndex == tieIndex
+			ret.add(ties);
+		}
+
+		return ret;
 	}
 
 	/**
@@ -334,7 +324,16 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 				continue; // ignore reference to self
 			}
 			if (!aliases.contains(alias)) {
-				aliases.add(alias);
+
+				// Make sure they have same number of arguments,
+				// TODO make sure possible values are also "compatible"
+				// (in terms of type hierarchy)
+				if (resident.getOrdinaryVariableList().size() == alias.getOrdinaryVariableList().size()) {
+					aliases.add(alias);
+				} else {
+					Debug.println(getClass(), "Ignoring alias with incompatible argument size: " + alias);
+				}
+
 				this.fillAliasesRecursive(alias, aliases);
 			}
 		}
@@ -363,7 +362,7 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 		// make sure it has an instance with same name of literal.
 		if (pivot.getInstanceByName(literal.getInstanceName()) == null) {
 			throw new RuntimeException(
-					"Entity " + pivot.getName() + " has no indivdual of name" + literal.getInstanceName());
+					"Entity " + pivot.getName() + " has no indivdual of name " + literal.getInstanceName());
 		}
 
 		// first, go to top compatible entities and then go down in subtree,

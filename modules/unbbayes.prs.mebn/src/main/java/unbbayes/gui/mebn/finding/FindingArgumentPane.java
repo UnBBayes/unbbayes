@@ -23,8 +23,6 @@ package unbbayes.gui.mebn.finding;
 
 import java.awt.Color;
 import java.awt.GridLayout;
-import java.awt.event.ItemEvent;
-import java.awt.event.ItemListener;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -64,18 +62,23 @@ import unbbayes.util.ResourceController;
 
 public class FindingArgumentPane extends JPanel{
 	
+	private static final long serialVersionUID = -3224603225710915350L;
+	
 	private MEBNController mebnController; 
 	private IResidentNode node; 
 	
+	@SuppressWarnings("rawtypes")
 	private JComboBox states; 
-	private JComboBox argument[]; 
+	private JComboBox<ObjectEntityInstance> argument[]; 
 	
 	private final static int MINIMUM_LINE_SIXE_PANEL = 5; 
 	
+	@SuppressWarnings("deprecation")
 	ResourceBundle resource = ResourceController.newInstance().getBundle(
 			unbbayes.gui.mebn.resources.Resources.class.getName());
 	
 	
+	@SuppressWarnings({ "unchecked", "rawtypes" })
 	public FindingArgumentPane(IResidentNode node, MEBNController mebnController){
 		
 		super(); 
@@ -98,8 +101,8 @@ public class FindingArgumentPane extends JPanel{
 		 
 		// Building JComboBox for each argument in the node
 
-		List<ObjectEntityInstance> instancesInContainer = 
-			mebnController.getMultiEntityBayesianNetwork().getObjectEntityContainer().getListEntityInstances(); 
+//		List<ObjectEntityInstance> instancesInContainer = 
+//			mebnController.getMultiEntityBayesianNetwork().getObjectEntityContainer().getListEntityInstances(); 
 		
 		int i = 0; 
 		
@@ -111,15 +114,13 @@ public class FindingArgumentPane extends JPanel{
 			list.add(null); //make sure there is the empty entry
 
 			//Checking which instances should go to the JComboBox
-			for(ObjectEntityInstance instance: instancesInContainer){
-				// FIXME this does not work for subtypes
-				if(instance.getType().equals(ov.getValueType())){
-					list.add(instance);
-				}
+			ObjectEntity entity = node.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
+			for(ObjectEntityInstance instance: entity.getInstanceList()){
+				list.add(instance);
 			}
 			
-			argument[i] = new JComboBox(list); 
-			argument[i].addItemListener(new ComboListener(i)); 
+			argument[i] = new JComboBox<>(list);
+//			argument[i].addItemListener(new ComboListener(i)); 
 			
 			argument[i].setSelectedIndex(0); 
 			argument[i].setEditable(true);
@@ -273,22 +274,22 @@ public class FindingArgumentPane extends JPanel{
 		mebnController.setToIncludeSoftEvidences(isToIncludeSoftEvidences);
 	}
 
-	private class ComboListener implements ItemListener{
-		
-		int indice;
-		
-		public ComboListener(int i){
-			indice = i; 
-		}
-		
-		public void itemStateChanged(ItemEvent e){
-			
-			JComboBox combo = (JComboBox)e.getSource(); 
-			if(combo.getSelectedItem() != null){
-				
-			}
-		}
-		
-	}
+//	private class ComboListener implements ItemListener{
+//		
+////		int indice;
+//		
+//		public ComboListener(int i){
+////			indice = i; 
+//		}
+//		
+//		public void itemStateChanged(ItemEvent e){
+//			
+//			JComboBox<?> combo = (JComboBox<?>)e.getSource(); 
+//			if(combo.getSelectedItem() != null){
+//				
+//			}
+//		}
+//		
+//	}
 	
 }

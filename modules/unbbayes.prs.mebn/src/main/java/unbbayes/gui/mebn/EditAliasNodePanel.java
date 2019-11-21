@@ -4,7 +4,7 @@
 package unbbayes.gui.mebn;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
+import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -12,7 +12,6 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.util.ResourceBundle;
 
-import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JList;
@@ -23,9 +22,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JToolBar;
 import javax.swing.ListSelectionModel;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeSelectionModel;
 import javax.swing.tree.TreePath;
-import javax.swing.tree.TreeSelectionModel;
 
 import unbbayes.controller.mebn.IconController;
 import unbbayes.controller.mebn.MEBNController;
@@ -41,6 +38,8 @@ import unbbayes.prs.mebn.ResidentNode;
  * @see ResidentNode#addEquivalentNode(ResidentNode)
  */
 public class EditAliasNodePanel extends JPanel {
+
+	private static final long serialVersionUID = -1732328821196037162L;
 
 	@SuppressWarnings("deprecation")
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
@@ -73,7 +72,7 @@ public class EditAliasNodePanel extends JPanel {
 			nodeTree.removeMouseListener(l);
 		}
 		nodeTree.getInsertedListeners().clear();
-		
+
 		// include a mouse listener that will add alias to resident node
 		MouseListener aliasListener = new MouseAdapter() {
 			public void mousePressed(MouseEvent e) {
@@ -84,13 +83,12 @@ public class EditAliasNodePanel extends JPanel {
 
 				TreePath selPath = nodeTree.getPathForLocation(e.getX(), e.getY());
 				DefaultMutableTreeNode nodeInTree = (DefaultMutableTreeNode) selPath.getLastPathComponent();
-				
+
 				// only consider leaves
 				if (nodeInTree.isLeaf()) {
 					ResidentNode alias = (ResidentNode) nodeInTree.getUserObject();
 					// detect double-click
-					if (e.getClickCount() == 2 
-							&& e.getModifiers() == MouseEvent.BUTTON1_MASK) {
+					if (e.getClickCount() == 2 && e.getModifiers() == MouseEvent.BUTTON1_MASK) {
 
 						ResidentNode resident = getController().getResidentNodeActive();
 						try {
@@ -114,41 +112,51 @@ public class EditAliasNodePanel extends JPanel {
 		nodeTree.getInsertedListeners().add(aliasListener);
 
 		JScrollPane inputInstanceOfTreeScroll = new JScrollPane(nodeTree);
-		inputInstanceOfTreeScroll.setBorder(MebnToolkit.getBorderForTabPanel(resource.getString("SelectAliasBorderLabel")));
+		inputInstanceOfTreeScroll
+				.setBorder(MebnToolkit.getBorderForTabPanel(resource.getString("SelectAliasBorderLabel")));
 
 		currentAliasesListModel = new DefaultListModel<IResidentNode>();
 		currentAliasesJList = new JList<>(currentAliasesListModel);
 		currentAliasesJList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		currentAliasesJList.setCellRenderer(new ListCellRenderer(iconController .getYellowNodeIcon()));
 		currentAliasesJList.setBorder(MebnToolkit.getBorderForTabPanel(resource.getString("EquivalentNodesTitle")));
-		
+		currentAliasesJList.setCellRenderer(new ListCellRenderer(iconController.getYellowNodeIcon()) {
+			private static final long serialVersionUID = 200423564254556260L;
+
+			@Override
+			public Component getListCellRendererComponent(@SuppressWarnings("rawtypes") JList list, Object value,
+					int index, boolean isSelected, boolean cellHasFocus) {
+				Component ret = super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+				if (value instanceof IResidentNode) {
+					setText(((IResidentNode) value).getName()); // show name (with namespace) instead of label
+				}
+				return ret;
+			}
+		});
+
 		// add listener that will remove equivalent node from list
 		aliasListener = new MouseAdapter() {
 			public void mousePressed(MouseEvent e) {
 				// detect double-click
-				if (e.getClickCount() == 2 
-						&& e.getModifiers() == MouseEvent.BUTTON1_MASK) {
+				if (e.getClickCount() == 2 && e.getModifiers() == MouseEvent.BUTTON1_MASK) {
 					// get the node selected in list
 					IResidentNode selectedResident = currentAliasesJList.getSelectedValue();
 					// get the node selected in canvas
 					IResidentNode mainResident = getController().getActiveResidentNode();
-					
+
 					// don't do anything if no selection is provided
-					if (selectedResident == null
-							|| mainResident == null) {
+					if (selectedResident == null || mainResident == null) {
 						return;
 					}
-					
+
 					getController().removeEquivalentResidentNode(mainResident, selectedResident);
 					updateUI();
 				}
-				
+
 			}
 		};
 		currentAliasesJList.addMouseListener(aliasListener);
 		nodeTree.getInsertedListeners().add(aliasListener);
-		
-		
+
 		// create buttons to add/remove aliases
 		JToolBar buttonsBar = new JToolBar(JToolBar.HORIZONTAL);
 		addButton = new JButton(iconController.getMoreIcon());
@@ -157,7 +165,7 @@ public class EditAliasNodePanel extends JPanel {
 		removeButton.setToolTipText(resource.getString("RemoveAliasToolTip"));
 		buttonsBar.add(addButton);
 		buttonsBar.add(removeButton);
-		
+
 		// add listeners to above buttons
 		addButton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
@@ -165,8 +173,7 @@ public class EditAliasNodePanel extends JPanel {
 					// extract selection in tree and currently selected resident node
 					Object selection = getNodeTree().getSelectionPath().getLastPathComponent();
 					IResidentNode activeNode = getController().getActiveResidentNode();
-					if (selection == null
-							|| activeNode == null) {
+					if (selection == null || activeNode == null) {
 						// nothing to do
 						return;
 					}
@@ -174,32 +181,34 @@ public class EditAliasNodePanel extends JPanel {
 					if (selection instanceof IResidentNode) {
 						getController().addEquivalentResidentNode(activeNode, (IResidentNode) selection);
 					} else if (selection instanceof DefaultMutableTreeNode) {
-						getController().addEquivalentResidentNode(activeNode, (IResidentNode) ((DefaultMutableTreeNode)selection).getUserObject());
+						getController().addEquivalentResidentNode(activeNode,
+								(IResidentNode) ((DefaultMutableTreeNode) selection).getUserObject());
 					}
-					
+
 					// refresh list of aliases
 					updateList();
-				} catch (Exception exc) {/*Ignore exception*/}
+				} catch (Exception exc) {
+					/* Ignore exception */}
 			}
 		});
-		
+
 		removeButton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				try {
 					// extract selection in list and currently selected resident node
 					IResidentNode selection = getCurrentAliasesJList().getSelectedValue();
 					IResidentNode activeNode = getController().getActiveResidentNode();
-					if (selection == null
-							|| activeNode == null) {
+					if (selection == null || activeNode == null) {
 						// nothing to do
 						return;
 					}
 					// remove relationship
 					getController().removeEquivalentResidentNode(activeNode, selection);
-					
+
 					// refresh list of aliases
 					updateList();
-				} catch (Exception exc) {/*Ignore exception*/}
+				} catch (Exception exc) {
+					/* Ignore exception */}
 			}
 		});
 
@@ -211,7 +220,7 @@ public class EditAliasNodePanel extends JPanel {
 		// split pane with resident node tree and list of current nodes
 		this.add(new JSplitPane(JSplitPane.VERTICAL_SPLIT, inputInstanceOfTreeScroll,
 				new JScrollPane(currentAliasesJList)), BorderLayout.CENTER);
-		
+
 		this.add(buttonsBar, BorderLayout.SOUTH);
 
 		updateUI();
@@ -224,7 +233,7 @@ public class EditAliasNodePanel extends JPanel {
 		}
 		nodeTree.updateTree();
 		nodeTree.expandTree();
-		
+
 		nodeTree.repaint();
 	}
 
@@ -239,7 +248,7 @@ public class EditAliasNodePanel extends JPanel {
 		if (resident == null) {
 			return;
 		}
-		
+
 		// actually refill list
 		currentAliasesListModel.clear();
 		for (IResidentNode alias : resident.getAllEquivalentNodes()) {
@@ -256,7 +265,7 @@ public class EditAliasNodePanel extends JPanel {
 
 		updateList();
 		updateTree();
-		
+
 		repaint();
 	}
 

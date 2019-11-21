@@ -30,6 +30,8 @@ import unbbayes.util.Debug;
 
 /**
  * @author cardialfly
+ * 
+ * TODO save/load, 
  */
 public class AliasNodeBuilderStructureTest {
 
@@ -271,11 +273,11 @@ public class AliasNodeBuilderStructureTest {
 		assertNotNull(mebn);
 
 		// extract some resident nodes
-		ResidentNode parent1 = mebn.getDomainResidentNode("Parent1");
+		ResidentNode parent1 = mebn.getDomainResidentNode("Parent");
 		assertNotNull(parent1);
-		ResidentNode parent2 = mebn.getDomainResidentNode("Parent2");
+		ResidentNode parent2 = mebn.getDomainResidentNode("SubSubEntityFrag.Parent");
 		assertNotNull(parent2);
-		ResidentNode parent3 = mebn.getDomainResidentNode("Parent3");
+		ResidentNode parent3 = mebn.getDomainResidentNode("AnotherEntityMFrag.Parent");
 		assertNotNull(parent3);
 
 		// make sure aliases are clean
@@ -337,11 +339,11 @@ public class AliasNodeBuilderStructureTest {
 		assertNotNull(mebn);
 
 		// extract some resident nodes
-		ResidentNode parent1 = mebn.getDomainResidentNode("Parent1");
+		ResidentNode parent1 = mebn.getDomainResidentNode("Parent");
 		assertNotNull(parent1);
-		ResidentNode parent2 = mebn.getDomainResidentNode("Parent2");
+		ResidentNode parent2 = mebn.getDomainResidentNode("SubSubEntityFrag.Parent");
 		assertNotNull(parent2);
-		ResidentNode parent3 = mebn.getDomainResidentNode("Parent3");
+		ResidentNode parent3 = mebn.getDomainResidentNode("AnotherEntityMFrag.Parent");
 		assertNotNull(parent3);
 
 		// make sure aliases are clean
@@ -425,14 +427,14 @@ public class AliasNodeBuilderStructureTest {
 		assertNotNull(bn);
 		assertEquals(2, bn.getNodeCount());
 		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
-		assertNotNull(bn.getNode("Parent1__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
 		
 		arg = sub1;
 		bn = runner.callLaskeyAlgorithm(mebn, kb, "Child", arg.getInstanceName());
 		assertNotNull(bn);
 		assertEquals(3, bn.getNodeCount());
 		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
-		assertNotNull(bn.getNode("Parent1__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
 		assertNotNull(bn.getNode("SubEntityNode__" + arg.getInstanceName()));
 		
 		arg = subsub1;
@@ -440,7 +442,7 @@ public class AliasNodeBuilderStructureTest {
 		assertNotNull(bn);
 		assertEquals(3, bn.getNodeCount());
 		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
-		assertNotNull(bn.getNode("Parent2__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
 		assertNotNull(bn.getNode("SubSubEntityNode__" + arg.getInstanceName()));
 		
 		arg = another1;
@@ -448,7 +450,28 @@ public class AliasNodeBuilderStructureTest {
 		assertNotNull(bn);
 		assertEquals(2, bn.getNodeCount());
 		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
-		assertNotNull(bn.getNode("Parent1__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		
+		
+		arg = sub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubEntityNode__" + arg.getInstanceName()));
+		
+		arg = subsub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubSubEntityNode__" + arg.getInstanceName()));
+		
+		arg = another1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "AnotherEntityMFrag.Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(1, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
 		
 	}
 

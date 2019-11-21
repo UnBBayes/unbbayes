@@ -28,6 +28,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 
+import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.mebn.compiler.Compiler;
@@ -156,10 +157,15 @@ public class ResidentNode extends MultiEntityNode
 	//by young
     public String updateLabel(){
     	
-    	String newLabel; 
-    	List<OrdinaryVariable> ordinaryVariableList = getOrdinaryVariableList(); 
+    	List<OrdinaryVariable> ordinaryVariableList = getOrdinaryVariableList();
     	
-    	newLabel = name + "("; 
+    	String newLabel = name;
+    	// remove prefix/namespace if present
+    	if (newLabel.startsWith(getMFrag().getName() + SaverPrOwlIO.SCOPE_SEPARATOR)) {
+    		newLabel = newLabel.replaceFirst(getMFrag().getName() + "\\" + SaverPrOwlIO.SCOPE_SEPARATOR, "");
+    	}
+    	
+    	newLabel += "("; 
     	
     	for(OrdinaryVariable ov: ordinaryVariableList ){
     		newLabel = newLabel + ov.getName() + ", "; 
@@ -889,7 +895,7 @@ public class ResidentNode extends MultiEntityNode
 	 * @see unbbayes.prs.mebn.IResidentNode#toString()
 	 */
 	public String toString() {
-		return name;
+		return getLabel();
 	}
 
 	/* (non-Javadoc)
@@ -1098,14 +1104,6 @@ public class ResidentNode extends MultiEntityNode
 		if (node == this) {
 			return false;
 		}
-		
-		// make sure they have same number of arguments, 
-		if (node.getOrdinaryVariableList().size() 
-				!= this.getOrdinaryVariableList().size()) {
-			return false;
-		}
-		// TODO make sure possible values are compatible
-		
 		
 		boolean ret = false;
 		if (!hasEquivalentNode(node)) {

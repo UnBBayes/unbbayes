@@ -896,7 +896,8 @@ public class SSBNNode implements INode {
 	 */
 	public String getName() {
 		
-		String name = new String(this.residentNode.getName());
+		String name = new String(this.residentNode.getLabel());
+		name = name.replaceFirst("\\(.*\\)", "");	// remove content of parenthesis
 		name += "_";
 		for (OVInstance ovi : this.getArguments()) {
 			if (name.charAt(name.length() - 1) != '(') {
