@@ -303,5 +303,16 @@ public interface IResidentNode extends INode {
 	 *         subclasses to implement this.
 	 */
 	public ResidentNode asResidentNode();
+	
+	/**
+	 * @return a copy of all {@link ResidentNodePointer}
+	 * associated with this node.
+	 * Returned list is a copy, so changes in the
+	 * list won't affect the original.
+	 * @see #getListPointers()
+	 * @see #addResidentNodePointer(ResidentNodePointer)
+	 * @see #removeResidentNodePointer(ResidentNodePointer)
+	 */
+	public List<ResidentNodePointer> getAllResidentNodePointers();
 
 }

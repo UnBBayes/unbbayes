@@ -475,4 +475,25 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 
 	}
 
+	/**
+	 * Will check that all aliases are also disconnected.
+	 */
+	@Override
+	public boolean isDisconnectedNode(IResidentNode residentNode) {
+
+		// check if all aliases are disconnected
+		for (IResidentNode alias : residentNode.getAllEquivalentNodes()) {
+			if (!super.isDisconnectedNode(alias)) {
+				return false;
+			}
+		}
+
+		// at this point, all aliases are disconnected.
+		// if main node is disconnected, everything is (return true).
+		// if main node isn't disconnected, at least one is connected (return false)
+		return super.isDisconnectedNode(residentNode);
+	}
+	
+	
+
 }

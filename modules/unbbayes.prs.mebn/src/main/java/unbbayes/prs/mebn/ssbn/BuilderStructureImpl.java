@@ -12,9 +12,11 @@ import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.io.log.IdentationLevel;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.Argument;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
@@ -105,6 +107,8 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	 */
 	public void buildStructure(SSBN _ssbn) throws ImplementationRestrictionException, 
 	                                              SSBNNodeGeneralException {
+		
+		filterIsolatedFindings(_ssbn);
 		
 		notFinishedNodeList = new ArrayList<SimpleSSBNNode>();
 		
@@ -1242,6 +1246,103 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		}
 		
 	}
+	
+
+	/**
+	 * Removes findings associated with resident nodes
+	 * that are isolated (no parent no child), also
+	 * considering the aliases.
+	 * This is because such isolated findings are
+	 * obviously disconnected from the query.
+	 * @param ssbn
+	 */
+	public void filterIsolatedFindings(SSBN ssbn) {
+		
+		if (ssbn == null
+				|| ssbn.getSimpleSsbnNodeList() == null) {
+			// nothing to perform
+			return;
+		}
+		
+		// iterate on a copy of the ssbnnodelist, because the list may be changed during iteration
+		for (SimpleSSBNNode simpleSSBNNode : new ArrayList<>(ssbn.getSimpleSsbnNodeList())) {
+			
+			if (simpleSSBNNode == null) {
+				continue;	// ignore null entries in list
+			}
+			
+			if (!simpleSSBNNode.isFinding()) {
+				// this is probably a query
+				continue;
+			}
+			
+			ResidentNode residentNode = simpleSSBNNode.getResidentNode();
+			if (residentNode == null) {
+				continue;
+			}
+			
+			if (isDisconnectedNode(residentNode)) {
+				simpleSSBNNode.setFinished(true);
+				ssbn.getSimpleSsbnNodeList().remove(simpleSSBNNode);
+			}
+			
+		}
+
+	
+
+	}
+
+	/**
+	 * @param residentNode
+	 * @return true if provided node is disconnected
+	 * from the rest of the network. False otherwise.
+	 */
+	public boolean isDisconnectedNode(IResidentNode residentNode) {
+
+		// check if resident may have neighbor node
+		// TODO this is a too conservative search (will let pass some nodes with no neighbors)
+		
+		// check if resident node has resident parents
+		if (residentNode.getResidentNodeFatherList() != null
+				&& !residentNode.getResidentNodeFatherList().isEmpty()) {
+			// this node should not be filtered out, because has neighbor
+			return false;
+		}
+		
+		// check if resident node has resident children
+		if (residentNode.getResidentNodeChildList() != null
+				&& !residentNode.getResidentNodeChildList().isEmpty()) {
+			// this node should not be filtered out, because has neighbor
+			return false;
+		}
+		
+		// check if resident node has input parents
+		if (residentNode.getParentInputNodesList() != null
+				&& !residentNode.getParentInputNodesList().isEmpty()) {
+			// this node should not be filtered out, because has neighbor
+			return false;
+		}
+		
+		// check if input node is referring to this resident
+//		if (residentNode.getInputInstanceFromList() != null
+//				&& !residentNode.getInputInstanceFromList().isEmpty()) {
+//			// consider that inputs exist because they are parent of something
+//			return false;
+//		}
+		
+		// above code is superseded by method that checks for all resident node pointers (below)
+		
+		// check if this resident has resident node pointers (input or context nodes)
+		List<ResidentNodePointer> pointers = residentNode.getAllResidentNodePointers();
+		if (pointers != null && !pointers.isEmpty()) {
+			// if input, then it is supposedly a parent of something.
+			// if context, then uncertain context nodes can become parents of something
+			return false;
+		}
+		
+		return true;
+	}
+
 	
 }
 

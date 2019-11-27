@@ -946,6 +946,11 @@ public class ResidentNode extends MultiEntityNode
 	protected List<ResidentNodePointer> getListPointers() {
 		return listPointers;
 	}
+	
+	@Override
+	public List<ResidentNodePointer> getAllResidentNodePointers() {
+		return new ArrayList<>(listPointers);
+	}
 
 	/**
 	 * @param ordinaryVariableList the ordinaryVariableList to set
