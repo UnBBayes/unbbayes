@@ -1295,13 +1295,13 @@ public class ResidentNode extends MultiEntityNode
 	public IResidentNode getMainEquivalentNode() {
 		
 		// if this node has no namespace, return it immediately
-		if (!isMainEquivalentNode()) {
+		if (isMainEquivalentNode()) {
 			return this;
 		}
 		
 		// find equivalent (alias) nodes
 		for (IResidentNode alias : getAllEquivalentNodesTransitive()) {
-			if (!alias.isMainEquivalentNode()) {
+			if (alias.isMainEquivalentNode()) {
 				// return the 1st node with no namespace
 				return alias;
 			}
@@ -1314,7 +1314,7 @@ public class ResidentNode extends MultiEntityNode
 	@Override
 	public boolean isMainEquivalentNode() {
 		try {
-			return this.getName().startsWith(getMFrag().getName() + SaverPrOwlIO.SCOPE_SEPARATOR);
+			return !this.getName().startsWith(getMFrag().getName() + SaverPrOwlIO.SCOPE_SEPARATOR);
 		} catch (Exception e) {}
 		
 		return false;
