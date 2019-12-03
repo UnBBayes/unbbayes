@@ -320,5 +320,26 @@ public interface IResidentNode extends INode {
 	 * @see #removeResidentNodePointer(ResidentNodePointer)
 	 */
 	public List<ResidentNodePointer> getAllResidentNodePointers();
+	
+	/**
+	 * @return a label specifying type of syntax of LPD script.
+	 * Default is "UnBBayes".
+	 * This is a placeholder to identify the syntax of LPD script
+	 * (because PR-OWL supports potentially multiple syntaxes),
+	 * so that we can delegate to proper compiler.
+	 * @see #getTableFunction()
+	 */
+	public String getTableFunctionSyntax();
+
+	/**
+	 * @param tableFunctionSyntax :
+	 * a label specifying type of syntax of LPD script.
+	 * Default is "UnBBayes".
+	 * This is a placeholder to identify the syntax of LPD script
+	 * (because PR-OWL supports potentially multiple syntaxes),
+	 * so that we can delegate to proper compiler.
+	 * @see #getTableFunction()
+	 */
+	public void setTableFunctionSyntax(String tableFunctionSyntax);
 
 }
