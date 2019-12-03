@@ -138,6 +138,8 @@ public interface IPROWL2ModelUser {
 	public static final String HASPROBABILITYDISTRIBUTION = "hasProbabilityDistribution";
 	/**  Name of the object property linking probability distribution functions to its actual contents*/
 	public static final String HASDECLARATION= "hasDeclaration";
+	/**  Name of the object property linking probability distribution functions to a label indicating its syntax*/
+	public static final String ISREPRESENTEDAS= "isRepresentedAs";
 	/**  Name of the data property specifying the possible values of a random variable*/
 	public static final String HASPOSSIBLEVALUES = "hasPossibleValues";
 
