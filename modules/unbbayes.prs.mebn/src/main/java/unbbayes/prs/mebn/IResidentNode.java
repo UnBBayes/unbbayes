@@ -3,6 +3,7 @@ package unbbayes.prs.mebn;
 import java.util.Collection;
 import java.util.List;
 
+import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.INode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.mebn.compiler.ICompiler;
@@ -341,5 +342,24 @@ public interface IResidentNode extends INode {
 	 * @see #getTableFunction()
 	 */
 	public void setTableFunctionSyntax(String tableFunctionSyntax);
+
+	/**
+	 * @return the main node in the closure of {@link #getAllEquivalentNodesTransitive()}.
+	 * This is usually the alias without namespace, or this instance
+	 * if no such node (without namespace) is found.
+	 * @see #isMainEquivalentNode()
+	 */
+	public IResidentNode getMainEquivalentNode();
+	
+
+	/**
+	 * @return true if {@link #getName()} contains a specification of namespace.
+	 * False otherwise.
+	 * The resident node with namespace is [NAME OF MFRAG].[NAME OF RESIDENTNODE].
+	 * @see SaverPrOwlIO#SCOPE_SEPARATOR
+	 * @see #getMFrag()
+	 * @see #getMainEquivalentNode()
+	 */
+	public boolean isMainEquivalentNode();
 
 }

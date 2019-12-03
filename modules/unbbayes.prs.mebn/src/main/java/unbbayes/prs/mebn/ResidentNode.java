@@ -1285,6 +1285,40 @@ public class ResidentNode extends MultiEntityNode
 		}
 
 	}
+
+	/**
+	 * Finds the first node in {@link #getAllEquivalentNodesTransitive()}
+	 * containing no namespace.
+	 * If no such node is found, returns this instance.
+	 */
+	@Override
+	public IResidentNode getMainEquivalentNode() {
+		
+		// if this node has no namespace, return it immediately
+		if (!isMainEquivalentNode()) {
+			return this;
+		}
+		
+		// find equivalent (alias) nodes
+		for (IResidentNode alias : getAllEquivalentNodesTransitive()) {
+			if (!alias.isMainEquivalentNode()) {
+				// return the 1st node with no namespace
+				return alias;
+			}
+		}
+		
+		// no node found. Return current instance.
+		return this;
+	}
+
+	@Override
+	public boolean isMainEquivalentNode() {
+		try {
+			return this.getName().startsWith(getMFrag().getName() + SaverPrOwlIO.SCOPE_SEPARATOR);
+		} catch (Exception e) {}
+		
+		return false;
+	}
 	
 }
 
