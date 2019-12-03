@@ -21,7 +21,6 @@ import unbbayes.prs.mebn.ssbn.MFragInstance;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
-import unbbayes.util.Debug;
 
 /**
  * Extension of {@link BuilderStructureImpl} which uses node aliases
@@ -296,49 +295,9 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 	 * @return : all transitive aliases of resident node
 	 */
 	public Collection<IResidentNode> getAllAliases(IResidentNode resident) {
-		Set<IResidentNode> aliases = new HashSet<>();
-		fillAliasesRecursive(resident, aliases);
-		aliases.remove(resident); // do not include the node itself
-		return aliases;
+		return resident.getAllEquivalentNodesTransitive();
 	}
 
-	/**
-	 * Recursively access aliases of the resident node.
-	 * 
-	 * @param resident : the node to consider.
-	 * @param aliases  : input/output argument which will be filled with
-	 *                 transitive/recursive aliases of resident node
-	 */
-	protected void fillAliasesRecursive(IResidentNode resident, Set<IResidentNode> aliases) {
-
-		// basic assertions
-		if (resident == null) {
-			return;
-		}
-		if (aliases == null) {
-			aliases = new HashSet<>();
-		}
-
-		for (IResidentNode alias : resident.getAllEquivalentNodes()) {
-			if (alias == resident) {
-				continue; // ignore reference to self
-			}
-			if (!aliases.contains(alias)) {
-
-				// Make sure they have same number of arguments,
-				// TODO make sure possible values are also "compatible"
-				// (in terms of type hierarchy)
-				if (resident.getOrdinaryVariableList().size() == alias.getOrdinaryVariableList().size()) {
-					aliases.add(alias);
-				} else {
-					Debug.println(getClass(), "Ignoring alias with incompatible argument size: " + alias);
-				}
-
-				this.fillAliasesRecursive(alias, aliases);
-			}
-		}
-
-	}
 
 	/**
 	 * Obtains the object entity associated with the type of the literal which is

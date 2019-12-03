@@ -297,6 +297,12 @@ public interface IResidentNode extends INode {
 	 *         original collection.
 	 */
 	public Collection<IResidentNode> getAllEquivalentNodes();
+	
+	/**
+	 * @return the transitive, recursive union of {@link #getAllEquivalentNodes()}
+	 * (i.e., the transitive closure). Result should not include this instance.
+	 */
+	public Collection<IResidentNode> getAllEquivalentNodesTransitive();
 
 	/**
 	 * @return an equivalent instance of {@link ResidentNode}. It's optional for

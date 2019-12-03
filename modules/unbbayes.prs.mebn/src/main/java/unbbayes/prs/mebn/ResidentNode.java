@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.bn.IRandomVariable;
@@ -39,6 +40,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.OVariableAlreadyExistsInArgumentList;
+import unbbayes.util.Debug;
 
 /**
  * This class represents a resident node.
@@ -73,6 +75,8 @@ public class ResidentNode extends MultiEntityNode
 	private MFrag mFrag;
 
 	private String tableFunction;
+	
+	private String tableFunctionSyntax = "UnBBayes";
 	
 	/** 
 	 * TODO the possible values (states) of this class does not conform to unbbayes.prs.Node and
@@ -1201,6 +1205,85 @@ public class ResidentNode extends MultiEntityNode
 	@Override
 	public ResidentNode asResidentNode() {
 		return this;
+	}
+
+	/**
+	 * @return a label specifying type of syntax of LPD script.
+	 * Default is "UnBBayes".
+	 * This is a placeholder to identify the syntax of LPD script
+	 * (because PR-OWL supports potentially multiple syntaxes),
+	 * so that we can delegate to proper compiler.
+	 * @see #getTableFunction()
+	 */
+	public String getTableFunctionSyntax() {
+		return tableFunctionSyntax;
+	}
+
+	/**
+	 * @param tableFunctionSyntax :
+	 * a label specifying type of syntax of LPD script.
+	 * Default is "UnBBayes".
+	 * This is a placeholder to identify the syntax of LPD script
+	 * (because PR-OWL supports potentially multiple syntaxes),
+	 * so that we can delegate to proper compiler.
+	 * @see #getTableFunction()
+	 */
+	public void setTableFunctionSyntax(String tableFunctionSyntax) {
+		this.tableFunctionSyntax = tableFunctionSyntax;
+	}
+	
+
+	/**
+	 * Obtains all aliases of the specified resident node by visiting the
+	 * {@link IResidentNode#getAllEquivalentNodes()} recursively and transitively.
+	 * 
+	 * @param resident : node to consider
+	 * @return : all transitive aliases of resident node
+	 */
+	@Override
+	public Collection<IResidentNode> getAllEquivalentNodesTransitive() {
+		Set<IResidentNode> aliases = new HashSet<>();
+		fillAliasesRecursive(this, aliases);
+		aliases.remove(this); // do not include the node itself
+		return aliases;
+	}
+
+	/**
+	 * Recursively access aliases of the resident node.
+	 * 
+	 * @param resident : the node to consider.
+	 * @param aliases  : input/output argument which will be filled with
+	 *                 transitive/recursive aliases of resident node
+	 */
+	protected void fillAliasesRecursive(IResidentNode resident, Set<IResidentNode> aliases) {
+
+		// basic assertions
+		if (resident == null) {
+			return;
+		}
+		if (aliases == null) {
+			aliases = new HashSet<>();
+		}
+
+		for (IResidentNode alias : resident.getAllEquivalentNodes()) {
+			if (alias == resident) {
+				continue; // ignore reference to self
+			}
+			if (!aliases.contains(alias)) {
+
+				// Make sure they have same number of arguments,
+				// TODO make sure possible values are also "compatible"
+				// (in terms of type hierarchy)
+				if (resident.getOrdinaryVariableList().size() == alias.getOrdinaryVariableList().size()) {
+					aliases.add(alias);
+				} else {
+					Debug.println(getClass(), "Ignoring alias with incompatible argument size: " + alias);
+				}
+
+				this.fillAliasesRecursive(alias, aliases);
+			}
+		}
+
 	}
 	
 }
