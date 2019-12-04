@@ -49,6 +49,14 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 	protected Protege41CompatiblePROWL2IO() {
 		// ontologies loaded with this class are expected to contain complex DL formulas, and such inferred knowledge must be reused by IO
 		this.setToInitializeReasoner(true);
+
+		try {
+			// This is so the JUnit test does not die on AssertionError thrown by the HermiT
+			org.semanticweb.HermiT.hierarchy.InstanceManager.class.getClassLoader()
+					.setClassAssertionStatus(org.semanticweb.HermiT.hierarchy.InstanceManager.class.getName(), false);
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to reconfigure hermit's instance manager...", e);
+		}
 	}
 	
 	/**

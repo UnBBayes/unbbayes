@@ -65,6 +65,7 @@ import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.BuiltInRV;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IRIAwareMultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
@@ -377,6 +378,9 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			
 			// load content of resident nodes
 			this.setMapFilledResidentNodes(this.loadDomainResidentNode(ontology, mebn));
+			
+			// this will add references from resident nodes to its set of equivalent aliases (polymorphism)
+			this.fillAliases(ontology, mebn);
 
 			// load content of input nodes
 			this.setMapFilledInputNodes(this.loadGenerativeInputNode(ontology, mebn));
@@ -413,6 +417,33 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 
 		owlapiObjectEntityContainer.setToCreateOWLEntity(true); // re-enable automatic creation of entities
 	}
+	
+
+	/**
+	 * Uses {@link #getRandomVariableIndividualToResidentNodeSetCache()}
+	 * in order to populate {@link IResidentNode#getAllEquivalentNodes()}
+	 * @param ontology
+	 * @param mebn
+	 * @see IResidentNode#addEquivalentNode(IResidentNode)
+	 */
+	protected void fillAliases(OWLOntology ontology, MultiEntityBayesianNetwork mebn) {
+		
+		// we can use the cache, because resident nodes with same random variables are aliases
+		for (Set<ResidentNode> aliases : getRandomVariableIndividualToResidentNodeSetCache().values()) {
+			// The simplest way is to add alias to previous node (by transitivity, all aliases are handled).
+			ResidentNode prevAlias = null;
+			for (ResidentNode alias : aliases) {
+				if (prevAlias == null) {
+					prevAlias = alias;
+				} else {
+					prevAlias.addEquivalentNode(alias);
+				}
+			}
+		}
+		
+	}
+
+
 	
 	/**
 	 * This method iterates on {@link #loadLinkFromResidentNodeToOWLProperty(ResidentNode, OWLObject, OWLOntology)}
@@ -1173,7 +1204,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 							this.getRandomVariableIndividualToResidentNodeSetCache().put(randomVariableIndividual, new HashSet<ResidentNode>());
 						}
 						this.getRandomVariableIndividualToResidentNodeSetCache().get(randomVariableIndividual).add(domainResidentNode);
-						
+
 						// extract BOOLEANRANDOMVARIABLE so that we can test if this is boolean
 						// This code was added because reasoners like Hermit could not retrieve OWL literals from individuals by solving class axioms
 						// (it requires that an individual to be explicitly linked to such OWL literal, instead of solving data property axioms in its types)
@@ -1441,7 +1472,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 					if (this.getRandomVariableIndividualToResidentNodeSetCache().containsKey(rvIndividual)){
 						try{
 							ResidentNode domainResidentNode = this.getRandomVariableIndividualToResidentNodeSetCache().get(rvIndividual).iterator().next(); 
-							generativeInputNode.setInputInstanceOf(domainResidentNode); 
+							generativeInputNode.setInputInstanceOf(domainResidentNode.getMainEquivalentNode().asResidentNode()); 
 						} catch(Exception e){
 							e.printStackTrace(); 
 						}
@@ -1953,10 +1984,9 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 							}
 						} else {
 							// use the first one
-							// TODO implement polymorphism
-							INode auxNode = nodesPointingToRV.iterator().next();
-							if(auxNode != null && (auxNode instanceof ResidentNode)){
-								this.getMapIsContextInstanceOf().put(contextNode, auxNode); 
+							ResidentNode auxNode = nodesPointingToRV.iterator().next();
+							if(auxNode != null){
+								this.getMapIsContextInstanceOf().put(contextNode, auxNode.getMainEquivalentNode().asResidentNode()); 
 							} else {
 								try {
 									Debug.println(this.getClass(), rvName + " was not found at all...");
@@ -3807,124 +3837,136 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		
 		// OBS. globally exclusivenesses are not present in PR-OWL 2 ontologies
 		
-		/* Get RandomVariable class */
-		OWLClass randomVariableClass = factory.getOWLClass(RANDOMVARIABLE, prowl2Prefix);
-		/* Get BooleanRandomVariable class */
-		OWLClass booleanRandomVariableClass = factory.getOWLClass(BOOLEANRANDOMVARIABLE, prowl2Prefix);
-		
-		// get an instance of RandomVariable. This object will hold the currently evaluated rv
-		OWLIndividual rv = factory.getOWLNamedIndividual(RANDOMVARIABLE_PREFIX + resident.getName(), currentPrefix);
-		// specify that randomVariableClass is the class of rv, if it is not done already
-		if (!ontology.containsIndividualInSignature(rv.asOWLNamedIndividual().getIRI())
-				|| !rv.getTypes(ontology).contains(randomVariableClass)) {
-			ontology.getOWLOntologyManager().addAxiom(
-					ontology, 
-					factory.getOWLClassAssertionAxiom(randomVariableClass, rv)
-			);
-		}
-		// add rv to cache
-		this.getRandomVariableCache().put(resident, rv);
-		
-		
-		// save the default probability distribution in RandomVariable instead of saving in ResidentNode
-		this.saveRVDefaultProbabilityDistribution(rv, resident, mebn, ontology);
-		
-		// save mappings related to definesUncertaintyOf, isSubjectOf and isObjectOf
-		this.saveMappingBetweenMEBNAndOWL(rv, resident, mebn, ontology);
-		
-		
-		// prepare a set of data property axioms (hasPossibleValues) to remove (so that we do not have to check if the old ones should be removed or not)
-		Set<OWLDataPropertyAssertionAxiom> axiomsToRemove = new HashSet<OWLDataPropertyAssertionAxiom>();
-		for (OWLDataPropertyAssertionAxiom axiom : ontology.getDataPropertyAssertionAxioms(rv)) {
-			if (hasPossibleValues.getIRI().equals(axiom.getProperty().asOWLDataProperty().getIRI())) {
-				axiomsToRemove.add(axiom);
+
+		// check cache (which is also filled with aliases)
+		OWLIndividual rv = getRandomVariableCache().get(resident);
+		if (rv == null) {
+			
+			/* Get RandomVariable class */
+			OWLClass randomVariableClass = factory.getOWLClass(RANDOMVARIABLE, prowl2Prefix);
+			/* Get BooleanRandomVariable class */
+			OWLClass booleanRandomVariableClass = factory.getOWLClass(BOOLEANRANDOMVARIABLE, prowl2Prefix);
+			
+			// get an instance of RandomVariable. This object will hold the currently evaluated rv
+			rv = factory.getOWLNamedIndividual(RANDOMVARIABLE_PREFIX + resident.getName(), currentPrefix);
+			// specify that randomVariableClass is the class of rv, if it is not done already
+			if (!ontology.containsIndividualInSignature(rv.asOWLNamedIndividual().getIRI())
+					|| !rv.getTypes(ontology).contains(randomVariableClass)) {
+				ontology.getOWLOntologyManager().addAxiom(
+						ontology, 
+						factory.getOWLClassAssertionAxiom(randomVariableClass, rv)
+						);
 			}
-		}
-		
-		// remove the axioms
-		if (!axiomsToRemove.isEmpty()) {
-			ontology.getOWLOntologyManager().applyChanges(ontology.getOWLOntologyManager().removeAxioms(ontology, axiomsToRemove));
-		}
-		
-		
-		// iterate over links to possible values
-		for(StateLink stateLink: resident.getPossibleValueLinkList()){
-			boolean isCategorical = false;	// if it is using categorical entity, set it to true
-			
-			// solve link
-			Entity state = stateLink.getState(); 
-			
-			// ignore the absurd "boolean" state because in PR-OWL2 the "absurd" is not a boolean state anymore and it is an implicit state (so we do not need to explicitly add it to ontology)
-			if (mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().equals(state)) {
-				// the "absurd" state is implicitly added to all RVs
-				continue;
+			// add rv to cache
+			this.getRandomVariableCache().put(resident, rv);
+			// use same rv for all aliases
+			for (IResidentNode alias : resident.getAllEquivalentNodesTransitive()) {
+				this.getRandomVariableCache().put(alias.asResidentNode(), rv);
 			}
 			
-			if( ( state instanceof CategoricalStateEntity ) || (state instanceof ObjectEntity)){
+			
+			// save the default probability distribution in RandomVariable instead of saving in ResidentNode
+			this.saveRVDefaultProbabilityDistribution(rv, resident, mebn, ontology);
+			
+			// save mappings related to definesUncertaintyOf, isSubjectOf and isObjectOf
+			this.saveMappingBetweenMEBNAndOWL(rv, resident, mebn, ontology);
+			
+			
+			// prepare a set of data property axioms (hasPossibleValues) to remove (so that we do not have to check if the old ones should be removed or not)
+			Set<OWLDataPropertyAssertionAxiom> axiomsToRemove = new HashSet<OWLDataPropertyAssertionAxiom>();
+			for (OWLDataPropertyAssertionAxiom axiom : ontology.getDataPropertyAssertionAxioms(rv)) {
+				if (hasPossibleValues.getIRI().equals(axiom.getProperty().asOWLDataProperty().getIRI())) {
+					axiomsToRemove.add(axiom);
+				}
+			}
+			
+			// remove the axioms
+			if (!axiomsToRemove.isEmpty()) {
+				ontology.getOWLOntologyManager().applyChanges(ontology.getOWLOntologyManager().removeAxioms(ontology, axiomsToRemove));
+			}
+			
+			
+			// iterate over links to possible values
+			for(StateLink stateLink: resident.getPossibleValueLinkList()){
+				boolean isCategorical = false;	// if it is using categorical entity, set it to true
+				
+				// solve link
+				Entity state = stateLink.getState(); 
+				
+				// ignore the absurd "boolean" state because in PR-OWL2 the "absurd" is not a boolean state anymore and it is an implicit state (so we do not need to explicitly add it to ontology)
 				if (mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().equals(state)) {
+					// the "absurd" state is implicitly added to all RVs
 					continue;
 				}
-				// do different behavior depending on the type of state
-				if ( state instanceof CategoricalStateEntity ) {
-					isCategorical = true;
-					if (!mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().getName().equalsIgnoreCase(state.getName())) {
-						// this is a "normal" categorical state. Extract it
-						OWLIndividual owlState = this.getCategoricalStatesCache().get(state); 
-						if (owlState == null) {
-							throw new IllegalStateException("getCategoricalStatesCache must be filled before calling this method: saveResidentPossibleValues" );
+				
+				if( ( state instanceof CategoricalStateEntity ) || (state instanceof ObjectEntity)){
+					if (mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().equals(state)) {
+						continue;
+					}
+					// do different behavior depending on the type of state
+					if ( state instanceof CategoricalStateEntity ) {
+						isCategorical = true;
+						if (!mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().getName().equalsIgnoreCase(state.getName())) {
+							// this is a "normal" categorical state. Extract it
+							OWLIndividual owlState = this.getCategoricalStatesCache().get(state); 
+							if (owlState == null) {
+								throw new IllegalStateException("getCategoricalStatesCache must be filled before calling this method: saveResidentPossibleValues" );
+							}
+							// fill hasPossibleValues as an URI
+							ontology.getOWLOntologyManager().addAxiom ( // add axiom and commit
+									ontology, 	// where to add axiom
+									factory.getOWLDataPropertyAssertionAxiom(
+											hasPossibleValues, // data property to use
+											rv, // where to add data property
+											factory.getOWLLiteral(owlState.asOWLNamedIndividual().getIRI().toURI().toString(), OWL2Datatype.XSD_ANY_URI)	// URI literal
+											)
+									);
+						} else {
+							// this is a categorical state representing the "absurd" state  
+							// the "absurd" state is implicitly added to all RVs
 						}
-						// fill hasPossibleValues as an URI
-						ontology.getOWLOntologyManager().addAxiom ( // add axiom and commit
-								ontology, 	// where to add axiom
-								factory.getOWLDataPropertyAssertionAxiom(
-										hasPossibleValues, // data property to use
-										rv, // where to add data property
-										factory.getOWLLiteral(owlState.asOWLNamedIndividual().getIRI().toURI().toString(), OWL2Datatype.XSD_ANY_URI)	// URI literal
-								)
-						);
-					} else {
-						// this is a categorical state representing the "absurd" state  
-						// the "absurd" state is implicitly added to all RVs
+					} else { // ObjectEntity, thus it points to an unknown quantity of possible values
+						// Extract uri of the owl object being pointed
+						String uriString =  this.getMetaEntityCache().get(((ObjectEntity)state).getType().getName()); 
+						if (uriString != null) {
+							// fill hasPossibleValues as an URI
+							ontology.getOWLOntologyManager().addAxiom ( // add axiom and commit
+									ontology, 	// where to add axiom
+									factory.getOWLDataPropertyAssertionAxiom(
+											hasPossibleValues, // data property to use
+											rv, // where to add data property
+											factory.getOWLLiteral(uriString, OWL2Datatype.XSD_ANY_URI)	// URI literal
+											)
+									);
+						}
 					}
-				} else { // ObjectEntity, thus it points to an unknown quantity of possible values
-					// Extract uri of the owl object being pointed
-					String uriString =  this.getMetaEntityCache().get(((ObjectEntity)state).getType().getName()); 
-					if (uriString != null) {
-						// fill hasPossibleValues as an URI
-						ontology.getOWLOntologyManager().addAxiom ( // add axiom and commit
-								ontology, 	// where to add axiom
-								factory.getOWLDataPropertyAssertionAxiom(
-										hasPossibleValues, // data property to use
-										rv, // where to add data property
-										factory.getOWLLiteral(uriString, OWL2Datatype.XSD_ANY_URI)	// URI literal
-								)
-						);
+				} else if(state instanceof BooleanStateEntity){	// boolean
+					// specify that booleanRandomVariableClass is the class of rv, if it is not done already
+					if (!ontology.containsIndividualInSignature(rv.asOWLNamedIndividual().getIRI())
+							|| !rv.getTypes(ontology).contains(booleanRandomVariableClass)) {
+						ontology.getOWLOntologyManager().addAxiom(
+								ontology, 
+								factory.getOWLClassAssertionAxiom(booleanRandomVariableClass, rv)
+								);
 					}
+					// it is not necessary to specify possible value, because BOOLEANRANDOMVARIABLE adds XSD:boolean automatically
+				}  else {
+					try {
+						Debug.println(this.getClass(), "Error: Invalid State - " + state.getName() + " in resident node " + resident); 
+					} catch (Throwable t) {
+						t.printStackTrace();
+					}
+					continue;	// ignore and go on
 				}
-			} else if(state instanceof BooleanStateEntity){	// boolean
-				// specify that booleanRandomVariableClass is the class of rv, if it is not done already
-				if (!ontology.containsIndividualInSignature(rv.asOWLNamedIndividual().getIRI())
-						|| !rv.getTypes(ontology).contains(booleanRandomVariableClass)) {
-					ontology.getOWLOntologyManager().addAxiom(
-							ontology, 
-							factory.getOWLClassAssertionAxiom(booleanRandomVariableClass, rv)
-					);
+				
+				if (!isCategorical) {
+					// OBS. we break the loop because this version does not allow mixed types of states in a single node (except categorical or absurd)
+					break;
 				}
-				// it is not necessary to specify possible value, because BOOLEANRANDOMVARIABLE adds XSD:boolean automatically
-			}  else {
-				try {
-					Debug.println(this.getClass(), "Error: Invalid State - " + state.getName() + " in resident node " + resident); 
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-				continue;	// ignore and go on
 			}
 			
-			if (!isCategorical) {
-				// OBS. we break the loop because this version does not allow mixed types of states in a single node (except categorical or absurd)
-				break;
-			}
 		}
+		
 		
 		// link rv to mExpressionIndividual using typeOfMExpression
 		ontology.getOWLOntologyManager().addAxiom(
