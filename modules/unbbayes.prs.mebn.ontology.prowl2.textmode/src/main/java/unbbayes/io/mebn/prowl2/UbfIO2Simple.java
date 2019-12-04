@@ -839,8 +839,8 @@ public class UbfIO2Simple extends UbfIO {
 		// Extract relative prowlFile URI
 		//File root = new File("root");
 		//URI relativeURI = root.getCanonicalFile().getParentFile().toURI();
-		URI relativeURI = file.getParentFile().toURI();
-		relativeURI = relativeURI.relativize(prowlFile.toURI());
+		URI relativeURI = file.getCanonicalFile().getParentFile().toURI();
+		relativeURI = relativeURI.relativize(prowlFile.getCanonicalFile().toURI());
 		
 		
 		// Save .ubf header
