@@ -2000,9 +2000,6 @@ public class OWLAPICompatiblePROWL2IO
 						}
 						this.getRandomVariableIndividualToResidentNodeSetCache().get(randomVariableIndividual).add(domainResidentNode);
 						
-						// handle aliases
-						this.getMapLoadedNodes().get(this.extractName(residentNodeIndividual.asOWLNamedIndividual()));
-						
 						// extract BOOLEANRANDOMVARIABLE so that we can test if this is boolean
 						// This code was added because reasoners like Hermit could not retrieve OWL literals from individuals by solving class axioms
 						// (it requires that an individual to be explicitly linked to such OWL literal, instead of solving data property axioms in its types)
