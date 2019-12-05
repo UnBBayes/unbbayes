@@ -348,6 +348,11 @@ public class SaveLoadAliasTest {
 		assertNotNull(bn);
 		assertEquals(1, bn.getNodeCount());
 		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(1, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
 
 	}
 	
@@ -412,7 +417,7 @@ public class SaveLoadAliasTest {
 
 		// initialize kb
 		KnowledgeBase kb = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
-		kb = runner.createKnowledgeBase(kb, mebn);
+		kb.loadModule(mebnFile, true);
 
 		// run a few queries with polymorphism
 		ObjectEntityInstance arg = my1;
@@ -461,6 +466,11 @@ public class SaveLoadAliasTest {
 
 		arg = another1;
 		bn = runner.callLaskeyAlgorithm(mebn, kb, "AnotherEntityMFrag.Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(1, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Parent", arg.getInstanceName());
 		assertNotNull(bn);
 		assertEquals(1, bn.getNodeCount());
 		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
