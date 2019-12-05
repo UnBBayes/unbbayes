@@ -33,6 +33,7 @@ import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticTable;
+import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 
 /**
@@ -186,7 +187,7 @@ public abstract class LearningToolkit{
 //					Debug.println(this.getClass(),"Altering value of index " + greatestIndex + " from " + oldValue + " to " + newValue);
 					table.setValue(greatestIndex, newValue);
 				} else {
-					System.err.println("[" + this.getClass()+"] Offset error on index " + greatestIndex + ". Old value = " + oldValue + ", new value = " + newValue);
+					Debug.println("[" + this.getClass()+"] Offset error on index " + greatestIndex + ". Old value = " + oldValue + ", new value = " + newValue);
 				}
 			}
 		}
