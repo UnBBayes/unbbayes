@@ -250,13 +250,13 @@ public class AliasNodeBuilderStructureTest {
 		assertEquals(2, leaves.size());
 		assertTrue(leaves.contains(anotherEntity));
 		assertTrue(leaves.contains(mySubEntity));
-
+		// should be robust to work with incompatible type as well
 		literal = LiteralEntityInstance.getInstance("another2", mySubSubEntity.getType());
-		try {
-			leaves = builder.getLeafEntities(mebn, literal);
-			fail("Expected exception to happen");
-		} catch (Exception e) {
-		}
+		leaves = builder.getLeafEntities(mebn, literal);
+		assertNotNull(leaves);
+		assertEquals(2, leaves.size());
+		assertTrue(leaves.contains(anotherEntity));
+		assertTrue(leaves.contains(mySubEntity));
 
 	}
 

@@ -17,10 +17,12 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
+import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.MFragInstance;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.util.Debug;
 
 /**
  * Extension of {@link BuilderStructureImpl} which uses node aliases
@@ -320,7 +322,7 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 
 		// make sure it has an instance with same name of literal.
 		if (pivot.getInstanceByName(literal.getInstanceName()) == null) {
-			throw new RuntimeException(
+			Debug.println(getClass(),
 					"Entity " + pivot.getName() + " has no indivdual of name " + literal.getInstanceName());
 		}
 
