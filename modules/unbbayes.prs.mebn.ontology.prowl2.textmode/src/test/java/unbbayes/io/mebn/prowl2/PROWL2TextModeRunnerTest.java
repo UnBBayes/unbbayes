@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Collections;
 
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import junit.framework.Test;
@@ -37,25 +39,34 @@ import unbbayes.util.Debug;
  */
 public class PROWL2TextModeRunnerTest extends TestCase {
 
+
+	private static boolean debugMode = true;
+
+	/**
+	 * Force {@link Debug#setDebug(boolean)} to true.
+	 * @throws Exception
+	 */
+	@BeforeClass
+	public static void setUpBeforeClass() throws Exception {
+		debugMode   = Debug.isDebugMode();
+		Debug.setDebug(true);
+	}
+
+	/**
+	 * Restore {@link Debug#isDebugMode()} to backup
+	 * obtained in {@link #setUpBeforeClass()}
+	 * @throws Exception
+	 */
+	@AfterClass
+	public static void tearDownAfterClass() throws Exception {
+		Debug.setDebug(debugMode);
+	}
+	
 	/**
 	 * @param name
 	 */
 	public PROWL2TextModeRunnerTest(String name) {
 		super(name);
-	}
-
-	/* (non-Javadoc)
-	 * @see junit.framework.TestCase#setUp()
-	 */
-	protected void setUp() throws Exception {
-		super.setUp();
-	}
-
-	/* (non-Javadoc)
-	 * @see junit.framework.TestCase#tearDown()
-	 */
-	protected void tearDown() throws Exception {
-		super.tearDown();
 	}
 
 	/**
@@ -65,8 +76,6 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 	 */
 	public final void testSaveFindingsSeparateOWLFile() throws Exception {
 		
-		Debug.setDebug(true);
-		Debug.println("Enabled debug mode");
 		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
 		
 		// load owl (content in ubf is not needed when not using GUI)
@@ -193,8 +202,6 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 	 */
 	public final void test() throws Exception {
 		
-		Debug.setDebug(true);
-		Debug.println("Enabled debug mode");
 		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
 		
 		// load owl (content in ubf is not needed when not using GUI)

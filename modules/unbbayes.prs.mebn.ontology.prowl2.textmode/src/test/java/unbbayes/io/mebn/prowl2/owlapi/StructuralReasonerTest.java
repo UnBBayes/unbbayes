@@ -12,7 +12,9 @@ import java.util.Collections;
 import java.util.List;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.reasoner.structural.StructuralReasonerFactory;
@@ -42,17 +44,28 @@ import unbbayes.util.Debug;
  */
 public class StructuralReasonerTest {
 
-	/**
-	 * @throws java.lang.Exception
-	 */
-	@Before
-	public void setUp() throws Exception {}
+
+	private static boolean debugMode = true;
 
 	/**
-	 * @throws java.lang.Exception
+	 * Force {@link Debug#setDebug(boolean)} to true.
+	 * @throws Exception
 	 */
-	@After
-	public void tearDown() throws Exception {}
+	@BeforeClass
+	public static void setUpBeforeClass() throws Exception {
+		debugMode   = Debug.isDebugMode();
+		Debug.setDebug(true);
+	}
+
+	/**
+	 * Restore {@link Debug#isDebugMode()} to backup
+	 * obtained in {@link #setUpBeforeClass()}
+	 * @throws Exception
+	 */
+	@AfterClass
+	public static void tearDownAfterClass() throws Exception {
+		Debug.setDebug(debugMode);
+	}
 
 	/**
 	 * Performs a simple test which attempts to load an MTheory
@@ -61,9 +74,6 @@ public class StructuralReasonerTest {
 	 */
 	@Test
 	public void test() throws Exception {
-		
-		// turn on traces and debug to console
-		Debug.setDebug(true);
 		
 		// use PR-OWL 2 I/O with OWL api
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
@@ -305,8 +315,6 @@ public class StructuralReasonerTest {
 	@Test
 	public void testCatalogXML() throws Exception {
 		
-		// turn on traces and debug to console
-		Debug.setDebug(true);
 		
 		// use PR-OWL 2 I/O with OWL api
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
@@ -357,9 +365,6 @@ public class StructuralReasonerTest {
 	 */
 	@Test
 	public void testCatalogXMLAbsolutePath() throws Exception {
-		
-		// turn on traces and debug to console
-		Debug.setDebug(true);
 		
 		// use PR-OWL 2 I/O with OWL api
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
@@ -413,8 +418,6 @@ public class StructuralReasonerTest {
 	@Test
 	public void testCatalogXMLFileURI() throws Exception {
 		
-		// turn on traces and debug to console
-		Debug.setDebug(true);
 		
 		// use PR-OWL 2 I/O with OWL api
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();

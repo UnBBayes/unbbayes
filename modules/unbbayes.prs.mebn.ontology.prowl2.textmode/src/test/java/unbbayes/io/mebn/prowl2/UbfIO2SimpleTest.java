@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
@@ -44,22 +46,35 @@ import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.OVariableAlreadyExistsInArgumentList;
 import unbbayes.util.Debug;
-import unbbayes.util.IBridgeImplementor;
 
 public class UbfIO2SimpleTest extends TestCase {
 
+	private static boolean debugMode = true;
+
+	/**
+	 * Force {@link Debug#setDebug(boolean)} to true.
+	 * @throws Exception
+	 */
+	@BeforeClass
+	public static void setUpBeforeClass() throws Exception {
+		debugMode   = Debug.isDebugMode();
+		Debug.setDebug(true);
+	}
+
+	/**
+	 * Restore {@link Debug#isDebugMode()} to backup
+	 * obtained in {@link #setUpBeforeClass()}
+	 * @throws Exception
+	 */
+	@AfterClass
+	public static void tearDownAfterClass() throws Exception {
+		Debug.setDebug(debugMode);
+	}
 
 	public UbfIO2SimpleTest(String name) {
 		super(name);
 	}
 
-	protected void setUp() throws Exception {
-		super.setUp();
-	}
-
-	protected void tearDown() throws Exception {
-		super.tearDown();
-	}
 
 	/**
 	 * This will check if creating {@link ObjectEntity} and {@link ObjectEntityInstance}
@@ -146,7 +161,6 @@ public class UbfIO2SimpleTest extends TestCase {
 	 * @throws LoadException 
 	 */
 	public final void testLoadFile() throws LoadException, IOException, URISyntaxException {
-		Debug.setDebug(true);
 
 		MebnIO io = UbfIO2Simple.getInstance();
 		assertNotNull(io);
@@ -215,7 +229,6 @@ public class UbfIO2SimpleTest extends TestCase {
 	 * @throws ArgumentNodeAlreadySetException 
 	 */
 	public final void testSaveLoadedFile() throws Exception {
-		Debug.setDebug(true);
 		
 		MebnIO io = UbfIO2Simple.getInstance();
 		assertNotNull(io);

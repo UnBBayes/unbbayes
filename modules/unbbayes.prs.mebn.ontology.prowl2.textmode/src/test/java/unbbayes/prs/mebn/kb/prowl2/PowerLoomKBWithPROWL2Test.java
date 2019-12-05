@@ -11,7 +11,9 @@ import java.util.Collection;
 import java.util.Collections;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.TextModeRunner;
@@ -30,6 +32,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKBBuilder;
+import unbbayes.util.Debug;
 
 
 /**
@@ -56,17 +59,27 @@ import unbbayes.prs.mebn.kb.powerloom.PowerLoomKBBuilder;
 public class PowerLoomKBWithPROWL2Test {
 
 
-	/**
-	 * @throws java.lang.Exception
-	 */
-	@Before
-	public void setUp() throws Exception {}
+	private static boolean debugMode = true;
 
 	/**
-	 * @throws java.lang.Exception
+	 * Force {@link Debug#setDebug(boolean)} to true.
+	 * @throws Exception
 	 */
-	@After
-	public void tearDown() throws Exception {}
+	@BeforeClass
+	public static void setUpBeforeClass() throws Exception {
+		debugMode   = Debug.isDebugMode();
+		Debug.setDebug(true);
+	}
+
+	/**
+	 * Restore {@link Debug#isDebugMode()} to backup
+	 * obtained in {@link #setUpBeforeClass()}
+	 * @throws Exception
+	 */
+	@AfterClass
+	public static void tearDownAfterClass() throws Exception {
+		Debug.setDebug(debugMode);
+	}
 
 	/**
 	 * Main test. It will load an MTheory from a PR-OWL 2 ontology,

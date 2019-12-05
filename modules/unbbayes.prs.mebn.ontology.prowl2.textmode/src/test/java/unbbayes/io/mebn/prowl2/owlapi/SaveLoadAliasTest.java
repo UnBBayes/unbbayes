@@ -9,6 +9,8 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.TextModeRunner;
@@ -31,6 +33,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
@@ -43,6 +46,29 @@ import unbbayes.util.Debug;
  * @see IResidentNode#getAllEquivalentNodes()
  */
 public class SaveLoadAliasTest {
+	
+
+	private static boolean debugMode = true;
+
+	/**
+	 * Force {@link Debug#setDebug(boolean)} to true.
+	 * @throws Exception
+	 */
+	@BeforeClass
+	public static void setUpBeforeClass() throws Exception {
+		debugMode  = Debug.isDebugMode();
+		Debug.setDebug(true);
+	}
+
+	/**
+	 * Restore {@link Debug#isDebugMode()} to backup
+	 * obtained in {@link #setUpBeforeClass()}
+	 * @throws Exception
+	 */
+	@AfterClass
+	public static void tearDownAfterClass() throws Exception {
+		Debug.setDebug(debugMode);
+	}
 
 	/**
 	 * Test method for
@@ -169,7 +195,6 @@ public class SaveLoadAliasTest {
 	@SuppressWarnings("deprecation")
 	@Test
 	public void testBuildSSBN() throws Exception {
-		Debug.setDebug(true);
 
 		// use PR-OWL 2 I/O with OWL api
 		UbfIO io = UbfIO2Simple.getInstance();
@@ -269,6 +294,122 @@ public class SaveLoadAliasTest {
 
 		// initialize kb
 		KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
+		kb = runner.createKnowledgeBase(kb, mebn);
+
+		// run a few queries with polymorphism
+		ObjectEntityInstance arg = my1;
+		ProbabilisticNetwork bn = runner.callLaskeyAlgorithm(mebn, kb, "Child", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+
+		arg = sub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Child", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(3, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubEntityNode__" + arg.getInstanceName()));
+
+		arg = subsub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Child", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(3, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubSubEntityNode__" + arg.getInstanceName()));
+
+		arg = another1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Child", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+
+		arg = sub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubEntityNode__" + arg.getInstanceName()));
+
+		arg = subsub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubSubEntityNode__" + arg.getInstanceName()));
+
+		arg = another1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, "AnotherEntityMFrag.Parent", arg.getInstanceName());
+		assertNotNull(bn);
+		assertEquals(1, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+
+	}
+	
+	/**
+	 * Performs a test similar to {@link #testBuildSSBN()},
+	 * but this time a file already containing aliases will be used
+	 * (and a PROWL2 KB is used).
+	 */
+	@SuppressWarnings("deprecation")
+	@Test
+	public void testBuildSSBN2() throws Exception {
+
+		// use PR-OWL 2 I/O with OWL api
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+
+		// change io to use structural reasoner
+		// reasoner that performs delegation based on string pattern occurrence
+		io.setReasonerFactory(new PatternMatchReasonerDelegatorFactory("",
+				// delegate to HermiT if pattern is found
+				new org.semanticweb.HermiT.ReasonerFactory(),
+				// use structural reasoning by default
+				new StructuralDecompositionReasonerFactory()));
+
+		// make sure load can be performed with no exception
+		File mebnFile = new File(getClass().getResource("/simple_polymorphism.owl").toURI());
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(mebnFile);
+		assertNotNull(mebn);
+
+		// extract some entities
+		ObjectEntity myEntity = mebn.getObjectEntityContainer().getObjectEntityByName("MyEntity");
+		assertNotNull(myEntity);
+		ObjectEntity mySubEntity = mebn.getObjectEntityContainer().getObjectEntityByName("MySubEntity");
+		assertNotNull(mySubEntity);
+		ObjectEntity mySubSubEntity = mebn.getObjectEntityContainer().getObjectEntityByName("MySubSubEntity");
+		assertNotNull(mySubSubEntity);
+		ObjectEntity anotherEntity = mebn.getObjectEntityContainer().getObjectEntityByName("AnotherEntity");
+		assertNotNull(anotherEntity);
+
+		// extract some default individuals
+		ObjectEntityInstance my1 = myEntity.getInstanceByName("my1");
+		assertNotNull(my1);
+		ObjectEntityInstance sub1 = mySubEntity.getInstanceByName("sub1");
+		assertNotNull(sub1);
+		ObjectEntityInstance subsub1 = mySubSubEntity.getInstanceByName("subsub1");
+		assertNotNull(subsub1);
+		ObjectEntityInstance another1 = anotherEntity.getInstanceByName("another1");
+		assertNotNull(another1);
+
+		// use an ssbn algorithm which uses the AliasNodeBuilderStructure
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+		LaskeySSBNGenerator ssbngenerator = new LaskeySSBNGenerator(parameters);
+		ssbngenerator.setBuilderStructure(AliasNodeBuilderStructure.newInstance());
+
+		// prepare the facade to run reasoning
+		TextModeRunner runner = new TextModeRunner();
+		runner.setSSBNgenerator(ssbngenerator);
+
+		// initialize kb
+		KnowledgeBase kb = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
 		kb = runner.createKnowledgeBase(kb, mebn);
 
 		// run a few queries with polymorphism
