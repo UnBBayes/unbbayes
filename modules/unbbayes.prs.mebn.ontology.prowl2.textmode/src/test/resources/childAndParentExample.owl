@@ -1542,7 +1542,7 @@
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
         <NamedIndividual IRI="#AnotherEntityMFrag.another"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/#AnotherEntity</Literal>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/childAndParentExample.owl#AnotherEntity</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
@@ -1577,7 +1577,7 @@
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
         <NamedIndividual IRI="#MainMFrag.my"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/#MyEntity</Literal>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/childAndParentExample.owl#MyEntity</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
@@ -1637,12 +1637,12 @@
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
         <NamedIndividual IRI="#ReferenceFrag.my"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/#MyEntity</Literal>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/childAndParentExample.owl#MyEntity</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
         <NamedIndividual IRI="#SubEntityFrag.sub"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/#MySubEntity</Literal>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/childAndParentExample.owl#MySubEntity</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
@@ -1657,7 +1657,7 @@
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
         <NamedIndividual IRI="#SubSubEntityFrag.subsub"/>
-        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/#MySubSubEntity</Literal>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/childAndParentExample.owl#MySubSubEntity</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
