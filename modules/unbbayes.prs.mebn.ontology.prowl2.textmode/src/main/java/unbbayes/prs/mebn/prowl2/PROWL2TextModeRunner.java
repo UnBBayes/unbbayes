@@ -20,9 +20,14 @@ import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
+import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
+import unbbayes.util.Debug;
 
 /**
  * 
@@ -46,7 +51,31 @@ public class PROWL2TextModeRunner extends TextModeRunner {
 	/**
 	 * Default constructor
 	 */
-	public PROWL2TextModeRunner() {}
+	public PROWL2TextModeRunner() {
+		super();
+
+		try {
+			// customize SSBN generator
+			ISSBNGenerator generator = getSSBNgenerator();
+			if (generator == null) {
+				LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
+				parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+				parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
+				parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
+				parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
+				generator = new LaskeySSBNGenerator(parameters);
+				setSSBNgenerator(generator);
+			}
+			if (generator instanceof LaskeySSBNGenerator) {
+				// add support for polymorphism
+				((LaskeySSBNGenerator) generator).setBuilderStructure(AliasNodeBuilderStructure.newInstance());
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to customize SSBN generator in constructor: " + e.getMessage()
+					+ ". This exception will be ignored...");
+		}
+
+	}
 	
 	/**
 	 * @deprecated use {@link #executeQueryLaskeyAlgorithm(java.util.List, KnowledgeBase, MultiEntityBayesianNetwork)}

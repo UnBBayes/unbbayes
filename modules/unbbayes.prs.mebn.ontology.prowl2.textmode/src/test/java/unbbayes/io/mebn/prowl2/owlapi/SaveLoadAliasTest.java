@@ -33,6 +33,8 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
+import unbbayes.prs.mebn.prowl2.PROWL2TextModeRunner;
+import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
@@ -351,12 +353,17 @@ public class SaveLoadAliasTest {
 	
 	/**
 	 * Performs a test similar to {@link #testBuildSSBN()},
-	 * but this time a file already containing aliases will be used
-	 * (and a PROWL2 KB is used).
+	 * but this time a file already containing aliases will be used.
+	 * <br/> <br/>
+	 * Other customizations are:
+	 * <ul>
+	 *  <li>{@link PROWL2TextModeRunner} is used instead of {@link TextModeRunner}</li>
+	 *  <li>{@link PROWL2KnowledgeBase} is used instead of {@link PowerLoomKB}</li>
+	 * </ul>
 	 */
 	@SuppressWarnings("deprecation")
 	@Test
-	public void testBuildSSBN2() throws Exception {
+	public void testCompilePROWL2() throws Exception {
 
 		// use PR-OWL 2 I/O with OWL api
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
@@ -395,18 +402,13 @@ public class SaveLoadAliasTest {
 		ObjectEntityInstance another1 = anotherEntity.getInstanceByName("another1");
 		assertNotNull(another1);
 
-		// use an ssbn algorithm which uses the AliasNodeBuilderStructure
-		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true");
-		LaskeySSBNGenerator ssbngenerator = new LaskeySSBNGenerator(parameters);
-		ssbngenerator.setBuilderStructure(AliasNodeBuilderStructure.newInstance());
 
 		// prepare the facade to run reasoning
-		TextModeRunner runner = new TextModeRunner();
-		runner.setSSBNgenerator(ssbngenerator);
+		PROWL2TextModeRunner runner = new PROWL2TextModeRunner();
+		
+		// make sure it is using a builder which supports aliases (polymorphism)
+		assertTrue(runner.getSSBNgenerator() instanceof LaskeySSBNGenerator);
+		assertTrue(((LaskeySSBNGenerator)runner.getSSBNgenerator()).getBuilderStructure() instanceof AliasNodeBuilderStructure);
 
 		// initialize kb
 		KnowledgeBase kb = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
