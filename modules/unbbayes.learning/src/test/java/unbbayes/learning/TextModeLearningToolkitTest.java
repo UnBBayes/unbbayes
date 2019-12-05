@@ -9,6 +9,7 @@ import java.net.URL;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
@@ -49,6 +50,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException 
 	 */
 	@Test
+	@Ignore
 	public final void testLearnNetAddArc() throws URISyntaxException, IOException, InvalidParentException {
 		
 		URL url = getClass().getResource("data_freq50.txt");
@@ -255,6 +257,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException 
 	 */
 	@Test
+	@Ignore
 	public final void testLearnNetAddArc2Greedy() throws URISyntaxException, IOException, InvalidParentException {
 		
 		URL url = getClass().getResource("data_freq50_2.txt");
@@ -407,6 +410,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException 
 	 */
 	@Test
+	@Ignore
 	public final void testLearnNetAddArc3AGreedy() throws Exception {
 		
 		URL url = getClass().getResource("data_freq50_3a.txt");
@@ -662,6 +666,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException 
 	 */
 	@Test
+	@Ignore
 	public final void testLearnNetAddArc3BGreedy() throws Exception {
 		
 		URL url = getClass().getResource("data_freq50_3b.txt");
