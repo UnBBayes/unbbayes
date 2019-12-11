@@ -30,7 +30,9 @@ import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 
 /**
@@ -195,6 +197,26 @@ public class FormulaTreeController {
 		}
 	}	
 	
+
+	/**
+	 * Adds either an {@link ObjectEntityInstance} or {@link CategoricalStateEntity}
+	 * to the formula tree.
+	 * @param instance
+	 */
+	public void addConstant(Entity instance) {
+		
+		NodeFormulaTree nodePlace = formulaViewTree.getNodeFormulaActive();  
+		
+		if(nodePlace != null){
+			nodePlace.setName(instance.getName()); 
+			nodePlace.setNodeVariable(instance);
+			nodePlace.setTypeNode(EnumType.OPERAND); 
+			nodePlace.setSubTypeNode(EnumSubType.ENTITY); 
+
+			formulaViewTree.updateTree();
+		}
+	}
+	
 	public void addStateLink(StateLink link){
 		
      	NodeFormulaTree nodePlace = formulaViewTree.getNodeFormulaActive();  
@@ -233,5 +255,6 @@ public class FormulaTreeController {
 		contextNode.updateLabel();
 		mebnController.updateFormulaActiveContextNode(); 
 	}
+
 	
 }

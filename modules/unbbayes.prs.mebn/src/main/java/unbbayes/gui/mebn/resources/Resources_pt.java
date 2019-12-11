@@ -153,5 +153,8 @@ public class Resources_pt extends GuiResources_pt {
 		{"AddAliasToolTip" , "Adiciona o nó selecionado ao alias"},
 		{"RemoveAliasToolTip" , "Remove o nó selecionado da lista de alias"},
 		
+
+        {"addInstanceTip", "Adicionar constantes (valores categóricos ou instâncias de entidades)"}, 
+		
 	};
 }

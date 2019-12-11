@@ -127,7 +127,7 @@ public class EntityListForReplaceInFormula extends JPanel{
 	
 	class ListEntitiesCellRenderer extends DefaultListCellRenderer{
 		
-		private ImageIcon entityIcon = iconController.getEntityInstanceIcon(); 
+		private ImageIcon entityIcon = iconController.getObjectEntityIcon(); 
 		
 		public ListEntitiesCellRenderer(){
 			

@@ -330,7 +330,8 @@ public class MTheoryTree extends JTree {
 	
 	public void removeNode(Node node){
 		DefaultMutableTreeNode treeNode = inverseNodeMap.get(node); 
-		if(treeNode.getParent() != null){
+		if(treeNode != null
+				&& treeNode.getParent() != null){
 			((DefaultTreeModel)getModel()).removeNodeFromParent(treeNode); 
 		}
 		repaint(); 

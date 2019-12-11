@@ -149,6 +149,8 @@ public class Resources extends GuiResources {
 		{"AddAliasToolTip" , "Add selected node to alias"},
 		{"RemoveAliasToolTip" , "Remove selected node from alias"},
 
+
+        {"addInstanceTip", "Add constants (categorical values or instances of entities"}, 
 		
 	};
 	
