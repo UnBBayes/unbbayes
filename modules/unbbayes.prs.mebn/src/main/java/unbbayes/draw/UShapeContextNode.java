@@ -29,7 +29,7 @@ import java.awt.geom.GeneralPath;
 import unbbayes.prs.Node;
   
 
-public class UShapeContextNode extends UShape   implements INodeHolderShape
+public class UShapeContextNode extends UShapeMultiEntityNode   implements INodeHolderShape
 {       
 	/**
 	 * 

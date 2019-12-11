@@ -1530,6 +1530,10 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	public void renameOrdinaryVariable(OrdinaryVariable ov, String name)
 			throws DuplicatedNameException, ReservedWordException {
 
+		if(getCurrentMFrag().getOrdinaryVariableByName(name) != null){
+			throw new DuplicatedNameException(name);
+		}
+		
 		checkName(name);
 		ov.setName(name);
 		ov.updateLabel();
@@ -1686,6 +1690,9 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 		OrdinaryVariable ov = mebnEditionPane.getEditArgumentsTab().getResidentOVariableTree().getOVariableSelected();
 		
 		this.renameOrdinaryVariable(ov, name);
+		
+		mebnEditionPane.getEditArgumentsTab().setTxtName(ov.getName());
+		mebnEditionPane.getEditArgumentsTab().update();
 	}
 
 	/*
@@ -1698,7 +1705,11 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	@Deprecated
 	public void renameOVariableOfMFragTree(String name) throws DuplicatedNameException, ReservedWordException {
 		OrdinaryVariable ov = mebnEditionPane.getEditArgumentsTab().getMFragOVariableTree().getOVariableSelected();
+		
 		this.renameOrdinaryVariable(ov, name);
+		
+		mebnEditionPane.getEditArgumentsTab().setTxtName(ov.getName());
+		mebnEditionPane.getEditArgumentsTab().update();
 	}
 
 	/*
