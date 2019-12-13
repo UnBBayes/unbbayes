@@ -1580,7 +1580,8 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 			}
 		}
 
-		Type type = TypeContainer.getDefaultType();
+//		Type type = TypeContainer.getDefaultType();
+		Type type = getInitialType();
 
 		OrdinaryVariable ov = new OrdinaryVariable(name, type, domainMFrag);
 		domainMFrag.addOrdinaryVariable(ov);
