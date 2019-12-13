@@ -21,12 +21,10 @@ import java.util.ResourceBundle;
 import org.apache.log4j.Logger;
 import org.semanticweb.owlapi.model.IRI;
 
-import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
-import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.InputNode;

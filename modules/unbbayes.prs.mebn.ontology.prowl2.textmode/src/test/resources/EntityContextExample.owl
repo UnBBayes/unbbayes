@@ -16,6 +16,15 @@
         <Class IRI="#MyEntity"/>
     </Declaration>
     <Declaration>
+        <ObjectProperty IRI="#categoricalEntityNode"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty IRI="#objectEntityNode"/>
+    </Declaration>
+    <Declaration>
+        <DataProperty IRI="#booleanNode"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Maybe"/>
     </Declaration>
     <Declaration>
@@ -46,6 +55,9 @@
         <NamedIndividual IRI="#CategoricalMFrag_Child_Table"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Domain_MFrag.OrdinaryVariableMFrag"/>
     </Declaration>
     <Declaration>
@@ -55,10 +67,10 @@
         <NamedIndividual IRI="#MEXPRESSION_CX1"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_Table"/>
+        <NamedIndividual IRI="#CX1_1"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CX1_1"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#OrdinaryVariableMFrag_Parent_Table"/>
@@ -70,10 +82,10 @@
         <NamedIndividual IRI="#Domain_Res.objectEntityNode"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#RV_EntityInstanceMFrag_Child_1"/>
+        <NamedIndividual IRI="#CX1_2"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CX1_2"/>
+        <NamedIndividual IRI="#RV_EntityInstanceMFrag_Child_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Parent_1"/>
@@ -91,16 +103,25 @@
         <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Parent_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#ConstantMFrag_Child_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Domain_MFrag.MiscMFrag"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_CategoricalMFrag_Child"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#MEXPRESSION_objectEntityNode"/>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child"/>
+        <NamedIndividual IRI="#MEXPRESSION_objectEntityNode"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Domain_Res.OrdinaryVariableMFrag_Child"/>
@@ -113,6 +134,12 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#EntityInstanceMFrag_Child_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Child"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#CategoricalMFrag_Child_1"/>
@@ -139,13 +166,25 @@
         <NamedIndividual IRI="#CX1_1_inner_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child_1"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#Domain_MFrag.EntityInstanceMFrag"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#RV_objectEntityNode"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Domain_Res.categoricalEntityNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#EntityInstanceMFrag_Parent_1"/>
@@ -163,10 +202,10 @@
         <NamedIndividual IRI="#MEXPRESSION_categoricalEntityNode"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#RV_CategoricalMFrag_Parent_1"/>
+        <NamedIndividual IRI="#Domain_Res.EntityInstanceMFrag_Parent"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Domain_Res.EntityInstanceMFrag_Parent"/>
+        <NamedIndividual IRI="#RV_CategoricalMFrag_Parent_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#EntityInstanceMFrag_Parent_Table"/>
@@ -190,10 +229,10 @@
         <NamedIndividual IRI="#Domain_Res.OrdinaryVariableMFrag_Parent"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#Domain_Res.CategoricalMFrag_Parent"/>
+        <NamedIndividual IRI="#CategoricalMFrag_Parent_1"/>
     </Declaration>
     <Declaration>
-        <NamedIndividual IRI="#CategoricalMFrag_Parent_1"/>
+        <NamedIndividual IRI="#Domain_Res.CategoricalMFrag_Parent"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Child"/>
@@ -208,16 +247,28 @@
         <NamedIndividual IRI="#RV_CategoricalMFrag_Child_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Parent"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#EntityInstanceMFrag.y"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_booleanNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#RV_CategoricalMFrag_Parent"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#categoricalEntityNode_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#booleanNode_1"/>
@@ -232,7 +283,13 @@
         <NamedIndividual IRI="#CX2_2_inner"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#CX4_1"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#RV_objectEntityNode_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX4_2"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#booleanNode_Table"/>
@@ -244,7 +301,13 @@
         <NamedIndividual IRI="#RV_booleanNode_1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#ConstantMFrag_Child_1"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#OrdinaryVariableMFrag_Parent_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#CX2"/>
@@ -259,10 +322,16 @@
         <NamedIndividual IRI="#CX1"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#CX4"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#categoricalEntityNode_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Domain_Res.EntityInstanceMFrag_Child"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_Table"/>
     </Declaration>
     <SubClassOf>
         <Class IRI="#MyEntity"/>
@@ -321,6 +390,18 @@
         <NamedIndividual IRI="#CX3_2"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#ContextNode"/>
+        <NamedIndividual IRI="#CX4"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#ConstantArgument"/>
+        <NamedIndividual IRI="#CX4_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#ConstantArgument"/>
+        <NamedIndividual IRI="#CX4_2"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
         <NamedIndividual IRI="#CategoricalMFrag.x"/>
     </ClassAssertion>
@@ -341,8 +422,32 @@
         <NamedIndividual IRI="#CategoricalMFrag_Parent_Table"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariable"/>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#ConstantMFrag_Child_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#ConstantMFrag_Child_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
         <NamedIndividual IRI="#Domain_MFrag.CategoricalMFrag"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DomainMFrag"/>
@@ -363,6 +468,14 @@
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
         <NamedIndividual IRI="#Domain_Res.CategoricalMFrag_Parent"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Child"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Parent"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
@@ -441,12 +554,28 @@
         <NamedIndividual IRI="#MEXPRESSION_CX3"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
         <NamedIndividual IRI="#MEXPRESSION_CategoricalMFrag_Child"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
         <NamedIndividual IRI="#MEXPRESSION_CategoricalMFrag_Parent"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
@@ -493,6 +622,10 @@
         <NamedIndividual IRI="#OrdinaryVariableMFrag.z"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution"/>
         <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_Table"/>
     </ClassAssertion>
@@ -522,6 +655,22 @@
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Child"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -539,6 +688,10 @@
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
         <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="http://www.pr-owl.org/pr-owl2.owl#MappingArgument"/>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child_1"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="http://www.pr-owl.org/pr-owl2.owl#BooleanRandomVariable"/>
@@ -628,6 +781,11 @@
         <NamedIndividual IRI="#MEXPRESSION_CX3"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#equalTo"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
         <NamedIndividual IRI="#CX1"/>
         <NamedIndividual IRI="#MEXPRESSION_CX1"/>
@@ -768,6 +926,36 @@
         <NamedIndividual IRI="#a"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
+        <NamedIndividual IRI="#CX4"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isContextNodeIn"/>
+        <NamedIndividual IRI="#CX4"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#CX4_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
+        <NamedIndividual IRI="#CX4_1"/>
+        <NamedIndividual IRI="#c"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#CX4_2"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
+        <NamedIndividual IRI="#CX4_2"/>
+        <NamedIndividual IRI="#c"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
         <NamedIndividual IRI="#CategoricalMFrag.x"/>
         <NamedIndividual IRI="#CX1_1_inner_1"/>
@@ -803,6 +991,36 @@
         <NamedIndividual IRI="#CategoricalMFrag.x"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+        <NamedIndividual IRI="#ConstantMFrag_Child_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#ConstantMFrag_Child_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
+        <NamedIndividual IRI="#ConstantMFrag_Child_1"/>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_1"/>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasContextNode"/>
         <NamedIndividual IRI="#Domain_MFrag.CategoricalMFrag"/>
         <NamedIndividual IRI="#CX1"/>
@@ -825,6 +1043,31 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isMFragOf"/>
         <NamedIndividual IRI="#Domain_MFrag.CategoricalMFrag"/>
+        <NamedIndividual IRI="#MEBN"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasContextNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
+        <NamedIndividual IRI="#CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasOrdinaryVariable"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasResidentNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasResidentNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isMFragOf"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
         <NamedIndividual IRI="#MEBN"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
@@ -926,6 +1169,31 @@
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
         <NamedIndividual IRI="#Domain_Res.CategoricalMFrag_Parent"/>
         <NamedIndividual IRI="#Domain_MFrag.CategoricalMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasParent"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Parent"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isResidentNodeIn"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Parent"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
@@ -1050,6 +1318,11 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMFrag"/>
         <NamedIndividual IRI="#MEBN"/>
+        <NamedIndividual IRI="#Domain_MFrag.ConstantMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasMFrag"/>
+        <NamedIndividual IRI="#MEBN"/>
         <NamedIndividual IRI="#Domain_MFrag.EntityInstanceMFrag"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
@@ -1124,6 +1397,26 @@
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="#CX4_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="#CX4_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="#CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="http://www.pr-owl.org/pr-owl2.owl#equalTo"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
         <NamedIndividual IRI="#MEXPRESSION_CategoricalMFrag_Child"/>
         <NamedIndividual IRI="#CategoricalMFrag_Child_1"/>
     </ObjectPropertyAssertion>
@@ -1154,6 +1447,36 @@
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#ConstantMFrag_Child_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
+        <NamedIndividual IRI="#Domain_Res.ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
         <NamedIndividual IRI="#MEXPRESSION_EntityInstanceMFrag_Child"/>
         <NamedIndividual IRI="#EntityInstanceMFrag_Child_1"/>
     </ObjectPropertyAssertion>
@@ -1181,6 +1504,11 @@
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
         <NamedIndividual IRI="#MEXPRESSION_EntityInstanceMFrag_Parent"/>
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_OrdinaryVariableMFrag_Child"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_1"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isMExpressionOf"/>
@@ -1280,7 +1608,22 @@
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
         <NamedIndividual IRI="#OrdinaryVariableMFrag.z"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag.z"/>
         <NamedIndividual IRI="#OrdinaryVariableMFrag_Parent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_OrdinaryVariableMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_1"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag.z"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
@@ -1324,6 +1667,36 @@
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child_1"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent"/>
+        <NamedIndividual IRI="#MEXPRESSION_ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent_1"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Child"/>
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Child_1"/>
     </ObjectPropertyAssertion>
@@ -1353,9 +1726,19 @@
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Parent"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child"/>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child"/>
         <NamedIndividual IRI="#MEXPRESSION_OrdinaryVariableMFrag_Child"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child_1"/>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgument"/>
@@ -1438,6 +1821,16 @@
         <NamedIndividual IRI="#CX3_2"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty IRI="#categoricalEntityNode"/>
+        <NamedIndividual IRI="#a"/>
+        <NamedIndividual IRI="#Maybe"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="#objectEntityNode"/>
+        <NamedIndividual IRI="#a"/>
+        <NamedIndividual IRI="#a"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
         <NamedIndividual IRI="#booleanNode_1"/>
         <NamedIndividual IRI="#MEXPRESSION_booleanNode"/>
@@ -1446,6 +1839,16 @@
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#typeOfArgument"/>
         <NamedIndividual IRI="#booleanNode_1"/>
         <NamedIndividual IRI="#MiscMFrag.x"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#c"/>
+        <NamedIndividual IRI="#CX4_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#c"/>
+        <NamedIndividual IRI="#CX4_2"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isArgumentOf"/>
@@ -1508,6 +1911,16 @@
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">2</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#CX4_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#CX4_2"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">2</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isSubstitutedBy"/>
         <NamedIndividual IRI="#CategoricalMFrag.x"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/constantContextExample.owl#MyEntity</Literal>
@@ -1520,6 +1933,21 @@
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#CategoricalMFrag_Parent_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#isSubstitutedBy"/>
+        <NamedIndividual IRI="#ConstantMFrag.w"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/constantContextExample.owl#MyEntity</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#ConstantMFrag_Child_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#ConstantMFrag_Parent_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
@@ -1549,6 +1977,11 @@
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#OrdinaryVariableMFrag_Child_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#OrdinaryVariableMFrag_Parent_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
@@ -1564,6 +1997,16 @@
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Child_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#RV_ConstantMFrag_Parent_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#RV_EntityInstanceMFrag_Child_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
@@ -1574,13 +2017,28 @@
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
+        <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Child_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#RV_OrdinaryVariableMFrag_Parent_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#definesUncertaintyOf"/>
+        <NamedIndividual IRI="#RV_booleanNode"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/constantContextExample.owl#booleanNode</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasArgumentNumber"/>
         <NamedIndividual IRI="#RV_booleanNode_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#definesUncertaintyOf"/>
+        <NamedIndividual IRI="#RV_categoricalEntityNode"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/constantContextExample.owl#categoricalEntityNode</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasPossibleValues"/>
@@ -1603,6 +2061,11 @@
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#definesUncertaintyOf"/>
+        <NamedIndividual IRI="#RV_objectEntityNode"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/constantContextExample.owl#objectEntityNode</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasPossibleValues"/>
         <NamedIndividual IRI="#RV_objectEntityNode"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">https://www.pr-owl.org/examples/constantContextExample.owl#MyEntity</Literal>
@@ -1616,6 +2079,11 @@
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasUID"/>
         <NamedIndividual IRI="#a"/>
         <Literal>!a</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty IRI="#booleanNode"/>
+        <NamedIndividual IRI="#a"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#boolean">true</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty IRI="http://www.pr-owl.org/pr-owl2.owl#hasUID"/>
@@ -1642,6 +2110,26 @@
         <NamedIndividual IRI="#objectEntityNode_1"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
+    <ObjectPropertyDomain>
+        <ObjectProperty IRI="#categoricalEntityNode"/>
+        <Class IRI="#MyEntity"/>
+    </ObjectPropertyDomain>
+    <ObjectPropertyDomain>
+        <ObjectProperty IRI="#objectEntityNode"/>
+        <Class IRI="#MyEntity"/>
+    </ObjectPropertyDomain>
+    <ObjectPropertyRange>
+        <ObjectProperty IRI="#objectEntityNode"/>
+        <Class IRI="#MyEntity"/>
+    </ObjectPropertyRange>
+    <DataPropertyDomain>
+        <DataProperty IRI="#booleanNode"/>
+        <Class IRI="#MyEntity"/>
+    </DataPropertyDomain>
+    <DataPropertyRange>
+        <DataProperty IRI="#booleanNode"/>
+        <Datatype abbreviatedIRI="xsd:boolean"/>
+    </DataPropertyRange>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CX1</IRI>
@@ -1659,7 +2147,17 @@
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#CX4</IRI>
+        <Literal>CX4</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#CategoricalMFrag.x</IRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#ConstantMFrag.w</IRI>
         <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
@@ -1691,6 +2189,16 @@
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#Domain_Res.CategoricalMFrag_Parent</IRI>
         <Literal>RX2</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_Res.ConstantMFrag_Child</IRI>
+        <Literal>RX10</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_Res.ConstantMFrag_Parent</IRI>
+        <Literal>RX11</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>

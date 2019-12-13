@@ -4,10 +4,10 @@ PrOwl="EntityContextExample.owl"
 
 % UBF MTheory declaration
 MTheory=MEBN
-NextMFrag=6
-NextResident=10
+NextMFrag=7
+NextResident=12
 NextInput=1
-NextContext=4
+NextContext=5
 NextEntity=1
 
 % UBF MFrags and Nodes declaration
@@ -89,6 +89,45 @@ Size=132,60
 Color=-5178237
 
 % MFrag
+MFrag=OrdinaryVariableMFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=OrdinaryVariableMFrag_Child
+Type=DomainResidentNode
+Position=75.0,275.0
+Size=219,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=OrdinaryVariableMFrag_Parent
+Type=DomainResidentNode
+Position=59.0,178.0
+Size=226,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Context nodes
+
+
+Node=CX3
+Type=ContextNode
+Position=127.0,98.0
+Size=100,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=z
+Type=OrdinalVar
+Position=122.0,23.0
+Size=126,60
+Color=-5178237
+
+% MFrag
 MFrag=EntityInstanceMFrag
 NextOrdinaryVar=2
 
@@ -128,42 +167,42 @@ Size=132,60
 Color=-5178237
 
 % MFrag
-MFrag=OrdinaryVariableMFrag
-NextOrdinaryVar=3
+MFrag=ConstantMFrag
+NextOrdinaryVar=2
 
 % Resident nodes
 
 
-Node=OrdinaryVariableMFrag_Child
+Node=ConstantMFrag_Child
 Type=DomainResidentNode
-Position=75.0,275.0
-Size=219,60
+Position=100.0,273.0
+Size=187,60
 Color=-66914
 PossibleValuesOrder=false,true,absurd
 
-Node=OrdinaryVariableMFrag_Parent
+Node=ConstantMFrag_Parent
 Type=DomainResidentNode
-Position=59.0,178.0
-Size=226,60
+Position=105.0,186.0
+Size=194,60
 Color=-66914
 PossibleValuesOrder=false,true,absurd
 
 % Context nodes
 
 
-Node=CX3
+Node=CX4
 Type=ContextNode
-Position=127.0,98.0
+Position=40.0,79.0
 Size=100,60
 Color=-5178237
 
 % Ordinary Variables
 
 
-Node=z
+Node=w
 Type=OrdinalVar
-Position=122.0,23.0
-Size=126,60
+Position=107.0,16.0
+Size=130,60
 Color=-5178237
 
 % Object Entity Instances

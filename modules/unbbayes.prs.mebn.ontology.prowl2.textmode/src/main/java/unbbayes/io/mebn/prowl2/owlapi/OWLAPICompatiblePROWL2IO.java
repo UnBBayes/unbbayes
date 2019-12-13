@@ -1911,6 +1911,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWLIO#loadDomainResidentNode(org.semanticweb.owlapi.model.OWLOntology, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
 	 */
+	@SuppressWarnings("deprecation")
 	protected Map<String, IResidentNode> loadDomainResidentNode(OWLOntology ontology, MultiEntityBayesianNetwork mebn)  throws IOMebnException{
 
 		Map<String, IResidentNode> ret = new HashMap<String, IResidentNode>();

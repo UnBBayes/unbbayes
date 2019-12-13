@@ -2695,13 +2695,17 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 			// now, we check if it is one of the 8 possible cases...
 			
-			// 1. ov1 = ov2
+			// 1. ov1 = ov2 (or when one of it is a constant)
 			try {
 				if (formulaTree.getNodeVariable() instanceof BuiltInRVEqualTo
-						&& formulaTree.getChildren().get(0).getSubTypeNode().equals(EnumSubType.OVARIABLE)
-						&& formulaTree.getChildren().get(1).getSubTypeNode().equals(EnumSubType.OVARIABLE)) {
+						&& (formulaTree.getChildren().get(0).getSubTypeNode().equals(EnumSubType.OVARIABLE)
+								|| formulaTree.getChildren().get(0).getSubTypeNode().equals(EnumSubType.ENTITY))
+						&& (formulaTree.getChildren().get(1).getSubTypeNode().equals(EnumSubType.OVARIABLE)
+								|| formulaTree.getChildren().get(1).getSubTypeNode().equals(EnumSubType.ENTITY))) {
 //					System.err.println((isToSolveAsPositiveOperation?"":"not") + " ov1 = ov2 is not implemented yet...");
-					return this.solveFormulaTreeOV1EqualsOV2(formulaTree.getChildren().get(0), formulaTree.getChildren().get(1), knownValues, context, isToSolveAsPositiveOperation, isToAddKnownValuesToSearchResult);
+					return this.solveFormulaTreeOV1EqualsOV2(formulaTree.getChildren().get(0),
+							formulaTree.getChildren().get(1), knownValues, context, isToSolveAsPositiveOperation,
+							isToAddKnownValuesToSearchResult);
 				}
 			} catch (Exception e) {
 				Debug.println(this.getClass(), "Could not check arguments of " + formulaTree, e);
@@ -3223,7 +3227,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			ResidentNode residentNode, OWLProperty nodeProperty,
 			boolean isToSolveAsPositiveOperation, OWLReasoner reasoner,
 			List<OVInstance> knownValues,
-			OrdinaryVariable[] ordinaryVariableSequence, OrdinaryVariable possibleStateOV) {
+			OrdinaryVariable[] ordinaryVariableSequence, OVConstantWrapper possibleStateOVWrapper) {
 		
 		// this is how to get a value of some argument (example is t of MTI(rpt,t), where rpt = RPT1)
 		// inverse MTI_hasTimeStep some ((MTI some Thing) that MTI_hasReport value RPT1)
@@ -3268,12 +3272,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		}
 		
 		// check if possibleStateOV is known. If so, we need to change the initial portion of expression to satisfy that the nodeProperty must be at that value
-		if (instancesPerOVMap.containsKey(possibleStateOV) && !instancesPerOVMap.get(possibleStateOV).isEmpty()) {
+		if (possibleStateOVWrapper.isOV() && instancesPerOVMap.containsKey(possibleStateOVWrapper.asOV()) && !instancesPerOVMap.get(possibleStateOVWrapper.asOV()).isEmpty()) {
 			expression = "";	// reset expression
 			if (!isToSolveAsPositiveOperation) {
 				expression += " not ( ";
 			}
-			expression += this.extractName(nodeProperty) + " value " + instancesPerOVMap.get(possibleStateOV).get(0);
+			expression += this.extractName(nodeProperty) + " value " + instancesPerOVMap.get(possibleStateOVWrapper.asOV()).get(0);
 			if (!isToSolveAsPositiveOperation) {
 				expression += " ) ";
 			}
@@ -3332,7 +3336,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 //						isToAddKnownValuesToSearchResult, 	// if the returned result should also include the known values
 						instancesPerOVMap, 	// the values (OV and individuals) currently known
 						ret.getOrdinaryVariableSequence(),	// the order of OVs in the returned results 
-						possibleStateOV		// the OV whose value will be filled with possible state of resident node, instead of arguments.
+						possibleStateOVWrapper		// the OV whose value will be filled with possible state of resident node, instead of arguments.
 					);
 			
 			// append to final results
@@ -3498,7 +3502,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	private SearchResult buildNTupleSearchResultFromExpression( ResidentNode resident, String expression, OWLReasoner reasoner, 
 //	* @param isToAddKnownValuesToSearchResult : if true, the results will include values in knownValues
 //			boolean isToAddKnownValuesToSearchResult,
-			Map<OrdinaryVariable, List<OVInstance>> instancesPerOVMap, OrdinaryVariable[] orderOfOrdinaryVariables, OrdinaryVariable possibleStateOV) {
+			Map<OrdinaryVariable, List<OVInstance>> instancesPerOVMap, OrdinaryVariable[] orderOfOrdinaryVariables, OVConstantWrapper possibleStateOVWrapper) {
 		
 		// this variable will be returned
 		SearchResult ret = null;
@@ -3742,22 +3746,113 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		return ret;
 	}
 
+	
+	/**
+	 * A data transfer object and wrapper that represents either 
+	 * an ordinary variable or an entity (constant)
+	 * 
+	 * @author cardialfly
+	 */
+	public class OVConstantWrapper {
+		private final Object wrapped;
+
+		public OVConstantWrapper(OrdinaryVariable ov) {
+			super();
+			this.wrapped = ov;
+		}
+		public OVConstantWrapper(ObjectEntityInstance constant) {
+			super();
+			this.wrapped = constant;
+		}
+		public OVConstantWrapper(CategoricalStateEntity constant) {
+			super();
+			this.wrapped = constant;
+		}
+		public OVConstantWrapper(Object obj) {
+			if (!(obj instanceof OrdinaryVariable)
+					&& !(obj instanceof ObjectEntityInstance)
+					&& !(obj instanceof CategoricalStateEntity)) {
+				throw new IllegalArgumentException(obj.toString());
+			}
+			this.wrapped = obj;
+		}
+		public boolean isOV() {
+			return wrapped instanceof OrdinaryVariable;
+		}
+		public boolean isCategorical() {
+			return wrapped instanceof CategoricalStateEntity;
+		}
+		public boolean isInstance() {
+			return wrapped instanceof ObjectEntityInstance;
+		}
+		public OrdinaryVariable asOV() {
+			if (isOV()) {
+				return (OrdinaryVariable) wrapped;
+			}
+			return null;
+		}
+		public Entity asEntity() {
+			if (isCategorical() || isInstance()) {
+				return (Entity) wrapped;
+			}
+			return null;
+		}
+		
+		public String getName() {
+			if (isOV()) {
+				return ((OrdinaryVariable) wrapped).getName();
+			} else if (isCategorical() || isInstance()) {
+				return ((Entity) wrapped).getName();
+			}
+			return null;
+		}
+		
+		public String getValue() {
+			return getName();
+		}
+		
+		public Entity getTypeEntity() {
+			if (isOV()) {
+				return getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(((OrdinaryVariable) wrapped).getValueType());
+			} else if (isInstance()) {
+				return ((ObjectEntityInstance) wrapped).getInstanceOf();
+			} else if (isCategorical()) {
+				return (CategoricalStateEntity) wrapped;
+			}
+			return null;
+			
+		}
+		@Override
+		public int hashCode() {
+			return wrapped.hashCode();
+		}
+		@Override
+		public boolean equals(Object obj) {
+			return wrapped.equals(obj);
+		}
+		@Override
+		public String toString() {
+			return wrapped.toString();
+		}
+		
+	}
 
 	/**
 	 * Solve formulas in the following format:
-	 * ov1 = ov2;
+	 * ov1 = ov2; ov1 = const2; const1 = ov2; const1 = const2.
 	 * CAUTION: because OWL reasoners assumes open-world assumption, the "not" operator can retrieve less values than you may expect
 	 * (because unless you explicitly say that "not (individual1 = individual2)" is valid, OWL reasoners will not consider that two individuals are different).
-	 * This is called inside {@link #solveFormulaTree(NodeFormulaTree, List, ContextNode, boolean, boolean)}
-	 * @param formulaTreeOV1 : this is a subtree of the top formula (which uses composite pattern), and it represents the "ov1" in ov1 = ov2
-	 * @param formulaTreeOV2 : this is a subtree of the top formula (which uses composite pattern), and it represents the "ov2" in ov1 = ov2
+	 * This is called inside {@link #solveFormulaTree(NodeFormulaTree, List, ContextNode, boolean, boolean)}.
+	 * The ovs can be a const
+	 * @param formulaTreeLeft : this is a subtree of the top formula (which uses composite pattern), and it represents the "ov1" in ov1 = ov2
+	 * @param formulaTreeRight : this is a subtree of the top formula (which uses composite pattern), and it represents the "ov2" in ov1 = ov2
 	 * @param knownValues : the known OV values (values in this list will not be queried to KB)
 	 * @param isToSolveAsPositiveOperation : if set to false, ov != nonBooleanNode(arg) will be evaluated instead. 
 	 * @param isToAddKnownValuesToSearchResult : if true, the values in knownValues will be added to the returned value.
 	 * @param context : the context node being evaluated
 	 * @return the SearchResult or null if the formula could not be solved by this method.
 	 */
-	protected SearchResult solveFormulaTreeOV1EqualsOV2( NodeFormulaTree formulaTreeOV1, NodeFormulaTree formulaTreeOV2,
+	protected SearchResult solveFormulaTreeOV1EqualsOV2( NodeFormulaTree formulaTreeLeft, NodeFormulaTree formulaTreeRight,
 			List<OVInstance> knownValues, ContextNode context,
 			boolean isToSolveAsPositiveOperation, boolean isToAddKnownValuesToSearchResult) {
 
@@ -3788,22 +3883,25 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// extract the ordinary variable ov1
-			OrdinaryVariable ov1 = (OrdinaryVariable)formulaTreeOV1.getNodeVariable();
+			OVConstantWrapper left = new OVConstantWrapper(formulaTreeLeft.getNodeVariable());
 			
 			// extract the ordinary variable of the argument (only 1) of nonBooleanNode
-			OrdinaryVariable ov2 = (OrdinaryVariable)formulaTreeOV2.getNodeVariable();
+			OVConstantWrapper right = new OVConstantWrapper(formulaTreeRight.getNodeVariable());
 			
 			// extract the object entity related to the type of ov1 (this is necessary because we cannot directly navigate from OV's type to an Entity...)
-			Entity ov1Entity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(ov1.getValueType());
+//			Entity leftEntity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(left.getValueType());
+//			Entity leftEntity = left.getTypeEntity();
 			
 			// extract the object entity related to the type of ov2 (this is necessary because we cannot directly navigate from OV's type to an Entity...)
-			Entity ov2Entity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(ov2.getValueType());
+//			Entity rightEntity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(right.getValueType());
+//			Entity rightEntity = right.getTypeEntity();
 			
 			// extract reasoner
 			OWLReasoner reasoner = this.getDefaultOWLReasoner();
 			
 			// convert the array of missing ordinary variables to a list
-			List<OrdinaryVariable> missingOV = new ArrayList<OrdinaryVariable>(Arrays.asList(knownSearchResults.getOrdinaryVariableSequence()));
+//			List<OrdinaryVariable> missingOV = new ArrayList<OrdinaryVariable>(Arrays.asList(knownSearchResults.getOrdinaryVariableSequence()));
+			List<OrdinaryVariable> missingOV = new ArrayList<OrdinaryVariable>(Arrays.asList(missingOVArray));
 			
 			// expression of the query
 			String expression = "";
@@ -3812,24 +3910,25 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			Collection<OWLIndividual> resultOfQuery = new HashSet<OWLIndividual>();
 			
 			// ov to be queried
-			OrdinaryVariable queryOV = null; // this value may be either ov1 or ov2
+			OVConstantWrapper query = null; // this value may be either ov1 or ov2
 			// ov not to be queried (it is a known value)
-			OrdinaryVariable knownOV = null; // this value may be either ov1 or ov2
+			OVConstantWrapper known = null; // this value may be either ov1 or ov2
 			// entity to be queried
-			Entity queryEntity = null; // this value may be either ov1Entity or ov2Entity
+//			Entity queryEntity = null; // this value may be either ov1Entity or ov2Entity
 			
 			// there are 3 possible cases:
 			// case 1 (special case). both ov1 and ov2 are unknown;
 			// case 2. only ov1 is unknown;
 			// case 3. only ov2 is unknown;
-		
-			if (missingOV.contains(ov1) && missingOV.contains(ov2)) {
+			// case 4 (special case). both are known;
+			boolean isBothKnown = false;
+			if (left.isOV() && missingOV.contains(left.asOV()) && right.isOV() && missingOV.contains(right.asOV())) {
 				// case 1 (special case). both ov1 and ov2 are unknown;
 				// first, query the individuals of ov1 that are also of ov2's type
 				// the expression is something like "<OWLClassName> that <OWLClassName>"
-				expression = ov1Entity.getName() 				
+				expression = left.getTypeEntity().getName() 				
 				+ " that " 										
-				+ ov2Entity.getName();
+				+ right.getTypeEntity().getName();
 				
 				// do query
 				resultOfQuery = getOWLIndividuals(expression, reasoner,reasoner.getRootOntology());
@@ -3847,12 +3946,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						// create the updated known value's list (which is the all original known values + the result of the query)
 						List<OVInstance> updatedKnownValuesList = new ArrayList<OVInstance>(knownValues);
 						// the results of the query are individuals of the ov1
-						OVInstance instance = OVInstance.getInstance(ov1, LiteralEntityInstance.getInstance(name, ov1Entity.getType()));
+						OVInstance instance = OVInstance.getInstance(left.asOV(), LiteralEntityInstance.getInstance(name, left.getTypeEntity().getType()));
 						if (!updatedKnownValuesList.contains(instance)) {
 							updatedKnownValuesList.add(instance);	// avoid redundancy
 						}
 						// do a recursive query that returns all the values of "ov2" (assuming that the ov1 is known now) and contains the known values in search result
-						SearchResult recursiveResult = this.solveFormulaTreeOVEqualsToNonBooleanNode(formulaTreeOV1, formulaTreeOV2, updatedKnownValuesList, context, isToSolveAsPositiveOperation, true);
+						SearchResult recursiveResult = this.solveFormulaTreeOVEqualsToNonBooleanNode(formulaTreeLeft, formulaTreeRight, updatedKnownValuesList, context, isToSolveAsPositiveOperation, true);
 						// append recursiveResult to ret. 
 						if (ret == null) {
 							// this is the first time we update ret. Initialize it
@@ -3873,27 +3972,52 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 				// no argumentOV uses the OWLProperty in the ontology, so it is obvious that there is no related ov either 
 				// (i.e. if there is no domain, there would be no image as well)
-				Debug.println(this.getClass(), ov1 + " and " + ov2 + " have no common individuals, probably because of incompatible types.");
+				Debug.println(this.getClass(), left + " and " + right + " have no common individuals, probably because of incompatible types.");
 				return null;
-			} else if (missingOV.contains(ov1)) {
+			} else if (left.isOV() && missingOV.contains(left.asOV())) {
 				// case 2. only ov1 is unknown;
-				queryOV = ov1;
-				knownOV = ov2;
-				queryEntity = ov1Entity;
-			} else {
+				query = left;
+				known = right;
+//				queryEntity = leftEntity;
+			} else if (right.isOV() && missingOV.contains(right.asOV())) {
 				// case 3. only ov2 is unknown;
-				queryOV = ov2;
-				knownOV = ov1;
-				queryEntity = ov2Entity;
+				query = right;
+				known = left;
+//				queryEntity = rightEntity;
+			} else {
+				// case 4 (special case). both are known;
+				// nothing to query
+				query = left;
+				known = right;
+//				queryEntity = null;
+				// let known hold one of the known values
+				if (!left.isOV()) {
+					query = right;
+					known = left;
+				}
+				isBothKnown = true;
 			}
 			
 			// cases 2 and 3 can be evaluated in a similar way.
 			
 			// extract from the "knownValues" the values related to the unknown ov. Let's keep the order...
-			List<OVInstance> knownOVValues = new ArrayList<OVInstance>();
-			for (OVInstance knownValue : knownValues) {
-				if (knownOV.equals(knownValue.getOv())) {
-					knownOVValues.add(knownValue);
+			List<String> knownOVValues = new ArrayList<String>();
+			if (isBothKnown) {
+				// known is already holding a known value, so retrieve the other (the query)
+				// will search for values equivalent to both simultaneously
+				for (OVInstance knownValue : knownValues) {
+					if (query.isOV()
+							&& query.asOV().equals(knownValue.getOv())) {
+						knownOVValues.add(knownValue.getEntity().getInstanceName());
+					}
+				}
+			} else {
+				// will search for values equivalent to known OV
+				for (OVInstance knownValue : knownValues) {
+					if (known.isOV()
+							&& known.asOV().equals(knownValue.getOv())) {
+						knownOVValues.add(knownValue.getEntity().getInstanceName());
+					}
 				}
 			}
 			
@@ -3901,15 +4025,27 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// (i.e. knownSearchResults.getOrdinaryVariableSequence()[i] is for knownSearchResults.getValuesResultList().get(x)[i])
 			// we cannot perform 1 query that retrieves all elements with the desired order (because the reasoner returns a set, not a list)
 			// thus, we must query n times (n is the number of known values)
-			for (OVInstance knownValue : knownOVValues) {
-				// extract the possible values of the unknown OV. Append "not" to expression if isToSolveAsPositiveOperation == false
-				// the expression is something like "<OWLClassName> that [not] {<known individual>}"
-				expression = queryEntity.getName() 				
-				+ " that " 										
-				+ (isToSolveAsPositiveOperation?"":" not ") 
-				+ " { "
-				+ knownValue.getEntity().getInstanceName()
-				+ " } ";
+			for (String knownValue : knownOVValues) {
+				if (isBothKnown) {
+					// tautologies like "x = x" or "x = a" (with and x known as a)
+					expression = " { "
+							+ known.getValue()
+							+ " } "
+							+ " that " 										
+							+ (isToSolveAsPositiveOperation?"":" not ") 
+							+ " { "
+							+ knownValue
+							+ " } ";
+				} else {
+					// extract the possible values of the unknown OV. Append "not" to expression if isToSolveAsPositiveOperation == false
+					// the expression is something like "<OWLClassName> that [not] {<known individual>}"
+					expression = query.getTypeEntity().getName() 				
+							+ " that " 										
+							+ (isToSolveAsPositiveOperation?"":" not ") 
+							+ " { "
+							+ knownValue
+							+ " } ";
+				}
 				
 				// do query
 				resultOfQuery = getOWLIndividuals(expression, reasoner,reasoner.getRootOntology());
@@ -3930,50 +4066,54 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 					
 					// obtain the index in knownSearchResults where we should add the extracted names
-					int indexOfNewValue = Arrays.asList(knownSearchResults.getOrdinaryVariableSequence()).indexOf(queryOV);
+					int indexOfNewValue = -1;
+					if (query.isOV()) {
+						indexOfNewValue = Arrays.asList(knownSearchResults.getOrdinaryVariableSequence()).indexOf(query.asOV());
+					}
 					
 					// obtain the index in knownSearchResults where we should add the known values
 					// (this index will be used only if isToAddKnownValuesToSearchResult == true)
-					int indexOfKnownValue = Arrays.asList(knownSearchResults.getOrdinaryVariableSequence()).indexOf(knownOV);
+					int indexOfKnownValue = -1;
+					if (known.isOV()) {
+						indexOfKnownValue = Arrays.asList(knownSearchResults.getOrdinaryVariableSequence()).indexOf(known.asOV());
+					}
 					
-					// update knownSearchResults if the index is valid
-					if (indexOfNewValue >= 0) {
-						// create several string arrays. If its index is indexOfNewValue, then its value will be one of the result of query
-						for (String individualName : returnedIndividualNames) {
-							// create array representing the result
-							String[] result = new String[knownSearchResults.getOrdinaryVariableSequence().length];
-							// fill the result
-							for (int i = 0; i < result.length; i++) {
-								if (i == indexOfNewValue) {
-									// this is the ex. unknown value (ex. because it is known after the query)
-									result[i] = individualName;
-								} else if (isToAddKnownValuesToSearchResult
-										&& i == indexOfKnownValue) {
-									// this is and was a known value. We add it to the result only if isToAddKnownValuesToSearchResult = true
-									result[i] = knownValue.getEntity().getInstanceName();
-									// note that if a known value has no associated "ex." unknown value, it is not added to result[i]
-									// (because in such case, returnedIndividualNames is empty and this loop will not be called at all)
-								} else {
-									// this is an untreated ov
+					// update knownSearchResults
+					// create several string arrays. If its index is indexOfNewValue, then its value will be one of the result of query
+					for (String individualName : returnedIndividualNames) {
+						// create array representing the result
+						String[] result = new String[knownSearchResults.getOrdinaryVariableSequence().length];
+						// fill the result
+						for (int i = 0; i < result.length; i++) {
+							if (i == indexOfNewValue) {
+								// this is the ex. unknown value (ex. because it is known after the query)
+								result[i] = individualName;
+							} else if (isToAddKnownValuesToSearchResult
+									&& i == indexOfKnownValue) {
+								// this is and was a known value. We add it to the result only if isToAddKnownValuesToSearchResult = true
+								result[i] = knownValue;
+								// note that if a known value has no associated "ex." unknown value, it is not added to result[i]
+								// (because in such case, returnedIndividualNames is empty and this loop will not be called at all)
+							} else {
+								// this is an untreated ov
 //									System.err.println("The OV " + knownSearchResults.getOrdinaryVariableSequence()[i] + " was not correclty handled... ");
-									// check if knownSearchResults.getOrdinaryVariableSequence()[i] is in knownValues
-									OVInstance untreatedKnownValue = null;
-									for (OVInstance ovi : knownValues) {
-										if (ovi.getOv().equals(knownSearchResults.getOrdinaryVariableSequence()[i])) {
-											untreatedKnownValue = ovi;
-											break;
-										}
-									}
-									if (untreatedKnownValue != null) {
-										result[i] = untreatedKnownValue.getEntity().getInstanceName();
-									} else {
-										// this is really an unknown value...
-										result[i] = null;
+								// check if knownSearchResults.getOrdinaryVariableSequence()[i] is in knownValues
+								OVInstance untreatedKnownValue = null;
+								for (OVInstance ovi : knownValues) {
+									if (ovi.getOv().equals(knownSearchResults.getOrdinaryVariableSequence()[i])) {
+										untreatedKnownValue = ovi;
+										break;
 									}
 								}
+								if (untreatedKnownValue != null) {
+									result[i] = untreatedKnownValue.getEntity().getInstanceName();
+								} else {
+									// this is really an unknown value...
+									result[i] = null;
+								}
 							}
-							knownSearchResults.addResult(result);
 						}
+						knownSearchResults.addResult(result);
 					}
 				}
 			}
@@ -4013,26 +4153,28 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 			// TODO extract current arguments instead of the pointed argument
 			// extract the ordinary variable ov
-			OrdinaryVariable ov = null;
-			if (treeRepresentingOVOrConstant.getNodeVariable() instanceof OrdinaryVariable) {
-				ov = (OrdinaryVariable)treeRepresentingOVOrConstant.getNodeVariable();
-			} 
+//			OrdinaryVariable ov = null;
+//			if (treeRepresentingOVOrConstant.getNodeVariable() instanceof OrdinaryVariable) {
+//				ov = (OrdinaryVariable)treeRepresentingOVOrConstant.getNodeVariable();
+//			} 
+			OVConstantWrapper ovWrapper = new OVConstantWrapper(treeRepresentingOVOrConstant.getNodeVariable());
 			
 			// extract the ordinary variable of the argument (only 1) of nonBooleanNode
 			// use current OV instead of using an OV from the original Resident Node
-			OrdinaryVariable argumentOV = ((ResidentNodePointer)treeRepresentingNonBooleanNode.getNodeVariable()).getArgument(0); //((ResidentNodePointer)treeRepresentingNonBooleanNode.getNodeVariable()).getResidentNode().getArgumentList().get(0).getOVariable();
+//			OrdinaryVariable argumentOV = ((ResidentNodePointer)treeRepresentingNonBooleanNode.getNodeVariable()).getArgument(0); //((ResidentNodePointer)treeRepresentingNonBooleanNode.getNodeVariable()).getResidentNode().getArgumentList().get(0).getOVariable();
+			OVConstantWrapper argumentOVWrapper = new OVConstantWrapper(((ResidentNodePointer)treeRepresentingNonBooleanNode.getNodeVariable()).getArgument(0)); 
 			
 			// extract the object entity related to the type of ov (this is necessary because we cannot directly navigate from OV's type to an Entity...)
-			Entity ovEntity = null;
-			if (ov != null) {
-				ovEntity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
-			} else {
-				// this should be a constant
-				ovEntity = (ObjectEntityInstance)treeRepresentingOVOrConstant.getNodeVariable();
-			}
+//			Entity ovEntity = null;
+//			if (ov != null) {
+//				ovEntity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(ov.getValueType());
+//			} else {
+//				// this should be a constant
+//				ovEntity = (ObjectEntityInstance)treeRepresentingOVOrConstant.getNodeVariable();
+//			}
 			
 			// extract the object entity related to the type of argumentOV (this is necessary because we cannot directly navigate from OV's type to an Entity...)
-			Entity argumentEntity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(argumentOV.getValueType());
+//			Entity argumentEntity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(argumentOV.getValueType());
 			
 			// extract reasoner
 			OWLReasoner reasoner = this.getDefaultOWLReasoner();
@@ -4084,7 +4226,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						reasoner, 
 						knownValues, 
 						knownSearchResults.getOrdinaryVariableSequence(), 
-						ov
+						ovWrapper
 						);
 			}
 			
@@ -4111,12 +4253,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					// at this point, we know there is 1 mapping to this argument
 					if (argMap.values().iterator().next().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 						// argument is object, so swap the argumentOV/ov and argumentEntity/ovEntity (because at this point the subject was assumed to be the argument)
-						OrdinaryVariable tempOV = argumentOV;
-						argumentOV = ov;
-						ov = tempOV;
-						Entity tempEntity = argumentEntity;
-						argumentEntity = ovEntity;
-						ovEntity = tempEntity;
+						OVConstantWrapper temp = argumentOVWrapper;
+						argumentOVWrapper = ovWrapper;
+						ovWrapper = temp;
+//						Entity tempEntity = argumentEntity;
+//						argumentEntity = ovEntity;
+//						ovEntity = tempEntity;
 					}	// if argument is either subject or unknown, then use default behavior
 				} 
 			}
@@ -4134,21 +4276,22 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			Collection<OWLIndividual> resultOfQuery = new HashSet<OWLIndividual>();
 			
 			// ov to be queried
-			OrdinaryVariable queryOV = null; // this value may be either ov or argumentOV
+			OVConstantWrapper queryOV = null; // this value may be either ov or argumentOV
 			// ov not to be queried (it is a known value)
-			OrdinaryVariable knownOV = null; // this value may be either ov or argumentOV
+			OVConstantWrapper knownOV = null; // this value may be either ov or argumentOV
 			// entity to be queried
-			Entity queryEntity = null; // this value may be either ovEntity or argumentEntity
+//			Entity queryEntity = null; // this value may be either ovEntity or argumentEntity
 			
-			if (ov != null && missingOV.contains(ov) && missingOV.contains(argumentOV)) {
+			boolean isBothKnown = false;
+			if (ovWrapper.isOV() && missingOV.contains(ovWrapper.asOV()) && missingOV.contains(argumentOVWrapper.asOV())) {
 				// case 1 (special case). both ov and argumentOV are unknown;
 				// first, query the arguments that is associated to some entity by the owl property
 				// the expression is something like "<OWLClassName> that (<OWLPropertyName> some <OWLClassName>)"
-				expression = argumentEntity.getName() 				
+				expression = argumentOVWrapper.getTypeEntity().getName() 				
 				+ " that ( " 										
 				+ this.extractName(nonBooleanNodeProperty) 
 				+ " some "
-				+ ovEntity.getName()
+				+ ovWrapper.getTypeEntity().getName()
 				+ " ) ";
 				
 				// do query
@@ -4182,7 +4325,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 //								updatedKnownValuesList.add(instance);	// avoid redundancy
 //							}
 //						}
-						OVInstance instance = OVInstance.getInstance(argumentOV, LiteralEntityInstance.getInstance(name, argumentEntity.getType()));
+						OVInstance instance = OVInstance.getInstance(argumentOVWrapper.asOV(), LiteralEntityInstance.getInstance(name, argumentOVWrapper.getTypeEntity().getType()));
 						if (!updatedKnownValuesList.contains(instance)) {
 							updatedKnownValuesList.add(instance);	// avoid redundancy
 						}
@@ -4212,32 +4355,48 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				Debug.println(this.getClass(), nonBooleanNodeProperty + " has no individuals in its domain.");
 				return null;
 				
-			} else if (missingOV.contains(ov)) {
+			} else if (ovWrapper.isOV() && missingOV.contains(ovWrapper.asOV())) {
 				// case 2. only ov is unknown;
-				queryOV = ov;
-				knownOV = argumentOV;
-				queryEntity = ovEntity;
-			} else {
+				queryOV = ovWrapper;
+				knownOV = argumentOVWrapper;
+//				queryEntity = ovEntity;
+			} else if (argumentOVWrapper.isOV() && missingOV.contains(argumentOVWrapper.asOV())) {
 				// case 3. only argumentOV is unknown;
-				queryOV = argumentOV;
-				knownOV = ov;
-				queryEntity = argumentEntity;
+				queryOV = argumentOVWrapper;
+				knownOV = ovWrapper;
+//				queryEntity = argumentEntity;
+			} else {
+				// both are known
+				isBothKnown = true;
+				queryOV = argumentOVWrapper;
+				knownOV = ovWrapper;
+				if (ovWrapper.isOV()) {
+					queryOV = ovWrapper;
+					knownOV = argumentOVWrapper;
+				}
+				
 			}
 			
 			// cases 2 and 3 can be evaluated in a similar way.
 			
 			// extract from the "knownValues" the values related to the unknown ov. Let's keep the order...
 			List<OVInstance> knownOVValues = new ArrayList<OVInstance>();
-			if (knownOV != null) {
-				for (OVInstance knownValue : knownValues) {
-					if (knownOV.equals(knownValue.getOv())) {
-						knownOVValues.add(knownValue);
+			if (isBothKnown) {
+				if (queryOV.isOV()) {
+					for (OVInstance knownValue : knownValues) {
+						if (queryOV.asOV().equals(knownValue.getOv())) {
+							knownOVValues.add(knownValue);
+						}
 					}
-				}
+				} 
 			} else {
-				// add to known values a constant
-				// TODO stop using this translation from ObjectEntityInstance to OVInstance
-				knownOVValues.add(OVInstance.getInstance(null, LiteralEntityInstance.getInstance(ovEntity.getName(), ovEntity.getType())));
+				if (knownOV.isOV()) {
+					for (OVInstance knownValue : knownValues) {
+						if (knownOV.asOV().equals(knownValue.getOv())) {
+							knownOVValues.add(knownValue);
+						}
+					}
+				} 
 			}
 			
 
@@ -4246,18 +4405,33 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// we cannot perform 1 query that retrieves all elements with the desired order (because the reasoner returns a set, not a list)
 			// thus, we must query n times (n is the number of argument's known values)
 			for (OVInstance knownValue : knownOVValues) {
-				// extract the possible values of ov. Append "not" to expression if isToSolveAsPositiveOperation == false
-				// the expression is something like "<OWLClassName> that [not] ([inverse] <OWLPropertyName> value <OWLIndividualName>)"
-				expression = queryEntity.getName() 				
-				+ " that " 										
-				+ (isToSolveAsPositiveOperation?" ( ":"not ( ") 
-				// if the query is for the argument, we query the domain of property. If not, we query the image of the property 
-				// (in this case, we use "inverse OWLProperty value knownValue" to tell that the domain of that property must be the knownValue)
-				+ (queryOV.equals(argumentOV)?"":" inverse ")	
-				+ this.extractName(nonBooleanNodeProperty) 
-				+ " value "
-				+ knownValue.getEntity().getInstanceName()
-				+ " ) ";
+				if (isBothKnown) {
+					expression = " { "
+							+ knownValue.getEntity().getInstanceName()
+							+ " } "
+							+ " that " 										
+							+ (isToSolveAsPositiveOperation?" ( ":"not ( ") 
+							// if the query is for the argument, we query the domain of property. If not, we query the image of the property 
+							// (in this case, we use "inverse OWLProperty value knownValue" to tell that the domain of that property must be the knownValue)
+							+ ((queryOV == argumentOVWrapper)?"":" inverse ")	
+							+ this.extractName(nonBooleanNodeProperty) 
+							+ " value "
+							+ knownOV.getValue()
+							+ " ) ";
+				} else {
+					// extract the possible values of ov. Append "not" to expression if isToSolveAsPositiveOperation == false
+					// the expression is something like "<OWLClassName> that [not] ([inverse] <OWLPropertyName> value <OWLIndividualName>)"
+					expression = queryOV.getTypeEntity().getName() 				
+							+ " that " 										
+							+ (isToSolveAsPositiveOperation?" ( ":"not ( ") 
+							// if the query is for the argument, we query the domain of property. If not, we query the image of the property 
+							// (in this case, we use "inverse OWLProperty value knownValue" to tell that the domain of that property must be the knownValue)
+							+ ((queryOV == argumentOVWrapper)?"":" inverse ")	
+							+ this.extractName(nonBooleanNodeProperty) 
+							+ " value "
+							+ knownValue.getEntity().getInstanceName()
+							+ " ) ";
+				}
 				
 				// do query
 				resultOfQuery = getOWLIndividuals(expression, reasoner,reasoner.getRootOntology());
