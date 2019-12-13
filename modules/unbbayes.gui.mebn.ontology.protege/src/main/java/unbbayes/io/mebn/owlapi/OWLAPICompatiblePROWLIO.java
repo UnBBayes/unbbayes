@@ -7,6 +7,8 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -2514,23 +2516,45 @@ public class OWLAPICompatiblePROWLIO extends PrOwlIO implements IOWLAPIOntologyU
 	 */
 	private List<Argument> putArgumentListInOrder(List<Argument> argumentListOriginal){
 //		System.gc();
-	    ArrayList<Argument> argumentList = new ArrayList<Argument>(); 
-	    int i = 1; /* number of the actual argument */
-	    while(argumentListOriginal.size() > 0){
-	    	Argument argumentActual = null; 
-	    	for(Argument argument: argumentListOriginal){
-	    		if(argument.getArgNumber() == i){
-	    			argumentActual = argument;
-	    			break; 
-	    		}
-	    	}
-	    	argumentList.add(argumentActual);
-	    	argumentListOriginal.remove(argumentActual);
-	    	i++; 
-	    }
+//	    ArrayList<Argument> argumentList = new ArrayList<Argument>(); 
+//	    int i = 1; /* number of the actual argument */
+//	    while(argumentListOriginal.size() > 0){
+//	    	Argument argumentActual = null; 
+//	    	for(Argument argument: argumentListOriginal){
+//	    		if(argument.getArgNumber() == i){
+//	    			argumentActual = argument;
+//	    			break; 
+//	    		}
+//	    	}
+//	    	argumentList.add(argumentActual);
+//	    	argumentListOriginal.remove(argumentActual);
+//	    	i++; 
+//	    }
+//	    
+//	    return argumentList; 
 	    
-	    return argumentList; 
+
+		// Above code can cause infinite loop in various situations 
+		// (e.g., i is not found, argumentListOriginal is immutable, etc).
+		// Besides, we should avoid changing the content of an input argument.
+		// Following should be a safer implementation:
 		
+		// use a copy, so that we can change it independently
+		ArrayList<Argument> sortedList = new ArrayList<Argument>(argumentListOriginal); 
+	    
+		// Fast sort by Argument#getArgNumber
+		Collections.sort(sortedList, new Comparator<Argument>() {
+			@Override
+			public int compare(Argument arg1, Argument arg2) {
+				return arg1.getArgNumber() - arg2.getArgNumber();
+			}
+		});
+		
+		// the method's specification seems to require the original list to become empty
+		argumentListOriginal.clear();
+		
+	    return sortedList; 
+	
 	}
 
 	/**

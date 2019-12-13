@@ -1802,8 +1802,15 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		
 		Map<String, Argument> ret = new HashMap<String, Argument>();
 		
+		// OVs are simple arguments
 		OWLClass owlClassOrdinaryVariableArgument = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(IPROWL2ModelUser.ORDINARYVARIABLEARGUMENT, prefixManager); 
-		for (OWLIndividual ordinaryVariableArgumentIndividual : this.getOWLIndividuals(owlClassOrdinaryVariableArgument,ontology) ){
+		Set<OWLIndividual> argumentIndividuals = this.getOWLIndividuals(owlClassOrdinaryVariableArgument, ontology);
+		
+		// constants are also "simple" arguments
+		OWLClass owlClassConstantArgument = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(IPROWL2ModelUser.CONSTANTARGUMENT, prefixManager); 
+		argumentIndividuals.addAll(this.getOWLIndividuals(owlClassConstantArgument, ontology));
+		
+		for (OWLIndividual ordinaryVariableArgumentIndividual : argumentIndividuals ){
 			if (!ordinaryVariableArgumentIndividual.isNamed()) {
 				try {
 					Debug.println(this.getClass(), "Ignoring anonymous individual " + ordinaryVariableArgumentIndividual);
@@ -1830,23 +1837,37 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 			Collection<OWLIndividual> instances = this.getObjectPropertyValues(ordinaryVariableArgumentIndividual,typeOfArgument, ontology); 	
 			if(!instances.isEmpty()){
 				// assume there is only 1 type
-				OWLIndividual ordinaryVariableIndividual = instances.iterator().next();
-				if (!ordinaryVariableIndividual.isNamed()) {
-					Debug.println(this.getClass(), "Ignoring anonymous individual " + ordinaryVariableIndividual) ;
+				OWLIndividual ind = instances.iterator().next();
+				if (!ind.isNamed()) {
+					Debug.println(this.getClass(), "Ignoring anonymous individual " + ind) ;
 				} else {
 					// extract the ordinary variable (getmapFilledOrdinaryVariables was filled previously in loadOrdinaryVariable)
-					OrdinaryVariable oVariable = this.getMapFilledOrdinaryVariables().get(this.extractName(ontology, ordinaryVariableIndividual.asOWLNamedIndividual())); 
-					if (oVariable == null){
-						throw new IOMebnException(this.getResource().getString("ArgumentTermInError"), "Ordinary Variable = " + ordinaryVariableIndividual); 	
+					String contentName = this.extractName(ontology, ind.asOWLNamedIndividual());
+					OrdinaryVariable oVariable = this.getMapFilledOrdinaryVariables().get(contentName); 
+					if (oVariable != null){
+						// this simple argument is indeed an ordinary variable
+						try{
+							argument.setOVariable(oVariable); 
+							argument.setType(Argument.ORDINARY_VARIABLE);
+						} catch(Exception e){
+							throw new IOMebnException(this.getResource().getString("ArgumentTermInError"),  "Ordinary Variable = " + ind); 	
+						}
+						Debug.println(this.getClass(), "-> " + ordinaryVariableArgumentIndividual + ": " + typeOfArgument + " = " + ind);	
+					} else {
+						// this simple argument is a constant
+						// it can be either an instance of object entity or categorical entity
+						Entity constantValue = this.getMapLoadedObjectEntityIndividuals().get(contentName);
+						if (constantValue == null) {
+							// try instance of categorical entity
+							constantValue = this.getMapCategoricalStates().get(contentName);
+							argument.setType(Argument.CATEGORICAL_STATE);
+						} else {
+							argument.setType(Argument.OBJECT_ENTITY_INSTANCE_STATE);
+						}
+						if (constantValue != null) {
+							argument.setEntityTerm(constantValue);
+						}
 					}
-					
-					try{
-						argument.setOVariable(oVariable); 
-						argument.setType(Argument.ORDINARY_VARIABLE);
-					} catch(Exception e){
-						throw new IOMebnException(this.getResource().getString("ArgumentTermInError"),  "Ordinary Variable = " + ordinaryVariableIndividual); 	
-					}
-					Debug.println(this.getClass(), "-> " + ordinaryVariableArgumentIndividual + ": " + typeOfArgument + " = " + ordinaryVariableIndividual);			
 				}
 			}
 			
@@ -2332,6 +2353,8 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 		if (!matcher.matches()) {
 			throw new IllegalArgumentException("Invalid name: " + mebn.getName());
 		}
+		
+		resetCache();
 		
 		// ontology where MEBN will be stored
 		OWLOntology ontology = null;
@@ -3450,7 +3473,26 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 				);
 			}
 		} else {
-			// TODO handle other types of constant arguments
+			IRI iri = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, constantState);
+			OWLNamedIndividual individual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(iri);
+			// axiom: argumentIndividual -> typeOfArgument -> constantState
+			ontology.getOWLOntologyManager().addAxiom(
+					ontology, 
+					factory.getOWLObjectPropertyAssertionAxiom(
+							factory.getOWLObjectProperty(TYPEOFARGUMENT, prowl2Prefix), 
+							argumentIndividual,
+							individual
+							)
+					);
+			// fill inverse as well
+			ontology.getOWLOntologyManager().addAxiom(
+					ontology, 
+					factory.getOWLObjectPropertyAssertionAxiom(
+							factory.getOWLObjectProperty(ISTYPEOFARGUMENTIN, prowl2Prefix), 
+							individual,
+							argumentIndividual
+							)
+					);
 		}
 			
 		// axiom: argumentIndividual -> hasArgumentNumber -> argNumber
