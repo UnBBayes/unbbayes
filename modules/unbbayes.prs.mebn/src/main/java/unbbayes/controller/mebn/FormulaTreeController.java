@@ -198,24 +198,24 @@ public class FormulaTreeController {
 	}	
 	
 
-	/**
-	 * Adds either an {@link ObjectEntityInstance} or {@link CategoricalStateEntity}
-	 * to the formula tree.
-	 * @param instance
-	 */
-	public void addConstant(Entity instance) {
-		
-		NodeFormulaTree nodePlace = formulaViewTree.getNodeFormulaActive();  
-		
-		if(nodePlace != null){
-			nodePlace.setName(instance.getName()); 
-			nodePlace.setNodeVariable(instance);
-			nodePlace.setTypeNode(EnumType.OPERAND); 
-			nodePlace.setSubTypeNode(EnumSubType.ENTITY); 
-
-			formulaViewTree.updateTree();
-		}
-	}
+//	/**
+//	 * Adds either an {@link ObjectEntityInstance} or {@link CategoricalStateEntity}
+//	 * to the formula tree.
+//	 * @param instance
+//	 */
+//	public void addConstant(Entity instance) {
+//		
+//		NodeFormulaTree nodePlace = formulaViewTree.getNodeFormulaActive();  
+//		
+//		if(nodePlace != null){
+//			nodePlace.setName(instance.getName()); 
+//			nodePlace.setNodeVariable(instance);
+//			nodePlace.setTypeNode(EnumType.OPERAND); 
+//			nodePlace.setSubTypeNode(EnumSubType.ENTITY); 
+//
+//			formulaViewTree.updateTree();
+//		}
+//	}
 	
 	public void addStateLink(StateLink link){
 		

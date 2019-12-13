@@ -2,6 +2,8 @@ package unbbayes.gui.mebn;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.util.HashSet;
+import java.util.Set;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
@@ -9,6 +11,7 @@ import javax.swing.DefaultListModel;
 import javax.swing.ImageIcon;
 import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.ListSelectionModel;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
@@ -45,6 +48,8 @@ public class ConstantValueContextPanel extends JPanel {
 		super();
 		this.formulaTreeController = formulaTreeController;
 		mebnController = controller;
+		
+		this.setLayout(new BorderLayout());
 
 		jlEntities = new JList<Entity>(listModel);
 		jlEntities.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -54,9 +59,10 @@ public class ConstantValueContextPanel extends JPanel {
 
 		addListListener();
 
-		this.setLayout(new BorderLayout());
-		this.add(jlEntities, BorderLayout.CENTER);
-
+		
+		JScrollPane scrollPane = new JScrollPane(jlEntities);
+		this.add(scrollPane, BorderLayout.CENTER);
+		
 		repaint();
 	}
 
@@ -73,17 +79,25 @@ public class ConstantValueContextPanel extends JPanel {
 			MultiEntityBayesianNetwork mebn = mebnController.getMultiEntityBayesianNetwork();
 
 			// add booleans
-			listModel.addElement(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
-			listModel.addElement(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
-			listModel.addElement(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+//			listModel.addElement(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+//			listModel.addElement(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+//			listModel.addElement(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+			// disabling booleans for now, because they can be xsd:boolean (incompatible with owl individuals)
 
+			Set<String> namesAdded = new HashSet<>();
+			
 			// add entity instances
 			for (ObjectEntityInstance entity : mebn.getObjectEntityContainer().getListEntityInstances()) {
 				listModel.addElement(entity);
+				namesAdded.add(entity.getName());
 			}
 
 			// add categorical values
 			for (CategoricalStateEntity entity : mebn.getCategoricalStatesEntityContainer().getListEntity()) {
+				if (namesAdded.contains(entity.getName())) {
+					// avoid inserting categorical value with same name of existing individual
+					continue;
+				}
 				listModel.addElement(entity);
 			}
 
@@ -98,8 +112,11 @@ public class ConstantValueContextPanel extends JPanel {
 			public void valueChanged(ListSelectionEvent e) {
 
 				Entity selected = jlEntities.getSelectedValue();
-				formulaTreeController.addConstant(selected);
-				mebnController.updateFormulaActiveContextNode();
+//				formulaTreeController.addConstant(selected);
+				formulaTreeController.addEntity(selected);
+				if (mebnController != null) {
+					mebnController.updateFormulaActiveContextNode();
+				}
 
 			}
 		});
