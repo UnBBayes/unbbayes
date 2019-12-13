@@ -47,4 +47,27 @@ public class BooleanStatesEntityContainer {
 		return absurdStateEntity;
 	}
 	
+	/**
+	 * Finds a boolean state entity based on literal value.
+	 * This search is case insensitive
+	 * @param name : literal value (case-insensitive "true", "false", or "absurd" expected). 
+	 * @return {@link #getTrueStateEntity()}, {@link #getFalseStateEntity()}, {@link #getAbsurdStateEntity()},
+	 * or null
+	 */
+	public BooleanStateEntity getBooleanStateEntityByName(String name) {
+		if (name == null) {
+			return null;
+		}
+		name = name.trim();
+		if (name.equalsIgnoreCase(BooleanStateEntity.TRUE.trim())) {
+			return getTrueStateEntity();
+		} else if (name.equalsIgnoreCase(BooleanStateEntity.FALSE.trim())) {
+			return getFalseStateEntity();
+		} else if (name.equalsIgnoreCase(BooleanStateEntity.FALSE.trim())) {
+			return getAbsurdStateEntity();
+		}
+		
+		return null;
+	}
+	
 }
