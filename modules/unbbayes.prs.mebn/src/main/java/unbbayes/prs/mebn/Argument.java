@@ -35,6 +35,7 @@ public class Argument {
 	public static final int SKOLEN = 3; 
 	public static final int CONTEXT_NODE = 4; 
 	public static final int BOOLEAN_STATE = 5; 
+	public static final int OBJECT_ENTITY_INSTANCE_STATE = 6; 
 	
 	private String name; 
  
