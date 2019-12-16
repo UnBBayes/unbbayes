@@ -551,15 +551,22 @@ public class OWLAPICompatiblePROWL2IO
 
 		// make sure arguments in nodes are only using OVs from correct MFrag
 		for (MFrag mfrag : mebn.getMFragList()) {
+			if (mfrag == null) {
+				continue;
+			}
 
 			for (Node node : mfrag.getNodeList()) {
 
-				// ignore nodes with no arguments
-				if (!(node instanceof IMultiEntityNode)) {
+				if (node == null
+						|| !(node instanceof IMultiEntityNode)) {
+					// ignore nodes with no arguments
 					continue;
 				}
 
 				for (Argument arg : ((IMultiEntityNode) node).getArgumentList()) {
+					if (arg == null) {
+						continue;
+					}
 					if (arg.getType() != Argument.ORDINARY_VARIABLE) {
 						// only consider simple arguments in this loop.
 						// complex nested arguments can happen in context nodes, which is handled later.
@@ -567,7 +574,8 @@ public class OWLAPICompatiblePROWL2IO
 						continue;
 					}
 					OrdinaryVariable ovInArg = arg.getOVariable();
-					if (!mfrag.equals(ovInArg.getMFrag())) {
+					if (ovInArg != null
+							&& !mfrag.equals(ovInArg.getMFrag())) {
 						// ordinary variable is not the one declared in this MFrag
 						// (probably, this is a variable with same name which was linked by accident)
 						OrdinaryVariable ovInMFrag = mfrag.getOrdinaryVariableByName(ovInArg.getName());
@@ -616,6 +624,9 @@ public class OWLAPICompatiblePROWL2IO
 							for (int index = 0; index < arguments.length; index++) {
 
 								OrdinaryVariable ovInArg = arguments[index];
+								if (ovInArg == null) {
+									continue;	// ignore empty entries
+								}
 
 								if (!mfrag.equals(ovInArg.getMFrag())) {
 									OrdinaryVariable ovInMFrag = mfrag.getOrdinaryVariableByName(ovInArg.getName());

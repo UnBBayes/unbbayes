@@ -388,6 +388,36 @@ public class UbfIO2SimpleTest extends TestCase {
 		assertFalse(output.exists());
 	}
 	
+
+	/**
+	 * This is a regression test for a bug that happened when loading an ontology containing context node
+	 * with a node containing null/empty argument.
+	 * @throws Exception 
+	 */
+	public final void testLoadContextNullArgument() throws Exception {
+		
+		// load owl (content in ubf is not needed when not using GUI)
+		MebnIO mebnIO = UbfIO2Simple.getInstance();
+		File owlFile = new File(getClass().getResource("/EmptyArgumentContext.ubf").toURI());
+		
+		// JUnit assertions. Ignore them if not using JUnit
+		assertNotNull(mebnIO);
+		assertNotNull(owlFile);
+		assertTrue(owlFile.exists());
+		
+		// load TBox (MTheory without findings nor entity instances)
+		MultiEntityBayesianNetwork mebn = mebnIO.loadMebn(owlFile);
+
+		// should load with no problems
+		assertNotNull(mebn);
+		assertEquals(2, mebn.getDomainMFragList().size());
+		assertEquals(1, mebn.getDomainResidentNodes().size());
+		assertEquals("RX1", mebn.getDomainResidentNodes().get(0).getName());
+		assertNotNull(mebn.getContextNode("CX1"));
+		assertTrue(mebn.getContextNode("CX1").getLabel().contains("RX1"));
+		
+	}
+	
 	/**
 	 * New versions of eclipse seem to cause conflicts between multi-thread instances of protege/owlapi
 	 * when executing JUnit.
