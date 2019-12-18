@@ -978,6 +978,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		this.screen = screen;
 	}
 
+	public void setNodeName(Node node, String name) {
+		Node existingNode = getNetwork().getNode(name);
+		if (existingNode != null
+				&& !existingNode.equals(node)) {
+			// there is node with same name. Avoid duplicate
+			throw new IllegalArgumentException(resource.getString("duplicateName"));
+		}
+		node.setName(name);
+	}
+
 	
 
 	/****************** END GENERIC METHODS *********************/

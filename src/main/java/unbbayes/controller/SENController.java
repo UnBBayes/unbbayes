@@ -338,6 +338,7 @@ public class SENController {
 		ProbabilisticNode node = new ProbabilisticNode();
 		node.setPosition(x, y);
 		node.appendState(resource.getString("firstStateProbabilisticName"));
+		node.appendState(resource.getString("secondStateProbabilisticName"));
 		node.setName(resource.getString("probabilisticNodeName")
 				+ getCounterForNodeName());
 		node.setDescription(node.getName());

@@ -67,7 +67,8 @@ public class ControllerResources extends ListResourceBundle {
 		{"stateProbabilisticName","State "},
 		{"stateDecisionName","Action "},
 		{"stateUtilityName","Utility "},
-		{"firstStateProbabilisticName","State 0"},
+		{"firstStateProbabilisticName","false"},
+		{"secondStateProbabilisticName","true"},
 		{"firstStateDecisionName","Action 0"},
 		{"nodeName","Node: "},
 		
@@ -183,6 +184,8 @@ public class ControllerResources extends ListResourceBundle {
 		// soft evidence
 		{"softEvidenceState","VirtualEvidence"},
 		{"dummyState","DummyState"},
+		
+		{"duplicateName","Duplicate name"},
 	};
 	
 }

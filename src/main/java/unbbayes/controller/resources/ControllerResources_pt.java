@@ -67,8 +67,9 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"stateProbabilisticName","Estado "},
 		{"stateDecisionName","Ação "},
 		{"stateUtilityName","Utilidade "},
-		{"firstStateProbabilisticName","Estado 0"},
 		{"firstStateDecisionName","Ação 0"},
+		{"firstStateProbabilisticName","false"},
+		{"secondStateProbabilisticName","true"},
 		{"nodeName","Nó: "},
 		
 		// Error message
@@ -187,5 +188,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 		// soft evidence
 		{"softEvidenceState","EvidenciaVirtual"},
 		{"dummyState","EstadoFicticio"},
+		
+		{"duplicateName","Nome duplicado"},
 	};
 }

@@ -516,8 +516,8 @@ public class GraphPane extends UCanvas {
 						(int) newNode.getPosition().y - newNode.getHeight() / 2,
 						newNode.getWidth(), newNode.getHeight());
 				addShape(shape);
-				shape.setState(UShape.STATE_SELECTED, null);
 				showCPT(newNode);
+				shape.setState(UShape.STATE_SELECTED, null);
 
 			}
 				break;

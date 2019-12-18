@@ -388,7 +388,11 @@ public class PNEditionPane extends JPanel {
 									.length());
 							matcher = wordPattern.matcher(name);
 							if (matcher.matches()) {
-								nodeAux.setName(name);
+								if (controller != null) {
+									controller.setNodeName(nodeAux, name);
+								} else {
+									nodeAux.setName(name);
+								}
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								// repaint();

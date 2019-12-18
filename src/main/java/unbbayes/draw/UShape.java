@@ -59,6 +59,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
+import unbbayes.controller.NetworkController;
+import unbbayes.gui.GraphPane;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -695,8 +697,20 @@ public class UShape extends JComponent implements ActionListener,
 				// check if name matches with a pattern
 				Matcher matcher = getNodeNamePattern().matcher(textInput.getText());
 				if (matcher.matches()) {
+					NetworkController controller = null;
+					if (getCanvas() instanceof GraphPane) {
+							controller = ((GraphPane)getCanvas()).getController();
+					}
 					// if name was OK, then update node name
-					node.setName(textInput.getText());
+					if (controller != null) {
+						try {
+							controller.setNodeName(node, textInput.getText());
+						} catch (RuntimeException e) {
+							e.printStackTrace();
+						}
+					} else {
+						node.setName(textInput.getText());
+					}
 				} else {
 					// revert changes to text field if new name did not match with valid pattern
 					textInput.setText(node.getName());
