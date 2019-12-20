@@ -440,7 +440,11 @@ public abstract class LearningToolkit{
 	protected int[] getMissingVector(int[] posVector, int line) {
 		int[] missingVector = new int[posVector.length];
 		for (int i = 0; i < posVector.length; i++) {
-			missingVector[i] = dataBase[line][posVector[i]];
+			if (posVector[i] < 0) {
+				missingVector[i] = -1;
+			} else {
+				missingVector[i] = dataBase[line][posVector[i]];
+			}
 		}
 		return missingVector;
 	}
