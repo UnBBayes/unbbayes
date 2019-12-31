@@ -1869,7 +1869,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				OWLObjectProperty property = factory.getOWLObjectProperty(propertyIRI);
 				
 				// create an expression that returns all individuals using that property
-				String expression = this.extractName(property) + " some Thing";
+				String expression = this.extractName(property) + " some owl:Thing";
 				
 				// execute query to obtain all individuals using that property
 				for (OWLIndividual subject : getOWLIndividuals(expression, reasoner,ontology)) {
@@ -1956,7 +1956,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			OWLObjectProperty property = factory.getOWLObjectProperty(propertyIRI);
 			
 			// create an expression that returns all individuals using that property
-			String expression = this.extractName(property) + " some Thing";
+			String expression = this.extractName(property) + " some owl:Thing";
 			
 			// execute query to obtain all positive individuals using that property
 			for (OWLIndividual subject : getOWLIndividuals(expression, reasoner,ontology)) {
@@ -2057,7 +2057,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 				}
 				
-				expressionToParse += isSubjectIn?"":"inverse " + this.extractName(property) + " some Thing ";
+				expressionToParse += (isSubjectIn?"":"inverse ") + this.extractName(property) + " some owl:Thing ";
 				if (iterator.hasNext()) {
 					// if this is not the last argument, we shall join expressions with an "or" operation
 					expressionToParse += " or ";
@@ -2278,7 +2278,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// so we do not use "inverse" for it in order to find the OWL instances which represents the n-tuples.
 			// Example 1: MTI some Thing and MTI_RPT some Thing and MTI_T some Thing
 			// Example 2: MTI some Thing and inverse inv_MTI_RPT some Thing and inverse inv_MTI_T some Thing
-			String expressionToParse = this.extractName(mainProperty) + " some Thing and ";
+			String expressionToParse = this.extractName(mainProperty) + " some owl:Thing and ";
 			// Note: we already checked at the beginning of this method that listArgument.size() == resident.getArgumentList().size()
 			for (Iterator<Entry<Argument, Map<OWLProperty, Integer>>> iterator = propertiesPerArgument.entrySet().iterator(); iterator.hasNext(); ) {
 				// I'm using an explicit iterator, because expressionToParse shall not include an "and" at the end of expression
@@ -2304,7 +2304,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 				}
 				
-				expressionToParse += isSubjectIn?"inverse ":"" + this.extractName(property) + " some Thing ";
+				expressionToParse += isSubjectIn?"inverse ":"" + this.extractName(property) + " some owl:Thing ";
 				if (iterator.hasNext()) {
 					// if this is not the last argument, we shall join expressions with an "and" operation
 					expressionToParse += " and ";
@@ -3243,7 +3243,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		// If defineUncertaintyOf == MTI, and known values are MTI_RPT == Rpt1 (and we don't know), then the query should look like:
 		// MTI some Thing and MTI_RPT value Rpt1
 		// for negative findings, it would be: not (MTI value Fast) and not (MTI_RPT value Rpt1)
-		String expression = isToSolveAsPositiveOperation?(this.extractName(nodeProperty) + " some Thing and "):"";
+		String expression = isToSolveAsPositiveOperation?(this.extractName(nodeProperty) + " some owl:Thing and "):"";
 		
 		// obtain a mapping from arguments of resident node to OWL properties
 		// also convert the mapping to a mapping from respective ordinary variable to OWL properties, 
