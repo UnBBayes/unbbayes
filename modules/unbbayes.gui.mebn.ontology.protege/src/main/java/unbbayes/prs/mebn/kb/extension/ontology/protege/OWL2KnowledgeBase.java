@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.prs.mebn.kb.extension.ontology.protege;
 
 import java.io.File;
@@ -1385,7 +1382,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 				}
 				
-				expressionToParse += isSubjectIn?"inverse ":"" + this.extractName(property) + " value " + argInstance.getEntity().getInstanceName();
+				expressionToParse += (isSubjectIn?"inverse ":"") + this.extractName(property) + " value " + argInstance.getEntity().getInstanceName();
 				if (iterator.hasNext()) {
 					// if this is not the last argument, we shall join expressions with an "and" operation
 					expressionToParse += " and ";
@@ -1489,7 +1486,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					throw new IllegalArgumentException("Argument " + argInstance + " of " + resident + " has no mapping to OWL property.");
 				}
 				
-				expressionToParse += isSubjectIn?"inverse ":"" + this.extractName(property) + " value " + argInstance.getEntity().getInstanceName();
+				expressionToParse += (isSubjectIn?"inverse ":"") + this.extractName(property) + " value " + argInstance.getEntity().getInstanceName();
 				if (iterator.hasNext()) {
 					// if this is not the last argument, we shall join expressions with an "and" operation
 					expressionToParse += " and ";
@@ -2076,10 +2073,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 				}
 				
-				expressionToParse += isSubjectIn?"":"inverse " + this.extractName(property) + " some Thing ";
+				expressionToParse += (isSubjectIn?"inverse ":"") + this.extractName(property) + " some Thing ";
 				if (iterator.hasNext()) {
 					// if this is not the last argument, we shall join expressions with an "or" operation
-					expressionToParse += " or ";
+					expressionToParse += " and ";
 					// Because we are also querying for negative findings, we are joining with OR instead of AND. 
 					// This is because a query like "MTI some Thing" will not detect findings using "MTI" in negative property assertions.
 				}
@@ -2323,7 +2320,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 				}
 				
-				expressionToParse += isSubjectIn?"inverse ":"" + this.extractName(property) + " some Thing ";
+				expressionToParse += (isSubjectIn?"inverse ":"") + this.extractName(property) + " some Thing ";
 				if (iterator.hasNext()) {
 					// if this is not the last argument, we shall join expressions with an "and" operation
 					expressionToParse += " and ";
