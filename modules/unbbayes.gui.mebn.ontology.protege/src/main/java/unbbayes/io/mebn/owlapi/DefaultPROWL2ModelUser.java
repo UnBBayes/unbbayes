@@ -114,6 +114,10 @@ public class DefaultPROWL2ModelUser implements IPROWL2ModelUser {
 		}
 		// if this entity has an ID, extract what is after '#'
 		if (owlObject instanceof OWLEntity) {
+			if (owlObject.isTopEntity()) {
+				// It seems like "Thing" (without namespace) is not supported anymore by manchester owl.
+				return "owl:Thing";
+			}
 			// consider that the name is the fragment portion of IRI
 			String name = ((OWLEntity)owlObject).getIRI().getFragment();
 			if (name == null) {
