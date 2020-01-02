@@ -189,7 +189,8 @@ public class InputNode extends MultiEntityNode {
 			arg.setOVariable(ovar);
 			arg.setArgNumber(i);
 			this.addArgument(arg);
-			residentNodePointer.addOrdinaryVariable(ovar, i);
+//			residentNodePointer.addOrdinaryVariable(ovar, i);
+			// above line was removed, because pointer should not be initialized with ovs from another mfrag.
 			i++;
 		}
 		node.addInputInstanceFromList(this); 
