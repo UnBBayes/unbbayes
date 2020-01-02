@@ -66,6 +66,8 @@ import unbbayes.prs.mebn.builtInRV.BuiltInRVEqualTo;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.BooleanStateEntity;
+import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -2844,14 +2846,23 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// extract list of arguments from pointed boolean resident node
-			List<Argument> originalArgumentList = booleanResidentNode.getArgumentList();
-			if (originalArgumentList == null) {
+			List<Argument> argumentList = booleanResidentNode.getArgumentList();
+			if (argumentList == null) {
 				Debug.println(this.getClass(), booleanResidentNode + " has no arguments...");
 				return null;
 			}
 			
+			// use a clone, so that original is kept
+			argumentList = new ArrayList<>(argumentList);	
+			// sort a by arg number
+			Collections.sort(argumentList, new Comparator<Argument>() {
+				public int compare(Argument arg1, Argument arg2) {
+					return arg1.getArgNumber() - arg2.getArgNumber();
+				}
+			});
+			
 			// assertion: we can only treat boolean nodes with 1 or more variables
-			if (originalArgumentList.size() < 1) {
+			if (argumentList.size() < 1) {
 				Debug.println(this.getClass(), "This KB cannot handle variables with no arguments: " + booleanResidentNode);
 				return null;
 			}
@@ -2905,7 +2916,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			Entity argument1Entity = this.getDefaultMEBN().getObjectEntityContainer().getObjectEntityByType(argument1OV.getValueType());
 			
 			// check cases 1 and 2
-			if (originalArgumentList.size() == 1) {	// NOTE: we did a check to assure originalArgumentList.size() >= 1
+			if (argumentList.size() == 1) {	// NOTE: we did a check to assure originalArgumentList.size() >= 1
 				// booleanNode has only 1 argument - in OWL, this is represented as a (boolean) data property assertion
 				// note: we are not checking if argument is object or subject in property, because this is a data property with 1 argument, so argument has to be the subject
 				if (!missingOV.contains(argument1OV)) {
@@ -2985,12 +2996,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			
 			// check cases 3, 4, 5 (this is not a n-tuple with n > 2 yet).
-			if (originalArgumentList.size() == 2) {
+			if (argumentList.size() == 2) {
 
 				// extract the ordinary variable argument2OV (the ov of the 2nd argument)
 				OrdinaryVariable argument2OV = null;	// if node have only 1 argument, this value should be set to null
 				// The node may have only 1 argument... Check it
-				if (originalArgumentList.size() > 1) {
+				if (argumentList.size() > 1) {
 					// extract by argument number (this is a number starting from 1), because the list of argument may not be in correct order
 					argument2OV = ((ResidentNodePointer)formulaTreeBooleanNode.getNodeVariable()).getArgument(1);// booleanResidentNode.getArgumentNumber(2).getOVariable();
 				}
@@ -3012,7 +3023,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				
 				if (argumentMappings != null) {
 					// we know that at this point the resident node has 2 arguments
-					Map<OWLProperty, Integer> argMap1 = argumentMappings.get(booleanResidentNode.getArgumentList().get(0)); // extract the mapping of the 1st argument
+					Map<OWLProperty, Integer> argMap1 = argumentMappings.get(argumentList.get(0)); // extract the mapping of the 1st argument
 					if (argMap1 != null) {
 						// checking consistency
 						if (argMap1.size() != 1) {
@@ -3034,7 +3045,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						}	// if argument is either subject or unknown, then use default behavior
 					} 
 
-					Map<OWLProperty, Integer> argMap2 = argumentMappings.get(booleanResidentNode.getArgumentList().get(1)); // extract the mapping of the 2nd argument
+					Map<OWLProperty, Integer> argMap2 = argumentMappings.get(argumentList.get(1)); // extract the mapping of the 2nd argument
 					if (argMap2 != null) {
 						// checking consistency
 						if (argMap2.size() != 1) {
@@ -3242,17 +3253,21 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		SearchResult ret = new SearchResult(ordinaryVariableSequence);
 	
-		// If defineUncertaintyOf == MTI, and known values are MTI_RPT == Rpt1 (and we don't know), then the query should look like:
-		// MTI some Thing and MTI_RPT value Rpt1
-		// for negative findings, it would be: not (MTI value Fast) and not (MTI_RPT value Rpt1)
-		String expression = isToSolveAsPositiveOperation?(this.extractName(nodeProperty) + " some owl:Thing and "):"";
+		String expression = "";
+		// check if this resident node is a predicate (boolean) or function (non-boolean)
+		if (!isBoolean(residentNode)) {
+			// If defineUncertaintyOf == MTI, and known values are MTI_RPT == Rpt1 (and we don't know), then the query should look like:
+			// MTI some Thing and MTI_RPT value Rpt1
+			// for negative findings, it would be: not (MTI value Fast) and not (MTI_RPT value Rpt1)
+			expression = isToSolveAsPositiveOperation?(this.extractName(nodeProperty) + " some owl:Thing and "):"";
+		}
 		
 		// obtain a mapping from arguments of resident node to OWL properties
 		// also convert the mapping to a mapping from respective ordinary variable to OWL properties, 
 		// because knownValues is actually a list of instances of ordinary variables, not instances of arguments
-		Map<OrdinaryVariable, Map<OWLProperty, Integer>> ovToOWLPropertyMap = new HashMap<OrdinaryVariable, Map<OWLProperty,Integer>>();
+		Map<String, Map<OWLProperty, Integer>> ovNameToOWLPropertyMap = new HashMap<String, Map<OWLProperty,Integer>>();
 		for (Entry<Argument, Map<OWLProperty, Integer>> entry : getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(residentNode, residentNode.getMFrag().getMultiEntityBayesianNetwork(), reasoner.getRootOntology()).entrySet()) {
-			ovToOWLPropertyMap.put(entry.getKey().getOVariable(), entry.getValue());
+			ovNameToOWLPropertyMap.put(entry.getKey().getOVariable().getName(), entry.getValue());
 		}
 		
 		// also check if knownValues is only specifying 1 value per OV
@@ -3274,7 +3289,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		}
 		
 		// check if possibleStateOV is known. If so, we need to change the initial portion of expression to satisfy that the nodeProperty must be at that value
-		if (possibleStateOVWrapper.isOV() && instancesPerOVMap.containsKey(possibleStateOVWrapper.asOV()) && !instancesPerOVMap.get(possibleStateOVWrapper.asOV()).isEmpty()) {
+		if (possibleStateOVWrapper != null
+				&& (possibleStateOVWrapper.isOV() 
+				&& instancesPerOVMap.containsKey(possibleStateOVWrapper.asOV()) 
+				&& !instancesPerOVMap.get(possibleStateOVWrapper.asOV()).isEmpty())) {
 			expression = "";	// reset expression
 			if (!isToSolveAsPositiveOperation) {
 				expression += " not ( ";
@@ -3294,7 +3312,15 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// That is, create an iterator for [a,c], then another iterator for [a,c], and then just include them in the list "iterators"
 			throw new UnsupportedOperationException("Current version of KB only allows an ordinary variable to have only 1 known value.");
 		} else {
-			iterators = Collections.singletonList(knownValues.iterator());
+			// iterate only on OVs that are used by this node
+			ArrayList<OVInstance> relevantOVValues = new ArrayList<>(knownValues.size());
+			for (OVInstance knownValue : knownValues) {
+				// ovNameToOWLPropertyMap contains the names of the relevant OVs
+				if (ovNameToOWLPropertyMap.containsKey(knownValue.getOv().getName())) {
+					relevantOVValues.add(knownValue);
+				}
+			}
+			iterators = Collections.singletonList(relevantOVValues.iterator());
 		}
 	
 		for (Iterator<OVInstance> iterator : iterators) {
@@ -3302,25 +3328,30 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			while ( iterator.hasNext() ) {
 				OVInstance knownValue = iterator.next();
 				
-				if (isToSolveAsPositiveOperation) {
+				Map<OWLProperty, Integer> argumentMap = ovNameToOWLPropertyMap.get(knownValue.getOv().getName());
+				if (argumentMap == null) {
+					throw new RuntimeException("Unexpected ov " + knownValue + " found when querying " + residentNode);
+				}
+				
+				if (!isToSolveAsPositiveOperation) {
 					expression += " not ( ";
 				}
 				
 				// extract the property related to current OV.
-				for (Entry<OWLProperty, Integer> entry : ovToOWLPropertyMap.get(knownValue.getOv()).entrySet()) {
+				for (Entry<OWLProperty, Integer> entry : argumentMap.entrySet()) {
 					// only consider the 1st valid entry
 					if (entry.getValue() == IMappingArgumentExtractor.OBJECT_CODE) {
 						// if the argument is an object (instead of subject) of the property, then constrain the value of the property directly
 						expression += this.extractName(entry.getKey()) +  " value " + knownValue.getEntity().getInstanceName();
 						break;
-					} else if (entry.getValue() == IMappingArgumentExtractor.OBJECT_CODE) {
+					} else if (entry.getValue() == IMappingArgumentExtractor.SUBJECT_CODE) {
 						// if argument is subject, then constrain the value of the inverse property
 						expression += " inverse " + this.extractName(entry.getKey()) +  " value " + knownValue.getEntity().getInstanceName();
 						break;
 					} // other values are invalid anyway, so ignore
 				}
 				
-				if (isToSolveAsPositiveOperation) {
+				if (!isToSolveAsPositiveOperation) {
 					expression += " ) ";
 				}
 				
@@ -3490,6 +3521,34 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 //		return ret;
 //	}
 	
+	/**
+	 * Simply checks whether the resident node is a boolean node or not
+	 * 
+	 * @param residentNode
+	 * @return true if resident node contains boolean entity states
+	 * @see BooleanStatesEntityContainer
+	 * @see MultiEntityBayesianNetwork#getBooleanStatesEntityContainer()
+	 */
+	public boolean isBoolean(ResidentNode residentNode) {
+		try {
+
+			// prepare the true/false boolean states for comparison
+			BooleanStatesEntityContainer booleanContainer = residentNode.getMFrag().getMultiEntityBayesianNetwork()
+					.getBooleanStatesEntityContainer();
+			BooleanStateEntity booleanTrue = booleanContainer.getTrueStateEntity();
+			BooleanStateEntity booleanFalse = booleanContainer.getFalseStateEntity();
+
+			// check if possible states of this node include the above values
+			Collection<Entity> possibleValueList = new HashSet<>(residentNode.getPossibleValueList());
+			return possibleValueList.contains(booleanTrue) && possibleValueList.contains(booleanFalse);
+
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to check if " + residentNode + " is Boolean. Considering non-boolean by default...", e);
+		}
+
+		return false;
+	}
 
 	/**
 	 * @param resident : the node which represents the n-tuples being queried by expression. {@link OWLProperty} in {@link #getMappingArgumentExtractor()}
@@ -3538,10 +3597,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// extract the mapping from arguments to owl properties, so that we can extract the values related to the tuples we found
 			Map<Argument, Map<OWLProperty, Integer>> owlPropertiesOfArgumentsOfSelectedNode = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(resident, resident.getMFrag().getMultiEntityBayesianNetwork(), reasoner.getRootOntology());
 			// we need a mapping from OV to properties, instead of argument to properties, so convert.
-			Map<OrdinaryVariable, Map<OWLProperty, Integer>> propertyMapping = new HashMap<OrdinaryVariable, Map<OWLProperty,Integer>>();
+			Map<String, Map<OWLProperty, Integer>> ovNameToPropertyMap = new HashMap<String, Map<OWLProperty,Integer>>();
 			if (owlPropertiesOfArgumentsOfSelectedNode != null) {
 				for (Entry<Argument, Map<OWLProperty, Integer>> entry : owlPropertiesOfArgumentsOfSelectedNode.entrySet()) {
-					propertyMapping.put(entry.getKey().getOVariable(), entry.getValue());
+					ovNameToPropertyMap.put(entry.getKey().getOVariable().getName(), entry.getValue());
 				}
 			}
 			
@@ -3572,7 +3631,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					// extract the 1st valid property mapped in propertyMapping
 					OWLProperty property = mainProperty;	// default value is mainProperty -- the one related to definesUncertaintyOf
 					boolean isSubject = false;				// by default, entity is an object/range (not a subject/domain) of the mapped property.
-					for (Entry<OWLProperty, Integer> entry : propertyMapping.get(ov).entrySet()) {
+					for (Entry<OWLProperty, Integer> entry : ovNameToPropertyMap.get(ov.getName()).entrySet()) {
 						if (entry.getValue().equals(IMappingArgumentExtractor.OBJECT_CODE)) {
 							property = entry.getKey();
 							isSubject = false;
