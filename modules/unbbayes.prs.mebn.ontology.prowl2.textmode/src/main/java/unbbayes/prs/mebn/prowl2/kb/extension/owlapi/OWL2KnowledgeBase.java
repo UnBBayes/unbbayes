@@ -3653,7 +3653,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					// query the entity. 
 					if (isSubject) {
 						// we need to use inverse property
-						Collection<OWLIndividual> owlIndividuals = getOWLIndividuals("inverse " + extractName(property) + " value " + extractName(tuple), reasoner, reasoner.getRootOntology());
+						Collection<OWLIndividual> owlIndividuals = getOWLIndividuals(extractName(property) + " value " + extractName(tuple), reasoner, reasoner.getRootOntology());
 						// We assume each tuple is using one property only once, so extract only the 1st individual
 						if (owlIndividuals != null && !owlIndividuals.isEmpty()) {
 							result[i] = this.extractName(owlIndividuals.iterator().next());
