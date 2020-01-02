@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -359,7 +360,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 					for(String[] resultLine: possibleCombinationsForOvSetB){
 
 						if (logManager != null) {
-							logManager.printText(IdentationLevel.LEVEL_5, false, "Evaluation with possible values: " + resultLine);
+							logManager.printText(IdentationLevel.LEVEL_5, false, "Evaluation with possible values: " + Arrays.toString(resultLine) );
 						}
 						
 						List<OVInstance> newOVInstanceList = new ArrayList<OVInstance>(); 
