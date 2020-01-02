@@ -4465,7 +4465,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 							knownOVValues.add(knownValue);
 						}
 					}
-				} 
+				} else if (knownOVValues.isEmpty()) {
+					// this is a categorical constant.
+					// wrap a categorical value with stub ovinstance (with ov = null)
+					knownOVValues.add(OVInstance.getInstance(null, LiteralEntityInstance.getInstance(knownOV.getValue(), TypeContainer.typeCategoryLabel)));
+				}
 				if (queryOV.isOV()) {
 					// convert ov to its value found in knownOVValues
 					for (OVInstance knownValue : knownValues) {
@@ -4499,7 +4503,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 							+ (isToSolveAsPositiveOperation?" ( ":"not ( ") 
 							// if the query is for the argument, we query the domain of property. If not, we query the image of the property 
 							// (in this case, we use "inverse OWLProperty value knownValue" to tell that the domain of that property must be the knownValue)
-							+ ((queryOV == argumentOVWrapper)?"":" inverse ")	
+							+ ((queryOV.getName() == argumentOVWrapper.getName())?"":" inverse ")	
 							+ this.extractName(nonBooleanNodeProperty) 
 							+ " value "
 							+ knownValue.getEntity().getInstanceName()
