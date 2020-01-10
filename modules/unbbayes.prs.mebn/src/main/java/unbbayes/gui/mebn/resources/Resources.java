@@ -151,6 +151,8 @@ public class Resources extends GuiResources {
 
 
         {"addInstanceTip", "Add constants (categorical values or instances of entities"}, 
+        
+        {"filter", "Filter"}, 
 		
 	};
 	

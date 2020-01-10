@@ -155,6 +155,8 @@ public class Resources_pt extends GuiResources_pt {
 		
 
         {"addInstanceTip", "Adicionar constantes (valores categóricos ou instâncias de entidades)"}, 
+        
+        {"filter", "Filtro"}, 
 		
 	};
 }

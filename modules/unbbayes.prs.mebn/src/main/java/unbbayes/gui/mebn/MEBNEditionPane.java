@@ -57,12 +57,18 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.SwingConstants;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreeModel;
 
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.mebn.IconController;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.GraphAction;
 import unbbayes.gui.SimpleFileFilter;
+import unbbayes.gui.mebn.MTheoryTree.FilteredTreeModel;
 import unbbayes.gui.mebn.auxiliary.ButtonLabel;
 import unbbayes.gui.mebn.auxiliary.FocusListenerTextField;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
@@ -226,7 +232,13 @@ public class MEBNEditionPane extends JPanel {
 
 	private JSplitPane jspTabSelectedAndDescription;
 
-	private EditAliasNodePanel editAliasNodeTab;; 
+	private EditAliasNodePanel editAliasNodeTab;
+
+	private JTextField mTheoryFilterTextField;
+
+	private JPanel mTheoryFilterPanel;
+
+	private JLabel mTheoryFilterLabel;; 
 
   	public MEBNEditionPane(MEBNNetworkWindow _netWindow,
             MEBNController _controller) {
@@ -325,13 +337,30 @@ public class MEBNEditionPane extends JPanel {
         jtbTabSelection.setFloatable(false);
         
         /*---------------- Tab panel ----------------------*/
+        
+        
+        // panel containing text field above the mtheory tree
+        mTheoryFilterPanel = new JPanel(new BorderLayout());
+        // create the text field in a tool bar
+        mTheoryFilterTextField = new JTextField(10);
+        JToolBar mTheoryFilterToolBar = new JToolBar(resource.getString("filter"), JToolBar.HORIZONTAL);
+        mTheoryFilterLabel = new JLabel(resource.getString("filter") + ": ");
+        mTheoryFilterToolBar.add(mTheoryFilterLabel);
+        mTheoryFilterToolBar.add(mTheoryFilterTextField);
+        mTheoryFilterPanel.add(mTheoryFilterToolBar, BorderLayout.NORTH);
 
+//        mTheoryTree = new MTheoryTree(mebnController, (MEBNGraphPane)netWindow.getGraphPane());
         mTheoryTree = new MTheoryTree(mebnController, (MEBNGraphPane)netWindow.getGraphPane());
+        mTheoryTree.setModel(mTheoryTree.new FilteredTreeModel(new DefaultMutableTreeNode(MTheoryTree.INITIAL_NODE_NAME), mTheoryFilterTextField));
         mTheoryTreeScroll = new JScrollPane(mTheoryTree);
         mTheoryTreeScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS); 
         mTheoryTreeScroll.setBorder(MebnToolkit.getBorderForTabPanel(
         		resource.getString("MTheoryTreeTitle")));
-        jpTabSelected.add(MTHEORY_TREE_TAB, mTheoryTreeScroll);
+        mTheoryFilterPanel.add(mTheoryTreeScroll, BorderLayout.CENTER);
+        
+        
+//        jpTabSelected.add(MTHEORY_TREE_TAB, mTheoryTreeScroll);
+        jpTabSelected.add(MTHEORY_TREE_TAB, mTheoryFilterPanel);
 
         entityEditionPane = new EntityEditionPane(mebnController);
         jpTabSelected.add(ENTITY_EDITION_TAB, entityEditionPane);
@@ -2160,6 +2189,48 @@ public class MEBNEditionPane extends JPanel {
 	 */
 	public void setEditAliasNodeTab(EditAliasNodePanel editAliasNodeTab) {
 		this.editAliasNodeTab = editAliasNodeTab;
+	}
+
+	/**
+	 * @return the mTheoryFilterTextField
+	 */
+	public JTextField getMTheoryFilterTextField() {
+		return mTheoryFilterTextField;
+	}
+
+	/**
+	 * @param mTheoryFilterTextField the mTheoryFilterTextField to set
+	 */
+	public void setMTheoryFilterTextField(JTextField mTheoryFilterTextField) {
+		this.mTheoryFilterTextField = mTheoryFilterTextField;
+	}
+
+	/**
+	 * @return the mTheoryFilterPanel
+	 */
+	public JPanel getMTheoryFilterPanel() {
+		return mTheoryFilterPanel;
+	}
+
+	/**
+	 * @param mTheoryFilterPanel the mTheoryFilterPanel to set
+	 */
+	public void setMTheoryFilterPanel(JPanel mTheoryFilterPanel) {
+		this.mTheoryFilterPanel = mTheoryFilterPanel;
+	}
+
+	/**
+	 * @return the mTheoryFilterLabel
+	 */
+	public JLabel getMTheoryFilterLabel() {
+		return mTheoryFilterLabel;
+	}
+
+	/**
+	 * @param mTheoryFilterLabel the mTheoryFilterLabel to set
+	 */
+	public void setMTheoryFilterLabel(JLabel mTheoryFilterLabel) {
+		this.mTheoryFilterLabel = mTheoryFilterLabel;
 	}
 
 }

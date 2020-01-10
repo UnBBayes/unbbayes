@@ -20,6 +20,7 @@
  */
 package unbbayes.gui.mebn;
 
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -31,16 +32,22 @@ import java.util.ResourceBundle;
 import javax.swing.ImageIcon;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
 import javax.swing.JTree;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.event.TreeModelListener;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.MutableTreeNode;
+import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
 import unbbayes.controller.IconController;
 import unbbayes.controller.mebn.MEBNController;
+import unbbayes.gui.mebn.MTheoryTree.FilteredTreeModel;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IMultiEntityNode;
@@ -71,15 +78,15 @@ public class MTheoryTree extends JTree {
 	
 	private Object objectSelected; 
 	
-	private JPopupMenu popup = new JPopupMenu();
+	private JPopupMenu popup;
 	
-	private JPopupMenu popupMFrag = new JPopupMenu(); 
-	private JPopupMenu popupNode = new JPopupMenu(); 
+	private JPopupMenu popupMFrag; 
+	private JPopupMenu popupNode; 
 	
 
 	protected IconController iconController = IconController.getInstance();
 
-	private static final String POG = "this_is_a_pog_for_permited_names_really_" +
+	public static final String INITIAL_NODE_NAME = "this_is_a_pog_for_permited_names_really_" +
 			"very_very_large_because_of_a_bug_in_java_5_that_dont_atualize_the_" +
 			"size_of_the_label_of_tree";  
 	
@@ -94,12 +101,24 @@ public class MTheoryTree extends JTree {
   
   	/**
   	 * 
-  	 * @param controller 
+  	 * Constructor that delegates to {@link #MTheoryTree(MEBNController, MEBNGraphPane, TreeModel)}
+  	 * with null as the {@link TreeModel}
   	 * 
   	 * Pre-requisites: controller should have a MEBN
   	 */
-  	
 	public MTheoryTree(final MEBNController controller, MEBNGraphPane graphPane) {
+		this(controller, graphPane, null);
+	}
+	
+	/**
+	 * Default constructor initializing fields.
+	 * @param controller
+	 * @param graphPane
+	 * @param treeModel : tree model to use. If null, {@link DefaultTreeModel} will be used
+	 * 
+	 * @see FilteredTreeModel
+	 */
+	public MTheoryTree(final MEBNController controller, MEBNGraphPane graphPane, TreeModel treeModel) {
 		
 		this.mebnController = controller; 
 		this.net = controller.getMultiEntityBayesianNetwork();
@@ -109,31 +128,21 @@ public class MTheoryTree extends JTree {
 		
 		setCellRenderer(new MTheoryTreeCellRenderer());
 		
-		root = new DefaultMutableTreeNode(POG);
 		
-		
-	    DefaultTreeModel model = new DefaultTreeModel(root);
-	    setModel(model);
+		root = new DefaultMutableTreeNode(INITIAL_NODE_NAME);
+		if (treeModel == null) {
+			// initialize to default if not set
+			treeModel = new DefaultTreeModel(root);
+		} else {
+			root = (DefaultMutableTreeNode) treeModel.getRoot();
+		}
+	    setModel(treeModel);
 
-		scrollPathToVisible(new TreePath(root.getPath()));
-	    
-		root.setUserObject(net.getName());
-		
-	    createTree();
-	    
-		scrollPathToVisible(new TreePath(root.getPath()));
-	    
-		//Popups for each node
-	    createPopupMenu();
-	    createPopupMenuMFrag(); 
-	    createPopupMenuNode(); 
-	    
-	    addMouseListener(new MousePressedListener()); 
-	    
-	    super.treeDidChange();
 	}
 	
 	private void createPopupMenuMFrag(){
+		
+		popupMFrag = new JPopupMenu(); 
 		
 		JMenuItem itemOpen =     new JMenuItem(resource.getString("menuOpen")); 
 		JMenuItem itemDelete =   new JMenuItem(resource.getString("menuDelete")); 
@@ -184,6 +193,8 @@ public class MTheoryTree extends JTree {
 
 	private void createPopupMenuNode(){
 		
+		popupNode = new JPopupMenu(); 
+		
 		JMenuItem itemDelete =   new JMenuItem(resource.getString("menuDelete")); 
 
 		itemDelete.addActionListener(new ActionListener(){
@@ -198,6 +209,7 @@ public class MTheoryTree extends JTree {
 	}
 	
 	private void createPopupMenu() {
+		popup = new JPopupMenu();
 		
 		JMenuItem itemAddDomainMFrag = new JMenuItem(resource.getString("menuAddDomainMFrag"));
 		itemAddDomainMFrag.addActionListener(new ActionListener() {
@@ -217,7 +229,7 @@ public class MTheoryTree extends JTree {
 		
 		for (MFrag mFrag : mFragList) {
 			
-			DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(POG);
+			DefaultMutableTreeNode mFragTreeNode = new DefaultMutableTreeNode(INITIAL_NODE_NAME);
 			root.add(mFragTreeNode);
 //			scrollPathToVisible(new TreePath(mFragTreeNode.getPath()));
 			mFragTreeNode.setUserObject(mFrag); 
@@ -227,7 +239,7 @@ public class MTheoryTree extends JTree {
 			//Resident Nodes
 			List<ResidentNode> residentNodeList = mFrag.getResidentNodeList(); 
 			for(ResidentNode residentNode: residentNodeList){
-				DefaultMutableTreeNode treeNodeChild = new DefaultMutableTreeNode(POG);
+				DefaultMutableTreeNode treeNodeChild = new DefaultMutableTreeNode(INITIAL_NODE_NAME);
 				mFragTreeNode.add(treeNodeChild); 
 //				scrollPathToVisible(new TreePath(treeNodeChild.getPath()));
 				treeNodeChild.setUserObject(residentNode); 
@@ -239,7 +251,7 @@ public class MTheoryTree extends JTree {
 			List<InputNode> inputNodeList = mFrag.getInputNodeList(); 
 			for(InputNode inputNode: inputNodeList){
 				DefaultMutableTreeNode treeNodeChild; 
-				treeNodeChild = new DefaultMutableTreeNode(POG);
+				treeNodeChild = new DefaultMutableTreeNode(INITIAL_NODE_NAME);
 				mFragTreeNode.add(treeNodeChild); 
 //				scrollPathToVisible(new TreePath(treeNodeChild.getPath()));
 				treeNodeChild.setUserObject(inputNode); 
@@ -250,7 +262,7 @@ public class MTheoryTree extends JTree {
 			//Context Nodes
 			List<ContextNode> contextNodeList = mFrag.getContextNodeList(); 
 			for(ContextNode contextNode: contextNodeList){
-				DefaultMutableTreeNode treeNodeChild = new DefaultMutableTreeNode(POG);
+				DefaultMutableTreeNode treeNodeChild = new DefaultMutableTreeNode(INITIAL_NODE_NAME);
 				mFragTreeNode.add(treeNodeChild); 
 //				scrollPathToVisible(new TreePath(treeNodeChild.getPath()));
 				treeNodeChild.setUserObject(contextNode); 
@@ -269,7 +281,9 @@ public class MTheoryTree extends JTree {
 	 * Add a MFrag to the Tree how child of the Root node
 	 */
 	public void addMFrag(MFrag mFrag){
-		DefaultMutableTreeNode newChild = new DefaultMutableTreeNode(POG); 
+		resetFilter();
+		
+		DefaultMutableTreeNode newChild = new DefaultMutableTreeNode(INITIAL_NODE_NAME); 
 		
 		((DefaultTreeModel)getModel()).insertNodeInto(newChild, root, 
 				root.getChildCount()); 
@@ -282,9 +296,18 @@ public class MTheoryTree extends JTree {
 		inverseNodeMap.put(mFrag, newChild); 
 		
 		scrollPathToVisible(new TreePath(newChild.getPath()));
-		repaint(); 
+		
+//		repaint(); 
+		super.treeDidChange();
 	}
 	
+	private void resetFilter() {
+		TreeModel model = getModel();
+		if (model instanceof FilteredTreeModel) {
+			((FilteredTreeModel) model).getFilterTextField().setText("");
+		}
+	}
+
 	/**
 	 * Add a node into the tree how child of a MFrag
 	 * 
@@ -292,9 +315,10 @@ public class MTheoryTree extends JTree {
 	 * @param node
 	 */
 	public void addNode(MFrag mFrag, Node node){
-
+		resetFilter();
+		
 		DefaultMutableTreeNode nodeFather = inverseNodeMap.get(mFrag);
-		DefaultMutableTreeNode newChild = new DefaultMutableTreeNode(POG); 
+		DefaultMutableTreeNode newChild = new DefaultMutableTreeNode(INITIAL_NODE_NAME); 
 		((DefaultTreeModel)getModel()).insertNodeInto(newChild, nodeFather, 
 				nodeFather.getChildCount()); 
 
@@ -312,6 +336,8 @@ public class MTheoryTree extends JTree {
 	}
 	
 	public void removeMFrag(MFrag mFrag){
+		resetFilter();
+		
 		DefaultMutableTreeNode treeNode = inverseNodeMap.get(mFrag); 
 		
 		//remove childs
@@ -329,6 +355,8 @@ public class MTheoryTree extends JTree {
 	}
 	
 	public void removeNode(Node node){
+		resetFilter();
+		
 		DefaultMutableTreeNode treeNode = inverseNodeMap.get(node); 
 		if(treeNode != null
 				&& treeNode.getParent() != null){
@@ -353,6 +381,51 @@ public class MTheoryTree extends JTree {
 		root.setUserObject(name); 
 		scrollPathToVisible(new TreePath(root.getPath()));
 		repaint(); 
+	}
+	
+	
+	
+	@Override
+	public void setModel(TreeModel newModel) {
+		
+		TreeModel oldModel = getModel();
+		
+		super.setModel(newModel);
+		
+		if (oldModel != null
+				&& newModel != null
+				&& newModel != oldModel) {
+			// update tree if model has changed
+			
+			root = (DefaultMutableTreeNode) newModel.getRoot();
+			
+			scrollPathToVisible(new TreePath(root.getPath()));
+			
+			root.setUserObject(net.getName());
+			
+			createTree();
+			
+			scrollPathToVisible(new TreePath(root.getPath()));
+			
+			//Popups for each node
+			createPopupMenu();
+			createPopupMenuMFrag(); 
+			createPopupMenuNode(); 
+			
+			addMouseListener(new MousePressedListener()); 
+			
+			super.treeDidChange();
+		}
+	}
+	
+
+	/**
+	 * Expands all rows in this tree.
+	 */
+	public void expandTree() {
+		for (int row = 0; row < getRowCount(); row++) {
+			expandRow(row);
+		}
 	}
 	
 	/**
@@ -537,6 +610,207 @@ public class MTheoryTree extends JTree {
 			
 			return this;
 		}
+	}
+	
+	
+
+	/**
+	 * This is a tree model that supports node filtering.
+	 * 
+	 * @author cardialfly
+	 *
+	 */
+	public class FilteredTreeModel extends DefaultTreeModel {
+
+		private static final long serialVersionUID = 1063790913331621994L;
+		
+//		private final TreeModel treeModel;
+		private String filter;
+
+		private JTextField filterTextField;
+
+		public FilteredTreeModel(TreeNode root, JTextField filterTextField) {
+//			super((TreeNode) treeModel.getRoot());
+			super(root);
+			this.setFilterTextField(filterTextField);
+//			this.treeModel = treeModel;
+			this.filter = "";
+		}
+
+//		public TreeModel getTreeModel() {
+//			return treeModel;
+//		}
+
+		public void setFilter(String filter) {
+			if (filter != null) {
+				filter = filter.trim();
+			}
+			this.filter = filter;
+			
+//			DefaultTreeModel treeModel = (DefaultTreeModel) this.getTreeModel();
+//			treeModel.reload();
+			reload();
+			
+			expandTree();
+		}
+		
+
+		protected boolean recursiveMatch(final Object node, final String filter) {
+			
+			// will match if filter is null or empty
+			boolean matches = true;
+			if (filter != null && !filter.isEmpty()) {
+				matches = node.toString().toUpperCase().contains(filter.toUpperCase());
+			}
+			
+			if (matches) {
+				return true;
+			}
+			
+//			int childCount = treeModel.getChildCount(node);
+			int childCount = super.getChildCount(node);
+
+			for (int i = 0; i < childCount; i++) {
+
+//				Object child = treeModel.getChild(node, i);
+				Object child = super.getChild(node, i);
+
+				matches |= recursiveMatch(child, filter);
+
+				if (matches) {
+					return true;
+				}
+				
+			}
+
+			return matches;
+		}
+
+//		@Override
+//		public Object getRoot() {
+//			return treeModel.getRoot();
+//		}
+
+		@Override
+		public Object getChild(final Object parent, final int index) {
+			int count = 0;
+//			int childCount = treeModel.getChildCount(parent);
+			int childCount = super.getChildCount(parent);
+			for (int i = 0; i < childCount; i++) {
+//				Object child = treeModel.getChild(parent, i);
+				Object child = super.getChild(parent, i);
+				if (recursiveMatch(child, filter)) {
+					if (count == index) {
+						return child;
+					}
+					count++;
+				}
+			}
+			return null;
+		}
+
+		@Override
+		public int getChildCount(final Object parent) {
+			int count = 0;
+//			int childCount = treeModel.getChildCount(parent);
+			int childCount = super.getChildCount(parent);
+			for (int i = 0; i < childCount; i++) {
+//				Object child = treeModel.getChild(parent, i);
+				Object child = super.getChild(parent, i);
+				if (recursiveMatch(child, filter)) {
+					count++;
+				}
+			}
+			return count;
+		}
+
+//		@Override
+//		public boolean isLeaf(final Object node) {
+//			return treeModel.isLeaf(node);
+//		}
+
+//		@Override
+//		public void valueForPathChanged(final TreePath path, final Object newValue) {
+//			treeModel.valueForPathChanged(path, newValue);
+//		}
+
+		@Override
+		public int getIndexOfChild(final Object parent, final Object childToFind) {
+//			int childCount = treeModel.getChildCount(parent);
+			int childCount = super.getChildCount(parent);
+			for (int i = 0; i < childCount; i++) {
+//				Object child = treeModel.getChild(parent, i);
+				Object child = super.getChild(parent, i);
+				if (recursiveMatch(child, filter)) {
+					if (childToFind.equals(child)) {
+						return i;
+					}
+				}
+			}
+			return -1;
+		}
+
+		/**
+		 * @return the filterTextField
+		 */
+		public JTextField getFilterTextField() {
+			return filterTextField;
+		}
+
+		/**
+		 * @param filterTextField the filterTextField to set
+		 */
+		public void setFilterTextField(JTextField filterTextField) {
+			this.filterTextField = filterTextField;
+			
+
+	        // add listener to filter text field
+			this.filterTextField.getDocument().addDocumentListener(new DocumentListener() {
+				@Override
+				public void removeUpdate(DocumentEvent e) {
+					// run the same routine of changeUpdate
+					this.changedUpdate(e);
+				}
+				
+				@Override
+				public void insertUpdate(DocumentEvent e) {
+					// run the same routine of changeUpdate
+					this.changedUpdate(e);
+				}
+				
+				@Override
+				public void changedUpdate(DocumentEvent e) {
+					// update filter in tree model
+					TreeModel treeModel = getModel();
+					if (treeModel instanceof FilteredTreeModel) {
+						
+						String filterText = FilteredTreeModel.this.filterTextField.getText();
+						
+						((FilteredTreeModel) treeModel).setFilter(filterText);
+						
+						if (filterText != null 
+								&& !filterText.trim().isEmpty()) {
+							MTheoryTree.this.setBackground(new Color(255, 255, 200));
+						} else {
+							MTheoryTree.this.setBackground(Color.WHITE);
+						}
+					}
+					
+				}
+			});
+		}
+
+//		@Override
+//		public void addTreeModelListener(final TreeModelListener l) {
+//			treeModel.addTreeModelListener(l);
+//		}
+//
+//		@Override
+//		public void removeTreeModelListener(final TreeModelListener l) {
+//			treeModel.removeTreeModelListener(l);
+//		}
+		
+		
 	}
 
 }
