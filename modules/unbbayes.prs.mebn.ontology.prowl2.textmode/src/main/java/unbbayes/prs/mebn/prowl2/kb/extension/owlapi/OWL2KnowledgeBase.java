@@ -594,7 +594,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		// check if the currently managed ontology contains the extracted owl property's IRI 
 		if (!this.getDefaultOWLReasoner().getRootOntology().containsObjectPropertyInSignature(iri, true) 
 				&& !this.getDefaultOWLReasoner().getRootOntology().containsDataPropertyInSignature(iri, true) ) {
-			throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology() + " does not provide property " + iri);
+			throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology().getOntologyID().getOntologyIRI() + " does not provide property " + iri);
 		}
 		
 		
@@ -1899,16 +1899,16 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 								resident.addRandomVariableFinding(finding);
 							} catch (Exception e) {
 								// keep going on
-								System.err.println("Error in " + subject + " -> " + property + " -> " + object);
-								System.err.println("But the system will keep loading other findings.");
+								Debug.println("Error in " + subject + " -> " + property + " -> " + object);
+								Debug.println("But the system will keep loading other findings of " + resident);
 								Debug.println(getClass(), "Exception was", e);
 							}
 						}
 					} catch (Exception e) {
 						// keep going on
-						System.err.println("Error in " + subject + " -> " + property +  " -> owl:Thing");
-						System.err.println("But the system will keep loading other findings.");
-						Debug.println(getClass(), "Exception was", e);
+						Debug.println("Error in " + subject + " -> " + property +  " -> owl:Thing");
+						Debug.println("But the system will keep loading other findings.");
+						Debug.println(getClass(), "Exception was:", e);
 					}
 				}
 			} else if (ontology.containsDataPropertyInSignature(propertyIRI, true)) {
