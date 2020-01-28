@@ -415,7 +415,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	}
 
 	public IResidentNode getActiveResidentNode() {
-		return this.getResidentNodeActive();
+		return residentNodeActive;
 	}
 
 	public void setActiveResidentNode(IResidentNode activeNode) {
