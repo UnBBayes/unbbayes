@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -80,7 +81,6 @@ public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditio
 	private MultiEntityBayesianNetwork mebn;
 	private MEBNEditionPane newWindow;
 
-	private IconController iconController;
 	private MEBNGraphPane graphPane;
 	private JViewport graphViewport;
 	private JScrollPane jspGraph;
@@ -91,6 +91,23 @@ public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditio
 			this.getClass().getClassLoader());
 
 	private int defaultRandomRangeOnMultiplePropertySelection = 100;
+	
+	private IconController iconController = new IconController() {
+
+		private static final long serialVersionUID = 4605904378077923685L;
+
+		public ImageIcon getResidentNodeIcon() {
+			if (residentNodeIcon == null) {
+				try {
+					residentNodeIcon = new ImageIcon(getClass().getClassLoader().getResource("object_properties.png"));
+				} catch (Throwable t) {
+					Debug.println(this.getClass(), t.getMessage(), t);
+					return super.getResidentNodeIcon();
+				}
+			}
+			return residentNodeIcon;
+		}
+	};
 
 	/**
 	 * Default constructor with no arguments must be visible for plug-in

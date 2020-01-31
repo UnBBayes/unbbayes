@@ -28,11 +28,11 @@
         <parameter id="optionPanel" value="unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseOptionPanelBuilder"/>
     </extension>
     
-<!--     <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNEditorPanel" id="OWL2Properties2Node"> -->
-<!--         <parameter id="class" value="unbbayes.gui.mebn.extension.OWLPropertyImportPanelBuilder" /> -->
-<!--         <parameter id="name" value="Property2Node" /> -->
-<!--         <parameter id="icon" value="properties2node.png" /> -->
-<!--         <parameter id="description" value="Convert OWL2 properties to MEBN resident nodes" /> -->
-<!--     </extension> -->
+    <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNEditorPanel" id="OWL2Properties2Node">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.OWLPropertyImportPanelBuilder" />
+        <parameter id="name" value="Property2Node" />
+        <parameter id="icon" value="properties2node.png" />
+        <parameter id="description" value="Convert OWL2 properties to MEBN resident nodes" />
+    </extension>
     
 </plugin>
