@@ -1210,6 +1210,11 @@ public class OWLAPICompatiblePROWL2IO
 		if (nonPROWLClasses == null) {
 			nonPROWLClasses = new ArrayList<OWLClassExpression>();
 		}
+		// this is a list that will contain all the classes that are in PR-OWL 2 definition
+//		Collection<OWLClassExpression> prowlClasses = this.getPROWLClasses(ontology).collect(Collectors.toSet());
+//		if (prowlClasses == null) {
+//			prowlClasses = new ArrayList<OWLClassExpression>();
+//		}
 		// convert to list, so that we can iterate on it freely
 		List<OWLClassExpression> subClassesOfObjectEntities = new ArrayList<OWLClassExpression>(nonPROWLClasses);
 		
@@ -1243,6 +1248,8 @@ public class OWLAPICompatiblePROWL2IO
 				
 				// get parent (direct ancestor) of this object property
 				Set<OWLClassExpression> ancestors = this.getOWLSuperclasses(owlClassExpression, ontology, true);	// true = direct parent
+				// ignore prowl classes in these ancestors
+				ancestors.retainAll(nonPROWLClasses);
 				// disconsider owl:Thing
 				ancestors.remove(getLastOWLOntology().getOWLOntologyManager().getOWLDataFactory().getOWLThing());
 				// if the only direct ancestor was owl:Thing, then this is a root object entity right below owl:Thing (keep parent as null). Otherwise, there is a superclass
