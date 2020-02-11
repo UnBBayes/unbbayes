@@ -1,7 +1,6 @@
 package unbbayes.gui.mebn.extension;
 
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.datatransfer.Transferable;
 import java.util.List;
@@ -10,16 +9,19 @@ import java.util.ResourceBundle;
 
 import javax.swing.DefaultListModel;
 import javax.swing.Icon;
-import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.JToolBar;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
 import javax.swing.TransferHandler;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyChange;
@@ -28,7 +30,6 @@ import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.parameters.Imports;
 
 import edu.stanford.smi.protegex.owl.ui.OWLLabeledComponent;
-import edu.stanford.smi.protegex.owl.ui.ResourceRenderer;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
 import unbbayes.io.mebn.MEBNStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
@@ -61,6 +62,10 @@ public class OWLPropertyViewerPanel extends JPanel {
 
 	private OWLOntologyChangeListener modelListener;
 
+	private JTextField filterTextField;
+
+	private JLabel filterLabel;
+
 	/**
 	 * Default constructor is at least protected to allow inheritance.
 	 */
@@ -88,7 +93,6 @@ public class OWLPropertyViewerPanel extends JPanel {
 	 * Initialize components. This is called within
 	 * {@link #newInstance(MEBNStorageImplementorDecorator)} to build this panel
 	 */
-	@SuppressWarnings("unchecked")
 	protected void initComponents() {
 		if (getOwlLabeledComponent() != null) {
 			this.remove(getOwlLabeledComponent());
@@ -154,6 +158,15 @@ public class OWLPropertyViewerPanel extends JPanel {
 		this.setLayout(new BorderLayout());
 		this.setBorder(MebnToolkit.getBorderForTabPanel(this.getResource().getString("DnDOWLProperty")));
 		this.add(getOwlLabeledComponent(), BorderLayout.CENTER);
+		
+		// text field for filtering in a tool bar
+        filterTextField = new JTextField(10);
+        JToolBar filterToolBar = new JToolBar(resource.getString("filter"), JToolBar.HORIZONTAL);
+        filterLabel = new JLabel(resource.getString("filter") + ": ");
+        filterToolBar.add(filterLabel);
+        filterToolBar.add(filterTextField);
+        this.add(filterToolBar, BorderLayout.NORTH);
+		
 	}
 
 	/**
@@ -174,102 +187,10 @@ public class OWLPropertyViewerPanel extends JPanel {
 				}
 			});
 
-//			this.setModelListener(new ModelAdapter() {
-//				public void propertyCreated(RDFProperty arg0) {
-//					super.propertyCreated(arg0);
-//					getPropertyListModel().addElement(arg0);
-//					getPropertyList().setSelectedValue(arg0, true);
-//				}
-//
-//				public void propertyDeleted(RDFProperty arg0) {
-//					super.propertyDeleted(arg0);
-//					getPropertyListModel().removeElement(arg0);
-//					getPropertyList().updateUI();
-//					getPropertyList().repaint();
-//				}
-//			});
 
 			this.getOwlModelHolder().getAdaptee().getOWLOntologyManager().addOntologyChangeListener(getModelListener());
 		}
 
-		// what happens when someone presses the add property option.
-//		if (this.getOwlLabeledComponent() != null) {
-//			this.getOwlLabeledComponent().addHeaderButton(new AbstractAction(
-//					this.getResource().getString("AddProperty"), OWLIcons.getAddIcon(OWLIcons.RDF_PROPERTY)) {
-//				
-//				private static final long serialVersionUID = 4115989508515794147L;
-//
-//				public void actionPerformed(ActionEvent e) {
-//					try {
-//						// ask the name of new property
-//						String name = JOptionPane.showInputDialog(getResource().getString("EnterNameOfNewProperty"));
-//						if (name != null && (name.trim().length() > 0)) {
-////							// select the domain
-////							RDFSNamedClass domain = ProtegeUI.getSelectionDialogFactory().selectClass(
-////									OWLPropertyViewerPanel.this, getOwlModelHolder().getAdaptee(),
-////									getResource().getString("ChooseOWLPropertyDomain"));
-////							// select the range
-////							RDFSNamedClass range = ProtegeUI.getSelectionDialogFactory().selectClass(
-////									OWLPropertyViewerPanel.this, getOwlModelHolder().getAdaptee(),
-////									getResource().getString("ChooseOWLPropertyRange"));
-//							
-////							OWLObjectProperty owlProperty = getOwlModelHolder().getAdaptee()
-////									.createOWLObjectProperty(name);
-////							if (range != null) {
-////								// set the range
-////								owlProperty.setRange(range);
-////							}
-////							if (domain != null) {
-////								// set the domain
-////								owlProperty.setDomain(domain);
-////							}
-//						}
-//					} catch (Exception exc) {
-//						Debug.println(getClass(), "Error during property selection", exc);
-//						JOptionPane.showMessageDialog(OWLPropertyViewerPanel.this,
-//								getResource().getString("SelectedPropertyError"),
-//								getResource().getString("NoSelectedPropertyTitle"), JOptionPane.ERROR_MESSAGE);
-//					}
-//				}
-//			});
-//		}
-
-		// what happens when someone presses the remove property option.
-//		if (this.getOwlLabeledComponent() != null) {
-//			this.getOwlLabeledComponent().addHeaderButton(new AbstractAction(
-//					this.getResource().getString("RemoveProperty"), OWLIcons.getRemoveIcon(OWLIcons.RDF_PROPERTY)) {
-//				/**
-//				 * 
-//				 */
-//				private static final long serialVersionUID = -5660687657463434718L;
-//
-//				public void actionPerformed(ActionEvent e) {
-//					// notify user that removal is extremely dangerous for ontology consistency
-//					int option = JOptionPane.showConfirmDialog(OWLPropertyViewerPanel.this,
-//							getResource().getString("PropertyRemovalMessage"),
-//							getResource().getString("PropertyRemovalTitle"), JOptionPane.YES_NO_OPTION);
-//					if (option != JOptionPane.YES_OPTION) {
-//						// user did not press "yes"
-//						return;
-//					}
-//					if (getPropertyList().getSelectedIndex() < 0) {
-//						JOptionPane.showMessageDialog(OWLPropertyViewerPanel.this,
-//								getResource().getString("NoSelectedProperty"),
-//								getResource().getString("NoSelectedPropertyTitle"), JOptionPane.WARNING_MESSAGE);
-//					}
-//					try {
-//						getOwlModelHolder().getAdaptee()
-//								.getRDFProperty(((RDFProperty) getPropertyList().getSelectedValue()).getName())
-//								.delete();
-//					} catch (Exception exc) {
-//						Debug.println(getClass(), "Error during property selection", exc);
-//						JOptionPane.showMessageDialog(OWLPropertyViewerPanel.this,
-//								getResource().getString("SelectedPropertyError"),
-//								getResource().getString("NoSelectedPropertyTitle"), JOptionPane.ERROR_MESSAGE);
-//					}
-//				}
-//			});
-//		}
 
 		// what happens when user drag and drops OWL property to graph panel
 		this.getPropertyList().setTransferHandler(new TransferHandler() {
@@ -295,6 +216,41 @@ public class OWLPropertyViewerPanel extends JPanel {
 				// declares that only copy mode is enabled
 				// copy mode means that the source is not deleted
 				return TransferHandler.COPY;
+			}
+		});
+		
+		// the filter
+		getFilterTextField().getDocument().addDocumentListener(new DocumentListener() {
+			
+			public void removeUpdate(DocumentEvent e) {
+				this.changedUpdate(e);
+			}
+			
+			public void insertUpdate(DocumentEvent e) {
+				this.changedUpdate(e);
+			}
+			
+			public void changedUpdate(DocumentEvent e) {
+				
+				// clean list
+				getPropertyListModel().removeAllElements();
+				
+
+				// the filter to apply
+				String filter = getFilterTextField().getText();
+				if (filter == null) {
+					filter = "";
+				}
+				final String finalFilter = filter.toUpperCase();
+				
+				// fill list data with RDF properties (mostly OWL properties)
+				OWLOntology owlModel = getOwlModelHolder().getAdaptee();
+				owlModel.objectPropertiesInSignature(Imports.INCLUDED)
+						.filter(property -> (finalFilter.isEmpty() || property.getIRI().getFragment().toUpperCase().contains(finalFilter)))
+						.forEach(property -> getPropertyListModel().addElement(property));
+				owlModel.dataPropertiesInSignature(Imports.INCLUDED)
+						.filter(property -> (finalFilter.isEmpty() || property.getIRI().getFragment().toUpperCase().contains(finalFilter)))
+						.forEach(property -> getPropertyListModel().addElement(property));
 			}
 		});
 
@@ -431,6 +387,34 @@ public class OWLPropertyViewerPanel extends JPanel {
 	 */
 	public void setMebn(MultiEntityBayesianNetwork mebn) {
 		this.mebn = mebn;
+	}
+
+	/**
+	 * @return the filterTextField
+	 */
+	public JTextField getFilterTextField() {
+		return filterTextField;
+	}
+
+	/**
+	 * @param filterTextField the filterTextField to set
+	 */
+	public void setFilterTextField(JTextField filterTextField) {
+		this.filterTextField = filterTextField;
+	}
+
+	/**
+	 * @return the filterLabel
+	 */
+	public JLabel getFilterLabel() {
+		return filterLabel;
+	}
+
+	/**
+	 * @param filterLabel the filterLabel to set
+	 */
+	public void setFilterLabel(JLabel filterLabel) {
+		this.filterLabel = filterLabel;
 	}
 
 }
