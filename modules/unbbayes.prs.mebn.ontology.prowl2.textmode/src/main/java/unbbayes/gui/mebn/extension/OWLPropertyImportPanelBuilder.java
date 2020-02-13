@@ -550,6 +550,25 @@ public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditio
 		});
 
 	}
+	
+
+	@SuppressWarnings("deprecation")
+	protected void setBooleanAsPossibleValue(IResidentNode resident) {
+		
+		MultiEntityBayesianNetwork mebn = resident.getMFrag().getMultiEntityBayesianNetwork();
+		
+		resident.removeAllPossibleValues();
+
+		resident.addPossibleValueLink(
+				mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+		resident.addPossibleValueLink(
+				mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+		resident.addPossibleValueLink(
+				mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+
+		resident.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
+		
+	}
 
 	/**
 	 * This method inserts a new (resident) node to a mebn
@@ -597,6 +616,10 @@ public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditio
 		node.setPosition(x, y);
 		node.setDescription(node.getName());
 		domainMFrag.addResidentNode(node);
+		
+
+		// Use boolean states by default
+		setBooleanAsPossibleValue(node);
 
 		// map the node to what property it is defining uncertainty
 		try {

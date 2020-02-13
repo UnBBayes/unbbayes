@@ -730,6 +730,10 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 
 		residentNodeActive = node;
 		nodeActive = node;
+		
+		// Use boolean states by default
+		addBooleanAsPossibleValue(node);
+		node.setTypeOfStates(IResidentNode.BOOLEAN_RV_STATES);
 
 		// Updating panels
 		mebnEditionPane.setEditArgumentsTabActive(node);
@@ -892,7 +896,7 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 				multiEntityBayesianNetwork.getBooleanStatesEntityContainer().getTrueStateEntity());
 		resident.addPossibleValueLink(
 				multiEntityBayesianNetwork.getBooleanStatesEntityContainer().getAbsurdStateEntity());
-
+		
 	}
 
 	/*
