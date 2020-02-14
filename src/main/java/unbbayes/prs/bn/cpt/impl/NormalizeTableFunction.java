@@ -3,7 +3,7 @@ package unbbayes.prs.bn.cpt.impl;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
-import unbbayes.prs.bn.ProbabilisticTable;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.cpt.ITableFunction;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
@@ -23,7 +23,7 @@ public class NormalizeTableFunction implements ITableFunction {
 		}
 	}
 
-	public void applyFunction(ProbabilisticTable table) {
+	public void applyFunction(PotentialTable table) {
 		float[] totalSum = new float[table.tableSize()];
 		float value;
 		int[] coord = new int[table.variableCount()];

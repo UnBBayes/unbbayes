@@ -1,6 +1,6 @@
 package unbbayes.prs.bn.cpt;
 
-import unbbayes.prs.bn.ProbabilisticTable;
+import unbbayes.prs.bn.PotentialTable;
 
 /**
  * This is a common interface for operations
@@ -12,6 +12,6 @@ public interface ITableFunction extends Comparable<ITableFunction> {
 	
 	public String getFunctionName();
 	
-	public void applyFunction(ProbabilisticTable table);
+	public void applyFunction(PotentialTable table);
 
 }
