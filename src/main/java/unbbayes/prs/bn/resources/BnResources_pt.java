@@ -68,5 +68,7 @@ public class BnResources_pt extends ListResourceBundle {
 		{"InconsistencyUnderflowException","Encontrado erro numérico ou inconsistência."},
 		{"mandatoryNodeName","O nome é obrigatório"},
 		{"duplicateNodeName","Esse nome já existe"},
+		
+		{"absurdStateName","absurdo"},
 	};
 }

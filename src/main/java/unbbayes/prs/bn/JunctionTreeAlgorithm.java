@@ -22,6 +22,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
+import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.id.DecisionNode;
@@ -932,6 +933,7 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
 	 */
 	public void run() throws IllegalStateException {
+		
 		// make sure all internal IDs were initialized
 		this.initInternalIdentificators();
 		
@@ -942,6 +944,9 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 				|| this.getNet().getNodes().size() == 0) {
 			throw new IllegalStateException(resource.getString("EmptyNetException"));
 		}
+		
+		// make sure all nodes have at least 1 state
+		ensureState(this.getNet());
 		
 		try {
 			
@@ -977,6 +982,54 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	
     
     
+	/**
+	 * Make sure the nodes in provided network have a state.
+	 * A state with name extracted from 
+	 * {@link BnResources#getString(String)} with ("absurdStateName"
+	 * as argument) will be added to nodes with no states.
+	 * 
+	 * @param net
+	 * 
+	 */
+	public void ensureState(Graph net) {
+
+		if (net == null) {
+			return;
+		}
+
+		List<Node> nodes = net.getNodes();
+		if (nodes == null) {
+			return;
+		}
+
+		// use a state with this name if node has no state
+		String stubState = resource.getString("absurdStateName");
+		
+		NormalizeTableFunction norm = new NormalizeTableFunction();
+
+		for (Node node : nodes) {
+			// don't handle null entries
+			if (node == null) {
+				continue;
+			}
+			
+			
+			// run "while (node.getStatesSize() <= 0)" without infinite loop
+			for (int i = 0; i < Byte.MAX_VALUE; i++) {
+				if (node.getStatesSize() > 0) {
+					break;
+				}
+				// include the stub state, because node.getStatesSize() <= 0
+				Debug.println(getClass(), node + " has no states. Adding stub state " + stubState);
+				node.appendState(stubState);
+			}
+
+			if (node instanceof ProbabilisticNode) {
+				norm.applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+			}
+			
+		}
+	}
 
 	/**
      * This method moves the root clique to 1st index, and then updates {@link IRandomVariable#getInternalIdentificator()}

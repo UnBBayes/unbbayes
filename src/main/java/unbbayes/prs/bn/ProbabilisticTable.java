@@ -123,6 +123,14 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 		}
 		notifyModification();
 		variableList.remove(index);
+		
+		if (variableList.size() == 1
+				&& dataPT.size <= 0) {
+			// force table size to be equal to num states of owner
+			int ownerStatesSize = variableList.get(0).getStatesSize();
+			dataPT.ensureCapacity(ownerStatesSize);
+			dataPT.size = ownerStatesSize;
+		}
 	}
 	
 	/**

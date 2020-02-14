@@ -69,5 +69,7 @@ public class BnResources extends ListResourceBundle {
 		{"InconsistencyUnderflowException","Inconsistency or Underflow found."},
 		{"mandatoryNodeName","Name is mandatory"},
 		{"duplicateNodeName","This name is already present"},
+		
+		{"absurdStateName","absurd"},
 	};
 }
