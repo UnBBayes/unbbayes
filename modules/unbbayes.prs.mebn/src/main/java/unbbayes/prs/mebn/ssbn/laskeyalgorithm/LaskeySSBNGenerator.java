@@ -72,6 +72,8 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		unbbayes.util.ResourceController.newInstance().getBundle(ResourcesSSBNAlgorithmLog.class.getName()); 
 	
 	private final boolean addFindings = true;
+
+	private boolean sanityCheck = true;
 	
 //	private INetworkMediator mediator;
 	
@@ -98,7 +100,11 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		
 		//Step 1: 
 		if(Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION))){
-			ssbn = initialization(queryList, knowledgeBase); 
+			try {
+				ssbn = initialization(queryList, knowledgeBase);
+			} catch (Exception e) {
+				throw new MEBNException(e);
+			} 
 			ssbn.setParameters(getParameters()); 
 		}
 		
@@ -327,7 +333,7 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	
 	//Initialization
 	//Note: the findings are taken by the structure and not by the knowledge base
-	private SSBN initialization(List<Query> queryList, KnowledgeBase knowledgeBase){
+	private SSBN initialization(List<Query> queryList, KnowledgeBase knowledgeBase) throws Exception{
 		
 		SSBN ssbn = new SSBN(); 
 		if (!this.isLogEnabled()) {
@@ -336,6 +342,11 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		
 		//We assume that all the queries is referent to the same MEBN
 		MultiEntityBayesianNetwork mebn = queryList.get(0).getMebn(); 
+		
+		// run basic sanity check
+		if (isRunSanityCheck()) {
+			sanityCheck(mebn);
+		}
 
 		//log
 		ISSBNLogManager logManager = ssbn.getLogManager();
@@ -437,6 +448,67 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		
 	}
 	
+	/**
+	 * Performs basic sanity check, such as:
+	 * <ul>
+	 * <li>All nodes must have states</li>
+	 * <li>All nodes must have arguments (Feb 2020 version)</li>
+	 * </ul>
+	 * 
+	 * @param mebn
+	 * 
+	 * @throws Exception : exception containing details about the failure
+	 */
+	protected void sanityCheck(MultiEntityBayesianNetwork mebn) throws Exception {
+
+		// TODO use resource bundle for multi-language support
+
+		// basic assertions
+		if (mebn == null) {
+			throw new NullPointerException(
+					"No MEBN model provided. This is either a wrong API call or incompatible plug-in version.");
+		}
+
+		List<MFrag> mFragList = mebn.getMFragList();
+		if (mFragList == null) {
+			throw new NullPointerException("List of MFrags is null. This is a corrupted MEBN object.");
+		}
+
+		// check all MFrags
+		for (MFrag mFrag : mFragList) {
+			if (mFrag == null) {
+				throw new NullPointerException("Null MFrag found in list of MFrags.");
+			}
+
+			List<ResidentNode> residentNodeList = mFrag.getResidentNodeList();
+			if (residentNodeList == null) {
+				throw new NullPointerException(
+						"List of resident nodes in MFrag " + mFrag + " is null. This is a corrupted MEBN object.");
+			}
+
+			// check all resident nodes
+			for (ResidentNode resident : residentNodeList) {
+				if (resident == null) {
+					throw new NullPointerException("List of resident nodes in MFrag " + mFrag
+							+ " has a null node. This is a corrupted MEBN object.");
+				}
+
+				// All nodes must have states
+				if (resident.getPossibleValueListIncludingEntityInstances().isEmpty()) {
+					throw new IllegalArgumentException("Resident node " + resident + " has no possible states.");
+				}
+
+				// All nodes must have arguments
+				if (resident.getOrdinaryVariableList().isEmpty()) {
+					throw new IllegalArgumentException("Resident node " + resident
+							+ " has no arguments. Current version of MEBN plug-in requires arguments.");
+				}
+
+			}
+
+		}
+	}
+
 	/**
 	 * This method builds the SSBN structure (nodes and arcs) by using the {@link SimpleSSBNNode}, which are
 	 * nodes created especially in order to use small amount of memory (e.g. by not using space for huge CPTs or other
@@ -540,6 +612,20 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	 */
 	public void setParameters(Parameters parameters) {
 		this.parameters = parameters;
+	}
+
+	/**
+	 * @return the sanityCheck
+	 */
+	public boolean isRunSanityCheck() {
+		return sanityCheck;
+	}
+
+	/**
+	 * @param sanityCheck the sanityCheck to set
+	 */
+	public void setRunSanityCheck(boolean sanityCheck) {
+		this.sanityCheck = sanityCheck;
 	}
 	
 }
