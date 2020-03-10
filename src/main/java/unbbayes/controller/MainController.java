@@ -89,7 +89,7 @@ public class MainController {
 			Debug.println(getClass(), "Error loading configuration", e);
 		} 
 		
-		screen = new UnBBayesFrame(this);
+		setScreen(new UnBBayesFrame(this));
 	}
 	
 	/**
@@ -170,9 +170,9 @@ public class MainController {
 		NamedWindowBuilder builder = new NetworkWindowBuilder();
 		if (builder != null) {
 			builder.setName(resource.getString("NewPNName"));
-			if (screen != null) {
+			if (getScreen() != null) {
 				UnBBayesModule module = builder.buildUnBBayesModule();
-				screen.addWindow(module);
+				getScreen().addWindow(module);
 			}
 		}
 	}
@@ -273,7 +273,7 @@ public class MainController {
 	 * @return The probabilistic network created.
 	 */
 	public ProbabilisticNetwork makeProbabilisticNetwork(ArrayList<Node> nodeList) {
-		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		ProbabilisticNetwork net = new ProbabilisticNetwork("learned net");
 		Node noFilho = null;
 		Node noPai = null;
@@ -316,8 +316,8 @@ public class MainController {
 		} else{
 			netWindow.changeToPNCompilationPane();		
 		}		
-		screen.addWindow(netWindow);
-		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));    	
+		getScreen().addWindow(netWindow);
+		getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));    	
 	}
 
 	/**
@@ -344,12 +344,26 @@ public class MainController {
 				if (mod != null) {
 					mod.setFile(currentFile);
 					Thread.sleep(1);
-					this.screen.addWindow(mod);
+					this.getScreen().addWindow(mod);
 				}
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error handling command line arguments", e);
 		}
+	}
+
+	/**
+	 * @return the screen
+	 */
+	public UnBBayesFrame getScreen() {
+		return screen;
+	}
+
+	/**
+	 * @param screen the screen to set
+	 */
+	public void setScreen(UnBBayesFrame screen) {
+		this.screen = screen;
 	}
 
 	

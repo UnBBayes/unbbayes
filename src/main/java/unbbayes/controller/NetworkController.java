@@ -469,8 +469,10 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		chooser.setMultiSelectionEnabled(false);
 
 		chooser.setFileView(new FileIcon(screen));
-		chooser.addChoosableFileFilter(new SimpleFileFilter(images, resource
-				.getString("imageFileFilter")));
+		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
+		chooser.addChoosableFileFilter(fileFilter);
+		// make sure this is selected by default
+		chooser.setFileFilter(fileFilter);	
 
 		int opcao = chooser.showSaveDialog(screen);
 		if (opcao == JFileChooser.APPROVE_OPTION) {
@@ -631,8 +633,10 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		chooser.setMultiSelectionEnabled(false);
 
 		chooser.setFileView(new FileIcon(screen));
-		chooser.addChoosableFileFilter(new SimpleFileFilter(images, resource
-				.getString("imageFileFilter")));
+		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
+		chooser.addChoosableFileFilter(fileFilter);
+		// make sure this is selected by default
+		chooser.setFileFilter(fileFilter);	
 
 		int opcao = chooser.showSaveDialog(screen);
 		if (opcao == JFileChooser.APPROVE_OPTION) {
