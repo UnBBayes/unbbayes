@@ -36,6 +36,14 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.Debug;
 
+/**
+ * 
+ * @author Laecio Santos
+ * @author Shou Matsumoto
+ * 
+ * @deprecated use {@link unbbayes.util.PositionAdjustmentUtils}
+ *
+ */
 public class PositionAdjustmentUtils {
 
 	public static String fileTestLoad = "rede.xml";  
@@ -46,6 +54,9 @@ public class PositionAdjustmentUtils {
 	private static Point sizeSquare = new Point(300, 150); 
 	private static Point margin = new Point(100, 100); 
 	
+	/**
+	 * @deprecated use {@link unbbayes.util.PositionAdjustmentUtils}
+	 */
 	public static Dimension adjustPositionProbabilisticNetwork(ProbabilisticNetwork net){
 		InfoNetwork infoNetwork = new InfoNetwork(); 
 		createInfoNodesList(infoNetwork, net);
