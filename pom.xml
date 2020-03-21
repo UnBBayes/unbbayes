@@ -9,10 +9,8 @@
 	</url>
 	<licenses>
 		<license>
-			<name> GNU General Public License Version 3 with classpath exception</name>
-<!-- 			<url>http://www.gnu.org/licenses/gpl-3.0.txt -->
-<!-- 			</url> -->
-			<distribution>manual</distribution>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
 		</license>
 	</licenses>
 	<issueManagement>
@@ -368,6 +366,7 @@
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
 			<version>4.12</version>
+			<!-- Add it only in the context of test and do not add to distribution -->
 			<scope>test</scope>
 		</dependency>
 		<!-- JUNIT -->
