@@ -3,6 +3,7 @@
  */
 package unbbayes.prs.bn.cpt.impl;
 
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticTable;
 
 /**
@@ -25,7 +26,7 @@ public class ZeroSensitiveNormalizeTableFunction extends NormalizeTableFunction 
 	/**
 	 * Normalizes the cpt, but do not touch probabilities that are 0.
 	 */
-	public void applyFunction(ProbabilisticTable table) {
+	public void applyFunction(PotentialTable table) {
 		float[] totalSum = new float[table.tableSize()];
 		float value;
 		int[] coord = new int[table.variableCount()];

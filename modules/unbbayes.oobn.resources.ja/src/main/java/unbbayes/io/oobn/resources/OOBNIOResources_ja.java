@@ -5,8 +5,6 @@ import java.util.ListResourceBundle;
 /**
  * <p>Title: UnBBayes</p>
  * <p>Description: Resources file for unbbayes.io.oobn package. Localization = japanese.</p>
- * <p>Copyright: Copyright (c) 2008</p>
- * <p>Company: UnB</p>
  * @author Shou Matsumoto
  * @version 1.0
  * @since 12/20/2009

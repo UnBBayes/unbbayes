@@ -5,8 +5,6 @@ import java.util.ListResourceBundle;
 /**
  * <p>Title: UnBBayes</p>
  * <p>Description: Resources file for unbbayes.learning package. Localization = english.</p>
- * <p>Copyright: Copyright (c) 2001</p>
- * <p>Company: UnB</p>
  * @author Shou Matsumoto
  * @version 1.0
  * @since 02/12/2010
