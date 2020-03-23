@@ -25,6 +25,7 @@ import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.NetworkController;
 import unbbayes.controller.exception.InconsistentArgumentException;
 import unbbayes.controller.exception.InvalidOperationException;
+import unbbayes.draw.UShape;
 import unbbayes.gui.FileIcon;
 import unbbayes.gui.GraphAction;
 import unbbayes.gui.GraphPane;
@@ -3513,6 +3514,109 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 				}
 			}
 		}
+	}
+	
+
+	/**
+	 * This method will automatically adjust the position of nodes
+	 * in all mfrags.
+	 * 
+	 * @param maxY : maximum position in Y axis. Nodes will be distributed
+	 * evenly within this limit. Set to maxY <= 0 to use a default value.
+	 */
+	public void organizeAllNodes(int maxY) {
+		MultiEntityBayesianNetwork mebn = getMultiEntityBayesianNetwork();
+		
+		if (maxY <= 0) {
+			// the default size of Y axis
+			maxY = 300;
+		}
+		
+		// distribute OVs, context, input, and resident nodes 
+		// equally on Y axis
+		int ovY = 0;
+		int contextY = (int)(maxY / 3f);
+		int inputY = (int)(2f * maxY / 3f);
+		int residentY = maxY;
+		
+		// reuse GUI methods
+		MEBNController controller = this;
+//		NetworkWindow window = controller.getScreen();
+//		window.setVisible(false);
+		
+		// organize position of nodes in each mfrag
+		for (MFrag mfrag : mebn.getMFragList()) {
+			// move to canvas of this mfrag
+			controller.setCurrentMFrag(mfrag);
+			// resize all nodes in current canvas
+			controller.getScreen().getGraphPane().resizeAllToFitText();
+			// move nodes in mfrag
+			for (ResidentNode node : mfrag.getResidentNodeList()) {
+				// reset position
+				node.setPosition(0, residentY);
+				UShape shape = controller.getScreen().getGraphPane().getNodeUShape(node);
+				Rectangle bounds = shape.getBounds();
+				shape.setBounds((int) node.getPosition().getX(), (int)node.getPosition().getY(), (int)bounds.getWidth(), (int)bounds.getHeight());
+				// select the node
+				controller.getScreen().getGraphPane().selectNode(node);
+			}
+			// automatically distribute on x axis
+			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+			// unselect nodes, so that they are not referenced in next call
+			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+				shape.getNode().setSelected(false);
+				shape.setState(UShape.STATE_NONE, null);
+			}
+			for (OrdinaryVariable node : mfrag.getOrdinaryVariableList()) {
+				// reset position
+				node.setPosition(0, ovY);
+				UShape shape = controller.getScreen().getGraphPane().getNodeUShape(node);
+				Rectangle bounds = shape.getBounds();
+				shape.setBounds((int) node.getPosition().getX(), (int)node.getPosition().getY(), (int)bounds.getWidth(), (int)bounds.getHeight());
+				// select the node
+				controller.getScreen().getGraphPane().selectNode(node);
+			}
+			// automatically distribute on x axis
+			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+			// unselect nodes, so that they are not referenced in next call
+			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+				shape.getNode().setSelected(false);
+				shape.setState(UShape.STATE_NONE, null);
+			}
+			for (InputNode node : mfrag.getInputNodeList()) {
+				// reset position
+				node.setPosition(0, inputY);
+				UShape shape = controller.getScreen().getGraphPane().getNodeUShape(node);
+				Rectangle bounds = shape.getBounds();
+				shape.setBounds((int) node.getPosition().getX(), (int)node.getPosition().getY(), (int)bounds.getWidth(), (int)bounds.getHeight());
+				// select the node
+				controller.getScreen().getGraphPane().selectNode(node);
+			}
+			// automatically distribute on x axis
+			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+			// unselect nodes, so that they are not referenced in next call
+			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+				shape.getNode().setSelected(false);
+				shape.setState(UShape.STATE_NONE, null);
+			}
+			for (ContextNode node : mfrag.getContextNodeList()) {
+				// reset position
+				node.setPosition(0, contextY);
+				UShape shape = controller.getScreen().getGraphPane().getNodeUShape(node);
+				Rectangle bounds = shape.getBounds();
+				shape.setBounds((int) node.getPosition().getX(), (int)node.getPosition().getY(), (int)bounds.getWidth(), (int)bounds.getHeight());
+				// select the node
+				controller.getScreen().getGraphPane().selectNode(node);
+			}
+			// automatically distribute on x axis
+			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+			// unselect nodes, so that they are not referenced in next call
+			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+				shape.getNode().setSelected(false);
+				shape.setState(UShape.STATE_NONE, null);
+			}
+		}
+		
 	}
 
 }
