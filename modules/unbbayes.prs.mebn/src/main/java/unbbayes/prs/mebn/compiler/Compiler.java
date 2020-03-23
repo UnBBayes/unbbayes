@@ -4138,7 +4138,7 @@ public class Compiler implements ICompiler {
 //				return null;
 //			}
 //			return entityAndArguments.entity;
-			if (this.evaluationList == null) {
+			if (this.evaluationList == null || this.evaluationList.isEmpty()) {
 				return null;
 			}
 			return this.evaluationList.get(this.currentEvaluationIndex).entity;
@@ -4270,7 +4270,12 @@ public class Compiler implements ICompiler {
 		 * @see unbbayes.prs.mebn.compiler.Compiler.TempTableHeader#evaluate()
 		 */
 		public boolean evaluate() {
-			return this.header1.getCurrentEvaluation().getName().equalsIgnoreCase(this.header2.getCurrentEvaluation().getName());
+			try {
+				return this.header1.getCurrentEvaluation().getName().equalsIgnoreCase(this.header2.getCurrentEvaluation().getName());
+			} catch (Exception e) {
+				Debug.println(getClass(), "header1 = " + this.header1.getCurrentEvaluation() + ", header2 = " + this.header2.getCurrentEvaluation(), e);
+			}
+			return false;
 		}
 		
 		public boolean equals(Object arg0) {
