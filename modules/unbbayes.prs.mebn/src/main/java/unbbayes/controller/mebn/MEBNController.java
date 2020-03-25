@@ -3560,12 +3560,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 				// select the node
 				controller.getScreen().getGraphPane().selectNode(node);
 			}
-			// automatically distribute on x axis
-			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
-			// unselect nodes, so that they are not referenced in next call
-			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
-				shape.getNode().setSelected(false);
-				shape.setState(UShape.STATE_NONE, null);
+			if (!controller.getScreen().getGraphPane().getSelectedShapes().isEmpty()) {
+				// automatically distribute on x axis
+				controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+				// unselect nodes, so that they are not referenced in next call
+				for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+					shape.getNode().setSelected(false);
+					shape.setState(UShape.STATE_NONE, null);
+				}
 			}
 			for (OrdinaryVariable node : mfrag.getOrdinaryVariableList()) {
 				// reset position
@@ -3576,12 +3578,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 				// select the node
 				controller.getScreen().getGraphPane().selectNode(node);
 			}
-			// automatically distribute on x axis
-			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
-			// unselect nodes, so that they are not referenced in next call
-			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
-				shape.getNode().setSelected(false);
-				shape.setState(UShape.STATE_NONE, null);
+			if (!controller.getScreen().getGraphPane().getSelectedShapes().isEmpty()) {
+				// automatically distribute on x axis
+				controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+				// unselect nodes, so that they are not referenced in next call
+				for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+					shape.getNode().setSelected(false);
+					shape.setState(UShape.STATE_NONE, null);
+				}
 			}
 			for (InputNode node : mfrag.getInputNodeList()) {
 				// reset position
@@ -3592,12 +3596,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 				// select the node
 				controller.getScreen().getGraphPane().selectNode(node);
 			}
-			// automatically distribute on x axis
-			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
-			// unselect nodes, so that they are not referenced in next call
-			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
-				shape.getNode().setSelected(false);
-				shape.setState(UShape.STATE_NONE, null);
+			if (!controller.getScreen().getGraphPane().getSelectedShapes().isEmpty()) {
+				// automatically distribute on x axis
+				controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+				// unselect nodes, so that they are not referenced in next call
+				for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+					shape.getNode().setSelected(false);
+					shape.setState(UShape.STATE_NONE, null);
+				}
 			}
 			for (ContextNode node : mfrag.getContextNodeList()) {
 				// reset position
@@ -3608,12 +3614,14 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 				// select the node
 				controller.getScreen().getGraphPane().selectNode(node);
 			}
-			// automatically distribute on x axis
-			controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
-			// unselect nodes, so that they are not referenced in next call
-			for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
-				shape.getNode().setSelected(false);
-				shape.setState(UShape.STATE_NONE, null);
+			if (!controller.getScreen().getGraphPane().getSelectedShapes().isEmpty()) {
+				// automatically distribute on x axis
+				controller.getScreen().getGraphPane().redistributeUShapeProbabilisticNode();
+				// unselect nodes, so that they are not referenced in next call
+				for (UShape shape : controller.getScreen().getGraphPane().getSelectedShapes()) {
+					shape.getNode().setSelected(false);
+					shape.setState(UShape.STATE_NONE, null);
+				}
 			}
 		}
 		

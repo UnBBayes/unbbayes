@@ -150,7 +150,7 @@ public class MEBNEditionPanelPluginManager implements IMEBNEditionPanelPluginMan
     			} 
     		}
 		} catch (Throwable t) {
-			Debug.println(this.getClass(), "Error filling MEBN edition panel's plugins", t);
+			Debug.println(this.getClass(), "Failed to fill MEBN edition panel's plugins: " + t);
 		}
 	    
 		this.setLoadedComponents(loadedComponents);
