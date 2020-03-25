@@ -991,26 +991,50 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 	}
 	
+	public void redistributeUShapeProbabilisticNode() {
+		List<UShape> nodeShapeList = new ArrayList<UShape>();
+		for (int i = 0; i < this.getComponentCount(); i++) {
+			Component comp = this.getComponent(i);
+			if (!(comp instanceof UShape)) {
+				continue;
+			}
+			if (((UShape) comp).getState() != UShape.STATE_SELECTED) {
+				// only consider selected nodes
+				continue;
+			}
+			if (comp instanceof INodeHolderShape) {
+				nodeShapeList.add((UShape) comp);
+			}
+		}
+		this.redistributeUShapeProbabilisticNode(nodeShapeList);
+	}
 
 	/**
 	 * This method will reorganize the position of 
 	 * the {@link UShapeProbabilisticNode}
 	 * in order to avoid overlapping shapes.
 	 */
-	public void redistributeUShapeProbabilisticNode() {
+	public void redistributeUShapeProbabilisticNode(List<UShape> nodeShapeList) {
 
-		List<UShape> nodeShapeList = new ArrayList<UShape>();
-		List<UShapeLine> lineList = new ArrayList<UShapeLine>();
+		if (nodeShapeList == null) {
+			nodeShapeList = new ArrayList<UShape>();
+		}
+//		if (lineList == null) {
+//			lineList = new ArrayList<UShapeLine>();
+//		}
 
-		for (int i = 0; i < this.getComponentCount(); i++) {
-			Component comp = this.getComponent(i);
-			if (!(comp instanceof UShape)) {
-				continue;
-			}
-			if (comp instanceof INodeHolderShape) {
-				nodeShapeList.add((UShape) comp);
-			} else if (comp instanceof UShapeLine) {
-				lineList.add((UShapeLine) comp);
+		if (nodeShapeList.isEmpty()) {
+//			lineList.clear();
+			for (int i = 0; i < this.getComponentCount(); i++) {
+				Component comp = this.getComponent(i);
+				if (!(comp instanceof UShape)) {
+					continue;
+				}
+				if (comp instanceof INodeHolderShape) {
+					nodeShapeList.add((UShape) comp);
+//				} else if (comp instanceof UShapeLine) {
+//					lineList.add((UShapeLine) comp);
+				}
 			}
 		}
 
