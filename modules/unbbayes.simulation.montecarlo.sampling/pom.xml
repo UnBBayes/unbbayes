@@ -163,6 +163,17 @@
 			<organizationUrl>www.gmu.edu</organizationUrl>
 			<timezone>-5</timezone>
 		</developer>
+		<developer>
+			<id>adebarro</id>
+			<name>Alexandre B Barreto</name>
+			<email>adebarro@gmu.edu</email>
+			<roles>
+				<role>Developer</role>
+			</roles>
+			<organization>George Mason University - GMU</organization>
+			<organizationUrl>www.gmu.edu</organizationUrl>
+			<timezone>-5</timezone>
+		</developer>
 	</developers>
 	<contributors>
 		<contributor>
@@ -211,8 +222,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.6</source>
-					<target>1.6</target>
+					<source>1.7</source>
+					<target>1.7</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -240,9 +251,15 @@
 				<version>4.22.19-SNAPSHOT</version>
 			</dependency>
 			
-						
 			
-	</dependencies>
+			<!-- https://mvnrepository.com/artifact/com.esotericsoftware.yamlbeans/yamlbeans -->
+			<dependency>
+				<groupId>com.esotericsoftware.yamlbeans</groupId>
+				<artifactId>yamlbeans</artifactId>
+				<version>1.08</version>
+			</dependency>
+			
+		</dependencies>
 	<reporting>
 		<plugins>
 			<plugin>
