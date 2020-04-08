@@ -399,8 +399,20 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	 * @see unbbayes.prs.Node#removeStates()
 	 */
 	public void removeStates() {
-		while (states.size() > 0) {
-			removeStateAt(0);
+		// remove states but the last
+		removeAllStates();
+		// if any state is still left, remove it
+		// don't use while(states.size() > 0) to avoid infinite loop
+		for (int i = 0; i < Integer.MAX_VALUE; i++) {
+			int numStates = states.size();
+			if (numStates <= 0) {
+				break;
+			}
+			updateState(null, false);
+			if (states.size() == numStates) {
+				// explicitly remove state if updateState did not remove it already
+				states.remove(0);
+			}
 		}
 	}
 
@@ -414,7 +426,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	public void removeStateAt(int index) {
 		while (getStatesSize() > index) {
 			updateState(null, false);
-			states.remove(index);
+			// updateState already removes the state
+//			states.remove(index);
 		}
 	}
 
