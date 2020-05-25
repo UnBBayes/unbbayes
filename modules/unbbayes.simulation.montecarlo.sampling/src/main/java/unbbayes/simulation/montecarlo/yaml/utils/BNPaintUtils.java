@@ -1,6 +1,5 @@
-package unbbayes.simulation.montecarlo.yaml.utils.tools;
+package unbbayes.simulation.montecarlo.yaml.utils;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.util.ArrayList;
@@ -14,7 +13,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 * This class is responsible to receive a BN and adjust the graph to be presented nicely.
 * @author Alexandre B Barreto (adebarro@gmu.edu)
 * 
-*/public class GraphPaint {
+*/public class BNPaintUtils {
 	private List<ProbabilisticNode> taskL;
 	private List<ProbabilisticNode> propL;
 	private List<ProbabilisticNode> effL;
@@ -25,7 +24,6 @@ import unbbayes.prs.bn.ProbabilisticNode;
 		config();
 		load(bn);
 		adjustPositions();
-
 	}
 
 	/**
@@ -39,7 +37,6 @@ import unbbayes.prs.bn.ProbabilisticNode;
 		Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
 		screenHeight = screenSize.height;
 		screenWidth = screenSize.width;
-
 	}
 
 	/**
@@ -53,20 +50,16 @@ import unbbayes.prs.bn.ProbabilisticNode;
 			ProbabilisticNode node = (ProbabilisticNode) nodeReg;
 			String desc = node.getDescription();
 			if (desc.equals("task")) {
-				node.setColor(Color.blue);
 				taskL.add(node);
 			}
 
 			else if (desc.equals("property")) {
-				node.setColor(Color.RED);
 				propL.add(node);
 			}
 
 			else if (desc.equals("effect")) {
-				node.setColor(Color.GREEN);
 				effL.add(node);
 			} else if (desc.equals("goal")) {
-				node.setColor(Color.YELLOW);
 				node.setPosition(((double) screenWidth) / 2, ((double) screenHeight) / 2);
 			}
 

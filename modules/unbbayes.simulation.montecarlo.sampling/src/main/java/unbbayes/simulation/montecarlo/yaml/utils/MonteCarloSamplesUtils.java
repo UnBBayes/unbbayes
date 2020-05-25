@@ -1,4 +1,4 @@
-package unbbayes.simulation.montecarlo.yaml.utils.tools;
+package unbbayes.simulation.montecarlo.yaml.utils;
 
 import java.io.File;
 import java.io.IOException;
@@ -40,8 +40,8 @@ public class MonteCarloSamplesUtils {
 
 		try {
 			outFile.createNewFile();
-			@SuppressWarnings("deprecation")
-			MonteCarloIO io = new MonteCarloIO(sampler.getSampledStatesMatrix());
+			MonteCarloIO io = new MonteCarloIO(sampler.getSampledStatesMatrix(), sampler.getSamplingNodeOrderQueue());
+			
 			io.setFile(outFile);
 			io.makeFile(sampler.getSamplingNodeOrderQueue());
 		} catch (IOException e) {
