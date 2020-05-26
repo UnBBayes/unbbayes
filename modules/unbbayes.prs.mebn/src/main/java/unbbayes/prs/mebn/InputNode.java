@@ -345,11 +345,47 @@ public class InputNode extends MultiEntityNode {
 	}
 	
 	public String toString(){
+		try {
+			return getLabel();
+		} catch (Exception e) {
+		}
 		if (residentNodePointer != null){
 			return residentNodePointer.getResidentNode().toString(); 
 		}else{
 			return " "; 
 		}
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+		if ( obj != null 
+				&& ( obj instanceof InputNode ) ) {
+			InputNode input = (InputNode) obj;
+			// Two non-null input nodes are equivalent when:
+			// A. they belong to same MFrag
+			if (input.getMFrag() != this.getMFrag()) {
+				return super.equals(obj);
+			}
+			// B. they point to same resident node
+			if (this.getResidentNodePointer() == null || input.getResidentNodePointer() == null) {
+				return super.equals(obj);
+			} else if (input.getResidentNodePointer().getResidentNode() != this.getResidentNodePointer().getResidentNode()) {
+				return super.equals(obj);
+			}
+			// C. they have the same arguments
+			Vector<OrdinaryVariable> thisOVs = this.getOrdinaryVariableList();
+			Vector<OrdinaryVariable> inputOVs = input.getOrdinaryVariableList();
+			if (thisOVs.size() != inputOVs.size()) {
+				return super.equals(obj);
+			}
+			for (int i = 0; i < thisOVs.size(); i++) {
+				if (thisOVs.get(i) != inputOVs.get(i)) {
+					return super.equals(obj);
+				}
+			}
+			return true;
+		}
+		return super.equals(obj);
 	}
 
 
