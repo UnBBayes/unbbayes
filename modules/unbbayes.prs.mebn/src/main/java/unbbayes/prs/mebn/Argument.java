@@ -129,6 +129,21 @@ public class Argument {
 	public void setType(int type) {
 		this.type = type;
 	}
+
+	@Override
+	public String toString() {
+		try {
+			String ret = getName();
+			if (ret == null) {
+				ret = "";
+			}
+			ret += "(" + getOVariable() + ")";
+			return ret;
+		} catch (Exception e) {
+		}
+		return super.toString();
+	}
+	
 	
 }
  
