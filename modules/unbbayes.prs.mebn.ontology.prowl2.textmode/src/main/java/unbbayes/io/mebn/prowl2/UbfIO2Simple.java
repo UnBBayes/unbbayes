@@ -187,7 +187,7 @@ public class UbfIO2Simple extends UbfIO {
 		owlFilePath = this.readOwlFile(st);
 		
 		// Make owl file path relative to ubf file path
-		owlFilePath = file.getParentFile().getCanonicalPath().concat("/" + owlFilePath);
+		owlFilePath = file.getAbsoluteFile().getParentFile().getCanonicalPath().concat("/" + owlFilePath);
 		
 		
 		getLog().debug("Opening .owl file: " + owlFilePath);
