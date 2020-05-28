@@ -51,7 +51,7 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  * @version 2.1
  */
-public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder {
+public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IReaderPrinterBaseIO {
 
 	/** Load resource file from this package */
 	private static ResourceBundle resource =
