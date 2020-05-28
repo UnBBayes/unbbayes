@@ -1,18 +1,22 @@
 
 package unbbayes.learning;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
 
-import unbbayes.learning.ConstructionController;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.util.Debug;
 
 /**
  * 
@@ -34,14 +38,91 @@ public class TextModeConstructionController {
 
 	private String missingValueToken = ConstructionController.DEFAULT_MISSING_VALUE_TOKEN;
 
+	/**
+	 * Wrapper of
+	 * {@link #TextModeConstructionController(InputStream, ProbabilisticNetwork)}
+	 * with {@link FileInputStream}.
+	 * 
+	 * @param file : data file to read. This should be a tab-separated text. First
+	 *             row should be the header.
+	 * @param net  : template network that will be used to initialize the possible
+	 *             states of learned nodes. This can be useful to force nodes to
+	 *             have a determined set of possible states instead of having only
+	 *             the states that are found in the data.
+	 * @throws IOException
+	 */
 	public TextModeConstructionController(File file, ProbabilisticNetwork net) throws IOException {
-		InputStreamReader isr = new InputStreamReader(new FileInputStream(file));
+		this(new FileInputStream(file), net);
+	}
+	
+	/**
+	 * Initializes {@link #getMatrix()} (the data matrix), and the
+	 * {@link #getVariables()}/ {@link #getVariablesVector()} (learned variables).
+	 * 
+	 * @param inputData : data stream to read. This should be a tab-separated text.
+	 *                  First row should be the header. If
+	 *                  {@link InputStream#markSupported()} is false, then this will
+	 *                  be wrapped with a {@link BufferedInputStream} or
+	 *                  {@link ByteArrayInputStream}.
+	 * @param net       : template network that will be used to initialize the
+	 *                  possible states of learned nodes. This can be useful to
+	 *                  force nodes to have a determined set of possible states
+	 *                  instead of having only the states that are found in the
+	 *                  data.
+	 * @throws IOException
+	 */
+	public TextModeConstructionController(InputStream inputData, ProbabilisticNetwork net) throws IOException {
+		
+		// make sure inputData can use mark and reset
+		if (inputData.markSupported()) {
+			// enable reset to arbitrary position
+			inputData.mark(Integer.MAX_VALUE);
+		} else {
+			// convert to buffered reader
+			Debug.println(getClass(), "Wrapping input data with BufferedInputStream");
+			inputData = new BufferedInputStream(inputData);
+			if (inputData.markSupported()) {
+				// enable reset to arbitrary position
+				inputData.mark(Integer.MAX_VALUE);
+			} else {
+				// convert to byte input stream
+				Debug.println(getClass(), "Wrapping input data with ByteArrayInputStream");
+				
+				// write stream to byte array
+				ByteArrayOutputStream byteArrayStream = new ByteArrayOutputStream();
+				
+				int read = -1;
+				while ((read = inputData.read()) != -1) {
+					byteArrayStream.write(read);
+				}
+				
+				// convert byte array to input stream
+				inputData = new ByteArrayInputStream(byteArrayStream.toByteArray());
+				if (inputData.markSupported()) {
+					// enable reset to arbitrary position
+					inputData.mark(Integer.MAX_VALUE);
+				}
+			}
+		}
+		
+		
+//		InputStreamReader isr = new InputStreamReader(new FileInputStream(file));
+		InputStreamReader isr = new InputStreamReader(inputData);
 		BufferedReader br = new BufferedReader(isr);
+		
+		// access the data just to read number of rows
 		int rows = getRowCount(br);
-		br.close();
-		isr.close();
-		isr = new InputStreamReader(new FileInputStream(file));
+		
+//		br.close();
+//		isr.close();
+		
+		// reset stream/reader
+		inputData.reset();
+		
+//		isr = new InputStreamReader(new FileInputStream(file));
+		isr = new InputStreamReader(inputData);
 		br = new BufferedReader(isr);
+		
 		StreamTokenizer cols = new StreamTokenizer(br);
 		setColsConstraints(cols);
 		variablesVector = new ArrayList<LearningNode>();
