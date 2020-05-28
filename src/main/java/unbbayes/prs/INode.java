@@ -132,6 +132,7 @@ public interface INode {
 	/**
 	 * It returns the node's quantity of states.
 	 * @return How many states the node has.
+	 * @see #getStateAt(int)
 	 */
 	public abstract int getStatesSize();
 
@@ -140,8 +141,17 @@ public interface INode {
 	 * @param index
 	 *            position of the state to be read.
 	 * @return Name of the state at <code>index</code>
+	 * @see #getStatesSize()
 	 */
 	public abstract String getStateAt(int index);
+	
+//	/**
+//	 * @param state
+//	 * @return the index of the state in this node.
+//	 * @see #getStateAt(int)
+//	 * @see #getStatesSize()
+//	 */
+//	public int getStateIndex(String state);
 
 	
 

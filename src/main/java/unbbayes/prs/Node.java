@@ -971,6 +971,27 @@ public abstract class Node implements Serializable,
 	public int hashCode() {
 		return nameHash;
 	}
+
+	/**
+	 * @param state
+	 * @return the index of the state in this node.
+	 * @see #getStateAt(int)
+	 * @see #getStatesSize()
+	 */
+	public int getStateIndex(String nodeState) {
+		try {
+			int size = getStatesSize();
+			for (int i = 0; i < size; i++) {
+				String state = getStateAt(i);
+				if (state.contentEquals(nodeState)) {
+					return i;
+				}
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), getName() + ", " + nodeState, e);
+		}
+		return -1;
+	}
 	
 //	/**
 //	 * This method will convert a given name to some valid name,

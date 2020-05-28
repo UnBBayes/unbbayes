@@ -840,6 +840,11 @@ public class MSeparationUtilityTest extends TestCase {
 			return this.states.get(index);
 		}
 
+		public int getStateIndex(String state) {
+			return this.states.indexOf(state);
+		}		
+		
+
 		public int getStatesSize() {
 			return this.states.size();
 		}
@@ -913,8 +918,8 @@ public class MSeparationUtilityTest extends TestCase {
 		@Override
 		public String toString() {
 			return this.getName();
-		}		
-		
+		}
+
 		
 	}
 }
