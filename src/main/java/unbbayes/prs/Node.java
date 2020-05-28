@@ -51,7 +51,12 @@ public abstract class Node implements Serializable,
 
 	protected ArrayList<Node> parents;
 	private ArrayList<Node> children;
+	
+	/**
+	 * @deprecated direct access to this list is discouraged. Should use methods like {@link #getStateAt(int)} or {@link #appendState(String)} instead.
+	 */
 	protected List<String> states;
+	
 	private ArrayList<Node> adjacents;
 	private boolean bSelected;
 	private String explanationDescription;
@@ -991,6 +996,26 @@ public abstract class Node implements Serializable,
 			Debug.println(getClass(), getName() + ", " + nodeState, e);
 		}
 		return -1;
+	}
+
+	/**
+	 * @return a list containing the states of this node. The returned list is a
+	 *         copy of the states in this node, so changes to this list won't
+	 *         affect original data.
+	 * @see #getStateAt(int)
+	 */
+	public List<String> getStatesCopy() {
+
+		// do not try to access the list of states directly
+		// use methods, so that this method works for subclasses too
+		int size = getStatesSize();
+		List<String> ret = new ArrayList<String>(size);
+		for (int i = 0; i < size; i++) {
+			// use getStateAt instead of direct access to a deprecated list
+			ret.add(getStateAt(i));
+		}
+
+		return ret;
 	}
 	
 //	/**
