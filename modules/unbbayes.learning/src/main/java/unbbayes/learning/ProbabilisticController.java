@@ -36,18 +36,18 @@ public class ProbabilisticController extends LearningToolkit{
         int length  = variables.size();    	
         for(int i = 0; i < length; i++) {
             variable  = (LearningNode)variables.get(i);
-            table     = variable.getProbabilidades();
+            table     = variable.getProbabilityFunction();
             table.addVariable(variable);
         }
     	//LearningPNEditionDialog window = new LearningPNEditionDialog(net);
         new LearningPNEditionDialog(net);
         for(int i = 0; i < length; i++) {
             variable  = (LearningNode)variables.get(i);
-            arrayNijk = getFrequencies(variable,variable.getPais());                        
-            table     = variable.getProbabilidades();
-            parentsLength = variable.getTamanhoPais();
+            arrayNijk = getFrequencies(variable,variable.getParents());                        
+            table     = variable.getProbabilityFunction();
+            parentsLength = variable.getParentsSize();
 for2:       for (int j = 0; j < parentsLength; j++) {
-            	Node pai = variable.getPais().get(j);
+            	Node pai = variable.getParents().get(j);
             	for (int k = 0; k < table.variableCount(); k++) {
             		if (pai == table.getVariableAt(k)) {
             			continue for2;

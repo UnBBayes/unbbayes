@@ -294,16 +294,16 @@ public class TextModeLearningToolkit extends LearningToolkit {
 //        	if (pre_arrayNijk != null) {
 //        		System.out.println("");
 //        	}
-        	float[][] arrayNijk = getFrequencies(variable, variable.getParents()); // <- get array for data                         
-        	PotentialTable table = variable.getProbabilidades();				   // <- get table to update it according to new added parents 
+        	float[][] arrayNijk = getFrequencies(variable, variable.getParents());  // <- get array for data                         
+        	PotentialTable table = variable.getProbabilityFunction();				// <- get table to update it according to new added parents 
         	// probably there was garbage. Clean up
         	while (table.getVariablesSize() > 1) {
         		// remove parents. Parents will be re-added later.
         		table.removeVariable(table.getVariableAt(table.getVariablesSize()-1), false);
         	}
-        	int parentsLength = variable.getTamanhoPais();
+        	int parentsLength = variable.getParentsSize();
 for2:       for (int j = 0; j < parentsLength; j++) {
-            	Node pai = variable.getPais().get(j);
+            	Node pai = variable.getParents().get(j);
             	for (int k = 0; k < table.variableCount(); k++) {
             		if (pai == table.getVariableAt(k)) {
             			continue for2;
@@ -327,7 +327,7 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 
 	public void addArrays(LearningNode variable, float[][] first, float[][] second) { 
 		int ri = getStateSize(variable);
-        int nijLength  = getTotalParentStateSize(variable.getPais());
+        int nijLength  = getTotalParentStateSize(variable.getParents());
 		 for(int i = 0; i < nijLength;i++){ 
              for(int j = 0; j < ri ; j++){ 
             	 first[j][i] = first[j][i] + second[j][i]; 

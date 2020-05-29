@@ -16,7 +16,7 @@ public class OptionsInterationController {
 		if(! text.equals("")){
             try{
                 int max = Integer.parseInt(text);
-                variable.setNumeroMaximoPais(max);
+                variable.setNumMaxParents(max);
                 frame.dispose();
             }catch (NumberFormatException e){
                 System.out.println("Digite um inteiro valido");

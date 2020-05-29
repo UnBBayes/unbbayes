@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
+import java.util.List;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
@@ -19,24 +20,25 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
 
 /**
- * 
  * This reimplements {@link ConstructionController}, but imports to GUI classes
- * were removed
+ * are removed
  * 
- * @author Shou Matsumoto Edited by Young
- * @author Bo
+ * @author Shou Matsumoto
+ * @author Cheol Young Park
+ * @author Bo Yu
  */
 public class TextModeConstructionController {
 
-	private ArrayList<LearningNode> variablesVector; // TODO use interface java.util.List instead
-	private ArrayList<LearningNode> variables; // TODO use interface java.util.List instead
-	private int[] vector;
+	private List<LearningNode> variablesVector; 
+	private List<LearningNode> variables;
+	private int[] repeatingRows;
 	private int[][] matrix;
-	private long caseNumber;
 	private boolean compacted = false;
 	
 
 	private String missingValueToken = ConstructionController.DEFAULT_MISSING_VALUE_TOKEN;
+	
+	private String countColumnName = "tot";
 
 	/**
 	 * Wrapper of
@@ -105,39 +107,128 @@ public class TextModeConstructionController {
 			}
 		}
 		
-		
-//		InputStreamReader isr = new InputStreamReader(new FileInputStream(file));
 		InputStreamReader isr = new InputStreamReader(inputData);
 		BufferedReader br = new BufferedReader(isr);
 		
 		// access the data just to read number of rows
-		int rows = getRowCount(br);
-		
-//		br.close();
-//		isr.close();
+		int numRows = getRowCount(br);
 		
 		// reset stream/reader
 		inputData.reset();
 		
-//		isr = new InputStreamReader(new FileInputStream(file));
 		isr = new InputStreamReader(inputData);
 		br = new BufferedReader(isr);
 		
 		StreamTokenizer cols = new StreamTokenizer(br);
 		setColsConstraints(cols);
-		variablesVector = new ArrayList<LearningNode>();
-		variables = new ArrayList<LearningNode>();
-		makeVariablesVector(cols);
-		filterVariablesVector(rows);
-		matrix = new int[rows][variables.size()];
+		List<LearningNode> variablesVector = new ArrayList<LearningNode>();
+		int actualNumCols = populateVariablesVector(cols, variablesVector);
+		int[][] data = new int[numRows - 1][actualNumCols];
+		
+		// initialize attributes and learning nodes. Fit them to template net
+		init(variablesVector, data, null, net);
+		
+		// fill the data matrix now that the variables are initialized.
+		populateMatrix(getVariablesVectorAsList(), cols, getMatrix(), getRepeatingRows());
+		
+		br.close();
+		isr.close();
+		
+		
+	}
+	
+	/**
+	 * Default constructor initializing variables.
+	 * 
+	 * @param variablesVector : learning nodes to be considered in training. These
+	 *                        can include attributes/columns that represents
+	 *                        repetitions of data (compressed data format).
+	 * @param data            : training data matrix. Rows (data.length) are data
+	 *                        entries, and columns (data[i].length) are
+	 *                        attributes/columns. Columns must match
+	 *                        variablesVector.
+	 * @param repetitions     : if data is compressed (i.e., variablesVector
+	 *                        contains attributes that represent repetition of data
+	 *                        rows), then this vector shall indicate how many times
+	 *                        each row shall repeat. Use null if variablesVector
+	 *                        does not contain repetition attribute.
+	 * @param template        : template to be used for the Bayes net structure and
+	 *                        random variables.
+	 */
+	public TextModeConstructionController(List<LearningNode> variablesVector, int[][] data, int[] repetitions,
+			ProbabilisticNetwork template) {
+		init(variablesVector, data, repetitions, template);
+	}
 
+	/**
+	 * Initializes attributes.
+	 * 
+	 * @param variablesVector : learning nodes to be considered in training. These
+	 *                        can include attributes/columns that represents
+	 *                        repetitions of data (compressed data format).
+	 * @param data            : training data matrix. Rows (data.length) are data
+	 *                        entries, and columns (data[i].length) are
+	 *                        attributes/columns. Columns must match
+	 *                        variablesVector.
+	 * @param repetitions     : if data is compressed (i.e., variablesVector
+	 *                        contains attributes that represent repetition of data
+	 *                        rows), then this vector shall indicate how many times
+	 *                        each row shall repeat. Use null if variablesVector
+	 *                        does not contain repetition attribute.
+	 * @param template        : template to be used for the Bayes net structure and
+	 *                        random variables.
+	 * @see #getVariablesVectorAsList()
+	 * @see #getRepeatingRows()
+	 * @see #getMatrix()
+	 */
+	protected void init(List<LearningNode> variablesVector, int[][] data, int[] repetitions,
+			ProbabilisticNetwork template) {
+
+		// basic assertions
+		if (variablesVector == null) {
+			throw new NullPointerException("variablesVector == null");
+		}
+		if (data == null) {
+			throw new NullPointerException("data == null");
+		}
+		if (data.length <= 0) {
+			throw new IllegalArgumentException("data.length == 0");
+		}
+		if (variablesVector.size() != data[0].length) {
+			throw new IllegalArgumentException("variablesVector.size() != data[0].length");
+		}
+		
+		this.variablesVector = variablesVector;
+
+		// initialize and separate actual nodes from columns representing repetitions
+		variables = new ArrayList<LearningNode>(variablesVector.size()); 
+		// variables shall contain actual nodes only
+		for (LearningNode node : variablesVector) {
+			if (node.getParticipa()) {
+				if (!node.getRep()) {
+					node.setPos(variables.size());
+					variables.add(node);
+				} else {
+					// there are repetitions of rows (see isCompacted())
+					compacted = true;
+				}
+			}
+		}
+
+		// array indicating which row (index) shall is repeating how many times (value)
+		repeatingRows = repetitions;
+		if (isCompacted() && (repeatingRows == null)) {
+			repeatingRows = new int[data.length];
+		}
+		if (isCompacted() && (repeatingRows.length != data.length)) {
+			// number of rows must match
+			throw new IllegalArgumentException("vector.length != data.length");
+		}
+		
 		// if there is an empty net, states are updated using the empty net.
-		if (net != null) {
+		if (template != null) {
 			for (Node n : variables) {
-//				if (n.getName().equalsIgnoreCase("Tuberculose")) {
-//					System.out.println();
-//				}
-				Node original = net.getNode(n.getName());
+				Node original = template.getNode(n.getName());
 				n.removeStates();
 				for (int i = 0; i < original.getStatesSize(); i++) {
 					String state = original.getStateAt(i);
@@ -146,22 +237,9 @@ public class TextModeConstructionController {
 			}
 		}
 
-		// create a matrix data set
-		makeMatrix(cols, rows);
-		br.close();
-		isr.close();
+		this.matrix = data;
+		
 	}
-
-	// private void verificarConsistencia(ProbabilisticNetwork pn) {
-	// for (int i = 0; i < variables.size(); i++) {
-	// LearningNode variavel = (LearningNode) variables.get(i);
-	// Node no = pn.getNode(variavel.getName());
-	// for (int j = 0; j < no.getStatesSize(); j++) {
-	// String estado = no.getStateAt(j);
-	// variavel.adicionaEstado(estado);
-	// }
-	// }
-	// }
 
 	/**
 	 * Sets the constraints of the StreamTokenizer. These constraint separates the
@@ -189,11 +267,15 @@ public class TextModeConstructionController {
 	 * 
 	 * @param cols
 	 *            - A streamTokenizer object.
+	 * @param variablesVector 
+	 * @return number of columns whose {@link LearningNode#getRep()} == false.
 	 * @throws IOException
 	 */
-	private void makeVariablesVector(StreamTokenizer cols) throws IOException {
+	private int populateVariablesVector(StreamTokenizer cols, List<LearningNode> variablesVector) throws IOException {
 		int position = 0;
 
+		int ret = 0;
+		
 		int token = cols.nextToken();
 		while (token != StreamTokenizer.TT_EOL && token != StreamTokenizer.TT_EOF) {
 			String val;
@@ -205,10 +287,16 @@ public class TextModeConstructionController {
 			LearningNode ln = new LearningNode(val, position);
 			ln.setDescription(val);
 			ln.setParticipa(true);
+			if (val.equals(getCountColumnName())) {
+				ln.isRep(true);
+			} else {
+				ret++;
+			}
 			variablesVector.add(ln);
 			token = cols.nextToken();
 			position++;
 		}
+		return ret;
 	}
 
 	/**
@@ -241,8 +329,9 @@ public class TextModeConstructionController {
 	 * 
 	 * @param rows
 	 *            - The number of rows of the file.
+	 * @deprecated 
 	 */
-	private void filterVariablesVector(int rows) {
+	protected void filterVariablesVector(int rows) {
 		int nCols = 0;
 		for (int i = 0; i < variablesVector.size(); i++) {
 			LearningNode node = (LearningNode) variablesVector.get(i);
@@ -252,11 +341,12 @@ public class TextModeConstructionController {
 					variables.add(node);
 					nCols++;
 				} else {
-					vector = new int[rows];
+					repeatingRows = new int[rows];
 					compacted = true;
 				}
 			}
 		}
+	
 	}
 
 	public boolean isAState(LearningNode node, String statName) {
@@ -292,7 +382,7 @@ public class TextModeConstructionController {
 	 *            - The number of rows in the file that constains the database.
 	 * @throws IOException
 	 */
-	private void makeMatrix(StreamTokenizer cols, int rows) throws IOException {
+	private void populateMatrix(List<LearningNode> variablesVector, StreamTokenizer cols, int[][] matrix, int[] repeatingRows) throws IOException {
 		boolean missing = false;
 		int position = 0;
 		String stateName = "";
@@ -300,20 +390,22 @@ public class TextModeConstructionController {
 		if (cols.ttype == StreamTokenizer.TT_EOL) {
 			cols.nextToken();
 		}
-		while (cols.ttype != StreamTokenizer.TT_EOF && caseNumber <= rows) {
-			while (cols.ttype != StreamTokenizer.TT_EOL && position < variablesVector.size() && caseNumber <= rows) {
+		
+		int caseNumber = 0;
+		while (cols.ttype != StreamTokenizer.TT_EOF && caseNumber <= matrix.length) {
+			while (cols.ttype != StreamTokenizer.TT_EOL && position < variablesVector.size() && caseNumber <= matrix.length) {
 				node = (LearningNode) variablesVector.get(position);
 				if (node.getRep()) { // <-- if getRep() == true, compressed data
 					try {
-						vector[(int) caseNumber] = (int) cols.nval;
+						repeatingRows[(int) caseNumber] = (int) cols.nval;
 					} catch (Throwable e) {
-						vector[(int) caseNumber] = Integer.parseInt(cols.sval);
+						repeatingRows[(int) caseNumber] = Integer.parseInt(cols.sval);
 					}
 				} else if (node.getParticipa()) {
 					if (cols.sval != null) {
 						stateName = cols.sval;
 						if (!isAState(node, stateName)) {
-							if (!stateName.equals(missingValueToken)) {
+							if (!stateName.equals(getMissingValueToken())) {
 								node.adicionaEstado(stateName);
 								missing = false;
 							} else {
@@ -330,13 +422,8 @@ public class TextModeConstructionController {
 						}
 					}
 					if (!missing) {
-						matrix[(int) caseNumber][node.getPos()] = (int) getStatePosition(node, stateName); // <--
-																											// getEstadoPosicao()
-																											// returns
-																											// the
-																											// number of
-																											// a state
-																											// value
+						// getEstadoPosicao() returns the number of a state value
+						matrix[(int) caseNumber][node.getPos()] = (int) getStatePosition(node, stateName); 
 
 					} else {
 						matrix[(int) caseNumber][node.getPos()] = -1;
@@ -346,7 +433,7 @@ public class TextModeConstructionController {
 				position++;
 			}
 			caseNumber++;
-			while (cols.ttype != StreamTokenizer.TT_EOL && caseNumber < rows) {
+			while (cols.ttype != StreamTokenizer.TT_EOL && caseNumber < matrix.length) {
 				cols.nextToken();
 			}
 			position = 0;
@@ -355,56 +442,79 @@ public class TextModeConstructionController {
 	}
 
 	/**
-	 * Normalizes the probabilities of a variable.
-	 * 
-	 * @param variable
-	 *            - A LearningNode object.
+	 * @return the data table.
 	 */
-	// private void normalize(LearningNode variable) {
-	// for (int c = 0; c < variable.getProbabilityFunction().tableSize()/*
-	// .getDados().size() */; c += variable
-	// .getEstadoTamanho()/* .noEstados() */) {
-	// float sum = 0;
-	// for (int i = 0; i < variable.getEstadoTamanho(); i++) {
-	// sum += variable.getProbabilityFunction().getValue(c + i);
-	// }
-	// if (sum == 0) {
-	// for (int i = 0; i < variable.getEstadoTamanho()/* .noEstados() */; i++) {
-	// variable.getProbabilityFunction().setValue(c + i,
-	// 1 / variable.getEstadoTamanho());
-	// }
-	// } else {
-	// for (int i = 0; i < variable.getEstadoTamanho()/* .noEstados() */; i++) {
-	// variable.getProbabilityFunction().setValue(c + i,
-	// variable.getProbabilityFunction().getValue(c + i) / sum);
-	// }
-	// }
-	// }
-	// }
-
 	public int[][] getMatrix() {
 		return this.matrix;
 	}
 
+	/**
+	 * @deprecated use {@link #getVariablesList()} instead
+	 */
+	@Deprecated
 	public ArrayList<LearningNode> getVariables() {
-		// TODO use interface java.util.List instead
+		if (this.variables instanceof ArrayList) {
+			return (ArrayList<LearningNode>) this.variables;
+		}
+		return new ArrayList<>(this.variables);
+	}
+
+	/**
+	 * @return variables/attributes in the training data, not including those
+	 *         attributes/columns which represent the number of repetitions of data
+	 *         entry in a compressed data format.
+	 * @see #isCompacted()
+	 * @see #getVariablesVectorAsList()
+	 */
+	public List<LearningNode> getVariablesList() {
 		return this.variables;
 	}
 
+	/**
+	 * @return {@link #getRepeatingRows()}
+	 * @deprecated use {@link #getRepeatingRows()}
+	 */
 	public int[] getVector() {
-		return this.vector;
+		return this.getRepeatingRows();
+	}
+	
+	/**
+	 * @return array representing which rows in {@link #getMatrix()} repeats how
+	 *         many times (this is used in compressed data). The index indicates the
+	 *         row, and the value indicate the number of repetitions.
+	 */
+	public int[] getRepeatingRows() {
+		return this.repeatingRows;
 	}
 
 	public long getCaseNumber() {
-		return caseNumber;
+		return getMatrix().length;
 	}
 
 	public boolean isCompacted() {
 		return compacted;
 	}
 
+	/**
+	 * @deprecated use {@link #getVariablesVectorAsList()} instead.
+	 */
+	@Deprecated
 	public ArrayList<LearningNode> getVariablesVector() {
-		// TODO use interface java.util.List instead
+		if (variablesVector instanceof ArrayList) {
+			return (ArrayList<LearningNode>) variablesVector;
+		}
+		// return a copy instead
+		return new ArrayList<>(variablesVector);
+	}
+	
+	/**
+	 * @return the list of {@link LearningNode} including those attributes that
+	 *         represent the number of repetitions in the data in a compressed data
+	 *         format.
+	 * @see #isCompacted()
+	 * @see #getVariablesList()
+	 */
+	public List<LearningNode> getVariablesVectorAsList() {
 		return variablesVector;
 	}
 	
@@ -423,5 +533,19 @@ public class TextModeConstructionController {
 	 */
 	public void setMissingValueToken(String missingValueToken) {
 		this.missingValueToken = missingValueToken;
+	}
+
+	/**
+	 * @return the countColumnName
+	 */
+	public String getCountColumnName() {
+		return countColumnName;
+	}
+
+	/**
+	 * @param countColumnName the countColumnName to set
+	 */
+	public void setCountColumnName(String countColumnName) {
+		this.countColumnName = countColumnName;
 	}
 }

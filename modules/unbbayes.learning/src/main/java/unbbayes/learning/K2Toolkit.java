@@ -17,7 +17,7 @@ public abstract class K2Toolkit extends ScoringToolkit{
         for(int i = length - 1; i > 0  ; i--){
             aux = (LearningNode)list.get(i);
                 for (int j = i-1; j > -1 ; j--){
-                    aux.adicionaPredecessor((LearningNode)list.get(j));
+                    aux.addPredecessor((LearningNode)list.get(j));
                 }
         }
     }    

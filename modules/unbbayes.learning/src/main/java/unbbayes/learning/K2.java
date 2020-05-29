@@ -1,7 +1,6 @@
 package unbbayes.learning;
 
 
-import java.util.ArrayList;
 import java.util.List;
 
 import unbbayes.prs.Node;
@@ -53,14 +52,14 @@ public class K2 extends K2Toolkit{
             	continueFlag      = true;
             	variable          = (LearningNode)variablesVector.get(i);
             	pOld              = getG(variable,null);
-            	parentsLength     = variable.getNumeroMaximoPais();                         
-            	while (continueFlag && variable.getTamanhoPais() < parentsLength){
+            	parentsLength     = variable.getNumMaxParents();                         
+            	while (continueFlag && variable.getParentsSize() < parentsLength){
                 	zMax = getZMax((LearningNode)variable.clone());
                 	z    = (LearningNode)zMax[0];
                 	pNew = ((Double)zMax[1]).doubleValue();
                 	if (pNew - pOld > variation){
                     	pOld = pNew;
-                    	union(variable.getPais(), z);
+                    	union(variable.getParents(), z);
                 	} else{
                     	continueFlag = false;
                 	}

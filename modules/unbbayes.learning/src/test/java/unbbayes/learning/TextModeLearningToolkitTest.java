@@ -170,9 +170,9 @@ public class TextModeLearningToolkitTest {
 
 		// checking the data size
 		assertEquals(48, controller.getVariables().size());
-		assertEquals(3583, controller.getMatrix().length);
+		assertEquals(3582, controller.getMatrix().length);
 		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
-		assertEquals(controller.getMatrix().length - 1, controller.getCaseNumber());
+		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
 		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
@@ -245,9 +245,9 @@ public class TextModeLearningToolkitTest {
 
 		// checking the data size
 		assertEquals(8, controller.getVariables().size());
-		assertEquals(1001, controller.getMatrix().length);
+		assertEquals(1000, controller.getMatrix().length);
 		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
-		assertEquals(controller.getMatrix().length - 1, controller.getCaseNumber());
+		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
 		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
@@ -578,9 +578,9 @@ public class TextModeLearningToolkitTest {
 
 		// checking the data size
 		assertEquals(36, controller.getVariables().size());
-		assertEquals(7165, controller.getMatrix().length);
+		assertEquals(7164, controller.getMatrix().length);
 		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
-		assertEquals(controller.getMatrix().length - 1, controller.getCaseNumber());
+		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
 		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
@@ -653,9 +653,9 @@ public class TextModeLearningToolkitTest {
 
 		// checking the data size
 		assertEquals(37, controller.getVariables().size());
-		assertEquals(3583, controller.getMatrix().length);
+		assertEquals(3582, controller.getMatrix().length);
 		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
-		assertEquals(controller.getMatrix().length - 1, controller.getCaseNumber());
+		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
 		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
