@@ -1,9 +1,7 @@
-/**
- * 
- */
 package unbbayes.prs.bn;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
@@ -11,7 +9,6 @@ import org.junit.Test;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
-import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 
 /**
