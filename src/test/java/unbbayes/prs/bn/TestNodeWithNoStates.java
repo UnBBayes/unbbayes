@@ -10,6 +10,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
+import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 
@@ -20,6 +21,7 @@ import unbbayes.util.Debug;
 public class TestNodeWithNoStates {
 
 	private static boolean debugMode;
+	private static boolean tableProxyFlagBackup;
 
 	/**
 	 * @throws java.lang.Exception
@@ -28,6 +30,8 @@ public class TestNodeWithNoStates {
 	public static void setUpBeforeClass() throws Exception {
 		debugMode = Debug.isDebugMode();
 		Debug.setDebug(true);
+
+		tableProxyFlagBackup = ((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).isUseProxy();
 	}
 
 	/**
@@ -35,6 +39,7 @@ public class TestNodeWithNoStates {
 	 */
 	@AfterClass
 	public static void tearDownAfterClass() throws Exception {
+		((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).setUseProxy(tableProxyFlagBackup);
 		Debug.setDebug(debugMode);
 	}
 
@@ -59,6 +64,11 @@ public class TestNodeWithNoStates {
 		
 		net.addEdge(new Edge(parentWithoutState, child));
 		
+		// make sure the size of the cpts are the expected values at this point
+		assertEquals(0, parentWithoutState.getProbabilityFunction().tableSize());
+		assertEquals(0, child.getProbabilityFunction().tableSize());
+		
+		// JT shall automatically fix empty nodes
 		new JunctionTreeAlgorithm(net).run();
 		
 		assertTrue(child.getMarginalAt(0) >= -0.00005);
@@ -69,6 +79,61 @@ public class TestNodeWithNoStates {
 		
 		assertEquals(1, parentWithoutState.getStatesSize());
 		assertEquals(1f, parentWithoutState.getMarginalAt(0), 0.00005);
+		
+		// make sure the size of the cpts are fine
+		assertEquals(1, parentWithoutState.getProbabilityFunction().tableSize());
+		assertEquals(2, child.getProbabilityFunction().tableSize());
+		
+	}
+	
+	@Test
+	public final void testWithProxy() throws Exception {
+		
+
+		// enable proxy
+		((ProbabilisticTableFactory)ProbabilisticTableFactory.getInstance()).setUseProxy(true);
+		
+		// create network with a node with no states.
+		
+		ProbabilisticNetwork net = new ProbabilisticNetwork("test");
+		
+		ProbabilisticNode parentWithoutState = new ProbabilisticNode();
+		parentWithoutState.setName("parentWithoutState");
+		parentWithoutState.getProbabilityFunction().addVariable(parentWithoutState);
+		net.addNode(parentWithoutState);
+		
+		ProbabilisticNode child = new ProbabilisticNode();
+		child.setName("child");
+		child.appendState("false");
+		child.appendState("true");
+		child.getProbabilityFunction().addVariable(child);
+		net.addNode(child);
+		
+		net.addEdge(new Edge(parentWithoutState, child));
+		
+		assertTrue(child.getProbabilityFunction() instanceof ProbabilisticTableProxy);
+		assertTrue(parentWithoutState.getProbabilityFunction() instanceof ProbabilisticTableProxy);
+		
+		// make sure the size of the cpts are the expected values at this point
+		assertEquals(0, parentWithoutState.getProbabilityFunction().tableSize());
+		assertEquals(0, child.getProbabilityFunction().tableSize());
+		
+		// JT shall automatically fix empty nodes
+		new JunctionTreeAlgorithm(net).run();
+		
+		assertTrue(child.getMarginalAt(0) >= -0.00005);
+		assertTrue(child.getMarginalAt(0) <= 1.00005);
+		assertTrue(child.getMarginalAt(1) >= -0.00005);
+		assertTrue(child.getMarginalAt(1) <= 1.00005);
+		assertEquals(1f, child.getMarginalAt(0) + child.getMarginalAt(1), 0.00005);
+		
+		assertEquals(1, parentWithoutState.getStatesSize());
+		assertEquals(1f, parentWithoutState.getMarginalAt(0), 0.00005);
+		
+		// make sure the size of the cpts are fine
+		assertEquals(1, parentWithoutState.getProbabilityFunction().tableSize());
+		assertEquals(2, child.getProbabilityFunction().tableSize());
+		
 	}
 
 }

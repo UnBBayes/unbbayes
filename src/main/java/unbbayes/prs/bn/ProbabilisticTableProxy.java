@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.util.Debug;
 import unbbayes.util.FloatCollection;
 
 /**
@@ -775,7 +776,18 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		// size of table is product of states of nodes.
 		// reduce size proportionally, since we are removing a node
 		int originalSize = this.getDataStubSize();
-		this.setDataStubSize(originalSize / variable.getStatesSize());
+		if (variable.getStatesSize() != 0) {
+			this.setDataStubSize(originalSize / variable.getStatesSize());
+		}
+		
+		if (this.getDataStubSize() == 0 && getVariablesSize() > 0) {
+			// table has variables, but its size became 0...
+			Debug.println(getClass(),
+					"Size of CPT of " + getVariableAt(0) + " became 0 after removing " + variable
+							+ ". Re-adjusting to "
+							+ getVariableAt(0).getStatesSize());
+			this.setDataStubSize(getVariableAt(0).getStatesSize());
+		}
 
 		notifyModification();
 
