@@ -349,6 +349,20 @@ public class OWLAPICompatiblePROWL2IO
 				try {
 					// retrying using file in project's root folder
 					prowl2DefinitionFile = new File(this.getPROWL2ModelFilePath());
+					String fileName = prowl2DefinitionFile.getName();
+					if (!prowl2DefinitionFile.exists()) {
+						// try the file in root of classpath
+						URL resourceURL = this.getClass().getClassLoader().getResource(fileName);
+						Debug.println(this.getClass(), "Could not load pr-owl2 definition from root " + prowl2DefinitionFile + ". Retrying resource " + resourceURL);
+						if (resourceURL != null) {
+							prowl2DefinitionFile = new File(resourceURL.toURI());
+						}
+					}
+					if (!prowl2DefinitionFile.exists()) {
+						// try the file in root of project
+						prowl2DefinitionFile = new File(fileName);
+						Debug.println(this.getClass(), "Could not load pr-owl2 definition from root. Retrying file " + prowl2DefinitionFile);
+					}
 					if (!prowl2DefinitionFile.exists()) {
 						prowl2DefinitionFile = null;
 					}
@@ -377,8 +391,11 @@ public class OWLAPICompatiblePROWL2IO
 					t.printStackTrace();
 				}
 				// instead of using null, use identity (i.e. IPROWL2ModelUser.PROWL2_NAMESPACEURI maps to itself)
-				IRI prowl2IRI = IRI.create(IPROWL2ModelUser.PROWL2_NAMESPACEURI);
-				this.setProwl2DefinitionIRIMapper(new SimpleIRIMapper(prowl2IRI, prowl2IRI));
+//				IRI prowl2IRI = IRI.create(IPROWL2ModelUser.PROWL2_NAMESPACEURI);
+//				this.setProwl2DefinitionIRIMapper(new SimpleIRIMapper(prowl2IRI, prowl2IRI));
+				
+				// an AutoVersionIRIMapper will be used in loadMEBN anyway, so we don't need to set mappers now
+//				this.setProwl2DefinitionIRIMapper(getOntologyIRIMapperFactory().createMapper(new IRIDocumentSource(prowl2IRI)));
 			}
 		} catch (Throwable t) {
 			t.printStackTrace();
@@ -422,7 +439,9 @@ public class OWLAPICompatiblePROWL2IO
 			
 			// force ontology to delegate requisitions by adding a mapper (usually, it will redirect PR-OWL2 IRIs to a local file)
 			ontology.getOWLOntologyManager().getIRIMappers().remove(this.getProwl2DefinitionIRIMapper());	// just to avoid duplicate mapper
-			ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
+			if (this.getProwl2DefinitionIRIMapper() != null) {
+				ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
+			}
 			
 			// update last owl reasoner
 			if (reasoner != null) {
@@ -3290,7 +3309,9 @@ public class OWLAPICompatiblePROWL2IO
 		
 		// force ontology to delegate requisitions by adding a mapper (usually, it will redirect PR-OWL2 IRIs to a local file)
 		ontology.getOWLOntologyManager().getIRIMappers().remove(this.getProwl2DefinitionIRIMapper());	// just to avoid duplicate mapper
-		ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
+		if (this.getProwl2DefinitionIRIMapper() != null) {
+			ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
+		}
 
 		
 		// Check if PR-OWL 2 definition is imported.

@@ -307,6 +307,10 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			IRI fileDocumentIRI = IRI.create(file);
 			
 			for (OWLOntologyIRIMapper mapper : getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getIRIMappers()) {
+				if (mapper == null) {
+					// ignore null entries
+					continue;
+				}
 				IRI mebnDocumentIRI = mapper.getDocumentIRI(mebnIRI);
 				if (mebnDocumentIRI != null 
 						&& mebnDocumentIRI.equals(fileDocumentIRI)) {
