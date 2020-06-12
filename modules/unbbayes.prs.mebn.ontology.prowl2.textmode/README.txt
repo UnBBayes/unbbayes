@@ -6,25 +6,31 @@ The first thing needed is to install the maven project in your computer.
 After that, it is necessary to install the maven plugin for your IDE, in this case, the Eclipse IDE.
 The update site for this plugin is: http://q4e.googlecode.com/svn/trunk/updatesite/.
 
-Before using this new Maven project, it is necessary to install the following libraries in
-the local repository. These jars were not found in common remote repositories.
+This maven project depends on UnBBayes-MEBN (unbbayes.prs.mebn) project.
+You should also checkout the UnBBayes-MEBN project (see https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/)
+and have it in the maven dependency (e.g., enable local dependency resolution in your IDE/eclipse),
+or build it and use mvn install to include its jar into your local maven repository.
 
-In the near future, these files shall be in unbbayes's remote project.
+In order to include the UnBBayes-MEBN into your local maven repository, you can follow the steps below:
 
-The following JARs are dependencies of UnBBayes MEBN plugin
+1. Checkout unbbayes.prs.mebn (see https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/) and
+follow the steps in its README.TXT to have it ready for a build. 
+You may also need to checkout UnBBayes core (see https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/UnBBayes/)
+because UnBBayes-MEBN depends on the core. Please, follow the README.TXT of the UnBBayes core maven project.
 
-Go to \mvn_lib\powerloom>
-mvn install:install-file -DgroupId=guess -DartifactId=powerloom -Dversion=1.0 -Dpackaging=jar -Dfile=powerloom.jar
-mvn install:install-file -DgroupId=guess -DartifactId=stella -Dversion=1.0 -Dpackaging=jar -Dfile=stella.jar
+2. Generate a jar file of unbbayes.prs.mebn by running the command "mvn package -Dmaven.test.skip=true"
+in a command prompt, in the root directory of unbbayes.prs.mebn. 
+This will build a jar file in the target folder.
 
-Go to \mvn_lib\protege>
-mvn install:install-file -DgroupId=guess -DartifactId=protege -Dversion=3.2 -Dpackaging=jar -Dfile=protege.jar
+3. Copy the pom.xml of unbbayes.prs.mebn to the target folder, so that we have the pom and the jar in the same target folder.
 
-Go to \mvn_lib\protege\edu.stanford.smi.protegex.owl>
-mvn install:install-file -DgroupId=guess -DartifactId=iri -Dversion=2.4 -Dpackaging=jar -Dfile=iri.jar
-mvn install:install-file -DgroupId=guess -DartifactId=jena -Dversion=2.4 -Dpackaging=jar -Dfile=jena.jar
-mvn install:install-file -DgroupId=guess -DartifactId=protege-owl -Dversion=3.2 -Dpackaging=jar -Dfile=protege-owl.jar
+4. Go to the target folder and run "mvn install:install-file -Dpackaging=jar -DpomFile=pom.xml -Dfile=<the generated JAR file>".
+This will install the jar file in your local maven repository.
 
+You may need to run these for the UnBBayes core as well, if you never did so.
+
+Once you run the above steps, the dependencies will be available in the Maven repository, so 
+the maven plug-in of eclipse will be able to resolve the dependencies and build the project.
 
 CREATING A RELEASE
 -------------------
