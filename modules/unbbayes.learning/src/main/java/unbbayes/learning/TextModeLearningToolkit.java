@@ -16,6 +16,10 @@ import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.util.Debug;
 
 /**
+ * Performs Bayesian structure and parameter learning
+ * without using GUI resources.
+ *
+ * 
  * @author Shou Matsumoto; Edited by Young
  * @author Bo
  *

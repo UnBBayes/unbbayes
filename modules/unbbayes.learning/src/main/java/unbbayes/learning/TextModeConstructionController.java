@@ -21,7 +21,9 @@ import unbbayes.util.Debug;
 
 /**
  * This reimplements {@link ConstructionController}, but imports to GUI classes
- * are removed
+ * are removed.
+ * 
+ * This class initializes attributes/inputs for {@link TextModeLearningToolkit}
  * 
  * @author Shou Matsumoto
  * @author Cheol Young Park
