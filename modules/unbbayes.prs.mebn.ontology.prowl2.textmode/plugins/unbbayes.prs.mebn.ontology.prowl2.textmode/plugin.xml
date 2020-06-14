@@ -3,7 +3,7 @@
 <!-- This adds support for PR-OWL 2.  -->
 <plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.0.0">
     <requires>
-        <import plugin-id="unbbayes.prs.mebn"/>
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15-SNAPSHOT" />
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
