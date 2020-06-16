@@ -130,7 +130,14 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 		}
 	}
 	
+	@Override
 	public void propagate() {
+		this.propagate(true);
+	}
+	
+	@Override
+	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
+		Debug.println(getClass(), "[Warning] Arguments of #propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) will be ignored...");
 		this.propagate(true);
 	}
 	
