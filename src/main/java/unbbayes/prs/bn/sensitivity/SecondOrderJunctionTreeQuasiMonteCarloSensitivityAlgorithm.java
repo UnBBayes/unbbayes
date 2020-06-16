@@ -1,0 +1,637 @@
+package unbbayes.prs.bn.sensitivity;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
+import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
+import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
+
+import cc.mallet.types.Dirichlet;
+import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.Debug;
+
+/**
+ * This is an extension to {@link IterativeSecondOrderJunctionTreeAlgorithm}
+ * which performs multiple iterations in order to sample CPTs from dirichlet
+ * distribution (as in second order BN) and then it uses quasi monte-carlo
+ * simulation in order to calculate the variability of nodes given evidence in
+ * all states of selected nodes. The selected nodes are those with likelihood
+ * evidence set to equal likelihood for all states (i.e., adding a likelihood
+ * evidence that won't change the probability will tell this algorithm to use
+ * the node for quasi monte carlo iterations).
+ * 
+ * @author Shou Matsumoto
+ */
+public class SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm
+		extends IterativeSecondOrderJunctionTreeAlgorithm {
+
+	/**
+	 * Default constructor made visible for easy inheritance
+	 */
+	public SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm() {
+		super();
+	}
+
+	/**
+	 * Constructor initializing fields
+	 * 
+	 * @param net
+	 *            : second order Bayes net to be compiled
+	 * @param maxIterations
+	 *            : maximum number of samples to generate. The sampling process
+	 *            will stop if this number of iterations or maxTimeMillis is
+	 *            reached.
+	 * @param maxTimeMillis
+	 *            : maximum time (milliseconds) to wait before stopping
+	 *            samplings. The sampling process will stop if this time is
+	 *            reached, or maxIterations numbers of simulations is reached.
+	 * @see #propagate(boolean)
+	 * @see #setNet(ProbabilisticNetwork)
+	 * @see #setMaxIterations(int)
+	 * @see #setMaxTimeMillis(long)
+	 */
+	public SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithm(
+			ProbabilisticNetwork net, int maxIterations, long maxTimeMillis) {
+		this();
+		try {
+			this.setNet(net);
+			this.setMaxIterations(maxIterations);
+			this.setMaxTimeMillis(maxTimeMillis);
+		} catch (Throwable t) {
+			Debug.println(getClass(), "Failed to initialize fields.", t);
+		}
+	}
+
+	/**
+	 * <p>
+	 * This method will insert evidence to each state of nodes selected for
+	 * quasi monte-carlo iteration ("selected" nodes are those with uniform
+	 * likelihood evidence -- i.e., likelihood evidence with same number for all
+	 * states -- which supposedly won't change the probabilities) and perform
+	 * the superclass' propagation, then append the statistics about the
+	 * marginal probabilities.
+	 * </p>
+	 * <p>
+	 * This is equivalent to performing the following steps:
+	 * </p>
+	 * <ol>
+	 * <li>Sample the CPTs</li>
+	 * <li>Perform quasi monte-carlo iterations on those selected nodes (i.e.,
+	 * those with uniform likelihood evidence). This is performed by:</li>
+	 * <ol>
+	 * <li>Add evidence to a state of the selected node (joint state if multiple
+	 * nodes are selected)</li>
+	 * <li>Propagate evidence</li>
+	 * <li>Collect the marginals of other non-selected nodes</li>
+	 * <li>Repeat the process for the next state</li>
+	 * </ol>
+	 * <li>Repeat the process</li>
+	 * <li>Calculate statistics of all the collected marginals</li>
+	 * </ol>
+	 * <p>
+	 * The following is an illustrative instantiation:
+	 * </p>
+	 * <ol>
+	 * <li>Sample the CPTs (resulted in CPT1)</li>
+	 * <li>Perform quasi monte-carlo iterations on nodes E based on CPT1</li>
+	 * <ol>
+	 * <li>Add evidence to a state e1 of the E</li>
+	 * <li>Propagate evidence based on CPT1</li>
+	 * <li>Collect the marginals of other non-selected nodes X. Obtained P(X|e1,
+	 * CPT1)</li>
+	 * <li>Add evidence to a state e2 of the E</li>
+	 * <li>Propagate evidence based on CPT1</li>
+	 * <li>Collect the marginals of other non-selected nodes X. Obtained P(X|e2,
+	 * CPT1)</li>
+	 * </ol>
+	 * <li>Sample the CPTs (resulted in CPT2)</li>
+	 * <li>Perform quasi monte-carlo iterations on nodes E based on CPT2</li>
+	 * <ol>
+	 * <li>Add evidence to a state e1 of the E</li>
+	 * <li>Propagate evidence based on CPT2</li>
+	 * <li>Collect the marginals of other non-selected nodes X. Obtained P(X|e1,
+	 * CPT2)</li>
+	 * <li>Add evidence to a state e2 of the E</li>
+	 * <li>Propagate evidence based on CPT2</li>
+	 * <li>Collect the marginals of other non-selected nodes X. Obtained P(X|e2,
+	 * CPT2)</li>
+	 * </ol>
+	 * <li>Calculate statistics of P(X|e1, CPT1), P(X|e2, CPT1), P(X|e1, CPT2),
+	 * and P(X|e2, CPT2).</li>
+	 * </ol>
+	 */
+	@Override
+	public void propagate(boolean resampleCPT) {
+
+		// initialize maps of objects that calculate statistics associated with
+		// each node
+		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = new HashMap<ProbabilisticNode, List<StatisticalSummary>>();
+		Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT = new HashMap<ProbabilisticNode, List<Dirichlet>>();
+
+		// backup the list of evidences, because they will be reset when
+		// JunctionTreeAlgorithm#run() is called
+		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
+		// name of nodes in evidenceMap whose evidences are negative (indicate
+		// evidence NOT in a given state)
+		Set<String> negativeEvidenceNodeNames = new HashSet<String>();
+		// backup plan for cases when we could not create virtual nodes
+		Map<String, float[]> likelihoodMap = new HashMap<String, float[]>();
+
+		// backup original cpt values,
+		// initialize statistics of marginals of each node,
+		// and initialize dirichlet distribution for each parents' state in cpt
+		initStatMappings(resampleCPT, getNet(), mapStatisticsByState,
+				mapDirichletCPT, evidenceMap, negativeEvidenceNodeNames,
+				likelihoodMap);
+
+		getLogger().debug("Starting " + getMaxIterations()
+				+ " iterations of monte-carlo simulation or for "
+				+ getMaxTimeMillis() + " milliseconds.");
+
+		// track start time of sampling process
+		long startTime = System.currentTimeMillis();
+
+		// start sampling cpts and calculating respective marginals
+		for (int iteration = 0; iteration < getMaxIterations(); iteration++) {
+
+			// generate CPTs from dirichlet distribution
+			if (resampleCPT) {
+				resampleCPTs(true, getNet(), mapDirichletCPT, evidenceMap,
+						negativeEvidenceNodeNames, likelihoodMap);
+			}
+
+			// now force global consistency and propagate the evidences
+			super.propagate();
+
+			// update statistics of marginals of each node
+			fillStateStatistics(getNet(), mapStatisticsByState);
+
+			// stop sampling if reached time limit
+			if ((System.currentTimeMillis() - startTime) > getMaxTimeMillis()) {
+				getLogger().debug(
+						"Halting iteration because max time was reached: "
+								+ (System.currentTimeMillis() - startTime));
+				break;
+			}
+		}
+
+		// restore original cpts,
+		// update the old means and standard deviations fields,
+		// and run propagation with original table if prompted
+		postProcess(getNet(), mapStatisticsByState, evidenceMap,
+				negativeEvidenceNodeNames, likelihoodMap);
+
+		// finally, backup the summary statistics
+		getNet().addProperty(STATE_SUMMARY_STATISTICS_PROPERTY_NAME,
+				mapStatisticsByState);
+	}
+
+	/**
+	 * Restore original cpts, update the old means and standard deviations
+	 * fields, and run propagation with original table if
+	 * {@link #isToPropagateOriginalTableAfterSecondOrderPropagation()} is true.
+	 * 
+	 * @param net
+	 *            : net with nodes with cpts to restore
+	 * @param mapStatisticsByState
+	 *            : will be used to populate old fields of mean and stdev
+	 *            (backward compatibility).
+	 * @param evidenceMap
+	 *            : will be used to restore backup after {@link #run()} if
+	 *            {@link #isToPropagateOriginalTableAfterSecondOrderPropagation()}
+	 *            is true.
+	 * @param negativeEvidenceNodeNames
+	 *            : will be used to restore backup after {@link #run()} if
+	 *            {@link #isToPropagateOriginalTableAfterSecondOrderPropagation()}
+	 *            is true.
+	 * @param likelihoodMap
+	 *            : will be used to restore backup after {@link #run()} if
+	 *            {@link #isToPropagateOriginalTableAfterSecondOrderPropagation()}
+	 *            is true.
+	 * @see #propagate(boolean)
+	 */
+	protected void postProcess(ProbabilisticNetwork net,
+			Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState,
+			Map<String, Integer> evidenceMap,
+			Set<String> negativeEvidenceNodeNames,
+			Map<String, float[]> likelihoodMap) {
+		// restore original cpts;
+		// also update the old fields of means and stdev
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				// restore cpt
+				((ProbabilisticNode) node).getProbabilityFunction()
+						.restoreData();
+
+				// this is just to make sure array of marginals are allocated
+				// probably, this is not needed if ran after super.run()
+//				((ProbabilisticNode) node).initMarginalList();	
+
+				// extract statistics of marginal prob
+				List<StatisticalSummary> statisticsByState = mapStatisticsByState
+						.get(node);
+				// allocate array of mean and standard deviation of the
+				// marginals, for backward compatibility
+				double[] means = new double[statisticsByState.size()];
+				double[] stdev = new double[statisticsByState.size()];
+				// fill mean and standard deviation of the marginals
+				for (int state = 0; state < statisticsByState.size(); state++) {
+					means[state] = statisticsByState.get(state).getMean();
+					stdev[state] = statisticsByState.get(state)
+							.getStandardDeviation();
+				}
+				// update the values in the nodes
+				// we know this is equal to marginal, but
+				// we keep it for backward compatibility
+				node.setMean(means);
+				node.setStandardDeviation(stdev);
+			}
+		}
+
+		// run propagation with original table if prompted
+		if (isToPropagateOriginalTableAfterSecondOrderPropagation()) {
+			super.run();
+
+			// re-insert the evidences, because the above compilation 
+			// has reset the evidences;
+			for (String name : evidenceMap.keySet()) {
+				// if name is in negativeEvidenceNodeNames, add as negative
+				// finding. Add as normal finding otherwise
+				((TreeVariable) getNet().getNode(name)).addFinding(
+						evidenceMap.get(name),
+						negativeEvidenceNodeNames.contains(name));
+
+				if (likelihoodMap.containsKey(name)) {
+					// if name is in likelihoodMap, this was a likelihood/soft
+					// evidence with no virtual node (the virtual node has
+					// failed) so, use old routine for likelihood evidence
+					((TreeVariable) getNet().getNode(name))
+							.setMarginalProbabilities(likelihoodMap.get(name));
+				}
+			}
+
+			super.propagate();
+		}
+	}
+
+	/**
+	 * Updates the StatisticalSummary.
+	 * 
+	 * @param net
+	 *            : (input) net to access nodes and states
+	 * @param mapStatisticsByState
+	 *            : (output) this map will be updated
+	 * @see #propagate(boolean)
+	 */
+	protected void fillStateStatistics(ProbabilisticNetwork net,
+			Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState) {
+
+		// update statistics of marginals of each node
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				// get statistics of marginal prob
+				List<StatisticalSummary> statisticsByState = mapStatisticsByState
+						.get(node);
+				// add marginal prob of each state to respective statistics
+				for (int state = 0; state < node.getStatesSize(); state++) {
+					StatisticalSummary stat = statisticsByState.get(state);
+					if (stat == null) {
+						// there is an explicit null entry in list.
+						// substitute with statistics object
+						stat = new DescriptiveStatistics();
+						statisticsByState.set(state, stat);
+					}
+					if (stat instanceof DescriptiveStatistics) {
+						((DescriptiveStatistics) stat)
+								.addValue(((ProbabilisticNode) node)
+										.getMarginalAt(state));
+					} else if (stat instanceof SummaryStatistics) {
+						((SummaryStatistics) stat)
+								.addValue(((ProbabilisticNode) node)
+										.getMarginalAt(state));
+					} else {
+						throw new IllegalArgumentException(
+								"Could not add new marginal to "
+										+ stat.getClass());
+					}
+				}
+			}
+		}
+
+	}
+
+	/**
+	 * Generate CPTs from dirichlet distribution
+	 * 
+	 * @param compileNet
+	 *            : if true, {@link #run()} will be called after CPTs were
+	 *            generated.
+	 * @param net
+	 *            : net with nodes to generate CPTs.
+	 * @param mapDirichletCPT
+	 *            : dirichlet distributions to use. These were generated by
+	 *            {@link #initStatMappings(boolean, ProbabilisticNetwork, Map, Map, Map, Set, Map)}
+	 * @param evidenceMap
+	 *            : backup of evidence ({@link #run()} usually resets evidence).
+	 *            These shall be generated with
+	 *            {@link #initStatMappings(boolean, ProbabilisticNetwork, Map, Map, Map, Set, Map)}.
+	 * @param negativeEvidenceNodeNames
+	 *            : backup of negative evidence ({@link #run()} usually resets
+	 *            evidence). These shall be generated with
+	 *            {@link #initStatMappings(boolean, ProbabilisticNetwork, Map, Map, Map, Set, Map)}.
+	 * @param likelihoodMap
+	 *            : backup of likelihood evidence ({@link #run()} usually resets
+	 *            evidence). These shall be generated with
+	 *            {@link #initStatMappings(boolean, ProbabilisticNetwork, Map, Map, Map, Set, Map)}.
+	 * @see #propagate(boolean)
+	 */
+	protected void resampleCPTs(boolean compileNet, ProbabilisticNetwork net,
+			Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT,
+			Map<String, Integer> evidenceMap,
+			Set<String> negativeEvidenceNodeNames,
+			Map<String, float[]> likelihoodMap) {
+		// sample CPTs with dirichlet distribution;
+		for (Node node : getNet().getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+
+				// extract cpt to overwrite with new sample
+				PotentialTable table = ((ProbabilisticNode) node)
+						.getProbabilityFunction();
+
+				// extract dirichlet objects
+				List<Dirichlet> dirichletByParentState = mapDirichletCPT
+						.get(node);
+
+				// iterate on combination of states of parent nodes
+				// (this number is equal to number of Dirichlet objects
+				// in the list)
+				if (dirichletByParentState != null) {
+					for (int dirichletListIndex = 0; dirichletListIndex < dirichletByParentState
+							.size(); dirichletListIndex++) {
+
+						// sample a conditional probability from
+						// respective dirichlet dist
+						Dirichlet dirichlet = dirichletByParentState
+								.get(dirichletListIndex);
+						double[] sampleConditionalProb = dirichlet
+								.nextDistribution();
+
+						// corresponding cell in table is the base cell
+						// index (see code below) + offset
+						int baseCellIndex = dirichletListIndex
+								* node.getStatesSize();
+						for (int stateOffset = 0; stateOffset < sampleConditionalProb.length; stateOffset++) {
+							// overwrite cpt by accessing cells
+							// by base + offset
+							table.setValue(baseCellIndex + stateOffset,
+									(float) sampleConditionalProb[stateOffset]);
+						}
+
+					} // end of iteration on parents' joint states
+				}
+
+			} // end of if (node instanceof ProbabilisticNode)
+
+		} // end of iteration for each node
+
+		// compile/propagate with sampled cpt;
+		if (compileNet) {
+			super.run();
+
+			// re-insert the evidences, because the above compilation has
+			// reset the evidences;
+			for (String name : evidenceMap.keySet()) {
+				// if name is in negativeEvidenceNodeNames, add as negative
+				// finding. Add as normal finding otherwise
+				((TreeVariable) getNet().getNode(name)).addFinding(
+						evidenceMap.get(name),
+						negativeEvidenceNodeNames.contains(name));
+
+				if (likelihoodMap.containsKey(name)) {
+					// if name is in likelihoodMap, this was a
+					// likelihood/soft evidence with no virtual node (the
+					// virtual node has failed)
+					// so, use old routine for likelihood evidence
+					((TreeVariable) getNet().getNode(name))
+							.setMarginalProbabilities(likelihoodMap.get(name));
+				}
+			}
+		}
+	}
+
+	/**
+	 * Initializes the collections that are used to temporary store statistics,
+	 * sampled CPTs, and evidence
+	 * 
+	 * @param resampleCPT
+	 *            : (input) if false, CPTs won't be resampled
+	 * @param net
+	 *            : (input) Bayes net to consider
+	 * @param mapStatisticsByState
+	 *            : (output) mapping that will be used later to store statistics
+	 *            of marginal probabilities
+	 * @param mapDirichletCPT
+	 *            : (output) Dirichlet distributions that shall be used later to
+	 *            sample CPTs
+	 * @param evidenceMap
+	 *            : (output) backup of hard evidence in net
+	 * @param negativeEvidenceNodeNames
+	 *            : (output) backup of negative hard evidence in net
+	 * @param likelihoodMap
+	 *            : (output) backup of likelihood evidence in net
+	 * @see #propagate(boolean)
+	 */
+	protected void initStatMappings(boolean resampleCPT,
+			ProbabilisticNetwork net,
+			Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState,
+			Map<ProbabilisticNode, List<Dirichlet>> mapDirichletCPT,
+			Map<String, Integer> evidenceMap,
+			Set<String> negativeEvidenceNodeNames,
+			Map<String, float[]> likelihoodMap) {
+
+		for (Node node : getNet().getNodes()) {
+
+			if (node instanceof ProbabilisticNode) {
+
+				// backup cpt
+				((ProbabilisticNode) node).getProbabilityFunction().copyData();
+
+				// initialize statistics of marginal prob
+				List<StatisticalSummary> statisticsByState = new ArrayList<StatisticalSummary>(
+						node.getStatesSize());
+				for (int state = 0; state < node.getStatesSize(); state++) {
+					statisticsByState.add(new DescriptiveStatistics());
+				}
+				mapStatisticsByState.put((ProbabilisticNode) node,
+						statisticsByState);
+
+				// keep track of evidences (note: at this point we know node is
+				// a ProbabilisticNode)
+				if (((ProbabilisticNode) node).hasEvidence()) {
+					if (((ProbabilisticNode) node).hasLikelihood()) {
+						// the following code was added here because we need
+						// current marginal to calculate soft evidence
+						// Enter the likelihood as virtual nodes
+						try {
+							// prepare list of nodes to add soft/likelihood
+							// evidence
+							List<INode> evidenceNodes = new ArrayList<INode>();
+							// the main node is the one with likelihood ratio
+							evidenceNodes.add(node);
+							// if conditional soft evidence, add all condition
+							// nodes (if non-conditional, then this will add an
+							// empty list)
+							evidenceNodes.addAll(this.getLikelihoodExtractor()
+									.extractLikelihoodParents(this.getNetwork(),
+											node));
+							// create the virtual node
+							INode virtual = null;
+							try {
+								virtual = this.addVirtualNode(this.getNetwork(),
+										evidenceNodes);
+								if (virtual != null) {
+									// store the hard evidence of the new
+									// virtual node, so that it can be retrieved
+									// after reset
+									// hard evidence of virtual node is never a
+									// "NOT" evidence (evidence is always about
+									// a given particular state, and never about
+									// values "NOT" in a given state)
+									evidenceMap.put(virtual.getName(),
+											((TreeVariable) virtual)
+													.getEvidence());
+								}
+							} catch (Exception e) {
+								Debug.println(getClass(),
+										"Could not create virtual node for "
+												+ node,
+										e);
+								// backup plan: use old routine (although it is
+								// not entirely correct)
+								// backup the likelihood values
+								likelihoodMap.put(node.getName(),
+										((ProbabilisticNode) node)
+												.getLikelihood());
+								// putting in evidenceMap will mark this node as
+								// evidence (no matter what kind of evidence it
+								// is actually)
+								evidenceMap.put(node.getName(), 0);
+							}
+						} catch (Exception e) {
+							throw new RuntimeException(e);
+						}
+
+					} else {
+						// store hard evidence, so that it can be retrieved
+						// after reset
+						int evidenceIndex = ((ProbabilisticNode) node)
+								.getEvidence();
+						if (((ProbabilisticNode) node)
+								.getMarginalAt(evidenceIndex) == 0) {
+							// this is a "NOT" evidence (evidence about "NOT" in
+							// a given state)
+							negativeEvidenceNodeNames.add(node.getName());
+						}
+						evidenceMap.put(node.getName(), evidenceIndex);
+					}
+				}
+
+				// start instantiating dirichlet distribution for cells in cpt
+				if (resampleCPT) {
+					// extract count table
+					PotentialTable countTable = (PotentialTable) getNet()
+							.getProperty(
+									CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX
+											+ node.getName());
+					if (countTable == null) {
+						getLogger().debug("Count table not found for node "
+								+ node.getName()
+								+ ". Counts will be ignored for this node.");
+						continue;
+					}
+					if (node instanceof ProbabilisticNode) {
+						// compare with current cpt. If count table is
+						// different, then it is outdated
+						PotentialTable cpt = ((ProbabilisticNode) node)
+								.getProbabilityFunction();
+						if (countTable.tableSize() != cpt.tableSize()
+								|| countTable.getVariablesSize() != cpt
+										.getVariablesSize()) {
+							getLogger().debug("Count table of node "
+									+ node.getName()
+									+ " is out of date. Counts will be ignored for this node.");
+							continue;
+						}
+					}
+
+					// code block following lines below assumes that the
+					// variable at index 0 of PotentialTable is the node (owner)
+					// itself,
+					// and other variables are the parents of such node.
+					if (countTable.indexOfVariable(node) != 0) {
+						throw new IllegalArgumentException(
+								"Current version assumes that the node which owns a potential/count table is associated with index 0 of such potential/count table,"
+										+ " but index was "
+										+ countTable.indexOfVariable(node));
+					}
+
+					// initialize list to be filled with dirichlet distribution
+					// of CPT (separated by each combination of states of parent
+					// nodes)
+					List<Dirichlet> dirichletByParentState = new ArrayList<Dirichlet>();
+
+					// iterate on cells of the count table as cell = base cell +
+					// offset (the offset is relative to states of owner node).
+					// Count table contains absolute frequency (as opposed to
+					// probabilities -- relative frequencies)
+					// of states of owner node given states of parents
+					for (int baseCellIndex = 0; baseCellIndex < countTable
+							.tableSize();) {
+
+						// instantiate dirichlet distribution with the counts we
+						// found in current table
+						// parameters of a dirichlet distribution are usually
+						// represented with greek alphas in the literature
+						// number of parameters of dirichlet is equal to number
+						// of states of the associated random variable
+						double[] alphas = new double[node.getStatesSize()];
+						for (int stateOffset = 0; stateOffset < alphas.length; stateOffset++) {
+							alphas[stateOffset] = (getInitialVirtualCounts()
+									+ countTable.getValue(
+											baseCellIndex + stateOffset))
+									* getVirtualCountMultiplier();
+						}
+						Dirichlet dirichlet = new Dirichlet(alphas);
+						dirichletByParentState.add(dirichlet);
+
+						// skip to next cell in which the state of CPT owner
+						// (current node) is 0 again
+						baseCellIndex += node.getStatesSize();
+					}
+
+					// keep track of the dirichlet object, because we'll use it
+					// during the sampling process
+					mapDirichletCPT.put((ProbabilisticNode) node,
+							dirichletByParentState);
+
+				} // end of if resample cpt
+
+			} // end of if (node instanceof ProbabilisticNode)
+
+		} // end of iteration for each node
+
+	}
+
+}
