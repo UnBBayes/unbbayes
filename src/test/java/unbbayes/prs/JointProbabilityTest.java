@@ -19,6 +19,7 @@ import unbbayes.io.DneIO;
 import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -618,53 +619,73 @@ public class JointProbabilityTest extends TestCase {
 		}
 	}
 	
-//	public final void testInvertArc() throws FileNotFoundException, URISyntaxException {
-//		// open a .net file
-//		ProbabilisticNetwork inputNet = null;
-//		try {
-//			inputNet = (ProbabilisticNetwork)new NetIO().load(new File(getClass().getResource("/Challenge_1.net").toURI()));
-//		} catch (Exception e) {
-//			e.printStackTrace();
-//			fail(e.getMessage());
-//		}
-//		ProbabilisticNetwork outputNet = null;
-//		try {
-//			outputNet = (ProbabilisticNetwork)new NetIO().load(new File(getClass().getResource("/Challenge_1_inverted.net").toURI()));
-//		} catch (Exception e) {
-//			e.printStackTrace();
-//			fail(e.getMessage());
-//		}
-//		
-//		// prepare the algorithm to compile network
-//		JunctionTreeAlgorithm alg = new JunctionTreeAlgorithm();
-//		alg.setNetwork(inputNet);
-//		alg.run();
-//		
-//		ProbabilisticNode nodeInOutputNet = (ProbabilisticNode) outputNet.getNode("Investigation");
-//		PotentialTable outputTable = nodeInOutputNet.getProbabilityFunction();
-//		
-//		List<INode> nodesInInputNet = new ArrayList<INode>(nodeInOutputNet.getParentNodes().size());
-//		for (int i = 1; i < outputTable.variableCount(); i++) {
-//			nodesInInputNet.add(inputNet.getNode(outputTable.getVariableAt(i).getName()));
-//		}
-//		
-//		InCliqueConditionalProbabilityExtractor condProbExtractor = (InCliqueConditionalProbabilityExtractor) InCliqueConditionalProbabilityExtractor.newInstance(true);
-//		PotentialTable inputTable = (PotentialTable) condProbExtractor.buildCondicionalProbability(inputNet.getNode("Investigation"), nodesInInputNet, inputNet, alg);
-//		assertEquals(64, inputTable.tableSize());
-//		
-//		
-//		assertEquals(outputTable.getVariablesSize(), inputTable.getVariablesSize());
-//		assertEquals(inputTable.tableSize(), outputTable.tableSize());
-//		
-//		for (int i = 0; i < outputTable.getVariablesSize(); i++) {
-//			assertEquals(outputTable.getVariableAt(i), inputTable.getVariableAt(i));
-//		}
-//		
-//		outputTable.setValues(inputTable.getValues());
-//		outputTable.copyData();
-//		
-//		new NetIO().save(new File("Challenge_1_inverted.net"), outputNet);
-//	}
+	public final void testEntropyMutualInfo () {
+		// open a .net file
+        ProbabilisticNetwork net = null;
+		try {
+			net = (ProbabilisticNetwork)new NetIO().load(new File(getClass().getResource("/toyNetwork.net").toURI()));
+		} catch (Exception e) {
+			e.printStackTrace();
+			fail(e.getMessage());
+		}
+
+       // prepare the algorithm to compile network
+       JunctionTreeAlgorithm alg = new JunctionTreeAlgorithm();
+       alg.setNetwork(net);
+       alg.run();
+
+       /*
+        * Specifying the nodes and states for inquiring entropy and mutual info.
+        * These nodes have a common child Node10
+        */
+       ProbabilisticNode childNode10 = (ProbabilisticNode)net.getNode("Node10");
+       ProbabilisticNode parentNode13 = (ProbabilisticNode)net.getNode("Node13");
+       ProbabilisticNode parentNode14 = (ProbabilisticNode)net.getNode("Node14");
+
+       // calculate entropy with local table
+       alg.setToUsePotentialTableEntropy(true);
+       double localEntropy13 = alg.getEntropy(parentNode13);
+       double tableEntropy13 = ((PotentialTable)parentNode13.getAssociatedClique().getProbabilityFunction()).getEntropy(((PotentialTable)parentNode13.getAssociatedClique().getProbabilityFunction()).indexOfVariable(parentNode13));
+       assertEquals(tableEntropy13, localEntropy13, 0.000005);
+       double localEntropy14 = alg.getEntropy(parentNode14);
+       double tableEntropy14 = ((PotentialTable)parentNode14.getAssociatedClique().getProbabilityFunction()).getEntropy(((PotentialTable)parentNode14.getAssociatedClique().getProbabilityFunction()).indexOfVariable(parentNode14));
+       assertEquals(tableEntropy14, localEntropy14, 0.000005);
+       double localEntropy10 = alg.getEntropy(childNode10);
+       double tableEntropy10 = ((PotentialTable)childNode10.getAssociatedClique().getProbabilityFunction()).getEntropy(((PotentialTable)childNode10.getAssociatedClique().getProbabilityFunction()).indexOfVariable(childNode10));
+       assertEquals(tableEntropy10, localEntropy10, 0.000005);
+       
+       // calculate mutual info of nodes 13 and 14 with local table
+       alg.setToUsePotentialTableEntropy(true);
+       double localMutualInfo1314 = alg.getMutualInformation(parentNode13, parentNode14);
+       // use table of Node10, because it should contain both nodes 13 and 14
+       PotentialTable table = ((PotentialTable)childNode10.getProbabilityFunction());
+       // mutual info should be commutative
+       double tableMutualInfo1413 = table.getMutualInformation(table.indexOfVariable(parentNode14), table.indexOfVariable(parentNode13));
+       assertEquals(tableMutualInfo1413, localMutualInfo1314, 0.000005);
+       
+       // calculate entropy without local table
+       alg.setToUsePotentialTableEntropy(false);
+       double entropy13 = alg.getEntropy(parentNode13);
+       assertEquals(localEntropy13, entropy13, 0.000005);
+       double entropy14 = alg.getEntropy(parentNode14);
+       assertEquals(localEntropy14, entropy14, 0.000005);
+       double entropy10 = alg.getEntropy(childNode10);
+       assertEquals(localEntropy10, entropy10, 0.000005);
+       
+       // calculate mutual info of nodes 13 and 14 without local table
+       alg.setToUsePotentialTableEntropy(false);
+       // mutual info should be commutative
+       double mutualInfo1413 = alg.getMutualInformation(parentNode14, parentNode13);
+       assertEquals(localMutualInfo1314, mutualInfo1413, 0.000005);
+
+       
+       // mutual info of nodes not in same clique should work with table entropy enabled
+       alg.setToUsePotentialTableEntropy(true);
+       double mutualInfo1315 = alg.getMutualInformation(parentNode13, (ProbabilisticNode)net.getNode("Node8"));
+       assertFalse(Double.isNaN(mutualInfo1315));
+       assertTrue(Double.isFinite(mutualInfo1315));
+       
+	}
 	
 	
 	private boolean isConnectedOrEqual(ProbabilisticNode from, ProbabilisticNode to, Set<ProbabilisticNode> handled) {

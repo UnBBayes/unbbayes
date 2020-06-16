@@ -111,6 +111,8 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 
 	private boolean isDecisionTotalOrderRequired = true;
 
+	private boolean isToUsePotentialTableEntropy = true;
+
 	
 //	/**
 //	 * Joint probability calculation with up to this amount of nodes will use optimization.
@@ -3496,7 +3498,6 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 * @see JunctionTree#getPath(Clique, Clique)
 	 */
 	public double getMutualInformation(ProbabilisticNode node1, ProbabilisticNode node2) {
-		// TODO use PotentialTable#getMutualInformation if two nodes are in same clique
 		// basic assertion
 		if (node1 == null || node2 == null) {
 			return Double.NaN;	// there is no way to calculate mutual information of null
@@ -3506,6 +3507,47 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 		if (node1.equals(node2)) {
 			return this.getEntropy(node1);
 		}
+		
+		// try PotentialTable#getMutualInformation if two nodes are in same clique
+		if (isToUsePotentialTableEntropy()) {
+			try {
+				// extract a clique containing both nodes
+				Collection<INode> nodes = new ArrayList<INode>(2);
+				nodes.add(node1);
+				nodes.add(node2);
+				List<Clique> commonCliques = getJunctionTree().getCliquesContainingAllNodes(nodes, 1);
+				if (commonCliques != null) {
+					// if there are common cliques, extract table of any of them
+					Clique commonClique = null;
+					// just use the 1st non-null clique
+					for (Clique clique : commonCliques) {
+						commonClique = clique;
+						if (commonClique != null) {
+							break;
+						}
+					}
+					// make sure we found a common clique
+					if (commonClique != null
+							&& commonClique.getProbabilityFunction() != null
+							&& (commonClique.getProbabilityFunction() instanceof PotentialTable) ) {
+						// extracting the clique table
+						PotentialTable table = (PotentialTable) commonClique.getProbabilityFunction();
+						int indexVar1 = table.indexOfVariable(node1);
+						int indexVar2 = table.indexOfVariable(node2);
+						// double checking that both nodes are present
+						if (indexVar1 >= 0 && indexVar2 >= 0) {
+							// will run this method if both nodes are in same clique
+							return table.getMutualInformation(indexVar1, indexVar2);
+						}
+					}
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(), "PotentialTable#getMutualInformation failed. Retrying with own implementation...", e);
+			}
+		}
+		
+		
+		// Couldn't use PotentialTable#getMutualInformation. Run own implementation
 		
 		// prepare the value to return
 		double ret = 0;		// this will be a sum, so initialize with 0.
@@ -3555,23 +3597,49 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 * @return the entropy of the node
 	 */
 	public double getEntropy(ProbabilisticNode node) {
-		// TODO use PotentialTable#getEntropy instead
 		if (node == null) {
 			return Float.NaN;
 		}
-		
-		// this will be the variable to be returned
-		double sum = 0f;
-		
-		// calculate the SUM[P(x)*log(P(x))] for each state
-		int numStates = node.getStatesSize();
-		for (int state = 0; state < numStates; state++) {
-			float marginal = node.getMarginalAt(state);	// extract the marginal probability of current state
-			if (marginal > 0f ) {	// ignore impossible states
-				sum += marginal * Math.log(marginal);		// P(x)*log(P(x))
+
+		// try PotentialTable#getEntropy first
+		if (isToUsePotentialTableEntropy()) {
+			try {
+				IRandomVariable cliqueOrSep = node.getAssociatedClique();
+				// check if PotentialTable is present
+				if (cliqueOrSep != null 
+						&& cliqueOrSep.getProbabilityFunction() != null
+						&& cliqueOrSep.getProbabilityFunction() instanceof PotentialTable) {
+					// extract the PotentialTable
+					PotentialTable table = ((PotentialTable) cliqueOrSep.getProbabilityFunction());
+					// just double-checking that this table contains the node
+					int varIndex = table.getVariableIndex(node);
+					if (varIndex >= 0) {
+						// return the PotentialTable#getEntropy instead
+						return table.getEntropy(varIndex);
+					}
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(), "PotentialTable#getEntropy failed. Retrying with own implementation...", e);
 			}
 		}
 		
+
+		// could not use PotentialTable#getEntropy. Run own implementation.
+
+		// this will be the variable to be returned
+		double sum = 0f;
+
+		// calculate the SUM[P(x)*log(P(x))] for each state
+		int numStates = node.getStatesSize();
+		for (int state = 0; state < numStates; state++) {
+			float marginal = node.getMarginalAt(state); // extract the marginal
+														// probability of
+														// current state
+			if (marginal > 0f) { // ignore impossible states
+				sum += marginal * Math.log(marginal); // P(x)*log(P(x))
+			}
+		}
+
 		// entropy is -SUM[P(x)*log(P(x))]
 		return -sum;
 	}
@@ -3706,6 +3774,30 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	@Override
 	public IInferenceAlgorithm getInferenceAlgorithm() {
 		return this;
+	}
+
+	/**
+	 * @return if false,
+	 *         {@link #getMutualInformation(ProbabilisticNode, ProbabilisticNode)}
+	 *         and {@link #getEntropy(ProbabilisticNode)} will never use
+	 *         {@link PotentialTable#getMutualInformation(int, int)} and
+	 *         {@link PotentialTable#getEntropy(int)} respectively.
+	 */
+	public boolean isToUsePotentialTableEntropy() {
+		return isToUsePotentialTableEntropy;
+	}
+
+	/**
+	 * @param isToUsePotentialTableEntropy
+	 *            : if false,
+	 *            {@link #getMutualInformation(ProbabilisticNode, ProbabilisticNode)}
+	 *            and {@link #getEntropy(ProbabilisticNode)} will never use
+	 *            {@link PotentialTable#getMutualInformation(int, int)} and
+	 *            {@link PotentialTable#getEntropy(int)} respectively.
+	 */
+	public void setToUsePotentialTableEntropy(
+			boolean isToUsePotentialTableEntropy) {
+		this.isToUsePotentialTableEntropy = isToUsePotentialTableEntropy;
 	}
 
 //	/**
