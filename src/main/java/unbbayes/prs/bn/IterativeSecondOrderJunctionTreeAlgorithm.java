@@ -137,8 +137,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	
 	@Override
 	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
-		Debug.println(getClass(), "[Warning] Arguments of #propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) will be ignored...");
-		this.propagate(true);
+		// must call the one in superclass, or else there will be a loop
+		super.propagate(rootOfSubtree, isToUpdateMarginals);
 	}
 	
 	/**
