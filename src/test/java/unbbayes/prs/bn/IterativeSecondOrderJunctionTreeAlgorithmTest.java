@@ -21,7 +21,6 @@ import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.util.Debug;
 
 /**
- * 
  * Smoke test on {@link IterativeSecondOrderJunctionTreeAlgorithm}
  * 
  * @author cardialfly
