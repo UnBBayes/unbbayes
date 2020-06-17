@@ -137,6 +137,10 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 		this.propagate(true);
 	}
 	
+	/**
+	 * This is a direct call to 
+	 * {@link JunctionTreeAlgorithm#propagate(Clique, boolean)}
+	 */
 	@Override
 	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
 		// must call the one in superclass, or else there will be a loop
@@ -489,7 +493,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 			Set<String> negativeEvidenceNodeNames,
 			Map<String, float[]> likelihoodMap) {
 
-		for (Node node : getNet().getNodes()) {
+		// iterate on a copy, because new virtual nodes may be inserted
+		for (Node node : new ArrayList<Node>(getNet().getNodes())) {
 
 			if (node instanceof ProbabilisticNode) {
 
