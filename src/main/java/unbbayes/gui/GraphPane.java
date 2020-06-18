@@ -40,6 +40,7 @@ import unbbayes.draw.UShapeState;
 import unbbayes.draw.UShapeUtilityNode;
 import unbbayes.draw.extension.IPluginUShape;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
+import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
@@ -64,9 +65,14 @@ import unbbayes.util.extension.manager.CorePluginNodeManager;
  * 
  * @author Michael S. Onishi
  * @author Rommel N. Carvalho
- * @created 27 de Junho de 2001
- * @see JPanel Modified by Young, 4.13.2009
+ * @since June 27, 2001
  * 
+ * @author Young
+ * @version April 13, 2009 : JPanel Modified by Young.
+ * 
+ * @author cardialfly
+ * @version June 18, 2020 : added label handler
+ *          ({@link #getLabelUpdaterChain()}).
  */
 public class GraphPane extends UCanvas {
 	/** Move y pixels to the new node. */
@@ -124,6 +130,89 @@ public class GraphPane extends UCanvas {
 	// This object manages plugin-loaded nodes.
 	private CorePluginNodeManager pluginNodeManager = CorePluginNodeManager
 			.newInstance();
+	
+	private List<LabelUpdaterCommand> labelHandlers;
+
+	/**
+	 * Implementation of {@link LabelUpdaterCommand} which will set
+	 * {@link Node#setLabel(String)} to {@link Node#getName()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand UPDATE_LABEL_WITH_NAME = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.setLabel(node.getName());
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "UPDATE_LABEL_WITH_NAME@" + super.toString();
+		}
+	};
+
+	/**
+	 * Implementation of {@link LabelUpdaterCommand} which will set
+	 * {@link Node#setLabel(String)} to {@link Node#getDescription()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand UPDATE_LABEL_WITH_DESCRIPTION = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.setLabel(node.getDescription());
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "UPDATE_LABEL_WITH_DESCRIPTION@" + super.toString();
+		}
+	};
+
+	/**
+	 * Default implementation of {@link LabelUpdaterCommand} which will call
+	 * {@link Node#updateLabel()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand DEFAULT_LABEL_UPDATER = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.updateLabel();
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "DEFAULT_LABEL_UPDATER@" + super.toString();
+		}
+	};
 
 	/**
 	 * {@link #update()} will set {@link UShapeLine#getUseSelection()} to same
@@ -933,6 +1022,10 @@ public class GraphPane extends UCanvas {
 
 	static public int iUpdate = 0;
 
+	/**
+	 * @see #getLabelUpdaterChain()
+	 */
+	@Override
 	public void update() {
 		setPaneMode(PANEMODE_NONE);
 		
@@ -955,23 +1048,38 @@ public class GraphPane extends UCanvas {
 
 		this.removeAll();
 
-		Node n;
+		Node n = null;
 		Edge e;
 		UShape shape = null;
 
 		// Load all nodes.
 		for (int i = 0; i < nodeList.size(); i++) {
 			n = nodeList.get(i);
-			n.updateLabel();
-
+			
+			// Following code substitutes n.updateLabel();
+			for (LabelUpdaterCommand command : getLabelUpdaterChain()) {
+				try {
+					if (command.isCompatible(n)) {
+						command.updateLabel(n);
+						// chain of responsibility stops at first successful run.
+						break;
+					}
+				} catch (Exception t) {
+					Debug.println(getClass(),
+							"Failed to update label of " + n + " with handler "
+									+ command + ". Trying next handler...",
+							t);
+				}
+			}
+			
 			// create node
 			createNode(n);
-
+			
 			if (n instanceof ContinuousNode || n instanceof ProbabilisticNode
 					|| n instanceof IPluginNode) {
-
+				
 				shape = getNodeUShape(n);
-
+				
 				if (shape != null) {
 					try {
 						if (!getController().getScreen().isCompiled()) {
@@ -1284,6 +1392,45 @@ public class GraphPane extends UCanvas {
 			getNodeUShape(node).setState(UShape.STATE_NONE, null);
 		}
 	}
+	
+	/**
+	 * @return a list of commands that will be executed by {@link #update()} in
+	 *         order to update the labels of each node. Default value is a list
+	 *         only containing {@link #DEFAULT_LABEL_UPDATER}. Commands will be
+	 *         executed in a chain, and the first successful run will cause the
+	 *         chain to be stopped (so specializations should be added to the
+	 *         beginning of the chain).
+	 * 
+	 * @see #DEFAULT_LABEL_UPDATER
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	public List<LabelUpdaterCommand> getLabelUpdaterChain() {
+		if (labelHandlers == null) {
+			labelHandlers = new ArrayList<LabelUpdaterCommand>(1);
+			labelHandlers.add(DEFAULT_LABEL_UPDATER);
+		}
+		return labelHandlers;
+	}
+
+	/**
+	 * @param labelUpdaterCommands
+	 *            : a list of commands that will be executed by
+	 *            {@link #update()} in order to update the labels of each node.
+	 *            Default value is a list only containing
+	 *            {@link #DEFAULT_LABEL_UPDATER}. Commands will be executed in a
+	 *            chain, and the first successful run will cause the chain to be
+	 *            stopped (so specializations should be added to the beginning
+	 *            of the chain).
+	 * 
+	 * @see #DEFAULT_LABEL_UPDATER
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	public void setLabelUpdaterChain(List<LabelUpdaterCommand> labelUpdaterCommands) {
+		this.labelHandlers = labelUpdaterCommands;
+	}
+
 	public class CopyPasteKeyManager implements KeyListener {
 
 		public void keyTyped(KeyEvent e) {
