@@ -12,7 +12,7 @@ import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.OVariableAlreadyExistsInArgumentList;
 
-public interface IResidentNode extends INode {
+public interface IResidentNode extends IMultiEntityNode {
 
 	public static final int OBJECT_ENTITY = 0;
 	public static final int CATEGORY_RV_STATES = 1;

@@ -52,6 +52,8 @@ public class MFrag implements Graph{
 	
 	private String name; 
 	private String description; 
+
+	private String label = null;
 	
 	/* 
 	 * Estes contadores indicam qual deve ser o numero do proximo
@@ -962,6 +964,20 @@ public class MFrag implements Graph{
 	 */
 	public void setProperties(Map<String, Object> properties) {
 		this.properties = properties;
+	}
+	
+
+	@Override
+	public String getLabel() {
+		if (this.label == null) {
+			this.label = getName();
+		}
+		return this.label;
+	}
+
+	@Override
+	public void setLabel(String label) {
+		this.label = label;
 	}
 
 //	/**
