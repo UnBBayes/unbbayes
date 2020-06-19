@@ -1063,11 +1063,10 @@ public class OWLAPICompatiblePROWL2IO
 		// start filling some properties
 		
 		// comments (description of mebn and mfrags)
-		String mTheoryDescription = null;
 		if (mTheoryObject instanceof OWLEntity) {
-			mTheoryDescription = this.getDescription(ontology, (OWLEntity)mTheoryObject);
+			mebn.setDescription(this.getDescription(ontology, (OWLEntity)mTheoryObject));
+			mebn.setLabel(this.getLabel(ontology, (OWLEntity)mTheoryObject));
 		} 
-		mebn.setDescription(mTheoryDescription); 
 		
 		// extract instances related to the MTheory by hasMFrag and iterate over obtained individuals
 		for (Iterator<? extends OWLObject> iterator = getMFragsRelatedToMTheory(mTheoryObject, ontology).iterator(); iterator.hasNext();) {
@@ -1160,6 +1159,44 @@ public class OWLAPICompatiblePROWL2IO
 	}
 	
 	/**
+	 * Extracts a label from an owl entity
+	 * 
+	 * @param entity
+	 * @param ontology : the ontology being manipulated
+	 * @return a label as a string or a null value if it is not found
+	 */
+	public String getLabel(OWLOntology ontology, OWLEntity entity) {
+		if (entity == null) {
+			return "";
+		}
+
+		// extract rdfs:label
+		OWLAnnotationProperty labelProperty = ontology.getOWLOntologyManager().getOWLDataFactory()
+				.getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_LABEL.getIRI());
+		Stream<OWLAnnotation> annotationObjects = EntitySearcher.getAnnotationObjects(entity, ontology, labelProperty);
+		if (annotationObjects != null) {
+
+			// use lambda expressions to filter out non-literals and append all in new lines
+			Optional<OWLAnnotation> firstLabel = annotationObjects
+					.filter(annot -> annot.getValue() instanceof OWLLiteral).findFirst();
+
+			if (firstLabel.isPresent()) {
+				try {
+					return ((OWLLiteral)firstLabel.get().getValue()).getLiteral().trim();
+				} catch (Exception e) {
+					Debug.println(getClass(), "Could not extract literal from annotation " + firstLabel
+							+ ". Label property was " + labelProperty, e);
+				}
+			}
+		}
+
+		// if valid label was not found, return null
+		Debug.println("Consumable rdfs:label property not found for entity " + entity + ". Label property was "
+				+ labelProperty);
+		return null;
+	}
+	
+	/**
 	 * Extracts the comments from a owl individual
 	 * @param individual
 	 * @param ontology : the ontology being manipulated
@@ -1169,6 +1206,22 @@ public class OWLAPICompatiblePROWL2IO
 	public String getDescription(OWLOntology ontology, OWLIndividual individual) {
 		try {
 			return this.getDescription(ontology, (OWLEntity)(individual.asOWLNamedIndividual()));
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return null;
+	}
+	
+	/**
+	 * Extracts a label from a owl individual
+	 * @param individual
+	 * @param ontology : the ontology being manipulated
+	 * @return a label as a string or a null value if it is not found
+	 * @see #getLabel(OWLOntology, OWLEntity)
+	 */
+	public String getLabel(OWLOntology ontology, OWLIndividual individual) {
+		try {
+			return this.getLabel(ontology, (OWLEntity)(individual.asOWLNamedIndividual()));
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -1681,6 +1734,9 @@ public class OWLAPICompatiblePROWL2IO
 			// fill comments
 			domainMFrag.setDescription(this.getDescription(ontology, domainMFragIndividual)); 
 			
+			// fill label
+			domainMFrag.setLabel(this.getLabel(ontology, domainMFragIndividual));
+			
 			/* -> hasResidentNode */
 			OWLObjectProperty objectProperty = 
 					ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(
@@ -1990,7 +2046,11 @@ public class OWLAPICompatiblePROWL2IO
 				
 				Debug.println(this.getClass(), "Domain Resident loaded: " + residentNodeIndividual); 			
 				
-				domainResidentNode.setDescription(getDescription(ontology, residentNodeIndividual)); 
+				domainResidentNode.setDescription(getDescription(ontology, residentNodeIndividual));
+				if (domainResidentNode instanceof Node) {
+					// an alternative label (besides of the one used by GUI)
+					((Node) domainResidentNode).setAlternativeLabel(getLabel(ontology, residentNodeIndividual)); 
+				}
 				
 				/* -> isResidentNodeIn  */
 				
@@ -2336,6 +2396,9 @@ public class OWLAPICompatiblePROWL2IO
 				//add comment
 				generativeInputNode.setDescription(this.getDescription(ontology, inputIndividual)); 
 				
+				// add secondary label
+				generativeInputNode.setAlternativeLabel(this.getLabel(ontology, inputIndividual)); 
+				
 				// extract MExpression
 				OWLIndividual mExpressionIndividual = null;
 				try {
@@ -2608,6 +2671,7 @@ public class OWLAPICompatiblePROWL2IO
 				Debug.println(this.getClass(), "Ordinary Variable loaded: " + ordinaryVariableIndividual); 				
 				
 				oVariable.setDescription(this.getDescription(ontology, ordinaryVariableIndividual)); 
+				oVariable.setAlternativeLabel(this.getLabel(ontology, ordinaryVariableIndividual)); 
 				
 				/* -> isOrdinaryVariableIn (it was commented because it was only performing consistency check (which is already done by reasoner))  */
 //				OWLObjectProperty isOrdinaryVariableIn = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty("isOrdinaryVariableIn", prefixManager); 			
@@ -2819,7 +2883,10 @@ public class OWLAPICompatiblePROWL2IO
 				
 				// add comment
 				contextNode.setDescription(this.getDescription(ontology, contextNodeIndividual)); 
-				
+
+				// add secondary label
+				contextNode.setAlternativeLabel(this.getLabel(ontology, contextNodeIndividual));
+
 				// load MExpression -> hasMExpression
 				OWLObjectProperty hasMExpression = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(HASMEXPRESSION, prefixManager);
 				
