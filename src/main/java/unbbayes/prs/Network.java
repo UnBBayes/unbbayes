@@ -37,6 +37,8 @@ public class Network implements Graph{
 	protected Map<String,Integer> nodeIndexes;
 	
 	protected NodeNameChangedListener nodeNameChangedListener;
+	
+	private String label = null;
 
 	public Network(String name) {
 		this.id = this.name = name;
@@ -426,6 +428,19 @@ public class Network implements Graph{
 		if (this.edgeList != null) {
 			this.edgeList.clear();
 		}
+	}
+
+	@Override
+	public String getLabel() {
+		if (this.label == null) {
+			this.label = getName();
+		}
+		return this.label;
+	}
+
+	@Override
+	public void setLabel(String label) {
+		this.label = label;
 	}
 
 }

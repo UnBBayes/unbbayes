@@ -103,4 +103,15 @@ public interface Graph {
 		 */
 		public Object getProperty(String name);
 
+		/**
+		 * @return a label that can shortly describe this node.
+		 */
+		public String getLabel();
+
+		/**
+		 * @param label
+		 *            a label that can shortly describe this node.
+		 */
+		public void setLabel(String label);
+
 }

@@ -188,6 +188,33 @@ public class GraphPane extends UCanvas {
 	};
 
 	/**
+	 * Implementation of {@link LabelUpdaterCommand} which will set
+	 * {@link Node#setLabel(String)} to {@link Node#getAlternativeLabel()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand UPDATE_LABEL_WITH_ALTERNATIVE_LABEL = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.setLabel(node.getAlternativeLabel());
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "UPDATE_LABEL_WITH_ALTERNATIVE_LABEL@" + super.toString();
+		}
+	};
+
+	/**
 	 * Default implementation of {@link LabelUpdaterCommand} which will call
 	 * {@link Node#updateLabel()}.
 	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,

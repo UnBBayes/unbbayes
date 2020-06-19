@@ -793,7 +793,7 @@ public abstract class Node implements Serializable,
 
 	/** The hash of the name is stored for faster comparison in {@link #equals(Object)}. This is changed in {@link #setName(String)} */
 	private int nameHash = 0;
-	
+
 	public void addNodeNameChangedListener(NodeNameChangedListener listener) {
 		nodeNameChangedListenerList.add(listener);
 	}
@@ -1016,6 +1016,24 @@ public abstract class Node implements Serializable,
 		}
 
 		return ret;
+	}
+	
+
+	/**
+	 * @return a label that can alternatively identify this node, besides of
+	 *         {@link #getName()} and {@link unbbayes.prs.Node#getLabel()}.
+	 */
+	public String getAlternativeLabel() {
+		return getExplanationDescription();
+	}
+
+	/**
+	 * @param label
+	 *            a label that can alternatively identify this node, besides of
+	 *            {@link #getName()} and {@link unbbayes.prs.Node#getLabel()}.
+	 */
+	public void setAlternativeLabel(String label) {
+		this.setExplanationDescription(label);
 	}
 	
 //	/**
