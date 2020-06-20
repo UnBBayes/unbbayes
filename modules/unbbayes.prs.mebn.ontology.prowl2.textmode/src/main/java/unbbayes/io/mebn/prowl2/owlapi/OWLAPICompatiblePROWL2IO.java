@@ -5308,8 +5308,9 @@ public class OWLAPICompatiblePROWL2IO
 		
 		Debug.println(this.getClass(), "MTheory = " + mebn.getName());
 		
-		// add comment 
+		// add comment and label
 		this.saveDescription(ontology, mTheoryIndividual.orElse(null), mebn.getDescription());
+		this.saveLabel(ontology, mTheoryIndividual.orElse(null), mebn.getLabel());
 		
 		/* hasMFrag */
 		
@@ -5364,8 +5365,9 @@ public class OWLAPICompatiblePROWL2IO
 						)
 				);
 				
-				// add comment
+				// add comment and label
 				this.saveDescription(ontology, domainMFragIndividual, domainMFrag.getDescription());
+				this.saveLabel(ontology, domainMFragIndividual, domainMFrag.getLabel());
 				
 				/* hasResidentNode */
 				OWLObjectProperty hasResidentNodeProperty = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(this.getHasResidentNodeObjectPropertyName(), prowl2PrefixManager); 	
@@ -5408,8 +5410,11 @@ public class OWLAPICompatiblePROWL2IO
 							)
 					);
 					
-					// add comment
+					// add comment and label
 					this.saveDescription(ontology, domainResIndividual, residentNode.getDescription());
+					if (residentNode instanceof ResidentNode) {
+						this.saveLabel(ontology, domainResIndividual, ((ResidentNode) residentNode).getAlternativeLabel());
+					}
 					
 					// add node to cache
 					this.getDomainResidentCache().put(residentNode, domainResIndividual); 
@@ -5451,8 +5456,9 @@ public class OWLAPICompatiblePROWL2IO
 							)
 					);
 					
-					// add comment
+					// add comment and label
 					this.saveDescription(ontology, generativeInputIndividual, inputNode.getDescription());
+					this.saveLabel(ontology, generativeInputIndividual, inputNode.getAlternativeLabel());
 					
 					// update cache
 					this.getGenerativeInputCache().put(inputNode, generativeInputIndividual); 		
@@ -5489,8 +5495,9 @@ public class OWLAPICompatiblePROWL2IO
 							)
 					);
 					
-					// add comment
+					// add comment and label
 					this.saveDescription(ontology, contextIndividual, contextNode.getDescription());
+					this.saveLabel(ontology, contextIndividual, contextNode.getAlternativeLabel());
 					
 					// update cache
 					this.getContextCache().put(contextNode, contextIndividual); 	
@@ -5540,8 +5547,9 @@ public class OWLAPICompatiblePROWL2IO
 					    );
 					}
 					
-					// add comment
+					// add comment and label
 					this.saveDescription(ontology, oVariableIndividual, oVariable.getDescription());
+					this.saveLabel(ontology, oVariableIndividual, oVariable.getLabel());
 					
 					// update cache
 					this.getOrdinaryVariableCache().put(oVariable, oVariableIndividual); 				
@@ -5589,12 +5597,60 @@ public class OWLAPICompatiblePROWL2IO
 		OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
 				commentProperty, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(description.trim()));
 
-		// create axiom to add annotation to mTheoryIndividual
+		// create axiom to add annotation to individual
 		OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory()
 				.getOWLAnnotationAssertionAxiom(individual.asOWLNamedIndividual().getIRI(), commentAnno);
 
 		// Add the axiom to the ontology
 		ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
+
+	}
+
+	/**
+	 * Saves an alternative label (rdfs:label) to ontology.
+	 * 
+	 * @param ontology   : ontology to save
+	 * @param individual : where to insert the label
+	 * @param label      : the label to be written
+	 */
+	public void saveLabel(OWLOntology ontology, OWLIndividual individual, String label) {
+		if (label == null || individual == null || ontology == null) {
+			// don't save null
+			return;
+		}
+
+		if (individual.isAnonymous()) {
+			throw new IllegalArgumentException("Current version does not support labels in anonymous individuals.");
+		}
+
+		// this is the RDFS_LABEL property
+		OWLAnnotationProperty labelProperty = ontology.getOWLOntologyManager().getOWLDataFactory()
+				.getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_LABEL.getIRI());
+
+		// extract axioms of RDFS_LABEL in order to delete them
+		Stream<OWLAnnotationAssertionAxiom> axioms = EntitySearcher
+				.getAnnotationAssertionAxioms((OWLEntity) individual.asOWLNamedIndividual(), ontology);
+
+		// clean labels that were previously inserted
+		if (axioms != null) {
+			// use lambda expressions to delete existing comments
+			axioms
+					// only consider RDFS_COMMENT
+					.filter(axiom -> axiom.getProperty().equals(labelProperty))
+					// remove the axiom here
+					.forEach(axiom -> ontology.removeAxiom(axiom));
+		}
+
+		// create label annotation
+		OWLAnnotation labelAnnotation = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
+				labelProperty, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(label.trim()));
+
+		// create axiom to add annotation to individual
+		OWLAxiom labelAxiom = ontology.getOWLOntologyManager().getOWLDataFactory()
+				.getOWLAnnotationAssertionAxiom(individual.asOWLNamedIndividual().getIRI(), labelAnnotation);
+
+		// Add the axiom to the ontology
+		ontology.getOWLOntologyManager().addAxiom(ontology, labelAxiom);
 
 	}
 
