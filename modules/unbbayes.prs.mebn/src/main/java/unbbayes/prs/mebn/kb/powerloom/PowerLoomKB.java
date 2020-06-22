@@ -249,9 +249,11 @@ public class PowerLoomKB implements KnowledgeBase {
 						}
 						previousInOrder = (ObjectEntityInstanceOrdereable) instance;
 					}
-					mebn.getObjectEntityContainer().addEntityInstance(instance);
-					mebn.getNamesUsed().add(instanceName); 
-					Debug.println(getClass(), "Loaded entity instance " + instance);
+					if (mebn.getObjectEntityContainer().getEntityInstanceByName(instance.getName()) == null) {
+						mebn.getObjectEntityContainer().addEntityInstance(instance);
+						mebn.getNamesUsed().add(instanceName); 
+						Debug.println(getClass(), "Loaded entity instance " + instance);
+					}
 				} catch (Exception e) {
 					Debug.println(getClass(), e.getClass().getName(), e);
 				}

@@ -38,7 +38,9 @@ public class PowerLoomKBBuilder implements IKnowledgeBaseBuilder {
 	 * @see unbbayes.prs.mebn.kb.extension.IKnowledgeBaseBuilder#buildKB(unbbayes.prs.mebn.MultiEntityBayesianNetwork, unbbayes.controller.mebn.IMEBNMediator)
 	 */
 	public KnowledgeBase buildKB(MultiEntityBayesianNetwork mebn, IMEBNMediator mediator) throws InstantiationException {
-		return PowerLoomKB.getNewInstanceKB();
+		PowerLoomKB kb = PowerLoomKB.getNewInstanceKB();
+		kb.setMEBN(mebn);
+		return kb;
 	}
 
 	/* (non-Javadoc)
