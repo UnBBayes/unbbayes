@@ -1,0 +1,794 @@
+<?xml version="1.0"?>
+<Ontology xmlns="http://www.w3.org/2002/07/owl#"
+     xml:base="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     ontologyIRI="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl">
+    <Prefix name="" IRI="file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl"/>
+    <Prefix name="owl" IRI="http://www.w3.org/2002/07/owl#"/>
+    <Prefix name="rdf" IRI="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>
+    <Prefix name="xml" IRI="http://www.w3.org/XML/1998/namespace"/>
+    <Prefix name="xsd" IRI="http://www.w3.org/2001/XMLSchema#"/>
+    <Prefix name="rdfs" IRI="http://www.w3.org/2000/01/rdf-schema#"/>
+    <Prefix name="pr-owl2" IRI="http://www.pr-owl.org/pr-owl2.owl#"/>
+    <Import>http://www.pr-owl.org/pr-owl2.owl</Import>
+    <Declaration>
+        <Class IRI="#AnotherEntity"/>
+    </Declaration>
+    <Declaration>
+        <Class IRI="#MyEntity"/>
+    </Declaration>
+    <Declaration>
+        <Class IRI="#MySubEntity"/>
+    </Declaration>
+    <Declaration>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasInputInstance"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#AnotherMFrag.another"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#AnotherNode_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#AnotherNode_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1_1_inner_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#CX1_1_inner_2"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_MFrag.AnotherMFrag"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.AnotherNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.MainNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#IX1_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEBN"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MainNode_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MainNode_Table"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_AnotherNode_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_MainNode"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_MainNode_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#a"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#b"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#c"/>
+    </Declaration>
+    <SubClassOf>
+        <Class IRI="#AnotherEntity"/>
+        <Class abbreviatedIRI="owl:Thing"/>
+    </SubClassOf>
+    <SubClassOf>
+        <Class IRI="#MySubEntity"/>
+        <Class IRI="#MyEntity"/>
+    </SubClassOf>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariable"/>
+        <NamedIndividual IRI="#AnotherMFrag.another"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#AnotherNode_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:DeclarativeDistribution"/>
+        <NamedIndividual IRI="#AnotherNode_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:ContextNode"/>
+        <NamedIndividual IRI="#CX1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:MExpressionArgument"/>
+        <NamedIndividual IRI="#CX1_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:BooleanMExpression"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:MExpression"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#CX1_1_inner_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#CX1_1_inner_2"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:DomainMFrag"/>
+        <NamedIndividual IRI="#Domain_MFrag.AnotherMFrag"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:DomainMFrag"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:DomainResidentNode"/>
+        <NamedIndividual IRI="#Domain_Res.AnotherNode"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:DomainResidentNode"/>
+        <NamedIndividual IRI="#Domain_Res.MainNode"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:GenerativeInputNode"/>
+        <NamedIndividual IRI="#IX1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#IX1_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:MTheory"/>
+        <NamedIndividual IRI="#MEBN"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:SimpleMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:BooleanMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:MExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:MExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:SimpleMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariable"/>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariable"/>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#MainNode_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:DeclarativeDistribution"/>
+        <NamedIndividual IRI="#MainNode_Table"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:RandomVariable"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:MappingArgument"/>
+        <NamedIndividual IRI="#RV_AnotherNode_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:BooleanRandomVariable"/>
+        <NamedIndividual IRI="#RV_MainNode"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl2:MappingArgument"/>
+        <NamedIndividual IRI="#RV_MainNode_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="#MyEntity"/>
+        <NamedIndividual IRI="#a"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="#AnotherEntity"/>
+        <NamedIndividual IRI="#b"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="#MyEntity"/>
+        <NamedIndividual IRI="#c"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="#MySubEntity"/>
+        <NamedIndividual IRI="#c"/>
+    </ClassAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#AnotherMFrag.another"/>
+        <NamedIndividual IRI="#AnotherNode_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#AnotherNode_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfArgument"/>
+        <NamedIndividual IRI="#AnotherNode_1"/>
+        <NamedIndividual IRI="#AnotherMFrag.another"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasMExpression"/>
+        <NamedIndividual IRI="#CX1"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isContextNodeIn"/>
+        <NamedIndividual IRI="#CX1"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#CX1_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfArgument"/>
+        <NamedIndividual IRI="#CX1_1"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+        <NamedIndividual IRI="#CX1_1_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+        <NamedIndividual IRI="#CX1_1_inner_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+        <NamedIndividual IRI="#CX1_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfMExpression"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+        <NamedIndividual abbreviatedIRI="pr-owl2:equalTo"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#CX1_1_inner_1"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfArgument"/>
+        <NamedIndividual IRI="#CX1_1_inner_1"/>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#CX1_1_inner_2"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfArgument"/>
+        <NamedIndividual IRI="#CX1_1_inner_2"/>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasOrdinaryVariable"/>
+        <NamedIndividual IRI="#Domain_MFrag.AnotherMFrag"/>
+        <NamedIndividual IRI="#AnotherMFrag.another"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasResidentNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.AnotherMFrag"/>
+        <NamedIndividual IRI="#Domain_Res.AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isMFragOf"/>
+        <NamedIndividual IRI="#Domain_MFrag.AnotherMFrag"/>
+        <NamedIndividual IRI="#MEBN"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasContextNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+        <NamedIndividual IRI="#CX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasInputNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+        <NamedIndividual IRI="#IX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasOrdinaryVariable"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasOrdinaryVariable"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasResidentNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+        <NamedIndividual IRI="#Domain_Res.MainNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isMFragOf"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+        <NamedIndividual IRI="#MEBN"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasInputInstance"/>
+        <NamedIndividual IRI="#Domain_Res.AnotherNode"/>
+        <NamedIndividual IRI="#IX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasMExpression"/>
+        <NamedIndividual IRI="#Domain_Res.AnotherNode"/>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isResidentNodeIn"/>
+        <NamedIndividual IRI="#Domain_Res.AnotherNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.AnotherMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasMExpression"/>
+        <NamedIndividual IRI="#Domain_Res.MainNode"/>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasParent"/>
+        <NamedIndividual IRI="#Domain_Res.MainNode"/>
+        <NamedIndividual IRI="#IX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isResidentNodeIn"/>
+        <NamedIndividual IRI="#Domain_Res.MainNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasMExpression"/>
+        <NamedIndividual IRI="#IX1"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isInputNodeIn"/>
+        <NamedIndividual IRI="#IX1"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#IX1_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfArgument"/>
+        <NamedIndividual IRI="#IX1_1"/>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasMFrag"/>
+        <NamedIndividual IRI="#MEBN"/>
+        <NamedIndividual IRI="#Domain_MFrag.AnotherMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasMFrag"/>
+        <NamedIndividual IRI="#MEBN"/>
+        <NamedIndividual IRI="#Domain_MFrag.MainMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+        <NamedIndividual IRI="#AnotherNode_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+        <NamedIndividual IRI="#Domain_Res.AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+        <NamedIndividual IRI="#CX1_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+        <NamedIndividual IRI="#CX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+        <NamedIndividual abbreviatedIRI="pr-owl2:not"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+        <NamedIndividual IRI="#IX1_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+        <NamedIndividual IRI="#IX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+        <NamedIndividual IRI="#MainNode_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+        <NamedIndividual IRI="#Domain_Res.MainNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+        <NamedIndividual IRI="#RV_MainNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+        <NamedIndividual IRI="#CX1_1_inner_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+        <NamedIndividual IRI="#IX1_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+        <NamedIndividual IRI="#CX1_1_inner_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+        <NamedIndividual IRI="#MainNode_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#MainNode_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:typeOfArgument"/>
+        <NamedIndividual IRI="#MainNode_1"/>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+        <NamedIndividual IRI="#RV_AnotherNode_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+        <NamedIndividual IRI="#MEXPRESSION_AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+        <NamedIndividual IRI="#MEXPRESSION_IX1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#RV_AnotherNode_1"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:hasArgument"/>
+        <NamedIndividual IRI="#RV_MainNode"/>
+        <NamedIndividual IRI="#RV_MainNode_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_MainNode"/>
+        <NamedIndividual IRI="#MEXPRESSION_MainNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isArgumentOf"/>
+        <NamedIndividual IRI="#RV_MainNode_1"/>
+        <NamedIndividual IRI="#RV_MainNode"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfMExpression"/>
+        <NamedIndividual abbreviatedIRI="pr-owl2:equalTo"/>
+        <NamedIndividual IRI="#CX1_1_inner"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl2:isTypeOfMExpression"/>
+        <NamedIndividual abbreviatedIRI="pr-owl2:not"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX1"/>
+    </ObjectPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:isSubstitutedBy"/>
+        <NamedIndividual IRI="#AnotherMFrag.another"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#AnotherNode_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#CX1_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#CX1_1_inner_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#CX1_1_inner_2"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">2</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#IX1_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:isSubstitutedBy"/>
+        <NamedIndividual IRI="#MainMFrag.another"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:isSubstitutedBy"/>
+        <NamedIndividual IRI="#MainMFrag.my"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#MainNode_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasPossibleValues"/>
+        <NamedIndividual IRI="#RV_AnotherNode"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#RV_AnotherNode_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasArgumentNumber"/>
+        <NamedIndividual IRI="#RV_MainNode_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasUID"/>
+        <NamedIndividual IRI="#a"/>
+        <Literal>!a</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasUID"/>
+        <NamedIndividual IRI="#b"/>
+        <Literal>!b</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl2:hasUID"/>
+        <NamedIndividual IRI="#c"/>
+        <Literal>!c</Literal>
+    </DataPropertyAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#AnotherEntity</IRI>
+        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#AnotherMFrag.another</IRI>
+        <Literal>OV of type AnotherEntity in AnotherMFrag</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#AnotherMFrag.another</IRI>
+        <Literal>OV another (type = AnotherEntity)</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#CX1</IRI>
+        <Literal>Just a context node to add some constraint.</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#CX1</IRI>
+        <Literal>Variable my must not be equal to variable another</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_MFrag.AnotherMFrag</IRI>
+        <Literal>MFrag containing another node</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#Domain_MFrag.AnotherMFrag</IRI>
+        <Literal>The other MFrag</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_MFrag.MainMFrag</IRI>
+        <Literal>MFrag with main node</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#Domain_MFrag.MainMFrag</IRI>
+        <Literal>The Main MFrag</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_Res.AnotherNode</IRI>
+        <Literal>This is another node whose possible states are individuals of MyEntity</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#Domain_Res.AnotherNode</IRI>
+        <Literal>Another node</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_Res.MainNode</IRI>
+        <Literal>The main node (boolean)</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#Domain_Res.MainNode</IRI>
+        <Literal>Main node</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#IX1</IRI>
+        <Literal>Reference to AnotherNode</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#IX1</IRI>
+        <Literal>The other node</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#MEBN</IRI>
+        <Literal>This is a test MTheory</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#MEBN</IRI>
+        <Literal>Test MTheory</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#MainMFrag.another</IRI>
+        <Literal>OV of type AnotherEntity in Main MFrag</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#MainMFrag.another</IRI>
+        <Literal>OV another (type = AnotherEntity)</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#MainMFrag.my</IRI>
+        <Literal>The ov of type MyEntity</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#MainMFrag.my</IRI>
+        <Literal>OV my (type = MyEntity)</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#MyEntity</IRI>
+        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#MySubEntity</IRI>
+        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#a</IRI>
+        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#b</IRI>
+        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#c</IRI>
+        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <AbbreviatedIRI>owl:Thing</AbbreviatedIRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <AbbreviatedIRI>owl:Thing</AbbreviatedIRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+</Ontology>
+
+
+
+<!-- Generated by the OWL API (version 4.5.9.2019-02-01T07:24:44Z) https://github.com/owlcs/owlapi -->
+
