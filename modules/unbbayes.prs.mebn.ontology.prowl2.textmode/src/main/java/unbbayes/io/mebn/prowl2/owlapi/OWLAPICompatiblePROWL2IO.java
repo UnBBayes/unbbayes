@@ -5602,7 +5602,7 @@ public class OWLAPICompatiblePROWL2IO
 					
 					// add comment and label
 					this.saveDescription(ontology, oVariableIndividual, oVariable.getDescription());
-					this.saveLabel(ontology, oVariableIndividual, oVariable.getLabel());
+					this.saveLabel(ontology, oVariableIndividual, oVariable.getAlternativeLabel());
 					
 					// update cache
 					this.getOrdinaryVariableCache().put(oVariable, oVariableIndividual); 				
