@@ -165,6 +165,21 @@ public class PowerLoomKBWithPROWL2Test {
 		// keep track of names, just to make sure names of instances are unique
 		mebn.getNamesUsed().add(entityName);
 		
+		// Repeat for another object entity: TimeStep
+		entityName = "TimeStep";
+		instanceName = "T0";
+		entity = container.getObjectEntityByName(entityName);
+		assertNotNull(entity);
+		assertEquals(entityName, entity.getName());
+		// make sure instance name was not used previously
+		assertNull(container.getEntityInstanceByName(instanceName));
+		// Add entity instance to container
+		container.addEntityInstance(entity.addInstance(instanceName));
+		// make sure container recognizes instance name after inclusion
+		assertNotNull(container.getEntityInstanceByName(instanceName));
+		// keep track of names, just to make sure names of instances are unique
+		mebn.getNamesUsed().add(entityName);
+		
 		// start adding findings (i.e., known fact about resident node)
 		
 		// obtain the resident node, so that we can add the finding: GisReport(myReport) = Road
@@ -275,6 +290,7 @@ public class PowerLoomKBWithPROWL2Test {
 		assertNull(container.getEntityInstanceByName("myObject"));
 		assertNull(container.getEntityInstanceByName("myReport"));
 		assertNull(container.getEntityInstanceByName("myRegion"));
+		assertNull(container.getEntityInstanceByName("T0"));
 		
 		// make sure findings are clean
 		assertTrue(mebn.getDomainResidentNode("GisReport").getRandomVariableFindingList().isEmpty());
@@ -297,6 +313,7 @@ public class PowerLoomKBWithPROWL2Test {
 		assertNotNull(container.getEntityInstanceByName("myObject"));
 		assertNotNull(container.getEntityInstanceByName("myReport"));
 		assertNotNull(container.getEntityInstanceByName("myRegion"));
+		assertNotNull(container.getEntityInstanceByName("T0"));
 		
 		// make sure findings were loaded
 		assertTrue(mebn.getDomainResidentNode("GisReport").getRandomVariableFindingList().size() >= 1);

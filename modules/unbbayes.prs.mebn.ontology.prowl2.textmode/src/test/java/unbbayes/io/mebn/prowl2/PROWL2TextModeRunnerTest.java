@@ -141,6 +141,18 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 				mebn);
 		residentNode.addRandomVariableFinding(finding); 
 		
+		// also make sure each entity has at least one instance
+		for (ObjectEntity ent : mebn.getObjectEntityContainer().getListEntity()) {
+			if (ent.getInstanceList().isEmpty()) {
+				String name = ent.getName().toLowerCase() + "_0";
+				ObjectEntityInstance inst = ent.addInstance(name);
+				mebn.getObjectEntityContainer().addEntityInstance(inst);
+				// (optional) keep track of names that are already present in mebn
+				mebn.getNamesUsed().add(inst.getName()); 	
+			}
+		}
+		
+		
 		// save the KB (it's associated with a separate file already).
 		// this should save O1 and ObjectType(O1) == Tracked in VehicleIdentificationABox.owl
 		textModeRunner.saveKnowledgeBase(aboxFile, knowledgeBase, mebn);
