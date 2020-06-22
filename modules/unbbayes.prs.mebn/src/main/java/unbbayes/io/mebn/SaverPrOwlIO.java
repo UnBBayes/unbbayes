@@ -294,6 +294,13 @@ public class SaverPrOwlIO extends PROWLModelUser{
 			}
 			categoricalStateIndividual.addPropertyValue(hasType, categoryLabel);
 			mapCategoricalStates.put(entity, categoricalStateIndividual); 
+			
+			if (entity.getDescription() != null) {
+				categoricalStateIndividual.addComment(entity.getDescription());
+			}
+			if (entity.getLabel() != null) {
+				categoricalStateIndividual.addLabel(entity.getLabel(), null);
+			}
 		}
 	}
 	
@@ -366,6 +373,14 @@ public class SaverPrOwlIO extends PROWLModelUser{
 			mapObjectEntityClasses.put(childEntity, childEntityClass);
 			
 			saveObjectEntityClass(childEntityClass,childEntityTreeNode);
+			
+			// the explanation (comment and alternative label)
+			if (childEntity.getDescription() != null) {
+				childEntityClass.addComment(childEntity.getDescription());
+			}
+			if (childEntity.getLabel() != null) {
+				childEntityClass.addLabel(childEntity.getLabel(), null);
+			}
 		}
 	}
 	
@@ -422,6 +437,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 		if(mebn.getDescription() != null){
 			mTheoryIndividual.addComment(mebn.getDescription()); 
 		}
+		if(mebn.getLabel() != null){
+			mTheoryIndividual.addLabel(mebn.getLabel(), null); 
+		}
 		
 		/* hasMFrag */
 		
@@ -442,6 +460,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 			
 			if(domainMFrag.getDescription()!=null){
 				domainMFragIndividual.addComment(domainMFrag.getDescription()); 
+			}
+			if(domainMFrag.getLabel() != null){
+				domainMFragIndividual.addLabel(domainMFrag.getLabel(), null); 
 			}
 			
 			/* hasResidentNode */
@@ -512,6 +533,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
 				
 				if(oVariable.getDescription() != null){
 					oVariableIndividual.addComment(oVariable.getDescription()); 	
+				}
+				if(oVariable.getAlternativeLabel() != null){
+					oVariableIndividual.addLabel(oVariable.getAlternativeLabel(), null); 	
 				}
 				
 				mapOrdinaryVariable.put(oVariable, oVariableIndividual); 				
@@ -591,6 +615,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			
     			if(residentNode.getDescription() != null){
     			   domainResIndividual.addComment(residentNode.getDescription()); 
+    			}
+    			if(residentNode.getAlternativeLabel() != null){
+    				domainResIndividual.addLabel(residentNode.getAlternativeLabel(), null); 
     			}
     		} 	
     	} 
@@ -724,6 +751,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			if(generativeInputNode.getDescription() != null){
     				generativeInputNodeIndividual.addComment(generativeInputNode.getDescription()); 
     			}
+    			if(generativeInputNode.getAlternativeLabel() != null){
+    				generativeInputNodeIndividual.addLabel(generativeInputNode.getAlternativeLabel(), null); 
+    			}
     		}
     	}
     	
@@ -788,6 +818,9 @@ public class SaverPrOwlIO extends PROWLModelUser{
     			
     			if(contextNode.getDescription()!=null){
     				contextNodeIndividual.addComment(contextNode.getDescription()); 
+    			}
+    			if(contextNode.getAlternativeLabel() !=null){
+    				contextNodeIndividual.addLabel(contextNode.getAlternativeLabel(), null); 
     			}
         		
     		}		
@@ -1164,6 +1197,14 @@ public class SaverPrOwlIO extends PROWLModelUser{
 					individual.addPropertyValue( owlModel.getOWLObjectProperty("hasType"),
 												 this.mapMetaEntity.get(entityInstance.getType().getName()));
 					individual.addPropertyValue( owlModel.getOWLDatatypeProperty("hasUID"),"!" + entityInstance.getName());
+
+					// the explanation (comment and alternative label)
+					if (entityInstance.getDescription() != null) {
+						individual.addComment(entityInstance.getDescription());
+					}
+					if (entityInstance.getLabel() != null) {
+						individual.addLabel(entityInstance.getLabel(), null);
+					}
 				}
 			 }
 		}

@@ -39,6 +39,7 @@ import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.BooleanStateEntity;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.entity.exception.CategoricalStateDoesNotExistException;
@@ -60,6 +61,7 @@ import edu.stanford.smi.protegex.owl.model.OWLModel;
 import edu.stanford.smi.protegex.owl.model.OWLNamedClass;
 import edu.stanford.smi.protegex.owl.model.OWLObjectProperty;
 import edu.stanford.smi.protegex.owl.model.RDFIndividual;
+import edu.stanford.smi.protegex.owl.model.RDFResource;
 
 /**
  * Make the loader from a file pr-owl for the mebn structure.
@@ -278,6 +280,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 		comment = getDescription(individualOne);
 
 		mebn.setDescription(comment);
+		mebn.setLabel(getLabel(individualOne));
 
 		/* hasMFrag */
 		objectProperty = (OWLObjectProperty) owlModel
@@ -311,15 +314,39 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 
 	}
 
+	/**
+	 * @deprecated use {@link #getDescription(RDFResource)} instead
+	 */
 	protected String getDescription(RDFIndividual individualOne) {
+		return this.getDescription((RDFResource)individualOne);
+	}
+	
+	/**
+	 * Extracts rdfs:comment.
+	 * 
+	 * @param resource : resource to extract rdfs:comment
+	 * @return : null or 1st comment found.
+	 */
+	protected String getDescription(RDFResource resource) {
 		String comment = null;
-		Collection comments = individualOne.getComments();
+		Collection comments = resource.getComments();
 		if (comments.size() > 0) {
 			if (comments.toArray()[0] instanceof String) {
 				comment = (String) comments.toArray()[0];
 			}
 		}
 		return comment;
+	}
+	
+	protected String getLabel(RDFResource resource) {
+		String label = null;
+		Collection labels = resource.getLabels();
+		if (labels.size() > 0) {
+			if (labels.toArray()[0] instanceof String) {
+				label = (String) labels.toArray()[0];
+			}
+		}
+		return label;
 	}
 
 	/**
@@ -432,6 +459,11 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 			
 					mapTypes.put(objectEntityMebn.getType().getName(),
 							objectEntityMebn);
+					
+
+					// the explanation (description and alternative label)
+					objectEntityMebn.setDescription(getDescription(subClass));
+					objectEntityMebn.setLabel(getLabel(subClass));
 
 					mebn.getNamesUsed().add(subClass.getBrowserText());
 				}
@@ -476,6 +508,10 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 			CategoricalStateEntity state = mebn
 					.getCategoricalStatesEntityContainer()
 					.createCategoricalEntity(individualOne.getBrowserText());
+			
+			// the explanation (description and alternative label)
+			state.setDescription(getDescription(individualOne));
+			state.setLabel(getLabel(individualOne));
 
 			mebn.getNamesUsed().add(individualOne.getBrowserText());
 
@@ -591,6 +627,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 					+ individualOne.getBrowserText());
 
 			domainMFrag.setDescription(getDescription(individualOne));
+			domainMFrag.setLabel(getLabel(individualOne));
 
 			/* -> hasResidentNode */
 			objectProperty = (OWLObjectProperty) owlModel
@@ -733,6 +770,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 					+ individualOne.getBrowserText());
 
 			contextNode.setDescription(getDescription(individualOne));
+			contextNode.setAlternativeLabel(getLabel(individualOne));
 
 			/* -> isContextNodeIn */
 			objectProperty = (OWLObjectProperty) owlModel
@@ -970,6 +1008,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 					+ individualOne.getBrowserText());
 
 			domainResidentNode.setDescription(getDescription(individualOne));
+			domainResidentNode.setAlternativeLabel(getLabel(individualOne));
 
 			/* -> isResidentNodeIn */
 			objectProperty = (OWLObjectProperty) owlModel
@@ -1244,6 +1283,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 			}
 
 			generativeInputNode.setDescription(getDescription(individualOne));
+			generativeInputNode.setAlternativeLabel(getLabel(individualOne));
 
 			// loadHasPositionProperty(individualOne, generativeInputNode);
 
@@ -1361,6 +1401,7 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 					+ individualOne.getBrowserText());
 
 			oVariable.setDescription(getDescription(individualOne));
+			oVariable.setAlternativeLabel(getLabel(individualOne));
 
 			/* -> isOVariableIn */
 			objectProperty = (OWLObjectProperty) owlModel
@@ -1990,8 +2031,14 @@ public class LoaderPrOwlIO extends PROWLModelUser implements
 					} catch (Exception e) {
 						Debug.println(getClass(), e.getMessage(), e);
 					}
-					this.mebn.getObjectEntityContainer().addEntityInstance(
-							mebnEntity.addInstance(individualName));
+
+					ObjectEntityInstance instance = mebnEntity.addInstance(individualName);
+					this.mebn.getObjectEntityContainer().addEntityInstance(instance);
+
+					// the explanation (description and alternative label)
+					instance.setDescription(getDescription(individual));
+					instance.setLabel(getLabel(individual));
+
 				} catch (EntityInstanceAlreadyExistsException eiaee) {
 					// Duplicated instance/individuals are not a major problem
 					// for now

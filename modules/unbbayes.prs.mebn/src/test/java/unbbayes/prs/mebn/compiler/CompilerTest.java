@@ -895,7 +895,7 @@ public class CompilerTest extends TestCase {
 	/**
 	 * This method tests support for noes with no arguments as parent of current node (whose LPD is being compiled)
 	 */
-	public void testNoArgumentNode() {
+	public void testNoArgumentNode() throws Exception {
 		UbfIO io = UbfIO.getInstance();
 		
 		MultiEntityBayesianNetwork mebn = null;
@@ -919,31 +919,32 @@ public class CompilerTest extends TestCase {
 		ProbabilisticNetwork result = null;
 		try {
 			result = runner.executeQueryLaskeyAlgorithm(Collections.singletonList(query), PowerLoomKB.getNewInstanceKB(), mebn);
-		} catch (Exception e) {
-			throw new RuntimeException(e);
-		}
-		assertNotNull(result);
-		
-		// extract node to check for probabilities
-		ProbabilisticNode node = (ProbabilisticNode) result.getNode("MyNode__a");
-		assertNotNull(node);
-		
-		// find the state "absurd"
-		int indexOfAbsurd = 0;
-		for (; indexOfAbsurd < node.getStatesSize(); indexOfAbsurd++) {
-			if (node.getStateAt(indexOfAbsurd).equalsIgnoreCase("absurd")) {
-				break;
+			assertNotNull(result);
+			
+			// extract node to check for probabilities
+			ProbabilisticNode node = (ProbabilisticNode) result.getNode("MyNode__a");
+			assertNotNull(node);
+			
+			// find the state "absurd"
+			int indexOfAbsurd = 0;
+			for (; indexOfAbsurd < node.getStatesSize(); indexOfAbsurd++) {
+				if (node.getStateAt(indexOfAbsurd).equalsIgnoreCase("absurd")) {
+					break;
+				}
 			}
+			assertTrue(indexOfAbsurd < node.getStatesSize());
+			assertEquals("absurd", node.getStateAt(indexOfAbsurd));
+			
+			// check that it is not absurd 100% (with error margin 0.00005)
+			assertFalse("Marginal = " + node.getMarginalAt(indexOfAbsurd), node.getMarginalAt(indexOfAbsurd) >= 1-0.00005);
+			
+			assertEquals(0.2, node.getMarginalAt(0), 0.00005);
+			assertEquals(0.7999, node.getMarginalAt(1), 0.00005);
+			assertEquals(1.0E-4, node.getMarginalAt(2), 0.00005);
+			
+		} catch (MEBNException e) {
+			assertTrue(e.getMessage().contains("Resident node NoArgumentNode() has no arguments"));
 		}
-		assertTrue(indexOfAbsurd < node.getStatesSize());
-		assertEquals("absurd", node.getStateAt(indexOfAbsurd));
-		
-		// check that it is not absurd 100% (with error margin 0.00005)
-		assertFalse("Marginal = " + node.getMarginalAt(indexOfAbsurd), node.getMarginalAt(indexOfAbsurd) >= 1-0.00005);
-		
-		assertEquals(0.2, node.getMarginalAt(0), 0.00005);
-		assertEquals(0.7999, node.getMarginalAt(1), 0.00005);
-		assertEquals(1.0E-4, node.getMarginalAt(2), 0.00005);
 		
 	}
 	

@@ -31,6 +31,10 @@ public abstract class Entity implements Comparable<Entity>{
 	
 	private List<INameChecker> instanceNameCheckChainOfResponsibility = new ArrayList<Entity.INameChecker>();
 	
+	private String description = "";
+	
+	private String label = "";
+	
 	/**
 	 * Create a new Entity. 
 	 * @param _container
@@ -203,5 +207,39 @@ public abstract class Entity implements Comparable<Entity>{
 		
 		// alphabetic order of name
 		return this.getName().compareTo(ent.getName());
+	}
+
+
+	/**
+	 * @return a textual description for the purpose of explanation.
+	 */
+	public String getDescription() {
+		return description;
+	}
+
+
+	/**
+	 * @param description : 
+	 * a textual description for the purpose of explanation.
+	 */
+	public void setDescription(String description) {
+		this.description = description;
+	}
+
+
+	/**
+	 * @return an alternative label for the purpose of explanation.
+	 */
+	public String getLabel() {
+		return label;
+	}
+
+
+	/**
+	 * @param label :
+	 * an alternative label for the purpose of explanation.
+	 */
+	public void setLabel(String label) {
+		this.label = label;
 	}
 }
