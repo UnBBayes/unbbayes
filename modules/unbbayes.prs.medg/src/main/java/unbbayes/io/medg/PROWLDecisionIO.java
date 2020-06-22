@@ -166,6 +166,7 @@ public class PROWLDecisionIO extends PrOwlIO implements IPROWLDecisionModelUser 
 						+ individualOne.getBrowserText());
 
 				domainResidentNode.setDescription(getDescription(individualOne));
+				domainResidentNode.setAlternativeLabel(getLabel(individualOne));
 
 				/* -> isResidentNodeIn */
 				objectProperty = (OWLObjectProperty) getOwlModel().getOWLObjectProperty("isResidentNodeIn");
@@ -396,6 +397,7 @@ public class PROWLDecisionIO extends PrOwlIO implements IPROWLDecisionModelUser 
 						+ individualOne.getBrowserText());
 
 				domainMFrag.setDescription(getDescription(individualOne));
+				domainMFrag.setLabel(getLabel(individualOne));
 
 				/* -> hasResidentNode */
 				objectProperty = (OWLObjectProperty) getOwlModel().getOWLObjectProperty("hasResidentNode");
