@@ -1395,6 +1395,11 @@ public class OWLAPICompatiblePROWL2IO
 					
 					// set the name as "used", in order for UnBBayes to avoid duplicate names.
 					mebn.getNamesUsed().add(objectEntityName); 
+
+					// the explanation (description and alternative label)
+					objectEntityMebn.setDescription(getDescription(ontology, subClass));
+					objectEntityMebn.setLabel(getLabel(ontology, subClass));
+					
 				} else {
 					System.err.println(objectEntityName + " may be duplicated.");
 				}
@@ -1559,6 +1564,11 @@ public class OWLAPICompatiblePROWL2IO
 						mebn.getObjectEntityContainer().addEntityInstance(addedInstance);
 						ret.put(individualName, addedInstance);
 						
+
+						// the explanation (description and alternative label)
+						addedInstance.setDescription(getDescription(ontology, individual));
+						addedInstance.setLabel(getLabel(ontology, individual));
+						
 						try {
 							IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, addedInstance, individual.asOWLNamedIndividual().getIRI());
 						} catch (Exception e) {
@@ -1629,6 +1639,10 @@ public class OWLAPICompatiblePROWL2IO
 				ObjectEntityInstance addedInstance = owlThingAsMEBNEntity.addInstance(individualName);
 				mebn.getObjectEntityContainer().addEntityInstance(addedInstance);
 				ret.put(individualName, addedInstance);
+
+				// the explanation (description and alternative label)
+				addedInstance.setDescription(getDescription(ontology, (OWLEntity)individualOfThing));
+				addedInstance.setLabel(getLabel(ontology, (OWLEntity)individualOfThing));
 				
 				try {
 					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, addedInstance, individualOfThing.asOWLNamedIndividual().getIRI());
@@ -3464,76 +3478,96 @@ public class OWLAPICompatiblePROWL2IO
 	protected void saveEntityIndividuals(MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
 		// this is the prefix of PR-OWL2 definitions
 		PrefixManager prowl2Prefix = this.getDefaultPrefixManager();
-		
+
 		// this is the prefix of this ontology
 		PrefixManager currentPrefix = this.getOntologyPrefixManager(ontology);
-		
-		
+
 		// auxiliary variables
 		// extracts all entities found inside this MTheory
 		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
-			 OWLClass currentOWLEntity = this.getObjectEntityClassesCache().get(entity).asOWLClass();
-			 // ignore owl:Thing, because it is too generic (and it represents actually everything)
-			 if (currentOWLEntity != null) {
-				 if (currentOWLEntity.isOWLThing()) {
-					 continue;
-				 }
-				 // create OWL individuals (or reuse them) for each object entity instance found for that entity
-				 for ( ObjectEntityInstance entityInstance : entity.getInstanceList()) {
-					 // ignore entityInstances that were loaded from this ontology (we are not going to save them twice)
-					IRI individualIRIOnLoadTime = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entityInstance);
-					 OWLNamedIndividual individual;
-					if (individualIRIOnLoadTime != null && ontology.containsIndividualInSignature(individualIRIOnLoadTime, Imports.INCLUDED)) {
+			OWLClass currentOWLEntity = this.getObjectEntityClassesCache().get(entity).asOWLClass();
+			// ignore owl:Thing, because it is too generic (and it represents actually
+			// everything)
+			if (currentOWLEntity != null) {
+				if (currentOWLEntity.isOWLThing()) {
+					continue;
+				}
+				// create OWL individuals (or reuse them) for each object entity instance found
+				// for that entity
+				for (ObjectEntityInstance entityInstance : entity.getInstanceList()) {
+					// ignore entityInstances that were loaded from this ontology (we are not going
+					// to save them twice)
+					IRI individualIRIOnLoadTime = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn,
+							entityInstance);
+					OWLNamedIndividual individual = null;
+					if (individualIRIOnLoadTime != null
+							&& ontology.containsIndividualInSignature(individualIRIOnLoadTime, Imports.INCLUDED)) {
 						// individual is already in ontology. Reuse IRI
-						individual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(individualIRIOnLoadTime);
-					 } else {
-						 // extract/create individuals
-						 individual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(entityInstance.getName(), currentPrefix);
-						 // make sure this is in cache, so that next calls to it will reuse same IRI
-						 IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entityInstance, individual.getIRI());
+						individual = ontology.getOWLOntologyManager().getOWLDataFactory()
+								.getOWLNamedIndividual(individualIRIOnLoadTime);
+					} else {
+						// extract/create individuals
+						individual = ontology.getOWLOntologyManager().getOWLDataFactory()
+								.getOWLNamedIndividual(entityInstance.getName(), currentPrefix);
+						// make sure this is in cache, so that next calls to it will reuse same IRI
+						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entityInstance, individual.getIRI());
 
-						 // fill required properties (e.g. hasUID)
-						 try {
-							 ontology.getOWLOntologyManager().addAxiom(	// add axiom and commit
-									 ontology, 	// where to add axiom
-									 ontology.getOWLOntologyManager().getOWLDataFactory().getOWLDataPropertyAssertionAxiom(	// axiom to add datatype property to an individual
-											 ontology.getOWLOntologyManager().getOWLDataFactory().getOWLDataProperty(IPROWL2ModelUser.HASUID, prowl2Prefix), // get hasUID datatype property
-											 individual, 					// individual having the hasUID property
-											 "!" + entityInstance.getName()	// value
-									 )
-							 );
-						 } catch (Exception e) {
-							 // Current version of this IO should work with or without the unique ID
-							 try {
-								 Debug.println(this.getClass(), "Could not set UID for " + individual + " : " + e.getMessage(), e);
-							 } catch (Throwable t) {
-								 t.printStackTrace();
-							 }
-						 }
-					 }
-					
-					// add assertion to all classes it belongs to (except owl:Thing, because it is obvious).
+						// fill required properties (e.g. hasUID)
+						try {
+							ontology.getOWLOntologyManager().addAxiom( // add axiom and commit
+									ontology, // where to add axiom
+									ontology.getOWLOntologyManager().getOWLDataFactory()
+											.getOWLDataPropertyAssertionAxiom( // axiom to add datatype property to an
+																				// individual
+													ontology.getOWLOntologyManager().getOWLDataFactory()
+															// get hasUID datatype property
+															.getOWLDataProperty(IPROWL2ModelUser.HASUID, prowl2Prefix), 
+													individual, // individual having the hasUID property
+													"!" + entityInstance.getName() // value
+											));
+						} catch (Exception e) {
+							// Current version of this IO should work with or without the unique ID
+							try {
+								Debug.println(this.getClass(),
+										"Could not set UID for " + individual + " : " + e.getMessage(), e);
+							} catch (Throwable t) {
+								t.printStackTrace();
+							}
+						}
+					}
+
+					// add assertion to all classes it belongs to (except owl:Thing, because it is
+					// obvious).
 					if (!ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing().equals(currentOWLEntity)) {
 						try {
-							Debug.println(this.getClass(), individual + ", an individual of " + currentOWLEntity + ", will be added into " + ontology);
+							Debug.println(this.getClass(), individual + ", an individual of " + currentOWLEntity
+									+ ", will be added into " + ontology);
 						} catch (Throwable t) {
 							t.printStackTrace();
 						}
-						// create axiom asserting that individual's type is currentOWLEntity and commit change
-						ontology.getOWLOntologyManager().addAxiom(	// add axiom and commit change
-								ontology, 	// ontology where axiom will be inserted
-								ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClassAssertionAxiom(currentOWLEntity, individual)	// individual's type is currentOWLEntity
-								);
+						// create axiom asserting that individual's type is currentOWLEntity and commit
+						// change
+						ontology.getOWLOntologyManager().addAxiom( // add axiom and commit change
+								ontology, // ontology where axiom will be inserted
+								ontology.getOWLOntologyManager().getOWLDataFactory()
+										// individual's type is currentOWLEntity
+										.getOWLClassAssertionAxiom(currentOWLEntity, individual) 
+						);
 						// duplicate class assertions are OK, because they will be ignored anyway
 					}
-					
+
 					// hasType is not required anymore
 //					 individual.addPropertyValue( owlModel.getOWLObjectProperty("hasType"),
 //												 this.mapMetaEntity.get(entityInstance.getType().getName()));
-					 
-				}
-			 }
-		}
+
+
+					// save explanation (description and alternative labels)
+					saveDescription(ontology, (OWLEntity)individual, entityInstance.getDescription());
+					saveLabel(ontology, (OWLEntity)individual, entityInstance.getLabel());
+					
+				}	// and of for each instance of currentEntity
+			}	// end of if currentEntity != null
+		}	// end of for each object entity
 	}
 
 	/**
@@ -3556,6 +3590,7 @@ public class OWLAPICompatiblePROWL2IO
 				continue;
 			} 
 			IRI iriWhenLoaded = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entity);
+			OWLIndividual categoricalStateIndividual = null;
 			if (iriWhenLoaded != null && ontology.containsIndividualInSignature(iriWhenLoaded, Imports.INCLUDED)) {
 				try {
 					Debug.println(this.getClass(), "Categorical state " + entity + " is already present in " + ontology
@@ -3563,11 +3598,12 @@ public class OWLAPICompatiblePROWL2IO
 				} catch (Throwable t) {
 					t.printStackTrace();
 				}
+				categoricalStateIndividual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(iriWhenLoaded);
 				// update cache anyway
-				this.getCategoricalStatesCache().put(entity, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(iriWhenLoaded)); 
+				this.getCategoricalStatesCache().put(entity, categoricalStateIndividual); 
 			} else if (getCategoricalStatesCache().get(entity) == null) {	// only handle this if it is not cached already
 				// This is a new individual. Get it.
-				OWLIndividual categoricalStateIndividual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(entity.getName(), currentPrefix);
+				categoricalStateIndividual = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLNamedIndividual(entity.getName(), currentPrefix);
 				// if individual does not exist, create axiom and add it to ontology
 				if (!ontology.containsIndividualInSignature(categoricalStateIndividual.asOWLNamedIndividual().getIRI(), Imports.INCLUDED)) {
 					ontology.getOWLOntologyManager().addAxiom(	// add axiom and commit
@@ -3581,6 +3617,10 @@ public class OWLAPICompatiblePROWL2IO
 				// update cache
 				this.getCategoricalStatesCache().put(entity, categoricalStateIndividual); 
 			}
+			
+			// save explanation (description and alternative labels)
+			saveDescription(ontology, categoricalStateIndividual, entity.getDescription());
+			saveLabel(ontology, categoricalStateIndividual, entity.getLabel());
 		}
 		
 	}
@@ -3622,7 +3662,13 @@ public class OWLAPICompatiblePROWL2IO
 					t.printStackTrace();
 				}
 				// just update cache
-				this.getObjectEntityClassesCache().put(entity, factory.getOWLClass(entityIRIWhenLoaded)); 
+				OWLClass owlClass = factory.getOWLClass(entityIRIWhenLoaded);
+				this.getObjectEntityClassesCache().put(entity, owlClass); 
+				
+				// save explanation (description and alternative labels)
+				saveDescription(ontology, owlClass, entity.getDescription());
+				saveLabel(ontology, owlClass, entity.getLabel());
+				
 				continue;
 			}
 			
@@ -3651,6 +3697,10 @@ public class OWLAPICompatiblePROWL2IO
 						)
 				);
 			}
+			
+			// save explanation (description and alternative labels)
+			saveDescription(ontology, newEntityClass, entity.getDescription());
+			saveLabel(ontology, newEntityClass, entity.getLabel());
 			
 			// update cache
 			this.getObjectEntityClassesCache().put(entity, newEntityClass); 
@@ -5309,8 +5359,11 @@ public class OWLAPICompatiblePROWL2IO
 		Debug.println(this.getClass(), "MTheory = " + mebn.getName());
 		
 		// add comment and label
-		this.saveDescription(ontology, mTheoryIndividual.orElse(null), mebn.getDescription());
-		this.saveLabel(ontology, mTheoryIndividual.orElse(null), mebn.getLabel());
+		if (mTheoryIndividual.isPresent()) {
+			OWLIndividual individual = mTheoryIndividual.get();
+			this.saveDescription(ontology, individual, mebn.getDescription());
+			this.saveLabel(ontology, individual, mebn.getLabel());
+		}
 		
 		/* hasMFrag */
 		
@@ -5560,18 +5613,32 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 	/**
+	 * Delegates to {@link #saveDescription(OWLOntology, OWLEntity, String)}
+	 */
+	public void saveDescription(OWLOntology ontology, OWLIndividual ind, String description) {
+		if (ind == null || description == null) {
+			return;
+		}
+		try {
+			this.saveDescription(ontology, (OWLEntity)ind.asOWLNamedIndividual(), description);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+	
+	/**
 	 * Saves a description (comment) to ontology
 	 * @param ontology : ontology to save
-	 * @param individual : where to insert the comment
+	 * @param entity : where to insert the comment
 	 * @param description : the comment to be written
 	 */
-	public void saveDescription(OWLOntology ontology, OWLIndividual individual, String description) {
-		if (description == null || individual == null || ontology == null) {
+	public void saveDescription(OWLOntology ontology, OWLEntity entity, String description) {
+		if (description == null || entity == null || ontology == null) {
 			// don't save null description
 			return;
 		}
 
-		if (individual.isAnonymous()) {
+		if (entity.isAnonymous()) {
 			throw new IllegalArgumentException("Current version does not support comments in anonymous individuals.");
 		}
 
@@ -5581,7 +5648,7 @@ public class OWLAPICompatiblePROWL2IO
 
 		// extract axioms of RDFS_COMMENT in order to delete them
 		Stream<OWLAnnotationAssertionAxiom> axioms = EntitySearcher
-				.getAnnotationAssertionAxioms((OWLEntity) individual.asOWLNamedIndividual(), ontology);
+				.getAnnotationAssertionAxioms(entity, ontology);
 
 		// clean comments that were previously inserted
 		if (axioms != null) {
@@ -5597,9 +5664,9 @@ public class OWLAPICompatiblePROWL2IO
 		OWLAnnotation commentAnno = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotation(
 				commentProperty, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLLiteral(description.trim()));
 
-		// create axiom to add annotation to individual
+		// create axiom to add annotation
 		OWLAxiom commentAxiom = ontology.getOWLOntologyManager().getOWLDataFactory()
-				.getOWLAnnotationAssertionAxiom(individual.asOWLNamedIndividual().getIRI(), commentAnno);
+				.getOWLAnnotationAssertionAxiom(entity.getIRI(), commentAnno);
 
 		// Add the axiom to the ontology
 		ontology.getOWLOntologyManager().addAxiom(ontology, commentAxiom);
@@ -5607,19 +5674,33 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 	/**
+	 * Delegates to {@link #saveLabel(OWLOntology, OWLEntity, String)}
+	 */
+	public void saveLabel(OWLOntology ontology, OWLIndividual ind, String label) {
+		if (ind == null || label == null) {
+			return;
+		}
+		try {
+			this.saveLabel(ontology, (OWLEntity) ind.asOWLNamedIndividual(), label);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+	
+	/**
 	 * Saves an alternative label (rdfs:label) to ontology.
 	 * 
 	 * @param ontology   : ontology to save
-	 * @param individual : where to insert the label
+	 * @param entity : where to insert the label
 	 * @param label      : the label to be written
 	 */
-	public void saveLabel(OWLOntology ontology, OWLIndividual individual, String label) {
-		if (label == null || individual == null || ontology == null) {
+	public void saveLabel(OWLOntology ontology, OWLEntity entity, String label) {
+		if (label == null || entity == null || ontology == null) {
 			// don't save null
 			return;
 		}
 
-		if (individual.isAnonymous()) {
+		if (entity.isAnonymous()) {
 			throw new IllegalArgumentException("Current version does not support labels in anonymous individuals.");
 		}
 
@@ -5629,7 +5710,7 @@ public class OWLAPICompatiblePROWL2IO
 
 		// extract axioms of RDFS_LABEL in order to delete them
 		Stream<OWLAnnotationAssertionAxiom> axioms = EntitySearcher
-				.getAnnotationAssertionAxioms((OWLEntity) individual.asOWLNamedIndividual(), ontology);
+				.getAnnotationAssertionAxioms(entity, ontology);
 
 		// clean labels that were previously inserted
 		if (axioms != null) {
@@ -5647,7 +5728,7 @@ public class OWLAPICompatiblePROWL2IO
 
 		// create axiom to add annotation to individual
 		OWLAxiom labelAxiom = ontology.getOWLOntologyManager().getOWLDataFactory()
-				.getOWLAnnotationAssertionAxiom(individual.asOWLNamedIndividual().getIRI(), labelAnnotation);
+				.getOWLAnnotationAssertionAxiom(entity.getIRI(), labelAnnotation);
 
 		// Add the axiom to the ontology
 		ontology.getOWLOntologyManager().addAxiom(ontology, labelAxiom);
@@ -6160,6 +6241,10 @@ public class OWLAPICompatiblePROWL2IO
 			// create a categorical state
 			CategoricalStateEntity state = mebn.getCategoricalStatesEntityContainer().createCategoricalEntity(instance.getName()); 
 
+			// the explanation (description and alternative label)
+			state.setDescription(instance.getDescription());
+			state.setLabel(instance.getLabel());
+			
 			try {
 				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, state,
 						IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, instance));
