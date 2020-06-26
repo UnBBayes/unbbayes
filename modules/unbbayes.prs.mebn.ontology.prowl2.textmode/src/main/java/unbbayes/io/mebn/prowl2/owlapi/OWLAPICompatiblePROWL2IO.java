@@ -1153,9 +1153,10 @@ public class OWLAPICompatiblePROWL2IO
 			}
 		}
 		
-		// if valid comment was not found, return full IRI
+		// valid comment was not found
 		Debug.println("Consumable rdfs:comment property not found for entity " + entity + ". Comment property was " + commentProperty);
-		return entity.toString().trim();
+//		return entity.toString().trim();
+		return null;
 	}
 	
 	/**

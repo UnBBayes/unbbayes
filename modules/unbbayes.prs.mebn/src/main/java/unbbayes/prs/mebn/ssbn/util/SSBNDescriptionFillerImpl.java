@@ -8,6 +8,7 @@ import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.OVInstance;
@@ -138,7 +139,12 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 					// use the label of the instance
 					stringToAppend = inst.getLabel();
 					if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
-						stringToAppend = inst.getName();
+						// try to append the label of the entity
+						stringToAppend = inst.getInstanceOf().getLabel();
+						if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
+							// no short label found. Just append the name...
+							stringToAppend = inst.getName();
+						}
 					}
 					builder.append(stringToAppend);
 				} else {
@@ -148,7 +154,15 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 					if (ov != null) {
 						stringToAppend = ov.getAlternativeLabel();
 						if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
-							stringToAppend = ov.getName();
+							// try to append the short label of the entity
+							ObjectEntity entity = mebn.getObjectEntityContainer()
+									.getObjectEntityByType(ov.getValueType());
+							if (entity != null) {
+								stringToAppend = entity.getLabel();
+							}
+							if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
+								stringToAppend = ov.getName();
+							}
 						}
 						builder.append(stringToAppend);
 					} else {
@@ -168,7 +182,7 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 			builder.append(")");
 
 		} // end of if (parsed.length > 1) to append labels
-		
+
 		if (node instanceof Node) {
 			((Node) node).setAlternativeLabel(builder.toString());
 		}
@@ -195,7 +209,12 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 					// use the descripton of the instance
 					stringToAppend = inst.getDescription();
 					if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
-						stringToAppend = inst.getName();
+						// try description of the entity
+						stringToAppend = inst.getInstanceOf().getDescription();
+						if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
+							// just use name...
+							stringToAppend = inst.getName();
+						}
 					}
 					builder.append(stringToAppend);
 				} else {
@@ -205,7 +224,15 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 					if (ov != null) {
 						stringToAppend = ov.getDescription();
 						if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
-							stringToAppend = ov.getName();
+							// try description of the entity
+							ObjectEntity entity = mebn.getObjectEntityContainer()
+									.getObjectEntityByType(ov.getValueType());
+							if (entity != null) {
+								stringToAppend = entity.getDescription();
+							}
+							if (stringToAppend == null || stringToAppend.trim().isEmpty()) {
+								stringToAppend = ov.getName();
+							}
 						}
 						builder.append(stringToAppend);
 					} else {
@@ -225,7 +252,7 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 			builder.append(".");
 
 		} // end of if (parsed.length > 1) to append description
-		
+
 		if (node instanceof Node) {
 			((Node) node).setDescription(builder.toString());
 		}

@@ -1,6 +1,8 @@
 package unbbayes.prs.mebn.ssbn.util;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.net.URL;
@@ -13,7 +15,6 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.TextModeRunner;
-import unbbayes.TextModeRunner.QueryNodeNameAndArguments;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -196,14 +197,14 @@ public class SSBNDescriptionFillerImplTest {
 		net = (ProbabilisticNetwork) ssbn.getNetwork();
 
 		// check alternative label
-		assertEquals("Main node(First individual, Third individual)",
+		assertEquals("Main node(First individual, Child of my entity.)",
 				net.getNode("MainNode__a_c").getAlternativeLabel());
 		assertEquals("Another node(Second individual)", net.getNode("AnotherNode__b").getAlternativeLabel());
 
 		// check description
 		assertEquals("The main node (boolean). Arguments are: "
 				+ "Individual of my entity. IRI is <file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a>; "
-				+ "Individual of my sub entity. IRI is <file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c>.",
+				+ "This is a sub-entity. IRI is <file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity>.",
 				net.getNode("MainNode__a_c").getDescription());
 		assertEquals("This is another node whose possible states are individuals of MyEntity. Arguments are: "
 				+ "Individual of another entity. IRI is <file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b>.",
