@@ -249,10 +249,6 @@
         <NamedIndividual IRI="#b"/>
     </ClassAssertion>
     <ClassAssertion>
-        <Class IRI="#MyEntity"/>
-        <NamedIndividual IRI="#c"/>
-    </ClassAssertion>
-    <ClassAssertion>
         <Class IRI="#MySubEntity"/>
         <NamedIndividual IRI="#c"/>
     </ClassAssertion>
@@ -649,7 +645,12 @@
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#AnotherEntity</IRI>
-        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity&gt;</Literal>
+        <Literal>This is another entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#AnotherEntity&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#AnotherEntity</IRI>
+        <Literal>Another object entity</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
@@ -754,27 +755,52 @@
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#MyEntity</IRI>
-        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity&gt;</Literal>
+        <Literal>This is my object entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MyEntity&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#MyEntity</IRI>
+        <Literal>My object entity</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#MySubEntity</IRI>
-        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity&gt;</Literal>
+        <Literal>This is a sub-entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#MySubEntity&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#MySubEntity</IRI>
+        <Literal>Child of my entity.</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#a</IRI>
-        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a&gt;</Literal>
+        <Literal>Individual of my entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#a</IRI>
+        <Literal>First individual</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#b</IRI>
-        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b&gt;</Literal>
+        <Literal>Individual of another entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#b</IRI>
+        <Literal>Second individual</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#c</IRI>
-        <Literal>&lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c&gt;</Literal>
+        <Literal>Individual of my sub entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c&gt;</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#c</IRI>
+        <Literal>Third individual</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
