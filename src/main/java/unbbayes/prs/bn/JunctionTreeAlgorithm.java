@@ -34,6 +34,7 @@ import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
+import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
 import unbbayes.util.extension.bn.inference.IPermanentEvidenceInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IRandomVariableAwareInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
@@ -49,7 +50,7 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgorithm, IPermanentEvidenceInferenceAlgorithm, IInfluenceDiagramInferenceAlgorithm, IAlgorithmChainEntry {
+public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgorithm, IPermanentEvidenceInferenceAlgorithm, IInfluenceDiagramInferenceAlgorithm, IAlgorithmChainEntry, IMutualInformationAlgorithm {
 	
 	private static ResourceBundle generalResource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.controller.resources.ControllerResources.class.getName(),
@@ -3488,16 +3489,17 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 * The mutual information for nodes X and Y is the expected value of log(P(X,Y) / P(X)P(Y)). In other words,
 	 * it is the SUM [ P(X,Y) * log(P(X,Y) / P(X)P(Y)) ] for all states of X and Y.
 	 * It uses natural logarithm.
-	 * @param node1 : one of the node to estimate mutual informatioan. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
+	 * @param node1 : one of the {@link ProbabilisticNode} to estimate mutual informatioan. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
 	 * is correctly initialized with its marginal probability.
-	 * @param node2 : the other node to estimate mutual information. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
+	 * @param node2 : the other {@link ProbabilisticNode} to estimate mutual information. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
 	 * is correctly initialized with its marginal probability.
 	 * @return : the mutual information. In other words, the expected log(P(X,Y) / P(X)P(Y)).
 	 * @see #getJointProbability(Map)
 	 * @see ProbabilisticNode#getMarginalAt(int)
 	 * @see JunctionTree#getPath(Clique, Clique)
 	 */
-	public double getMutualInformation(ProbabilisticNode node1, ProbabilisticNode node2) {
+	@Override
+	public double getMutualInformation(INode node1, INode node2) {
 		// basic assertion
 		if (node1 == null || node2 == null) {
 			return Double.NaN;	// there is no way to calculate mutual information of null
@@ -3508,13 +3510,16 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 			return this.getEntropy(node1);
 		}
 		
+		ProbabilisticNode probNode1 = (ProbabilisticNode) node1;
+		ProbabilisticNode probNode2 = (ProbabilisticNode) node2;
+		
 		// try PotentialTable#getMutualInformation if two nodes are in same clique
 		if (isToUsePotentialTableEntropy()) {
 			try {
 				// extract a clique containing both nodes
 				Collection<INode> nodes = new ArrayList<INode>(2);
-				nodes.add(node1);
-				nodes.add(node2);
+				nodes.add(probNode1);
+				nodes.add(probNode2);
 				List<Clique> commonCliques = getJunctionTree().getCliquesContainingAllNodes(nodes, 1);
 				if (commonCliques != null) {
 					// if there are common cliques, extract table of any of them
@@ -3532,8 +3537,8 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 							&& (commonClique.getProbabilityFunction() instanceof PotentialTable) ) {
 						// extracting the clique table
 						PotentialTable table = (PotentialTable) commonClique.getProbabilityFunction();
-						int indexVar1 = table.indexOfVariable(node1);
-						int indexVar2 = table.indexOfVariable(node2);
+						int indexVar1 = table.indexOfVariable(probNode1);
+						int indexVar2 = table.indexOfVariable(probNode2);
 						// double checking that both nodes are present
 						if (indexVar1 >= 0 && indexVar2 >= 0) {
 							// will run this method if both nodes are in same clique
@@ -3556,17 +3561,17 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 		Map<ProbabilisticNode, Integer> nodesAndStatesForJointProb = new HashMap<ProbabilisticNode, Integer>();
 		
 		// keep track of how many states the nodes have
-		int numStatesNode1 = node1.getStatesSize();
-		int numStatesNode2 = node2.getStatesSize();
+		int numStatesNode1 = probNode1.getStatesSize();
+		int numStatesNode2 = probNode2.getStatesSize();
 		
 		// iterate on all state space
 		for (int stateNode1 = 0; stateNode1 < numStatesNode1; stateNode1++) {
 			
-			nodesAndStatesForJointProb.put(node1, stateNode1);	// this map is going to be used to calculate joint probability
+			nodesAndStatesForJointProb.put(probNode1, stateNode1);	// this map is going to be used to calculate joint probability
 			
 			for (int stateNode2 = 0; stateNode2 < numStatesNode2; stateNode2++) {
 				
-				nodesAndStatesForJointProb.put(node2, stateNode2);	// this map is going to be used to calculate joint probability
+				nodesAndStatesForJointProb.put(probNode2, stateNode2);	// this map is going to be used to calculate joint probability
 				
 				// extract the joint probability of current combination of states
 				float joint = getJointProbability(nodesAndStatesForJointProb); 
@@ -3579,7 +3584,7 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 //					- (Math.log(node1.getMarginalAt(stateNode1)) / Math.log(2) ) 
 //					- (Math.log(node2.getMarginalAt(stateNode2)) / Math.log(2) )
 //				);
-				double factorCurrentState =  joint * (Math.log(joint) - Math.log(node1.getMarginalAt(stateNode1)) - Math.log(node2.getMarginalAt(stateNode2)) );
+				double factorCurrentState =  joint * (Math.log(joint) - Math.log(probNode1.getMarginalAt(stateNode1)) - Math.log(probNode2.getMarginalAt(stateNode2)) );
 				if (!Double.isNaN(factorCurrentState)) {
 					// ignore zero probabilities which will cause log to be NaN
 					ret += factorCurrentState;
@@ -3593,18 +3598,20 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 
 	/**
 	 * This method calculates the entropy of a node, which is -SUM[P(x)*log(P(x))] for each state x of the variable.
-	 * @param node : the node to calculate entropy. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)} has its correct marginal probability.
+	 * @param node : {@link ProbabilisticNode} to calculate entropy. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)} has its correct marginal probability.
 	 * @return the entropy of the node
 	 */
-	public double getEntropy(ProbabilisticNode node) {
+	public double getEntropy(INode node) {
 		if (node == null) {
 			return Float.NaN;
 		}
+		
+		ProbabilisticNode probNode = (ProbabilisticNode) node;
 
 		// try PotentialTable#getEntropy first
 		if (isToUsePotentialTableEntropy()) {
 			try {
-				IRandomVariable cliqueOrSep = node.getAssociatedClique();
+				IRandomVariable cliqueOrSep = probNode.getAssociatedClique();
 				// check if PotentialTable is present
 				if (cliqueOrSep != null 
 						&& cliqueOrSep.getProbabilityFunction() != null
@@ -3612,7 +3619,7 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 					// extract the PotentialTable
 					PotentialTable table = ((PotentialTable) cliqueOrSep.getProbabilityFunction());
 					// just double-checking that this table contains the node
-					int varIndex = table.getVariableIndex(node);
+					int varIndex = table.getVariableIndex(probNode);
 					if (varIndex >= 0) {
 						// return the PotentialTable#getEntropy instead
 						return table.getEntropy(varIndex);
@@ -3630,9 +3637,9 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 		double sum = 0f;
 
 		// calculate the SUM[P(x)*log(P(x))] for each state
-		int numStates = node.getStatesSize();
+		int numStates = probNode.getStatesSize();
 		for (int state = 0; state < numStates; state++) {
-			float marginal = node.getMarginalAt(state); // extract the marginal
+			float marginal = probNode.getMarginalAt(state); // extract the marginal
 														// probability of
 														// current state
 			if (marginal > 0f) { // ignore impossible states
