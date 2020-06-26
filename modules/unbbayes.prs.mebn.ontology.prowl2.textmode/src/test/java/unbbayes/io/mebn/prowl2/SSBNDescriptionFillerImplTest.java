@@ -131,8 +131,8 @@ public class SSBNDescriptionFillerImplTest {
 		net = (ProbabilisticNetwork) ssbn.getNetwork();
 
 		// check alternative label
-		assertEquals("Main node(First individual)", net.getNode("MainNode__a").getAlternativeLabel());
-		assertEquals("Another node(Second individual)", net.getNode("AnotherNode__b").getAlternativeLabel());
+		assertEquals("Main node (First individual)", net.getNode("MainNode__a").getAlternativeLabel());
+		assertEquals("Another node (Second individual)", net.getNode("AnotherNode__b").getAlternativeLabel());
 
 		// check description
 		assertEquals("The main node (boolean). Arguments are: "
@@ -220,12 +220,12 @@ public class SSBNDescriptionFillerImplTest {
 		net = (ProbabilisticNetwork) ssbn.getNetwork();
 
 		// check alternative label
-		assertEquals("Main node(First individual, Child of my entity.)",
+		assertEquals("Main node (First individual, Child of my entity.)",
 				net.getNode("MainNode__a_c").getAlternativeLabel());
-		assertEquals("Another node(Second individual)", net.getNode("AnotherNode__b").getAlternativeLabel());
+		assertEquals("Another node (Second individual)", net.getNode("AnotherNode__b").getAlternativeLabel());
 		assertTrue(net.getNode("SomeNode__a").getAlternativeLabel() == null
 				|| net.getNode("SomeNode__a").getAlternativeLabel().isEmpty());
-		assertEquals("Main node(First individual)",
+		assertEquals("Main node (First individual)",
 				net.getNode("MainNode__a").getAlternativeLabel());
 
 		// check description

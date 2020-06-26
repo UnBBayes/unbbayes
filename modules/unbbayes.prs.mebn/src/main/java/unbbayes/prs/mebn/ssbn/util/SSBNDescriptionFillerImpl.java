@@ -129,7 +129,7 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 
 		if (parsed.length > 1) {
 			// append the arguments labels
-			builder.append("(");
+			builder.append(" (");
 
 			for (int indexInParsedName = 1; indexInParsedName < parsed.length; indexInParsedName++) {
 				// check if we can retrieve the entity instance
@@ -254,7 +254,8 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 		} // end of if (parsed.length > 1) to append description
 
 		if (node instanceof Node) {
-			((Node) node).setDescription(builder.toString());
+			// don't allow two (or more) consecutive periods.
+			((Node) node).setDescription(builder.toString().replaceAll("\\.{2,}", ".").trim());
 		}
 
 	}
