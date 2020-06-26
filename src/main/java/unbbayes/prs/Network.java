@@ -1,11 +1,14 @@
 package unbbayes.prs;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import unbbayes.prs.Node.NodeNameChangedEvent;
 import unbbayes.prs.Node.NodeNameChangedListener;
@@ -441,6 +444,33 @@ public class Network implements Graph{
 	@Override
 	public void setLabel(String label) {
 		this.label = label;
+	}
+	
+	/**
+	 * @param target
+	 *            : node to retrieve markov blanket.
+	 * @return nodes in the markov blanket of target node. The markov blanket
+	 *         includes the parents, the children, and the parents of the
+	 *         children.
+	 * @see INode#getParentNodes()
+	 * @see INode#getChildNodes()
+	 */
+	public Collection<? extends INode> getMarkovBlanket(INode target) {
+
+		// use a set to ignore duplicates
+		Set<INode> markovBlanket = new HashSet<INode>();
+
+		// parents
+		markovBlanket.addAll(target.getParentNodes());
+
+		// children
+		for (INode child : target.getChildNodes()) {
+			markovBlanket.add(child);
+			// parents of children
+			markovBlanket.addAll(child.getParentNodes());
+		}
+
+		return markovBlanket;
 	}
 
 }
