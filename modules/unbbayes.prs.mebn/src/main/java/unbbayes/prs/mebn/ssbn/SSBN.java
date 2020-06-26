@@ -16,6 +16,9 @@ import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.mebn.MFrag;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -443,7 +446,7 @@ public class SSBN {
 		Set<INode> visitedBNNodes = new HashSet<INode>();
 		
 		// extract the KB now, so that we don't need to call the getter in a loop
-		KnowledgeBase kb = getKnowledgeBase();
+//		KnowledgeBase kb = getKnowledgeBase();
 		
 		// iterate on ssbn nodes
 		List<SSBNNode> ssbnNodes = getSsbnNodeList();
@@ -537,6 +540,40 @@ public class SSBN {
 		this.algorithm = algorithm;
 	}
 
-
+	/**
+	 * @return the MEBN object associated with this SSBN.
+	 * This is generally retrieved from {@link #getSsbnNodeList()}.
+	 */
+	public MultiEntityBayesianNetwork getMEBN() {
+		
+		// retrieve mebn from getSsbnNodeList()
+		List<SSBNNode> ssbnNodes = getSsbnNodeList();
+		if (ssbnNodes == null) {
+			return null;
+		}
+		
+		// iterate on nodes and extract their resident nodes
+		for (SSBNNode ssbnNode : ssbnNodes) {
+			// the resident
+			ResidentNode resident = ssbnNode.getResident();
+			if (resident == null) {
+				continue;
+			}
+			// the mfrag containing the resident
+			MFrag mFrag = resident.getMFrag();
+			if (mFrag == null) {
+				continue;
+			}
+			// the mebn containing the mfrag.
+			MultiEntityBayesianNetwork mebn = mFrag.getMultiEntityBayesianNetwork();
+			if (mebn != null) {
+				// return first one we found
+				return mebn;
+			}
+		}
+		
+		// at this point, MEBN could not be retrieved from getSsbnNodeList()
+		return null;
+	}
 
 }
