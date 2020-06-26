@@ -794,16 +794,6 @@
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
-        <IRI>#c</IRI>
-        <Literal>Individual of my sub entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c&gt;</Literal>
-    </AnnotationAssertion>
-    <AnnotationAssertion>
-        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
-        <IRI>#c</IRI>
-        <Literal>Third individual</Literal>
-    </AnnotationAssertion>
-    <AnnotationAssertion>
-        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <AbbreviatedIRI>owl:Thing</AbbreviatedIRI>
         <Literal></Literal>
     </AnnotationAssertion>

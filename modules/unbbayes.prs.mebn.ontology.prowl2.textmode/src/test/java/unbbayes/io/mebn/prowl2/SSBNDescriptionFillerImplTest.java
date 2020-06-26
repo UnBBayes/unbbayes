@@ -162,7 +162,7 @@ public class SSBNDescriptionFillerImplTest {
 		MultiEntityBayesianNetwork mebn = ubf.loadMebn(input);
 		assertNotNull(mebn);
 
-		// Create BN: (AnotherNode__b)--->(MainNode__a_c)
+		// Create BN: (AnotherNode__b)-->(MainNode__a_c)<--(SomeNode__a)<--(MainNode__a)
 		ProbabilisticNetwork net = new ProbabilisticNetwork("ManuallyCreatedNet");
 		ProbabilisticNode mainNode = new ProbabilisticNode();
 		mainNode.setName("MainNode__a_c");
@@ -176,14 +176,36 @@ public class SSBNDescriptionFillerImplTest {
 		anotherNode.appendState("true");
 		anotherNode.getProbabilityFunction().addVariable(anotherNode);
 		net.addNode(anotherNode);
+		ProbabilisticNode someNode = new ProbabilisticNode();
+		someNode.setName("SomeNode__a");
+		someNode.appendState("false");
+		someNode.appendState("true");
+		someNode.getProbabilityFunction().addVariable(someNode);
+		someNode.setDescription("Description of SomeNode__a");
+		net.addNode(someNode);
+		ProbabilisticNode mainNode2 = new ProbabilisticNode();
+		mainNode2.setName("MainNode__a");
+		mainNode2.appendState("false");
+		mainNode2.appendState("true");
+		mainNode2.getProbabilityFunction().addVariable(someNode);
+		mainNode2.setDescription("Description of MainNode__a");
+		net.addNode(mainNode2);
 		net.addEdge(new Edge(anotherNode, mainNode));
+		net.addEdge(new Edge(someNode, mainNode));
+		net.addEdge(new Edge(mainNode2, someNode));
 
 		// basic assertions
 		assertNotNull(net.getNode("MainNode__a_c"));
 		assertNotNull(net.getNode("AnotherNode__b"));
-		assertEquals(1, net.getNode("MainNode__a_c").getParents().size());
+		assertNotNull(net.getNode("SomeNode__a"));
+		assertNotNull(net.getNode("MainNode__a"));
+		assertEquals(2, net.getNode("MainNode__a_c").getParents().size());
 		assertEquals(0, net.getNode("AnotherNode__b").getParents().size());
+		assertEquals(1, net.getNode("SomeNode__a").getParents().size());
+		assertEquals(0, net.getNode("MainNode__a").getParents().size());
 		assertTrue(net.getNode("MainNode__a_c").getParents().contains(net.getNode("AnotherNode__b")));
+		assertTrue(net.getNode("MainNode__a_c").getParents().contains(net.getNode("SomeNode__a")));
+		assertTrue(net.getNode("SomeNode__a").getParents().contains(net.getNode("MainNode__a")));
 
 		// create an SSBN object
 		SSBN ssbn = new SSBN();
@@ -201,6 +223,10 @@ public class SSBNDescriptionFillerImplTest {
 		assertEquals("Main node(First individual, Child of my entity.)",
 				net.getNode("MainNode__a_c").getAlternativeLabel());
 		assertEquals("Another node(Second individual)", net.getNode("AnotherNode__b").getAlternativeLabel());
+		assertTrue(net.getNode("SomeNode__a").getAlternativeLabel() == null
+				|| net.getNode("SomeNode__a").getAlternativeLabel().isEmpty());
+		assertEquals("Main node(First individual)",
+				net.getNode("MainNode__a").getAlternativeLabel());
 
 		// check description
 		assertEquals("The main node (boolean). Arguments are: "
@@ -210,6 +236,11 @@ public class SSBNDescriptionFillerImplTest {
 		assertEquals("This is another node whose possible states are individuals of MyEntity. Arguments are: "
 				+ "Individual of another entity. IRI is <file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#b>.",
 				net.getNode("AnotherNode__b").getDescription());
+		assertEquals("Description of SomeNode__a", net.getNode("SomeNode__a").getDescription());
+		assertEquals("The main node (boolean). Arguments are: "
+				+ "Individual of my entity. IRI is <file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#a>.",
+				net.getNode("MainNode__a").getDescription());
+
 
 	}
 

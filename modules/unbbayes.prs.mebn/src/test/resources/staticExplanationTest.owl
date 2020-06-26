@@ -2271,8 +2271,6 @@ This format for storing probability distributions cannot represent complex cases
         <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl.owl#MySubEntity"/>
         <hasType rdf:resource="http://www.pr-owl.org/pr-owl.owl#MySubEntity_label"/>
         <hasUID rdf:datatype="http://www.w3.org/2001/XMLSchema#string">!c</hasUID>
-        <rdfs:comment>Individual of my sub entity. IRI is &lt;file:/C:/eclipse-workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/explanationTest.owl#c&gt;</rdfs:comment>
-        <rdfs:label>Third individual</rdfs:label>
     </owl:NamedIndividual>
     
 
