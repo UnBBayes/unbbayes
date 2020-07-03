@@ -10,6 +10,7 @@ import java.util.Set;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.mebn.exception.CycleFoundException;
@@ -503,6 +504,32 @@ public class MFrag implements Graph{
 		}
 		return -1;		
 	}
+	
+
+	/**
+	 * Return an input node by its name, or null if it does not exist.
+	 */
+	public InputNode getInputNodeByName(String name) {
+		for (InputNode test : inputNodeList) {
+			if (test.getName().equals(name)) {
+				return test;
+			}
+		}
+		return null;
+	}
+	
+	/**
+	 * Return a node by its name, or null if it does not exist.
+	 */
+	public INode getNodeByName(String name) {
+		for (Node test : nodeList) {
+			if (test.getName().equals(name)) {
+				return test;
+			}
+		}
+		return null;
+	}
+	
 
 	public List<InputNode> getInputNodeList() {
 		return inputNodeList;
