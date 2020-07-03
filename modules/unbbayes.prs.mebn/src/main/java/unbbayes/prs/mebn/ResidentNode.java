@@ -845,6 +845,7 @@ public class ResidentNode extends MultiEntityNode
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.IResidentNode#delete()
 	 */
+    @Override
 	public void delete(){
 		
 		while(!getOrdinaryVariableList().isEmpty()){

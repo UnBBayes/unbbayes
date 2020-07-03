@@ -10,7 +10,7 @@ import java.util.List;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.entity.Entity;
 
-public class MultiEntityNode extends Node implements IMultiEntityNode {
+public abstract class MultiEntityNode extends Node implements IMultiEntityNode {
  
 	private static final long serialVersionUID = -5435895970322752281L;
 

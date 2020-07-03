@@ -281,7 +281,7 @@ public class ContextNode extends MultiEntityNode {
 	 * the innerTermFromList and the innerTermOfList.
 	 *
 	 */
-    
+    @Override
 	public void delete() {
 		
 		for (ContextNode node: innerTermFromList) {

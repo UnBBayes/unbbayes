@@ -333,6 +333,7 @@ public class InputNode extends MultiEntityNode {
 	 * Method responsible for deleting this input node. 
 	 *
 	 */
+    @Override
 	public void delete() {
 		
 		while(!residentNodeChildList.isEmpty()){

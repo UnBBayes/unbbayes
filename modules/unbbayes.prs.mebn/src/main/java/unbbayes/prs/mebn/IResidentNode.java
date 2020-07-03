@@ -221,13 +221,6 @@ public interface IResidentNode extends IMultiEntityNode {
 	 */
 	public List<Entity> getPossibleValueListIncludingEntityInstances();
 
-	/**
-	 * Delete the extern references for this node
-	 * 
-	 * - Ordinary Variables - Fathers nodes (and edges) - Child nodes (and edges)
-	 */
-	public void delete();
-
 	public String toString();
 
 	/**

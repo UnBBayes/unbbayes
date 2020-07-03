@@ -127,5 +127,19 @@ public interface IMultiEntityNode extends INode {
 	 */
 	//by young
 	public abstract Point2D.Double getSize();
+	
+
+	/**
+	 * Delete the external references to/from this node.
+	 * For example:
+	 * <ul>
+	 * <li>Ordinary Variables</li> 
+	 * <li>Parents</li> 
+	 * <li>Children</li> 
+	 * <li>Arcs</li> 
+	 * <li>etc.</li> 
+	 * </ul>
+	 */
+	public void delete();
 
 }
