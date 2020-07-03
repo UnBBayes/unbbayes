@@ -84,6 +84,7 @@ TODO assignment ::= ident "=" expression [ "," assignment_or_func ]*
  	| "CARDINALITY" "(" [varsetname] ")"
  	| "MIN" "(" expression ";"|"," expression ")"
   	| "MAX" "(" expression ";"|"," expression ")"
+  	| "UNIFORM" "(" ")"
  	| external_function([expression [";"|"," expression]])
  possibleVal ::= ident
  addop ::= "+" | "-"
@@ -2635,6 +2636,7 @@ public class Compiler implements ICompiler {
 	 *   	| "CARDINALITY" "(" ")"
 	 *    	| "MIN" "(" expression ";" expression ")"
 	 *     	| "MAX" "(" expression ";" expression ")"
+	 *     	| "UNIFORM" "(" ")"
 	 *     	| external_function([expression [";"|"," expression]])
 	 * @return numeric value expected for the function
 	 * @throws TableFunctionMalformedException
@@ -2651,6 +2653,8 @@ public class Compiler implements ICompiler {
 				return min();
 			} else if (this.value.equalsIgnoreCase("MAX") ) {
 				return max();
+			} else if (this.value.equalsIgnoreCase("UNIFORM") ) {
+				return uniform();
 			} else {
 				for (IUserDefinedFunctionBuilder functionBuilder : getUserFunctionPluginManager().getFunctionBuilders()) {
 					if (this.value.equalsIgnoreCase(functionBuilder.getFunctionName())) {
@@ -2797,6 +2801,36 @@ public class Compiler implements ICompiler {
 		}
 		*/
 		return new ComparisionProbabilityValue(ret1,ret2,true);
+		
+	}
+	
+	/**
+	 * Computes UNIFORM function
+	 * @return
+	 * @throws TableFunctionMalformedException
+	 */
+	protected IExpressionValue uniform()throws TableFunctionMalformedException,
+	InvalidProbabilityRangeException,
+	SomeStateUndeclaredException{
+		
+		// expect "()"
+		match('(');
+		match(')');
+		
+		// uniform value is 1/<number of states>
+		float uniformValue = Float.NaN;
+		try {
+			if (getSSBNNode() != null) {
+				uniformValue = 1f / getSSBNNode().getActualValues().size();
+			}
+			if (getNode() != null) {
+				uniformValue = 1f / getNode().getPossibleValueListIncludingEntityInstances().size();
+			}
+		} catch (Exception e) {
+			uniformValue = 1f;
+		}
+		
+		return new SimpleProbabilityValue(uniformValue);
 		
 	}
 
@@ -5467,6 +5501,7 @@ public class Compiler implements ICompiler {
 		ret.add("MIN");
 		ret.add("MAX");
 		ret.add("CARDINALITY");
+		ret.add("UNIFORM");
 		ret.add("=");
 		ret.add("&");
 		ret.add("|");
@@ -5640,6 +5675,9 @@ public class Compiler implements ICompiler {
 		ret.add(Collections.singletonMap( 
 	    		"cardinality",
 	    		"CARDINALITY()").entrySet().iterator().next());
+		ret.add(Collections.singletonMap( 
+				"uniform",
+				"UNIFORM()").entrySet().iterator().next());
 		
 		// external functions
 		for (IUserDefinedFunctionBuilder functionBuilder : getUserFunctionPluginManager().getFunctionBuilders()) {
