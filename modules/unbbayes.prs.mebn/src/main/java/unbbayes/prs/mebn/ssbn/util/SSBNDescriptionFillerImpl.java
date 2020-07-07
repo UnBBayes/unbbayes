@@ -80,15 +80,20 @@ public class SSBNDescriptionFillerImpl implements ISSBNDescriptionFiller {
 		// try to retrieve some links from ssbn node
 		if (ssbnNode != null) {
 			resident = ssbnNode.getResident();
-			// retrieve the MEBN object if needed
-			if (mebn == null && resident != null) {
-				// retrieve the MTheory from MFrag object
-				MFrag mFrag = resident.getMFrag();
-				if (mFrag != null) {
-					// Update reference
-					mebn = mFrag.getMultiEntityBayesianNetwork();
-					setMEBN(mebn);
+			if (mebn == null) {
+				// retrieve the MEBN object if needed
+				if (resident != null) {
+					// retrieve the MTheory from MFrag object
+					MFrag mFrag = resident.getMFrag();
+					if (mFrag != null) {
+						// Update reference
+						mebn = mFrag.getMultiEntityBayesianNetwork();
+						setMEBN(mebn);
+					}
 				}
+			} else if (resident != null) {
+				// use the resident instance from mebn
+				resident = mebn.getDomainResidentNode(resident.getName());
 			}
 		}
 
