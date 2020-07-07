@@ -22,8 +22,6 @@ import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.entity.Entity;
-import unbbayes.prs.mebn.entity.ObjectEntity;
-import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.util.Debug;
@@ -87,12 +85,21 @@ public class SSBNNode implements INode {
 	// Constructors	
 	
 	/**
+	 * Delegate to {@link #SSBNNode(ProbabilisticNetwork, ResidentNode, ProbabilisticNode, boolean)}
+	 * with true as its last argument.
+	 */
+	protected SSBNNode (ProbabilisticNetwork pnet, ResidentNode resident , 
+			ProbabilisticNode probNode) {
+		this(pnet, resident, probNode, true);
+	}
+	
+	/**
 	 * At least one constructor must be visible to its subclasses in order to
 	 * allow inheritance. That's why this constructor is protected instead
 	 * of private.
 	 */
 	protected SSBNNode (ProbabilisticNetwork pnet, ResidentNode resident , 
-			ProbabilisticNode probNode) {
+			ProbabilisticNode probNode, boolean update) {
 		
 		id = count; 
 		count++; 
@@ -114,21 +121,25 @@ public class SSBNNode implements INode {
 		this.actualValues =  this.residentNode.getPossibleValueListIncludingEntityInstances();
 		
 		if (probNode == null) {
-			this.setProbNode(new ProbabilisticNode());
+			this.setProbNode(new ProbabilisticNode(), update);
 		}else{
-			this.setProbNode(probNode);
+			this.setProbNode(probNode, update);
 		}
 		
-		updateProbabilisticNodeName(); 
+		if (update) {
+			updateProbabilisticNodeName(); 
+		}
 		
 		this.setUsingDefaultCPT(false);
 		
-		try {
-			if (resident.getCompiler() == null) {
-				resident.setCompiler(Compiler.getInstance(resident, this));
+		if (update) {
+			try {
+				if (resident.getCompiler() == null) {
+					resident.setCompiler(Compiler.getInstance(resident, this));
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(), e.getMessage(),e);
 			}
-		} catch (Exception e) {
-			Debug.println(getClass(), e.getMessage(),e);
 		}
 		
 	}
@@ -143,8 +154,14 @@ public class SSBNNode implements INode {
 	 * If declared as a finding, probNode will be set to null (the value would be the 1st possible value declared
 	 * by its resident node).
 	 * @param probabilisticNetwork: the network which probNode should work on. If null, a new one will be created.
+	 * @param update : if false, auto update of nodes is disabled in this constructor.
 	 * @return a SSBNNode instance.
 	 */
+	public static SSBNNode getInstance(ProbabilisticNetwork probabilisticNetwork, ResidentNode resident, ProbabilisticNode probNode, boolean update) {
+		return new SSBNNode(probabilisticNetwork, resident, probNode, update);
+	}
+	
+	
 	public static SSBNNode getInstance (ProbabilisticNetwork probabilisticNetwork,
 			ResidentNode resident , ProbabilisticNode probNode){
 		
@@ -169,6 +186,9 @@ public class SSBNNode implements INode {
 	public static SSBNNode getInstance (ResidentNode resident)  {
 		return new SSBNNode(null,resident,null);
 	}
+
+	
+	
 	
 	/**
 	 * This unique name is: 
@@ -1686,6 +1706,5 @@ public class SSBNNode implements INode {
 			MFrag currentlySelectedMFragByTurnArguments) {
 		this.currentlySelectedMFragByTurnArguments = currentlySelectedMFragByTurnArguments;
 	}
-	
-	
+
 }
