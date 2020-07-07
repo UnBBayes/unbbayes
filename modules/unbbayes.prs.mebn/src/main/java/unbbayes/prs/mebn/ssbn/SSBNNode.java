@@ -1080,7 +1080,16 @@ public class SSBNNode implements INode {
 	public ProbabilisticNode getProbNode() {
 		return probabilisticNode;
 	}
-
+	
+	/**
+	 * Calls {@link #setProbNode(ProbabilisticNode, boolean)}
+	 * with true as second argument.
+	 */
+	public void setProbNode(ProbabilisticNode probNode) {
+		this.setProbNode(probNode, true);
+	}
+	
+	
 	/**
 	 * Setting a probNode to null is the same of declaring it as a finding 
 	 * (the value should be the 1st possible value declared by its resident node). 
@@ -1090,30 +1099,33 @@ public class SSBNNode implements INode {
 	 * this) and add the node in the probabilistic network
 	 * 
 	 * @param probNode the ProbabilisticNode (UnBBayes node representation) to set
+	 * @param update : if false, the content of probNode will not be automatically updated.
 	 */
-	public void setProbNode(ProbabilisticNode probNode) {
+	public void setProbNode(ProbabilisticNode probNode, boolean update) {
 		
 		// TODO treat parents and dangling references
-		if (this.probabilisticNode != null) {
+		if (update && this.probabilisticNode != null) {
 			this.getProbabilisticNetwork().removeNode(this.probabilisticNode);
 		}
 		this.probabilisticNode = probNode;
 		
-		List<String> listStates = new ArrayList<String>(); 
-		
-		if (this.getResident() != null) {
-
-			for (Entity entity : this.actualValues) {
-				listStates.add(entity.getName()); 
+		if (update) {
+			List<String> listStates = new ArrayList<String>(); 
+			
+			if (this.getResident() != null) {
+				
+				for (Entity entity : this.actualValues) {
+					listStates.add(entity.getName()); 
+				}
 			}
-		}
-		
-		this.fillProbNodeStates(listStates);
-		
-		if (this.probabilisticNode != null) {
-			updateProbabilisticNodeName(); 
-			if (!this.getProbabilisticNetwork().getNodes().contains(this.probabilisticNode)) {
-				this.getProbabilisticNetwork().addNode(this.probabilisticNode);
+			
+			this.fillProbNodeStates(listStates);
+			
+			if (this.probabilisticNode != null) {
+				updateProbabilisticNodeName(); 
+				if (!this.getProbabilisticNetwork().getNodes().contains(this.probabilisticNode)) {
+					this.getProbabilisticNetwork().addNode(this.probabilisticNode);
+				}
 			}
 		}
 	}
