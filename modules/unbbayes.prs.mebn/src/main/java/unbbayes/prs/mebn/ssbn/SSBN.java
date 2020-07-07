@@ -575,5 +575,66 @@ public class SSBN {
 		// at this point, MEBN could not be retrieved from getSsbnNodeList()
 		return null;
 	}
+	
+
+	/**
+	 * 
+	 * @param node : node where the name will be extracted.
+	 * @return parses the node name in the format NAME__ARG1_ARG2_ARG3_..._ARGN and
+	 *         returns {NAME, ARG1, ARG2, ARG3, ..., ARGN}.
+	 */
+	public String[] parseNodeName(INode node) {
+		if (node == null) {
+			return null;
+		}
+
+		if (node instanceof SSBNNode) {
+			// SSBNNode is pre-parsed
+			String predicateName = ((SSBNNode) node).getResident().getName();
+			Collection<OVInstance> arguments = ((SSBNNode) node).getArguments();
+			// fill the return array
+			String[] ret = new String[1 + arguments.size()];
+			// first element is the predicate name
+			ret[0] = predicateName;
+			int retIndex = 1;
+			for (OVInstance ovinst : arguments) {
+				// other elements are the argument
+				ret[retIndex] = ovinst.getEntity().getInstanceName();
+				retIndex++;
+			}
+			return ret;
+		}
+
+		String name = node.getName();
+		// check name format
+		if (name == null || !name.matches("^[_a-zA-Z]\\w*__[_a-zA-Z]\\w*$")) {
+			throw new IllegalArgumentException(node + " has an invalid name.");
+		}
+
+		// name can be SSBN format (NAME__ARG1_ARG2_ARG3_..._ARGN)
+		// or BN format (just name).
+		if (name.matches("^[_a-zA-Z]\\w*__[_a-zA-Z]\\w*$")) {
+			// parse SSBN format NAME__ARG1_ARG2_ARG3_..._ARGN
+			// the name of the predicate
+			String predicateName = name.substring(0, name.indexOf("__"));
+			// the arguments without "_"
+			String[] args = name.substring(name.indexOf("__") + 2).split("_+");
+			// fill the return array
+			String[] ret = new String[1 + args.length];
+			// first element is the predicate name
+			ret[0] = predicateName;
+			for (int i = 0; i < args.length; i++) {
+				// other elements are the argument
+				ret[i + 1] = args[i];
+			}
+			return ret;
+		}
+
+		// just return the name
+		String[] ret = new String[1];
+		ret[0] = name;
+		return ret;
+
+	}
 
 }
