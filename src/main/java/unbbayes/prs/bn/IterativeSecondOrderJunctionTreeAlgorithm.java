@@ -1,6 +1,5 @@
 package unbbayes.prs.bn;
 
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -14,52 +13,153 @@ import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.apache.commons.math3.stat.descriptive.SummaryStatistics;
 import org.apache.log4j.Logger;
 
+import cc.mallet.types.Dirichlet;
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
-import cc.mallet.types.Dirichlet;
 
 /**
- * This is an extension to {@link JunctionTreeAlgorithm}
- * in order to support inference (calculation of joint probability and evidence propagation)
- * of second order Bayes net (Bayes net with CPTs representing a probability distribution
- * instead of a single conditional probability).
- * This version only supports discrete variables, and the higher order CPTs 
- * are expected to be count tables (parameters of Dirichlet-multinomial distribution)
- * which should be accessible from {@link unbbayes.prs.bn.ProbabilisticNetwork#getProperty(String)},
- * with the property name being {@link CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX} + {@link unbbayes.prs.INode#getName()}.
- * Means and standard deviations of marginals will be stored in {@link Node#setMean(double[])}
- * and {@link Node#setStandardDeviation(double[])}.
+ * This is an extension to {@link JunctionTreeAlgorithm} in order to support
+ * inference (calculation of joint probability and evidence propagation) of
+ * second order Bayes net (Bayes net with CPTs representing a probability
+ * distribution instead of a single conditional probability). This version only
+ * supports discrete variables, and the higher order CPTs are expected to be
+ * count tables (parameters of Dirichlet-multinomial distribution) which should
+ * be accessible from
+ * {@link unbbayes.prs.bn.ProbabilisticNetwork#getProperty(String)}, with the
+ * property name being {@link CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX} +
+ * {@link unbbayes.prs.INode#getName()}. Means and standard deviations of
+ * marginals will be stored in {@link Node#setMean(double[])} and
+ * {@link Node#setStandardDeviation(double[])}.
+ * 
  * @author Shou Matsumoto
  * @see CountCompatibleNetIO
  */
-public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
+public class IterativeSecondOrderJunctionTreeAlgorithm
+		extends JunctionTreeAlgorithm {
 
-	/** 
-	 * Invoking {@link #getNet()} and {@link Network#getProperty(String)} 
-	 * with this parameter will return {@link Map} of {@link ProbabilisticNode} to {@link List} 
-	 * (in which index is node's possible state) of {@link org.apache.commons.math3.stat.descriptive.DescriptiveStatistics}
+	/**
+	 * Invoking {@link #getNet()} and {@link Network#getProperty(String)} with
+	 * this parameter will return {@link Map} of {@link ProbabilisticNode} to
+	 * {@link List} (in which index is node's possible state) of
+	 * {@link org.apache.commons.math3.stat.descriptive.DescriptiveStatistics}
+	 * 
 	 * @see #propagate()
 	 * @see Node#getStandardDeviation()
 	 * @see Node#getMean()
 	 */
-	public static final String STATE_SUMMARY_STATISTICS_PROPERTY_NAME = IterativeSecondOrderJunctionTreeAlgorithm.class.getName()
-			+ "node.state.summaryStatistics";
-	
+	public static final String STATE_SUMMARY_STATISTICS_PROPERTY_NAME = IterativeSecondOrderJunctionTreeAlgorithm.class
+			.getName() + "node.state.summaryStatistics";
+
 	private int maxIterations = 100;
+
 	private long maxTimeMillis = 60000;
-	
+
 	private float initialVirtualCounts = 1;
+
 	private boolean isToPropagateOnFirstRun = false;
-	
+
 	private Logger logger = Logger.getLogger(getClass());
+
 	private boolean isToPropagateOriginalTableAfterSecondOrderPropagation = true;
 
 	private float virtualCountMultiplier = 1f;
-	
+
+	/**
+	 * This listener can be used if you want the algorithm to remove entries in
+	 * the summary statistics (see {@link Network#getProperty(String)}
+	 * {@link #STATE_SUMMARY_STATISTICS_PROPERTY_NAME}) related to nodes that
+	 * are not in {@link #getNet()} anymore.
+	 * 
+	 * @see JunctionTreeAlgorithm#CLEAR_VIRTUAL_NODES_ALGORITHM_LISTENER
+	 */
+	public static final IInferenceAlgorithmListener CLEAR_STATISTICS_OF_DELETED_NODES_LISTENER = new IInferenceAlgorithmListener() {
+
+		public void onBeforeRun(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onAfterRun(IInferenceAlgorithm algorithm) {
+			// also clear the wrong entries
+			this.onAfterPropagate(algorithm);
+		}
+
+		public void onAfterReset(IInferenceAlgorithm algorithm) {
+		}
+
+		/**
+		 * Delete keys in summary statistics map (see
+		 * {@link Network#getProperty(String)}
+		 * {@link #STATE_SUMMARY_STATISTICS_PROPERTY_NAME}) if node is not
+		 * present in the algorithm ({@link IInferenceAlgorithm#getNetwork()}).
+		 */
+		public void onAfterPropagate(IInferenceAlgorithm algorithm) {
+
+			if (algorithm == null) {
+				// nothing to update
+				return;
+			}
+
+			// extract the network
+			Graph graph = algorithm.getNetwork();
+			if (graph == null) {
+				// nothing to update
+				return;
+			}
+
+			// extract map of node to summary statistics of states
+			@SuppressWarnings({ "rawtypes", "unchecked" })
+			Map<ProbabilisticNode, List<StatisticalSummary>> mapNodeStateStatistics = (Map) graph
+					.getProperty(
+							IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
+			if (mapNodeStateStatistics == null) {
+				// nothing to update
+				return;
+			}
+
+			// access the nodes in the map
+			// iterate on a clone, because map will be modified in the loop
+			for (ProbabilisticNode nodeInMap : new HashSet<ProbabilisticNode>(
+					mapNodeStateStatistics.keySet())) {
+				if (nodeInMap == null || nodeInMap.getName() == null) {
+					// remove invalid entries immediately
+					mapNodeStateStatistics.remove(nodeInMap);
+					continue;
+				}
+				// check if node is in the net.
+				if ((graph instanceof Network) && ((Network) graph)
+						.getNodeIndex(nodeInMap.getName()) < 0) {
+					// node is not in the net. Remove it
+					mapNodeStateStatistics.remove(nodeInMap);
+				} else {
+					// find node by name
+					boolean found = false;
+					for (Node node : graph.getNodes()) {
+						// Node#equals will compare by name
+						if (nodeInMap.equals(node)) {
+							found = true;
+							break;
+						}
+					}
+					if (!found) {
+						// node is not in the net. Remove it
+						mapNodeStateStatistics.remove(nodeInMap);
+					}
+				}
+			} // end of iteration on mapped nodes
+		} // end of onAfterPropagate
+	};
+
 	/**
 	 * Default constructor made visible for easy inheritance
 	 */
@@ -69,41 +169,51 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 
 	/**
 	 * Constructor initializing fields
-	 * @param net : second order Bayes net to be compiled
-	 * @param maxIterations : maximum number of samples to generate. The sampling process will stop if this number of iterations
-	 * or maxTimeMillis is reached.
-	 * @param maxTimeMillis : maximum time (milliseconds) to wait before stopping samplings.
-	 * The sampling process will stop if this time is reached, or maxIterations numbers of simulations is reached.
+	 * 
+	 * @param net
+	 *            : second order Bayes net to be compiled
+	 * @param maxIterations
+	 *            : maximum number of samples to generate. The sampling process
+	 *            will stop if this number of iterations or maxTimeMillis is
+	 *            reached.
+	 * @param maxTimeMillis
+	 *            : maximum time (milliseconds) to wait before stopping
+	 *            samplings. The sampling process will stop if this time is
+	 *            reached, or maxIterations numbers of simulations is reached.
 	 * @see #run()
 	 * @see #setNet(ProbabilisticNetwork)
 	 * @see #setMaxIterations(int)
 	 * @see #setMaxTimeMillis(long)
 	 */
-	public IterativeSecondOrderJunctionTreeAlgorithm(ProbabilisticNetwork net, int maxIterations, long maxTimeMillis) {
+	public IterativeSecondOrderJunctionTreeAlgorithm(ProbabilisticNetwork net,
+			int maxIterations, long maxTimeMillis) {
 		this();
 		this.setNet(net);
 		this.maxIterations = maxIterations;
 		this.maxTimeMillis = maxTimeMillis;
 	}
-	
+
 	/*
 	 * (non-Javadoc)
+	 * 
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getName()
 	 */
 	public String getName() {
 		return getClass().getSimpleName();
 	}
-	
+
 	/*
 	 * (non-Javadoc)
+	 * 
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getDescription()
 	 */
 	public String getDescription() {
 		return "Second order Bayes net inference algorithm which samples a CPT and then runs Junction Tree algorithm normally.";
 	}
-	
+
 	/*
 	 * (non-Javadoc)
+	 * 
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#run()
 	 */
 	public void run() throws IllegalStateException {
@@ -111,14 +221,15 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 		if (isToPropagateOnFirstRun) {
 			// temporary disable listeners
 			List<IInferenceAlgorithmListener> backup = getInferenceAlgorithmListeners();
-			setInferenceAlgorithmListeners((List)Collections.emptyList());
+			setInferenceAlgorithmListeners((List) Collections.emptyList());
 			this.propagate();
 			setInferenceAlgorithmListeners(backup);
 		}
 	}
-	
+
 	/*
 	 * (non-Javadoc)
+	 * 
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#reset()
 	 */
 	public void reset() {
@@ -126,19 +237,19 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 		if (isToPropagateOnFirstRun) {
 			// temporary disable listeners
 			List<IInferenceAlgorithmListener> backup = getInferenceAlgorithmListeners();
-			setInferenceAlgorithmListeners((List)Collections.emptyList());
+			setInferenceAlgorithmListeners((List) Collections.emptyList());
 			this.propagate();
 			setInferenceAlgorithmListeners(backup);
 		}
 	}
-	
+
 	@Override
 	public void propagate() {
 		this.propagate(true);
 	}
-	
+
 	/**
-	 * This is a direct call to 
+	 * This is a direct call to
 	 * {@link JunctionTreeAlgorithm#propagate(Clique, boolean)}
 	 */
 	@Override
@@ -146,7 +257,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 		// must call the one in superclass, or else there will be a loop
 		super.propagate(rootOfSubtree, isToUpdateMarginals);
 	}
-	
+
 	/**
 	 * Performs sampling of first-order CPTs and delegate to superclass. This
 	 * will be iterated {@link #getMaxIterations()} times or until
@@ -228,7 +339,6 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 		getNet().addProperty(STATE_SUMMARY_STATISTICS_PROPERTY_NAME,
 				mapStatisticsByState);
 	}
-	
 
 	/**
 	 * Restore original cpts, update the old means and standard deviations
@@ -296,7 +406,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 		if (isToPropagateOriginalTableAfterSecondOrderPropagation()) {
 			super.run();
 
-			// re-insert the evidences, because the above compilation 
+			// re-insert the evidences, because the above compilation
 			// has reset the evidences;
 			for (String name : evidenceMap.keySet()) {
 				// if name is in negativeEvidenceNodeNames, add as negative
@@ -668,8 +778,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	}
 
 	/**
-	 * @return  maximum number of samples to generate. The sampling process will stop if this number of iterations
-	 * or maxTimeMillis is reached.
+	 * @return maximum number of samples to generate. The sampling process will
+	 *         stop if this number of iterations or maxTimeMillis is reached.
 	 * @see #propagate()
 	 */
 	public int getMaxIterations() {
@@ -678,8 +788,9 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 
 	/**
 	 * @param maxIterations
-	 * maximum number of samples to generate. The sampling process will stop if this number of iterations
-	 * or maxTimeMillis is reached.
+	 *            maximum number of samples to generate. The sampling process
+	 *            will stop if this number of iterations or maxTimeMillis is
+	 *            reached.
 	 * @see #propagate()
 	 */
 	public void setMaxIterations(int maxIterations) {
@@ -688,7 +799,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 
 	/**
 	 * @return maximum time (milliseconds) to wait before stopping samplings.
-	 * The sampling process will stop if this time is reached, or maxIterations numbers of simulations is reached.
+	 *         The sampling process will stop if this time is reached, or
+	 *         maxIterations numbers of simulations is reached.
 	 * @see #propagate()
 	 */
 	public long getMaxTimeMillis() {
@@ -696,8 +808,10 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	}
 
 	/**
-	 * @param maxTimeMillis : maximum time (milliseconds) to wait before stopping samplings.
-	 * The sampling process will stop if this time is reached, or maxIterations numbers of simulations is reached.
+	 * @param maxTimeMillis
+	 *            : maximum time (milliseconds) to wait before stopping
+	 *            samplings. The sampling process will stop if this time is
+	 *            reached, or maxIterations numbers of simulations is reached.
 	 * @see #propagate()
 	 */
 	public void setMaxTimeMillis(long maxTimeMillis) {
@@ -705,36 +819,45 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	}
 
 	/**
-	 * @return initial value of parameters of dirichlet distribution.
-	 * The actual parameters of dirichlet distribution to be used in the sampling process 
-	 * (to sample a "first order" CPT which will be used by the superclass Junction tree algorithm)
-	 * will be this value plus the counts stored at {@link ProbabilisticNetwork#getProperty(String)}
-	 * with name {@link CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX} + {@link Node#getName()}.
+	 * @return initial value of parameters of dirichlet distribution. The actual
+	 *         parameters of dirichlet distribution to be used in the sampling
+	 *         process (to sample a "first order" CPT which will be used by the
+	 *         superclass Junction tree algorithm) will be this value plus the
+	 *         counts stored at {@link ProbabilisticNetwork#getProperty(String)}
+	 *         with name {@link CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX}
+	 *         + {@link Node#getName()}.
 	 */
 	public float getInitialVirtualCounts() {
 		return initialVirtualCounts;
 	}
 
 	/**
-	 * @param initialVirtualCounts : initial value of parameters of dirichlet distribution.
-	 * The actual parameters of dirichlet distribution to be used in the sampling process 
-	 * (to sample a "first order" CPT which will be used by the superclass Junction tree algorithm)
-	 * will be this value plus the counts stored at {@link ProbabilisticNetwork#getProperty(String)}
-	 * with name {@link CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX} + {@link Node#getName()}.
+	 * @param initialVirtualCounts
+	 *            : initial value of parameters of dirichlet distribution. The
+	 *            actual parameters of dirichlet distribution to be used in the
+	 *            sampling process (to sample a "first order" CPT which will be
+	 *            used by the superclass Junction tree algorithm) will be this
+	 *            value plus the counts stored at
+	 *            {@link ProbabilisticNetwork#getProperty(String)} with name
+	 *            {@link CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX} +
+	 *            {@link Node#getName()}.
 	 */
 	public void setInitialVirtualCounts(float initialVirtualCounts) {
 		this.initialVirtualCounts = initialVirtualCounts;
 	}
 
 	/**
-	 * @return if true, {@link #run()} and {@link #reset()} will call {@link #propagate()} at the end.
+	 * @return if true, {@link #run()} and {@link #reset()} will call
+	 *         {@link #propagate()} at the end.
 	 */
 	public boolean isToPropagateOnFirstRun() {
 		return isToPropagateOnFirstRun;
 	}
 
 	/**
-	 * @param isToPropagateOnFirstRun : if true, {@link #run()} and {@link #reset()} will call {@link #propagate()} at the end.
+	 * @param isToPropagateOnFirstRun
+	 *            : if true, {@link #run()} and {@link #reset()} will call
+	 *            {@link #propagate()} at the end.
 	 */
 	public void setToPropagateOnFirstRun(boolean isToPropagateOnFirstRun) {
 		this.isToPropagateOnFirstRun = isToPropagateOnFirstRun;
@@ -749,18 +872,17 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	}
 
 	/**
-	 * @return
-	 * 		if true, then {@link #propagate()} will run ordinary propagation
-	 * 		with original CPTs at the end.
+	 * @return if true, then {@link #propagate()} will run ordinary propagation
+	 *         with original CPTs at the end.
 	 */
 	public boolean isToPropagateOriginalTableAfterSecondOrderPropagation() {
 		return isToPropagateOriginalTableAfterSecondOrderPropagation;
 	}
 
 	/**
-	 * @param isToPropagateOriginalTableAfterSecondOrderPropagation :
-	 * 		if true, then {@link #propagate()} will run ordinary propagation
-	 * 		with original CPTs at the end.
+	 * @param isToPropagateOriginalTableAfterSecondOrderPropagation
+	 *            : if true, then {@link #propagate()} will run ordinary
+	 *            propagation with original CPTs at the end.
 	 */
 	public void setToPropagateOriginalTableAfterSecondOrderPropagation(
 			boolean isToPropagateOriginalTableAfterSecondOrderPropagation) {
@@ -768,19 +890,18 @@ public class IterativeSecondOrderJunctionTreeAlgorithm extends JunctionTreeAlgor
 	}
 
 	/**
-	 * @return value to be multiplied to virtual counts
-	 * in order to artificially adjust variance
-	 * of the Dirichlet distribution. Default is 1.
+	 * @return value to be multiplied to virtual counts in order to artificially
+	 *         adjust variance of the Dirichlet distribution. Default is 1.
 	 */
 	public float getVirtualCountMultiplier() {
 		return virtualCountMultiplier;
 	}
 
 	/**
-	 * @param virtualCountMultiplier :
-	 * value to be multiplied to virtual counts
-	 * in order to artificially adjust variance
-	 * of the Dirichlet distribution. Default is 1.
+	 * @param virtualCountMultiplier
+	 *            : value to be multiplied to virtual counts in order to
+	 *            artificially adjust variance of the Dirichlet distribution.
+	 *            Default is 1.
 	 */
 	public void setVirtualCountMultiplier(float virtualCountMultiplier) {
 		this.virtualCountMultiplier = virtualCountMultiplier;
