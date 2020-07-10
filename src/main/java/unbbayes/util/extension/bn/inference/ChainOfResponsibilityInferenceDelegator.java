@@ -7,51 +7,57 @@ import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 
 /**
- * This is an implementation of {@link IInferenceAlgorithm}
- * which uses chain of responsibility design pattern to delegate
- * Bayes net inference/reasoning requests to another instance
- * of {@link IInferenceAlgorithm}.
- * Requests will be in general delegated to {@link #getChainOfResponsibility()}.
+ * This is an implementation of {@link IInferenceAlgorithm} which uses chain of
+ * responsibility design pattern to delegate Bayes net inference/reasoning
+ * requests to another instance of {@link IInferenceAlgorithm}. Requests will be
+ * in general delegated to {@link #getChainOfResponsibility()}.
+ * 
  * @author Shou Matsumoto
  */
-public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgorithm {
+public class ChainOfResponsibilityInferenceDelegator
+		implements IInferenceAlgorithm {
 
 	private List<IAlgorithmChainEntry> chainOfResponsibility = new ArrayList<IAlgorithmChainEntry>();
-	
+
 	private Graph network;
-	
+
+	private List<IInferenceAlgorithmListener> inferencceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
+
 	/**
-	 * Default constructor is not public so that
-	 * we can retrieve subclasses if needed.
-	 * Use {@link #getInstance(List)} instead.
+	 * Default constructor is not public so that we can retrieve subclasses if
+	 * needed. Use {@link #getInstance(List)} instead.
 	 */
-	protected ChainOfResponsibilityInferenceDelegator() {}
-	
+	protected ChainOfResponsibilityInferenceDelegator() {
+	}
+
 	/**
 	 * Default constructor method initializing fields.
-	 * @param chain : the chain of responsibility
+	 * 
+	 * @param chain
+	 *            : the chain of responsibility
 	 * @return new instance of {@link ChainOfResponsibilityInferenceDelegator}
 	 */
-	public static IInferenceAlgorithm getInstance(List<IAlgorithmChainEntry> chainOfResponsibility) {
+	public static IInferenceAlgorithm getInstance(
+			List<IAlgorithmChainEntry> chainOfResponsibility) {
 		ChainOfResponsibilityInferenceDelegator ret = new ChainOfResponsibilityInferenceDelegator();
 		ret.setChainOfResponsibility(chainOfResponsibility);
 		return ret;
 	}
-	
+
 	/**
-	 * @return first algorithm in {@link #getChainOfResponsibility()}
-	 * which {@link IAlgorithmChainEntry#supports(Graph)} is true,
-	 * and {@link IAlgorithmChainEntry#getInferenceAlgorithm()} is
-	 * non-null.
-	 * This method will return null if no such algorithm is found
-	 * in {@link #getChainOfResponsibility()}.
+	 * @return first algorithm in {@link #getChainOfResponsibility()} which
+	 *         {@link IAlgorithmChainEntry#supports(Graph)} is true, and
+	 *         {@link IAlgorithmChainEntry#getInferenceAlgorithm()} is non-null.
+	 *         This method will return null if no such algorithm is found in
+	 *         {@link #getChainOfResponsibility()}.
 	 */
 	public IInferenceAlgorithm getCompatibleAlgorithm() {
 		Graph g = getNetwork();
 		if (g != null) {
 			for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
 				if (entry.supports(g)) {
-					IInferenceAlgorithm algorithm = entry.getInferenceAlgorithm();
+					IInferenceAlgorithm algorithm = entry
+							.getInferenceAlgorithm();
 					if (algorithm != null) {
 						return algorithm;
 					}
@@ -69,10 +75,18 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 		// try the chain
 		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
 		if (algorithm == null) {
-			throw new UnsupportedOperationException("No algorithm in the chain supports network " + getNetwork());
+			throw new UnsupportedOperationException(
+					"No algorithm in the chain supports network "
+							+ getNetwork());
 		}
-		
+
+		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
+			listener.onBeforeRun(algorithm);
+		}
 		algorithm.run();
+		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
+			listener.onAfterRun(algorithm);
+		}
 	}
 
 	/**
@@ -83,10 +97,18 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 		// try the chain
 		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
 		if (algorithm == null) {
-			throw new UnsupportedOperationException("No algorithm in the chain supports network " + getNetwork());
+			throw new UnsupportedOperationException(
+					"No algorithm in the chain supports network "
+							+ getNetwork());
 		}
-		
+
+		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
+			listener.onBeforeReset(algorithm);
+		}
 		algorithm.reset();
+		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
+			listener.onAfterReset(algorithm);
+		}
 	}
 
 	/**
@@ -97,47 +119,54 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 		// try the chain
 		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
 		if (algorithm == null) {
-			throw new UnsupportedOperationException("No algorithm in the chain supports network " + getNetwork());
+			throw new UnsupportedOperationException(
+					"No algorithm in the chain supports network "
+							+ getNetwork());
 		}
-		
+
+		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
+			listener.onBeforePropagate(algorithm);
+		}
 		algorithm.propagate();
+		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
+			listener.onAfterPropagate(algorithm);
+		}
 	}
 
 	/**
-	 * Delegate to {@link #getCompatibleAlgorithm()}.
-	 * If not found, then return default.
+	 * Delegate to {@link #getCompatibleAlgorithm()}. If not found, then return
+	 * default.
 	 */
 	@Override
 	public String getName() {
-		
+
 		// try the chain
 		IInferenceAlgorithm compatibleAlgorithm = getCompatibleAlgorithm();
 		if (compatibleAlgorithm != null) {
 			return compatibleAlgorithm.getName();
 		}
-		
+
 		// default name
 		return "Chain of Responsibility Delegator";
 	}
-	
 
 	/**
-	 * Delegate to {@link #getCompatibleAlgorithm()}.
-	 * Return default if not found.
+	 * Delegate to {@link #getCompatibleAlgorithm()}. Return default if not
+	 * found.
 	 */
 	@Override
 	public String getDescription() {
-		
+
 		// try the chain
 		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
 		if (algorithm != null) {
 			return algorithm.getDescription();
 		}
-		
+
 		// default description
 		return "Implementation that will delegate to first compatible inference algorithm in a list.";
 	}
-	
+
 	/**
 	 * Returns the direct instance of the network to run inference.
 	 */
@@ -145,7 +174,7 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 	public Graph getNetwork() {
 		return network;
 	}
-	
+
 	/**
 	 * Delegate to all entries in {@link #getChainOfResponsibility()}
 	 */
@@ -160,29 +189,16 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 		}
 	}
 
-
-	/**
-	 * Delegate to all entries in {@link #getChainOfResponsibility()}
-	 */
-	public void addInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
-		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
-			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
-			if (alg != null) {
-				alg.addInferencceAlgorithmListener(listener);
-			}
-		}
+	@Override
+	public void addInferencceAlgorithmListener(
+			IInferenceAlgorithmListener listener) {
+		getInferencceAlgorithmListeners().add(listener);
 	}
 
-	/**
-	 * Delegate to all entries in {@link #getChainOfResponsibility()}
-	 */
-	public void removeInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
-		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
-			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
-			if (alg != null) {
-				alg.removeInferencceAlgorithmListener(listener);
-			}
-		}
+	@Override
+	public void removeInferencceAlgorithmListener(
+			IInferenceAlgorithmListener listener) {
+		getInferencceAlgorithmListeners().remove(listener);
 	}
 
 	/**
@@ -198,17 +214,18 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 	}
 
 	/**
-	 * Delegate to {@link #getCompatibleAlgorithm()}.
-	 * If not found, delegate to first entry in {@link #getChainOfResponsibility()}
+	 * Delegate to {@link #getCompatibleAlgorithm()}. If not found, delegate to
+	 * first entry in {@link #getChainOfResponsibility()}
 	 */
 	public INetworkMediator getMediator() {
-		
+
 		IInferenceAlgorithm algorithm = getCompatibleAlgorithm();
 		if (algorithm != null) {
 			return algorithm.getMediator();
 		}
-		
-		// did not find compatible algorithm. Just return from 1st non-null entry.
+
+		// did not find compatible algorithm. Just return from 1st non-null
+		// entry.
 		for (IAlgorithmChainEntry entry : getChainOfResponsibility()) {
 			IInferenceAlgorithm alg = entry.getInferenceAlgorithm();
 			if (alg != null) {
@@ -218,14 +235,14 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 				}
 			}
 		}
-		
+
 		// none was found... return nothing
 		return null;
 	}
 
 	/**
-	 * @return the chain of responsibility
-	 * with inference algorithms to delegate.
+	 * @return the chain of responsibility with inference algorithms to
+	 *         delegate.
 	 */
 	public List<IAlgorithmChainEntry> getChainOfResponsibility() {
 		if (chainOfResponsibility == null) {
@@ -235,13 +252,36 @@ public class ChainOfResponsibilityInferenceDelegator implements IInferenceAlgori
 	}
 
 	/**
-	 * @param chainOfResponsibility :
-	 * the chain of responsibility
-	 * with inference algorithms to delegate.
+	 * @param chainOfResponsibility
+	 *            : the chain of responsibility with inference algorithms to
+	 *            delegate.
 	 */
-	public void setChainOfResponsibility(List<IAlgorithmChainEntry> chainOfResponsibility) {
+	public void setChainOfResponsibility(
+			List<IAlgorithmChainEntry> chainOfResponsibility) {
 		this.chainOfResponsibility = chainOfResponsibility;
 	}
 
+	/**
+	 * @return listeners to be executed on {@link #run()}, {@link #reset()}, and
+	 *         {@link #propagate()} of this class (not by the algorithms in
+	 *         {@link #getChainOfResponsibility()}).
+	 */
+	public List<IInferenceAlgorithmListener> getInferencceAlgorithmListeners() {
+		if (inferencceAlgorithmListeners == null) {
+			inferencceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
+		}
+		return inferencceAlgorithmListeners;
+	}
+
+	/**
+	 * @param inferencceAlgorithmListeners
+	 *            : listeners to be executed on {@link #run()},
+	 *            {@link #reset()}, and {@link #propagate()} of this class (not
+	 *            by the algorithms in {@link #getChainOfResponsibility()}).
+	 */
+	public void setInferencceAlgorithmListeners(
+			List<IInferenceAlgorithmListener> inferencceAlgorithmListeners) {
+		this.inferencceAlgorithmListeners = inferencceAlgorithmListeners;
+	}
 
 }
