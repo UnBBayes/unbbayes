@@ -24,6 +24,7 @@ import unbbayes.prs.mebn.entity.SoftEvidenceEntity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.util.ISSBNDescriptionFiller;
+import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
@@ -608,7 +609,8 @@ public class SSBN {
 		String name = node.getName();
 		// check name format
 		if (name == null || !name.matches("^[_a-zA-Z]\\w*__[_a-zA-Z]\\w*$")) {
-			throw new IllegalArgumentException(node + " has an invalid name.");
+			Debug.println(getClass(), node + " has an invalid name.");
+			return null;
 		}
 
 		// name can be SSBN format (NAME__ARG1_ARG2_ARG3_..._ARGN)
