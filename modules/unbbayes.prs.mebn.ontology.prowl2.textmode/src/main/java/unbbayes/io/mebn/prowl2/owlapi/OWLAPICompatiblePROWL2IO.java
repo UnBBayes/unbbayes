@@ -3619,6 +3619,11 @@ public class OWLAPICompatiblePROWL2IO
 				this.getCategoricalStatesCache().put(entity, categoricalStateIndividual); 
 			}
 			
+
+			// register IRI
+			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entity,
+					categoricalStateIndividual.asOWLNamedIndividual().getIRI());
+			
 			// save explanation (description and alternative labels)
 			saveDescription(ontology, categoricalStateIndividual, entity.getDescription());
 			saveLabel(ontology, categoricalStateIndividual, entity.getLabel());
@@ -3702,6 +3707,10 @@ public class OWLAPICompatiblePROWL2IO
 			// save explanation (description and alternative labels)
 			saveDescription(ontology, newEntityClass, entity.getDescription());
 			saveLabel(ontology, newEntityClass, entity.getLabel());
+
+			// register IRI
+			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entity,
+					newEntityClass.getIRI());
 			
 			// update cache
 			this.getObjectEntityClassesCache().put(entity, newEntityClass); 
@@ -5364,6 +5373,9 @@ public class OWLAPICompatiblePROWL2IO
 			OWLIndividual individual = mTheoryIndividual.get();
 			this.saveDescription(ontology, individual, mebn.getDescription());
 			this.saveLabel(ontology, individual, mebn.getLabel());
+			// register IRI
+			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, mebn,
+					individual.asOWLNamedIndividual().getIRI());
 		}
 		
 		/* hasMFrag */
@@ -5399,6 +5411,10 @@ public class OWLAPICompatiblePROWL2IO
 				
 				// put to cache
 				this.getMFragCache().put(domainMFrag, domainMFragIndividual); 
+
+				// register IRI
+				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, domainMFrag,
+						domainMFragIndividual.asOWLNamedIndividual().getIRI());
 				
 				// link mTheoryIndividual to domainMFragIndividual using hasMFragProperty property and commit axiom
 				ontology.getOWLOntologyManager().addAxiom(
@@ -5470,6 +5486,11 @@ public class OWLAPICompatiblePROWL2IO
 						this.saveLabel(ontology, domainResIndividual, ((ResidentNode) residentNode).getAlternativeLabel());
 					}
 					
+
+					// register IRI
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, residentNode,
+							domainResIndividual.asOWLNamedIndividual().getIRI());
+					
 					// add node to cache
 					this.getDomainResidentCache().put(residentNode, domainResIndividual); 
 					
@@ -5513,6 +5534,10 @@ public class OWLAPICompatiblePROWL2IO
 					// add comment and label
 					this.saveDescription(ontology, generativeInputIndividual, inputNode.getDescription());
 					this.saveLabel(ontology, generativeInputIndividual, inputNode.getAlternativeLabel());
+
+					// register IRI
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, inputNode,
+							generativeInputIndividual.asOWLNamedIndividual().getIRI());
 					
 					// update cache
 					this.getGenerativeInputCache().put(inputNode, generativeInputIndividual); 		
@@ -5552,6 +5577,11 @@ public class OWLAPICompatiblePROWL2IO
 					// add comment and label
 					this.saveDescription(ontology, contextIndividual, contextNode.getDescription());
 					this.saveLabel(ontology, contextIndividual, contextNode.getAlternativeLabel());
+					
+
+					// register IRI
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, contextNode,
+							contextIndividual.asOWLNamedIndividual().getIRI());
 					
 					// update cache
 					this.getContextCache().put(contextNode, contextIndividual); 	
@@ -5604,6 +5634,10 @@ public class OWLAPICompatiblePROWL2IO
 					// add comment and label
 					this.saveDescription(ontology, oVariableIndividual, oVariable.getDescription());
 					this.saveLabel(ontology, oVariableIndividual, oVariable.getAlternativeLabel());
+
+					// register IRI
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, oVariable,
+							oVariableIndividual.asOWLNamedIndividual().getIRI());
 					
 					// update cache
 					this.getOrdinaryVariableCache().put(oVariable, oVariableIndividual); 				
