@@ -40,13 +40,14 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 	 * @see #DEFAULT_REASONER_FACTORY 
 	 */
 	public static final OWLReasonerFactory DESCRIPTION_LOGIC_REASONER_FACTORY = new ReasonerFactory();
+	public static final OWLReasonerFactory STRUCTURAL_REASONER_FACTORY = new StructuralDecompositionReasonerFactory();
 	
 	/** 
 	 * Reasoner factory to be used by default.
 	 * @see #getReasonerFactory() 
-	 * @see #DESCRIPTION_LOGIC_REASONER_FACTORY 
+	 * @see #STRUCTURAL_REASONER_FACTORY 
 	 */
-	public static final OWLReasonerFactory DEFAULT_REASONER_FACTORY = DESCRIPTION_LOGIC_REASONER_FACTORY;
+	public static final OWLReasonerFactory DEFAULT_REASONER_FACTORY = STRUCTURAL_REASONER_FACTORY;
 	
 	private OWLReasoner owlReasoner;
 	private OWLReasonerConfiguration owlReasonerConfiguration;
