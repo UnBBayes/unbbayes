@@ -37,7 +37,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	private int internalIdentificator = Integer.MIN_VALUE;
 	
 	/** initialized with singleton instance of ProbabilisticTableFactory, which may instantiate a proxy */
-	private IProbabilityFunctionFactory probabilityTableFactory = ProbabilisticTableFactory.getInstance();
+	private static IProbabilityFunctionFactory probabilityTableFactory = ProbabilisticTableFactory.getInstance();
 
 	/**
 	 * Constructs a ProbabilisticNode with an initialized table and an
@@ -479,16 +479,20 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	 * @return the factory responsible for instantiating
 	 * {@link #getProbabilityFunction()}.
 	 */
-	public IProbabilityFunctionFactory getProbabilityTableFactory() {
-		return probabilityTableFactory;
+	public static IProbabilityFunctionFactory getProbabilityTableFactory() {
+		synchronized (ProbabilisticNode.class) {
+			return probabilityTableFactory;
+		}
 	}
 
 	/**
-	 * @param probabilityTableFactory : the factory responsible for instantiating
+	 * @param factory : the factory responsible for instantiating
 	 * {@link #getProbabilityFunction()}.
 	 */
-	public void setProbabilityTableFactory(IProbabilityFunctionFactory probabilityTableFactory) {
-		this.probabilityTableFactory = probabilityTableFactory;
+	public static void setProbabilityTableFactory(IProbabilityFunctionFactory factory) {
+		synchronized (ProbabilisticNode.class) {
+			probabilityTableFactory = factory;
+		}
 	}
 
 }
