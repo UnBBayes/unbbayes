@@ -5,6 +5,7 @@ import java.util.List;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
+import unbbayes.util.Debug;
 
 /**
  * This is an implementation of {@link IInferenceAlgorithm} which uses chain of
@@ -81,11 +82,19 @@ public class ChainOfResponsibilityInferenceDelegator
 		}
 
 		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
-			listener.onBeforeRun(algorithm);
+			try {
+				listener.onBeforeRun(algorithm);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Exception while running listener onBeforeRun", e);
+			}
 		}
 		algorithm.run();
 		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
-			listener.onAfterRun(algorithm);
+			try {
+				listener.onAfterRun(algorithm);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Exception while running listener onAfterRun", e);
+			}
 		}
 	}
 
@@ -103,11 +112,20 @@ public class ChainOfResponsibilityInferenceDelegator
 		}
 
 		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
-			listener.onBeforeReset(algorithm);
+			try {
+				listener.onBeforeReset(algorithm);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Exception while running listener onBeforeReset", e);
+			}
 		}
 		algorithm.reset();
 		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
-			listener.onAfterReset(algorithm);
+			try {
+				listener.onAfterReset(algorithm);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Exception while running listener onAfterReset", e);
+			}
+		
 		}
 	}
 
@@ -125,11 +143,19 @@ public class ChainOfResponsibilityInferenceDelegator
 		}
 
 		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
-			listener.onBeforePropagate(algorithm);
+			try {
+				listener.onBeforePropagate(algorithm);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Exception while running listener onBeforePropagate", e);
+			}
 		}
 		algorithm.propagate();
 		for (IInferenceAlgorithmListener listener : getInferencceAlgorithmListeners()) {
-			listener.onAfterPropagate(algorithm);
+			try {
+				listener.onAfterPropagate(algorithm);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Exception while running listener onAfterPropagate", e);
+			}
 		}
 	}
 

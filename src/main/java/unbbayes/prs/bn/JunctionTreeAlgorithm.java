@@ -2278,28 +2278,37 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 						// this.getNet().getJunctionTree().removeSeparator((Separator)cliqueOrSep); may have done this already, so check if there is a reference to parent
 						if (clique.getParent() != null) {
 							// do not use List#remove() because it uses equals internally
-							int indexToRemove = 0;
-							for (Clique child :  clique.getParent().getChildren()) {
+							int indexToRemove = -1;
+							List<Clique> childrenOfParent = clique.getParent().getChildren();
+							for (int i = 0; i < childrenOfParent.size(); i++) {
+								Clique child = childrenOfParent.get(i);
 								// use this comparison, because it's faster than equals()
 								if (child.getInternalIdentificator() == clique.getInternalIdentificator()) {
+									indexToRemove = i;
 									break;
 								}
-								indexToRemove++;
 							}
-							clique.getParent().getChildren().remove(indexToRemove);
+							// remove the clique containing the virtual node, if found
+							if (indexToRemove >= 0) {
+								childrenOfParent.remove(indexToRemove);
+							}
 						}
 						
 						// remove the clique containing the virtual node
 						List<Clique> cliques = this.getNet().getJunctionTree().getCliques();
-						int indexToRemove = 0;
-						for (Clique cliqueToCompare : this.getNet().getJunctionTree().getCliques()) {
+						int indexToRemove = -1;
+						for (int i = 0; i < cliques.size(); i++) {
+							Clique cliqueToCompare = cliques.get(i);
 							// do this comparison instead of equals, which is a name comparison
 							if (cliqueToCompare.getInternalIdentificator() == cliqueOrSep.getInternalIdentificator()) {
+								indexToRemove = i;
 								break;
 							}
-							indexToRemove++;
 						}
-						cliques.remove(indexToRemove);
+						// remove the clique containing the virtual node, if found
+						if (indexToRemove >= 0) {
+							cliques.remove(indexToRemove);
+						}
 					} else {
 						// keep track of separators, so that we can remove them later.
 						// don't remove now, because extensions of JunctionTree#removeSeparator may disconnect cliques by using comparisons with Object#equals, which is not always precise
