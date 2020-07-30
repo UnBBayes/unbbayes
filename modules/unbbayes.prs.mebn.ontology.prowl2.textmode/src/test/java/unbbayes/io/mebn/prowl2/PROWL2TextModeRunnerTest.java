@@ -1,5 +1,10 @@
 package unbbayes.io.mebn.prowl2;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -7,12 +12,9 @@ import java.util.Collections;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
+import org.junit.Test;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
-import junit.framework.Test;
-import junit.framework.TestCase;
-import junit.framework.TestSuite;
-import junit.textui.TestRunner;
 import unbbayes.io.mebn.MebnIO;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
@@ -37,7 +39,7 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  *
  */
-public class PROWL2TextModeRunnerTest extends TestCase {
+public class PROWL2TextModeRunnerTest {
 
 
 	private static boolean debugMode = true;
@@ -62,21 +64,17 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 		Debug.setDebug(debugMode);
 	}
 	
-	/**
-	 * @param name
-	 */
-	public PROWL2TextModeRunnerTest(String name) {
-		super(name);
-	}
 
 	/**
 	 * Test method for {@link unbbayes.prs.mebn.kb.extension.ontology.protege.OWL2KnowledgeBase#saveFindings(unbbayes.prs.mebn.MultiEntityBayesianNetwork, java.io.File)}
 	 * to save KB in a file other than the one containing the MTheory.
 	 * @throws Exception 
 	 */
+	@Test
 	public final void testSaveFindingsSeparateOWLFile() throws Exception {
 		
 		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
+		textModeRunner.setLogEnabled(Debug.isDebugMode());
 		
 		// load owl (content in ubf is not needed when not using GUI)
 		MebnIO mebnIO = OWLAPICompatiblePROWL2IO.newInstance();
@@ -192,18 +190,18 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 			
 		}
 		
-		// by the way, this query should just result in 1 node with 100% probability...
-		assertEquals(1, net.getNodeCount());
+		// this query should just result in 1 node with 100% probability
+		// or such node with a context node parent (if reference uncertainty is enabled)
+		assertTrue(net.getNodeCount() == 1 || net.getNodeCount() == 2);
 		assertNotNull(net.getNode("ObjectType__O1"));
-		assertEquals("ObjectType__O1", net.getNodeAt(0).getName());
 		int indexTrackedState = 0;
-		for (indexTrackedState = 0; indexTrackedState < net.getNodeAt(0).getStatesSize(); indexTrackedState++) {
-			if (net.getNodeAt(0).getStateAt(indexTrackedState).equalsIgnoreCase("Tracked")) {
+		for (indexTrackedState = 0; indexTrackedState < net.getNode("ObjectType__O1").getStatesSize(); indexTrackedState++) {
+			if (net.getNode("ObjectType__O1").getStateAt(indexTrackedState).equalsIgnoreCase("Tracked")) {
 				break;
 			}
 		}
-		assertTrue(indexTrackedState < net.getNodeAt(0).getStatesSize());
-		assertEquals(1f, ((TreeVariable)net.getNodeAt(0)).getMarginalAt(indexTrackedState));
+		assertTrue(indexTrackedState < net.getNode("ObjectType__O1").getStatesSize());
+		assertEquals(1f, ((TreeVariable)net.getNode("ObjectType__O1")).getMarginalAt(indexTrackedState), 0.00005f);
 		
 		
 	}
@@ -212,7 +210,8 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 	 * Most basic test
 	 * @throws Exception
 	 */
-	public final void test() throws Exception {
+	@Test
+	public void test() throws Exception {
 		
 		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
 		
@@ -287,26 +286,6 @@ public class PROWL2TextModeRunnerTest extends TestCase {
 			
 		}
 		
-	}
-	
-
-	/**
-	 * New versions of eclipse seem to cause conflicts between multi-thread instances of protege/owlapi
-	 * when executing JUnit.
-	 * Please, run this suite (see {@link #main(String[])}) in case you find such problems.
-	 * @return
-	 */
-	public static Test suite() {
-		TestSuite suite = new TestSuite(PROWL2TextModeRunnerTest.class.getName());
-		//$JUnit-BEGIN$
-		suite.addTestSuite(PROWL2TextModeRunnerTest.class);
-		//$JUnit-END$
-		return suite;
-	}
-	
-	public static void main(String[] args) {
-		TestRunner.run(suite());
-		System.exit(0);
 	}
 
 }
