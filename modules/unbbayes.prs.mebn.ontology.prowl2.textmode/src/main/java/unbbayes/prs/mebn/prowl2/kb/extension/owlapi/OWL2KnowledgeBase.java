@@ -3361,8 +3361,38 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				
 			}
 			
-			// do query
-			SearchResult result = this.buildNTupleSearchResultFromExpression(
+			// check if we could build the expression correctly
+			if (expression.isEmpty()) {
+				Debug.println(getClass(), "Could not build search expression for resident node " + residentNode);
+				Debug.println(getClass(), "Retrieving results from 'ResidentNode#getRandomVariableFindingList'...");
+				// extract the list of findings
+				List<RandomVariableFinding> findings = residentNode.getRandomVariableFindingList();
+				if (findings != null) {
+					// fill return object with entries from the finding object
+					for (RandomVariableFinding finding : findings) {
+						String[] value = new String[ordinaryVariableSequence.length];
+						for (int ovIndex = 0; ovIndex < ordinaryVariableSequence.length; ovIndex++) {
+							// extract the index of current ov in resident node
+							int indexInResident = residentNode
+									.getOrdinaryVariableIndex(ordinaryVariableSequence[ovIndex]);
+							// find the value of the ov in the finding
+							if (indexInResident >= 0) {
+								// found entry in the finding
+								ObjectEntityInstance inst = finding.getArguments()[indexInResident];
+								value[ovIndex] = inst.getInstanceName();
+							} else {
+								// use any from instancesPerOVMap
+								value[ovIndex] = instancesPerOVMap.get(ordinaryVariableSequence[ovIndex]).stream()
+										.map(ovInstance -> ovInstance.getEntity().getInstanceName()).findAny()
+										.orElse(null);
+							}
+						}
+						ret.addResult(value);
+					}
+				}
+			} else {
+				// do query
+				SearchResult result = this.buildNTupleSearchResultFromExpression(
 						residentNode,	// node being evaluated
 						expression, 	// expression for query
 						reasoner, 		// owl reasoner to use
@@ -3370,12 +3400,14 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						instancesPerOVMap, 	// the values (OV and individuals) currently known
 						ret.getOrdinaryVariableSequence(),	// the order of OVs in the returned results 
 						possibleStateOVWrapper		// the OV whose value will be filled with possible state of resident node, instead of arguments.
-					);
-			
-			// append to final results
-			for (String[] values : result.getValuesResultList()) {
-				ret.addResult(values);
+						);
+				
+				// append to final results
+				for (String[] values : result.getValuesResultList()) {
+					ret.addResult(values);
+				}
 			}
+			
 			
 		}	// end of for each iterator
 		
