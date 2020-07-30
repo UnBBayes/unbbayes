@@ -2786,9 +2786,10 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 			WarningPanel warningPanel = new WarningPanel(this);
 			warningPanel.setListWarningAndUpdateText(listWarnings);
 			warningDialog.setContentPane(warningPanel);
-			warningDialog.setMinimumSize(new Dimension(600, 400));
+//			warningDialog.setMinimumSize(new Dimension(600, 400));
+			warningDialog.setMinimumSize(new Dimension(100, 100));
 			warningDialog.setPreferredSize(new Dimension(600, 400));
-			warningDialog.setMaximumSize(new Dimension(600, 400));
+//			warningDialog.setMaximumSize(new Dimension(600, 400));
 			warningDialog.pack();
 			warningDialog.setLocationRelativeTo(this.getMebnEditionPane().getNetworkWindow());
 			warningDialog.setVisible(true);

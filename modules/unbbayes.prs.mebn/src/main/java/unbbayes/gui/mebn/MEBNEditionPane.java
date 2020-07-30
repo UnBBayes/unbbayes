@@ -405,6 +405,9 @@ public class MEBNEditionPane extends JPanel {
   		if (width < 200) {
   			width = 200;
   		}
+  		if (width > 640) {
+  			width = 640;
+  		}
         centerPanel.setDividerLocation(width);
     }
 
@@ -531,7 +534,11 @@ public class MEBNEditionPane extends JPanel {
 //    	
     	titleMFragPane.add(nodeSelectedToolBar, BorderLayout.PAGE_START); 	
     	titleMFragPane.add(tb2, BorderLayout.PAGE_END); 	
-    	
+
+		titleMFragPane.setPreferredSize(new Dimension(100, 100));
+		titleMFragPane.setMinimumSize(new Dimension(100,
+				(int) (tb2.getPreferredSize().getHeight() + nodeSelectedToolBar.getPreferredSize().getHeight())));
+
     	if(!isTableEditionPaneShow){
     		this.getGraphPanel().setTopComponent(titleMFragPane);
     		this.getGraphPanel().setBackground(Color.white); 

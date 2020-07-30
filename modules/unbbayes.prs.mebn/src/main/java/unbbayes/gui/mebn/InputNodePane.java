@@ -2,6 +2,7 @@ package unbbayes.gui.mebn;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
@@ -9,6 +10,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JToolBar;
 
 import unbbayes.controller.mebn.MEBNController;
@@ -83,11 +85,23 @@ public class InputNodePane extends JPanel{
 		setLayout(new BorderLayout());
 		
 		this.add(jtbInputInstanceOf, BorderLayout.NORTH); 
-		this.add(argumentsPane, BorderLayout.SOUTH); 
-		this.add(inputInstanceOfTreeScroll, BorderLayout.CENTER);
+
+		inputInstanceOfTreeScroll.setMinimumSize(new Dimension(100, 100));
+		inputInstanceOfTreeScroll.setPreferredSize(new Dimension(200, 200));
+//		inputInstanceOfTreeScroll.setSize(new Dimension(200, 200));
+		JScrollPane argumentsScrollPane = new JScrollPane(argumentsPane);
+		argumentsScrollPane.setMinimumSize(new Dimension(100, 50));
+		JSplitPane inputTreeAndArgSplitter = new JSplitPane(JSplitPane.VERTICAL_SPLIT, inputInstanceOfTreeScroll,
+				argumentsScrollPane);
+		inputTreeAndArgSplitter.setDividerSize(3);
+		inputTreeAndArgSplitter.setDividerLocation(150);
+
+//		this.add(argumentsPane, BorderLayout.SOUTH); 
+//		this.add(inputInstanceOfTreeScroll, BorderLayout.CENTER);
+		this.add(inputTreeAndArgSplitter, BorderLayout.CENTER);
 		
 		this.setVisible(true);
-		
+		this.setMinimumSize(new Dimension(100, 100));
 	}
 	
     

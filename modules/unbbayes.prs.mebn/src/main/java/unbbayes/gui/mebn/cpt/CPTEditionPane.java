@@ -90,7 +90,8 @@ public class CPTEditionPane extends JPanel{
 		
 		add(jpOptionsPane, BorderLayout.WEST); 
 		
-		this.setMinimumSize(new Dimension(750, 300)); 
+//		this.setMinimumSize(new Dimension(750, 300)); 
+		this.setMinimumSize(new Dimension(100, 100)); 
 		this.setPreferredSize(new Dimension(750, 300)); 
 	}
 	
@@ -165,8 +166,9 @@ public class CPTEditionPane extends JPanel{
 			this.add(jpOptions, BorderLayout.CENTER);  
 			
 			this.setPreferredSize(new Dimension(300, 300)); 
-			this.setMinimumSize(new Dimension(300, 300)); 
-			this.setMaximumSize(new Dimension(300, 300)); 
+//			this.setMinimumSize(new Dimension(300, 300)); 
+			this.setMinimumSize(new Dimension(100, 100)); 
+//			this.setMaximumSize(new Dimension(300, 300)); 
 		}
 	}
 	

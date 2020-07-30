@@ -54,7 +54,7 @@ public class CPTTextPane extends JTextPane{
 		}); 
 		
 		setMinimumSize(new Dimension(100,100)); 
-		setMaximumSize(new Dimension(100,100)); 
+//		setMaximumSize(new Dimension(100,100)); 
 		setPreferredSize(new Dimension(100,100)); 	
 		
 		colloringUtils = new ColloringUtils(cptEditionPane.getResidentNode(), styleTable); 
