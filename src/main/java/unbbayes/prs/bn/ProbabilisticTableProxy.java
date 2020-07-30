@@ -34,10 +34,11 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	private boolean isDataCopied = false;
 
-	private boolean uniformMode = false;	// consider constant if table is not initialized
+	private boolean uniformMode = false; // consider constant if table is not
+											// initialized
 
 	private boolean isAllZeroConstant = true;
-	
+
 	private int sumOutMultiplier = 1;
 
 	/**
@@ -51,7 +52,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		dataPT = null;
 		dataCopy = null;
 		factorsMarginal = null;
-		// keeping factorsPT non-null is useful, because we can reuse computeFactors without overwriting
+		// keeping factorsPT non-null is useful, because we can reuse
+		// computeFactors without overwriting
 //		factorsPT = null;
 	}
 
@@ -81,7 +83,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 * 
 	 * @param proxySubject
 	 *            : the subject of this proxy. This object will be lazily
-	 *            initialized. If null, a new {@link ProbabilisticTable} will be used.
+	 *            initialized. If null, a new {@link ProbabilisticTable} will be
+	 *            used.
 	 * @return new instance of the proxy
 	 */
 	public static ProbabilisticTableProxy getInstance(
@@ -123,11 +126,12 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 * @param table
 	 */
 	protected void copyTableContent(PotentialTable table) {
-		
+
 		clearTable(this);
-		
+
 		// copy variables
-		for (int varIndex = 0; varIndex < table.getVariablesSize(); varIndex++) {
+		for (int varIndex = 0; varIndex < table
+				.getVariablesSize(); varIndex++) {
 			INode var = table.getVariableAt(varIndex);
 			this.addVariable(var);
 		}
@@ -138,12 +142,12 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		// copy content of cells
 		this.setValues(table.getValues());
 	}
-	
+
 	/**
 	 * Forces all variables of specified table to be removed.
-	 * {@link PotentialTable#purgeVariable(INode, boolean)}
-	 * is used for the purpose of also cleaning the
-	 * content of the table.
+	 * {@link PotentialTable#purgeVariable(INode, boolean)} is used for the
+	 * purpose of also cleaning the content of the table.
+	 * 
 	 * @param table
 	 * @see PotentialTable#purgeVariable(INode, boolean)
 	 */
@@ -168,7 +172,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (!isInitialized()) {
 //			Debug.println(getClass(),
 //					"Initializing subject of proxy: " + toString());
-			
+
 			// extract the subject to initialize
 			PotentialTable subject = getProxySubject();
 			if (subject == null) {
@@ -193,7 +197,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 				probToFill = getUniformProb();
 				subject.fillTable(probToFill);
 			}
-			
+
 			// make sure resulting table has at least the expected size
 			int expectedTableSize = getDataStubSize();
 			// using a for-loop to avoid infinite loop in buggy tables
@@ -208,7 +212,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 					break;
 				}
 			}
-			
+
 			// if constant mode, all states were filled with zeros.
 			// fill 1st state with 1 in such case.
 			if (!isUniformMode()) {
@@ -217,7 +221,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 					subject.setValue(cell, getConstantProb(cell));
 				}
 			}
-			
+
 			// also initialize backup of CPT if #copyData was ever called.
 			if (isDataCopied()) {
 				subject.copyData();
@@ -227,7 +231,11 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 //			this.dataPT = subject.dataPT;
 //			this.dataCopy = subject.dataCopy;
 			this.variableList = subject.variableList;
+//			subject.computeFactors();
 			this.factorsPT = subject.factorsPT;
+
+			// initialization is a modification
+			setModified(true);
 
 		} // end of if (!isInitialized())
 
@@ -244,7 +252,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 */
 	public boolean isUniformProb(float value) {
 		if (getVariablesSize() > 0) {
-			// do not consider uniform if main node does not have 2 or more states
+			// do not consider uniform if main node does not have 2 or more
+			// states
 			int numStates = getVariableAt(0).getStatesSize();
 			if (numStates <= 1) {
 				return false;
@@ -255,8 +264,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	}
 
 	/**
-	 * Indicates whether specified value is equal to constant 
-	 * with some error margin.
+	 * Indicates whether specified value is equal to constant with some error
+	 * margin.
 	 * 
 	 * @return true if value and index matches with {@link #getConstantState()}
 	 * @see #isUniformProb(float)
@@ -265,25 +274,28 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 * @see #probEquals(float, float)
 	 */
 	public boolean isConstantProb(int cell, float value) {
-		
-		if (isAllZeroConstant()	// flag for zero prob is on
-				&& getVariablesSize() == 1	// no parent is present
-				&& cell >= getVariableAt(0).getStatesSize() // appending to end of table
+
+		if (isAllZeroConstant() // flag for zero prob is on
+				&& getVariablesSize() == 1 // no parent is present
+				&& cell >= getVariableAt(0).getStatesSize() // appending to end
+															// of table
 				&& probEquals(value, 0f)) {
-			// configuration indicates that zeros shall be considered as constant
-			// if no parent is provided and value is being appended to the end of table
+			// configuration indicates that zeros shall be considered as
+			// constant
+			// if no parent is provided and value is being appended to the end
+			// of table
 			return true;
 		}
-		
+
 		// check that cell & value satisfies condition for CPT to be "constant"
 		return probEquals(value, getConstantProb(cell));
-		
+
 	}
-	
 
 	/**
-	 * Compares if two probability values are equal,
-	 * with error margin {@link #getProbErrorMargin()}
+	 * Compares if two probability values are equal, with error margin
+	 * {@link #getProbErrorMargin()}
+	 * 
 	 * @param prob1
 	 * @param prob2
 	 * @return
@@ -305,15 +317,15 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 */
 	public boolean isUniform(PotentialTable table) {
 //		PotentialTable table = getProxySubject();
-		
-		// if table is a non-initialized proxy, 
+
+		// if table is a non-initialized proxy,
 		// then it is uniform iff it's operating in uniform mode
 //		if (table instanceof ProbabilisticTableProxy) {
 //			if (!((ProbabilisticTableProxy) table).isInitialized()) {
 //				return ((ProbabilisticTableProxy) table).isUniformMode();
 //			}
 //		}
-		
+
 		// check content of table
 		if (table != null && table.tableSize() > 0) {
 			// check if table has uniform distribution now
@@ -324,33 +336,34 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 				}
 			}
 		}
-		
+
 		// table represents a uniform distribution
-		
+
 		return true;
 	}
-	
+
 	/**
-	 * Indicates whether current CPT is a constant with 100% probability on 1st state.
+	 * Indicates whether current CPT is a constant with 100% probability on 1st
+	 * state.
 	 * 
-	 * @return true is constant with 100% probability on 1st state. False otherwise.
+	 * @return true is constant with 100% probability on 1st state. False
+	 *         otherwise.
 	 * @see #getConstantState()
 	 * @see #isUniform(PotentialTable)
 	 * @see #getProxySubject()
-	 * @see #isInitialized()
-	 * {@link #isUniformMode()}
+	 * @see #isInitialized() {@link #isUniformMode()}
 	 */
 	public boolean isConstant(PotentialTable table) {
 //		PotentialTable table = getProxySubject();
-		
-		// if table is a non-initialized proxy, 
+
+		// if table is a non-initialized proxy,
 		// then it is constant iff it's not operating in uniform mode
 //		if (table instanceof ProbabilisticTableProxy) {
 //			if (!((ProbabilisticTableProxy) table).isInitialized()) {
 //				return !((ProbabilisticTableProxy) table).isUniformMode();
 //			}
 //		}
-		
+
 		// check content of table
 		if (table != null && table.tableSize() > 0) {
 			// check if table has constant distribution now
@@ -361,9 +374,9 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 				}
 			}
 		}
-		
+
 		// table passed tests for checking constant prob
-		
+
 		return true;
 	}
 
@@ -384,11 +397,11 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 		return uniform * sumOutMultiplier;
 	}
-	
+
 	/**
-	 * This is similar to {@link #getUniformProb()},
-	 * but it returns 100% for 1st state of main node,
-	 * and 0% for all other nod
+	 * This is similar to {@link #getUniformProb()}, but it returns 100% for 1st
+	 * state of main node, and 0% for all other nod
+	 * 
 	 * @param cell
 	 * @return
 	 */
@@ -403,24 +416,25 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		// extract the state related to cell
 		int numStates = getVariableAt(0).getStatesSize();
 		int state = cell % numStates;
-		
-		if (getVariablesSize() == 1
-				&& cell >= numStates) {
-			// node does not have parents, and attempting to append value after last state.
-			// this usually happens when appending a new state to a new node, 
+
+		if (getVariablesSize() == 1 && cell >= numStates) {
+			// node does not have parents, and attempting to append value after
+			// last state.
+			// this usually happens when appending a new state to a new node,
 			// so treat this case in a special manner
-			// by indicating that the state we are considering is actually the provided cell
+			// by indicating that the state we are considering is actually the
+			// provided cell
 			state = cell;
 		}
-		
+
 		// 1st state is 100%
 		if (state == 0) {
 			return 1f * sumOutMultiplier;
 		}
-		
+
 		// other states are 0%
 		return 0f;
-		
+
 	}
 
 	/**
@@ -487,9 +501,10 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 */
 	public boolean isInitialized() {
 		PotentialTable subject = getProxySubject();
-		return subject != null && subject.getVariablesSize() > 0 /*&& subject.tableSize() > 0*/;
+		return subject != null && subject
+				.getVariablesSize() > 0 /* && subject.tableSize() > 0 */;
 	}
-	
+
 	/**
 	 * Disposes and resets {@link #getProxySubject()}.
 	 * 
@@ -503,23 +518,25 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 * @return true if proxy was disposed. False if proxy is unchanged.
 	 */
 	public boolean disposeProxySubject(boolean checkInitialized) {
-		
+
 		PotentialTable subject = getProxySubject();
 //		Debug.println(getClass(), "Attempting to dispose proxy subject " + subject);
 
-		
 		if (checkInitialized) {
 			boolean initialized = isInitialized();
-			// following code disposes the table if it becomes compatible with what a proxy should be.
+			// following code disposes the table if it becomes compatible with
+			// what a proxy should be.
 			if (initialized) {
 				if (isUniform(subject)) {
 //					Debug.println(getClass(), "Disposing initialized proxy subject, because it became uniform.");
-					// indicate that this proxy now represents a uniform distribution
-					this.setUniformMode(true);	
+					// indicate that this proxy now represents a uniform
+					// distribution
+					this.setUniformMode(true);
 				} else if (isConstant(subject)) {
 //					Debug.println(getClass(), "Disposing initialized proxy subject, because it became constant.");
-					// indicate that this proxy now represents a table with 1st state = 100%
-					this.setUniformMode(false);	
+					// indicate that this proxy now represents a table with 1st
+					// state = 100%
+					this.setUniformMode(false);
 				} else {
 					// table was not uniform nor constant.
 //					Debug.println(getClass(), "Will not dispose proxy subject, because it does not satisfy conditions for disposal: " + subject);
@@ -533,10 +550,10 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 				return false;
 			}
 		}
-		
+
 		// at this point, proxy subject is meant to be disposed
 		// following code will actually disposes the table
-		
+
 		if (subject == null) {
 			subject = new ProbabilisticTable();
 			setProxySubject(subject);
@@ -549,9 +566,10 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		variableList = subject.cloneVariables();
 		clearTable(subject);
 		setDataStubSize(tableSize);
-		super.setModified(true);	// force notification
-		// no need to resync variablelist, because they are referencing same list instance
-		
+		super.setModified(true); // force notification
+		// no need to resync variablelist, because they are referencing same
+		// list instance
+
 		return true;
 	}
 
@@ -581,35 +599,27 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public void setUniformMode(boolean uniformMode) {
 		this.uniformMode = uniformMode;
 	}
-	
 
 	/**
-	 * @return true if {@link #copyData()}
-	 * was called before proxy is initialized.
-	 * False otherwise.
-	 * This is used in {@link #initializeProxy()}
-	 * in order to decide whether to also
-	 * invoke {@link #copyData()} to proxy subject
-	 * or not.
+	 * @return true if {@link #copyData()} was called before proxy is
+	 *         initialized. False otherwise. This is used in
+	 *         {@link #initializeProxy()} in order to decide whether to also
+	 *         invoke {@link #copyData()} to proxy subject or not.
 	 */
 	public boolean isDataCopied() {
 		return isDataCopied;
 	}
 
 	/**
-	 * @param isDataCopied :
-	 * true if {@link #copyData()}
-	 * was called before proxy is initialized.
-	 * False otherwise.
-	 * This is used in {@link #initializeProxy()}
-	 * in order to decide whether to also
-	 * invoke {@link #copyData()} to proxy subject
-	 * or not.
+	 * @param isDataCopied
+	 *            : true if {@link #copyData()} was called before proxy is
+	 *            initialized. False otherwise. This is used in
+	 *            {@link #initializeProxy()} in order to decide whether to also
+	 *            invoke {@link #copyData()} to proxy subject or not.
 	 */
 	protected void setDataCopied(boolean isDataCopied) {
 		this.isDataCopied = isDataCopied;
 	}
-	
 
 	/**
 	 * @return if true, a CPT with all cells with 0% will also be considered as
@@ -627,7 +637,6 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public void setAllZeroConstant(boolean isAllZeroConstant) {
 		this.isAllZeroConstant = isAllZeroConstant;
 	}
-	
 
 	/**
 	 * @return this multiplier (initialized with 1) is incremented each time a
@@ -654,15 +663,15 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		this.sumOutMultiplier = sumOutMultiplier;
 	}
 
-
 	@Override
 	public void addValueAt(int index, float value) {
 		// reset counter
 		sumOutMultiplier = 1;
-		
+
 		if (isInitialized()) {
 			getProxySubject().addValueAt(index, value);
-			// dispose proxy if this new value caused subject to be uniform/constant
+			// dispose proxy if this new value caused subject to be
+			// uniform/constant
 			disposeProxySubject(true);
 			return;
 		}
@@ -670,28 +679,35 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			// do not initialize table with no variable
 			return;
 		}
-		
-		// check different conditions to decide whether to keep using stub or not
+
+		// check different conditions to decide whether to keep using stub or
+		// not
 		if (isUniformMode() // stub represents uniform distribution
-				&& getVariablesSize() == 1	// there are no parents (CPT represents the marginal of main node only)
-				&& index >= getVariableAt(0).getStatesSize()	// appending value to end of table
-				&& probEquals(value, 0f)) {	// appending zero to end of table
-			// proxy is uniform distribution and we are adding zero to end of table
-			// keep using uniform empty stub as if we were adding a uniform prob instead
+				&& getVariablesSize() == 1 // there are no parents (CPT
+											// represents the marginal of main
+											// node only)
+				&& index >= getVariableAt(0).getStatesSize() // appending value
+																// to end of
+																// table
+				&& probEquals(value, 0f)) { // appending zero to end of table
+			// proxy is uniform distribution and we are adding zero to end of
+			// table
+			// keep using uniform empty stub as if we were adding a uniform prob
+			// instead
 			dataPTStubSize++;
 			// do not switch to non-uniform mode
 		} else if (isUniformProb(value)) {
-			// Proxy not initialized and adding uniform value. 
+			// Proxy not initialized and adding uniform value.
 			// keep using empty stub
 			dataPTStubSize++;
 			// switch to uniform probability mode
 			setUniformMode(true);
 		} else if (isConstantProb(index, value)) {
-			// Proxy not initialized and adding constant value. 
+			// Proxy not initialized and adding constant value.
 			// keep using empty stub
 			dataPTStubSize++;
 			// switch to constant probability mode
-			setUniformMode(false);	
+			setUniformMode(false);
 		} else {
 			// CPT has changed drastically.
 			// instantiate proxy subject
@@ -701,7 +717,6 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			return;
 		}
 	}
-
 
 	@Override
 	public void removeValueAt(int index) {
@@ -750,21 +765,23 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (isInitialized()) {
 			// if table is already present, perform same operation of superclass
 			getProxySubject().removeVariable(variable, normalize);
-			// if this operation has removed all variables, then dispose proxy subject
+			// if this operation has removed all variables, then dispose proxy
+			// subject
 			if (getProxySubject().getVariablesSize() <= 0) {
-				disposeProxySubject(false);	// false = dispose regardless of content of subject
+				disposeProxySubject(false); // false = dispose regardless of
+											// content of subject
 			}
 			return;
 		}
 
 		// This table is a stub. Just remove variable and update table size.
-		
+
 		if (!normalize) {
-			// shall update content of table accordingly to how many times a sum-out operation was called.
+			// shall update content of table accordingly to how many times a
+			// sum-out operation was called.
 			// this operation is a sum-out operation, so increase counter.
 			sumOutMultiplier *= variable.getStatesSize();
 		}
-		
 
 		// extract the variable
 		int index = variableList.indexOf(variable);
@@ -779,13 +796,12 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (variable.getStatesSize() != 0) {
 			this.setDataStubSize(originalSize / variable.getStatesSize());
 		}
-		
+
 		if (this.getDataStubSize() == 0 && getVariablesSize() > 0) {
 			// table has variables, but its size became 0...
-			Debug.println(getClass(),
-					"Size of CPT of " + getVariableAt(0) + " became 0 after removing " + variable
-							+ ". Re-adjusting to "
-							+ getVariableAt(0).getStatesSize());
+			Debug.println(getClass(), "Size of CPT of " + getVariableAt(0)
+					+ " became 0 after removing " + variable
+					+ ". Re-adjusting to " + getVariableAt(0).getStatesSize());
 			this.setDataStubSize(getVariableAt(0).getStatesSize());
 		}
 
@@ -819,17 +835,18 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	@Override
 	public void setValue(int index, float value) {
-		
+
 		// reset counter
 		sumOutMultiplier = 1;
-		
+
 		if (isInitialized()) {
 			getProxySubject().setValue(index, value);
-			// dispose proxy if this new value caused subject to be uniform/constant
+			// dispose proxy if this new value caused subject to be
+			// uniform/constant
 			disposeProxySubject(true);
 			return;
 		}
-		
+
 		// table is a stub. Check if we should instantiate
 		if (isUniformProb(value)) {
 			// indicate that this proxy is uniform distribution
@@ -845,7 +862,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 
 		// no need to instantiate table, because it is still uniform or constant
-		
+
 	}
 
 	@Override
@@ -853,10 +870,11 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 		// reset counter
 		sumOutMultiplier = 1;
-		
+
 		if (isInitialized()) {
 			getProxySubject().setValue(coord, value);
-			// dispose proxy if this new value caused subject to be uniform/constant
+			// dispose proxy if this new value caused subject to be
+			// uniform/constant
 			disposeProxySubject(true);
 			return;
 		}
@@ -866,7 +884,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			// setting to uniform mode shall set all cells to uniform dist
 			setUniformMode(true);
 		} else if (isConstantProb(getLinearCoord(coord), value)) {
-			// setting to non-uniform mode shall set cells to "constant" (all cells to 0 and 1st cell to 1)
+			// setting to non-uniform mode shall set cells to "constant" (all
+			// cells to 0 and 1st cell to 1)
 			setUniformMode(false);
 		} else {
 			// not uniform nor constant. Initialize proxy subject
@@ -879,13 +898,14 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	@Override
 	public void setValues(float values[]) {
-		
+
 		// reset counter
 		sumOutMultiplier = 1;
-		
+
 		if (isInitialized()) {
 			getProxySubject().setValues(values);
-			// dispose proxy if this new value caused subject to be uniform/constant
+			// dispose proxy if this new value caused subject to be
+			// uniform/constant
 			disposeProxySubject(true);
 			return;
 		}
@@ -896,8 +916,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		for (int cell = 0; cell < values.length; cell++) {
 			float val = values[cell];
 			isUniform = isUniformProb(val);
-			if (!isUniform
-					&& !isConstantProb(cell, val)) {
+			if (!isUniform && !isConstantProb(cell, val)) {
 				initialize = true;
 				break;
 			}
@@ -907,7 +926,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			getProxySubject().setValues(values);
 			return;
 		}
-		
+
 		// at this point, values is either uniform or constant,
 		// so no need to initialize proxy subject.
 		// just track whether it was uniform or constant
@@ -1016,7 +1035,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public void fillTable(float value) {
 		if (isInitialized()) {
 			getProxySubject().fillTable(value);
-			// dispose proxy if this new value caused subject to be uniform/constant
+			// dispose proxy if this new value caused subject to be
+			// uniform/constant
 			disposeProxySubject(true);
 			return;
 		}
@@ -1062,7 +1082,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			// return constant CPT (1st state is 100% and everything else is 0%)
 			return getConstantProb(index);
 		}
-		
+
 		return getUniformProb();
 
 	}
@@ -1098,9 +1118,9 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 				return valuesCache;
 			}
 		}
-		
+
 		valuesCache = new float[retSize];
-		
+
 		if (!isUniformMode()) {
 			// fill 1st states with 1 and everything else with 0
 			for (int cell = 0; cell < valuesCache.length; cell++) {
@@ -1111,7 +1131,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			float uniform = getUniformProb();
 			Arrays.fill(valuesCache, uniform);
 		}
-		
+
 		return valuesCache;
 	}
 
@@ -1122,7 +1142,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			return;
 		}
 
-		// just remove the variable 
+		// just remove the variable
 		// (no need to reallocate floatcollection if this is a stub)
 		this.removeVariable(variable, normalize);
 	}
@@ -1161,6 +1181,14 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	protected void computeFactorsMarginal() {
 		throw new UnsupportedOperationException(
 				"Disabled deprecated method. Use computeFactors instead");
+	}
+
+	@Override
+	public int[] getMultidimensionalCoord(int linearCoord) {
+		if (isInitialized()) {
+			return getProxySubject().getMultidimensionalCoord(linearCoord);
+		}
+		return super.getMultidimensionalCoord(linearCoord);
 	}
 
 	@Override
@@ -1221,6 +1249,5 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	public String toString() {
 		return super.toString() + " -> " + getProxySubject();
 	}
-
 
 }

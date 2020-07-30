@@ -42,7 +42,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 			public PotentialTable getTemporaryClone() { return null; }
 		}.new SumOperation();	// created an anonymous extension of PotentialTable just to instantiate inner class SumOperation
 
-	private boolean modified;
+	private boolean modified = true;
 	
 	/** Load resource file from this package */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
