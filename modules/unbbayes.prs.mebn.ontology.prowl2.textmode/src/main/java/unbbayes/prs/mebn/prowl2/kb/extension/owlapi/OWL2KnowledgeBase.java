@@ -948,10 +948,20 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 		}
 		
-		// re-insert removed entity instances and findings
-		for(ObjectEntityInstance instance: mebn.getObjectEntityContainer().getListEntityInstances()){
-			 this.insertEntityInstance(instance); 
+		// re-insert removed entity instances
+//		for(ObjectEntityInstance instance: mebn.getObjectEntityContainer().getListEntityInstances()){
+//			 this.insertEntityInstance(instance); 
+//		}
+		// iterate on object entities instead of mebn.getObjectEntityContainer().getListEntityInstances()
+		// because we may need to assert multiple classes for each instance
+		// (instance may have multiple different types)
+		for(ObjectEntity entity: mebn.getObjectEntityContainer().getListEntity()){
+			for (ObjectEntityInstance instance : entity.getInstanceList()) {
+				this.insertEntityInstance(instance); 
+			}
 		}
+		
+		// re-insert findings
 		// TODO use a map instead of cubic search
 		for(MFrag mfrag: mebn.getDomainMFragList()){
 			for(IResidentNode residentNode : mfrag.getResidentNodeList()){
