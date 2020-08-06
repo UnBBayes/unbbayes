@@ -10,7 +10,9 @@ import java.util.Arrays;
  * 
  * @author Alexandre B Barreto (adebarro@gmu.edu)
  * 
+ * @deprecated use {@link unbbayes.util.distributions.samples.SampleUtils} instead.
  */
+@Deprecated
 public class SampleUtils {
 
 	
@@ -21,6 +23,7 @@ public class SampleUtils {
 	 *  * @param samplesSize defines a number of samples that method needs to return
 	 * @return a float array with the samples generated using Normal Distribution
 	 * @author Alexandre B Barreto (adebarro@gmu.edu)
+	 * 
 	 ****/
 	public static float[] generateSamplesMV(int number_samples) {
 		float[] result = new float[number_samples];
