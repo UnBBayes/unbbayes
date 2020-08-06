@@ -12,7 +12,7 @@ import unbbayes.io.NetIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
-import unbbayes.simulation.montecarlo.yaml.utils.SampleUtils;
+import unbbayes.util.distributions.samples.SampleUtils;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
 
