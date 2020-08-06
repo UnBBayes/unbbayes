@@ -168,6 +168,17 @@
 			<organizationUrl>www.gmu.edu</organizationUrl>
 			<timezone>-5</timezone>
 		</developer>
+		<developer>
+			<id>adebarro</id>
+			<name>Alexandre B Barreto</name>
+			<email>adebarro@gmu.edu</email>
+			<roles>
+				<role>Developer</role>
+			</roles>
+			<organization>George Mason University - GMU</organization>
+			<organizationUrl>www.gmu.edu</organizationUrl>
+			<timezone>-5</timezone>
+		</developer>
 	</developers>
 	<contributors>
 		<contributor>
@@ -401,6 +412,14 @@
 			<artifactId>jaxmexs</artifactId>
 			<version>0.5.1</version>
 		</dependency>
+		
+		
+<!-- 		<dependency> -->
+<!-- 			<groupId>org.uncommons.maths</groupId> -->
+<!-- 			<artifactId>uncommons-maths</artifactId> -->
+<!-- 			<version>1.2.2a</version> -->
+<!-- 		</dependency> -->
+		
 		<!-- JAXME/JAXB -->
 
 		<!-- XALAN -->
