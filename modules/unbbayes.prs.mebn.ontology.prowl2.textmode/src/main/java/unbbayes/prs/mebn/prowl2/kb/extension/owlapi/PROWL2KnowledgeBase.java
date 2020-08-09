@@ -252,7 +252,9 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 					if (instanceInTBox != null) {
 						Debug.println(getClass(), "Instance was already inserted for another entity: " + instanceInTBox + ". Avoiding duplicates.");
 						// make sure instance can be accessed from entity
-						entityInTBOX.getInstanceList().add(instanceInTBox);
+						if (entityInTBOX.getInstanceByName(instanceInTBox.getInstanceName()) == null) {
+							entityInTBOX.getInstanceList().add(instanceInTBox);
+						}
 					} else {
 						try {
 							instanceInTBox = entityInTBOX.addInstance(instanceInFinding.getInstanceName());
