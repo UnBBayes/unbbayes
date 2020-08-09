@@ -87,15 +87,18 @@ public class ObjectEntity extends Entity {
 	 */
 	public ObjectEntityInstance addInstance(String name) throws TypeException {
 		
-		ObjectEntityInstance instance = null; 
+		// reuse existing instance when applicable
+		ObjectEntityInstance instance = getInstanceByName(name); 
 		
-		if(!this.isOrdereable()){
-		    instance = new ObjectEntityInstance(name, this);
-		}else{
-			instance = new ObjectEntityInstanceOrdereable(name, this); 
+		if (instance == null) {
+			if(!this.isOrdereable()){
+				instance = new ObjectEntityInstance(name, this);
+			}else{
+				instance = new ObjectEntityInstanceOrdereable(name, this); 
+			}
+			
+			listObjectEntityInstance.add(instance);
 		}
-		
-		listObjectEntityInstance.add(instance);
 		
 		return instance;
 		
