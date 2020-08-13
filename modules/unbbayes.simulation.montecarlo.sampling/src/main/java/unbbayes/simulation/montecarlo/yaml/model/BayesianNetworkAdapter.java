@@ -151,6 +151,7 @@ public class BayesianNetworkAdapter implements IBayesianNetwork {
 				dir.mkdirs();
 			}
 			
+			System.out.println("Saving the BN in the folder...");
 		
 			String bnName_xml = directory + bnName + ".xml";
 			
