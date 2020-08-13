@@ -1,10 +1,5 @@
 package unbbayes.util.distributions.samples;
 
-import java.util.List;
-
-import org.apache.commons.math3.random.JDKRandomGenerator;
-import org.apache.commons.math3.random.RandomGenerator;
-
 import unbbayes.util.distributions.exceptions.InvalidValueException;
 import unbbayes.util.distributions.models.BetaDistributionGenerator;
 import unbbayes.util.distributions.models.ExponentialDistributionGenerator;
@@ -24,105 +19,74 @@ public class SampleUtils {
 
 		return result.substring(0, result.length() - 1);
 	}
+
 	public static float[] generateSamples(
 			IProbabilityGenerator.DISTRIBUTION_TYPE distType, double[] params,
-			int number_samples, int number_states)
-			throws InvalidValueException {
+			int number_states) throws InvalidValueException {
 
-		if (number_samples % number_states != 0) {
-			throw new InvalidValueException(
-					"number of samples needs to be divisible by number of states");
+		if (distType == DISTRIBUTION_TYPE.EXPONENTIAL) {
+
+			double rate = params[0];
+
+			return generateExponentialSamples(rate, number_states);
+		}
+
+		else if (distType == DISTRIBUTION_TYPE.BETA) {
+			double alpha = params[0];
+			double beta = params[1];
+
+			return generateBetaSamples(alpha, beta, number_states);
+		}
+
+		else if (distType == DISTRIBUTION_TYPE.GAUSSIAN) {
+
+			double mean = params[0];
+			double stdv = params[1];
+
+			return generateGaussianSamples(mean, stdv, number_states);
+		}
+
+		else if (distType == DISTRIBUTION_TYPE.POISSON) {
+			double p = params[0];
+
+			return generatePoissonSamples(p, number_states);
+		}
+
+		else if (distType == DISTRIBUTION_TYPE.WEIBULL) {
+
+			double alpha = params[0];
+			double beta = params[1];
+
+			return generateWeibullSamples(alpha, beta, number_states);
 		}
 
 		else {
-
-			if (distType == DISTRIBUTION_TYPE.EXPONENTIAL) {
-
-				double rate = params[0];
-
-				return generateExponentialSamples(rate, number_samples,
-						number_states);
-			}
-
-			else if (distType == DISTRIBUTION_TYPE.BETA) {
-				double alpha = params[0];
-				double beta = params[1];
-
-				return generateBetaSamples(alpha, beta, number_samples,
-						number_states);
-			}
-
-			else if (distType == DISTRIBUTION_TYPE.GAUSSIAN) {
-
-				double mean = params[0];
-				double stdv = params[1];
-
-				return generateGaussianSamples(mean, stdv, number_samples,
-						number_states);
-			}
-
-			else if (distType == DISTRIBUTION_TYPE.POISSON) {
-				double p = params[0];
-
-				return generatePoissonSamples(p, number_samples, number_states);
-			}
-
-			else if (distType == DISTRIBUTION_TYPE.WEIBULL) {
-
-				double alpha = params[0];
-				double beta = params[1];
-
-				return generateWeibullSamples(alpha, beta, number_samples,
-						number_states);
-			}
-
-			else {
-				return null;
-			}
+			return null;
 		}
 
 	}
 
 	private static float[] generateWeibullSamples(double alpha, double beta,
-			int number_samples, int number_states) {
-		float[] samples = new float[number_samples];
+			int number_states) {
+		float[] samples = new float[number_states];
 		WeibullDistributionGenerator wbGen = null;
 		try {
 			wbGen = new WeibullDistributionGenerator(alpha, beta);
-			List<Double> values = wbGen.generateSamples(number_samples);
-
-			for (int count = 0, i = 0; count < number_samples; i++) {
-				float root_sample = new Float(values.get(i)).floatValue();
-				float[] intermed_samples = derivate(root_sample, number_states);
-				for (int j = 0; j < number_states; j++) {
-					samples[count] = intermed_samples[j];
-					count++;
-				}
-			}
-
+			float seed = wbGen.generateSamples(1).get(0).floatValue();
+			samples = derivate(wbGen, seed, number_states);
 		} catch (InvalidValueException e) {
 			e.printStackTrace();
 		}
 		return samples;
 	}
 
-	private static float[] generatePoissonSamples(double p, int number_samples,
-			int number_states) {
-		float[] samples = new float[number_samples];
+	private static float[] generatePoissonSamples(double p, int number_states) {
+		float[] samples = new float[number_states];
 		PoissonDistributionGenerator poisGen = null;
 		try {
 			poisGen = new PoissonDistributionGenerator(p);
-			List<Double> values = poisGen.generateSamples(number_samples);
-
-			for (int count = 0, i = 0; count < number_samples; i++) {
-				float root_sample = new Float(values.get(i)).floatValue();
-				float[] intermed_samples = derivate(root_sample, number_states);
-				for (int j = 0; j < number_states; j++) {
-					samples[count] = intermed_samples[j];
-					count++;
-				}
-			}
-
+			float seed = poisGen.generateSamples(1).get(0).floatValue();
+			samples = derivate(poisGen, seed, number_states);
 		} catch (InvalidValueException e) {
 			e.printStackTrace();
 		}
@@ -130,22 +94,13 @@ public class SampleUtils {
 	}
 
 	private static float[] generateGaussianSamples(double mean, double stdv,
-			int number_samples, int number_states) {
-		float[] samples = new float[number_samples];
+			int number_states) {
+		float[] samples = new float[number_states];
 		GaussianDistributionGenerator gausGen = null;
 		try {
 			gausGen = new GaussianDistributionGenerator(mean, stdv);
-			List<Double> values = gausGen.generateSamples(number_samples);
-
-			for (int count = 0, i = 0; count < number_samples; i++) {
-				float root_sample = new Float(values.get(i)).floatValue();
-				float[] intermed_samples = derivate(root_sample, number_states);
-				for (int j = 0; j < number_states; j++) {
-					samples[count] = intermed_samples[j];
-					count++;
-				}
-			}
-
+			float seed = gausGen.generateSamples(1).get(0).floatValue();
+			samples = derivate(gausGen, seed, number_states);
 		} catch (InvalidValueException e) {
 			e.printStackTrace();
 		}
@@ -153,22 +108,14 @@ public class SampleUtils {
 	}
 
 	private static float[] generateBetaSamples(double alpha, double beta,
-			int number_samples, int number_states) {
-		float[] samples = new float[number_samples];
+			int number_states) {
+		float[] samples = new float[number_states];
 		BetaDistributionGenerator betaGen = null;
 		try {
 			betaGen = new BetaDistributionGenerator(alpha, beta);
-			List<Double> values = betaGen.generateSamples(number_samples);
-
-			for (int count = 0, i = 0; count < number_samples; i++) {
-				float root_sample = new Float(values.get(i)).floatValue();
-				float[] intermed_samples = derivate(root_sample, number_states);
-				for (int j = 0; j < number_states; j++) {
-					samples[count] = intermed_samples[j];
-					count++;
-				}
-			}
-
+			float seed = betaGen.generateSamples(1).get(0).floatValue();
+			samples = derivate(betaGen, seed, number_states);
+			
 		} catch (InvalidValueException e) {
 			e.printStackTrace();
 		}
@@ -176,38 +123,31 @@ public class SampleUtils {
 	}
 
 	private static float[] generateExponentialSamples(double rate,
-			int sampleNumber, int number_stages) {
-		float[] samples = new float[sampleNumber];
+			int number_states) {
+		float[] samples = new float[number_states];
 		ExponentialDistributionGenerator expoGen = null;
 		try {
 			expoGen = new ExponentialDistributionGenerator(rate);
-			List<Double> values = expoGen.generateSamples(sampleNumber);
-
-			for (int count = 0, i = 0; count < sampleNumber; i++) {
-				float root_sample = new Float(values.get(i)).floatValue();
-				float[] intermed_samples = derivate(root_sample, number_stages);
-				for (int j = 0; j < number_stages; j++) {
-					samples[count] = intermed_samples[j];
-					count++;
-				}
-			}
-
+			float seed = expoGen.generateSamples(1).get(0).floatValue();
+			samples = derivate(expoGen, seed, number_states);
+			
 		} catch (InvalidValueException e) {
 			e.printStackTrace();
 		}
 		return samples;
 	}
 
-	private static float[] derivate(float root_sample, int number_samples) {
+	private static float[] derivate(IProbabilityGenerator pbGen,
+			float seed, int number_samples) {
 		float[] samples = new float[number_samples];
-		RandomGenerator rngen = new JDKRandomGenerator();
-
-		samples[0] = root_sample;
+		samples[0] = seed;
 		float max = 1 - samples[0];
 		float min = 0;
 
 		for (int i = 1; i < number_samples - 1; i++) {
-			samples[i] = rngen.nextFloat() * (max - min);
+			// samples[i] = rngen.nextFloat() * (max - min);
+			samples[i] = (pbGen.generateSamples(1)).get(0).floatValue()
+					* (max - min);
 			max = max - samples[i];
 
 			if (max < 0) {
