@@ -749,6 +749,8 @@ public class PNEditionPane extends JPanel {
 			cpfManager.loadPlugin();
 		} catch (IOException e) {
 			Debug.println(this.getClass(), "Could not load plugin for CPF pane");
+		} catch (Exception e) {
+			Debug.println(this.getClass(), "Failed when loading plugin for CPF pane", e);
 		}
 
 		// adding plugin tabs
