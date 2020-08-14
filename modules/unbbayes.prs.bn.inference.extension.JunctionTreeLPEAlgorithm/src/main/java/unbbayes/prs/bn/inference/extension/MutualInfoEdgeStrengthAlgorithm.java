@@ -2,6 +2,7 @@ package unbbayes.prs.bn.inference.extension;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -467,6 +468,23 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 
 	public void clearMoralizationArcCollection() {
 		getMoralizationArcs().clear();
+	}
+
+	/**
+	 * This method will return an empty map because mutual information is
+	 * indifferent w.r.t. selected states of nodes, because it's a metric that
+	 * considers all states together.
+	 */
+	public Map<INode, Integer> getMainStates() {
+		return Collections.emptyMap();
+	}
+
+	/**
+	 * This method be ignored because mutual information is indifferent w.r.t.
+	 * selected states of nodes, because it's a metric that considers all states
+	 * together.
+	 */
+	public void getMainStates(Map<INode, Integer> mainStates) {
 	}
 
 }

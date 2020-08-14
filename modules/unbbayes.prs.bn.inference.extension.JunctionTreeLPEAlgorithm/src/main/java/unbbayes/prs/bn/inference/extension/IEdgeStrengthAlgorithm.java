@@ -4,6 +4,7 @@ import java.util.Map;
 
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
@@ -41,5 +42,24 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 	 * {@link #getNetwork()}
 	 */
 	public Map<Edge, Float> getAllStrength();
+
+	/**
+	 * @return a map from a node in the BN to the index of the state that influences
+	 *         the arc strength. Some metrics (like Bayes factors) are sensitive to
+	 *         what state we choose, because they can be positive to a state and
+	 *         negative to its complement. Other metrics like mutual information
+	 *         aree indiferent to the chosen state.
+	 */
+	public Map<INode, Integer> getMainStates();
+
+	/**
+	 * @param mainStates : a map from a node in the BN to the index of the state
+	 *                   that influences the arc strength. Some metrics (like Bayes
+	 *                   factors) are sensitive to what state we choose, because
+	 *                   they can be positive to a state and negative to its
+	 *                   complement. Other metrics like mutual information aree
+	 *                   indiferent to the chosen state.
+	 */
+	public void getMainStates(Map<INode, Integer> mainStates);
 
 }
