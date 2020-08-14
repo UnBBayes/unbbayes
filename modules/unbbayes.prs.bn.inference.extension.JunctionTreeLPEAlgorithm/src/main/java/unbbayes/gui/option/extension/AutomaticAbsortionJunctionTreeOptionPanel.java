@@ -11,6 +11,7 @@ import java.util.Map;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm;
@@ -35,7 +36,7 @@ public class AutomaticAbsortionJunctionTreeOptionPanel extends JunctionTreeOptio
 	public AutomaticAbsortionJunctionTreeOptionPanel() {
 		super();
 		// Instantiate an AssetAwareInferenceAlgorithm which works like a JunctionTreeAlgorithm
-		JunctionTreeAlgorithm delegator = new JunctionTreeAlgorithm();
+		JunctionTreeAlgorithm delegator = new IncrementalJunctionTreeAlgorithm();
 		delegator.setLikelihoodExtractor(AssetAwareInferenceAlgorithm.DEFAULT_JEFFREYRULE_LIKELIHOOD_EXTRACTOR);
 		delegator.setOptionPanel(this);
 		AssetAwareInferenceAlgorithm alg = (AssetAwareInferenceAlgorithm)AssetAwareInferenceAlgorithm.getInstance(delegator);

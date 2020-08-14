@@ -1,0 +1,115 @@
+net
+{
+     node_size = (50 50);
+     name = "Chest-clinic";
+     tree = "(Positive X-ray?,Has bronchitis,Dyspnoea?,Visit to Asia?,Smoker?,Has lung cancer,Has tuberculosis,Tuberculosis or cancer)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Xray
+{
+     label = "Positive X-ray?";
+     position = (30 362);
+     states = ("yes" "no");
+}
+
+node Bronchitis
+{
+     label = "Has bronchitis";
+     position = (560 153);
+     states = ("yes" "no");
+}
+
+node Dyspnoea
+{
+     label = "Dyspnoea?";
+     position = (419 366);
+     states = ("yes" "no");
+}
+
+node Asia
+{
+     label = "Visit to Asia?";
+     position = (27 36);
+     states = ("yes" "no");
+}
+
+node Smoker
+{
+     label = "Smoker?";
+     position = (417 35);
+     states = ("yes" "no");
+}
+
+node LungCancer
+{
+     label = "Has lung cancer";
+     position = (311 152);
+     states = ("yes" "no");
+}
+
+node Tuberculosis
+{
+     label = "Has tuberculosis";
+     position = (27 151);
+     states = ("yes" "no");
+}
+
+node TuberculosisOrCancer
+{
+     label = "Tuberculosis or cancer";
+     position = (175 263);
+     states = ("yes" "no");
+}
+
+potential (Xray | TuberculosisOrCancer)
+{
+ data = (( 0.98 0.02 )
+( 0.05 0.95 ));
+}
+
+potential (Bronchitis | Smoker)
+{
+ data = (( 0.6 0.4 )
+( 0.3 0.7 ));
+}
+
+potential (Dyspnoea | Bronchitis TuberculosisOrCancer)
+{
+ data = ((( 0.9 0.1 )
+( 0.8 0.2 ))
+(( 0.7 0.3 )
+( 0.1 0.9 )));
+}
+
+potential (Asia)
+{
+ data = ( 0.01 0.99 );
+}
+
+potential (Smoker)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (LungCancer | Smoker)
+{
+ data = (( 0.1 0.9 )
+( 0.01 0.99 ));
+}
+
+potential (Tuberculosis | Asia)
+{
+ data = (( 0.05 0.95 )
+( 0.01 0.99 ));
+}
+
+potential (TuberculosisOrCancer | Tuberculosis LungCancer)
+{
+ data = ((( 1.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 0.0 1.0 )));
+}
+
