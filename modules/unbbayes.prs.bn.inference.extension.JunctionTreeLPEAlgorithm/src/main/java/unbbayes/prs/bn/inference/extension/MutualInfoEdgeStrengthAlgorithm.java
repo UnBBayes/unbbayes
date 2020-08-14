@@ -34,7 +34,7 @@ import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
  * @see #EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
  * @see #setStrength(Graph, Edge, float)
  */
-public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgorithm {
+public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgorithm, IEdgeStrengthAlgorithm {
 
 	/**
 	 * {@link Graph#getProperty(String)} with this key will return a {@link Map}
@@ -107,8 +107,10 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 							} catch (InvalidParentException e) {
 								throw new RuntimeException("Could not add moralization arc " + edge, e);
 							}
-							// indicate that the strength of moral arcs are 0 by default
-							setStrength(net, edge, 0);
+							if (algorithm instanceof IEdgeStrengthAlgorithm) {
+								// indicate that the strength of moral arcs are 0 by default
+								((IEdgeStrengthAlgorithm) algorithm).setStrength(edge, 0f);
+							}
 						}
 					}
 				}
@@ -162,10 +164,10 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 			}
 
 			// make sure we can calculate mutual information
-			if (algorithm instanceof IMutualInformationAlgorithm) {
+			if (algorithm instanceof IMutualInformationAlgorithm && algorithm instanceof IEdgeStrengthAlgorithm) {
 				IMutualInformationAlgorithm mutualInfo = (IMutualInformationAlgorithm) algorithm;
 				for (Edge edge : edges) {
-					setStrength(net, edge,
+					((IEdgeStrengthAlgorithm) algorithm).setStrength(edge,
 							// use mutual information (positive number) as strength
 							(float) mutualInfo.getMutualInformation(
 									// mutual info is symmetric,
@@ -205,11 +207,12 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 	 * @param edge     : arc to add to the mapping
 	 * @param strength : metric for the strength of influence.
 	 * 
-	 * @see #getStrength(Graph, Edge)
-	 * @see #clearStrength(Graph)
+	 * @see #getStrength(Edge)
+	 * @see #clearStrength()
+	 * @see #getNetwork()
 	 */
-	public static void setStrength(Graph net, Edge edge, float strength) {
-
+	public void setStrength(Edge edge, Float strength) {
+		Graph net = getNetwork();
 		try {
 			// extract map
 			@SuppressWarnings("unchecked")
@@ -240,22 +243,22 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 	 * {@link Graph#addProperty(String, Object)} with the property key =
 	 * {@link #EDGE_TO_STRENGTH_MAP_PROPERTY_NAME}
 	 * 
-	 * @param net  : network to get the property
-	 *             {@link Graph#addProperty(String, Object)}
 	 * @param edge : arc to add to the mapping
 	 * 
 	 * @return a number representing the edge strength (obtained from the value of
 	 *         the map). Null if not found.
 	 * 
-	 * @see #setStrength(Graph, Edge, float)
-	 * @see #clearStrength(Graph)
+	 * @see #setStrength(Edge, float)
+	 * @see #clearStrength()
+	 * @see #getNetwork()
 	 */
-	public static Float getStrength(Graph net, Edge edge) {
+	public Float getStrength(Edge edge) {
+
+		Graph net = getNetwork();
 
 		try {
 			// extract map
-			@SuppressWarnings("unchecked")
-			Map<Edge, Float> map = (Map<Edge, Float>) net.getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME);
+			Map<Edge, Float> map = getAllStrength();
 			if (map == null) {
 				// nothing was found
 				return null;
@@ -272,19 +275,30 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 		return null;
 	}
 
+	@SuppressWarnings("unchecked")
+	public Map<Edge, Float> getAllStrength() {
+		try {
+			// extract map
+			return (Map<Edge, Float>) getNetwork().getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME);
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not read the property " + EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
+					+ " from network " + getNetwork(), e);
+		}
+		return null;
+	}
+
 	/**
 	 * Clears the {@link Map} from {@link Edge} to {@link Float} (the strength of
 	 * the influence of the arc) extracted from
 	 * {@link Graph#addProperty(String, Object)} with the property key =
 	 * {@link #EDGE_TO_STRENGTH_MAP_PROPERTY_NAME}.
 	 * 
-	 * @param net : network to get the property
-	 *            {@link Graph#addProperty(String, Object)}
-	 * 
-	 * @see #setStrength(Graph, Edge, float)
-	 * @see #getStrength(Graph, Edge)
+	 * @see #setStrength(Edge, float)
+	 * @see #getStrength(Edge)
+	 * @see #getNetwork()
 	 */
-	public static void clearStrength(Graph net) {
+	public void clearStrength() {
+		Graph net = getNetwork();
 		try {
 			// extract map
 			@SuppressWarnings("unchecked")

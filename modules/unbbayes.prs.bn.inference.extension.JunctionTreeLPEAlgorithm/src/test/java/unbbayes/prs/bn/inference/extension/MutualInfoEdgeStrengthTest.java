@@ -145,7 +145,7 @@ public class MutualInfoEdgeStrengthTest {
 
 		// make sure the arc strength were created
 		for (Edge edge : net.getEdges()) {
-			Float strength = MutualInfoEdgeStrengthAlgorithm.getStrength(net, edge);
+			Float strength = algorithm.getStrength(edge);
 			assertNotNull(edge.toString(), strength);
 			assertFalse(edge.toString(), strength.isNaN());
 			assertTrue(edge.toString(), strength >= 0);

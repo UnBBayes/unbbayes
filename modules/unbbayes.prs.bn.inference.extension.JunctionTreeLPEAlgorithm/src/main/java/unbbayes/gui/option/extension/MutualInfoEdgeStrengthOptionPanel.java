@@ -20,8 +20,10 @@ import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.inference.extension.IEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.inference.extension.MutualInfoEdgeStrengthAlgorithm;
 import unbbayes.util.Debug;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
  * This is the option panel for the algorithm that calculates and fill
@@ -173,6 +175,8 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 			Component component = e.getChild();
 			if (specialStrokeEnabled && (component != null) && (component instanceof UShapeLine)) {
 
+				IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+
 				// extract the line (in GUI) and respective edge object
 				UShapeLine shape = (UShapeLine) component;
 				Edge edge = shape.getEdge();
@@ -183,13 +187,16 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 					return;
 				}
 				// extract the network
-				Graph net = getInferenceAlgorithm().getNetwork();
+				Graph net = algorithm.getNetwork();
 				if (net == null) {
 					return;
 				}
 
 				// extract strength of current edge
-				Float strength = MutualInfoEdgeStrengthAlgorithm.getStrength(net, edge);
+				Float strength = null;
+				if (algorithm instanceof IEdgeStrengthAlgorithm) {
+					strength = ((IEdgeStrengthAlgorithm) algorithm).getStrength(edge);
+				}
 
 				if (strength != null) {
 					// take out the direction of the arc
@@ -241,10 +248,15 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 			if (mediator == null) {
 				return;
 			}
+
+			// extract the algorithm
+			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+
 			// only make change if currently selected algorithm
 			// is the one used by this algorithm
 			if (mediator != null) {
-				if (mediator.getInferenceAlgorithm() != getInferenceAlgorithm()) {
+
+				if (mediator.getInferenceAlgorithm() != algorithm) {
 					Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
 					NetworkWindow networkWindow = mediator.getScreen();
 					if (networkWindow == null) {
@@ -255,8 +267,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 					return;
 				}
 			}
-			if (getInferenceAlgorithm() != null && getInferenceAlgorithm().getNetwork() != null
-					&& getInferenceAlgorithm().getNetwork().getEdges() != null) {
+			if (algorithm != null && algorithm.getNetwork() != null && algorithm.getNetwork().getEdges() != null) {
 				Debug.println(getClass(), "Making backups of directions of arcs");
 				// iterate on edges
 				for (UShapeLine shape : getEdgeUShapes(mediator.getScreen().getGraphPane())) {
@@ -270,7 +281,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 				}
 				if (directionBackup.isEmpty()) {
 					Debug.println(getClass(), "No backup of directions created. Using alternative backup...");
-					for (Edge edge : getInferenceAlgorithm().getNetwork().getEdges()) {
+					for (Edge edge : algorithm.getNetwork().getEdges()) {
 						if (edge != null) {
 							Debug.println(getClass(), "Making backup of edge " + edge + " with alternative method...");
 							directionBackup.put(edge, edge.hasDirection());
@@ -294,22 +305,24 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 			if (getMediator() == null) {
 				return;
 			}
+			
+			// extract the algorithm
+			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 
 			// only make change if currently selected algorithm
 			// is the one used by this algorithm
-			if (getMediator().getInferenceAlgorithm() != getInferenceAlgorithm()) {
+			if (getMediator().getInferenceAlgorithm() != algorithm) {
 				Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
 				return;
 			}
 			Debug.println(getClass(), "Restoring direction of arcs");
-			if (getInferenceAlgorithm() != null && getInferenceAlgorithm().getNetwork() != null
-					&& getInferenceAlgorithm().getNetwork().getEdges() != null) {
+			if (algorithm != null && algorithm.getNetwork() != null && algorithm.getNetwork().getEdges() != null) {
 				for (UShapeLine shape : getEdgeUShapes(getMediator().getScreen().getGraphPane())) {
 					Edge edge = shape.getEdge();
 //					if (!directionBackup.isEmpty() && !directionBackup.containsKey(edge)) {
 //						// remove edges that were automatically created
 //						Debug.println(getClass(), "Removing automatically created edge: " + edge);
-//						getInferenceAlgorithm().getNetwork().removeEdge(edge);
+//						algorithm.getNetwork().removeEdge(edge);
 //					}
 					Boolean direction = directionBackup.get(edge);
 					if (direction != null) {
@@ -328,9 +341,9 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 					}
 				}
 			}
-			if (getInferenceAlgorithm() instanceof MutualInfoEdgeStrengthAlgorithm) {
+			if (algorithm instanceof MutualInfoEdgeStrengthAlgorithm) {
 				Debug.println(getClass(), "Deleting automatically created moralization arcs...");
-				((MutualInfoEdgeStrengthAlgorithm) getInferenceAlgorithm()).deleteMoralizationArcs();
+				((MutualInfoEdgeStrengthAlgorithm) algorithm).deleteMoralizationArcs();
 			}
 			getMediator().getScreen().getGraphPane().update();
 			getMediator().getScreen().getGraphPane().repaint();
