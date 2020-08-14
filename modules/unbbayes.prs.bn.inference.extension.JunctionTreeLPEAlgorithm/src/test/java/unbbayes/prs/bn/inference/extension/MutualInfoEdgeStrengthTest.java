@@ -69,7 +69,7 @@ public class MutualInfoEdgeStrengthTest {
 		boolean showGUI = true;
 
 		// load the BN from file
-		File input = new File(getClass().getResource("/ChestClinic.net").toURI());
+		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
 		assertTrue(input.exists());
 		assertTrue(input.isFile());
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
