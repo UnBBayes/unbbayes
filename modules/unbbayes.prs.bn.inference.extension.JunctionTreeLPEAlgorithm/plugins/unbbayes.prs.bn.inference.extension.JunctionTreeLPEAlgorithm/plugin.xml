@@ -17,7 +17,7 @@
         <parameter id="class" value="unbbayes.gui.option.extension.JunctionTreeLPEOptionPanel" />
     </extension>
     <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MutualInfoEdgeStrength">
-        <parameter id="class" value="unbbayes.gui.option.extension.MutualInfoEdgeStrengthOptionPanel" />
+        <parameter id="class" value="unbbayes.gui.option.extension.edge.MutualInfoEdgeStrengthOptionPanel" />
     </extension>
     
     <!--
