@@ -544,20 +544,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// start m-separation algorithm
 		
 		// step 1 - use only nodes within "from", "to", "separators" and their ancestors.
-		Set<INode> usedNodes = new HashSet<INode>();	// we assume a Set will prevent adding same nodes
-		usedNodes.addAll(from);
-		usedNodes.addAll(to);
-		usedNodes.addAll(separators);
-		usedNodes.addAll(this.getAllAncestors(from));
-		usedNodes.addAll(this.getAllAncestors(to));
-		usedNodes.addAll(this.getAllAncestors(separators));
-		
-		// step 2 & 3 - create a non-oriented representation of this graph (containing only usedNodes)
-		Map<INode, Set<INode>> mapRepresentingNonOrientedGraph = this.buildClosedAdjacentNodeMap(usedNodes);
-		
-		// step 2 & 3 - make it moral: propose parents' marriage...
-		mapRepresentingNonOrientedGraph = this.makeItMoral(mapRepresentingNonOrientedGraph);
-		
+		Map<INode, Set<INode>> mapRepresentingNonOrientedGraph 
+									= this.buildMarkovNetMap(from, to, separators);
 		
 		/*
 		 * Optimization attempts:
@@ -623,6 +611,36 @@ public class MSeparationUtility implements IDSeparationUtility {
 		
 		// all paths between "from" and "to" are blocked by "separators", so, it is m-separated
 		return true;
+	}
+
+	/**
+	 * 
+	 * @param from
+	 * @param to
+	 * @param separators
+	 * @return a non-oriented network representation (adjacency map) of this graph
+	 * containing nodes in from, to, separators, and all their ancestors. 
+	 * The adjacency map will also consider moralization.
+	 */
+	public Map<INode, Set<INode>> buildMarkovNetMap(Set<INode> from, Set<INode> to,
+			Set<INode> separators) {
+
+		// we assume a Set will prevent adding same nodes
+		Set<INode> usedNodes = new HashSet<INode>(); 
+		usedNodes.addAll(from);
+		usedNodes.addAll(to);
+		usedNodes.addAll(separators);
+		usedNodes.addAll(this.getAllAncestors(from));
+		usedNodes.addAll(this.getAllAncestors(to));
+		usedNodes.addAll(this.getAllAncestors(separators));
+
+		// step 2 & 3 - create a non-oriented representation of this graph
+		// (containing only usedNodes)
+		Map<INode, Set<INode>> mapRepresentingNonOrientedGraph = this
+				.buildClosedAdjacentNodeMap(usedNodes);
+
+		// step 2 & 3 - make it moral: propose parents' marriage...
+		return this.makeItMoral(mapRepresentingNonOrientedGraph);
 	}
 
 	/*
