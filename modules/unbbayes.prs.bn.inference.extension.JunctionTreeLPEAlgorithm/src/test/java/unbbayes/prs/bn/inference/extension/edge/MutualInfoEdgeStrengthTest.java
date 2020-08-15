@@ -1,4 +1,4 @@
-package unbbayes.prs.bn.inference.extension;
+package unbbayes.prs.bn.inference.extension.edge;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -22,10 +22,11 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.gui.NetworkWindow;
-import unbbayes.gui.option.extension.MutualInfoEdgeStrengthOptionPanel;
+import unbbayes.gui.option.extension.edge.MutualInfoEdgeStrengthOptionPanel;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -66,7 +67,7 @@ public class MutualInfoEdgeStrengthTest {
 	@Test
 	public void test() throws Exception {
 		// whether to show the GUI or not
-		boolean showGUI = true;
+		boolean showGUI = false;
 
 		// load the BN from file
 		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
@@ -163,7 +164,7 @@ public class MutualInfoEdgeStrengthTest {
 			frame.setPreferredSize(new Dimension(800, 600));
 			frame.pack();
 			frame.setVisible(true);
-			
+
 			// show interactive popup
 			assertNotNull(window);
 			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);

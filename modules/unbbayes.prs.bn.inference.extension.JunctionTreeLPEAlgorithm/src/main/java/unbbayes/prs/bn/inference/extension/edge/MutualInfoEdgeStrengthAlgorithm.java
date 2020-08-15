@@ -1,15 +1,12 @@
-package unbbayes.prs.bn.inference.extension;
+package unbbayes.prs.bn.inference.extension.edge;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
 import unbbayes.controller.INetworkMediator;
-import unbbayes.gui.option.extension.MutualInfoEdgeStrengthOptionPanel;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -35,25 +32,12 @@ import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
  * @see #EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
  * @see #setStrength(Graph, Edge, float)
  */
-public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgorithm, IEdgeStrengthAlgorithm {
-
-	/**
-	 * {@link Graph#getProperty(String)} with this key will return a {@link Map}
-	 * from {@link Edge} to {@link Float} indicating the strength of the influence
-	 * of the arc.
-	 * 
-	 * @see #setStrength(Graph, Edge, float)
-	 */
-	public static final String EDGE_TO_STRENGTH_MAP_PROPERTY_NAME = MutualInfoEdgeStrengthAlgorithm.class.getName()
-			+ "#EDGE_TO_STRENGTH_MAP_PROPERTY_NAME";
+public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorithm
+		implements IMutualInformationAlgorithm {
 
 	private IMutualInformationAlgorithm wrappedObject;
 
-	private MutualInfoEdgeStrengthOptionPanel optionPanel;
-
 	private Collection<Edge> moralizationArcs = new HashSet<Edge>();
-
-	private List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
 
 	/**
 	 * Instances of {@link MutualInfoEdgeStrengthAlgorithm} will contain this
@@ -63,7 +47,7 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 	 * new features without recompiling the original algorithm.
 	 * 
 	 * @see #EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
-	 * @see #setStrength(Graph, Edge, float)
+	 * @see #setStrength(Edge, Float)
 	 */
 	public static final IInferenceAlgorithmListener FILL_EDGE_STRENGTH_LISTENER = new IInferenceAlgorithmListener() {
 		/**
@@ -198,97 +182,6 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 	}
 
 	/**
-	 * A {@link Map} from {@link Edge} to {@link Float} (the strength of the
-	 * influence of the arc) will be added to
-	 * {@link Graph#addProperty(String, Object)} with the property key =
-	 * {@link #EDGE_TO_STRENGTH_MAP_PROPERTY_NAME}
-	 * 
-	 * @param net      : network to add the property
-	 *                 {@link Graph#addProperty(String, Object)}
-	 * @param edge     : arc to add to the mapping
-	 * @param strength : metric for the strength of influence.
-	 * 
-	 * @see #getStrength(Edge)
-	 * @see #clearStrength()
-	 * @see #getNetwork()
-	 */
-	public void setStrength(Edge edge, Float strength) {
-		Graph net = getNetwork();
-		try {
-			// extract map
-			@SuppressWarnings("unchecked")
-			Map<Edge, Float> map = (Map<Edge, Float>) net.getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME);
-			if (map == null) {
-				// instantiate, if not created yet
-				map = new HashMap<Edge, Float>();
-			}
-
-			// add the current value to the map
-			map.put(edge, strength);
-
-			// update the property
-			net.addProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME, map);
-			return;
-
-		} catch (Exception e) {
-			Debug.println(MutualInfoEdgeStrengthAlgorithm.class,
-					"Failed to set strength of arc " + edge + " from net " + net, e);
-		}
-
-		return;
-	}
-
-	/**
-	 * A {@link Map} from {@link Edge} to {@link Float} (the strength of the
-	 * influence of the arc) will be extracted from
-	 * {@link Graph#addProperty(String, Object)} with the property key =
-	 * {@link #EDGE_TO_STRENGTH_MAP_PROPERTY_NAME}
-	 * 
-	 * @param edge : arc to add to the mapping
-	 * 
-	 * @return a number representing the edge strength (obtained from the value of
-	 *         the map). Null if not found.
-	 * 
-	 * @see #setStrength(Edge, float)
-	 * @see #clearStrength()
-	 * @see #getNetwork()
-	 */
-	public Float getStrength(Edge edge) {
-
-		Graph net = getNetwork();
-
-		try {
-			// extract map
-			Map<Edge, Float> map = getAllStrength();
-			if (map == null) {
-				// nothing was found
-				return null;
-			}
-
-			// return the mapped value
-			return map.get(edge);
-
-		} catch (Exception e) {
-			Debug.println(MutualInfoEdgeStrengthAlgorithm.class,
-					"Failed to get strength of arc " + edge + " from net " + net, e);
-		}
-
-		return null;
-	}
-
-	@SuppressWarnings("unchecked")
-	public Map<Edge, Float> getAllStrength() {
-		try {
-			// extract map
-			return (Map<Edge, Float>) getNetwork().getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME);
-		} catch (Exception e) {
-			Debug.println(getClass(), "Could not read the property " + EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
-					+ " from network " + getNetwork(), e);
-		}
-		return null;
-	}
-
-	/**
 	 * Clears the {@link Map} from {@link Edge} to {@link Float} (the strength of
 	 * the influence of the arc) extracted from
 	 * {@link Graph#addProperty(String, Object)} with the property key =
@@ -402,47 +295,11 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 		}
 	}
 
-	public void addInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
-		getInferenceAlgorithmListeners().add(listener);
-	}
-
-	public void removeInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
-		if (listener == null) {
-			if (this.getInferenceAlgorithmListeners() == null) {
-				this.setInferenceAlgorithmListeners(new ArrayList<IInferenceAlgorithmListener>());
-			} else {
-				this.getInferenceAlgorithmListeners().clear();
-			}
-		} else if (this.getInferenceAlgorithmListeners() != null) {
-			this.getInferenceAlgorithmListeners().remove(listener);
-		}
-	}
-
-	/**
-	 * @return the inferenceAlgorithmListeners
-	 */
-	public List<IInferenceAlgorithmListener> getInferenceAlgorithmListeners() {
-		return inferenceAlgorithmListeners;
-	}
-
-	/**
-	 * @param inferenceAlgorithmListeners the inferenceAlgorithmListeners to set
-	 */
-	public void setInferenceAlgorithmListeners(List<IInferenceAlgorithmListener> inferenceAlgorithmListeners) {
-		this.inferenceAlgorithmListeners = inferenceAlgorithmListeners;
-	}
-
 	public void setMediator(INetworkMediator mediator) {
-		if (this.optionPanel != null) {
-			this.optionPanel.setMediator(mediator);
-		}
 		wrappedObject.setMediator(mediator);
 	}
 
 	public INetworkMediator getMediator() {
-		if (this.optionPanel != null) {
-			return this.optionPanel.getMediator();
-		}
 		return wrappedObject.getMediator();
 	}
 
@@ -484,7 +341,7 @@ public class MutualInfoEdgeStrengthAlgorithm implements IMutualInformationAlgori
 	 * selected states of nodes, because it's a metric that considers all states
 	 * together.
 	 */
-	public void getMainStates(Map<INode, Integer> mainStates) {
+	public void setMainStates(Map<INode, Integer> mainStates) {
 	}
 
 }

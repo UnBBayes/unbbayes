@@ -1,0 +1,178 @@
+package unbbayes.prs.bn.inference.extension.edge;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.io.File;
+
+import javax.imageio.ImageIO;
+import javax.swing.ImageIcon;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+
+import org.junit.After;
+import org.junit.AfterClass;
+import org.junit.Before;
+import org.junit.BeforeClass;
+import org.junit.Ignore;
+import org.junit.Test;
+
+import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.option.extension.edge.BayesFactorEdgeStrengthOptionPanel;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.util.Debug;
+
+
+/**
+ * These are basic tests for {@link BayesFactorEdgeStrengthAlgorithm} and
+ * {@link BayesFactorEdgeStrengthOptionPanel}.
+ * 
+ * @author cardialfly
+ */
+public class BayesFactorEdgeStrengthTest {
+
+	private static boolean debugMode;
+
+	@BeforeClass
+	public static void setUpBeforeClass() throws Exception {
+		// backup config
+		debugMode = Debug.isDebugMode();
+		Debug.setDebug(true);
+	}
+
+	@AfterClass
+	public static void tearDownAfterClass() throws Exception {
+		// restore to backup
+		Debug.setDebug(debugMode);
+	}
+
+	@Before
+	public void setUp() throws Exception {
+	}
+
+	@After
+	public void tearDown() throws Exception {
+	}
+
+	@Test
+	@Ignore("Temporarily disabled for refactoring")
+	public void test() throws Exception {
+		// whether to show the GUI or not
+		boolean showGUI = true;
+
+		// load the BN from file
+		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+		assertTrue(input.exists());
+		assertTrue(input.isFile());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
+		assertNotNull(net);
+		assertEquals(net.getNodes().size(), net.getNodeCount());
+
+		int expectedNodeCount = 8;
+		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
+
+		int numEdges = net.getEdges().size();
+		assertEquals(net.getEdges().toString(), 8, numEdges);
+
+		// the object to test
+		BayesFactorEdgeStrengthAlgorithm algorithm = new BayesFactorEdgeStrengthAlgorithm(
+				// wrap any algorithm
+				new JunctionTreeAlgorithm());
+		algorithm.setNetwork(net);
+
+		// init algorithm
+		algorithm.run();
+
+		// populate the arc strength
+		algorithm.propagate();
+
+		// algorithm may add new edges
+		assertTrue(net.getEdges().size() >= numEdges);
+
+		// Test if we can access GUI programatically
+		// to generate PNG image of the canvas
+		File tempFile = File.createTempFile(net.getName(), ".png");
+		tempFile.deleteOnExit();
+		NetworkWindow window = null;
+		if (tempFile.canWrite()) {
+
+			// generate window with canvas to draw the BN
+			window = new NetworkWindow(net);
+			// tell the controller that this is the algorithm we chose
+			window.getController().setInferenceAlgorithm(algorithm);
+
+			// set up GUI of algorithm
+			BayesFactorEdgeStrengthOptionPanel options = new BayesFactorEdgeStrengthOptionPanel(algorithm);
+			options.setMediator(window.getController());
+
+			// flush changes to option panel
+			options.commitChanges();
+
+			// switch to compilation pane
+			// to access viewport of compiled BN
+			window.changeToPNCompilationPane();
+
+			Rectangle canvasSize = window.getController().calculateNetRectangle();
+			BufferedImage bufferedImage = new BufferedImage(canvasSize.width, canvasSize.height,
+					BufferedImage.TYPE_INT_ARGB);
+
+			Graphics2D graphic = bufferedImage.createGraphics();
+			window.getGraphPane().getGraphViewport().paint(graphic);
+			graphic.dispose();
+
+			// save image to temporary file
+			ImageIO.write(bufferedImage, "png", tempFile);
+			assertTrue(tempFile.exists());
+			assertTrue(tempFile.isFile());
+
+			// return to normal mode
+			window.changeToPNEditionPane();
+		}
+
+		// arcs should be equal to the ones before we ran the algorithm
+		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());
+
+		// make sure the arc strength were created
+		for (Edge edge : net.getEdges()) {
+			Float strength = algorithm.getStrength(edge);
+			assertNotNull(edge.toString(), strength);
+			assertFalse(edge.toString(), strength.isNaN());
+		}
+
+		if (showGUI) {
+
+			// reuse GUI methods instead
+			JDialog frame = new JDialog(JOptionPane.getRootFrame(), "PNG image", true);
+			ImageIcon image = new ImageIcon(tempFile.toURI().toURL());
+			frame.getContentPane().add(new JScrollPane(new JLabel(image)));
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+			
+			// show interactive popup
+			assertNotNull(window);
+			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
+			frame.getContentPane().add(window);
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+		}
+
+		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
+		assertTrue(net.getEdges().toString(), net.getEdges().size() >= numEdges);
+
+		// just to make sure the temp file is deleted
+		tempFile.delete();
+	}
+}

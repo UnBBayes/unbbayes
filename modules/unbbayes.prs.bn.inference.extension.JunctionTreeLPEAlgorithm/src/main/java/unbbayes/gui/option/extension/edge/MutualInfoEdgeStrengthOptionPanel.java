@@ -1,4 +1,4 @@
-package unbbayes.gui.option.extension;
+package unbbayes.gui.option.extension.edge;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -16,14 +16,14 @@ import java.util.Map;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.draw.UShapeLine;
 import unbbayes.gui.NetworkWindow;
-import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
-import unbbayes.prs.bn.inference.extension.IEdgeStrengthAlgorithm;
-import unbbayes.prs.bn.inference.extension.MutualInfoEdgeStrengthAlgorithm;
+import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
+import unbbayes.prs.bn.inference.extension.edge.MutualInfoEdgeStrengthAlgorithm;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 
 /**
  * This is the option panel for the algorithm that calculates and fill
@@ -31,11 +31,12 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * 
  * @author cardialfly
  */
-public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
+public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionPanel {
 
-	private static final long serialVersionUID = -4452134156220250393L;
+	private static final long serialVersionUID = 6882278918654228067L;
 
 	private GuiEdgeListener defaultGUIEdgeListener = new GuiEdgeListener();
+	private IInferenceAlgorithm inferenceAlgorithm;
 
 	/**
 	 * Default constructor of plug-ins must be public.
@@ -56,11 +57,19 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 	}
 
 	@Override
-	protected void initComponents() {
+	public IInferenceAlgorithm getInferenceAlgorithm() {
+		return inferenceAlgorithm;
+	}
+
+	/**
+	 * @param algorithm the inference algorithm to be configured by this panel
+	 */
+	public void setInferenceAlgorithm(IInferenceAlgorithm algorithm) {
+		this.inferenceAlgorithm = algorithm;
 	}
 
 	@Override
-	protected void initListeners() {
+	public void revertChanges() {
 	}
 
 	@Override
@@ -151,7 +160,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 
 		private Map<Edge, Boolean> directionBackup = new HashMap<Edge, Boolean>();
 		private Map<Edge, BasicStroke> strokeBackup = new HashMap<Edge, BasicStroke>();
-		private Map<Edge, Color> colorBackup = new HashMap<Edge, Color>();
+//		private Map<Edge, Color> colorBackup = new HashMap<Edge, Color>();
 
 		private boolean specialStrokeEnabled = false;
 
@@ -275,7 +284,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 					if (edge != null) {
 						Debug.println(getClass(), "Making backup of edge " + edge);
 						directionBackup.put(edge, edge.hasDirection());
-						colorBackup.put(edge, shape.getLineColor());
+//						colorBackup.put(edge, shape.getLineColor());
 						strokeBackup.put(edge, shape.getStroke());
 					}
 				}
@@ -285,7 +294,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 						if (edge != null) {
 							Debug.println(getClass(), "Making backup of edge " + edge + " with alternative method...");
 							directionBackup.put(edge, edge.hasDirection());
-							colorBackup.put(edge, Color.BLUE);
+//							colorBackup.put(edge, Color.BLUE);
 							strokeBackup.put(edge, new BasicStroke(1.0f));
 						}
 					}
@@ -305,7 +314,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 			if (getMediator() == null) {
 				return;
 			}
-			
+
 			// extract the algorithm
 			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 
@@ -329,11 +338,11 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 						Debug.println(getClass(), "Resetting direction of edge: " + edge + " to " + direction);
 						edge.setDirection(direction);
 					}
-					Color color = colorBackup.get(edge);
-					if (color != null) {
-						Debug.println(getClass(), "Resetting color of edge: " + edge + " to " + color);
-						shape.setLineColor(color);
-					}
+//					Color color = colorBackup.get(edge);
+//					if (color != null) {
+//						Debug.println(getClass(), "Resetting color of edge: " + edge + " to " + color);
+//						shape.setLineColor(color);
+//					}
 					BasicStroke stroke = strokeBackup.get(edge);
 					if (stroke != null) {
 						Debug.println(getClass(), "Resetting stroke of edge: " + edge + " to " + stroke);
@@ -400,13 +409,13 @@ public class MutualInfoEdgeStrengthOptionPanel extends JunctionTreeOptionPanel {
 			this.strokeBackup = strokeBackup;
 		}
 
-		protected Map<Edge, Color> getColorBackup() {
-			return colorBackup;
-		}
-
-		protected void setColorBackup(Map<Edge, Color> colorBackup) {
-			this.colorBackup = colorBackup;
-		}
+//		protected Map<Edge, Color> getColorBackup() {
+//			return colorBackup;
+//		}
+//
+//		protected void setColorBackup(Map<Edge, Color> colorBackup) {
+//			this.colorBackup = colorBackup;
+//		}
 
 	}
 

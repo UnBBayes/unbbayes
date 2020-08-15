@@ -1,4 +1,4 @@
-package unbbayes.prs.bn.inference.extension;
+package unbbayes.prs.bn.inference.extension.edge;
 
 import java.util.Map;
 
@@ -13,6 +13,16 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * @author cardialfly
  */
 public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
+
+	/**
+	 * {@link Graph#getProperty(String)} with this key will return a {@link Map}
+	 * from {@link Edge} to {@link Float} indicating the strength of the influence
+	 * of the arc.
+	 * 
+	 * @see #setStrength(Edge, Float)
+	 */
+	public static final String EDGE_TO_STRENGTH_MAP_PROPERTY_NAME = IEdgeStrengthAlgorithm.class.getName()
+			+ "#EDGE_TO_STRENGTH_MAP_PROPERTY_NAME";
 
 	/**
 	 * Obtain the arc strength from {@link #getNetwork()}.
@@ -38,6 +48,12 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 	public void setStrength(Edge edge, Float strength);
 
 	/**
+	 * Clears all the configurations previously set by
+	 * {@link #setStrength(Edge, Float)}.
+	 */
+	public void clearStrength();
+
+	/**
 	 * This is equivalent to {@link #getStrength(Graph, Edge)} with all arcs in the
 	 * {@link #getNetwork()}
 	 */
@@ -60,6 +76,6 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 	 *                   complement. Other metrics like mutual information aree
 	 *                   indiferent to the chosen state.
 	 */
-	public void getMainStates(Map<INode, Integer> mainStates);
+	public void setMainStates(Map<INode, Integer> mainStates);
 
 }
