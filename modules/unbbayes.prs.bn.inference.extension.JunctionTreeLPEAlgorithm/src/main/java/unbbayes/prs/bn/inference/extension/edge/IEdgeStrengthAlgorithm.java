@@ -5,6 +5,7 @@ import java.util.Map;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 /**
@@ -77,5 +78,24 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 	 *                   indiferent to the chosen state.
 	 */
 	public void setMainStates(Map<INode, Integer> mainStates);
+
+	/**
+	 * Creates a clone of the network, sets the network of the algorithm and
+	 * mediator, and backup the original network.
+	 * 
+	 * @param original  network to backup
+	 * @param overwrite : if true, existing backups will be overwritten. If false,
+	 *                  existing backups will be kept.
+	 * 
+	 * @return clone of the original.
+	 * 
+	 * @see #restoreNetBackup()
+	 */
+	public void backupAndCloneNet(ProbabilisticNetwork original, boolean overwrite);
+
+	/**
+	 * Reverts the effect of {@link #backupAndCloneNet(Graph)}.
+	 */
+	public void restoreNetBackup();
 
 }

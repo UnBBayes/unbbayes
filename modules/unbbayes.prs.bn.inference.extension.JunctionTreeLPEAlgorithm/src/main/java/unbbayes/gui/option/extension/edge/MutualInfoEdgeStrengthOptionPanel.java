@@ -160,7 +160,6 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 		private Map<Edge, Boolean> directionBackup = new HashMap<Edge, Boolean>();
 		private Map<Edge, BasicStroke> strokeBackup = new HashMap<Edge, BasicStroke>();
-//		private Map<Edge, Color> colorBackup = new HashMap<Edge, Color>();
 
 		private boolean specialStrokeEnabled = false;
 
@@ -180,6 +179,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 		/** Modify stroke, color, and direction of arcs */
 		public void componentAdded(ContainerEvent e) {
+
 			// extract the component that was added
 			Component component = e.getChild();
 			if (specialStrokeEnabled && (component != null) && (component instanceof UShapeLine)) {
@@ -219,39 +219,19 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 						shape.setLineColor(Color.GRAY);
 						shape.repaint();
 					} else {
-
-						// extract all edges' strengths
-//						@SuppressWarnings("unchecked")
-//						Map<Edge, Float> edgeStrengthMap = (Map<Edge, Float>) net
-//								.getProperty(MutualInfoEdgeStrengthAlgorithm.EDGE_TO_STRENGTH_MAP_PROPERTY_NAME);
-//						if (edgeStrengthMap == null) {
-//							return;
-//						}
-//
-//						// use sum so that we can proportionally set line width
-//						float sum = 0f;
-//						for (Float str : edgeStrengthMap.values()) {
-//							sum += Math.abs(str);
-//						}
-//						if (sum <= 0f) {
-//							sum = 1f;
-//						}
-
 						// let the width of the line to be proportional to strength
-//						float width = 1f + (Math.abs(strength) / sum) * lineWidthMultiplier;
 						float width = 1f + Math.abs(strength) * lineWidthMultiplier;
 						shape.setStroke(new BasicStroke(width));
 						shape.setLineColor(Color.MAGENTA);
 						shape.repaint();
 					}
 				}
-
 			}
-
 		}
 
 		/** Backup parameters of arcs */
 		public void componentShown(ComponentEvent e) {
+
 			// extract the mediator
 			INetworkMediator mediator = getMediator();
 			if (mediator == null) {
@@ -264,7 +244,6 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 			// only make change if currently selected algorithm
 			// is the one used by this algorithm
 			if (mediator != null) {
-
 				if (mediator.getInferenceAlgorithm() != algorithm) {
 					Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
 					NetworkWindow networkWindow = mediator.getScreen();
@@ -276,6 +255,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 					return;
 				}
 			}
+
 			if (algorithm != null && algorithm.getNetwork() != null && algorithm.getNetwork().getEdges() != null) {
 				Debug.println(getClass(), "Making backups of directions of arcs");
 				// iterate on edges
@@ -284,7 +264,6 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 					if (edge != null) {
 						Debug.println(getClass(), "Making backup of edge " + edge);
 						directionBackup.put(edge, edge.hasDirection());
-//						colorBackup.put(edge, shape.getLineColor());
 						strokeBackup.put(edge, shape.getStroke());
 					}
 				}
@@ -294,7 +273,6 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 						if (edge != null) {
 							Debug.println(getClass(), "Making backup of edge " + edge + " with alternative method...");
 							directionBackup.put(edge, edge.hasDirection());
-//							colorBackup.put(edge, Color.BLUE);
 							strokeBackup.put(edge, new BasicStroke(1.0f));
 						}
 					}
@@ -315,34 +293,31 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 				return;
 			}
 
-			// extract the algorithm
+			// extract the algorithm and mediator
 			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+			INetworkMediator mediator = getMediator();
 
 			// only make change if currently selected algorithm
 			// is the one used by this algorithm
-			if (getMediator().getInferenceAlgorithm() != algorithm) {
+			if (mediator.getInferenceAlgorithm() != algorithm) {
 				Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
 				return;
 			}
+
+			// restore backup of net
+			if (algorithm instanceof IEdgeStrengthAlgorithm) {
+				((IEdgeStrengthAlgorithm) algorithm).restoreNetBackup();
+			}
+
 			Debug.println(getClass(), "Restoring direction of arcs");
 			if (algorithm != null && algorithm.getNetwork() != null && algorithm.getNetwork().getEdges() != null) {
 				for (UShapeLine shape : getEdgeUShapes(getMediator().getScreen().getGraphPane())) {
 					Edge edge = shape.getEdge();
-//					if (!directionBackup.isEmpty() && !directionBackup.containsKey(edge)) {
-//						// remove edges that were automatically created
-//						Debug.println(getClass(), "Removing automatically created edge: " + edge);
-//						algorithm.getNetwork().removeEdge(edge);
-//					}
 					Boolean direction = directionBackup.get(edge);
 					if (direction != null) {
 						Debug.println(getClass(), "Resetting direction of edge: " + edge + " to " + direction);
 						edge.setDirection(direction);
 					}
-//					Color color = colorBackup.get(edge);
-//					if (color != null) {
-//						Debug.println(getClass(), "Resetting color of edge: " + edge + " to " + color);
-//						shape.setLineColor(color);
-//					}
 					BasicStroke stroke = strokeBackup.get(edge);
 					if (stroke != null) {
 						Debug.println(getClass(), "Resetting stroke of edge: " + edge + " to " + stroke);
@@ -350,13 +325,14 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 					}
 				}
 			}
-			if (algorithm instanceof MutualInfoEdgeStrengthAlgorithm) {
-				Debug.println(getClass(), "Deleting automatically created moralization arcs...");
-				((MutualInfoEdgeStrengthAlgorithm) algorithm).deleteMoralizationArcs();
-			}
-			getMediator().getScreen().getGraphPane().update();
-			getMediator().getScreen().getGraphPane().repaint();
-			getMediator().getScreen().getGraphPane().resizeAllToFitText();
+//			if (algorithm instanceof MutualInfoEdgeStrengthAlgorithm) {
+//				Debug.println(getClass(), "Deleting automatically created moralization arcs...");
+//				((MutualInfoEdgeStrengthAlgorithm) algorithm).deleteMoralizationArcs();
+//			}
+
+			mediator.getScreen().getGraphPane().update();
+			mediator.getScreen().getGraphPane().repaint();
+			mediator.getScreen().getGraphPane().resizeAllToFitText();
 		}
 
 		protected Map<Edge, Boolean> getDirectionBackup() {
@@ -365,6 +341,14 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 		protected void setDirectionBackup(Map<Edge, Boolean> directionBackup) {
 			this.directionBackup = directionBackup;
+		}
+
+		protected Map<Edge, BasicStroke> getStrokeBackup() {
+			return strokeBackup;
+		}
+
+		protected void setStrokeBackup(Map<Edge, BasicStroke> strokeBackup) {
+			this.strokeBackup = strokeBackup;
 		}
 
 		/** Strength below this value will be considered as ignorable. */
@@ -400,23 +384,5 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 		public void setLineWidthMultiplier(float lineWidthMultiplier) {
 			this.lineWidthMultiplier = lineWidthMultiplier;
 		}
-
-		protected Map<Edge, BasicStroke> getStrokeBackup() {
-			return strokeBackup;
-		}
-
-		protected void setStrokeBackup(Map<Edge, BasicStroke> strokeBackup) {
-			this.strokeBackup = strokeBackup;
-		}
-
-//		protected Map<Edge, Color> getColorBackup() {
-//			return colorBackup;
-//		}
-//
-//		protected void setColorBackup(Map<Edge, Color> colorBackup) {
-//			this.colorBackup = colorBackup;
-//		}
-
 	}
-
 }

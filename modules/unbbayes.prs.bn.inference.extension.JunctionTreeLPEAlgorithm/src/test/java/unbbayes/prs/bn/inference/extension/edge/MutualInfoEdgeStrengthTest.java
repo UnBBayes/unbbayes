@@ -22,7 +22,6 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.gui.NetworkWindow;
@@ -95,6 +94,14 @@ public class MutualInfoEdgeStrengthTest {
 		// populate the arc strength
 		algorithm.propagate();
 
+		// make sure the arc strength were created
+		for (Edge edge : algorithm.getNetwork().getEdges()) {
+			Float strength = algorithm.getStrength(edge);
+			assertNotNull(edge.toString(), strength);
+			assertFalse(edge.toString(), strength.isNaN());
+			assertTrue(edge.toString(), strength >= 0);
+		}
+
 		// algorithm may add new edges
 		assertTrue(net.getEdges().size() >= numEdges);
 
@@ -116,6 +123,11 @@ public class MutualInfoEdgeStrengthTest {
 
 			// flush changes to option panel
 			options.commitChanges();
+			
+			// init algorithm
+			algorithm.run();
+			// populate the arc strength
+			algorithm.propagate();
 
 			// switch to compilation pane
 			// to access viewport of compiled BN
@@ -139,21 +151,11 @@ public class MutualInfoEdgeStrengthTest {
 		}
 
 		// remove automatic arcs
-		algorithm.deleteMoralizationArcs();
+//		algorithm.deleteMoralizationArcs();
+		algorithm.restoreNetBackup();
 
 		// arcs should be equal to the ones before we ran the algorithm
 		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());
-
-		// make sure the arc strength were created
-		for (Edge edge : net.getEdges()) {
-			Float strength = algorithm.getStrength(edge);
-			assertNotNull(edge.toString(), strength);
-			assertFalse(edge.toString(), strength.isNaN());
-			assertTrue(edge.toString(), strength >= 0);
-		}
-
-		// remove automatic arcs
-//		algorithm.deleteMoralizationArcs();
 
 		if (showGUI) {
 

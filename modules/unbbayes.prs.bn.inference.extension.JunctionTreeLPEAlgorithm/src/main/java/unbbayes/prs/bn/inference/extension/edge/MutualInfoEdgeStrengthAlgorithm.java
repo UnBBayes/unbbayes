@@ -12,6 +12,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -37,8 +38,6 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 
 	private IMutualInformationAlgorithm wrappedObject;
 
-	private Collection<Edge> moralizationArcs = new HashSet<Edge>();
-
 	/**
 	 * Instances of {@link MutualInfoEdgeStrengthAlgorithm} will contain this
 	 * listener in
@@ -50,27 +49,52 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	 * @see #setStrength(Edge, Float)
 	 */
 	public static final IInferenceAlgorithmListener FILL_EDGE_STRENGTH_LISTENER = new IInferenceAlgorithmListener() {
-		/**
-		 * Moralize network
-		 */
+
+		private Collection<Edge> moralizationArcs = new HashSet<Edge>();
+
 		public void onBeforeRun(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {
+		}
+
+		public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+			if ((algorithm.getNetwork() instanceof ProbabilisticNetwork)
+					&& (algorithm instanceof IEdgeStrengthAlgorithm)) {
+				((IEdgeStrengthAlgorithm) algorithm).backupAndCloneNet((ProbabilisticNetwork) algorithm.getNetwork(),
+						false);
+			}
+		}
+
+		/** Moralize network */
+		public void onAfterRun(IInferenceAlgorithm algorithm) {
 
 			Graph g = algorithm.getNetwork();
-			if (g == null || !(g instanceof Network)) {
+			if (g == null || !(g instanceof ProbabilisticNetwork)) {
+				Debug.println(getClass(), "Network was " + ((g == null) ? "null" : ("an instance of ") + g.getClass()));
 				return;
 			}
+
+			if (algorithm instanceof MutualInfoEdgeStrengthAlgorithm) {
+				((MutualInfoEdgeStrengthAlgorithm) algorithm).backupAndCloneNet((ProbabilisticNetwork) g, false);
+			}
+
+			// extract the network again (after backup)
+			g = algorithm.getNetwork();
+			if (g == null || !(g instanceof ProbabilisticNetwork)) {
+				Debug.println(getClass(), "Network was " + ((g == null) ? "null" : ("an instance of ") + g.getClass()));
+				return;
+			}
+
 			Network net = (Network) g;
 			for (Node node : net.getNodes()) {
 				List<Node> parents = node.getParents();
 				// iterate on pairs of parents
 				for (int parentInd1 = 0; parentInd1 < parents.size() - 1; parentInd1++) {
 					Node parent1 = parents.get(parentInd1);
-					if (algorithm instanceof MutualInfoEdgeStrengthAlgorithm) {
-						if (((MutualInfoEdgeStrengthAlgorithm) algorithm)
-								.hasMoralizationArc(net.getEdge(parent1, node))) {
-							// this parent was created by previously generated moralization arc. Ignore it
-							continue;
-						}
+					if (moralizationArcs.contains(net.getEdge(parent1, node))) {
+						// this parent was created by previously generated moralization arc. Ignore it
+						continue;
 					}
 					for (int parentInd2 = parentInd1 + 1; parentInd2 < parents.size(); parentInd2++) {
 						Node parent2 = parents.get(parentInd2);
@@ -79,14 +103,11 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 							// connect parents
 							edge = new Edge(parent1, parent2);
 							edge.setDirection(false);
-							if (algorithm instanceof MutualInfoEdgeStrengthAlgorithm) {
-								MutualInfoEdgeStrengthAlgorithm alg = (MutualInfoEdgeStrengthAlgorithm) algorithm;
-								if (alg.hasMoralizationArc(net.getEdge(parent2, node))) {
-									// this parent was created by previously generated moralization arc. Ignore it
-									continue;
-								}
-								alg.addMoralizationArcToCollection(edge);
+							if (moralizationArcs.contains(net.getEdge(parent2, node))) {
+								// this parent was created by previously generated moralization arc. Ignore it
+								continue;
 							}
+							moralizationArcs.add(edge);
 							try {
 								net.addEdge(edge);
 							} catch (InvalidParentException e) {
@@ -100,18 +121,9 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 					}
 				}
 			}
-			Debug.println(getClass(), "Moralized parents before calculating arc strength.");
+			Debug.println(getClass(),
+					"Moralized parents before calculating arc strength. Net hash = " + net.hashCode());
 
-		}
-
-		public void onBeforeReset(IInferenceAlgorithm algorithm) {
-		}
-
-		public void onBeforePropagate(IInferenceAlgorithm algorithm) {
-
-		}
-
-		public void onAfterRun(IInferenceAlgorithm algorithm) {
 		}
 
 		/**
@@ -169,6 +181,8 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	};
 
+	private INetworkMediator mediator;
+
 	/**
 	 * Default constructor initializing fields.
 	 * 
@@ -209,23 +223,23 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	}
 
-	/**
-	 * Delete arcs in {@link #getMoralizationArcs()} from {@link #getNetwork()}.
-	 */
-	public void deleteMoralizationArcs() {
-		Collection<Edge> arcs = getMoralizationArcs();
-		Graph net = getNetwork();
-		if (arcs == null || net == null) {
-			Debug.println(getClass(), "No moralization arcs to delete.");
-			return;
-		}
-
-		for (Edge edge : arcs) {
-			net.removeEdge(edge);
-		}
-		Debug.println(getClass(), "Deleted " + arcs.size() + " moralization arcs...");
-		arcs.clear();
-	}
+//	/**
+//	 * Delete arcs in {@link #getMoralizationArcs()} from {@link #getNetwork()}.
+//	 */
+//	public void deleteMoralizationArcs() {
+//		Collection<Edge> arcs = getMoralizationArcs();
+//		Graph net = getNetwork();
+//		if (arcs == null || net == null) {
+//			Debug.println(getClass(), "No moralization arcs to delete.");
+//			return;
+//		}
+//
+//		for (Edge edge : arcs) {
+//			net.removeEdge(edge);
+//		}
+//		Debug.println(getClass(), "Deleted " + arcs.size() + " moralization arcs...");
+//		arcs.clear();
+//	}
 
 	/**
 	 * @return calls to methods will be delegated to this object.
@@ -246,6 +260,7 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	}
 
 	public void setNetwork(Graph g) throws IllegalArgumentException {
+		super.setNetwork(g);
 		wrappedObject.setNetwork(g);
 	}
 
@@ -296,36 +311,37 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	}
 
 	public void setMediator(INetworkMediator mediator) {
-		wrappedObject.setMediator(mediator);
+		this.mediator = mediator;
+//		wrappedObject.setMediator(mediator);
 	}
 
 	public INetworkMediator getMediator() {
-		return wrappedObject.getMediator();
+		return this.mediator;
 	}
 
-	protected Collection<Edge> getMoralizationArcs() {
-		return moralizationArcs;
-	}
+//	protected Collection<Edge> getMoralizationArcs() {
+//		return moralizationArcs;
+//	}
+//
+//	protected void setMoralizationArcs(Collection<Edge> normalizationArcs) {
+//		this.moralizationArcs = normalizationArcs;
+//	}
 
-	protected void setMoralizationArcs(Collection<Edge> normalizationArcs) {
-		this.moralizationArcs = normalizationArcs;
-	}
-
-	public void addMoralizationArcToCollection(Edge edge) {
-		getMoralizationArcs().add(edge);
-	}
-
-	public void removeMoralizationArcFromCollection(Edge edge) {
-		getMoralizationArcs().remove(edge);
-	}
-
-	public boolean hasMoralizationArc(Edge edge) {
-		return getMoralizationArcs().contains(edge);
-	}
-
-	public void clearMoralizationArcCollection() {
-		getMoralizationArcs().clear();
-	}
+//	public void addMoralizationArcToCollection(Edge edge) {
+//		getMoralizationArcs().add(edge);
+//	}
+//
+//	public void removeMoralizationArcFromCollection(Edge edge) {
+//		getMoralizationArcs().remove(edge);
+//	}
+//
+//	public boolean hasMoralizationArc(Edge edge) {
+//		return getMoralizationArcs().contains(edge);
+//	}
+//
+//	public void clearMoralizationArcCollection() {
+//		getMoralizationArcs().clear();
+//	}
 
 	/**
 	 * This method will return an empty map because mutual information is
@@ -343,5 +359,4 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	 */
 	public void setMainStates(Map<INode, Integer> mainStates) {
 	}
-
 }
