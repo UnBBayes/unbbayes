@@ -61,6 +61,12 @@ public abstract class InferenceAlgorithmOptionPanel extends JPanel {
 	 */
 	public void setMediator(INetworkMediator mediator){
 		this.mediator = mediator;
+		// also update mediator in algorithm
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		if (algorithm != null
+				&& algorithm.getMediator() != mediator) {
+			algorithm.setMediator(mediator);
+		}
 	}
 	
 }
