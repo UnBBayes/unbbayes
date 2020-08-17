@@ -3,6 +3,7 @@ package unbbayes.prs.bn.inference.extension.edge;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Dimension;
@@ -10,6 +11,10 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Map.Entry;
+import java.util.Set;
 
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
@@ -22,17 +27,18 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.option.extension.edge.BayesFactorEdgeStrengthOptionPanel;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.Debug;
-
 
 /**
  * These are basic tests for {@link BayesFactorEdgeStrengthAlgorithm} and
@@ -66,10 +72,9 @@ public class BayesFactorEdgeStrengthTest {
 	}
 
 	@Test
-	@Ignore("Temporarily disabled for refactoring")
 	public void test() throws Exception {
 		// whether to show the GUI or not
-		boolean showGUI = true;
+		boolean showGUI = false;
 
 		// load the BN from file
 		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
@@ -87,15 +92,68 @@ public class BayesFactorEdgeStrengthTest {
 
 		// the object to test
 		BayesFactorEdgeStrengthAlgorithm algorithm = new BayesFactorEdgeStrengthAlgorithm(
-				// wrap any algorithm
+				// wrap a junction tree algorithm
 				new JunctionTreeAlgorithm());
 		algorithm.setNetwork(net);
 
+		// use LungCancer as the class variable
+		Node mainVar = net.getNode("LungCancer");
+		assertNotNull(mainVar);
+		algorithm.setMainVariable(mainVar);
+		assertEquals(mainVar, algorithm.getMainVariable());
+
+		// make sure main states are set
+		// default = last states
+		Map<INode, Integer> mainStates = algorithm.getMainStates();
+		assertNotNull(mainStates);
+		assertEquals(net.getNodeCount(), mainStates.size());
+		for (Entry<INode, Integer> entry : mainStates.entrySet()) {
+			assertEquals(entry.toString(), entry.getKey().getStatesSize() - 1, entry.getValue().intValue());
+		}
+
 		// init algorithm
 		algorithm.run();
-
+		
+		// add evidence to x-ray
+		ProbabilisticNode evidenceVar = (ProbabilisticNode) net.getNode("Xray");
+		assertNotNull(evidenceVar);
+		int evidenceState = 0;
+		evidenceVar.addFinding(0);
+		assertEquals(mainVar, algorithm.getMainVariable());
+		
+		// make sure main states are set
+		// default = last states or evidence state
+		mainStates = algorithm.getMainStates();
+		assertNotNull(mainStates);
+		assertEquals(net.getNodeCount(), mainStates.size());
+		for (Entry<INode, Integer> entry : mainStates.entrySet()) {
+			if (entry.getKey().equals(evidenceVar)) {
+				assertEquals(entry.toString(), evidenceState, entry.getValue().intValue());
+			} else {
+				assertEquals(entry.toString(), entry.getKey().getStatesSize() - 1, entry.getValue().intValue());
+			}
+		}
+		
 		// populate the arc strength
 		algorithm.propagate();
+
+		// make sure the arc strength were created 
+		// to path: Xray -> TuberculosisOrCancer -> LungCancer
+		Set<Edge> edgesWithStrength = new HashSet<Edge>();
+		assertNotNull(net.getEdge(evidenceVar, net.getNode("TuberculosisOrCancer")));
+		edgesWithStrength.add(net.getEdge(evidenceVar, net.getNode("TuberculosisOrCancer")));
+		assertNotNull(net.getEdge(net.getNode("TuberculosisOrCancer"), mainVar));
+		edgesWithStrength.add(net.getEdge(net.getNode("TuberculosisOrCancer"), mainVar));
+		
+		for (Edge edge : net.getEdges()) {
+			Float strength = algorithm.getStrength(edge);
+			if (edgesWithStrength.contains(edge)) {
+				assertNotNull(edge.toString(), strength);
+				assertFalse(edge.toString(), strength.isNaN());
+			} else {
+				assertTrue(strength == null || Math.abs(strength) < 0.001);
+			}
+		}
 
 		// algorithm may add new edges
 		assertTrue(net.getEdges().size() >= numEdges);
@@ -119,6 +177,11 @@ public class BayesFactorEdgeStrengthTest {
 			// flush changes to option panel
 			options.commitChanges();
 
+			// init algorithm
+//			algorithm.run();
+			// populate the arc strength
+//			algorithm.propagate();
+
 			// switch to compilation pane
 			// to access viewport of compiled BN
 			window.changeToPNCompilationPane();
@@ -140,15 +203,11 @@ public class BayesFactorEdgeStrengthTest {
 			window.changeToPNEditionPane();
 		}
 
+		// remove automatic arcs
+		algorithm.restoreNetBackup();
+
 		// arcs should be equal to the ones before we ran the algorithm
 		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());
-
-		// make sure the arc strength were created
-		for (Edge edge : net.getEdges()) {
-			Float strength = algorithm.getStrength(edge);
-			assertNotNull(edge.toString(), strength);
-			assertFalse(edge.toString(), strength.isNaN());
-		}
 
 		if (showGUI) {
 
@@ -159,7 +218,7 @@ public class BayesFactorEdgeStrengthTest {
 			frame.setPreferredSize(new Dimension(800, 600));
 			frame.pack();
 			frame.setVisible(true);
-			
+
 			// show interactive popup
 			assertNotNull(window);
 			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
