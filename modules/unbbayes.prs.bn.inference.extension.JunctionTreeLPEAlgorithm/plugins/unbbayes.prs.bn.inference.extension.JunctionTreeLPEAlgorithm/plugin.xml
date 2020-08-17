@@ -19,6 +19,9 @@
     <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MutualInfoEdgeStrength">
         <parameter id="class" value="unbbayes.gui.option.extension.edge.MutualInfoEdgeStrengthOptionPanel" />
     </extension>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="BayesFactorEdgeStrength">
+        <parameter id="class" value="unbbayes.gui.option.extension.edge.BayesFactorEdgeStrengthOptionPanel" />
+    </extension>
     
     <!--
     <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="AssetAwareInferenceAlgorithm">

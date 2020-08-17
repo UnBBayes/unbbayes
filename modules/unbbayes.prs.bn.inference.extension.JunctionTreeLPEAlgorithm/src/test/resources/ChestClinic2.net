@@ -7,6 +7,13 @@ net
      UnBBayes_Color_Probabilistic_Explanation = "-16711936";
 }
 
+node LungCancer
+{
+     label = "Has lung cancer";
+     position = (311 152);
+     states = ("no" "light" "heavy");
+}
+
 node Xray
 {
      label = "Positive X-ray?";
@@ -42,12 +49,6 @@ node Smoker
      states = ("no" "light" "heavy");
 }
 
-node LungCancer
-{
-     label = "Has lung cancer";
-     position = (311 152);
-     states = ("no" "light" "heavy");
-}
 
 node Tuberculosis
 {

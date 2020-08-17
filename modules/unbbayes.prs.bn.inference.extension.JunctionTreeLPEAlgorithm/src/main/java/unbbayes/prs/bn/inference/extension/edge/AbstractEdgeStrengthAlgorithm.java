@@ -1,6 +1,7 @@
 package unbbayes.prs.bn.inference.extension.edge;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -177,7 +179,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 			Debug.println(getClass(), "Could not read the property " + EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
 					+ " from network " + getNetwork(), e);
 		}
-		return null;
+		return Collections.emptyMap();
 	}
 
 	/**
@@ -212,20 +214,23 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 	 * If null, the last state or "true" state will be used.
 	 */
 	public Map<INode, Integer> getMainStates() {
-		if (mainStates == null) {
-			Graph net = getNetwork();
-			if (net != null) {
+		Graph net = getNetwork();
+		if (net != null) {
+			if (mainStates == null) {
+				// initialize the map
+				mainStates = new HashMap<INode, Integer>();
+			}
+			if (mainStates.isEmpty()) {
 				try {
-					// initialize the map
-					mainStates = new HashMap<INode, Integer>();
 					// iterate on all nodes to fill the map
 					for (Node node : net.getNodes()) {
-						// use the last state by default
+						// initialize with the last state by default
 						int stateToUse = node.getStatesSize() - 1;
 						// find the "true" state.
 						for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
 							String state = node.getStateAt(stateIndex);
-							if (state.equalsIgnoreCase("true")) {
+							if (state.equalsIgnoreCase("true")
+									|| state.equalsIgnoreCase("yes")) {
 								// found the true state
 								stateToUse = stateIndex;
 								break;
@@ -237,8 +242,21 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 					Debug.println(getClass(), "Could not initialize map at getMainStates().", e);
 					mainStates = null;
 				}
+			} // end of if mainStates == null
+
+			// force main state to be the evidence, if present
+			for (Node node : net.getNodes()) {
+				// check if node has evidence
+				if (node instanceof TreeVariable) {
+					int evidence = ((TreeVariable) node).getEvidence();
+					if (evidence >= 0) {
+						// if node has evidence, use it
+						mainStates.put(node, evidence);
+					} // use old value if no evidence was found
+				}
 			}
-		}
+		} // end of if net != null
+
 		return mainStates;
 	}
 
@@ -272,7 +290,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 			return;
 		}
 
-		Debug.println(getClass(), "Creating net backup. Hash of the original net = " + original.hashCode());
+		Debug.println(getClass(), "Creating net backup.");
 
 		// clone the original network
 		ProbabilisticNetworkClone clonedNet = new ProbabilisticNetworkClone((ProbabilisticNetwork) original);
@@ -317,8 +335,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		// extract the net that is currently used
 		Network currentNet = (Network) getNetwork();
 
-		Debug.println(getClass(), "Restoring to backup. Hash of the current net = " + currentNet.hashCode()
-				+ ", hash of the backup = " + backup.hashCode());
+		Debug.println(getClass(), "Restoring to backup.");
 
 		// read the arcs in the backup and restore the structure of current net
 		// clean the arcs
@@ -359,8 +376,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		INetworkMediator mediator = getMediator();
 		if (mediator != null) {
 
-			Debug.println(getClass(), "Restoring mediator's net to backup. Hash of the current net = "
-					+ mediator.getNetwork().hashCode() + ", hash of the backup = " + backup.hashCode());
+			Debug.println(getClass(), "Restoring mediator's net to backup.");
 
 //			if (mediator instanceof NetworkController) {
 //				((NetworkController) mediator).setNetwork(backup);
@@ -376,6 +392,10 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 			mediator.getScreen().getGraphPane().resizeAllToFitText();
 		}
 
+		// clear caches and mappings
+		clearStrength();
+		getMainStates().clear();
+		
 		// clear backup
 		setNetBackup(null);
 	}

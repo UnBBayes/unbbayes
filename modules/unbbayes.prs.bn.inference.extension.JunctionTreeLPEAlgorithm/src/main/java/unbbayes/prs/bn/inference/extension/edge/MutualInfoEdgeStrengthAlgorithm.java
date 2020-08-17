@@ -75,8 +75,8 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 				return;
 			}
 
-			if (algorithm instanceof MutualInfoEdgeStrengthAlgorithm) {
-				((MutualInfoEdgeStrengthAlgorithm) algorithm).backupAndCloneNet((ProbabilisticNetwork) g, false);
+			if (algorithm instanceof IEdgeStrengthAlgorithm) {
+				((IEdgeStrengthAlgorithm) algorithm).backupAndCloneNet((ProbabilisticNetwork) g, false);
 			}
 
 			// extract the network again (after backup)
@@ -223,24 +223,6 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		}
 	}
 
-//	/**
-//	 * Delete arcs in {@link #getMoralizationArcs()} from {@link #getNetwork()}.
-//	 */
-//	public void deleteMoralizationArcs() {
-//		Collection<Edge> arcs = getMoralizationArcs();
-//		Graph net = getNetwork();
-//		if (arcs == null || net == null) {
-//			Debug.println(getClass(), "No moralization arcs to delete.");
-//			return;
-//		}
-//
-//		for (Edge edge : arcs) {
-//			net.removeEdge(edge);
-//		}
-//		Debug.println(getClass(), "Deleted " + arcs.size() + " moralization arcs...");
-//		arcs.clear();
-//	}
-
 	/**
 	 * @return calls to methods will be delegated to this object.
 	 */
@@ -312,36 +294,12 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 
 	public void setMediator(INetworkMediator mediator) {
 		this.mediator = mediator;
-//		wrappedObject.setMediator(mediator);
 	}
 
 	public INetworkMediator getMediator() {
 		return this.mediator;
 	}
 
-//	protected Collection<Edge> getMoralizationArcs() {
-//		return moralizationArcs;
-//	}
-//
-//	protected void setMoralizationArcs(Collection<Edge> normalizationArcs) {
-//		this.moralizationArcs = normalizationArcs;
-//	}
-
-//	public void addMoralizationArcToCollection(Edge edge) {
-//		getMoralizationArcs().add(edge);
-//	}
-//
-//	public void removeMoralizationArcFromCollection(Edge edge) {
-//		getMoralizationArcs().remove(edge);
-//	}
-//
-//	public boolean hasMoralizationArc(Edge edge) {
-//		return getMoralizationArcs().contains(edge);
-//	}
-//
-//	public void clearMoralizationArcCollection() {
-//		getMoralizationArcs().clear();
-//	}
 
 	/**
 	 * This method will return an empty map because mutual information is

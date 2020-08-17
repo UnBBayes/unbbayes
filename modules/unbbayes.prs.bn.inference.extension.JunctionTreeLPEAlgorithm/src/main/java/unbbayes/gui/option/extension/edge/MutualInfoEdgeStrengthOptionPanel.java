@@ -154,7 +154,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 	 */
 	public class GuiEdgeListener implements ComponentListener, ContainerListener {
 
-		private float strengthThreshold = 0.01f;
+		private float strengthThreshold = 0.00001f;
 
 		private float lineWidthMultiplier = 60f;
 
