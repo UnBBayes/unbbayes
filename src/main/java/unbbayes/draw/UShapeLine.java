@@ -232,7 +232,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 	public void drawArrow(Graphics2D g) {
 		GeneralPath arrow = new GeneralPath();
 		Point2D.Double point1;
-		Point2D.Double point2;
+//		Point2D.Double point2;
 		double x1 = pSource.x;
 		double y1 = pSource.y;
 		double x2 = pTarget.x;
@@ -241,7 +241,17 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		double y3;
 		double x4;
 		double y4;
-		Point2D.Double size = new Point2D.Double(2, 2);
+//		Point2D.Double size = new Point2D.Double(2, 2);
+		
+		float width = 1f;
+		try {
+			width = getStroke().getLineWidth() / 2f;
+			if (width < 1f) {
+				width = 1f;
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not extract width from stroke. UShapeLine = " + this, e);
+		}
 
 		/*
 		 * if (!isNew()) { point1 =
@@ -253,27 +263,31 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		 * } else
 		 */
 		{
+			float radius = 10 * width/2f;
+			if (radius < 10f) {
+				radius = 10f;
+			}
 			point1 = GeometricUtil.getCircunferenceTangentPoint(pTarget,
-					pSource, 10);
+					pSource, radius);
 		}
 
 		// Use this first 4 equations if we are in the 2o or 4o quadrant
 		if (((x1 > x2) && (y1 > y2)) || ((x1 < x2) && (y1 < y2))) {
-			x3 = point1.x + 5
+			x3 = point1.x + 4 * width
 					* Math.abs(Math.cos(Math.atan((x2 - x1) / (y1 - y2))));
-			y3 = point1.y - 5
+			y3 = point1.y - 4 * width
 					* Math.abs(Math.sin(Math.atan((x2 - x1) / (y1 - y2))));
-			x4 = point1.x - 5
+			x4 = point1.x - 4 * width
 					* Math.abs(Math.cos(Math.atan((x2 - x1) / (y1 - y2))));
-			y4 = point1.y + 5
+			y4 = point1.y + 4 * width
 					* Math.abs(Math.sin(Math.atan((x2 - x1) / (y1 - y2))));
 		}
 		// Use this last 4 equations if we are in the 1o or 3o quadrant
 		else {
-			x3 = point1.x + 5 * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
-			y3 = point1.y - 5 * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
-			x4 = point1.x - 5 * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
-			y4 = point1.y + 5 * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
+			x3 = point1.x + 4 * width * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
+			y3 = point1.y - 4 * width * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
+			x4 = point1.x - 4 * width * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
+			y4 = point1.y + 4 * width * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
 		}
 
 		// Draw the arrow path with the points obtained above.
