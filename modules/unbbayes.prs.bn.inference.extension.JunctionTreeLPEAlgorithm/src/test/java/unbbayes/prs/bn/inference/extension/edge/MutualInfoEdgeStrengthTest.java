@@ -152,7 +152,7 @@ public class MutualInfoEdgeStrengthTest {
 
 		// remove automatic arcs
 //		algorithm.deleteMoralizationArcs();
-		algorithm.restoreNetBackup();
+		algorithm.restoreNetBackup(true);
 
 		// arcs should be equal to the ones before we ran the algorithm
 		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());

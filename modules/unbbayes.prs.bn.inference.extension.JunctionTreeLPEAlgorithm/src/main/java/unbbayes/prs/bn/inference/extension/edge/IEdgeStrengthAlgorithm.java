@@ -95,7 +95,9 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 
 	/**
 	 * Reverts the effect of {@link #backupAndCloneNet(Graph)}.
+	 * 
+	 * @param delete : if true, backup will be removed after restored.
 	 */
-	public void restoreNetBackup();
+	public void restoreNetBackup(boolean delete);
 
 }

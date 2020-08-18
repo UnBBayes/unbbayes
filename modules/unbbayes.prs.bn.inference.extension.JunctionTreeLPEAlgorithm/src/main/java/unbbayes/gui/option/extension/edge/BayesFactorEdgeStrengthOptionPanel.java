@@ -5,13 +5,17 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerListener;
 import java.util.ArrayList;
+import java.util.Map;
 
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.draw.UShapeLine;
+import unbbayes.draw.UShapeProbabilisticNode;
+import unbbayes.draw.UShapeState;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -164,8 +168,48 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 			}
 
 			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
-
-			if (isSpecialStrokeEnabled() && (component instanceof UShapeLine)) {
+			if (!isSpecialStrokeEnabled()) {
+				return;
+			} else if (component instanceof UShapeProbabilisticNode) {
+				// the component was a node in the GUI
+				final UShapeProbabilisticNode nodeShape = (UShapeProbabilisticNode) component;
+				// add a listener to change color of labels of main states
+				nodeShape.addContainerListener(new ContainerListener() {
+					public void componentRemoved(ContainerEvent e) {}
+					public void componentAdded(ContainerEvent e) {
+						if (!isSpecialStrokeEnabled()) {
+							return;
+						}
+						Component childComponent = e.getChild();
+						if (childComponent instanceof UShapeState) {
+							// a state shape was added
+							UShapeState shape = (UShapeState) childComponent;
+							// the node that the parent shape represents
+							Node node = nodeShape.getNode();
+							// get algorithm to extract the main states of this node
+							IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+							String mainStateLabel = null;
+							if (algorithm instanceof IEdgeStrengthAlgorithm) {
+								// get the mapping of main states
+								Map<INode, Integer> mainStates = ((IEdgeStrengthAlgorithm) algorithm).getMainStates();
+								if (mainStates != null) {
+									Integer stateIndex = mainStates.get(node);
+									if (stateIndex != null && stateIndex >= 0 && stateIndex < node.getStatesSize()) {
+										mainStateLabel = node.getStateAt(stateIndex);
+									}
+								}
+							}
+							if (mainStateLabel != null && !mainStateLabel.isEmpty()) {
+								if (shape.getName().equalsIgnoreCase(mainStateLabel)) {
+									shape.setLabelColor(Color.RED);
+								} else {
+									shape.setLabelColor(shape.getLineColor());
+								}
+							}
+						}
+					}
+				});
+			} else if (component instanceof UShapeLine) {
 
 				// extract the line (in GUI) and respective edge object
 				UShapeLine shape = (UShapeLine) component;
@@ -212,14 +256,14 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 
 				if (strength != null) {
 
-					try {
-						Debug.println(getClass(), "Main state of " + edge.getOriginNode() + " is "
-								+ ((IEdgeStrengthAlgorithm) algorithm).getMainStates().get(edge.getOriginNode()));
-						Debug.println(getClass(), "Main state of " + edge.getDestinationNode() + " is "
-								+ ((IEdgeStrengthAlgorithm) algorithm).getMainStates().get(edge.getDestinationNode()));
-					} catch (Throwable t) {
-						Debug.println(getClass(), "Failed to trace/debug main states of nodes in edge " + edge, t);
-					}
+//					try {
+//						Debug.println(getClass(), "Main state of " + edge.getOriginNode() + " is "
+//								+ ((IEdgeStrengthAlgorithm) algorithm).getMainStates().get(edge.getOriginNode()));
+//						Debug.println(getClass(), "Main state of " + edge.getDestinationNode() + " is "
+//								+ ((IEdgeStrengthAlgorithm) algorithm).getMainStates().get(edge.getDestinationNode()));
+//					} catch (Throwable t) {
+//						Debug.println(getClass(), "Failed to trace/debug main states of nodes in edge " + edge, t);
+//					}
 					
 					// the stroke of the line
 					if (Math.abs(strength) < getStrengthThreshold()) {
@@ -244,7 +288,7 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 							width = 1f;
 						}
 						shape.setStroke(new BasicStroke(width));
-						Debug.println(getClass(), "Setting width of edge... " + edge + " width = " + width);
+						Debug.println(getClass(), "Setting width of edge... " + edge + " strength = " + strength);
 
 						if (strength > 0) {
 							// positive influence
@@ -282,7 +326,6 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 		 */
 		@Override
 		public void componentHidden(ComponentEvent e) {
-			super.componentHidden(e);
 
 			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 
@@ -292,6 +335,9 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 					((Node) mainVariable).setColor(mainNodeColorBackup);
 				}
 			}
+			
+			super.componentHidden(e);
+			
 		}
 
 		/**

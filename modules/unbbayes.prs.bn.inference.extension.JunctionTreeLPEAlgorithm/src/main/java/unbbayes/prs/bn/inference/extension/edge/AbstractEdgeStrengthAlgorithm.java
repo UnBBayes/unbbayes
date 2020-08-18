@@ -322,9 +322,9 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 	/**
 	 * Reverts the effect of {@link #backupAndCloneNet(Graph)}. Backups will be
-	 * released/cleared.
+	 * released/cleared if boolean argument is set.
 	 */
-	public synchronized void restoreNetBackup() {
+	public synchronized void restoreNetBackup(boolean delete) {
 
 		ProbabilisticNetwork backup = getNetBackup();
 		if (backup == null) {
@@ -394,10 +394,12 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 		// clear caches and mappings
 		clearStrength();
-		getMainStates().clear();
+//		getMainStates().clear();
 		
 		// clear backup
-		setNetBackup(null);
+		if (delete) {
+			setNetBackup(null);
+		}
 	}
 
 	/**

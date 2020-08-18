@@ -224,7 +224,7 @@ public class AssetNetwork extends ProbabilisticNetwork {
 				}
 				// remove variable from cliques
 				if (getJunctionTree().getCliques() != null) {
-					for (Clique clique : getJunctionTree().getCliquesContainingAllNodes((Collection)Collections.singletonList(nodeToRemove), Integer.MAX_VALUE)) {
+					for (Clique clique : getJunctionTree().getCliquesContainingAllNodes(Collections.singletonList(nodeToRemove), Integer.MAX_VALUE)) {
 						// testing presence of variable in a list has almost same comput. cost of just deleting
 						PotentialTable cliqueTable = clique.getProbabilityFunction();
 						cliqueTable.purgeVariable(nodeToRemove, false);

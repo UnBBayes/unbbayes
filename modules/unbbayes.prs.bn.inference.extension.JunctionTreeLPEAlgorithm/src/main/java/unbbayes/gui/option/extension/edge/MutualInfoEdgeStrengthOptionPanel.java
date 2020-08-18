@@ -306,7 +306,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 			// restore backup of net
 			if (algorithm instanceof IEdgeStrengthAlgorithm) {
-				((IEdgeStrengthAlgorithm) algorithm).restoreNetBackup();
+				((IEdgeStrengthAlgorithm) algorithm).restoreNetBackup(true);
 			}
 
 			Debug.println(getClass(), "Restoring direction of arcs");
