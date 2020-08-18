@@ -38,7 +38,7 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 
 	private float stdevConfidenceIntervalMultiplier = 1.96f;
 	
-
+	private Color labelColor = Color.BLUE;
 	
 	public UShapeState(UCanvas s, Node pNode, int x, int y, int w, int h) 
 	{
@@ -175,6 +175,20 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
   	  	// print the label
 		drawText(g, rectTextArea, probValueLabel  + "%", TTYPE_RIGHT);
   	}
+	
+
+	public void drawText(Graphics g, Rectangle rect, String strName,
+			String strType) {
+		Color backup = g.getColor();
+		try {
+			g.setColor(getLabelColor());
+			super.drawText(g, rect, strName, strType);
+		} catch (RuntimeException e) {
+			throw e;
+		} finally {
+			g.setColor(backup);
+		}
+	}
 	
 	public void mouseDragged(MouseEvent arg0) 
 	{
@@ -365,6 +379,20 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	 */
 	public boolean isAssumingNormalDistMarginal() {
 		return getCanvas().isAssumingNormalDistMarginal();
+	}
+
+	/**
+	 * @return the labelColor
+	 */
+	public Color getLabelColor() {
+		return labelColor;
+	}
+
+	/**
+	 * @param labelColor the labelColor to set
+	 */
+	public void setLabelColor(Color labelColor) {
+		this.labelColor = labelColor;
 	}
 
 
