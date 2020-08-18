@@ -3,6 +3,7 @@ package unbbayes.gui.option.extension.edge;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.GridLayout;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ContainerEvent;
 import java.awt.event.ContainerListener;
@@ -16,6 +17,8 @@ import unbbayes.controller.INetworkMediator;
 import unbbayes.draw.UShapeLine;
 import unbbayes.draw.UShapeProbabilisticNode;
 import unbbayes.draw.UShapeState;
+import unbbayes.gui.PNCompilationPane;
+import unbbayes.gui.PNEditionPane;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
@@ -36,8 +39,8 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOptionPanel {
 
 	private static final long serialVersionUID = 5810928722806456779L;
-	private JLabel messageLabel;
 	private JComboBox<INode> mainNodeComboBox;
+	private JComboBox<IInferenceAlgorithm> abductionComboBox;
 
 	/**
 	 * Default constructor of plug-ins must be public.
@@ -66,60 +69,74 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 
 		INetworkMediator mediator = getMediator();
 		if (mediator != null) {
-			messageLabel = new JLabel("Select main node: ");
-			this.add(messageLabel);
+			this.setLayout(new GridLayout(0, 1));
+
+			this.add(new JLabel("Select main node: "));
 
 			ArrayList<Node> nodes = mediator.getNetwork().getNodes();
 			mainNodeComboBox = new JComboBox<INode>(nodes.toArray(new Node[nodes.size()]));
 			try {
-				mainNodeComboBox.setSelectedItem(((IClassVariableInferenceAlgorithm) getInferenceAlgorithm()).getMainVariable());
+				mainNodeComboBox.setSelectedItem(
+						((IClassVariableInferenceAlgorithm) getInferenceAlgorithm()).getMainVariable());
 			} catch (Exception e) {
 				Debug.println(getClass(), "Failed to set main variable to current value.", e);
 			}
 			this.add(mainNodeComboBox);
+
+			this.add(new JLabel("Select abduction algorithm (optional): "));
+
+			IInferenceAlgorithm abductionAlgorithms[] = { null,
+					BayesFactorEdgeStrengthAlgorithm.MPE_ABDUCTION_ALGORITHM };
+			abductionComboBox = new JComboBox<IInferenceAlgorithm>(abductionAlgorithms);
+			try {
+				abductionComboBox.setSelectedItem(
+						((BayesFactorEdgeStrengthAlgorithm) getInferenceAlgorithm()).getAbductionAlgorithm());
+			} catch (Exception e) {
+				Debug.println(getClass(), "Failed to set abduction algorithm to current value.", e);
+			}
+			this.add(abductionComboBox);
+
 		} else {
 			mainNodeComboBox = null;
-			messageLabel = new JLabel("Mediator is not set.");
-			this.add(messageLabel);
+			abductionComboBox = null;
+			this.add(new JLabel("Mediator is not set."));
 		}
 	}
 
 	@Override
 	public void commitChanges() {
 		super.commitChanges();
-		
+
+		// extract main node from combo box
 		INode mainNode = null;
 		JComboBox<INode> comboBox = getMainNodeComboBox();
 		if (comboBox != null) {
 			mainNode = (INode) comboBox.getSelectedItem();
 		}
-		
+		// set main node
 		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 		if (algorithm instanceof IClassVariableInferenceAlgorithm) {
 			((IClassVariableInferenceAlgorithm) algorithm).setMainVariable(mainNode);
 		}
+
+		// extract abduction algorithm from combo box
+		IInferenceAlgorithm abductionAlgorithm = null;
+		JComboBox<IInferenceAlgorithm> abductionComboBox = getAbductionComboBox();
+		if (abductionComboBox != null) {
+			abductionAlgorithm = (IInferenceAlgorithm) abductionComboBox.getSelectedItem();
+		}
+
+		// set abduction algorithm
+		if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
+			((BayesFactorEdgeStrengthAlgorithm) algorithm).setAbductionAlgorithm(abductionAlgorithm);
+		}
+
 	}
-	
-	
 
 	@Override
 	public void setMediator(INetworkMediator mediator) {
 		super.setMediator(mediator);
 		resetComponents();
-	}
-
-	/**
-	 * @return the label
-	 */
-	public JLabel getMessageLabel() {
-		return messageLabel;
-	}
-
-	/**
-	 * @param label the label to set
-	 */
-	public void setMessageLabel(JLabel label) {
-		this.messageLabel = label;
 	}
 
 	/**
@@ -137,6 +154,20 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 	}
 
 	/**
+	 * @return the abductionComboBox
+	 */
+	public JComboBox<IInferenceAlgorithm> getAbductionComboBox() {
+		return abductionComboBox;
+	}
+
+	/**
+	 * @param abductionComboBox the abductionComboBox to set
+	 */
+	public void setAbductionComboBox(JComboBox<IInferenceAlgorithm> abductionComboBox) {
+		this.abductionComboBox = abductionComboBox;
+	}
+
+	/**
 	 * This is a listener that will change the stroke of arcs in the GUI accordingly
 	 * to edge strength calculated by {@link BayesFactorEdgeStrengthAlgorithm}. This
 	 * should be included as a component listener to the BN compilation panel, and a
@@ -146,7 +177,7 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 	 */
 	public class BayesFactorGuiEdgeListener extends GuiEdgeListener {
 
-		private Color mainNodeColorBackup;
+		private Color mainNodeColorBackup = null;
 
 		/**
 		 * Default constructor
@@ -168,6 +199,21 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 			}
 
 			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+			// check if algorithm is the selected one
+			try {
+				if (!getMediator().getInferenceAlgorithm().equals(algorithm)) {
+					Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
+					try {
+						// make sure component listener is not invoked again
+						getMediator().getScreen().getNetWindowCompilation()
+								.removeComponentListener(getDefaultGUIEdgeListener());
+					} catch (Exception e2) {
+					}
+					return;
+				}
+			} catch (Exception t) {
+			}
+
 			if (!isSpecialStrokeEnabled()) {
 				return;
 			} else if (component instanceof UShapeProbabilisticNode) {
@@ -175,7 +221,9 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 				final UShapeProbabilisticNode nodeShape = (UShapeProbabilisticNode) component;
 				// add a listener to change color of labels of main states
 				nodeShape.addContainerListener(new ContainerListener() {
-					public void componentRemoved(ContainerEvent e) {}
+					public void componentRemoved(ContainerEvent e) {
+					}
+
 					public void componentAdded(ContainerEvent e) {
 						if (!isSpecialStrokeEnabled()) {
 							return;
@@ -264,7 +312,7 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 //					} catch (Throwable t) {
 //						Debug.println(getClass(), "Failed to trace/debug main states of nodes in edge " + edge, t);
 //					}
-					
+
 					// the stroke of the line
 					if (Math.abs(strength) < getStrengthThreshold()) {
 						// null influence
@@ -308,16 +356,48 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 		 */
 		@Override
 		public void componentShown(ComponentEvent e) {
-			super.componentShown(e);
 
 			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
-
-			if (algorithm instanceof IClassVariableInferenceAlgorithm) {
-				INode mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
-				if (mainVariable instanceof Node) {
-					mainNodeColorBackup = ((Node) mainVariable).getColor();
-					((Node) mainVariable).setColor(Color.CYAN);
+			// check if algorithm is the selected one
+			try {
+				if (!getMediator().getInferenceAlgorithm().equals(algorithm)) {
+					Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
+					try {
+						// make sure component listener is not invoked again
+						getMediator().getScreen().getNetWindowCompilation()
+								.removeComponentListener(getDefaultGUIEdgeListener());
+					} catch (Exception e2) {
+					}
+					return;
 				}
+			} catch (Exception t) {
+			}
+
+			if (e.getComponent() instanceof PNCompilationPane) {
+				// compilation pane was selected.
+				// backup color of main node
+				if (algorithm instanceof IClassVariableInferenceAlgorithm) {
+					INode mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
+					if (mainVariable instanceof Node) {
+						mainNodeColorBackup = ((Node) mainVariable).getColor();
+						((Node) mainVariable).setColor(Color.CYAN);
+					}
+				}
+				// backup attributes from superclasas
+				super.componentShown(e);
+
+			} else if (e.getComponent() instanceof PNEditionPane) {
+				// BN edit pane was selected.
+				// restore to backup
+				if (algorithm instanceof IClassVariableInferenceAlgorithm) {
+					INode mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
+					if (mainVariable instanceof Node) {
+						if (mainNodeColorBackup != null) {
+							((Node) mainVariable).setColor(mainNodeColorBackup);
+						}
+					}
+				}
+				// do not call superclass method if we are not showing a compilation pane
 			}
 		}
 
@@ -326,18 +406,39 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 		 */
 		@Override
 		public void componentHidden(ComponentEvent e) {
+			// only run this if we are hiding a PNCompilationPane
+			if (!(e.getComponent() instanceof PNCompilationPane)) {
+				return;
+			}
 
 			IInferenceAlgorithm algorithm = getInferenceAlgorithm();
 
+			// check if algorithm is the selected one
+			try {
+				if (!getMediator().getInferenceAlgorithm().equals(algorithm)) {
+					Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
+					try {
+						// make sure component listener is not invoked again
+						getMediator().getScreen().getNetWindowCompilation()
+								.removeComponentListener(getDefaultGUIEdgeListener());
+					} catch (Exception e2) {
+					}
+					return;
+				}
+			} catch (Exception t) {
+			}
+
+			// this is to make sure that color of node is restored
+			// immediately when component is hidden
 			if (algorithm instanceof IClassVariableInferenceAlgorithm) {
 				INode mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
-				if (mainVariable instanceof Node) {
+				if ((mainVariable instanceof Node) && mainNodeColorBackup != null) {
 					((Node) mainVariable).setColor(mainNodeColorBackup);
 				}
 			}
-			
+
 			super.componentHidden(e);
-			
+
 		}
 
 		/**

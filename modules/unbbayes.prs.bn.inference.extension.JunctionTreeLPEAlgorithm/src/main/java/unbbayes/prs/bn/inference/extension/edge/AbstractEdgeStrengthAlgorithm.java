@@ -211,7 +211,8 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 	}
 
 	/**
-	 * If null, the last state or "true" state will be used.
+	 * If null or empty, the evidence or last state or "true/yes" state will be
+	 * used.
 	 */
 	public Map<INode, Integer> getMainStates() {
 		Graph net = getNetwork();
@@ -229,8 +230,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 						// find the "true" state.
 						for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
 							String state = node.getStateAt(stateIndex);
-							if (state.equalsIgnoreCase("true")
-									|| state.equalsIgnoreCase("yes")) {
+							if (state.equalsIgnoreCase("true") || state.equalsIgnoreCase("yes")) {
 								// found the true state
 								stateToUse = stateIndex;
 								break;
@@ -395,7 +395,7 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 		// clear caches and mappings
 		clearStrength();
 //		getMainStates().clear();
-		
+
 		// clear backup
 		if (delete) {
 			setNetBackup(null);

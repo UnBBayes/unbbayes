@@ -243,17 +243,15 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 			// only make change if currently selected algorithm
 			// is the one used by this algorithm
-			if (mediator != null) {
-				if (mediator.getInferenceAlgorithm() != algorithm) {
-					Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
-					NetworkWindow networkWindow = mediator.getScreen();
-					if (networkWindow == null) {
-						return;
-					}
-					// make sure component listener is not invoked again
-					networkWindow.getNetWindowCompilation().removeComponentListener(getDefaultGUIEdgeListener());
+			if (mediator.getInferenceAlgorithm() != algorithm) {
+				Debug.println(getClass(), "Current algorithm is not the one managed by this plug-in");
+				NetworkWindow networkWindow = mediator.getScreen();
+				if (networkWindow == null) {
 					return;
 				}
+				// make sure component listener is not invoked again
+				networkWindow.getNetWindowCompilation().removeComponentListener(getDefaultGUIEdgeListener());
+				return;
 			}
 
 			if (algorithm != null && algorithm.getNetwork() != null && algorithm.getNetwork().getEdges() != null) {

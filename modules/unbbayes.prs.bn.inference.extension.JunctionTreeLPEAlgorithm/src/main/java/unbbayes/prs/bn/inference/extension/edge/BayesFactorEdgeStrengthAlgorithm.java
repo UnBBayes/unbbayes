@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
+import unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm;
 import unbbayes.util.Debug;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IClassVariableInferenceAlgorithm;
@@ -57,6 +59,18 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 	private boolean applyLikelihoodRatioToInterCausalRelation = true;
 
+	private IInferenceAlgorithm abductionAlgorithm = null;
+
+	/**
+	 * This is an example of algorithm that can be used to calculate relevant states
+	 * by abduction.
+	 * 
+	 * @see #getAbductionAlgorithm()
+	 * @see #initMostProbableStates()
+	 * @see JunctionTreeMPEAlgorithm
+	 */
+	public static final IInferenceAlgorithm MPE_ABDUCTION_ALGORITHM = new JunctionTreeMPEAlgorithm();
+
 	/**
 	 * Instances of {@link BayesFactorEdgeStrengthAlgorithm} will contain this
 	 * listener in
@@ -72,6 +86,11 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		public void onBeforeRun(IInferenceAlgorithm algorithm) {
 			if (algorithm instanceof IEdgeStrengthAlgorithm) {
 				((IEdgeStrengthAlgorithm) algorithm).clearStrength();
+			}
+			if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
+				((BayesFactorEdgeStrengthAlgorithm) algorithm).initMostProbableStates(
+						// force reset
+						true);
 			}
 		}
 
@@ -95,6 +114,13 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				((IEdgeStrengthAlgorithm) algorithm).backupAndCloneNet((ProbabilisticNetwork) algorithm.getNetwork(),
 						false);
 			}
+
+			// update most probable main states
+			if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
+				((BayesFactorEdgeStrengthAlgorithm) algorithm).initMostProbableStates(
+						// do not force reset
+						false);
+			}
 		}
 
 		public void onAfterRun(IInferenceAlgorithm algorithm) {
@@ -108,9 +134,17 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		}
 
 		/**
-		 * Same of {@link #onAfterPropagate(IInferenceAlgorithm)}
+		 * Updates MPE and then performs the same of
+		 * {@link #onAfterPropagate(IInferenceAlgorithm)}
 		 */
 		public void onAfterReset(IInferenceAlgorithm algorithm) {
+			// update most probable main states
+			if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
+				((BayesFactorEdgeStrengthAlgorithm) algorithm).initMostProbableStates(
+						// do not force reset
+						false);
+			}
+			
 			this.onAfterPropagate(algorithm);
 		}
 
@@ -863,6 +897,121 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	}
 
 	/**
+	 * This is {@link #initMostProbableStates(boolean)} with true as argument (i.e.,
+	 * the {@link #getAbductionAlgorithm()} will be initialized).
+	 */
+	public void initMostProbableStates() {
+		this.initMostProbableStates(true);
+	}
+
+	/**
+	 * Initializes the main states. If {@link #getAbductionAlgorithm()} is non-null,
+	 * then {@link #getAbductionAlgorithm()} will be used to extract the most
+	 * relevant states. If {@link #setAbductionAlgorithm(IInferenceAlgorithm)} is
+	 * set to null, then it is going to initialize to the default value. The most
+	 * probable (high marginal) states after running
+	 * {@link IInferenceAlgorithm#run()} of {@link #getAbductionAlgorithm()} (if
+	 * non-null) will be used as main states.
+	 * 
+	 * @param resetAlgorithm : if true, {@link IInferenceAlgorithm#run()} of
+	 *                       {@link #getAbductionAlgorithm()} will be executed in
+	 *                       order to reset its configuration and status. If false,
+	 *                       then some internal data (such as
+	 *                       {@link IInferenceAlgorithm#getNetwork()} and evidence)
+	 *                       will be reused.
+	 * 
+	 * @see #getMainStates()
+	 * @see #setMainStates(Map)
+	 */
+	public void initMostProbableStates(boolean resetAlgorithm) {
+
+		IInferenceAlgorithm abduction = getAbductionAlgorithm();
+		if (abduction == null) {
+			// Setting to empty will fill it with defaults.
+			return;
+		}
+
+		// backup evidence, because abduction.run() may clean them,
+		// and getNetwork() is not be the same java object of abduction.getNetwork()
+		Map<String, Integer> evidenceBackup = new HashMap<String, Integer>();
+		for (Node nodeInOriginalNet : getNetwork().getNodes()) {
+			if (nodeInOriginalNet == null || !(nodeInOriginalNet instanceof TreeVariable)) {
+				continue;
+			}
+			int evidence = ((TreeVariable) nodeInOriginalNet).getEvidence();
+			if (evidence >= 0) {
+				// we map by name, because abduction algorithm is using a cloned net
+				// (cloned nets are not using the same node instances)
+				evidenceBackup.put(nodeInOriginalNet.getName(), evidence);
+			}
+		}
+
+		if (resetAlgorithm) {
+			// use a clone so that we don't change original nodes
+			ProbabilisticNetworkClone netClone = new ProbabilisticNetworkClone((ProbabilisticNetwork) getNetwork());
+			abduction.setNetwork(netClone);
+
+			// init the abduction algorithm
+			abduction.run();
+		}
+
+		// Make sure evidence are propagated:
+		// 1. If we did not reset algorithm, propagate.
+		// 2. If we reset the algorithm, but evidence was non-empty, propagate too.
+		if (!resetAlgorithm || !evidenceBackup.isEmpty()) {
+			// restore evidence to abduction.getNetwork()
+			for (Node nodeInAbductionNet : abduction.getNetwork().getNodes()) {
+				if (nodeInAbductionNet == null || !(nodeInAbductionNet instanceof TreeVariable)) {
+					continue;
+				}
+				Integer evidence = evidenceBackup.get(nodeInAbductionNet.getName());
+				if (evidence != null && evidence.intValue() >= 0) {
+					((TreeVariable) nodeInAbductionNet).addFinding(evidence);
+				}
+			}
+			// propagate the evidence with abduction algorithm
+			abduction.propagate();
+		}
+
+		// set main states to states with highest probabilities
+		Map<INode, Integer> mainStates = getMainStates();
+		for (Node node : abduction.getNetwork().getNodes()) {
+			// ignore invalid nodes
+			if (node == null || !(node instanceof ProbabilisticNode)) {
+				continue;
+			}
+			// extract the node to check for marginals
+			ProbabilisticNode nodeInAbductionNet = (ProbabilisticNode) node;
+			// find state with highest marginal
+			// (MPE algorithms set the most likely states to 100%)
+			int mainStateToSet = -1;
+			float highestMarginal = -1;
+			if (!nodeInAbductionNet.hasEvidence()) {
+				for (int state = 0; state < nodeInAbductionNet.getStatesSize(); state++) {
+					float marginal = nodeInAbductionNet.getMarginalAt(state);
+					if (mainStateToSet < 0
+							// prioritize states in larger index if there is some tie
+							|| marginal >= highestMarginal) {
+						mainStateToSet = state;
+						highestMarginal = marginal;
+					}
+				}
+			} else {
+				// use evidence state if evidence is set
+				mainStateToSet = nodeInAbductionNet.getEvidence();
+			}
+			if (mainStateToSet >= 0) {
+				mainStates.put(((Network) getNetwork()).getNode(nodeInAbductionNet.getName()), mainStateToSet);
+			}
+
+			// reset evidence, so that next call will have clean set of evidence
+			nodeInAbductionNet.resetEvidence();
+		}
+		// set the attribute, just in case getMainStates isn't a reference
+		setMainStates(mainStates);
+	}
+
+	/**
 	 * @return the factory to instantiate conditional probability tables in this
 	 *         class.
 	 * 
@@ -964,6 +1113,31 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	 */
 	public void setApplyLikelihoodRatioToInterCausalRelation(boolean useRatio) {
 		this.applyLikelihoodRatioToInterCausalRelation = useRatio;
+	}
+
+	/**
+	 * @return this algorithm will be used to set the main states of the current
+	 *         network to the most relevant states. Set this to null to use default
+	 *         behavior (e.g., last state or true/yes). Default is null.
+	 * 
+	 * @see #initMostProbableStates()
+	 * @see #MPE_ABDUCTION_ALGORITHM
+	 */
+	public IInferenceAlgorithm getAbductionAlgorithm() {
+		return abductionAlgorithm;
+	}
+
+	/**
+	 * @param abductionAlgorithm : this algorithm will be used to set the main
+	 *                           states of the current network to the most relevant
+	 *                           states. Set this to null to use default behavior
+	 *                           (e.g., last state or true/yes). Default is null.
+	 * 
+	 * @see #initMostProbableStates()
+	 * @see #MPE_ABDUCTION_ALGORITHM
+	 */
+	public void setAbductionAlgorithm(IInferenceAlgorithm abductionAlgorithm) {
+		this.abductionAlgorithm = abductionAlgorithm;
 	}
 
 }
