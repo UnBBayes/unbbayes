@@ -24,7 +24,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 */
 	public static final float PROB_ERROR_MARGIN = 0.00005f;
 
-	private int dataPTStubSize = FloatCollection.DEFAULT_SIZE;
+	private long dataPTStubSize = FloatCollection.DEFAULT_SIZE;
 
 	private float probErrorMargin = PROB_ERROR_MARGIN;
 
@@ -199,7 +199,10 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			}
 
 			// make sure resulting table has at least the expected size
-			int expectedTableSize = getDataStubSize();
+			long expectedTableSize = getDataStubSize();
+			if (expectedTableSize > Integer.MAX_VALUE) {
+				throw new RuntimeException("Cannot instantiate potential table of size " + expectedTableSize);
+			}
 			// using a for-loop to avoid infinite loop in buggy tables
 			for (int i = 0; i < expectedTableSize; i++) {
 				// this is similar to "while (subject.tableSize() <
@@ -442,7 +445,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 *         initialized.
 	 * @see #initializeProxy()
 	 */
-	public int getDataStubSize() {
+	public long getDataStubSize() {
 		return dataPTStubSize;
 	}
 
@@ -452,7 +455,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 *            initialized.
 	 * @see #initializeProxy()
 	 */
-	public void setDataStubSize(int dataPTSize) {
+	public void setDataStubSize(long dataPTSize) {
 		this.dataPTStubSize = dataPTSize;
 	}
 
@@ -732,7 +735,11 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (isInitialized()) {
 			return getProxySubject().tableSize();
 		}
-		return getDataStubSize();
+		long size = getDataStubSize();
+		if (size > Integer.MAX_VALUE) {
+			throw new ArithmeticException("Integer overflow. Table size is " + size);
+		}
+		return (int) size;
 	}
 
 	@Override
@@ -792,7 +799,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 		// size of table is product of states of nodes.
 		// reduce size proportionally, since we are removing a node
-		int originalSize = this.getDataStubSize();
+		long originalSize = this.getDataStubSize();
 		if (variable.getStatesSize() != 0) {
 			this.setDataStubSize(originalSize / variable.getStatesSize());
 		}
@@ -952,7 +959,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			setDataStubSize(numStatesOfNewVar);
 		} else {
 			// the table will be expanded to this size
-			int newTableSize = numStatesOfNewVar * getDataStubSize();
+			long newTableSize = numStatesOfNewVar * getDataStubSize();
 			setDataStubSize(newTableSize);
 		}
 
