@@ -20,6 +20,7 @@ import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTable;
+import unbbayes.prs.bn.ProbabilisticTableProxy;
 import unbbayes.prs.bn.cpt.ITableFunction;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.prs.mebn.IResidentNode;
@@ -1061,15 +1062,22 @@ public class Compiler implements ICompiler {
 	 * @param probNode
 	 */
 	public IProbabilityFunction generateLinearDistroCPT(ProbabilisticNode probNode) {
-		float value = 1.0F / probNode.getStatesSize();
-		if (!isToNormalize()) {
-			// if we don't need to normalize, then fill everything with zeros
-			value = 1f;
-		}
 		PotentialTable table = probNode.getProbabilityFunction();
 		if (table != null) {
+			// use a fast shortcut if this is a ProbabilisticTableProxy
+			if (table instanceof ProbabilisticTableProxy) {
+				// ensure the proxy is not pointing to any real table
+				((ProbabilisticTableProxy) table).setProxySubject(null);
+				// set proxy to uniform distribution
+				((ProbabilisticTableProxy) table).setUniformMode(true);
+				return table;
+			}
+			float value = 1.0F / probNode.getStatesSize();
+			if (!isToNormalize()) {
+				// if we don't need to normalize, then fill everything with same value
+				value = 1f;
+			}
 			for (int i = 0; i < table.tableSize(); i++) {
-				// TODO in float operation, since 1/3 + 1/3 + 1/3 might not be 1, implement some precision control
 				table.setValue(i, value);
 			}
 		}
@@ -4305,6 +4313,14 @@ public class Compiler implements ICompiler {
 		 */
 		public boolean evaluate() {
 			try {
+				if (this.header1 == null || this.header1.getCurrentEvaluation() == null) {
+					Debug.println(getClass(), "header1 == null. Evaluation will return false.");
+					return false;
+				}
+				if (this.header2 == null || this.header2.getCurrentEvaluation() == null) {
+					Debug.println(getClass(), "header2 == null. Evaluation will return false.");
+					return false;
+				}
 				return this.header1.getCurrentEvaluation().getName().equalsIgnoreCase(this.header2.getCurrentEvaluation().getName());
 			} catch (Exception e) {
 				Debug.println(getClass(), "header1 = " + this.header1.getCurrentEvaluation() + ", header2 = " + this.header2.getCurrentEvaluation(), e);
