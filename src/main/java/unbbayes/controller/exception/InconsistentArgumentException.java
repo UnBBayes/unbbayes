@@ -6,6 +6,8 @@ package unbbayes.controller.exception;
  */
 public class InconsistentArgumentException extends Exception {
 
+	private static final long serialVersionUID = -4528106133781841078L;
+
 	/**
 	 * 
 	 */
