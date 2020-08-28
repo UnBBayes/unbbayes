@@ -16,6 +16,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.AssetNetwork;
 import unbbayes.prs.bn.AssetNode;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -32,10 +33,10 @@ import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
  */
 public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	
-	/** If two probability values are within an interval of + or - this value, then it is considered to be equalÅ@*/
+	/** If two probability values are within an interval of + or - this value, then it is considered to be equalÔøΩ@*/
 	private static final float PROB_PRECISION_ERROR = 0.0005f;
 
-	/** If two asset q values are within an interval of + or - this value, then it is considered to be equalÅ@*/
+	/** If two asset q values are within an interval of + or - this value, then it is considered to be equalÔøΩ@*/
 	private static final float ASSET_PRECISION_ERROR = 0.05f;
 
 	private BruteForceAssetAwareInferenceAlgorithm assetQAlgorithm;
@@ -78,7 +79,8 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 		assertNotNull(network);
 		
 		// algorithm to propagate probabilities
-		junctionTreeAlgorithm = new JunctionTreeAlgorithm(network);
+//		junctionTreeAlgorithm = new JunctionTreeAlgorithm(network);
+		junctionTreeAlgorithm = new IncrementalJunctionTreeAlgorithm(network);
 		assertNotNull(junctionTreeAlgorithm);
 		
 		// enable soft evidence by using jeffrey rule in likelihood evidence w/ virtual nodes.
@@ -140,7 +142,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables    D             E              F	<br/> 
 	 *	Marginals   [0.5 0.5]   [0.5 0.5]   [0.5 0.5]	<br/>
 	 *	<br/>	
-	 *	Trade-1: Tom would like to make a bet on E=e1, that has current probability as 0.5. First of all, we need to calculate TomÅfs edit limit (in this case, there is no assumption):	<br/> 
+	 *	Trade-1: Tom would like to make a bet on E=e1, that has current probability as 0.5. First of all, we need to calculate TomÔøΩfs edit limit (in this case, there is no assumption):	<br/> 
 	 *	Given E=e1, min-q1 = 100	<br/>
 	 *	Given E~=e1, min-q2 = 100	<br/>
 	 *	From Equation (1), edit interval is [0.005, 0.995].	<br/> 
@@ -152,7 +154,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables   D              E                   F	<br/> 
 	 *	Marginals   [0.5 0.5]   [0.55 0.45]   [0.5 0.5]	<br/>
 	 *	<br/>	
-	 *	TomÅfs min-q is 90, at the following 4 min-states (found by min-asset-propagation):	<br/> 
+	 *	TomÔøΩfs min-q is 90, at the following 4 min-states (found by min-asset-propagation):	<br/> 
 	 *	     D    E    F	<br/>
 	 *	     1     2     1	<br/>
 	 *	     1     2     2	<br/>
@@ -160,7 +162,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	     2     2     2	<br/>
 	 *	<br/>	
 	 *	<br/>	
-	 *	Trade-2: Now Tom would like to make another conditional bet on E=e1 given D=d1 (current P(E=e1|D=d1) = 0.55). Again, let us calculate his edit limits first (in this case, we have assumed variable D=d1). And note that TomÅfs asset tables are not the initial ones any more, but updated from last trade he did, now:	<br/> 
+	 *	Trade-2: Now Tom would like to make another conditional bet on E=e1 given D=d1 (current P(E=e1|D=d1) = 0.55). Again, let us calculate his edit limits first (in this case, we have assumed variable D=d1). And note that TomÔøΩfs asset tables are not the initial ones any more, but updated from last trade he did, now:	<br/> 
 	 *	Given E=e1, and D=d1, min-q1 = 110	<br/>
 	 *	Given E~=e1, and D=d1, min-q2 = 90	<br/>
 	 *	From Equation (1), edit interval is [0.005, 0.995]	<br/>
@@ -172,7 +174,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables   D              E                   F	<br/> 
 	 *	Marginals   [0.5 0.5]   [0.725 0.275]   [0.5 0.5]	<br/>
 	 *	<br/>	
-	 *	TomÅfs min-q is 20, at the following two min-states (found by min-asset-propagation):	<br/> 
+	 *	TomÔøΩfs min-q is 20, at the following two min-states (found by min-asset-propagation):	<br/> 
 	 *	     D    E    F	<br/>
 	 *	     1     2    1	<br/>
 	 *	     1     2    2	<br/>
@@ -193,7 +195,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables   D              E                   F	<br/> 
 	 *	Marginals   [0.5 0.5]   [0.65 0.35]   [0.5 0.5]	<br/>
 	 *	<br/>	
-	 *	JoeÅfs min-q is 72.72727272727..., at the following two min-states (found by min-asset-propagation):	<br/> 
+	 *	JoeÔøΩfs min-q is 72.72727272727..., at the following two min-states (found by min-asset-propagation):	<br/> 
 	 *	     D    E    F	<br/>
 	 *	     2     1    1	<br/>
 	 *	     2     1    2	<br/>
@@ -215,7 +217,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables   D              E                   F	<br/> 
 	 *	Marginals   [0.5 0.5]   [0.65 0.35]   [0.4 0.6]	<br/>
 	 *	<br/>	
-	 *	AmyÅfs min-q is 60, at the following two min-states (found by min-asset-propagation):	<br/> 
+	 *	AmyÔøΩfs min-q is 60, at the following two min-states (found by min-asset-propagation):	<br/> 
 	 *	     D    E    F	<br/>
 	 *	     1     1    1	<br/>
 	 *	     1     2    1	<br/>
@@ -238,7 +240,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables   D              E                   F	<br/> 
 	 *	Marginals   [0.5 0.5]   [0.65 0.35]   [0.2 0.8]	<br/>
 	 *	<br/>	
-	 *	JoeÅfs min-q is 14.54545454546, at the following unique min-states (found by min-asset-propagation):	<br/> 
+	 *	JoeÔøΩfs min-q is 14.54545454546, at the following unique min-states (found by min-asset-propagation):	<br/> 
 	 *	     D    E    F	<br/>
 	 *	     2     1    1	<br/>
 	 *	<br/>	
@@ -247,7 +249,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	From now on, we run test cases described in the paper.	<br/> 
 	 *	<br/>	
 	 *	Trade-6: Eric would like to trade on P(E=e1), which is currently 0.65.	<br/> 
-	 *	To decide long or short, S(E=e1) = 10, S(E~=e1)=10, no difference because this will be EricÅfs first trade.	<br/>
+	 *	To decide long or short, S(E=e1) = 10, S(E~=e1)=10, no difference because this will be EricÔøΩfs first trade.	<br/>
 	 *	Edit limit:	<br/>
 	 *	Given F=f1, and D=d2, min-q1 = 100	<br/>
 	 *	Given F~=f1, and D=d2, min-q2 = 100	<br/>
@@ -265,8 +267,8 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables   D              E                   F	<br/> 
 	 *	Marginals   [0.5824, 0.4176]   [0.8, 0.2]   [0.2165, 0.7835]	<br/>
 	 *	<br/>	
-	 *	EricÅfs expected score is S=10.1177.	<br/>
-	 *	EricÅfs min-q is 57.142857, at the following two min-states (found by min-asset-propagation):	<br/> 
+	 *	EricÔøΩfs expected score is S=10.1177.	<br/>
+	 *	EricÔøΩfs min-q is 57.142857, at the following two min-states (found by min-asset-propagation):	<br/> 
 	 *	     D    E    F	<br/>
 	 *	     2     2    1	<br/>
 	 *	     2     2    2	<br/>
@@ -292,8 +294,8 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 	 *	Variables   D                            E                             F	<br/> 
 	 *	Marginals   [0.7232, 0.2768]   [0.8509, 0.1491]   [0.2165, 0.7835]	<br/>
 	 *	<br/>	
-	 *	EricÅfs expected score is now 10.31615.	<br/> 
-	 *	EricÅfs min-q is 35.7393, at the following unique min-states (found by min-asset-propagation):	<br/> 
+	 *	EricÔøΩfs expected score is now 10.31615.	<br/> 
+	 *	EricÔøΩfs min-q is 35.7393, at the following unique min-states (found by min-asset-propagation):	<br/> 
 	 *	     D    E    F	<br/>
 	 *	     2     2    2	<br/>
 	 *	<br/> 
@@ -965,7 +967,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 			fail(e.getMessage());
 		}
 		
-		// EricÅfs expected score is S=10.1177
+		// EricÔøΩfs expected score is S=10.1177
 		assertEquals(10.1177, assetQAlgorithm.calculateExpectedAssets(), 0.0001);
 		
 		// check expected score given e2,d1,f1 == b*log(57.142857)
@@ -1086,7 +1088,7 @@ public class BruteForceAssetAwareInferenceAlgorithmTest extends TestCase {
 			fail(e.getMessage());
 		}
 		
-		// EricÅfs expected score is now 10.31615.
+		// EricÔøΩfs expected score is now 10.31615.
 		assertEquals(10.31615, assetQAlgorithm.calculateExpectedAssets(), 0.0001);
 		
 		// check expected score given d2, e2, f2 == b*log(35.7393f)

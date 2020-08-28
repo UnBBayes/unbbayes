@@ -15,6 +15,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.AssetNetwork;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -117,10 +118,19 @@ public class BruteForceAssetAwareInferenceAlgorithm extends
 		ProbabilisticNetwork newNet = this.cloneProbabilisticNetwork(getRelatedProbabilisticNetwork());
 		
 		// clone JT algorithm using the cloned BN
-		JunctionTreeAlgorithm jtAlgorithm = new JunctionTreeAlgorithm(newNet);
+		JunctionTreeAlgorithm origJTAlgorithm = (JunctionTreeAlgorithm) getProbabilityPropagationDelegator();
+		JunctionTreeAlgorithm jtAlgorithm = null;
+		try {
+			// use reflection to instantiate same class
+			jtAlgorithm = origJTAlgorithm.getClass().getConstructor().newInstance();
+			jtAlgorithm.setNet(newNet);
+		} catch (Throwable t) {
+			Debug.println(getClass(), "Failed to instantiate " + origJTAlgorithm.getClass() + " with reflection. Retrying...", t);
+//			jtAlgorithm = new JunctionTreeAlgorithm(newNet);
+			jtAlgorithm = new IncrementalJunctionTreeAlgorithm(newNet);
+		}
 		if (getProbabilityPropagationDelegator() instanceof JunctionTreeAlgorithm) {
 			// reuse same likelihood extractor
-			JunctionTreeAlgorithm origJTAlgorithm = (JunctionTreeAlgorithm) getProbabilityPropagationDelegator();
 			jtAlgorithm.setLikelihoodExtractor(origJTAlgorithm.getLikelihoodExtractor());
 		} else {
 			// unknown type of BN inference algorithm...

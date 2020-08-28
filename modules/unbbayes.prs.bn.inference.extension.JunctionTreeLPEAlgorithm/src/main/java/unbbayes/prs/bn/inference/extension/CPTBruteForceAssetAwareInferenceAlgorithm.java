@@ -23,6 +23,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * @author Shou Matsumoto
  *
  */
+@Deprecated
 public class CPTBruteForceAssetAwareInferenceAlgorithm extends
 		BruteForceAssetAwareInferenceAlgorithm {
 

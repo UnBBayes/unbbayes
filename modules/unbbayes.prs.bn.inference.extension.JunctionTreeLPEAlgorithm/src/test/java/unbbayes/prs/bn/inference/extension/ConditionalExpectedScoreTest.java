@@ -14,6 +14,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.AssetNetwork;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.IncrementalJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JeffreyRuleLikelihoodExtractor;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.PotentialTable;
@@ -82,7 +83,8 @@ public class ConditionalExpectedScoreTest extends TestCase {
 		assertNotNull(network);
 		
 		// algorithm to propagate probabilities
-		JunctionTreeAlgorithm junctionTreeAlgorithm = new JunctionTreeAlgorithm(network);
+//		JunctionTreeAlgorithm junctionTreeAlgorithm = new JunctionTreeAlgorithm(network);
+		JunctionTreeAlgorithm junctionTreeAlgorithm = new IncrementalJunctionTreeAlgorithm(network);
 		assertNotNull(junctionTreeAlgorithm);
 		
 		// enable soft evidence by using Jeffrey rule in likelihood evidence w/ virtual nodes.
