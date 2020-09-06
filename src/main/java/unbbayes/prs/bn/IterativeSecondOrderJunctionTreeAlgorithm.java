@@ -47,7 +47,7 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 * Invoking {@link #getNet()} and {@link Network#getProperty(String)} with
 	 * this parameter will return {@link Map} of {@link ProbabilisticNode} to
 	 * {@link List} (in which index is node's possible state) of
-	 * {@link org.apache.commons.math3.stat.descriptive.DescriptiveStatistics}
+	 * {@link org.apache.commons.math3.stat.descriptive.StatisticalSummary}
 	 * 
 	 * @see #propagate()
 	 * @see Node#getStandardDeviation()
