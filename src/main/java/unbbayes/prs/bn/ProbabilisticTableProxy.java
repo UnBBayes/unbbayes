@@ -737,7 +737,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 		long size = getDataStubSize();
 		if (size > Integer.MAX_VALUE) {
-			throw new ArithmeticException("Integer overflow. Table size is " + size);
+			throw new ArithmeticException("Integer overflow. Table size of " + getVariableAt(0) + " is " + size);
 		}
 		return (int) size;
 	}
