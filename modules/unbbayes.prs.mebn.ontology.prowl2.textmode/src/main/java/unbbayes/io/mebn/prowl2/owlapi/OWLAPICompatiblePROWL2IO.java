@@ -450,6 +450,10 @@ public class OWLAPICompatiblePROWL2IO
 			
 			// this is a instance of MEBN to be filled. The name will be updated after loadMTheoryAndMFrags
 			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, mebn, ontology.getOntologyID().getOntologyIRI().get());
+			
+			// initialize IRIs of booleans
+			registerBooleanRVIRIs(mebn, ontology);
+			
 		} catch (RuntimeException e) {
 			owlapiObjectEntityContainer.setToCreateOWLEntity(true); // re-enable automatic creation of entities
 			throw e;
@@ -3792,8 +3796,35 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	protected void saveBooleanRVStates(MultiEntityBayesianNetwork mebn,
 			OWLOntology ontology) {
-		// TODO Auto-generated method stub
-		
+		// just register the boolean IRIs
+		this.registerBooleanRVIRIs(mebn, ontology);
+	}
+
+	/**
+	 * Just registers the IRIs of boolean entities
+	 * to {@link IRIAwareMultiEntityBayesianNetwork#addIRIToMEBN(MultiEntityBayesianNetwork, Object, IRI)}
+	 * 
+	 * @param mebn : object where MEBN data will be extracted from.
+	 * @param ontology : object representing OWL ontology, where MEBN data will be filled in.
+	 */
+	public void registerBooleanRVIRIs(MultiEntityBayesianNetwork mebn,
+			OWLOntology ontology) {
+
+		// false -> http://www.w3.org/2001/XMLSchema#boolean
+		IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn,
+				mebn.getBooleanStatesEntityContainer().getFalseStateEntity(),
+				ontology.getOWLOntologyManager().getOWLDataFactory().getBooleanOWLDatatype().getIRI());
+
+		// true -> http://www.w3.org/2001/XMLSchema#boolean
+		IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn,
+				mebn.getBooleanStatesEntityContainer().getTrueStateEntity(),
+				ontology.getOWLOntologyManager().getOWLDataFactory().getBooleanOWLDatatype().getIRI());
+
+		// absurd -> http://www.pr-owl.org/pr-owl2.owl#absurd
+		IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn,
+				mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity(),
+				IRI.create(PROWL2_NAMESPACEURI + "#" + ABSURD_INDIVIDUAL));
+
 	}
 
 	/**
