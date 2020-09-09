@@ -56,8 +56,8 @@ public class SimpleSSBNNode implements INode {
 	
 	protected SimpleSSBNNode(ResidentNode residentNode){
 		
-		id = this.ssbnNodeCount; 
-		this.ssbnNodeCount++; 
+		id = SimpleSSBNNode.ssbnNodeCount; 
+		SimpleSSBNNode.ssbnNodeCount++; 
 		
 		try {
 			setResidentNode(residentNode);
@@ -95,33 +95,39 @@ public class SimpleSSBNNode implements INode {
 
 //		boolean result = true; 
 		if (obj == null) {
-			// impossible for this object to be null and call equals without throwing nullpointerexception
+			// impossible for this object to be null and call equals without throwing
+			// nullpointerexception
 			return false;
 		}
-		if(! (obj instanceof SimpleSSBNNode)){
+		if (!(obj instanceof SimpleSSBNNode)) {
 			return false;
 		}
-		
-		SimpleSSBNNode ssbnNode = (SimpleSSBNNode)obj;
-		
+
+		SimpleSSBNNode ssbnNode = (SimpleSSBNNode) obj;
+
 		if (this.getStepsForChainNodeToReachMainNode() != ssbnNode.getStepsForChainNodeToReachMainNode()) {
-			// if they represent different levels in a chain of nodes for limiting the quantity of parents per node,
+			// if they represent different levels in a chain of nodes for limiting the
+			// quantity of parents per node,
 			// obviously they are not the same nodes
 			return false;
 		}
-		
-		if(ssbnNode.getResidentNode().equals(this.getResidentNode())){
-			
-			for(int i = 0; i < entityArray.length; i++){
-				if(!entityArray[i].equals(ssbnNode.entityArray[i])){
-					return false; 
+
+		if (ssbnNode.getResidentNode().equals(this.getResidentNode())) {
+
+			for (int i = 0; i < entityArray.length; i++) {
+				// compare names, because we don't need the types to completely match in the
+				// resulting SSBN (i.e., individuals can potentially belong to multiple entities
+				// simultaneously, so type checking should be loosen -- it's the responsibility
+				// of KB to ensure compatible types)
+				if (!entityArray[i].getInstanceName().equalsIgnoreCase(ssbnNode.entityArray[i].getInstanceName())) {
+					return false;
 				}
 			}
 			return true;
-		} 
-		
-		return false; 
-		
+		}
+
+		return false;
+
 	}
 
 	@Override

@@ -439,8 +439,14 @@ public class ResidentNode extends MultiEntityNode
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.mebn.IResidentNode#addRandomVariableFinding(unbbayes.prs.mebn.RandomVariableFinding)
 	 */
-	public void addRandomVariableFinding(RandomVariableFinding finding){
-		getRandomVariableFindingList().add(finding); 
+	public void addRandomVariableFinding(RandomVariableFinding finding) {
+		if (randomVariableFindingList == null) {
+			randomVariableFindingList = new ArrayList<RandomVariableFinding>();
+		}
+		// avoid duplicates
+		if (!randomVariableFindingList.contains(finding)) {
+			randomVariableFindingList.add(finding); 
+		}
 	}
 	
 	/* (non-Javadoc)

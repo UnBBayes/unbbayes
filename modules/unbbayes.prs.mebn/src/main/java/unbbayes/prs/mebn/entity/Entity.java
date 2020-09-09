@@ -208,6 +208,14 @@ public abstract class Entity implements Comparable<Entity>{
 		// alphabetic order of name
 		return this.getName().compareTo(ent.getName());
 	}
+	
+	@Override
+	public boolean equals(Object obj) {
+		if (obj instanceof Entity) {
+			return this.compareTo((Entity) obj) == 0;
+		}
+		return super.equals(obj);
+	}
 
 
 	/**
