@@ -139,8 +139,17 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		int numCells = table.tableSize();
 		this.setDataStubSize(numCells);
 
-		// copy content of cells
-		this.setValues(table.getValues());
+		if ( (table instanceof ProbabilisticTableProxy)
+				&& !((ProbabilisticTableProxy) table).isInitialized()) {
+			// Values of non-initialized proxies don't need to be copied.
+			// Just copy the proxy settings.
+			this.setAllZeroConstant(((ProbabilisticTableProxy) table).isAllZeroConstant());
+			this.setUniformMode(((ProbabilisticTableProxy) table).isUniformMode());
+//			this.setDataCopied(((ProbabilisticTableProxy) table).isDataCopied());
+		} else {
+			// literally copy the content of cells
+			this.setValues(table.getValues());
+		}
 	}
 
 	/**
