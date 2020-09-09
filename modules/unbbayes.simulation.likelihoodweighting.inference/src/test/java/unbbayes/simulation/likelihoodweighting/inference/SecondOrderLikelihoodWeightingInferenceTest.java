@@ -214,15 +214,15 @@ public class SecondOrderLikelihoodWeightingInferenceTest {
 			assertEquals(entry.toString(), previousStat.size(), entry.getValue().size());
 			
 			for (int i = 0; i < previousStat.size(); i++) {
-				assertTrue(entry.toString(), entry.getValue().get(i).getMax() <= 1d);
-				assertTrue(entry.toString(), previousStat.get(i).getMax() <= 1d);
-				assertTrue(entry.toString(), entry.getValue().get(i).getMax() >= 0d);
-				assertTrue(entry.toString(), previousStat.get(i).getMax() >= 0d);
+				assertTrue(entry.toString(), entry.getValue().get(i).getMax() <= 1d + errorMargin);
+				assertTrue(entry.toString(), previousStat.get(i).getMax() <= 1d + errorMargin);
+				assertTrue(entry.toString(), entry.getValue().get(i).getMax() >= 0d - errorMargin);
+				assertTrue(entry.toString(), previousStat.get(i).getMax() >= 0d - errorMargin);
 				
-				assertTrue(entry.toString(), entry.getValue().get(i).getMin() <= 1d);
-				assertTrue(entry.toString(), previousStat.get(i).getMin() <= 1d);
-				assertTrue(entry.toString(), entry.getValue().get(i).getMin() >= 0d);
-				assertTrue(entry.toString(), previousStat.get(i).getMin() >= 0d);
+				assertTrue(entry.toString(), entry.getValue().get(i).getMin() <= 1d + errorMargin);
+				assertTrue(entry.toString(), previousStat.get(i).getMin() <= 1d + errorMargin);
+				assertTrue(entry.toString(), entry.getValue().get(i).getMin() + errorMargin >= 0d);
+				assertTrue(entry.toString(), previousStat.get(i).getMin() + errorMargin >= 0d);
 				
 				assertEquals(entry.toString(), entry.getValue().get(i).getMean(), previousStat.get(i).getMean(), errorMargin);
 				
