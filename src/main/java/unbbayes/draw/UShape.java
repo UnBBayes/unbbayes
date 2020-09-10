@@ -232,19 +232,28 @@ public class UShape extends JComponent implements ActionListener,
 
 	}
 
+	/**
+	 * @see unbbayes.gui.GraphPane#setLabelUpdaterChain(List)
+	 * @see unbbayes.gui.GraphPane#getLabelUpdaterChain()
+	 */
 	public void updateNodeInformation() {
 		if (getNode() != null) {
 			setName(getNode().getName());
 
-			if (getNode().getLabel() == null || getNode().getLabel().equals(""))
+			if (getNode().getLabel() == null
+					|| getNode().getLabel().equals("")) {
 				setLabel(getNode().getName());
-			else
+			} else {
 				setLabel(getNode().getLabel());
+			}
 
-			if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_NAME)
-				setLabel(getNode().getName());
-			else if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_DESC)
-				setLabel(getNode().getDescription());
+			// following code was re-implemented by a command object
+			// with a chain of responsibility design pattern.
+			// See GraphPane#setLabelUpdaterChain(List)
+//			if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_NAME)
+//				setLabel(getNode().getName());
+//			else if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_DESC)
+//				setLabel(getNode().getDescription());
 
 			setBackColor(getNode().getColor());
 		}

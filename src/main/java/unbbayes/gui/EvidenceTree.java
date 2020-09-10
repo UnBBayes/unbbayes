@@ -50,9 +50,26 @@ public class EvidenceTree extends JTree {
     
 	private ResourceBundle resource = ResourceController.RS_GUI; 
 	
-	//by young
-	public String strTextOutputMode;
+	/**
+	 * by young
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	public String strTextOutputMode = TEXTOUTPUTMODEMODE_USE_NAME;
+	
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 */
+	@Deprecated
 	public static final String TEXTOUTPUTMODEMODE_USE_NAME		= "UseName";
+	
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	@Deprecated
 	public static final String TEXTOUTPUTMODEMODE_USE_DESC		= "UseDescription";
 
 	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder(); 
@@ -62,7 +79,6 @@ public class EvidenceTree extends JTree {
 		
 		this.net = sen;
 		this.netWindow = netWindow; 
-		strTextOutputMode = TEXTOUTPUTMODEMODE_USE_NAME;
 		
 		nf = NumberFormat.getInstance(Locale.US);
 		nf.setMaximumFractionDigits(2);
@@ -196,16 +212,32 @@ public class EvidenceTree extends JTree {
 		}
 	}
 	
-	//by young
-	public void setTextOutputMode( String str )
-	{
+	/**
+	 * @deprecated use
+	 *             {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)}
+	 *             instead.
+	 * @param str
+	 *            : {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_DESC} or
+	 *            {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_NAME}
+	 */
+	@Deprecated
+	public void setTextOutputMode(String str) {
+		//by young
 		strTextOutputMode = str;
 		updateTree(false);
 	}
 	
-	//by young
-	public String getTextOutputMode()
-	{
+
+	/**
+	 * @deprecated use
+	 *             {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)}
+	 *             instead.
+	 * @return see {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_DESC} and
+	 *            {@link EvidenceTree#TEXTOUTPUTMODEMODE_USE_NAME}.
+	 */
+	@Deprecated
+	public String getTextOutputMode() {
+		//by young
 		return strTextOutputMode;
 	}
 
@@ -290,52 +322,55 @@ public class EvidenceTree extends JTree {
 		for (int i = 0; i < size; i++) {
 			Node node = (Node) nodes.get(i);
 			TreeVariable treeVariable = (TreeVariable) node;
-			DefaultMutableTreeNode treeNode = null;
-			
-			//by young
-			if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
-				treeNode = findUserObject(node.getName(), root);
-			else
-			if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
-				treeNode = findUserObject(node.getDescription(), root);
-			
-			if (treeNode == null) 
-			{
-				if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
-					treeNode = new DefaultMutableTreeNode(node.getName());
-				else
-				if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
-					treeNode = new DefaultMutableTreeNode(node.getDescription());
-				
-			 
+
+			// by young
+//			DefaultMutableTreeNode treeNode = null;
+//			if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
+//				treeNode = findUserObject(node.getName(), root);
+//			else
+//			if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
+//				treeNode = findUserObject(node.getDescription(), root);
+//			
+//			if (treeNode == null) 
+//			{
+//				if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
+//					treeNode = new DefaultMutableTreeNode(node.getName());
+//				else
+//				if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
+//					treeNode = new DefaultMutableTreeNode(node.getDescription());
+//				
+//			 
+//				root.add(treeNode);
+//			}
+
+			DefaultMutableTreeNode treeNode = findUserObject(node.getLabel(),
+					root);
+			if (treeNode == null) {
+				treeNode = new DefaultMutableTreeNode(node.getLabel());
 				root.add(treeNode);
 			}
-			
+
 			objectsMap.put(treeNode, node);
-			
+
 			int statesSize = node.getStatesSize();
-			
-			Debug.println("new tree node "+ treeNode.toString() );
-			
+
+			Debug.println("new tree node " + treeNode.toString());
+
 			for (int j = 0; j < statesSize; j++) {
-				String label;
+				String stateLabel;
 				if (treeVariable.getType() == Node.PROBABILISTIC_NODE_TYPE) {
-					label =
-						node.getStateAt(j)
-							+ ": "
+					stateLabel = node.getStateAt(j) + ": "
 							+ nf.format(treeVariable.getMarginalAt(j) * 100.0);
 				} else {
-					label =
-						node.getStateAt(j)
-							+ ": "
+					stateLabel = node.getStateAt(j) + ": "
 							+ nf.format(treeVariable.getMarginalAt(j));
 				}
-				
-				treeNode.add(new DefaultMutableTreeNode(label));
-				
-				Debug.println("new tree node sub "+ label );
+
+				treeNode.add(new DefaultMutableTreeNode(stateLabel));
+
+				Debug.println("new tree node sub " + stateLabel);
 			}
-			 
+
 		}
 		restoreTree();
 		((DefaultTreeModel) getModel()).reload(root);
@@ -347,19 +382,20 @@ public class EvidenceTree extends JTree {
 	}
 	
 	//by young, modified
-	public void selectTreeItemByNode(Node n) 
-	{
+	public void selectTreeItemByNode(Node n)  {
 		DefaultMutableTreeNode root = (DefaultMutableTreeNode) getModel().getRoot();
-		DefaultMutableTreeNode treeNode = null;
 		
-		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
-			treeNode = findUserObject(n.getName(), root);
-		else
-		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
-			treeNode = findUserObject(n.getDescription(), root);
+//		DefaultMutableTreeNode treeNode = null;
+//		
+//		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
+//			treeNode = findUserObject(n.getName(), root);
+//		else
+//		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
+//			treeNode = findUserObject(n.getDescription(), root);
 		
-		if( treeNode != null )
-		{
+		DefaultMutableTreeNode treeNode = findUserObject(n.getLabel(), root);
+		
+		if( treeNode != null ) {
 			TreePath tp = new TreePath(treeNode.getPath());
 	        expandPath(tp);
 			scrollPathToVisible(tp);
@@ -394,16 +430,17 @@ public class EvidenceTree extends JTree {
 		nf = NumberFormat.getInstance(local);
 	}
 
-	private DefaultMutableTreeNode findUserObject(Node node)
-	{
-		String name = null;
-		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
-			name = node.getName();
-		else
-		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
-			name = node.getDescription();
+	private DefaultMutableTreeNode findUserObject(Node node) {
+//		String name = null;
+//		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME )
+//			name = node.getName();
+//		else
+//		if( getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC )
+//			name = node.getDescription();
+//		
+//		return findUserObject( name );
 		
-		return findUserObject( name );
+		return findUserObject( node.getLabel() );
 	}
 	
 	private DefaultMutableTreeNode findUserObject(String treeNode)

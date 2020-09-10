@@ -84,15 +84,32 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	public Point dragPoint;
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
 	public String strTextOutputMode;
 
 	// by young4
 	public List<UShape> selectedShapes;
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(List)} instead.
+	 * @see {@link unbbayes.gui.GraphPane#DEFAULT_LABEL_UPDATER}
+	 */
 	public static final String TEXTOUTPUTMODEMODE_NONE = "None";
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(List)} instead.
+	 * @see {@link unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME}
+	 */
 	public static final String TEXTOUTPUTMODEMODE_USE_NAME = "UseName";
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(List)} instead.
+	 * @see {@link unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION}
+	 */
 	public static final String TEXTOUTPUTMODEMODE_USE_DESC = "UseDescription";
 
 	// Test
@@ -130,10 +147,20 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	}
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
 	public void setTextOutputMode(String str) {
 		strTextOutputMode = str;
 	}
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
 	public String getTextOutputMode() {
 		return strTextOutputMode;
 	}

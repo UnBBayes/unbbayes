@@ -212,8 +212,10 @@ public abstract class Node implements Serializable,
 	}
 	
 	//by young
-	public String updateLabel()
-	{
+	public String updateLabel() {
+		if (label == null || label.isEmpty()) {
+			label = getName();
+		}
 		return label;
 	}
 

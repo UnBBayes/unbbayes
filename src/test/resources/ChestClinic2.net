@@ -2,6 +2,7 @@ net
 {
      node_size = (50 50);
      name = "Chest-clinic";
+     tree = "(Positive X-ray? (states = size of visible shadow),Has bronchitis?,You have dyspnoea!,Visited Asia?,You are a smoker...,Disease = cancer (lung),Disease = tuberculosis,OR(Tuberculosis,Cancer))";
      UnBBayes_Color_Probabilistic_Description = "-256";
      UnBBayes_Color_Probabilistic_Explanation = "-16711936";
 }
@@ -57,7 +58,7 @@ node Tuberculosis
 
 node TuberculosisOrCancer
 {
-     label = "OR(Tuberculosis,Cancer)";
+     label = "OR(Tuberculosis,Lung_Cancer)";
      position = (175 263);
      states = ("no" "light" "heavy");
 }

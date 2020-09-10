@@ -14,6 +14,7 @@ import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,6 @@ import java.util.ResourceBundle;
 
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
-import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
@@ -1187,45 +1187,91 @@ public class GraphPane extends UCanvas {
 		repaint();
 	}
 
+	/**
+	 * @deprecated use {@link #setLabelUpdaterChain(List)} instead.
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	@Deprecated
 	public void updateAllNodesName() {
-		if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME)
-			useNameAllShape();
-		else if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC)
-			useDescAllShape();
+//		if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME)
+//			useNameAllShape();
+//		else if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC)
+//			useDescAllShape();
+
+		for (Node n : nodeList) {
+			// Following code substitutes n.updateLabel();
+			for (LabelUpdaterCommand command : getLabelUpdaterChain()) {
+				try {
+					if (command.isCompatible(n)) {
+						command.updateLabel(n);
+						// chain of responsibility stops at first successful
+						// run.
+						break;
+					}
+				} catch (Exception t) {
+					Debug.println(getClass(),
+							"Failed to update label of " + n + " with handler "
+									+ command + ". Trying next handler...",
+							t);
+				}
+			}
+		}
 	}
 
+	/**
+	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 */
+	@Deprecated
 	public void useNameAllShape() {
-		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
-		controller.getScreen().getEvidenceTree()
-				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
+//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
+//		controller.getScreen().getEvidenceTree()
+//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
+//
+//		int n = this.getComponentCount();
+//		for (int i = 0; i < n; i++) {
+//			UShape shape = (UShape) this.getComponent(i);
+//
+//			Node node = shape.getNode();
+//			if (node != null)
+//				shape.setLabel(node.getName());
+//		}
+//
+//		repaint();
 
-		int n = this.getComponentCount();
-		for (int i = 0; i < n; i++) {
-			UShape shape = (UShape) this.getComponent(i);
+		this.setLabelUpdaterChain(
+				Collections.singletonList(UPDATE_LABEL_WITH_NAME));
 
-			Node node = shape.getNode();
-			if (node != null)
-				shape.setLabel(node.getName());
-		}
-
-		repaint();
+		update();
 	}
 
+
+	/**
+	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	@Deprecated
 	public void useDescAllShape() {
-		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
-		controller.getScreen().getEvidenceTree()
-				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
+//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
+//		controller.getScreen().getEvidenceTree()
+//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
+//
+//		int n = this.getComponentCount();
+//		for (int i = 0; i < n; i++) {
+//			UShape shape = (UShape) this.getComponent(i);
+//
+//			Node node = shape.getNode();
+//			if (node != null)
+//				shape.setLabel(node.getDescription());
+//		}
+//
+//		repaint();
 
-		int n = this.getComponentCount();
-		for (int i = 0; i < n; i++) {
-			UShape shape = (UShape) this.getComponent(i);
+		this.setLabelUpdaterChain(
+				Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
 
-			Node node = shape.getNode();
-			if (node != null)
-				shape.setLabel(node.getDescription());
-		}
-
-		repaint();
+		update();
 	}
 
 	public void resetPopup() {
@@ -1458,6 +1504,26 @@ public class GraphPane extends UCanvas {
 	 */
 	public void setLabelUpdaterChain(List<LabelUpdaterCommand> labelUpdaterCommands) {
 		this.labelHandlers = labelUpdaterCommands;
+	}
+	
+
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	@Override
+	public void setTextOutputMode(String str) {
+		super.setTextOutputMode(str);
+		if (str == null) {
+			setLabelUpdaterChain(Collections.singletonList(DEFAULT_LABEL_UPDATER));
+		} else if (str.equals(TEXTOUTPUTMODEMODE_USE_NAME)) {
+			setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_NAME));
+		} else if (str.equals(TEXTOUTPUTMODEMODE_USE_DESC)) {
+			setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
+		} else {
+			setLabelUpdaterChain(Collections.singletonList(DEFAULT_LABEL_UPDATER));
+		}
 	}
 
 	public class CopyPasteKeyManager implements KeyListener {

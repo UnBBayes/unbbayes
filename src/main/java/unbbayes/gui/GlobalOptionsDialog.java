@@ -178,7 +178,7 @@ public class GlobalOptionsDialog extends JDialog {
 					// use the default command to update the labels
 					controller.getScreen().getGraphPane()
 							.setLabelUpdaterChain(Collections.singletonList(
-									GraphPane.DEFAULT_LABEL_UPDATER));
+									GraphPane.UPDATE_LABEL_WITH_NAME));
 				}
 
 				// commit changes (made at each option panel) on inference
