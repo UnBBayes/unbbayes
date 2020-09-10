@@ -142,7 +142,7 @@ public class PNEditionPane extends JPanel {
 	private final Pattern wordPattern = Node.DEFAULT_NODE_NAME_PATTERN;
 
 	private final Pattern descriptionPattern = Pattern
-			.compile("[ a-zA-Z_0-9áéíóúãõçâêîôûüà(),]*");
+			.compile("[ a-zA-Z_0-9áéíóúãõçâêîôûüà(),\\.=?!]*");
 
 	private Matcher matcher;
 

@@ -1435,6 +1435,8 @@ public class GraphPane extends UCanvas {
 	public List<LabelUpdaterCommand> getLabelUpdaterChain() {
 		if (labelHandlers == null) {
 			labelHandlers = new ArrayList<LabelUpdaterCommand>(1);
+		}
+		if (labelHandlers.isEmpty()) {
 			labelHandlers.add(DEFAULT_LABEL_UPDATER);
 		}
 		return labelHandlers;

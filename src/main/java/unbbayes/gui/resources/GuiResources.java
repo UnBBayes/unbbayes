@@ -108,7 +108,10 @@ public class GuiResources extends ListResourceBundle {
 		{"miscellaneousTab","Miscellaneous"},
 		{"createLogLabel","Create Log"},
 		{"groupCPTHeaderLabel","Group headers of conditional probability tables"},
-		{"floatingColumnLabel","Freeze 1st column of CPT (1st column will follow the scroll bar)."},
+		{"floatingColumnLabel","Freeze 1st column of CPT (1st column will follow the scroll bar)"},
+		{"descriptionLabelCheckBoxLabel","Use the 'description' field as the labels of the nodes"},
+		
+		
 		{"nodeGraphName","Node"},
 		{"closeButton", "Close"},
 		
@@ -323,7 +326,7 @@ public class GuiResources extends ListResourceBundle {
         {"nameReserved", "Name is a reserved word."},
         {"nameEmpty","The name cannot be empty"},
         {"nameError","The name must be non-empty, and shall contain only letters, numbers, and underscores."},
-        {"descriptionError","The description must have only letters, numbers, parentheses, commas, and spaces."}, 
+        {"descriptionError","The description must have only letters, numbers, parenthesis, punctuations and spaces."}, 
         
         /* Resident Panel */
         {"stateEditionTip", "Edit States"}, 

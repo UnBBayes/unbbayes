@@ -108,6 +108,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"createLogLabel","Gerar Log"},
 		{"groupCPTHeaderLabel","Agrupar cabeçalhos das tabelas de probabilidade condicional"},
 		{"floatingColumnLabel","Flutuar primeira coluna da CPT (a coluna acompanhará a barra de rolagem)."},
+		{"descriptionLabelCheckBoxLabel","Use o campo de 'descrição' como os rótulos dos nós"},
+		
 		{"nodeGraphName","Nó"},
 		{"closeButton", "Fechar"},
 	
@@ -322,7 +324,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"nameDuplicated", "Nome já existe..."}, 
         {"nameReserved", "Nome é uma palavra reservada."}, 
         {"nameError","O nome não deve ser vazio, só pode conter letras, números e underscore."},
-        {"descriptionError","A descrição só pode ter letras, números, parênteses, vírgulas e espaços."},
+        {"descriptionError","A descrição só pode ter letras, números, parênteses, pontuações e espaços."},
         
         /* Resident Panel */
         {"stateEditionTip", "Editar Estados"}, 
