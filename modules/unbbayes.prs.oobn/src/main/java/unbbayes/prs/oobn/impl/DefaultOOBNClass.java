@@ -256,6 +256,7 @@ public class DefaultOOBNClass extends ProbabilisticNetwork implements IOOBNClass
 	 */
 	@Override
 	public void addEdge(Edge edge) throws InvalidParentException {
+		edge.setChangeDirectionSupported(false);
 		
 		// I'm extending this method in order to make add child and add parent as
 		// only one method (and make it transactional).
