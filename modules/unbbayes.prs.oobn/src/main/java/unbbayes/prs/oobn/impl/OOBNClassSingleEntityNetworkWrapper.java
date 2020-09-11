@@ -108,6 +108,7 @@ public class OOBNClassSingleEntityNetworkWrapper extends DefaultOOBNClass {
 	 * @see unbbayes.prs.Network#addEdge(unbbayes.prs.Edge)
 	 */
 	public void addEdge(Edge edge) throws InvalidParentException {
+		edge.setChangeDirectionSupported(false);
 		wrapped.addEdge(edge);
 	}
 
