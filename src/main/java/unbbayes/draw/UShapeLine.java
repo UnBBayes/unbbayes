@@ -1,7 +1,6 @@
 package unbbayes.draw;
 
 import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -16,8 +15,9 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
+import unbbayes.controller.NetworkController;
 import unbbayes.prs.Edge;
-import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
 import unbbayes.util.GeometricUtil;
 
@@ -43,8 +43,6 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	protected Edge edge;
 
-	protected JPopupMenu popupLine = new JPopupMenu();
-
 	protected GeneralPath parallelogram;
 
 	public UShapeLine(UCanvas c, UShape source, UShape target) {
@@ -66,52 +64,6 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		update();
 
-		JMenuItem item = new JMenuItem("Line Size: 1");
-		item.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(stroke1);
-				repaint();
-			}
-		});
-
-		JMenuItem item1 = new JMenuItem("Line Size: 2");
-		item1.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(stroke2);
-				repaint();
-			}
-		});
-
-		JMenuItem item2 = new JMenuItem("Line Size: 3");
-		item2.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(stroke3);
-				repaint();
-			}
-		});
-
-		JMenuItem item4 = new JMenuItem("Line Shape: Dash");
-		item4.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-
-				setStroke(dashed);
-				repaint();
-			}
-		});
-
-		JMenuItem item5 = new JMenuItem("Line Shape: Dash2");
-		item5.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(dashed2);
-				repaint();
-			}
-		});
-
-		popupLine.add(item);
-		popupLine.add(item1);
-		popupLine.add(item2);
-		popupLine.add(item4);
-		popupLine.add(item5);
 
 	}
 
@@ -366,6 +318,77 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		if (SwingUtilities.isRightMouseButton(arg0)) {
 //			Debug.println("Right button released.");
+			
+
+			JMenuItem item = new JMenuItem("Line Size: 1");
+			item.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(stroke1);
+					repaint();
+				}
+			});
+
+			JMenuItem item1 = new JMenuItem("Line Size: 2");
+			item1.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(stroke2);
+					repaint();
+				}
+			});
+
+			JMenuItem item2 = new JMenuItem("Line Size: 3");
+			item2.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(stroke3);
+					repaint();
+				}
+			});
+
+			JMenuItem item4 = new JMenuItem("Line Shape: Dash");
+			item4.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+
+					setStroke(dashed);
+					repaint();
+				}
+			});
+
+			JMenuItem item5 = new JMenuItem("Line Shape: Dash2");
+			item5.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(dashed2);
+					repaint();
+				}
+			});
+			
+			JPopupMenu popupLine = new JPopupMenu();
+			popupLine.add(item);
+			popupLine.add(item1);
+			popupLine.add(item2);
+			popupLine.add(item4);
+			popupLine.add(item5);
+			
+			// only allow arc inversion if supported
+			NetworkController controller = getCanvas().getController();
+			if (controller != null && (controller.getNetwork() instanceof ProbabilisticNetwork)
+					&& getEdge() != null && getEdge().isChangeDirectionSupported()
+					&& !getLearningLineSelection()) {
+				JMenuItem invertEdgeItem = new JMenuItem("Invert Edge");
+				invertEdgeItem.addActionListener(new ActionListener() {
+					public void actionPerformed(ActionEvent ae) {
+						Edge edge = getEdge();
+						if (edge == null) {
+							Debug.println(getClass(), "Selected Edge == null.");
+							return;
+						}
+						Debug.println(getClass(), "Inverting Edge " + edge);
+						edge.changeDirection();
+						getCanvas().update();
+						update();
+					}
+				});
+				popupLine.add(invertEdgeItem);
+			}
 
 			popupLine.setEnabled(true);
 			// popupLine.show(arg0.getComponent(),arg0.getX(),arg0.getY());
