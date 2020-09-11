@@ -436,6 +436,7 @@ public class MFrag implements Graph{
 	 */
 	
 	public void addEdge(Edge edge) throws MEBNConstructionException, CycleFoundException, Exception{
+		edge.setChangeDirectionSupported(false);
 		
 		Node origin = edge.getOriginNode();
 		Node destination = edge.getDestinationNode();
