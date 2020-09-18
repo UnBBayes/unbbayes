@@ -67,7 +67,7 @@ public class SSBNNode implements INode {
 	
 	private Entity value = null; //setted when this node is a finding
 	
-	private boolean isUsingDefaultCPT = false;	// checks if this node should use defaultCPT
+//	private boolean isUsingDefaultCPT = false;	// checks if this node should use defaultCPT
 	
 	private String strongOVSeparator = ".";	// When creating names for sets of strong OVs, this string/char separates the compound names. Ex. When separator is ".", ovs = {st,z} -> name= "st.z"
 	
@@ -644,7 +644,7 @@ public class SSBNNode implements INode {
 	public Collection<SSBNNode> getParentSetByStrongOV(boolean isExactMatch, Collection<OrdinaryVariable> setOfOV) {
 		
 		if (setOfOV == null || setOfOV.size() <= 0) {
-			return new ArrayList();
+			return new ArrayList<SSBNNode>(0);
 		}
 		
 		List<String> ovNames = new ArrayList<String>();
@@ -686,7 +686,7 @@ public class SSBNNode implements INode {
 	 */
 	public Collection<SSBNNode> getParentSetByStrongOV(boolean isExactMatch,OrdinaryVariable... setOfOV) {
 		if (setOfOV == null || setOfOV.length <= 0) {
-			return new ArrayList();
+			return new ArrayList<SSBNNode>(0);
 		}
 		String[] ovNames = new String[setOfOV.length];
 		for (int i = 0; i < setOfOV.length; i++) {
@@ -1304,115 +1304,115 @@ public class SSBNNode implements INode {
 		}
 	}
 	
-	private String getNameByDots(String...names) {
-		String dotName = new String(names[0]);
-		for (int i = 1; i < names.length; i++) {
-			dotName.concat("." + names[i]);
-		}
-		return dotName;
-	}
+//	private String getNameByDots(String...names) {
+//		String dotName = new String(names[0]);
+//		for (int i = 1; i < names.length; i++) {
+//			dotName.concat("." + names[i]);
+//		}
+//		return dotName;
+//	}
 	
-	private String getNameByDots(Collection<OrdinaryVariable> ovs) {
-		OrdinaryVariable[] ovArray = new OrdinaryVariable[ovs.size()];
-		int i = 0;
-		for (OrdinaryVariable variable : ovs) {
-			ovArray[i] = variable;
-			i++;
-		}
-			
-		String dotName = new String(ovArray[0].getName());
-		for (i = 1; i < ovArray.length; i++) {
-			dotName+= ("." + ovArray[i].getName());
-		}
-		return dotName;
-	}
+//	private String getNameByDots(Collection<OrdinaryVariable> ovs) {
+//		OrdinaryVariable[] ovArray = new OrdinaryVariable[ovs.size()];
+//		int i = 0;
+//		for (OrdinaryVariable variable : ovs) {
+//			ovArray[i] = variable;
+//			i++;
+//		}
+//			
+//		String dotName = new String(ovArray[0].getName());
+//		for (i = 1; i < ovArray.length; i++) {
+//			dotName+= ("." + ovArray[i].getName());
+//		}
+//		return dotName;
+//	}
 	
-	private boolean isAllValuesBelow(int value, int[] vector) {
-		for (int i = 0; i < vector.length; i++) {
-			if(vector[i] >= value) {
-				return false;
-			}
-		}
-		return true;
-	}
+//	private boolean isAllValuesBelow(int value, int[] vector) {
+//		for (int i = 0; i < vector.length; i++) {
+//			if(vector[i] >= value) {
+//				return false;
+//			}
+//		}
+//		return true;
+//	}
 	
-	private int factorial(int n) {
-		int ret = 1;
-		for (int i = 1; i <= n; i++) {
-			ret *= i;
-		}
-		return ret;
-	}
+//	private int factorial(int n) {
+//		int ret = 1;
+//		for (int i = 1; i <= n; i++) {
+//			ret *= i;
+//		}
+//		return ret;
+//	}
 	
-	private int combination(int n , int by) {
-		if (n < by) {
-			return 1;
-		}
-		return (factorial(n) / (factorial(by)*factorial(n-by)));
-	}
+//	private int combination(int n , int by) {
+//		if (n < by) {
+//			return 1;
+//		}
+//		return (factorial(n) / (factorial(by)*factorial(n-by)));
+//	}
 	
-	private Collection<Collection<OrdinaryVariable>> getOVCombination(int byHowMany, OrdinaryVariable... ovs ){
-		
-		Collection<Collection<OrdinaryVariable>> ret = new ArrayList<Collection<OrdinaryVariable>>();
-		if (byHowMany <= 0) {
-			return ret;
-		}
-		if (byHowMany > ovs.length) {
-			return ret;
-		}
-		
-		OrdinaryVariable[] ovArray = (OrdinaryVariable[])ovs;
-		int[] indexes = new int[byHowMany];
-		
-		for (int i = 0; i < indexes.length; i++) {
-			indexes[i] = i;
-		}
-		
-		Collection<OrdinaryVariable> tempOVs = null;
-		//while (indexes[0] <= ovArray.length - indexes.length)
-		int combination = this.combination(ovArray.length, byHowMany);
-		for (int i = 0; i < combination; i++) {
-			
-			tempOVs = new ArrayList<OrdinaryVariable>();
-			for (int j = 0; j < indexes.length; j++) {
-				tempOVs.add(ovArray[indexes[j]]);
-			}
-			ret.add(tempOVs);
-			
-			indexes[indexes.length - 1]++;
-			for (int j = indexes.length - 2; j >= 0; j--) {
-				if (indexes[j + 1] > ovArray.length - (indexes.length - (j+1))) {
-					if (indexes[j] + 1 < indexes[j + 1]) {
-						indexes[j]++;
-						for (int k = j + 1; k < indexes.length; k++) {
-							indexes[k] = indexes[k-1] + 1;
-						}
-						
-					}
-				}
-			}
-		}
-		return ret;
-	}
+//	private Collection<Collection<OrdinaryVariable>> getOVCombination(int byHowMany, OrdinaryVariable... ovs ){
+//		
+//		Collection<Collection<OrdinaryVariable>> ret = new ArrayList<Collection<OrdinaryVariable>>();
+//		if (byHowMany <= 0) {
+//			return ret;
+//		}
+//		if (byHowMany > ovs.length) {
+//			return ret;
+//		}
+//		
+//		OrdinaryVariable[] ovArray = (OrdinaryVariable[])ovs;
+//		int[] indexes = new int[byHowMany];
+//		
+//		for (int i = 0; i < indexes.length; i++) {
+//			indexes[i] = i;
+//		}
+//		
+//		Collection<OrdinaryVariable> tempOVs = null;
+//		//while (indexes[0] <= ovArray.length - indexes.length)
+//		int combination = this.combination(ovArray.length, byHowMany);
+//		for (int i = 0; i < combination; i++) {
+//			
+//			tempOVs = new ArrayList<OrdinaryVariable>();
+//			for (int j = 0; j < indexes.length; j++) {
+//				tempOVs.add(ovArray[indexes[j]]);
+//			}
+//			ret.add(tempOVs);
+//			
+//			indexes[indexes.length - 1]++;
+//			for (int j = indexes.length - 2; j >= 0; j--) {
+//				if (indexes[j + 1] > ovArray.length - (indexes.length - (j+1))) {
+//					if (indexes[j] + 1 < indexes[j + 1]) {
+//						indexes[j]++;
+//						for (int k = j + 1; k < indexes.length; k++) {
+//							indexes[k] = indexes[k-1] + 1;
+//						}
+//						
+//					}
+//				}
+//			}
+//		}
+//		return ret;
+//	}
 	
-	private Collection<Collection<OrdinaryVariable>> getOVCombination(int byHowMany, Collection<OrdinaryVariable> ovs ) {
-		OrdinaryVariable[] array = new OrdinaryVariable[ovs.size()];
-		int i = 0;
-		for (OrdinaryVariable ov : ovs) {
-			array[i] = ov;
-			i++;
-		}
-		return this.getOVCombination(byHowMany, array);
-	}
+//	private Collection<Collection<OrdinaryVariable>> getOVCombination(int byHowMany, Collection<OrdinaryVariable> ovs ) {
+//		OrdinaryVariable[] array = new OrdinaryVariable[ovs.size()];
+//		int i = 0;
+//		for (OrdinaryVariable ov : ovs) {
+//			array[i] = ov;
+//			i++;
+//		}
+//		return this.getOVCombination(byHowMany, array);
+//	}
 	
 	
-	private Collection<OrdinaryVariable> getAllParentsOV() {
-		Set<OrdinaryVariable> ovs = new HashSet<OrdinaryVariable>();
-		for (SSBNNode parent : this.getParents()) {
-			ovs.addAll(parent.getOVs());
-		}
-		return ovs;
-	}
+//	private Collection<OrdinaryVariable> getAllParentsOV() {
+//		Set<OrdinaryVariable> ovs = new HashSet<OrdinaryVariable>();
+//		for (SSBNNode parent : this.getParents()) {
+//			ovs.addAll(parent.getOVs());
+//		}
+//		return ovs;
+//	}
 
 	
 	private void fillProbNodeStates(List<String> stateList) {

@@ -4203,7 +4203,7 @@ public class Compiler implements ICompiler {
 		 * (currently evaluated entity value on boolean
 		 * expression - comparing a parent with its value) to set
 		 */
-		public void setCurrentEvaluation(Entity currentEvaluation) {
+		public void setCurrentEvaluation(EntityAndArguments currentEvaluation) {
 			this.currentEvaluationIndex = this.evaluationList.indexOf(currentEvaluation);
 		}
 		

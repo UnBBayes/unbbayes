@@ -61,7 +61,7 @@ public class SSBNNodeJacket{
 	}		
 	
 	public void setInputMFragArguments(){
-		if(typeAtualArguments != ARGUMENTS_OF_INPUT_MFRAG){
+		if(!ARGUMENTS_OF_INPUT_MFRAG.equals(typeAtualArguments)){
 			ssbnNode.removeAllArguments(); 
 			ssbnNode.setArguments(ovInstancesOfInputMFrag);
 			typeAtualArguments = ARGUMENTS_OF_INPUT_MFRAG;
@@ -69,7 +69,7 @@ public class SSBNNodeJacket{
 	}
 	
 	public void setResidentMFragArguments(){
-		if(typeAtualArguments != ARGUMENTS_OF_RESIDENT_MFRAG){
+		if(!ARGUMENTS_OF_RESIDENT_MFRAG.equals(typeAtualArguments)){
 			ssbnNode.removeAllArguments(); 
 			ssbnNode.setArguments(ovInstancesOfResidentMFrag);
 			typeAtualArguments = ARGUMENTS_OF_RESIDENT_MFRAG;

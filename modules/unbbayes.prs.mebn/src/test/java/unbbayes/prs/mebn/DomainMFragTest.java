@@ -724,7 +724,7 @@ public class DomainMFragTest extends TestCase {
 	 * Test method for {@link unbbayes.prs.mebn.MFrag#setOrdinaryVariableNum(int)}.
 	 */
 	public void testSetOrdinaryVariableNum() {
-		int i = (int)Math.random()*100;
+		int i = (int)(Math.random()*100);
 		mfrag.setOrdinaryVariableNum(i);
 		assertEquals(mfrag.getOrdinaryVariableNum(),i);
 		

@@ -760,7 +760,7 @@ public class ExplosiveSSBNGenerator extends AbstractSSBNGenerator  {
 //					previousNode.setArgumentsOfInputMFrag();
 
 					/* it takes the parameters' names back to normal */
-					if(!currentNode.getParents().contains(previousNode)){
+					if(!currentNode.getParents().contains(previousNode.getSsbnNode())){
 						currentNode.addParent(previousNode.getSsbnNode(), true);
 					}
 				}
