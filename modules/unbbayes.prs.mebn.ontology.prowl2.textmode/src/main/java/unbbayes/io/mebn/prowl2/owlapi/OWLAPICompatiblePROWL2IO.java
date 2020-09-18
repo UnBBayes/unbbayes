@@ -3623,14 +3623,17 @@ public class OWLAPICompatiblePROWL2IO
 				this.getCategoricalStatesCache().put(entity, categoricalStateIndividual); 
 			}
 			
-
-			// register IRI
-			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entity,
-					categoricalStateIndividual.asOWLNamedIndividual().getIRI());
-			
-			// save explanation (description and alternative labels)
-			saveDescription(ontology, categoricalStateIndividual, entity.getDescription());
-			saveLabel(ontology, categoricalStateIndividual, entity.getLabel());
+			if (categoricalStateIndividual == null) {
+				Debug.println(getClass(), "Could not find individual of categorical entity " + entity);
+			} else {
+				// register IRI
+				IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entity,
+						categoricalStateIndividual.asOWLNamedIndividual().getIRI());
+				
+				// save explanation (description and alternative labels)
+				saveDescription(ontology, categoricalStateIndividual, entity.getDescription());
+				saveLabel(ontology, categoricalStateIndividual, entity.getLabel());
+			}
 		}
 		
 	}

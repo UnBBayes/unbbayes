@@ -1,16 +1,13 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertNotNull;
 
 import java.io.File;
-import java.io.IOException;
-import java.net.URISyntaxException;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
-import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.prowl2.UbfIO2Simple;
 import unbbayes.prs.Graph;

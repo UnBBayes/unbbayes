@@ -49,7 +49,7 @@ public class OWLPropertyViewerPanel extends JPanel {
 	private static final long serialVersionUID = 8241778125317380963L;
 
 	private ResourceBundle resource = ResourceController.newInstance().getBundle(
-			unbbayes.gui.mebn.extension.resources.Resources.class.getName(), Locale.getDefault(),
+			unbbayes.gui.mebn.extension.resources.PROWL2Resources.class.getName(), Locale.getDefault(),
 			this.getClass().getClassLoader());
 
 	private MultiEntityBayesianNetwork mebn;

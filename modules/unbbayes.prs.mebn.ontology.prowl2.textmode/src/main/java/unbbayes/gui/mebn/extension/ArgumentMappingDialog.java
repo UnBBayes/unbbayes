@@ -77,7 +77,7 @@ public class ArgumentMappingDialog extends JDialog {
 	private JButton cancelButton;
 	
 	private ResourceBundle resource = ResourceController.newInstance().getBundle(
-			unbbayes.gui.mebn.extension.resources.Resources.class.getName(), Locale.getDefault(),
+			unbbayes.gui.mebn.extension.resources.PROWL2Resources.class.getName(), Locale.getDefault(),
 			this.getClass().getClassLoader());
 
 	/**
@@ -342,6 +342,7 @@ public class ArgumentMappingDialog extends JDialog {
 							// no mapping. Set disabled and pointing to 1st element
 							comboBox.setSelectedIndex(IMappingArgumentExtractor.UNDEFINED_CODE);
 							comboBox.setEnabled(false);
+							continue;
 						} else {
 							// there is a mapping already. Set it
 							comboBox.setSelectedIndex(mappedValue.get(property));

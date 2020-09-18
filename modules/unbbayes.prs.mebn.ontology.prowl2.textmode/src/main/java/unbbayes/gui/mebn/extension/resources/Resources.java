@@ -3,9 +3,12 @@ package unbbayes.gui.mebn.extension.resources;
 import java.util.ArrayList;
 
 /**
+ * Resources file for the GUI of PR-OWL 2 plug-in. Localization = English.
+ * 
  * @author Shou Matsumoto
- *
+ * @deprecated use {@link PROWL2Resources} instead
  */
+@Deprecated
 public class Resources extends unbbayes.gui.mebn.resources.Resources {
 
 	/**
@@ -14,7 +17,9 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 	 * second is the value associated with that key.
 	 *
 	 * @return The resources' contents
+	 * @deprecated use {@link PROWL2Resources} instead
 	 */
+	@Deprecated
 	public Object[][] getContents() {
 		ArrayList<Object[]> list = new ArrayList<Object[]>();
 		for (Object[] objects : super.getContents()) {
@@ -28,7 +33,10 @@ public class Resources extends unbbayes.gui.mebn.resources.Resources {
 
 	/**
 	 * The particular resources for this class
+	 * 
+	 * @deprecated use {@link PROWL2Resources} instead
 	 */
+	@Deprecated
 	static final Object[][] contents = { { "OWLProperties", "OWL Property" },
 			{ "OWLPropertiesToolTip", "Show OWL Properties" },
 			{ "NoOWLModelFound",

@@ -2624,7 +2624,12 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				return Optional.ofNullable(val);
 			}
 		}
-		return null;	// key not found
+		// key not found.
+		// Explicitly return null.
+		// Note: this is different from returning empty optional obj.
+		// We intentionally return null to indicate that no info was present
+		// (returning an empty object means a different thing)
+		return null;	
 	}
 	
 //	/**
@@ -4545,7 +4550,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 							+ (isToSolveAsPositiveOperation?" ( ":"not ( ") 
 							// if the query is for the argument, we query the domain of property. If not, we query the image of the property 
 							// (in this case, we use "inverse OWLProperty value knownValue" to tell that the domain of that property must be the knownValue)
-							+ ((queryOV.getName() == argumentOVWrapper.getName())?"":" inverse ")	
+							+ ((queryOV.getName().equalsIgnoreCase(argumentOVWrapper.getName()))?"":" inverse ")	
 							+ this.extractName(nonBooleanNodeProperty) 
 							+ " value "
 							+ knownValue.getEntity().getInstanceName()

@@ -4,6 +4,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -119,17 +120,18 @@ public class NestedNodeRenamer extends AbstractSSBNNodeRenamer {
 			}
 
 			// iterate on properties in order to substitute all the variables with actual
-			// values
-			Collection<Entry<String, Object>> propertiesToIterate = new ArrayList<>(properties.entrySet());
+			// values. A LinkedHashMap is sorted in insertion order.
+			LinkedHashMap<String, Object> propertiesToIterate = new LinkedHashMap<String, Object>();
+//			Collection<Entry<String, Object>> propertiesToIterate = new ArrayList<>(properties.entrySet());
 			// include special parameters:
-			propertiesToIterate.addAll(
-					Collections.singletonMap("node", (Object) parent.getSSBNNode().getProbNode().getName()).entrySet());
+			propertiesToIterate.putAll(
+					Collections.singletonMap("node", (Object) parent.getSSBNNode().getProbNode().getName()));
 			int matchingIndex = parent.getMatchingArgumentIndex(parent.getSSBNNode());
 			if (matchingIndex >= 0) {
-				propertiesToIterate.addAll(Collections.singletonMap("arg", (Object) parent.getSSBNNode()
-						.getArgumentsAsList().get(matchingIndex).getEntity().getInstanceName()).entrySet());
+				propertiesToIterate.putAll(Collections.singletonMap("arg", (Object) parent.getSSBNNode()
+						.getArgumentsAsList().get(matchingIndex).getEntity().getInstanceName()));
 			}
-			for (Entry<String, Object> entry : propertiesToIterate) {
+			for (Entry<String, Object> entry : propertiesToIterate.entrySet()) {
 
 				String replacement = "";
 				if (entry.getValue() != null) {
@@ -188,7 +190,7 @@ public class NestedNodeRenamer extends AbstractSSBNNodeRenamer {
 						"Name mapper was not initialized with an instance of MEBN. Attempting to extract it from available SSBN node...");
 				setMebn(ssbnNode.getResident().getMFrag().getMultiEntityBayesianNetwork());
 			} catch (Exception e) {
-				new RuntimeException("Could not extract MEBN object from available SSBN node...", e);
+				throw new RuntimeException("Could not extract MEBN object from available SSBN node...", e);
 			}
 			if (getMebn() == null) {
 				throw new NullPointerException(

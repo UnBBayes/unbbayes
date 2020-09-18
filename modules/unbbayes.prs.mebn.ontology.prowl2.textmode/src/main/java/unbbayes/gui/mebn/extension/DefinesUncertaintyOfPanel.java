@@ -58,7 +58,7 @@ public class DefinesUncertaintyOfPanel extends JPanel implements IMappingArgumen
 	private static final long serialVersionUID = -2400163027085626047L;
 
 	private ResourceBundle resource = ResourceController.newInstance().getBundle(
-			unbbayes.gui.mebn.extension.resources.Resources.class.getName(), Locale.getDefault(),
+			unbbayes.gui.mebn.extension.resources.PROWL2Resources.class.getName(), Locale.getDefault(),
 			this.getClass().getClassLoader());
 
 	private MultiEntityBayesianNetwork mebn;

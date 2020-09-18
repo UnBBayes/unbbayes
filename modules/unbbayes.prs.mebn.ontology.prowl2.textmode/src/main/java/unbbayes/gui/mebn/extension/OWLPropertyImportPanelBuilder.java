@@ -42,19 +42,18 @@ import unbbayes.gui.mebn.MEBNGraphPane;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
 import unbbayes.gui.mebn.extension.editor.IMEBNEditionPanelBuilder;
-import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
 import unbbayes.io.mebn.prowl2.owlapi.DefaultPROWL2ModelUser;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser;
 import unbbayes.prs.INode;
-import unbbayes.prs.mebn.prowl2.IMEBNElementFactory;
-import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
-import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.prowl2.IMEBNElementFactory;
+import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.prowl2.OWLPropertyDTO;
+import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
 
@@ -87,7 +86,7 @@ public class OWLPropertyImportPanelBuilder extends JPanel implements IMEBNEditio
 	private JToggleButton btnTabOptionOWLProperties;
 
 	private ResourceBundle resource = ResourceController.newInstance().getBundle(
-			unbbayes.gui.mebn.extension.resources.Resources.class.getName(), Locale.getDefault(),
+			unbbayes.gui.mebn.extension.resources.PROWL2Resources.class.getName(), Locale.getDefault(),
 			this.getClass().getClassLoader());
 
 	private int defaultRandomRangeOnMultiplePropertySelection = 100;

@@ -17,7 +17,7 @@ import org.semanticweb.owlapi.model.OWLProperty;
 
 import unbbayes.controller.IconController;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
-import unbbayes.gui.mebn.extension.resources.Resources;
+import unbbayes.gui.mebn.extension.resources.PROWL2Resources;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;
@@ -39,7 +39,7 @@ public class PropertySelectionDialog extends JDialog {
 	private JButton cancelButton;
 	private JPanel buttonPanel;
 
-	private ResourceBundle resource = ResourceController.newInstance().getBundle(Resources.class.getName(),
+	private ResourceBundle resource = ResourceController.newInstance().getBundle(PROWL2Resources.class.getName(),
 			Locale.getDefault(), this.getClass().getClassLoader());
 
 	/** Use this method as default constructor */

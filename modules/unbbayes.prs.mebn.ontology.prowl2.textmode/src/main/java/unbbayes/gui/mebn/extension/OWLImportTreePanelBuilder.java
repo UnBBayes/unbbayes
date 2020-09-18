@@ -173,11 +173,12 @@ public class OWLImportTreePanelBuilder extends JPanel implements IMEBNEditionPan
 			return super.toString();
 		}
 
-		/*
-		 * (non-Javadoc)
+		/**
+		 * Compares {@link #getOntology()}
 		 * 
 		 * @see java.lang.Object#equals(java.lang.Object)
 		 */
+		@Override
 		public boolean equals(Object obj) {
 			if (obj != null && obj instanceof OntologyNode) {
 				OntologyNode ontologyNodeToCompare = (OntologyNode) obj;
@@ -190,6 +191,22 @@ public class OWLImportTreePanelBuilder extends JPanel implements IMEBNEditionPan
 				return this.getOntology().equals(((OntologyNode) obj).getOntology());
 			}
 			return super.equals(obj);
+		}
+
+		/**
+		 * Equal objects should have equal hashcodes.
+		 * 
+		 * @return hash code of {@link #getOntology()}.
+		 * @see #equals(Object)
+		 */
+		@Override
+		public int hashCode() {
+			OWLOntology onto = getOntology();
+			if (onto == null) {
+				return super.hashCode();
+			} else {
+				return onto.hashCode();
+			}
 		}
 
 		/**

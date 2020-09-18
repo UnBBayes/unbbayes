@@ -148,7 +148,9 @@ public class UbfIO2SimpleTest extends TestCase {
 		assertTrue(tempFile.delete());
 		
 		// delete folder after making sure its content is clean
-		for (File content : tempFolder.listFiles()) {
+		File[] listFiles = tempFolder.listFiles();
+		assertNotNull(listFiles);
+		for (File content : listFiles) {
 			assertTrue(content.getPath(), content.delete());
 		}
 		assertTrue(tempFolder.delete());
