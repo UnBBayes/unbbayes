@@ -155,7 +155,9 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 			} else {
 				junctionTreeAlgorithm.setLikelihoodExtractor(this.getLikelihoodEvidenceLikelihoodExtractor()); 
 				if (getMediator() != null) {
-					getMediator().getScreen().getEvidenceTree().setLikelihoodEvidenceDialogBuilder(getLikelihoodEvidenceDialogBuilder());
+					if (getMediator().getScreen().getEvidenceTree() != null) {
+						getMediator().getScreen().getEvidenceTree().setLikelihoodEvidenceDialogBuilder(getLikelihoodEvidenceDialogBuilder());
+					}
 				}
 			}
 		}
