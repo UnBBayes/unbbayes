@@ -81,7 +81,7 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 			dragSource.createDefaultDragGestureRecognizer(this,
 					DnDConstants.ACTION_MOVE, this);
 		} catch (HeadlessException e) {
-			Debug.println(getClass(), e.getMessage() + ": no GUI was found.", e);
+			Debug.println(getClass(), e.getMessage() + ": no GUI was found. Ignoring HierarchicTree...");
 		}
 
 		// initializes other features

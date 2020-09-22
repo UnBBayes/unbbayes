@@ -418,16 +418,20 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		} else if (st.sval.equals("tree")) {
 			getNext(st);
 			StringBuffer sb = new StringBuffer(st.sval);
-			DefaultMutableTreeNode root =
-				new DefaultMutableTreeNode("Information Variable");
-			loadHierarchicTree(sb, root);
-
-			// construct tree
-			DefaultTreeModel model = new DefaultTreeModel(root);
-			HierarchicTree hierarchicTree =
-				new HierarchicTree(model);
-
-			net.setHierarchicTree(hierarchicTree);
+			try {
+				DefaultMutableTreeNode root =
+						new DefaultMutableTreeNode("Information Variable");
+				loadHierarchicTree(sb, root);
+				
+				// construct tree
+				DefaultTreeModel model = new DefaultTreeModel(root);
+				HierarchicTree hierarchicTree =
+						new HierarchicTree(model);
+				
+				net.setHierarchicTree(hierarchicTree);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Failed while loading hierarchic tree. Ignoring. Tree = " + st.toString(), e);
+			}
 		} else if (st.sval.equals("UnBBayes_Color_Utility")) {
 			getNext(st);
 			//by young

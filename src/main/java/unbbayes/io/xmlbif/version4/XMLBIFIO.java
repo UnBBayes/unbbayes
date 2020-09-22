@@ -81,15 +81,20 @@ public class XMLBIFIO {
 			BIFType.HIERARCHYType hierarchy = (BIFType.HIERARCHYType)bif.getHIERARCHY().get(0); 
 			
 			if(((ArrayList)hierarchy.getROOT()).size() > 0){ 
-				DefaultMutableTreeNode root; 
-				root = loadHierarchicTree( hierarchy );
+				try {
+					DefaultMutableTreeNode root; 
+					root = loadHierarchicTree( hierarchy );
 
-				// construct tree
-				DefaultTreeModel model = new DefaultTreeModel(root);
-				HierarchicTree hierarchicTree =
-					new HierarchicTree(model);
+					// construct tree
+					DefaultTreeModel model = new DefaultTreeModel(root);
+					HierarchicTree hierarchicTree =
+						new HierarchicTree(model);
 
-				pn.setHierarchicTree(hierarchicTree);
+					pn.setHierarchicTree(hierarchicTree);
+				} catch (Exception e) {
+					Debug.println(XMLBIFIO.class, "Failed to set hierarchic tree. Ignoring", e);
+				}
+				
 			}
 			
 			// ------------------- Variables -------------------------------------------------------

@@ -99,9 +99,13 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
     	super(name);
         arcosMarkov = new ArrayList<Edge>();
         logManager = new NetworkCompilationLogManager(); 
-        DefaultMutableTreeNode root = new DefaultMutableTreeNode("root");
-		DefaultTreeModel model = new DefaultTreeModel(root);
-        hierarchicTree = new HierarchicTree(model);
+        try {
+        	DefaultMutableTreeNode root = new DefaultMutableTreeNode("root");
+        	DefaultTreeModel model = new DefaultTreeModel(root);
+        	hierarchicTree = new HierarchicTree(model);
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to initialize HierarchicTree. Ignoring...", e);
+		}
     }
 
 
