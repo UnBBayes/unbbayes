@@ -14,8 +14,10 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.Iterator;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TreeSet;
@@ -362,7 +364,7 @@ public class PNEditionPane extends JPanel {
 								}
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
-								// repaint();
+								netWindow.getGraphPane().update();
 							} else {
 								JOptionPane.showMessageDialog(netWindow,
 										resource.getString("nameError"),
@@ -395,7 +397,8 @@ public class PNEditionPane extends JPanel {
 								nodeAux.setDescription(name);
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
-								repaint();
+								netWindow.getGraphPane().update();
+//								repaint();
 							} else {
 								JOptionPane.showMessageDialog(netWindow,
 										resource.getString("descriptionError"),
@@ -603,21 +606,30 @@ public class PNEditionPane extends JPanel {
 		    //This bit of code get the name of the parent nodes recursively and builds the header table with it
 		    GroupableTableColumnModel cm = (GroupableTableColumnModel)table.getColumnModel();
 	        TableColumn tableColumn = (TableColumn) cm.getColumns().nextElement();
-	        TableModel header = new DefaultTableModel(tableOwner.getParents().size(), 1);
-	         
-	        if(tableOwner.getParents().size() == 0){ 
-	        	((DefaultTableModel) header).addRow(new Object[] {});
-	        }
-	         
-	          // este eh o nome do primeiro pai
+	       
+	        List<Object> headerValues  = new ArrayList<Object>();
+	        // este eh o nome do primeiro pai
 	        Iterator iterator = cm.getColumnGroups(tableColumn);
-	        int i=0;
 	        while (iterator != null && iterator.hasNext()) {
-	            ColumnGroup group = (ColumnGroup) iterator.next();
-	            header.setValueAt(group.getHeaderValue(), i, 0);  // este eh o nome do ultimo pai, penultimo pai, antepenultimo pai, e assim por diante.
-	            i++;
+	        	ColumnGroup group = (ColumnGroup) iterator.next();
+	        	// este eh o nome do ultimo pai, penultimo pai, antepenultimo pai, e assim por diante.
+	        	headerValues.add(group.getHeaderValue());
 	        }
-	        header.setValueAt(tableColumn.getHeaderValue(), i, 0);
+	        headerValues.add(tableColumn.getHeaderValue());
+	        
+	        TableModel header;
+	        if(tableOwner.getParents().size() == 0){ 
+	        	header = new DefaultTableModel(tableOwner.getParents().size(), 1);
+	        	((DefaultTableModel) header).addRow(new Object[] {});
+	        } else {
+	        	header = new DefaultTableModel(headerValues.size(), 1);
+	        }
+	        int i=0;
+	        for (Object headerValue : headerValues) {
+	        	header.setValueAt(headerValue, i, 0);
+	        	i++;
+	        }
+	         
 	        
 	        //format cornerTable
 	        JTable cornerTable = new JTable(header);
