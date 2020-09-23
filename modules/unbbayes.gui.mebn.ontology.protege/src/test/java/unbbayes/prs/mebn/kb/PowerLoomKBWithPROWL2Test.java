@@ -31,6 +31,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKBBuilder;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 
 
 /**
@@ -247,6 +248,13 @@ public class PowerLoomKBWithPROWL2Test {
 		
 		// reuse methods in TextModeRunner to initialize database
 		TextModeRunner runner = new TextModeRunner();
+		
+		// disable sanity check because it will catch PreviousTime(t) without any state
+		// (which was left on purpose)
+		assertTrue(runner.getSSBNgenerator() instanceof LaskeySSBNGenerator);
+		((LaskeySSBNGenerator)runner.getSSBNgenerator()).setRunSanityCheck(false);
+		
+		
 		// fill db with data in mebn
 		db = runner.createKnowledgeBase(db, mebn);
 		

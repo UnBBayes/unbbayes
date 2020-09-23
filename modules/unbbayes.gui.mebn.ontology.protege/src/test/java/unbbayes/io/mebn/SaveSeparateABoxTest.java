@@ -7,6 +7,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
+import org.junit.Ignore;
 import org.osgi.framework.Bundle;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
@@ -32,6 +33,7 @@ import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBase;
 import unbbayes.prs.mebn.kb.extension.ontology.protege.PROWL2KnowledgeBaseBuilder;
 import unbbayes.prs.mebn.ontology.protege.ProtegeBundleLauncher;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.util.Debug;
 
 /**
@@ -66,6 +68,7 @@ public class SaveSeparateABoxTest extends TestCase {
 	 * to save KB in a file other than the one containing the MTheory.
 	 * @throws Exception 
 	 */
+	@Ignore("Superseded by the plugin 'unbbayes.prs.mebn.ontology.prowl2.textmode'")
 	public final void testSaveFindingsSeparateOWLFile() throws Exception {
 
 		// This is so the JUnit test does not die on AssertionError thrown by the HermiT
@@ -107,6 +110,11 @@ public class SaveSeparateABoxTest extends TestCase {
 		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
 		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
 		assertTrue(knowledgeBase instanceof PROWL2KnowledgeBase);
+		
+		// disable sanity check because it will catch PreviousTime(t) without any state
+		// (which was left on purpose)
+		assertTrue(textModeRunner.getSSBNgenerator() instanceof LaskeySSBNGenerator);
+		((LaskeySSBNGenerator)textModeRunner.getSSBNgenerator()).setRunSanityCheck(false);
 		
 		// associate kb with the blank abox file
 		knowledgeBase.loadModule(aboxFile, true);
