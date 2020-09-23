@@ -24,6 +24,7 @@ import unbbayes.gui.EditNet;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.PNEditionPane;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -72,9 +73,9 @@ public class OOBNClassWindow extends NetworkWindow {
 	private final String PN_PANE_PN_EDIT_NET = "editNet";
 
 	
-	private final String PN_PANE_HIERARCHY_PANE = "hierarchy";
-	
-	private final String PN_PANE_EVALUATION_PANE = "pnEvaluation";
+//	private final String PN_PANE_HIERARCHY_PANE = "hierarchy";
+//	
+//	private final String PN_PANE_EVALUATION_PANE = "pnEvaluation";
 
 	
 	/** Load resource file from this package */
@@ -260,7 +261,7 @@ public class OOBNClassWindow extends NetworkWindow {
 	 * @return retorna a table (<code>JTable</code>)
 	 * @see JTable
 	 */
-	public JTable getTable() {
+	public IGUIPotentialTable getTable() {
 		return pnEditionPane.getTable();
 	}
 
@@ -282,7 +283,7 @@ public class OOBNClassWindow extends NetworkWindow {
 	 * @param tableOwner
 	 * @see PNEditionPane#setTable(JTable, Node)
 	 */
-	public void setTable(JTable table, Node tableOwner) {
+	public void setTable(IGUIPotentialTable table, Node tableOwner) {
 		pnEditionPane.setTable(table, tableOwner);
 	}
 
