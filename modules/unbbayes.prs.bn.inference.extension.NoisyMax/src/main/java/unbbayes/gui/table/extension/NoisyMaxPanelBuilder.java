@@ -8,10 +8,9 @@ import java.awt.Dimension;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.border.TitledBorder;
 
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NoisyMaxNode;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -56,16 +55,17 @@ public class NoisyMaxPanelBuilder implements IProbabilityFunctionPanelBuilder {
 //			ret.setBorder(new TitledBorder("Noisy-max parameters"));
 		} else  if (node != null && (node instanceof ProbabilisticNode)) {
 			// build the noisy max table GUI
-			JTable jTable = new NoisyMaxPotentialTableGUI( ((ProbabilisticNode)node).getProbabilityFunction() ).makeTable();
+			IGUIPotentialTable table = new NoisyMaxPotentialTableGUI( ((ProbabilisticNode)node).getProbabilityFunction() ).makeTable();
 			ret.add(
-					new JScrollPane(
-							jTable
-					)
+//					new JScrollPane(
+//							jTable
+//					)
+					table.getTopComponent()
 					,
 					BorderLayout.CENTER
 				);
-			ret.setSize(jTable.getWidth(), jTable.getHeight()+70);
-			ret.setPreferredSize(new Dimension(jTable.getWidth(), jTable.getHeight()+70));
+			ret.setSize(table.getTable().getWidth(), table.getTable().getHeight()+70);
+			ret.setPreferredSize(new Dimension(table.getTable().getWidth(), table.getTable().getHeight()+70));
 			ret.setBorder(new TitledBorder("Required noisy-max parameters. Pressing \"Enter\" after inserting a new probability automatically overwrites original CPT."));
 			ret.setToolTipText("Parents' null states are assumed to be their 1st states, and node's last state will be automatically set to 1-previous values.");
 		}

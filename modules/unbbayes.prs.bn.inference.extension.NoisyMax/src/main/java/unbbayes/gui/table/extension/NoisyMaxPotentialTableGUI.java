@@ -16,10 +16,12 @@ import javax.swing.table.DefaultTableModel;
 
 import unbbayes.gui.table.ColumnGroup;
 import unbbayes.gui.table.ExcelAdapter;
-import unbbayes.gui.table.GUIPotentialTable;
+import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
+import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.GroupableTableCellRenderer;
 import unbbayes.gui.table.GroupableTableColumnModel;
 import unbbayes.gui.table.GroupableTableHeader;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -34,7 +36,7 @@ import unbbayes.util.extension.bn.inference.NoisyMaxCPTConverter;
  * @author Shou Matsumoto
  *
  */
-public class NoisyMaxPotentialTableGUI extends GUIPotentialTable {
+public class NoisyMaxPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 	
 	/** This is lazily initialized at {@link #getICICPTConverter()} */
 	private IIndependenceCausalInfluenceCPTConverter iciCPTConverter = null;
@@ -92,9 +94,9 @@ public class NoisyMaxPotentialTableGUI extends GUIPotentialTable {
 	 * P(B|A=2,C=2) = [p5*p11, (p5+p6)*(p11+p12)-(p5*p11), 1-previous]; <br/>
 	 * <br/>
 	 * 
-	 * @see unbbayes.gui.table.GUIPotentialTable#makeTable()
+	 * @see unbbayes.gui.table.GUIPotentialTableFactoryImpl#makeTable()
 	 */
-	public JTable makeTable() {
+	public IGUIPotentialTable makeTable() {
 		// extract the basic attributes to be read
 		PotentialTable table = getPotentialTable();		// the CPT we are reading
 		int numVariables = table.variableCount();		// Number of variables
@@ -105,7 +107,7 @@ public class NoisyMaxPotentialTableGUI extends GUIPotentialTable {
 		df.setMaximumFractionDigits(4);					// assume 4 numbers after fractional point
 
 		// the number of combinations of parent's states that we have (i.e. related to number of columns we'd have in ordinal CPT)
-		int nCombinationStates = table.tableSize() / tableOwner.getStatesSize();
+//		int nCombinationStates = table.tableSize() / tableOwner.getStatesSize();
 
 		// the number of rows is the number of states the node has, minus the 1st column, because the prob. of such state is 1-others.
 		int numRows = tableOwner.getStatesSize() - 1;
@@ -257,7 +259,7 @@ public class NoisyMaxPotentialTableGUI extends GUIPotentialTable {
 		 */
 		DefaultTableModel model = new DefaultTableModel();
 		model.setDataVector(data, column);
-		JTable jTable = new JTable();
+		final JTable jTable = new JTable();
 		
 		// This allows headers to be grouped (like merging cells of the header).
 		jTable.setColumnModel(new GroupableTableColumnModel());
@@ -349,11 +351,12 @@ public class NoisyMaxPotentialTableGUI extends GUIPotentialTable {
 		
 		this.fillWithDefaultTableChangeListener(jTable);
 		
-		return jTable;
+//		return jTable;
+		return new GUIPotentialTableImpl(jTable);
 	}
 
 	/* (non-Javadoc)
-	 * @see unbbayes.gui.table.GUIPotentialTable#fillWithDefaultTableChangeListener(javax.swing.JTable)
+	 * @see unbbayes.gui.table.GUIPotentialTableFactoryImpl#fillWithDefaultTableChangeListener(javax.swing.JTable)
 	 */
 	public void fillWithDefaultTableChangeListener(JTable table) {
 		if (table == null) {
