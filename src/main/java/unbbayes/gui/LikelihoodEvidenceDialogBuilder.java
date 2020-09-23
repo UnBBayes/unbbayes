@@ -4,7 +4,6 @@
 package unbbayes.gui;
 
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
 import java.text.NumberFormat;
@@ -16,10 +15,9 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
 
-import unbbayes.gui.table.GUIPotentialTable;
+import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.bn.ProbabilisticTable;
@@ -58,7 +56,7 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	 */
 	public JDialog buildDialog(Graph graph, final INode nodeToAddLikelihood, final Component owner) {
 		
-		final JTable table = this.buildMainTable( graph, nodeToAddLikelihood);
+		final IGUIPotentialTable table = this.buildMainTable( graph, nodeToAddLikelihood);
 		
 		JPanel mainPanel = this.buildMainPanel( graph, nodeToAddLikelihood, table);
 		
@@ -82,14 +80,15 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	 * @param table : the table created in {@link #buildMainTable(INode)}
 	 * @return a JPanel with a label and table.
 	 */
-	protected JPanel buildMainPanel(Graph graph, INode nodeToAddLikelihood, JTable table) {
+	protected JPanel buildMainPanel(Graph graph, INode nodeToAddLikelihood,
+			IGUIPotentialTable table) {
 		JPanel panel = new JPanel();
 		JLabel label = new JLabel(nodeToAddLikelihood.toString());
 		panel.add(label);
-		panel.add(table);
-//		JScrollPane jsp = new JScrollPane(table);
-//		panel.add(jsp);
-//		panel.setMaximumSize(new Dimension(100, 100));
+
+//		panel.add(table);
+		panel.add(table.getTopComponent());
+
 		return panel;
 	}
 
@@ -101,12 +100,12 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	 * @param nodeToAddLikelihood : the node passed from {@link #buildDialog(INode, Component)}
 	 * @return : a JTable with states and likelihood distribution
 	 */
-	protected JTable buildMainTable(Graph graph, INode nodeToAddLikelihood) {
+	protected IGUIPotentialTable buildMainTable(Graph graph, INode nodeToAddLikelihood) {
 		// dummy table to display to user
 		ProbabilisticTable dummyTable = this.buildTableForLikelihoodEvidenceInput(graph, nodeToAddLikelihood);
 		
 		
-		return new GUIPotentialTable(dummyTable).makeTable();
+		return new GUIPotentialTableFactoryImpl(dummyTable).makeTable();
 	}
 	
 	/**
@@ -136,7 +135,7 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	 * @return {@link LikelihoodEvidenceDialogComponentListener}
 	 */
 	protected ComponentListener buildLikelihoodEvidenceDialogComponentListener(
-			Graph graph, INode nodeToAddLikelihood, JTable table, JOptionPane optPane) {
+			Graph graph, INode nodeToAddLikelihood, IGUIPotentialTable table, JOptionPane optPane) {
 		return new LikelihoodEvidenceDialogComponentListener(nodeToAddLikelihood, table, optPane);
 	}
 
@@ -181,7 +180,7 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	 */
 	public class LikelihoodEvidenceDialogComponentListener implements ComponentListener {
 		private final INode nodeToAddLikelihood;
-		private final JTable table;
+		private final IGUIPotentialTable table;
 		private final JOptionPane optPane;
 		/**
 		 * @param nodeToAddLikelihood : the node to update
@@ -190,7 +189,7 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 		 * This is accessed in order to obtain the user selection
 		 */
 		public LikelihoodEvidenceDialogComponentListener(
-				INode nodeToAddLikelihood, JTable table, JOptionPane optPane) {
+				INode nodeToAddLikelihood, IGUIPotentialTable table, JOptionPane optPane) {
 					this.nodeToAddLikelihood = nodeToAddLikelihood;
 					this.table = table;
 					this.optPane = optPane;
@@ -210,7 +209,7 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 				try {
 					for (int i = 0; i < nodeToAddLikelihood.getStatesSize(); i++) {
 						stateProbabilities[i] = 
-							getNumberFormat().parse((String) table.getValueAt(i, 1)).floatValue();
+							getNumberFormat().parse((String) table.getTable().getValueAt(i, 1)).floatValue();
 					}
 				} catch (ParseException pe) {
 					Debug.println(getClass(), "Error parsing number", pe);

@@ -27,6 +27,7 @@ import unbbayes.evaluation.controller.EvaluationController;
 import unbbayes.gui.FileIcon;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.SimpleFileFilter;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
@@ -225,7 +226,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * 
 	 * @see unbbayes.controller.INetworkMediator#makeTable(unbbayes.prs.Node)
 	 */
-	public JTable makeTable(final Node node) {
+	public IGUIPotentialTable makeTable(final Node node) {
 		if (senController != null)
 			return senController.makeTable(node);
 		return null;
@@ -621,7 +622,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		int opcao = chooser.showSaveDialog(screen);
 		if (opcao == JFileChooser.APPROVE_OPTION) {
 			// TODO MAKE IT SHOW THE HEADER ALSO
-			Component comp = screen.getTable();
+			Component comp = screen.getTable().getTable();
 			File file = new File(chooser.getSelectedFile().getPath());
 			
 			boolean imageSaved = saveComponentAsImage(comp, comp.getWidth(), comp.getHeight(), file);
@@ -729,12 +730,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				List<Object> donos = new ArrayList<Object>();
 				List<Node> temp = screen.getGraphPane().getSelectedGroup();
 				if (temp.size() == 0) {
-					tabelas.add(screen.getTable());
+					tabelas.add(screen.getTable().getTable());
 					donos.add(screen.getTableOwner());
 				} else {
 					for (int i = 0; i < temp.size(); i++) {
 						donos.add(((Node) temp.get(i)).toString());
-						tabelas.add(makeTable((Node) temp.get(i)));
+						tabelas.add(makeTable((Node) temp.get(i)).getTable());
 					}
 				}
 
@@ -831,12 +832,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				List<Object> donos = new ArrayList<Object>();
 				List<Node> temp = screen.getGraphPane().getSelectedGroup();
 				if (temp.size() == 0) {
-					tabelas.add(screen.getTable());
+					tabelas.add(screen.getTable().getTable());
 					donos.add(screen.getTableOwner());
 				} else {
 					for (int i = 0; i < temp.size(); i++) {
 						donos.add(((Node) temp.get(i)).toString());
-						tabelas.add(makeTable((Node) temp.get(i)));
+						tabelas.add(makeTable((Node) temp.get(i)).getTable());
 					}
 				}
 				PrintTable impressora = new PrintTable(tabelas, donos,

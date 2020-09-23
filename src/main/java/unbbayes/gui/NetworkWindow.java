@@ -10,7 +10,6 @@ import java.awt.event.AdjustmentEvent;
 import java.awt.event.AdjustmentListener;
 import java.io.File;
 import java.io.IOException;
-import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
@@ -29,6 +28,7 @@ import javax.swing.JViewport;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
@@ -262,7 +262,7 @@ public class NetworkWindow extends UnBBayesModule {
 	 * @return the CPT <code>JTable</code>.
 	 * @see JTable
 	 */
-	public JTable getTable() {
+	public IGUIPotentialTable getTable() {
 		return pnEditionPane.getTable();
 	}
 
@@ -304,7 +304,7 @@ public class NetworkWindow extends UnBBayesModule {
 	 * @param tableOwner
 	 * @see PNEditionPane#setTable(JTable, Node)
 	 */
-	public void setTable(JTable table, Node tableOwner) {
+	public void setTable(IGUIPotentialTable table, Node tableOwner) {
 		pnEditionPane.setTable(table,tableOwner);
 	}
 

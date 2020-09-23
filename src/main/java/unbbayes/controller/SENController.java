@@ -17,7 +17,10 @@ import javax.swing.event.TableModelListener;
 import unbbayes.gui.ExplanationProperties;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.continuous.ContinuousNormalDistributionPane;
-import unbbayes.gui.table.GUIPotentialTable;
+import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
+import unbbayes.gui.table.GUIPotentialTableImpl;
+import unbbayes.gui.table.IGUIPotentialTable;
+import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
@@ -57,6 +60,8 @@ public class SENController {
 	private int counterForNodeName = 0;
 
 	private boolean isToGroupCPTHeaders = true;
+	
+	private IGUIPotentialTableFactory guiPotentialTableFactory = new GUIPotentialTableFactoryImpl(null);
 
 	public IInferenceAlgorithm getInferenceAlgorithm() {
 		return inferenceAlgorithm;
@@ -531,7 +536,7 @@ public class SENController {
 	 * @param node The discrete node to create the table pan for.
 	 */
 	public void createDiscreteTable(Node node) {
-		JTable table = makeTable(node);
+		IGUIPotentialTable table = makeTable(node);
 		if (table == null) {
 			screen.setAddRemoveStateButtonVisible(true);
 			return;
@@ -561,14 +566,11 @@ public class SENController {
 	 * @param no The node to get its probabilistic table as JTable.
 	 * @return Returns the JTable representing the node's probabilistic table.
 	 */
-	public JTable makeTable(final Node node) {
+	public IGUIPotentialTable makeTable(final Node node) {
 		screen.getTxtDescription().setEnabled(true);
 		screen.getTxtName().setEnabled(true);
 		screen.getTxtDescription().setText(node.getDescription());
 		screen.getTxtName().setText(node.getName());
-
-		final JTable table;
-		final PotentialTable potTab;
 
 		/* Check if the node represents a numeric attribute */
 		if (node.getStatesSize() == 0) {
@@ -580,7 +582,7 @@ public class SENController {
 			double[] mean = node.getMean();
 			double[] stdDev = node.getStandardDeviation();
 
-			table = new JTable(3, numClasses + 1);
+			final JTable table = new JTable(3, numClasses + 1);
 			table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 			table.setTableHeader(null);
 
@@ -595,23 +597,21 @@ public class SENController {
 				table.setValueAt(mean[i], 1, i + 1);
 				table.setValueAt(stdDev[i], 2, i + 1);
 			}
-
-			return table;
+			
+//			return table;
+			return new GUIPotentialTableImpl(table);
 		}
 
 		if (node instanceof IRandomVariable) {
-			potTab = (PotentialTable)((IRandomVariable) node).getProbabilityFunction();
+			final PotentialTable potTab = (PotentialTable)((IRandomVariable) node).getProbabilityFunction();
 
-			table = new GUIPotentialTable(potTab, isToGroupCPTHeaders()).makeTable();
+//			table = new GUIPotentialTableFactoryImpl(potTab, isToGroupCPTHeaders()).makeTable();
+			IGUIPotentialTableFactory factory = getGUIPotentialTableFactory();
+			factory.setPotentialTable(potTab);
+			factory.setToGroupHeaders(isToGroupCPTHeaders());
 			
-			// the following was migrated to GUIPotentialTable(potTab).makeTable()
-//			// (feature:3315773) Allow copy/paste between JTable and Excel
-//			new ExcelAdapter(table);
-//			
-//			// (feature:3315761) Allow the selection of a single cell
-//			table.setCellSelectionEnabled(true);
-//			table.setRowSelectionAllowed(true);
-
+			return factory.makeTable();
+			
 		} else {
 			// decision
 
@@ -622,9 +622,9 @@ public class SENController {
 
 			// there is no potential table and the number of variables is the
 			// number of parents this node has.
-			potTab = null;
+//			potTab = null;
 
-			table = new JTable(node.getStatesSize(), 1);
+			final JTable table = new JTable(node.getStatesSize(), 1);
 			// put the name of each state in the first and only column.
 			for (int i = 0; i < node.getStatesSize(); i++) {
 				table.setValueAt(node.getStateAt(i), i, 0);
@@ -661,51 +661,9 @@ public class SENController {
 					} 
 				}
 			});
-		}
-		// migrated to GUIPotentialTable
-//		table.getModel().addTableModelListener(new TableModelListener() {
-//			public void tableChanged(TableModelEvent e) {
-//				// Change state name or reset to its previous value.
-//				if (e.getColumn() == 0) {
-//					if (!table.getValueAt(e.getLastRow(), e.getColumn()).toString().trim().equals("")) {
-//						node.setStateAt(table.getValueAt(e.getLastRow(),
-//								e.getColumn()).toString(), e.getLastRow()
-//								- (table.getRowCount() - node.getStatesSize()));
-//					} else {
-//						table.revalidate();
-//						table.setValueAt(node.getStateAt(e.getLastRow()
-//								- (table.getRowCount() - node.getStatesSize())), e.getLastRow(),
-//								e.getColumn());
-//					}
-//				// Change the CPT cell or reset to its previous value.
-//				} else if (potTab != null) {
-//					String valueText = table.getValueAt(e.getLastRow(),
-//							e.getColumn()).toString().replace(',', '.');
-//					try {
-//						float value = Float.parseFloat(valueText);
-//						potTab.setValue((e.getColumn() - 1) * node.getStatesSize() + e.getLastRow(), value);
-//					} catch (NumberFormatException nfe) {
-//						// Just shows the error message if the value is not empty.
-//						if (!valueText.trim().equals("")) {
-//							JOptionPane.showMessageDialog(null, 
-//									resource.getString("numberFormatError"), 
-//									resource.getString("error"),
-//									JOptionPane.ERROR_MESSAGE);
-//						}
-//						table.revalidate();
-//						table.setValueAt(""
-//								+ potTab.getValue((e.getColumn() - 1) * node.getStatesSize() + e.getLastRow()),
-//								e.getLastRow(), e.getColumn());
-//					}
-//				}
-//			}
-//		});
-		
 			
-		
-		
-
-		return table;
+			return new GUIPotentialTableImpl(table);
+		}
 	}
 	
 	/**
@@ -934,7 +892,7 @@ public class SENController {
 	 * @return the isToGroupCPTHeaders : if true, then headers of CPT will be grouped (i.e. each column may have shared headers). 
 	 * If false, then each column will have their own headers.
 	 * @see #makeTable(Node)
-	 * @see GUIPotentialTable#GUIPotentialTable(PotentialTable, boolean)
+	 * @see GUIPotentialTableFactoryImpl#GUIPotentialTable(PotentialTable, boolean)
 	 */
 	public boolean isToGroupCPTHeaders() {
 		return isToGroupCPTHeaders;
@@ -945,10 +903,27 @@ public class SENController {
 	 * if true, then headers of CPT will be grouped (i.e. each column may have shared headers). 
 	 * If false, then each column will have their own headers.
 	 * @see #makeTable(Node)
-	 * @see GUIPotentialTable#GUIPotentialTable(PotentialTable, boolean)
+	 * @see GUIPotentialTableFactoryImpl#GUIPotentialTable(PotentialTable, boolean)
 	 */
 	public void setToGroupCPTHeaders(boolean isToGroupCPTHeaders) {
 		this.isToGroupCPTHeaders = isToGroupCPTHeaders;
+	}
+
+	/**
+	 * @return the guiPotentialTableFactory
+	 */
+	public IGUIPotentialTableFactory getGUIPotentialTableFactory() {
+		if (guiPotentialTableFactory == null) {
+			guiPotentialTableFactory = new GUIPotentialTableFactoryImpl(null);
+		}
+		return guiPotentialTableFactory;
+	}
+
+	/**
+	 * @param guiPotentialTableFactory the guiPotentialTableFactory to set
+	 */
+	public void setGUIPotentialTableFactory(IGUIPotentialTableFactory guiPotentialTableFactory) {
+		this.guiPotentialTableFactory = guiPotentialTableFactory;
 	}
 
 }

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Random;
 
 import junit.framework.TestCase;
-import unbbayes.gui.table.GUIPotentialTable;
+import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
 import unbbayes.io.BaseIO;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
@@ -109,7 +109,7 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTable(table).showTable("Test");
+			new GUIPotentialTableFactoryImpl(table).showTable("Test");
 		}
 		
 		// D as parent
@@ -132,7 +132,7 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTable(table).showTable("Test");
+			new GUIPotentialTableFactoryImpl(table).showTable("Test");
 		}
 		
 		// D and G as parents
@@ -145,7 +145,7 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		}
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTable(table).showTable("Test");
+			new GUIPotentialTableFactoryImpl(table).showTable("Test");
 		}
 		
 
@@ -162,7 +162,7 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTable(((ProbabilisticNode)net.getNode("F")).getProbabilityFunction()).showTable("Test");
+			new GUIPotentialTableFactoryImpl(((ProbabilisticNode)net.getNode("F")).getProbabilityFunction()).showTable("Test");
 		}
 		
 	}

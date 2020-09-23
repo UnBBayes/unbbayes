@@ -1,51 +1,23 @@
 package unbbayes.gui.table;
 
-import javax.swing.JComponent;
-
-import unbbayes.prs.bn.PotentialTable;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
 
 /**
- * Common interface for a builder of panels for CPTs in the GUI
+ * Common interface representing a GUI Conditional Probability Table (CPT)
+ * comprising a JTable inside some scroll pane ({@link JScrollPane}).
  * 
  * @author cardialfly
- *
  */
 public interface IGUIPotentialTable {
 
 	/**
-	 * This method is responsible to represent the potential table as a JTable.
-	 * 
-	 * @return Returns a panel containing a JTable representing this potential table.
+	 * @return the internal {@link JTable}
 	 */
-	JComponent makeTable();
+	JTable getTable();
 
 	/**
-	 * @return the potentialTable
+	 * @return the panel containing the {@link #getTable()}
 	 */
-	PotentialTable getPotentialTable();
-
-	/**
-	 * @param potentialTable
-	 *            the potentialTable to set
-	 */
-	void setPotentialTable(PotentialTable potentialTable);
-
-	/**
-	 * @return the isToGroupHeaders : if true, then {@link #makeTable()} will
-	 *         generate grouped table headers (i.e. some headers will occupy the
-	 *         width of several columns). If false, the headers will not be
-	 *         grouped (i.e. the width of headers will be always 1 column).
-	 */
-	boolean isToGroupHeaders();
-
-	/**
-	 * @param isToGroupHeaders
-	 *            the isToGroupHeaders to set : if true, then
-	 *            {@link #makeTable()} will generate grouped table headers (i.e.
-	 *            some headers will occupy the width of several columns). If
-	 *            false, the headers will not be grouped (i.e. the width of
-	 *            headers will be always 1 column).
-	 */
-	void setToGroupHeaders(boolean isToGroup);
-
+	JScrollPane getTopComponent();
 }

@@ -55,8 +55,10 @@ import unbbayes.controller.CompilationThread;
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
 import unbbayes.gui.table.ColumnGroup;
+import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.GroupableTableCellRenderer;
 import unbbayes.gui.table.GroupableTableColumnModel;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.SplitToggleButton;
@@ -87,7 +89,7 @@ public class PNEditionPane extends JPanel {
 
 	private GlobalOptionsDialog go = null;
 
-	private JTable table;
+	private IGUIPotentialTable table;
 	
 	private final JTextField txtName;
 
@@ -95,7 +97,7 @@ public class PNEditionPane extends JPanel {
 
 	private final NetworkController controller;
 
-	private final JScrollPane jspTable;
+//	private final JScrollPane jspTable;
 
 	private final JSplitPane centerPanel;
 
@@ -166,8 +168,11 @@ public class PNEditionPane extends JPanel {
 		this.controller = _controller;
 		this.setLayout(new BorderLayout());
 
-		table = new JTable();
-		jspTable = new JScrollPane(table);
+		final JTable jtable = new JTable();
+		// setar o auto resize off para que a tabela fique do tamanho ideal
+		jtable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		table = new GUIPotentialTableImpl(jtable);
+		
 		topPanel = new JPanel(new GridLayout(0, 1));
 		jtbState = new JToolBar();
 		jtbEdition = new JToolBar();
@@ -247,14 +252,11 @@ public class PNEditionPane extends JPanel {
 		topPanel.add(jtbState);
 
 		// setar o preferred size do jspTable para ser usado pelo SplitPanel
-		jspTable.setPreferredSize(new Dimension(150, 50));
-
-		// setar o auto resize off para que a tabela fique do tamanho ideal
-		table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		table.getTopComponent().setPreferredSize(new Dimension(150, 50));
 
 		// adicionar tela da tabela(JScrollPane) da tabela de estados para o
 		// painel do centro
-		centerPanel.setTopComponent(jspTable);
+		centerPanel.setTopComponent(table.getTopComponent());
 
 		// setar o tamanho do divisor entre o jspGraph(vem do NetWindow) e
 		// jspTable
@@ -485,10 +487,10 @@ public class PNEditionPane extends JPanel {
 	/**
 	 * Retorna a tabela de probabilidades.
 	 * 
-	 * @return retorna a table (<code>JTable</code>)
-	 * @see JTable
+	 * @return retorna a table (<code>IGUIPotentialTable</code>)
+	 * @see IGUIPotentialTable
 	 */
-	public JTable getTable() {
+	public IGUIPotentialTable getTable() {
 		return table;
 	}
 
@@ -536,15 +538,21 @@ public class PNEditionPane extends JPanel {
 				location += ((JTable) distributionPane).getTableHeader()
 						.getPreferredSize().height;
 			}
+			JScrollPane jspTable = getTable().getTopComponent();
 			if (jspTable.getVisibleRect().width < distributionPane
 					.getPreferredSize().width) {
 				jspTable.createHorizontalScrollBar();
 				location += jspTable.getHorizontalScrollBar().getHeight() - 10;
 			}
 		}
-		//max height so the BN will not disappear
-		if (location >= (netWindow.getHeight() / 3))
-			location = (netWindow.getHeight() / 3);
+		// ignore configuration if height is not set
+		// (some GUI initializes height with zero until updated)
+		if (netWindow.getHeight() > 0) {
+			//max height so the BN will not disappear
+			if (location >= (netWindow.getHeight() / 3)) {
+				location = (netWindow.getHeight() / 3);
+			}
+		}
 		centerPanel.setDividerLocation(location);
 	}
 
@@ -557,7 +565,7 @@ public class PNEditionPane extends JPanel {
 	 * @param tableOwner
 	 *            : the node owning table
 	 */
-	public void setTable(final JTable table, Node tableOwner) {
+	public void setTable(final IGUIPotentialTable table, Node tableOwner) {
 
 		this.table = table;
 
@@ -583,28 +591,28 @@ public class PNEditionPane extends JPanel {
 		
 		
 		if (isUseFloatingColumn()
-				&& (table.getColumnModel() instanceof GroupableTableColumnModel)) {
+				&& (table.getTable().getColumnModel() instanceof GroupableTableColumnModel)) {
 			// this table uses some classes declared in unbbayes.gui.table package, so we can do some special treatments here
 
 			//this will be the RowHeader of the scroll view
 			//it is made so the States name won't be scrolled
-			final TableModel frozenModel = new DefaultTableModel(table.getRowCount(), 1);
+			final TableModel frozenModel = new DefaultTableModel(table.getTable().getRowCount(), 1);
 			
 			
 			//populate the frozen model
-			for (int i = 0; i < table.getRowCount(); i++) {
-				String value = (String) table.getValueAt(i, 0);
+			for (int i = 0; i < table.getTable().getRowCount(); i++) {
+				String value = (String) table.getTable().getValueAt(i, 0);
 				frozenModel.setValueAt(value, i, 0);
 			}
 			frozenModel.addTableModelListener(new TableModelListener(){
 				public void tableChanged(TableModelEvent e) {
-					table.setValueAt(frozenModel.getValueAt(e.getLastRow(), e.getColumn()), e.getFirstRow(), e.getColumn());
+					table.getTable().setValueAt(frozenModel.getValueAt(e.getLastRow(), e.getColumn()), e.getFirstRow(), e.getColumn());
 				}
 			});
 			JTable frozenTable = new JTable(frozenModel);
 		    
 		    //This bit of code get the name of the parent nodes recursively and builds the header table with it
-		    GroupableTableColumnModel cm = (GroupableTableColumnModel)table.getColumnModel();
+		    GroupableTableColumnModel cm = (GroupableTableColumnModel)table.getTable().getColumnModel();
 	        TableColumn tableColumn = (TableColumn) cm.getColumns().nextElement();
 	       
 	        List<Object> headerValues  = new ArrayList<Object>();
@@ -634,7 +642,7 @@ public class PNEditionPane extends JPanel {
 	        //format cornerTable
 	        JTable cornerTable = new JTable(header);
 			cornerTable.getColumnModel().getColumn(0).setCellRenderer(new GroupableTableCellRenderer());
-			cornerTable.setRowHeight((int) table.prepareRenderer(table.getCellRenderer(0,0), 0, 0).getPreferredSize().getHeight());
+			cornerTable.setRowHeight((int) table.getTable().prepareRenderer(table.getTable().getCellRenderer(0,0), 0, 0).getPreferredSize().getHeight());
 			cornerTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 		    cornerTable.setEnabled(false);
 		    
@@ -654,9 +662,9 @@ public class PNEditionPane extends JPanel {
 		    
 	
 		    //remove the frozen columns from the original table
-		    table.getColumnModel().getColumn(0).setMinWidth(0);
-		    table.getColumnModel().getColumn(0).setPreferredWidth(0);
-		    table.getColumnModel().getColumn(0).setResizable(false);
+		    table.getTable().getColumnModel().getColumn(0).setMinWidth(0);
+		    table.getTable().getColumnModel().getColumn(0).setPreferredWidth(0);
+		    table.getTable().getColumnModel().getColumn(0).setResizable(false);
 		    
 		    //refill with the Listener
 		    
@@ -665,30 +673,25 @@ public class PNEditionPane extends JPanel {
 		    frozenViewport.setView(frozenTable);
 		    frozenViewport.setPreferredSize(frozenTable.getPreferredSize());
 		    
-			jspTable.setViewportView(table);
-			jspTable.setRowHeaderView(frozenViewport);
-			jspTable.setCorner(ScrollPaneConstants.UPPER_LEFT_CORNER, cornerTable);
-			jspTable.getRowHeader().setPreferredSize(new Dimension(frozenTable.getColumnModel().getColumn(0).getWidth(), (int) jspTable.getColumnHeader().getSize().getHeight()));
-			
-//			jspTable.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER).setSize(new Dimension(100, 100));
-			
-			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
-	
-//			jspTable.getRowHeader().setPreferredSize(new Dimension(200,100));
-//			jspTable.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER).setMaximumSize(new Dimension(100, 100));
-//			jspTable.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER).setMinimumSize(new Dimension(100, 100));
-//			jspTable.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER).setPreferredSize(new Dimension(100, 100));
-			jspTable.validate();
-			jspTable.repaint();
+		    JScrollPane jspTable = table.getTopComponent();
+		    jspTable.setViewportView(table.getTable());
+		    jspTable.setRowHeaderView(frozenViewport);
+		    jspTable.setCorner(ScrollPaneConstants.UPPER_LEFT_CORNER, cornerTable);
+		    jspTable.getRowHeader().setPreferredSize(new Dimension(frozenTable.getColumnModel().getColumn(0).getWidth(), (int) (table.getTable().getRowHeight() * table.getTable().getRowCount())));
+		    jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
+		    jspTable.validate();
+		    jspTable.updateUI();
+		    jspTable.repaint();
 		} else { // we must display the table "as is"
 			
 			// force the frozen table and the corner table to "dissapear", or else the ones form previously selected node will be shown
+			JScrollPane jspTable = table.getTopComponent();
 			jspTable.setRowHeaderView(null);
 			jspTable.setCorner(ScrollPaneConstants.UPPER_LEFT_CORNER, null);
 			jspTable.getRowHeader().setPreferredSize(new Dimension(0, 0));
 			
 			// simply display the table "as is"
-			jspTable.setViewportView(table);
+			jspTable.setViewportView(table.getTable());
 			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
 		}
 		
@@ -702,7 +705,7 @@ public class PNEditionPane extends JPanel {
 
 		// ajusting divider's locationint location =
 		// table.getPreferredSize().height + centerPanel.getDividerSize() + 30;
-		this.fitCPFDividerLocationToComponent(table);
+		this.fitCPFDividerLocationToComponent(table.getTable());
 	}
 
 	/**
@@ -911,7 +914,7 @@ public class PNEditionPane extends JPanel {
 			}
 		}
 
-		pane.add(getJspTable(), BorderLayout.CENTER);
+		pane.add(getTable().getTopComponent(), BorderLayout.CENTER);
 
 		return pane;
 	}
@@ -1411,12 +1414,12 @@ public class PNEditionPane extends JPanel {
 		return jtbState;
 	}
 
-	/**
-	 * @return the jspTable
-	 */
-	public JScrollPane getJspTable() {
-		return jspTable;
-	}
+//	/**
+//	 * @return the jspTable
+//	 */
+//	public JScrollPane getJspTable() {
+//		return jspTable;
+//	}
 
 	/**
 	 * This is a pane to edit conditional probability functions
@@ -1464,6 +1467,7 @@ public class PNEditionPane extends JPanel {
     	public void mouseDragged(MouseEvent e) {
             // Set the list cell width as mouse is dragged.
     		rows.getColumnModel().getColumn(0).setPreferredWidth(e.getX());
+    		JScrollPane jspTable = getTable().getTopComponent();
     		jspTable.getRowHeader().setPreferredSize(new Dimension(e.getX(), (int) jspTable.getColumnHeader().getSize().getHeight()));
     		jspTable.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER).setPreferredSize(new Dimension(e.getX(), (int) jspTable.getColumnHeader().getSize().getHeight()));
     		jspTable.validate();
@@ -1495,6 +1499,7 @@ public class PNEditionPane extends JPanel {
     	public void mouseDragged(MouseEvent e) {
             // Set the list cell width as mouse is dragged.
     		rows.getColumnModel().getColumn(0).setPreferredWidth(e.getX());
+    		JScrollPane jspTable = getTable().getTopComponent();
     		jspTable.getRowHeader().setPreferredSize(new Dimension(e.getX(), (int) jspTable.getColumnHeader().getSize().getHeight()));
     		jspTable.getCorner(ScrollPaneConstants.UPPER_LEFT_CORNER).setPreferredSize(new Dimension(e.getX(), (int) jspTable.getColumnHeader().getSize().getHeight()));
     		jspTable.validate();
