@@ -1,26 +1,7 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2009 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.draw;
 
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -35,16 +16,23 @@ import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.geom.Line2D;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import javax.swing.JLayeredPane;
 
+import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
+
 import unbbayes.controller.NetworkController;
 import unbbayes.prs.Node;
-import unbbayes.util.Debug;
 
+/**
+ * @author Cheol Young Park
+ * @author Shou Matsumoto
+ */
 public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		MouseListener, ComponentListener, KeyListener
 
@@ -96,15 +84,32 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	public Point dragPoint;
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
 	public String strTextOutputMode;
 
 	// by young4
 	public List<UShape> selectedShapes;
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(List)} instead.
+	 * @see {@link unbbayes.gui.GraphPane#DEFAULT_LABEL_UPDATER}
+	 */
 	public static final String TEXTOUTPUTMODEMODE_NONE = "None";
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(List)} instead.
+	 * @see {@link unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME}
+	 */
 	public static final String TEXTOUTPUTMODEMODE_USE_NAME = "UseName";
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(List)} instead.
+	 * @see {@link unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION}
+	 */
 	public static final String TEXTOUTPUTMODEMODE_USE_DESC = "UseDescription";
 
 	// Test
@@ -113,6 +118,11 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	protected int mouseX;
 
 	protected int mouseY;
+
+	private boolean isAssumingNormalDistMarginal = true;
+	
+
+	private float confidenceIntervalSpecification = .95f;	// 95% -> upperPercentile = .975; lowerPercentile = .025
 
 	public UCanvas() {
 		super();
@@ -137,10 +147,20 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	}
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
 	public void setTextOutputMode(String str) {
 		strTextOutputMode = str;
 	}
 
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
 	public String getTextOutputMode() {
 		return strTextOutputMode;
 	}
@@ -997,4 +1017,151 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			}
 		}
 	}
+	
+	public void redistributeUShapeProbabilisticNode() {
+		List<UShape> nodeShapeList = new ArrayList<UShape>();
+		for (int i = 0; i < this.getComponentCount(); i++) {
+			Component comp = this.getComponent(i);
+			if (!(comp instanceof UShape)) {
+				continue;
+			}
+			if (((UShape) comp).getState() != UShape.STATE_SELECTED) {
+				// only consider selected nodes
+				continue;
+			}
+			if (comp instanceof INodeHolderShape) {
+				nodeShapeList.add((UShape) comp);
+			}
+		}
+		this.redistributeUShapeProbabilisticNode(nodeShapeList);
+	}
+
+	/**
+	 * This method will reorganize the position of 
+	 * the {@link UShapeProbabilisticNode}
+	 * in order to avoid overlapping shapes.
+	 */
+	public void redistributeUShapeProbabilisticNode(List<UShape> nodeShapeList) {
+
+		if (nodeShapeList == null) {
+			nodeShapeList = new ArrayList<UShape>();
+		}
+//		if (lineList == null) {
+//			lineList = new ArrayList<UShapeLine>();
+//		}
+
+		if (nodeShapeList.isEmpty()) {
+//			lineList.clear();
+			for (int i = 0; i < this.getComponentCount(); i++) {
+				Component comp = this.getComponent(i);
+				if (!(comp instanceof UShape)) {
+					continue;
+				}
+				if (comp instanceof INodeHolderShape) {
+					nodeShapeList.add((UShape) comp);
+//				} else if (comp instanceof UShapeLine) {
+//					lineList.add((UShapeLine) comp);
+				}
+			}
+		}
+
+		Collections.sort(nodeShapeList, new Comparator<UShape>() {
+			public int compare(UShape shape1, UShape shape2) {
+				return shape1.getX() - shape2.getX();
+			}
+		});
+
+
+		for (int s1 = 0; s1 < (nodeShapeList.size() - 1); s1++) {
+
+			if (((nodeShapeList.get(s1).getX() + nodeShapeList.get(s1).getWidth()) >= nodeShapeList.get(s1 + 1).getX())
+					&& (((nodeShapeList.get(s1).getY() + nodeShapeList.get(s1).getHeight()) >= nodeShapeList.get(s1 + 1).getY())
+							|| (nodeShapeList.get(s1 + 1).getY() + nodeShapeList.get(s1 + 1).getHeight()) >= nodeShapeList.get(s1)
+									.getY())) {
+				int s2 = s1;
+				for (; s2 < nodeShapeList.size() - 1; s2++) {
+					nodeShapeList.get(s2 + 1).setLocation(nodeShapeList.get(s2).getX() + nodeShapeList.get(s2).getWidth() + 10,
+							nodeShapeList.get(s2 + 1).getY());
+					nodeShapeList.get(s2 + 1).repaint();
+				}
+
+			}
+		}
+
+		updateLines();
+
+		this.fitCanvasSizeToAllUShapes();
+
+		
+	}
+
+
+
+	/**
+	 * @return if true, {@link #paintComponent(Graphics)} of {@link UShapeState}
+	 *         associated with nodes in this canvas will assume that marginal
+	 *         probabilities of hierarchical (second order) BN are near normally
+	 *         distributed, so interval will have the mean at the center, and
+	 *         half of its length will be a multiple of the standard deviation
+	 *         (just like normal distribution). If false, then
+	 *         {@link StatisticalSummary#getMax()} and
+	 *         {@link StatisticalSummary#getMin()} shall be used instead. If
+	 *         percentiles are supported, percentiles at p =
+	 *         {@link #getUpperPercentile()} and p =
+	 *         {@link #getLowerPercentile()} shall be used.
+	 * @see UShapeState#isAssumingNormalDistMarginal()
+	 * @see #getUpperPercentile()
+	 * @see #getLowerPercentile()
+	 */
+	public boolean isAssumingNormalDistMarginal() {
+		return isAssumingNormalDistMarginal;
+	}
+
+	/**
+	 * @param isAssumingNormalDistMarginal
+	 *            : if true, {@link #paintComponent(Graphics)} of
+	 *            {@link UShapeState} associated with nodes in this canvas will
+	 *            assume that marginal probabilities of hierarchical (second
+	 *            order) BN are near normally distributed, so interval will have
+	 *            the mean at the center, and half of its length will be a
+	 *            multiple of the standard deviation (just like normal
+	 *            distribution). If false, then
+	 *            {@link StatisticalSummary#getMax()} and
+	 *            {@link StatisticalSummary#getMin()} shall be used instead.If
+	 *            percentiles are supported, percentiles at p =
+	 *            {@link #getUpperPercentile()} and p =
+	 *            {@link #getLowerPercentile()} shall be used.
+	 * @see UShapeState#isAssumingNormalDistMarginal()
+	 * @see #getUpperPercentile()
+	 * @see #getLowerPercentile()
+	 */
+	public void setAssumingNormalDistMarginal(
+			boolean isAssumingNormalDistMarginal) {
+		this.isAssumingNormalDistMarginal = isAssumingNormalDistMarginal;
+	}
+	
+
+	/**
+	 * @return a confidence interval of this value will be considered when
+	 *         rendering probability intervals. For instance, implementations
+	 *         may consider setting this to .95 in order to use .975th
+	 *         percentile and .025-th percentile.
+	 * @see #isAssumingNormalDistMarginal()
+	 */
+	public float getConfidenceIntervalSpecification() {
+		return confidenceIntervalSpecification;
+	}
+
+	/**
+	 * @param ci
+	 *            : a confidence interval of this value will be considered when
+	 *            rendering probability intervals. For instance, implementations
+	 *            may consider setting this to .95 in order to use .975th
+	 *            percentile and .025-th percentile.
+	 * @see #isAssumingNormalDistMarginal()
+	 */
+	public void setConfidenceIntervalSpecification(float ci) {
+		this.confidenceIntervalSpecification = ci;
+	}
+
 }

@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.controller;
 
 import java.awt.Cursor;
@@ -89,7 +69,7 @@ public class MainController {
 			Debug.println(getClass(), "Error loading configuration", e);
 		} 
 		
-		screen = new UnBBayesFrame(this);
+		setScreen(new UnBBayesFrame(this));
 	}
 	
 	/**
@@ -170,9 +150,9 @@ public class MainController {
 		NamedWindowBuilder builder = new NetworkWindowBuilder();
 		if (builder != null) {
 			builder.setName(resource.getString("NewPNName"));
-			if (screen != null) {
+			if (getScreen() != null) {
 				UnBBayesModule module = builder.buildUnBBayesModule();
-				screen.addWindow(module);
+				getScreen().addWindow(module);
 			}
 		}
 	}
@@ -273,7 +253,7 @@ public class MainController {
 	 * @return The probabilistic network created.
 	 */
 	public ProbabilisticNetwork makeProbabilisticNetwork(ArrayList<Node> nodeList) {
-		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		ProbabilisticNetwork net = new ProbabilisticNetwork("learned net");
 		Node noFilho = null;
 		Node noPai = null;
@@ -316,8 +296,8 @@ public class MainController {
 		} else{
 			netWindow.changeToPNCompilationPane();		
 		}		
-		screen.addWindow(netWindow);
-		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));    	
+		getScreen().addWindow(netWindow);
+		getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));    	
 	}
 
 	/**
@@ -344,12 +324,26 @@ public class MainController {
 				if (mod != null) {
 					mod.setFile(currentFile);
 					Thread.sleep(1);
-					this.screen.addWindow(mod);
+					this.getScreen().addWindow(mod);
 				}
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error handling command line arguments", e);
 		}
+	}
+
+	/**
+	 * @return the screen
+	 */
+	public UnBBayesFrame getScreen() {
+		return screen;
+	}
+
+	/**
+	 * @param screen the screen to set
+	 */
+	public void setScreen(UnBBayesFrame screen) {
+		this.screen = screen;
 	}
 
 	

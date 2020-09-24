@@ -65,10 +65,12 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 		boolean isSelected = false;
 		// verify if the edit panel contains the listener to remove all virtual nodes
 		try {
-			for (AncestorListener listener : this.getMediator().getScreen().getNetWindowEdition().getAncestorListeners()) {
-				if (listener.equals(getClearVirtualNodesAncestorListener())) {
-					isSelected = true;
-					break;
+			if (getMediator() != null) {
+				for (AncestorListener listener : this.getMediator().getScreen().getNetWindowEdition().getAncestorListeners()) {
+					if (listener.equals(getClearVirtualNodesAncestorListener())) {
+						isSelected = true;
+						break;
+					}
 				}
 			}
 		} catch (Exception e) {
@@ -153,7 +155,9 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 			} else {
 				junctionTreeAlgorithm.setLikelihoodExtractor(this.getLikelihoodEvidenceLikelihoodExtractor()); 
 				if (getMediator() != null) {
-					getMediator().getScreen().getEvidenceTree().setLikelihoodEvidenceDialogBuilder(getLikelihoodEvidenceDialogBuilder());
+					if (getMediator().getScreen().getEvidenceTree() != null) {
+						getMediator().getScreen().getEvidenceTree().setLikelihoodEvidenceDialogBuilder(getLikelihoodEvidenceDialogBuilder());
+					}
 				}
 			}
 		}

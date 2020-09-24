@@ -14,7 +14,7 @@ public class ConfigurationsController {
 	private boolean fileOpenedSucessfull; 
 	private Configurations configurations; 
 
-	private static final int MAX_RECENT_FILE_LIST = 10;  
+//	private static final int MAX_RECENT_FILE_LIST = 10;  
 	
 	private String fileConfigurations = "config.cfg"; 
 	

@@ -6,10 +6,10 @@ import java.awt.event.KeyListener;
 
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.JTable;
 import javax.swing.JTextArea;
 
 import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.io.BaseIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
@@ -93,7 +93,7 @@ public interface INetworkMediator {
 	 *
 	 * @param node The node to get the data for the table.
 	 */
-	public abstract JTable makeTable(final Node node);
+	public abstract IGUIPotentialTable makeTable(final Node node);
 
 	/**
 	 *  Propagate the evidences of the SingleEntityNetwork.

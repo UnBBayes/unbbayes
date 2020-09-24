@@ -1,26 +1,7 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2009 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.simulation.likelihoodweighting.sampling;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -47,6 +28,7 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 	protected List<Node> evidenceNodeList;
 	// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings). There is
 	// one probability associated with each trial.
+	/** @deprecated use {@link #getFullStatesSetWeight()} and {@link #setFullStatesSetWeight(float[])} instead */
 	protected float [] probabilityEvidenceGivenParentList;
 
 	/**
@@ -57,22 +39,38 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 	public float[] getFullStatesSetWeight() {
 		return probabilityEvidenceGivenParentList;
 	}
+	
+	/**
+	 * @param fullStatesSetWeight :
+	 * The P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings). 
+	 * There is one probability associated with each trial.
+	 */
+	protected void setFullStatesSetWeight(float[] fullStatesSetWeight) {
+		this.probabilityEvidenceGivenParentList = fullStatesSetWeight;
+	}
 
-	@Override
+	/**
+	 * Delegates to {@link #start(ProbabilisticNetwork, int, long)}
+	 * @deprecated use {@link #start(ProbabilisticNetwork, int, long)} instead
+	 */
+	public void start(ProbabilisticNetwork pn , int nTrials){
+		this.start(pn, nTrials, getElapsedTimeMillis());
+	}
+	
 	/**
 	 * Responsible for setting the initial variables for Likelihood Weighting.
 	 * Besides sampling (like MC), it calculates P(E|Par(E)) for each trial.
 	 * @param pn Probabilistic network that will be used for sampling.
 	 * @param nTrials Number of trials to generate.
+	 * @param timeMillis : timeout in milliseconds
 	 */
-	public void start(ProbabilisticNetwork pn , int nTrials){
+	@Override
+	public void start(ProbabilisticNetwork pn , int nTrials, long timeMillis){
 		this.probabilityEvidenceGivenParentList = new float[nTrials];
 		// Init all values as 1, because we are going to multiply these numbers for 
 		// P(E|Par(E)) = ProductOf[P(Ei|Par(Ei))] for all evidences (findings).
-		for (int i = 0; i < this.probabilityEvidenceGivenParentList.length; i++) {
-			probabilityEvidenceGivenParentList[i] = 1;
-		}
-		super.start(pn, nTrials);
+		Arrays.fill(probabilityEvidenceGivenParentList, 1f);
+		super.start(pn, nTrials, timeMillis);
 	}
 	
 	@Override

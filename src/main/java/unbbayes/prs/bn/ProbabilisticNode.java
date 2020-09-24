@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.prs.bn;
 
 import java.awt.Color;
@@ -27,6 +7,8 @@ import java.util.ResourceBundle;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
+import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
+import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 
@@ -39,9 +21,6 @@ import unbbayes.util.SetToolkit;
 public class ProbabilisticNode extends TreeVariable implements IRandomVariable, IProbabilityFunctionAdapter,
 		java.io.Serializable {
 
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = -8362313890037632119L;
 
 	private ProbabilisticTable tabelaPot;
@@ -56,13 +35,21 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 					unbbayes.prs.bn.resources.BnResources.class.getName());
 
 	private int internalIdentificator = Integer.MIN_VALUE;
+	
+	/** initialized with singleton instance of ProbabilisticTableFactory, which may instantiate a proxy */
+	private static IProbabilityFunctionFactory probabilityTableFactory = ProbabilisticTableFactory.getInstance();
 
 	/**
 	 * Constructs a ProbabilisticNode with an initialized table and an
 	 * incremented DrawElement.
 	 */
 	public ProbabilisticNode() {
-		tabelaPot = new ProbabilisticTable();
+		try {
+			tabelaPot = (ProbabilisticTable) probabilityTableFactory.getProbabilityFunction();
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not instantiate probability function. Using default...", e);
+			tabelaPot = new ProbabilisticTable();
+		}
 		// by young
 		setColor(descriptionColor);
 	}
@@ -412,8 +399,20 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	 * @see unbbayes.prs.Node#removeStates()
 	 */
 	public void removeStates() {
-		while (states.size() > 0) {
-			removeStateAt(0);
+		// remove states but the last
+		removeAllStates();
+		// if any state is still left, remove it
+		// don't use while(states.size() > 0) to avoid infinite loop
+		for (int i = 0; i < Integer.MAX_VALUE; i++) {
+			int numStates = states.size();
+			if (numStates <= 0) {
+				break;
+			}
+			updateState(null, false);
+			if (states.size() == numStates) {
+				// explicitly remove state if updateState did not remove it already
+				states.remove(0);
+			}
 		}
 	}
 
@@ -427,7 +426,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	public void removeStateAt(int index) {
 		while (getStatesSize() > index) {
 			updateState(null, false);
-			states.remove(index);
+			// updateState already removes the state
+//			states.remove(index);
 		}
 	}
 
@@ -469,9 +469,29 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				
 			} else {
 				// truncate the values of the argument (so that it fits to myCPT.tableSize())
-				System.arraycopy(cpt.getValues(), 0, myCPT.dataPT.data, 0, myCPT.tableSize());
+				myCPT.setValues(cpt.getValues());
 			}
 			
+		}
+	}
+
+	/**
+	 * @return the factory responsible for instantiating
+	 * {@link #getProbabilityFunction()}.
+	 */
+	public static IProbabilityFunctionFactory getProbabilityTableFactory() {
+		synchronized (ProbabilisticNode.class) {
+			return probabilityTableFactory;
+		}
+	}
+
+	/**
+	 * @param factory : the factory responsible for instantiating
+	 * {@link #getProbabilityFunction()}.
+	 */
+	public static void setProbabilityTableFactory(IProbabilityFunctionFactory factory) {
+		synchronized (ProbabilisticNode.class) {
+			probabilityTableFactory = factory;
 		}
 	}
 

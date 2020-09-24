@@ -1,23 +1,3 @@
-/**
- *  UnBBayes
- *  Copyright (C) 2002, 2009 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.util.dseparation.impl;
 
 import java.util.ArrayList;
@@ -564,20 +544,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// start m-separation algorithm
 		
 		// step 1 - use only nodes within "from", "to", "separators" and their ancestors.
-		Set<INode> usedNodes = new HashSet<INode>();	// we assume a Set will prevent adding same nodes
-		usedNodes.addAll(from);
-		usedNodes.addAll(to);
-		usedNodes.addAll(separators);
-		usedNodes.addAll(this.getAllAncestors(from));
-		usedNodes.addAll(this.getAllAncestors(to));
-		usedNodes.addAll(this.getAllAncestors(separators));
-		
-		// step 2 & 3 - create a non-oriented representation of this graph (containing only usedNodes)
-		Map<INode, Set<INode>> mapRepresentingNonOrientedGraph = this.buildClosedAdjacentNodeMap(usedNodes);
-		
-		// step 2 & 3 - make it moral: propose parents' marriage...
-		mapRepresentingNonOrientedGraph = this.makeItMoral(mapRepresentingNonOrientedGraph);
-		
+		Map<INode, Set<INode>> mapRepresentingNonOrientedGraph 
+									= this.buildMarkovNetMap(from, to, separators);
 		
 		/*
 		 * Optimization attempts:
@@ -643,6 +611,36 @@ public class MSeparationUtility implements IDSeparationUtility {
 		
 		// all paths between "from" and "to" are blocked by "separators", so, it is m-separated
 		return true;
+	}
+
+	/**
+	 * 
+	 * @param from
+	 * @param to
+	 * @param separators
+	 * @return a non-oriented network representation (adjacency map) of this graph
+	 * containing nodes in from, to, separators, and all their ancestors. 
+	 * The adjacency map will also consider moralization.
+	 */
+	public Map<INode, Set<INode>> buildMarkovNetMap(Set<INode> from, Set<INode> to,
+			Set<INode> separators) {
+
+		// we assume a Set will prevent adding same nodes
+		Set<INode> usedNodes = new HashSet<INode>(); 
+		usedNodes.addAll(from);
+		usedNodes.addAll(to);
+		usedNodes.addAll(separators);
+		usedNodes.addAll(this.getAllAncestors(from));
+		usedNodes.addAll(this.getAllAncestors(to));
+		usedNodes.addAll(this.getAllAncestors(separators));
+
+		// step 2 & 3 - create a non-oriented representation of this graph
+		// (containing only usedNodes)
+		Map<INode, Set<INode>> mapRepresentingNonOrientedGraph = this
+				.buildClosedAdjacentNodeMap(usedNodes);
+
+		// step 2 & 3 - make it moral: propose parents' marriage...
+		return this.makeItMoral(mapRepresentingNonOrientedGraph);
 	}
 
 	/*

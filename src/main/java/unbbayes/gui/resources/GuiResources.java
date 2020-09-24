@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.gui.resources;
 
 import java.util.ListResourceBundle;
@@ -25,8 +5,6 @@ import java.util.ListResourceBundle;
 /**
  * <p>Title: UnBBayes</p>
  * <p>Description: Resources file for unbbayes.gui package. Localization = english.</p>
- * <p>Copyright: Copyright (c) 2001</p>
- * <p>Company: UnB</p>
  * @author Rommel Novaes Carvalho, Michael Onishi
  * @version 1.0
  * @since 06/04/2002
@@ -130,7 +108,11 @@ public class GuiResources extends ListResourceBundle {
 		{"miscellaneousTab","Miscellaneous"},
 		{"createLogLabel","Create Log"},
 		{"groupCPTHeaderLabel","Group headers of conditional probability tables"},
-		{"floatingColumnLabel","Freeze 1st column of CPT (1st column will follow the scroll bar)."},
+		{"floatingColumnLabel","Freeze 1st column of CPT (1st column will follow the scroll bar)"},
+		{"descriptionLabelCheckBoxLabel","Use the 'description' field as the labels of the nodes"},
+		{"usePagedCPTCheckBoxLabel","Use paged CPTs"},
+		
+		
 		{"nodeGraphName","Node"},
 		{"closeButton", "Close"},
 		
@@ -345,7 +327,7 @@ public class GuiResources extends ListResourceBundle {
         {"nameReserved", "Name is a reserved word."},
         {"nameEmpty","The name cannot be empty"},
         {"nameError","The name must be non-empty, and shall contain only letters, numbers, and underscores."},
-        {"descriptionError","The description must have only letters, numbers, parentheses, commas, and spaces."}, 
+        {"descriptionError","The description must have only letters, numbers, parenthesis, punctuations and spaces."}, 
         
         /* Resident Panel */
         {"stateEditionTip", "Edit States"}, 

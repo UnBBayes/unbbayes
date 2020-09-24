@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.io;
 
 //by young 
@@ -71,7 +51,7 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  * @version 2.1
  */
-public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder {
+public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IReaderPrinterBaseIO {
 
 	/** Load resource file from this package */
 	private static ResourceBundle resource =
@@ -438,16 +418,20 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder {
 		} else if (st.sval.equals("tree")) {
 			getNext(st);
 			StringBuffer sb = new StringBuffer(st.sval);
-			DefaultMutableTreeNode root =
-				new DefaultMutableTreeNode("Information Variable");
-			loadHierarchicTree(sb, root);
-
-			// construct tree
-			DefaultTreeModel model = new DefaultTreeModel(root);
-			HierarchicTree hierarchicTree =
-				new HierarchicTree(model);
-
-			net.setHierarchicTree(hierarchicTree);
+			try {
+				DefaultMutableTreeNode root =
+						new DefaultMutableTreeNode("Information Variable");
+				loadHierarchicTree(sb, root);
+				
+				// construct tree
+				DefaultTreeModel model = new DefaultTreeModel(root);
+				HierarchicTree hierarchicTree =
+						new HierarchicTree(model);
+				
+				net.setHierarchicTree(hierarchicTree);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Failed while loading hierarchic tree. Ignoring. Tree = " + st.toString(), e);
+			}
 		} else if (st.sval.equals("UnBBayes_Color_Utility")) {
 			getNext(st);
 			//by young

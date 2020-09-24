@@ -4,12 +4,16 @@
 package unbbayes.prs.bn;
 
 import java.io.File;
+import java.io.IOException;
+import java.net.URISyntaxException;
 import java.util.HashMap;
 import java.util.Map;
 
 import junit.framework.TestCase;
 import unbbayes.io.NetIO;
+import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm.ProbabilisticNetworkClone;
 import unbbayes.prs.exception.InvalidParentException;
@@ -221,6 +225,42 @@ public class JunctionTreeAlgorithmIDTest extends TestCase {
 			throw new RuntimeException(e);
 		}
 		
+	}
+	
+	public final void testSimpleBNNegativeEvidence()
+			throws LoadException, IOException, URISyntaxException {
+		Graph graph = new NetIO()
+				.load(new File(getClass().getResource("/N1N2N3.net").toURI()));
+
+		assertNotNull(graph);
+		assertTrue(graph instanceof ProbabilisticNetwork);
+
+		ProbabilisticNetwork net = (ProbabilisticNetwork) graph;
+
+		// reset all evidence
+		for (unbbayes.prs.Node node : net.getNodes()) {
+			ProbabilisticNode pNode = (ProbabilisticNode) node;
+			pNode.resetEvidence();
+			pNode.resetLikelihood();
+		}
+		
+
+
+		JunctionTreeAlgorithm algo = new JunctionTreeAlgorithm(net);
+		algo.run();
+
+		// add evidence
+		((ProbabilisticNode)net.getNode("N1")).addFinding(1, true);
+		algo.propagate();
+
+//		algo.run();
+		
+		assertEquals(1f, ((ProbabilisticNode)net.getNode("N1")).getMarginalAt(0), 0.005);
+		assertEquals(1f, ((ProbabilisticNode)net.getNode("N2")).getMarginalAt(0), 0.005);
+		assertEquals(.3f, ((ProbabilisticNode)net.getNode("N3")).getMarginalAt(0), 0.005);
+		assertEquals(.7f, ((ProbabilisticNode)net.getNode("N3")).getMarginalAt(1), 0.005);
+		assertEquals(0f, ((ProbabilisticNode)net.getNode("N3")).getMarginalAt(2), 0.005);
+
 	}
 
 }

@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.example;
 
 import java.io.File;
@@ -8,6 +5,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -15,19 +13,23 @@ import java.util.List;
 import java.util.Map;
 
 import unbbayes.io.BaseIO;
+import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.io.DneIO;
 import unbbayes.io.EvidenceIO;
 import unbbayes.io.FileExtensionIODelegator;
 import unbbayes.io.IEvidenceIO;
-import unbbayes.io.NetIO;
+import unbbayes.io.LibDAIFactorGraphIO;
 import unbbayes.io.XMLBIFIO;
 import unbbayes.io.exception.LoadException;
+import unbbayes.io.structure.JSONStructureIO;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.dto.IInferenceAlgorithmOptionPanelDataTransferObject;
+import unbbayes.util.extension.manager.CoreInferenceAlgorithmOptionPanelPluginManager;
 
 /**
  * This program runs UnBBayes in command-line mode
@@ -55,12 +57,23 @@ public class TextModeRunner {
 	public static final String PREAMBLE_ARGUMENT = "p";
 	/** Abbreviated name of command line argument that indicates that program must print a help. */
 	public static final String HELP_ARGUMENT = "h";
+	/** Name of command line argument that indicates that program must output a json file specifying inference algorithm's internal structure (e.g. cliques). */
+	public static final String INTERNAL_STRUCTURE_JSON_ARGUMENT = "json";
+	/** Name of command line argument that indicates what reasoning algorithm should be used. */
+	public static final String ALGORITHM_ARGUMENT = "a";
+	
+	/** Default name to use in output json files */
+	public static final String JSON_FILE_NAME = "structure.json";
 	
   	
-	private Map<String, String> configuration = Collections.EMPTY_MAP;
+	private Map<String, String> configuration = Collections.emptyMap();
 	
 	private BaseIO io;
 	private IEvidenceIO evidenceIO;
+	
+	private String jsonFileName = JSON_FILE_NAME;
+	
+	private CoreInferenceAlgorithmOptionPanelPluginManager inferenceAlgorithmPluginManager  = CoreInferenceAlgorithmOptionPanelPluginManager.newInstance();
 	
 	
 	public static void main(String[] args)  {
@@ -100,11 +113,15 @@ public class TextModeRunner {
 				return true;
 			} else if (arg.equals("-"+OUT_ARGUMENT)) {
 				return true;
+			} else if (arg.equals("-"+ALGORITHM_ARGUMENT)) {
+				return true;
 			} else if (arg.equals("-"+PREAMBLE_ARGUMENT)) {
 				return true;
 			} else if (arg.equals("-"+QUERY_ARGUMENT)) {
 				return true;
 			} else if (arg.equals("-"+QUERY_STATE_ARGUMENT)) {
+				return true;
+			} else if (arg.equals("-"+INTERNAL_STRUCTURE_JSON_ARGUMENT)) {
 				return true;
 			}
 		}
@@ -128,9 +145,14 @@ public class TextModeRunner {
 		
 		// prepare an I/O object which delegates to NetIO or DneIO or XMLBIFIO accordingly to file extension
 		FileExtensionIODelegator io = FileExtensionIODelegator.newInstance();
-		io.getDelegators().add(new NetIO());
+//		io.getDelegators().add(new NetIO());
+		// CountCompatibleNetIO extends NetIO and supports CPT of dirichlet counts too.
+		io.getDelegators().add(new CountCompatibleNetIO());
 		io.getDelegators().add(new DneIO());
 		io.getDelegators().add(new XMLBIFIO());
+		io.getDelegators().add(new LibDAIFactorGraphIO());
+		// following will be used in printResults to save cliques/separators in json file
+		io.getDelegators().add(new JSONStructureIO());	
 		ret.setIO(io);
 		
 		ret.setEvidenceIO(new EvidenceIO());
@@ -207,6 +229,11 @@ public class TextModeRunner {
 				+ "Multiple nodes can be queried by offering multiple entries of the pair -q NODE_TO_QUERY.");
 		System.out.println("\t -p : if present, a preamble will be included to output.");
 		System.out.println("\t -s INDEX : if present, only the states at spefied index will be printed to output. INDEX is an integer greater or equal to 1.");
+		System.out.println("\t -json : if this argument present, the program will also generate a JSON file describing internal structures used in inference algorithm, "
+				+ "such as conditionally independent network clusters (cliques) and connections (separators or common nodes). "
+				+ "If output file was specified, then the json file will be '<output>." + JSON_FILE_NAME + "'. If not specified, then the file will be " + JSON_FILE_NAME);
+		System.out.println("\t -a INFERENCE_ALGORITHM_CLASS : class (extends unbbayes.util.extension.bn.inference.IInferenceAlgorithm) to be used for bayesian reasoning. "
+				+ "If not specified, junction tree algorithm will be used.");
 		System.out.println("\t -h : if present, this message will be printed to console.");
 	}
 
@@ -226,12 +253,27 @@ public class TextModeRunner {
 		
 		// check if output file was specified
 		String outputFileName = getConfiguration().get(OUT_ARGUMENT);
+		PrintStream printer = System.out;
 		if (outputFileName != null) {
-			// redirect system.out to specified output file
 			try {
-				System.setOut(new PrintStream(new File(outputFileName)));
+				printer = new PrintStream(new File(outputFileName));
 			} catch (FileNotFoundException e) {
-				Debug.println(getClass(), "Error redirecting system.out", e);
+				Debug.println(getClass(), "Could not create stream for file: " + outputFileName + ". Using default output stream...", e);
+				printer = System.out;
+			}
+		}
+		
+		if (getConfiguration().containsKey(INTERNAL_STRUCTURE_JSON_ARGUMENT)) {
+			String jsonFileName = getJSONFileName();
+			if (outputFileName != null) {
+				// use output file name as prefix of clique file
+				jsonFileName = outputFileName + "." + jsonFileName;
+			}
+			try {
+				// file with ".json" extension will be handled by JSONStructureIO
+				getIO().save(new File(jsonFileName), net);
+			} catch (IOException e) {
+				Debug.println(getClass(), "Error saving clique structure...", e);
 			}
 		}
 		
@@ -243,22 +285,22 @@ public class TextModeRunner {
 			}
 			
 			// print the preamble
-			System.out.println("# " + net.getName() + " Results");
-			System.out.println("# " + new Date().toString());
-			System.out.println("#");
+			printer.println("# " + net.getName() + " Results");
+			printer.println("# " + new Date().toString());
+			printer.println("#");
 			// TODO check what all these inputs are for
-			System.out.println("#INPUT: #");
-			System.out.println("#INPUT: # " + inputFileName +" input file");
-			System.out.println("#INPUT: #");
-			System.out.println("#INPUT:");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT: ");
-			System.out.println("#INPUT:");
-			System.out.println("#INPUT:");
-			System.out.println();
-			System.out.println("# calculated parameters");
+			printer.println("#INPUT: #");
+			printer.println("#INPUT: # " + inputFileName +" input file");
+			printer.println("#INPUT: #");
+			printer.println("#INPUT:");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT: ");
+			printer.println("#INPUT:");
+			printer.println("#INPUT:");
+			printer.println();
+			printer.println("# calculated parameters");
 		}
 		
 		// get the nodes to print probabilities
@@ -309,23 +351,28 @@ public class TextModeRunner {
 			if (stateToPrint >= 0) {
 				// print the specified state
 				if (nodesToPrint.size() == 1) {
-					System.out.print("Prob=");	// there is only 1 node being printed. Simply say "Prob" instead of name of node
+					printer.print("Prob=");	// there is only 1 node being printed. Simply say "Prob" instead of name of node
 				} else {
-					System.out.print(node.getName() + "=");
+					printer.print(node.getName() + "=");
 				}
-				System.out.print(node.getMarginalAt(stateToPrint==0?0:(stateToPrint-1)));	// if state 0 was specified, print 1st state.
+				printer.print(node.getMarginalAt(stateToPrint==0?0:(stateToPrint-1)));	// if state 0 was specified, print 1st state.
 			} else {
 				// print all states
-				System.out.print(node.getName() + "=" + node.getMarginalAt(0));
+				printer.print(node.getName() + "=" + node.getMarginalAt(0));
 				for (int i = 1; i < node.getStatesSize(); i++) {
-					System.out.print(","+node.getMarginalAt(i));
+					printer.print(","+node.getMarginalAt(i));
 				}
 			}
 			if (nodesToPrint.size() > 1) {
-				System.out.println();
+				printer.println();
 			}
 		}
+		
+		if (printer != System.out) {
+			printer.close();
+		}
 	}
+
 
 	/**
 	 * Loads evidences from an input file specified in {@link #getConfiguration()} with key {@link #INPUT_ARGUMENT},
@@ -374,9 +421,66 @@ public class TextModeRunner {
 	 * @see #run()
 	 */
 	protected IInferenceAlgorithm compileNet(ProbabilisticNetwork net) {
+		
+		// shall prepare the algorithm to compile network.
+		IInferenceAlgorithm algorithm = null;
+		
+		// try loading from name specified in command line argument
+		String algorithmClassName = getConfiguration().get(ALGORITHM_ARGUMENT);
+		if (algorithmClassName != null && !algorithmClassName.isEmpty()) {
+			
+			// attempt to load algorithm class from plugins
+			Collection<IInferenceAlgorithmOptionPanelDataTransferObject> plugins = getInferenceAlgorithmPluginManager().getAllLoadedPluginOptionPanelClasses();
+			if (plugins == null || plugins.isEmpty()) {
+				// attempt to reload at least once
+				try {
+					getInferenceAlgorithmPluginManager().reloadPlugin();
+					plugins = getInferenceAlgorithmPluginManager().getAllLoadedPluginOptionPanelClasses();
+				} catch (IOException e) {
+					Debug.println(getClass(), "Exception when reloading inference algorithm plugins." , e);
+				}
+			}
+			
+			// try to load from retrieved plugins
+			if (plugins != null) {
+				for (IInferenceAlgorithmOptionPanelDataTransferObject dto : plugins) {
+					try {
+						// extract algorithm from the data transfer object
+						IInferenceAlgorithm plugInAlgorithm = dto.getOptionPanelClass().newInstance().getInferenceAlgorithm();
+						Debug.println(getClass(), "Extracted plug-in algorithm " + plugInAlgorithm );
+						// if extracted algorithm's class match with specified in argument, use it.
+						if (plugInAlgorithm.getClass().getName().equals(algorithmClassName)) {
+							Debug.println(getClass(), "Expected " + algorithmClassName + ", found = " + plugInAlgorithm);
+							algorithm = plugInAlgorithm;
+							break;
+						}
+					} catch (Exception e) {
+						Debug.println(getClass(), "Could not retrieve algorithm " + algorithmClassName + " from " + dto.getOptionPanelClass() + ". Will try next plug-in.", e);
+					}
+				}
+			}
+			
+			// if could not load from plugins, attempt to load from default classloader
+			if (algorithm == null) {
+				try {
+					Debug.println(getClass(), "Extracting algorithm " + algorithmClassName + " from default class loader...");
+					@SuppressWarnings("unchecked")
+					Class<? extends IInferenceAlgorithm> clazz = (Class<? extends IInferenceAlgorithm>) getClass().getClassLoader().loadClass(algorithmClassName);
+					algorithm = clazz.newInstance();
+				} catch (Exception e) {
+					Debug.println(getClass(), "Could not retrieve class " + algorithmClassName + " from default classloader. Will use default inference algorithm instead." , e);
+					algorithm = null;
+				}
+			}
+			
+		}
+		
+		// use junction tree by default if no algorithm was found at this point
+		if (algorithm == null) {
+			algorithm = new JunctionTreeAlgorithm();
+			Debug.println(getClass(), "Using default algorithm: " + algorithm);
+		}
 
-		// prepare the algorithm to compile network
-		IInferenceAlgorithm algorithm = new JunctionTreeAlgorithm();
 		algorithm.setNetwork(net);
 		algorithm.run();
 		
@@ -403,7 +507,8 @@ public class TextModeRunner {
 				String arg = args[i];
 				
 				if (arg.equals("-"+HELP_ARGUMENT)
-						|| arg.equals("-"+PREAMBLE_ARGUMENT)) {	// argument without value
+						|| arg.equals("-"+PREAMBLE_ARGUMENT)
+						|| arg.equals("-"+INTERNAL_STRUCTURE_JSON_ARGUMENT) ) {	// argument without value
 					
 					ret.put(arg.substring(1), "");	// just indicate that the argument was present, by including the key to the mapping
 					
@@ -439,6 +544,7 @@ public class TextModeRunner {
 				} else if ( arg.equals("-" + NET_FILE_ARGUMENT)
 						|| arg.equals("-" + INPUT_ARGUMENT )
 						|| arg.equals("-" + OUT_ARGUMENT )
+						|| arg.equals("-" + ALGORITHM_ARGUMENT )
 						|| arg.equals("-" + QUERY_STATE_ARGUMENT ) ) {	
 					// argument in the format "-name value"
 					
@@ -515,5 +621,36 @@ public class TextModeRunner {
 	 */
 	public void setEvidenceIO(IEvidenceIO evidenceIO) {
 		this.evidenceIO = evidenceIO;
+	}
+
+	/**
+	 * @return name to use in output json files
+	 * @see #printResults(ProbabilisticNetwork, IInferenceAlgorithm)
+	 */
+	public String getJSONFileName() {
+		return jsonFileName;
+	}
+
+	/**
+	 * @param jsonFileName : name to use in output json files
+	 * @see #printResults(ProbabilisticNetwork, IInferenceAlgorithm)
+	 */
+	public void setJSONFileName(String jsonFileName) {
+		this.jsonFileName = jsonFileName;
+	}
+
+	/**
+	 * @return the inferenceAlgorithmPluginManager
+	 */
+	public CoreInferenceAlgorithmOptionPanelPluginManager getInferenceAlgorithmPluginManager() {
+		return inferenceAlgorithmPluginManager;
+	}
+
+	/**
+	 * @param inferenceAlgorithmPluginManager the inferenceAlgorithmPluginManager to set
+	 */
+	public void setInferenceAlgorithmPluginManager(
+			CoreInferenceAlgorithmOptionPanelPluginManager inferenceAlgorithmPluginManager) {
+		this.inferenceAlgorithmPluginManager = inferenceAlgorithmPluginManager;
 	}
 }

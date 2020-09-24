@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.prs;
 
 import java.awt.Color;
@@ -26,6 +6,7 @@ import java.awt.geom.Point2D;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.util.Debug;
 import unbbayes.util.GeometricUtil;
 
 
@@ -63,6 +44,8 @@ public class Edge implements java.io.Serializable {
      *  Status que indica se existe ou n�o dire��o no arco. Utilizado pela interface.
      */
     private boolean direction;
+
+	private boolean isChangeDirectionSupported = true;
 
 
     /**
@@ -127,8 +110,13 @@ public class Edge implements java.io.Serializable {
  	/**
  	 *  Swaps the direction of this arc. 
  	 *  The parent becomes a child, and the child becomes the parent
+ 	 *  @see #isChangeDirectionSupported()
  	 */   
     public void changeDirection() {
+    	if (!isChangeDirectionSupported()) {
+    		Debug.println(getClass(), "Change direction not supported: " + this);
+    		return;
+    	}
     	// Faz a troca na lista de pais e filhos de node1 e node2
     	node1.removeChild(node2);
 	    node2.removeParent(node1);
@@ -317,6 +305,25 @@ public class Edge implements java.io.Serializable {
 		}
 		
 		return ret;
+	}
+
+
+	/**
+	 * @return if true, {@link #changeDirection()} will be executed. If false,
+	 *         {@link #changeDirection()} will be skipped.
+	 * @see #changeDirection()
+	 */
+	public boolean isChangeDirectionSupported() {
+		return isChangeDirectionSupported;
+	}
+
+	/**
+	 * @param isRevertEdgeSupported:
+	 *            if true, {@link #changeDirection()} will be executed. If
+	 *            false, {@link #changeDirection()} will be skipped.
+	 */
+	public void setChangeDirectionSupported(boolean isRevertEdgeSupported) {
+		this.isChangeDirectionSupported = isRevertEdgeSupported;
 	}
 	
 	

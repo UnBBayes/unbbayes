@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
@@ -26,27 +6,28 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.util.ResourceBundle;
 
+import javax.swing.AbstractAction;
 import javax.swing.JButton;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
+import javax.swing.text.Keymap;
 
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
 import unbbayes.gui.util.TextAreaDialog;
-import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * <p>Title: UnBBayes</p>
  * <p>Description: </p>
- * <p>Copyright: Copyright (c) 2001</p>
- * <p>Company: UnB</p>
  * @author Rommel Novaes Carvalho, Michael Onishi
  * @version 1.0
  */
@@ -79,6 +60,16 @@ public class PNCompilationPane extends JPanel {
     private final JButton saveNetImage;
 
     private final IconController iconController = IconController.getInstance();
+
+    /** Action map key (of {@link Keymap} to trigger propagation of belief 
+     * @see #getPropagate()*/
+	public static final String PROPAGATE_ACTION_MAP_KEY = "propagate";
+	/** Action map key (of {@link Keymap} to trigger reset of beliefs 
+	 * @see #getReset()*/
+	public static final String RESET_ACTION_MAP_KEY = "reset";
+	/** Action map key (of {@link Keymap} to trigger reset of beliefs of selected node
+	 * @see #getRemoveEvidence()*/
+	public static final String REMOVE_EVIDENCE_ACTION_MAP_KEY = "removeEvidence";
 
 	/** Load resource file from this package */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
@@ -114,16 +105,52 @@ public class PNCompilationPane extends JPanel {
 
 
         //setar tooltip para esses bot_es
-        propagate.setToolTipText(resource.getString("propagateToolTip"));
+        propagate.setToolTipText(resource.getString("propagateToolTip") + " (Ctrl + P)");
         expand.setToolTipText(resource.getString("expandToolTip"));
         collapse.setToolTipText(resource.getString("collapseToolTip"));
         editMode.setToolTipText(resource.getString("editToolTip"));
         log.setToolTipText(resource.getString("logToolTip"));
-        reset.setToolTipText(resource.getString("resetBeliefsToolTip"));
-        removeEvidence.setToolTipText(resource.getString("resetBeliefsToolTip"));
+        reset.setToolTipText(resource.getString("resetBeliefsToolTip") + " (Ctrl + R)");
+        removeEvidence.setToolTipText(resource.getString("resetBeliefsToolTip") + " (Ctrl + Shift + R)");
         printNet.setToolTipText(resource.getString("printNetToolTip"));
         previewNet.setToolTipText(resource.getString("previewNetToolTip"));
         saveNetImage.setToolTipText(resource.getString("saveNetImageToolTip"));
+
+		// add key bindings so that we can press ctrl+p to propagate
+		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+				.put(KeyStroke.getKeyStroke(KeyEvent.VK_P,
+						InputEvent.CTRL_DOWN_MASK), PROPAGATE_ACTION_MAP_KEY);
+		this.getActionMap().put(PROPAGATE_ACTION_MAP_KEY, new AbstractAction() {
+			private static final long serialVersionUID = 7216994160743385022L;
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				propagate.doClick();
+			}
+		});
+		// add key bindings so that we can press ctrl+r to reset
+		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+				.put(KeyStroke.getKeyStroke(KeyEvent.VK_R,
+						InputEvent.CTRL_DOWN_MASK), RESET_ACTION_MAP_KEY);
+		this.getActionMap().put(RESET_ACTION_MAP_KEY, new AbstractAction() {
+			private static final long serialVersionUID = -89744080114248016L;
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				reset.doClick();
+			}
+		});
+		// add key bindings so that we can press ctrl+shift+r to reset current
+		// node
+		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+				.put(KeyStroke.getKeyStroke(KeyEvent.VK_R,
+						InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+						REMOVE_EVIDENCE_ACTION_MAP_KEY);
+		this.getActionMap().put(REMOVE_EVIDENCE_ACTION_MAP_KEY, new AbstractAction() {
+			private static final long serialVersionUID = -2375321675077766777L;
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				removeEvidence.doClick();
+			}
+		});
 
         //mostra o log da rede compilada
         log.addActionListener(new ActionListener() {
@@ -326,6 +353,10 @@ public class PNCompilationPane extends JPanel {
 
 	public JButton getReset() {
 		return this.reset;
+	}
+
+	public JButton getRemoveEvidence() {
+		return removeEvidence;
 	}
 
 	public JButton getSaveNetImage() {

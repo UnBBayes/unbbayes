@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2009 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.draw;
 
 import java.awt.BasicStroke;
@@ -59,6 +39,8 @@ import javax.swing.JPopupMenu;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
+import unbbayes.controller.NetworkController;
+import unbbayes.gui.GraphPane;
 import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
@@ -250,19 +232,28 @@ public class UShape extends JComponent implements ActionListener,
 
 	}
 
+	/**
+	 * @see unbbayes.gui.GraphPane#setLabelUpdaterChain(List)
+	 * @see unbbayes.gui.GraphPane#getLabelUpdaterChain()
+	 */
 	public void updateNodeInformation() {
 		if (getNode() != null) {
 			setName(getNode().getName());
 
-			if (getNode().getLabel() == null || getNode().getLabel().equals(""))
+			if (getNode().getLabel() == null
+					|| getNode().getLabel().equals("")) {
 				setLabel(getNode().getName());
-			else
+			} else {
 				setLabel(getNode().getLabel());
+			}
 
-			if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_NAME)
-				setLabel(getNode().getName());
-			else if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_DESC)
-				setLabel(getNode().getDescription());
+			// following code was re-implemented by a command object
+			// with a chain of responsibility design pattern.
+			// See GraphPane#setLabelUpdaterChain(List)
+//			if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_NAME)
+//				setLabel(getNode().getName());
+//			else if (getCanvas().getTextOutputMode() == UCanvas.TEXTOUTPUTMODEMODE_USE_DESC)
+//				setLabel(getNode().getDescription());
 
 			setBackColor(getNode().getColor());
 		}
@@ -299,6 +290,15 @@ public class UShape extends JComponent implements ActionListener,
 
 		popup.add(item);
 		popup.add(item1);
+		
+		// TODO use resource file for localization
+		item = new JMenuItem("Auto distribute horizontally");
+		item.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent ae) {
+				getCanvas().redistributeUShapeProbabilisticNode();
+			}
+		});
+		popup.add(item);
 	}
 
 	/**
@@ -686,8 +686,20 @@ public class UShape extends JComponent implements ActionListener,
 				// check if name matches with a pattern
 				Matcher matcher = getNodeNamePattern().matcher(textInput.getText());
 				if (matcher.matches()) {
+					NetworkController controller = null;
+					if (getCanvas() instanceof GraphPane) {
+							controller = ((GraphPane)getCanvas()).getController();
+					}
 					// if name was OK, then update node name
-					node.setName(textInput.getText());
+					if (controller != null) {
+						try {
+							controller.setNodeName(node, textInput.getText());
+						} catch (RuntimeException e) {
+							e.printStackTrace();
+						}
+					} else {
+						node.setName(textInput.getText());
+					}
 				} else {
 					// revert changes to text field if new name did not match with valid pattern
 					textInput.setText(node.getName());

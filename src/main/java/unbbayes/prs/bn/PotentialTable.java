@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.prs.bn;
 
 
@@ -26,21 +6,26 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.util.FloatCollection;
-import unbbayes.util.SetToolkit;
 
 
 /**
  * This is a conditional potential table
  * 
- * @author Michael, Rommel
- * @version September, 21th, 2001
+ * @author Michael
+ * @author Rommel
+ * @author Shou Matsumoto
+ * @version September, 20th, 2019
  */
 public abstract class PotentialTable implements Cloneable, java.io.Serializable, IProbabilityFunction {
+	
+	private static final long serialVersionUID = 4732190848734569692L;
+	
 	public static final int PRODUCT_OPERATOR = 0;
 	public static final int DIVISION_OPERATOR = 1;
 	public static final int PLUS_OPERATOR = 2;
@@ -49,6 +34,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	/** Instance called when doing marginalization. This instance sum-out values in {@link PotentialTable#removeVariable(INode)} */
 	public static final ISumOperation DEFAULT_MARGINALIZATION_OP = new PotentialTable() {
 			// this is a stub implementation of PotentialTable created  just in order to instantiate SumOperation
+			private static final long serialVersionUID = -3920845642290726534L;
 			public void removeVariable(INode variable) {}
 			public void removeVariable(INode variable, boolean normalize) {}
 			public void purgeVariable(INode variable, boolean normalize) {}
@@ -56,11 +42,13 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 			public PotentialTable getTemporaryClone() { return null; }
 		}.new SumOperation();	// created an anonymous extension of PotentialTable just to instantiate inner class SumOperation
 
-	private boolean modified;
+	private boolean modified = true;
 	
 	/** Load resource file from this package */
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
-  			unbbayes.prs.bn.resources.BnResources.class.getName());
+  			unbbayes.prs.bn.resources.BnResources.class.getName(),
+  			Locale.getDefault(),
+  			PotentialTable.class.getClassLoader());
 
 	/**
 	 * RVs that are in the table, including the variable that owns the table.
@@ -189,7 +177,9 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @return A copy of the variables in this table.
 	 */
 	public List<Node> cloneVariables() {
-		return SetToolkit.clone(variableList);
+//		return SetToolkit.clone(variableList);
+		// stopped using the above call to SetToolkit#clone due to lack of type safety checking
+		return new ArrayList<Node>(variableList);
 	}
 
 	public  int indexOfVariable(Node node) {
@@ -358,13 +348,13 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	}
 	
 	/**
-	 * It returns all values you can get from {@link #getValue(int)}.
-	 * Be careful when you modify these values, because it will modify the 
-	 * original values as well.
+	 * It returns all values you can get from {@link #getValue(int)}. Be careful
+	 * when you modify these values, because implementations may or may not
+	 * modify the original values.
+	 * 
 	 * @return
-	 * @deprecated use {@link #getValue(int)} instead;
+	 * @see #getValue(int)
 	 */
-	@Deprecated
 	public float[] getValues() {
 		return dataPT.data;
 	}
@@ -392,10 +382,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 			// this is the first time we add a variable to this CPT. Initialize with zeros
 			dataPT.size = numStatesOfNewVar;
 			dataPT.data = new float[numStatesOfNewVar];
-			for (int i = 0; i < numStatesOfNewVar; i++) {
-				dataPT.data[i] = 0;	
-			}
-			// the above code substutes the following code, because dataPT.add(0) was quite slow...
+			Arrays.fill(dataPT.data, 0);
+			// the above code substutes the following code
 //			for (int i = 0; i < noEstados; i++) {
 //				dataPT.add(0);
 //			}
@@ -807,6 +795,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	/**
 	 * Calculate the factors necessary to transform the linear coordinate into a multidimensional 
 	 * one, which is a list containing the state of each variable in the table.
+	 * @deprecated use {@link #computeFactors()} instead
 	 */
 	protected void computeFactorsMarginal() {
 		if (! modified) {
@@ -964,9 +953,10 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	}
 
 	private void fastOpTabProd(int c, int linearA, int linearB, int index[], PotentialTable tab) {
-		// TODO stop using slow, recursive method
+		
 		if (c >= variableList.size()) {
-			dataPT.data[linearA] *= tab.dataPT.data[linearB];
+//			dataPT.data[linearA] *= tab.dataPT.data[linearB];
+			dataPT.data[linearA] *= tab.getValue(linearB);
 			return;						
 		}
 		if (index[c] == -1) {
@@ -1130,7 +1120,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @see #setValue(int, float)
 	 */
 	public void fillTable(float value) {
-		Arrays.fill(dataPT.data, 0, dataPT.size,  value); // Arrays#fill seems to be faster than calling PotentialTable#setValue multiple times
+		Arrays.fill(dataPT.data, value);
+		// Arrays#fill seems to be faster than calling PotentialTable#setValue multiple times
 //		int tableSize = tableSize();
 //		for (int i = 0; i < tableSize; i++) {
 //			setValue(i, 1f);
@@ -1355,7 +1346,7 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 */
 	public void retainVariables(Collection<INode> nodes) {
 		if (nodes == null) {
-			nodes = Collections.EMPTY_LIST;
+			nodes = Collections.emptyList();
 		}
 		
 		// check which vars we need to remove
@@ -1411,6 +1402,92 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 		
 		return sum;
 	
+	}
+
+	/**
+	 * Attempts to convert an index of another table to an index of
+	 * this table
+	 * @param other : the other table to consider
+	 * @param indexInOther : index in the other table
+	 * @return index of current table. Negative if the other table is completely
+	 * incompatible.
+	 * @see #getValue(int)
+	 * @see #getVariableAt(int)
+	 * @throws ArrayIndexOutOfBoundsException : if tableIndex is
+	 * negative or is greater than or equal to {@link #tableSize()}.
+	 */
+	public int translateTableIndex(PotentialTable other, int indexInOther) {
+		
+		if (indexInOther < 0 || indexInOther >= this.tableSize()) {
+			throw new ArrayIndexOutOfBoundsException(indexInOther);
+		}
+		
+		// check simple compatibility of sizes
+		if (this.tableSize() != other.tableSize()) {
+			return -1;	// incompatible tables
+		}
+		if (this.getVariablesSize() != other.getVariablesSize()) {
+			return -1;	// incompatible tables
+		}
+		
+		// check compatibility of variables
+		try {
+			// iterate on variables of this table
+			for (int varIndex = 0; varIndex < getVariablesSize(); varIndex++) {
+				INode var = getVariableAt(varIndex);
+				// extract variable with same name in other table 
+				INode otherVar = other.getVariableAt(other.indexOfVariable(var.getName()));
+				if (otherVar == null) {
+					return -1;
+				} else if (var.getStatesSize() != otherVar.getStatesSize()) {
+					// variables have different number of possible states
+					return -1;
+				}
+			}
+		} catch (Exception e) {
+			return -1;
+		}
+		
+		
+		// now that it passed basic tests, calculate index in table
+		
+		// get coordinate in the other table
+		int[] otherCoord = other.getMultidimensionalCoord(indexInOther);
+		
+		// instantiate coordinate in this table
+		int[] coordToFill = new int[getVariablesSize()];
+		// initialize with invalid values, so that it's easier to detect missing values
+		Arrays.fill(coordToFill, -1);	
+		
+		// for each variable in the coordinate, check what state the other table is
+		for (int varIndex = 0; varIndex < getVariablesSize(); varIndex++) {
+			// extract the var in this table
+			INode var = getVariableAt(varIndex);
+			// obtain index of the var in other table
+			int otherVarIndex = other.indexOfVariable(var.getName());
+			// the value in the coord related to this variable
+			int otherState = otherCoord[otherVarIndex];
+			// extract name of this state in the other table
+			String otherStateName = other.getVariableAt(otherVarIndex).getStateAt(otherState);
+			// extract the state index in this var corresponding to above name
+			boolean foundStateName = false;
+			for (int state = 0; state < var.getStatesSize(); state++) {
+				if (var.getStateAt(state).equals(otherStateName)) {
+					// found. Update coord
+					coordToFill[varIndex] = state;
+					foundStateName = true;
+					break;
+				}
+			}
+			if (!foundStateName) {
+				// there was a state in a node in this table which was not present in the other table
+				return -1;
+			}
+		}
+		
+		// finally, convert the coord to linear again
+		return this.getLinearCoord(coordToFill);
+		
 	}
 
 	

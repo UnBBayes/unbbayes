@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2009 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.draw;
 
 import java.awt.Color;
@@ -32,14 +12,26 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 
+import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
+
+import unbbayes.gui.GraphPane;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.Debug;
 
+/**
+ * @author Cheol Young Park
+ * @author Shou Matsumoto
+ */
 public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 {       
 	/**
@@ -196,25 +188,62 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 												  stateHeight);
 					stateShape.setName(node.getStateAt(i));
 					stateShape.setMarginal(treeVariable.getMarginalAt(i));
+					
 					if (finding.isEmpty()) {
-						double[] stdev = node.getStandardDeviation();
-						if (stdev != null) {
-							stateShape.setStandardDeviation((float)stdev[i]);
+						// we shall retrieve statistics for each state
+						List<StatisticalSummary> statPerState = null;
+						// attempt to extract network from canvas
+						// so that we can access its special properties (e.g., statistics of snodes)
+						UCanvas canvas = getCanvas();
+						if (canvas instanceof GraphPane) {
+							// a GraphPane is a canvas containing a graph/net
+							GraphPane graphPanel = (GraphPane) canvas;
+							Network net = null;
+							try {
+								// the network referenced by GraphPane
+								net = (Network) graphPanel.getGraph();
+							} catch (Exception e) {
+								Debug.println(getClass(), "Could not extract base network from canvas... This will disable state statistics in GUI.", e);
+							}
+							if (net != null) {
+								// extract calculated statistics about node
+								@SuppressWarnings({ "unchecked", "rawtypes" })
+								Map<ProbabilisticNode, List<StatisticalSummary>> statMap = (Map) net
+										.getProperty(
+												IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
+								if (statMap != null) {
+									// retrieve statistics for each state
+									// make sure we query for the node in retrieved net
+									// (if they have same name, they should be equivalent, 
+									// even though they may be different objects)
+									statPerState = statMap.get(net.getNode(node.getName()));
+								}
+							}
 						}
+						
+						// if we found state statistics, fill shape with it
+						if (statPerState != null) {
+							stateShape.setStateStatistics(statPerState.get(i));
+						} else {
+							// fill standard deviation, for backward compatibility
+							double[] stdev = node.getStandardDeviation();
+							if (stdev != null) {
+								stateShape.setStandardDeviation((float)stdev[i]);
+							}
+						}
+						
 					} else {
-						stateShape.setStandardDeviation(0f);
+						// disable statistics completely if there is a finding/evidence
+						stateShape.setStateStatistics(null);
 					}
 					
-					if( finding == node.getStateAt(i) )
-					{
+					if( finding == node.getStateAt(i) ) {
 						//setBackColorWithoutNode(Color.ORANGE);
 						setBackColorWithoutNode(Color.lightGray);
 						stateShape.setBackColor(stateColor[0]);
 						
 					//	stateShape.setBackColor(Color.GRAY);
-					}
-					else
-					{						
+					} else {						
 						stateShape.setBackColor(stateColor[0]);
 					}
 					
@@ -255,6 +284,18 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 //		getCanvas().onShapeChanged(this);
 	}
 	   
+	
+	   
+	@Override
+	public void resizeToFitText() {
+		super.resizeToFitText();
+		if (isResizeToShowLongStateNames()) {
+			// resize to a width that can show long state names
+			setSize(calculateExpectedStateBarWidth(), getHeight());
+			update();
+		}
+	}
+
 	/**
 	 * @return width that is likely to show the
 	 * whole state name when names are long.

@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.gui.table;
 
 import java.awt.Color;
@@ -29,7 +9,6 @@ import java.util.ResourceBundle;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.event.TableModelEvent;
 import javax.swing.event.TableModelListener;
@@ -38,22 +17,31 @@ import javax.swing.table.DefaultTableModel;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.util.Debug;
 
-public class GUIPotentialTable {
+public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	
 	private PotentialTable potentialTable;
 
 	private boolean isToGroupHeaders = true;
 	
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
-			unbbayes.controller.resources.ControllerResources.class.getName(), Locale.getDefault(), GUIPotentialTable.class.getClassLoader());
+			unbbayes.controller.resources.ControllerResources.class.getName(), Locale.getDefault(), GUIPotentialTableFactoryImpl.class.getClassLoader());
 	
 	/**
-	 * Constructor which initializes {@link #isToGroupHeaders()} with false.
-	 * @see #GUIPotentialTable(PotentialTable, boolean)
+	 * Default constructor
 	 */
-	public GUIPotentialTable(PotentialTable potentialTable) {
+	public GUIPotentialTableFactoryImpl() {
+		this(new ProbabilisticTable());
+	}
+	
+	
+	/**
+	 * Constructor which initializes {@link #isToGroupHeaders()} with true.
+	 * @see #GUIPotentialTableFactoryImpl(PotentialTable, boolean)
+	 */
+	public GUIPotentialTableFactoryImpl(PotentialTable potentialTable) {
 		this(potentialTable, true);
 	}
 	
@@ -63,7 +51,7 @@ public class GUIPotentialTable {
 	 * @param isToGroupHeaders : {@link #setToGroupHeaders(boolean)} will be initialized this value. If true, then 
 	 * headers may occupy more than one column. If false, then headers will occupy only 1 column.
 	 */
-	public GUIPotentialTable(PotentialTable potentialTable, boolean isToGroupHeaders) {
+	public GUIPotentialTableFactoryImpl(PotentialTable potentialTable, boolean isToGroupHeaders) {
 		this.potentialTable = potentialTable;
 		this.isToGroupHeaders = isToGroupHeaders;
 	}
@@ -72,8 +60,14 @@ public class GUIPotentialTable {
 	 * @return Returns the JTable representing this potential table.
 	 * TODO MIGRATE TO A DIFFERENT CLASS - GUI.TABLE.PROBABILISTICTABLE
 	 */
-	public JTable makeTable() {
-		JTable table;
+	public IGUIPotentialTable makeTable() {
+		
+		if (this.potentialTable == null || this.potentialTable.variableCount() <= 0) {
+//			throw new IllegalStateException("potentialTable is not initialized.");
+			// return empty panel
+			return new GUIPotentialTableImpl(new JTable());
+		}
+		
 		int nStates = 1;
 		// Number of variables
 		int nVariables = potentialTable.variableCount();
@@ -226,7 +220,8 @@ public class GUIPotentialTable {
 		 */
 		DefaultTableModel model = new DefaultTableModel();
 		model.setDataVector(data, column);
-		table = new JTable();
+		
+		final JTable table = new JTable();
 		
 		// Setup to allow grouping the header.
 		table.setColumnModel(new GroupableTableColumnModel());
@@ -345,7 +340,11 @@ public class GUIPotentialTable {
 		
 		this.fillWithDefaultTableChangeListener(table);
 		
-		return table;
+
+		
+//		return table;
+		
+		return new GUIPotentialTableImpl(table);
 	}
 
 	/**
@@ -356,7 +355,8 @@ public class GUIPotentialTable {
 	 */
 	public void showTable(String title) {
 		JDialog diag = new JDialog();
-		diag.getContentPane().add(new JScrollPane(makeTable()));
+//		diag.getContentPane().add(new JScrollPane(makeTable()));
+		diag.getContentPane().add(makeTable().getTopComponent());
 		diag.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 		diag.setTitle(title);
 		diag.pack();
@@ -423,7 +423,7 @@ public class GUIPotentialTable {
 	 * @param resource the resource to set
 	 */
 	public static void setResource(ResourceBundle resource) {
-		GUIPotentialTable.resource = resource;
+		GUIPotentialTableFactoryImpl.resource = resource;
 	}
 	/**
 	 * @return the potentialTable

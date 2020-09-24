@@ -3,6 +3,7 @@ package unbbayes.prs.bn.cpt.impl;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.cpt.ITableFunction;
 import unbbayes.util.Debug;
@@ -23,7 +24,7 @@ public class FillUniformTableFunction implements ITableFunction {
 		}
 	}
 
-	public void applyFunction(ProbabilisticTable table) {
+	public void applyFunction(PotentialTable table) {
 		float[] totalSum = new float[table.tableSize()];
 		int[] nEmptyStates = new int[table.tableSize()];
 		float value;

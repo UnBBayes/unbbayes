@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.gui.resources;
 
 import java.util.ListResourceBundle;
@@ -25,8 +5,6 @@ import java.util.ListResourceBundle;
 /**
  * <p>Title: UnBBayes</p>
  * <p>Description: Arquivo de recurso para o pacote unbbayes.gui. Localization = portuguese.</p>
- * <p>Copyright: Copyright (c) 2001</p>
- * <p>Company: UnB</p>
  * @author Rommel Novaes Carvalho, Michael Onishi
  * @version 1.0
  * @since 05/04/2002
@@ -130,6 +108,9 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"createLogLabel","Gerar Log"},
 		{"groupCPTHeaderLabel","Agrupar cabeçalhos das tabelas de probabilidade condicional"},
 		{"floatingColumnLabel","Flutuar primeira coluna da CPT (a coluna acompanhará a barra de rolagem)."},
+		{"descriptionLabelCheckBoxLabel","Use o campo de 'descrição' como os rótulos dos nós"},
+		{"usePagedCPTCheckBoxLabel","Visualizar CPTs paginadas."},
+		
 		{"nodeGraphName","Nó"},
 		{"closeButton", "Fechar"},
 	
@@ -344,7 +325,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"nameDuplicated", "Nome já existe..."}, 
         {"nameReserved", "Nome é uma palavra reservada."}, 
         {"nameError","O nome não deve ser vazio, só pode conter letras, números e underscore."},
-        {"descriptionError","A descrição só pode ter letras, números, parênteses, vírgulas e espaços."},
+        {"descriptionError","A descrição só pode ter letras, números, parênteses, pontuações e espaços."},
         
         /* Resident Panel */
         {"stateEditionTip", "Editar Estados"}, 

@@ -112,7 +112,13 @@ public class UnBBayesPluginContextHolder {
 	public synchronized void publishPlugins() throws IOException {
 		// search for files inside plugin directory
 		File pluginsDir = new File(getPluginsDirectoryName());
-		File[] plugins = pluginsDir.listFiles();
+		File[] plugins = null;
+		if (pluginsDir.isDirectory()) {
+			plugins = pluginsDir.listFiles();
+		} else if (pluginsDir.isFile()) {
+			plugins = new File[1];
+			plugins[0] = pluginsDir;
+		}
 
 		// publish (load) plugins
 		if (plugins != null) {

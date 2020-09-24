@@ -45,7 +45,8 @@ public class MSeparationUtilityIncludingSeparators extends MSeparationUtility {
 	@Override
 	public Set<INode> getAllDSeparatedNodes(Set<INode> consideredNodes,
 			Set<INode> from, Set<INode> separators) {
-Set<INode> ret = new HashSet<INode>();
+		
+		Set<INode> ret = new HashSet<INode>();
 		
 		// lets guarantee that no input parameters are changed after method execution
 		if (from != null) {
@@ -71,6 +72,12 @@ Set<INode> ret = new HashSet<INode>();
 		}
 		if (consideredNodes.isEmpty()) {
 			return ret;
+		}
+		
+		// if the "from" nodes are separators, then they are already isolated from the rest
+		if (separators.containsAll(from)) {
+			consideredNodes.removeAll(from);
+			return consideredNodes;
 		}
 		
 		// start m-separation algorithm
@@ -118,6 +125,7 @@ Set<INode> ret = new HashSet<INode>();
 						from, 
 						separators, 
 						new MSeparationUtilityNodeVisitor (reachableSeparators) {
+							@SuppressWarnings({ "unchecked", "rawtypes" })
 							public Collection visit(Object ... param) {
 								// we are just adding to set reachableSeparators the findings that are reachable from query.
 								// we assume param[0] is the finding which getAllDescendants above has detected.

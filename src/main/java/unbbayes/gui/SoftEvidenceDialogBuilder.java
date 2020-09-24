@@ -12,8 +12,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
-import java.util.ArrayList;
-import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -26,6 +24,7 @@ import javax.swing.JToolBar;
 import javax.swing.border.TitledBorder;
 
 import unbbayes.controller.IconController;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -49,7 +48,7 @@ public class SoftEvidenceDialogBuilder extends LikelihoodEvidenceDialogBuilder {
 //	private List<INode> conditionants = new ArrayList<INode>();
 	private JButton addNodeButton;
 	private JButton removeNodeButton;
-	private JTable table;
+	private IGUIPotentialTable table;
 	private ProbabilisticTable lastProbabilisticTable;
 	private JButton okButton;
 	private JButton cancelButton;
@@ -440,7 +439,7 @@ public class SoftEvidenceDialogBuilder extends LikelihoodEvidenceDialogBuilder {
 	 * {@link #buildTableForLikelihoodEvidenceInput(Graph, INode)}
 	 * @param table the table to set
 	 */
-	public void setTable(JTable table) {
+	public void setTable(IGUIPotentialTable table) {
 		this.table = table;
 	}
 
@@ -452,7 +451,7 @@ public class SoftEvidenceDialogBuilder extends LikelihoodEvidenceDialogBuilder {
 	 * {@link #buildTableForLikelihoodEvidenceInput(Graph, INode)}
 	 * @return the table
 	 */
-	public JTable getTable() {
+	public IGUIPotentialTable getTable() {
 		return table;
 	}
 

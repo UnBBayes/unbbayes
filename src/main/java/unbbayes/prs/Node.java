@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.prs;
 
 import java.awt.Color;
@@ -71,7 +51,12 @@ public abstract class Node implements Serializable,
 
 	protected ArrayList<Node> parents;
 	private ArrayList<Node> children;
+	
+	/**
+	 * @deprecated direct access to this list is discouraged. Should use methods like {@link #getStateAt(int)} or {@link #appendState(String)} instead.
+	 */
 	protected List<String> states;
+	
 	private ArrayList<Node> adjacents;
 	private boolean bSelected;
 	private String explanationDescription;
@@ -227,8 +212,10 @@ public abstract class Node implements Serializable,
 	}
 	
 	//by young
-	public String updateLabel()
-	{
+	public String updateLabel() {
+		if (label == null || label.isEmpty()) {
+			label = getName();
+		}
 		return label;
 	}
 
@@ -808,7 +795,7 @@ public abstract class Node implements Serializable,
 
 	/** The hash of the name is stored for faster comparison in {@link #equals(Object)}. This is changed in {@link #setName(String)} */
 	private int nameHash = 0;
-	
+
 	public void addNodeNameChangedListener(NodeNameChangedListener listener) {
 		nodeNameChangedListenerList.add(listener);
 	}
@@ -990,6 +977,65 @@ public abstract class Node implements Serializable,
 	 */
 	public int hashCode() {
 		return nameHash;
+	}
+
+	/**
+	 * @param state
+	 * @return the index of the state in this node.
+	 * @see #getStateAt(int)
+	 * @see #getStatesSize()
+	 */
+	public int getStateIndex(String nodeState) {
+		try {
+			int size = getStatesSize();
+			for (int i = 0; i < size; i++) {
+				String state = getStateAt(i);
+				if (state.contentEquals(nodeState)) {
+					return i;
+				}
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), getName() + ", " + nodeState, e);
+		}
+		return -1;
+	}
+
+	/**
+	 * @return a list containing the states of this node. The returned list is a
+	 *         copy of the states in this node, so changes to this list won't
+	 *         affect original data.
+	 * @see #getStateAt(int)
+	 */
+	public List<String> getStatesCopy() {
+
+		// do not try to access the list of states directly
+		// use methods, so that this method works for subclasses too
+		int size = getStatesSize();
+		List<String> ret = new ArrayList<String>(size);
+		for (int i = 0; i < size; i++) {
+			// use getStateAt instead of direct access to a deprecated list
+			ret.add(getStateAt(i));
+		}
+
+		return ret;
+	}
+	
+
+	/**
+	 * @return a label that can alternatively identify this node, besides of
+	 *         {@link #getName()} and {@link unbbayes.prs.Node#getLabel()}.
+	 */
+	public String getAlternativeLabel() {
+		return getExplanationDescription();
+	}
+
+	/**
+	 * @param label
+	 *            a label that can alternatively identify this node, besides of
+	 *            {@link #getName()} and {@link unbbayes.prs.Node#getLabel()}.
+	 */
+	public void setAlternativeLabel(String label) {
+		this.setExplanationDescription(label);
 	}
 	
 //	/**

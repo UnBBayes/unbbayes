@@ -41,6 +41,7 @@ import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.ArrayMap;
+import unbbayes.util.Debug;
 
 public class XMLBIFIO {
 	
@@ -83,15 +84,19 @@ public class XMLBIFIO {
 			XMLBIFType.HierarchyType hierarchy = XMLBIF.getHierarchy(); 
 			
 			if((hierarchy.getRoot()).size() > 0){ 
-				DefaultMutableTreeNode root; 
-				root = loadHierarchicTree( hierarchy );
-
-				// construct tree
-				DefaultTreeModel model = new DefaultTreeModel(root);
-				HierarchicTree hierarchicTree =
-					new HierarchicTree(model);
-
-				pn.setHierarchicTree(hierarchicTree);
+				try {
+					DefaultMutableTreeNode root; 
+					root = loadHierarchicTree( hierarchy );
+					
+					// construct tree
+					DefaultTreeModel model = new DefaultTreeModel(root);
+					HierarchicTree hierarchicTree =
+							new HierarchicTree(model);
+					
+					pn.setHierarchicTree(hierarchicTree);
+				} catch (Exception e) {
+					Debug.println(XMLBIFIO.class, "Failed to set hierarchic tree. Ignoring...", e);
+				}
 			}
 			
 			// ------------------- Variables -------------------------------------------------------

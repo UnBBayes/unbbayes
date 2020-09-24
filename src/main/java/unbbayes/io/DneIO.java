@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.io;
 
 import java.io.BufferedReader;
@@ -759,6 +739,7 @@ public class DneIO implements BaseIO {
 		
 		PotentialTable auxPotentialTable = (PotentialTable)((IRandomVariable)node).getProbabilityFunction();
 		
+		
 		if (node.getType() == Node.DECISION_NODE_TYPE) {
 			throw new LoadException(
 				ERROR_NET
@@ -767,6 +748,11 @@ public class DneIO implements BaseIO {
 					+ resource.getString("LoadException4"));
 		}
 
+		// the while loop below assumes that the potential tables are initialized with zeros.
+		// this may not be true when using special implementations, such as the proxy tables, 
+		// so make sure table contains only zeros.
+		auxPotentialTable.fillTable(0);
+		
 		int cptIndex = 0;
 		while (getNext(st) != ';') {
 			// extract the index of the state to set to 1

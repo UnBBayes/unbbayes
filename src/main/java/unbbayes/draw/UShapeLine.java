@@ -1,27 +1,6 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2009 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.draw;
 
 import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -36,8 +15,9 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.SwingUtilities;
 
+import unbbayes.controller.NetworkController;
 import unbbayes.prs.Edge;
-import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
 import unbbayes.util.GeometricUtil;
 
@@ -63,8 +43,6 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 	protected Edge edge;
 
-	protected JPopupMenu popupLine = new JPopupMenu();
-
 	protected GeneralPath parallelogram;
 
 	public UShapeLine(UCanvas c, UShape source, UShape target) {
@@ -86,52 +64,6 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		update();
 
-		JMenuItem item = new JMenuItem("Line Size: 1");
-		item.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(stroke1);
-				repaint();
-			}
-		});
-
-		JMenuItem item1 = new JMenuItem("Line Size: 2");
-		item1.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(stroke2);
-				repaint();
-			}
-		});
-
-		JMenuItem item2 = new JMenuItem("Line Size: 3");
-		item2.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(stroke3);
-				repaint();
-			}
-		});
-
-		JMenuItem item4 = new JMenuItem("Line Shape: Dash");
-		item4.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-
-				setStroke(dashed);
-				repaint();
-			}
-		});
-
-		JMenuItem item5 = new JMenuItem("Line Shape: Dash2");
-		item5.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				setStroke(dashed2);
-				repaint();
-			}
-		});
-
-		popupLine.add(item);
-		popupLine.add(item1);
-		popupLine.add(item2);
-		popupLine.add(item4);
-		popupLine.add(item5);
 
 	}
 
@@ -252,7 +184,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 	public void drawArrow(Graphics2D g) {
 		GeneralPath arrow = new GeneralPath();
 		Point2D.Double point1;
-		Point2D.Double point2;
+//		Point2D.Double point2;
 		double x1 = pSource.x;
 		double y1 = pSource.y;
 		double x2 = pTarget.x;
@@ -261,7 +193,17 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		double y3;
 		double x4;
 		double y4;
-		Point2D.Double size = new Point2D.Double(2, 2);
+//		Point2D.Double size = new Point2D.Double(2, 2);
+		
+		float width = 1f;
+		try {
+			width = getStroke().getLineWidth() / 2f;
+			if (width < 1f) {
+				width = 1f;
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not extract width from stroke. UShapeLine = " + this, e);
+		}
 
 		/*
 		 * if (!isNew()) { point1 =
@@ -273,27 +215,31 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		 * } else
 		 */
 		{
+			float radius = 10 * width/2f;
+			if (radius < 10f) {
+				radius = 10f;
+			}
 			point1 = GeometricUtil.getCircunferenceTangentPoint(pTarget,
-					pSource, 10);
+					pSource, radius);
 		}
 
 		// Use this first 4 equations if we are in the 2o or 4o quadrant
 		if (((x1 > x2) && (y1 > y2)) || ((x1 < x2) && (y1 < y2))) {
-			x3 = point1.x + 5
+			x3 = point1.x + 4 * width
 					* Math.abs(Math.cos(Math.atan((x2 - x1) / (y1 - y2))));
-			y3 = point1.y - 5
+			y3 = point1.y - 4 * width
 					* Math.abs(Math.sin(Math.atan((x2 - x1) / (y1 - y2))));
-			x4 = point1.x - 5
+			x4 = point1.x - 4 * width
 					* Math.abs(Math.cos(Math.atan((x2 - x1) / (y1 - y2))));
-			y4 = point1.y + 5
+			y4 = point1.y + 4 * width
 					* Math.abs(Math.sin(Math.atan((x2 - x1) / (y1 - y2))));
 		}
 		// Use this last 4 equations if we are in the 1o or 3o quadrant
 		else {
-			x3 = point1.x + 5 * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
-			y3 = point1.y - 5 * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
-			x4 = point1.x - 5 * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
-			y4 = point1.y + 5 * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
+			x3 = point1.x + 4 * width * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
+			y3 = point1.y - 4 * width * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
+			x4 = point1.x - 4 * width * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
+			y4 = point1.y + 4 * width * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
 		}
 
 		// Draw the arrow path with the points obtained above.
@@ -372,6 +318,77 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 
 		if (SwingUtilities.isRightMouseButton(arg0)) {
 //			Debug.println("Right button released.");
+			
+
+			JMenuItem item = new JMenuItem("Line Size: 1");
+			item.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(stroke1);
+					repaint();
+				}
+			});
+
+			JMenuItem item1 = new JMenuItem("Line Size: 2");
+			item1.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(stroke2);
+					repaint();
+				}
+			});
+
+			JMenuItem item2 = new JMenuItem("Line Size: 3");
+			item2.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(stroke3);
+					repaint();
+				}
+			});
+
+			JMenuItem item4 = new JMenuItem("Line Shape: Dash");
+			item4.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+
+					setStroke(dashed);
+					repaint();
+				}
+			});
+
+			JMenuItem item5 = new JMenuItem("Line Shape: Dash2");
+			item5.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent ae) {
+					setStroke(dashed2);
+					repaint();
+				}
+			});
+			
+			JPopupMenu popupLine = new JPopupMenu();
+			popupLine.add(item);
+			popupLine.add(item1);
+			popupLine.add(item2);
+			popupLine.add(item4);
+			popupLine.add(item5);
+			
+			// only allow arc inversion if supported
+			NetworkController controller = getCanvas().getController();
+			if (controller != null && (controller.getNetwork() instanceof ProbabilisticNetwork)
+					&& getEdge() != null && getEdge().isChangeDirectionSupported()
+					&& !getLearningLineSelection()) {
+				JMenuItem invertEdgeItem = new JMenuItem("Invert Edge");
+				invertEdgeItem.addActionListener(new ActionListener() {
+					public void actionPerformed(ActionEvent ae) {
+						Edge edge = getEdge();
+						if (edge == null) {
+							Debug.println(getClass(), "Selected Edge == null.");
+							return;
+						}
+						Debug.println(getClass(), "Inverting Edge " + edge);
+						edge.changeDirection();
+						getCanvas().update();
+						update();
+					}
+				});
+				popupLine.add(invertEdgeItem);
+			}
 
 			popupLine.setEnabled(true);
 			// popupLine.show(arg0.getComponent(),arg0.getX(),arg0.getY());

@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.prs.bn;
 
 import java.util.ArrayList;
@@ -25,14 +22,19 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
+import unbbayes.prs.bn.resources.BnResources;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.extension.IPluginNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.IInfluenceDiagramInferenceAlgorithm;
+import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
+import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
+import unbbayes.util.extension.bn.inference.IMutualInformationAlgorithm;
 import unbbayes.util.extension.bn.inference.IPermanentEvidenceInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IRandomVariableAwareInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
@@ -48,8 +50,8 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgorithm, IPermanentEvidenceInferenceAlgorithm, IInfluenceDiagramInferenceAlgorithm {
-//	 TODO fix ID bug;
+public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgorithm, IPermanentEvidenceInferenceAlgorithm, IInfluenceDiagramInferenceAlgorithm, IAlgorithmChainEntry, IMutualInformationAlgorithm {
+	
 	private static ResourceBundle generalResource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.controller.resources.ControllerResources.class.getName(),
 			Locale.getDefault(),
@@ -109,6 +111,8 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	private boolean isToDeleteEmptyCliques = false;
 
 	private boolean isDecisionTotalOrderRequired = true;
+
+	private boolean isToUsePotentialTableEntropy = true;
 
 	
 //	/**
@@ -932,6 +936,7 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
 	 */
 	public void run() throws IllegalStateException {
+		
 		// make sure all internal IDs were initialized
 		this.initInternalIdentificators();
 		
@@ -942,6 +947,9 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 				|| this.getNet().getNodes().size() == 0) {
 			throw new IllegalStateException(resource.getString("EmptyNetException"));
 		}
+		
+		// make sure all nodes have at least 1 state
+		ensureState(this.getNet());
 		
 		try {
 			
@@ -977,6 +985,54 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	
     
     
+	/**
+	 * Make sure the nodes in provided network have a state.
+	 * A state with name extracted from 
+	 * {@link BnResources#getString(String)} with ("absurdStateName"
+	 * as argument) will be added to nodes with no states.
+	 * 
+	 * @param net
+	 * 
+	 */
+	public void ensureState(Graph net) {
+
+		if (net == null) {
+			return;
+		}
+
+		List<Node> nodes = net.getNodes();
+		if (nodes == null) {
+			return;
+		}
+
+		// use a state with this name if node has no state
+		String stubState = resource.getString("absurdStateName");
+		
+		NormalizeTableFunction norm = new NormalizeTableFunction();
+
+		for (Node node : nodes) {
+			// don't handle null entries
+			if (node == null) {
+				continue;
+			}
+			
+			
+			// run "while (node.getStatesSize() <= 0)" without infinite loop
+			for (int i = 0; i < Byte.MAX_VALUE; i++) {
+				if (node.getStatesSize() > 0) {
+					break;
+				}
+				// include the stub state, because node.getStatesSize() <= 0
+				Debug.println(getClass(), node + " has no states. Adding stub state " + stubState);
+				node.appendState(stubState);
+			}
+
+			if (node instanceof ProbabilisticNode) {
+				norm.applyFunction(((ProbabilisticNode) node).getProbabilityFunction());
+			}
+			
+		}
+	}
 
 	/**
      * This method moves the root clique to 1st index, and then updates {@link IRandomVariable#getInternalIdentificator()}
@@ -1733,7 +1789,7 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 		}
 	
 		if (nodes.size() > 0) {
-			Node auxNo = weight(nodes); //auxNo: clique with maximum weight.
+			Node auxNo = getMinWeightNode(nodes); //auxNo: clique with maximum weight.
 			nodeEliminationOrder.add(auxNo);
 			if (net.isCreateLog()) {
 				net.getLogManager().append(
@@ -1749,12 +1805,11 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	/**
 	 * Method used inside {@link #triangulate(ProbabilisticNetwork)}
 	 * in order to use the minimum weight heuristic.
-	 *
-	 * @param  nodes  available nodes
+	 * @param  nodes  available nodes. {@link Node#getAdjacents()} must be filled already.
 	 * @return   a node having the set of adjacent nodes
 	 * with a minimum weight
 	 */
-	private Node weight(List<Node> nodes) {
+	protected Node getMinWeightNode(List<Node> nodes) {
 		Node v;
 		Node auxNode;
 		double p;
@@ -2223,28 +2278,37 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 						// this.getNet().getJunctionTree().removeSeparator((Separator)cliqueOrSep); may have done this already, so check if there is a reference to parent
 						if (clique.getParent() != null) {
 							// do not use List#remove() because it uses equals internally
-							int indexToRemove = 0;
-							for (Clique child :  clique.getParent().getChildren()) {
+							int indexToRemove = -1;
+							List<Clique> childrenOfParent = clique.getParent().getChildren();
+							for (int i = 0; i < childrenOfParent.size(); i++) {
+								Clique child = childrenOfParent.get(i);
 								// use this comparison, because it's faster than equals()
 								if (child.getInternalIdentificator() == clique.getInternalIdentificator()) {
+									indexToRemove = i;
 									break;
 								}
-								indexToRemove++;
 							}
-							clique.getParent().getChildren().remove(indexToRemove);
+							// remove the clique containing the virtual node, if found
+							if (indexToRemove >= 0) {
+								childrenOfParent.remove(indexToRemove);
+							}
 						}
 						
 						// remove the clique containing the virtual node
 						List<Clique> cliques = this.getNet().getJunctionTree().getCliques();
-						int indexToRemove = 0;
-						for (Clique cliqueToCompare : this.getNet().getJunctionTree().getCliques()) {
+						int indexToRemove = -1;
+						for (int i = 0; i < cliques.size(); i++) {
+							Clique cliqueToCompare = cliques.get(i);
 							// do this comparison instead of equals, which is a name comparison
 							if (cliqueToCompare.getInternalIdentificator() == cliqueOrSep.getInternalIdentificator()) {
+								indexToRemove = i;
 								break;
 							}
-							indexToRemove++;
 						}
-						cliques.remove(indexToRemove);
+						// remove the clique containing the virtual node, if found
+						if (indexToRemove >= 0) {
+							cliques.remove(indexToRemove);
+						}
 					} else {
 						// keep track of separators, so that we can remove them later.
 						// don't remove now, because extensions of JunctionTree#removeSeparator may disconnect cliques by using comparisons with Object#equals, which is not always precise
@@ -3434,17 +3498,17 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 * The mutual information for nodes X and Y is the expected value of log(P(X,Y) / P(X)P(Y)). In other words,
 	 * it is the SUM [ P(X,Y) * log(P(X,Y) / P(X)P(Y)) ] for all states of X and Y.
 	 * It uses natural logarithm.
-	 * @param node1 : one of the node to estimate mutual informatioan. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
+	 * @param node1 : one of the {@link ProbabilisticNode} to estimate mutual informatioan. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
 	 * is correctly initialized with its marginal probability.
-	 * @param node2 : the other node to estimate mutual information. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
+	 * @param node2 : the other {@link ProbabilisticNode} to estimate mutual information. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)}
 	 * is correctly initialized with its marginal probability.
 	 * @return : the mutual information. In other words, the expected log(P(X,Y) / P(X)P(Y)).
 	 * @see #getJointProbability(Map)
 	 * @see ProbabilisticNode#getMarginalAt(int)
 	 * @see JunctionTree#getPath(Clique, Clique)
 	 */
-	public double getMutualInformation(ProbabilisticNode node1, ProbabilisticNode node2) {
-		// TODO use PotentialTable#getMutualInformation if two nodes are in same clique
+	@Override
+	public double getMutualInformation(INode node1, INode node2) {
 		// basic assertion
 		if (node1 == null || node2 == null) {
 			return Double.NaN;	// there is no way to calculate mutual information of null
@@ -3455,6 +3519,50 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 			return this.getEntropy(node1);
 		}
 		
+		ProbabilisticNode probNode1 = (ProbabilisticNode) node1;
+		ProbabilisticNode probNode2 = (ProbabilisticNode) node2;
+		
+		// try PotentialTable#getMutualInformation if two nodes are in same clique
+		if (isToUsePotentialTableEntropy()) {
+			try {
+				// extract a clique containing both nodes
+				Collection<INode> nodes = new ArrayList<INode>(2);
+				nodes.add(probNode1);
+				nodes.add(probNode2);
+				List<Clique> commonCliques = getJunctionTree().getCliquesContainingAllNodes(nodes, 1);
+				if (commonCliques != null) {
+					// if there are common cliques, extract table of any of them
+					Clique commonClique = null;
+					// just use the 1st non-null clique
+					for (Clique clique : commonCliques) {
+						commonClique = clique;
+						if (commonClique != null) {
+							break;
+						}
+					}
+					// make sure we found a common clique
+					if (commonClique != null
+							&& commonClique.getProbabilityFunction() != null
+							&& (commonClique.getProbabilityFunction() instanceof PotentialTable) ) {
+						// extracting the clique table
+						PotentialTable table = (PotentialTable) commonClique.getProbabilityFunction();
+						int indexVar1 = table.indexOfVariable(probNode1);
+						int indexVar2 = table.indexOfVariable(probNode2);
+						// double checking that both nodes are present
+						if (indexVar1 >= 0 && indexVar2 >= 0) {
+							// will run this method if both nodes are in same clique
+							return table.getMutualInformation(indexVar1, indexVar2);
+						}
+					}
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(), "PotentialTable#getMutualInformation failed. Retrying with own implementation...", e);
+			}
+		}
+		
+		
+		// Couldn't use PotentialTable#getMutualInformation. Run own implementation
+		
 		// prepare the value to return
 		double ret = 0;		// this will be a sum, so initialize with 0.
 		
@@ -3462,17 +3570,17 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 		Map<ProbabilisticNode, Integer> nodesAndStatesForJointProb = new HashMap<ProbabilisticNode, Integer>();
 		
 		// keep track of how many states the nodes have
-		int numStatesNode1 = node1.getStatesSize();
-		int numStatesNode2 = node2.getStatesSize();
+		int numStatesNode1 = probNode1.getStatesSize();
+		int numStatesNode2 = probNode2.getStatesSize();
 		
 		// iterate on all state space
 		for (int stateNode1 = 0; stateNode1 < numStatesNode1; stateNode1++) {
 			
-			nodesAndStatesForJointProb.put(node1, stateNode1);	// this map is going to be used to calculate joint probability
+			nodesAndStatesForJointProb.put(probNode1, stateNode1);	// this map is going to be used to calculate joint probability
 			
 			for (int stateNode2 = 0; stateNode2 < numStatesNode2; stateNode2++) {
 				
-				nodesAndStatesForJointProb.put(node2, stateNode2);	// this map is going to be used to calculate joint probability
+				nodesAndStatesForJointProb.put(probNode2, stateNode2);	// this map is going to be used to calculate joint probability
 				
 				// extract the joint probability of current combination of states
 				float joint = getJointProbability(nodesAndStatesForJointProb); 
@@ -3485,7 +3593,7 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 //					- (Math.log(node1.getMarginalAt(stateNode1)) / Math.log(2) ) 
 //					- (Math.log(node2.getMarginalAt(stateNode2)) / Math.log(2) )
 //				);
-				double factorCurrentState =  joint * (Math.log(joint) - Math.log(node1.getMarginalAt(stateNode1)) - Math.log(node2.getMarginalAt(stateNode2)) );
+				double factorCurrentState =  joint * (Math.log(joint) - Math.log(probNode1.getMarginalAt(stateNode1)) - Math.log(probNode2.getMarginalAt(stateNode2)) );
 				if (!Double.isNaN(factorCurrentState)) {
 					// ignore zero probabilities which will cause log to be NaN
 					ret += factorCurrentState;
@@ -3499,27 +3607,55 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 
 	/**
 	 * This method calculates the entropy of a node, which is -SUM[P(x)*log(P(x))] for each state x of the variable.
-	 * @param node : the node to calculate entropy. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)} has its correct marginal probability.
+	 * @param node : {@link ProbabilisticNode} to calculate entropy. It is assumed that {@link ProbabilisticNode#getMarginalAt(int)} has its correct marginal probability.
 	 * @return the entropy of the node
 	 */
-	public double getEntropy(ProbabilisticNode node) {
-		// TODO use PotentialTable#getEntropy instead
+	public double getEntropy(INode node) {
 		if (node == null) {
 			return Float.NaN;
 		}
 		
-		// this will be the variable to be returned
-		double sum = 0f;
-		
-		// calculate the SUM[P(x)*log(P(x))] for each state
-		int numStates = node.getStatesSize();
-		for (int state = 0; state < numStates; state++) {
-			float marginal = node.getMarginalAt(state);	// extract the marginal probability of current state
-			if (marginal > 0f ) {	// ignore impossible states
-				sum += marginal * Math.log(marginal);		// P(x)*log(P(x))
+		ProbabilisticNode probNode = (ProbabilisticNode) node;
+
+		// try PotentialTable#getEntropy first
+		if (isToUsePotentialTableEntropy()) {
+			try {
+				IRandomVariable cliqueOrSep = probNode.getAssociatedClique();
+				// check if PotentialTable is present
+				if (cliqueOrSep != null 
+						&& cliqueOrSep.getProbabilityFunction() != null
+						&& cliqueOrSep.getProbabilityFunction() instanceof PotentialTable) {
+					// extract the PotentialTable
+					PotentialTable table = ((PotentialTable) cliqueOrSep.getProbabilityFunction());
+					// just double-checking that this table contains the node
+					int varIndex = table.getVariableIndex(probNode);
+					if (varIndex >= 0) {
+						// return the PotentialTable#getEntropy instead
+						return table.getEntropy(varIndex);
+					}
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(), "PotentialTable#getEntropy failed. Retrying with own implementation...", e);
 			}
 		}
 		
+
+		// could not use PotentialTable#getEntropy. Run own implementation.
+
+		// this will be the variable to be returned
+		double sum = 0f;
+
+		// calculate the SUM[P(x)*log(P(x))] for each state
+		int numStates = probNode.getStatesSize();
+		for (int state = 0; state < numStates; state++) {
+			float marginal = probNode.getMarginalAt(state); // extract the marginal
+														// probability of
+														// current state
+			if (marginal > 0f) { // ignore impossible states
+				sum += marginal * Math.log(marginal); // P(x)*log(P(x))
+			}
+		}
+
 		// entropy is -SUM[P(x)*log(P(x))]
 		return -sum;
 	}
@@ -3598,6 +3734,86 @@ public class JunctionTreeAlgorithm implements IRandomVariableAwareInferenceAlgor
 	 */
 	public void setDecisionTotalOrderRequired(boolean isDecisionTotalOrderRequired) {
 		this.isDecisionTotalOrderRequired = isDecisionTotalOrderRequired;
+	}
+
+	@Override
+	public boolean supports(Graph g) {
+		// make sure this is a BN or ID
+		if ( !(g instanceof ProbabilisticNetwork) ) {
+			return false;
+		}
+		
+		// BN or ID can only contain these types of nodes
+		for (Node node : g.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				if (node.getStatesSize() <= 0) {
+					// no support for empty prob node
+					return false;
+				}
+				PotentialTable cpt = ((ProbabilisticNode) node).getProbabilityFunction();
+				if (cpt == null
+						|| cpt.tableSize() <= 0) {
+					// cannot support invalid cpts
+					return false;
+				}
+			} else if (node instanceof DecisionNode) {
+				if (node.getStatesSize() <= 0) {
+					// no support for empty prob node
+					return false;
+				}
+			} else if (node instanceof UtilityNode) {
+				PotentialTable utilTable = ((UtilityNode) node).getProbabilityFunction();
+				if (utilTable == null
+						|| utilTable.tableSize() <= 0) {
+					// cannot support invalid utility tables
+					return false;
+				}
+			} else if (node instanceof IPluginNode) {
+				// check wrapped node
+				Node wrapped = ((IPluginNode) node).getNode();
+				if (!((wrapped instanceof ProbabilisticNode)
+						|| (wrapped instanceof DecisionNode)
+						|| (wrapped instanceof UtilityNode)) ) {
+					// cannot handle
+					return false;
+				}
+			} else {
+				// unknown node
+				Debug.println(getClass(), "Unknown node type found: " + node + "; " + node.getClass());
+				return false;
+			}
+		}
+		
+		return true;
+	}
+
+	@Override
+	public IInferenceAlgorithm getInferenceAlgorithm() {
+		return this;
+	}
+
+	/**
+	 * @return if false,
+	 *         {@link #getMutualInformation(ProbabilisticNode, ProbabilisticNode)}
+	 *         and {@link #getEntropy(ProbabilisticNode)} will never use
+	 *         {@link PotentialTable#getMutualInformation(int, int)} and
+	 *         {@link PotentialTable#getEntropy(int)} respectively.
+	 */
+	public boolean isToUsePotentialTableEntropy() {
+		return isToUsePotentialTableEntropy;
+	}
+
+	/**
+	 * @param isToUsePotentialTableEntropy
+	 *            : if false,
+	 *            {@link #getMutualInformation(ProbabilisticNode, ProbabilisticNode)}
+	 *            and {@link #getEntropy(ProbabilisticNode)} will never use
+	 *            {@link PotentialTable#getMutualInformation(int, int)} and
+	 *            {@link PotentialTable#getEntropy(int)} respectively.
+	 */
+	public void setToUsePotentialTableEntropy(
+			boolean isToUsePotentialTableEntropy) {
+		this.isToUsePotentialTableEntropy = isToUsePotentialTableEntropy;
 	}
 
 //	/**

@@ -1,27 +1,8 @@
-/*
- *  UnbBayes
- *  Copyright (C) 2002 Universidade de Brasilia
- *
- *  This file is part of UnbBayes.
- *
- *  UnbBayes is free software; you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation; either version 2 of the License, or
- *  (at your option) any later version.
- *
- *  UnbBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnbBayes; if not, write to the Free Software
- *  Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
- */
-
 package unbbayes.gui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Point;
@@ -33,14 +14,15 @@ import java.awt.event.KeyListener;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 
 import javax.swing.JDialog;
 import javax.swing.JMenuItem;
-import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
@@ -58,7 +40,9 @@ import unbbayes.draw.UShapeState;
 import unbbayes.draw.UShapeUtilityNode;
 import unbbayes.draw.extension.IPluginUShape;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
+import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -81,9 +65,14 @@ import unbbayes.util.extension.manager.CorePluginNodeManager;
  * 
  * @author Michael S. Onishi
  * @author Rommel N. Carvalho
- * @created 27 de Junho de 2001
- * @see JPanel Modified by Young, 4.13.2009
+ * @since June 27, 2001
  * 
+ * @author Young
+ * @version April 13, 2009 : JPanel Modified by Young.
+ * 
+ * @author cardialfly
+ * @version June 18, 2020 : added label handler
+ *          ({@link #getLabelUpdaterChain()}).
  */
 public class GraphPane extends UCanvas {
 	/** Move y pixels to the new node. */
@@ -121,6 +110,10 @@ public class GraphPane extends UCanvas {
 	/* Icon Controller */
 	public final IconController iconController = IconController.getInstance();
 
+	/**
+	 * @deprecated do not access attribute publicly. Use {@link #getGraph()} instead.
+	 */
+	@Deprecated
 	public ProbabilisticNetwork net;
 
 	private JPopupMenu popup = new JPopupMenu();
@@ -137,6 +130,116 @@ public class GraphPane extends UCanvas {
 	// This object manages plugin-loaded nodes.
 	private CorePluginNodeManager pluginNodeManager = CorePluginNodeManager
 			.newInstance();
+	
+	private List<LabelUpdaterCommand> labelHandlers;
+
+	/**
+	 * Implementation of {@link LabelUpdaterCommand} which will set
+	 * {@link Node#setLabel(String)} to {@link Node#getName()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand UPDATE_LABEL_WITH_NAME = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.setLabel(node.getName());
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "UPDATE_LABEL_WITH_NAME@" + super.toString();
+		}
+	};
+
+	/**
+	 * Implementation of {@link LabelUpdaterCommand} which will set
+	 * {@link Node#setLabel(String)} to {@link Node#getDescription()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand UPDATE_LABEL_WITH_DESCRIPTION = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.setLabel(node.getDescription());
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "UPDATE_LABEL_WITH_DESCRIPTION@" + super.toString();
+		}
+	};
+
+	/**
+	 * Implementation of {@link LabelUpdaterCommand} which will set
+	 * {@link Node#setLabel(String)} to {@link Node#getAlternativeLabel()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand UPDATE_LABEL_WITH_ALTERNATIVE_LABEL = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.setLabel(node.getAlternativeLabel());
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "UPDATE_LABEL_WITH_ALTERNATIVE_LABEL@" + super.toString();
+		}
+	};
+
+	/**
+	 * Default implementation of {@link LabelUpdaterCommand} which will call
+	 * {@link Node#updateLabel()}.
+	 * {@link LabelUpdaterCommand#isCompatible(Node)} will be true for any node,
+	 * so this command should be included at the end of
+	 * {@link #getLabelUpdaterChain()}.
+	 * 
+	 * @see #update()
+	 * @see #getLabelUpdaterChain()
+	 */
+	public static final LabelUpdaterCommand DEFAULT_LABEL_UPDATER = new LabelUpdaterCommand() {
+		@Override
+		public void updateLabel(Node node) {
+			node.updateLabel();
+		}
+
+		@Override
+		public boolean isCompatible(Node node) {
+			return true;
+		}
+
+		@Override
+		public String toString() {
+			return "DEFAULT_LABEL_UPDATER@" + super.toString();
+		}
+	};
 
 	/**
 	 * {@link #update()} will set {@link UShapeLine#getUseSelection()} to same
@@ -330,6 +433,32 @@ public class GraphPane extends UCanvas {
 	public String getPaneMode() {
 		return strPaneMode;
 	}
+	
+	/**
+	 * @return 
+	 * if {@link #net} is non-null, then returns it.
+	 * If {@link #net} is null, then it returns 
+	 * reference to {@link #getController()}
+	 * and then {@link NetworkController#getGraph()}.
+	 * In the latter case, {@link #net} is updated.
+	 */
+	public Graph getGraph() {
+		if (this.net == null) {
+			NetworkController controller = getController();
+			if (controller != null) {
+				Graph graph = controller.getGraph();
+				if (graph != null) {
+					try {
+						this.net = (ProbabilisticNetwork) graph;
+					} catch (ClassCastException e) {
+						Debug.println(getClass(), "Failed to update network of GraphPane " + this , e);
+					}
+				}
+				return graph;
+			}
+		}
+		return this.net;
+	}
 
 	/**
 	 * Retorna uma lista de selecionados (<code>List</code>), que podem ser um
@@ -482,8 +611,8 @@ public class GraphPane extends UCanvas {
 						(int) newNode.getPosition().y - newNode.getHeight() / 2,
 						newNode.getWidth(), newNode.getHeight());
 				addShape(shape);
-				shape.setState(UShape.STATE_SELECTED, null);
 				showCPT(newNode);
+				shape.setState(UShape.STATE_SELECTED, null);
 
 			}
 				break;
@@ -920,28 +1049,64 @@ public class GraphPane extends UCanvas {
 
 	static public int iUpdate = 0;
 
+	/**
+	 * @see #getLabelUpdaterChain()
+	 */
+	@Override
 	public void update() {
 		setPaneMode(PANEMODE_NONE);
+		
+		// keep track of stroke information for each lines in canvas
+		Map<Edge, BasicStroke> edgeToStrokeMap = new HashMap<Edge, BasicStroke>();
+		try {
+			for (Component comp : getComponents()) {
+				try {
+					if (comp instanceof UShapeLine) {
+						UShapeLine line = (UShapeLine) comp;
+						edgeToStrokeMap.put(line.getEdge(), line.getStroke());
+					}
+				} catch (Exception e) {
+					Debug.println(getClass(), "Failed to get stroke for component " + comp + ". Ignoring...", e);
+				}
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to retrieve stroke information of lines in canvas. Using default...", e);
+		}
 
 		this.removeAll();
 
-		Node n;
+		Node n = null;
 		Edge e;
 		UShape shape = null;
 
 		// Load all nodes.
 		for (int i = 0; i < nodeList.size(); i++) {
 			n = nodeList.get(i);
-			n.updateLabel();
-
+			
+			// Following code substitutes n.updateLabel();
+			for (LabelUpdaterCommand command : getLabelUpdaterChain()) {
+				try {
+					if (command.isCompatible(n)) {
+						command.updateLabel(n);
+						// chain of responsibility stops at first successful run.
+						break;
+					}
+				} catch (Exception t) {
+					Debug.println(getClass(),
+							"Failed to update label of " + n + " with handler "
+									+ command + ". Trying next handler...",
+							t);
+				}
+			}
+			
 			// create node
 			createNode(n);
-
+			
 			if (n instanceof ContinuousNode || n instanceof ProbabilisticNode
 					|| n instanceof IPluginNode) {
-
+				
 				shape = getNodeUShape(n);
-
+				
 				if (shape != null) {
 					try {
 						if (!getController().getScreen().isCompiled()) {
@@ -971,6 +1136,13 @@ public class GraphPane extends UCanvas {
 				// line.setUseSelection();
 				// by young 1/23/2010
 				line.setLearningLineSelection(this.isToUseSelectionForLines());
+				
+				// retrieve what was the stroke type
+				BasicStroke stroke = edgeToStrokeMap.get(e);
+				if (stroke != null) {
+					line.setStroke(stroke);
+				}
+				
 				addShape(line);
 			}
 		}
@@ -1015,45 +1187,91 @@ public class GraphPane extends UCanvas {
 		repaint();
 	}
 
+	/**
+	 * @deprecated use {@link #setLabelUpdaterChain(List)} instead.
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	@Deprecated
 	public void updateAllNodesName() {
-		if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME)
-			useNameAllShape();
-		else if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC)
-			useDescAllShape();
+//		if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_NAME)
+//			useNameAllShape();
+//		else if (getTextOutputMode() == TEXTOUTPUTMODEMODE_USE_DESC)
+//			useDescAllShape();
+
+		for (Node n : nodeList) {
+			// Following code substitutes n.updateLabel();
+			for (LabelUpdaterCommand command : getLabelUpdaterChain()) {
+				try {
+					if (command.isCompatible(n)) {
+						command.updateLabel(n);
+						// chain of responsibility stops at first successful
+						// run.
+						break;
+					}
+				} catch (Exception t) {
+					Debug.println(getClass(),
+							"Failed to update label of " + n + " with handler "
+									+ command + ". Trying next handler...",
+							t);
+				}
+			}
+		}
 	}
 
+	/**
+	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 */
+	@Deprecated
 	public void useNameAllShape() {
-		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
-		controller.getScreen().getEvidenceTree()
-				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
+//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
+//		controller.getScreen().getEvidenceTree()
+//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_NAME);
+//
+//		int n = this.getComponentCount();
+//		for (int i = 0; i < n; i++) {
+//			UShape shape = (UShape) this.getComponent(i);
+//
+//			Node node = shape.getNode();
+//			if (node != null)
+//				shape.setLabel(node.getName());
+//		}
+//
+//		repaint();
 
-		int n = this.getComponentCount();
-		for (int i = 0; i < n; i++) {
-			UShape shape = (UShape) this.getComponent(i);
+		this.setLabelUpdaterChain(
+				Collections.singletonList(UPDATE_LABEL_WITH_NAME));
 
-			Node node = shape.getNode();
-			if (node != null)
-				shape.setLabel(node.getName());
-		}
-
-		repaint();
+		update();
 	}
 
+
+	/**
+	 * @deprecated use {@link #setLabelUpdaterChain(List)} and {@link #update()} instead.
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	@Deprecated
 	public void useDescAllShape() {
-		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
-		controller.getScreen().getEvidenceTree()
-				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
+//		setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
+//		controller.getScreen().getEvidenceTree()
+//				.setTextOutputMode(TEXTOUTPUTMODEMODE_USE_DESC);
+//
+//		int n = this.getComponentCount();
+//		for (int i = 0; i < n; i++) {
+//			UShape shape = (UShape) this.getComponent(i);
+//
+//			Node node = shape.getNode();
+//			if (node != null)
+//				shape.setLabel(node.getDescription());
+//		}
+//
+//		repaint();
 
-		int n = this.getComponentCount();
-		for (int i = 0; i < n; i++) {
-			UShape shape = (UShape) this.getComponent(i);
+		this.setLabelUpdaterChain(
+				Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
 
-			Node node = shape.getNode();
-			if (node != null)
-				shape.setLabel(node.getDescription());
-		}
-
-		repaint();
+		update();
 	}
 
 	public void resetPopup() {
@@ -1247,6 +1465,67 @@ public class GraphPane extends UCanvas {
 			getNodeUShape(node).setState(UShape.STATE_NONE, null);
 		}
 	}
+	
+	/**
+	 * @return a list of commands that will be executed by {@link #update()} in
+	 *         order to update the labels of each node. Default value is a list
+	 *         only containing {@link #DEFAULT_LABEL_UPDATER}. Commands will be
+	 *         executed in a chain, and the first successful run will cause the
+	 *         chain to be stopped (so specializations should be added to the
+	 *         beginning of the chain).
+	 * 
+	 * @see #DEFAULT_LABEL_UPDATER
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	public List<LabelUpdaterCommand> getLabelUpdaterChain() {
+		if (labelHandlers == null) {
+			labelHandlers = new ArrayList<LabelUpdaterCommand>(1);
+		}
+		if (labelHandlers.isEmpty()) {
+			labelHandlers.add(DEFAULT_LABEL_UPDATER);
+		}
+		return labelHandlers;
+	}
+
+	/**
+	 * @param labelUpdaterCommands
+	 *            : a list of commands that will be executed by
+	 *            {@link #update()} in order to update the labels of each node.
+	 *            Default value is a list only containing
+	 *            {@link #DEFAULT_LABEL_UPDATER}. Commands will be executed in a
+	 *            chain, and the first successful run will cause the chain to be
+	 *            stopped (so specializations should be added to the beginning
+	 *            of the chain).
+	 * 
+	 * @see #DEFAULT_LABEL_UPDATER
+	 * @see #UPDATE_LABEL_WITH_NAME
+	 * @see #UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	public void setLabelUpdaterChain(List<LabelUpdaterCommand> labelUpdaterCommands) {
+		this.labelHandlers = labelUpdaterCommands;
+	}
+	
+
+	/**
+	 * @deprecated use {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)} instead.
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_NAME
+	 * @see unbbayes.gui.GraphPane#UPDATE_LABEL_WITH_DESCRIPTION
+	 */
+	@Override
+	public void setTextOutputMode(String str) {
+		super.setTextOutputMode(str);
+		if (str == null) {
+			setLabelUpdaterChain(Collections.singletonList(DEFAULT_LABEL_UPDATER));
+		} else if (str.equals(TEXTOUTPUTMODEMODE_USE_NAME)) {
+			setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_NAME));
+		} else if (str.equals(TEXTOUTPUTMODEMODE_USE_DESC)) {
+			setLabelUpdaterChain(Collections.singletonList(UPDATE_LABEL_WITH_DESCRIPTION));
+		} else {
+			setLabelUpdaterChain(Collections.singletonList(DEFAULT_LABEL_UPDATER));
+		}
+	}
+
 	public class CopyPasteKeyManager implements KeyListener {
 
 		public void keyTyped(KeyEvent e) {
@@ -1365,4 +1644,7 @@ public class GraphPane extends UCanvas {
 		public void keyPressed(KeyEvent e) {
 		}
 	}
+	
+	
+	
 }

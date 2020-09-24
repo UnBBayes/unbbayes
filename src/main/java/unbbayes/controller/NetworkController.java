@@ -1,23 +1,3 @@
-/*
- *  UnBBayes
- *  Copyright (C) 2002, 2008 Universidade de Brasilia - http://www.unb.br
- *
- *  This file is part of UnBBayes.
- *
- *  UnBBayes is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  UnBBayes is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *  along with UnBBayes.  If not, see <http://www.gnu.org/licenses/>.
- *
- */
 package unbbayes.controller;
 
 import java.awt.Component;
@@ -47,6 +27,7 @@ import unbbayes.evaluation.controller.EvaluationController;
 import unbbayes.gui.FileIcon;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.SimpleFileFilter;
+import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
@@ -245,7 +226,7 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 * 
 	 * @see unbbayes.controller.INetworkMediator#makeTable(unbbayes.prs.Node)
 	 */
-	public JTable makeTable(final Node node) {
+	public IGUIPotentialTable makeTable(final Node node) {
 		if (senController != null)
 			return senController.makeTable(node);
 		return null;
@@ -469,8 +450,10 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		chooser.setMultiSelectionEnabled(false);
 
 		chooser.setFileView(new FileIcon(screen));
-		chooser.addChoosableFileFilter(new SimpleFileFilter(images, resource
-				.getString("imageFileFilter")));
+		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
+		chooser.addChoosableFileFilter(fileFilter);
+		// make sure this is selected by default
+		chooser.setFileFilter(fileFilter);	
 
 		int opcao = chooser.showSaveDialog(screen);
 		if (opcao == JFileChooser.APPROVE_OPTION) {
@@ -631,13 +614,15 @@ public class NetworkController implements KeyListener, INetworkMediator {
 		chooser.setMultiSelectionEnabled(false);
 
 		chooser.setFileView(new FileIcon(screen));
-		chooser.addChoosableFileFilter(new SimpleFileFilter(images, resource
-				.getString("imageFileFilter")));
+		SimpleFileFilter fileFilter = new SimpleFileFilter(images, resource.getString("imageFileFilter"));
+		chooser.addChoosableFileFilter(fileFilter);
+		// make sure this is selected by default
+		chooser.setFileFilter(fileFilter);	
 
 		int opcao = chooser.showSaveDialog(screen);
 		if (opcao == JFileChooser.APPROVE_OPTION) {
 			// TODO MAKE IT SHOW THE HEADER ALSO
-			Component comp = screen.getTable();
+			Component comp = screen.getTable().getTable();
 			File file = new File(chooser.getSelectedFile().getPath());
 			
 			boolean imageSaved = saveComponentAsImage(comp, comp.getWidth(), comp.getHeight(), file);
@@ -745,12 +730,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				List<Object> donos = new ArrayList<Object>();
 				List<Node> temp = screen.getGraphPane().getSelectedGroup();
 				if (temp.size() == 0) {
-					tabelas.add(screen.getTable());
+					tabelas.add(screen.getTable().getTable());
 					donos.add(screen.getTableOwner());
 				} else {
 					for (int i = 0; i < temp.size(); i++) {
 						donos.add(((Node) temp.get(i)).toString());
-						tabelas.add(makeTable((Node) temp.get(i)));
+						tabelas.add(makeTable((Node) temp.get(i)).getTable());
 					}
 				}
 
@@ -847,12 +832,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				List<Object> donos = new ArrayList<Object>();
 				List<Node> temp = screen.getGraphPane().getSelectedGroup();
 				if (temp.size() == 0) {
-					tabelas.add(screen.getTable());
+					tabelas.add(screen.getTable().getTable());
 					donos.add(screen.getTableOwner());
 				} else {
 					for (int i = 0; i < temp.size(); i++) {
 						donos.add(((Node) temp.get(i)).toString());
-						tabelas.add(makeTable((Node) temp.get(i)));
+						tabelas.add(makeTable((Node) temp.get(i)).getTable());
 					}
 				}
 				PrintTable impressora = new PrintTable(tabelas, donos,
@@ -976,6 +961,16 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public void setScreen(NetworkWindow screen) {
 		this.screen = screen;
+	}
+
+	public void setNodeName(Node node, String name) {
+		Node existingNode = getNetwork().getNode(name);
+		if (existingNode != null
+				&& !existingNode.equals(node)) {
+			// there is node with same name. Avoid duplicate
+			throw new IllegalArgumentException(resource.getString("duplicateName"));
+		}
+		node.setName(name);
 	}
 
 	

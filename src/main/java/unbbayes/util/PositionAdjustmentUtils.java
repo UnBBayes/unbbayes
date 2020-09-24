@@ -1,0 +1,232 @@
+package unbbayes.util;
+
+import java.awt.Dimension;
+import java.awt.Point;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import unbbayes.io.XMLBIFIO;
+import unbbayes.io.exception.LoadException;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+
+/**
+ * This class was moved from unbbayes.prs.mebn.ssbn.util of UnBBayes-MEBN
+ * plug-in to here.
+ * 
+ * @author Laecio Santos
+ * @author Shou Matsumoto
+ *
+ */
+public class PositionAdjustmentUtils {
+
+	public static String fileTestLoad = "rede.xml";
+
+	public static String fileTestSave = "novarede.xml";
+
+	private static Point sizeSquare = new Point(300, 150);
+
+	private static Point margin = new Point(100, 100);
+
+	public static Dimension adjustPositionProbabilisticNetwork(
+			ProbabilisticNetwork net) {
+		InfoNetwork infoNetwork = new InfoNetwork();
+		createInfoNodesList(infoNetwork, net);
+		return adjustPositions(infoNetwork);
+	}
+
+	private static void createInfoNodesList(InfoNetwork infoNetwork,
+			ProbabilisticNetwork net) {
+		ArrayList<Node> nodes = net.getNodes();
+
+		for (int i = 0; i < nodes.size(); i++) {
+			if (nodes.get(i).getChildren().size() == 0) {
+				createInfoNode(infoNetwork, (ProbabilisticNode) nodes.get(i),
+						1);
+			}
+		}
+	}
+
+	private static void createInfoNode(InfoNetwork infoNetwork,
+			ProbabilisticNode pn, int initialLevel) {
+
+		InfoNode infoNode = new InfoNode(pn);
+		infoNode.setLevel(initialLevel);
+		infoNetwork.addInfoNode(infoNode);
+
+		initialLevel++;
+		for (int i = 0; i < pn.getParents().size(); i++) {
+			createInfoNode(infoNetwork,
+					(ProbabilisticNode) pn.getParents().get(i), initialLevel);
+		}
+	}
+
+	private static Dimension adjustPositions(InfoNetwork infoNetwork) {
+
+		int numColunas = infoNetwork.getMaxNodesInLevel();
+		int numLinhas = infoNetwork.getNumLevels();
+
+		// size of the graph
+
+		double width = numColunas * sizeSquare.getX() + margin.getX()
+				+ sizeSquare.getX();
+		double heigth = numLinhas * sizeSquare.getY() + margin.getY()
+				+ sizeSquare.getY();
+
+		InfoNode[][] map = new InfoNode[numColunas][numLinhas];
+
+		int line = 0;
+
+		int level = infoNetwork.getNumLevels();
+
+		while (level >= 0) {
+			List<InfoNode> nodesOfLevel = infoNetwork
+					.getInfoNodesOfLevel(level);
+			int coluna = 0;
+			for (InfoNode infoNode : nodesOfLevel) {
+				map[coluna][line] = infoNode;
+				coluna++;
+			}
+			line++;
+			level--;
+		}
+
+		double positionX;
+		double positionY;
+
+		for (int coluna = 0; coluna < numColunas; coluna++) {
+			for (int linha = 0; linha < numLinhas; linha++) {
+				if (map[coluna][linha] != null) {
+					positionX = (coluna) * sizeSquare.getX() + margin.getX();
+					positionY = (linha) * sizeSquare.getY()
+							- (numLinhas - infoNetwork.getNumLevels())
+									* sizeSquare.getY()
+							+ margin.getY();
+
+					map[coluna][linha].getPn().setPosition(positionX,
+							positionY);
+				}
+			}
+		}
+
+		return new Dimension((int) width, (int) heigth);
+
+	}
+
+	public static void main(String[] arguments) {
+
+		Debug.println("Init");
+		ProbabilisticNetwork net = null;
+		XMLBIFIO io = new XMLBIFIO();
+		try {
+			net = (ProbabilisticNetwork) io
+					.load(new File(PositionAdjustmentUtils.fileTestLoad));
+		} catch (LoadException e) {
+			e.printStackTrace();
+		} catch (IOException e) {
+			e.printStackTrace();
+		} catch (ClassCastException e) {
+			e.printStackTrace();
+		}
+
+		if (net != null) {
+			PositionAdjustmentUtils.adjustPositionProbabilisticNetwork(net);
+			try {
+				io.save(new File(PositionAdjustmentUtils.fileTestSave), net);
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
+		}
+
+		Debug.println("End");
+	}
+
+	private static class InfoNetwork {
+
+		private int numLevels;
+
+		private List<InfoNode> nodes;
+
+		private Map<Integer, Integer> nodesAtLevel;
+
+		public InfoNetwork() {
+			numLevels = 0;
+			nodesAtLevel = new HashMap<Integer, Integer>();
+			nodes = new ArrayList<InfoNode>();
+		}
+
+		public void addInfoNode(InfoNode n) {
+			nodes.add(n);
+
+			if (n.getLevel() > numLevels) {
+				numLevels = n.getLevel();
+			}
+
+			if (nodesAtLevel.get(n.getLevel()) == null) {
+				nodesAtLevel.put(n.getLevel(), 1);
+			} else {
+				nodesAtLevel.put(n.getLevel(),
+						nodesAtLevel.get(n.getLevel()) + 1);
+			}
+
+		}
+
+		public List<InfoNode> getInfoNodesOfLevel(int level) {
+			List<InfoNode> ret = new ArrayList<InfoNode>();
+			for (InfoNode node : nodes) {
+				if (node.getLevel() == level) {
+					ret.add(node);
+				}
+			}
+			return ret;
+		}
+
+		public int getNumLevels() {
+			return numLevels;
+		}
+
+		public int getMaxNodesInLevel() {
+			int max = 0;
+			for (int i = 1; i <= numLevels; i++) {
+				Integer testValue = nodesAtLevel.get(i);
+				if (testValue != null) {
+					if (testValue > max) {
+						max = testValue;
+					}
+				}
+			}
+			return max;
+		}
+
+	}
+
+	private static class InfoNode {
+
+		private int level;
+
+		private ProbabilisticNode pn;
+
+		public InfoNode(ProbabilisticNode pn) {
+			this.pn = pn;
+		}
+
+		public int getLevel() {
+			return level;
+		}
+
+		public void setLevel(int level) {
+			this.level = level;
+		}
+
+		public ProbabilisticNode getPn() {
+			return pn;
+		}
+
+	}
+
+}

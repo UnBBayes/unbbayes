@@ -9,10 +9,8 @@
 	</url>
 	<licenses>
 		<license>
-			<name> GNU General Public License Version 3 with classpath exception</name>
-<!-- 			<url>http://www.gnu.org/licenses/gpl-3.0.txt -->
-<!-- 			</url> -->
-			<distribution>manual</distribution>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
 		</license>
 	</licenses>
 	<issueManagement>
@@ -170,6 +168,17 @@
 			<organizationUrl>www.gmu.edu</organizationUrl>
 			<timezone>-5</timezone>
 		</developer>
+		<developer>
+			<id>adebarro</id>
+			<name>Alexandre B Barreto</name>
+			<email>adebarro@gmu.edu</email>
+			<roles>
+				<role>Developer</role>
+			</roles>
+			<organization>George Mason University - GMU</organization>
+			<organizationUrl>www.gmu.edu</organizationUrl>
+			<timezone>-5</timezone>
+		</developer>
 	</developers>
 	<contributors>
 		<contributor>
@@ -316,6 +325,15 @@
 			</plugins>
 		</pluginManagement>
 	</build>
+	
+	
+    <properties>
+        <project.java.version>1.6</project.java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    </properties>
+	
+	
 	<dependencies>
 
 		<!-- JAVAHELP -->
@@ -359,6 +377,7 @@
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
 			<version>4.12</version>
+			<!-- Add it only in the context of test and do not add to distribution -->
 			<scope>test</scope>
 		</dependency>
 		<!-- JUNIT -->
@@ -393,6 +412,14 @@
 			<artifactId>jaxmexs</artifactId>
 			<version>0.5.1</version>
 		</dependency>
+		
+		
+<!-- 		<dependency> -->
+<!-- 			<groupId>org.uncommons.maths</groupId> -->
+<!-- 			<artifactId>uncommons-maths</artifactId> -->
+<!-- 			<version>1.2.2a</version> -->
+<!-- 		</dependency> -->
+		
 		<!-- JAXME/JAXB -->
 
 		<!-- XALAN -->
@@ -593,7 +620,13 @@
 		    <artifactId>commons-csv</artifactId>
 		    <version>1.5</version>
 		</dependency>
-				
+		
+		<!-- API for reading/writing json -->
+		<dependency>
+		    <groupId>org.json</groupId>
+		    <artifactId>json</artifactId>
+		    <version>20190722</version>
+		</dependency>
 		
 	</dependencies>
 	<reporting>
