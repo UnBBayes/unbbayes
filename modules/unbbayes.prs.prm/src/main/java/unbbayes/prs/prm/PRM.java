@@ -21,6 +21,7 @@ import unbbayes.prs.prm.builders.PRMClassBuilder;
 public class PRM implements IPRM {
 
 	private String name = "PRM";
+	private String label = "PRM";
 	private List<IPRMClass> prmClasses;
 	
 
@@ -241,6 +242,14 @@ public class PRM implements IPRM {
 	 */
 	protected void setPropertyMap(Map<String, Object> propertyMap) {
 		this.propertyMap = propertyMap;
+	}
+
+	public String getLabel() {
+		return label;
+	}
+
+	public void setLabel(String label) {
+		this.label = label;
 	}
 
 	
