@@ -2,7 +2,7 @@
 <xbifns:XMLBIF version="0.6" xmlns:xbifns="http://unbbayes.sourceforge.net/xml/XMLBIF_0_6.xsd">
   <xbifns:header>
     <xbifns:version>1.0</xbifns:version>
-    <xbifns:name>Template BN</xbifns:name>
+    <xbifns:name>bn-test</xbifns:name>
     <xbifns:creator>UnBBayes</xbifns:creator>
   </xbifns:header>
   <xbifns:staticProperty>
@@ -24,13 +24,13 @@
       </xbifns:variable>
       <xbifns:variable rgbColor="-256" height="60.0" width="80.0" yPos="0" xPos="0" type="DiscreteProbabilistic" name="n2">
         <xbifns:description>n2-desc</xbifns:description>
-        <xbifns:state name="false"/>
-        <xbifns:state name="true"/>
+        <xbifns:state name="falso"/>
+        <xbifns:state name="verdadeiro"/>
       </xbifns:variable>
       <xbifns:variable rgbColor="-256" height="60.0" width="80.0" yPos="0" xPos="0" type="DiscreteProbabilistic" name="n3">
         <xbifns:description>n3-desc</xbifns:description>
-        <xbifns:state name="false"/>
-        <xbifns:state name="true"/>
+        <xbifns:state name="falso"/>
+        <xbifns:state name="verdadeiro"/>
         <xbifns:state name="state_new"/>
       </xbifns:variable>
     </xbifns:variables>
