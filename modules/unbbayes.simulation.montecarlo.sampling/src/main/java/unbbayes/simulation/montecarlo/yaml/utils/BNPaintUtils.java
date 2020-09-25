@@ -48,7 +48,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
 		List<Node> nodeL = bn.getNodes();
 		for (Node nodeReg : nodeL) {
 			ProbabilisticNode node = (ProbabilisticNode) nodeReg;
-			String desc = node.getDescription();
+			String desc = node.getAlternativeLabel();
+//			String desc = node.getDescription();
 			if (desc.equals("task")) {
 				taskL.add(node);
 			}

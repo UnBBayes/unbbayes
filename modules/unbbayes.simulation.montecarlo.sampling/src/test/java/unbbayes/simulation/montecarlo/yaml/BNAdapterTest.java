@@ -3,6 +3,7 @@ package unbbayes.simulation.montecarlo.yaml;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
@@ -12,12 +13,21 @@ import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
 
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.simulation.montecarlo.yaml.model.*;
 
 
 public class BNAdapterTest {
-	List<Node> nodeL;
+	List<ProbabilisticNode> nodeL;
 	List<Edge> edgeL ;
+	float[] cpt1 = {0.3f, 0.7f};
+	float[] cpt2 = { 1.0f, 0.0f };
+	float[] cpt3 = { 0.3f, 0.7f, 0.0f, 0.6f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.6f, 0.4f, 0.0f };
+	ProbabilisticNode n1 = null;
+	ProbabilisticNode n2 = null;
+	ProbabilisticNode n3 = null;
 	
 	String bnResultFolder = "src/main/resources/test/bn/";
 	
@@ -31,203 +41,144 @@ public class BNAdapterTest {
 		/************* BUILD NODES ***************/
 		nodeL = new ArrayList<>();
 		
-		Node n1 = new Node("n1", "n1-name", "n1-desc", "ProbabilisticVariable");
-		n1.setState("falso");
-		n1.setState("verdadeiro");
-		float[] n1_cpt = { 0.3f, 0.7f };
-		n1.setCpt(n1_cpt);
+		List<String>stateL = new ArrayList<String>();
+		stateL.add("falso");
+		stateL.add("verdadeiro");
+		
+		n1 = ADGBNEntityFactory.createProbabilisticNode("n1", "n1-label", 
+				"n1-desc", "property", stateL);
 		nodeL.add(n1);
 		
-		Node n2 = new Node("n2", "n2-name", "n2-desc", "ProbabilisticVariable");
-		n2.setState("false");
-		n2.setState("true");
-		float[] n2_cpt = { 1.0f, 0.0f };
-		n2.setCpt(n2_cpt);
+		n2 = ADGBNEntityFactory.createProbabilisticNode("n2", "n2-label", "n2-desc", "task",
+				stateL);
 		nodeL.add(n2);
 		
-		Node n3 = new Node("n3", "n3-name", "n3-desc", "ProbabilisticVariable");
-		n3.setState("false");
-		n3.setState("true");
-		n3.setState("state_new");
-
-		float[] n3_cpt = { 0.3f, 0.7f, 0.0f, 0.6f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.6f, 0.4f, 0.0f };
-		n3.setCpt(n3_cpt);
+		List<String> stateL3 = new ArrayList<String>();
+		stateL3.add("falso");
+		stateL3.add("verdadeiro");
+		stateL3.add("state_new");
+		
+		n3 = ADGBNEntityFactory.createProbabilisticNode("n3", "n3-label", "n3-desc", "effect",
+				stateL3);
 		nodeL.add(n3);
 				
 		/************* BUILD EDGES ***************/
 		edgeL = new ArrayList<>();
 		
-		Edge edg1 = new Edge("n1_n3", n1, n3);
+		Edge edg1 = ADGBNEntityFactory.createEdge(n1, n3);
 		edgeL.add(edg1);
 
-		Edge edg2 = new Edge("n2_n3", n2, n3);
+		Edge edg2 = ADGBNEntityFactory.createEdge(n2, n3);
 		edgeL.add(edg2);
-
 	}
 
 	
 	@Test
 	public void testCreateBN() {
-		IBayesianNetwork bn = BayesianNetworkFactory.createBN("bn-test", "bn-test-name", "bn-test-description", nodeL, edgeL);
-		bn.compile();
-		
+		ProbabilisticNetwork bn = ADGBayesianNetworkFactory.createBN("bn1", "bn-label" ,
+				nodeL, edgeL);
 		assertNotNull(bn);
+		
+		ADGBNEntityFactory.setCPT(n1, bn, cpt1);
+		ADGBNEntityFactory.setCPT(n2, bn, cpt2);
+		ADGBNEntityFactory.setCPT(n3, bn, cpt3);
+		
+		String result = ADGBayesianNetworkFactory.compileBN(bn);
+		assertEquals("OK", result);
+		
+		ProbabilisticNode n3 = (ProbabilisticNode)bn.getNode("n3");
+		float marginal = n3.getMarginalAt(0);
+		assertEquals(0.51, marginal, 2);
+		
+		ProbabilisticNode n1 = (ProbabilisticNode)bn.getNode("n1");
+		marginal = n1.getMarginalAt(1);
+		assertEquals(0.7, marginal, 2);
 	}
 	
 	
 	@Test
 	public void testSaveBN() {
-		IBayesianNetwork bn = BayesianNetworkFactory.createBN("bn-test", "bn-test-name", "bn-test-description", nodeL, edgeL);
-		boolean result = bn.save(bnResultFolder, "testeBNNew");
-		assertTrue(result);
+		ProbabilisticNetwork bn = ADGBayesianNetworkFactory.createBN("bn-test", "bn-test-label",
+				nodeL, edgeL);
+		assertNotNull(bn);
+		
+		ADGBNEntityFactory.setCPT(n1, bn, cpt1);
+		ADGBNEntityFactory.setCPT(n2, bn, cpt2);
+		ADGBNEntityFactory.setCPT(n3, bn, cpt3);
+		
+		String result = ADGBayesianNetworkFactory.compileBN(bn);
+		assertEquals("OK", result);
+		boolean result2 = ADGBayesianNetworkFactory.save(bn,bnResultFolder, "testeBNNew");
+		assertTrue(result2);
 	}
 	
 	@Test
 	public void testLoadBN() {
-		IBayesianNetwork bn = BayesianNetworkFactory.createBNFromFile(bnResultFolder+"testeBNNew/", "testeBNNew.xml");
+		ProbabilisticNetwork bn = ADGBayesianNetworkFactory.createBNFromFile(bnResultFolder+"testeBNNew/",
+				"testeBNNew.xml");		
 		assertNotNull(bn);
-		assertNotNull(bn.getProbabilisticNetwork());
+		String result = ADGBayesianNetworkFactory.compileBN(bn);
+		assertEquals("OK", result);
+		
+		ProbabilisticNode n3 = (ProbabilisticNode)bn.getNode("n3");
+		float marginal = n3.getMarginalAt(0);
+		assertEquals(0.51, marginal, 2);
+		
+		ProbabilisticNode n1 = (ProbabilisticNode)bn.getNode("n1");
+		marginal = n1.getMarginalAt(1);
+		assertEquals(0.7, marginal, 2);
 	}
-	
-	
-	@Test
-	public void testCompileFromFile() {
-		IBayesianNetwork bn = BayesianNetworkFactory.createBNFromFile(bnResultFolder+"testeBNNew/", "testeBNNew.xml");
-
-		Hashtable<String, Node> nodeL = bn.compile();
-		
-		Node n3 = nodeL.get("n3");
-		float[] marginal = n3.getMarginal();
-
-		assertTrue(marginal.length == 3);
-
-		assertEquals(0.51, marginal[0], 2);
-		
-		Node n1 = nodeL.get("n1");
-		
-		marginal = n1.getMarginal();
-
-		assertTrue(marginal.length == 2);
-
-		assertEquals(0.7, marginal[1], 2);
-		
-
-	}
-	
-	@Test
-	public void testCompileInMemory() {
-		IBayesianNetwork bn = BayesianNetworkFactory.createBN("bn-test", "bn-test-name", "bn-test-description", nodeL, edgeL);
-
-		Hashtable<String, Node> nodeL = bn.compile();
-		
-		Node n3 = nodeL.get("n3");
-		float[] marginal = n3.getMarginal();
-
-		assertTrue(marginal.length == 3);
-
-		assertEquals(0.51, marginal[0], 2);
-		
-	}
-	
 	
 	
 	@Test
 	public void testPropagationOfEvidenceFromFile() {
-		IBayesianNetwork bn = BayesianNetworkFactory.createBNFromFile(bnResultFolder+"testeBNNew/", "testeBNNew.xml");
-
-		// set evidence = n1.verdadeiro
-		List<Evidence> evL = new ArrayList<>();
+		ProbabilisticNetwork bn = ADGBayesianNetworkFactory.createBNFromFile(bnResultFolder+"testeBNNew/",
+				"testeBNNew.xml");		
+		assertNotNull(bn);
+		String result = ADGBayesianNetworkFactory.compileBN(bn);
+		assertEquals("OK", result);
 		
-		Evidence ev1 = new Evidence("n1", 1); // n1 = verdadeiro
-		evL.add(ev1);
+		Hashtable<ProbabilisticNode,Integer>evidences = new Hashtable<>();
+		ProbabilisticNode n1 = (ProbabilisticNode) bn.getNode("n1" );
+		evidences.put(n1, Integer.valueOf(1));
 		
-		Evidence ev2 = new Evidence ("n2",0 ); //C1 = st3
-		evL.add(ev2);
+		ProbabilisticNode n2 = (ProbabilisticNode) bn.getNode("n2" );
+		evidences.put(n2, Integer.valueOf(0));
 		
+		ADGBayesianNetworkFactory.setEvidences(bn, evidences);
 		
-		Hashtable<String, Node> nodeL = bn.setEvidences(evL);
+		ProbabilisticNode n3 = (ProbabilisticNode)bn.getNode("n3");
+		float marginal = n3.getMarginalAt(0);
+		assertEquals(0.6, marginal, 2);
 		
-		Node n3 = nodeL.get("n3");
-
-		float[] marginal = n3.getMarginal();
-	
-		assertEquals(0.6, marginal[0], 2);
+		evidences = new Hashtable<>();
+		evidences.put(n3, Integer.valueOf(1));
 		
-		evL = new ArrayList<>();
-		Evidence ev4 = new Evidence ("n3", 1);
-		evL.add(ev4);
-		
-		nodeL = bn.setEvidences(evL);
-		
-		Node n1 = nodeL.get("n1");
-
-		marginal = n1.getMarginal();
-	
-		assertEquals(0.4286, marginal[0], 2);
-		assertEquals(0.5714, marginal[1], 2);
+		ADGBayesianNetworkFactory.setEvidences(bn, evidences);
+		marginal = n1.getMarginalAt(0);
+		assertEquals(0.4286, marginal, 2);
+		marginal = n1.getMarginalAt(1);
+		assertEquals(0.5714, marginal, 2);
 		
 	}
 	
 	@Test
-	public void testUpdateBN() {
-		IBayesianNetwork bn = BayesianNetworkFactory.createBN("bn-test", "bn-test-name", "bn-test-description", nodeL, edgeL);
-		Hashtable<String, Node> nodeDb = bn.compile();
+	public void testDetectionOfCycles() {
+		List<String>stateL = new ArrayList<String>();
+		stateL.add("falso");
+		stateL.add("verdadeiro");
+		ProbabilisticNode c1 = ADGBNEntityFactory.createProbabilisticNode("c1", "c1-label", 
+				"c1-desc", "property", stateL);
+		nodeL.add(c1);
 		
-		Node infern3 = nodeDb.get("n3");
-		float[] marginal = infern3.getMarginal();
-
-		assertTrue(marginal.length == 3);
-
-		assertEquals(0.51, marginal[0], 2);
-
+		Edge n3c1 = ADGBNEntityFactory.createEdge(n3, c1);
+		Edge c1n2 = ADGBNEntityFactory.createEdge(c1, n2);
+		edgeL.add(n3c1);
+		edgeL.add(c1n2);
 		
-		List<Node> nNodeL = new ArrayList<>();
-		
-		Node n1 = new Node("n1", "n1-name", "n1-desc", "ProbabilisticVariable");
-		n1.setState("falso");
-		n1.setState("verdadeiro");
-		float [] n1_cpt = {0.4f,0.6f,0.1f, 0.9f};
-		n1.setCpt(n1_cpt);
-		nNodeL.add(n1);
-		
-		Node n2 = new Node("n2", "n2-name", "n2-desc", "ProbabilisticVariable");
-		n2.setState("false");
-		n2.setState("true");
-		float[] n2_cpt = { 1.0f, 0.0f };
-		n2.setCpt(n2_cpt);
-		nNodeL.add(n2);
-		
-		Node n3 = new Node("n3", "n3-name", "n3-desc", "ProbabilisticVariable");
-		n3.setState("false");
-		n3.setState("true");
-		n3.setState("state_new");
-
-		float[] n3_cpt = { 0.3f, 0.7f, 0.0f, 0.6f, 0.4f, 0.0f, 1.0f, 0.0f, 0.0f, 0.6f, 0.4f, 0.0f };
-		n3.setCpt(n3_cpt);
-		nNodeL.add(n3);
-				
-		List<Edge>nEdgeL = new ArrayList<>();
-		
-		Edge edg1 = new Edge("n1_n3", n1, n3);
-		nEdgeL.add(edg1);
-
-		Edge edg2 = new Edge("n2_n3", n2, n3);
-		nEdgeL.add(edg2);
-		
-		Edge edg3 = new Edge ("n2-n1",n2,n1);
-		nEdgeL.add(edg3);
-
-		Hashtable<String, Node> nNodeDb = bn.updateBN(nNodeL, nEdgeL);
-		
-		assertNotNull(nNodeDb);
-
-		n1 = nNodeDb.get("n1");
-		marginal = n1.getMarginal();
-
-		assertTrue(marginal.length == 2);
-
-		assertEquals(0.43, marginal[0], 2);
-	
+		ProbabilisticNetwork bn = ADGBayesianNetworkFactory.createBN("bn1", "bn-label" ,
+				nodeL, edgeL);
+		assertNull(bn);
 	}
 
 }
