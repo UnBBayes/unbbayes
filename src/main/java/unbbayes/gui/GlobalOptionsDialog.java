@@ -8,6 +8,8 @@ import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ItemEvent;
+import java.awt.event.ItemListener;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EventObject;
@@ -189,6 +191,10 @@ public class GlobalOptionsDialog extends JDialog {
 				if (usePagedCPTCheckBox.isSelected()) {
 					controller.getSENController().setGUIPotentialTableFactory(
 							new PagedGUIPotentialTableFactoryImpl());
+
+					// disable floating column
+					controller.getScreen().getNetWindowEdition()
+							.setUseFloatingColumn(false);
 				} else {
 					controller.getSENController().setGUIPotentialTableFactory(
 							new GUIPotentialTableFactoryImpl());
@@ -304,7 +310,7 @@ public class GlobalOptionsDialog extends JDialog {
 		});
 
 		miscellaneousPanel.add(createLog);
-
+		
 		// handling the check box to group CPT headers by default.
 		groupCPTHeader = new JCheckBox(
 				resource.getString("groupCPTHeaderLabel"),
@@ -323,10 +329,27 @@ public class GlobalOptionsDialog extends JDialog {
 						.contains(GraphPane.UPDATE_LABEL_WITH_DESCRIPTION));
 		miscellaneousPanel.add(useDescriptionLabelCheckBox);
 		
+
 		usePagedCPTCheckBox = new JCheckBox(
 				resource.getString("usePagedCPTCheckBoxLabel"),
 				controller.getSENController().getGUIPotentialTableFactory() instanceof IPagedGUIPotentialTableFactory);
 		miscellaneousPanel.add(usePagedCPTCheckBox);
+		usePagedCPTCheckBox.addItemListener(new ItemListener() {
+			@Override
+			public void itemStateChanged(ItemEvent e) {
+				if (e.getID() != ItemEvent.ITEM_STATE_CHANGED) {
+					return;
+				}
+				// disable grouping if CPT paging is on
+				if (groupCPTHeader != null) {
+					groupCPTHeader.setEnabled(!usePagedCPTCheckBox.isSelected());
+				}
+				// disable floating column if CPT paging is on
+				if (useFloatingCPTColumnCheckBox != null) {
+					useFloatingCPTColumnCheckBox.setEnabled(!usePagedCPTCheckBox.isSelected());
+				}
+			}
+		});
 
 		// adding radio buttons to the same radio button group (algorithmGroup)
 		// and same panel (algorithmRadioPanel)
