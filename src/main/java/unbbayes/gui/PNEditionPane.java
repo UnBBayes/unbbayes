@@ -685,14 +685,14 @@ public class PNEditionPane extends JPanel {
 		} else { // we must display the table "as is"
 			
 			// force the frozen table and the corner table to "dissapear", or else the ones form previously selected node will be shown
-			JScrollPane jspTable = table.getTopComponent();
-			jspTable.setRowHeaderView(null);
-			jspTable.setCorner(ScrollPaneConstants.UPPER_LEFT_CORNER, null);
-			jspTable.getRowHeader().setPreferredSize(new Dimension(0, 0));
-			
-			// simply display the table "as is"
-			jspTable.setViewportView(table.getTable());
-			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
+//			JScrollPane jspTable = table.getTopComponent();
+//			jspTable.setRowHeaderView(null);
+//			jspTable.setCorner(ScrollPaneConstants.UPPER_LEFT_CORNER, null);
+//			jspTable.getRowHeader().setPreferredSize(new Dimension(0, 0));
+//			
+//			// simply display the table "as is"
+//			jspTable.setViewportView(table.getTable());
+//			jspTable.setAlignmentX(Component.LEFT_ALIGNMENT);
 		}
 		
 		cpfPane = this.buildCPFPaneFromPlugin(tableOwner);
