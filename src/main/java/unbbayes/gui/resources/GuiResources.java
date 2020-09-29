@@ -535,5 +535,9 @@ public class GuiResources extends ListResourceBundle {
 		{"removeNodeInConditionalEvidence","Delete last condition"},
 		{"addConditionsSoftEvidence","Conditions: "},
 		{"softEvidence","Change probabilities to edit soft evidence"},
+		
+		
+		{"searchNodeToolTip","Search for a node"},
+		{"regexSearch","Regular expression search"},
 	};
 }

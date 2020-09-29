@@ -282,6 +282,8 @@ public class IconController implements Serializable {
 	protected ImageIcon editUndo; 
 	
 	protected ImageIcon editDelete; 
+
+	protected ImageIcon editFind;
 	
 	protected ImageIcon edit; 
 	
@@ -1556,6 +1558,16 @@ public class IconController implements Serializable {
 			editDelete = new ImageIcon(getClass().getResource(
 					"/icons/edit-delete.png"));
 			return editDelete;
+		}
+	}
+	
+	public ImageIcon getEditFind() {
+		if (editFind != null) {
+			return editFind;
+		} else {
+			editFind = new ImageIcon(getClass().getResource(
+					"/icons/edit-find.png"));
+			return editFind;
 		}
 	}
 

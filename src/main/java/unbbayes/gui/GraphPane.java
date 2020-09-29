@@ -1,18 +1,24 @@
 package unbbayes.gui;
 
 import java.awt.BasicStroke;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -21,11 +27,27 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 
+import javax.swing.BorderFactory;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.JToolBar;
 import javax.swing.JViewport;
+import javax.swing.ListSelectionModel;
+import javax.swing.RowFilter;
+import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableModel;
+import javax.swing.table.TableRowSorter;
 
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
@@ -43,6 +65,7 @@ import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -267,10 +290,13 @@ public class GraphPane extends UCanvas {
 		graphDimension = new Dimension(DEFAULT_DIMENSION, DEFAULT_DIMENSION);
 		visibleDimension = new Dimension(0, 0);
 		action = GraphAction.NONE;
+		
+		setAutoscrolls(true);
 
 		update();
 
 		addKeyListener(new CopyPasteKeyManager());
+		addKeyListener(new SearchNodeKeyManager());
 	}
 
 	/**
@@ -296,10 +322,13 @@ public class GraphPane extends UCanvas {
 		graphDimension = new Dimension(DEFAULT_DIMENSION, DEFAULT_DIMENSION);
 		visibleDimension = new Dimension(0, 0);
 		action = GraphAction.NONE;
+		
+		setAutoscrolls(true);
 
 		graphViewport.setViewSize(visibleDimension);
 
 		addKeyListener(new CopyPasteKeyManager());
+		addKeyListener(new SearchNodeKeyManager());
 	}
 
 	/**
@@ -1645,6 +1674,390 @@ public class GraphPane extends UCanvas {
 		}
 	}
 	
-	
+
+	/**
+	 * Key Listener to search for nodes by pressing Ctrl + F. A pop-up with a
+	 * list of nodes will be shown.
+	 * 
+	 * @author cardialfly
+	 *
+	 */
+	public class SearchNodeKeyManager implements KeyListener {
+
+		private Window searchPopup = null;
+
+		private JPanel mainPanel;
+
+		private JTextField searchText;
+
+		private JToolBar searchToolBar;
+
+		private JTable nodeTable;
+
+		private JScrollPane tableScrollPane = null;
+
+		@Override
+		public void keyTyped(KeyEvent e) {
+		}
+
+		@Override
+		public void keyPressed(KeyEvent e) {
+		}
+
+		@Override
+		public void keyReleased(KeyEvent e) {
+			// Capture Ctrl + F = Search nodes
+			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_F) {
+				showSearchPopup();
+			}
+		}
+
+		/**
+		 * Actually shows the popup
+		 * 
+		 * @see #resetNodeTable()
+		 */
+		public void showSearchPopup() {
+			// pop-up a search frame
+			if (searchPopup != null) {
+				// reset the table before showing it again.
+				resetNodeTable();
+				searchPopup.setVisible(true);
+			} else {
+				// instantiate the pop-up
+				searchPopup = new JDialog((JFrame) null, resource.getString("searchNodeToolTip"), true);
+				searchPopup.setLayout(new BorderLayout());
+
+				// the main panel
+				mainPanel = new JPanel(new BorderLayout());
+				mainPanel.setToolTipText(resource.getString("searchNodeToolTip"));
+				mainPanel.setBorder(BorderFactory.createTitledBorder(resource.getString("nodeName")));
+				searchPopup.add(new JScrollPane(mainPanel),
+						BorderLayout.CENTER);
+				searchPopup.add(mainPanel, BorderLayout.CENTER);
+
+				// toolbar to contain search text field
+				searchToolBar = new JToolBar(JToolBar.HORIZONTAL);
+				searchToolBar.setBorder(
+						BorderFactory.createTitledBorder(resource.getString("regexSearch")));
+				mainPanel.add(searchToolBar, BorderLayout.NORTH);
+				searchPopup.add(searchToolBar, BorderLayout.NORTH);
+
+				// the text field for the search
+				searchText = new JTextField(50);
+				searchToolBar.add(searchText);
+
+				// add listener to filter text field
+				searchText.getDocument()
+						.addDocumentListener(new DocumentListener() {
+							@Override
+							public void removeUpdate(DocumentEvent e) {
+								changedUpdate(e);
+							}
+
+							@Override
+							public void insertUpdate(DocumentEvent e) {
+								changedUpdate(e);
+							}
+
+							@Override
+							public void changedUpdate(DocumentEvent docEvent) {
+								try {
+									// set up a row sorter that will filter
+									// the table
+									TableRowSorter<TableModel> sorter = new TableRowSorter<TableModel>(
+											nodeTable.getModel());
+
+									String filter = searchText.getText();
+									if (filter == null
+											|| filter.trim().isEmpty()) {
+										// no filtering
+										nodeTable.setRowSorter(null);
+									} else {
+										// regex filtering
+										sorter.setRowFilter(
+												RowFilter.regexFilter(
+														// use (?i) for case
+														// insensitive flag
+														"(?i).*" + filter
+																+ ".*"));
+										nodeTable.setRowSorter(sorter);
+									}
+
+									nodeTable.updateUI();
+									nodeTable.repaint();
+								} catch (Exception e) {
+									// print the exception to string
+									ByteArrayOutputStream stream = new ByteArrayOutputStream();
+									PrintStream ps = new PrintStream(stream);
+									e.printStackTrace(ps);
+									System.err.println(stream.toString());
+									JOptionPane.showMessageDialog(searchPopup,
+											stream.toString(), resource.getString("warningFound"),
+											JOptionPane.WARNING_MESSAGE);
+								}
+
+							}
+						});
+
+				// set up table to list node name and description
+				resetNodeTable();
+
+				// show the pop-up
+				Dimension dim = new Dimension(400, 300);
+				searchPopup.setPreferredSize(dim);
+				searchPopup.setBounds(100, 100, dim.width, dim.height);
+				searchPopup.pack();
+				searchPopup.setVisible(true);
+			}
+		}
+
+		/**
+		 * Instantiates and sets up a table listing up node names and its
+		 * descriptions
+		 * 
+		 * @see #showSearchPopup()
+		 */
+		public void resetNodeTable() {
+			// reset search text if table is reset
+			if (searchText != null) {
+				searchText.setText("");
+			}
+
+			// init scroll pane
+			if (tableScrollPane == null) {
+				tableScrollPane = new JScrollPane();
+				tableScrollPane.setPreferredSize(new Dimension(300, 200));
+				mainPanel.add(tableScrollPane, BorderLayout.CENTER);
+			}
+
+			// reset scroll pane
+			tableScrollPane.setViewport(null);
+
+			// instantiate table with node name and description
+			Graph net = getGraph();
+			if (net != null) {
+				// there are 2 columns: name and description
+				String[] columnNames = { resource.getString("nameLabel"),
+						resource.getString("descriptionLabel") };
+				// There's 1 row for each node
+				List<Node> nodes = net.getNodes();
+				// populate the data
+				if (nodes != null) {
+					String[][] data = new String[net.getNodeCount()][2];
+					for (int nodeIndex = 0; nodeIndex < data.length; nodeIndex++) {
+						// 1st column is name
+						data[nodeIndex][0] = nodes.get(nodeIndex).getName();
+						// 2nd column is description
+						data[nodeIndex][1] = nodes.get(nodeIndex)
+								.getDescription();
+					}
+					// create the table with node name and description
+					DefaultTableModel model = new DefaultTableModel(data,
+							columnNames) {
+						private static final long serialVersionUID = 8601569998203626444L;
+
+						@Override
+						public boolean isCellEditable(int row, int column) {
+							// do not allow cell to be edited
+							return false;
+						}
+					};
+					nodeTable = new JTable(model);
+				} else {
+					Debug.println(getClass(), "No node was found.");
+					nodeTable = new JTable();
+				}
+			} else {
+				Debug.println(getClass(), "Network was null.");
+				// empty table
+				nodeTable = new JTable();
+			}
+
+			// make sure only 1 element can be selected when clicked
+			nodeTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
+			// add listener to select/show the node when row is clicked
+			nodeTable.addMouseListener(new MouseAdapter() {
+				public void mouseReleased(MouseEvent mouseEvent) {
+					JTable table = (JTable) mouseEvent.getSource();
+					int row = table.getSelectedRow();
+					if (row != -1) {
+						try {
+							// extract the name of the selected node
+							Object nodeName = table.getModel().getValueAt(
+									// convert filtered row to original row
+									table.convertRowIndexToModel(row),
+									// name is in 1st column
+									0);
+							// get the selected node
+							Node node = ((Network) getGraph())
+									.getNode(nodeName.toString());
+							// move focus/view
+							scrollToNode(node);
+						} catch (Exception e) {
+							// print the exception to string
+							ByteArrayOutputStream stream = new ByteArrayOutputStream();
+							PrintStream ps = new PrintStream(stream);
+							e.printStackTrace(ps);
+							System.err.println(stream.toString());
+							JOptionPane.showMessageDialog(searchPopup,
+									stream.toString(), resource.getString("warningFound"),
+									JOptionPane.WARNING_MESSAGE);
+						}
+
+					}
+				}
+			});
+
+			nodeTable.setFillsViewportHeight(true);
+			nodeTable.setPreferredScrollableViewportSize(
+					new Dimension(200, 100));
+
+			// show table in the scroll pane
+			tableScrollPane.setViewportView(nodeTable);
+
+			// refresh scroll pane and main panel
+			tableScrollPane.revalidate();
+			tableScrollPane.updateUI();
+			tableScrollPane.repaint();
+			mainPanel.updateUI();
+			mainPanel.repaint();
+		}
+
+		/**
+		 * @param node
+		 *            : the method will scroll the viewport to show this node.
+		 *            The node will be also set as selected.
+		 */
+		public void scrollToNode(Node node) {
+			if (node == null) {
+				return;
+			}
+
+			try {
+				// select the node in canvas
+				unselectAllNodes();
+
+				// extract the shape object
+				UShape shape = getNodeUShape(node);
+
+				Debug.println(getClass(),
+						"Scrolling to node " + node + ", shape = " + shape);
+
+				JScrollPane view = getController().getScreen().getJspGraph();
+
+				// make sure the internal window is viewing the node
+				view.getViewport()
+						.setViewPosition(new Point(shape.getX(), shape.getY()));
+
+				// also make sure the external frame is viewing the node
+				Rectangle visible = view.getVisibleRect();
+				double scrollX = (shape.getX() - visible.getX());
+				double scrollY = (shape.getY() - visible.getY());
+				visible.setRect(scrollX, scrollY, visible.getWidth(),
+						visible.getHeight());
+				view.scrollRectToVisible(visible);
+
+				// ensure the node is selected
+				selectNode(node);
+
+				view.updateUI();
+				view.repaint();
+			} catch (Exception e) {
+				Debug.println(getClass(), e.getMessage(), e);
+			}
+		}
+
+		/**
+		 * @return the searchPopup
+		 */
+		public Window getSearchPopup() {
+			return searchPopup;
+		}
+
+		/**
+		 * @param searchPopup
+		 *            the searchPopup to set
+		 */
+		protected void setSearchPopup(Window searchPopup) {
+			this.searchPopup = searchPopup;
+		}
+
+		/**
+		 * @return the mainPanel
+		 */
+		public JPanel getMainPanel() {
+			return mainPanel;
+		}
+
+		/**
+		 * @param mainPanel
+		 *            the mainPanel to set
+		 */
+		public void setMainPanel(JPanel mainPanel) {
+			this.mainPanel = mainPanel;
+		}
+
+		/**
+		 * @return the searchText
+		 */
+		public JTextField getSearchText() {
+			return searchText;
+		}
+
+		/**
+		 * @param searchText
+		 *            the searchText to set
+		 */
+		public void setSearchText(JTextField searchText) {
+			this.searchText = searchText;
+		}
+
+		/**
+		 * @return the searchToolBar
+		 */
+		public JToolBar getSearchToolBar() {
+			return searchToolBar;
+		}
+
+		/**
+		 * @param searchToolBar
+		 *            the searchToolBar to set
+		 */
+		public void setSearchToolBar(JToolBar searchToolBar) {
+			this.searchToolBar = searchToolBar;
+		}
+
+		/**
+		 * @return the nodeTable
+		 */
+		public JTable getNodeTable() {
+			return nodeTable;
+		}
+
+		/**
+		 * @param nodeTable
+		 *            the nodeTable to set
+		 */
+		public void setNodeTable(JTable nodeTable) {
+			this.nodeTable = nodeTable;
+		}
+
+		/**
+		 * @return the tableScrollPane
+		 */
+		public JScrollPane getTableScrollPane() {
+			return tableScrollPane;
+		}
+
+		/**
+		 * @param tableScrollPane
+		 *            the tableScrollPane to set
+		 */
+		public void setTableScrollPane(JScrollPane tableScrollPane) {
+			this.tableScrollPane = tableScrollPane;
+		}
+	}
 	
 }
