@@ -13,7 +13,9 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.EventObject;
 import java.util.Iterator;
@@ -157,6 +159,8 @@ public class PNEditionPane extends JPanel {
 
 	private boolean useFloatingColumn = false;
 
+	private JButton btnSearchNode;
+
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController
 			.newInstance().getBundle(
@@ -200,6 +204,8 @@ public class PNEditionPane extends JPanel {
 		btnSaveTableImage = new JButton(iconController.getSaveTableIcon());
 		btnGlobalOption = new JButton(iconController.getGlobalOptionIcon());
 		btnHierarchy = new JButton(iconController.getHierarchyIcon());
+		// button to show a popup to search for a node
+		btnSearchNode = new JButton(iconController.getEditFind());
 
 		// Set tool tip for the following buttons
 		setTooltips();
@@ -229,6 +235,10 @@ public class PNEditionPane extends JPanel {
 
 		jtbEdition.add(btnGlobalOption);
 		jtbEdition.add(btnHierarchy);
+		
+		jtbEdition.addSeparator();
+		
+		jtbEdition.add(btnSearchNode);
 
 		topPanel.add(jtbEdition);
 
@@ -296,6 +306,7 @@ public class PNEditionPane extends JPanel {
 		btnGlobalOption.setToolTipText(resource.getString("globalOptionTitle"));
 		btnHierarchy.setToolTipText(resource.getString("hierarchyToolTip"));
 
+		btnSearchNode.setToolTipText(resource.getString("searchNodeToolTip"));
 	}
 
 	/**
@@ -479,6 +490,26 @@ public class PNEditionPane extends JPanel {
 		btnSaveTableImage.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				controller.saveTableImage();
+			}
+		});
+		
+		btnSearchNode.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent event) {
+				try {
+					netWindow.getGraphPane().new SearchNodeKeyManager()
+							.showSearchPopup();
+				} catch (Exception e) {
+					// print the exception to string
+					ByteArrayOutputStream stream = new ByteArrayOutputStream();
+					PrintStream ps = new PrintStream(stream);
+					e.printStackTrace(ps);
+					System.err.println(stream.toString());
+					JOptionPane.showMessageDialog(PNEditionPane.this,
+							stream.toString(), resource.getString("warningFound"),
+							JOptionPane.WARNING_MESSAGE);
+
+				}
 			}
 		});
 		
@@ -1454,6 +1485,20 @@ public class PNEditionPane extends JPanel {
 	 */
 	public void setUseFloatingColumn(boolean useFloatingColumn) {
 		this.useFloatingColumn = useFloatingColumn;
+	}
+
+	/**
+	 * @return the btnSearchNode
+	 */
+	public JButton getBtnSearchNode() {
+		return btnSearchNode;
+	}
+
+	/**
+	 * @param btnSearchNode the btnSearchNode to set
+	 */
+	public void setBtnSearchNode(JButton btnSearchNode) {
+		this.btnSearchNode = btnSearchNode;
 	}
 
 	/*Listeners to deal with the resizing of the first row*/
