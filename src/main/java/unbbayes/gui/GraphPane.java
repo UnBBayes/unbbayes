@@ -1891,8 +1891,19 @@ public class GraphPane extends UCanvas {
 									// name is in 1st column
 									0);
 							// get the selected node
-							Node node = ((Network) getGraph())
-									.getNode(nodeName.toString());
+							Node node = null;
+							Graph graph = getGraph();
+							if (graph instanceof Network) {
+								node = ((Network) graph).getNode(nodeName.toString());
+							} else {
+								// just do a linear search
+								for (Node n : graph.getNodes()) {
+									if (nodeName.toString().equalsIgnoreCase(n.getName())) {
+										node = n;
+										break;
+									}
+								}
+							}
 							// move focus/view
 							scrollToNode(node);
 						} catch (Exception e) {
