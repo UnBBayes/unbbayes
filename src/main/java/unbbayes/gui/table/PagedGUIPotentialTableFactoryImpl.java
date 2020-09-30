@@ -552,13 +552,15 @@ public class PagedGUIPotentialTableFactoryImpl
 			
 			JToolBar toolBar = new JToolBar(JToolBar.HORIZONTAL);
 			toolBar.setToolTipText("Navigate in pages");
+			// do not allow toolbar to detach
+			toolBar.setFloatable(false);
 			
 			// prepare icons
 			IconController iconController = IconController.getInstance();
 			
 			// button to go to previous page
 			JButton prevButton = new JButton(iconController.getGoPreviousInstance());
-			prevButton.setToolTipText("Previous page");
+			prevButton.setToolTipText("Previous page (ALT + LEFT)");
 			prevButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
@@ -566,11 +568,12 @@ public class PagedGUIPotentialTableFactoryImpl
 					setCurrentPageCell(getCurrentPageCell() - getPageSize());
 				}
 			});
+			prevButton.setMnemonic(KeyEvent.VK_LEFT);
 			toolBar.add(prevButton);
 			
 			// button to go to next page
 			JButton nextButton = new JButton(iconController.getGoNextInstance());
-			nextButton.setToolTipText("Next page");
+			nextButton.setToolTipText("Next page (ALT + RIGHT)");
 			nextButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
@@ -578,6 +581,7 @@ public class PagedGUIPotentialTableFactoryImpl
 					setCurrentPageCell(getCurrentPageCell() + getPageSize());
 				}
 			});
+			nextButton.setMnemonic(KeyEvent.VK_RIGHT);
 			toolBar.add(nextButton);
 			
 			// show/edit current page
