@@ -68,13 +68,18 @@ public class NoisyMaxCPTConverter implements IIndependenceCausalInfluenceCPTConv
 	}
 	
 	/**
-	 * Reads noisy-max free parameters (those in columns which only 1 parent is at non-zero state --i.e. those specified by user) from a cpt,
-	 * and either updates other cells (non-free parameters) accordingly, or checks if the values in the other cells matches
-	 * with the values that can be derived from the free parameters.
+	 * Reads noisy-max free parameters (those in columns which only 1 parent is at
+	 * non-zero state --i.e. those specified by user) from a cpt, and either updates
+	 * other cells (non-free parameters) accordingly, or checks if the values in the
+	 * other cells matches with the values that can be derived from the free
+	 * parameters.
+	 * 
 	 * @param localDistribution : cpt to be verified
-	 * @param isToOverwrite : if true, will update (write) non-free parameters. If false, will check if non-free parameters are consistent with
-	 * free parameters.
-	 * @return true if non-free parameters are consistent with free parameters. False otherwise.
+	 * @param isToOverwrite     : if true, will update (write) non-free parameters.
+	 *                          If false, will check if non-free parameters are
+	 *                          consistent with free parameters.
+	 * @return true if non-free parameters are consistent with free parameters.
+	 *         False otherwise.
 	 * @see #isICI(IProbabilityFunction)
 	 * @see #forceCPTToIndependenceCausalInfluence(IProbabilityFunction)
 	 */
@@ -141,7 +146,7 @@ public class NoisyMaxCPTConverter implements IIndependenceCausalInfluenceCPTConv
 			}
 			
 			// check if current is free parameter. If so, column does not need to be changed or checked
-			if (isCPTColumnWithNoisyMaxParameter(cellIndex, table)) {
+			if (isCPTColumnWithGivenParameter(cellIndex, table)) {
 				// go directly to next column
 				cellIndex += numStatesOwner;
 			} else {
@@ -226,7 +231,7 @@ public class NoisyMaxCPTConverter implements IIndependenceCausalInfluenceCPTConv
 	 * @param localDistribution: CPT being processed.
 	 * @return true if the noisy-max distribution shall not touch this column. False otherwise.
 	 */
-	public boolean isCPTColumnWithNoisyMaxParameter(int tableIndex, IProbabilityFunction localDistribution) {
+	public boolean isCPTColumnWithGivenParameter(int tableIndex, IProbabilityFunction localDistribution) {
 		
 		PotentialTable table = (PotentialTable) localDistribution;
 		

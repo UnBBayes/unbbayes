@@ -17,7 +17,7 @@
     </runtime>
     
     <!-- Plugin for factorizing noisy-max nodes to multiple nodes, in order to optimize for junction tree algorithm -->
-    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="NoisyMaxFactorization">
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="TemporalFactorization">
         <parameter id="class" value="unbbayes.util.extension.bn.inference.TemporalFactorizationInferenceAlgorithmOptionPanel" />
     </extension>
     
@@ -27,19 +27,29 @@
         <parameter id="name" value="Noisy-Max"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyMaxPanelBuilder"/>
 		<parameter id="description" value="Panel for noisy-max distribution" />
-		<parameter id="icon" value="icon.gif" />
+		<parameter id="icon" value="iconMAX.gif" />
     </extension>
     
-    <!-- 
-    <extension plugin-id="unbbayes.util.extension.core" point-id="PluginNode" id="NoisyMaxNode">
-        <parameter id="class" value="unbbayes.prs.bn.NoisyMaxNode"/>
-        <parameter id="shapeClass" value="unbbayes.draw.extension.ProbabilisticNodeUShapeAdapterBuilder"/>
-		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyMaxPanelBuilder"/>
-        <parameter id="name" value="NoisyMax"/>
-		<parameter id="description" value="Node for Noisy-Max" />
-		<parameter id="icon" value="icon.gif" />
-		<parameter id="cursor" value="cursor.gif" />
+    <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-min distribution -->
+    <!--
+    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMin">
+        <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
+        <parameter id="name" value="Noisy-Min"/>
+		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyMinPanelBuilder"/>
+		<parameter id="description" value="Panel for noisy-min distribution" />
+		<parameter id="icon" value="iconMIN.gif" />
     </extension>
-     -->
+    -->
+    <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-XOR distribution -->
+    <!--
+    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyXOR">
+        <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
+        <parameter id="name" value="Noisy-XOR"/>
+		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyXORPanelBuilder"/>
+		<parameter id="description" value="Panel for noisy-XOR distribution" />
+		<parameter id="icon" value="iconXOR.gif" />
+    </extension>
+    -->
+    
      
 </plugin>

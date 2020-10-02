@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.gui.table.extension;
 
 import java.awt.BorderLayout;
@@ -12,13 +9,12 @@ import javax.swing.border.TitledBorder;
 
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.NoisyMaxNode;
 import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * Builds a panel to edit CPT of noisy-max nodes
+ * 
  * @author Shou Matsumoto
- * @see NoisyMaxNode
  */
 public class NoisyMaxPanelBuilder implements IProbabilityFunctionPanelBuilder {
 
