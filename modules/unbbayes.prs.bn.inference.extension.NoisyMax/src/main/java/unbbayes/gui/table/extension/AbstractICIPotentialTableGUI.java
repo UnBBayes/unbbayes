@@ -37,8 +37,6 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 
 	private IIndependenceCausalInfluenceCPTConverter iciCPTConverter = null;
 
-	private int forceNumRowsToShow = -1;
-
 	/** Load resource file (multi-language support) from core GUI */
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.gui.resources.GuiResources.class.getName(), Locale.getDefault(),
@@ -115,9 +113,6 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		// the number of rows is the number of states the node has, minus the 1st
 		// column, because the prob. of such state is 1-others.
 		int numRows = tableOwner.getStatesSize() - 1;
-		if (forceNumRowsToShow > 0) {
-			numRows = forceNumRowsToShow;
-		}
 		if (numRows <= 0) {
 			// needs more states in order to build a noisy-max distribution
 			return null;
@@ -137,40 +132,54 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 			return null;
 		}
 
-		/*
+		/**
+		 * <pre>
 		 * Constructing the data of the data model. E.g. data[3][4 + 1]
-		 * |------------------------------------------------------| | Node State 1 | 1 |
-		 * 1 | 1 | 1 | | Node State 2 | 0 | 0 | 0 | 0 | | Node State 3 | 0 | 0 | 0 | 0 |
-		 * |------------------------------------------------------|
+		 * |------------------------------|
+		 * | Node State 1 | 1 | 1 | 1 | 1 | 
+		 * | Node State 2 | 0 | 0 | 0 | 0 | 
+		 * | Node State 3 | 0 | 0 | 0 | 0 |
+		 * |------------------------------|
+		 * </pre>
 		 */
 		String[][] data = new String[numRows][numColumns];
 
-		/*
+		/**
 		 * Constructing the 2-line headers
 		 * 
-		 * |--------------|-------------------|-------------------| | Parents | A | B |
-		 * |------------------------------------------------------| | States | State 1 |
-		 * State 2 | State 1 | State 2 |
-		 * |------------------------------------------------------|
-		 * 
+		 * <pre>
+		 * |---------|-------------------|-------------------|
+		 * | Parents |         A         |         B         |
+		 * |-------------------------------------------------|
+		 * | States  | State 1 | State 2 | State 1 | State 2 |
+		 * |-------------------------------------------------|
+		 * </pre>
 		 */
 		String[] column = new String[data[0].length];
 		if (numVariables <= 1) {
 			// If there is no parent, we cannot use noisy-max anyway
 			throw new IllegalArgumentException("Noisy-max can only be used when parents are present.");
 		} else {
-			/*
-			 * The 1st column of 2nd row of the header. |--------------| | States |
-			 * |---------------
+			/**
+			 * The 1st column of 2nd row of the header.
+			 * 
+			 * <pre>
+			 * |--------| 
+			 * | States |
+			 * |--------|
+			 * </pre>
 			 */
 			column[0] = resource.getString("StatesTitle");
 			if (numVariables > 1) {
-				/*
+				/**
 				 * Other columns of 2nd row of the header. Repeats all states in the node until
 				 * there are cells to fill.
 				 * 
-				 * |-------------------|-------------------| | State 1 | State 2 | State 1 |
-				 * State 2 | ----------------------------------------|
+				 * <pre>
+				 * |-------------------|-------------------| 
+				 * | State 1 | State 2 | State 1 | State 2 | 
+				 * |---------------------------------------|
+				 * </pre>
 				 */
 				for (int varIndex = 1, columnIndex = 1; varIndex < table.getVariablesSize(); varIndex++) {
 					// iterate over parents (i.e. variables of table except the 1st var)
@@ -187,27 +196,35 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 			}
 		}
 
-		/*
+		/**
 		 * Filling the data of the table. For example:
 		 * 
-		 * |------------------------------------------------------| | Node State 1 | 1 |
-		 * 1 | 1 | 1 | | Node State 2 | 0 | 0 | 0 | 0 | | Node State 3 | 0 | 0 | 0 | 0 |
-		 * |------------------------------------------------------|
+		 * <pre>
+		 * |------------------------------| 
+		 * | Node State 1 | 1 | 1 | 1 | 1 | 
+		 * | Node State 2 | 0 | 0 | 0 | 0 | 
+		 * | Node State 3 | 0 | 0 | 0 | 0 |
+		 * |------------------------------|
+		 * </pre>
 		 * 
 		 * Note: PotentialTable represents matrix (table) as a 1-dimension array/vector,
 		 * like the following:
 		 * 
-		 * |------------------------------------------------------------------| | Array
-		 * Position | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | | Array Value |
-		 * 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 |
+		 * <pre>
+		 * |------------------------------------------------------------------| 
+		 * | Array Position | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 
+		 * | Array Value    | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0  | 0  |
 		 * |------------------------------------------------------------------|
+		 * </pre>
 		 * 
 		 * So, we need to access PotentialTable linearly, but fill jtable as matrix (and
 		 * vice-versa). Please, notice that we only need to specify cells which are
 		 * important for noisy-max specification. These are cells which represents the
 		 * non-zero state for 1 parent, and zero state for all other parents:
+		 * <p>
 		 * P(B|A=1,C=0) = [p3, p4, 1-p3-p4]; P(B|A=2,C=0) = [p5, p6, 1-p5-p6];
 		 * P(B|A=0,C=1) = [p9, p10, 1-p9-p10]; P(B|A=0,C=2) = [p11, p12, 1-p11-p12];
+		 * </p>
 		 */
 		if (numRows > 0) {
 			// create an array whose each element has an index of the states of the variable
@@ -242,13 +259,18 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 			}
 		}
 
-		/*
+		/**
 		 * Filling the 1st column with names of the state of the owner of CPT
 		 * 
-		 * |--------------- | Node State 1 | | Node State 2 | | Node State 3 |
+		 * <pre>
+		 * |--------------- 
+		 * | Node State 1 | 
+		 * | Node State 2 | 
+		 * | Node State 3 |
 		 * |---------------
+		 * </pre>
 		 * 
-		 * We don't need the 1st state of node, because it is 1-prob of other states
+		 * We don't need the 1st state of node because it is 1-prob of other states
 		 */
 		for (int i = 1; i <= numRows; i++) { // numRows is already number of states - 1
 			// note: we don't need to specify the 1st state, because its probability is
@@ -256,14 +278,18 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 			data[i - 1][0] = tableOwner.getStateAt(i);
 		}
 
-		/*
+		/**
 		 * Constructing the rest of the table.
 		 * 
-		 * |--------------|-------------------|-------------------| | Father 1 | State 1
-		 * | State 2 | State 1 | State 2 |
-		 * |------------------------------------------------------| | Node State 1 | 1 |
-		 * 1 | 1 | 1 | | Node State 2 | 0 | 0 | 0 | 0 | | Node State 3 | 0 | 0 | 0 | 0 |
+		 * <pre>
+		 * |--------------|-------------------|-------------------| 
+		 * | Parent 1     | State 1 | State 2 | State 1 | State 2 |
+		 * |------------------------------------------------------| 
+		 * | Node State 1 |    1    |    1    |    1    |    1    | 
+		 * | Node State 2 |    0    |    0    |    0    |    0    | 
+		 * | Node State 3 |    0    |    0    |    0    |    0    |
 		 * |------------------------------------------------------|
+		 * </pre>
 		 */
 		DefaultTableModel model = new DefaultTableModel();
 		model.setDataVector(data, column);
@@ -277,33 +303,55 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		// Extract Column model so that we can add new row&columns to header
 		GroupableTableColumnModel columnModel = (GroupableTableColumnModel) jTable.getColumnModel();
 
-		/*
-		 * Default color of first column. |--------------- | Parents | |--------------|
-		 * | States | |---------------
+		/**
+		 * Default color of first column.
 		 * 
+		 * <pre>
+		 * |--------- 
+		 * | Parents | 
+		 * |---------|
+		 * | States  | 
+		 * |---------
+		 * </pre>
 		 */
 		columnModel.getColumn(0).setHeaderRenderer(new GroupableTableCellRenderer());
 
-		/*
-		 * Default color of node's states |--------------- | Node State 1 | | Node State
-		 * 2 | | Node State 3 | |---------------
+		/**
+		 * Default color of node's states
 		 * 
+		 * <pre>
+		 * |--------------- 
+		 * | Node State 1 | 
+		 * | Node State 2 | 
+		 * | Node State 3 | 
+		 * |---------------
+		 * </pre>
 		 */
 		columnModel.getColumn(0).setCellRenderer(new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW));
 
-		/*
-		 * Set the 1st column header |--------------|--- | Parents | |--------------|---
+		/**
+		 * Set the 1st column header
+		 * 
+		 * <pre>
+		 * |---------|--- 
+		 * | Parents | 
+		 * |---------|---
+		 * </pre>
 		 */
 		ColumnGroup columnNodeGroup = new ColumnGroup(new GroupableTableCellRenderer(),
 				resource.getString("fatherCPT"));
 		columnNodeGroup.add(columnModel.getColumn(0));
 		columnModel.addColumnGroup(columnNodeGroup);
 
-		/*
+		/**
 		 * Fill all other headers, except for the first (it has already been set). It
 		 * ignores variableIndex = 0 (which is the node itself).
-		 * ---|-------------------|-------------------| | A | B |
-		 * ---|---------------------------------------|
+		 * 
+		 * <pre>
+		 * ---|---|---| 
+		 *    | A | B |
+		 * ---|---|---|
+		 * </pre>
 		 */
 		for (int variableIndex = 1, columnIndex = 1; variableIndex < numVariables; variableIndex++) {
 			// column 0 does not need to be merged (it contains a label), so start from
@@ -316,9 +364,8 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 			// states of the parent.
 			// So we need to know how many cells to merge, and it is the number of states of
 			// the parent currently being visited.
-			int numStatesParent = table.getVariableAt(variableIndex).getStatesSize() - 1; // subtract 1, because we
-																							// don't need to specify 1st
-																							// state in noisy max
+			// subtract 1, because we don't need to specify 1st state in noisy max
+			int numStatesParent = table.getVariableAt(variableIndex).getStatesSize() - 1;
 
 			ColumnGroup columnGroup = new ColumnGroup(parent.getName()); // instantiate the "merged" cell
 
@@ -343,8 +390,8 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		jTable.setCellSelectionEnabled(true);
 		jTable.setRowSelectionAllowed(true);
 
-		// Change the text cell editor to replace text instead of appending it for all
-		// columns.
+		// Change the text cell editor to replace text
+		// instead of appending it for all columns.
 		ReplaceTextCellEditor cellEditor = new ReplaceTextCellEditor();
 		for (int i = 0; i < jTable.getColumnModel().getColumnCount(); i++) {
 			jTable.getColumnModel().getColumn(i).setCellEditor(cellEditor);
@@ -356,9 +403,31 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		this.fillWithDefaultTableChangeListener(jTable);
 
 		// return jTable;
+		return this.wrapJTable(jTable);
+	}
+	
+	/**
+	 * This is used in {@link #makeTable()}
+	 * to wrap a {@link JTable} withing a {@link IGUIPotentialTable}.
+	 * Subclasses can implement this method to wrap the {@link JTable}
+	 * with different instances of {@link IGUIPotentialTable}.
+	 * 
+	 * @param jTable : {@link JTable} to wrap
+	 * 
+	 * @return the wrapped table
+	 */
+	protected IGUIPotentialTable wrapJTable(JTable jTable) {
 		return new GUIPotentialTableImpl(jTable);
 	}
 
+	/**
+	 * Add a listener to table so that changes to the
+	 * column header will cause changes to node states,
+	 * and changes to cells will cause changes to the
+	 * cells in the {@link PotentialTable}.
+	 * 
+	 * @see #writeCPTCell(JTable, int, int, PotentialTable)
+	 */
 	public void fillWithDefaultTableChangeListener(JTable table) {
 		if (table == null) {
 			// ignore if no table was provided
@@ -381,168 +450,167 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 				if (e.getColumn() == 0) {
 					if (!jTable.getValueAt(e.getLastRow(), e.getColumn()).toString().trim().equals("")) {
 						node.setStateAt(jTable.getValueAt(e.getLastRow(), 0).toString(),
-								e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize()) // +1 is because the
-																									// jtable has 1
-																									// fewer rows than
-																									// original CPT
-						);
+								// +1 is because the jtable has 1 fewer rows than original CPT
+								e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize()));
 					} else {
 						jTable.revalidate();
 						jTable.setValueAt(
-								node.getStateAt(e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize())), // +1
-																														// is
-																														// because
-																														// the
-																														// jtable
-																														// has
-																														// 1
-																														// fewer
-																														// rows
-																														// than
-																														// original
-																														// CPT
+								// +1 is because the jtable has 1 fewer rows than original CPT
+								node.getStateAt(e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize())),
 								e.getLastRow(), e.getColumn());
 					}
 					// Change the CPT cell or reset to its previous value.
 				} else if (getPotentialTable() != null) {
-					// extracted the user input
-					String valueText = jTable.getValueAt(e.getLastRow(), e.getColumn()).toString().replace(',', '.');
-
-					// use a vector of indexes for each parent, because it's going to be easier in
-					// this way
-					int[] coordinateOfCellInCPT = getPotentialTable().getMultidimensionalCoord(0);
-					// the row represents the state of the owner of the table (variable at index 0)
-					coordinateOfCellInCPT[0] = e.getLastRow() + 1; // we add 1, because 1st state is omitted at GUI
-																	// table
-
-					// find which state of which variable (parent) is associated with selected
-					// column in JTable
-
-					int numVariables = getPotentialTable().getVariablesSize(); // we'll iterate on variables declared in
-																				// CPT
-					int variableIndex = 1; // this will be the index of the variable related to the cell selected in
-											// jtable
-
-					// visit columns from the beginning, in order to search for the index of
-					// variable
-					for (int index1stInColumn = 1; variableIndex < numVariables; variableIndex++) { // index1stInColumn
-																									// will point to 1st
-																									// column (of
-																									// jtable) of each
-																									// variable
-						// each variable occupies a number of columns which is number of states of
-						// associated parent - 1 (-1 because we don't specify 1st state)
-						int numColumns = getPotentialTable().getVariableAt(variableIndex).getStatesSize() - 1;
-						if (index1stInColumn + numColumns > e.getColumn()) {
-							// columnIndex will exceeded selected column in next iteration, so the selected
-							// column is related to the current variable
-							// and the difference e.getColumn() - columnIndex is related to the index of
-							// state of the variable
-							coordinateOfCellInCPT[variableIndex] = e.getColumn() - index1stInColumn + 1; // +1 because
-																											// we did
-																											// not
-																											// include
-																											// 0-th
-																											// state in
-																											// jtable
-							break;
-						}
-						// move columnIndex to 1st column of next variable
-						index1stInColumn += numColumns;
-
-					}
-
-					try {
-						float value = Float.parseFloat(valueText);
-
-						// calculate the sum of prob of all states except the 1st state, because the
-						// prob of 1st state is 1 - the sum
-						float sum = 0f;
-
-						// clone coordinateOfCellInCPT, and use it in order to iterate only on cells of
-						// current column in CPT
-						int[] coordinateForIterationOnSameColumn = getPotentialTable()
-								.getMultidimensionalCoord(getPotentialTable().getLinearCoord(coordinateOfCellInCPT));
-						// iterate on cells of current column in CPT
-						int statesSize = node.getStatesSize();
-						for (coordinateForIterationOnSameColumn[0] = 1; coordinateForIterationOnSameColumn[0] < statesSize; coordinateForIterationOnSameColumn[0]++) {
-							if (coordinateForIterationOnSameColumn[0] == coordinateOfCellInCPT[0]) {
-								// this is the value being updated now
-								sum += value;
-							} else {
-								// other values
-								sum += getPotentialTable().getValue(coordinateForIterationOnSameColumn);
-							}
-						}
-						// check if sum is consistent
-						if (sum < 0f || sum > 1f) {
-							// build a message like p1 + p2 + ... + pn = sum
-							String message = "";
-							for (coordinateForIterationOnSameColumn[0] = 1; coordinateForIterationOnSameColumn[0] < statesSize; coordinateForIterationOnSameColumn[0]++) {
-								if (coordinateForIterationOnSameColumn[0] != 1) {
-									message += " + ";
-								}
-								if (coordinateForIterationOnSameColumn[0] == coordinateOfCellInCPT[0]) {
-									// this is the value being updated now
-									message += value;
-								} else {
-									// other values
-									message += getPotentialTable().getValue(coordinateForIterationOnSameColumn);
-								}
-								if (coordinateForIterationOnSameColumn[0] + 1 >= statesSize) {
-									// last iteration
-									message += " = " + sum + ((sum < 0) ? " < 0" : " > 1");
-								}
-							}
-							// it's an invalid edit. Do not make any updates
-							JOptionPane.showMessageDialog(null,
-									getResource().getString("statusEvidenceException") + "\n" + message,
-									getResource().getString("statusError"), JOptionPane.ERROR_MESSAGE);
-							jTable.revalidate();
-							jTable.setValueAt("" + getPotentialTable().getValue(coordinateOfCellInCPT), e.getLastRow(),
-									e.getColumn());
-						} else {
-							// Note: at this point, sum is consistent, and 1-sum will be also consistent
-
-							// check in advance if ICI class is available
-							IIndependenceCausalInfluenceCPTConverter ici = getICICPTConverter();
-							if (ici == null) {
-								// if not ready, we cannot use noisy-max
-								throw new NullPointerException(
-										getResource().getString("argumentMissing") + " : getICICPTConverter() == null");
-							}
-
-							// update the value inserted by the user
-							getPotentialTable().setValue(coordinateOfCellInCPT, value);
-
-							// point to 1st cell
-							coordinateForIterationOnSameColumn[0] = 0;
-
-							// set the 1st cell of the column as 1-sum
-							getPotentialTable().setValue(coordinateForIterationOnSameColumn, 1f - sum);
-
-							// force other cells of CPT to become a noisy-max distribution
-							ici.forceCPTToIndependenceCausalInfluence(getPotentialTable());
-						}
-
-					} catch (NumberFormatException nfe) {
-						// Just show the error message if the value is not empty.
-						if (!valueText.trim().equals("")) {
-							JOptionPane.showMessageDialog(null, getResource().getString("numberFormatError"),
-									getResource().getString("error"), JOptionPane.ERROR_MESSAGE);
-						}
-						jTable.revalidate();
-						jTable.setValueAt("" + getPotentialTable().getValue(coordinateOfCellInCPT), e.getLastRow(),
-								e.getColumn());
-
-						// there's no need to update other cells in order to become a noisy-or
-						// distribution
-					}
+					writeCPTCell(jTable, e.getLastRow(), e.getColumn(), getPotentialTable());
 				}
 			}
+
 		});
 	}
 
+	/**
+	 * Writes the cell (identified by row and column) of {@link JTable} to
+	 * respective cell in the {@link PotentialTable}.
+	 * 
+	 * @param jTable : {@link JTable} to read
+	 * @param row    : row in {@link JTable}. This may not match with row in
+	 *               {@link PotentialTable}, so this method shall perform a
+	 *               translation.
+	 * @param column : column in {@link JTable}. This may not match with row in
+	 *               {@link PotentialTable}, so this method shall perform a
+	 *               translation.
+	 * @param cpt    : {@link PotentialTable} to write.
+	 * 
+	 * @see #fillWithDefaultTableChangeListener(JTable)
+	 */
+	public void writeCPTCell(JTable jTable, int row, int column, PotentialTable cpt) {
+
+		INode node = cpt.getVariableAt(0);
+
+		// extracted the user input
+		String valueText = jTable.getValueAt(row, column).toString().replace(',', '.');
+
+		// use a vector of indexes for each parent,
+		// because it's going to be easier in this way
+		int[] coordinateOfCellInCPT = cpt.getMultidimensionalCoord(0);
+		// the row represents the state of the owner of the table (variable at index 0)
+		// we add 1, because 1st state is omitted at GUI table
+		coordinateOfCellInCPT[0] = row + 1;
+
+		// find which state of which variable (parent) is associated with selected
+		// column in JTable
+
+		// we'll iterate on variables declared in CPT
+		int numVariables = cpt.getVariablesSize();
+		// this will be the index of the variable related to the cell selected in jtable
+		int variableIndex = 1;
+
+		// visit columns from the beginning,
+		// in order to search for the index of variable
+		// index1stInColumn will point to 1st column (of jtable) of each variable
+		for (int index1stInColumn = 1; variableIndex < numVariables; variableIndex++) {
+			// each variable occupies a number of columns which is number of states of
+			// associated parent - 1 (-1 because we don't specify 1st state)
+			int numColumns = cpt.getVariableAt(variableIndex).getStatesSize() - 1;
+			if (index1stInColumn + numColumns > column) {
+				// columnIndex will exceeded selected column in next iteration, so the selected
+				// column is related to the current variable
+				// and the difference column - columnIndex is related to the index of
+				// state of the variable
+				// +1 because we did not include 0-th state in jtable
+				coordinateOfCellInCPT[variableIndex] = column - index1stInColumn + 1;
+				break;
+			}
+			// move columnIndex to 1st column of next variable
+			index1stInColumn += numColumns;
+
+		}
+
+		try {
+			float value = Float.parseFloat(valueText);
+
+			// calculate the sum of prob of all states except the 1st state, because the
+			// prob of 1st state is 1 - the sum
+			float sum = 0f;
+
+			// clone coordinateOfCellInCPT, and use it in order to iterate only on cells of
+			// current column in CPT
+			int[] coordinateForIterationOnSameColumn = cpt
+					.getMultidimensionalCoord(cpt.getLinearCoord(coordinateOfCellInCPT));
+			// iterate on cells of current column in CPT
+			int statesSize = node.getStatesSize();
+			for (coordinateForIterationOnSameColumn[0] = 1; coordinateForIterationOnSameColumn[0] < statesSize; coordinateForIterationOnSameColumn[0]++) {
+				if (coordinateForIterationOnSameColumn[0] == coordinateOfCellInCPT[0]) {
+					// this is the value being updated now
+					sum += value;
+				} else {
+					// other values
+					sum += cpt.getValue(coordinateForIterationOnSameColumn);
+				}
+			}
+			// check if sum is consistent
+			if (sum < 0f || sum > 1f) {
+				// build a message like p1 + p2 + ... + pn = sum
+				String message = "";
+				for (coordinateForIterationOnSameColumn[0] = 1; coordinateForIterationOnSameColumn[0] < statesSize; coordinateForIterationOnSameColumn[0]++) {
+					if (coordinateForIterationOnSameColumn[0] != 1) {
+						message += " + ";
+					}
+					if (coordinateForIterationOnSameColumn[0] == coordinateOfCellInCPT[0]) {
+						// this is the value being updated now
+						message += value;
+					} else {
+						// other values
+						message += cpt.getValue(coordinateForIterationOnSameColumn);
+					}
+					if (coordinateForIterationOnSameColumn[0] + 1 >= statesSize) {
+						// last iteration
+						message += " = " + sum + ((sum < 0) ? " < 0" : " > 1");
+					}
+				}
+				// it's an invalid edit. Do not make any updates
+				JOptionPane.showMessageDialog(null, getResource().getString("statusEvidenceException") + "\n" + message,
+						getResource().getString("statusError"), JOptionPane.ERROR_MESSAGE);
+				jTable.revalidate();
+				jTable.setValueAt("" + cpt.getValue(coordinateOfCellInCPT), row, column);
+			} else {
+				// Note: at this point, sum is consistent, and 1-sum will be also consistent
+
+				// check in advance if ICI class is available
+				IIndependenceCausalInfluenceCPTConverter ici = getICICPTConverter();
+				if (ici == null) {
+					// if not ready, we cannot use noisy-max
+					throw new NullPointerException(
+							getResource().getString("argumentMissing") + " : getICICPTConverter() == null");
+				}
+
+				// update the value inserted by the user
+				cpt.setValue(coordinateOfCellInCPT, value);
+
+				// point to 1st cell
+				coordinateForIterationOnSameColumn[0] = 0;
+
+				// set the 1st cell of the column as 1-sum
+				cpt.setValue(coordinateForIterationOnSameColumn, 1f - sum);
+
+				// force other cells of CPT to become a noisy-max distribution
+				ici.forceCPTToIndependenceCausalInfluence(cpt);
+			}
+
+		} catch (NumberFormatException nfe) {
+			// Just show the error message if the value is not empty.
+			if (!valueText.trim().equals("")) {
+				JOptionPane.showMessageDialog(null, getResource().getString("numberFormatError"),
+						getResource().getString("error"), JOptionPane.ERROR_MESSAGE);
+			}
+			jTable.revalidate();
+			jTable.setValueAt("" + cpt.getValue(coordinateOfCellInCPT), row, column);
+
+			// there's no need to update other cells in order to become a noisy-or
+			// distribution
+		}
+	}
+	
 	/**
 	 * @return the iciCPTConverter: object responsible for reading specific columns
 	 *         of the CPT and automatically fill other cells of the same CPT in
@@ -570,20 +638,10 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 	}
 
 	/**
-	 * @return if this is greater than zero, then {@link #makeTable()} will limit
-	 *         the number of rows to this number.
+	 * @return the resource
 	 */
-	public int getForceNumRowsToShow() {
-		return forceNumRowsToShow;
-	}
-
-	/**
-	 * @param forceNumRowsToShow : if this is greater than zero, then
-	 *                           {@link #makeTable()} will limit the number of rows
-	 *                           to this number.
-	 */
-	public void setForceNumRowsToShow(int forceNumRowsToShow) {
-		this.forceNumRowsToShow = forceNumRowsToShow;
+	public static ResourceBundle getResource() {
+		return resource;
 	}
 
 }

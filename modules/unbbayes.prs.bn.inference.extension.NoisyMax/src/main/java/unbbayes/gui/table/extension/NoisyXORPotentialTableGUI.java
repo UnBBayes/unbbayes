@@ -11,7 +11,7 @@ import unbbayes.util.extension.bn.inference.SimpleICICPTConverter;
  * @author cardialfly
  *
  */
-public class NoisyXORPotentialTableGUI extends AbstractICIPotentialTableGUI {
+public class NoisyXORPotentialTableGUI extends NoisyMinPotentialTableGUI {
 
 	/**
 	 * @param potentialTable
