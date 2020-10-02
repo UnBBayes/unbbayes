@@ -17,6 +17,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.EventObject;
 import java.util.Iterator;
 import java.util.List;
@@ -799,9 +802,22 @@ public class PNEditionPane extends JPanel {
 			Debug.println(this.getClass(), "Failed when loading plugin for CPF pane", e);
 		}
 
+		// obtain the plug-ins of CPTs
+		List<INodeClassDataTransferObject> tablePlugins = new ArrayList<INodeClassDataTransferObject>(
+				cpfManager
+						.getPluginInformation(tableOwner.getClass().getName()));
+		
+		// make sure their ordering is kept constant by sorting them by name.
+		Collections.sort(tablePlugins, new Comparator<INodeClassDataTransferObject>() {
+			@Override
+			public int compare(INodeClassDataTransferObject o1,
+					INodeClassDataTransferObject o2) {
+				return o1.getName().compareTo(o2.getName());
+			}
+		});
+
 		// adding plugin tabs
-		for (INodeClassDataTransferObject dto : cpfManager
-				.getPluginInformation(tableOwner.getClass().getName())) {
+		for (INodeClassDataTransferObject dto : tablePlugins) {
 
 			// extract panel builder
 			IProbabilityFunctionPanelBuilder builder = dto
