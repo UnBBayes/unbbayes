@@ -31,7 +31,6 @@
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-min distribution -->
-    <!--
     <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMin">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
         <parameter id="name" value="Noisy-Min"/>
@@ -39,9 +38,8 @@
 		<parameter id="description" value="Panel for noisy-min distribution" />
 		<parameter id="icon" value="iconMIN.gif" />
     </extension>
-    -->
+
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-XOR distribution -->
-    <!--
     <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyXOR">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
         <parameter id="name" value="Noisy-XOR"/>
@@ -49,7 +47,5 @@
 		<parameter id="description" value="Panel for noisy-XOR distribution" />
 		<parameter id="icon" value="iconXOR.gif" />
     </extension>
-    -->
-    
-     
+
 </plugin>

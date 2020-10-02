@@ -303,9 +303,13 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 
 		// if original table is equal to ICI table, then we have ICI.
 		for (int cellIndex = 0; cellIndex < iciTable.tableSize(); cellIndex++) {
+//			// let some columns (the one with only 1 parent in non-0 state) 
+//			// to have the same values of user-defined parameters
 //			if (isCPTColumnWithGivenParameter(cellIndex, table)) {
 //				continue;
 //			}
+			// the above was commented out because 
+			// they were only valid in noisy-max.
 
 			float value = iciTable.getValue(cellIndex);
 

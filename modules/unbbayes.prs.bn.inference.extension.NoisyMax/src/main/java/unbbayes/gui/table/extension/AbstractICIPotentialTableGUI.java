@@ -392,8 +392,22 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 
 		// Change the text cell editor to replace text
 		// instead of appending it for all columns.
-		ReplaceTextCellEditor cellEditor = new ReplaceTextCellEditor();
-		for (int i = 0; i < jTable.getColumnModel().getColumnCount(); i++) {
+		ReplaceTextCellEditor cellEditor = new ReplaceTextCellEditor() 
+//		{
+//			private static final long serialVersionUID = 8344937202175377482L;
+//			/** Do not allow 1st column (state names) to be edited */
+//			public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row,
+//					int column) {
+//				if (column <= 0) {
+//					return null;
+//				}
+//				return super.getTableCellEditorComponent(table, value, isSelected, row, column);
+//			}
+//		}
+		;
+		
+		// Do not allow column 0 (state names) to be edited
+		for (int i = 1; i < jTable.getColumnModel().getColumnCount(); i++) {
 			jTable.getColumnModel().getColumn(i).setCellEditor(cellEditor);
 		}
 
@@ -415,6 +429,8 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 	 * @param jTable : {@link JTable} to wrap
 	 * 
 	 * @return the wrapped table
+	 * 
+	 * @see #makeTable()
 	 */
 	protected IGUIPotentialTable wrapJTable(JTable jTable) {
 		return new GUIPotentialTableImpl(jTable);
@@ -444,24 +460,25 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 					Debug.println("No probabilistic table found");
 					return;
 				}
-				// extract first
-				INode node = getPotentialTable().getVariableAt(0);
 				// Change state name or reset to its previous value.
 				if (e.getColumn() == 0) {
-					if (!jTable.getValueAt(e.getLastRow(), e.getColumn()).toString().trim().equals("")) {
-						node.setStateAt(jTable.getValueAt(e.getLastRow(), 0).toString(),
-								// +1 is because the jtable has 1 fewer rows than original CPT
-								e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize()));
-					} else {
-						jTable.revalidate();
-						jTable.setValueAt(
-								// +1 is because the jtable has 1 fewer rows than original CPT
-								node.getStateAt(e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize())),
-								e.getLastRow(), e.getColumn());
-					}
-					// Change the CPT cell or reset to its previous value.
+					return;
+//					// extract first
+//					INode node = getPotentialTable().getVariableAt(0);
+//					// Change the CPT cell or reset to its previous value.
+//					if (!jTable.getValueAt(e.getLastRow(), e.getColumn()).toString().trim().equals("")) {
+//						node.setStateAt(jTable.getValueAt(e.getLastRow(), 0).toString(),
+//								// +1 is because the jtable has 1 fewer rows than original CPT
+//								e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize()));
+//					} else {
+//						jTable.revalidate();
+//						jTable.setValueAt(
+//								// +1 is because the jtable has 1 fewer rows than original CPT
+//								node.getStateAt(e.getLastRow() - (jTable.getRowCount() + 1 - node.getStatesSize())),
+//								e.getLastRow(), e.getColumn());
+//					}
 				} else if (getPotentialTable() != null) {
-					writeCPTCell(jTable, e.getLastRow(), e.getColumn(), getPotentialTable());
+					writeCPTCell(jTable, e.getLastRow(), e.getColumn(), getPotentialTable(), true);
 				}
 			}
 
@@ -472,18 +489,24 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 	 * Writes the cell (identified by row and column) of {@link JTable} to
 	 * respective cell in the {@link PotentialTable}.
 	 * 
-	 * @param jTable : {@link JTable} to read
-	 * @param row    : row in {@link JTable}. This may not match with row in
-	 *               {@link PotentialTable}, so this method shall perform a
-	 *               translation.
-	 * @param column : column in {@link JTable}. This may not match with row in
-	 *               {@link PotentialTable}, so this method shall perform a
-	 *               translation.
-	 * @param cpt    : {@link PotentialTable} to write.
+	 * @param jTable   : {@link JTable} to read
+	 * @param row      : row in {@link JTable}. This may not match with row in
+	 *                 {@link PotentialTable}, so this method shall perform a
+	 *                 translation.
+	 * @param column   : column in {@link JTable}. This may not match with row in
+	 *                 {@link PotentialTable}, so this method shall perform a
+	 *                 translation.
+	 * @param cpt      : {@link PotentialTable} to write.
+	 * @param fitToICI : if true, {@link #getICICPTConverter()} will be used to fit
+	 *                 the {@link PotentialTable} to the ICI distribution. This is
+	 *                 useful when performing batch updates to cells in the
+	 *                 {@link PotentialTable} (e.g., update multiple cells with this
+	 *                 parameter in false to avoid concurrent changes, and use true
+	 *                 in the last update to finally fit to the distribution).
 	 * 
 	 * @see #fillWithDefaultTableChangeListener(JTable)
 	 */
-	public void writeCPTCell(JTable jTable, int row, int column, PotentialTable cpt) {
+	public void writeCPTCell(JTable jTable, int row, int column, PotentialTable cpt, boolean fitToICI) {
 
 		INode node = cpt.getVariableAt(0);
 
@@ -576,25 +599,27 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 			} else {
 				// Note: at this point, sum is consistent, and 1-sum will be also consistent
 
-				// check in advance if ICI class is available
-				IIndependenceCausalInfluenceCPTConverter ici = getICICPTConverter();
-				if (ici == null) {
-					// if not ready, we cannot use noisy-max
-					throw new NullPointerException(
-							getResource().getString("argumentMissing") + " : getICICPTConverter() == null");
-				}
-
+				
 				// update the value inserted by the user
 				cpt.setValue(coordinateOfCellInCPT, value);
-
+				
 				// point to 1st cell
 				coordinateForIterationOnSameColumn[0] = 0;
-
+				
 				// set the 1st cell of the column as 1-sum
 				cpt.setValue(coordinateForIterationOnSameColumn, 1f - sum);
-
-				// force other cells of CPT to become a noisy-max distribution
-				ici.forceCPTToIndependenceCausalInfluence(cpt);
+				
+				if (fitToICI) {
+					// check if ICI class is available
+					IIndependenceCausalInfluenceCPTConverter ici = getICICPTConverter();
+					if (ici == null) {
+						// if not ready, we cannot use distribution
+						throw new NullPointerException(
+								getResource().getString("argumentMissing") + " : getICICPTConverter() == null");
+					}
+					// force other cells of CPT to become a noisy-max distribution
+					ici.forceCPTToIndependenceCausalInfluence(cpt);
+				}
 			}
 
 		} catch (NumberFormatException nfe) {
