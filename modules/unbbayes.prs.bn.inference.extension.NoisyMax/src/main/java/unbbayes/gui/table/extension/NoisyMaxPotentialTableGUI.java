@@ -10,6 +10,7 @@ import unbbayes.util.extension.bn.inference.NoisyMaxCPTConverter;
  * 
  * @author Shou Matsumoto
  *
+ * @deprecated use {@link SimpleICIPotentialTableGUI} instead
  */
 public class NoisyMaxPotentialTableGUI extends AbstractICIPotentialTableGUI {
 

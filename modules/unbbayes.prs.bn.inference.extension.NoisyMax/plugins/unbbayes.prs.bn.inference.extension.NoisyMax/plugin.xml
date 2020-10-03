@@ -22,30 +22,23 @@
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-max distribution -->
+    <!--
     <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMax">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
         <parameter id="name" value="Noisy-Max"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyMaxPanelBuilder"/>
 		<parameter id="description" value="Panel for noisy-max distribution" />
-		<parameter id="icon" value="iconMAX.gif" />
+		<parameter id="icon" value="icon_MIN_MAX_XOR.gif" />
     </extension>
+    -->
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-min distribution -->
-    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMin">
+    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMinMaxXOR">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
-        <parameter id="name" value="Noisy-Min"/>
-		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyMinPanelBuilder"/>
-		<parameter id="description" value="Panel for noisy-min distribution" />
-		<parameter id="icon" value="iconMIN.gif" />
-    </extension>
-
-    <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-XOR distribution -->
-    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyXOR">
-        <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
-        <parameter id="name" value="Noisy-XOR"/>
-		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyXORPanelBuilder"/>
-		<parameter id="description" value="Panel for noisy-XOR distribution" />
-		<parameter id="icon" value="iconXOR.gif" />
+        <parameter id="name" value="Noisy Min/Max/XOR"/>
+		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.SimpleICIPanelBuilder"/>
+		<parameter id="description" value="Panel for noisy-min/max/xor distribution" />
+		<parameter id="icon" value="icon_MIN_MAX_XOR.gif" />
     </extension>
 
 </plugin>

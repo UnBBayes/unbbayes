@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.util.extension.bn.inference;
 
 import unbbayes.prs.INode;
@@ -8,10 +5,12 @@ import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.PotentialTable;
 
 /**
- * It reads some columns of a CPT and automatically fills other
- * columns, so that the CPT becomes a noisy-max distribution.
+ * It reads some columns of a CPT and automatically fills other columns, so that
+ * the CPT becomes a noisy-max distribution.
+ * 
  * @author Shou Matsumoto
- *
+ * 
+ * @see SimpleICICPTConverter
  */
 public class NoisyMaxCPTConverter implements IIndependenceCausalInfluenceCPTConverter, IIndependenceCausalInfluenceChecker {
 	

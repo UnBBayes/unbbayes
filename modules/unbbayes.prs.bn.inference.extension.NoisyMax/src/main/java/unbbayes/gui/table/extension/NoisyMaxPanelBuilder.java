@@ -15,6 +15,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * Builds a panel to edit CPT of noisy-max nodes
  * 
  * @author Shou Matsumoto
+ * 
+ * @deprecated use {@link SimpleICIPanelBuilder} instead
  */
 public class NoisyMaxPanelBuilder implements IProbabilityFunctionPanelBuilder {
 
@@ -42,6 +44,7 @@ public class NoisyMaxPanelBuilder implements IProbabilityFunctionPanelBuilder {
 	/* (non-Javadoc)
 	 * @see unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder#buildProbabilityFunctionEditionPanel()
 	 */
+	@Override
 	public JPanel buildProbabilityFunctionEditionPanel() {
 		JPanel ret = new JPanel(new BorderLayout(0,0));
 		Node node = getProbabilityFunctionOwner();
