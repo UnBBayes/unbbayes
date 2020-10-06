@@ -1,6 +1,7 @@
 package unbbayes.simulation.montecarlo.yaml.utils;
 
 import java.awt.Dimension;
+import java.awt.HeadlessException;
 import java.awt.Toolkit;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.List;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.util.Debug;
 
 /**
 * This class is responsible to receive a BN and adjust the graph to be presented nicely.
@@ -34,9 +36,15 @@ import unbbayes.prs.bn.ProbabilisticNode;
 		propL = new ArrayList<ProbabilisticNode>();
 		effL = new ArrayList<ProbabilisticNode>();
 
-		Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
-		screenHeight = screenSize.height;
-		screenWidth = screenSize.width;
+		try {
+			Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
+			screenHeight = screenSize.height;
+			screenWidth = screenSize.width;
+		} catch (HeadlessException e) {
+			Debug.println(getClass(), "Could not get screen size: " + e.getMessage() + ". Using default 800x600");
+			screenWidth = 800;
+			screenHeight = 600;
+		}
 	}
 
 	/**
