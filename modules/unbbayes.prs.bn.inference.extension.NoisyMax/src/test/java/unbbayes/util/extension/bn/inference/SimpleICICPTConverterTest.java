@@ -119,8 +119,10 @@ public class SimpleICICPTConverterTest {
 
 		// instantiate NoisyMaxCPTConverter and SimpleICICPTConverter
 		IIndependenceCausalInfluenceCPTConverter converter1 = new NoisyMaxCPTConverter();
-		IIndependenceCausalInfluenceCPTConverter converter2 = new SimpleICICPTConverter(
+		SimpleICICPTConverter converter2 = new SimpleICICPTConverter(
 				SimpleICICPTConverter.Distribution.NOISY_MAX);
+		// do not reuse methods from NoisyMaxCPTConverter
+		converter2.setUseSuperclassNoisyMax(false);
 
 		// apply noisy max to the nodes
 		converter1.forceCPTToIndependenceCausalInfluence(child1.getProbabilityFunction());

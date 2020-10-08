@@ -13,13 +13,17 @@ import unbbayes.util.Debug;
 
 /**
  * It reads some columns of a CPT and automatically fills other columns, so that
- * the CPT becomes a noisy-min distribution.
+ * the CPT becomes a noisy-min/max/xor distribution.
  * 
  * @author cardialfly
+ * 
+ * @see Distribution
  */
 public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 
 	private Distribution distributionType = Distribution.NOISY_MIN;
+
+	private boolean useSuperclassNoisyMax = true;
 
 	/**
 	 * The canonical distribution types supported by {@link SimpleICICPTConverter}.
@@ -62,7 +66,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 //	}
 
 	/**
-	 * Default constructor initializing the canonic distribution type
+	 * Default constructor initializing the canonical distribution type
 	 * 
 	 * @param distributionType : type of the model distribution to use.
 	 */
@@ -126,6 +130,13 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 	 * @see #buildICITable(PotentialTable)
 	 */
 	protected boolean visitCPTCells(IProbabilityFunction localDistribution, boolean isToOverwrite) {
+		
+		// use superclass method if flag is set
+		if (isUseSuperclassNoisyMax()
+				&& getDistributionType() == Distribution.NOISY_MAX) {
+			Debug.println(getClass(), "Calculating noisy-max with " + getClass().getSuperclass());
+			return super.visitCPTCells(localDistribution, isToOverwrite);
+		}
 
 		// basic assertions
 		if (localDistribution == null) {
@@ -151,149 +162,6 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 
 		// Verifying P(Y|X) = SUM_L[P(M|L)PROD_i[P(Li|Xi)]]...
 
-//		// extract Y (the owner)
-//		INode owner = table.getVariableAt(0);
-//
-//		// iterate on the table of P(Y|X), to check or overwrite its cells
-//		for (int currentTableIndex = 0; currentTableIndex < table.tableSize(); currentTableIndex++) {
-//
-//			// there is no need to check/overwrite columns associated with user-defined
-//			// parameters.
-//			if (isCPTColumnWithGivenParameter(currentTableIndex, table)) {
-//				continue;
-//			}
-//
-//			// The states of Y and [X1,...,XN]
-//			int[] coordYX = table.getMultidimensionalCoord(currentTableIndex);
-//
-//			// Let's calculate SUM_L[P(M|L)PROD_i[P(Li|Xi)]]
-//			float sum = 0;
-//
-//			// We shall iterate on L (joint states of L1,...,LN).
-//			// M and L have the same states of Y,
-//			// so joint states of L = (num states Y)^N.
-//			// Use another PotentialTable, so that we can use its helper methods
-//			PotentialTable jointLeakTable = new ProbabilisticTable();
-//
-//			// obtain a table of joint states of L1,...,LN
-//			// by adding the owner (Y) N times
-//			for (int varIndex = 1; varIndex < table.variableCount(); varIndex++) {
-//				jointLeakTable.addVariable(owner);
-//			}
-//
-//			// Now, iterate on the joint states of L1,...,LN
-//			for (int jointLeakTableIndex = 0; jointLeakTableIndex < jointLeakTable.tableSize(); jointLeakTableIndex++) {
-//
-//				// extract the states of L1,...,LN related to current index
-//				int[] leakStates = jointLeakTable.getMultidimensionalCoord(jointLeakTableIndex);
-//
-//				// calculate PROD_i[P(Li|Xi)]
-//				double product = 1d;
-//				// iterate on "i" of PROD_i[P(Li|Xi)]
-//				for (int leakIndex = 0; leakIndex < leakStates.length; leakIndex++) {
-//
-//					// Let's obtain P(Li|Xi)
-//					float currentProb = Float.NaN;
-//
-//					// Note: index of leak + 1 is the index of X in coordYX
-//					if (leakStates[leakIndex] == 0 && coordYX[leakIndex + 1] == 0) {
-//						// P(Li = 0 | Xi = 0) = 100% in a noisy min/max/xor distribution
-//						currentProb = 1f;
-//					} else if (leakStates[leakIndex] != 0 && coordYX[leakIndex + 1] == 0) {
-//						// P(Li = not 0 | Xi = 0) = 0% in a noisy min/max/xor distribution
-//						currentProb = 0f;
-//					} else {
-//						// P(Li | Xi = not 0) = "Given by the user"
-//						// = P(Y|X1=0,X2=0,...,Xi=not 0,...,XN-1=0,XN=0).
-//
-//						// Get the index of (Y,X1=0,X2=0,...,Xi=not 0,...,XN-1=0,XN=0)
-//						int[] userGivenProbCoord = table.getMultidimensionalCoord(currentTableIndex);
-//
-//						// state of Y is already set to current,
-//						// so just set X1=0,X2=0,...,Xi=not 0,...,XN-1=0,XN=0
-//						for (int varIndex = 1; varIndex < userGivenProbCoord.length; varIndex++) {
-//							if (varIndex - 1 != leakIndex) {
-//								// this is not Xi. Set state to 0.
-//								userGivenProbCoord[varIndex] = 0;
-//							} // else this is Xi. Use (keep) the current index value.
-//
-//						}
-//
-//						// This is the P(Y|X1=0,X2=0,...,Xi=not 0,...,XN-1=0,XN=0)
-//						currentProb = table.getValue(userGivenProbCoord);
-//					}
-//
-//					// Update PROD_i[P(Li|Xi)]
-//					product *= currentProb;
-//					if (product == 0f) {
-//						break;
-//					}
-//
-//				} // end of iterate on "i" of PROD_i[P(Li|Xi)]
-//
-//				// Let's calculate P(M|L) = deterministic model distribution
-//
-//				// find the state of M to be 100% given current states of L
-//				// if noisy min, the state is the min of parents.
-//				// if noisy max, the state is the max of parents.
-//				// if noisy xor, the state is 1 when the number of L != 0 is odd
-//				// (otherwise, the state is 0)
-//				int stateToSetTo100 = -1;
-//				if (getDistributionType() == Distribution.NOISY_MIN) {
-//					// initialize with large state (to find states smaller than this)
-//					stateToSetTo100 = Integer.MAX_VALUE;
-//				} else if (getDistributionType() == Distribution.NOISY_XOR) {
-//					// initialize with 0 (because 0 parents is an even number).
-//					stateToSetTo100 = 0;
-//				}
-//				// iterate on states of L to get the min/max/xor state
-//				for (int leakIndex = 0; leakIndex < leakStates.length; leakIndex++) {
-//					if (leakStates[leakIndex] < 0) {
-//						throw new IllegalStateException("Found state " + leakStates[leakIndex]
-//								+ " in a leak node while evaluating the Noisy min/max/xor distribution in the CPT of "
-//								+ owner);
-//					}
-//					if (getDistributionType() == Distribution.NOISY_MIN) {
-//						// if noisy min, the state is the min of parents.
-//						if (leakStates[leakIndex] < stateToSetTo100) {
-//							stateToSetTo100 = leakStates[leakIndex];
-//						}
-//					} else if (getDistributionType() == Distribution.NOISY_MAX) {
-//						// if noisy max, the state is the max of parents.
-//						if (leakStates[leakIndex] > stateToSetTo100) {
-//							stateToSetTo100 = leakStates[leakIndex];
-//						}
-//					} else if (getDistributionType() == Distribution.NOISY_XOR) {
-//						// if noisy xor, the state is 1 when the number of L != 0 is odd
-//						// (otherwise, the state is 0)
-//						if (leakStates[leakIndex] > 0) {
-//							stateToSetTo100 = (stateToSetTo100 + 1) % 2;
-//						}
-//					}
-//				}
-//				// P(M = min/max | L) = 100%, P(M = not min/max | L) = 0%
-//				float modelProb = (coordYX[0] == stateToSetTo100) ? 1f : 0f;
-//
-//				// update sum with P(M|L)PROD_i[P(Li|Xi)]
-//				sum += modelProb * product;
-//
-//			} // end of iteration on the joint states of L1,...,LN
-//
-//			if (isToOverwrite) {
-//				// just set current cell to the estimated SUM_L[P(M|L)PROD_i[P(Li|Xi)]]
-//				table.setValue(currentTableIndex, sum);
-//			} else {
-//				// check if the value of current cell is SUM_L[P(M|L)PROD_i[P(Li|Xi)]]
-//				// with some error margin
-//				float currentValue = table.getValue(currentTableIndex);
-//				if (Math.abs(currentValue - sum) > getProbErrorMargin()) {
-//					// current cell diverges from SUM_L[P(M|L)PROD_i[P(Li|Xi)]]
-//					return false;
-//				}
-//			}
-//
-//		} // end of iteration on the table of P(Y|X)
-
 		// build a new ICI table
 		PotentialTable iciTable = buildICITable(table);
 		if (iciTable.tableSize() != table.tableSize()) {
@@ -308,7 +176,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 //			if (isCPTColumnWithGivenParameter(cellIndex, table)) {
 //				continue;
 //			}
-			// the above was commented out because 
+			// the above was commented out because
 			// they were only valid in noisy-max.
 
 			float value = iciTable.getValue(cellIndex);
@@ -549,7 +417,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 
 		// normalize by model node to get P(model | parents)
 		new NormalizeTableFunction().applyFunction(joinedTable);
-		
+
 		// just to make sure the name of table owner matches with original
 		joinedTable.getVariableAt(0).setName(ownerNode.getName());
 
@@ -573,6 +441,23 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 	 */
 	public void setDistributionType(Distribution distributionType) {
 		this.distributionType = distributionType;
+	}
+
+	/**
+	 * @return if true, then {@link NoisyMaxCPTConverter} will be used when
+	 *         {@link #getDistributionType()} is {@link Distribution#NOISY_MAX}.
+	 */
+	public boolean isUseSuperclassNoisyMax() {
+		return useSuperclassNoisyMax;
+	}
+
+	/**
+	 * @param useSuperclassNoisyMax : if true, then {@link NoisyMaxCPTConverter}
+	 *                              will be used when {@link #getDistributionType()}
+	 *                              is {@link Distribution#NOISY_MAX}.
+	 */
+	public void setUseSuperclassNoisyMax(boolean useSuperclassNoisyMax) {
+		this.useSuperclassNoisyMax = useSuperclassNoisyMax;
 	}
 
 }
