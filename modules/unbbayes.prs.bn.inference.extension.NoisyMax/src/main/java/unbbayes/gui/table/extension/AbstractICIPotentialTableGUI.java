@@ -592,8 +592,8 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 					}
 				}
 				// it's an invalid edit. Do not make any updates
-				JOptionPane.showMessageDialog(null, getResource().getString("statusEvidenceException") + "\n" + message,
-						getResource().getString("statusError"), JOptionPane.ERROR_MESSAGE);
+				JOptionPane.showMessageDialog(null, getResource().getString("operationError") + "\n" + message,
+						getResource().getString("error"), JOptionPane.ERROR_MESSAGE);
 				jTable.revalidate();
 				jTable.setValueAt("" + cpt.getValue(coordinateOfCellInCPT), row, column);
 			} else {
@@ -625,7 +625,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 		} catch (NumberFormatException nfe) {
 			// Just show the error message if the value is not empty.
 			if (!valueText.trim().equals("")) {
-				JOptionPane.showMessageDialog(null, getResource().getString("numberFormatError"),
+				JOptionPane.showMessageDialog(null, getResource().getString("operationError"),
 						getResource().getString("error"), JOptionPane.ERROR_MESSAGE);
 			}
 			jTable.revalidate();
