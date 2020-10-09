@@ -17,7 +17,7 @@ import unbbayes.util.Debug;
  * 
  * @author cardialfly
  */
-public class WeightedAverageICICPTConverter extends SimpleICICPTConverter {
+public class WeightedAverageCPTConverter extends SimpleICICPTConverter {
 
 	private Map<String, Float> weights = new HashMap<String, Float>();
 
@@ -25,7 +25,7 @@ public class WeightedAverageICICPTConverter extends SimpleICICPTConverter {
 	 * Default constructor is protected to allow inheritance but still avoiding
 	 * public access.
 	 */
-	public WeightedAverageICICPTConverter() {
+	public WeightedAverageCPTConverter() {
 		try {
 			setSupportedDistributions(Collections.<Distribution>emptyList());
 		} catch (Exception e) {
@@ -43,7 +43,7 @@ public class WeightedAverageICICPTConverter extends SimpleICICPTConverter {
 	 * 
 	 * @param weights
 	 */
-	public WeightedAverageICICPTConverter(Map<String, Float> weights) {
+	public WeightedAverageCPTConverter(Map<String, Float> weights) {
 		this();
 		this.weights = weights;
 	}

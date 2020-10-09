@@ -31,7 +31,7 @@ import unbbayes.gui.table.ReplaceTextCellEditor;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IIndependenceCausalInfluenceCPTConverter;
-import unbbayes.util.extension.bn.inference.WeightedAverageICICPTConverter;
+import unbbayes.util.extension.bn.inference.WeightedAverageCPTConverter;
 
 /**
  * GUI for potential tables to collect the parameters of weighted average
@@ -39,29 +39,29 @@ import unbbayes.util.extension.bn.inference.WeightedAverageICICPTConverter;
  * 
  * @author cardialfly
  */
-public class WeightedAverageICIPotentialTableGUI extends SimpleICIPotentialTableGUI {
+public class WeightedAveragePotentialTableGUI extends SimpleICIPotentialTableGUI {
 
 	/**
 	 * @param potentialTable
 	 */
-	public WeightedAverageICIPotentialTableGUI(PotentialTable potentialTable) {
+	public WeightedAveragePotentialTableGUI(PotentialTable potentialTable) {
 		super(potentialTable);
 		try {
-			setICICPTConverter(new WeightedAverageICICPTConverter());
+			setICICPTConverter(new WeightedAverageCPTConverter());
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed to initialize ICI CPT converter to weighte average", e);
 		}
 	}
 
 	@Override
-	public WeightedAverageICICPTConverter getICICPTConverter() {
+	public WeightedAverageCPTConverter getICICPTConverter() {
 		// lazy initialization if null
 		IIndependenceCausalInfluenceCPTConverter iciCPTConverter = super.getICICPTConverter();
-		if (iciCPTConverter == null || !(iciCPTConverter instanceof WeightedAverageICICPTConverter)) {
-			iciCPTConverter = new WeightedAverageICICPTConverter();
+		if (iciCPTConverter == null || !(iciCPTConverter instanceof WeightedAverageCPTConverter)) {
+			iciCPTConverter = new WeightedAverageCPTConverter();
 			setICICPTConverter(iciCPTConverter);
 		}
-		return (WeightedAverageICICPTConverter) iciCPTConverter;
+		return (WeightedAverageCPTConverter) iciCPTConverter;
 	}
 
 	/**

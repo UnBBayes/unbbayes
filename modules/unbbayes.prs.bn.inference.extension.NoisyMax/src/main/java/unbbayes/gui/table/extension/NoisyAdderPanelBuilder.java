@@ -12,6 +12,6 @@ public class NoisyAdderPanelBuilder extends SimpleICIPanelBuilder {
 	 * easily instantiate class
 	 */
 	public NoisyAdderPanelBuilder() {
-		setGUITableFactory(new WeightedAverageICIPotentialTableGUI(null));
+		setGUITableFactory(new WeightedAveragePotentialTableGUI(null));
 	}
 }

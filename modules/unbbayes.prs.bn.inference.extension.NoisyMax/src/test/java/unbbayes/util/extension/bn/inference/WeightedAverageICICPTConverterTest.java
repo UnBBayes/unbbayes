@@ -25,7 +25,7 @@ import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.util.Debug;
 
 /**
- * Basic tests for {@link WeightedAverageICICPTConverter}
+ * Basic tests for {@link WeightedAverageCPTConverter}
  * 
  * @author cardialfly
  */
@@ -65,7 +65,7 @@ public class WeightedAverageICICPTConverterTest {
 	}
 
 	/**
-	 * Basic sanity check of {@link WeightedAverageICICPTConverter} with unspecified
+	 * Basic sanity check of {@link WeightedAverageCPTConverter} with unspecified
 	 * weights (i.e., all weights are the same).
 	 */
 	@Test
@@ -151,7 +151,7 @@ public class WeightedAverageICICPTConverterTest {
 		normalizer.applyFunction(child.getProbabilityFunction());
 
 		// the object to test
-		IIndependenceCausalInfluenceCPTConverter converter = new WeightedAverageICICPTConverter();
+		IIndependenceCausalInfluenceCPTConverter converter = new WeightedAverageCPTConverter();
 
 		// apply the distribution
 		converter.forceCPTToIndependenceCausalInfluence(child.getProbabilityFunction());
@@ -225,7 +225,7 @@ public class WeightedAverageICICPTConverterTest {
 	}
 
 	/**
-	 * Basic sanity check of {@link WeightedAverageICICPTConverter} with weights
+	 * Basic sanity check of {@link WeightedAverageCPTConverter} with weights
 	 * explicitly set to equal weights.
 	 */
 	@Test
@@ -311,7 +311,7 @@ public class WeightedAverageICICPTConverterTest {
 		normalizer.applyFunction(child.getProbabilityFunction());
 
 		// the object to test
-		WeightedAverageICICPTConverter converter = new WeightedAverageICICPTConverter();
+		WeightedAverageCPTConverter converter = new WeightedAverageCPTConverter();
 
 		// use equal, but randomly generated weight
 		float weightValue = rand.nextFloat() * (rand.nextInt(100) + 1);
@@ -395,7 +395,7 @@ public class WeightedAverageICICPTConverterTest {
 	}
 
 	/**
-	 * Basic sanity check of {@link WeightedAverageICICPTConverter} with weights =
+	 * Basic sanity check of {@link WeightedAverageCPTConverter} with weights =
 	 * [1,2,3].
 	 */
 	@Test
@@ -482,7 +482,7 @@ public class WeightedAverageICICPTConverterTest {
 		normalizer.applyFunction(child.getProbabilityFunction());
 
 		// the object to test
-		WeightedAverageICICPTConverter converter = new WeightedAverageICICPTConverter();
+		WeightedAverageCPTConverter converter = new WeightedAverageCPTConverter();
 
 		// use weight = [1,2,3]
 		Map<String, Float> weights = new HashMap<String, Float>();
