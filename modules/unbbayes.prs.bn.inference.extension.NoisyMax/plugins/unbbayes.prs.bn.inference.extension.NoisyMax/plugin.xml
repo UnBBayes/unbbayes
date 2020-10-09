@@ -32,13 +32,22 @@
     </extension>
     -->
     
-    <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-min distribution -->
+    <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-min/max/xor distribution -->
     <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMinMaxXOR">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
         <parameter id="name" value="Noisy Min/Max/XOR"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.SimpleICIPanelBuilder"/>
 		<parameter id="description" value="Panel for noisy-min/max/xor distribution" />
 		<parameter id="icon" value="icon_MIN_MAX_XOR.gif" />
+    </extension>
+    
+    <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-adder (weighted average) distribution -->
+    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyAdder">
+        <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
+        <parameter id="name" value="Noisy Average"/>
+		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyAdderPanelBuilder"/>
+		<parameter id="description" value="Panel for noisy-adder (weighted average) distribution" />
+		<parameter id="icon" value="icon_ADD.png" />
     </extension>
 
 </plugin>

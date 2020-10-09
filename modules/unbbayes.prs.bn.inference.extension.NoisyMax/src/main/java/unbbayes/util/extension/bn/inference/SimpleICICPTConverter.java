@@ -9,6 +9,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
+import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 
 /**
@@ -19,58 +20,32 @@ import unbbayes.util.Debug;
  * 
  * @see Distribution
  */
-public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
+public class SimpleICICPTConverter extends NoisyMaxCPTConverter implements ICIDistributionTypeHandler {
 
 	private Distribution distributionType = Distribution.NOISY_MIN;
 
 	private boolean useSuperclassNoisyMax = true;
 
-	/**
-	 * The canonical distribution types supported by {@link SimpleICICPTConverter}.
-	 * <ul>
-	 * <li>{@link Distribution#NOISY_MAX} : generalization of Noisy-OR (noisy
-	 * extension of boolean OR) for categorical variables with more than 2
-	 * states.</li>
-	 * <li>{@link Distribution#NOISY_MIN} : generalization of Noisy-AND (noisy
-	 * extension of boolean AND) for categorical variables with more than 2
-	 * states.</li>
-	 * <li>{@link Distribution#NOISY_XOR} : Noisy extension to the boolean XOR
-	 * (exclusive OR).</li>
-	 * </ul>
-	 * 
-	 * @author cardialfly
-	 */
-	public static enum Distribution {
-		/**
-		 * Generalization of Noisy-OR (noisy extension of boolean OR) for categorical
-		 * variables with more than 2 states
-		 */
-		NOISY_MAX,
-		/**
-		 * Generalization of Noisy-AND (noisy extension of boolean AND) for categorical
-		 * variables with more than 2 states
-		 */
-		NOISY_MIN,
-		/** Noisy extension to the boolean XOR (exclusive OR) */
-		NOISY_XOR,
-	}
+	/** This is initialized in a getter */
+	private List<Distribution> supportedDistributions = null;
 
-//	/**
-//	 * Default constructor. The distribution type will be set to
-//	 * {@link Distribution#NOISY_MIN} by default.
-//	 * 
-//	 * @see #setDistributionType(Distribution)
-//	 */
-//	public SimpleICICPTConverter() {
-//		this(Distribution.NOISY_MIN);
-//	}
+	/**
+	 * Default constructor is protected to allow inheritance but still avoiding
+	 * public access.
+	 */
+	protected SimpleICICPTConverter() {
+	}
 
 	/**
 	 * Default constructor initializing the canonical distribution type
 	 * 
 	 * @param distributionType : type of the model distribution to use.
+	 * 
+	 * @see #getSupportedDistributions()
+	 * @see #setDistributionType(unbbayes.util.extension.bn.inference.ICIDistributionTypeHandler.Distribution)
 	 */
 	public SimpleICICPTConverter(Distribution distributionType) {
+		this();
 		this.setDistributionType(distributionType);
 	}
 
@@ -130,10 +105,9 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 	 * @see #buildICITable(PotentialTable)
 	 */
 	protected boolean visitCPTCells(IProbabilityFunction localDistribution, boolean isToOverwrite) {
-		
+
 		// use superclass method if flag is set
-		if (isUseSuperclassNoisyMax()
-				&& getDistributionType() == Distribution.NOISY_MAX) {
+		if (isUseSuperclassNoisyMax() && getDistributionType() == Distribution.NOISY_MAX) {
 			Debug.println(getClass(), "Calculating noisy-max with " + getClass().getSuperclass());
 			return super.visitCPTCells(localDistribution, isToOverwrite);
 		}
@@ -255,7 +229,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 		INode ownerNode = originalTable.getVariableAt(0);
 
 		// leak node also has same states of owner node
-		List<ProbabilisticNode> leakNodes = new ArrayList<ProbabilisticNode>();
+		List<INode> leakNodes = new ArrayList<INode>();
 		for (int varIndex = 1; varIndex < originalTable.variableCount(); varIndex++) {
 			ProbabilisticNode leakNode = new ProbabilisticNode();
 			leakNode.setName("L" + (varIndex - 1));
@@ -275,6 +249,11 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 				leakTable.addVariable(leakNode);
 			}
 			leakTable.addVariable(originalTable.getVariableAt(varIndex));
+			try {
+				leakNode.addParentNode(originalTable.getVariableAt(varIndex));
+			} catch (InvalidParentException e) {
+				throw new RuntimeException(e);
+			}
 
 			// fill value of cells
 			for (int leakTableCellIndex = 0; leakTableCellIndex < leakTable.tableSize(); leakTableCellIndex++) {
@@ -313,6 +292,61 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 		}
 
 		// model node (deterministic min/max/xor) has same states of owner node
+
+		ProbabilisticNode modelNode = buildModelNode(ownerNode, leakNodes);
+
+		// create a table that will join the model table and leak tables
+		ProbabilisticTable joinedTable = new ProbabilisticTable();
+		// the joined table shall contain the model node
+		joinedTable.addVariable(modelNode);
+		// the joined table shall contain the leak nodes too
+		for (INode leak : leakNodes) {
+			joinedTable.addVariable(leak);
+		}
+		// the joined table shall contain the original parent nodes too
+		for (int varIndex = 1; varIndex < originalTable.variableCount(); varIndex++) {
+			joinedTable.addVariable(originalTable.getVariableAt(varIndex));
+		}
+
+		// initialize with null value of multiplication
+		joinedTable.fillTable(1f);
+
+		// joined table is the product of tables
+		joinedTable.opTab(modelNode.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
+		for (INode leak : leakNodes) {
+			joinedTable.opTab(((ProbabilisticNode) leak).getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
+		}
+
+		// marginalize out the leak nodes (to obtain table with only model node and
+		// parents)
+		for (INode leak : leakNodes) {
+			joinedTable.removeVariable(leak);
+		}
+
+		// normalize table
+		joinedTable.normalize();
+
+		// normalize by model node to get P(model | parents)
+		new NormalizeTableFunction().applyFunction(joinedTable);
+
+		// just to make sure the name of table owner matches with original
+		joinedTable.getVariableAt(0).setName(ownerNode.getName());
+
+		// the resulting table is equivalent to P(owner | parents)
+		return joinedTable;
+	}
+
+	/**
+	 * @param ownerNode : original owner of the ICI table.
+	 * @param leakNodes : leak nodes generated in
+	 *                  {@link #buildICITable(PotentialTable)}
+	 * 
+	 * @return the model node : node with the CPT with deterministic min/max/xor
+	 *         used in {@link #buildICITable(PotentialTable)}
+	 */
+	protected ProbabilisticNode buildModelNode(INode ownerNode, List<INode> leakNodes) {
+
+		// model node (deterministic min/max/xor) has same states of owner node
 		ProbabilisticNode modelNode = new ProbabilisticNode();
 		modelNode.setName("M");
 		modelNode.removeAllStates();
@@ -329,8 +363,13 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 		if (modelTable.getVariablesSize() < 1) {
 			modelTable.addVariable(modelNode);
 		}
-		for (ProbabilisticNode leakNode : leakNodes) {
+		for (INode leakNode : leakNodes) {
 			modelTable.addVariable(leakNode);
+			try {
+				modelNode.addParentNode(leakNode);
+			} catch (InvalidParentException e) {
+				throw new RuntimeException(e);
+			}
 		}
 		// fill value of cells
 		for (int cellIndex = 0; cellIndex < modelTable.tableSize(); cellIndex++) {
@@ -375,6 +414,8 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 					if (statesModelTable[varIndex] > 0) {
 						stateToSet = (stateToSet + 1) % 2;
 					}
+				} else {
+					throw new RuntimeException(getDistributionType() + " is not supported.");
 				}
 			}
 
@@ -383,46 +424,8 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 
 			modelTable.setValue(cellIndex, modelProb);
 		} // end of fill cells of model table
-
-		// create a table that will join the model table and leak tables
-		ProbabilisticTable joinedTable = new ProbabilisticTable();
-		// the joined table shall contain the model node
-		joinedTable.addVariable(modelNode);
-		// the joined table shall contain the leak nodes too
-		for (ProbabilisticNode leak : leakNodes) {
-			joinedTable.addVariable(leak);
-		}
-		// the joined table shall contain the original parent nodes too
-		for (int varIndex = 1; varIndex < originalTable.variableCount(); varIndex++) {
-			joinedTable.addVariable(originalTable.getVariableAt(varIndex));
-		}
-
-		// initialize with null value of multiplication
-		joinedTable.fillTable(1f);
-
-		// joined table is the product of tables
-		joinedTable.opTab(modelTable, PotentialTable.PRODUCT_OPERATOR);
-		for (ProbabilisticNode leak : leakNodes) {
-			joinedTable.opTab(leak.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-		}
-
-		// marginalize out the leak nodes (to obtain table with only model node and
-		// parents)
-		for (ProbabilisticNode leak : leakNodes) {
-			joinedTable.removeVariable(leak);
-		}
-
-		// normalize table
-		joinedTable.normalize();
-
-		// normalize by model node to get P(model | parents)
-		new NormalizeTableFunction().applyFunction(joinedTable);
-
-		// just to make sure the name of table owner matches with original
-		joinedTable.getVariableAt(0).setName(ownerNode.getName());
-
-		// the resulting table is equivalent to P(owner | parents)
-		return joinedTable;
+		
+		return modelNode;
 	}
 
 	/**
@@ -430,6 +433,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 	 * 
 	 * @see #visitCPTCells(IProbabilityFunction, boolean)
 	 */
+	@Override
 	public Distribution getDistributionType() {
 		return distributionType;
 	}
@@ -438,8 +442,13 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 	 * @param distributionType the distributionType to set
 	 * 
 	 * @see #visitCPTCells(IProbabilityFunction, boolean)
+	 * @see #getSupportedDistributions()
 	 */
+	@Override
 	public void setDistributionType(Distribution distributionType) {
+		if (!getSupportedDistributions().contains(distributionType)) {
+			throw new IllegalArgumentException(distributionType + " not supported.");
+		}
 		this.distributionType = distributionType;
 	}
 
@@ -458,6 +467,24 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter {
 	 */
 	public void setUseSuperclassNoisyMax(boolean useSuperclassNoisyMax) {
 		this.useSuperclassNoisyMax = useSuperclassNoisyMax;
+	}
+
+	@Override
+	public synchronized List<Distribution> getSupportedDistributions() {
+		if (supportedDistributions == null) {
+			supportedDistributions = new ArrayList<ICIDistributionTypeHandler.Distribution>(3);
+			supportedDistributions.add(Distribution.NOISY_MAX);
+			supportedDistributions.add(Distribution.NOISY_MIN);
+			supportedDistributions.add(Distribution.NOISY_XOR);
+		}
+		return supportedDistributions;
+	}
+
+	/**
+	 * @param supportedDistributions the supportedDistributions to set
+	 */
+	protected void setSupportedDistributions(List<Distribution> supportedDistributions) {
+		this.supportedDistributions = supportedDistributions;
 	}
 
 }

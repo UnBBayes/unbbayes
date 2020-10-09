@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 
 import org.junit.After;
@@ -14,6 +16,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.io.NetIO;
+import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.cpt.ITableFunction;
@@ -91,12 +94,27 @@ public class SimpleICICPTConverterTest {
 		// retrieve the node to apply NoisyMaxCPTConverter
 		ProbabilisticNode child1 = (ProbabilisticNode) net1.getNode("Child");
 		assertNotNull(child1);
-		assertEquals(3, child1.getParentNodes().size());
 
 		// retrieve the node to apply SimpleICICPTConverter
 		ProbabilisticNode child2 = (ProbabilisticNode) net2.getNode("Child");
 		assertNotNull(child2);
+
+		assertEquals(3, child1.getParentNodes().size());
 		assertEquals(3, child2.getParentNodes().size());
+		assertEquals(0, child1.getChildNodes().size());
+		assertEquals(0, child2.getChildNodes().size());
+		Map<INode, Integer> tableSizes1 = new HashMap<INode, Integer>();
+		tableSizes1.put(child1, child1.getProbabilityFunction().tableSize());
+		Map<INode, Integer> tableSizes2 = new HashMap<INode, Integer>();
+		tableSizes2.put(child2, child2.getProbabilityFunction().tableSize());
+		for (INode parent : child1.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			tableSizes1.put(parent, ((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
+		for (INode parent : child2.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			tableSizes2.put(parent, ((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
 
 		// initialize the CPTs with some random distribution
 		assertEquals(child1.getProbabilityFunction().tableSize(), child2.getProbabilityFunction().tableSize());
@@ -119,14 +137,31 @@ public class SimpleICICPTConverterTest {
 
 		// instantiate NoisyMaxCPTConverter and SimpleICICPTConverter
 		IIndependenceCausalInfluenceCPTConverter converter1 = new NoisyMaxCPTConverter();
-		SimpleICICPTConverter converter2 = new SimpleICICPTConverter(
-				SimpleICICPTConverter.Distribution.NOISY_MAX);
+		SimpleICICPTConverter converter2 = new SimpleICICPTConverter(ICIDistributionTypeHandler.Distribution.NOISY_MAX);
 		// do not reuse methods from NoisyMaxCPTConverter
 		converter2.setUseSuperclassNoisyMax(false);
 
 		// apply noisy max to the nodes
 		converter1.forceCPTToIndependenceCausalInfluence(child1.getProbabilityFunction());
 		converter2.forceCPTToIndependenceCausalInfluence(child2.getProbabilityFunction());
+
+		// make sure the parent/child structure was not changed
+		assertEquals(3, child1.getParentNodes().size());
+		assertEquals(3, child2.getParentNodes().size());
+		assertEquals(0, child1.getChildNodes().size());
+		assertEquals(0, child2.getChildNodes().size());
+		assertEquals(tableSizes1.get(child1).intValue(), child1.getProbabilityFunction().tableSize());
+		assertEquals(tableSizes2.get(child2).intValue(), child2.getProbabilityFunction().tableSize());
+		for (INode parent : child1.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			assertEquals(tableSizes1.get(parent).intValue(),
+					((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
+		for (INode parent : child2.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			assertEquals(tableSizes2.get(parent).intValue(),
+					((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
 
 		// compare the results
 		for (int cell = 0; cell < child1.getProbabilityFunction().tableSize(); cell++) {
@@ -159,6 +194,13 @@ public class SimpleICICPTConverterTest {
 		ProbabilisticNode child = (ProbabilisticNode) net.getNode("Child");
 		assertNotNull(child);
 		assertEquals(3, child.getParentNodes().size());
+		assertEquals(0, child.getChildNodes().size());
+		Map<INode, Integer> tableSizes = new HashMap<INode, Integer>();
+		tableSizes.put(child, child.getProbabilityFunction().tableSize());
+		for (INode parent : child.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			tableSizes.put(parent, ((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
 
 		// make sure that a noisy min with 1 and 0 equals to deterministic min
 		child.getProbabilityFunction().fillTable(0f);
@@ -215,7 +257,7 @@ public class SimpleICICPTConverterTest {
 
 		// the object to test
 		IIndependenceCausalInfluenceCPTConverter converter = new SimpleICICPTConverter(
-				SimpleICICPTConverter.Distribution.NOISY_MIN);
+				ICIDistributionTypeHandler.Distribution.NOISY_MIN);
 
 		// apply the distribution
 		converter.forceCPTToIndependenceCausalInfluence(child.getProbabilityFunction());
@@ -259,6 +301,16 @@ public class SimpleICICPTConverterTest {
 		// apply the distribution
 		converter.forceCPTToIndependenceCausalInfluence(child.getProbabilityFunction());
 
+		// make sure the parent/child structure was not changed
+		assertEquals(3, child.getParentNodes().size());
+		assertEquals(0, child.getChildNodes().size());
+		assertEquals(tableSizes.get(child).intValue(), child.getProbabilityFunction().tableSize());
+		for (INode parent : child.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			assertEquals(tableSizes.get(parent).intValue(),
+					((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
+
 		// sanity check
 		for (int cellBase = 0; cellBase < child.getProbabilityFunction().tableSize(); cellBase += child
 				.getStatesSize()) {
@@ -299,6 +351,13 @@ public class SimpleICICPTConverterTest {
 		ProbabilisticNode child = (ProbabilisticNode) net.getNode("Child");
 		assertNotNull(child);
 		assertEquals(3, child.getParentNodes().size());
+		assertEquals(0, child.getChildNodes().size());
+		Map<INode, Integer> tableSizes = new HashMap<INode, Integer>();
+		tableSizes.put(child, child.getProbabilityFunction().tableSize());
+		for (INode parent : child.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			tableSizes.put(parent, ((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
 
 		// make sure that a noisy XOR with 1 and 0 equals to deterministic XOR
 		child.getProbabilityFunction().fillTable(0f);
@@ -314,7 +373,7 @@ public class SimpleICICPTConverterTest {
 
 		// the object to test
 		IIndependenceCausalInfluenceCPTConverter converter = new SimpleICICPTConverter(
-				SimpleICICPTConverter.Distribution.NOISY_XOR);
+				ICIDistributionTypeHandler.Distribution.NOISY_XOR);
 
 		// apply the distribution
 		converter.forceCPTToIndependenceCausalInfluence(child.getProbabilityFunction());
@@ -363,6 +422,16 @@ public class SimpleICICPTConverterTest {
 
 		// apply the distribution
 		converter.forceCPTToIndependenceCausalInfluence(child.getProbabilityFunction());
+
+		// make sure the parent/child structure was not changed
+		assertEquals(3, child.getParentNodes().size());
+		assertEquals(0, child.getChildNodes().size());
+		assertEquals(tableSizes.get(child).intValue(), child.getProbabilityFunction().tableSize());
+		for (INode parent : child.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			assertEquals(tableSizes.get(parent).intValue(),
+					((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
 
 		// sanity check
 		for (int cellBase = 0; cellBase < child.getProbabilityFunction().tableSize(); cellBase += child

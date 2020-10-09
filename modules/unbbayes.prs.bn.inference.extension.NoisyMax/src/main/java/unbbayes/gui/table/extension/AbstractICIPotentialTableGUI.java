@@ -596,6 +596,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 						getResource().getString("error"), JOptionPane.ERROR_MESSAGE);
 				jTable.revalidate();
 				jTable.setValueAt("" + cpt.getValue(coordinateOfCellInCPT), row, column);
+				return;
 			} else {
 				// Note: at this point, sum is consistent, and 1-sum will be also consistent
 
@@ -631,8 +632,7 @@ public class AbstractICIPotentialTableGUI extends GUIPotentialTableFactoryImpl {
 			jTable.revalidate();
 			jTable.setValueAt("" + cpt.getValue(coordinateOfCellInCPT), row, column);
 
-			// there's no need to update other cells in order to become a noisy-or
-			// distribution
+			return;
 		}
 	}
 	

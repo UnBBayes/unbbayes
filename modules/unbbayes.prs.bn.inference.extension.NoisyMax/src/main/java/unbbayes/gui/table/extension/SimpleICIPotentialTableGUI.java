@@ -8,6 +8,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -24,9 +25,10 @@ import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.util.Debug;
+import unbbayes.util.extension.bn.inference.ICIDistributionTypeHandler;
+import unbbayes.util.extension.bn.inference.ICIDistributionTypeHandler.Distribution;
 import unbbayes.util.extension.bn.inference.IIndependenceCausalInfluenceCPTConverter;
 import unbbayes.util.extension.bn.inference.SimpleICICPTConverter;
-import unbbayes.util.extension.bn.inference.SimpleICICPTConverter.Distribution;
 
 /**
  * GUI for potential tables to collect the parameters of noisy-min/max/xor.
@@ -41,7 +43,7 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 	public SimpleICIPotentialTableGUI(PotentialTable potentialTable) {
 		super(potentialTable);
 		try {
-			setICICPTConverter(new SimpleICICPTConverter(SimpleICICPTConverter.Distribution.NOISY_MAX));
+			setICICPTConverter(new SimpleICICPTConverter(ICIDistributionTypeHandler.Distribution.NOISY_MAX));
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed to initialize ICI CPT converter to Noisy min/max/xor", e);
 		}
@@ -51,8 +53,8 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 	public SimpleICICPTConverter getICICPTConverter() {
 		// lazy initialization if null
 		IIndependenceCausalInfluenceCPTConverter iciCPTConverter = super.getICICPTConverter();
-		if (iciCPTConverter == null || !(iciCPTConverter instanceof SimpleICICPTConverter)) {
-			iciCPTConverter = new SimpleICICPTConverter(SimpleICICPTConverter.Distribution.NOISY_MAX);
+		if (iciCPTConverter == null || !(iciCPTConverter instanceof ICIDistributionTypeHandler)) {
+			iciCPTConverter = new SimpleICICPTConverter(ICIDistributionTypeHandler.Distribution.NOISY_MAX);
 			setICICPTConverter(iciCPTConverter);
 		}
 		return (SimpleICICPTConverter) iciCPTConverter;
@@ -142,8 +144,9 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 				toolBar.add(new JLabel("Distribution: "));
 
 				// drop-down list to choose distribution
+				List<Distribution> supportedDistributions = getICICPTConverter().getSupportedDistributions();
 				final JComboBox<SimpleICICPTConverter.Distribution> dropDownList = new JComboBox<SimpleICICPTConverter.Distribution>(
-						SimpleICICPTConverter.Distribution.values());
+						supportedDistributions.toArray(new ICIDistributionTypeHandler.Distribution[supportedDistributions.size()]));
 				dropDownList.setToolTipText("Choose distribution type");
 				// select the current distribution type
 				dropDownList.setSelectedItem(getICICPTConverter().getDistributionType());
@@ -154,7 +157,8 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 				dropDownList.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent event) {
 						try {
-							SimpleICICPTConverter.Distribution selected = (Distribution) dropDownList.getSelectedItem();
+							ICIDistributionTypeHandler.Distribution selected = (ICIDistributionTypeHandler.Distribution) dropDownList
+									.getSelectedItem();
 							if (selected == null) {
 								JOptionPane.showMessageDialog(dropDownList, "Selection was null", "No selection",
 										JOptionPane.WARNING_MESSAGE);
@@ -169,6 +173,7 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 							e.printStackTrace(new PrintStream(stream));
 							JOptionPane.showMessageDialog(dropDownList, stream.toString(), e.getMessage(),
 									JOptionPane.WARNING_MESSAGE);
+							return;
 						}
 
 					}

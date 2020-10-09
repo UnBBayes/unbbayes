@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import javax.swing.border.TitledBorder;
 
 import unbbayes.gui.table.IGUIPotentialTable;
+import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -19,6 +20,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
 public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 
 	private Node node;
+
+	private IGUIPotentialTableFactory guiTableFactory = new SimpleICIPotentialTableGUI(null);
 
 	/**
 	 * Default constructor must be public in order to allow plugin infrastructure to
@@ -36,9 +39,10 @@ public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 			ret.add(new JLabel("This version requires at least 2 parents and 2 states for ICI distribution."),
 					BorderLayout.CENTER);
 		} else if (node != null && (node instanceof ProbabilisticNode)) {
-			// build the noisy min/max/xor table GUI
-			IGUIPotentialTable table = new SimpleICIPotentialTableGUI(
-					((ProbabilisticNode) node).getProbabilityFunction()).makeTable();
+			// build the noisy min/max/xor table GUI by using a factory
+			IGUIPotentialTableFactory factory = getGUITableFactory();
+			factory.setPotentialTable(((ProbabilisticNode) node).getProbabilityFunction());
+			IGUIPotentialTable table = factory.makeTable();
 			ret.add(table.getTopComponent(), BorderLayout.CENTER);
 			ret.setSize(table.getTable().getWidth(), table.getTable().getHeight() + 70);
 			ret.setPreferredSize(new Dimension(table.getTable().getWidth(), table.getTable().getHeight() + 70));
@@ -58,6 +62,20 @@ public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 	@Override
 	public Node getProbabilityFunctionOwner() {
 		return node;
+	}
+
+	/**
+	 * @return the factory
+	 */
+	public IGUIPotentialTableFactory getGUITableFactory() {
+		return guiTableFactory;
+	}
+
+	/**
+	 * @param factory the factory to set
+	 */
+	public void setGUITableFactory(IGUIPotentialTableFactory factory) {
+		this.guiTableFactory = factory;
 	}
 
 }
