@@ -396,7 +396,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter implements ICIDi
 			if (modelNode.getStatesSize() >= ownerNode.getStatesSize()) {
 				break;
 			}
-			modelNode.appendState("i");
+			modelNode.appendState("" + i);
 		}
 
 		// build model (deterministic min/max/xor) table

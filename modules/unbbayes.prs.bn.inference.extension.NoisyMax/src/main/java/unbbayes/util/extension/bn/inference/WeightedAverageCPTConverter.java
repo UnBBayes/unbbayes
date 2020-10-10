@@ -22,8 +22,7 @@ public class WeightedAverageCPTConverter extends SimpleICICPTConverter {
 	private Map<String, Float> weights = new HashMap<String, Float>();
 
 	/**
-	 * Default constructor is protected to allow inheritance but still avoiding
-	 * public access.
+	 * Default constructor.
 	 */
 	public WeightedAverageCPTConverter() {
 		try {
