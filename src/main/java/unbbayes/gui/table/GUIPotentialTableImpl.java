@@ -23,6 +23,13 @@ public class GUIPotentialTableImpl implements IGUIPotentialTable {
 	private JScrollPane topComponent;
 
 	/**
+	 * Default constructor is protected to avoid
+	 * public access, but still allowing inheritance.
+	 */
+	protected GUIPotentialTableImpl() {
+	}
+	
+	/**
 	 * Default constructor initializing fields.
 	 * 
 	 * @param table
@@ -51,8 +58,20 @@ public class GUIPotentialTableImpl implements IGUIPotentialTable {
 	 */
 	public void setTable(JTable table) {
 		this.table = table;
-
 		try {
+			this.updateTopComponent();
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
+		}
+	}
+	
+	/**
+	 * Set up {@link #getTopComponent()}
+	 */
+	public void updateTopComponent() {
+		if (table == null) {
+			topComponent = new JScrollPane();
+		} else {
 			topComponent = new JScrollPane(table);
 			// force the frozen table and the corner table to "disappear",
 			// or else the ones form previously selected node may be shown
@@ -60,8 +79,6 @@ public class GUIPotentialTableImpl implements IGUIPotentialTable {
 			topComponent.setRowHeaderView(null);
 			topComponent.setCorner(ScrollPaneConstants.UPPER_LEFT_CORNER, null);
 			topComponent.getRowHeader().setPreferredSize(new Dimension(0, 0));
-		} catch (Exception e) {
-			Debug.println(getClass(), e.getMessage(), e);
 		}
 	}
 

@@ -94,6 +94,13 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		long stamp0;
 		
 		
+		// just test empty viewer
+		if (System.getenv("eclipse_IDE") != null
+				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
+			GUIPotentialTableFactoryImpl factory = new GUIPotentialTableFactoryImpl();
+			factory.showTable("Test");
+		}
+		
 		// prepare parent nodes
 		List<INode> parents = new ArrayList<INode>();
 		// main node
@@ -109,7 +116,9 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTableFactoryImpl(table).showTable("Test");
+			GUIPotentialTableFactoryImpl factory = new GUIPotentialTableFactoryImpl();
+			factory.setPotentialTable(table);
+			factory.showTable("Test");
 		}
 		
 		// D as parent
@@ -132,8 +141,9 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTableFactoryImpl(table).showTable("Test");
-		}
+			GUIPotentialTableFactoryImpl factory = new GUIPotentialTableFactoryImpl();
+			factory.setPotentialTable(table);
+			factory.showTable("Test");}
 		
 		// D and G as parents
 		parents.add(net.getNode("G"));
@@ -145,8 +155,9 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		}
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTableFactoryImpl(table).showTable("Test");
-		}
+			GUIPotentialTableFactoryImpl factory = new GUIPotentialTableFactoryImpl();
+			factory.setPotentialTable(table);
+			factory.showTable("Test");}
 		
 
 		ProbabilisticNode node = new ProbabilisticNode();
@@ -162,7 +173,9 @@ public class InCliqueConditionalProbabilityExtractorTest extends TestCase {
 		
 		if (System.getenv("eclipse_IDE") != null
 				&& "true".equalsIgnoreCase(System.getenv("eclipse_IDE").trim())) {
-			new GUIPotentialTableFactoryImpl(((ProbabilisticNode)net.getNode("F")).getProbabilityFunction()).showTable("Test");
+			GUIPotentialTableFactoryImpl factory = new GUIPotentialTableFactoryImpl();
+			factory.setPotentialTable(((ProbabilisticNode)net.getNode("F")).getProbabilityFunction());
+			factory.showTable("Test");
 		}
 		
 	}

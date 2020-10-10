@@ -8,6 +8,8 @@ import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ItemEvent;
+import java.awt.event.ItemListener;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EventObject;
@@ -32,6 +34,9 @@ import org.java.plugin.PluginManager;
 
 import unbbayes.controller.NetworkController;
 import unbbayes.gui.option.JunctionTreeOptionPanel;
+import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
+import unbbayes.gui.table.IPagedGUIPotentialTableFactory;
+import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
 import unbbayes.util.extension.dto.IInferenceAlgorithmOptionPanelDataTransferObject;
@@ -107,6 +112,8 @@ public class GlobalOptionsDialog extends JDialog {
 
 	private JCheckBox useDescriptionLabelCheckBox;
 
+	private JCheckBox usePagedCPTCheckBox;
+
 	/**
 	 * Constroi a estrutura da janela que mostra as opcoes globais
 	 *
@@ -179,6 +186,18 @@ public class GlobalOptionsDialog extends JDialog {
 					controller.getScreen().getGraphPane()
 							.setLabelUpdaterChain(Collections.singletonList(
 									GraphPane.UPDATE_LABEL_WITH_NAME));
+				}
+
+				if (usePagedCPTCheckBox.isSelected()) {
+					controller.getSENController().setGUIPotentialTableFactory(
+							new PagedGUIPotentialTableFactoryImpl());
+
+					// disable floating column
+					controller.getScreen().getNetWindowEdition()
+							.setUseFloatingColumn(false);
+				} else {
+					controller.getSENController().setGUIPotentialTableFactory(
+							new GUIPotentialTableFactoryImpl());
 				}
 
 				// commit changes (made at each option panel) on inference
@@ -282,13 +301,16 @@ public class GlobalOptionsDialog extends JDialog {
 						.getLabelUpdaterChain()
 						.contains(GraphPane.UPDATE_LABEL_WITH_DESCRIPTION));
 
+				usePagedCPTCheckBox.setSelected(controller.getSENController()
+						.getGUIPotentialTableFactory() instanceof IPagedGUIPotentialTableFactory);
+
 				setVisible(false);
 				dispose();
 			}
 		});
 
 		miscellaneousPanel.add(createLog);
-
+		
 		// handling the check box to group CPT headers by default.
 		groupCPTHeader = new JCheckBox(
 				resource.getString("groupCPTHeaderLabel"),
@@ -306,6 +328,28 @@ public class GlobalOptionsDialog extends JDialog {
 				controller.getScreen().getGraphPane().getLabelUpdaterChain()
 						.contains(GraphPane.UPDATE_LABEL_WITH_DESCRIPTION));
 		miscellaneousPanel.add(useDescriptionLabelCheckBox);
+		
+
+		usePagedCPTCheckBox = new JCheckBox(
+				resource.getString("usePagedCPTCheckBoxLabel"),
+				controller.getSENController().getGUIPotentialTableFactory() instanceof IPagedGUIPotentialTableFactory);
+		miscellaneousPanel.add(usePagedCPTCheckBox);
+		usePagedCPTCheckBox.addItemListener(new ItemListener() {
+			@Override
+			public void itemStateChanged(ItemEvent e) {
+				if (e.getID() != ItemEvent.ITEM_STATE_CHANGED) {
+					return;
+				}
+				// disable grouping if CPT paging is on
+				if (groupCPTHeader != null) {
+					groupCPTHeader.setEnabled(!usePagedCPTCheckBox.isSelected());
+				}
+				// disable floating column if CPT paging is on
+				if (useFloatingCPTColumnCheckBox != null) {
+					useFloatingCPTColumnCheckBox.setEnabled(!usePagedCPTCheckBox.isSelected());
+				}
+			}
+		});
 
 		// adding radio buttons to the same radio button group (algorithmGroup)
 		// and same panel (algorithmRadioPanel)
@@ -846,5 +890,19 @@ public class GlobalOptionsDialog extends JDialog {
 	public void setUseDescriptionLabelCheckBox(
 			JCheckBox useDescriptionLabelCheckBox) {
 		this.useDescriptionLabelCheckBox = useDescriptionLabelCheckBox;
+	}
+
+	/**
+	 * @return the usePagedCPTCheckBox
+	 */
+	public JCheckBox getUsePagedCPTCheckBox() {
+		return usePagedCPTCheckBox;
+	}
+
+	/**
+	 * @param usePagedCPTCheckBox the usePagedCPTCheckBox to set
+	 */
+	public void setUsePagedCPTCheckBox(JCheckBox usePagedCPTCheckBox) {
+		this.usePagedCPTCheckBox = usePagedCPTCheckBox;
 	}
 }

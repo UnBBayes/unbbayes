@@ -105,7 +105,9 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 		ProbabilisticTable dummyTable = this.buildTableForLikelihoodEvidenceInput(graph, nodeToAddLikelihood);
 		
 		
-		return new GUIPotentialTableFactoryImpl(dummyTable).makeTable();
+		GUIPotentialTableFactoryImpl factory = new GUIPotentialTableFactoryImpl();
+		factory.setPotentialTable(dummyTable);
+		return factory.makeTable();
 	}
 	
 	/**

@@ -109,6 +109,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"groupCPTHeaderLabel","Agrupar cabeçalhos das tabelas de probabilidade condicional"},
 		{"floatingColumnLabel","Flutuar primeira coluna da CPT (a coluna acompanhará a barra de rolagem)."},
 		{"descriptionLabelCheckBoxLabel","Use o campo de 'descrição' como os rótulos dos nós"},
+		{"usePagedCPTCheckBoxLabel","Visualizar CPTs paginadas."},
 		
 		{"nodeGraphName","Nó"},
 		{"closeButton", "Fechar"},

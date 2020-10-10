@@ -110,6 +110,7 @@ public class GuiResources extends ListResourceBundle {
 		{"groupCPTHeaderLabel","Group headers of conditional probability tables"},
 		{"floatingColumnLabel","Freeze 1st column of CPT (1st column will follow the scroll bar)"},
 		{"descriptionLabelCheckBoxLabel","Use the 'description' field as the labels of the nodes"},
+		{"usePagedCPTCheckBoxLabel","Use paged CPTs"},
 		
 		
 		{"nodeGraphName","Node"},

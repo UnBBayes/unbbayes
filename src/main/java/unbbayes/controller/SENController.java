@@ -36,6 +36,7 @@ import unbbayes.prs.hybridbn.CNNormalDistribution;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
+import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -61,7 +62,7 @@ public class SENController {
 
 	private boolean isToGroupCPTHeaders = true;
 	
-	private IGUIPotentialTableFactory guiPotentialTableFactory = new GUIPotentialTableFactoryImpl(null);
+	private IGUIPotentialTableFactory guiPotentialTableFactory;// = new GUIPotentialTableFactoryImpl(null);
 
 	public IInferenceAlgorithm getInferenceAlgorithm() {
 		return inferenceAlgorithm;
@@ -914,7 +915,27 @@ public class SENController {
 	 */
 	public IGUIPotentialTableFactory getGUIPotentialTableFactory() {
 		if (guiPotentialTableFactory == null) {
-			guiPotentialTableFactory = new GUIPotentialTableFactoryImpl(null);
+			try {
+				// check application properties
+				String property = ApplicationPropertyHolder.getProperty()
+						.getProperty(SENController.class.getName()
+								+ ".guiPotentialTableFactory");
+				if (property != null) {
+					// use reflection to instantiate factory
+					guiPotentialTableFactory = (IGUIPotentialTableFactory) getClass()
+							.getClassLoader().loadClass(property).newInstance();
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(),
+						"Failed to load GUI CPT factory from application properties.",
+						e);
+			}
+			// check again. If null, then previous attempts have failed
+			if (guiPotentialTableFactory == null) {
+				// instantiate default
+				guiPotentialTableFactory = new GUIPotentialTableFactoryImpl(
+						null);
+			}
 		}
 		return guiPotentialTableFactory;
 	}

@@ -17,6 +17,7 @@ import javax.swing.table.DefaultTableModel;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.util.Debug;
 
 public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
@@ -29,7 +30,15 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			unbbayes.controller.resources.ControllerResources.class.getName(), Locale.getDefault(), GUIPotentialTableFactoryImpl.class.getClassLoader());
 	
 	/**
-	 * Constructor which initializes {@link #isToGroupHeaders()} with false.
+	 * Default constructor
+	 */
+	public GUIPotentialTableFactoryImpl() {
+		this(new ProbabilisticTable());
+	}
+	
+	
+	/**
+	 * Constructor which initializes {@link #isToGroupHeaders()} with true.
 	 * @see #GUIPotentialTableFactoryImpl(PotentialTable, boolean)
 	 */
 	public GUIPotentialTableFactoryImpl(PotentialTable potentialTable) {
@@ -53,8 +62,10 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	 */
 	public IGUIPotentialTable makeTable() {
 		
-		if (this.potentialTable == null) {
-			throw new IllegalStateException("potentialTable is not initialized.");
+		if (this.potentialTable == null || this.potentialTable.variableCount() <= 0) {
+//			throw new IllegalStateException("potentialTable is not initialized.");
+			// return empty panel
+			return new GUIPotentialTableImpl(new JTable());
 		}
 		
 		int nStates = 1;
