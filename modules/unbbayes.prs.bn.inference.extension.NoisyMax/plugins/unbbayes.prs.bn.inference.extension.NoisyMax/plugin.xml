@@ -49,5 +49,14 @@
 		<parameter id="description" value="Panel for noisy-adder (weighted average) distribution" />
 		<parameter id="icon" value="icon_ADD.png" />
     </extension>
+    
+    <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy OR+/OR- (noisy-or with negative influence) -->
+    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="Noisy OR+/OR-">
+        <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
+        <parameter id="name" value="Noisy OR+/OR-"/>
+		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyOrPlusMinusPanelBuilder"/>
+		<parameter id="description" value="Panel for Noisy OR+/OR- (noisy OR with support for negative influence) distribution" />
+		<parameter id="icon" value="icon_OR.gif" />
+    </extension>
 
 </plugin>

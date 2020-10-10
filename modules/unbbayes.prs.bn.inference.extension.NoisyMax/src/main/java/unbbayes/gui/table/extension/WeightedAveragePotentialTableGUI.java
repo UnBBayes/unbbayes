@@ -49,7 +49,7 @@ public class WeightedAveragePotentialTableGUI extends SimpleICIPotentialTableGUI
 		try {
 			setICICPTConverter(new WeightedAverageCPTConverter());
 		} catch (Exception e) {
-			Debug.println(getClass(), "Failed to initialize ICI CPT converter to weighte average", e);
+			Debug.println(getClass(), "Failed to initialize ICI CPT converter to weighted average", e);
 		}
 	}
 

@@ -205,11 +205,18 @@ public class NoisyORPlusMinusCPTConverter extends SimpleICICPTConverter {
 		// model node (deterministic or) has same states of owner node
 		ProbabilisticNode modelNodePositive = buildModelNode(ownerNode, leakNodesPositive);
 		ProbabilisticNode modelNodeNegative = buildModelNode(ownerNode, leakNodesNegative);
+		if (modelNodePositive == null && modelNodeNegative == null) {
+			throw new RuntimeException("OR+ and OR- nodes could not be generated. Owner node " + ownerNode + " has "
+					+ ownerNode.getParentNodes().size() + " parents.");
+		}
 
 		// the combination node is equivalent to the OR+ if there's no OR-
 		ProbabilisticNode combinationNode = modelNodePositive;
-		if (modelNodeNegative != null) {
-			// the probabilistic combination node
+		if (modelNodePositive == null) {
+			// the combination node is equivalent to the OR- if there's no OR+
+			combinationNode = modelNodeNegative;
+		} else if (modelNodeNegative != null) {
+			// build the probabilistic combination node
 			combinationNode = buildCombinationNode(modelNodePositive, modelNodeNegative, ownerNode);
 		}
 
@@ -218,7 +225,7 @@ public class NoisyORPlusMinusCPTConverter extends SimpleICICPTConverter {
 		// the joined table shall contain the combination node
 		joinedTable.addVariable(combinationNode);
 		// the joined table shall contain the model nodes
-		if (!combinationNode.equals(modelNodePositive)) {
+		if (modelNodePositive != null && modelNodeNegative != null) {
 			joinedTable.addVariable(modelNodePositive);
 			joinedTable.addVariable(modelNodeNegative);
 		}
@@ -244,7 +251,7 @@ public class NoisyORPlusMinusCPTConverter extends SimpleICICPTConverter {
 
 		// joined table is the product of tables
 		joinedTable.opTab(combinationNode.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
-		if (!combinationNode.equals(modelNodePositive)) {
+		if (modelNodePositive != null && modelNodeNegative != null) {
 			joinedTable.opTab(modelNodePositive.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
 			joinedTable.opTab(modelNodeNegative.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
 		}
@@ -257,7 +264,7 @@ public class NoisyORPlusMinusCPTConverter extends SimpleICICPTConverter {
 
 		// marginalize out the leak nodes and model nodes
 		// (to obtain table with only combination node and parents)
-		if (!combinationNode.equals(modelNodePositive)) {
+		if (modelNodePositive != null && modelNodeNegative != null) {
 			joinedTable.removeVariable(modelNodePositive);
 			joinedTable.removeVariable(modelNodeNegative);
 		}

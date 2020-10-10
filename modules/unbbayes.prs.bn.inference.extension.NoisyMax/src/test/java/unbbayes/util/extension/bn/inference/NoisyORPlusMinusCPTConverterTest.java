@@ -249,8 +249,8 @@ public class NoisyORPlusMinusCPTConverterTest {
 	}
 
 	/**
-	 * Basic sanity check of {@link NoisyORPlusMinusCPTConverter} with single
-	 * negative influence and random weights.
+	 * Basic sanity check of {@link NoisyORPlusMinusCPTConverter} with 2 negative
+	 * influence and random weights.
 	 */
 	@Test
 	public void testMultipleNegativeInfluence() throws Exception {
@@ -280,6 +280,88 @@ public class NoisyORPlusMinusCPTConverterTest {
 
 		// the nodes to consider with negative influence
 		List<INode> negativeInfluenceNodes = new ArrayList<INode>();
+		negativeInfluenceNodes.add(net.getNode("Parent2"));
+		negativeInfluenceNodes.add(net.getNode("Parent3"));
+
+		// the object to test
+		IIndependenceCausalInfluenceCPTConverter converter = new NoisyORPlusMinusCPTConverter(
+				// This node has negative influence
+				negativeInfluenceNodes,
+				// random weight
+				rand.nextFloat());
+
+		// fill the CPTs with some random distribution
+		for (int cell = 0; cell < child.getProbabilityFunction().tableSize(); cell++) {
+			child.getProbabilityFunction().setValue(cell, rand.nextFloat());
+		}
+
+		// make sure the CPT is normalized
+		ITableFunction normalizer = new NormalizeTableFunction();
+		normalizer.applyFunction(child.getProbabilityFunction());
+
+		// apply the distribution
+		converter.forceCPTToIndependenceCausalInfluence(child.getProbabilityFunction());
+
+		// make sure the parent/child structure was not changed
+		assertEquals(3, child.getParentNodes().size());
+		assertEquals(0, child.getChildNodes().size());
+		assertEquals(tableSizes.get(child).intValue(), child.getProbabilityFunction().tableSize());
+		for (INode parent : child.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			assertEquals(tableSizes.get(parent).intValue(),
+					((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
+
+		// sanity check
+		for (int cellBase = 0; cellBase < child.getProbabilityFunction().tableSize(); cellBase += child
+				.getStatesSize()) {
+			// column must sum up to 1
+			float sum = 0f;
+			for (int state = 0; state < child.getStatesSize(); state++) {
+				// cell must be between 0 and 1
+				float value = child.getProbabilityFunction().getValue(cellBase + state);
+				assertTrue("Cell = " + (cellBase + state) + ", seed = " + seed, value >= -0.00005f);
+				assertTrue("Cell = " + (cellBase + state) + ", seed = " + seed, value <= 1.00005f);
+				sum += value;
+			}
+			assertEquals("Seed = " + seed, 1f, sum, 0.00005f);
+		}
+
+	}
+
+	/**
+	 * Basic sanity check of {@link NoisyORPlusMinusCPTConverter} with all negative
+	 * influence and random weights.
+	 */
+	@Test
+	public void testAllNegativeInfluence() throws Exception {
+
+		// random number generator to generate random CPTs
+		long seed = System.currentTimeMillis();
+		Random rand = new Random(seed);
+
+		// the network to load
+		File input = new File(getClass().getResource("/NoisyOr.net").toURI());
+		assertTrue(input.isFile());
+		Network net = (Network) new NetIO().load(input);
+		assertNotNull(net);
+		assertEquals(4, net.getNodeCount());
+
+		// retrieve the node to apply the distribution
+		ProbabilisticNode child = (ProbabilisticNode) net.getNode("Child");
+		assertNotNull(child);
+		assertEquals(3, child.getParentNodes().size());
+		assertEquals(0, child.getChildNodes().size());
+		Map<INode, Integer> tableSizes = new HashMap<INode, Integer>();
+		tableSizes.put(child, child.getProbabilityFunction().tableSize());
+		for (INode parent : child.getParentNodes()) {
+			assertEquals("Parent = " + parent, 1, parent.getChildNodes().size());
+			tableSizes.put(parent, ((ProbabilisticNode) parent).getProbabilityFunction().tableSize());
+		}
+
+		// the nodes to consider with negative influence
+		List<INode> negativeInfluenceNodes = new ArrayList<INode>();
+		negativeInfluenceNodes.add(net.getNode("Parent1"));
 		negativeInfluenceNodes.add(net.getNode("Parent2"));
 		negativeInfluenceNodes.add(net.getNode("Parent3"));
 
