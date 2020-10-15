@@ -24,8 +24,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
-import javax.help.HelpSet;
-import javax.help.JHelp;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -39,21 +37,21 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JPopupMenu.Separator;
 import javax.swing.JScrollPane;
 import javax.swing.JToolBar;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
-import javax.swing.JPopupMenu.Separator;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.plaf.metal.OceanTheme;
 
 import org.java.plugin.PluginManager;
 import org.java.plugin.registry.Extension;
+import org.java.plugin.registry.Extension.Parameter;
 import org.java.plugin.registry.ExtensionPoint;
 import org.java.plugin.registry.PluginDescriptor;
-import org.java.plugin.registry.Extension.Parameter;
 
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.FileHistoryController;
@@ -129,13 +127,13 @@ public class UnBBayesFrame extends JFrame {
 
 	private JButton help;
 
-	private JButton about;
-
-	private URL helpSetURL;
-
-	private HelpSet set;
-
-	private JHelp jHelp;
+//	private JButton about;
+//
+//	private URL helpSetURL;
+//
+//	private HelpSet set;
+//
+//	private JHelp jHelp;
 
 	private ActionListener alNewBN;
 
@@ -237,6 +235,10 @@ public class UnBBayesFrame extends JFrame {
 	private Map<JComponent, JComponent> mapOfComponentsToBeRemovedAtPluginReload = new HashMap<JComponent, JComponent>();
 
 	private JToolBar jtbNew;
+
+	private ActionListener alTileHorizontally;
+
+	private JButton tileHorizontally;
 
 	/**
 	 * Build the main program frame, adjusting the layouts and building the
@@ -552,7 +554,7 @@ public class UnBBayesFrame extends JFrame {
 				String[] nets = null; // file filter content
 				String filterMessage = null; // message to be added to file
 												// filter
-				String dialogueTitle = null; // title of the file chooser
+//				String dialogueTitle = null; // title of the file chooser
 				JInternalFrame focusedInnerFrame = desktop.getSelectedFrame(); // currently
 																				// focused
 																				// window
@@ -563,7 +565,8 @@ public class UnBBayesFrame extends JFrame {
 						nets = currentWindow.getSupportedFileExtensions(false);
 						filterMessage = currentWindow
 								.getSupportedFilesDescription(false);
-						dialogueTitle = currentWindow.getSavingMessage();
+//						dialogueTitle = 
+								currentWindow.getSavingMessage();
 					} else {
 						// unsupported window type...
 						setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
@@ -804,6 +807,13 @@ public class UnBBayesFrame extends JFrame {
 				desktop.tileFrames();
 			}
 		};
+		
+		// create an ActionListener for ordering windows as horizontal tile
+		alTileHorizontally = new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				desktop.tileFramesHorizontally();
+			}
+		};
 
 		// create an ActionListener for opening the Help window
 		alHelp = new ActionListener() {
@@ -1014,6 +1024,8 @@ public class UnBBayesFrame extends JFrame {
 				iconController.getCascadeIcon());
 		JMenuItem tileItem = new JMenuItem(resource.getString("tileItem"),
 				iconController.getTileIcon());
+		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileItem"),
+				iconController.getTileHorizontallyIcon());
 		JMenuItem helpItem = new JMenuItem(resource.getString("helpItem"),
 				iconController.getHelpIcon());
 		JMenuItem aboutItem = new JMenuItem(resource.getString("aboutItem"));
@@ -1027,6 +1039,7 @@ public class UnBBayesFrame extends JFrame {
 		homeItem.setMnemonic(resource.getString("windowsItemMn").charAt(0));
 		cascadeItem.setMnemonic(resource.getString("cascadeItemMn").charAt(0));
 		tileItem.setMnemonic(resource.getString("tileItemMn").charAt(0));
+		tileHorizontallyItem.setMnemonic('h');
 		helpItem.setMnemonic(resource.getString("helpItemMn").charAt(0));
 		aboutItem.setMnemonic(resource.getString("aboutItemMn").charAt(0));
 
@@ -1132,6 +1145,7 @@ public class UnBBayesFrame extends JFrame {
 		// unbMinerItem.addActionListener(alUnBMiner);
 		cascadeItem.addActionListener(alCascade);
 		tileItem.addActionListener(alTile);
+		tileHorizontallyItem.addActionListener(alTileHorizontally);
 
 		// logicItem.addActionListener(alLogic);
 		// lwItem.addActionListener(alLW);
@@ -1205,6 +1219,7 @@ public class UnBBayesFrame extends JFrame {
 
 		windowMenu.add(cascadeItem);
 		windowMenu.add(tileItem);
+		windowMenu.add(tileHorizontallyItem);
 		helpMenu.add(helpItem);
 		helpMenu.add(aboutItem);
 
@@ -1292,13 +1307,13 @@ public class UnBBayesFrame extends JFrame {
 		pluginMenu.setMnemonic(resource.getString("pluginMenu").charAt(0));
 
 		reloadPluginsMenuItem = new JMenuItem(
-				this.resource.getString("reloadPlugin"));
+				resource.getString("reloadPlugin"));
 		reloadPluginsMenuItem.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				reloadPlugins();
 			}
 		});
-		reloadPluginsMenuItem.setToolTipText(this.resource
+		reloadPluginsMenuItem.setToolTipText(resource
 				.getString("reloadPluginToolTip"));
 
 		pluginMenu.add(reloadPluginsMenuItem);
@@ -1365,12 +1380,12 @@ public class UnBBayesFrame extends JFrame {
 
 		// adding PN module
 		try {
-			ret.put(this.resource.getString("PNModuleName"),
+			ret.put(resource.getString("PNModuleName"),
 					NetworkWindowBuilder.class);
 		} catch (Exception e) {
 			throw new RuntimeException(
-					this.resource.getString("moduleLoadingError")
-							+ this.resource.getString("PNModuleName"));
+					resource.getString("moduleLoadingError")
+							+ resource.getString("PNModuleName"));
 		}
 
 		return ret;
@@ -1390,12 +1405,12 @@ public class UnBBayesFrame extends JFrame {
 			if (!errorMap.isEmpty()) {
 				// if there are errors, report using text logs
 				TextAreaDialog dialog = new TextAreaDialog(this,
-						this.resource.getString("pluginDependencyLogTitle"),
+						resource.getString("pluginDependencyLogTitle"),
 						false);
 
 				// prepare dialog content's header
 				String dialogContent = "=============================================================\n";
-				dialogContent += this.resource
+				dialogContent += resource
 						.getString("pluginDependencyLogKeyMessage");
 				dialogContent += "\n=============================================================\n";
 
@@ -1403,10 +1418,10 @@ public class UnBBayesFrame extends JFrame {
 				for (String pluginID : errorMap.keySet()) {
 					dialogContent += "\n\n";
 					dialogContent += "-> "
-							+ this.resource.getString("pluginDependencyLogID");
+							+ resource.getString("pluginDependencyLogID");
 					dialogContent += " \"" + pluginID + "\"";
 					dialogContent += "\n     "
-							+ this.resource
+							+ resource
 									.getString("pluginDependencyLogDependencies");
 					for (String dependency : errorMap.get(pluginID)) {
 						dialogContent += "\n\t - \"" + dependency + "\";";
@@ -1416,7 +1431,7 @@ public class UnBBayesFrame extends JFrame {
 
 				// footer
 				dialogContent += "\n=============================================================\n";
-				dialogContent += this.resource
+				dialogContent += resource
 						.getString("pluginDependencyLogPleaseCheck");
 				dialogContent += "\n=============================================================\n";
 
@@ -1805,6 +1820,7 @@ public class UnBBayesFrame extends JFrame {
 		jtbView.add(homeSystem);
 		jtbWindow.add(cascade);
 		jtbWindow.add(tile);
+		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);
 
 		// add the tool bars to the topPanel
@@ -1862,6 +1878,8 @@ public class UnBBayesFrame extends JFrame {
 		tile = new JButton(iconController.getTileIcon());
 		cascade = new JButton(iconController.getCascadeIcon());
 		help = new JButton(iconController.getHelpIcon());
+		
+		tileHorizontally = new JButton(iconController.getTileHorizontallyIcon());
 
 		// add their tool tip
 		help.setToolTipText(resource.getString("helpToolTip"));
@@ -1876,6 +1894,8 @@ public class UnBBayesFrame extends JFrame {
 		homeSystem.setToolTipText(resource.getString("homeSystemToolTip"));
 		tile.setToolTipText(resource.getString("tileToolTip"));
 		cascade.setToolTipText(resource.getString("cascadeToolTip"));
+		
+		tileHorizontally.setToolTipText(resource.getString("tileToolTip"));
 	}
 
 	/**
@@ -1895,6 +1915,7 @@ public class UnBBayesFrame extends JFrame {
 		homeSystem.addActionListener(alHomeSystem);
 		// learn.addActionListener(alLearn);
 		tile.addActionListener(alTile);
+		tileHorizontally.addActionListener(alTileHorizontally);
 		cascade.addActionListener(alCascade);
 		help.addActionListener(alHelp);
 

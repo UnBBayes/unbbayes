@@ -190,10 +190,10 @@ public class ResourceController {
 	/**
 	 * Obtains a ResourceBundle using current configuration of locale and classloader.
 	 * It calls ResourceBundle.getBundle(baseName, this.getDefaultLocale(), this.getDefaultClassLoader()).
+	 * Use {@link #getBundle(String, Locale, ClassLoader)} for plugins, since plugins
+	 * may not work correctly using the default parameters.
 	 * @param baseName : base name of the class to be loaded.
 	 * @return a instance of ResourceBundle
-	 * @deprecated use {@link #getBundle(String, Locale, ClassLoader)}, because plugins
-	 * cannot work correctly using the default parameters.
 	 */
 	public ResourceBundle getBundle(String baseName) {
 		return ResourceBundle.getBundle(baseName, this.getDefaultLocale(), this.getDefaultClassLoader());

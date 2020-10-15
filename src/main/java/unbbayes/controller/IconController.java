@@ -314,6 +314,8 @@ public class IconController implements Serializable {
 	protected ImageIcon tableIcon = new ImageIcon(getClass().getResource(
 		"/icons/tableIcon.png"));
 
+	private ImageIcon tileHorizontallyIcon;
+
 	
 	
 	public static IconController getInstance() {
@@ -402,6 +404,15 @@ public class IconController implements Serializable {
 		} else {
 			tileIcon = new ImageIcon(getClass().getResource("/icons/tile.gif"));
 			return tileIcon;
+		}
+	}
+	
+	public ImageIcon getTileHorizontallyIcon() {
+		if (tileHorizontallyIcon != null) {
+			return tileHorizontallyIcon;
+		} else {
+			tileHorizontallyIcon = new ImageIcon(getClass().getResource("/icons/tileHorizontally.gif"));
+			return tileHorizontallyIcon;
 		}
 	}
 
@@ -1702,6 +1713,13 @@ public class IconController implements Serializable {
 	 */
 	public ImageIcon getTableIcon() {
 		return tableIcon;
+	}
+
+	/**
+	 * @param tileHorizontallyIcon the tileHorizontallyIcon to set
+	 */
+	protected void setTileHorizontallyIcon(ImageIcon tileHorizontallyIcon) {
+		this.tileHorizontallyIcon = tileHorizontallyIcon;
 	}
 	
 	

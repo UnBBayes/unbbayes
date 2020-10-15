@@ -116,7 +116,7 @@ public class MDIDesktopPane extends JDesktopPane {
     }
 
     /**
-     * Tile all internal frames
+     * Tile all internal frames vertically
      */
     public void tileFrames() {
         java.awt.Component allFrames[] = getAllFrames();
@@ -129,6 +129,21 @@ public class MDIDesktopPane extends JDesktopPane {
             y = y + frameHeight;
         }
     }
+
+	/**
+	 * Tile all internal frames horizontally
+	 */
+	public void tileFramesHorizontally() {
+		java.awt.Component allFrames[] = getAllFrames();
+		manager.setNormalSize();
+		int frameWidth = getBounds().width / allFrames.length;
+		int x = 0;
+		for (int i = 0; i < allFrames.length; i++) {
+			allFrames[i].setSize(frameWidth, getBounds().height);
+			allFrames[i].setLocation(x, 0);
+			x = x + frameWidth;
+		}
+	}
 
     /**
      * Sets all component size properties ( maximum, minimum, preferred)
