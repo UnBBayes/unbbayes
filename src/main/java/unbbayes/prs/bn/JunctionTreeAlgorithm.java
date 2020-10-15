@@ -4942,6 +4942,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// keep track of which clique generated which node
 			cliqueToNodeMap.put(clique, node);
 			
+			// also set marginals as the clique potential
+			node.initMarginalList();
+			node.setMarginalProbabilities(cliqueTable.getValues());
+//			node.copyMarginal();
+			
 			ret.addNode(node);
 		}
 

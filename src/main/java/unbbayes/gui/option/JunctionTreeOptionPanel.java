@@ -3,6 +3,7 @@ package unbbayes.gui.option;
 import java.awt.GridLayout;
 
 import javax.swing.JCheckBox;
+import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
@@ -119,7 +120,7 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 			Debug.println(getClass(), e.getMessage(), e);
 		}
 		// checkbox to show JT structure in a popup
-		showJTStructureCheckBox = new JCheckBox("Show Junction Tree structure",
+		showJTStructureCheckBox = new JCheckBox("Show Junction Tree structure (beta)",
 				isSelected);
 		this.add(showJTStructureCheckBox);
 	}
@@ -180,10 +181,21 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 						Network net = (Network) junctionTreeAlgorithm
 								.getTranslatedFormat();
 						NetworkWindow window = new NetworkWindow(net);
-						getMediator().getScreen().getUnbbayesFrame()
-								.addWindow(window);
-						getMediator().getScreen().getUnbbayesFrame().repaint();
-//						getMediator().getScreen().changeToPNCompilationPane();
+//						getMediator().getScreen().getUnbbayesFrame()
+//								.addWindow(window);
+//						window.changeToPNCompilationPane();
+//						window.repaint();
+						
+						
+						JInternalFrame frame = new JInternalFrame(net.getName(), true, true, true, true);
+						frame.getContentPane().add(window.getGraphPane());
+						getMediator().getScreen().getUnbbayesFrame().addWindow(frame);
+						frame.updateUI();
+						frame.repaint();
+						frame.show();
+						
+						getMediator().getScreen().updateUI();
+						getMediator().getScreen().repaint();
 					} catch (Exception t) {
 						Debug.println(getClass(),
 								"Could not show Junction tree", t);
