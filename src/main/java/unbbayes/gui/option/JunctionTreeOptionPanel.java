@@ -5,6 +5,7 @@ import java.awt.GridLayout;
 import javax.swing.JCheckBox;
 import javax.swing.JInternalFrame;
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
 
@@ -188,7 +189,7 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 						
 						
 						JInternalFrame frame = new JInternalFrame(net.getName(), true, true, true, true);
-						frame.getContentPane().add(window.getGraphPane());
+						frame.getContentPane().add(new JScrollPane(window.getGraphPane()));
 						getMediator().getScreen().getUnbbayesFrame().addWindow(frame);
 						frame.updateUI();
 						frame.repaint();
