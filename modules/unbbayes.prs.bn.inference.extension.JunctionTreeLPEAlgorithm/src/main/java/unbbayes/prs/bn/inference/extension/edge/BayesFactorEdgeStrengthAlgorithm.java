@@ -400,14 +400,16 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		// use InCliqueConditionalProbabilityExtractor to get CPT instead
 		InCliqueConditionalProbabilityExtractor extractor = getConditionalProbabilityExtractor();
 
-		// leaving this to null will force
-		if (isUseCliquePotentials() && (originInBackup.getAssociatedClique() != null
-				|| destinationInBackup.getAssociatedClique() != null)) {
-			// use the default method
+		// check if we shall use approximation or clique potential
+		if (isUseCliquePotentials() && extractor != null && (backup.getJunctionTree() != null)
+				&& (originInBackup.getAssociatedClique() != null
+						|| destinationInBackup.getAssociatedClique() != null)) {
+			// use the default method (exact calculation)
 			cpt = (PotentialTable) extractor.buildCondicionalProbability(originInBackup,
 					Collections.singletonList(destinationInBackup), backup, this.getWrappedObject());
 		} else {
-
+			// use approximation
+			
 			// extract cpt containing both nodes and its owner (child)
 			PotentialTable childCPT = null;
 			ProbabilisticNode child = null;
