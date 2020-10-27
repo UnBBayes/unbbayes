@@ -110,6 +110,44 @@ public class WeightedAverageCPTConverter extends SimpleICICPTConverter {
 		return Collections.emptyList();
 	}
 
+//	/**
+//	 * Builds a weighted average model node instead of deterministic min/max/xor:
+//	 * 
+//	 * <pre>
+//	 * P(M = m | L1,...,LN) = SUM_i[wi * I(Li = m)] / SUM_j[wj]
+//	 * 	I(Li = m) = 1 if Li = m, and  
+//	 * 	I(Li = m) = 0 if Li != m.
+//	 * </pre>
+//	 */
+//	@Override
+//	protected ProbabilisticNode buildModelNode(INode ownerNode, List<INode> leakNodes) {
+//
+//		// model node (weighted average) has same states of owner node
+//		ProbabilisticNode modelNode = new ProbabilisticNode();
+//		modelNode.setName("M");
+//		modelNode.removeAllStates();
+//		// add state until number of states is the same
+//		for (int i = 0; i < Integer.MAX_VALUE; i++) {
+//			if (modelNode.getStatesSize() >= ownerNode.getStatesSize()) {
+//				break;
+//			}
+//			modelNode.appendState("i");
+//		}
+//
+//		// initialize model table
+//		PotentialTable modelTable = modelNode.getProbabilityFunction();
+//		if (modelTable.getVariablesSize() < 1) {
+//			modelTable.addVariable(modelNode);
+//		}
+//		for (INode leakNode : leakNodes) {
+//			modelTable.addVariable(leakNode);
+//		}
+//
+//		fillModelTable(modelNode);
+//
+//		return modelNode;
+//	}
+
 	/**
 	 * Builds a weighted average model node instead of deterministic min/max/xor:
 	 * 
@@ -120,28 +158,9 @@ public class WeightedAverageCPTConverter extends SimpleICICPTConverter {
 	 * </pre>
 	 */
 	@Override
-	protected ProbabilisticNode buildModelNode(INode ownerNode, List<INode> leakNodes) {
-
-		// model node (weighted average) has same states of owner node
-		ProbabilisticNode modelNode = new ProbabilisticNode();
-		modelNode.setName("M");
-		modelNode.removeAllStates();
-		// add state until number of states is the same
-		for (int i = 0; i < Integer.MAX_VALUE; i++) {
-			if (modelNode.getStatesSize() >= ownerNode.getStatesSize()) {
-				break;
-			}
-			modelNode.appendState("i");
-		}
-
-		// initialize model table
+	protected void fillModelTable(ProbabilisticNode modelNode) {
+		
 		PotentialTable modelTable = modelNode.getProbabilityFunction();
-		if (modelTable.getVariablesSize() < 1) {
-			modelTable.addVariable(modelNode);
-		}
-		for (INode leakNode : leakNodes) {
-			modelTable.addVariable(leakNode);
-		}
 
 		// extract the weights
 		Map<String, Float> weights = getWeights();
@@ -217,8 +236,9 @@ public class WeightedAverageCPTConverter extends SimpleICICPTConverter {
 			modelTable.setValue(cellIndex, (float) sum);
 
 		} // end of fill cells of model table
-
-		return modelNode;
+		
 	}
+	
+	
 
 }
