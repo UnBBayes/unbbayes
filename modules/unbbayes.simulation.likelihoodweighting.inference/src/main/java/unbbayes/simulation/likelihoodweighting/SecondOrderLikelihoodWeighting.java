@@ -387,26 +387,45 @@ public class SecondOrderLikelihoodWeighting extends SecondOrderLikelihoodWeighti
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onBeforeRun(this);
 		}
-		
+
+		// the network to update
+		Graph net = getNetwork();
+
+		// dispose default junction tree
+		try {
+			if (net instanceof SingleEntityNetwork) {
+				((SingleEntityNetwork) net).setJunctionTree(null);
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not dispose default junction tree. Junction tree will be ignored instead.",
+					e);
+		}
 
 		// backup initial cpt
-		for (Node node : getNetwork().getNodes()) {
+		for (Node node : net.getNodes()) {
 			if (node instanceof ProbabilisticNode) {
 				PotentialTable cpt = ((ProbabilisticNode) node).getProbabilityFunction();
 				cpt.copyData();
+
+				// also dispose associated clique/separator of junction tree
+				try {
+					((ProbabilisticNode) node).setAssociatedClique(null);
+				} catch (Exception e) {
+					Debug.println(getClass(), "Could not dispose clique/separator of " + node
+							+ ". Clique/separator will be ignored instead.", e);
+				}
 			}
 		}
-		
+
 		this.runSampler();
-		
+
 		// backup initial marginal
-		for (Node node : getNetwork().getNodes()) {
+		for (Node node : net.getNodes()) {
 			if (node instanceof TreeVariable) {
 				((TreeVariable) node).copyMarginal();
 			}
 		}
-		
-		
+
 		// TODO use interceptors or proxies in order to automatically invoke listeners.
 		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
 			listener.onAfterRun(this);
