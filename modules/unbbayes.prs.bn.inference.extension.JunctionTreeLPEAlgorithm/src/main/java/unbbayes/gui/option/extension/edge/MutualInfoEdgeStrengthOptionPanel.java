@@ -19,6 +19,7 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.inference.extension.edge.MutualInfoEdgeStrengthAlgorithm;
 import unbbayes.util.Debug;
@@ -178,10 +179,10 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 		}
 
 		/** Modify stroke, color, and direction of arcs */
-		public void componentAdded(ContainerEvent e) {
+		public void componentAdded(ContainerEvent event) {
 
 			// extract the component that was added
-			Component component = e.getChild();
+			Component component = event.getChild();
 			if (specialStrokeEnabled && (component != null) && (component instanceof UShapeLine)) {
 
 				IInferenceAlgorithm algorithm = getInferenceAlgorithm();
@@ -213,11 +214,29 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 					// the stroke of the line
 					if (strength < strengthThreshold) {
-						// use dashed line
-						shape.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f,
-								lowStrengthShapeDash, 0.0f));
-						shape.setLineColor(Color.GRAY);
-						shape.repaint();
+
+						// use a different rendering if edge has evidence
+						boolean hasEvidence = false;
+						try {
+							hasEvidence = ((TreeVariable) edge.getOriginNode()).hasEvidence()
+									|| ((TreeVariable) edge.getDestinationNode()).hasEvidence();
+						} catch (Exception e) {
+							Debug.println(getClass(), "Could not verify evidence in edge " + edge, e);
+						}
+
+						if (hasEvidence) {
+							// use solid blue line if it has evidence
+							shape.setStroke(new BasicStroke(2f));
+							shape.setLineColor(Color.BLUE);
+							shape.repaint();
+						} else {
+							// use dashed line by default
+							shape.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f,
+									lowStrengthShapeDash, 0.0f));
+							shape.setLineColor(Color.GRAY);
+							shape.repaint();
+						}
+
 					} else {
 						// let the width of the line to be proportional to strength
 						float width = 1f + Math.abs(strength) * lineWidthMultiplier;
