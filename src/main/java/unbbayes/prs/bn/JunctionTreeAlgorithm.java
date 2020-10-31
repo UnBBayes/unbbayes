@@ -141,6 +141,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	/** This is the error margin used when comparing probabilities */
 	public static final float ERROR_MARGIN = 0.00005f;
+	
+	/** Probability to be considered effectively as zero in {@link #FORCE_IMPOSSIBLE_EVIDENCE_ALGORITHM_LISTENER} */
+	public static final float VIRTUAL_ZERO_PROBABILITY = 1E-20f;
 
 	/**
 	 * This is a default instance of a node with only 1 state. Use this instance
@@ -613,6 +616,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		}
 	};
+	
 
 	/**
 	 * This listener can be used to print marginals to console after
@@ -834,18 +838,111 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	};
 
 	/**
+	 * Use this listener if you need to allow hard evidence to states with 0%
+	 * probabilities. This is performed by adding a small probability to states
+	 * with 0% (so that they become a very unlikely, but still possible state).
+	 * 
+	 * @see #addInferencceAlgorithmListener(IInferenceAlgorithmListener)
+	 */
+	public static final IInferenceAlgorithmListener FORCE_IMPOSSIBLE_EVIDENCE_ALGORITHM_LISTENER = new IInferenceAlgorithmListener() {
+		@Override
+		public void onBeforeRun(IInferenceAlgorithm algorithm) {
+		}
+
+		@Override
+		public void onAfterRun(IInferenceAlgorithm algorithm) {
+		}
+
+		@Override
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {
+		}
+
+		@Override
+		public void onAfterReset(IInferenceAlgorithm algorithm) {
+		}
+
+		@Override
+		public void onAfterPropagate(IInferenceAlgorithm algorithm) {
+		}
+
+		@Override
+		public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+			try {
+				// force 0% marginals to become low, non-zero probs.
+//				for (Node node : algorithm.getNetwork().getNodes()) {
+//					if (node == null) {
+//						continue;
+//					}
+//					if (node instanceof TreeVariable) {
+//						TreeVariable var = (TreeVariable) node;
+//						if (var.hasEvidence()) {
+//							for (int state = 0; state < var.getStatesSize(); state++) {
+//								if (var.getMarginalAt(state) <= 0f) {
+//									var.setMarginalAt(state, Float.MIN_VALUE);
+//								}
+//							}
+//						}
+//					}
+//				}
+				
+				// force 0% in cliques to become low, non-zero probability
+				if (algorithm instanceof JunctionTreeAlgorithm) {
+					IJunctionTree junctionTree = ((JunctionTreeAlgorithm) algorithm)
+							.getJunctionTree();
+					for (Clique clique : junctionTree.getCliques()) {
+						PotentialTable table = clique.getProbabilityFunction();
+						for (int cell = 0; cell < table.tableSize(); cell++) {
+							if (table.getValue(cell) <= 0f) {
+								table.setValue(cell, VIRTUAL_ZERO_PROBABILITY);
+							}
+						}
+						table.normalize();
+					}
+					for (Separator sep : junctionTree.getSeparators()) {
+						PotentialTable table = sep.getProbabilityFunction();
+						for (int cell = 0; cell < table.tableSize(); cell++) {
+							if (table.getValue(cell) <= 0f) {
+								table.setValue(cell, VIRTUAL_ZERO_PROBABILITY);
+							}
+						}
+						table.normalize();
+					}
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(),
+						"Could not force impossible states to have non-zero probabilities",
+						e);
+			}
+		}
+	};
+	
+	/**
 	 * Default constructor for plugin support
 	 */
 	public JunctionTreeAlgorithm() {
 		super();
 		// initialize commands for checkConsistency
-		this.setVerifyConsistencyCommandList(this.initConsistencyCommandList());
+		try {
+			this.setVerifyConsistencyCommandList(this.initConsistencyCommandList());
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
 
 		// add dynamically changeable behavior (i.e. routines that are not
 		// "mandatory", so it is interesting to be able to disable them when
 		// needed)
-		this.getInferenceAlgorithmListeners()
-				.add(DEFAULT_INFERENCE_ALGORITHM_LISTENER);
+		try {
+			this.addInferencceAlgorithmListener(DEFAULT_INFERENCE_ALGORITHM_LISTENER);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		
+		// allow evidence to impossible states forcefully
+//		try {
+//			this.addInferencceAlgorithmListener(FORCE_IMPOSSIBLE_EVIDENCE_ALGORITHM_LISTENER);
+//		} catch (Exception e) {
+//			e.printStackTrace();
+//		}
 	}
 
 	/**
