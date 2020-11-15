@@ -44,9 +44,9 @@ If the SSBN was not generated from any MTheory (i.e., if the SSBN object actuall
     
 
 
-    <!-- http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentSSBNNode -->
+    <!-- http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentInTable -->
 
-    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentSSBNNode">
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentInTable">
         <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#SSBNConditioningState"/>
         <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
         <rdfs:comment>This is an alternative to hasParentName (in a probability distribution table) for the context of an SSBN. This object property links a condition of a conditional probability distribution to an SSBN node (a.k.a. random variable). The reified conditional relationship is used to build PR-OWL Tables. One table usually has many probability assignments (which correspond to cells in a table), and each probability assignment has a set of conditionants. Conditionants are the states of the parents of a node that form a combination where a given probability assignment holds. Each condition defines a pair parent/state-of-parent, and this property defines the parent of such pair.</rdfs:comment>
@@ -190,9 +190,9 @@ However, we keep the possibility of a symmetric relationship, so that we can pot
     
 
 
-    <!-- http://www.pr-owl.org/pr-owl2ssbn.owl#hasSSBNParentState -->
+    <!-- http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentStateInTable -->
 
-    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2ssbn.owl#hasSSBNParentState">
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentStateInTable">
         <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#SSBNConditioningState"/>
         <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
         <rdfs:comment>This is an alternative to hasParentState for the context of an SSBN. This property links a conditioned node to an Entity (which can be either an IRI of an OWL instance, or an OWL literal -- such as booleans). The reified conditional relationship is used to build PR-OWL Tables. One table usually has many probability assignments (which correspond to cells in a table), and each probability assignment has a set of conditionants. Conditionants are the states of the parents of a node that form a combination where a given probability assignment holds. Each conditioned node defines a pair parent/state-of-parent, and the object pointed by this property defines the parent state of that pair.</rdfs:comment>
@@ -229,7 +229,7 @@ However, we keep the possibility of a symmetric relationship, so that we can pot
         </rdfs:subClassOf>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#isSSBNNodeIn"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#isSSBNOf"/>
                 <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
             </owl:Restriction>
         </rdfs:subClassOf>
@@ -251,26 +251,26 @@ However, we keep the possibility of a symmetric relationship, so that we can pot
         </rdfs:subClassOf>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentSSBNNode"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentInTable"/>
                 <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
             </owl:Restriction>
         </rdfs:subClassOf>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentSSBNNode"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentInTable"/>
                 <owl:qualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">1</owl:qualifiedCardinality>
                 <owl:onClass rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
             </owl:Restriction>
         </rdfs:subClassOf>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasSSBNParentState"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentStateInTable"/>
                 <owl:allValuesFrom rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
             </owl:Restriction>
         </rdfs:subClassOf>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasSSBNParentState"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2ssbn.owl#hasParentStateInTable"/>
                 <owl:qualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">1</owl:qualifiedCardinality>
                 <owl:onDataRange rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
             </owl:Restriction>
