@@ -1,0 +1,133 @@
+package unbbayes.io;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+
+import org.junit.After;
+import org.junit.AfterClass;
+import org.junit.Before;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.util.Debug;
+
+public class DneIOTest {
+
+	private static boolean debugMode;
+
+	@BeforeClass
+	public static void setUpBeforeClass() throws Exception {
+		debugMode = Debug.isDebugMode();
+		Debug.setDebug(true);
+	}
+
+	@AfterClass
+	public static void tearDownAfterClass() throws Exception {
+		Debug.setDebug(debugMode);
+	}
+
+	@Before
+	public void setUp() throws Exception {
+	}
+
+	@After
+	public void tearDown() throws Exception {
+	}
+
+	@Test
+	public void testLoadFiles() throws Exception {
+
+		// the object to test
+		final DneIO io = new DneIO();
+		File dir = new File(
+				getClass().getResource("/").toURI());
+		assertTrue(dir.exists());
+		
+		// check all dne files
+		Files.walkFileTree(dir.toPath(), new SimpleFileVisitor<Path>() {
+			@Override
+			public FileVisitResult visitFile(Path file,
+					BasicFileAttributes attrs) throws IOException {
+				if (file.getFileName().toString().endsWith(".dne")) {
+					// load the net
+					ProbabilisticNetwork net = io.load(file.toFile());
+
+					// basic assertions
+					assertNotNull(file.toString(), net);
+					assertTrue(file.toString(), net.getNodeCount() > 0);
+					for (Node node : net.getNodes()) {
+						assertTrue(
+								"Node = " + node + ", file = "
+										+ file.toString(),
+								node.getStatesSize() >= 1);
+						if (node instanceof ProbabilisticNode) {
+							PotentialTable table = ((ProbabilisticNode) node)
+									.getProbabilityFunction();
+							assertTrue(
+									"Node = " + node + ", file = "
+											+ file.toString(),
+									table.tableSize() >= node.getStatesSize());
+						}
+					}
+				}
+				return FileVisitResult.CONTINUE;
+			}
+
+		});
+	}
+	
+	@Test
+	public void testLoadFileEmptyStateTitle() throws Exception {
+		
+		// the object to test
+		DneIO io = new DneIO();
+		File input = new File(
+				getClass().getResource("/emptyStateTitle.dne").toURI());
+		assertTrue(input.exists());
+		
+		// load the net
+		ProbabilisticNetwork net = io.load(input);
+		
+		// basic assertions
+		assertNotNull(net);
+		assertEquals(5, net.getNodeCount());
+		
+		// check content of loaded net...
+		
+		// node A is a root with 2 states. CPT has 2 cells only
+		PotentialTable table = ((ProbabilisticNode) net.getNode("A"))
+				.getProbabilityFunction();
+		assertEquals(2, table.tableSize());
+		// state 0 = 10%
+		assertEquals(.1f, table.getValue(0), 0.00005f);
+		// state 1 = 90%
+		assertEquals(.9f, table.getValue(1), 0.00005f);
+		
+		// node A4 is a child with 2 states. CPT has 2^5 cells
+		table = ((ProbabilisticNode) net.getNode("A4"))
+				.getProbabilityFunction();
+		assertEquals(2 * 2 * 2 * 2 * 2, table.tableSize());
+		// table is constant with values = (.25, .75)
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			if (cell % 2 == 0) {
+				assertEquals(.25f, table.getValue(cell), 0.00005f);
+			} else {
+				assertEquals(.75f, table.getValue(cell), 0.00005f);
+			}
+		}
+	}
+
+}

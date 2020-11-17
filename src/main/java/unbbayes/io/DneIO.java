@@ -9,7 +9,10 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.ResourceBundle;
+import java.util.function.IntPredicate;
 
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
@@ -53,6 +56,9 @@ public class DneIO implements BaseIO {
 	
 	/** Array with a single element "dne" */
 	public static final String[] SUPPORTED_EXTENSIONS = {"dne"};
+
+	/** the following chars WILL be forced to be treated as ordinal chars in {@link #getNext(StreamTokenizer)} */
+	public static final int[] DEFAULT_EXCEPTION_CHARS = {';', '}', '{'};
 	
 	private String name = "DNE";
 
@@ -195,30 +201,64 @@ public class DneIO implements BaseIO {
 		
 	}	
 
-	
-
 	protected int getNext(StreamTokenizer st) throws IOException {
+		return this.getNext(st, DEFAULT_EXCEPTION_CHARS);
+//		do {
+//			st.nextToken();
+//			if (st.ttype == StreamTokenizer.TT_EOL) {
+//				this.lineno++;
+//			}
+//			// force the following chars to be treated as ordinal chars, no matter what is the config of the st
+//			if (st.ttype == ';') {
+//				st.sval = ";";
+//			}
+//			if (st.ttype == '}') {
+//				st.sval = "}";
+//			}
+//			if (st.ttype == '{') {
+//				st.sval = "{";
+//			}
+//		} while (
+//			(st.ttype != StreamTokenizer.TT_WORD)
+//				&& (st.ttype != '"')
+//				&& (st.ttype != ';')
+//				&& (st.ttype != '{')
+//				&& (st.ttype != '}')
+//				&& (st.ttype != StreamTokenizer.TT_EOF));
+//		return st.ttype;
+	
+	}
+	
+	/**
+	 * @param st : tokenizer to parse the input
+	 * @param charsAsString : arrays of chars that will be considered as words in this context
+	 * @return the token at {@link StreamTokenizer#ttype}
+	 * @throws IOException
+	 * @see {@link #getNext(StreamTokenizer)}
+	 */
+	protected int getNext(final StreamTokenizer st, int... charsAsString)
+			throws IOException {
+
+		// use a hash to speed up
+		HashSet<Integer> charsAsStringSet = new HashSet<Integer>();
+		for (int ch : charsAsString) {
+			charsAsStringSet.add(ch);
+		}
+
 		do {
 			st.nextToken();
 			if (st.ttype == StreamTokenizer.TT_EOL) {
 				this.lineno++;
 			}
-			// force the following chars to be treated as ordinal chars, no matter what is the config of the st
-			if (st.ttype == ';') {
-				st.sval = ";";
+
+			// force the following chars to be treated as ordinal chars, no
+			// matter what is the config of the st
+			if (charsAsStringSet.contains(st.ttype)) {
+				st.sval = String.valueOf((char) st.ttype);
+				break;
 			}
-			if (st.ttype == '}') {
-				st.sval = "}";
-			}
-			if (st.ttype == '{') {
-				st.sval = "{";
-			}
-		} while (
-			(st.ttype != StreamTokenizer.TT_WORD)
+		} while ((st.ttype != StreamTokenizer.TT_WORD)
 				&& (st.ttype != '"')
-				&& (st.ttype != ';')
-				&& (st.ttype != '{')
-				&& (st.ttype != '}')
 				&& (st.ttype != StreamTokenizer.TT_EOF));
 		return st.ttype;
 	}
@@ -509,10 +549,17 @@ public class DneIO implements BaseIO {
 				isDiscreteNode = st.sval.equals("TRUE");
 				getNext(st);
 				// If discrete
-			} else if (st.sval.equals("states")) {
+			} else if (st.sval.equals("states")
+					|| st.sval.equals("statetitles")) {
 				int numStates = 0;
-				while (getNext(st) != ';') {
-					node.appendState(st.sval);
+				// read states until we find ';'
+				// getNext shall not skip ',' and ';'
+				for (int token = getNext(st, ',', ';'); token != ';'; token = getNext(st, ',', ';')) {
+					if (token == ',') {
+						node.appendState("unknownState" + numStates);
+					} else {
+						node.appendState(st.sval);
+					}
 					numStates++;
 				}
 				if (numStates <= 0) {
