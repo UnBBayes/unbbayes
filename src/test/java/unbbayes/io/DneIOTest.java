@@ -62,6 +62,9 @@ public class DneIOTest {
 			public FileVisitResult visitFile(Path file,
 					BasicFileAttributes attrs) throws IOException {
 				if (file.getFileName().toString().endsWith(".dne")) {
+
+					Debug.println(getClass(), "Loading " + file);
+
 					// load the net
 					ProbabilisticNetwork net = io.load(file.toFile());
 

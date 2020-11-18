@@ -11,6 +11,7 @@ import java.io.StreamTokenizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.function.IntPredicate;
 
@@ -535,6 +536,12 @@ public class DneIO implements BaseIO {
 	protected void loadNodeDeclarationBody(StreamTokenizer st , Node node, SingleEntityNetwork net) throws IOException, LoadException {
 		boolean isConstantNode = false;	// if true, this node is a constant (i.e. do not represent random variable)
 		boolean isProbDeclared = false;	// if true, then there is a "probs" block and we should fill CPT from it. If false, then we need to fill CPT from belief block.
+		
+		// if true, then there was a "state" block to handle states. 
+		// If false, there was a "statetitles block" to handle states.
+		// If null/empty, no state was read yet.
+		Optional<Boolean> isStateHandled = Optional.empty();	
+		
 		while (!st.sval.equals("}")) {
 			if (st.sval.equals("whenchanged")) {
 				// ignore
@@ -551,14 +558,45 @@ public class DneIO implements BaseIO {
 				// If discrete
 			} else if (st.sval.equals("states")
 					|| st.sval.equals("statetitles")) {
+
+				// set this to false if node shall not be updated
+				boolean isToUpdateNode = true;
+
+				if (st.sval.equals("states")) {
+					if (isStateHandled.isPresent()
+							&& !isStateHandled.get().booleanValue()) {
+						// "states" found after handling "statetitles".
+						// Do not read redundant states anymore.
+						isToUpdateNode = false;
+					} else {
+						isStateHandled = Optional.of(true);
+					}
+				} else {
+					// st.sval is "statetitles"
+					if (isStateHandled.isPresent()
+							&& isStateHandled.get().booleanValue()) {
+						// "statetitles" found after handling "states".
+						// Do not read redundant states anymore.
+						isToUpdateNode = false;
+					} else {
+						isStateHandled = Optional.of(false);
+					}
+				}
 				int numStates = 0;
 				// read states until we find ';'
 				// getNext shall not skip ',' and ';'
-				for (int token = getNext(st, ',', ';'); token != ';'; token = getNext(st, ',', ';')) {
+				String lastStateBeforeSplitter = null; // last state read until ','
+				for (int token = getNext(st, ',',';'); token != ';'; token = getNext(st, ',', ';')) {
 					if (token == ',') {
-						node.appendState("unknownState" + numStates);
+						if (lastStateBeforeSplitter == null && isToUpdateNode) {
+							node.appendState("unknownState" + numStates);
+						}
+						lastStateBeforeSplitter = null;
 					} else {
-						node.appendState(st.sval);
+						if (isToUpdateNode) {
+							node.appendState(st.sval);
+						}
+						lastStateBeforeSplitter = st.sval;
 					}
 					numStates++;
 				}
@@ -574,7 +612,8 @@ public class DneIO implements BaseIO {
 					String absurdState = "absurd";
 					// guarantee uniqueness of the name of the state
 					if (this.indexOfState(node, absurdState) >= 0) {
-						// append a numeric suffix to "absurd" in order to become unique
+						// append a numeric suffix to "absurd" in order to
+						// become unique
 						for (int i = 0; i < Integer.MAX_VALUE; i++) {
 							if (this.indexOfState(node, absurdState + i) < 0) {
 								absurdState += i;
