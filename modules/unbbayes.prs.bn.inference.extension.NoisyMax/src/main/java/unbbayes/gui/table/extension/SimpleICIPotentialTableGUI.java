@@ -3,8 +3,6 @@ package unbbayes.gui.table.extension;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -53,7 +51,7 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 	public SimpleICICPTConverter getICICPTConverter() {
 		// lazy initialization if null
 		IIndependenceCausalInfluenceCPTConverter iciCPTConverter = super.getICICPTConverter();
-		if (iciCPTConverter == null || !(iciCPTConverter instanceof ICIDistributionTypeHandler)) {
+		if (!(iciCPTConverter instanceof ICIDistributionTypeHandler)) {
 			iciCPTConverter = new SimpleICICPTConverter(ICIDistributionTypeHandler.Distribution.NOISY_MAX);
 			setICICPTConverter(iciCPTConverter);
 		}
@@ -105,9 +103,6 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 				toolBar.setToolTipText(getResource().getString("tableEditionTip"));
 				mainPanel.add(toolBar, BorderLayout.NORTH);
 
-				// do not allow tool bar to "detach"
-//				toolBar.setFloatable(false);
-
 				// the button to commit
 				JButton commitButton = new JButton(
 						// the label at right
@@ -121,20 +116,17 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 				commitButton.setMnemonic(KeyEvent.VK_ENTER);
 
 				// update the CPT only when the commit button is pressed
-				commitButton.addActionListener(new ActionListener() {
-					@Override
-					public void actionPerformed(ActionEvent e) {
-						JTable jTable = getTable();
-						for (int row = 0; row < jTable.getRowCount(); row++) {
-							// do not consider column 0 (the column header)
-							for (int column = 1; column < jTable.getColumnCount(); column++) {
-								// write the value in CPT
-								writeCPTCell(jTable, row, column, getPotentialTable(),
-										// if this is the last row and last column, then
-										// update the entire CPT to fit to ICI distribution.
-										(row == (jTable.getRowCount() - 1))
-												&& (column == (jTable.getColumnCount() - 1)));
-							}
+				commitButton.addActionListener(e -> {
+					JTable jTable = getTable();
+					for (int row = 0; row < jTable.getRowCount(); row++) {
+						// do not consider column 0 (the column header)
+						for (int column = 1; column < jTable.getColumnCount(); column++) {
+							// write the value in CPT
+							writeCPTCell(jTable, row, column, getPotentialTable(),
+									// if this is the last row and last column, then
+									// update the entire CPT to fit to ICI distribution.
+									(row == (jTable.getRowCount() - 1))
+											&& (column == (jTable.getColumnCount() - 1)));
 						}
 					}
 				});
@@ -145,7 +137,7 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 
 				// drop-down list to choose distribution
 				List<Distribution> supportedDistributions = getICICPTConverter().getSupportedDistributions();
-				final JComboBox<SimpleICICPTConverter.Distribution> dropDownList = new JComboBox<SimpleICICPTConverter.Distribution>(
+				final JComboBox<ICIDistributionTypeHandler.Distribution> dropDownList = new JComboBox<>(
 						supportedDistributions.toArray(new ICIDistributionTypeHandler.Distribution[supportedDistributions.size()]));
 				dropDownList.setToolTipText("Choose distribution type");
 				// select the current distribution type
@@ -154,28 +146,25 @@ public class SimpleICIPotentialTableGUI extends AbstractICIPotentialTableGUI {
 				toolBar.addSeparator();
 
 				// add listener to change distribution type
-				dropDownList.addActionListener(new ActionListener() {
-					public void actionPerformed(ActionEvent event) {
-						try {
-							ICIDistributionTypeHandler.Distribution selected = (ICIDistributionTypeHandler.Distribution) dropDownList
-									.getSelectedItem();
-							if (selected == null) {
-								JOptionPane.showMessageDialog(dropDownList, "Selection was null", "No selection",
-										JOptionPane.WARNING_MESSAGE);
-								return;
-							}
-							getICICPTConverter().setDistributionType(selected);
-						} catch (Exception e) {
-							e.printStackTrace();
-							// print stack trace to string
-							// and show string in a dialog
-							ByteArrayOutputStream stream = new ByteArrayOutputStream();
-							e.printStackTrace(new PrintStream(stream));
-							JOptionPane.showMessageDialog(dropDownList, stream.toString(), e.getMessage(),
+				dropDownList.addActionListener(event -> {
+					try {
+						ICIDistributionTypeHandler.Distribution selected = (ICIDistributionTypeHandler.Distribution) dropDownList
+								.getSelectedItem();
+						if (selected == null) {
+							JOptionPane.showMessageDialog(dropDownList, "Selection was null", "No selection",
 									JOptionPane.WARNING_MESSAGE);
 							return;
 						}
-
+						getICICPTConverter().setDistributionType(selected);
+					} catch (Exception e) {
+						e.printStackTrace();
+						// print stack trace to string
+						// and show string in a dialog
+						ByteArrayOutputStream stream = new ByteArrayOutputStream();
+						e.printStackTrace(new PrintStream(stream));
+						JOptionPane.showMessageDialog(dropDownList, stream.toString(), e.getMessage(),
+								JOptionPane.WARNING_MESSAGE);
+						return;
 					}
 				});
 

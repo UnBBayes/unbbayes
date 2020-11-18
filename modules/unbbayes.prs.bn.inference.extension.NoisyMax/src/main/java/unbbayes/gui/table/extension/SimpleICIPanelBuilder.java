@@ -28,20 +28,21 @@ public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 	 * easily instantiate class
 	 */
 	public SimpleICIPanelBuilder() {
+		// initialization of attributes should be performed with setters.
 	}
 
 	@Override
 	public JPanel buildProbabilityFunctionEditionPanel() {
 		JPanel ret = new JPanel(new BorderLayout(0, 0));
-		Node node = getProbabilityFunctionOwner();
-		if (node.getStatesSize() < 2 || node.getParentNodes().size() < 2) {
+		Node tableOwner = getProbabilityFunctionOwner();
+		if (tableOwner.getStatesSize() < 2 || tableOwner.getParentNodes().size() < 2) {
 			// do not render panel if we cannot use noisy-max at all
 			ret.add(new JLabel("This version requires at least 2 parents and 2 states for ICI distribution."),
 					BorderLayout.CENTER);
-		} else if (node != null && (node instanceof ProbabilisticNode)) {
+		} else if (tableOwner instanceof ProbabilisticNode) {
 			// build the noisy min/max/xor table GUI by using a factory
 			IGUIPotentialTableFactory factory = getGUITableFactory();
-			factory.setPotentialTable(((ProbabilisticNode) node).getProbabilityFunction());
+			factory.setPotentialTable(((ProbabilisticNode) tableOwner).getProbabilityFunction());
 			IGUIPotentialTable table = factory.makeTable();
 			ret.add(table.getTopComponent(), BorderLayout.CENTER);
 			ret.setSize(table.getTable().getWidth(), table.getTable().getHeight() + 70);
