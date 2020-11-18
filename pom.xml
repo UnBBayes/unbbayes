@@ -227,8 +227,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.6</source>
-					<target>1.6</target>
+					<source>1.8</source>
+					<target>1.8</target>
 					<encoding>UTF-8</encoding>
 				</configuration>
 			</plugin>
@@ -326,15 +326,7 @@
 			</plugins>
 		</pluginManagement>
 	</build>
-	
-	
-    <properties>
-        <project.java.version>1.6</project.java.version>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    </properties>
-	
-	
+
 	<dependencies>
 
 		<!-- JAVAHELP -->

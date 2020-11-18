@@ -27,8 +27,8 @@ import unbbayes.prs.id.UtilityNode;
  * (counts used for parameter learning)
  * are also properly stored and loaded in files with
  * extension ".net".
- * @author Shou Matsumoto
- * TODO This is a quick and dirty version to be used as a prototype.
+ * 
+ * @author cardialfly
  */
 public class CountCompatibleNetIO extends NetIO {
 
@@ -40,6 +40,8 @@ public class CountCompatibleNetIO extends NetIO {
 	private static final String UNBBAYES_COUNT_TABLE_NET_PROPERTY = "UnBBayes_Count_Tables";
 
 	private List<String> nodesWithCounts = null;
+
+	private boolean isForceCountTables = true;
 
 	/**
 	 * 
@@ -67,7 +69,6 @@ public class CountCompatibleNetIO extends NetIO {
 		if (node instanceof ContinuousNode) {
 			// just delegate to superclass
 			super.savePotentialDeclarationBody(stream, node, net);
-			return;
 		} else if (node instanceof IRandomVariable) {
 			// save the count table instead of probabilities 
 			// (probabilities can be retrieved back by normalizing the count table)
@@ -169,10 +170,12 @@ public class CountCompatibleNetIO extends NetIO {
 				
 				// check if this node is supposed to have count tables
 				if (nodesWithCounts == null) {
-					// Consider as if all nodes have count tables
-					// copy count table to proper place
-					PotentialTable countTable = (PotentialTable)table.clone();
-					net.addProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName(), countTable);
+					if (isForceCountTables()) {
+						// Consider as if all nodes have count tables
+						// copy count table to proper place
+						PotentialTable countTable = (PotentialTable)table.clone();
+						net.addProperty(DEFAULT_COUNT_TABLE_PREFIX + node.getName(), countTable);
+					} // do not add count tables to net if flag is off
 				} else {
 					if (nodesWithCounts.contains(node.getName())) {
 						// copy count table to proper place
@@ -203,6 +206,7 @@ public class CountCompatibleNetIO extends NetIO {
 	 * of names of nodes that have count tables.
 	 * @see unbbayes.io.NetIO#saveNetHeaderBody(java.io.PrintStream, unbbayes.prs.bn.SingleEntityNetwork)
 	 */
+	@Override
 	protected void saveNetHeaderBody(PrintStream stream, SingleEntityNetwork net) {
 		super.saveNetHeaderBody(stream, net);
 		saveCountTableNodeList(stream, net);
@@ -217,7 +221,7 @@ public class CountCompatibleNetIO extends NetIO {
 	 */
 	protected void saveCountTableNodeList(PrintStream stream, SingleEntityNetwork net) {
 		
-		String commaSeparatedNodeList = "";
+		StringBuilder commaSeparatedNodeList = new StringBuilder();
 		
 		if (net != null) {
 			boolean hasWritten = false;
@@ -228,16 +232,15 @@ public class CountCompatibleNetIO extends NetIO {
 				if (countTable != null) {
 					// this node has count tables
 					if (hasWritten) {
-						commaSeparatedNodeList += ",";
+						commaSeparatedNodeList.append(",");
 					}
-					commaSeparatedNodeList += node.getName();
+					commaSeparatedNodeList.append(node.getName());
 					hasWritten = true;
 				}
 			}
 		}
-		
-		if (!commaSeparatedNodeList.isEmpty()) {
-			stream.println("     " + UNBBAYES_COUNT_TABLE_NET_PROPERTY +" = \"" + commaSeparatedNodeList + "\";");
+		if (commaSeparatedNodeList.length() > 0) {
+			stream.println("     " + UNBBAYES_COUNT_TABLE_NET_PROPERTY +" = \"" + commaSeparatedNodeList.toString() + "\";");
 		}
 	}
 	
@@ -247,33 +250,34 @@ public class CountCompatibleNetIO extends NetIO {
 	 * @see #UNBBAYES_COUNT_TABLE_NET_PROPERTY
 	 * @see unbbayes.io.NetIO#loadNetHeaderBody(java.io.StreamTokenizer, unbbayes.prs.bn.SingleEntityNetwork)
 	 */
-	protected void loadNetHeaderBody(StreamTokenizer st, SingleEntityNetwork net) throws IOException {
+	protected void loadNetHeaderBody(StreamTokenizer st,
+			SingleEntityNetwork net) throws IOException {
 		if (st.sval.equals(UNBBAYES_COUNT_TABLE_NET_PROPERTY)) {
-            
+
 			// read value
 			getNext(st);
-            String csv = st.sval;
-            
-            // parse value assuming that it's a comma separated list of node names
-            if (csv != null && !csv.isEmpty()) {
-            	// keep track of what nodes are supposed to contain counts...
-            	if (nodesWithCounts == null) {
-            		nodesWithCounts = new ArrayList<String>();
-            	} else {
-            		nodesWithCounts.clear();
-            	}
-            	for (String name : st.sval.split(",")) {
-            		if (name != null
-            				&& !name.trim().isEmpty()) {
-            			nodesWithCounts.add(name);
-            		}
+			String csv = st.sval;
+
+			// parse value assuming that it's a comma separated list 
+			// of node names
+			if (csv != null && !csv.isEmpty()) {
+				// keep track of what nodes are supposed to contain counts...
+				if (nodesWithCounts == null) {
+					nodesWithCounts = new ArrayList<>();
+				} else {
+					nodesWithCounts.clear();
 				}
-            }
-            
-        } else {
-        	super.loadNetHeaderBody(st, net);
-        }
-		
+				for (String name : st.sval.split(",")) {
+					if (name != null && !name.trim().isEmpty()) {
+						nodesWithCounts.add(name);
+					}
+				}
+			}
+
+		} else {
+			super.loadNetHeaderBody(st, net);
+		}
+
 	}
 
 
@@ -296,6 +300,29 @@ public class CountCompatibleNetIO extends NetIO {
 	 */
 	public void setNodesWithCounts(List<String> nodesWithCounts) {
 		this.nodesWithCounts = nodesWithCounts;
+	}
+
+	/**
+	 * @return if true, nodes marked with no counts (i.e., Dirichlet parameters)
+	 *         will be also forced to contain the counts equal to the
+	 *         conditional probability tables loaded form the NET file.
+	 * 
+	 * @see #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)
+	 */
+	public boolean isForceCountTables() {
+		return isForceCountTables;
+	}
+
+	/**
+	 * @param isForceCountTables
+	 *            : if true, nodes marked with no counts (i.e., Dirichlet
+	 *            parameters) will be also forced to contain the counts equal to
+	 *            the conditional probability tables loaded form the NET file.
+	 * 
+	 * @see #load(File, SingleEntityNetwork, IProbabilisticNetworkBuilder)
+	 */
+	public void setForceCountTables(boolean isForceCountTables) {
+		this.isForceCountTables = isForceCountTables;
 	}
 	
 }
