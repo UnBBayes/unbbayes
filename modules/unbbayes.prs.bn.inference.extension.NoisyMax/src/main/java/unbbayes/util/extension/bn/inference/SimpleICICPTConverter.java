@@ -43,6 +43,8 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	private Map<INode, List<INode>> leakBackup;
 	private Map<INode, List<INode>> divorcingNodesBackup;
 
+	private static Random random = new Random();
+
 	/**
 	 * Default constructor is protected to allow inheritance but still avoiding
 	 * public access.
@@ -118,6 +120,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	 * @see #getDistributionType()
 	 * @see #buildICITable(PotentialTable)
 	 */
+	@Override
 	protected boolean visitCPTCells(IProbabilityFunction localDistribution, boolean isToOverwrite) {
 
 		// use superclass method if flag is set
@@ -153,19 +156,20 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		// build a new ICI table
 		PotentialTable iciTable = buildICITable(table);
 		if (iciTable.tableSize() != table.tableSize()) {
-			throw new RuntimeException(
+			throw new IllegalArgumentException(
 					"Size of generated ICI table is " + iciTable.tableSize() + ". Expected " + table.tableSize());
 		}
 
 		// if original table is equal to ICI table, then we have ICI.
 		for (int cellIndex = 0; cellIndex < iciTable.tableSize(); cellIndex++) {
-//			// let some columns (the one with only 1 parent in non-0 state) 
-//			// to have the same values of user-defined parameters
-//			if (isCPTColumnWithGivenParameter(cellIndex, table)) {
-//				continue;
-//			}
-			// the above was commented out because
-			// they were only valid in noisy-max.
+			/*
+			 * If getDistributionType() == Distribution.NOISY_MAX, we can optimize this loop
+			 * by letting some columns (the one with only 1 parent in non-0 state) to have
+			 * the same values of user-defined parameters (i.e., to keep such columns
+			 * untouched). We can achieve this by calling continue if
+			 * isCPTColumnWithGivenParameter(cellIndex, table) is true. However, this
+			 * observation is not valid in other distributions.
+			 */
 
 			float value = iciTable.getValue(cellIndex);
 
@@ -243,7 +247,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		INode ownerNode = originalTable.getVariableAt(0);
 
 		// build the leak nodes (direct children of the parents in the ICI BN structure)
-		List<INode> leakNodes = new ArrayList<INode>();
+		List<INode> leakNodes = new ArrayList<>();
 		for (int varIndex = 1; varIndex < originalTable.variableCount(); varIndex++) {
 			INode leakNode = buildLeakNode(originalTable.getVariableAt(varIndex), originalTable.getVariableAt(0));
 			leakNodes.add(leakNode);
@@ -306,10 +310,10 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	protected INode buildLeakNode(INode parent, INode owner) {
 
 		// basic assertions
-		if (owner == null || !(owner instanceof ProbabilisticNode)) {
+		if (!(owner instanceof ProbabilisticNode)) {
 			throw new IllegalArgumentException("Owner node must be a " + ProbabilisticNode.class);
 		}
-		if (parent == null || !(parent instanceof Node)) {
+		if (!(parent instanceof Node)) {
 			throw new IllegalArgumentException("Parent node must be a " + Node.class);
 		}
 
@@ -348,7 +352,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		try {
 			leakNode.addParentNode(parentNode);
 		} catch (InvalidParentException e) {
-			throw new RuntimeException(e);
+			throw new IllegalStateException(e);
 		}
 		
 		// build table P(Leak | Parent)
@@ -390,7 +394,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 			try {
 				modelNode.addParentNode(leakNode);
 			} catch (InvalidParentException e) {
-				throw new RuntimeException(e);
+				throw new IllegalStateException(e);
 			}
 		}
 
@@ -491,12 +495,13 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 				// initialize with 0 (because 0 parents is an even number).
 				stateToSet = 0;
 			}
-			// iterate on states of parents (leak) to get the min/max/xor state.
+			// iterate on states of parents (leak) to get the min/max/xor/sum state.
 			// start from index 1 because index 0 is the model node
+			double sum = 0;
 			for (int varIndex = 1; varIndex < statesModelTable.length; varIndex++) {
 				if (statesModelTable[varIndex] < 0) {
 					throw new IllegalStateException("Found state " + statesModelTable[varIndex]
-							+ " in a leak node while evaluating the Noisy min/max/xor distribution in the CPT of "
+							+ " in a leak node while evaluating the Noisy min/max/xor/sum distribution in the CPT of "
 							+ modelNode);
 				}
 				if (getDistributionType() == Distribution.NOISY_MIN) {
@@ -515,12 +520,17 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 					if (statesModelTable[varIndex] > 0) {
 						stateToSet = (stateToSet + 1) % 2;
 					}
+				} else if (getDistributionType() == Distribution.NOISY_ADD) {
+					// if noisy add, stateToSet stores the sum
+					sum += getNumberFromStateIndex(modelTable.getVariableAt(varIndex), statesModelTable[varIndex]);
+					// retrieve the state associated with this sum
+					stateToSet = getStateIndexFromNumber(modelNode, sum);
 				} else {
-					throw new RuntimeException(getDistributionType() + " is not supported.");
+					throw new UnsupportedOperationException(getDistributionType() + " is not supported.");
 				}
 			}
 
-			// P(M = min/max/xor | leak) = 100%, P(M = not min/max/xor | leak) = 0%
+			// P(M = min/max/xor/add | leak) = 100%, P(M = not min/max/xor/add | leak) = 0%
 			float modelProb = (statesModelTable[0] == stateToSet) ? 1f : 0f;
 
 			modelTable.setValue(cellIndex, modelProb);
@@ -529,6 +539,50 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		
 	}
 	
+	/**
+	 * This is the inverse of {@link #getNumberFromStateIndex(INode, int)}
+	 * 
+	 * @param node : node containing the states to parse
+	 * @param sum : number to search
+	 * 
+	 * @return index of the state representing a bin of this number..
+	 */
+	protected int getStateIndexFromNumber(INode node, double sum) {
+		if (node == null) {
+			throw new NullPointerException("Attempted to find state " + sum + " in null node.");
+		}
+		for (int state = 0; state < node.getStatesSize(); state++) {
+			if (getNumberFromStateIndex(node, state) >= sum) {
+				return state;
+			}
+		}
+		return node.getStatesSize() - 1;
+	}
+
+	/**
+	 * This is the inverse of {@link #getStateIndexFromNumber(INode, double)}
+	 * 
+	 * @param node  : node containing the states to parse
+	 * @param index : the index of the state
+	 * 
+	 * @return Converts a state of a node to a number. The method will attempt to
+	 *         parse the name of the state. If the name is not a number, then this
+	 *         method will simply return the index. If index was invalid, it will
+	 *         return zero.
+	 */
+	protected double getNumberFromStateIndex(INode node, int index) {
+		try {
+			// parse the state to a number.
+			return Double.parseDouble(node.getStateAt(index));
+		} catch (ArrayIndexOutOfBoundsException e) {
+			// return default if index was invalid
+			return 0d;
+		} catch (Exception e) {
+			// return the index directly if index was valid
+			return index;
+		}
+	}
+
 	/**
 	 * Simply delegates to {@link #isICI(IProbabilityFunction)}
 	 */
@@ -593,16 +647,16 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		PotentialTable table = mainNode.getProbabilityFunction();
 
 		// TODO also handle count table of leak nodes if applicable.
-//		PotentialTable countTable = (PotentialTable) network
-//				.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + mainNode.getName());
+		// "Network#getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + mainNode.getName())"
+		// can be used to retrieve the count tables for each node.
 
 		// get parents. Use a clone, because the original list will be changed
 		// (we'll remove parents from main node)
-		ArrayList<INode> originalParents = new ArrayList<INode>(mainNode.getParentNodes());
+		ArrayList<INode> originalParents = new ArrayList<>(mainNode.getParentNodes());
 
 		// create leak nodes
 		// leakNodes and originalParents shall correspond by indexes
-		List<INode> leakNodes = new ArrayList<INode>(originalParents.size());
+		List<INode> leakNodes = new ArrayList<>(originalParents.size());
 		for (INode parent : originalParents) {
 			// decide a position to insert node
 			Double x = null;
@@ -622,9 +676,11 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 			String name = "Leak_" + parent.getName();
 			if (network.getNodeIndex(name) >= 0) {
 				// find an suffix that does not exist in network yet
-				int i = 1;
-				for (; network.getNodeIndex(name+"_"+i) >= 0; i++) {}
-				name += "_"+i;
+				int suffixNumber = 1;
+				while (network.getNodeIndex(name + "_" + suffixNumber) >= 0) {
+					suffixNumber++;
+				}
+				name += "_" + suffixNumber;
 			}
 			leak.setName(name);
 
@@ -642,7 +698,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 					network.getEdges().add(edge);
 				}
 			} catch (InvalidParentException e) {
-				throw new RuntimeException(e);
+				throw new IllegalArgumentException(e);
 			}
 
 			leakNodes.add(leak);
@@ -663,7 +719,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		}
 
 		// Create divorcing/partition nodes. We need numParents-2 divorcing nodes
-		List<INode> divorcingNodes = new ArrayList<INode>(leakNodes.size() - 2);
+		List<INode> divorcingNodes = new ArrayList<>(leakNodes.size() - 2);
 		for (int leakIndex = 0; leakIndex < leakNodes.size(); leakIndex++) {
 			// extract the current leak node to be connected
 			Node leak = (Node) leakNodes.get(leakIndex);
@@ -674,9 +730,9 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 			// first leak is connected directly to main node
 			if (leakIndex == 0) {
 				try {
-					network.addEdge(new Edge((Node) leak, mainNode));
+					network.addEdge(new Edge(leak, mainNode));
 				} catch (InvalidParentException e) {
-					throw new RuntimeException(e);
+					throw new IllegalArgumentException(e);
 				}
 			} else if (leakIndex + 1 >= leakNodes.size()) {
 				// last leak is connected directly to last divorcing node
@@ -684,9 +740,9 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 					child = (Node) divorcingNodes.get(divorcingNodes.size() - 1);
 				}
 				try {
-					network.addEdge(new Edge((Node) leak, child));
+					network.addEdge(new Edge(leak, child));
 				} catch (InvalidParentException e) {
-					throw new RuntimeException(e);
+					throw new IllegalArgumentException(e);
 				}
 			} else {
 				// create new divorcing node
@@ -704,7 +760,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 				try {
 					network.addEdge(new Edge(divorcingNode, child));
 				} catch (InvalidParentException e) {
-					throw new RuntimeException(e);
+					throw new IllegalArgumentException(e);
 				}
 
 				// connect leak node to new divorcing node
@@ -712,7 +768,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 					// Note: cpt will be filled only after all parents were created
 					network.addEdge(new Edge(leak, divorcingNode));
 				} catch (InvalidParentException e) {
-					throw new RuntimeException(e);
+					throw new IllegalArgumentException(e);
 				}
 
 				divorcingNodes.add(divorcingNode);
@@ -731,7 +787,6 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		for (INode divorcing : divorcingNodes) {
 			if (divorcing instanceof ProbabilisticNode) {
 				// just copy the table of main node to this node
-//				((ProbabilisticNode) divorcing).getProbabilityFunction().setValues(table.getValues());
 				fillModelTable((ProbabilisticNode) divorcing);
 			}
 		}
@@ -755,7 +810,6 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 
 		ProbabilisticNode newNode = new ProbabilisticNode();
 
-		Random random = new Random();
 		if (x == null) {
 			// randomly place it close to main node
 			x = mainNode.getPosition().getX() + (random.nextBoolean() ? -1 : 1) * random.nextDouble() * 200;
@@ -764,7 +818,6 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 			// randomly place it close to main node
 			y = mainNode.getPosition().getY() + (random.nextBoolean() ? -1 : 1) * random.nextDouble() * 200;
 		}
-		random = null; // do not use it anymore
 
 		newNode.setPosition(x, y);
 
@@ -776,10 +829,11 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 		// make sure name is unique
 		if (network.getNodeIndex(name) >= 0) {
 			// find an suffix that does not exist in network yet
-			int i = 1;
-			for (; network.getNodeIndex(name + "_" + i) >= 0; i++) {
+			int suffixNumber = 1;
+			while (network.getNodeIndex(name + "_" + suffixNumber) >= 0) {
+				suffixNumber++;
 			}
-			name += "_" + i;
+			name += "_" + suffixNumber;
 		}
 		newNode.setName(name);
 		newNode.setDescription(name);
@@ -836,12 +890,8 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 				for (int i = 1; i < backupTable.getVariablesSize(); i++) {
 
 					Node parent = (Node) backupTable.getVariableAt(i);
-//					if (entry.getValue() instanceof Network) {
-//						// make sure the instance is the same of the one in current network
-//						parent = ((Network) entry.getValue()).getNode(parent.getName());
-//					}
 					try {
-						entry.getValue().addEdge(new Edge((Node) parent, (Node) entry.getKey()));
+						entry.getValue().addEdge(new Edge(parent, (Node) entry.getKey()));
 					} catch (Exception e) {
 						Debug.println(getClass(), "Could not reconnect " + parent + " and " + entry.getKey(), e);
 					}
@@ -901,10 +951,11 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	@Override
 	public synchronized List<Distribution> getSupportedDistributions() {
 		if (supportedDistributions == null) {
-			supportedDistributions = new ArrayList<ICIDistributionTypeHandler.Distribution>(3);
+			supportedDistributions = new ArrayList<>(3);
 			supportedDistributions.add(Distribution.NOISY_MAX);
 			supportedDistributions.add(Distribution.NOISY_MIN);
 			supportedDistributions.add(Distribution.NOISY_XOR);
+			supportedDistributions.add(Distribution.NOISY_ADD);
 		}
 		return supportedDistributions;
 	}
@@ -912,7 +963,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	/**
 	 * @param supportedDistributions the supportedDistributions to set
 	 */
-	protected void setSupportedDistributions(List<Distribution> supportedDistributions) {
+	protected synchronized void setSupportedDistributions(List<Distribution> supportedDistributions) {
 		this.supportedDistributions = supportedDistributions;
 	}
 
@@ -923,7 +974,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	 */
 	public Map<INode, PotentialTable> getTableBackups() {
 		if (tableBackups == null) {
-			tableBackups = new HashMap<INode, PotentialTable>();
+			tableBackups = new HashMap<>();
 		}
 		return tableBackups;
 	}
@@ -935,7 +986,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	 */
 	protected void setTableBackups(Map<INode, PotentialTable> tableBackups) {
 		if (tableBackups == null) {
-			tableBackups = new HashMap<INode, PotentialTable>();
+			tableBackups = new HashMap<>();
 		}
 		this.tableBackups = tableBackups;
 	}
@@ -945,7 +996,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	 */
 	public Map<INode, Graph> getNetworkBackup() {
 		if (networkBackup == null) {
-			networkBackup = new HashMap<INode, Graph>();
+			networkBackup = new HashMap<>();
 		}
 		return networkBackup;
 	}
@@ -964,7 +1015,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	 */
 	public Map<INode, List<INode>> getLeakBackup() {
 		if (leakBackup == null) {
-			leakBackup = new HashMap<INode, List<INode>>();
+			leakBackup = new HashMap<>();
 		}
 		return leakBackup;
 	}
@@ -984,7 +1035,7 @@ public class SimpleICICPTConverter extends NoisyMaxCPTConverter
 	 */
 	public Map<INode, List<INode>> getDivorcingNodesBackup() {
 		if (divorcingNodesBackup == null) {
-			divorcingNodesBackup = new HashMap<INode, List<INode>>();
+			divorcingNodesBackup = new HashMap<>();
 		}
 		return divorcingNodesBackup;
 	}

@@ -33,21 +33,21 @@
     -->
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-min/max/xor distribution -->
-    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMinMaxXOR">
+    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyMinMaxXORAdd">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
-        <parameter id="name" value="Noisy Min/Max/XOR"/>
+        <parameter id="name" value="Noisy Min/Max/XOR/Add"/>
 		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.SimpleICIPanelBuilder"/>
-		<parameter id="description" value="Panel for noisy-min/max/xor distribution" />
-		<parameter id="icon" value="icon_MIN_MAX_XOR.gif" />
+		<parameter id="description" value="Panel for simple noisy-min/max/xor/sum distribution" />
+		<parameter id="icon" value="icon_SIMPLE.gif" />
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy-adder (weighted average) distribution -->
-    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyAdder">
+    <extension plugin-id="unbbayes.util.extension.core" point-id="ProbabilityFunctionPanel" id="NoisyAverage">
         <parameter id="class" value="unbbayes.prs.bn.ProbabilisticNode"/>
         <parameter id="name" value="Noisy Average"/>
-		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyAdderPanelBuilder"/>
-		<parameter id="description" value="Panel for noisy-adder (weighted average) distribution" />
-		<parameter id="icon" value="icon_ADD.png" />
+		<parameter id="panelBuilder" value="unbbayes.gui.table.extension.NoisyAveragePanelBuilder"/>
+		<parameter id="description" value="Panel for noisy-average (weighted average) distribution" />
+		<parameter id="icon" value="icon_AVG.png" />
     </extension>
     
     <!-- Plugin to include a new panel to probabilistic nodes so that users are aided to edit CPTs of noisy OR+/OR- (noisy-or with negative influence) -->

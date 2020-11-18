@@ -5,13 +5,13 @@ package unbbayes.gui.table.extension;
  * 
  * @author cardialfly
  */
-public class NoisyAdderPanelBuilder extends SimpleICIPanelBuilder {
+public class NoisyAveragePanelBuilder extends SimpleICIPanelBuilder {
 
 	/**
 	 * Default constructor must be public in order to allow plugin infrastructure to
 	 * easily instantiate class
 	 */
-	public NoisyAdderPanelBuilder() {
+	public NoisyAveragePanelBuilder() {
 		setGUITableFactory(new WeightedAveragePotentialTableGUI(null));
 	}
 }

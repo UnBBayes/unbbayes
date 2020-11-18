@@ -37,8 +37,8 @@ public interface ICIDistributionTypeHandler {
 		NOISY_MIN,
 		/** Noisy extension to the boolean XOR (exclusive OR) */
 		NOISY_XOR,
-//		/** Probabilistic Independence of Causal Influence with weighted average */
-//		WEIGHTED_AVERAGE,
+		/** Simple adder. This is different from the noisy-adder/average */
+		NOISY_ADD,
 	}
 
 	/**
