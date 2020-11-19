@@ -190,7 +190,13 @@ public abstract class Node implements Serializable,
 		NodeNameChangedEvent event = new NodeNameChangedEvent(this.name, name);
 		this.name = name;
 		this.nameHash = name.hashCode();
-		this.setLabel(null);	// reset label
+		try {
+			// reset label
+			this.setLabel(null);	
+			this.updateLabel();
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not reset label", e);
+		}
 		this.nameChanged(event);
 	}
 
