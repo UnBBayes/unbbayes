@@ -1,0 +1,236 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.pr-owl.org/pr-owl1-decision.owl#"
+     xml:base="http://www.pr-owl.org/pr-owl1-decision.owl"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:xsp="http://www.owl-ontologies.com/2005/08/07/xsp.owl#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:swrl="http://www.w3.org/2003/11/swrl#"
+     xmlns:swrlb="http://www.w3.org/2003/11/swrlb#"
+     xmlns:pr-owl="http://www.pr-owl.org/pr-owl.owl#"
+     xmlns:protege="http://protege.stanford.edu/plugins/owl/protege#"
+     xmlns:pr-owl1-decision="http://www.pr-owl.org/pr-owl1-decision.owl#">
+    <owl:Ontology rdf:about="http://www.pr-owl.org/pr-owl1-decision.owl">
+        <owl:versionIRI rdf:resource="http://www.pr-owl.org/1.06/pr-owl1-decision.owl"/>
+        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl1-base.owl"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Changelog 1.06: changed the owl:import declaration from pr-owl.owl to pr-owl1-base.owl and defined pr-owl1.owl as an empty ontology that declares owl:imports to the other resources related to pr-owl version 1.</rdfs:comment>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">The pr-owl-decision is an upper ontology to support writing probabilistic ontologies. It is based on Multi-Entity Decision Graph (MEDG). More information can be found at www.pr-owl.org.</rdfs:comment>
+        <owl:versionInfo rdf:datatype="http://www.w3.org/2001/XMLSchema#float">1.06</owl:versionInfo>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotation properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl.owl#hasUID -->
+
+    <owl:AnnotationProperty rdf:about="http://www.pr-owl.org/pr-owl.owl#hasUID"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl.owl#isTypeOf -->
+
+    <owl:AnnotationProperty rdf:about="http://www.pr-owl.org/pr-owl.owl#isTypeOf"/>
+    
+
+
+    <!-- http://www.w3.org/2002/07/owl#cardinality -->
+
+    <owl:AnnotationProperty rdf:about="http://www.w3.org/2002/07/owl#cardinality"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Datatypes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.w3.org/2001/XMLSchema#boolean -->
+
+    <rdfs:Datatype rdf:about="http://www.w3.org/2001/XMLSchema#boolean"/>
+    
+
+
+    <!-- http://www.w3.org/2001/XMLSchema#decimal -->
+
+    <rdfs:Datatype rdf:about="http://www.w3.org/2001/XMLSchema#decimal"/>
+    
+
+
+    <!-- http://www.w3.org/2001/XMLSchema#nonNegativeInteger -->
+
+    <rdfs:Datatype rdf:about="http://www.w3.org/2001/XMLSchema#nonNegativeInteger"/>
+    
+
+
+    <!-- http://www.w3.org/2001/XMLSchema#string -->
+
+    <rdfs:Datatype rdf:about="http://www.w3.org/2001/XMLSchema#string"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.w3.org/2000/01/rdf-schema#range -->
+
+    <owl:DatatypeProperty rdf:about="http://www.w3.org/2000/01/rdf-schema#range"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl1-decision.owl#Domain_Decision -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl1-decision.owl#Domain_Decision">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/pr-owl.owl#Domain_Res"/>
+        <owl:disjointWith rdf:resource="http://www.pr-owl.org/pr-owl1-decision.owl#Domain_Utility"/>
+        <rdfs:comment xml:lang="en">This class represents a decision node in MEDG. A decision node is 
+    theoretically different from a domain resident node. For instance, 
+    decision nodes don&apos;t need LPD specification. However, technically 
+    speaking, a decision node in MEDG semantics can be used in the same way of 
+    a domain resident node with no associated LPD (or optionally, with uniform 
+    distribution). For backward compatibility (i.e. to let old reasoners to 
+    handle decision nodes like if they were resident nodes with uniform 
+    distribution), decision nodes in pr-owl-decision profile were modeled as 
+    subclasses of Domain_Res.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl1-decision.owl#Domain_Utility -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl1-decision.owl#Domain_Utility">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/pr-owl.owl#Domain_Res"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl.owl#hasType"/>
+                <owl:someValuesFrom>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl.owl#hasPossibleValues"/>
+                        <owl:hasValue rdf:resource="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel"/>
+                    </owl:Restriction>
+                </owl:someValuesFrom>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl.owl#isParentOf"/>
+                <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl1-decision.owl#Domain_Utility"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl.owl#isArgTermIn"/>
+                <owl:cardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">0</owl:cardinality>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:comment xml:lang="en">This class represents an utility node in MEDG. Utility nodes are 
+    theoretically different from a domain resident node. For instance, utility 
+    nodes don&apos;t have &amp;quot;possible states&amp;quot;, and LPDs of utility nodes are not 
+    necessarily normalized to 1. However, technically speaking, an utility 
+    node in MEDG semantics can be used in the same way of a domain resident 
+    node with non-normalized LPD (except that utility nodes cannot have 
+    children -- consequently, it cannot be used in context nodes or input 
+    nodes), and with only 1 possible state. For backward compatibility (i.e. 
+    to let old reasoners to handle utility nodes like if they were resident 
+    nodes with non-normalized LPD), utility nodes in pr-owl-decision profile 
+    were modeled as subclasses of Domain_Res.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl1-decision.owl#UtilityClass -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityClass">
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/pr-owl.owl#ObjectEntity"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl.owl#hasType"/>
+                <owl:someValuesFrom>
+                    <owl:Restriction>
+                        <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl.owl#hasType"/>
+                        <owl:hasValue rdf:resource="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel"/>
+                    </owl:Restriction>
+                </owl:someValuesFrom>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+    </owl:Class>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Individuals
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel -->
+
+    <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel">
+        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl.owl#MetaEntity"/>
+        <pr-owl:hasType rdf:resource="http://www.pr-owl.org/pr-owl.owl#TypeLabel"/>
+        <pr-owl:hasUID rdf:datatype="http://www.w3.org/2001/XMLSchema#string">!UtilityLabel</pr-owl:hasUID>
+    </owl:NamedIndividual>
+    <rdf:Description>
+        <owl:cardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">0</owl:cardinality>
+    </rdf:Description>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotations
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    <rdf:Description rdf:about="http://www.pr-owl.org/pr-owl.owl#TypeLabel">
+        <pr-owl:isTypeOf rdf:resource="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel"/>
+    </rdf:Description>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 4.5.9.2019-02-01T07:24:44Z) https://github.com/owlcs/owlapi -->
+
