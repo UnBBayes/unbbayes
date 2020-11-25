@@ -8,7 +8,7 @@
      xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
      xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#"
      xmlns:pr-owl2-base="http://www.pr-owl.org/pr-owl2-base.owl#"
-     xmlns:pr-owl-decision="http://www.pr-owl.org/pr-owl-decision.owl#">
+     xmlns:pr-owl2-decision="http://www.pr-owl.org/pr-owl-decision.owl#">
     <owl:Ontology rdf:about="http://www.pr-owl.org/pr-owl-decision.owl">
         <owl:versionIRI rdf:resource="http://www.pr-owl.org/2.1/pr-owl-decision.owl"/>
         <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2-base.owl"/>

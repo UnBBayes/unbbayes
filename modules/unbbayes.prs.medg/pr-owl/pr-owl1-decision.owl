@@ -25,6 +25,35 @@
     <!-- 
     ///////////////////////////////////////////////////////////////////////////////////////
     //
+    // Annotation properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl.owl#hasUID -->
+
+    <owl:AnnotationProperty rdf:about="http://www.pr-owl.org/pr-owl.owl#hasUID"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl.owl#isTypeOf -->
+
+    <owl:AnnotationProperty rdf:about="http://www.pr-owl.org/pr-owl.owl#isTypeOf"/>
+    
+
+
+    <!-- http://www.w3.org/2002/07/owl#cardinality -->
+
+    <owl:AnnotationProperty rdf:about="http://www.w3.org/2002/07/owl#cardinality"/>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
     // Datatypes
     //
     ///////////////////////////////////////////////////////////////////////////////////////
@@ -175,14 +204,6 @@
     
 
 
-    <!-- http://www.pr-owl.org/pr-owl.owl#TypeLabel -->
-
-    <rdf:Description rdf:about="http://www.pr-owl.org/pr-owl.owl#TypeLabel">
-        <pr-owl:isTypeOf rdf:resource="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel"/>
-    </rdf:Description>
-    
-
-
     <!-- http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel -->
 
     <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel">
@@ -190,6 +211,23 @@
         <pr-owl:hasType rdf:resource="http://www.pr-owl.org/pr-owl.owl#TypeLabel"/>
         <pr-owl:hasUID rdf:datatype="http://www.w3.org/2001/XMLSchema#string">!UtilityLabel</pr-owl:hasUID>
     </owl:NamedIndividual>
+    <rdf:Description>
+        <owl:cardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">0</owl:cardinality>
+    </rdf:Description>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Annotations
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    <rdf:Description rdf:about="http://www.pr-owl.org/pr-owl.owl#TypeLabel">
+        <pr-owl:isTypeOf rdf:resource="http://www.pr-owl.org/pr-owl1-decision.owl#UtilityLabel"/>
+    </rdf:Description>
 </rdf:RDF>
 
 
