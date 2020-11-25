@@ -1,0 +1,297 @@
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.pr-owl.org/pr-owl-ssbn.owl#"
+     xml:base="http://www.pr-owl.org/pr-owl-ssbn.owl"
+     xmlns:owl="http://www.w3.org/2002/07/owl#"
+     xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:pr-owl="http://www.pr-owl.org/pr-owl2.owl#">
+    <owl:Ontology rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl">
+        <owl:versionIRI rdf:resource="http://www.pr-owl.org/2.0/pr-owl-ssbn.owl"/>
+        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2.owl"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">PR-OWL is an upper ontology to support writing probabilistic ontologies. The pr-owl-ssbn.owl extends pr-owl2.owl by adding some definitions about the Situation-Specific Bayesian Network. More information can be found at www.pr-owl.org. The version number of pr-owl2-ssbn.owl should be the same of the one declared in pr-owl2.owl.</rdfs:comment>
+        <owl:versionInfo rdf:datatype="http://www.w3.org/2001/XMLSchema#string">2.0</owl:versionInfo>
+    </owl:Ontology>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Object Properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#hasOriginalMExpression -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#hasOriginalMExpression">
+        <owl:inverseOf rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#isOriginalMExpressionOf"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AsymmetricProperty"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#IrreflexiveProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <rdfs:comment>A random variable that represents a node in the SSBN can have arguments, and these arguments represent an instantiation of the set of the arguments in the original resident node. Such instantiation can be represented as a MExpression with constant arguments. 
+This MExpression (with constant arguments) differs from the MExpression associated with the original resident node. 
+This property connects the MExpression of the SSBN&apos;s node (if any) to the MExpression of the original resident node.
+If the SSBN was not generated from any MTheory (i.e., if the SSBN object actually represents a classic Bayesian network built from scratch), then this property shall not be used.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentInTable -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentInTable">
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBNConditioningState"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <rdfs:comment>This is an alternative to hasParentName (in a probability distribution table) for the context of an SSBN. This object property links a condition of a conditional probability distribution to an SSBN node (a.k.a. random variable). The reified conditional relationship is used to build PR-OWL Tables. One table usually has many probability assignments (which correspond to cells in a table), and each probability assignment has a set of conditions. These conditions are defined in terms of the states of the parents of a node that form a combination where a given probability assignment holds. Each condition defines a pair parent/state-of-parent, and this property defines the parent of such pair.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBN -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBN">
+        <owl:inverseOf rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNOf"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBN"/>
+        <rdfs:comment>This property connects some MTheory to an SSBN that was generated from it.
+This is just a shortcut because the nodes in the SSBN can also be connected to the resident nodes that have originated them.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNConditioningState -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNConditioningState">
+        <owl:inverseOf rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNConditioningStateOf"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2.owl#ProbabilityAssignment"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBNConditioningState"/>
+        <rdfs:comment>This is an alternative to hasConditioningState for the context of SSBN. Each instance of the probability assignment is conditioned to some state of a RV. This probability assignment is conditioned by the parent RVs of that RV. This object property conveys the list of the states of the parent RV which have influenced that specific probability assignment. If the probability distribution is not a declarative script, then the object referenced with this property will point to the parents.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNNode -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNNode">
+        <owl:inverseOf rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNNodeIn"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBN"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <rdfs:comment>This is a reference from an SSBN to a node in it. 
+A node in SSBN is directly represented as a Random Variable. 
+A random variable that represents a node in the SSBN can have arguments, and these arguments represent an instantiation of the set of the arguments in the original resident node. Such instantiation can be represented as a MExpression with constant arguments. This MExpression (with constant arguments) differs from the MExpression associated with the original resident node. 
+If the random variable does not have any argument (i.e., this is also the case when the SSBN object is actually a classic Bayes net built from scratch, not from any MTheory), then it does not have to be connected to any MExpression.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNParent -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNParent">
+        <owl:inverseOf rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNParentOf"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#IrreflexiveProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <rdfs:comment>This is a property that connects a node in the SSBN (i.e.,  a random variable) to its direct parents (i.e., other random variables).
+Parents can also be inferred from the nodes that are declared in the conditional probability tables, but this property shall be used to represent the network structure because the structure should be independent from the interpretation of the conditional probabilities, especially because the conditional probabilities in PR-OWL can be optionally represented as scripts that are not defined in the official standard.
+The property is irreflexive because a node cannot be a parent of itself.
+However, we keep the possibility of a symmetric relationship, so that we can potentially represent some extended graphical model containing undirected arcs (with two nodes connected as parents of each other).</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#isOriginalMExpressionOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#isOriginalMExpressionOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#AsymmetricProperty"/>
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#IrreflexiveProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+        <rdfs:comment>A random variable that represents a node in the SSBN can have arguments, and these arguments represent an instantiation of the set of the arguments in the original resident node. Such instantiation can be represented as an MExpression with constant arguments. 
+This MExpression (with constant arguments) is different to the MExpression associated with the original resident node. 
+This property connects the MExpression of the original resident node to the MExpression of the instantiated SSBN node (if any).
+If the SSBN was not generated from any MTheory (i.e., if the SSBN object actually represents a classic Bayesian network built from scratch), then this property shall not be used.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNConditioningStateOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNConditioningStateOf">
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBNConditioningState"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#ProbabilityAssignment"/>
+        <rdfs:comment>This is an alternative to isConditioningStateOf for the context of SSBN. Each instance of the probability assignment is conditioned to some state of a RV. This probability assignment is conditioned by the parent RVs of that RV. This object property conveys the list of the states of the parent RV which have influenced that specific probability assignment. If the probability distribution is not a declarative script, then the object referenced with this property will point to the parents.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNNodeIn -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNNodeIn">
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBN"/>
+        <rdfs:comment>This is a reference from an SSBN node to the SSBN it belongs to. 
+A node in SSBN is directly represented as a Random Variable. 
+A random variable that represents a node in the SSBN can have arguments, and these arguments represent an instantiation of the set of the arguments in the original resident node. Such instantiation can be represented as an MExpression with constant arguments. This MExpression (with constant arguments) differs from the MExpression associated with the original resident node. 
+If the random variable does not have any argument (i.e., this is also the case when the SSBN object is actually a classic Bayes net built from scratch, not from any MTheory), then it does not have to be connected to any MExpression.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNOf">
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBN"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
+        <rdfs:comment>This property connects an SSBN to the MTheory that has originated it.
+This is just a shortcut because the nodes in the SSBN can also be connected to the resident nodes that have originated them.</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNParentOf -->
+
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNParentOf">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#IrreflexiveProperty"/>
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <rdfs:range rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+        <rdfs:comment>This is a property that connects a node in the SSBN (i.e.,  a random variable) to its direct parents (i.e., other random variables).
+Parents can also be inferred from the nodes that are declared in the conditional probability tables, but this property shall be used to represent the network structure because the structure should be independent from the interpretation of the conditional probabilities, especially because the conditional probabilities in PR-OWL can be optionally represented as scripts that are not defined in the official standard.
+The property is irreflexive because a node cannot be a parent of itself.
+However, we keep the possibility of a symmetric relationship, so that we can potentially represent some extended graphical model containing undirected arcs (with two nodes connected as parents of each other).</rdfs:comment>
+    </owl:ObjectProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Data properties
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentStateInTable -->
+
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentStateInTable">
+        <rdfs:domain rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBNConditioningState"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+        <rdfs:comment>This is an alternative to hasParentState for the context of an SSBN. This property links a conditioned node to an Entity (which can be either an IRI of an OWL instance, or an OWL literal -- such as Booleans). The reified conditional relationship is used to build PR-OWL Tables. One table usually has many probability assignments (which correspond to cells in a table), and each probability assignment has a set of conditions. These conditions are the states of the parents of a node that form a combination where a given probability assignment holds. Each conditioned node defines a pair parent/state-of-parent, and the object pointed by this property defines the parent state of that pair.</rdfs:comment>
+    </owl:DatatypeProperty>
+    
+
+
+    <!-- 
+    ///////////////////////////////////////////////////////////////////////////////////////
+    //
+    // Classes
+    //
+    ///////////////////////////////////////////////////////////////////////////////////////
+     -->
+
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#SSBN -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBN">
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNNode"/>
+                <owl:someValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#hasSSBNNode"/>
+                <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNOf"/>
+                <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:comment>This is a class that represents a Situation-Specific Bayesian Network (SSBN), which is a classic Bayesian network that may contain references to the MTheory that has originated it. An SSBN with no references to the original MTheory can be interpreted as a classic Bayesian network built from scratch.</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl-ssbn.owl#SSBNConditioningState -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl-ssbn.owl#SSBNConditioningState">
+        <rdfs:subClassOf rdf:resource="http://www.w3.org/2002/07/owl#Thing"/>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#isSSBNConditioningStateOf"/>
+                <owl:someValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl2.owl#ProbabilityAssignment"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentInTable"/>
+                <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentInTable"/>
+                <owl:qualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">1</owl:qualifiedCardinality>
+                <owl:onClass rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentStateInTable"/>
+                <owl:allValuesFrom rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:subClassOf>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl-ssbn.owl#hasParentStateInTable"/>
+                <owl:qualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">1</owl:qualifiedCardinality>
+                <owl:onDataRange rdf:resource="http://www.w3.org/2001/XMLSchema#anyURI"/>
+            </owl:Restriction>
+        </rdfs:subClassOf>
+        <rdfs:comment>This is a component of a probability assignment in a conditional probability table declaration.
+The conditional relationship class is a reified property representing a (parent) node and one of its possible states. Individuals of this class are used to build PR-OWL probabilistic distribution tables. Each cell of such a table corresponds to a probability assignment of a possible value of a node given one combination of the states of its parents. Each individual of this class represents one parent/state pair, so a probability assignment is conditioned by a set of pairs (one for each parent node).</rdfs:comment>
+    </owl:Class>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#MExpression -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#MTheory -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#MTheory"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#ProbabilityAssignment -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#ProbabilityAssignment"/>
+    
+
+
+    <!-- http://www.pr-owl.org/pr-owl2.owl#RandomVariable -->
+
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
+</rdf:RDF>
+
+
+
+<!-- Generated by the OWL API (version 4.5.9.2019-02-01T07:24:44Z) https://github.com/owlcs/owlapi -->
+

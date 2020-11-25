@@ -1,26 +1,20 @@
 <?xml version="1.0"?>
-
-
-<!DOCTYPE rdf:RDF [
-    <!ENTITY owl "http://www.w3.org/2002/07/owl#" >
-    <!ENTITY xsd "http://www.w3.org/2001/XMLSchema#" >
-    <!ENTITY pr-owl2 "http://www.pr-owl.org/pr-owl2.owl#" >
-    <!ENTITY rdfs "http://www.w3.org/2000/01/rdf-schema#" >
-    <!ENTITY rdf "http://www.w3.org/1999/02/22-rdf-syntax-ns#" >
-]>
-
-
 <rdf:RDF xmlns="http://www.pr-owl.org/pr-owl-decision.owl#"
      xml:base="http://www.pr-owl.org/pr-owl-decision.owl"
-     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
      xmlns:owl="http://www.w3.org/2002/07/owl#"
-     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
      xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
-     xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#">
+     xmlns:xml="http://www.w3.org/XML/1998/namespace"
+     xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
+     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+     xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#"
+     xmlns:pr-owl2-base="http://www.pr-owl.org/pr-owl2-base.owl#"
+     xmlns:pr-owl-decision="http://www.pr-owl.org/pr-owl-decision.owl#">
     <owl:Ontology rdf:about="http://www.pr-owl.org/pr-owl-decision.owl">
-        <owl:versionInfo rdf:datatype="&xsd;string">2.0</owl:versionInfo>
-        <rdfs:comment rdf:datatype="&xsd;string">PR-OWL 2 Decision is a profile of PR-OWL 2 for writing probabilistic ontologies with support for decisions. It is based on Multi-Entity Decision Graph (MEDG). More information can be found at www.pr-owl.org.</rdfs:comment>
-        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2.owl"/>
+        <owl:versionIRI rdf:resource="http://www.pr-owl.org/2.1/pr-owl-decision.owl"/>
+        <owl:imports rdf:resource="http://www.pr-owl.org/pr-owl2-base.owl"/>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Changelog 2.1: changed the owl:import declaration from pr-owl2.owl to pr-owl2-base.owl and defined pr-owl2.owl and pr-owl.owl as an empty ontology that declares owl:imports to the other resources related to pr-owl version 2.</rdfs:comment>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">PR-OWL 2 Decision is a profile of PR-OWL 2 for writing probabilistic ontologies with support for decisions. It is based on Multi-Entity Decision Graph (MEDG). More information can be found at www.pr-owl.org.</rdfs:comment>
+        <owl:versionInfo rdf:datatype="http://www.w3.org/2001/XMLSchema#string">2.1</owl:versionInfo>
     </owl:Ontology>
     
 
@@ -33,8 +27,18 @@
     ///////////////////////////////////////////////////////////////////////////////////////
      -->
 
-    <owl:AnnotationProperty rdf:about="&owl;versionInfo"/>
-    <owl:AnnotationProperty rdf:about="&rdfs;comment"/>
+    
+
+
+    <!-- http://www.w3.org/2000/01/rdf-schema#comment -->
+
+    <owl:AnnotationProperty rdf:about="http://www.w3.org/2000/01/rdf-schema#comment"/>
+    
+
+
+    <!-- http://www.w3.org/2002/07/owl#versionInfo -->
+
+    <owl:AnnotationProperty rdf:about="http://www.w3.org/2002/07/owl#versionInfo"/>
     
 
 
@@ -51,31 +55,31 @@
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#hasMExpression -->
 
-    <owl:ObjectProperty rdf:about="&pr-owl2;hasMExpression"/>
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#isParentOf -->
 
-    <owl:ObjectProperty rdf:about="&pr-owl2;isParentOf"/>
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2.owl#isParentOf"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn -->
 
-    <owl:ObjectProperty rdf:about="&pr-owl2;isTypeOfArgumentIn"/>
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression -->
 
-    <owl:ObjectProperty rdf:about="&pr-owl2;typeOfMExpression"/>
+    <owl:ObjectProperty rdf:about="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
     
 
 
     <!-- http://www.w3.org/2002/07/owl#topObjectProperty -->
 
-    <owl:ObjectProperty rdf:about="&owl;topObjectProperty"/>
+    <owl:ObjectProperty rdf:about="http://www.w3.org/2002/07/owl#topObjectProperty"/>
     
 
 
@@ -92,7 +96,7 @@
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#hasPossibleValues -->
 
-    <owl:DatatypeProperty rdf:about="&pr-owl2;hasPossibleValues"/>
+    <owl:DatatypeProperty rdf:about="http://www.pr-owl.org/pr-owl2.owl#hasPossibleValues"/>
     
 
 
@@ -110,11 +114,11 @@
     <!-- http://www.pr-owl.org/pr-owl-decision.owl#DomainDecisionNode -->
 
     <owl:Class rdf:about="http://www.pr-owl.org/pr-owl-decision.owl#DomainDecisionNode">
-        <rdfs:subClassOf rdf:resource="&pr-owl2;DomainResidentNode"/>
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
         <owl:disjointWith rdf:resource="http://www.pr-owl.org/pr-owl-decision.owl#DomainUtilityNode"/>
-        <rdfs:comment rdf:datatype="&xsd;string">This class represents a decision node in MEDG. A decision node is 
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">This class represents a decision node in MEDG. A decision node is 
     theoretically different from a domain resident node. For instance, 
-    decision nodes don&#39;t need LPD specification. However, technically 
+    decision nodes don&apos;t need LPD specification. However, technically 
     speaking, a decision node in MEDG semantics can be used in the same way of 
     a domain resident node with no associated LPD (or optionally, with uniform 
     distribution). For backward compatibility (i.e. to let old reasoners to 
@@ -128,22 +132,22 @@
     <!-- http://www.pr-owl.org/pr-owl-decision.owl#DomainUtilityNode -->
 
     <owl:Class rdf:about="http://www.pr-owl.org/pr-owl-decision.owl#DomainUtilityNode">
-        <rdfs:subClassOf rdf:resource="&pr-owl2;DomainResidentNode"/>
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="&pr-owl2;hasMExpression"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2.owl#hasMExpression"/>
                 <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl-decision.owl#UtilityMExpression"/>
             </owl:Restriction>
         </rdfs:subClassOf>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="&pr-owl2;isParentOf"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2.owl#isParentOf"/>
                 <owl:allValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl-decision.owl#DomainUtilityNode"/>
             </owl:Restriction>
         </rdfs:subClassOf>
-        <rdfs:comment rdf:datatype="&xsd;string">This class represents an utility node in MEDG. Utility nodes are 
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">This class represents an utility node in MEDG. Utility nodes are 
     theoretically different from a domain resident node. For instance, utility 
-    nodes don&#39;t have &amp;quot;possible states&amp;quot;, and LPDs of utility nodes are not 
+    nodes don&apos;t have &amp;quot;possible states&amp;quot;, and LPDs of utility nodes are not 
     necessarily normalized to 1. However, technically speaking, an utility 
     node in MEDG semantics can be used in the same way of a domain resident 
     node with non-normalized LPD (except that utility nodes cannot have 
@@ -156,30 +160,24 @@
     
 
 
-    <!-- http://www.pr-owl.org/pr-owl-decision.owl#UtilityClass -->
-
-    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl-decision.owl#UtilityClass"/>
-    
-
-
     <!-- http://www.pr-owl.org/pr-owl-decision.owl#UtilityMExpression -->
 
     <owl:Class rdf:about="http://www.pr-owl.org/pr-owl-decision.owl#UtilityMExpression">
         <owl:equivalentClass>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="&pr-owl2;typeOfMExpression"/>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2.owl#typeOfMExpression"/>
                 <owl:someValuesFrom rdf:resource="http://www.pr-owl.org/pr-owl-decision.owl#UtilityVariable"/>
             </owl:Restriction>
         </owl:equivalentClass>
-        <rdfs:subClassOf rdf:resource="&pr-owl2;MExpression"/>
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
         <rdfs:subClassOf>
             <owl:Restriction>
-                <owl:onProperty rdf:resource="&pr-owl2;isTypeOfArgumentIn"/>
-                <owl:onClass rdf:resource="&pr-owl2;MExpressionArgument"/>
-                <owl:qualifiedCardinality rdf:datatype="&xsd;nonNegativeInteger">0</owl:qualifiedCardinality>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2.owl#isTypeOfArgumentIn"/>
+                <owl:qualifiedCardinality rdf:datatype="http://www.w3.org/2001/XMLSchema#nonNegativeInteger">0</owl:qualifiedCardinality>
+                <owl:onClass rdf:resource="http://www.pr-owl.org/pr-owl2.owl#MExpressionArgument"/>
             </owl:Restriction>
         </rdfs:subClassOf>
-        <owl:disjointWith rdf:resource="&pr-owl2;BooleanMExpression"/>
+        <owl:disjointWith rdf:resource="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
     </owl:Class>
     
 
@@ -187,56 +185,62 @@
     <!-- http://www.pr-owl.org/pr-owl-decision.owl#UtilityVariable -->
 
     <owl:Class rdf:about="http://www.pr-owl.org/pr-owl-decision.owl#UtilityVariable">
-        <rdfs:subClassOf rdf:resource="&pr-owl2;RandomVariable"/>
+        <owl:equivalentClass>
+            <owl:Restriction>
+                <owl:onProperty rdf:resource="http://www.pr-owl.org/pr-owl2.owl#hasPossibleValues"/>
+                <owl:hasValue rdf:datatype="http://www.w3.org/2001/XMLSchema#anyURI">http://www.pr-owl.org/pr-owl-decision.owl#utility</owl:hasValue>
+            </owl:Restriction>
+        </owl:equivalentClass>
+        <rdfs:subClassOf rdf:resource="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
     </owl:Class>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression -->
 
-    <owl:Class rdf:about="&pr-owl2;BooleanMExpression"/>
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#BooleanMExpression"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode -->
 
-    <owl:Class rdf:about="&pr-owl2;DomainResidentNode"/>
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#DomainResidentNode"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#MExpression -->
 
-    <owl:Class rdf:about="&pr-owl2;MExpression"/>
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#MExpression"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#MExpressionArgument -->
 
-    <owl:Class rdf:about="&pr-owl2;MExpressionArgument"/>
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#MExpressionArgument"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#Node -->
 
-    <owl:Class rdf:about="&pr-owl2;Node"/>
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#Node"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#RandomVariable -->
 
-    <owl:Class rdf:about="&pr-owl2;RandomVariable"/>
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#RandomVariable"/>
     
 
 
     <!-- http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression -->
 
-    <owl:Class rdf:about="&pr-owl2;SimpleMExpression"/>
+    <owl:Class rdf:about="http://www.pr-owl.org/pr-owl2.owl#SimpleMExpression"/>
     
 
 
     <!-- http://www.w3.org/2002/07/owl#Thing -->
 
-    <owl:Class rdf:about="&owl;Thing"/>
+    <owl:Class rdf:about="http://www.w3.org/2002/07/owl#Thing"/>
     
 
 
@@ -254,13 +258,11 @@
     <!-- http://www.pr-owl.org/pr-owl-decision.owl#utility -->
 
     <owl:NamedIndividual rdf:about="http://www.pr-owl.org/pr-owl-decision.owl#utility">
-        <rdf:type rdf:resource="http://www.pr-owl.org/pr-owl-decision.owl#UtilityClass"/>
-        <rdfs:comment rdf:datatype="&xsd;string">This is an instance of entity which represents a default state of utility nodes. 
-        For compatibility, utility nodes in PR-OWL2 Decision profile is virtually handled as a resident node with some instance of UtilityClass as its state, and this individual is a default instance of UtilityClass.</rdfs:comment>
+        <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">This is a categoritcal entity which represents a default state of utility nodes. For backward compatibility, utility nodes in PR-OWL2 Decision profile is virtually handled as a resident node with only 1 possible state, and this individual is such state.</rdfs:comment>
     </owl:NamedIndividual>
 </rdf:RDF>
 
 
 
-<!-- Generated by the OWL API (version 3.1.0.20069) http://owlapi.sourceforge.net -->
+<!-- Generated by the OWL API (version 4.5.9.2019-02-01T07:24:44Z) https://github.com/owlcs/owlapi -->
 
