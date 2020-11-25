@@ -3,9 +3,11 @@ package unbbayes.gui.mebn.extension;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.datatransfer.Transferable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 import javax.swing.DefaultListModel;
 import javax.swing.Icon;
@@ -19,6 +21,8 @@ import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
 import javax.swing.TransferHandler;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -28,6 +32,7 @@ import org.semanticweb.owlapi.model.OWLOntologyChange;
 import org.semanticweb.owlapi.model.OWLOntologyChangeListener;
 import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.parameters.Imports;
+import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import edu.stanford.smi.protegex.owl.ui.OWLLabeledComponent;
 import unbbayes.gui.mebn.auxiliary.MebnToolkit;
@@ -48,11 +53,19 @@ public class OWLPropertyViewerPanel extends JPanel {
 
 	private static final long serialVersionUID = 8241778125317380963L;
 
-	private ResourceBundle resource = ResourceController.newInstance().getBundle(
+	/**
+	 * Property to be included in
+	 * {@link MultiEntityBayesianNetwork#addProperty(String, Object)}. If true,
+	 * properties like {@link OWLRDFVocabulary#RDF_TYPE} will be shown as an OWL
+	 * property.
+	 */
+	public static final String SHOW_RDF_TYPE_AS_PROPERTY = OWLPropertyViewerPanel.class.toString() + ".SHOW_RDF_TYPE_AS_PROPERTY";
+
+	private transient ResourceBundle resource = ResourceController.newInstance().getBundle(
 			unbbayes.gui.mebn.extension.resources.PROWL2Resources.class.getName(), Locale.getDefault(),
 			this.getClass().getClassLoader());
 
-	private MultiEntityBayesianNetwork mebn;
+	private transient MultiEntityBayesianNetwork mebn;
 	private DefaultListModel<OWLProperty> propertyListModel;
 	private JList<OWLProperty> propertyList;
 
@@ -60,7 +73,7 @@ public class OWLPropertyViewerPanel extends JPanel {
 
 	private OWLLabeledComponent owlLabeledComponent;
 
-	private OWLOntologyChangeListener modelListener;
+	private transient OWLOntologyChangeListener modelListener;
 
 	private JTextField filterTextField;
 
@@ -101,17 +114,15 @@ public class OWLPropertyViewerPanel extends JPanel {
 		OWLOntology owlModel = this.getOwlModelHolder().getAdaptee();
 
 		// create list data
-		this.setPropertyListModel(new DefaultListModel<OWLProperty>());
+		this.setPropertyListModel(new DefaultListModel<>());
 
 		// fill list data with RDF properties (mostly OWL properties)
-		owlModel.objectPropertiesInSignature(Imports.INCLUDED)
-				.forEach(property -> this.getPropertyListModel().addElement(property));
-		owlModel.dataPropertiesInSignature(Imports.INCLUDED)
-				.forEach(property -> this.getPropertyListModel().addElement(property));
+		List<OWLProperty> propertiesToShow = generatePropertyList(owlModel);
+		propertiesToShow.stream().forEach(property -> this.getPropertyListModel().addElement(property));
 
 		// create list on GUI
-		this.setPropertyList(new JList<OWLProperty>(this.getPropertyListModel()));
-		
+		this.setPropertyList(new JList<>(this.getPropertyListModel()));
+
 		// make sure entries are shown up nicely, with icons
 		this.getPropertyList().setCellRenderer(new ListCellRenderer<OWLProperty>() {
 			public Component getListCellRendererComponent(JList<? extends OWLProperty> list, OWLProperty value,
@@ -119,37 +130,41 @@ public class OWLPropertyViewerPanel extends JPanel {
 
 				// the text to display
 				String text = value.getIRI().getFragment();
+
 				// the icon to display
-				Icon icon = value.isOWLObjectProperty() ? DefinesUncertaintyOfPanel.OBJECT_PROPERTY_ICON
-						: DefinesUncertaintyOfPanel.DATA_PROPERTY_ICON;
+				Icon icon = DefinesUncertaintyOfPanel.ANNOTATION_PROPERTY_ICON;
+				if (value.isOWLObjectProperty()) {
+					icon = DefinesUncertaintyOfPanel.OBJECT_PROPERTY_ICON;
+				} else if (value.isOWLDataProperty()) {
+					icon = DefinesUncertaintyOfPanel.DATA_PROPERTY_ICON;
+				} // else render as annotation property
 
 				JLabel label = new JLabel();
 				label.setText(text);
 				label.setIcon(icon);
 				label.setOpaque(true);
-				
+
 				// show full IRI as tool tip text
 				label.setToolTipText(value.getIRI().toString());
-				
+
 				if (isSelected) {
-				    label.setBackground(list.getSelectionBackground());
-				    label.setForeground(list.getSelectionForeground());
+					label.setBackground(list.getSelectionBackground());
+					label.setForeground(list.getSelectionForeground());
 				} else {
-				    label.setBackground(list.getBackground());
-				    label.setForeground(list.getForeground());
+					label.setBackground(list.getBackground());
+					label.setForeground(list.getForeground());
 				}
-				
+
 				return label;
 			}
 		});
-		
-		
+
 		this.getPropertyList().setDragEnabled(true); // enable drag and drop
 		this.getPropertyList().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 
 		// wrap list with scroll pane
-		this.setPropertyListScrollPane(new JScrollPane(this.getPropertyList(), JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-				JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS));
+		this.setPropertyListScrollPane(new JScrollPane(this.getPropertyList(),
+				ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_ALWAYS));
 
 		// Wrap the list together with a button bar
 		this.setOwlLabeledComponent(new OWLLabeledComponent(this.getResource().getString("OWLProperties"),
@@ -158,15 +173,44 @@ public class OWLPropertyViewerPanel extends JPanel {
 		this.setLayout(new BorderLayout());
 		this.setBorder(MebnToolkit.getBorderForTabPanel(this.getResource().getString("DnDOWLProperty")));
 		this.add(getOwlLabeledComponent(), BorderLayout.CENTER);
-		
+
 		// text field for filtering in a tool bar
-        filterTextField = new JTextField(10);
-        JToolBar filterToolBar = new JToolBar(resource.getString("filter"), JToolBar.HORIZONTAL);
-        filterLabel = new JLabel(resource.getString("filter") + ": ");
-        filterToolBar.add(filterLabel);
-        filterToolBar.add(filterTextField);
-        this.add(filterToolBar, BorderLayout.NORTH);
-		
+		filterTextField = new JTextField(10);
+		JToolBar filterToolBar = new JToolBar(resource.getString("filter"), SwingConstants.HORIZONTAL);
+		filterLabel = new JLabel(resource.getString("filter") + ": ");
+		filterToolBar.add(filterLabel);
+		filterToolBar.add(filterTextField);
+		this.add(filterToolBar, BorderLayout.NORTH);
+
+	}
+
+	/**
+	 * @param owlModel
+	 * 
+	 * @return a list of OWL object/data properties in the signature. If
+	 *         {@link MultiEntityBayesianNetwork#getProperty(String)} is true for
+	 *         the key {@link #SHOW_RDF_TYPE_AS_PROPERTY}, then this list will also
+	 *         include rdf:type.
+	 * 
+	 * @see #getMebn()
+	 */
+	public List<OWLProperty> generatePropertyList(OWLOntology owlModel) {
+
+		List<OWLProperty> ret = new ArrayList<>();
+
+		// add the properties in signature
+		ret.addAll(owlModel.objectPropertiesInSignature(Imports.INCLUDED).collect(Collectors.toList()));
+		ret.addAll(owlModel.dataPropertiesInSignature(Imports.INCLUDED).collect(Collectors.toList()));
+
+		// add rdf:type if flag is on
+		Object property = getMebn().getProperty(SHOW_RDF_TYPE_AS_PROPERTY);
+		if (property != null && Boolean.parseBoolean(property.toString())) {
+			// include rdf:type in the list.
+			ret.add(owlModel.getOWLOntologyManager().getOWLDataFactory()
+					.getOWLAnnotationProperty(OWLRDFVocabulary.RDF_TYPE.getIRI()));
+		}
+
+		return ret;
 	}
 
 	/**
@@ -197,6 +241,7 @@ public class OWLPropertyViewerPanel extends JPanel {
 
 			private static final long serialVersionUID = 7971107551255885954L;
 
+			@Override
 			protected Transferable createTransferable(JComponent c) {
 				try {
 					// obtains the currently selected properties
@@ -212,6 +257,7 @@ public class OWLPropertyViewerPanel extends JPanel {
 				return null;
 			}
 
+			@Override
 			public int getSourceActions(JComponent c) {
 				// declares that only copy mode is enabled
 				// copy mode means that the source is not deleted
@@ -231,10 +277,9 @@ public class OWLPropertyViewerPanel extends JPanel {
 			}
 			
 			public void changedUpdate(DocumentEvent e) {
-				
+
 				// clean list
 				getPropertyListModel().removeAllElements();
-				
 
 				// the filter to apply
 				String filter = getFilterTextField().getText();
@@ -242,19 +287,16 @@ public class OWLPropertyViewerPanel extends JPanel {
 					filter = "";
 				}
 				final String finalFilter = filter.toUpperCase();
-				
-				// fill list data with RDF properties (mostly OWL properties)
-				OWLOntology owlModel = getOwlModelHolder().getAdaptee();
-				owlModel.objectPropertiesInSignature(Imports.INCLUDED)
-						.filter(property -> (finalFilter.isEmpty() || property.getIRI().getFragment().toUpperCase().contains(finalFilter)))
-						.forEach(property -> getPropertyListModel().addElement(property));
-				owlModel.dataPropertiesInSignature(Imports.INCLUDED)
-						.filter(property -> (finalFilter.isEmpty() || property.getIRI().getFragment().toUpperCase().contains(finalFilter)))
+
+				// re-generate the list of properties and then filter it
+				generatePropertyList(getOwlModelHolder().getAdaptee()).stream()
+						.filter(property -> (finalFilter.isEmpty()
+								|| property.getIRI().getFragment().toUpperCase().contains(finalFilter)))
+						// fill list data with RDF properties (mostly OWL properties)
 						.forEach(property -> getPropertyListModel().addElement(property));
 			}
 		});
 
-		// TODO edit property
 	}
 
 	/**

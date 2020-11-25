@@ -366,10 +366,14 @@ public class ArgumentMappingDialog extends JDialog {
 							// this is a datatype property
 							owlPropertyLabel = new JLabel(property.getIRI().getFragment(),
 									DefinesUncertaintyOfPanel.DATA_PROPERTY_ICON, JLabel.CENTER);
-						} else {
-							// default: object property
+						} else if (this.getOntology().containsObjectPropertyInSignature(property.getIRI(), Imports.INCLUDED)) {
+							// object property
 							owlPropertyLabel = new JLabel(property.getIRI().getFragment(),
 									DefinesUncertaintyOfPanel.OBJECT_PROPERTY_ICON, JLabel.CENTER);
+						} else {
+							// render as an annotation property
+							owlPropertyLabel = new JLabel(property.getIRI().getFragment(),
+									DefinesUncertaintyOfPanel.ANNOTATION_PROPERTY_ICON, JLabel.CENTER);
 						}
 						// tool tip is the complete IRI of property, not just the fragment
 						owlPropertyLabel.setToolTipText(property.getIRI().toString()); 

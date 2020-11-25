@@ -27,6 +27,7 @@ import javax.swing.SwingConstants;
 
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLDataProperty;
+import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.parameters.Imports;
@@ -83,6 +84,10 @@ public class DefinesUncertaintyOfPanel extends JPanel implements IMappingArgumen
     /** Protege-like icon for data properties */
     public static final Icon DATA_PROPERTY_ICON = new ImageIcon(DefinesUncertaintyOfPanel.class.getResource(
     		"/data_properties.png"));
+    
+    /** Protege-like icon for annotation properties */
+    public static final Icon ANNOTATION_PROPERTY_ICON = new ImageIcon(DefinesUncertaintyOfPanel.class.getResource(
+    		"/annotation_properties.png"));
 
 	/**
 	 * The default constructor is not private so that inheritance is allowed.
@@ -161,16 +166,20 @@ public class DefinesUncertaintyOfPanel extends JPanel implements IMappingArgumen
 				// it was a data property
 				this.setCurrentlySelectedOWLPropertyLabel(
 						new JLabel(owlProperty.getIRI().getFragment(), DATA_PROPERTY_ICON, SwingConstants.CENTER));
-			} else {
-				// it was an object property (this is the default)
+			} else if (owlProperty instanceof OWLObjectProperty) {
+				// it was an object property
 				this.setCurrentlySelectedOWLPropertyLabel(
 						new JLabel(owlProperty.getIRI().getFragment(), OBJECT_PROPERTY_ICON, SwingConstants.CENTER));
+			} else {
+				// render as an annotation property
+				this.setCurrentlySelectedOWLPropertyLabel(
+						new JLabel(owlProperty.getIRI().getFragment(), ANNOTATION_PROPERTY_ICON, SwingConstants.CENTER));
 			}
 			this.getCurrentlySelectedOWLPropertyLabel().setToolTipText(owlProperty.toStringID());
 		} else {
 			// no owl property found
 			this.setCurrentlySelectedOWLPropertyLabel(
-					new JLabel(this.getResource().getString("NoSelectedPropertyTitle"), OBJECT_PROPERTY_ICON,
+					new JLabel(this.getResource().getString("NoSelectedPropertyTitle"), ANNOTATION_PROPERTY_ICON,
 							SwingConstants.CENTER));
 			this.getCurrentlySelectedOWLPropertyLabel()
 					.setToolTipText(this.getResource().getString("NoSelectedPropertyTitle"));
@@ -293,9 +302,12 @@ public class DefinesUncertaintyOfPanel extends JPanel implements IMappingArgumen
 					if (mappedProperty instanceof OWLDataProperty) {
 						// it was a data property
 						labelToAdd = new JLabel(labelContent, DATA_PROPERTY_ICON, SwingConstants.CENTER);
-					} else {
-						// it was an object property (this is the default)
+					} else if (mappedProperty instanceof OWLObjectProperty) {
+						// it was an object property
 						labelToAdd = new JLabel(labelContent, OBJECT_PROPERTY_ICON, SwingConstants.CENTER);
+					} else {
+						// render as annotation property
+						labelToAdd = new JLabel(labelContent, ANNOTATION_PROPERTY_ICON, SwingConstants.CENTER);
 					}
 
 					labelToAdd.setToolTipText(mappedProperty.toStringID());
@@ -395,16 +407,16 @@ public class DefinesUncertaintyOfPanel extends JPanel implements IMappingArgumen
 				return null;
 			}
 
-			// Find data property
-			OWLProperty ret = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLDataProperty(iri);
-
-			// verify if data property exists
-			if (ontology.containsDataPropertyInSignature(ret.getIRI(), Imports.INCLUDED)) {
-				return ret;
+			// Find property
+			if (ontology.containsDataPropertyInSignature(iri, Imports.INCLUDED)) {
+				// it was a data property
+				return ontology.getOWLOntologyManager().getOWLDataFactory().getOWLDataProperty(iri);
+			} else if (ontology.containsObjectPropertyInSignature(iri, Imports.INCLUDED)) {
+				// it was an object property
+				return ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(iri);
 			} else {
-				// it was not a data property. By default, use object property
-				return ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(
-						IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getMebn(), node));
+				// it was not a data/object property. By default, use annotation property
+				return ontology.getOWLOntologyManager().getOWLDataFactory().getOWLAnnotationProperty(iri);
 			}
 		}
 
@@ -568,10 +580,14 @@ public class DefinesUncertaintyOfPanel extends JPanel implements IMappingArgumen
 				// it was a data property
 				getCurrentlySelectedOWLPropertyLabel().setText(owlProperty.getIRI().getFragment());
 				getCurrentlySelectedOWLPropertyLabel().setIcon(DATA_PROPERTY_ICON);
-			} else {
-				// it was an object property (this is the default)
+			} else if (owlProperty instanceof OWLObjectProperty) {
+				// it was an object property
 				getCurrentlySelectedOWLPropertyLabel().setText(owlProperty.getIRI().getFragment());
 				getCurrentlySelectedOWLPropertyLabel().setIcon(OBJECT_PROPERTY_ICON);
+			} else {
+				// render as an annotation property
+				getCurrentlySelectedOWLPropertyLabel().setText(owlProperty.getIRI().getFragment());
+				getCurrentlySelectedOWLPropertyLabel().setIcon(ANNOTATION_PROPERTY_ICON);
 			}
 			getCurrentlySelectedOWLPropertyLabel().setToolTipText(owlProperty.toStringID());
 		} else {

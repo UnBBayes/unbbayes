@@ -1,0 +1,67 @@
+% UBF file header
+Version=2.0
+PrOwl="rdfType.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=3
+NextResident=3
+NextInput=1
+NextContext=1
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=TypeMFragEquals
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=rdf_typeEquals
+Type=DomainResidentNode
+Position=122.0,186.0
+Size=173,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=50.0,35.0
+Size=126,60
+Color=-5178237
+
+Node=type
+Type=OrdinalVar
+Position=229.0,38.0
+Size=164,60
+Color=-5178237
+
+% MFrag
+MFrag=TypeMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=rdf_type
+Type=DomainResidentNode
+Position=129.0,187.0
+Size=106,60
+Color=-66914
+PossibleValuesOrder=Thing
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=112.0,67.0
+Size=126,60
+Color=-5178237
+
+% Object Entity Instances
