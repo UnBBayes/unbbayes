@@ -50,7 +50,7 @@ public abstract class PROWLModelUser implements IProtegeOWLModelUser {
 	public static final String CATEGORY_LABEL = "CategoryLabel";
 	
 	// after plugin support, the PROWLMODELFILE has changed its position
-	public static final String PROWLMODELFILE = "pr-owl/pr-owl.owl"; 
+	public static final String PROWLMODELFILE = "pr-owl/pr-owl1-base.owl"; 
 	
 	/**
 	 * 

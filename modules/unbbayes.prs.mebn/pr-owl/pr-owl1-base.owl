@@ -11,12 +11,13 @@
     xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
   xml:base="http://www.pr-owl.org/pr-owl.owl">
   <owl:Ontology rdf:about="">
+    <owl:versionIRI rdf:resource="http://www.pr-owl.org/1.06/pr-owl1-base.owl"/>
     <owl:versionInfo rdf:datatype="http://www.w3.org/2001/XMLSchema#float"
     >1.06</owl:versionInfo>
     <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"
     >PR-OWL is an upper ontology to support writing probabilistic ontologies. It is based on Multi-Entity Bayesian Networks (MEBN). More information can be found at www.pr-owl.org.</rdfs:comment>
     <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string"
-    >Changelog 1.05-&gt;1.06: included identity built-in variable.</rdfs:comment>
+    >Changelog 1.06: renamed the original pr-owl.owl to pr-owl1-base.owl and defined the pr-owl1.owl as an empty ontology that simply imports the other resources related to pr-owl. Also included identity built-in variable.</rdfs:comment>
   </owl:Ontology>
   <rdfs:Datatype rdf:about="http://www.w3.org/2001/XMLSchema#nonNegativeInteger"/>
   <rdfs:Datatype rdf:about="http://www.w3.org/2001/XMLSchema#boolean"/>

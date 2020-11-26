@@ -66,11 +66,11 @@ import edu.stanford.smi.protegex.owl.model.RDFResource;
 /**
  * Make the loader from a file pr-owl for the mebn structure.
  * 
- * Version Pr-OWL: 1.05 (octuber, 2007) (http://www.pr-owl.org/pr-owl.owl)
+ * Version PR-OWL: 1.06 (November, 2020) (http://www.pr-owl.org/pr-owl1.owl)
  * 
  * @author Laecio Lima dos Santos
  * @author Shou Matsumoto
- * @version 1.0
+ * @version 1.1
  */
 
 public class LoaderPrOwlIO extends PROWLModelUser implements
