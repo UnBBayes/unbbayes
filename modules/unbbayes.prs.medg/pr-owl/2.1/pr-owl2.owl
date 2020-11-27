@@ -1,13 +1,13 @@
 <?xml version="1.0"?>
 <rdf:RDF xmlns="http://www.pr-owl.org/pr-owl2.owl#"
-     xml:base="http://www.pr-owl.org/pr-owl2-base.owl"
+     xml:base="http://www.pr-owl.org/pr-owl2.owl"
      xmlns:owl="http://www.w3.org/2002/07/owl#"
      xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
      xmlns:xml="http://www.w3.org/XML/1998/namespace"
      xmlns:xsd="http://www.w3.org/2001/XMLSchema#"
      xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
      xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#">
-    <owl:Ontology rdf:about="http://www.pr-owl.org/pr-owl2-base.owl">
+    <owl:Ontology rdf:about="http://www.pr-owl.org/pr-owl2.owl">
         <owl:versionIRI rdf:resource="http://www.pr-owl.org/2.1/pr-owl2-base.owl"/>
         <rdfs:comment rdf:datatype="http://www.w3.org/2001/XMLSchema#string">Changelog 2.1: changed the owl:import declaration from pr-owl2.owl to pr-owl2-base.owl and defined pr-owl2.owl and pr-owl.owl as an empty ontology that declares owl:imports to the other resources related to pr-owl version 2.
 		Also added support for identity nodes (functions that return the value of its single argument).</rdfs:comment>

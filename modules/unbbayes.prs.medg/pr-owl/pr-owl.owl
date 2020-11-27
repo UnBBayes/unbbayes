@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<rdf:RDF xmlns="http://pr-owl.org/pr-owl.owl#"
-     xml:base="http://pr-owl.org/pr-owl.owl"
+<rdf:RDF xmlns="http://www.pr-owl.org/pr-owl.owl#"
+     xml:base="http://www.pr-owl.org/pr-owl.owl"
      xmlns:owl="http://www.w3.org/2002/07/owl#"
      xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
      xmlns:xml="http://www.w3.org/XML/1998/namespace"
@@ -9,7 +9,7 @@
      xmlns:pr-owl2="http://www.pr-owl.org/pr-owl2.owl#"
      xmlns:pr-owl-decision="http://www.pr-owl.org/pr-owl-decision.owl#"
      xmlns:pr-owl-ssbn="http://www.pr-owl.org/pr-owl-ssbn.owl#">
-    <owl:Ontology rdf:about="http://pr-owl.org/pr-owl.owl">
+    <owl:Ontology rdf:about="http://www.pr-owl.org/pr-owl.owl">
         <owl:versionIRI rdf:resource="http://pr-owl.org/2.1/pr-owl.owl"/>
         <owl:imports rdf:resource="http://www.pr-owl.org/2.1/pr-owl2-base.owl"/>
         <owl:imports rdf:resource="http://www.pr-owl.org/2.1/pr-owl-decision.owl"/>
