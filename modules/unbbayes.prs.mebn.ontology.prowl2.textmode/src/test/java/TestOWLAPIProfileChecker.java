@@ -13,6 +13,8 @@ import org.semanticweb.owlapi.profiles.OWLProfileReport;
 import org.semanticweb.owlapi.profiles.OWLProfileViolation;
 import org.semanticweb.owlapi.profiles.Profiles;
 
+import unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser;
+
 /**
  * @author Shou Matsumoto
  */
@@ -34,7 +36,9 @@ public class TestOWLAPIProfileChecker {
 		// I'm just loading an arbitrary OWL ontology which
 		// I know in advance it is compliant with OWL direct semantics.
 		// This one is in src/test/resources/
-		File file = new File(getClass().getResource("/pr-owl2.owl").toURI());
+		File file = new File(IPROWL2ModelUser.PROWL2_MODEL_FILE_PATH);
+		assertTrue(file.exists());
+		assertTrue(file.isFile());
 		// This should work with any syntax (e.g., turtle, manchester, rdf...) as well.
 		OWLOntology ontology = manager.loadOntologyFromOntologyDocument(file);
 

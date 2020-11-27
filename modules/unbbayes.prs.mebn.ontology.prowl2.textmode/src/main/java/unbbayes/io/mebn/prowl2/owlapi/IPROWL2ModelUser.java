@@ -18,6 +18,9 @@ public interface IPROWL2ModelUser {
 	public static final String PROWL2_NAMESPACEURI =  "http://www.pr-owl.org/pr-owl2.owl";
 	/** This is the default URI of a PR-OWL 1 (old) ontology */
 	public static final String OLD_PROWL_NAMESPACEURI = "http://www.pr-owl.org/pr-owl.owl";
+
+	/** This is the default path to a local PR-OWL2 schema file */
+	public static final String PROWL2_MODEL_FILE_PATH =  "pr-owl/pr-owl2.owl";
 	
 	/** This is a prefix manager for {@value IPROWL2ModelUser#PROWL2_NAMESPACEURI} */
 	public static final PrefixManager PROWL2_DEFAULTPREFIXMANAGER = new DefaultPrefixManager(IPROWL2ModelUser.PROWL2_NAMESPACEURI + '#');

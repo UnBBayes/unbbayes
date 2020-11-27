@@ -56,6 +56,7 @@ import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.OWLOntologyStorageException;
 import org.semanticweb.owlapi.model.PrefixManager;
 import org.semanticweb.owlapi.model.SetOntologyID;
+import org.semanticweb.owlapi.model.UnloadableImportException;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
@@ -233,9 +234,9 @@ public class OWLAPICompatiblePROWL2IO
 	/** TODO a common interface should be created between {@link IResidentNode} and {@link BuiltInRV} */
 	private Map<ContextNode, ContextInstanceWrapper> mapIsContextInstanceOf = new HashMap<ContextNode, ContextInstanceWrapper>();
 	
-	private String prowl2ModelFilePath = "pr-owl/pr-owl2.owl";
-	
-	
+	private String prowl2ModelFilePath = PROWL2_MODEL_FILE_PATH; //"pr-owl/pr-owl2.owl";
+
+
 	private String hasMExpressionPropertyName = IPROWL2ModelUser.HASMEXPRESSION;
 	private String isMExpressionOfPropertyName = IPROWL2ModelUser.ISMEXPRESSIONOF;
 	private String hasOVariableObjectPropertyName = IPROWL2ModelUser.HASOVARIABLE;
@@ -269,6 +270,8 @@ public class OWLAPICompatiblePROWL2IO
 //			"OPENLLET"		// pellet for owlapi 5
 	};
 	
+	private boolean isClearOntologiesOnImportFailure = true;
+
 	
 	/**
 	 * @deprecated use {@link #newInstance()} instead
@@ -7238,19 +7241,19 @@ public class OWLAPICompatiblePROWL2IO
 			IOMebnException {
 		// the main access point to ontologies is the OWLOntology and OWLOntologyManager (both from OWL API)
 		if (this.getLastOWLOntology()  == null) {
+
+			// Instantiate the manager to load and control ontologies
+			OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+
+			// converts the file to OWL ontology document source
+			OWLOntologyDocumentSource documentSource = getDocumentSourceFactory().generateSource(file);
+
+			// sets the mapper to, for example, new AutoVersionIRIMapper(file.getParentFile(), false)
+			// this should force owl:Imports to be resolved locally in same folder
+			manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(documentSource));
+
 			// load ontology from file and set as active
 			try {
-				
-				// Instantiate the manager to load and control ontologies
-				OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
-				
-				// converts the file to OWL ontology document source
-				OWLOntologyDocumentSource documentSource = getDocumentSourceFactory().generateSource(file);
-				
-				// sets the mapper to, for example, new AutoVersionIRIMapper(file.getParentFile(), false)
-				// this should force owl:Imports to be resolved locally in same folder
-				manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(documentSource));
-				
 				// actually load the ontology and keep reference to it
 				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(documentSource));
 				
@@ -7280,6 +7283,37 @@ public class OWLAPICompatiblePROWL2IO
 //				OWLOntologyManager manager = OWLManager.createOWLOntologyManager(injector);
 //				OWLOntology ontology = manager.loadOntologyFromOntologyDocument(file);
 //				this.setLastOWLOntology(ontology);
+			} catch (UnloadableImportException unloadableException) {
+
+				// check if the error occurred because of an import to some schema in
+				// www.pr-owl.org
+				IRI importIRI = unloadableException.getImportsDeclaration().getIRI();
+				if (importIRI.getNamespace().equalsIgnoreCase(IRI.create(PROWL2_NAMESPACEURI).getNamespace())) {
+
+					Debug.println(getClass(), "Could not import PR-OWL 2 schema from default location. Retrying from local schema files...",
+							unloadableException);
+
+					// set up the local pr-owl schema files
+					String schemaFile = this.setUpLocalPROWLSchema(manager);
+
+					if (isClearOntologiesOnImportFailure()) {
+						// clear the ontology cache to make sure there's no garbage in the manager.
+						// Note: the import map may have garbage, depending on the timing of the import error.
+						manager.clearOntologies();
+					}
+					
+					// retry loading the ontology again and keep reference to it
+					try {
+						this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(documentSource));
+					} catch (OWLOntologyCreationException creationException) {
+						throw new IllegalArgumentException("Could not load PR-OWL 2 schema locally from " + schemaFile,
+								creationException);
+					}
+				} else {
+					// this is not a problem of pr-owl import.
+					// Just send the exception to the caller
+					throw unloadableException;
+				}
 			} catch (OWLOntologyCreationException e) {
 				throw new IllegalArgumentException("Failed to load ontology file " + file, e);
 			}
@@ -7314,7 +7348,39 @@ public class OWLAPICompatiblePROWL2IO
 		
 		return mebn;
 	}
-	
+
+	/**
+	 * This is used in {@link #loadMebn(File)} to pre-load
+	 * pr-owl schema from local file.
+	 * 
+	 * @param manager
+	 * 
+	 * @return loaded location
+	 * 
+	 * @see IPROWL2ModelUser#PROWL2_MODEL_FILE_PATH
+	 * @see #getDocumentSourceFactory()
+	 * @see #getOntologyIRIMapperFactory()
+	 */
+	protected String setUpLocalPROWLSchema(OWLOntologyManager manager) {
+
+		// configure the manager to load the pr-owl2 schema from a local file instead
+		File schemaFile = new File(IPROWL2ModelUser.PROWL2_MODEL_FILE_PATH).getAbsoluteFile();
+
+		// the PR-OWL2 schema document source
+		OWLOntologyDocumentSource prowlSchemaSource = getDocumentSourceFactory().generateSource(schemaFile);
+
+		// sets the mapper to, for example, new
+		// AutoVersionIRIMapper(file.getParentFile(), false)
+		// this should force owl:Imports to be resolved locally in same folder too
+		manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(prowlSchemaSource));
+		
+		Debug.println(getClass(), "Added " + schemaFile + " and its parent " + schemaFile.getParent() + " to IRI mapper.");
+
+		return schemaFile.toString();
+	}
+
+
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.io.BaseIO#supports(java.io.File, boolean)
@@ -7517,6 +7583,34 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public void setKnownDLReasonerNames(String[] knownDLReasonerNames) {
 		this.knownDLReasonerNames = knownDLReasonerNames;
+	}
+
+
+
+	/**
+	 * @return if true, {@link #loadMebn(File)} will call
+	 *         {@link OWLOntologyManager#clearOntologies()} before attempting to
+	 *         reload an ontology whose an owl:Import has failed to load another
+	 *         ontology. This will make sure no garbage is left in the cache, but
+	 *         the manager will lose track of the ontologies that were previously
+	 *         loaded.
+	 */
+	public boolean isClearOntologiesOnImportFailure() {
+		return isClearOntologiesOnImportFailure;
+	}
+
+
+
+	/**
+	 * @param clear : if true, {@link #loadMebn(File)} will call
+	 *              {@link OWLOntologyManager#clearOntologies()} before attempting
+	 *              to reload an ontology whose an owl:Import has failed to load
+	 *              another ontology. This will make sure no garbage is left in the
+	 *              cache, but the manager will lose track of the ontologies that
+	 *              were previously loaded.
+	 */
+	public void setClearOntologiesOnImportFailure(boolean clear) {
+		this.isClearOntologiesOnImportFailure = clear;
 	}
 
 }
