@@ -81,6 +81,7 @@ public class Resources extends GuiResources {
 		{"initializationCheckBoxLabel" , " Execute initialization phase "},
 		{"buildCheckBoxLabel" , " Execute build phase "},
 		{"pruneCheckBoxLabel" , " Execute graph pruning phase "},
+		{"sanityCheckBoxLabel" , " Execute sanity check phase "},
 		{"cptGenerationCheckBoxLabel" , " Execute CPT generation phase "},
 		{"userInteractionCheckBoxLabel" , " Enable interactive mode "},
 		{"pruneConfigurationBorderTitle" , " Pruning options "},

@@ -76,6 +76,8 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 
 	private JTextField recursivityLimitTextField;
 
+	private JCheckBox sanityCheckBox;
+
 	/**
 	 * Default constructor is mandatory for plugin compatibility
 	 */
@@ -190,6 +192,13 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 //		checkBoxPanel.add(userInteractionCheckBox);
 		checkBoxPanel.add(pruneCheckBox);
 		
+		ISSBNGenerator generator = getSSBNGenerator();
+		if (generator instanceof LaskeySSBNGenerator) {
+			sanityCheckBox = new JCheckBox(this.resource.getString("sanityCheckBoxLabel"),
+					((LaskeySSBNGenerator) generator).isRunSanityCheck());
+			checkBoxPanel.add(sanityCheckBox);
+		}
+		
 		mainPanel.add(checkBoxPanel, BorderLayout.CENTER);
 		mainPanel.add(pruneConfigurationPanel, BorderLayout.SOUTH);
 		mainPanel.add(recursiveLimitPanel, BorderLayout.NORTH);
@@ -218,6 +227,14 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 		// recursive limit panel
 		this.getParameters().setParameterValue(LaskeyAlgorithmParameters.USE_USER_INTERATION, 
 				getRecursivityLimitTextField().getText());
+		
+		ISSBNGenerator generator = getSSBNGenerator();
+		if (generator instanceof LaskeySSBNGenerator) {
+			JCheckBox sanityBox = getSanityCheckBox();
+			if (sanityBox != null) {
+				((LaskeySSBNGenerator) generator).setRunSanityCheck(sanityBox.isSelected());
+			}
+		}
 		
 		// commit pruners
 		
@@ -454,6 +471,14 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 
 	public void setRecursivityLimitTextField(JTextField recursivityLimitTextField) {
 		this.recursivityLimitTextField = recursivityLimitTextField;
+	}
+
+	public JCheckBox getSanityCheckBox() {
+		return sanityCheckBox;
+	}
+
+	public void setSanityCheckBox(JCheckBox sanityCheckBox) {
+		this.sanityCheckBox = sanityCheckBox;
 	}
 
 }

@@ -84,6 +84,7 @@ public class Resources_pt extends GuiResources_pt {
 		{"initializationCheckBoxLabel" , " Executar fase de initialização "},
 		{"buildCheckBoxLabel" , " Executar fase de geração "},
 		{"pruneCheckBoxLabel" , " Executar fase de podagem "},
+		{"sanityCheckBoxLabel" , " Executar fase de verificação de sanidade "},
 		{"cptGenerationCheckBoxLabel" , " Executar fase de geração de CPT "},
 		{"pruneConfigurationBorderTitle" , " Opções de podagem "},
 		{"userInteractionCheckBoxLabel" , " Ativar modo interativo "},
