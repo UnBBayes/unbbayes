@@ -3,6 +3,7 @@ package unbbayes.gui.mebn;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -670,7 +671,8 @@ public class PossibleValuesEditionPane extends JPanel {
 			JToolBar barEdition = new JToolBar();
 			barEdition.setFloatable(false);
 			barEdition.add(btnAdd);
-			barEdition.add(comboEntities);
+			barEdition.add(new JScrollPane(comboEntities));
+			comboEntities.setPreferredSize(new Dimension(50, 30));
 			
 			try {
 				// make sure the selected element by default is not the root object entity;
