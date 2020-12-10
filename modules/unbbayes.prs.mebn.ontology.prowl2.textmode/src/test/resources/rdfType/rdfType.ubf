@@ -1,0 +1,184 @@
+% UBF file header
+Version=2.0
+PrOwl="rdfType.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=6
+NextResident=6
+NextInput=3
+NextContext=4
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=MainPredicateMFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=ChildPredicate
+Type=DomainResidentNode
+Position=106.0,304.0
+Size=156,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Input nodes
+
+
+Node=IX2
+Type=GenerativeInputNode
+Position=127.0,198.0
+Size=116,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=CX3
+Type=ContextNode
+Position=113.0,128.0
+Size=147,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=type
+Type=OrdinalVar
+Position=35.0,58.0
+Size=164,60
+Color=-5178237
+
+Node=ent
+Type=OrdinalVar
+Position=205.0,56.0
+Size=159,60
+Color=-5178237
+
+% MFrag
+MFrag=ParentMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=Parent
+Type=DomainResidentNode
+Position=67.0,194.0
+Size=111,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=ent
+Type=OrdinalVar
+Position=45.0,70.0
+Size=159,60
+Color=-5178237
+
+% MFrag
+MFrag=FunctionReferenceMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=typeOf
+Type=DomainResidentNode
+Position=109.0,185.0
+Size=109,60
+Color=-66914
+PossibleValuesOrder=Thing
+
+% Ordinary Variables
+
+
+Node=ent
+Type=OrdinalVar
+Position=88.0,67.0
+Size=159,60
+Color=-5178237
+
+% MFrag
+MFrag=PredicateReferenceMFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=hasType
+Type=DomainResidentNode
+Position=91.0,182.0
+Size=192,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=ent
+Type=OrdinalVar
+Position=42.0,59.0
+Size=159,60
+Color=-5178237
+
+Node=typeLabelPun
+Type=OrdinalVar
+Position=227.0,59.0
+Size=217,60
+Color=-5178237
+
+% MFrag
+MFrag=MainFunctionMFrag
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=ChildFunction
+Type=DomainResidentNode
+Position=74.0,311.0
+Size=168,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Input nodes
+
+
+Node=IX1
+Type=GenerativeInputNode
+Position=100.0,222.0
+Size=111,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=CX1
+Type=ContextNode
+Position=92.0,130.0
+Size=158,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=type
+Type=OrdinalVar
+Position=18.0,30.0
+Size=159,60
+Color=-5178237
+
+Node=ent
+Type=OrdinalVar
+Position=200.0,31.0
+Size=155,60
+Color=-5178237
+
+% Object Entity Instances
