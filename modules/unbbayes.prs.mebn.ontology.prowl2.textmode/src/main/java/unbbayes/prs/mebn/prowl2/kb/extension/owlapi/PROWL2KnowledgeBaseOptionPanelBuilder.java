@@ -12,6 +12,7 @@ import javax.swing.JTextArea;
 import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
 
+import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
 import unbbayes.gui.mebn.extension.kb.IKBOptionPanelBuilder;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLReasonerInfo;
@@ -27,9 +28,11 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 
 	private static final long serialVersionUID = 852831723404785005L;
 
-	private KnowledgeBase kb;
+	private transient KnowledgeBase kb;
 
 	private JCheckBox chooseFileCheckBox = null;
+
+	private JCheckBox enableRDFTypeCheckBox;
 
 	/**
 	 * Default constructor must be public for plug-in support
@@ -37,7 +40,7 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 	public PROWL2KnowledgeBaseOptionPanelBuilder() {
 		try {
 			this.setName("Available OWL2 Reasoners");
-		} catch (Throwable e) {
+		} catch (Exception e) {
 			// the constructor must not fail in initializing fields accessible by public
 			// methods, because callers may initialize them afterwards
 			Debug.println(getClass(), "Error during construction", e);
@@ -77,20 +80,20 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 		}
 
 		// initial assertion
-		if (this.getKB() == null || !(this.getKB() instanceof OWL2KnowledgeBase)) {
+		if (!(this.getKB() instanceof OWL2KnowledgeBase)) {
 			Debug.println(this.getClass(), "No KB to commit...");
 			return;
 		}
 
 		// extract the KB
-		OWL2KnowledgeBase kb = (OWL2KnowledgeBase) this.getKB();
+		OWL2KnowledgeBase knowledgeBase = (OWL2KnowledgeBase) this.getKB();
 
 		try {
 
 			// let the KB to build the reasoner
 			// Reasoner info is probably ignored in current version, but extensions may need
 			// to use it, so provide a stub
-			kb.setDefaultOWLReasoner(kb.buildOWLReasoner(new OWLReasonerInfo() {
+			knowledgeBase.setDefaultOWLReasoner(knowledgeBase.buildOWLReasoner(new OWLReasonerInfo() {
 				public String getReasonerName() {
 					return "HermiT";
 				}
@@ -101,9 +104,18 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 			}));
 
 			// handle the checkbox if we can
-			if (kb instanceof PROWL2KnowledgeBase) {
-				JCheckBox chooseFileCheckBox = getChooseFileCheckBox();
-				((PROWL2KnowledgeBase) kb).setToUseSameOntology(!chooseFileCheckBox.isSelected());
+			if (knowledgeBase instanceof PROWL2KnowledgeBase) {
+				// whether to use separate file for findings
+				JCheckBox checkBox = getChooseFileCheckBox();
+				if (checkBox != null) {
+					((PROWL2KnowledgeBase) knowledgeBase).setToUseSameOntology(!checkBox.isSelected());
+				}
+				// whether to enable RDF:type reasoning
+				checkBox = getEnableRDFTypeCheckBox();
+				((PROWL2KnowledgeBase) knowledgeBase).getDefaultMEBN().addProperty(
+						OWLPropertyViewerPanel.SHOW_RDF_TYPE_AS_PROPERTY,
+						// disable if no checkbox is present or if it was not selected
+						(checkBox != null && checkBox.isSelected()));
 			}
 
 		} catch (Exception e) {
@@ -122,8 +134,10 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 	public void discardChanges() {
 
 		// check if this panel is aggregated to some OWL2KnowledgeBase
-		if (this.getKB() == null || !(this.getKB() instanceof PROWL2KnowledgeBase)) {
-			return; // do nothing if no PROWL2KnowledgeBase is set
+		if (!(this.getKB() instanceof PROWL2KnowledgeBase)) {
+			// do nothing if no PROWL2KnowledgeBase is set
+			// note: instanceof returns false for null
+			return; 
 		}
 
 		// revert the choice of using separate file for ontology
@@ -194,11 +208,11 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 	 * @return the panel
 	 */
 	protected JComponent chooseFileOptionPanel() {
-		if (this.getKB() == null || !(this.getKB() instanceof PROWL2KnowledgeBase)) {
+		if (!(this.getKB() instanceof PROWL2KnowledgeBase)) {
 			return null;
 		}
 
-		PROWL2KnowledgeBase kb = ((PROWL2KnowledgeBase) this.getKB());
+		PROWL2KnowledgeBase knowledgeBase = ((PROWL2KnowledgeBase) this.getKB());
 
 		// this is the return of this method
 		JPanel ret = new JPanel(new GridLayout(0, 1));
@@ -206,13 +220,19 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 		ret.setBorder(new TitledBorder("File configuration"));
 
 		// instantiate the check box
-		JCheckBox checkBox = new JCheckBox("Choose a separate file for findings.", !kb.isToUseSameOntology());
-		checkBox.setBackground(Color.WHITE);
-		setChooseFileCheckBox(checkBox); // make sure the checkbox is an attribute which is accessible from other
-											// methods
+		chooseFileCheckBox = new JCheckBox("Choose a separate file for findings.",
+				!knowledgeBase.isToUseSameOntology());
+		chooseFileCheckBox.setBackground(Color.WHITE);
+		ret.add(chooseFileCheckBox);
 
-		// return the check box
-		ret.add(checkBox);
+		// check whether we should enable reasoning with rdf:type
+		Object property = knowledgeBase.getDefaultMEBN().getProperty(OWLPropertyViewerPanel.SHOW_RDF_TYPE_AS_PROPERTY);
+		// instantiate another check box to enable type reasoning
+		enableRDFTypeCheckBox = new JCheckBox("Enable reasoning with rdf:type.",
+				(property != null && Boolean.parseBoolean(property.toString())));
+		enableRDFTypeCheckBox.setBackground(Color.WHITE);
+		ret.add(enableRDFTypeCheckBox);
+
 		return ret;
 	}
 
@@ -232,6 +252,26 @@ public class PROWL2KnowledgeBaseOptionPanelBuilder extends JScrollPane implement
 	 */
 	public void setChooseFileCheckBox(JCheckBox chooseFileCheckBox) {
 		this.chooseFileCheckBox = chooseFileCheckBox;
+	}
+
+	/**
+	 * @return the check box to indicate whether to enable or disable reasoning
+	 *         involving rdf:type.
+	 * 
+	 * @see OWLPropertyViewerPanel#SHOW_RDF_TYPE_AS_PROPERTY
+	 */
+	public JCheckBox getEnableRDFTypeCheckBox() {
+		return enableRDFTypeCheckBox;
+	}
+
+	/**
+	 * @param enableRDFTypeCheckBox : the check box to indicate whether to enable or
+	 *                              disable reasoning involving rdf:type.
+	 * 
+	 * @see OWLPropertyViewerPanel#SHOW_RDF_TYPE_AS_PROPERTY
+	 */
+	public void setEnableRDFTypeCheckBox(JCheckBox enableRDFTypeCheckBox) {
+		this.enableRDFTypeCheckBox = enableRDFTypeCheckBox;
 	}
 
 }
