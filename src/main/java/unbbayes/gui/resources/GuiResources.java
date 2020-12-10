@@ -538,7 +538,7 @@ public class GuiResources extends ListResourceBundle {
 		{"softEvidence","Change probabilities to edit soft evidence"},
 		
 		
-		{"searchNodeToolTip","Search for a node"},
+		{"searchNodeToolTip","Search for a node (Ctrl + F)"},
 		{"regexSearch","Regular expression search"},
 	};
 }

@@ -539,7 +539,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"addConditionsSoftEvidence","Condições: "},
 		{"softEvidence","Altere probabilidades para editar evidência"},
 		
-		{"searchNodeToolTip","Buscar nó"},
+		{"searchNodeToolTip","Buscar nó (Ctrl + F)"},
 		{"regexSearch","Busca por expressão regular"},
 	};
 }
