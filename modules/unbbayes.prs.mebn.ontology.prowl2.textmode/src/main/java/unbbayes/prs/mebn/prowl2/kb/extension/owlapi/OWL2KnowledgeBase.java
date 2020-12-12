@@ -1766,48 +1766,23 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * @return collection of individuals satisfying class expression.
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
-	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner, OWLOntology rootOntology) {
+	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner,
+			OWLOntology rootOntology) {
 		if (expression.contains("rdf:type") && supportsRDFType()) {
 			expression = expression.trim();
 			if (expression.contains("inverse")) {
 				// these are likely to be queries to owl classes (with punning)
 				// extract factory to create punnings
 				final OWLDataFactory factory = rootOntology.getOWLOntologyManager().getOWLDataFactory();
-				if (expression.matches("^inverse\\s+rdf:type\\s+some\\s+owl:Thing$")) {
-					// inverse rdf:type some owl:Thing
+				if (expression.matches(
+						"^(?:owl:)?(?:Thing\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+some\\s+(?:owl:)?Thing\\s*\\)*$")) {
+					// owl:Thing that ( inverse rdf:type some owl:Thing )
 					// return all classes as punned OWL individuals
 					Collection<OWLIndividual> typePunning = reasoner.getSubClasses(
 							// only consider subclasses of owl:Thing
 							factory.getOWLThing(),
 							// retrieve indirect subclasses too
 							false).entities()
-							// create individuals with same IRI of classes (punning)
-							.map(type -> factory.getOWLNamedIndividual(type.getIRI())).collect(Collectors.toSet());
-					
-					// create respective entity instances
-					try {
-						createTypePunningEntityInstances(typePunning, getDefaultMEBN());
-					} catch (TypeException e) {
-						throw new UnsupportedOperationException(
-								"Could not perform type punning when retrieving " + expression);
-					}
-					
-					return typePunning;
-					
-				} else if (expression.matches("^inverse\\s+rdf:type\\s+value\\s+[\\w\\s]*:[\\w\\s]+$")) {
-					// inverse rdf:type value inst
-					// extract the inst
-					String inst = expression.replaceAll("inverse\\s+rdf:type\\s+value\\s+", "");
-					// extract the OWL individual represented by inst
-					OWLNamedIndividual individual = factory
-							.getOWLNamedIndividual(
-									rootOntology.getOntologyID().getOntologyIRI()
-											.orElseThrow(() -> new IllegalArgumentException("Individual " + inst
-													+ " not found in " + rootOntology.getOntologyID()))
-											.getNamespace(),
-									inst);
-					// return classes of inst as punned OWL individuals
-					Collection<OWLIndividual> typePunning = reasoner.getTypes(individual, false).entities()
 							// create individuals with same IRI of classes (punning)
 							.map(type -> factory.getOWLNamedIndividual(type.getIRI())).collect(Collectors.toSet());
 
@@ -1818,14 +1793,49 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						throw new UnsupportedOperationException(
 								"Could not perform type punning when retrieving " + expression);
 					}
-					
+
 					return typePunning;
+
+				} else if (expression.matches(
+						"^(?:owl:)?(?:Thing\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+value\\s+(?:[\\w\\d]*:)?[\\w\\d]+\\s*\\)*$")) {
+					// owl:Thing that ( inverse rdf:type value inst )
+					// extract the inst
+					String inst = expression
+							.replaceAll("(?:owl:)?(?:Thing\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+value\\s+", "")
+							.replaceAll("\\s*\\)*", "");
+					// extract the OWL individual represented by inst
+					ObjectEntityInstance entityInstance = getDefaultMEBN().getObjectEntityContainer().getEntityInstanceByName(inst);
+					IRI instanceIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(getDefaultMEBN(), entityInstance);
+					OWLNamedIndividual individual = factory.getOWLNamedIndividual(instanceIRI);
+					// return classes of inst as punned OWL individuals
+					Collection<OWLIndividual> typePunning = reasoner.getTypes(individual, false).entities()
+							// ignore owl:Thing
+							.filter(type -> !type.equals(factory.getOWLThing()))
+							// create individuals with same IRI of classes (punning)
+							.map(type -> factory.getOWLNamedIndividual(type.getIRI())).collect(Collectors.toSet());
+
+					if (typePunning.isEmpty()) {
+						// if not type was found, use owl:Thing
+						typePunning = Collections
+								.singleton(factory.getOWLNamedIndividual(factory.getOWLThing().getIRI()));
+					}
 					
+					// create respective entity instances
+					try {
+						createTypePunningEntityInstances(typePunning, getDefaultMEBN());
+					} catch (TypeException e) {
+						throw new UnsupportedOperationException(
+								"Could not perform type punning when retrieving " + expression);
+					}
+
+					return typePunning;
+
 				} else {
 					throw new UnsupportedOperationException(
 							"Unsupported 'inverse rdf:type' expression found: " + expression);
 				}
 			} else {
+				Debug.println(getClass(), "Converting query '" + expression + "' to a query for types...");
 				// "rdf:type some owl:Thing" is a query to anything that has a type.
 				// "rdf:type some {a, b, c}" is a query to individuals with such type.
 				if (isIgnoreOWLThingInRDFType()) {
@@ -1837,13 +1847,14 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 							nonProwlClasses.toString().trim().replaceAll("\\s", " or "));
 				}
 				// Convert to a query to the enumeration
-				expression = expression.replaceAll("rdf:type\\s+(?:some|all)\\s+","");
+				expression = expression.replaceAll("rdf:type\\s+(?:some|all)\\s+", "");
 				// "rdf:type value MyEntity" is a query to individuals with type "MyEntity".
 				// Convert to a query to such type
 				expression = expression.replaceAll("rdf:type\\s+value\\s+", "");
 			}
 		}
-		return (Collection)reasoner.getInstances(this.parseExpression(expression), false).entities().collect(Collectors.toSet());
+		return (Collection) reasoner.getInstances(this.parseExpression(expression), false).entities()
+				.collect(Collectors.toSet());
 	}
 
 	/**
@@ -2673,6 +2684,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			}
 			ObjectEntityInstance instance = root
 					.addInstance(owlIndividual.asOWLNamedIndividual().getIRI().getFragment());
+			
+			Debug.println(getClass(), "Creating punning of type: " + instance);
 			try {
 				container.addEntityInstance(instance);
 			} catch (EntityInstanceAlreadyExistsException e) {
@@ -3133,15 +3146,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 			// extract the property by checking existence
 			OWLProperty booleanNodeProperty = null;
-			if (reasoner.getRootOntology().containsObjectPropertyInSignature(booleanNodeIRI, Imports.INCLUDED)) {
-				// this is an object property
-				booleanNodeProperty = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(booleanNodeIRI);
-			} else if (reasoner.getRootOntology().containsDataPropertyInSignature(booleanNodeIRI, Imports.INCLUDED)) {
+			if (reasoner.getRootOntology().containsDataPropertyInSignature(booleanNodeIRI, Imports.INCLUDED)) {
 				// this is a data property
 				booleanNodeProperty = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLDataProperty(booleanNodeIRI);
 			} else {
-				Debug.println(this.getClass(), booleanResidentNode + " is related to " + booleanNodeIRI + ", which is not an OWL property.");
-				return null;
+				// consider it as an object property
+				// even if it is a rdf property (which can be annotations)
+				booleanNodeProperty = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(booleanNodeIRI);
 			}
 			
 			// convert the array of missing ordinary variables to a list
@@ -4547,7 +4558,9 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			
 			// extract IRI of the object property related to nonBooleanNode
 			IRI nonBooleanNodeIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(), residentNode);
-			if (!reasoner.getRootOntology().containsObjectPropertyInSignature(nonBooleanNodeIRI, Imports.INCLUDED)) {
+			if (!reasoner.getRootOntology().containsObjectPropertyInSignature(nonBooleanNodeIRI, Imports.INCLUDED)
+					&& !nonBooleanNodeIRI.equals(OWLRDFVocabulary.RDF_TYPE.getIRI())
+					&& !supportsRDFType()) {
 				// this reasoner can only solve findings that has a reference to "definesUncertaintyOf"
 				return null;
 			}
