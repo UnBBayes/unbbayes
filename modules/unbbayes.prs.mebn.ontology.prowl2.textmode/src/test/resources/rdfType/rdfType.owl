@@ -54,6 +54,9 @@
         <NamedIndividual IRI="#CX3"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#CX4"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#ChildFunction_1"/>
     </Declaration>
     <Declaration>
@@ -88,6 +91,9 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Domain_Res.Parent"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#Domain_Res.ParentParent"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Domain_Res.hasType"/>
@@ -126,6 +132,15 @@
         <NamedIndividual IRI="#MEXPRESSION_CX3_2"/>
     </Declaration>
     <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_2"/>
+    </Declaration>
+    <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_ChildFunction"/>
     </Declaration>
     <Declaration>
@@ -139,6 +154,9 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_Parent"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#MEXPRESSION_hasType"/>
@@ -160,6 +178,15 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#ParentMFrag.ent"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ParentParent_1"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#ParentParent_Table"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#Parent_1"/>
@@ -187,6 +214,12 @@
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#RV_Parent"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ParentParent"/>
+    </Declaration>
+    <Declaration>
+        <NamedIndividual IRI="#RV_ParentParent_1"/>
     </Declaration>
     <Declaration>
         <NamedIndividual IRI="#RV_Parent_1"/>
@@ -266,6 +299,10 @@
         <NamedIndividual IRI="#CX3"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:ContextNode"/>
+        <NamedIndividual IRI="#CX4"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:OrdinaryVariableArgument"/>
         <NamedIndividual IRI="#ChildFunction_1"/>
     </ClassAssertion>
@@ -312,6 +349,10 @@
     <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:DomainResidentNode"/>
         <NamedIndividual IRI="#Domain_Res.Parent"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:DomainResidentNode"/>
+        <NamedIndividual IRI="#Domain_Res.ParentParent"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:DomainResidentNode"/>
@@ -370,6 +411,22 @@
         <NamedIndividual IRI="#MEXPRESSION_CX3_2"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:BooleanMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:MExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_2"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:SimpleMExpression"/>
         <NamedIndividual IRI="#MEXPRESSION_ChildFunction"/>
     </ClassAssertion>
@@ -388,6 +445,10 @@
     <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:SimpleMExpression"/>
         <NamedIndividual IRI="#MEXPRESSION_Parent"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:SimpleMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:SimpleMExpression"/>
@@ -416,6 +477,18 @@
     <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:OrdinaryVariable"/>
         <NamedIndividual IRI="#ParentMFrag.ent"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:OrdinaryVariable"/>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:OrdinaryVariableArgument"/>
+        <NamedIndividual IRI="#ParentParent_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:DeclarativeDistribution"/>
+        <NamedIndividual IRI="#ParentParent_Table"/>
     </ClassAssertion>
     <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:OrdinaryVariableArgument"/>
@@ -454,6 +527,14 @@
         <NamedIndividual IRI="#RV_Parent"/>
     </ClassAssertion>
     <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:BooleanRandomVariable"/>
+        <NamedIndividual IRI="#RV_ParentParent"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class abbreviatedIRI="pr-owl:MappingArgument"/>
+        <NamedIndividual IRI="#RV_ParentParent_1"/>
+    </ClassAssertion>
+    <ClassAssertion>
         <Class abbreviatedIRI="pr-owl:MappingArgument"/>
         <NamedIndividual IRI="#RV_Parent_1"/>
     </ClassAssertion>
@@ -483,6 +564,10 @@
     </ClassAssertion>
     <ClassAssertion>
         <Class IRI="#ChildEntity"/>
+        <NamedIndividual IRI="#child"/>
+    </ClassAssertion>
+    <ClassAssertion>
+        <Class IRI="#MyEntity"/>
         <NamedIndividual IRI="#child"/>
     </ClassAssertion>
     <ClassAssertion>
@@ -579,6 +664,16 @@
         <NamedIndividual IRI="#Domain_MFrag.MainPredicateMFrag"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasMExpression"/>
+        <NamedIndividual IRI="#CX4"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isContextNodeIn"/>
+        <NamedIndividual IRI="#CX4"/>
+        <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isArgumentOf"/>
         <NamedIndividual IRI="#ChildFunction_1"/>
         <NamedIndividual IRI="#MEXPRESSION_ChildFunction"/>
@@ -674,14 +769,29 @@
         <NamedIndividual IRI="#MEBN"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasContextNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
+        <NamedIndividual IRI="#CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:hasOrdinaryVariable"/>
         <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
         <NamedIndividual IRI="#ParentMFrag.ent"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasOrdinaryVariable"/>
+        <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:hasResidentNode"/>
         <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
         <NamedIndividual IRI="#Domain_Res.Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasResidentNode"/>
+        <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
+        <NamedIndividual IRI="#Domain_Res.ParentParent"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isMFragOf"/>
@@ -754,8 +864,23 @@
         <NamedIndividual IRI="#MEXPRESSION_Parent"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasParent"/>
+        <NamedIndividual IRI="#Domain_Res.Parent"/>
+        <NamedIndividual IRI="#Domain_Res.ParentParent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isResidentNodeIn"/>
         <NamedIndividual IRI="#Domain_Res.Parent"/>
+        <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasMExpression"/>
+        <NamedIndividual IRI="#Domain_Res.ParentParent"/>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isResidentNodeIn"/>
+        <NamedIndividual IRI="#Domain_Res.ParentParent"/>
         <NamedIndividual IRI="#Domain_MFrag.ParentMFrag"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
@@ -910,6 +1035,46 @@
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="#CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+        <NamedIndividual IRI="#RV_hasType"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isArgumentOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:typeOfArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_1"/>
+        <NamedIndividual IRI="#ParentMFrag.ent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isArgumentOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_2"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:typeOfArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_2"/>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasArgument"/>
         <NamedIndividual IRI="#MEXPRESSION_ChildFunction"/>
         <NamedIndividual IRI="#ChildFunction_1"/>
     </ObjectPropertyAssertion>
@@ -982,6 +1147,21 @@
         <ObjectProperty abbreviatedIRI="pr-owl:typeOfMExpression"/>
         <NamedIndividual IRI="#MEXPRESSION_Parent"/>
         <NamedIndividual IRI="#RV_Parent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasArgument"/>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
+        <NamedIndividual IRI="#ParentParent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isMExpressionOf"/>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
+        <NamedIndividual IRI="#Domain_Res.ParentParent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:typeOfMExpression"/>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
+        <NamedIndividual IRI="#RV_ParentParent"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:hasArgument"/>
@@ -1061,7 +1241,32 @@
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfArgumentIn"/>
         <NamedIndividual IRI="#ParentMFrag.ent"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#ParentMFrag.ent"/>
+        <NamedIndividual IRI="#ParentParent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_2"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfArgumentIn"/>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
         <NamedIndividual IRI="#Parent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isArgumentOf"/>
+        <NamedIndividual IRI="#ParentParent_1"/>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:typeOfArgument"/>
+        <NamedIndividual IRI="#ParentParent_1"/>
+        <NamedIndividual IRI="#ParentMFrag.ent"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isArgumentOf"/>
@@ -1071,7 +1276,7 @@
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:typeOfArgument"/>
         <NamedIndividual IRI="#Parent_1"/>
-        <NamedIndividual IRI="#ParentMFrag.ent"/>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfArgumentIn"/>
@@ -1134,6 +1339,21 @@
         <NamedIndividual IRI="#MEXPRESSION_Parent"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:hasArgument"/>
+        <NamedIndividual IRI="#RV_ParentParent"/>
+        <NamedIndividual IRI="#RV_ParentParent_1"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_ParentParent"/>
+        <NamedIndividual IRI="#MEXPRESSION_ParentParent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isArgumentOf"/>
+        <NamedIndividual IRI="#RV_ParentParent_1"/>
+        <NamedIndividual IRI="#RV_ParentParent"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isArgumentOf"/>
         <NamedIndividual IRI="#RV_Parent_1"/>
         <NamedIndividual IRI="#RV_Parent"/>
@@ -1152,6 +1372,11 @@
         <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfMExpression"/>
         <NamedIndividual IRI="#RV_hasType"/>
         <NamedIndividual IRI="#MEXPRESSION_CX3"/>
+    </ObjectPropertyAssertion>
+    <ObjectPropertyAssertion>
+        <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfMExpression"/>
+        <NamedIndividual IRI="#RV_hasType"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4"/>
     </ObjectPropertyAssertion>
     <ObjectPropertyAssertion>
         <ObjectProperty abbreviatedIRI="pr-owl:isTypeOfMExpression"/>
@@ -1274,6 +1499,16 @@
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">2</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
+        <NamedIndividual IRI="#MEXPRESSION_CX4_2"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">2</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
         <NamedIndividual IRI="#MainFunctionMFrag.ent"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.w3.org/2002/07/owl#Thing</Literal>
@@ -1297,6 +1532,16 @@
         <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
         <NamedIndividual IRI="#ParentMFrag.ent"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.w3.org/2002/07/owl#Thing</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl:isSubstitutedBy"/>
+        <NamedIndividual IRI="#ParentMFrag.type"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">http://www.w3.org/2002/07/owl#Thing</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
+        <NamedIndividual IRI="#ParentParent_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
@@ -1337,6 +1582,11 @@
         <DataProperty abbreviatedIRI="pr-owl:definesUncertaintyOf"/>
         <NamedIndividual IRI="#RV_Parent"/>
         <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#anyURI">file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/TypeTest.owl#Parent</Literal>
+    </DataPropertyAssertion>
+    <DataPropertyAssertion>
+        <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
+        <NamedIndividual IRI="#RV_ParentParent_1"/>
+        <Literal datatypeIRI="http://www.w3.org/2001/XMLSchema#integer">1</Literal>
     </DataPropertyAssertion>
     <DataPropertyAssertion>
         <DataProperty abbreviatedIRI="pr-owl:hasArgumentNumber"/>
@@ -1459,6 +1709,16 @@
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#CX4</IRI>
+        <Literal>CX4</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#CX4</IRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#ChildEntity</IRI>
         <Literal></Literal>
     </AnnotationAssertion>
@@ -1478,6 +1738,11 @@
         <Literal>FunctionReferenceMFrag</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_MFrag.MainFunctionMFrag</IRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:label"/>
         <IRI>#Domain_MFrag.MainFunctionMFrag</IRI>
         <Literal>MainFunctionMFrag</Literal>
@@ -1491,6 +1756,11 @@
         <AnnotationProperty abbreviatedIRI="rdfs:label"/>
         <IRI>#Domain_MFrag.MainPredicateMFrag</IRI>
         <Literal>MainPredicateMFrag</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_MFrag.ParentMFrag</IRI>
+        <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:label"/>
@@ -1535,6 +1805,16 @@
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:label"/>
         <IRI>#Domain_Res.Parent</IRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#Domain_Res.ParentParent</IRI>
+        <Literal>RX6</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#Domain_Res.ParentParent</IRI>
         <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
@@ -1585,6 +1865,11 @@
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:label"/>
         <IRI>#IX2</IRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#MEBN</IRI>
         <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
@@ -1645,11 +1930,21 @@
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
         <IRI>#ParentMFrag.ent</IRI>
-        <Literal>OX1</Literal>
+        <Literal>OX2</Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>
         <AnnotationProperty abbreviatedIRI="rdfs:label"/>
         <IRI>#ParentMFrag.ent</IRI>
+        <Literal></Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:comment"/>
+        <IRI>#ParentMFrag.type</IRI>
+        <Literal>OX1</Literal>
+    </AnnotationAssertion>
+    <AnnotationAssertion>
+        <AnnotationProperty abbreviatedIRI="rdfs:label"/>
+        <IRI>#ParentMFrag.type</IRI>
         <Literal></Literal>
     </AnnotationAssertion>
     <AnnotationAssertion>

@@ -39,11 +39,12 @@ import org.semanticweb.owlapi.model.OWLProperty;
 import org.semanticweb.owlapi.model.PrefixManager;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.reasoner.InferenceType;
-import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import org.semanticweb.owlapi.search.EntitySearcher;
+import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.controller.mebn.IMEBNMediator;
+import unbbayes.gui.mebn.extension.OWLPropertyViewerPanel;
 import unbbayes.io.exception.UBIOException;
 import unbbayes.io.mebn.PROWLModelUser;
 import unbbayes.io.mebn.prowl2.owlapi.DefaultPROWL2ModelUser;
@@ -71,9 +72,12 @@ import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.TypeContainer;
+import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
+import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.SearchResult;
 import unbbayes.prs.mebn.prowl2.DefaultMappingArgumentExtractor;
@@ -149,6 +153,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			InferenceType.OBJECT_PROPERTY_ASSERTIONS,
 			InferenceType.DATA_PROPERTY_ASSERTIONS
 		};
+
+	private boolean ignoreOWLThingInRDFType = false;
 
 	/**
 	 * The default constructor is only visible in order to allow inheritance
@@ -594,7 +600,15 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		// check if the currently managed ontology contains the extracted owl property's IRI 
 		if (!this.getDefaultOWLReasoner().getRootOntology().containsObjectPropertyInSignature(iri, true) 
 				&& !this.getDefaultOWLReasoner().getRootOntology().containsDataPropertyInSignature(iri, true) ) {
-			throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology().getOntologyID().getOntologyIRI() + " does not provide property " + iri);
+			if (supportsRDFType() && iri.equals(OWLRDFVocabulary.RDF_TYPE.getIRI())) {
+				// do not insert axioms. RDF_TYPE in resident nodes should be read-only
+				Debug.println(getClass(),
+						"Skipping an attempt to save rdf:type axioms from a random variable finding: "
+								+ randomVariableFinding);
+				return;
+			} else {
+				throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology().getOntologyID().getOntologyIRI() + " does not provide property " + iri);
+			}
 		}
 		
 		
@@ -1753,8 +1767,99 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	protected Collection<OWLIndividual> getOWLIndividuals(String expression, OWLReasoner reasoner, OWLOntology rootOntology) {
-//		return (Collection)reasoner.getInstances(this.parseExpression(expression), false).getFlattened();
+		if (expression.contains("rdf:type") && supportsRDFType()) {
+			expression = expression.trim();
+			if (expression.contains("inverse")) {
+				// these are likely to be queries to owl classes (with punning)
+				// extract factory to create punnings
+				final OWLDataFactory factory = rootOntology.getOWLOntologyManager().getOWLDataFactory();
+				if (expression.matches("^inverse\\s+rdf:type\\s+some\\s+owl:Thing$")) {
+					// inverse rdf:type some owl:Thing
+					// return all classes as punned OWL individuals
+					Collection<OWLIndividual> typePunning = reasoner.getSubClasses(
+							// only consider subclasses of owl:Thing
+							factory.getOWLThing(),
+							// retrieve indirect subclasses too
+							false).entities()
+							// create individuals with same IRI of classes (punning)
+							.map(type -> factory.getOWLNamedIndividual(type.getIRI())).collect(Collectors.toSet());
+					
+					// create respective entity instances
+					try {
+						createTypePunningEntityInstances(typePunning, getDefaultMEBN());
+					} catch (TypeException e) {
+						throw new UnsupportedOperationException(
+								"Could not perform type punning when retrieving " + expression);
+					}
+					
+					return typePunning;
+					
+				} else if (expression.matches("^inverse\\s+rdf:type\\s+value\\s+[\\w\\s]*:[\\w\\s]+$")) {
+					// inverse rdf:type value inst
+					// extract the inst
+					String inst = expression.replaceAll("inverse\\s+rdf:type\\s+value\\s+", "");
+					// extract the OWL individual represented by inst
+					OWLNamedIndividual individual = factory
+							.getOWLNamedIndividual(
+									rootOntology.getOntologyID().getOntologyIRI()
+											.orElseThrow(() -> new IllegalArgumentException("Individual " + inst
+													+ " not found in " + rootOntology.getOntologyID()))
+											.getNamespace(),
+									inst);
+					// return classes of inst as punned OWL individuals
+					Collection<OWLIndividual> typePunning = reasoner.getTypes(individual, false).entities()
+							// create individuals with same IRI of classes (punning)
+							.map(type -> factory.getOWLNamedIndividual(type.getIRI())).collect(Collectors.toSet());
+
+					// create respective entity instances
+					try {
+						createTypePunningEntityInstances(typePunning, getDefaultMEBN());
+					} catch (TypeException e) {
+						throw new UnsupportedOperationException(
+								"Could not perform type punning when retrieving " + expression);
+					}
+					
+					return typePunning;
+					
+				} else {
+					throw new UnsupportedOperationException(
+							"Unsupported 'inverse rdf:type' expression found: " + expression);
+				}
+			} else {
+				// "rdf:type some owl:Thing" is a query to anything that has a type.
+				// "rdf:type some {a, b, c}" is a query to individuals with such type.
+				if (isIgnoreOWLThingInRDFType()) {
+					// Convert to a query to owl:Thing (but not including PR-OWL elements)
+					StringBuilder nonProwlClasses = new StringBuilder();
+					getNonPROWLClassExtractor().getNonPROWLClasses(rootOntology).forEach(
+							owlClass -> nonProwlClasses.append(owlClass.asOWLClass().getIRI().getFragment() + "\t"));
+					expression = expression.replaceAll("rdf:type\\s+(?:some|all)\\s+owl:Thing",
+							nonProwlClasses.toString().trim().replaceAll("\\s", " or "));
+				}
+				// Convert to a query to the enumeration
+				expression = expression.replaceAll("rdf:type\\s+(?:some|all)\\s+","");
+				// "rdf:type value MyEntity" is a query to individuals with type "MyEntity".
+				// Convert to a query to such type
+				expression = expression.replaceAll("rdf:type\\s+value\\s+", "");
+			}
+		}
 		return (Collection)reasoner.getInstances(this.parseExpression(expression), false).entities().collect(Collectors.toSet());
+	}
+
+	/**
+	 * @return true if the reasoning implemented in this class supports 
+	 * rdf:type.
+	 * 
+	 * @see #isIgnoreOWLThingInRDFType()
+	 * @see #getOWLIndividuals(String, OWLReasoner, OWLOntology)
+	 */
+	public boolean supportsRDFType() {
+		try {
+			return Boolean.parseBoolean(
+					getDefaultMEBN().getProperty(OWLPropertyViewerPanel.SHOW_RDF_TYPE_AS_PROPERTY).toString());
+		} catch (Exception e) {
+			return false;
+		}
 	}
 
 	/**
@@ -1805,13 +1910,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 		// extract the IRI of the owl property related to the resident node
 		IRI propertyIRI = IRIAwareMultiEntityBayesianNetwork.getDefineUncertaintyFromMEBN(this.getDefaultMEBN(), resident);
-		if (propertyIRI == null 
-				|| ( !ontology.containsObjectPropertyInSignature(propertyIRI, true) 
-						&& !ontology.containsDataPropertyInSignature(propertyIRI, true) )) {
-			// there would be no finding for this resident node, because the property is not mapped to a resident node or the property does not exist at all
-			Debug.println(this.getClass(), this.getDefaultMEBN() + " contains an invalid link from node " + resident + " to OWL property " + propertyIRI);
-			return;	
-		}
+//		if (propertyIRI == null 
+//				|| ( !ontology.containsObjectPropertyInSignature(propertyIRI, true) 
+//						&& !ontology.containsDataPropertyInSignature(propertyIRI, true) )) {
+//			// there would be no finding for this resident node, because the property is not mapped to a resident node or the property does not exist at all
+//			Debug.println(this.getClass(), this.getDefaultMEBN() + " contains an invalid link from node " + resident + " to OWL property " + propertyIRI);
+//			return;	
+//		}
 		
 		// extract the factory to obtain property and other OWL objects
 		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
@@ -1877,50 +1982,6 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 				}
 				
-				
-			} else if (ontology.containsObjectPropertyInSignature(propertyIRI, true)) {
-				// this property has a function-like format (i.e. F(x) = y) and y is not a literal data (because this is an owl object property)
-				OWLObjectProperty property = factory.getOWLObjectProperty(propertyIRI);
-				
-				// create an expression that returns all individuals using that property
-				String expression = this.extractName(property) + " some owl:Thing";
-				
-				// execute query to obtain all individuals using that property
-				for (OWLIndividual subject : getOWLIndividuals(expression, reasoner,ontology)) {
-					try {
-						if (!subject.isNamed()) {
-							Debug.println(getClass(), "This version cannot use anonymous OWL individuals to fill findings.");
-							continue;
-						}
-						// generate argument (it should have only 1 argument if code reaches this point)...
-						ObjectEntityInstance argument = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
-						
-						// for each individual, extract the associated value and create resident node's finding
-						for (OWLNamedIndividual object : reasoner.getObjectPropertyValues(subject.asOWLNamedIndividual(), property).getFlattened()) {
-							try {
-								// generate finding
-								RandomVariableFinding finding = new RandomVariableFinding(
-										resident, 
-										Collections.singletonList(argument).toArray(new ObjectEntityInstance[1]), 
-										resident.getPossibleValueByName(this.extractName(object)).getState(), 
-										this.getDefaultMEBN()
-								);
-								// add finding
-								resident.addRandomVariableFinding(finding);
-							} catch (Exception e) {
-								// keep going on
-								Debug.println("Error in " + subject + " -> " + property + " -> " + object);
-								Debug.println("But the system will keep loading other findings of " + resident);
-								Debug.println(getClass(), "Exception was", e);
-							}
-						}
-					} catch (Exception e) {
-						// keep going on
-						Debug.println("Error in " + subject + " -> " + property +  " -> owl:Thing");
-						Debug.println("But the system will keep loading other findings.");
-						Debug.println(getClass(), "Exception was:", e);
-					}
-				}
 			} else if (ontology.containsDataPropertyInSignature(propertyIRI, true)) {
 				// this property has a function-like format (i.e. F(x) = y) and y is a literal data (because this is an owl data property
 				OWLDataProperty property = factory.getOWLDataProperty(propertyIRI);
@@ -1964,6 +2025,55 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						Debug.println(getClass(), "Exception was", e);
 					}
 				}
+			} else {
+				// Handle it as an object property by default.
+				// Assume that this property has a function-like format 
+				// (i.e. F(x) = y) and y is not a literal data (because this is an owl object property)
+				OWLObjectProperty property = factory.getOWLObjectProperty(propertyIRI);
+				
+				// create an expression that returns all individuals using that property
+				String expression = this.extractName(property) + " some owl:Thing";
+				
+				// execute query to obtain all individuals using that property
+				for (OWLIndividual subject : getOWLIndividuals(expression, reasoner,ontology)) {
+					try {
+						if (!subject.isNamed()) {
+							Debug.println(getClass(), "This version cannot use anonymous OWL individuals to fill findings.");
+							continue;
+						}
+						// generate argument (it should have only 1 argument if code reaches this point)...
+						ObjectEntityInstance argument = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
+						if (argument != null) {
+							// for each individual, extract the associated value and create resident node's finding
+							for (OWLNamedIndividual object : this.getObjectPropertyValues(reasoner, subject.asOWLNamedIndividual(), property)) {
+								try {
+									// generate finding
+									RandomVariableFinding finding = new RandomVariableFinding(
+											resident, 
+											Collections.singletonList(argument).toArray(new ObjectEntityInstance[1]), 
+											resident.getPossibleValueByName(this.extractName(object)).getState(), 
+											this.getDefaultMEBN()
+											);
+									// add finding
+									resident.addRandomVariableFinding(finding);
+								} catch (Exception e) {
+									// keep going on
+									Debug.println("Error in " + subject + " -> " + property + " -> " + object);
+									Debug.println("But the system will keep loading other findings of " + resident);
+									Debug.println(getClass(), "Exception was", e);
+								}
+							}
+						} else {
+							Debug.println(getClass(), "No entity instance " + this.extractName(subject) + " was found.");
+						}
+					} catch (Exception e) {
+						// keep going on
+						Debug.println("Error in " + subject + " -> " + property +  " -> owl:Thing");
+						Debug.println("But the system will keep loading other findings.");
+						Debug.println(getClass(), "Exception was:", e);
+					}
+				}
+			
 			}
 		} else if ((resident.getArgumentList().size() == 2) && (resident.getTypeOfStates() == ResidentNode.BOOLEAN_RV_STATES)) {
 			// boolean node with 2 arguments: this is representation of a arbitrary relation between two individuals
@@ -1981,35 +2091,38 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 					// generate 1st argument 
 					ObjectEntityInstance argument1 = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
-					
-					// for each individual, extract the associated value and create resident node's finding
-					for (OWLNamedIndividual object : reasoner.getObjectPropertyValues(subject.asOWLNamedIndividual(), property).getFlattened()) {
-						try {
-							// generate the set of arguments to be added
-							List<ObjectEntityInstance> arguments = new ArrayList<ObjectEntityInstance>();
-							
-							// the subject is allways the 1st argument
-							arguments.add(argument1);
-							
-							// generate argument 2
-							ObjectEntityInstance argument2 = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(object));
-							arguments.add(argument2);
-							
-							// generate finding
-							RandomVariableFinding finding = new RandomVariableFinding(
-									resident, 
-									arguments.toArray(new ObjectEntityInstance[2]), 
-									resident.getPossibleValueByName("true").getState(), 
-									this.getDefaultMEBN()
-							);
-							// add finding
-							resident.addRandomVariableFinding(finding);
-						} catch (Exception e) {
-							// keep going on
-							System.err.println("Error in " + subject + " -> " + property + " -> " + object);
-							System.err.println("But the system will keep loading other findings.");
-							Debug.println(getClass(), "Exception was", e);
+					if (argument1 != null) {
+						// for each individual, extract the associated value and create resident node's finding
+						for (OWLNamedIndividual object : getObjectPropertyValues(reasoner, subject.asOWLNamedIndividual(), property)) {
+							try {
+								// generate the set of arguments to be added
+								List<ObjectEntityInstance> arguments = new ArrayList<ObjectEntityInstance>();
+								
+								// the subject is allways the 1st argument
+								arguments.add(argument1);
+								
+								// generate argument 2
+								ObjectEntityInstance argument2 = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(object));
+								arguments.add(argument2);
+								
+								// generate finding
+								RandomVariableFinding finding = new RandomVariableFinding(
+										resident, 
+										arguments.toArray(new ObjectEntityInstance[2]), 
+										resident.getPossibleValueByName("true").getState(), 
+										this.getDefaultMEBN()
+										);
+								// add finding
+								resident.addRandomVariableFinding(finding);
+							} catch (Exception e) {
+								// keep going on
+								System.err.println("Error in " + subject + " -> " + property + " -> " + object);
+								System.err.println("But the system will keep loading other findings.");
+								Debug.println(getClass(), "Exception was", e);
+							}
 						}
+					} else {
+						Debug.println(getClass(), "No entity instance " + this.extractName(subject) + " was found.");
 					}
 				} catch (Exception e) {
 					// keep going on
@@ -2127,29 +2240,43 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 							} 
 							// or else, entry.getValue() == IMappingArgumentExtractor.UNDEFINED_CODE), so find next
 						}
-						
-						// If property is tagged as "subject", then entity is pointing to tuple (so use inverse property to get entity). 
-						// If property is tagged as "object", then tuple is pointing to entity (so use property to get entity directly) 
-						NodeSet<OWLNamedIndividual> entityOWLIndividuals = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), isSubjectIn?property.asOWLObjectProperty().getInverseProperty():property.asOWLObjectProperty());
+
+						// If property is tagged as "subject", then entity is pointing to tuple (so use
+						// inverse property to get entity).
+						// If property is tagged as "object", then tuple is pointing to entity (so use
+						// property to get entity directly)
+						Collection<OWLNamedIndividual> entityOWLIndividuals = getObjectPropertyValues(reasoner,
+								tuple.asOWLNamedIndividual(),
+								isSubjectIn ? property.asOWLObjectProperty().getInverseProperty()
+										: property.asOWLObjectProperty());
 						if (entityOWLIndividuals != null && !entityOWLIndividuals.isEmpty()) {
-							// as previously stated, we assume each tuple represents only 1 finding, so use only the 1st entity
-							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(entityOWLIndividuals.getFlattened().iterator().next()));
+							// as previously stated, we assume each tuple represents only 1 finding, 
+							// so use only the 1st entity
+							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork()
+									.getObjectEntityContainer()
+									.getEntityInstanceByName(this.extractName(entityOWLIndividuals.iterator().next()));
 							argumentInstancesList.add(entityInstance);
 						} else {
 							// check if this tuple is declaring a negative finding.
-							// a negative finding is supposedly a negative property assertion for the mainProperty.
+							// a negative finding is supposedly a negative property assertion for the
+							// mainProperty.
 							// TODO use a inferred value instead of retrieving only the asserted ones
 							Map<OWLObjectPropertyExpression, Collection<OWLIndividual>> negativeObjectPropertyValues = new TreeMap<OWLObjectPropertyExpression, Collection<OWLIndividual>>();
-							for (OWLOntology loadedOntology : reasoner.getRootOntology().getOWLOntologyManager().getOntologies()) {
+							for (OWLOntology loadedOntology : reasoner.getRootOntology().getOWLOntologyManager()
+									.getOntologies()) {
 								// collect negative finding declarations for this tuple, in loaded ontologies
-								negativeObjectPropertyValues.putAll(EntitySearcher.getNegativeObjectPropertyValues(tuple, loadedOntology).asMap());
+								negativeObjectPropertyValues.putAll(
+										EntitySearcher.getNegativeObjectPropertyValues(tuple, loadedOntology).asMap());
 							}
 							// extract the one defined by the mainProperty
 							Collection<OWLIndividual> negativeFindings = negativeObjectPropertyValues.get(mainProperty);
 							if (negativeFindings != null && !negativeFindings.isEmpty()) {
 								isPositiveFinding = false; // this tuple is actually a negative finding
-								// we also need to add this argument in the list of argument instances. Just use the 1st (each tuple must declare only 1 finding)
-								ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(negativeFindings.iterator().next()));
+								// we also need to add this argument in the list of argument instances. Just use
+								// the 1st (each tuple must declare only 1 finding)
+								ObjectEntityInstance entityInstance = resident.getMFrag()
+										.getMultiEntityBayesianNetwork().getObjectEntityContainer()
+										.getEntityInstanceByName(this.extractName(negativeFindings.iterator().next()));
 								argumentInstancesList.add(entityInstance);
 							}
 						}
@@ -2372,10 +2499,16 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						
 						// If property is tagged as "subject", then entity is pointing to tuple (so use inverse property to get entity). 
 						// If property is tagged as "object", then tuple is pointing to entity (so use property to get entity directly) 
-						NodeSet<OWLNamedIndividual> entityOWLIndividuals = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), isSubjectIn?property.asOWLObjectProperty().getInverseProperty():property.asOWLObjectProperty());
+						Collection<OWLNamedIndividual> entityOWLIndividuals = getObjectPropertyValues(reasoner,
+								tuple.asOWLNamedIndividual(),
+								isSubjectIn ? property.asOWLObjectProperty().getInverseProperty()
+										: property.asOWLObjectProperty());
 						if (entityOWLIndividuals != null && !entityOWLIndividuals.isEmpty()) {
-							// as previously stated, we assume each tuple represents only 1 finding, so use only the 1st entity
-							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(entityOWLIndividuals.getFlattened().iterator().next()));
+							// as previously stated, we assume each tuple represents only 1 finding, 
+							// so use only the 1st entity
+							ObjectEntityInstance entityInstance = resident.getMFrag().getMultiEntityBayesianNetwork()
+									.getObjectEntityContainer().getEntityInstanceByName(
+											this.extractName(entityOWLIndividuals.iterator().next()));
 							argumentInstancesList.add(entityInstance);
 						}
 						
@@ -2386,7 +2519,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					if (argumentInstancesList.size() == resident.getArgumentList().size()) {
 						
 						// extract the "possible state" related to the tuple, by using mainProperty
-						Set<OWLNamedIndividual> possibleStates = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), mainProperty).getFlattened();
+						Collection<OWLNamedIndividual> possibleStates = getObjectPropertyValues(reasoner, tuple.asOWLNamedIndividual(), mainProperty);
 						
 						String nameOfStateInOntology = null;			// name of the state specified by the tuple OWL individual
 						StateLink possibleStateLink = null;				// corresponding entity in MEBN model
@@ -2445,6 +2578,111 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		
 	}
 	
+	/**
+	 * This method wraps {@link OWLReasoner#getObjectPropertyValues(OWLNamedIndividual, OWLObjectPropertyExpression)}
+	 * @param reasoner
+	 * @param individual
+	 * @param property
+	 * @return collection of individuals.
+	 */
+	public Collection<OWLNamedIndividual> getObjectPropertyValues(OWLReasoner reasoner, OWLNamedIndividual individual,
+			OWLObjectPropertyExpression property) {
+		
+		// basic assertions
+		if (reasoner == null || individual == null || property == null) {
+			return Collections.emptyList();
+		}
+		
+		// check some special cases (those that are not direct queries to individuals).
+		if (property.isNamed() && property.getNamedProperty().getIRI().equals(OWLRDFVocabulary.RDF_TYPE.getIRI())
+				&& supportsRDFType()) {
+			// special case: there is a resident node associated with rdf:type.
+			// automatically convert this query to a reasoning about its type
+			// and represent type individuals with punnning
+			// (individuals with same URI of classes).
+			// extract the factory to create punning individuals (labels of owl classes)
+			final OWLDataFactory factory = reasoner.getRootOntology().getOWLOntologyManager().getOWLDataFactory();
+			if (property.getNamedProperty().equals(property)) {
+				// this is querying for types of individuals without using an inverse operation.
+				// query the types
+				Collection<OWLNamedIndividual> typePunning = reasoner.getTypes(individual).entities()
+						// ignore owl:Thing for now
+						.filter(type -> !type.isOWLThing())
+						// use punning to create individuals with same IRI of OWL classes
+						.map(type -> factory.getOWLNamedIndividual(type.getIRI())).collect(Collectors.toSet());
+				
+				if (typePunning.isEmpty()) {
+					// no effective type found.
+					// return a punning to owl:Thing by default
+					typePunning = Collections.singleton(factory.getOWLNamedIndividual(factory.getOWLThing().getIRI()));
+				}
+				
+				// create respective entity instances
+				try {
+					createTypePunningEntityInstances(typePunning, getDefaultMEBN());
+				} catch (TypeException e) {
+					throw new UnsupportedOperationException(
+							"Could not perform type punning when retrieving " + property + " -> " + individual);
+				}
+				
+				return typePunning;
+			} else {
+				// this is querying for inverse of rdf:type
+				// (i.e., querying for individuals with specific type).
+				// extract the class identified by the individual's IRI
+				OWLClass owlClass = factory.getOWLClass(individual.getIRI());
+				return reasoner.getInstances(owlClass, false).entities().collect(Collectors.toSet());
+			}
+		}
+		
+		// common case: just returns the individuals associated with this object property
+		return reasoner.getObjectPropertyValues(individual, property).entities().collect(Collectors.toSet());
+	}
+	
+
+	/**
+	 * Inserts to {@link MultiEntityBayesianNetwork} a set of owl individuals
+	 * that were generated by punning the owl classes.
+	 * The new instances will be added as instances of the top/root entity.
+	 * 
+	 * @param typePunning : collection of individuals that puns owl classes (have the same 
+	 * IRI of owl classes).
+	 * @param mebn : {@link MultiEntityBayesianNetwork} to insert entity instances.
+	 * @throws TypeException 
+	 * 
+	 * @see #supportsRDFType()
+	 * @see #getObjectPropertyValues(OWLReasoner, OWLNamedIndividual, OWLObjectPropertyExpression)
+	 * @see #getOWLIndividuals(String, OWLReasoner, OWLOntology)
+	 */
+	protected void createTypePunningEntityInstances(Collection<? extends OWLIndividual> typePunning,
+			MultiEntityBayesianNetwork mebn) throws TypeException {
+
+		if (typePunning == null || mebn == null) {
+			Debug.println(getClass(),
+					"Attempted to create punning entity instances '" + typePunning + "' to MEBN " + mebn);
+			return;
+		}
+
+		ObjectEntityContainer container = mebn.getObjectEntityContainer();
+		ObjectEntity root = container.getRootObjectEntity();
+
+		for (OWLIndividual owlIndividual : typePunning) {
+			if (owlIndividual.isAnonymous()) {
+				Debug.println(getClass(), "Ignoring anonymous type punning individual " + owlIndividual);
+				continue;
+			}
+			ObjectEntityInstance instance = root
+					.addInstance(owlIndividual.asOWLNamedIndividual().getIRI().getFragment());
+			try {
+				container.addEntityInstance(instance);
+			} catch (EntityInstanceAlreadyExistsException e) {
+				// instance was already there.
+				Debug.println(getClass(), "Type punning was already handled: " + instance);
+			}
+		}
+
+	}
+
 	/**
 	 * This method returns false, because OWL knowledge base and the MEBN project itself should be stored in the
 	 * same file (so, we'd better stop allowing user to save the knowledge base as a separate file).
@@ -3713,9 +3951,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 								result[i] = dataPropertyValues.iterator().next().getLiteral();
 							}
 						} else {
-							NodeSet<OWLNamedIndividual> owlIndividuals = reasoner.getObjectPropertyValues(tuple.asOWLNamedIndividual(), property.asOWLObjectProperty());
+							Collection<OWLNamedIndividual> owlIndividuals = getObjectPropertyValues(reasoner, tuple.asOWLNamedIndividual(), property.asOWLObjectProperty());
 							if (owlIndividuals != null && !owlIndividuals.isEmpty()) {
-								result[i] = this.extractName(owlIndividuals.iterator().next().getRepresentativeElement());
+								// just use 1 representative element
+								result[i] = this.extractName(owlIndividuals.iterator().next());
 							}
 						}
 					}
@@ -4881,6 +5120,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * @see unbbayes.prs.mebn.ontology.protege.IOWLClassExpressionParserFacade#parseExpression(java.lang.String)
 	 */
 	public OWLClassExpression parseExpression(String expression) {
+//		if (expression.contains(OWLRDFVocabulary.RDF_TYPE.getPrefixedName())) {
+//			throw new UnsupportedOperationException("Invalid OWL expression: " + expression + ". "
+//					+ OWLRDFVocabulary.RDF_TYPE.getPrefixedName() + " is not supported.");
+//		}
 		// check cache
 		if (this.getExpressionCache() != null 
 				&& this.getExpressionCache().containsKey(expression)) {
@@ -5294,6 +5537,31 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 */
 	public void setDefaultPrecomputedInferenceTypes(InferenceType[] defaultPrecomputedInferenceTypes) {
 		this.defaultPrecomputedInferenceTypes = defaultPrecomputedInferenceTypes;
+	}
+
+	/**
+	 * @return if true, then
+	 *         {@link #getOWLIndividuals(String, OWLReasoner, OWLOntology)} will not
+	 *         consider the type owl:Thing when queries to
+	 *         {@link OWLRDFVocabulary#RDF_TYPE} is performed.
+	 * 
+	 * @see #supportsRDFType()
+	 */
+	public boolean isIgnoreOWLThingInRDFType() {
+		return ignoreOWLThingInRDFType;
+	}
+
+	/**
+	 * @param ignoreOWLThingInRDFType : if true, then
+	 *                                {@link #getOWLIndividuals(String, OWLReasoner, OWLOntology)}
+	 *                                will not consider the type owl:Thing when
+	 *                                queries to {@link OWLRDFVocabulary#RDF_TYPE}
+	 *                                is performed.
+	 * 
+	 * @see #supportsRDFType()
+	 */
+	public void setIgnoreOWLThingInRDFType(boolean ignoreOWLThingInRDFType) {
+		this.ignoreOWLThingInRDFType = ignoreOWLThingInRDFType;
 	}
 	
 }

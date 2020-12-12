@@ -10,6 +10,8 @@ import org.semanticweb.owlapi.model.OWLObject;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.PrefixManager;
 import org.semanticweb.owlapi.util.DefaultPrefixManager;
+import org.semanticweb.owlapi.vocab.Namespaces;
+import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.util.Debug;
 
@@ -133,6 +135,12 @@ public class DefaultPROWL2ModelUser implements IPROWL2ModelUser {
 				// default: simply call toString
 				name = ((OWLEntity)owlObject).toStringID();
 			}
+
+			if (((OWLEntity) owlObject).getIRI().getNamespace().equals(Namespaces.RDF.getPrefixIRI())) {
+				// if this is under the RDF namespace, explicitly use the "rdf" prefix.
+				return Namespaces.RDF.getPrefixName() + ":" + name;
+			}
+
 			return name;
 		}
 		
