@@ -14,7 +14,6 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
@@ -326,7 +325,6 @@ public class PROWL2TextModeRunnerTest {
 	 * </p>
 	 */
 	@Test
-	@Ignore
 	public void testRDFType() throws Exception {
 
 		File mebnFile = new File(getClass().getResource("/rdfType/rdfType.owl").toURI());
@@ -334,7 +332,7 @@ public class PROWL2TextModeRunnerTest {
 		// load the model
 		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(mebnFile);
 		assertNotNull(mebn);
-		
+
 		// force support for rdf:type
 		mebn.addProperty(OWLPropertyViewerPanel.SHOW_RDF_TYPE_AS_PROPERTY, "true");
 
@@ -469,8 +467,8 @@ public class PROWL2TextModeRunnerTest {
 		assertTrue(node.getStateIndex("MyEntity") >= 0);
 		// The behavior for functions having 2 values is undefined,
 		// but the probability of at least one of the asserted states must be non-zero.
-		assertTrue(node.getMarginalAt(node.getStateIndex("ChildEntity")) > 0f 
-				|| node.getMarginalAt(node.getStateIndex("MyEntity")) > 0f );
+		assertTrue(node.getMarginalAt(node.getStateIndex("ChildEntity")) > 0f
+				|| node.getMarginalAt(node.getStateIndex("MyEntity")) > 0f);
 
 		// Query hasType(root, Thing)
 		queryNode = hasType;
@@ -717,73 +715,121 @@ public class PROWL2TextModeRunnerTest {
 		net = textModeRunner.executeQueryLaskeyAlgorithm(
 				Collections.singletonList(textModeRunner.buildQuery(mebn, childFunction.getName(), my.getName())),
 				knowledgeBase, mebn);
-		// expected: [ParentParent__my, ParentParent__child] -> Parent__MyEntity ->
-		// ChildFunction__my
+		// expected:
+		// [ParentParent__my,ParentParent__child]->Parent__MyEntity->ChildFunction__my
 		assertNotNull(net);
 		assertEquals("Nodes = " + net.getNodes(), 4, net.getNodeCount());
 		assertNotNull(net.getNode("ChildFunction__my"));
 		assertNotNull(net.getNode("Parent__MyEntity"));
 		assertNotNull(net.getNode("ParentParent__child"));
 		assertNotNull(net.getNode("ParentParent__my"));
+		assertNotNull(net.getEdge(net.getNode("Parent__MyEntity"), net.getNode("ChildFunction__my")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__child"), net.getNode("Parent__MyEntity")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__my"), net.getNode("Parent__MyEntity")));
 
 		// Query ChildPredicate(my)
 		net = textModeRunner.executeQueryLaskeyAlgorithm(
 				Collections.singletonList(textModeRunner.buildQuery(mebn, childPredicate.getName(), my.getName())),
 				knowledgeBase, mebn);
-		// expected: [ParentParent__my, ParentParent__child] -> Parent__MyEntity ->
-		// ChildPredicate__my
+		// expected:
+		// [ParentParent__my,ParentParent__child]->Parent__MyEntity->ChildPredicate__my
 		assertNotNull(net);
 		assertEquals("Nodes = " + net.getNodes(), 4, net.getNodeCount());
 		assertNotNull(net.getNode("ChildPredicate__my"));
 		assertNotNull(net.getNode("Parent__MyEntity"));
 		assertNotNull(net.getNode("ParentParent__child"));
 		assertNotNull(net.getNode("ParentParent__my"));
+		assertNotNull(net.getEdge(net.getNode("Parent__MyEntity"), net.getNode("ChildPredicate__my")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__child"), net.getNode("Parent__MyEntity")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__my"), net.getNode("Parent__MyEntity")));
 
 		// Query ChildFunction(child)
 		net = textModeRunner.executeQueryLaskeyAlgorithm(
 				Collections.singletonList(textModeRunner.buildQuery(mebn, childFunction.getName(), child.getName())),
 				knowledgeBase, mebn);
-		// expected: ParentParent__child -> Parent__ChildEntity -> ChildFunction__child
+		/**
+		 * Expected:
+		 * 
+		 * <pre>
+		 * ParentParent__child -> Parent__ChildEntity -> ChildFunction__child
+		 *                 |                                ^
+		 *                 V                                |
+		 *              Parent__MyEntity -------------------|
+		 *                ^
+		 *                |
+		 *          ParentParent__my
+		 * </pre>
+		 */
 		assertNotNull(net);
-		assertEquals("Nodes = " + net.getNodes(), 3, net.getNodeCount());
+		assertEquals("Nodes = " + net.getNodes(), 5, net.getNodeCount());
 		assertNotNull(net.getNode("ChildFunction__child"));
 		assertNotNull(net.getNode("Parent__ChildEntity"));
+		assertNotNull(net.getNode("Parent__MyEntity"));
 		assertNotNull(net.getNode("ParentParent__child"));
+		assertNotNull(net.getNode("ParentParent__my"));
+		assertNotNull(net.getEdge(net.getNode("Parent__ChildEntity"), net.getNode("ChildFunction__child")));
+		assertNotNull(net.getEdge(net.getNode("Parent__MyEntity"), net.getNode("ChildFunction__child")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__child"), net.getNode("Parent__ChildEntity")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__child"), net.getNode("Parent__MyEntity")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__my"), net.getNode("Parent__MyEntity")));
 
 		// Query ChildPredicate(child)
 		net = textModeRunner.executeQueryLaskeyAlgorithm(
 				Collections.singletonList(textModeRunner.buildQuery(mebn, childPredicate.getName(), child.getName())),
 				knowledgeBase, mebn);
-		// expected: ParentParent__child -> Parent__ChildEntity -> ChildPredicate__child
+		/**
+		 * Expected:
+		 * 
+		 * <pre>
+		 * ParentParent__child -> Parent__ChildEntity -> ChildPredicate__child
+		 *                 |                                ^
+		 *                 V                                |
+		 *              Parent__MyEntity -------------------|
+		 *                ^
+		 *                |
+		 *          ParentParent__my
+		 * </pre>
+		 */
 		assertNotNull(net);
-		assertEquals("Nodes = " + net.getNodes(), 3, net.getNodeCount());
+		assertEquals("Nodes = " + net.getNodes(), 5, net.getNodeCount());
 		assertNotNull(net.getNode("ChildPredicate__child"));
 		assertNotNull(net.getNode("Parent__ChildEntity"));
+		assertNotNull(net.getNode("Parent__MyEntity"));
 		assertNotNull(net.getNode("ParentParent__child"));
+		assertNotNull(net.getNode("ParentParent__my"));
+		assertNotNull(net.getEdge(net.getNode("Parent__ChildEntity"), net.getNode("ChildPredicate__child")));
+		assertNotNull(net.getEdge(net.getNode("Parent__MyEntity"), net.getNode("ChildPredicate__child")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__child"), net.getNode("Parent__ChildEntity")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__child"), net.getNode("Parent__MyEntity")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__my"), net.getNode("Parent__MyEntity")));
 
 		// Query ChildFunction(another)
 		net = textModeRunner.executeQueryLaskeyAlgorithm(
 				Collections.singletonList(textModeRunner.buildQuery(mebn, childFunction.getName(), another.getName())),
 				knowledgeBase, mebn);
-		// expected: ParentParent__another -> Parent__AnotherEntity ->
-		// ChildFunction__another
+		// expected:
+		// ParentParent__another->Parent__AnotherEntity->ChildFunction__another
 		assertNotNull(net);
 		assertEquals("Nodes = " + net.getNodes(), 3, net.getNodeCount());
 		assertNotNull(net.getNode("ChildFunction__another"));
 		assertNotNull(net.getNode("Parent__AnotherEntity"));
 		assertNotNull(net.getNode("ParentParent__another"));
+		assertNotNull(net.getEdge(net.getNode("Parent__AnotherEntity"), net.getNode("ChildFunction__another")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__another"), net.getNode("Parent__AnotherEntity")));
 
 		// Query ChildPredicate(another)
 		net = textModeRunner.executeQueryLaskeyAlgorithm(
 				Collections.singletonList(textModeRunner.buildQuery(mebn, childPredicate.getName(), another.getName())),
 				knowledgeBase, mebn);
-		// expected: ParentParent__another -> Parent__AnotherEntity ->
-		// ChildPredicate__another
+		// expected:
+		// ParentParent__another->Parent__AnotherEntity->ChildPredicate__another
 		assertNotNull(net);
 		assertEquals("Nodes = " + net.getNodes(), 3, net.getNodeCount());
 		assertNotNull(net.getNode("ChildPredicate__another"));
 		assertNotNull(net.getNode("Parent__AnotherEntity"));
 		assertNotNull(net.getNode("ParentParent__another"));
+		assertNotNull(net.getEdge(net.getNode("Parent__AnotherEntity"), net.getNode("ChildPredicate__another")));
+		assertNotNull(net.getEdge(net.getNode("ParentParent__another"), net.getNode("Parent__AnotherEntity")));
 
 	}
 
