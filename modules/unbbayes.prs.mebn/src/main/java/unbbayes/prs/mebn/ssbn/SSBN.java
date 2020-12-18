@@ -181,7 +181,7 @@ public class SSBN {
 	 * Pre-Requisite: 
 	 * - All the nodes of the list of findings have only one actual value
 	 */
-	private void addFindings() throws SSBNNodeGeneralException{
+	public void addFindings() throws SSBNNodeGeneralException{
 		
 		for(SimpleSSBNNode findingNode: findingList){
 			
