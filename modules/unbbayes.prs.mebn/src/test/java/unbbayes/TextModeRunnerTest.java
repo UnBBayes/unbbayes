@@ -7,6 +7,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.junit.Test;
+
 import junit.framework.TestCase;
 import unbbayes.TextModeRunner.QueryNodeNameAndArguments;
 import unbbayes.io.NetIO;
@@ -25,6 +27,7 @@ import unbbayes.prs.mebn.ssbn.ContextFatherSSBNNode;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
+import unbbayes.util.Debug;
 
 /**
  * @author Shou Matsumoto
@@ -363,6 +366,69 @@ public class TextModeRunnerTest extends TestCase {
 		
 	}
 	
+
+	/**
+	 * Regression test of query to a MTheory with only 1 node with finding.
+	 * @throws Exception
+	 */
+	@Test
+	public void testSingleNodeFinding() throws Exception {
+
+		File mebnFile = new File(getClass().getResource("/SingleNodeWithFindings.owl").toURI());
+		File kbFile = new File(getClass().getResource("/SingleNodeWithFindings.plm").toURI());
+
+		// load the model
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(mebnFile);
+		assertNotNull(mebn);
+
+		// it has only 1 resident node
+		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 1, mebn.getDomainResidentNodes().size());
+
+		// make sure the resident node is RX1
+		assertNotNull(mebn.getDomainResidentNode("RX1"));
+
+		// make sure there is an entity called EX2
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2"));
+
+		// make sure there are instances a, b, and c
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("c"));
+		// make sure they are instances of EX1
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("c"));
+
+		// set up the facade for reasoning
+		TextModeRunner textModeRunner = new TextModeRunner();
+		textModeRunner.setLogEnabled(Debug.isDebugMode());
+
+		// initialize kb
+		KnowledgeBase knowledgeBase = PowerLoomKB.getNewInstanceKB();
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the abox file.
+		// in this example, the tbox and abox are in the same file
+		knowledgeBase.loadModule(kbFile, true);
+
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// Query RX1(a, b, c)
+		ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(mebn, kb,
+				Collections.singletonList(textModeRunner.new QueryNodeNameAndArguments("RX1", "a", "b", "c")));
+
+		// expected: RX1(a, b, c) = true(100%)
+		assertNotNull(net);
+		assertEquals("Nodes = " + net.getNodes(), 1, net.getNodeCount());
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("RX1__a_b_c");
+		assertNotNull(node);
+		int stateIndex = node.getStateIndex("true");
+		assertTrue(stateIndex >= 0);
+		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
+
+	}
 
 
 }
