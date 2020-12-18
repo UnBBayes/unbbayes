@@ -48,7 +48,7 @@ public class Resources extends ListResourceBundle {
 		{"InconsistencyError","Inconsistenty found"},
 		{"TwoContextFathersError", "One node couldn't have two context nodes fathers!"}, 
 		{"OnlyOneFreeVariableRestriction", "The search context node can not have more than one free variable!"}, 
-		{"NotNodeInSSBN", "Not have nodes at the SSBN. "},
+		{"NotNodeInSSBN", "The SSBN did not contain any node. "},
 		{"MaxNodeLimit", "Number max of nodes created in ssbn generation"},
 				
 		//ImplementationRestrictionException

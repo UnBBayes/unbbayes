@@ -6,7 +6,9 @@ import java.util.Collection;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.io.log.IdentationLevel;
@@ -55,7 +57,6 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	private long maxNumberNodes = 10000000;  
 	private long numNodesCreatedInLastBuild = 0; 
 	
-	@SuppressWarnings("deprecation")
 	private ResourceBundle resourceLog = 
 		unbbayes.util.ResourceController.newInstance().getBundle(ResourcesSSBNAlgorithmLog.class.getName()); 
 	
@@ -1257,39 +1258,44 @@ public class BuilderStructureImpl implements IBuilderStructure{
 	 * @param ssbn
 	 */
 	public void filterIsolatedFindings(SSBN ssbn) {
-		
-		if (ssbn == null
-				|| ssbn.getSimpleSsbnNodeList() == null) {
+
+		if (ssbn == null || ssbn.getSimpleSsbnNodeList() == null) {
 			// nothing to perform
 			return;
 		}
-		
-		// iterate on a copy of the ssbnnodelist, because the list may be changed during iteration
-		for (SimpleSSBNNode simpleSSBNNode : new ArrayList<>(ssbn.getSimpleSsbnNodeList())) {
-			
-			if (simpleSSBNNode == null) {
-				continue;	// ignore null entries in list
-			}
-			
-			if (!simpleSSBNNode.isFinding()) {
-				// this is probably a query
-				continue;
-			}
-			
-			ResidentNode residentNode = simpleSSBNNode.getResidentNode();
-			if (residentNode == null) {
-				continue;
-			}
-			
-			if (isDisconnectedNode(residentNode)) {
-				simpleSSBNNode.setFinished(true);
-				ssbn.getSimpleSsbnNodeList().remove(simpleSSBNNode);
-			}
-			
+
+		// extract the nodes
+		List<SimpleSSBNNode> ssbnNodeList = ssbn.getSimpleSsbnNodeList();
+		if (ssbnNodeList == null) {
+			// nothing to perform
+			return;
 		}
 
-	
+		// iterate on the nodes and remove disconnected ones
+		for (SimpleSSBNNode simpleSSBNNode : ssbnNodeList.stream()
+				// ignore null entries
+				.filter(Objects::nonNull)
+				// only consider actual findings
+				.filter(SimpleSSBNNode::isFinding)
+				// ignore nodes with no resident node
+				.filter(node -> (node.getResidentNode() != null))
+				// ignore nodes in the query list
+				.filter(node -> ssbn.getQueryList().stream().noneMatch(query -> query.getSSBNNode().equals(node)))
+				// only consider disconnected ones
+				.filter(node -> isDisconnectedNode(node.getResidentNode()))
+				// iterate on a set to ignore duplicates
+				.collect(Collectors.toSet())) {
 
+			// remove this node because it is disconnected
+			// and it is not a query
+			ISSBNLogManager logManager = ssbn.getLogManager();
+			if (logManager != null) {
+				logManager.skipLine();
+				logManager.printText(null, false, "Removing isolated finding: " + simpleSSBNNode);
+			}
+			simpleSSBNNode.setFinished(true);
+			ssbn.getSimpleSsbnNodeList().remove(simpleSSBNNode);
+		}
 	}
 
 	/**
