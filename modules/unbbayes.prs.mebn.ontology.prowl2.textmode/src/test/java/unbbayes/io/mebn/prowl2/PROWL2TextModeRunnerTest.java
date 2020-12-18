@@ -832,5 +832,70 @@ public class PROWL2TextModeRunnerTest {
 		assertNotNull(net.getEdge(net.getNode("ParentParent__another"), net.getNode("Parent__AnotherEntity")));
 
 	}
+	
+	/**
+	 * Test a query to a MEBN with only 1 node and it has findings.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testSingleNodeFinding() throws Exception {
+
+		File mebnFile = new File(getClass().getResource("/SingleNodeWithFindings.owl").toURI());
+
+		// load the model
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(mebnFile);
+		assertNotNull(mebn);
+
+		// it has only 1 resident node
+		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 1, mebn.getDomainResidentNodes().size());
+
+		// make sure the resident node is RX1
+		assertNotNull(mebn.getDomainResidentNode("RX1"));
+
+		// make sure there is an entity called EX2
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2"));
+
+		// make sure there are instances a, b, and c
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("c"));
+		// make sure they are instances of EX1
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("c"));
+
+		// set up the facade for reasoning
+		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
+		textModeRunner.setLogEnabled(Debug.isDebugMode());
+
+		// initialize kb
+		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn,
+				// no GUI controller/mediator to use
+				null);
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the abox file.
+		// in this example, the tbox and abox are in the same file
+		knowledgeBase.loadModule(mebnFile, true);
+
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// Query RX1(a, b, c)
+		ProbabilisticNetwork net = textModeRunner.executeQueryLaskeyAlgorithm(
+				Collections.singletonList(textModeRunner.buildQuery(mebn, "RX1", "a", "b", "c")), knowledgeBase, mebn);
+
+		// expected: RX1(a, b, c) = true(100%)
+		assertNotNull(net);
+		assertEquals("Nodes = " + net.getNodes(), 1, net.getNodeCount());
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("RX1__a_b_c");
+		assertNotNull(node);
+		int stateIndex = node.getStateIndex("true");
+		assertTrue(stateIndex >= 0);
+		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
+
+	}
 
 }
