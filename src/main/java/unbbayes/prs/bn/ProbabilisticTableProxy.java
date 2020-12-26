@@ -44,8 +44,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	/**
 	 * Default constructor is not public for encapsulation, but it is not
 	 * private in order to enable easy extension.
-	 * 
-	 * @deprecated use {@link #getInstance(PotentialTable)} instead.
+	 * Use {@link #getInstance(PotentialTable)} instead.
 	 */
 	protected ProbabilisticTableProxy() {
 		super();
@@ -59,6 +58,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	/**
 	 * Default constructor initializing fields.
+	 * For public access, use {@link #getInstance(PotentialTable)} instead.
 	 * 
 	 * @param proxySubject
 	 *            : the subject in which this object is a proxy of.
