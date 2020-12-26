@@ -156,6 +156,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 
 	private boolean ignoreOWLThingInRDFType = false;
 
+	private boolean isMakeAllIndividualsDifferent = true;
+
 	/**
 	 * The default constructor is only visible in order to allow inheritance
 	 * @deprecated use {@link #getInstance(OWLReasoner, MultiEntityBayesianNetwork, IMEBNMediator)} instead
@@ -974,29 +976,46 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				this.insertEntityInstance(instance); 
 			}
 		}
-		
+
 		// re-insert findings
 		// TODO use a map instead of cubic search
-		for(MFrag mfrag: mebn.getDomainMFragList()){
-			for(IResidentNode residentNode : mfrag.getResidentNodeList()){
-				for(RandomVariableFinding finding: residentNode.getRandomVariableFindingList()){
-					this.insertRandomVariableFinding(finding); 
+		for (MFrag mfrag : mebn.getDomainMFragList()) {
+			for (IResidentNode residentNode : mfrag.getResidentNodeList()) {
+				for (RandomVariableFinding finding : residentNode.getRandomVariableFindingList()) {
+					this.insertRandomVariableFinding(finding);
 				}
 			}
 		}
-		
+
+		// open-world assumption of DL causes problems when solving negations 
+		// (i.e., the Boolean NOT operator).
+		// some of the problems can be avoided if individuals are explicitly disjoint.
+		if (isMakeAllIndividualsDifferent()) {
+			IPROWL2ModelUser.makeAllIndividualsDifferent(this.getDefaultOWLReasoner().getRootOntology());
+		}
+
 		if (file == null) {
 			try {
-				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().saveOntology(this.getDefaultOWLReasoner().getRootOntology());
+				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager()
+						.saveOntology(this.getDefaultOWLReasoner().getRootOntology());
 			} catch (OWLOntologyStorageException e) {
-				throw new RuntimeException("Could not save current ontology.", e);
+				OWLReasoner reasoner = this.getDefaultOWLReasoner();
+				if (reasoner != null) {
+					throw new IllegalArgumentException("Could not save current ontology: " + reasoner.getRootOntology(),
+							e);
+				} else {
+					throw new IllegalArgumentException("Could not save current ontology. Associated reasoner was null.",
+							e);
+				}
 			}
 		} else {
 			// this code should only be called if this.supportsLocalFile(false) == true
 			// warn programmer that this is an unexpected operation...
-			Debug.println("WARNING: attempting to save ontology as different file " + file + ". This may cause synchronization problems between the deterministic and probabilistic parts of the ontology.");
+			Debug.println("WARNING: attempting to save ontology as different file " + file
+					+ ". This may cause synchronization problems between the deterministic and probabilistic parts of the ontology.");
 			try {
-				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().saveOntology(this.getDefaultOWLReasoner().getRootOntology(), IRI.create(file));
+				this.getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager()
+						.saveOntology(this.getDefaultOWLReasoner().getRootOntology(), IRI.create(file));
 			} catch (OWLOntologyStorageException e) {
 				throw new RuntimeException(e);
 			}
@@ -4233,11 +4252,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		try {
 			if (knownValues == null) {
 				// consider null and empty in a same manner
-				knownValues = new ArrayList<OVInstance>();
+				knownValues = new ArrayList<>();
 			}
 			
 			// extract what ordinary variables we should search (i.e. they do not have values specified in ovInstances)
-			OrdinaryVariable missingOVArray[] = context.getOVFaultForOVInstanceSet(knownValues).toArray(
+			OrdinaryVariable[] missingOVArray = context.getOVFaultForOVInstanceSet(knownValues).toArray(
 			                                		   new OrdinaryVariable[context.getOVFaultForOVInstanceSet(knownValues).size()]); 
 			
 			// instantiate a brand-new search result here, so that multiple queries to reasoner can append the results to this object...
@@ -4375,7 +4394,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// cases 2 and 3 can be evaluated in a similar way.
 			
 			// extract from the "knownValues" the values related to the unknown ov. Let's keep the order...
-			List<String> knownOVValues = new ArrayList<String>();
+			List<String> knownOVValues = new ArrayList<>();
 			if (isBothKnown) {
 				// known is already holding a known value, so retrieve the other (the query)
 				// will search for values equivalent to both simultaneously
@@ -4393,6 +4412,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						knownOVValues.add(knownValue.getEntity().getInstanceName());
 					}
 				}
+				// append constants
+				if (known.isCategorical() || known.isInstance()) {
+					knownOVValues.add(known.getValue());
+				}
 			}
 			
 			// because the result knownSearchResults must have synchronized indexes in their arrays 
@@ -4401,7 +4424,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// thus, we must query n times (n is the number of known values)
 			for (String knownValue : knownOVValues) {
 				if (isBothKnown) {
-					// tautologies like "x = x" or "x = a" (with and x known as a)
+					// tautologies like "x = x" or "x = a" (with x known as a)
 					expression = " { "
 							+ known.getValue()
 							+ " } "
@@ -5576,5 +5599,28 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	public void setIgnoreOWLThingInRDFType(boolean ignoreOWLThingInRDFType) {
 		this.ignoreOWLThingInRDFType = ignoreOWLThingInRDFType;
 	}
-	
+
+	/**
+	 * @return true if {@link #saveFindings(MultiEntityBayesianNetwork, File)} shall
+	 *         explicitly add axioms to make all OWL individuals disjoint. False if
+	 *         {@link #saveFindings(MultiEntityBayesianNetwork, File)} should not do
+	 *         anything (i.e., it will be virtually skipped);.
+	 */
+	public boolean isMakeAllIndividualsDifferent() {
+		return isMakeAllIndividualsDifferent;
+	}
+
+	/**
+	 * 
+	 * @param makeDifferent : true if
+	 *                      {@link #saveFindings(MultiEntityBayesianNetwork, File)}
+	 *                      shall explicitly add axioms to make all OWL individuals
+	 *                      disjoint. False if
+	 *                      {@link #saveFindings(MultiEntityBayesianNetwork, File)}
+	 *                      should not do anything (i.e., it will be virtually
+	 *                      skipped);.
+	 */
+	public void setMakeAllIndividualsDifferent(boolean makeDifferent) {
+		this.isMakeAllIndividualsDifferent = makeDifferent;
+	}
 }

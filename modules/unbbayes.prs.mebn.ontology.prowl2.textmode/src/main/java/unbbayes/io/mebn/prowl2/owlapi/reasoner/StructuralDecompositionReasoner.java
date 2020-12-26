@@ -239,7 +239,7 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 			}
 			@Override
 			public void visit(OWLObjectOneOf ce) {
-				// this has a format like: {a,b,c,...}
+				// this has a format like {a,b,c,...}, so just return the content of this enumeration
 				ret.addAll(
 					ce.individuals()
 					.filter(ind -> ind.isNamed())	// retain named individual
@@ -300,9 +300,23 @@ public class StructuralDecompositionReasoner extends StructuralReasoner {
 			}
 			@Override
 			public void visit(OWLObjectComplementOf ce) {
-				// get the complement
-				Set<OWLNamedIndividual> complements = getStructuralDecompositionIndividual(ce.getOperand(), direct, !negativePropertyAssertion);
-				ret.addAll(complements);
+				if (ce.getOperand() instanceof OWLObjectOneOf) {
+					// This is a complement of an enumeration like {a, b, ...}.
+					// It cannot be solved normally with negativePropertyAssertion...
+					// So, just retrieve all the individuals but the instances in the enumeration...
+					// Retrieve the content of the enumeration
+					Set<OWLNamedIndividual> contentOfEnum = getStructuralDecompositionIndividual(ce.getOperand(),
+							direct, negativePropertyAssertion);
+					// Retrieve all the individuals except those in the enumeration
+					ret.addAll(getInstances(getTopClassNode().getRepresentativeElement(), direct).entities()
+							// filter out individuals in the enumeration
+							.filter(inst -> !contentOfEnum.contains(inst)).collect(Collectors.toSet()));
+				} else {
+					// get the complement
+					Set<OWLNamedIndividual> complements = getStructuralDecompositionIndividual(ce.getOperand(), direct,
+							!negativePropertyAssertion);
+					ret.addAll(complements);
+				}
 			}
 			@Override
 			public void visit(OWLObjectMinCardinality ce) {

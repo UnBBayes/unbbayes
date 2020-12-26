@@ -3,9 +3,13 @@
  */
 package unbbayes.io.mebn.prowl2.owlapi;
 
+import java.util.stream.Collectors;
+
 import org.semanticweb.owlapi.model.OWLObject;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.model.PrefixManager;
+import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.util.DefaultPrefixManager;
 
 /**
@@ -41,8 +45,9 @@ public interface IPROWL2ModelUser {
 	
 	/** 
 	 * A string to be used as suffixes of object entity's types, when MEBN or ontology uses Types internally. 
-	 * @deprecated Typer will not be used in future releases ]
+	 * @deprecated Typer will not be used in future releases
 	 */
+	@Deprecated(forRemoval = true, since = "0.0.1")
 	public static final String TYPE_LABEL_SUFFIX = "_label";
 	
 	/** name of the individual equivalent to {@link #ABSURD}*/
@@ -171,5 +176,25 @@ public interface IPROWL2ModelUser {
 	 * @return
 	 */
 	public String extractName(OWLObject owlObject);
-	
+
+	/**
+	 * Modify the ontology to make sure all individuals are different
+	 * 
+	 * @param ontology : the ontology to modify
+	 */
+	public static void makeAllIndividualsDifferent(OWLOntology ontology) {
+		if (ontology == null) {
+			return;
+		}
+		unbbayes.util.Debug.println(IPROWL2ModelUser.class,
+				"Making sure the individuals in the ontology are different. Ontology = " + ontology);
+		// extract the manager of current ontology
+		OWLOntologyManager manager = ontology.getOWLOntologyManager();
+		// use the manager to add an owl:AllDifferent axiom to ontology
+		manager.addAxiom(ontology,
+				// obtain the owl:AllDifferent axiom
+				manager.getOWLDataFactory().getOWLDifferentIndividualsAxiom(
+						// extract all individuals in this ontology
+						ontology.individualsInSignature(Imports.INCLUDED).collect(Collectors.toSet())));
+	}
 }
