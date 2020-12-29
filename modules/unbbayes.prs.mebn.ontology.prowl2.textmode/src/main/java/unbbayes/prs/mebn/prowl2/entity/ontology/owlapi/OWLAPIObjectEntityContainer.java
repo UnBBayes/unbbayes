@@ -269,7 +269,7 @@ public class OWLAPIObjectEntityContainer extends ObjectEntityContainer {
 		String namespaceWithSharp = ontology.getOntologyID().getOntologyIRI().get().getNamespace();
 		if (!namespaceWithSharp.endsWith("#")) {
 			// append # at end of namespace if not present already
-			namespaceWithSharp += "#";
+			namespaceWithSharp = ontology.getOntologyID().getOntologyIRI().get() + "#";
 		}
 		if (entityIRI == null) {	// generate IRI if it was not mapped in mebn
 			entityIRI = IRI.create(namespaceWithSharp + entity.getName());
