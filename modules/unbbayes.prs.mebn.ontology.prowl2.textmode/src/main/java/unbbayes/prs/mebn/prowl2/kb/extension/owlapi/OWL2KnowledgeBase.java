@@ -5094,6 +5094,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * @param defaultMEBN the defaultMEBN to set
 	 */
 	public void setDefaultMEBN(MultiEntityBayesianNetwork defaultMEBN) {
+		boolean hasChanged = false;
+		if (this.defaultMEBN != defaultMEBN) {
+			hasChanged = true;
+		}
 		this.defaultMEBN = defaultMEBN;
 		
 		// add listener that enables KB to reset cache if ontology was previously changed
@@ -5109,6 +5113,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						});
 			} catch (Exception e) {
 				Debug.println(getClass(), e.getMessage(), e);
+			}
+
+			if (hasChanged) {
+				// reset default reasoner now that mebn has changed
+				this.setDefaultOWLReasoner(null);
 			}
 		}
 	}
