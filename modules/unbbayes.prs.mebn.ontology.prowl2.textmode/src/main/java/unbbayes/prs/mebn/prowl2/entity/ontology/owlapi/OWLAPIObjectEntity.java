@@ -164,9 +164,10 @@ public class OWLAPIObjectEntity extends ObjectEntity implements IPROWL2ModelUser
 				instance = super.addInstance(name);
 			} catch (Throwable t) {
 				throw new RuntimeException(t);
+			} finally {
+				// revert to backup
+				this.setType(backup);
 			}
-			// revert to backup
-			this.setType(backup);
 		}
 		if (instance == null) {
 			throw new TypeException("Unable to generate instance with type: " + getType());
