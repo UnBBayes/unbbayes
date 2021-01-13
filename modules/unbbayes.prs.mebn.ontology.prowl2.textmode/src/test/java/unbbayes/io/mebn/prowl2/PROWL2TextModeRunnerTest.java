@@ -847,10 +847,10 @@ public class PROWL2TextModeRunnerTest {
 		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(mebnFile);
 		assertNotNull(mebn);
 
-		// it has only 1 resident node
-		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 1, mebn.getDomainResidentNodes().size());
+		// it has 2 resident nodes: RX1(OX1, OX2, OX3):boolean ; RX2(OX1, OX2):EX2
+		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 2, mebn.getDomainResidentNodes().size());
 
-		// make sure the resident node is RX1
+		// make sure the resident node RX1 exists
 		assertNotNull(mebn.getDomainResidentNode("RX1"));
 
 		// make sure there is an entity called EX2
@@ -895,6 +895,206 @@ public class PROWL2TextModeRunnerTest {
 		int stateIndex = node.getStateIndex("true");
 		assertTrue(stateIndex >= 0);
 		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
+
+	}
+	
+	/**
+	 * Save a finding to a boolean node with 3 arguments.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testSaveNTupleBoolean() throws Exception {
+
+		File mebnFile = new File(getClass().getResource("/SingleNodeWithFindings.owl").toURI());
+
+		// load the model
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(mebnFile);
+		assertNotNull(mebn);
+
+		// it has 2 resident nodes: RX1(OX1, OX2, OX3):boolean ; RX2(OX1, OX2):EX2
+		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 2, mebn.getDomainResidentNodes().size());
+
+		// make sure the resident node RX1 exists
+		assertNotNull(mebn.getDomainResidentNode("RX1"));
+
+		// make sure there is an entity called EX2
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2"));
+
+		// make sure there are instances a, b, and c
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("c"));
+		// make sure they are instances of EX1
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("c"));
+
+		// set up the facade for reasoning
+		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
+		textModeRunner.setLogEnabled(Debug.isDebugMode());
+
+		// initialize kb
+		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn,
+				// no GUI controller/mediator to use
+				null);
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the abox file.
+		// in this example, the tbox and abox are in the same file
+//		knowledgeBase.loadModule(mebnFile, true);
+
+		// copy findings from blank KB to mebn instance
+//		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// insert finding RX1(c, a, b) = true
+		ResidentNode findingNode = mebn.getDomainResidentNode("RX1");
+		assertNotNull(findingNode);
+		// (c, a, b)
+		ObjectEntityInstance[] arguments = new ObjectEntityInstance[3];
+		arguments[0] = mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("c");
+		arguments[1] = mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("a");
+		arguments[2] = mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("b");
+
+		knowledgeBase.insertRandomVariableFinding(new RandomVariableFinding(findingNode, arguments,
+				mebn.getBooleanStatesEntityContainer().getTrueStateEntity(), mebn));
+
+		File tempFile = File.createTempFile(mebnFile.getName(), ".owl");
+		tempFile.deleteOnExit();
+		knowledgeBase.saveFindings(mebn, tempFile);
+		
+		// force reset of findings
+		findingNode.cleanRandomVariableFindingList();
+
+		// load a new KB
+		knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn,
+				// no GUI controller/mediator to use
+				null);
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the new abox file.
+		knowledgeBase.loadModule(tempFile, true);
+
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// Query RX1(c, a, b)
+		ProbabilisticNetwork net = textModeRunner.executeQueryLaskeyAlgorithm(
+				Collections.singletonList(textModeRunner.buildQuery(mebn, "RX1", "c", "a", "b")), knowledgeBase, mebn);
+
+		// expected: RX1(c, a, b) = true(100%)
+		assertNotNull(net);
+		assertEquals("Nodes = " + net.getNodes(), 1, net.getNodeCount());
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("RX1__c_a_b");
+		assertNotNull(node);
+		int stateIndex = node.getStateIndex("true");
+		assertTrue(stateIndex >= 0);
+		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
+
+		tempFile.delete();
+
+	}
+
+	/**
+	 * Save a finding to a function node with 2 arguments.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testSaveNTupleFunction() throws Exception {
+
+		File mebnFile = new File(getClass().getResource("/SingleNodeWithFindings.owl").toURI());
+
+		// load the model
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(mebnFile);
+		assertNotNull(mebn);
+
+		// it has 2 resident nodes: RX1(OX1, OX2, OX3):boolean ; RX2(OX1, OX2):EX2
+		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 2, mebn.getDomainResidentNodes().size());
+
+		// make sure the resident node RX2 exists
+		assertNotNull(mebn.getDomainResidentNode("RX2"));
+
+		// make sure there is an entity called EX2
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2"));
+
+		// make sure there are instances a, b, and c
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("c"));
+		// make sure they are instances of EX1
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("b"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("c"));
+
+		// set up the facade for reasoning
+		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
+		textModeRunner.setLogEnabled(Debug.isDebugMode());
+
+		// initialize kb
+		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn,
+				// no GUI controller/mediator to use
+				null);
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the abox file.
+		// in this example, the tbox and abox are in the same file
+//		knowledgeBase.loadModule(mebnFile, true);
+
+		// copy findings from blank KB to mebn instance
+//		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// insert finding RX2(c, a) = b
+		ResidentNode findingNode = mebn.getDomainResidentNode("RX2");
+		assertNotNull(findingNode);
+		// (c, a)
+		ObjectEntityInstance[] arguments = new ObjectEntityInstance[2];
+		arguments[0] = mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("c");
+		arguments[1] = mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("a");
+
+		knowledgeBase.insertRandomVariableFinding(new RandomVariableFinding(findingNode, arguments,
+				mebn.getObjectEntityContainer().getObjectEntityByName("EX2").getInstanceByName("b"), mebn));
+
+		File tempFile = File.createTempFile(mebnFile.getName(), ".owl");
+		tempFile.deleteOnExit();
+		knowledgeBase.saveFindings(mebn, tempFile);
+
+		// force reset of findings
+		findingNode.cleanRandomVariableFindingList();
+
+		// load a new KB
+		knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn,
+				// no GUI controller/mediator to use
+				null);
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the new abox file.
+		knowledgeBase.loadModule(tempFile, true);
+
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// Query RX2(c, a)
+		ProbabilisticNetwork net = textModeRunner.executeQueryLaskeyAlgorithm(
+				Collections.singletonList(textModeRunner.buildQuery(mebn, "RX2", "c", "a")), knowledgeBase, mebn);
+
+		// expected: RX2(c, a) = b(100%)
+		assertNotNull(net);
+		assertEquals("Nodes = " + net.getNodes(), 1, net.getNodeCount());
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("RX2__c_a");
+		assertNotNull(node);
+		int stateIndex = node.getStateIndex("b");
+		if (stateIndex < 0) {
+			stateIndex = node.getStateIndex("B");
+		}
+		assertTrue(stateIndex >= 0);
+		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
+
+		tempFile.delete();
 
 	}
 

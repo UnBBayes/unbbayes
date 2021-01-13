@@ -627,7 +627,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		// extract the IRI of the subject of OWL property (which is the 1st argument)
 		IRI subjectIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, randomVariableFinding.getArguments()[0]);
 		if (subjectIRI == null ) {
-			throw new IllegalStateException("MEBN " + mebn + " does not provide the IRI of object entity individual " + randomVariableFinding.getArguments()[0]);
+			throw new IllegalStateException("The MTheory" + mebn + " does not provide the IRI of object entity individual " + randomVariableFinding.getArguments()[0]);
 		}
 		if (!this.getDefaultOWLReasoner().getRootOntology().containsIndividualInSignature(subjectIRI, true)) {
 			throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology() + " does not provide individual " + subjectIRI);
@@ -637,11 +637,11 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		OWLIndividual subject = factory.getOWLNamedIndividual(subjectIRI);
 		if (subject == null) {
 			// this is unlikely to happen, but some factory implementations may return null individuals...
-			throw new IllegalStateException("Could not extract OWL individual with IRI " + subjectIRI);
+			throw new IllegalStateException("Unable to extract OWL individual with IRI " + subjectIRI);
 		}
 		
 		// verify if we should use data property (boolean node with 1 argument) or object property (default)
-		if(randomVariableFinding.getNode().getTypeOfStates() == ResidentNode.BOOLEAN_RV_STATES) {
+		if(randomVariableFinding.getNode().getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES) {
 			
 			// this finding may be a data property (if node has only 1 argument) or a non-functional property (if it represents relationships between 2 individuals)
 			if (randomVariableFinding.getArguments().length <= 1) {
@@ -698,26 +698,36 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				// N-tuple with n>2 needs an individual to hold multiple OWL property assertions, because by default OWL property assertions relate 2 individuals only.
 				// Therefore, we are creating a stub individual to use N OWL property assertions in order to indicate that the individuals related to this stub
 				// are related by an n-tuple relationship.
-				String nTupleName = FINDING_PREFIX + randomVariableFinding.getNode().getName() + "_";
+				StringBuilder nTupleName = new StringBuilder(FINDING_PREFIX + randomVariableFinding.getNode().getName().toUpperCase() + "_");
 				// append the arguments
 				for (ObjectEntityInstance findingArgument : randomVariableFinding.getArguments()) {
-					nTupleName += findingArgument.getName() + "_";
+					// use uppercase by default
+					nTupleName.append(findingArgument.getName().toUpperCase() + "_");
 				}
 				// append the state of the node. At this point, the name should be ending at "_", so there is no need to append additional "_"
-				nTupleName += randomVariableFinding.getState().getName();
+				// use uppercase by default
+				nTupleName.append(randomVariableFinding.getState().getName().toUpperCase());
 				
 				// extract the OWL individual with this name. We don't care if it exists already or not.
-				OWLNamedIndividual nTupleIndividual = factory.getOWLNamedIndividual(nTupleName, prefixManager);
+				OWLNamedIndividual nTupleIndividual = factory.getOWLNamedIndividual(nTupleName.toString(), prefixManager);
+				
+				// set of axioms for this n-tuple
+				Collection<OWLAxiom> nTupleAxioms = new ArrayList<>();		
+				
+				// make sure the individual is an owl:Thing
+				nTupleAxioms.add(factory.getOWLClassAssertionAxiom(factory.getOWLThing(), nTupleIndividual));
 				
 				// extract the main object property. At least one argument should be mapped to it, but if there is some unmapped argument, we'll use this as the default
 				OWLObjectProperty mainProperty = factory.getOWLObjectProperty(iri);
 				
-				// TODO check that at least one argument is mapped to the owl property specified by definesUncertaintyOf, and all arguments are mapped
-				// extract the OWL properties associated with each argument by isSubjectIn and isObjectOf
 				int numArgumentsMappedWithMainProperty = 0;	// this will count how many arguments were using (mapped with) the main property.
 				
-				List<Argument> argumentList = randomVariableFinding.getNode().getArgumentList();
-				Collection<OWLAxiom> nTupleAxioms = new ArrayList<OWLAxiom>();		// set of axioms for this n-tuple
+				// extract the list of arguments and sort it by argument number
+				List<Argument> argumentList = new ArrayList<>(randomVariableFinding.getNode().getArgumentList());
+				Collections.sort(argumentList, (arg1, arg2) -> arg1.getArgNumber() - arg2.getArgNumber());
+				
+				// extract the OWL properties associated with each argument by isSubjectIn and isObjectOf
+				// TODO check that at least one argument is mapped to the owl property specified by definesUncertaintyOf, and all arguments are mapped
 				for (int i = 0; i < argumentList.size(); i++) {
 					Argument argument = argumentList.get(i);
 					
@@ -737,7 +747,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						// check consistency
 						if (owlPropertiesSubjectIn != null && !owlPropertiesSubjectIn.isEmpty()) {
 							// this argument is double-mapped (both as object of and subject in)
-							System.err.println("Argument " + argument + " of node " + randomVariableFinding 
+							Debug.println("The argument " + argument + " of node " + randomVariableFinding 
 									+ " is mapped  both as object of " + owlPropertiesObjectOf
 									+ ", and subject in " + owlPropertiesSubjectIn);
 							// ignore and just prioritize isObjectOf
@@ -746,7 +756,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						propertyToUse = factory.getOWLObjectProperty(iterator.next());
 						if (iterator.hasNext()) {
 							// this argument is mapped twice
-							System.err.println("Argument " + argument + " of node " + randomVariableFinding 
+							Debug.println("The argument " + argument + " of node " + randomVariableFinding 
 									+ " is mapped  multiple times as object of " + owlPropertiesObjectOf);
 						}
 						// there is no need to change the subject and object, because the argument is the object and the tuple is the subject already
@@ -755,7 +765,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						propertyToUse = factory.getOWLObjectProperty(iterator.next());
 						if (iterator.hasNext()) {
 							// this argument is mapped twice
-							System.err.println("Argument " + argument + " of node " + randomVariableFinding 
+							Debug.println("Argument " + argument + " of node " + randomVariableFinding 
 									+ " is mapped  multiple times as subject in " + owlPropertiesSubjectIn);
 						}
 						subject = object; // the subject is the argument
@@ -765,7 +775,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					if (propertyToUse == null
 							|| subject == null
 							|| object == null) {
-						System.err.println("Could not find valid mapping for argument " + argument + " in " + randomVariableFinding);
+						Debug.println("Could not find valid mapping for argument " + argument + " in " + randomVariableFinding);
 						nTupleAxioms.clear();			// we should not add this ntuple
 						break; // ignore this finding
 					}
@@ -781,7 +791,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				// check consistency
 				if (numArgumentsMappedWithMainProperty != 1) {
 					// the number of arguments 
-					System.err.println("There were " + numArgumentsMappedWithMainProperty + " mappings to OWL property " + mainProperty + " in " + randomVariableFinding);
+					Debug.println("There were " + numArgumentsMappedWithMainProperty + " mappings to OWL property " + mainProperty + " in " + randomVariableFinding);
 					nTupleAxioms.clear();	// we should not add this ntuple
 				}
 				
@@ -826,23 +836,33 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			// N-tuple with n>2 needs an individual to hold multiple OWL property assertions, because by default OWL property assertions relate 2 individuals only.
 			// Therefore, we are creating a stub individual to use N OWL property assertions in order to indicate that the individuals related to this stub
 			// are related by an n-tuple relationship.
-			String nTupleName = FINDING_PREFIX + randomVariableFinding.getNode().getName() + "_";
+			StringBuilder nTupleName = new StringBuilder(FINDING_PREFIX + randomVariableFinding.getNode().getName().toUpperCase() + "_");
 			// append the arguments
 			for (ObjectEntityInstance findingArgument : randomVariableFinding.getArguments()) {
-				nTupleName += findingArgument.getName() + "_";
+				// use uppercase by default
+				nTupleName.append(findingArgument.getName().toUpperCase() + "_");
 			}
 			// append the state of the node. At this point, the name should be ending at "_", so there is no need to append additional "_"
-			nTupleName += randomVariableFinding.getState().getName();
+			// use uppercase by default
+			nTupleName.append(randomVariableFinding.getState().getName().toUpperCase());
 			
 			// extract the OWL individual with this name. We don't care if it exists already or not.
-			OWLNamedIndividual nTupleIndividual = factory.getOWLNamedIndividual(nTupleName, prefixManager);
+			OWLNamedIndividual nTupleIndividual = factory.getOWLNamedIndividual(nTupleName.toString(), prefixManager);
 			
+			// set of axioms for this n-tuple
+			Collection<OWLAxiom> nTupleAxioms = new ArrayList<OWLAxiom>();
+
+			// make sure the individual is an owl:Thing
+			nTupleAxioms.add(factory.getOWLClassAssertionAxiom(factory.getOWLThing(), nTupleIndividual));
+
 			// extract the main object property. At least one argument should be mapped to it, but if there is some unmapped argument, we'll use this as the default
 			OWLObjectProperty mainProperty = factory.getOWLObjectProperty(iri);
+
+			// extract the list of arguments and sort it by argument number
+			List<Argument> argumentList = new ArrayList<>(randomVariableFinding.getNode().getArgumentList());
+			Collections.sort(argumentList, (arg1, arg2) -> arg1.getArgNumber() - arg2.getArgNumber());
 			
 			// extract the OWL properties associated with each argument by isSubjectIn and isObjectOf
-			List<Argument> argumentList = randomVariableFinding.getNode().getArgumentList();
-			Collection<OWLAxiom> nTupleAxioms = new ArrayList<OWLAxiom>();		// set of axioms for this n-tuple
 			for (int i = 0; i < argumentList.size(); i++) {
 				Argument argument = argumentList.get(i);
 				
@@ -861,7 +881,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					// check consistency
 					if (owlPropertiesSubjectIn != null && !owlPropertiesSubjectIn.isEmpty()) {
 						// this argument is double-mapped (both as object of and subject in)
-						System.err.println("Argument " + argument + " of node " + randomVariableFinding 
+						Debug.println("Argument " + argument + " of node " + randomVariableFinding 
 								+ " is mapped  both as object of " + owlPropertiesObjectOf
 								+ ", and subject in " + owlPropertiesSubjectIn);
 						// ignore and just prioritize isObjectOf
@@ -870,7 +890,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					propertyToUse = factory.getOWLObjectProperty(iterator.next());
 					if (iterator.hasNext()) {
 						// this argument is mapped twice
-						System.err.println("Argument " + argument + " of node " + randomVariableFinding 
+						Debug.println("Argument " + argument + " of node " + randomVariableFinding 
 								+ " is mapped  multiple times as object of " + owlPropertiesObjectOf);
 					}
 					// there is no need to change the subject and object, because the argument is the object and the tuple is the subject already
@@ -879,7 +899,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					propertyToUse = factory.getOWLObjectProperty(iterator.next());
 					if (iterator.hasNext()) {
 						// this argument is mapped twice
-						System.err.println("Argument " + argument + " of node " + randomVariableFinding 
+						Debug.println("Argument " + argument + " of node " + randomVariableFinding 
 								+ " is mapped  multiple times as subject in " + owlPropertiesSubjectIn);
 					}
 					subject = object; // the subject is the argument
@@ -889,14 +909,14 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 				if (propertyToUse == null
 						|| subject == null
 						|| object == null) {
-					System.err.println("Could not find valid mapping for argument " + argument + " in " + randomVariableFinding);
+					Debug.println("Could not find valid mapping for argument " + argument + " in " + randomVariableFinding);
 					nTupleAxioms.clear();			// we should not add this ntuple
 					break; // ignore this finding
 				}
 				
 				if (propertyToUse.getIRI().equals(mainProperty.getIRI())) {
 					// we found an argument which is mapped to mainProperty. This should not happen in arguments (because main property is reserved for the state of the node)
-					System.err.println("Argument " + argument + " in " + randomVariableFinding 
+					Debug.println("Argument " + argument + " in " + randomVariableFinding 
 							+ " is mapped to a property specified in " + DEFINESUNCERTAINTYOF + ". Property = " + mainProperty);
 					nTupleAxioms.clear();			// we should not add this ntuple
 					break; // ignore this finding
