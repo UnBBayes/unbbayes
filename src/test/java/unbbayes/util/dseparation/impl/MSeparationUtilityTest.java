@@ -765,6 +765,137 @@ public class MSeparationUtilityTest extends TestCase {
 		
 	}
 	
+
+	/**
+	 * Test of {@link MSeparationUtility} with
+	 * {@link MSeparationUtility#isShortestPathOnly()} = true
+	 */
+	public void testGetShortestRoute() {
+		
+		MSeparationUtility mSeparationUtil = MSeparationUtility.newInstance();
+		
+		List<INode> nodesToTest = new ArrayList<INode>(5);
+		for (int i = 0; i < 5; i++) {
+			nodesToTest.add(new MSeparationTestNode("Node" + i));
+		}
+		
+		/*
+		 * Set up relationship as shown below:
+		 * 
+		 * (Node0)
+		 *   |
+		 *   V
+		 * (Node1)------>(Node2)--------
+		 *   \                          \
+		 *    \                          V
+		 *     --------------------->(Node3)----->(Node4)
+		 * 
+		 */		
+		
+		try {
+			// Node0 -> Node1
+			nodesToTest.get(0).addChildNode(nodesToTest.get(1));
+			// Node1 -> Node2
+			nodesToTest.get(1).addChildNode(nodesToTest.get(2));
+			// Node1 -> Node3
+			nodesToTest.get(1).addChildNode(nodesToTest.get(3));
+			// Node2 -> Node3
+			nodesToTest.get(2).addChildNode(nodesToTest.get(3));
+			// Node3 -> Node4
+			nodesToTest.get(3).addChildNode(nodesToTest.get(4));
+		} catch (InvalidParentException e) {
+			e.printStackTrace();
+			fail(e.getMessage());
+		}
+		
+		Set<List<INode>> routes = null;
+		
+		// consider all routes
+		mSeparationUtil.setShortestPathOnly(false);
+		// routes from 0 to 4, directed
+		try {
+			routes = mSeparationUtil.getRoutes(
+					nodesToTest.get(0), nodesToTest.get(4));
+		} catch (Exception e) {
+			e.printStackTrace();
+			fail("Failed to obtain route from 0 to 5");
+		}	
+		assertEquals("All paths are expected" , 2 , routes.size());
+		for (List<INode> path : routes) {
+			int size = path.size();
+			assertTrue("Route size is 4 or 5. Got = " + size , size == 4 || size == 5);
+			assertEquals("Route must start from 0" , nodesToTest.get(0) , path.get(0));
+			assertEquals("Route must end in 4" , nodesToTest.get(4) , path.get(path.size()-1));
+			assertTrue("Route must contain node 0" , path.contains(nodesToTest.get(0)));
+			assertTrue("Route must contain node 1" , path.contains(nodesToTest.get(1)));
+			assertTrue("Route must contain node 3" , path.contains(nodesToTest.get(3)));
+			assertTrue("Route must contain node 4" , path.contains(nodesToTest.get(4)));
+			if (size == 5) {
+				assertTrue("Route must contain node 2" , path.contains(nodesToTest.get(2)));
+			} else {
+				assertFalse("Route must NOT contain node 2" , path.contains(nodesToTest.get(2)));
+			}
+		}
+		
+		
+		// force to use shortest path only
+		mSeparationUtil.setShortestPathOnly(true);
+		// routes from 0 to 4, directed
+		try {
+			routes = mSeparationUtil.getRoutes(
+					nodesToTest.get(0), nodesToTest.get(4));
+		} catch (Exception e) {
+			e.printStackTrace();
+			fail("Failed to obtain route from 0 to 5");
+		}		
+		assertEquals("Only the shortest path expected" , 1 , routes.size());
+		List<INode> path = routes.iterator().next();
+		assertEquals("Route size is allways 4" , 4 , path.size() );
+		assertEquals("Route must start from 0" , nodesToTest.get(0) , path.get(0));
+		assertEquals("Route must end in 4" , nodesToTest.get(4) , path.get(path.size()-1));
+		assertTrue("Route must contain node 0" , path.contains(nodesToTest.get(0)));
+		assertTrue("Route must contain node 1" , path.contains(nodesToTest.get(1)));
+		assertTrue("Route must contain node 3" , path.contains(nodesToTest.get(3)));
+		assertTrue("Route must contain node 4" , path.contains(nodesToTest.get(4)));
+		assertFalse("Route must NOT contain node 2" , path.contains(nodesToTest.get(2)));
+		
+		
+		// routes from 4 to 0, directed
+		try {
+			routes = mSeparationUtil.getRoutes(
+					nodesToTest.get(4), nodesToTest.get(0));
+		} catch (Exception e) {
+			e.printStackTrace();
+			fail("Failed to obtain route from 5 to 0");
+		}		
+		assertEquals("Expected number of routes is 0" , 0 , routes.size());
+		
+		
+		// routes from 2 to 3, directed
+		try {
+			routes = mSeparationUtil.getRoutes(
+					nodesToTest.get(2), nodesToTest.get(3));
+		} catch (Exception e) {
+			e.printStackTrace();
+			fail("Failed to obtain route from 2 to 3");
+		}		
+		assertEquals("Expected number of routes is 1" , 1 , routes.size());
+		path = routes.iterator().next();
+		assertEquals("Route size is 2" , 2 , path.size() );
+		assertEquals("Route must start from 2" , nodesToTest.get(2) , path.get(0));
+		assertEquals("Route must end in 3" , nodesToTest.get(3) , path.get(path.size()-1));
+		
+		// routes from 3 to 2, directed
+		try {
+			routes = mSeparationUtil.getRoutes(
+					nodesToTest.get(3), nodesToTest.get(2));
+		} catch (Exception e) {
+			e.printStackTrace();
+			fail("Failed to obtain route from 3 to 2");
+		}		
+		assertEquals("Expected number of routes is 0" , 0 , routes.size());
+	}
+	
 	// inner classes
 	
 	/**

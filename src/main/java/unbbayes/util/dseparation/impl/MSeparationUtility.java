@@ -2,11 +2,14 @@ package unbbayes.util.dseparation.impl;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import unbbayes.prs.INode;
 import unbbayes.util.Debug;
@@ -29,7 +32,7 @@ import unbbayes.util.dseparation.IDSeparationUtility;
  */
 public class MSeparationUtility implements IDSeparationUtility {
 	
-	
+	private boolean isShortestPathOnly = false;
   	
 	
 	/**
@@ -160,10 +163,10 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @param maxRoutes : maximum number of routes to obtain.
 	 * @param deadNodes : nodes that we are certain that there is no route to setTo, for the upper scope.
 	 */
-	private Set<List<INode>> getRoutesRec(INode from, Set<INode> setTo, Map<INode, Set<INode>> closedAdjacentNodeMap, List<INode> processedPath, 
+	private Collection<List<INode>> getRoutesRec(INode from, Set<INode> setTo, Map<INode, Set<INode>> closedAdjacentNodeMap, List<INode> processedPath, 
 			Set<INode> nodesNotToContain, int maxRoutes, Set<INode> deadNodes) {
 		
-		Set<List<INode>> ret = new HashSet<List<INode>>(); // Initialize the return value
+		Collection<List<INode>> ret = new ArrayList<List<INode>>(); // Initialize the return value
 		
 		if (maxRoutes <= 0) {
 			return ret;
@@ -231,17 +234,44 @@ public class MSeparationUtility implements IDSeparationUtility {
 			}
 			
 			// recursive call
-			Set<List<INode>> rec = this.getRoutesRec(adjacent, setTo, closedAdjacentNodeMap, processingPath, nodesNotToContain, maxRoutes, deadNodesForMyScope);
-			if (rec.size() <= 0) {
+			Collection<List<INode>> rec = this.getRoutesRec(adjacent, setTo, closedAdjacentNodeMap, processingPath, nodesNotToContain, maxRoutes, deadNodesForMyScope);
+			if (rec.isEmpty()) {
 				// we recursively know that there is no path from adjacent to setTo, so, it is dead
 				deadNodesForMyScope.add(adjacent);
-			}else {
-				// we found some path
-				maxRoutes -= rec.size();
+			} else {
+				if (isShortestPathOnly()) {
+					// only consider the shortest path
+					Optional<List<INode>> shortestPath = rec.stream().min(Comparator.comparing(List::size));
+					if (shortestPath.isPresent()) {
+						ret.add(shortestPath.get());
+						maxRoutes--;
+					}
+				} else {
+					// include all paths until we reach the max
+					for (List<INode> recPath : rec) {
+						ret.add(recPath);
+						maxRoutes--;
+						if (maxRoutes <= 0) {
+							// exceeded total number
+							break;
+						}
+					}
+				}
 			}
-			ret.addAll(rec);
+			if (maxRoutes <= 0) {
+				// exceeded total number
+				break;
+			}
 		}
 		
+		if (isShortestPathOnly()) {
+			// only consider the shortest path
+			Optional<List<INode>> shortestPath = ret.stream().min(Comparator.comparing(List::size));
+			if (shortestPath.isPresent()) {
+				ret.clear();
+				ret.add(shortestPath.get());
+			}
+		}
 		return ret;
 	}
 	
@@ -315,7 +345,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 		}
 		
 		// normal case: recursive call considering the "current path" as a empty list of nodes
-		return this.getRoutesRec(from, setTo, closedAdjacentNodeMap, new ArrayList<INode>(), nodesNotToContain, maxRoutes, new HashSet<INode>());
+		return this.getRoutesRec(from, setTo, closedAdjacentNodeMap, new ArrayList<INode>(), nodesNotToContain, maxRoutes, new HashSet<INode>())
+				.stream().collect(Collectors.toSet());
 	}
 	
 	
@@ -762,8 +793,25 @@ public class MSeparationUtility implements IDSeparationUtility {
 		
 		return ret;
 	}
-	
-	
+
+	/**
+	 * @return if true, only the shortest path (estimated with greedy algorithm)
+	 *         will be considered. Use false as default.
+	 */
+	public boolean isShortestPathOnly() {
+		return isShortestPathOnly;
+	}
+
+	/**
+	 * @param isShortestPathOnly
+	 *            : if true, only the shortest path (estimated with greedy
+	 *            algorithm) will be considered. Use false as default.
+	 */
+	public void setShortestPathOnly(boolean isShortestPathOnly) {
+		this.isShortestPathOnly = isShortestPathOnly;
+	}
+
+
 	/**
 	 * Visitor Pattern.
 	 * Does some action triggered by some event during m-separation. 
