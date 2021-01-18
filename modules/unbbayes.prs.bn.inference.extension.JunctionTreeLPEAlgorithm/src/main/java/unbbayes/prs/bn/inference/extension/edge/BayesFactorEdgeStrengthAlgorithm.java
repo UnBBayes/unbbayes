@@ -840,8 +840,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 			// get nodes in the active paths
 			Set<List<INode>> routes = separationUtil.getRoutes(origEvidence, origMainNode, originalAdjacencyMap, null,
-//					Integer.MAX_VALUE);
-					1);
+					Integer.MAX_VALUE);
 			if (routes.isEmpty()) {
 				Debug.println(getClass(), "There is no active path between evidence " + origEvidence
 						+ " and class variable " + getMainVariable());
