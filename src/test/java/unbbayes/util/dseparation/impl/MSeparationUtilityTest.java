@@ -409,7 +409,7 @@ public class MSeparationUtilityTest extends TestCase {
 					this.nodesUnderTest.get(0), this.nodesUnderTest.get(5));
 		} catch (Exception e) {
 			e.printStackTrace();
-			fail("Failed to obtain route from 0 to 5");
+			fail("Failed to obtain route from 0 to 5. "  + e.getMessage());
 		}		
 		assertEquals("Expected number of routes is 2" , 2 , routes.size());
 		for (List<INode> route : routes) {
@@ -818,7 +818,7 @@ public class MSeparationUtilityTest extends TestCase {
 					nodesToTest.get(0), nodesToTest.get(4));
 		} catch (Exception e) {
 			e.printStackTrace();
-			fail("Failed to obtain route from 0 to 5");
+			fail("Failed to obtain route from 0 to 5. " + e.getMessage());
 		}	
 		assertEquals("All paths are expected" , 2 , routes.size());
 		for (List<INode> path : routes) {
@@ -847,8 +847,11 @@ public class MSeparationUtilityTest extends TestCase {
 		} catch (Exception e) {
 			e.printStackTrace();
 			fail("Failed to obtain route from 0 to 5");
-		}		
-		assertEquals("Only the shortest path expected" , 1 , routes.size());
+		}
+		assertNotNull(routes);
+		assertFalse(routes.isEmpty());
+		assertTrue("Only the shortest path expected. Routes = " + routes,
+				routes.stream().allMatch(route -> route.size() == 4));
 		List<INode> path = routes.iterator().next();
 		assertEquals("Route size is allways 4" , 4 , path.size() );
 		assertEquals("Route must start from 0" , nodesToTest.get(0) , path.get(0));
