@@ -46,8 +46,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @return a new instance of MSeparationutility
 	 */
 	public static MSeparationUtility newInstance() {
-		MSeparationUtility ret = new MSeparationUtility();
-		return ret;
+		return new MSeparationUtility();
 	}
 
 	/**
@@ -86,12 +85,12 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	public Map<INode, Set<INode>> buildClosedAdjacentNodeMap(
 			Set<INode> allKeys) {
-		Map<INode, Set<INode>> ret = new HashMap<INode, Set<INode>>();
+		Map<INode, Set<INode>> ret = new HashMap<>();
 
 		for (INode key : allKeys) {
 
 			// build up the adjacent set
-			Set<INode> adjacents = new HashSet<INode>();
+			Set<INode> adjacents = new HashSet<>();
 			// add parents
 			for (INode node : key.getParentNodes()) {
 				// make sure only those nodes within allKeys are mapped
@@ -187,6 +186,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 			Map<INode, Set<INode>> closedAdjacentNodeMap,
 			List<INode> processedPath, Set<INode> nodesNotToContain,
 			int maxRoutes, Set<INode> deadNodes) {
+
+		// TODO use node scoring & greedy path construction instead
 
 		// Initialize the return value
 		List<List<INode>> ret = new ArrayList<>();
@@ -297,7 +298,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			if (isShortestPathOnly()) {
 				// 1st path is the shortest.
 				// Note: ret cannot be empty here.
-				int shortestSize = ret.get(0).size(); 
+				int shortestSize = ret.get(0).size();
 				// remove all paths that are larger than the shortest.
 				// i.e., keep only the paths with size equal to the shortest
 				return ret.stream()
@@ -338,7 +339,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	public Set<List<INode>> getRoutes(INode from, INode to,
 			Map<INode, Set<INode>> closedAdjacentNodeMap,
 			Set<INode> nodesNotToContain, int maxRoutes) {
-		Set<INode> singleSet = new HashSet<INode>(1);
+		Set<INode> singleSet = new HashSet<>(1);
 		singleSet.add(to);
 		return this.getRoutes(from, singleSet, closedAdjacentNodeMap,
 				nodesNotToContain, maxRoutes);
@@ -373,43 +374,22 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// treating special case: auto-relationship ("from" is adjacent to
 		// itself and from == to)
 		if (setTo.contains(from)) {
-			throw new RuntimeException("from == to");
-
-//			Set<List<INode>> ret = new HashSet<List<INode>>();	// returning set		
-//			// initialize the set of adjacent nodes
-//			Set<INode> adjacentSet = null;
-//			if (closedAdjacentNodeMap != null) {
-//				// if we have a pre-defined adjacency map, use it
-//				adjacentSet = closedAdjacentNodeMap.get(from);
-//			} else {
-//				// since we don't have an adjacency map, assume as a directed graph (use only children).
-//				adjacentSet = new HashSet<INode>(from.getChildNodes());
-//			}
-//			
-//			// if "from" was adjacent to itself, we shall consider from -> from a correct path
-//			if (adjacentSet.contains(from)) {
-//				List<INode> autoRelationPath = new ArrayList<INode>();
-//				autoRelationPath.add(from);
-//				autoRelationPath.add(from);				
-//				ret.add(autoRelationPath);
-//			} else {
-//				// just return an empty set below
-//			}
+			throw new IllegalArgumentException("from == to");
 		}
 
 		// the method should not throw null pointer exception because of nodes
 		// to be ignored
 		// so, initialize it
 		if (nodesNotToContain == null) {
-			nodesNotToContain = new HashSet<INode>();
+			nodesNotToContain = new HashSet<>();
 		}
 
 		// normal case: recursive call considering the "current path" as a empty
 		// list of nodes
 		return this
 				.getRoutesRec(from, setTo, closedAdjacentNodeMap,
-						new ArrayList<INode>(), nodesNotToContain, maxRoutes,
-						new HashSet<INode>())
+						new ArrayList<>(), nodesNotToContain, maxRoutes,
+						new HashSet<>())
 				.stream().collect(Collectors.toSet());
 	}
 
@@ -472,7 +452,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	private Set<INode> getAllAncestorsRec(INode node, Set<INode> nodesToStop,
 			Set<INode> visited) {
-		Set<INode> ret = new HashSet<INode>();
+		Set<INode> ret = new HashSet<>();
 		try {
 			if (visited.contains(node)) {
 				throw new IllegalArgumentException(
@@ -483,7 +463,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 				if (!nodesToStop.contains(parent)) {
 					ret.add(parent);
 					ret.addAll(this.getAllAncestorsRec(parent, nodesToStop,
-							new HashSet<INode>(visited)));
+							new HashSet<>(visited)));
 				}
 			}
 		} catch (NullPointerException npe) {
@@ -511,8 +491,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @return set of nodes
 	 */
 	private Set<INode> getAllDescendantsRec(INode node, Set<INode> nodesToStop,
-			MSeparationUtilityNodeVisitor visitor) {
-		Set<INode> ret = new HashSet<INode>();
+			MSeparationUtilityNodeVisitor<? extends Collection<INode>> visitor) {
+		Set<INode> ret = new HashSet<>();
 		try {
 			for (INode child : node.getChildNodes()) {
 				if (!nodesToStop.contains(child)) {
@@ -520,7 +500,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 					ret.addAll(this.getAllDescendantsRec(child, nodesToStop,
 							visitor));
 				} else if (visitor != null) {
-					Collection c = visitor.visit(child);
+					Collection<INode> c = visitor.visit(child);
 					if (c != null) {
 						ret.addAll(c);
 					}
@@ -561,14 +541,14 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	protected Set<INode> getAllAncestors(Set<INode> nodes,
 			Set<INode> nodesToStop) {
-		Set<INode> ret = new HashSet<INode>();
+		Set<INode> ret = new HashSet<>();
 		if (nodesToStop == null) {
-			nodesToStop = new HashSet<INode>(0);
+			nodesToStop = new HashSet<>(0);
 		}
 		for (INode node : nodes) {
 			// searches recursivelly
 			ret.addAll(this.getAllAncestorsRec(node, nodesToStop,
-					new HashSet<INode>()));
+					new HashSet<>()));
 		}
 		return ret;
 	}
@@ -605,10 +585,11 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 *         descendants (nodes which are descendants of only nodesToStop)
 	 */
 	protected Set<INode> getAllDescendants(Set<INode> nodes,
-			Set<INode> nodesToStop, MSeparationUtilityNodeVisitor visitor) {
-		Set<INode> ret = new HashSet<INode>();
+			Set<INode> nodesToStop,
+			MSeparationUtilityNodeVisitor<? extends Collection<INode>> visitor) {
+		Set<INode> ret = new HashSet<>();
 		if (nodesToStop == null) {
-			nodesToStop = new HashSet<INode>(0);
+			nodesToStop = new HashSet<>(0);
 		}
 		for (INode node : nodes) {
 			// searches recursivelly
@@ -625,8 +606,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @return true if exists a element in contents which is in container. False
 	 *         otherwise.
 	 */
-	private boolean containsAtLeastOneOf(Collection container,
-			Collection contents) {
+	private boolean containsAtLeastOneOf(Collection<INode> container,
+			Collection<INode> contents) {
 		for (Object content : contents) {
 			if (container.contains(content)) {
 				return true;
@@ -642,7 +623,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * Lauritzen, Dawid, Larsen and Leimer (1990), says that m-separation is
 	 * equivalent to d-separation.
 	 * 
-	 * @param graph
+	 * @param consideredNodes
 	 *            : NOT USED BY THIS IMPLEMENTATION (since it uses only the
 	 *            parents/children of the nodes)
 	 * @param from
@@ -660,24 +641,19 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// lets guarantee that no input parameters are changed after method
 		// execution
 		if (from != null) {
-			from = new HashSet<INode>(from);
+			from = new HashSet<>(from);
 		} else {
-			from = new HashSet<INode>(0);
+			from = new HashSet<>(0);
 		}
 		if (to != null) {
-			to = new HashSet<INode>(to);
+			to = new HashSet<>(to);
 		} else {
-			to = new HashSet<INode>(0);
-		}
-		if (consideredNodes != null) {
-			consideredNodes = new HashSet<INode>(consideredNodes);
-		} else {
-			consideredNodes = new HashSet<INode>(0);
+			to = new HashSet<>(0);
 		}
 		if (separators != null) {
-			separators = new HashSet<INode>(separators);
+			separators = new HashSet<>(separators);
 		} else {
-			separators = new HashSet<INode>(0);
+			separators = new HashSet<>(0);
 		}
 
 		// initial check
@@ -701,8 +677,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 		 * j != i has an active path to query node passing by A(n,i). So, there
 		 * is no need to test such path again. #2 - Ancestors and descendants of
 		 * query nodes are not d-separated if they are not blocked by a finding.
-		 * So, we do not have to test d-separation for (a) ancestors of queries
-		 * which are not ancestors of findings; (b) descendants of queries which
+		 * So, we do not have to test d-separation for a) ancestors of queries
+		 * which are not ancestors of findings; b) descendants of queries which
 		 * are not descendants of findings. #3 - If a child node is a query or a
 		 * finding, its parent's moralyzed path will exist at any testing
 		 * context (no matter what nodes are being tested; those nodes would be
@@ -717,21 +693,21 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// optimization attempt #2 and #4
 		to.addAll(this.getAllAncestors(to, separators));
 
-		// optimization attempt #2 and #4 and some initializations for attempt
-		// #3
-		Set<INode> reachableSeparators = new HashSet<INode>();
+		// optimization attempt #2 and #4 and some initializations for #3
+		Set<INode> reachableSeparators = new HashSet<>();
 		to.addAll(this.getAllDescendants(to, separators,
-				new MSeparationUtilityNodeVisitor(reachableSeparators) {
-					public Collection visit(Object... param) {
+				new MSeparationUtilityNodeVisitor<Set<INode>>(
+						reachableSeparators) {
+					public Collection<INode> visit(INode... param) {
 						// we are just adding to set reachableSeparators the
 						// findings that are reachable from query.
 						// we assume param[0] is the finding which
 						// getAllDescendants above has detected.
 						// reachableSeparators will be used after this in order
 						// to do optimization attempt #3
-						((Set) this.attribute).add(param[0]); // attribute is
-																// reachableSeparators
-						return null; // do nothing more
+						this.attribute.add(param[0]);
+						// attribute is reachableSeparators
+						return Collections.emptyList(); // do nothing else
 					}
 				}));
 
@@ -756,8 +732,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// "separator", the graph is m-separated
 		// TODO optimize this, since this is becoming a very heavy procedure...
 		for (INode nodeFrom : from) {
-			if (this.getRoutes(nodeFrom, to, mapRepresentingNonOrientedGraph,
-					separators, 1).size() > 0) {
+			if (!this.getRoutes(nodeFrom, to, mapRepresentingNonOrientedGraph,
+					separators, 1).isEmpty()) {
 				return false;
 			}
 		}
@@ -780,7 +756,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			Set<INode> to, Set<INode> separators) {
 
 		// we assume a Set will prevent adding same nodes
-		Set<INode> usedNodes = new HashSet<INode>();
+		Set<INode> usedNodes = new HashSet<>();
 		usedNodes.addAll(from);
 		usedNodes.addAll(to);
 		usedNodes.addAll(separators);
@@ -807,24 +783,24 @@ public class MSeparationUtility implements IDSeparationUtility {
 	public Set<INode> getAllDSeparatedNodes(Set<INode> consideredNodes,
 			Set<INode> from, Set<INode> separators) {
 
-		Set<INode> ret = new HashSet<INode>();
+		Set<INode> ret = new HashSet<>();
 
 		// lets guarantee that no input parameters are changed after method
 		// execution
 		if (from != null) {
-			from = new HashSet<INode>(from);
+			from = new HashSet<>(from);
 		} else {
-			from = new HashSet<INode>(0);
+			from = new HashSet<>(0);
 		}
 		if (consideredNodes != null) {
-			consideredNodes = new HashSet<INode>(consideredNodes);
+			consideredNodes = new HashSet<>(consideredNodes);
 		} else {
-			consideredNodes = new HashSet<INode>(0);
+			consideredNodes = new HashSet<>(0);
 		}
 		if (separators != null) {
-			separators = new HashSet<INode>(separators);
+			separators = new HashSet<>(separators);
 		} else {
-			separators = new HashSet<INode>(0);
+			separators = new HashSet<>(0);
 		}
 
 		// initial check
@@ -839,9 +815,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 
 		// step 1 - use only nodes within "from", "consideredNodes",
 		// "separators" and their ancestors.
-		Set<INode> usedNodes = new HashSet<INode>(); // we assume a Set will
-														// prevent adding same
-														// nodes
+		// we assume a Set will prevent adding same nodes
+		Set<INode> usedNodes = new HashSet<>(); 
 		usedNodes.addAll(from);
 		usedNodes.addAll(consideredNodes);
 		usedNodes.addAll(separators);
@@ -864,8 +839,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 		 * j != i has an active path to query node passing by A(n,i). So, there
 		 * is no need to test such path again. #2 - Ancestors and descendants of
 		 * query nodes are not d-separated if they are not blocked by a finding.
-		 * So, we do not have to test d-separation for (a) ancestors of queries
-		 * which are not ancestors of findings; (b) descendants of queries which
+		 * So, we do not have to test d-separation for a) ancestors of queries
+		 * which are not ancestors of findings; b) descendants of queries which
 		 * are not descendants of findings. #3 - If a child node is a query or a
 		 * finding, its parent's moralyzed path will exist at any testing
 		 * context (no matter what nodes are being tested; those nodes would be
@@ -880,21 +855,21 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// optimization attempt #2 and #4
 		from.addAll(this.getAllAncestors(from, separators));
 
-		// optimization attempt #2 and #4 and some initializations for attempt
-		// #3
-		Set<INode> reachableSeparators = new HashSet<INode>();
+		// optimization attempt #2 and #4 and some initializations for #3
+		Set<INode> reachableSeparators = new HashSet<>();
 		from.addAll(this.getAllDescendants(from, separators,
-				new MSeparationUtilityNodeVisitor(reachableSeparators) {
-					public Collection visit(Object... param) {
+				new MSeparationUtilityNodeVisitor<Set<INode>>(
+						reachableSeparators) {
+					public Collection<INode> visit(INode... param) {
 						// we are just adding to set reachableSeparators the
 						// findings that are reachable from query.
 						// we assume param[0] is the finding which
 						// getAllDescendants above has detected.
 						// reachableSeparators will be used after this in order
 						// to do optimization attempt #3
-						((Set) this.attribute).add(param[0]); // attribute is
-																// reachableSeparators
-						return null; // do nothing more
+						this.attribute.add(param[0]);
+						// attribute is reachableSeparators
+						return Collections.emptyList(); // do nothing else
 					}
 				}));
 
@@ -922,7 +897,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			// this method.
 			if (this.getRoutes(consideredNode, from,
 					mapRepresentingNonOrientedGraph, separators, 1)
-					.size() <= 0) {
+					.isEmpty()) {
 				ret.add(consideredNode);
 			} else {
 				// optimization attempt #4
@@ -957,18 +932,18 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @author Shou Matsumoto
 	 *
 	 */
-	public abstract class MSeparationUtilityNodeVisitor {
-		protected Object attribute;
+	public abstract class MSeparationUtilityNodeVisitor<T> {
+		protected T attribute;
 
 		public MSeparationUtilityNodeVisitor() {
 			super();
-		};
+		}
 
-		public MSeparationUtilityNodeVisitor(Object attribute) {
+		public MSeparationUtilityNodeVisitor(T attribute) {
 			this.attribute = attribute;
 		}
 
-		public abstract Collection visit(Object... param);
+		public abstract Collection<INode> visit(INode... nodes);
 	}
 
 }

@@ -237,11 +237,12 @@ public class MSeparationUtilityTest extends TestCase {
 	}
 
 	/**
-	 * Test method for {@link unbbayes.util.dseparation.impl.MSeparationUtility#getRoutes(unbbayes.prs.INode, unbbayes.prs.INode, java.util.Map)}.
+	 * Test method for
+	 * {@link unbbayes.util.dseparation.impl.MSeparationUtility#getRoutes(unbbayes.prs.INode, unbbayes.prs.INode, java.util.Map)}.
 	 */
-	public   void testGetRoutesINodeINodeMapOfINodeSetOfINode() {
+	public void testGetRoutesINodeINodeMapOfINodeSetOfINode() {
 		Set<List<INode>> routes = null;
-		
+
 		// routes from 0 to 5, not moral
 		try {
 			routes = this.classUnderTest.getRoutes(
@@ -493,8 +494,6 @@ public class MSeparationUtilityTest extends TestCase {
 		
 		
 		// get ancestors of leaf
-		Set<INode> ancestors = null;
-		
 		try {
 			this.classUnderTest.getAllAncestors(Collections.singleton(leaf));
 			fail("Should detect cycle");
@@ -539,7 +538,7 @@ public class MSeparationUtilityTest extends TestCase {
 		assertFalse("Node should not be ancestor of itself", 
 				ancestors3.contains(this.nodesUnderTest.get(3)));
 		
-		assertTrue("ancestors of node 3 and 2 must be the same", ancestors2.equals(ancestors3));
+		assertEquals("ancestors of node 3 and 2 must be the same", ancestors2, ancestors3);
 		
 		
 		// ancestors of {2,3}
@@ -548,7 +547,7 @@ public class MSeparationUtilityTest extends TestCase {
 		param.add(this.nodesUnderTest.get(3));
 		Set<INode> ancestors23 = this.classUnderTest.getAllAncestors(param);		
 		
-		assertTrue("ancestors of {2,3} and 2 must be the same", ancestors23.equals(ancestors2));
+		assertEquals("ancestors of {2,3} and 2 must be the same", ancestors23, ancestors2);
 		
 		
 		
@@ -574,9 +573,9 @@ public class MSeparationUtilityTest extends TestCase {
 		param.add(this.nodesUnderTest.get(2));
 		param.add(this.nodesUnderTest.get(3));
 		param.add(this.nodesUnderTest.get(5));
-		Set<INode> ancestors0235 = this.classUnderTest.getAllAncestors(param);		
-		assertTrue("Ancestors of {0,2,3,5} should be equal to ancestors of 5", 
-				ancestors0235.equals(ancestors5));
+		Set<INode> ancestors0235 = this.classUnderTest.getAllAncestors(param);
+		assertEquals("Ancestors of {0,2,3,5} should be equal to ancestors of 5",
+				ancestors0235, ancestors5);
 	
 	
 		
@@ -973,11 +972,6 @@ public class MSeparationUtilityTest extends TestCase {
 		public String getStateAt(int index) {
 			return this.states.get(index);
 		}
-
-		public int getStateIndex(String state) {
-			return this.states.indexOf(state);
-		}		
-		
 
 		public int getStatesSize() {
 			return this.states.size();

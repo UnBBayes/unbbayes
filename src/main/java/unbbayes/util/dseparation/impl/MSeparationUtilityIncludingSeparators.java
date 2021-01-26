@@ -4,6 +4,7 @@
 package unbbayes.util.dseparation.impl;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -114,29 +115,28 @@ public class MSeparationUtilityIncludingSeparators extends MSeparationUtility {
 		 *  	active path to query. In that case, n may be considered as query node as well (having a path
 		 *  	to n means directly that there is a path to query too).
 		 */
-		
+
 		// optimization attempt #2 and #4
 		from.addAll(this.getAllAncestors(from, separators));
-		
-		// optimization attempt #2 and #4 and some initializations for attempt #3
-		Set<INode> reachableSeparators = new HashSet<INode>();
-		from.addAll(
-				this.getAllDescendants(
-						from, 
-						separators, 
-						new MSeparationUtilityNodeVisitor (reachableSeparators) {
-							@SuppressWarnings({ "unchecked", "rawtypes" })
-							public Collection visit(Object ... param) {
-								// we are just adding to set reachableSeparators the findings that are reachable from query.
-								// we assume param[0] is the finding which getAllDescendants above has detected.
-								// reachableSeparators will be used after this in order to do optimization attempt #3
-								((Set)this.attribute).add(param[0]); // attribute is reachableSeparators
-								return null;	// do nothing more
-							}
-						}
-				)
-		);
-		
+
+		// optimization attempt #2 and #4 and some initializations for #3
+		Set<INode> reachableSeparators = new HashSet<>();
+		from.addAll(this.getAllDescendants(from, separators,
+				new MSeparationUtilityNodeVisitor<Set<INode>>(
+						reachableSeparators) {
+					public Collection<INode> visit(INode... param) {
+						// we are just adding to set reachableSeparators the
+						// findings that are reachable from query.
+						// we assume param[0] is the finding which
+						// getAllDescendants above has detected.
+						// reachableSeparators will be used after this in order
+						// to do optimization attempt #3
+						this.attribute.add(param[0]);
+						// attribute is reachableSeparators
+						return Collections.emptyList(); // do nothing else
+					}
+				}));
+
 		/* 
 		 * optimization attempt #3 and #4
 		 * Since param is a finding which is a descendant of query, this means that this finding has at least 1 parent
