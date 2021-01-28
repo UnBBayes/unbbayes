@@ -831,7 +831,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		Collection<Edge> ret = new HashSet<Edge>();
 
 		// find shortest active paths from each evidence to main var
-		separationUtil.setShortestPathOnly(true);
+		separationUtil.setShortestPathOnly(true, originalNet);
 		for (INode origEvidence : evidenceNodesInOrigNet) {
 			// skip if evidence is main node
 			if (origEvidence.equals(getMainVariable())) {
@@ -840,7 +840,8 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 			// get nodes in the active paths
 			Set<List<INode>> routes = separationUtil.getRoutes(origEvidence, origMainNode, originalAdjacencyMap, null,
-					Integer.MAX_VALUE);
+//					Integer.MAX_VALUE);
+					1);
 			if (routes.isEmpty()) {
 				Debug.println(getClass(), "There is no active path between evidence " + origEvidence
 						+ " and class variable " + getMainVariable());
