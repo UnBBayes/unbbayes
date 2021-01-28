@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import unbbayes.prs.INode;
+import unbbayes.prs.Network;
 import unbbayes.util.Debug;
 import unbbayes.util.dseparation.IDSeparationUtility;
 
@@ -31,7 +32,15 @@ import unbbayes.util.dseparation.IDSeparationUtility;
  */
 public class MSeparationUtility implements IDSeparationUtility {
 
+	/**
+	 * Key to be used by {@link Network#getProperty(String)} of
+	 * {@link #getShortestPathCacheHolder()}
+	 */
+	public static final String SHORTEST_PATH_CACHE_PROPERTY_KEY = MSeparationUtility.class
+			.getName() + "#SHORTEST_PATH_CACHE_PROPERTY_KEY";
+
 	private boolean isShortestPathOnly = false;
+	private Network shortestPathCacheHolder;
 
 	/**
 	 * Default constructor. It's protected in order to simplify inheritance.
@@ -384,7 +393,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			nodesNotToContain = new HashSet<>();
 		}
 
-		// normal case: recursive call considering the "current path" as a empty
+		// recursive call considering the "current path" as a empty
 		// list of nodes
 		return this
 				.getRoutesRec(from, setTo, closedAdjacentNodeMap,
@@ -920,9 +929,35 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @param isShortestPathOnly
 	 *            : if true, only the shortest path (estimated with greedy
 	 *            algorithm) will be considered. Use false as default.
+	 * @param object
+	 *            to hold the cache of shortest paths.
 	 */
-	public void setShortestPathOnly(boolean isShortestPathOnly) {
+	public void setShortestPathOnly(boolean isShortestPathOnly, Network shortestPathCacheHolder) {
 		this.isShortestPathOnly = isShortestPathOnly;
+		this.setShortestPathCacheHolder(shortestPathCacheHolder);
+	}
+
+	/**
+	 * @return object to hold the cache of shortest paths in
+	 *         {@link Network#getProperties()} with the key
+	 *         {@link #SHORTEST_PATH_CACHE_PROPERTY_KEY}
+	 * @see #setShortestPathOnly(boolean, Network)
+	 * @see #getRoutes(INode, Set, Map, Set, int)
+	 */
+	public Network getShortestPathCacheHolder() {
+		return shortestPathCacheHolder;
+	}
+
+	/**
+	 * @param shortestPathCacheHolder
+	 *            : object to hold the cache of shortest paths in
+	 *            {@link Network#getProperties()} with the key
+	 *            {@link #SHORTEST_PATH_CACHE_PROPERTY_KEY}
+	 * @see #setShortestPathOnly(boolean, Network)
+	 * @see #getRoutes(INode, Set, Map, Set, int)
+	 */
+	public void setShortestPathCacheHolder(Network shortestPathCacheHolder) {
+		this.shortestPathCacheHolder = shortestPathCacheHolder;
 	}
 
 	/**

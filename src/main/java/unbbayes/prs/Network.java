@@ -43,6 +43,8 @@ public class Network implements Graph{
 	
 	private String label = null;
 
+	private boolean clearPropertiesOnStructureChange = false;
+
 	public Network(String name) {
 		this.id = this.name = name;
 		nodeList = new ArrayList<Node>();
@@ -135,9 +137,19 @@ public class Network implements Graph{
 	 *@param  edge  the edge to be removed.
 	 */
 	public void removeEdge(Edge edge) {
-	    edge.getOriginNode().removeChild(edge.getDestinationNode());
-	    edge.getDestinationNode().removeParent(edge.getOriginNode());
-	    removeArc(edge);
+		edge.getOriginNode().removeChild(edge.getDestinationNode());
+		edge.getDestinationNode().removeParent(edge.getOriginNode());
+		removeArc(edge);
+
+		// clear properties if flag is set
+		try {
+			if (isClearPropertiesOnStructureChange()) {
+				clearProperty();
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear properties on removeArc().", e);
+		}
 	}
 
 	/**
@@ -148,15 +160,30 @@ public class Network implements Graph{
 	public void addNode(Node node) {
 		// basic assertions
 		if (node.getName() == null || node.getName().trim().isEmpty()) {
-			throw new IllegalArgumentException(resource.getString("mandatoryNodeName")+": " + node.getName());
+			throw new IllegalArgumentException(
+					resource.getString("mandatoryNodeName") + ": "
+							+ node.getName());
 		}
 		if (nodeIndexes.containsKey(node.getName())) {
-			throw new IllegalArgumentException(resource.getString("duplicateNodeName")+": " + node.getName());
+			throw new IllegalArgumentException(
+					resource.getString("duplicateNodeName") + ": "
+							+ node.getName());
 		}
-	    nodeList.add(node);
-	    // Set its index and add the listener to make sure it is always updated.
-	    nodeIndexes.put(node.getName(), new Integer(nodeList.size()-1));
-	    node.addNodeNameChangedListener(nodeNameChangedListener);
+		nodeList.add(node);
+		// Set its index and add the listener to make sure it is always updated.
+		nodeIndexes.put(node.getName(), Integer.valueOf(nodeList.size() - 1));
+		node.addNodeNameChangedListener(nodeNameChangedListener);
+
+		// clear properties if flag is set
+		try {
+			if (isClearPropertiesOnStructureChange()) {
+				clearProperty();
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear properties on addNode().",
+					e);
+		}
 	}
 
 	/**
@@ -170,16 +197,29 @@ public class Network implements Graph{
 	public void addEdge(Edge edge) throws InvalidParentException {
 		if (this.getEdges().contains(edge)) { // TODO use hasEdge
 			// avoid duplicate edges
-			Debug.println(this.getClass(), "Attempt to insert duplicate edge: " + edge.getOriginNode() + " -> " + edge.getDestinationNode());
+			Debug.println(this.getClass(),
+					"Attempt to insert duplicate edge: " + edge.getOriginNode()
+							+ " -> " + edge.getDestinationNode());
 			return;
 		}
 		edge.getOriginNode().addChild(edge.getDestinationNode());
 		edge.getDestinationNode().addParent(edge.getOriginNode());
-	    edgeList.add(edge);
-	    if (edge.getDestinationNode() instanceof IRandomVariable) {
+		edgeList.add(edge);
+		if (edge.getDestinationNode() instanceof IRandomVariable) {
 			IRandomVariable v2 = (IRandomVariable) edge.getDestinationNode();
 			IProbabilityFunction auxTab = v2.getProbabilityFunction();
 			auxTab.addVariable(edge.getOriginNode());
+		}
+
+		// clear properties if flag is set
+		try {
+			if (isClearPropertiesOnStructureChange()) {
+				clearProperty();
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear properties on addEdge().",
+					e);
 		}
 	}
 
@@ -189,69 +229,93 @@ public class Network implements Graph{
 	 *@param  element  node to be removed.
 	 */
 	public void removeNode(Node element) {
-	    int c;
-	    Node node;
-	    Edge edge;
-	    
-	    Integer index = nodeIndexes.get(element.getName());
-	    if (index != null && index.intValue() >= 0) {
-	    	nodeList.remove(index.intValue());
-	    	//nodeIndexes.remove(elemento.getName());
-	    	nodeIndexes.clear();
-	    	for (c = 0; c < nodeList.size(); c++) {
-	    		node = nodeList.get(c);
-	    		node.removeParent(element);
-	    		node.removeChild(element);
-	    		nodeIndexes.put(node.getName(), new Integer(c));
-	    	}
-	    }
-	    
-	    if (!edgeList.isEmpty()) {
-	    	edge = edgeList.get(0);
-	    	c = 0;
-	    	while (edge != edgeList.get(edgeList.size() - 1)) {
-	    		if ((edge.getOriginNode() == element) || (edge.getDestinationNode() == element)) {
-	    			removeArc(edge);
-	    		}
-	    		else {
-	    			c++;
-	    		}
-	    		edge = edgeList.get(c);
-	    	}
-	    	if ((edge.getOriginNode() == element) || (edge.getDestinationNode() == element)) {
-	    		removeArc(edge);
-	    	}
-	    }
-	    
-	    
-	    
+		int c;
+		Node node;
+		Edge edge;
+
+		Integer index = nodeIndexes.get(element.getName());
+		if (index != null && index.intValue() >= 0) {
+			nodeList.remove(index.intValue());
+			// nodeIndexes.remove(elemento.getName());
+			nodeIndexes.clear();
+			for (c = 0; c < nodeList.size(); c++) {
+				node = nodeList.get(c);
+				node.removeParent(element);
+				node.removeChild(element);
+				nodeIndexes.put(node.getName(), Integer.valueOf(c));
+			}
+		}
+
+		if (!edgeList.isEmpty()) {
+			edge = edgeList.get(0);
+			c = 0;
+			while (edge != edgeList.get(edgeList.size() - 1)) {
+				if ((edge.getOriginNode() == element)
+						|| (edge.getDestinationNode() == element)) {
+					removeArc(edge);
+				} else {
+					c++;
+				}
+				edge = edgeList.get(c);
+			}
+			if ((edge.getOriginNode() == element)
+					|| (edge.getDestinationNode() == element)) {
+				removeArc(edge);
+			}
+		}
+
+		// clear properties if flag is set
+		try {
+			if (isClearPropertiesOnStructureChange()) {
+				clearProperty();
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear properties on removeNode().",
+					e);
+		}
+
 	}
 
 	/**
-	 * Remove edge of the network
+	 * Remove edge of the network. {@link #clearProperty()} will NOT be invoked
+	 * regardless of the value of the flag
+	 * {@link #isClearPropertiesOnStructureChange()}.
 	 *
-	 *@param  edge  edge to be removed
+	 * @param edge
+	 *            edge to be removed
 	 */
 	private void removeArc(Edge edge) {
-	    Node auxNo;
-	    IRandomVariable auxTabledVariable;
-	    PotentialTable auxPotentialTable;
-	
-	    edgeList.remove(edge);
-	
-	    auxNo = edge.getDestinationNode();
-	    if (auxNo instanceof IRandomVariable) {
-	        auxTabledVariable = (IRandomVariable)auxNo;
-	        auxPotentialTable = (PotentialTable)auxTabledVariable.getProbabilityFunction();
-	        auxPotentialTable.removeVariable(edge.getOriginNode(), true);
-	    }
+		Node auxNo;
+		IRandomVariable auxTabledVariable;
+		PotentialTable auxPotentialTable;
+
+		edgeList.remove(edge);
+
+		auxNo = edge.getDestinationNode();
+		if (auxNo instanceof IRandomVariable) {
+			auxTabledVariable = (IRandomVariable) auxNo;
+			auxPotentialTable = (PotentialTable) auxTabledVariable
+					.getProbabilityFunction();
+			auxPotentialTable.removeVariable(edge.getOriginNode(), true);
+		}
 	}
 
 	/**
 	 *  Clean the node list
 	 */
 	protected void clearNodes() {
-	    nodeList.clear();
+		nodeList.clear();
+
+		// clear properties if flag is set
+		try {
+			if (isClearPropertiesOnStructureChange()) {
+				clearProperty();
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear properties on clearNodes().", e);
+		}
 	}
 
 	/**
@@ -259,6 +323,16 @@ public class Network implements Graph{
 	 */
 	protected void clearEdges() {
 	    edgeList.clear();
+
+		// clear properties if flag is set
+		try {
+			if (isClearPropertiesOnStructureChange()) {
+				clearProperty();
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear properties on clearEdges().", e);
+		}
 	}
 
 	/**
@@ -471,6 +545,27 @@ public class Network implements Graph{
 		}
 
 		return markovBlanket;
+	}
+
+	/**
+	 * @return true if changes to the network structure
+	 * shall invoke {@link #clearProperty()}.
+	 * False otherwise.
+	 * @see #addNode(Node)
+	 * @see #addEdge(Edge)
+	 * @see #removeEdge(Edge)
+	 * @see #removeNode(Node)
+	 */
+	public boolean isClearPropertiesOnStructureChange() {
+		return clearPropertiesOnStructureChange;
+	}
+
+	/**
+	 * @param clearPropertiesOnStructureChange the clearPropertiesOnStructureChange to set
+	 */
+	public void setClearPropertiesOnStructureChange(
+			boolean clearPropertiesOnStructureChange) {
+		this.clearPropertiesOnStructureChange = clearPropertiesOnStructureChange;
 	}
 
 }

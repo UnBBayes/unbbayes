@@ -11,6 +11,7 @@ import java.util.Set;
 
 import junit.framework.TestCase;
 import unbbayes.prs.INode;
+import unbbayes.prs.Network;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.id.DecisionNode;
@@ -808,9 +809,11 @@ public class MSeparationUtilityTest extends TestCase {
 		}
 		
 		Set<List<INode>> routes = null;
-		
+
 		// consider all routes
-		mSeparationUtil.setShortestPathOnly(false);
+		mSeparationUtil.setShortestPathOnly(false,
+				// no caching
+				null);
 		// routes from 0 to 4, directed
 		try {
 			routes = mSeparationUtil.getRoutes(
@@ -835,10 +838,11 @@ public class MSeparationUtilityTest extends TestCase {
 				assertFalse("Route must NOT contain node 2" , path.contains(nodesToTest.get(2)));
 			}
 		}
-		
-		
+
 		// force to use shortest path only
-		mSeparationUtil.setShortestPathOnly(true);
+		mSeparationUtil.setShortestPathOnly(true,
+				// no caching
+				null);
 		// routes from 0 to 4, directed
 		try {
 			routes = mSeparationUtil.getRoutes(
@@ -861,7 +865,12 @@ public class MSeparationUtilityTest extends TestCase {
 		assertTrue("Route must contain node 4" , path.contains(nodesToTest.get(4)));
 		assertFalse("Route must NOT contain node 2" , path.contains(nodesToTest.get(2)));
 		
-		
+
+		// force to use shortest path only with caching
+		mSeparationUtil.setShortestPathOnly(true,
+				// cache to a stub network object
+				new Network("Stub created just to hold a cache"));
+
 		// routes from 4 to 0, directed
 		try {
 			routes = mSeparationUtil.getRoutes(
