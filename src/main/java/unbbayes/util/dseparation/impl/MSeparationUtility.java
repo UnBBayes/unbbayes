@@ -3,7 +3,6 @@ package unbbayes.util.dseparation.impl;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -48,8 +47,6 @@ public class MSeparationUtility implements IDSeparationUtility {
 
 	private boolean isShortestPathOnly = false;
 	private Network shortestPathCacheHolder;
-
-	private boolean useDijkstra = true;
 
 	/**
 	 * Default constructor. It's protected in order to simplify inheritance.
@@ -275,159 +272,6 @@ public class MSeparationUtility implements IDSeparationUtility {
 
 		return ret;
 	}
-	
-
-	/**
-	 * Does the {@link #getRoutes(INode, INode, Map)} recursively
-	 * with depth-first search.
-	 * {@link #isShortestPathOnly()} will be considered.
-	 * 
-	 * @param processedPath
-	 *            (input): registers the already visited nodes, in order to
-	 *            prevent cycle. Not null.
-	 * @param nodesNotToContain
-	 *            : nodes that a returned path should not contain. The algorithm
-	 *            will ignore It is concatenated to the return list, as a
-	 *            prefix.
-	 * @param maxRoutes
-	 *            : maximum number of routes to obtain.
-	 * @param deadNodes
-	 *            : nodes that we are certain that there is no route to setTo,
-	 *            for the upper scope.
-	 * @deprecated use {@link #getRoutesRec(INode, Set, Map, List, Set, int, Set)}
-	 * and {@link #buildDijkstraAdjacencyMap(Map, INode, Set, Set)}
-	 */
-	@Deprecated(since = "4.22.19", forRemoval = true)
-	protected List<List<INode>> getShortestRoutesDFSRec(INode from, Set<INode> setTo,
-			Map<INode, Set<INode>> closedAdjacentNodeMap,
-			List<INode> processedPath, Set<INode> nodesNotToContain,
-			int maxRoutes, Set<INode> deadNodes) {
-
-		// Initialize the return value
-		List<List<INode>> ret = new ArrayList<>();
-
-		// no routes to find
-		if (maxRoutes <= 0) {
-			return ret;
-		}
-
-		// mark the current node as "evaluated", but don't use processedPath
-		// directly, since we don't want it to be an output parameter
-		List<INode> processingPath = new ArrayList<>(processedPath);
-		processingPath.add(from);
-
-		// initialize the set of adjacent nodes
-		Collection<INode> adjacents = null;
-		if (closedAdjacentNodeMap != null) {
-			// if we have a pre-defined adjacency map, use it.
-			// use a new collection, so that we won't change the original.
-			// we can use an array list for fast iteration
-			// because the adjacency map won't contain duplicates
-			adjacents = new ArrayList<>(closedAdjacentNodeMap.get(from));
-		} else {
-			// since we don't have an adjacency map, assume as a directed graph
-			// (use only children).
-			// use a set because it may contain duplicates
-			adjacents = new HashSet<>(from.getChildNodes());
-		}
-		// adjacents in the processingPath causes a cycle. Ignore them.
-		adjacents.removeAll(processingPath);
-		// since no path should contain nodes within nodesNotToContain,
-		// we should ignore such adjacent nodes
-		adjacents.removeAll(nodesNotToContain);
-
-		// initialize a set of dead nodes for my scope
-		// note that if a node is dead for my scope (currently processing path),
-		// it may not be dead for my upper scope (another path)
-		// that's why I must create deadNodes for my scope
-		Set<INode> deadNodesForMyScope = new HashSet<>(deadNodes);
-		adjacents.removeAll(deadNodesForMyScope);
-
-		// iterate on adjacent nodes first to find short paths
-		// before trying recursive calls
-		for (INode adjacent : adjacents) {
-			if (setTo.contains(adjacent)) {
-				// path found!
-				List<INode> path = new ArrayList<>(processingPath);
-				path.add(adjacent);
-				ret.add(path);
-				maxRoutes--;
-
-				// maxRoutes has exceeded
-				if (maxRoutes <= 0) {
-					break;
-				}
-			}
-		} // end of immediate adjacent
-
-		// no more routes to find
-		if (maxRoutes <= 0) {
-			return ret;
-		}
-
-		// Check if we should only consider shortest paths
-		if (isShortestPathOnly()
-				// check if we found something already
-				&& !ret.isEmpty()) {
-			// Found some path with length 1 from current node.
-			// Following depth-first search won't find paths shorter than 1,
-			// so just return current path.
-			return ret;
-		}
-
-		// we already handled direct adjacents.
-		// remove them from the scope of depth-first recursive calls
-		adjacents.removeAll(setTo);
-
-		// Run depth-first recursive calls.
-		// I'm using a separate loop for a better control of
-		// shortest path and max routes
-		for (INode adjacent : adjacents) {
-			// Note: there's no need to check for dead nodes again
-			// because we already removed them from adjacents
-			// and adjacents has no duplicates.
-
-			// run recursive
-			List<List<INode>> rec = this.getShortestRoutesDFSRec(adjacent, setTo,
-					closedAdjacentNodeMap, processingPath, nodesNotToContain,
-					maxRoutes, deadNodesForMyScope);
-
-			if (rec.isEmpty()) {
-				// we recursively know that there is no path from adjacent to
-				// setTo, so, it is dead
-				deadNodesForMyScope.add(adjacent);
-			} else {
-				ret.addAll(rec);
-			}
-		}
-
-		// consider the shortest paths if flag is on
-		// or if exceeded the max.
-		if (!ret.isEmpty() // ignore if empty
-				&& (isShortestPathOnly() || (ret.size() > maxRoutes))) {
-
-			// sort the list to get the shortest paths first
-			Collections.sort(ret, Comparator.comparing(List::size));
-
-			if (isShortestPathOnly()) {
-				// 1st path is the shortest.
-				// Note: ret cannot be empty here.
-				int shortestSize = ret.get(0).size();
-				// remove all paths that are larger than the shortest.
-				// i.e., keep only the paths with size equal to the shortest
-				return ret.stream()
-						// filter out those with larger sizes
-						.filter(path -> path.size() <= shortestSize)
-						// return the filtered list
-						.collect(Collectors.toList());
-			} else {
-				// just return the N shortest paths
-				return ret.subList(0, maxRoutes);
-			}
-		}
-
-		return ret;
-	}
 
 	/**
 	 * Obtains a set of path/routes between two nodes, including themselves.
@@ -500,7 +344,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 			nodesNotToContain = new HashSet<>();
 		}
 
-		if (isShortestPathOnly() && isUseDijkstra()) {
+		if (isShortestPathOnly()) {
 			/*
 			 * Run Dijkstra algorithm to create an adjacency map that represents
 			 * the network containing only the arcs that leads to the shortest
@@ -509,19 +353,10 @@ public class MSeparationUtility implements IDSeparationUtility {
 			 */
 			closedAdjacentNodeMap = buildDijkstraAdjacencyMap(
 					closedAdjacentNodeMap, from, setTo, nodesNotToContain);
-
-			// recursive depth-first search
-			return this
-					.getRoutesRec(from, setTo, closedAdjacentNodeMap,
-							new ArrayList<>(), nodesNotToContain, maxRoutes,
-							new HashSet<>())
-					.stream().collect(Collectors.toSet());
 		}
 
-		// recursive depth-first search with "current path" set to empty.
-		// this is an old implementation that tries to find shortest path
-		// with depth-first-search (inefficient).
-		return this.getShortestRoutesDFSRec(from, setTo, closedAdjacentNodeMap,
+		// recursive depth-first search
+		return this.getRoutesRec(from, setTo, closedAdjacentNodeMap,
 				new ArrayList<>(), nodesNotToContain, maxRoutes,
 				new HashSet<>()).stream().collect(Collectors.toSet());
 	}
@@ -1527,25 +1362,6 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	protected void setShortestPathCacheHolder(Network shortestPathCacheHolder) {
 		this.shortestPathCacheHolder = shortestPathCacheHolder;
-	}
-
-	/**
-	 * @return if true, {@link #getRoutes(INode, Set, Map, Set, int)} will use
-	 *         {@link #buildDijkstraAdjacencyMap(Map, INode, Set, Set)}. If
-	 *         false, an old implementation will be used.
-	 */
-	public boolean isUseDijkstra() {
-		return useDijkstra;
-	}
-
-	/**
-	 * @param useDijkstra
-	 *            : if true, {@link #getRoutes(INode, Set, Map, Set, int)} will
-	 *            use {@link #buildDijkstraAdjacencyMap(Map, INode, Set, Set)}.
-	 *            If false, an old implementation will be used.
-	 */
-	public void setUseDijkstra(boolean useDijkstra) {
-		this.useDijkstra = useDijkstra;
 	}
 
 	/**
