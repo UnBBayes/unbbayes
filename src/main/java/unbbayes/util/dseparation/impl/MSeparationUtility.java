@@ -6,8 +6,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
+import java.util.PriorityQueue;
+import java.util.Queue;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -37,12 +41,15 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * {@link #getShortestPathCacheHolder()}
 	 */
 	public static final String SHORTEST_PATH_CACHE_PROPERTY_KEY = MSeparationUtility.class
-			.getName() + "#SHORTEST_PATH_CACHE_PROPERTY_KEY";
+			.getName() + ".SHORTEST_PATH_CACHE_PROPERTY_KEY#";
+
+	/** Default value of {@link #getEdgeLength(INode, INode)}. Value = 1. */
+	public static final Float DEFAULT_EDGE_LENGTH = 1f;
 
 	private boolean isShortestPathOnly = false;
 	private Network shortestPathCacheHolder;
 
-	private boolean useDijkstra = false;
+	private boolean useDijkstra = true;
 
 	/**
 	 * Default constructor. It's protected in order to simplify inheritance.
@@ -290,7 +297,8 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @deprecated use {@link #getRoutesRec(INode, Set, Map, List, Set, int, Set)}
 	 * and {@link #buildDijkstraAdjacencyMap(Map, INode, Set, Set)}
 	 */
-	private List<List<INode>> getShortestRoutesDFSRec(INode from, Set<INode> setTo,
+	@Deprecated(since = "4.22.19", forRemoval = true)
+	protected List<List<INode>> getShortestRoutesDFSRec(INode from, Set<INode> setTo,
 			Map<INode, Set<INode>> closedAdjacentNodeMap,
 			List<INode> processedPath, Set<INode> nodesNotToContain,
 			int maxRoutes, Set<INode> deadNodes) {
@@ -552,7 +560,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * 
 	 * @param originalAdjacencyMap
 	 *            : a map indicating all node's adjacency.
-	 * @param origin
+	 * @param source
 	 *            : for each node, the distance to this node will be calculated.
 	 * @param destinations
 	 *            : a set of possible destination node. A returning path will
@@ -560,54 +568,332 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 * @param nodesNotToContain
 	 *            : nodes that a returned path should not contain. The algorithm
 	 *            will ignore a path if it contains any node within it.
+	 * @param nodesNotToContain2 
 	 * @return a map from known nodes to a number indicating its distance to the
 	 *         origin node.
 	 * 
 	 * @see #buildShortestPathAdjacencyMap(INode, Set, Map, Set)
-	 * @see #getShortestPathCacheHolder()
-	 * @see {@link #SHORTEST_PATH_CACHE_PROPERTY_KEY}
 	 * @see #buildDirectedAdjacencyMap(Collection)
 	 */
 	protected Map<INode, Set<INode>> buildDijkstraAdjacencyMap(
-			Map<INode, Set<INode>> originalAdjacencyMap, INode origin,
+			Map<INode, Set<INode>> originalAdjacencyMap, INode source,
 			Set<INode> destinations, Set<INode> nodesNotToContain) {
-		
 
+		// basic assertions...
+		if (source == null) {
+			return Collections.emptyMap();
+		}
+		if (nodesNotToContain == null) {
+			nodesNotToContain = Collections.emptySet();
+		}
+
+		// instantiate adjacency map as a directed graph
+		// if the provided map was null.
 		if (originalAdjacencyMap == null) {
 			// create an adjacency map based on INode#getChildNodes()
 			originalAdjacencyMap = buildDirectedAdjacencyMap(
-					Collections.singleton(origin));
+					Collections.singleton(source));
 		}
 
-		// the object to return
-		Map<INode, Set<INode>> ret = new HashMap<>();
-		Map<INode, Float> distances = new HashMap<>();
+		// ignore nodes in "nodesNotToContain"
+		originalAdjacencyMap = filterAdjacencyMap(originalAdjacencyMap, nodesNotToContain);
 
-		// check cache if applicable
+		// The object to return. Check cache.
+		Map<INode, Set<INode>> inverseAdjacency = getInverseDirectionDijkstraCache(source);
+		if (inverseAdjacency != null) {
+			// return an inverted map because this method shall
+			// return a map from origin to destination
+			// (the cached map is from destination to origin)
+			return invertAdjacencyMap(inverseAdjacency,
+					// paths not leading to these nodes will be ignored
+					destinations);
+		}
 
-		// 2 dist[source] ← 0
-		// 4 create vertex priority queue Q
-		// 6 for each vertex v in Graph:
-		// ignore nodesNotToContain
-		// 7 if v ≠ source
-		// 8 dist[v] ← INFINITY
+		// No cache found. Use new instance
 		// 9 prev[v] ← UNDEFINED
-		// 11 Q.add_with_priority(v, dist[v])
-		// 14 while Q is not empty:
-		// 15 u ← Q.extract_min()
-		// 16 for each neighbor v of u:
-		// ignore nodesNotToContain
-		// 17 alt ← dist[u] + length(u, v)
-		// 18 if alt < dist[v]
-		// 19 dist[v] ← alt
-		// 20 prev[v] ← u
-		// 21 Q.decrease_priority(v, alt)
+		inverseAdjacency = initDijkstraInverseAdjacencyMap(originalAdjacencyMap);
 
-		// 23 return dist, prev
+		// The Dijkstra score/distance.
+		Map<INode, Float> distance = initDijkstraDistance(source,
+				originalAdjacencyMap);
+
+		// 4 create vertex priority queue Q
+		// 11 Q.add_with_priority(v, dist[v])
+		DijkstraPriorityQueue queue = new DijkstraPriorityQueue(distance,
+				originalAdjacencyMap.keySet());
+
+		// 14 while Q is not empty:
+		while (!queue.isEmpty()) {
+
+			// 15 u ← Q.extract_min()
+			INode node = queue.poll();
+
+			// 16 for each neighbor v of u:
+			for (INode neighbor : originalAdjacencyMap.get(node)) {
+				// 17 alt ← dist[u] + length(u, v)
+				float newDistance = distance.get(node)
+						+ getEdgeLength(node, neighbor);
+				// 18 if alt < dist[v]
+				if (newDistance < distance.get(neighbor)) {
+					// 19 dist[v] ← alt
+					distance.put(neighbor, newDistance);
+					if (!inverseAdjacency.get(neighbor).isEmpty()
+							&& distance.get(inverseAdjacency.get(neighbor).iterator()
+									.next()) > newDistance) {
+						// overwrite the adjacency map
+						// because current edge would result in shorter path
+						inverseAdjacency.get(node).clear();
+					}
+					// 20 prev[v] ← u
+					inverseAdjacency.get(neighbor).add(node);
+					// 21 Q.decrease_priority(v, alt)
+					queue.updatePriority(neighbor);
+				}
+			}
+		}
+
 		// save cache if applicable
+		setInverseDirectionDijkstraCache(source, inverseAdjacency);
 		
-		// TODO implement the method
-		throw new UnsupportedOperationException("Not implemented yet");
+		// 23 return dist, prev
+		// invert the adjacency map
+		// because we want a map from a node to next nodes
+		// (the adjacency map we created is from a node to previous)
+		return invertAdjacencyMap(inverseAdjacency, 
+				// paths not leading to these nodes will be ignored
+				destinations);
+	}
+
+	/**
+	 * Generates an inverse of the provided map. The resulting adjacency map
+	 * will be closed (i.e., all values should be present as keys -- i.e., any
+	 * value not present in the key will be removed).
+	 * 
+	 * @param adjacency : a map from destination to origin nodes.
+	 * @param destinations : paths not leading to these nodes will be ignored.
+	 * @return inverse of the provided map
+	 */
+	protected Map<INode, Set<INode>> invertAdjacencyMap(
+			Map<INode, Set<INode>> adjacency, Set<INode> destinations) {
+
+		if (adjacency == null) {
+			return Collections.emptyMap();
+		}
+
+		// the inverted map
+		Map<INode, Set<INode>> inverse = new HashMap<>();
+
+		// fill the map with empty set first,
+		// since we want a closed map
+		// (i.e., all values are present in the keys)
+		for (INode key : adjacency.keySet()) {
+			inverse.put(key, new HashSet<>());
+		}
+
+		// create a queue to be used to visit the nodes
+		// from the end/destination to the start/origin.
+		Queue<INode> destinationsQueue;
+		if (destinations == null) {
+			// use all mapped nodes
+			destinationsQueue = new LinkedList<>(adjacency.keySet());
+		} else {
+			// initialize the queue with all destination nodes
+			destinationsQueue = new LinkedList<>(destinations);
+		}
+
+		while (!destinationsQueue.isEmpty()) {
+			// pick the destination node in shortest path
+			INode destination = destinationsQueue.poll();
+			if (!adjacency.containsKey(destination)) {
+				Debug.println(getClass(), "No path was found to " + destination);
+				continue;
+			}
+			// get its Dijkstra's adjacents
+			for (INode origin : adjacency.get(destination)) {
+				// use the value of the entry as key of new map
+				// and the key of the entry as value in the new map
+				Set<INode> newValue = inverse.get(origin);
+				if (newValue == null) {
+					// this is just in case the original adjacency map
+					// was not a closed map.
+					newValue = new HashSet<>();
+				}
+				newValue.add(destination);
+				inverse.put(origin, newValue);
+
+				// origin node shall be a destination in next iteration
+				destinationsQueue.offer(origin);
+			}
+		}
+
+		return inverse;
+	}
+
+	/**
+	 * Initializes the dijkstra's adjacency map based on a template map.
+	 * The map will be from a destination node to origin node.
+	 * 
+	 * @param templateMap
+	 * @return a new map containing the same keys of the template.
+	 */
+	protected Map<INode, Set<INode>> initDijkstraInverseAdjacencyMap(
+			Map<INode, Set<INode>> templateMap) {
+
+		Map<INode, Set<INode>> ret = new HashMap<>();
+
+		if (templateMap != null) {
+			for (INode node : templateMap.keySet()) {
+				ret.put(node, new HashSet<>());
+			}
+		}
+
+		return ret;
+
+	}
+
+	/**
+	 * @param originalAdjacencyMap
+	 * @param nodesNotToContain
+	 * @return a new map which is a copy of originalAdjacencyMap
+	 * without the nodes in  nodesNotToContain.
+	 */
+	protected Map<INode, Set<INode>> filterAdjacencyMap(
+			Map<INode, Set<INode>> originalAdjacencyMap,
+			Set<INode> nodesNotToContain) {
+		
+		if (originalAdjacencyMap == null) {
+			return Collections.emptyMap();
+		}
+		if (nodesNotToContain == null) {
+			nodesNotToContain = Collections.emptySet();
+		}
+		
+		// copy the original map, but do not include the
+		// nodes in "nodesNotToContain"
+		Map<INode, Set<INode>> ret = new HashMap<>();
+		for (Entry<INode, Set<INode>> entry : originalAdjacencyMap.entrySet()) {
+			// ignore nodes in "nodesNotToContain"
+			if (nodesNotToContain.contains(entry.getKey())) {
+				continue;
+			}
+			Set<INode> value = new HashSet<>();
+			for (INode neighbor : entry.getValue()) {
+				// ignore nodes in "nodesNotToContain"
+				if (nodesNotToContain.contains(neighbor)) {
+					continue;
+				}
+				value.add(neighbor);
+			}
+			ret.put(entry.getKey(), value);
+		}
+
+		return ret;
+	}
+
+	/**
+	 * Initialize the Disjkstra distances.
+	 * 
+	 * @param source
+	 *            : the source node
+	 * @param originalAdjacencyMap
+	 *            : a map representing the adjacency of nodes (i.e., the edges
+	 *            in the graph)
+	 * @return a new initialized map
+	 * 
+	 * @see #getShortestPathCacheHolder()
+	 * @see {@link #SHORTEST_PATH_CACHE_PROPERTY_KEY}
+	 * @see #buildDijkstraAdjacencyMap(Map, INode, Set)
+	 */
+	protected Map<INode, Float> initDijkstraDistance(INode source,
+			Map<INode, Set<INode>> originalAdjacencyMap) {
+		Map<INode, Float> dijkstra = new HashMap<>();
+		// 6 for each vertex v in Graph:
+		for (INode node : originalAdjacencyMap.keySet()) {
+			// 8 dist[v] ← INFINITY
+			dijkstra.put(node, Float.POSITIVE_INFINITY);
+		}
+		// 2 dist[source] ← 0
+		dijkstra.put(source, 0f);
+		return dijkstra;
+	}
+
+	/**
+	 * Accesses the cache of Disjkstra shortest path's adjacency map or
+	 * initializes such map if no cache was found. This adjacency map will be a
+	 * full map (it represents the paths from the source node to all other nodes
+	 * in the network).
+	 * 
+	 * @param source
+	 *            : the source node
+	 * @param originalAdjacencyMap
+	 *            : a map representing the adjacency of nodes (i.e., the edges
+	 *            in the graph)
+	 * @return the cache of Dijkstra score or a new initialized map if no cache
+	 *         was found. This map should be from target to origin (as opposed
+	 *         to {@link #buildDirectedAdjacencyMap(Collection)}).
+	 * 
+	 * @see #setInverseDirectionDijkstraCache(INode, Map)
+	 * @see #getShortestPathCacheHolder()
+	 * @see {@link #SHORTEST_PATH_CACHE_PROPERTY_KEY}
+	 * @see #buildDijkstraAdjacencyMap(Map, INode, Set)
+	 */
+	@SuppressWarnings("unchecked")
+	protected Map<INode, Set<INode>> getInverseDirectionDijkstraCache(INode source) {
+		Map<INode, Set<INode>> ret = null;
+		Network cacheHolder = getShortestPathCacheHolder();
+		try {
+			if (cacheHolder != null) {
+				Object cache = cacheHolder.getProperty(
+						SHORTEST_PATH_CACHE_PROPERTY_KEY + source.getName());
+				// if cache isn't null and cache is instance of Map,
+				// then we found the cache
+				if (cache instanceof Map<?, ?>) {
+					// Note: instanceof returns false for null
+					ret = (Map<INode, Set<INode>>) cache;
+				}
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to extract the Dijkstra cache of source " + source
+							+ " from network " + cacheHolder,
+					e);
+		}
+		return ret;
+	}
+
+	/**
+	 * Saves the cache of Disjkstra distances.
+	 * 
+	 * @param source
+	 *            : the source node
+	 * 
+	 * @param adjacencyMap
+	 *            : the adjacency map to cache. This map should be a full map
+	 *            (it contains the distance of the source node to all other
+	 *            nodes in the network). This map should be from target to
+	 *            origin (as opposed to
+	 *            {@link #buildDirectedAdjacencyMap(Collection)}).
+	 * 
+	 * @see #getInverseDirectionDijkstraCache(INode)
+	 * @see #getShortestPathCacheHolder()
+	 * @see {@link #SHORTEST_PATH_CACHE_PROPERTY_KEY}
+	 * @see #buildDijkstraAdjacencyMap(Map, INode, Set)
+	 */
+	protected void setInverseDirectionDijkstraCache(INode source,
+			Map<INode, Set<INode>> adjacencyMap) {
+		Network cacheHolder = getShortestPathCacheHolder();
+		try {
+			if (cacheHolder != null) {
+				cacheHolder.addProperty(
+						SHORTEST_PATH_CACHE_PROPERTY_KEY + source.getName(),
+						adjacencyMap);
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to save the Dijkstra cache of source " + source
+							+ " to the network " + cacheHolder,
+					e);
+		}
 	}
 
 	/**
@@ -653,6 +939,33 @@ public class MSeparationUtility implements IDSeparationUtility {
 		}
 
 		return ret;
+	}
+
+	/**
+	 * This is a template method for obtaining the length/score of the edge from
+	 * a node to its neighbor. Subclasses may implement weighted lengths here.
+	 * 
+	 * @param node
+	 * @param neighbor
+	 * @return length/score. Default is {@link #DEFAULT_EDGE_LENGTH}.
+	 */
+	protected Float getEdgeLength(INode node, INode neighbor) {
+		if (node == null) {
+			Debug.println(getClass(),
+					"Attempted to calculate distance of null node.");
+			return Float.NaN;
+		}
+		if (neighbor == null) {
+			Debug.println(getClass(), "Attempted to calculate distance from '"
+					+ node + "' to a null neighbor.");
+			return Float.NaN;
+		}
+		if (node.equals(neighbor)) {
+			Debug.println(getClass(), "Attempted to calculate distance from '"
+					+ node + "' to itself. Returning distance = 0.");
+			return 0f;
+		}
+		return DEFAULT_EDGE_LENGTH;
 	}
 
 	/**
@@ -1255,5 +1568,74 @@ public class MSeparationUtility implements IDSeparationUtility {
 
 		public abstract Collection<INode> visit(INode... nodes);
 	}
+
+	/**
+	 * Priority queue for the Dijkstra's distance/score.
+	 * 
+	 * @author Shou Matsumoto
+	 * @see MSeparationUtility#buildDijkstraAdjacencyMap(Map, INode, Set)
+	 */
+	public class DijkstraPriorityQueue extends PriorityQueue<INode> {
+
+		private static final long serialVersionUID = 7621527754333142429L;
+
+		/**
+		 * Default constructor initializing field.
+		 * 
+		 * @param distance
+		 *            : Dijkstra score/distance
+		 * @param nodes
+		 *            : initialize the queue with these values
+		 * @see MSeparationUtility#buildDijkstraAdjacencyMap(Map, INode, Set)
+		 */
+		public DijkstraPriorityQueue(Map<INode, Float> distance,
+				Collection<INode> nodes) {
+			super((node1, node2) -> {
+				Float dist1 = distance.get(node1);
+				Float dist2 = distance.get(node2);
+				// invalid distances have low priority
+				if (dist1 == null || Float.isNaN(dist1)) {
+					// set to infinite distance
+					// to force low priority
+					dist1 = Float.POSITIVE_INFINITY;
+				}
+				if (dist2 == null || Float.isNaN(dist2)) {
+					// set to infinite distance
+					// to force low priority
+					dist2 = Float.POSITIVE_INFINITY;
+				}
+				if (dist1 > dist2) {
+					return 1;
+				} else if (dist2 > dist1) {
+					return -1;
+				}
+				return 0;
+			});
+
+			// init queue with the provided nodes
+			if (nodes != null) {
+				for (INode node : nodes) {
+					this.offer(node);
+				}
+			}
+		}
+
+		/**
+		 * Updates the priority of the element in this queue.
+		 * 
+		 * @param element
+		 *            : element to update the queue.
+		 */
+		public void updatePriority(INode element) {
+			// Note: removing and adding will update its priority
+			if (this.remove(element)) {
+				this.offer(element);
+			} else {
+				throw new IllegalArgumentException(
+						"Failed to update priority of " + element
+								+ " in the PriorityQueue " + this);
+			}
+		}
+	} // end of inner class declaration
 
 }
