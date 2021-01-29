@@ -303,7 +303,7 @@ public class SecondOrderJunctionTreeQuasiMonteCarloSensitivityAlgorithmTest {
 		assertNotNull(stat);
 		assertEquals(node3.getStatesSize(), stat.size());
 		assertEquals(1d, stat.get(0).getMax(), 0.00005);
-		assertEquals(1d, stat.get(0).getMean(), 0.005);
+		assertEquals(1d, stat.get(0).getMean(), 0.0055);
 		assertEquals(1d, stat.get(0).getMin(), 0.00005);
 		assertEquals(0d, stat.get(0).getStandardDeviation(), 0.00005);
 		assertEquals(0d, stat.get(0).getVariance(), 0.00005);
