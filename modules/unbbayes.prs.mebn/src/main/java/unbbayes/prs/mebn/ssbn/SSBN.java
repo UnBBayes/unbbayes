@@ -35,6 +35,13 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * 
  */
 public class SSBN {
+	
+	/**
+	 * This is a key to the {@link Network#getProperty(String)} to be used in
+	 * {@link #getNetwork()} to retrieve the {@link SSBN} object associated with the
+	 * network.
+	 */
+	public static final String SSBN_NETWORK_PROPERTY_KEY = SSBN.class.getName() + "#SSBN_PROPERTY_KEY";
 
 	// the following was migrated (and delegated to) IInferenceAlgorithm#getNetwork()
 //	private Network probabilisticNetwork; 
@@ -282,29 +289,53 @@ public class SSBN {
 	public List<Query> getQueryList() {
 		return queryList;
 	}
-	
+
 	/**
-	 * Obtains the Network representation of this SSBN
+	 * Obtains the Network representation of this SSBN. The reference from the
+	 * {@link Network} to this {@link SSBN} (through
+	 * {@link Network#addProperty(String, Object)} with the key
+	 * {@link #SSBN_NETWORK_PROPERTY_KEY}) is lazily updated in this method as well.
+	 * 
 	 * @return
+	 * @see #SSBN_NETWORK_PROPERTY_KEY
+	 * @see #getAlgorithm()
+	 * @see #setNetwork(Network)
 	 */
 	public Network getNetwork() {
 		IInferenceAlgorithm algorithm = this.getAlgorithm();
 		if (algorithm != null) {
-			return (Network) algorithm.getNetwork();
+			Network network = (Network) algorithm.getNetwork();
+			// make sure the reference to the SSBN object is up to date
+			if (network != null) {
+				network.addProperty(SSBN_NETWORK_PROPERTY_KEY, this);
+			}
+			return network;
 		}
 		return null;
 //		return this.probabilisticNetwork;
 	}
-	
+
 	/**
-	 * Sets the Network representation of this SSBN
+	 * Sets the {@link Network} representation of this {@link SSBN}. The reference
+	 * from the {@link Network} to this {@link SSBN} (through
+	 * {@link Network#addProperty(String, Object)} with the key
+	 * {@link #SSBN_NETWORK_PROPERTY_KEY}) is also lazily updated in
+	 * {@link #getNetwork()} because external callers may indirectly change the
+	 * reference.
+	 * 
 	 * @param network
+	 * @see #SSBN_NETWORK_PROPERTY_KEY
+	 * @see #getAlgorithm()
 	 */
 	public void setNetwork(Network network) {
 //		this.probabilisticNetwork = network;
 		IInferenceAlgorithm algorithm = this.getAlgorithm();
 		if (algorithm != null) {
 			algorithm.setNetwork(network);
+			// make sure the reference to the SSBN object is initialized
+			if (network != null) {
+				network.addProperty(SSBN_NETWORK_PROPERTY_KEY, this);
+			}
 		}
 	}
 	
