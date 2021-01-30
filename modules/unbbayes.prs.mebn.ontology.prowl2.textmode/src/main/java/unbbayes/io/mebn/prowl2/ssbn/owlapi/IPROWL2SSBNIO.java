@@ -1,5 +1,8 @@
 package unbbayes.io.mebn.prowl2.ssbn.owlapi;
 
+import org.semanticweb.owlapi.model.PrefixManager;
+import org.semanticweb.owlapi.util.DefaultPrefixManager;
+
 import unbbayes.io.BaseIO;
 import unbbayes.io.mebn.prowl2.owlapi.INonPROWLClassExtractor;
 import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIOntologyUser;
@@ -11,9 +14,25 @@ import unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser;
  * 2 SSBN schema (<a href=
  * "https://pr-owl.org/pr-owl-ssbn.owl">https://pr-owl.org/pr-owl-ssbn.owl</a>).
  * 
+ * @see unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO
+ * 
  * @author cardialfly
- *
  */
 public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntologyUser, INonPROWLClassExtractor {
 
+	// TODO develop a wrapper plugin to save a BN from scratch (see OWLAPICompatiblePROWL2IO)
+
+	// TODO develop a Module plugin (wizard) to choose an SSBN (from a set of loaded SSBNs) to open in GUI (see OWLAPICompatiblePROWL2IO).
+
+	/** This is the default URI of a PR-OWL2 SSBN ontology schema */
+	public static final String PROWL2_SSBN_NAMESPACEURI = "https://pr-owl.org/pr-owl-ssbn.owl";
+
+	/** This is the default path to a local PR-OWL2 SSBN schema file */
+	public static final String PROWL2_SSBN_MODEL_FILE_PATH = "pr-owl/pr-owl-ssbn.owl";
+
+	/**
+	 * This is a prefix manager for {@link IPROWL2SSBNIO#PROWL2_SSBN_NAMESPACEURI}
+	 */
+	public static final PrefixManager PROWL2_SSBN_DEFAULTPREFIXMANAGER = new DefaultPrefixManager(
+			IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + '#');
 }

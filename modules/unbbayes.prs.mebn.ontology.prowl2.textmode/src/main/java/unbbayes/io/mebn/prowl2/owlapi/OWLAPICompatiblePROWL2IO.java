@@ -78,10 +78,12 @@ import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapperFactory;
 import unbbayes.io.mebn.prowl2.owlapi.mapper.IRIMapperFactory;
 import unbbayes.io.mebn.prowl2.owlapi.mapper.PROWLFileDocumentSourceFactory;
 import unbbayes.io.mebn.prowl2.owlapi.mapper.PROWLOntologyDocumentSourceFactory;
+import unbbayes.io.mebn.prowl2.ssbn.owlapi.IPROWL2SSBNIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.BuiltInRV;
@@ -124,23 +126,41 @@ import unbbayes.prs.mebn.prowl2.IMEBNElementFactory;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
 import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
+import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.util.Debug;
 
 /**
- * This is a refactored version of  implements PR-OWL2 support.
- * TODO stop following template methods inherent from {@link unbbayes.io.mebn.PrOwlIO}, {@link unbbayes.io.mebn.SaverPrOwlIO}
- * and {@link unbbayes.io.mebn.LoaderPrOwlIO}, because their architectures are extremely sensitive to object states, thus
- * thread-unsafe and hard to extend.
- * @author Shou Matsumoto
- *
+ * This is a refactored version of implements PR-OWL2 support. <br/>
+ * <br/>
+ * This class can be used to save a {@link MultiEntityBayesianNetwork} and/or an
+ * associated collection of {@link SSBN}. The following rules apply:
+ * <ul>
+ * <li>If the {@link Graph} provided in {@link #save(File, Graph)} is a
+ * {@link ProbabilisticNetwork}, this class will save a Bayesian network in
+ * PR-OWL2-SSBN format.</li>
+ * <li>If the {@link Graph} provided in {@link #save(File, Graph)} is a
+ * {@link MultiEntityBayesianNetwork}, this class will save 1 MTheory in
+ * standard PR-OWL2 format and all its associated {@link SSBN} (see
+ * {@link IPROWL2SSBNIO#getGeneratedSSBNs(MultiEntityBayesianNetwork)} for the
+ * associated SSBNs) in PR-OWL2-SSBN format.</li>
+ * <li>{@link #load(File)} shall load a {@link MultiEntityBayesianNetwork} with
+ * instances of {@link SSBN} in
+ * {@link IPROWL2SSBNIO#getGeneratedSSBNs(MultiEntityBayesianNetwork)} (if any).
+ * </li>
+ * </ul>
+ * 
+ * @see SSBN#getMEBN()
+ * @see SSBN#SSBN_NETWORK_PROPERTY_KEY
+ * @see MultiEntityBayesianNetwork#getGeneratedSSBNs()
+ * 
+ * @author cardialfly
  */
 public class OWLAPICompatiblePROWL2IO 
 			 /*extends PrOwlIO */ 
-			 implements MebnIO, IOWLAPIOntologyUser, IOWLClassExpressionParserFacade, INonPROWLClassExtractor , IPROWL2ModelUser {
-	
-	
+		implements MebnIO, IPROWL2SSBNIO, IOWLClassExpressionParserFacade {
 
 	public static final String FILEEXTENSION = "owl";
+
 	/** Array with a single element {@link #FILEEXTENSION} */
 	public static final String SUPPORTED_EXTENSIONS[] = {FILEEXTENSION};
 	
@@ -7200,6 +7220,9 @@ public class OWLAPICompatiblePROWL2IO
 		
 		if (net instanceof MultiEntityBayesianNetwork) {
 			this.saveMebn(output, (MultiEntityBayesianNetwork)net);
+		} else if (net instanceof ProbabilisticNetwork) {
+			throw new UnsupportedOperationException(
+					"Feature to save SSBN generated 'from scratch' is not implemented yet.");
 		} else {
 			throw new IOException(net + " is not an instance of MultiEntityBayesianNetwork" );
 		}
