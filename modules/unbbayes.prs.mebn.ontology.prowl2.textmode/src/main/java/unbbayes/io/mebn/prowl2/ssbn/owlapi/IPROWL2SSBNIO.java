@@ -25,7 +25,7 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 	// TODO develop a Module plugin (wizard) to choose an SSBN (from a set of loaded SSBNs) to open in GUI (see OWLAPICompatiblePROWL2IO).
 
 	/** This is the default URI of a PR-OWL2 SSBN ontology schema */
-	public static final String PROWL2_SSBN_NAMESPACEURI = "https://pr-owl.org/pr-owl-ssbn.owl";
+	public static final String PROWL2_SSBN_NAMESPACEURI = "http://www.pr-owl.org/pr-owl-ssbn.owl";
 
 	/** This is the default path to a local PR-OWL2 SSBN schema file */
 	public static final String PROWL2_SSBN_MODEL_FILE_PATH = "pr-owl/pr-owl-ssbn.owl";
@@ -36,7 +36,15 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 	public static final PrefixManager PROWL2_SSBN_DEFAULTPREFIXMANAGER = new DefaultPrefixManager(
 			IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + '#');
 	
+	/** Class that represents an SSBN */
+	public static final String SSBNOWLClass = "SSBN";
+	
 	/** Object property that connects a Bayes net's node ({@link IPROWL2ModelUser#RANDOMVARIABLE}) to its parent */
 	public static final String HASSSBNPARENT = "hasSSBNParent";
 	
+	/** Object property that connects an {@link #SSBN} to its nodes ({@link IPROWL2ModelUser#RANDOMVARIABLE}) */
+	public static final String HASSSBNNODE = "hasSSBNNode";
+	
+	/** Prefix to be used in names of SSBNs */
+	public static final String SSBN_NAME_PREFIX = "SSBN_";
 }

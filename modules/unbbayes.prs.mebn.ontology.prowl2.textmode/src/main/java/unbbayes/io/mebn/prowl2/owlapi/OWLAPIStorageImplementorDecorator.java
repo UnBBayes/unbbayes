@@ -77,17 +77,41 @@ public class OWLAPIStorageImplementorDecorator implements IOWLAPIStorageImplemen
 		}
 		return ret;
 	}
-	
+
 	/**
-	 * Implements a "Implementor" of Bridge design pattern
-	 * for storing MEBN ontologies.
-	 * @param reasoner : reasoner to wrap
+	 * This is equivalent to calling
+	 * {@link #newInstance(OWLOntology, OWLReasonerFactory)} with null as the
+	 * {@link OWLReasonerFactory}.
+	 * 
+	 * @param ontology : ontology to wrap. A default reasoner will be generated from
+	 *                 this ontology
 	 * @return a new instance
+	 * @see #newInstance(OWLOntology, OWLReasonerFactory)
+	 * @see #DEFAULT_REASONER_FACTORY
 	 */
 	public static OWLAPIStorageImplementorDecorator newInstance(OWLOntology ontology) {
+		return OWLAPIStorageImplementorDecorator.newInstance(ontology, null);
+	}
+
+	/**
+	 * Implements a "Implementor" of Bridge design pattern for storing MEBN
+	 * ontologies.
+	 * 
+	 * @param ontology : ontology to wrap
+	 * @param factory  : factory to instantiate a reasoner for the ontology. If
+	 *                 null, then {@link #DEFAULT_REASONER_FACTORY} will be lazily
+	 *                 set in {@link #getReasonerFactory()}.
+	 * @return a new instance
+	 * @see #setReasonerFactory(OWLReasonerFactory)
+	 * @see SimpleConfiguration
+	 */
+	public static OWLAPIStorageImplementorDecorator newInstance(OWLOntology ontology, OWLReasonerFactory factory) {
 		OWLAPIStorageImplementorDecorator ret = new OWLAPIStorageImplementorDecorator();
+		// factory = null is OK: getReasonerFactory will set DEFAULT_REASONER_FACTORY
+		ret.setReasonerFactory(factory);
 		try {
-			ret.setOWLReasonerConfiguration(new SimpleConfiguration());	// set default reasoner configuration
+			// set default reasoner configuration
+			ret.setOWLReasonerConfiguration(new SimpleConfiguration());
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
