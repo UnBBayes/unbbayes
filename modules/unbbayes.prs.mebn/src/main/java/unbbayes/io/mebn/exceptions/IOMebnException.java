@@ -17,7 +17,12 @@ public class IOMebnException extends UBIOException{
 		super(e + ": " + extra); 
 		this.object = extra; 
 	}
-	
+
+	public IOMebnException (String message, Exception e){
+		super(message, e); 
+		this.object = message; 
+	}
+
 	public IOMebnException (Exception e) {
 		super(e);
 	}
