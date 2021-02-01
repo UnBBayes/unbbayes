@@ -160,6 +160,38 @@ public interface IPROWL2ModelUser {
 	
 	/** Name of the object entity representing owl:Thing */
 	public static final String THING = "Thing";
+
+	/** Possible ranges of pr-owl:isRepresentedAs. */
+	public enum DeclarativeDistributionFormat {
+		BIF,
+		BNIF,
+		Ergo_ENT,
+		Genie_DSL,
+		Hugin_NET,
+		IDEAL_IDE,
+		MS_DSC,
+		MS_XBN,
+		Netica_DNE,
+		Other,
+		PROWL_MEBN("PR-OWL_MEBN"),
+		Quiddity_SPI,
+		UnBBayes;
+		
+		private String label;
+
+		private DeclarativeDistributionFormat() {
+			label = this.name();
+		}
+		
+		private DeclarativeDistributionFormat(String label) {
+			this.label = label;
+		}
+
+		@Override
+		public String toString() {
+			return label;
+		}
+	}
 	
 	/**
 	 * Obtains the default prefix manager, which will be used in order to extract classes by name/ID.

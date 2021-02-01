@@ -35,4 +35,8 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 	 */
 	public static final PrefixManager PROWL2_SSBN_DEFAULTPREFIXMANAGER = new DefaultPrefixManager(
 			IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + '#');
+	
+	/** Object property that connects a Bayes net's node ({@link IPROWL2ModelUser#RANDOMVARIABLE}) to its parent */
+	public static final String HASSSBNPARENT = "hasSSBNParent";
+	
 }

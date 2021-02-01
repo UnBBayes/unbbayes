@@ -1,9 +1,13 @@
 package unbbayes.io.mebn.prowl2.owlapi.mapper;
 
 import java.io.File;
+import java.io.InputStream;
+import java.io.Reader;
 
 import org.semanticweb.owlapi.io.FileDocumentSource;
 import org.semanticweb.owlapi.io.OWLOntologyDocumentSource;
+import org.semanticweb.owlapi.io.ReaderDocumentSource;
+import org.semanticweb.owlapi.io.StreamDocumentSource;
 
 
 /**
@@ -20,16 +24,38 @@ public class PROWLFileDocumentSourceFactory implements PROWLOntologyDocumentSour
 	 * Default constructor is kept public (instead of using static methods for construction)
 	 * in order to allow instantiation by reflection.
 	 */
-	public PROWLFileDocumentSourceFactory() {}
+	public PROWLFileDocumentSourceFactory() {
+		super();
+	}
 
 	/**
-	 * @return an instance of {@link FileDocumentSource}
+	 * Generates an instance of {@link FileDocumentSource}
 	 * @see  unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#loadMebn(File)
 	 * @see IRIMapperFactory
 	 */
 	@Override
 	public OWLOntologyDocumentSource generateSource(File ontologyFile) {
 		return new FileDocumentSource(ontologyFile);
+	}
+
+	/**
+	 * Generates an instance of {@link StreamDocumentSource}
+	 * @see  unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#loadMebn(File)
+	 * @see IRIMapperFactory
+	 */
+	@Override
+	public OWLOntologyDocumentSource generateSource(InputStream stream) {
+		return new StreamDocumentSource(stream);
+	}
+
+	/**
+	 * Generates an instance of {@link ReaderDocumentSource}
+	 * @see  unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#loadMebn(File)
+	 * @see IRIMapperFactory
+	 */
+	@Override
+	public OWLOntologyDocumentSource generateSource(Reader reader) {
+		return new ReaderDocumentSource(reader);
 	}
 
 }

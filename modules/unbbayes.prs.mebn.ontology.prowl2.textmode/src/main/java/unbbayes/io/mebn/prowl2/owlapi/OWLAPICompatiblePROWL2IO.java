@@ -1,7 +1,9 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -21,8 +23,10 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import javax.annotation.Nonnull;
+
 import org.semanticweb.owlapi.apibinding.OWLManager;
-import org.semanticweb.owlapi.formats.OWLXMLDocumentFormatFactory;
+import org.semanticweb.owlapi.formats.RDFXMLDocumentFormatFactory;
 import org.semanticweb.owlapi.io.IRIDocumentSource;
 import org.semanticweb.owlapi.io.OWLOntologyDocumentSource;
 import org.semanticweb.owlapi.model.AddImport;
@@ -68,6 +72,8 @@ import org.semanticweb.owlapi.vocab.OWL2Datatype;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.gui.InternalErrorDialog;
+import unbbayes.io.NetIO;
+import unbbayes.io.StringPrintStreamBuilder;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.mebn.LoaderPrOwlIO;
 import unbbayes.io.mebn.MebnIO;
@@ -83,7 +89,9 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.BuiltInRV;
@@ -109,6 +117,7 @@ import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.BooleanStateEntity;
+import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -141,12 +150,11 @@ import unbbayes.util.Debug;
  * <li>If the {@link Graph} provided in {@link #save(File, Graph)} is a
  * {@link MultiEntityBayesianNetwork}, this class will save 1 MTheory in
  * standard PR-OWL2 format and all its associated {@link SSBN} (see
- * {@link IPROWL2SSBNIO#getGeneratedSSBNs(MultiEntityBayesianNetwork)} for the
+ * {@link MultiEntityBayesianNetwork#getGeneratedSSBNs()} for the
  * associated SSBNs) in PR-OWL2-SSBN format.</li>
  * <li>{@link #load(File)} shall load a {@link MultiEntityBayesianNetwork} with
  * instances of {@link SSBN} in
- * {@link IPROWL2SSBNIO#getGeneratedSSBNs(MultiEntityBayesianNetwork)} (if any).
- * </li>
+ * {@link MultiEntityBayesianNetwork#getGeneratedSSBNs()} (if any).</li>
  * </ul>
  * 
  * @see SSBN#getMEBN()
@@ -254,7 +262,8 @@ public class OWLAPICompatiblePROWL2IO
 	/** TODO a common interface should be created between {@link IResidentNode} and {@link BuiltInRV} */
 	private Map<ContextNode, ContextInstanceWrapper> mapIsContextInstanceOf = new HashMap<ContextNode, ContextInstanceWrapper>();
 	
-	private String prowl2ModelFilePath = PROWL2_MODEL_FILE_PATH; //"pr-owl/pr-owl2.owl";
+	/**"pr-owl/pr-owl2.owl"*/
+	private String prowl2ModelFilePath = PROWL2_MODEL_FILE_PATH; 
 
 
 	private String hasMExpressionPropertyName = IPROWL2ModelUser.HASMEXPRESSION;
@@ -273,7 +282,7 @@ public class OWLAPICompatiblePROWL2IO
 	
 	private String name = "OWLAPI PR-OWL 2 IO";
 	
-	private OWLDocumentFormatFactory ontologyFormatFactory = new OWLXMLDocumentFormatFactory();
+	private OWLDocumentFormatFactory ontologyFormatFactory = new RDFXMLDocumentFormatFactory();
 	
 	private boolean isToInferDataPropertyValues = false;
 	
@@ -291,6 +300,8 @@ public class OWLAPICompatiblePROWL2IO
 	};
 	
 	private boolean isClearOntologiesOnImportFailure = true;
+
+	private boolean saveSSBNDeclarativeDistribution = true;
 
 	
 	/**
@@ -3476,7 +3487,8 @@ public class OWLAPICompatiblePROWL2IO
 		
 		// save the ontology itself as owl xml file
 		try {
-			ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(), IRI.create(file));
+			ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(),
+					IRI.create(file));
 		} catch (OWLOntologyStorageException e) {
 			// perform exception translation to match method signature
 			throw new IOMebnException(e);
@@ -3487,7 +3499,7 @@ public class OWLAPICompatiblePROWL2IO
 		
 
 		// Extract reasoner, because if it exists, then we must flush (because ontology has changed).
-		if (mebn.getStorageImplementor() != null  && mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
 			OWLReasoner reasoner = ((IOWLAPIStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLReasoner();
 			if (reasoner != null) {
 				Debug.println(getClass(), "Flushing reasoner, because ontology has changed.");
@@ -7221,13 +7233,599 @@ public class OWLAPICompatiblePROWL2IO
 		if (net instanceof MultiEntityBayesianNetwork) {
 			this.saveMebn(output, (MultiEntityBayesianNetwork)net);
 		} else if (net instanceof ProbabilisticNetwork) {
-			throw new UnsupportedOperationException(
-					"Feature to save SSBN generated 'from scratch' is not implemented yet.");
+			this.saveBN(output, (ProbabilisticNetwork) net);
 		} else {
 			throw new IOException(net + " is not an instance of MultiEntityBayesianNetwork" );
 		}
 	}
 	
+	/**
+	 * Saves a classic Bayes net in PR-OWL2-SSBN format.
+	 * @param file : where to save
+	 * @param net : the network to save
+	 * @throws IOException 
+	 * @see SSBN#SSBN_NETWORK_PROPERTY_KEY
+	 */
+	public void saveBN(File file, ProbabilisticNetwork net) throws IOException {
+
+		// basic assertions
+		if (net == null) {
+			throw new IOException("There is no network to save.");
+		}
+		if (file == null) {
+			throw new IOException("No file was provided");
+		}
+
+		// extract the SSBN object (if any)
+		Optional<SSBN> ssbn = Optional.ofNullable((SSBN) net.getProperty(SSBN.SSBN_NETWORK_PROPERTY_KEY));
+
+		resetCache();
+
+		// ontology where the BN will be stored
+		OWLOntology ontology = null;
+
+		if (ssbn.isPresent()) {
+			MultiEntityBayesianNetwork mebn = ssbn.get().getMEBN();
+			// extract storage implementor of MEBN
+			// (a reference to an object that loaded/saved the mebn last time 
+			// -- such object is likely to contain a reference to owl ontology)
+			if (mebn != null && mebn.getStorageImplementor() != null
+					&& mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+				// reuse ontology
+				ontology = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor()).getAdaptee();
+			}
+		} // else there is no ontology to reuse
+
+		// create new ontology if we could not extract it from MEBN object
+		if (ontology == null) {
+			try {
+				Debug.println(this.getClass(),
+						"Could not extract OWL ontology from " + ssbn + ". Some non-PR-OWL ontology data may be lost.");
+			} catch (Throwable t) {
+				t.printStackTrace();
+			}
+
+			// Get the ontology manager
+			OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+
+			// create an empty ontology
+			IRI documentIRI = IRI.create(file);
+			try {
+				ontology = manager.createOntology(documentIRI);
+			} catch (OWLOntologyCreationException e) {
+				// perform an exception translation to match the method signature
+				throw new IOMebnException(e);
+			}
+
+			// make sure we initialize the same mapper we would have 
+			// if we were loading new file
+			manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(new IRIDocumentSource(documentIRI)));
+
+			if (ssbn.isPresent()) {
+				// update the storage implementor of MEBN object
+				MultiEntityBayesianNetwork mebn = ssbn.get().getMEBN();
+				if (mebn != null) {
+					// create a reference from MEBN to the new ontology
+					mebn.setStorageImplementor(OWLAPIStorageImplementorDecorator.newInstance(ontology));
+
+					// replace the manager of object entity to an instance 
+					// which also manages OWL entities.
+					mebn.setObjectEntityContainer(new OWLAPIObjectEntityContainer(mebn));
+				}
+			}
+		} // else reuse existing ontology
+
+		// do not allow current ontology to use pr-owl 1 URI
+		if (IRI.create(new URL(OLD_PROWL_NAMESPACEURI))
+				.equals(ontology.getOntologyID().getOntologyIRI().orElse(null))) {
+			try {
+				Debug.println(this.getClass(), ontology
+						+ " is using PR-OWL URI as its ontology URI. This is going to be changed, because it may cause some errors.");
+			} catch (Exception t) {
+				t.printStackTrace();
+			}
+			OWLOntologyChange updateURI = new SetOntologyID(ontology, new OWLOntologyID(IRI.create(file)));
+			ontology.getOWLOntologyManager().applyChange(updateURI);
+			try {
+				Debug.println(this.getClass(), "Ontology IRI changed to " + ontology);
+			} catch (Exception t) {
+				t.printStackTrace();
+			}
+		} // else ontology ID is not the old pr-owl 1
+
+		// Force ontology to delegate requisitions by adding a mapper 
+		// (usually, it will redirect PR-OWL2 IRIs to a local file).
+		// Avoid adding a duplicate mapper
+		ontology.getOWLOntologyManager().getIRIMappers().remove(this.getProwl2DefinitionIRIMapper());
+		if (this.getProwl2DefinitionIRIMapper() != null) {
+			ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
+		}
+
+		// Check if PR-OWL2-SSBN definition is imported.
+		IRI prowl2SSBNSchemaIRI = IRI.create(IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI);
+		// check if imports contain the prowl2 schema.
+		if (ontology.getOWLOntologyManager().importsClosure(ontology)
+				// only consider imports with valid ontology IRIs
+				.filter(imported -> imported.getOntologyID().getOntologyIRI().isPresent())
+				.noneMatch(imported -> imported.getOntologyID().getOntologyIRI().get().equals(prowl2SSBNSchemaIRI))) {
+			// there is no import, or none of them were for pr-owl2-ssbn
+			// add the import declaration to the ontology.
+			OWLImportsDeclaration importsPROWL2 = ontology.getOWLOntologyManager().getOWLDataFactory()
+					.getOWLImportsDeclaration(prowl2SSBNSchemaIRI);
+			ontology.getOWLOntologyManager().applyChange(new AddImport(ontology, importsPROWL2));
+
+			// make sure we have the import in memory, 
+			// so that we can reuse the manager when loading this ontology again.
+			ontology.getOWLOntologyManager().makeLoadImportRequest(importsPROWL2);
+		} // else ontology already imports pr-owl2-ssbn
+
+		// do actual save (i.e. fill the ontology object with BN contents)
+		saveBN(ontology, net, ssbn);
+
+		// save the ontology itself as owl xml file
+		try {
+			ontology.getOWLOntologyManager().saveOntology(ontology, getOntologyFormatFactory().createFormat(),
+					IRI.create(file));
+		} catch (OWLOntologyStorageException e) {
+			// perform exception translation to match method signature
+			throw new IOMebnException(e);
+		}
+
+		// mark it as the last used ontology
+		this.setLastOWLOntology(ontology);
+
+		// Extract reasoner because if it exists, then we must flush 
+		// (because ontology has changed).
+		if (ssbn.isPresent()) {
+			MultiEntityBayesianNetwork mebn = ssbn.get().getMEBN();
+			if (mebn != null) {
+				if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+					OWLReasoner reasoner = ((IOWLAPIStorageImplementorDecorator) mebn.getStorageImplementor())
+							.getOWLReasoner();
+					if (reasoner != null) {
+						Debug.println(getClass(), "Flushing reasoner, because ontology has changed.");
+						reasoner.flush();
+					}
+				} // else storage implementor is null
+			} // else mebn is null
+		} // else there's no ssbn
+	}
+
+
+	/**
+	 * Actually saves the content of a Bayes net to an ontology.
+	 * @param ontology : the ontology to update
+	 * @param net : the {@link ProbabilisticNetwork} to save
+	 * @param ssbn : the reference to the {@link SSBN} object (which
+	 * is also a reference to the {@link MultiEntityBayesianNetwork}), if any.
+	 * @throws IOException 
+	 * @see SSBN#getMEBN()
+	 */
+	protected void saveBN(OWLOntology ontology, ProbabilisticNetwork net, Optional<SSBN> ssbn) throws IOException {
+
+		// basic assertions
+		if (ontology == null || net == null) {
+			throw new IOException("Attempted to save a null object. Net = " + net + ". Ontology = " + ontology);
+		}
+		
+		// save the nodes
+		Map<String, OWLNamedIndividual> nodesInOntology = this.saveBNNodes(ontology, net);
+		
+		// save the edges
+		this.saveBNEdges(ontology, net, nodesInOntology);
+		
+		// save the local probability distributions
+		this.saveBNCPTs(ontology, net, nodesInOntology);
+
+		// save the references to MEBN/SSBN
+		if (ssbn.isPresent()) {
+			throw new UnsupportedOperationException("References to SSBN/MEBN elements cannot be stored yet");
+		}
+	}
+	
+	/**
+	 * Saves only the nodes in the Bayes net.
+	 * 
+	 * @param ontology : ontology to update
+	 * @param net      : network containing the nodes
+	 * @return a map from all nodes in the Bayes net to the respective OWL
+	 *         individuals generated by this method.
+	 * @throws IOException
+	 * @see {@link #saveBN(File, ProbabilisticNetwork)}
+	 */
+	protected Map<String, OWLNamedIndividual> saveBNNodes(OWLOntology ontology, ProbabilisticNetwork net)
+			throws IOException {
+
+		// basic assertions
+		if (ontology == null || net == null) {
+			throw new IOException("Attempted to save a null object. Net = " + net + ". Ontology = " + ontology);
+		}
+
+		// prefix of PR-OWl2 ontology definition
+		PrefixManager prowl2Prefix = this.getDefaultPrefixManager();
+
+		// prefix of current ontology
+		PrefixManager currentPrefix = this.getOntologyPrefixManager(ontology);
+
+		// extract factory
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// Prepare a reference to the RandomVariable class
+		OWLClass randomVariableOWLClass = factory.getOWLClass(RANDOMVARIABLE, prowl2Prefix);
+
+		// Prepare a reference to the BooleanRandomVariable class
+		OWLClass booleanRandomVariableOWLClass = factory.getOWLClass(BOOLEANRANDOMVARIABLE, prowl2Prefix);
+
+		// Prepare a reference to the hasPossibleValues OWL property
+		OWLDataProperty hasPossibleValuesOWLProperty = factory.getOWLDataProperty(HASPOSSIBLEVALUES, prowl2Prefix);
+
+		// prepare the map to return
+		Map<String, OWLNamedIndividual> ret = new HashMap<>();
+
+		// iterate on each node
+		for (Node node : net.getNodes()) {
+
+			// We shall create an OWL individual of this class
+			OWLClass classToUse = randomVariableOWLClass;
+
+			// Check if node is boolean.
+			if (isBooleanNode(node)) {
+				// If so, use a boolean OWL class instead
+				classToUse = booleanRandomVariableOWLClass;
+			}
+
+			// Create the OWL individual.
+			OWLNamedIndividual nodeIndividual = factory.getOWLNamedIndividual(RANDOMVARIABLE_PREFIX + node.getName(),
+					currentPrefix);
+			// make sure to set the OWL class
+			ontology.getOWLOntologyManager().addAxiom(ontology,
+					factory.getOWLClassAssertionAxiom(classToUse, nodeIndividual));
+
+			// remove all "hasPossibleValues" property axioms
+			// before adding such possible values, to avoid duplicates or garbage
+			ontology.getOWLOntologyManager().removeAxioms(ontology,
+					ontology.dataPropertyAssertionAxioms(nodeIndividual).filter(axiom -> hasPossibleValuesOWLProperty
+							.getIRI().equals(axiom.getProperty().asOWLDataProperty().getIRI())));
+
+			// save the states if node is not boolean
+			if (!classToUse.equals(booleanRandomVariableOWLClass)) {
+				for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
+
+					// Extract the state
+					OWLNamedIndividual owlState = factory.getOWLNamedIndividual(node.getStateAt(stateIndex),
+							currentPrefix);
+
+					// create the state's OWL individual if not present yet
+					if (!ontology.containsIndividualInSignature(owlState.getIRI(), Imports.INCLUDED)) {
+						ontology.getOWLOntologyManager().addAxiom(ontology,
+								// this is similar to a MEBN categorical state,
+								// which is represented as an individual of OWL:Thing
+								factory.getOWLClassAssertionAxiom(factory.getOWLThing(), owlState));
+					}
+
+					// add axiom to fill the "hasPossibleValues" property assertion and commit
+					ontology.getOWLOntologyManager().addAxiom(
+							// where to add axiom
+							ontology,
+							// create the hasPossibleValues axiom
+							factory.getOWLDataPropertyAssertionAxiom(
+									// data property to use
+									hasPossibleValuesOWLProperty,
+									// individual to add the assertion
+									nodeIndividual,
+									// hasPossibleValues uses a symbolic (URI) link
+									factory.getOWLLiteral(owlState.asOWLNamedIndividual().getIRI().toURI().toString(),
+											// URI literal
+											OWL2Datatype.XSD_ANY_URI)));
+
+				} // end of iteration on each state
+			} // else there's no need to explicitly save boolean states
+
+			// keep track of what individuals were generated from which node
+			ret.put(node.getName(), nodeIndividual);
+
+		} // end of iteration on each node
+
+		return ret;
+	}
+
+	/**
+	 * Save the child-parent relationship.
+	 * 
+	 * @param ontology        : the ontology to update
+	 * @param net             : the network to read for the edges.
+	 * @param nodesInOntology : a map from a node name to the OWL individuals that represent the node.
+	 * @see #saveBNNodes(OWLOntology, ProbabilisticNetwork)
+	 * @see #saveBN(File, ProbabilisticNetwork)
+	 */
+	protected void saveBNEdges(OWLOntology ontology, ProbabilisticNetwork net,
+			Map<String, OWLNamedIndividual> nodesInOntology) throws IOException {
+
+		// basic assertions
+		if (nodesInOntology == null || nodesInOntology.isEmpty()) {
+			Debug.println(getClass(), "No mapping from nodes to OWL individuals was provided.");
+			return;
+		}
+		if (net == null) {
+			throw new IllegalArgumentException("Null network was provided.");
+		}
+		if (ontology == null) {
+			throw new IOException("Null ontolgy found.");
+		}
+
+		// prefix of PR-OWl2-SSBN ontology definition
+		PrefixManager prowl2SSBNPrefix = PROWL2_SSBN_DEFAULTPREFIXMANAGER;
+
+		// extract factory
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// extract the pr-owl-ssbn:hasSSBNParent property 
+		// to connect a node to its parent
+		OWLObjectProperty hasSSBNParentOWLProperty = factory.getOWLObjectProperty(HASSSBNPARENT, prowl2SSBNPrefix);
+
+		// iterate on all nodes
+		for (Node child : net.getNodes()) {
+			// the child individual
+			OWLNamedIndividual childIndividual = nodesInOntology.get(child.getName());
+			// extract the parents
+			for (INode parent : child.getParentNodes()) {
+				// the parent individual
+				OWLNamedIndividual parentIndividual = nodesInOntology.get(parent.getName());
+
+				// add axiom to fill the "hasSSBNParent" property assertion and commit
+				ontology.getOWLOntologyManager().addAxiom(
+						// where to add axiom
+						ontology,
+						// create the hasSSBNParent axiom
+						factory.getOWLObjectPropertyAssertionAxiom(
+								// the property to use
+								hasSSBNParentOWLProperty,
+								// individual to add the assertion
+								childIndividual,
+								// object of the assertion
+								parentIndividual));
+			} // end of iteration on parents
+		} // end of iteration on each node
+
+	}
+	
+
+	/**
+	 * Saves the conditional probability distributions of each node.
+	 * 
+	 * @param ontology        : the ontology to update
+	 * @param net             : the Bayes net to extract the probabilities
+	 * @param nodesInOntology : map from node name to OWL individual
+	 * @throws IOException 
+	 * @see #isSaveSSBNDeclarativeDistribution()
+	 * @see #saveBNNodes(OWLOntology, ProbabilisticNetwork)
+	 */
+	protected void saveBNCPTs(OWLOntology ontology, ProbabilisticNetwork net,
+			Map<String, OWLNamedIndividual> nodesInOntology) throws IOException {
+		// basic assertions
+		if (net == null) {
+			throw new IllegalArgumentException("Null network was provided.");
+		}
+		for (Node node : net.getNodes()) {
+			if (isSaveSSBNDeclarativeDistribution()) {
+				// save as script
+				saveBNDeclarativeDistribution(node, ontology, net, nodesInOntology);
+			} else {
+				// save as PR-OWL table
+				saveBNPROWLTable(node, ontology, net, nodesInOntology);
+			}
+		}
+	}
+
+	/**
+	 * Save a conditional probability table as an individual of the
+	 * pr-owl2:PR-OWLTable.
+	 * 
+	 * @param node            : owner of the conditional probability table.
+	 * @param ontology        : ontology to update
+	 * @param net             : network containing the node
+	 * @param nodesInOntology : map from node name to respective OWL individual
+	 * @throws IOException
+	 * @see #saveBNCPTs(OWLOntology, ProbabilisticNetwork, Map)
+	 */
+	protected void saveBNPROWLTable(Node node, OWLOntology ontology, ProbabilisticNetwork net,
+			Map<String, OWLNamedIndividual> nodesInOntology) throws IOException {
+		// TODO Auto-generated method stub
+		throw new UnsupportedOperationException("Not implemented yet");
+	}
+
+	/**
+	 * Save a conditional probability distribution as an individual of the
+	 * pr-owl2:DeclarativeDistribution.
+	 * 
+	 * @param node            : owner of the conditional probability distribution.
+	 * @param ontology        : ontology to update
+	 * @param net             : network containing the node
+	 * @param nodesInOntology : map from node name to respective OWL individual
+	 * @throws IOException
+	 * @see #saveBNCPTs(OWLOntology, ProbabilisticNetwork, Map)
+	 */
+	protected void saveBNDeclarativeDistribution(Node node, OWLOntology ontology, ProbabilisticNetwork net,
+			Map<String, OWLNamedIndividual> nodesInOntology) throws IOException {
+
+		// basic assertions
+		if (node == null) {
+			Debug.println(getClass(), "Cannot save declarative distribution of null node.");
+			return;
+		}
+		if (ontology == null) {
+			throw new IOException("Null ontology was provided");
+		}
+		if (nodesInOntology == null) {
+			throw new IllegalArgumentException("No mapping between a node to its OWL individual was provided.");
+		}
+
+		OWLNamedIndividual nodeIndividual = nodesInOntology.get(node.getName());
+		if (nodeIndividual == null) {
+			throw new IllegalArgumentException("OWL individual of a node was not generated yet. Node = " + node);
+		}
+
+		// prefix of PR-OWL2 definition ontology
+		PrefixManager prowl2Prefix = this.getDefaultPrefixManager();
+		// prefix of current ontology
+		PrefixManager currentPrefix = this.getOntologyPrefixManager(ontology);
+
+		// extract the factory
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// hasProbabilityDistribution
+		OWLObjectProperty hasProbDist = factory.getOWLObjectProperty(HASPROBABILITYDISTRIBUTION, prowl2Prefix);
+
+		// extract class for scripts (DeclarativeDistribution)
+		OWLClass declarativeDist = factory.getOWLClass(IPROWL2ModelUser.DECLARATIVEDISTRIBUTION, prowl2Prefix);
+
+		// get individual of DeclarativeDist
+		OWLIndividual declarativeDistThisNode = factory.getOWLNamedIndividual(node.getName() + DECLARATIVE_DISTRO_SUFIX,
+				currentPrefix);
+
+		// remove individual if it exists, because we want to overwrite an existing one,
+		// instead of reusing all distributions
+		if (ontology.containsIndividualInSignature(declarativeDistThisNode.asOWLNamedIndividual().getIRI(),
+				Imports.INCLUDED)) {
+			OWLEntityRemover remover = new OWLEntityRemover(Collections.singleton(ontology));
+			declarativeDistThisNode.asOWLNamedIndividual().accept(remover);
+			ontology.getOWLOntologyManager().applyChanges(remover.getChanges());
+			declarativeDistThisNode = factory.getOWLNamedIndividual(node.getName() + DECLARATIVE_DISTRO_SUFIX,
+					currentPrefix);
+		}
+
+		// add axiom forcing that declarativeDistThisNode has declarativeDist as its
+		// type
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				factory.getOWLClassAssertionAxiom(declarativeDist, declarativeDistThisNode));
+
+		// hasDeclaration
+		OWLDataProperty hasDeclaration = factory.getOWLDataProperty(HASDECLARATION, prowl2Prefix);
+		OWLDataProperty isRepresentedAs = factory.getOWLDataProperty(ISREPRESENTEDAS, prowl2Prefix);
+
+		// use a Hugin NET script
+		DeclarativeDistributionFormat scriptFormat = DeclarativeDistributionFormat.Hugin_NET;
+		// extract the script
+		String script = null;
+		if (node instanceof IRandomVariable) {
+			script = generateCPTScript((IRandomVariable) node, net, scriptFormat);
+		}
+
+		if (script != null) {
+			// add axiom: declarativeDistThisNode -> hasDeclaration -> script
+			ontology.getOWLOntologyManager().addAxiom(ontology,
+					factory.getOWLDataPropertyAssertionAxiom(hasDeclaration, declarativeDistThisNode, script));
+
+			// add axiom: domainResIndividual -> hasProbabilityDistribution ->
+			// declarativeDistThisNode
+			ontology.getOWLOntologyManager().addAxiom(ontology,
+					factory.getOWLObjectPropertyAssertionAxiom(hasProbDist, nodeIndividual, declarativeDistThisNode));
+
+			// add axiom: declarativeDistThisNode -> isRepresentedAs -> some script format
+			ontology.getOWLOntologyManager().addAxiom(ontology, factory.getOWLDataPropertyAssertionAxiom(
+					isRepresentedAs, declarativeDistThisNode, scriptFormat.toString()));
+		} // else no script to save
+	}
+
+	/**
+	 * Converts a {@link IRandomVariable#getProbabilityFunction()} to a script in
+	 * the provided format.
+	 * 
+	 * @param node         : owner of the conditional probability table.
+	 * @param net          : network containing the node
+	 * @param scriptFormat : script format/syntax:
+	 *                     {@link DeclarativeDistributionFormat}.
+	 * @return {@link IRandomVariable#getProbabilityFunction()} converted to a
+	 *         script in the provided format.
+	 * @see #saveBNDeclarativeDistribution(Node, OWLOntology, ProbabilisticNetwork,
+	 *      Map)
+	 */
+	protected String generateCPTScript(IRandomVariable node, ProbabilisticNetwork net,
+			DeclarativeDistributionFormat scriptFormat) {
+
+		// basic assertions
+		if (node == null) {
+			throw new IllegalArgumentException("Null node was provided.");
+		}
+
+		// check if the format is supported
+		if (DeclarativeDistributionFormat.Hugin_NET.equals(scriptFormat)) {
+			return generateHuginNetCPTScript(node, net);
+		} else {
+			throw new UnsupportedOperationException(
+					"A declarative distribution in the '" + scriptFormat + "' format is not supported yet.");
+		}
+	}
+
+	/**
+	 * @param node : owner of the conditional probability table.
+	 * @param net  : network containing the node
+	 * @return a conditional probability script in Hugin NET format
+	 * @see NetIO
+	 * @see #generateCPTScript(IRandomVariable, ProbabilisticNetwork,
+	 *      unbbayes.io.mebn.prowl2.owlapi.IPROWL2ModelUser.DeclarativeDistributionFormat)
+	 */
+	private String generateHuginNetCPTScript(@Nonnull IRandomVariable node, ProbabilisticNetwork net) {
+
+		// save net script to this string
+		StringBuilder stringBuilder = new StringBuilder();
+
+		// reuse NetIO class
+		NetIO io = new NetIO() {
+			/** Just save the "Potential" declaration of current node and ignore the rest */
+			@Override
+			public void save(File output, Graph net) throws FileNotFoundException {
+				savePotentialDeclaration(getPrintStreamBuilder().getPrintStreamFromFile(output), (Node) node,
+						(SingleEntityNetwork) net);
+			}
+		};
+		// make sure the above NetIO will save to this string builder
+		io.setPrintStreamBuilder(new StringPrintStreamBuilder(stringBuilder));
+
+		// now, actually save the script to the string builder
+		try {
+			io.save(
+					// no need to specify a file because the print stream won't use it
+					null,
+					// probably the net is not needed too
+					net);
+		} catch (FileNotFoundException e) {
+			throw new UncheckedIOException(
+					"Failed to generate the Hugin NET script of the conditional probability of node " + node, e);
+		}
+
+		// return the generated string
+		return stringBuilder.toString();
+	}
+
+	/**
+	 * Simply checks if all states of this node are boolean.
+	 * 
+	 * @param node : node to check
+	 * @return true if all states of this node was boolean. False otherwise.
+	 * @see Node#getStateAt(int)
+	 * @see BooleanStatesEntityContainer
+	 */
+	public boolean isBooleanNode(Node node) {
+
+		if (node == null) {
+			throw new IllegalArgumentException("Called isBooleanNode(null)");
+		}
+
+		// this object will be used to check if a state is boolean
+		BooleanStatesEntityContainer booleanContainer = new BooleanStatesEntityContainer();
+
+		for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
+			String state = node.getStateAt(stateIndex);
+			if (booleanContainer.getBooleanStateEntityByName(state) == null) {
+				// found a non-boolean state
+				// use a boolean OWL class instead
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.io.BaseIO#getSupportedFilesDescription(boolean)
@@ -7444,28 +8042,27 @@ public class OWLAPICompatiblePROWL2IO
 		return this.loadMebn(input);
 	}
 
-
-
 	/**
-	 * @return the format generated by this
-	 * factory will be used in {@link #saveMebn(File, MultiEntityBayesianNetwork)}
-	 * in order to save the OWL ontology in a specific format.
-	 * By default, this is a {@link OWLXMLDocumentFormatFactory}
-	 * (so it will save in OWL/XML format by default).
+	 * @return the format generated by this factory will be used in
+	 *         {@link #saveMebn(File, MultiEntityBayesianNetwork)} in order to save
+	 *         the OWL ontology in a specific format. By default, this is a
+	 *         {@link RDFXMLDocumentFormatFactory} (so it will save in RDF/OWL
+	 *         format by default).
+	 * @see org.semanticweb.owlapi.formats.OWLXMLDocumentFormatFactory
 	 */
 	public OWLDocumentFormatFactory getOntologyFormatFactory() {
 		return ontologyFormatFactory;
 	}
 
-
-
 	/**
-	 * @param ontologyFormatFactory :
-	 * the format generated by this
-	 * factory will be used in {@link #saveMebn(File, MultiEntityBayesianNetwork)}
-	 * in order to save the OWL ontology in a specific format.
-	 * By default, this is a {@link OWLXMLDocumentFormatFactory}
-	 * (so it will save in OWL/XML format by default).
+	 * @param ontologyFormatFactory : the format generated by this factory will be
+	 *                              used in
+	 *                              {@link #saveMebn(File, MultiEntityBayesianNetwork)}
+	 *                              in order to save the OWL ontology in a specific
+	 *                              format. By default, this is a
+	 *                              {@link RDFXMLDocumentFormatFactory} (so it will
+	 *                              save in RDF/OWL format by default).
+	 * @see org.semanticweb.owlapi.formats.OWLXMLDocumentFormatFactory
 	 */
 	public void setOntologyFormatFactory(OWLDocumentFormatFactory ontologyFormatFactory) {
 		this.ontologyFormatFactory = ontologyFormatFactory;
@@ -7634,6 +8231,26 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public void setClearOntologiesOnImportFailure(boolean clear) {
 		this.isClearOntologiesOnImportFailure = clear;
+	}
+
+	/**
+	 * @return true if {@link #saveBNCPTs(OWLOntology, ProbabilisticNetwork, Map)}
+	 *         shall save the conditional probabilities as a script. False if the
+	 *         conditional probabilities shall be saved as a PR-OWL table.
+	 */
+	public boolean isSaveSSBNDeclarativeDistribution() {
+		return saveSSBNDeclarativeDistribution;
+	}
+
+	/**
+	 * @param isDeclarativeDist : true if
+	 *                          {@link #saveBNCPTs(OWLOntology, ProbabilisticNetwork, Map)}
+	 *                          shall save the conditional probabilities as a
+	 *                          script. False if the conditional probabilities shall
+	 *                          be saved as a PR-OWL table.
+	 */
+	public void setSaveSSBNDeclarativeDistribution(boolean isDeclarativeDist) {
+		this.saveSSBNDeclarativeDistribution = isDeclarativeDist;
 	}
 
 }

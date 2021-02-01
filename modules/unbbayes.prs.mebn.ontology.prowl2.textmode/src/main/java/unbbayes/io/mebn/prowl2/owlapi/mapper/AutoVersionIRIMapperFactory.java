@@ -35,7 +35,8 @@ public class AutoVersionIRIMapperFactory implements IRIMapperFactory {
 		// assume that source represents a file, thus IRI is pointing to such location
 		@Nonnull IRI iri = source.getDocumentIRI();
 		if (!iri.getScheme().contains("file")) {
-			throw new IllegalArgumentException(getClass().getName() + " only supports document sources that are local files in a folder.");
+			throw new IllegalArgumentException(getClass().getName()
+					+ " only supports document sources that are local files in a folder. Obtained: " + iri);
 		}
 		
 		// extract the file location
