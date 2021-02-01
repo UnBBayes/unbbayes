@@ -43,7 +43,7 @@ public class BooleanStatesEntityContainer {
 			return getTrueStateEntity();
 		} else if (name.equalsIgnoreCase(BooleanStateEntity.FALSE.trim())) {
 			return getFalseStateEntity();
-		} else if (name.equalsIgnoreCase(BooleanStateEntity.FALSE.trim())) {
+		} else if (name.equalsIgnoreCase(BooleanStateEntity.ABSURD.trim())) {
 			return getAbsurdStateEntity();
 		}
 		
