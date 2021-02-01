@@ -28,6 +28,17 @@ import unbbayes.util.IBridgeImplementor;
  */
 
 public class MultiEntityBayesianNetwork extends Network {
+
+	/**
+	 * This is a key to the {@link MultiEntityBayesianNetwork#getProperty(String)}
+	 * to retrieve a {@link java.util.Collection} of {@link SSBN} objects. This is
+	 * virtually the inverse of {@link SSBN#SSBN_NETWORK_PROPERTY_KEY}.
+	 * 
+	 * @see #getGeneratedSSBNs()
+	 * @see #addGeneratedSSBN(SSBN)
+	 */
+	public static final String MEBN_SSBN_NETWORK_PROPERTY_KEY = MultiEntityBayesianNetwork.class.getName()
+			+ "#MEBN_SSBNMAP_NETWORK_PROPERTY_KEY";
  
 	/* contains all Domain MFrags and Input MFrags: each MFrag in this list
 	 * or is in the domainMFragList or in the findingMFragList */ 
@@ -563,7 +574,7 @@ public class MultiEntityBayesianNetwork extends Network {
 	 * Adds a reference from self to {@link SSBN}
 	 * @param ssbn : the {@link SSBN} to refer to.
 	 * 
-	 * @see SSBN#MEBN_SSBN_NETWORK_PROPERTY_KEY
+	 * @see MultiEntityBayesianNetwork#MEBN_SSBN_NETWORK_PROPERTY_KEY
 	 * @see SSBN#SSBN_NETWORK_PROPERTY_KEY
 	 * @see SSBN#getNetwork()
 	 * @see SSBN#setNetwork(Network)
@@ -573,17 +584,17 @@ public class MultiEntityBayesianNetwork extends Network {
 		// add this SSBN instance to the MEBN_SSBNMAP_NETWORK_PROPERTY_KEY property
 		try {
 			@SuppressWarnings("unchecked")
-			Collection<SSBN> ssbnSet = (Collection<SSBN>) this.getProperty(SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY);
+			Collection<SSBN> ssbnSet = (Collection<SSBN>) this.getProperty(MEBN_SSBN_NETWORK_PROPERTY_KEY);
 			if (ssbnSet == null) {
 				ssbnSet = new HashSet<>();
 			}
 			// add self to the map
 			ssbnSet.add(ssbn);
 			// update the property
-			this.addProperty(SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY, ssbnSet);
+			this.addProperty(MEBN_SSBN_NETWORK_PROPERTY_KEY, ssbnSet);
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed when adding a reference from the MTheory '" + this + "' to the SSBN '"
-					+ ssbn + "' by using the network property " + SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
+					+ ssbn + "' by using the network property " + MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
 		}
 	}
 
@@ -592,7 +603,7 @@ public class MultiEntityBayesianNetwork extends Network {
 	 * 
 	 * @return {@link Map} whose key is a {@link String} (i.e., the ID of the
 	 *         {@link SSBN}) and the value is an {@link SSBN} object.
-	 * @see SSBN#MEBN_SSBN_NETWORK_PROPERTY_KEY
+	 * @see #MEBN_SSBN_NETWORK_PROPERTY_KEY
 	 * @see #addGeneratedSSBN(SSBN)
 	 * @see #removeGeneratedSSBN(SSBN)
 	 * @see #clearGeneratedSSBN()
@@ -601,14 +612,14 @@ public class MultiEntityBayesianNetwork extends Network {
 		// retrieve the map from the network property
 		try {
 			@SuppressWarnings("unchecked")
-			Collection<SSBN> ret = (Collection<SSBN>) this.getProperty(SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY);
+			Collection<SSBN> ret = (Collection<SSBN>) this.getProperty(MEBN_SSBN_NETWORK_PROPERTY_KEY);
 			// avoid returning null
 			if (ret != null) {
 				return ret;
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Could not extract the collection of SSBNs from a network property with the key "
-					+ SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
+					+ MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
 		}
 		// return nothing if the SSBNs were not found
 		return Collections.emptySet();
@@ -622,23 +633,23 @@ public class MultiEntityBayesianNetwork extends Network {
 	 * @see #getGeneratedSSBNs()
 	 * @see #addGeneratedSSBN(SSBN)
 	 * @see #clearGeneratedSSBN()
-	 * @see SSBN#MEBN_SSBN_NETWORK_PROPERTY_KEY
+	 * @see #MEBN_SSBN_NETWORK_PROPERTY_KEY
 	 */
 	public boolean removeGeneratedSSBN(SSBN ssbn) {
 		// remove this SSBN instance from the MEBN_SSBNMAP_NETWORK_PROPERTY_KEY property
 		try {
 			@SuppressWarnings("unchecked")
-			Collection<SSBN> ssbns = (Collection<SSBN>) this.getProperty(SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY);
+			Collection<SSBN> ssbns = (Collection<SSBN>) this.getProperty(MEBN_SSBN_NETWORK_PROPERTY_KEY);
 			if (ssbns != null) {
 				// remove
 				boolean ret = ssbns.remove(ssbn);
 				// force update
-				this.addProperty(SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY, ssbns);
+				this.addProperty(MEBN_SSBN_NETWORK_PROPERTY_KEY, ssbns);
 				return ret;
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed when removing a reference from the MTheory '" + this + "' to the SSBN '"
-					+ ssbn + "' by using the network property " + SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
+					+ ssbn + "' by using the network property " + MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
 		}
 		return false;
 	}
@@ -650,21 +661,21 @@ public class MultiEntityBayesianNetwork extends Network {
 	 * @see #getGeneratedSSBNs()
 	 * @see #addGeneratedSSBN(SSBN)
 	 * @see #removeGeneratedSSBN(SSBN)
-	 * @see SSBN#MEBN_SSBN_NETWORK_PROPERTY_KEY
+	 * @see #MEBN_SSBN_NETWORK_PROPERTY_KEY
 	 */
 	public void clearGeneratedSSBN() {
 		try {
 			@SuppressWarnings("unchecked")
-			Collection<SSBN> ssbns = (Collection<SSBN>) this.getProperty(SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY);
+			Collection<SSBN> ssbns = (Collection<SSBN>) this.getProperty(MEBN_SSBN_NETWORK_PROPERTY_KEY);
 			if (ssbns != null) {
 				// clear this entry
 				ssbns.clear();
 				// force update
-				this.addProperty(SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY, ssbns);
+				this.addProperty(MEBN_SSBN_NETWORK_PROPERTY_KEY, ssbns);
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed when cleaning all references from the MTheory '" + this
-					+ "' to the generated SSBNs from the network property " + SSBN.MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
+					+ "' to the generated SSBNs from the network property " + MEBN_SSBN_NETWORK_PROPERTY_KEY, e);
 		}
 	}
 

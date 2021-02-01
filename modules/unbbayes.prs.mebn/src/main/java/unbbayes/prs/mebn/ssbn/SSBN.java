@@ -40,23 +40,12 @@ public class SSBN {
 	 * This is a key to the {@link Network#getProperty(String)} to be used in
 	 * {@link #getNetwork()} to retrieve the {@link SSBN} object associated with the
 	 * network. This is virtually the inverse of
-	 * {@link #MEBN_SSBN_NETWORK_PROPERTY_KEY}.
+	 * {@link MultiEntityBayesianNetwork#MEBN_SSBN_NETWORK_PROPERTY_KEY}.
 	 * 
 	 * @see #getNetwork()
 	 * @see #setNetwork(Network)
 	 */
 	public static final String SSBN_NETWORK_PROPERTY_KEY = SSBN.class.getName() + "#SSBN_PROPERTY_KEY";
-
-	/**
-	 * This is a key to the {@link MultiEntityBayesianNetwork#getProperty(String)}
-	 * to retrieve a {@link java.util.Collection} of {@link SSBN} objects. This is
-	 * virtually the inverse of {@link #SSBN_NETWORK_PROPERTY_KEY}.
-	 * 
-	 * @see #getMEBN()
-	 * @see MultiEntityBayesianNetwork#addGeneratedSSBN(SSBN)
-	 */
-	public static final String MEBN_SSBN_NETWORK_PROPERTY_KEY = SSBN.class.getName()
-			+ "#MEBN_SSBNMAP_NETWORK_PROPERTY_KEY";
 
 	// the following was migrated (and delegated to) IInferenceAlgorithm#getNetwork()
 //	private Network probabilisticNetwork; 
