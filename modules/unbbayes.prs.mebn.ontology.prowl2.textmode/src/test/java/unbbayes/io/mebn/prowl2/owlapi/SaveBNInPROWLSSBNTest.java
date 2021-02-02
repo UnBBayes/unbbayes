@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import static org.junit.Assert.assertEquals;
@@ -11,11 +8,14 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
+import java.util.Iterator;
 
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.TurtleDocumentFormatFactory;
@@ -28,14 +28,23 @@ import org.semanticweb.owlapi.reasoner.OWLReasoner;
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.IPROWL2SSBNIO;
+import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
+import unbbayes.prs.Network;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.util.Debug;
 
 /**
- * @author src-shou.matsumoto
- *
+ * These are test methods for the PR-OWL-SSBN profile.
+ * 
+ * @author Shou Matsumoto
  */
-public class SaveBNInPROWLSSBN {
+public class SaveBNInPROWLSSBNTest {
 
 	private static boolean debugMode;
 
@@ -170,7 +179,8 @@ public class SaveBNInPROWLSSBN {
 		assertNotNull(ssbnIndividuals);
 		assertEquals(ssbnIndividuals.toString(), 1, ssbnIndividuals.entities().count());
 		OWLNamedIndividual ssbnIndividual = ssbnIndividuals.entities().findAny().orElseThrow();
-		assertEquals(ssbnIndividual.toString(), IPROWL2SSBNIO.SSBN_NAME_PREFIX + net.getName(), ssbnIndividual.getIRI().getFragment());
+		assertEquals(ssbnIndividual.toString(), IPROWL2SSBNIO.SSBN_NAME_PREFIX + net.getName(),
+				ssbnIndividual.getIRI().getFragment());
 
 		// get all instances of RandomVariable
 		NodeSet<OWLNamedIndividual> nodeInstances = reasoner.getInstances(
@@ -184,6 +194,123 @@ public class SaveBNInPROWLSSBN {
 		nodeInstances = reasoner.getObjectPropertyValues(ssbnIndividual, manager.getOWLDataFactory()
 				.getOWLObjectProperty(IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + "#" + IPROWL2SSBNIO.HASSSBNNODE));
 		assertEquals(nodeInstances.toString(), net.getNodeCount(), nodeInstances.entities().count());
+
+		output.delete();
+	}
+
+	/**
+	 * Test method for
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#save(java.io.File, unbbayes.prs.Graph)}
+	 * and
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#load(File)} of
+	 * an ordinary BN (without any link to SSBN/MEBN).
+	 */
+	@Test
+	@Ignore("Ignored until bugfixes are complete")
+	public void testSaveLoadOrdinaryBN() throws Exception {
+
+		// the ordinary BN to use
+		File bnFile = new File(getClass().getResource("/ChestClinic3.net").toURI());
+		assertTrue(bnFile.exists());
+
+		// load the ordinary BN
+		ProbabilisticNetwork originalNet = (ProbabilisticNetwork) new NetIO().load(bnFile);
+
+		// prepare the I/O class to save the BN
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+
+		// save the BN in PR-OWL2-SSBN format
+		File output = File.createTempFile(originalNet.getName(), ".owl");
+		output.deleteOnExit();
+		io.save(output, originalNet);
+		assertTrue(output.toString(), output.exists());
+
+		// load the file we just saved
+		MultiEntityBayesianNetwork emptyMEBNWith1SSBN = (MultiEntityBayesianNetwork) io.load(output);
+		assertNotNull(emptyMEBNWith1SSBN);
+
+		// extract the SSBN
+		Collection<SSBN> generatedSSBNs = emptyMEBNWith1SSBN.getGeneratedSSBNs();
+		assertNotNull(generatedSSBNs);
+		assertEquals(generatedSSBNs.toString(), 1, generatedSSBNs.size());
+
+		// extract the BN
+		Network net = generatedSSBNs.iterator().next().getNetwork();
+		// basic assertions
+		assertNotNull(net);
+
+		// check the nodes
+		assertEquals(net.getNodes().toString(), originalNet.getNodeCount(), net.getNodeCount());
+		// check that all nodes in original net are present in the loaded net
+		for (Node originalNode : originalNet.getNodes()) {
+			// extract the loaded node
+			Node node = net.getNode(originalNode.getName());
+			// make sure the node exists
+			assertNotNull(originalNode.toString(), node);
+			// names must be the same
+			assertEquals(originalNode.toString(), originalNode.getName(), node.getName());
+			// check the states
+			assertEquals(originalNode.toString(), originalNode.getStatesSize(), node.getStatesSize());
+			for (int state = 0; state < originalNode.getStatesSize(); state++) {
+				assertEquals(originalNode.toString(), originalNode.getStateAt(state), node.getStateAt(state));
+			}
+			// check the parents
+			assertEquals(originalNode.getParentNodes().toString(), originalNode.getParentNodes().size(),
+					node.getParentNodes().size());
+			for (INode originalParent : originalNode.getParentNodes()) {
+				// extract the parent in loaded net
+				Node parent = net.getNode(originalParent.getName());
+				// check that the parent is present in loaded node
+				assertNotNull(originalParent.toString(), parent);
+				assertTrue(node.getParentNodes().toString(), node.getParentNodes().contains(parent));
+			}
+
+			// check the conditional probability tables
+			assertTrue(originalNode.getClass().toString(), originalNode instanceof ProbabilisticNode);
+			assertTrue(node.getClass().toString(), node instanceof ProbabilisticNode);
+			PotentialTable originalTable = ((ProbabilisticNode) originalNode).getProbabilityFunction();
+			PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+			assertNotNull(originalTable);
+			assertNotNull(table);
+
+			// check the variables in the table
+			assertEquals("Original = " + originalTable + ", obtained = " + table, originalTable.getVariablesSize(),
+					table.getVariablesSize());
+			for (int varIndex = 0; varIndex < originalTable.getVariablesSize(); varIndex++) {
+				// extract the variable in the table
+				INode originalVar = originalTable.getVariableAt(varIndex);
+				// extract respective variable in the loaded net
+				Node var = originalNet.getNode(originalVar.getName());
+				assertEquals(originalVar.toString(), originalVar.getName(), var.getName());
+				// make sure the variable exists in the table
+				assertTrue(table.toString(), table.getVariableIndex(var) >= 0);
+			}
+
+			// check the content of the cells
+			assertEquals("Original = " + originalTable + ", obtained = " + table, originalTable.tableSize(),
+					table.tableSize());
+			// iterate on the cells in the original table
+			for (int origIndex = 0; origIndex < originalTable.tableSize(); origIndex++) {
+				// translate to the index in the loaded table
+				int translatedIndex = table.translateTableIndex(originalTable, origIndex);
+				assertTrue("Index = " + translatedIndex, translatedIndex >= 0);
+				// values in this cell must match
+				assertEquals(originalTable.getValue(origIndex), table.getValue(translatedIndex), 0.00005f);
+			}
+		}
+
+		// check the arcs
+		for (Edge originalEdge : originalNet.getEdges()) {
+			// extract the edge in loaded net
+			Edge edge = net.getEdge(net.getNode(originalEdge.getOriginNode().getName()),
+					net.getNode(originalEdge.getOriginNode().getName()));
+			assertNotNull(edge);
+			assertEquals("Original = " + originalEdge + ", obtained = " + edge, originalEdge.getOriginNode().getName(),
+					edge.getOriginNode().getName());
+			assertEquals("Original = " + originalEdge + ", obtained = " + edge,
+					originalEdge.getDestinationNode().getName(), edge.getDestinationNode().getName());
+		}
 
 		output.delete();
 	}
