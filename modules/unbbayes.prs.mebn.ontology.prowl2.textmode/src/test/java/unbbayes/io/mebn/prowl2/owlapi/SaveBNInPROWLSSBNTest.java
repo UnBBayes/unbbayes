@@ -9,7 +9,6 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
-import java.util.Iterator;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -206,7 +205,7 @@ public class SaveBNInPROWLSSBNTest {
 	 * an ordinary BN (without any link to SSBN/MEBN).
 	 */
 	@Test
-	@Ignore("Ignored until bugfixes are complete")
+	@Ignore("Ignore until debugging is complete")
 	public void testSaveLoadOrdinaryBN() throws Exception {
 
 		// the ordinary BN to use
@@ -253,7 +252,10 @@ public class SaveBNInPROWLSSBNTest {
 			// check the states
 			assertEquals(originalNode.toString(), originalNode.getStatesSize(), node.getStatesSize());
 			for (int state = 0; state < originalNode.getStatesSize(); state++) {
-				assertEquals(originalNode.toString(), originalNode.getStateAt(state), node.getStateAt(state));
+				assertTrue("State = " + originalNode.getStateAt(state),
+						node.getStateIndex(originalNode.getStateAt(state)) >= 0);
+				assertEquals(originalNode.toString(), originalNode.getStateAt(state),
+						node.getStateAt(node.getStateIndex(originalNode.getStateAt(state))));
 			}
 			// check the parents
 			assertEquals(originalNode.getParentNodes().toString(), originalNode.getParentNodes().size(),

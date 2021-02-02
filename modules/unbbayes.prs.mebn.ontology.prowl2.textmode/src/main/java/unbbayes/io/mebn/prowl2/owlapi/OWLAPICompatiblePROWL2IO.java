@@ -3,6 +3,7 @@ package unbbayes.io.mebn.prowl2.owlapi;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.net.URL;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -91,6 +93,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.Argument;
@@ -136,6 +139,7 @@ import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
 import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.util.Debug;
 
 /**
@@ -171,6 +175,8 @@ public class OWLAPICompatiblePROWL2IO
 
 	/** Array with a single element {@link #FILEEXTENSION} */
 	public static final String SUPPORTED_EXTENSIONS[] = { FILEEXTENSION };
+
+	private static final BooleanStatesEntityContainer DEFAULT_BOOLEAN_STATES_ENTITY_CONTAINER = new BooleanStatesEntityContainer();
 
 	// TODO refactor all direct references to IPROWL2ModelUser as references to
 	// fields in this class (using respective getters and setters), so that we can
@@ -1061,18 +1067,17 @@ public class OWLAPICompatiblePROWL2IO
 		// try reasoner
 		OWLReasoner reasoner = this.getLastOWLReasoner();
 		if (reasoner != null) {
-			NodeSet<OWLNamedIndividual> individuals = reasoner.getInstances(owlClassExpression, false); // obtain
-																										// indirect
-																										// individuals
-																										// as well
+			NodeSet<OWLNamedIndividual> individuals = reasoner.getInstances(owlClassExpression, 
+					// obtain indirect individuals as well
+					false); 
 			if (individuals != null) {
 				// avoid retrieving null individuals
-				return individuals.entities().filter(ind -> ind != null);
+				return individuals.entities().filter(Objects::nonNull);
 			}
 		} else {
 			Debug.println(getClass(), "Getting individuals without a reasoner...");
 			return EntitySearcher.getInstances(owlClassExpression, ontology.importsClosure())
-					.filter(ind -> ind != null);
+					.filter(Objects::nonNull);
 		}
 
 		return Stream.empty();
@@ -1748,15 +1753,23 @@ public class OWLAPICompatiblePROWL2IO
 //		}
 
 		// extract individuals of owl:Thing
-		Stream<OWLNamedIndividual> individualsOfThing = this.getLastOWLReasoner()
-				.getInstances(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), true).entities();
+		Stream<? extends OWLIndividual> individualsOfThing = 
+//				this.getLastOWLReasoner().getInstances(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), true).entities();
+				getOWLIndividuals(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), ontology);
 		// only keep those that are owl:Thing exclusively (not anything else)
 		individualsOfThing = individualsOfThing
-				.filter(ind -> getLastOWLReasoner().getTypes(ind, false).entities().count() <= 1);
+				.filter(ind -> (ind instanceof OWLNamedIndividual))
+				.filter(ind -> getLastOWLReasoner().getTypes((OWLNamedIndividual) ind, false).entities().count() <= 1);
 
 		// handle the owl individuals and convert them to entity individuals
-		for (Iterator<OWLNamedIndividual> iterator = individualsOfThing.iterator(); iterator.hasNext();) {
-			OWLNamedIndividual individualOfThing = (OWLNamedIndividual) iterator.next();
+		for (Iterator<? extends OWLIndividual> iterator = individualsOfThing.iterator(); iterator.hasNext();) {
+			OWLIndividual individual = iterator.next();
+			if (!individual.isNamed()) {
+				Debug.println(getClass(),
+						"Ignoring an anonymous individual of owl:Thing. The individual was " + individual);
+				continue;
+			}
+			OWLNamedIndividual individualOfThing = individual.asOWLNamedIndividual();
 
 			// creates a object entity instance and adds it into the mebn entity container
 			try {
@@ -7893,7 +7906,7 @@ public class OWLAPICompatiblePROWL2IO
 		OWLClass randomVariableOWLClass = factory.getOWLClass(RANDOMVARIABLE, prowl2Prefix);
 
 		// Prepare a reference to the BooleanRandomVariable class
-		OWLClass booleanRandomVariableOWLClass = factory.getOWLClass(BOOLEANRANDOMVARIABLE, prowl2Prefix);
+//		OWLClass booleanRandomVariableOWLClass = factory.getOWLClass(BOOLEANRANDOMVARIABLE, prowl2Prefix);
 
 		// Prepare a reference to the hasSSBNNodeOWLProperty OWL property
 		// (it connects an SSBN to its nodes)
@@ -7915,10 +7928,11 @@ public class OWLAPICompatiblePROWL2IO
 			OWLClass classToUse = randomVariableOWLClass;
 
 			// Check if node is boolean.
-			if (isBooleanNode(node)) {
-				// If so, use a boolean OWL class instead
-				classToUse = booleanRandomVariableOWLClass;
-			}
+			boolean isBoolean = isBooleanNode(node);
+//			if (isBoolean) {
+//				// If so, use a boolean OWL class instead
+//				classToUse = booleanRandomVariableOWLClass;
+//			}
 
 			// Create the OWL individual.
 			OWLNamedIndividual nodeIndividual = factory.getOWLNamedIndividual(RANDOMVARIABLE_PREFIX + node.getName(),
@@ -7937,11 +7951,35 @@ public class OWLAPICompatiblePROWL2IO
 					ontology.dataPropertyAssertionAxioms(nodeIndividual).filter(axiom -> hasPossibleValuesOWLProperty
 							.getIRI().equals(axiom.getProperty().asOWLDataProperty().getIRI())));
 
-			// save the states if node is not boolean
-			if (!classToUse.equals(booleanRandomVariableOWLClass)) {
-				for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
 
-					// Extract the state
+			// this object will be used to check if a state is boolean
+			BooleanStatesEntityContainer booleanContainer = DEFAULT_BOOLEAN_STATES_ENTITY_CONTAINER;
+
+			// save the states
+			for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
+
+				if (isBoolean
+						// the absurd state shall be included as a categorical
+						// because there is no xsd:boolean absurd.
+						&& !booleanContainer.getAbsurdStateEntity()
+								.equals(booleanContainer.getBooleanStateEntityByName(node.getStateAt(stateIndex)))) {
+					// add axiom to fill the "hasPossibleValues" property assertion and commit
+					// use a boolean state
+					ontology.getOWLOntologyManager().addAxiom(
+							// where to add axiom
+							ontology,
+							// create the hasPossibleValues axiom
+							factory.getOWLDataPropertyAssertionAxiom(
+									// data property to use
+									hasPossibleValuesOWLProperty,
+									// individual to add the assertion
+									nodeIndividual,
+									// hasPossibleValues uses a symbolic (URI) link.
+									// link to xsd:boolean true or false
+									factory.getOWLLiteral(booleanContainer.getTrueStateEntity().equals(booleanContainer
+											.getBooleanStateEntityByName(node.getStateAt(stateIndex))))));
+				} else {
+					// Extract the categorical state
 					OWLNamedIndividual owlState = factory.getOWLNamedIndividual(node.getStateAt(stateIndex),
 							currentPrefix);
 
@@ -7967,9 +8005,9 @@ public class OWLAPICompatiblePROWL2IO
 									factory.getOWLLiteral(owlState.asOWLNamedIndividual().getIRI().toURI().toString(),
 											// URI literal
 											OWL2Datatype.XSD_ANY_URI)));
+				}
 
-				} // end of iteration on each state
-			} // else there's no need to explicitly save boolean states
+			} // end of iteration on each state
 
 			// keep track of what individuals were generated from which node
 			ret.put(node.getName(), nodeIndividual);
@@ -8224,11 +8262,12 @@ public class OWLAPICompatiblePROWL2IO
 
 		// reuse NetIO class
 		NetIO io = new NetIO() {
-			/** Just save the "Potential" declaration of current node and ignore the rest */
+			/** Just save the "Node" and "Potential" declaration of current node and ignore the rest */
 			@Override
 			public void save(File output, Graph net) throws FileNotFoundException {
-				savePotentialDeclaration(getPrintStreamBuilder().getPrintStreamFromFile(output), (Node) node,
-						(SingleEntityNetwork) net);
+				PrintStream stream = getPrintStreamBuilder().getPrintStreamFromFile(output);
+				saveNodeDeclaration(stream, (Node) node, (SingleEntityNetwork) net);
+				savePotentialDeclaration(stream, (Node) node, (SingleEntityNetwork) net);
 			}
 		};
 		// make sure the above NetIO will save to this string builder
@@ -8265,7 +8304,7 @@ public class OWLAPICompatiblePROWL2IO
 		}
 
 		// this object will be used to check if a state is boolean
-		BooleanStatesEntityContainer booleanContainer = new BooleanStatesEntityContainer();
+		BooleanStatesEntityContainer booleanContainer = DEFAULT_BOOLEAN_STATES_ENTITY_CONTAINER;
 
 		for (int stateIndex = 0; stateIndex < node.getStatesSize(); stateIndex++) {
 			String state = node.getStateAt(stateIndex);
@@ -8424,8 +8463,190 @@ public class OWLAPICompatiblePROWL2IO
 
 		// populate MEBN
 		this.loadMEBNFromOntology(mebn, this.getLastOWLOntology(), this.getLastOWLReasoner());
+		
+		// populate SSBN
+		this.loadSSBNsFromOntology(mebn);
 
 		return mebn;
+	}
+
+	/**
+	 * Loads the list of SSBNs associated with this ontology.
+	 * 
+	 * @param mebn     : the MEBN object to update.
+	 * @see #loadSSBNIndividual(OWLIndividual, MultiEntityBayesianNetwork, OWLReasoner)
+	 */
+	public void loadSSBNsFromOntology(MultiEntityBayesianNetwork mebn) {
+
+		// basic assertions
+		if (mebn == null) {
+			Debug.println(getClass(), "Attempted to load SSBN with MEBN = " + mebn);
+			return;
+		}
+		
+		// extract the ontology to use
+		OWLOntology ontology = this.getLastOWLOntology();
+
+		// extract the class that represents an SSBN
+		OWLClass ssbnOWLClass = ontology.getOWLOntologyManager().getOWLDataFactory()
+				.getOWLClass(SSBNOWLClass, PROWL2_SSBN_DEFAULTPREFIXMANAGER);
+
+		// extract the individuals of the SSBN class
+		getOWLIndividuals(ssbnOWLClass, ontology)
+				// load an SSBN from each extracted individual
+				.forEach(individual -> loadSSBNIndividual(individual, mebn));
+	}
+
+	/**
+	 * Loads nodes and arcs from an individual of {@link IPROWL2SSBNIO#SSBNOWLClass}
+	 * 
+	 * @param ssbnIndividual : OWL individual of {@link IPROWL2SSBNIO#SSBNOWLClass} to read.
+	 * @param mebn : the {@link MultiEntityBayesianNetwork} to update.
+	 * @param reasoner : the reasoner to read for OWL properties and associated individuals.
+	 * @see MultiEntityBayesianNetwork#addGeneratedSSBN(SSBN)
+	 */
+	protected void loadSSBNIndividual(OWLIndividual ssbnIndividual, MultiEntityBayesianNetwork mebn) {
+
+		// basic assertions
+		if (ssbnIndividual == null || mebn == null) {
+			Debug.println(getClass(),
+					"Attempted to load an SSBN from OWL individual " + ssbnIndividual + ", MEBN = " + mebn);
+			return;
+		}
+
+		// create a name for the SSBN
+		String ssbnName = null;
+		if (ssbnIndividual.isNamed()) {
+			ssbnName = ssbnIndividual.asOWLNamedIndividual().getIRI().getFragment();
+			// remove the prefix from its name
+			if (ssbnName != null && ssbnName.startsWith(SSBN_NAME_PREFIX)) {
+				ssbnName = ssbnName.substring(SSBN_NAME_PREFIX.length());
+			}
+		}
+		if (ssbnName == null || ssbnName.trim().isEmpty()) {
+			// use a default name
+			ssbnName = mebn.getName() + System.currentTimeMillis();
+		}
+
+		// create an instance of SSBN
+		SSBN ssbn = new SSBN();
+		// associate it with a Bayes net object
+		ssbn.setNetwork(new ProbabilisticNetwork(ssbnName));
+
+		// extract the ontology
+		OWLOntology ontology = getLastOWLOntology();
+
+		// extract the factory
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// mapping from OWL individual's IRI to generated node
+		Map<String, INode> iriToSSBNNodeMap = new HashMap<>();
+		
+		// iterate on the nodes
+		for (OWLIndividual nodeIndividual : getObjectPropertyValues(ssbnIndividual,
+				factory.getOWLObjectProperty(HASSSBNNODE, PROWL2_SSBN_DEFAULTPREFIXMANAGER), ontology)) {
+			
+			// ignore null or anonymoous individuals
+			if (nodeIndividual == null || nodeIndividual.isAnonymous()) {
+				continue;
+			}
+
+			// generate a name for the node
+			String nodeName = nodeIndividual.asOWLNamedIndividual().getIRI().getFragment();
+			if (nodeName.startsWith(RANDOMVARIABLE_PREFIX)) {
+				nodeName = nodeName.substring(RANDOMVARIABLE_PREFIX.length());
+			}
+			
+			// generate the node instance
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(nodeName);
+
+			// load the states
+			Collection<OWLLiteral> stateLiterals = getDataPropertyValues(nodeIndividual, factory.getOWLDataProperty(HASPOSSIBLEVALUES, getDefaultPrefixManager()), ontology);
+			if (stateLiterals == null || stateLiterals.isEmpty()) {
+				// check if this is a boolean variable
+				boolean isBooleanRandomVariable = false;
+				if (this.getLastOWLReasoner() != null) {
+					// use reasoner to decide whether this is a boolean variable
+					isBooleanRandomVariable = this.getLastOWLReasoner()
+							.getTypes(nodeIndividual.asOWLNamedIndividual(), false)
+							.containsEntity(factory.getOWLClass(BOOLEANRANDOMVARIABLE, getDefaultPrefixManager()));
+				} else {
+					throw new UnsupportedOperationException("OWL DL reasoner is required");
+				}
+				if (isBooleanRandomVariable) {
+					// fill with default boolean values: false, true, absurd.
+					// extract such values from a boolean entity container
+					BooleanStatesEntityContainer container = mebn.getBooleanStatesEntityContainer();
+					if (container == null) {
+						// use a default one if nothing was specified
+						container = DEFAULT_BOOLEAN_STATES_ENTITY_CONTAINER;
+					}
+					node.appendState(container.getFalseStateEntity().getName());
+					node.appendState(container.getTrueStateEntity().getName());
+					node.appendState(container.getAbsurdStateEntity().getName());
+				} else {
+					Debug.println(getClass(), "Found a random variable with no states: " + nodeIndividual);
+				}
+			} else {
+				// resolve the symbolic links
+				for (OWLLiteral symbolicLink : stateLiterals) {
+					String stateName = this.extractName(symbolicLink);
+					IRI linkIRI = null;
+					try {
+						linkIRI = IRI.create(stateName);
+					} catch (Exception e) {
+						Debug.println("Could not convert symbolic link '" + symbolicLink + "' to IRI. Using it as-is");
+					}
+					if (linkIRI != null && !linkIRI.getFragment().isEmpty()) {
+						node.appendState(linkIRI.getFragment());
+					} else {
+						node.appendState(stateName);
+					}
+				}
+			}
+
+			// add to BN
+			ssbn.getNetwork().addNode(node);
+
+			// wrap the ProbabilisticNode with an instance of SSBNNode
+			SSBNNode ssbnNode = SSBNNode.getInstance((ProbabilisticNetwork) ssbn.getNetwork(),
+					// find associated resident node
+					loadResidentNodeFromBNNode(nodeIndividual, ssbn, mebn),
+					// the ProbabilisticNode to wrap
+					node,
+					// do not automatically modify the content of the ProbabilisticNode
+					false);
+			// add the SSBNNode to SSBN
+			ssbn.getSsbnNodeList().add(ssbnNode);
+			
+			// keep track of what node was generated from what individual
+			iriToSSBNNodeMap.put(nodeIndividual.asOWLNamedIndividual().getIRI().toString(), ssbnNode);
+		}
+
+		// TODO load the edges
+		Debug.println(iriToSSBNNodeMap.toString());
+
+		// TODO load the conditional probabilities
+		Debug.println(iriToSSBNNodeMap.toString());
+
+		// add the SSBN to MEBN
+		mebn.addGeneratedSSBN(ssbn);
+	}
+
+	/**
+	 * Loads the resident node associated with the provided ssbn node
+	 * @param nodeIndividual : individual of {@link IPROWL2ModelUser#RANDOMVARIABLE}
+	 * @param ssbn : {@link SSBN} under edit
+	 * @param mebn : {@link MultiEntityBayesianNetwork} under edit
+	 * @return the loaded resident node
+	 */
+	protected ResidentNode loadResidentNodeFromBNNode(OWLIndividual nodeIndividual, SSBN ssbn,
+			MultiEntityBayesianNetwork mebn) {
+		// TODO implement
+		return new ResidentNode(
+				nodeIndividual.isAnonymous() ? ABSURD : nodeIndividual.asOWLNamedIndividual().getIRI().getFragment(),
+				new MFrag(ABSURD, mebn));
 	}
 
 	/**
