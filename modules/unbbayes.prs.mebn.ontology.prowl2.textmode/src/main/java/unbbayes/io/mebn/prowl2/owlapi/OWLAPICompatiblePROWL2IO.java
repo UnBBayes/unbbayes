@@ -1092,7 +1092,7 @@ public class OWLAPICompatiblePROWL2IO
 		PrefixManager prefixManager = this.getDefaultPrefixManager();
 
 		// prepare the value to return
-		Map<String, MFrag> mapDomainMFrag = new HashMap<String, MFrag>();
+		Map<String, MFrag> mapDomainMFrag = new HashMap<>();
 		OWLClass owlNamedClass = ontology.getOWLOntologyManager().getOWLDataFactory()
 				.getOWLClass(IPROWL2ModelUser.MTHEORY, prefixManager);
 
@@ -1104,7 +1104,12 @@ public class OWLAPICompatiblePROWL2IO
 			mTheoryObject = classes.iterator().next();
 		} else {
 			// extract MTheory as individual
-			mTheoryObject = this.getOWLIndividuals(owlNamedClass, ontology).findAny().get();
+			mTheoryObject = this.getOWLIndividuals(owlNamedClass, ontology).findAny().orElse(null);
+		}
+
+		Debug.println(this.getClass(), "MTheory loaded: " + mTheoryObject);
+		if (mTheoryObject == null) {
+			return Collections.emptyMap();
 		}
 
 		// extract name
@@ -1118,7 +1123,6 @@ public class OWLAPICompatiblePROWL2IO
 		}
 		mebn.getNamesUsed().add(mebn.getName());
 
-		Debug.println(this.getClass(), "MTheory loaded: " + mTheoryObject);
 
 		// start filling some properties
 
@@ -1862,12 +1866,22 @@ public class OWLAPICompatiblePROWL2IO
 
 		PrefixManager prefixManager = this.getDefaultPrefixManager();
 
-		// the return value
-		Map<String, INode> mapMultiEntityNode = new HashMap<String, INode>();
 		// extract mfrags associated with MTheory currently being loaded
-		for (Iterator<? extends OWLIndividual> iterator = this.getOWLIndividuals(
-				parseExpression("inverse " + getHasMFragObjectProperty() + " value " + mebn.getName()), ontology)
-				.iterator(); iterator.hasNext();) {
+		Stream<? extends OWLIndividual> mfragIndividuals = null;
+		try {
+			mfragIndividuals = this.getOWLIndividuals(
+					parseExpression("inverse " + getHasMFragObjectProperty() + " value " + mebn.getName()), ontology);
+		} catch (Exception e) {
+			Debug.println(getClass(), "Could not extract MFrags of " + mebn, e);
+		}
+
+		if (mfragIndividuals == null) {
+			return Collections.emptyMap();
+		}
+
+		// the return value
+		Map<String, INode> mapMultiEntityNode = new HashMap<>();
+		for (Iterator<? extends OWLIndividual> iterator = mfragIndividuals.iterator(); iterator.hasNext();) {
 			// iterate on individuals
 			OWLIndividual domainMFragIndividual = iterator.next();
 
@@ -1876,9 +1890,10 @@ public class OWLAPICompatiblePROWL2IO
 			MFrag domainMFrag = this.getMapNameToMFrag()
 					.get(this.extractName(domainMFragIndividual.asOWLNamedIndividual()));
 			if (domainMFrag == null) {
-				System.err.println(this.getResource().getString("DomainMFragNotExistsInMTheory") + ". MFrag = "
+				Debug.println(getClass(), this.getResource().getString("DomainMFragNotExistsInMTheory") + ". MFrag = "
 						+ domainMFragIndividual);
-				continue; // ignore the case when multiple MTheory reside in the same ontology.
+				// ignore the case when multiple MTheory reside in the same ontology.
+				continue; 
 			}
 
 			Debug.println(this.getClass(), "DomainMFrag loaded: " + domainMFragIndividual);
@@ -8398,7 +8413,7 @@ public class OWLAPICompatiblePROWL2IO
 		// extract default name
 		String defaultMEBNName = "MEBN";
 		try {
-			defaultMEBNName = this.getLastOWLOntology().getOntologyID().toString();
+			defaultMEBNName = this.getLastOWLOntology().getOntologyID().getOntologyIRI().get().getFragment();
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
