@@ -332,20 +332,59 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	 */
 	protected void collectEvidence(Clique clique, boolean isToContinueOnEmptySep) throws Exception {
 		if (isToNormalize()) {
-			super.collectEvidence(clique, isToContinueOnEmptySep);
-			return;
+			this.collectEvidenceNormalized(clique, isToContinueOnEmptySep);
 		} else {
-			// this is the same of super.coleteEvidencia(clique), but without normalizing clique pot
+			// this is the same of super.collectEvidence(clique),
+			// but without normalizing the clique
 			for (Clique auxClique : clique.getChildren()) {
 				if (!auxClique.getChildren().isEmpty()) {
 					this.collectEvidence(auxClique, isToContinueOnEmptySep);
 				}
-				
 				absorb(clique, auxClique);
 			}
 		}
 	}
 
+	/**
+	 * Processes the propagation of evidence (absortion of clique potentials from
+	 * leaves to root clique). Normalization will be performed eagerly because we do
+	 * not need to calculate normalization factor (to calculate joint probability)
+	 * when using max-product propagation (since the normalization factor won't be
+	 * proportional to the joint probability anymore in a max-product propagation).
+	 * 
+	 * @param clique                 : the root clique to start propagation
+	 * @param isToContinueOnEmptySep : if false, propagation will stop on separators
+	 *                               with no nodes.
+	 * @throws Exception
+	 */
+	private void collectEvidenceNormalized(Clique clique, boolean isToContinueOnEmptySep) throws Exception {
+		for (Clique auxClique : clique.getChildren()) {
+			if (isToContinueOnEmptySep) {
+				// call recursive regardless of separator
+				this.collectEvidenceNormalized(auxClique, isToContinueOnEmptySep);
+				absorb(clique, auxClique);
+				// not normalizing now may cause underflow
+				// if there are many child cliques
+				clique.normalize();
+			} else {
+				// call recursive only if separator can propagate evidence 
+				// (non-empty and more than 1 state)
+				Separator sep = getSeparator(clique, auxClique);
+				if (sep.getProbabilityFunction().tableSize() > 1) {
+					this.collectEvidenceNormalized(auxClique, isToContinueOnEmptySep);
+					absorb(clique, auxClique);
+					// not normalizing now may cause underflow
+					// if there are many child cliques
+					// during initBelief
+					clique.normalize();
+				}
+			}
+		}
+		if (clique.getChildren().isEmpty()) {
+			// leaf cliques may not have been normalized in initialization
+			clique.normalize();
+		}
+	}
 	
 	/**
 	 * @return the max value in root clique, instead
