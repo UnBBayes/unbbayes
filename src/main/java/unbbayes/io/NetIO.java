@@ -86,27 +86,13 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @throws IOException in case there were errors when manipulating files.
 	 */
 	public Graph load(File input)
-		throws LoadException, IOException {
-		
-		String id = input.getName();
-		int index = input.getName().lastIndexOf('.');
-		if (index > 0) {
-			id = id.substring(0, index);
-		}
-		
+			throws LoadException, IOException {
+
 		// create network using default builder
-		IProbabilisticNetworkBuilder networkBuilder = DefaultProbabilisticNetworkBuilder.newInstance();
-		
-		ProbabilisticNetwork net = networkBuilder.buildNetwork(id);
-		
-		load(input, net, networkBuilder);
-		
-		if (isToDisableDirection()) {
-			for (Edge edge : net.getEdges()) {
-				edge.setDirection(false);
-			}
-		}
-		return net;		
+		IProbabilisticNetworkBuilder networkBuilder = DefaultProbabilisticNetworkBuilder
+				.newInstance();
+
+		return load(input, networkBuilder);
 	}
 	
 	/**
@@ -127,11 +113,22 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	public ProbabilisticNetwork load(File input, IProbabilisticNetworkBuilder networkBuilder)
 		throws LoadException, IOException {
-		
+
+		String id = input.getName();
 		int index = input.getName().lastIndexOf('.');
-		String id = input.getName().substring(0, index);
+		if (index > 0) {
+			id = id.substring(0, index);
+		}
+		
 		ProbabilisticNetwork net = networkBuilder.buildNetwork(id);
+		
 		load(input, net, networkBuilder);
+		
+		if (isToDisableDirection()) {
+			for (Edge edge : net.getEdges()) {
+				edge.setDirection(false);
+			}
+		}
 		return net;		
 	}
 
