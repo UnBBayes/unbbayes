@@ -14,7 +14,6 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.TurtleDocumentFormatFactory;
@@ -205,7 +204,6 @@ public class SaveBNInPROWLSSBNTest {
 	 * an ordinary BN (without any link to SSBN/MEBN).
 	 */
 	@Test
-	@Ignore("Ignore until debugging is complete")
 	public void testSaveLoadOrdinaryBN() throws Exception {
 
 		// the ordinary BN to use
@@ -306,8 +304,8 @@ public class SaveBNInPROWLSSBNTest {
 		for (Edge originalEdge : originalNet.getEdges()) {
 			// extract the edge in loaded net
 			Edge edge = net.getEdge(net.getNode(originalEdge.getOriginNode().getName()),
-					net.getNode(originalEdge.getOriginNode().getName()));
-			assertNotNull(edge);
+					net.getNode(originalEdge.getDestinationNode().getName()));
+			assertNotNull(originalEdge.toString(), edge);
 			assertEquals("Original = " + originalEdge + ", obtained = " + edge, originalEdge.getOriginNode().getName(),
 					edge.getOriginNode().getName());
 			assertEquals("Original = " + originalEdge + ", obtained = " + edge,
