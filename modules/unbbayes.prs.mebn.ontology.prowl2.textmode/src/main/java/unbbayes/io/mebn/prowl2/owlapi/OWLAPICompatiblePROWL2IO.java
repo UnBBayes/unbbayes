@@ -11,7 +11,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -76,7 +75,6 @@ import org.semanticweb.owlapi.util.SimpleIRIMapper;
 import org.semanticweb.owlapi.vocab.OWL2Datatype;
 import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
-import unbbayes.gui.InternalErrorDialog;
 import unbbayes.io.NetIO;
 import unbbayes.io.StringPrintStreamBuilder;
 import unbbayes.io.exception.LoadException;
@@ -139,7 +137,7 @@ import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
 import unbbayes.prs.mebn.exception.ArgumentOVariableAlreadySetException;
-import unbbayes.prs.mebn.exception.OVDontIsOfTypeExpected;
+import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.prs.mebn.prowl2.IMEBNElementFactory;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
@@ -236,23 +234,23 @@ public class OWLAPICompatiblePROWL2IO
 
 	private OWLReasoner owlReasoner;
 
-	private Map<String, MFrag> mapNameToMFrag = new HashMap<String, MFrag>();
+	private Map<String, MFrag> mapNameToMFrag = new HashMap<>();
 
-	private Map<String, Entity> mapLabelToObjectEntity = new HashMap<String, Entity>();
+	private Map<String, Entity> mapLabelToObjectEntity = new HashMap<>();
 
-	private Map<String, CategoricalStateEntity> mapCategoricalStates = new HashMap<String, CategoricalStateEntity>();
+	private Map<String, CategoricalStateEntity> mapCategoricalStates = new HashMap<>();
 
-	private Map<String, INode> mapLoadedNodes = new HashMap<String, INode>();
+	private Map<String, INode> mapLoadedNodes = new HashMap<>();
 
 	private Map<String, ObjectEntityInstance> mapLoadedObjectEntityIndividuals;
 
-	private Map<String, BuiltInRV> mapBuiltInRV = new HashMap<String, BuiltInRV>();
+	private Map<String, BuiltInRV> mapBuiltInRV = new HashMap<>();
 
 	private Map<String, IResidentNode> mapFilledResidentNodes;
 
 	private Map<String, InputNode> mapFilledInputNodes;
 
-	private Map<String, ContextNode> mapTopLevelContextNodes = new HashMap<String, ContextNode>();
+	private Map<String, ContextNode> mapTopLevelContextNodes = new HashMap<>();
 
 	private Map<String, OrdinaryVariable> mapFilledOrdinaryVariables;
 
@@ -264,7 +262,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * TODO a common interface should be created between {@link IResidentNode} and
 	 * {@link BuiltInRV}
 	 */
-	private Map<ContextNode, ContextInstanceWrapper> mapIsContextInstanceOf = new HashMap<ContextNode, ContextInstanceWrapper>();
+	private Map<ContextNode, ContextInstanceWrapper> mapIsContextInstanceOf = new HashMap<>();
 
 	/** "pr-owl/pr-owl2.owl" */
 	private String prowl2ModelFilePath = PROWL2_MODEL_FILE_PATH;
@@ -306,7 +304,8 @@ public class OWLAPICompatiblePROWL2IO
 	private boolean saveSSBNDeclarativeDistribution = true;
 
 	/**
-	 * @deprecated use {@link #newInstance()} instead
+	 * Default constructor is not public. Use {@link #newInstance()} instead. It is
+	 * kept protected to allow extensions, though.
 	 */
 	protected OWLAPICompatiblePROWL2IO() {
 		super();
@@ -342,8 +341,6 @@ public class OWLAPICompatiblePROWL2IO
 		// configure it to use http://www.pr-owl.org/pr-owl.owl as prowl default prefix
 		((DefaultPROWL2ModelUser) modelUser).setProwlOntologyNamespaceURI(IPROWL2ModelUser.PROWL2_NAMESPACEURI);
 		this.setProwlModelUserDelegator(modelUser);
-		// just making sure the namespace is also synchronized
-//		this.setProwlOntologyNamespaceURI(IPROWL2ModelUser.PROWL2_NAMESPACEURI); 
 
 		this.setMEBNFactory(PROWL2MEBNFactory.getInstance()); // initialize default
 
@@ -385,7 +382,7 @@ public class OWLAPICompatiblePROWL2IO
 							e1.getMessage() + " - Could not load pr-owl2 definitions from "
 									+ this.getPROWL2ModelFilePath()
 									+ " in plug-in's resource folder. Retry using project's root folder...");
-				} catch (Throwable t) {
+				} catch (Exception t) {
 					t.printStackTrace();
 				}
 				try {
@@ -414,7 +411,7 @@ public class OWLAPICompatiblePROWL2IO
 					try {
 						Debug.println(this.getClass(), e.getMessage() + " - Could not load pr-owl2 definitions from "
 								+ this.getPROWL2ModelFilePath() + " in project's root folder...");
-					} catch (Throwable t) {
+					} catch (Exception t) {
 						t.printStackTrace();
 					}
 				}
@@ -422,34 +419,22 @@ public class OWLAPICompatiblePROWL2IO
 			// check if local definition was found
 			if (prowl2DefinitionFile != null) {
 				// initialize default IRI mapper, so that it uses local file
-				this.setProwl2DefinitionIRIMapper(new SimpleIRIMapper(IRI.create(IPROWL2ModelUser.PROWL2_NAMESPACEURI), // the
-																														// PR-OWL2
-																														// IRI
-																														// will
-																														// be
-																														// translated
-																														// to...
-						IRI.create(prowl2DefinitionFile) // ...this IRI (local file)
-				));
+				this.setProwl2DefinitionIRIMapper(new SimpleIRIMapper(IRI.create(
+						// the PR-OWL2 IRI will be translated to...
+						IPROWL2ModelUser.PROWL2_NAMESPACEURI),
+						// ...this IRI (local file)
+						IRI.create(prowl2DefinitionFile)));
 			} else {
 				// no local file was found
 				try {
 					Debug.println(this.getClass(),
 							"Could not initialize PR-OWL2 IRI mapper using local file. Calls to PR-OWL2 definitions will be requested to "
 									+ IPROWL2ModelUser.PROWL2_NAMESPACEURI);
-				} catch (Throwable t) {
+				} catch (Exception t) {
 					t.printStackTrace();
 				}
-				// instead of using null, use identity (i.e.
-				// IPROWL2ModelUser.PROWL2_NAMESPACEURI maps to itself)
-//				IRI prowl2IRI = IRI.create(IPROWL2ModelUser.PROWL2_NAMESPACEURI);
-//				this.setProwl2DefinitionIRIMapper(new SimpleIRIMapper(prowl2IRI, prowl2IRI));
-
-				// an AutoVersionIRIMapper will be used in loadMEBN anyway, so we don't need to
-				// set mappers now
-//				this.setProwl2DefinitionIRIMapper(getOntologyIRIMapperFactory().createMapper(new IRIDocumentSource(prowl2IRI)));
 			}
-		} catch (Throwable t) {
+		} catch (Exception t) {
 			t.printStackTrace();
 		}
 
@@ -495,10 +480,9 @@ public class OWLAPICompatiblePROWL2IO
 
 			// force ontology to delegate requisitions by adding a mapper (usually, it will
 			// redirect PR-OWL2 IRIs to a local file)
-			ontology.getOWLOntologyManager().getIRIMappers().remove(this.getProwl2DefinitionIRIMapper()); // just to
-																											// avoid
-																											// duplicate
-																											// mapper
+			ontology.getOWLOntologyManager().getIRIMappers().remove(
+					// just to avoid duplicate mapper
+					this.getProwl2DefinitionIRIMapper()); 
 			if (this.getProwl2DefinitionIRIMapper() != null) {
 				ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
 			}
@@ -511,7 +495,8 @@ public class OWLAPICompatiblePROWL2IO
 			// this is a instance of MEBN to be filled. The name will be updated after
 			// loadMTheoryAndMFrags
 			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, mebn,
-					ontology.getOntologyID().getOntologyIRI().get());
+					ontology.getOntologyID().getOntologyIRI().orElseThrow(() -> new IllegalStateException(
+							"This method does not support documents/ontologies with no IRI")));
 
 			// initialize IRIs of booleans
 			registerBooleanRVIRIs(mebn, ontology);
@@ -541,14 +526,11 @@ public class OWLAPICompatiblePROWL2IO
 			// Load individuals of object entities (ObjectEntityInstances)
 			this.setMapLoadedObjectEntityIndividuals(loadObjectEntityIndividuals(ontology, mebn));
 
-			// Meta Entities, categorical entities and boolean states are not loaded as
+			// Meta Entities and boolean states are not loaded as
 			// PR-OWL specific classes anymore
-			// (because they became either non-PROWL2 classes or owl:datatypes), so we are
-			// commenting them out.
 
-//			this.setMapNameToType(this.loadMetaEntitiesClasses(ontology, mebn));
+			// Categorical states became non-PROWL2 classes
 			this.setMapCategoricalStates(this.loadCategoricalStateEntity(ontology, mebn));
-//			this.setMapBooleanStates(this.loadBooleanStateEntity(ontology, mebn));
 
 			// load content of MFrag (nodes, ordinary variables, etc...)
 			this.setMapLoadedNodes(this.loadDomainMFragContents(ontology, mebn));
@@ -561,7 +543,7 @@ public class OWLAPICompatiblePROWL2IO
 
 			// this will add references from resident nodes to its set of equivalent aliases
 			// (polymorphism)
-			this.fillAliases(ontology, mebn);
+			this.fillAliases(mebn);
 
 			// load content of input nodes
 			this.setMapFilledInputNodes(this.loadGenerativeInputNode(ontology, mebn));
@@ -611,23 +593,25 @@ public class OWLAPICompatiblePROWL2IO
 	 * @param mebn
 	 * @see IResidentNode#addEquivalentNode(IResidentNode)
 	 */
-	protected void fillAliases(OWLOntology ontology, MultiEntityBayesianNetwork mebn) {
-
-		// we can use the cache, because resident nodes with same random variables are
-		// aliases
-		for (Set<IResidentNode> aliases : getRandomVariableIndividualToResidentNodeSetCache().values()) {
-			// The simplest way is to add alias to previous node (by transitivity, all
-			// aliases are handled).
-			IResidentNode prevAlias = null;
-			for (IResidentNode alias : aliases) {
-				if (prevAlias == null) {
-					prevAlias = alias;
-				} else {
-					prevAlias.addEquivalentNode(alias);
+	protected void fillAliases(MultiEntityBayesianNetwork mebn) {
+		// we can use the cache
+		// because resident nodes with same random variables are aliases
+		try {
+			for (Set<IResidentNode> aliases : getRandomVariableIndividualToResidentNodeSetCache().values()) {
+				// The simplest way is to add alias to previous node
+				// (by transitivity, all aliases are handled).
+				IResidentNode prevAlias = null;
+				for (IResidentNode alias : aliases) {
+					if (prevAlias == null) {
+						prevAlias = alias;
+					} else {
+						prevAlias.addEquivalentNode(alias);
+					}
 				}
 			}
+		} catch (Exception e) {
+			throw new IllegalArgumentException("Failed to resolve aliases (polymorphism) in the MTheory " + mebn, e);
 		}
-
 	}
 
 	/**
@@ -635,9 +619,10 @@ public class OWLAPICompatiblePROWL2IO
 	 * 
 	 * @param mebn
 	 * @throws ArgumentNodeAlreadySetException
-	 * @throws OVDontIsOfTypeExpected
+	 * @throws MEBNException
 	 */
-	protected void fixOrdinaryVariablesInArguments(MultiEntityBayesianNetwork mebn) throws Exception {
+	protected void fixOrdinaryVariablesInArguments(MultiEntityBayesianNetwork mebn)
+			throws ArgumentNodeAlreadySetException, MEBNException {
 
 		// make sure arguments in nodes are only using OVs from correct MFrag
 		for (MFrag mfrag : mebn.getMFragList()) {
@@ -647,7 +632,7 @@ public class OWLAPICompatiblePROWL2IO
 
 			for (Node node : mfrag.getNodeList()) {
 
-				if (node == null || !(node instanceof IMultiEntityNode)) {
+				if (!(node instanceof IMultiEntityNode)) {
 					// ignore nodes with no arguments
 					continue;
 				}
@@ -668,7 +653,8 @@ public class OWLAPICompatiblePROWL2IO
 						// (probably, this is a variable with same name which was linked by accident)
 						OrdinaryVariable ovInMFrag = mfrag.getOrdinaryVariableByName(ovInArg.getName());
 						if (ovInMFrag == null) {
-							throw new IllegalArgumentException("Unexpected argument " + ovInArg + " in node " + node);
+							throw new IllegalArgumentException(
+									"Found an unexpected argument " + ovInArg + " in the node " + node);
 						}
 
 						// reorganize pointers
@@ -699,7 +685,7 @@ public class OWLAPICompatiblePROWL2IO
 								OrdinaryVariable ovInMFrag = mfrag.getOrdinaryVariableByName(ovInArg.getName());
 								if (ovInMFrag == null) {
 									throw new IllegalArgumentException(
-											"Unexpected argument " + ovInArg + " in node " + node);
+											"Unexpected argument " + ovInArg + " in the node " + node);
 								}
 								formula.setNodeVariable(ovInMFrag);
 							}
@@ -765,12 +751,14 @@ public class OWLAPICompatiblePROWL2IO
 	 *             releases, because this is extremely thread-unsafe and hard to
 	 *             extend.
 	 */
+	@Deprecated(forRemoval = false, since = "0.0.1")
 	protected void adjustArgumentOfNodes(MultiEntityBayesianNetwork mebn) {
 
 		for (IResidentNode iresident : this.getMapFilledResidentNodes().values()) {
 			ResidentNode resident = iresident.asResidentNode();
 			if (resident == null) {
-				Debug.println(getClass(), "Could not extract resident node from " + iresident + ". Ignoring...");
+				Debug.println(getClass(), "Could not extract resident node from " + iresident + " in the MTheory "
+						+ mebn + ". Ignoring...");
 				continue;
 			}
 
@@ -809,13 +797,9 @@ public class OWLAPICompatiblePROWL2IO
 						input.getResidentNodePointer().addOrdinaryVariable(argument.getOVariable(),
 								argument.getArgNumber() - 1);
 						input.updateLabel();
-					} catch (OVDontIsOfTypeExpected e) {
-						new InternalErrorDialog();
-						e.printStackTrace();
 					} catch (Exception e) {
-						e.printStackTrace();
 						Debug.println(this.getClass(), "Error: the argument " + argument.getName() + " in node "
-								+ input.getName() + " is not set...");
+								+ input.getName() + " is not set...", e);
 						// TODO... problems when the arguments of the resident node aren't set...
 					}
 
@@ -850,6 +834,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * @deprecated TODO this method should be moved to {@link ContextNode} in the
 	 *             future.
 	 */
+	@Deprecated(forRemoval = true, since = "0.0.1")
 	protected NodeFormulaTree buildFormulaTree(ContextNode contextNode) {
 
 		NodeFormulaTree nodeFormulaRoot;
@@ -865,7 +850,8 @@ public class OWLAPICompatiblePROWL2IO
 		ContextInstanceWrapper wrapper = this.getMapIsContextInstanceOf().get(contextNode);
 
 		if (wrapper.isBuiltIn()) {
-			BuiltInRV builtIn = wrapper.getBuiltInRV().get();
+			BuiltInRV builtIn = wrapper.getBuiltInRV().orElseThrow(() -> new IllegalArgumentException(
+					"Could not find a built-in RV associated with the context node " + contextNode));
 
 			EnumType type = EnumType.EMPTY;
 			EnumSubType subType = EnumSubType.NOTHING;
@@ -894,6 +880,10 @@ public class OWLAPICompatiblePROWL2IO
 			} else if (builtIn instanceof BuiltInRVImplies) {
 				type = EnumType.SIMPLE_OPERATOR;
 				subType = EnumSubType.IMPLIES;
+			} else {
+				Debug.println(getClass(),
+						"Unknown built-in type '" + builtIn.getClass() + "' for the context node " + contextNode
+						+ ". An empty type/subtype will be used instead.");
 			}
 
 			nodeFormulaRoot = this.getMEBNFactory().createNodeFormulaTree(builtIn.getName(), type, subType, builtIn);
@@ -977,36 +967,14 @@ public class OWLAPICompatiblePROWL2IO
 	 * @return a new list with the arguments in order
 	 */
 	protected List<Argument> putArgumentListInOrder(List<Argument> argumentListOriginal) {
-//	    ArrayList<Argument> argumentList = new ArrayList<Argument>(); 
-//	    int i = 1; /* number of the actual argument */
-//	    while(argumentListOriginal.size() > 0){
-//	    	Argument argumentActual = null; 
-//	    	for(Argument argument: argumentListOriginal){
-//	    		if(argument.getArgNumber() == i){
-//	    			argumentActual = argument;
-//	    			break; 
-//	    		}
-//	    	}
-//	    	argumentList.add(argumentActual);
-//	    	argumentListOriginal.remove(argumentActual);
-//	    	i++; 
-//	    }
-
-		// Above code can cause infinite loop in various situations
-		// (e.g., i is not found, argumentListOriginal is immutable, etc).
-		// Besides, we should avoid changing the content of an input argument.
-		// Following should be a safer implementation:
 
 		// use a copy, so that we won't change original
-		ArrayList<Argument> sortedList = new ArrayList<Argument>(argumentListOriginal);
+		ArrayList<Argument> sortedList = new ArrayList<>(argumentListOriginal);
 
 		// Fast sort by Argument#getArgNumber
-		Collections.sort(sortedList, new Comparator<Argument>() {
-			@Override
-			public int compare(Argument arg1, Argument arg2) {
-				return arg1.getArgNumber() - arg2.getArgNumber();
-			}
-		});
+		Collections.sort(sortedList,
+				// this lambda expression is equivalent to Comparator#compare(arg1, arg2)
+				(arg1, arg2) -> (arg1.getArgNumber() - arg2.getArgNumber()));
 
 		return sortedList;
 
@@ -8572,7 +8540,12 @@ public class OWLAPICompatiblePROWL2IO
 
 		// create an instance of SSBN
 		SSBN ssbn = new SSBN();
-		// associate it with a Bayes net object
+
+		// associate it with a Bayes net object.
+		// Usually, this method also adds a link from MEBN to ssbn,
+		// but here the link won't be automatically created
+		// because the MEBN was not referenced yet
+		// (i.e., no reference to a resident node was added yet)
 		ssbn.setNetwork(new ProbabilisticNetwork(ssbnName));
 
 		// extract the ontology
@@ -8590,6 +8563,10 @@ public class OWLAPICompatiblePROWL2IO
 		loadBNCPTs(iriToSSBNNodeMap, ssbn, mebn, ontology);
 
 		// add the SSBN to MEBN
+		// we need to ensure the link from mebn to ssbn is added here
+		// because ssbn.setNetwork cannot do it
+		// until a resident node is initialized
+		// (so, the previous call to ssbn.setNetwork didn't add the link yet).
 		mebn.addGeneratedSSBN(ssbn);
 	}
 

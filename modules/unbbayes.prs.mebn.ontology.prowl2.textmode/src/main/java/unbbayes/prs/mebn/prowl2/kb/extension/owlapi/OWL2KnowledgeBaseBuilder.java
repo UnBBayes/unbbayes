@@ -22,7 +22,7 @@ public class OWL2KnowledgeBaseBuilder implements IKnowledgeBaseBuilder {
 	 * Default constructor must be public for plug-in support
 	 */
 	public OWL2KnowledgeBaseBuilder() {
-		// TODO Auto-generated constructor stub
+		super();
 	}
 
 	/**
@@ -52,9 +52,8 @@ public class OWL2KnowledgeBaseBuilder implements IKnowledgeBaseBuilder {
 		builderName = name;
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * @see unbbayes.prs.mebn.kb.extension.IKnowledgeBaseBuilder#buildKB()
+	/**
+	 * @deprecated use {@link #buildKB(MultiEntityBayesianNetwork, IMEBNMediator)} instead
 	 */
 	@Deprecated
 	public KnowledgeBase buildKB() throws InstantiationException {

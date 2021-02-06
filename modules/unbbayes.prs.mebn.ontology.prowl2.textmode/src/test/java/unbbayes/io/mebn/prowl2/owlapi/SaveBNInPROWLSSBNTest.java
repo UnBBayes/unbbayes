@@ -9,11 +9,13 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.Collections;
 
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.TurtleDocumentFormatFactory;
@@ -24,6 +26,7 @@ import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
 import unbbayes.io.NetIO;
+import unbbayes.io.mebn.prowl2.UbfIO2Simple;
 import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.IPROWL2SSBNIO;
 import unbbayes.prs.Edge;
@@ -33,8 +36,15 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.prowl2.PROWL2TextModeRunner;
+import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
+import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.util.Debug;
 
 /**
@@ -305,6 +315,241 @@ public class SaveBNInPROWLSSBNTest {
 			// extract the edge in loaded net
 			Edge edge = net.getEdge(net.getNode(originalEdge.getOriginNode().getName()),
 					net.getNode(originalEdge.getDestinationNode().getName()));
+			assertNotNull(originalEdge.toString(), edge);
+			assertEquals("Original = " + originalEdge + ", obtained = " + edge, originalEdge.getOriginNode().getName(),
+					edge.getOriginNode().getName());
+			assertEquals("Original = " + originalEdge + ", obtained = " + edge,
+					originalEdge.getDestinationNode().getName(), edge.getDestinationNode().getName());
+		}
+
+		output.delete();
+	}
+
+	/**
+	 * Test method for
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#save(java.io.File, unbbayes.prs.Graph)}
+	 * and
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#load(File)} of
+	 * a {@link MultiEntityBayesianNetwork} associated with an {@link SSBN} (to save
+	 * both the {@link MultiEntityBayesianNetwork} and {@link SSBN} in the same
+	 * file).
+	 */
+	@Test
+	@Ignore("Ignored until bugfixes are complete")
+	public void testSaveLoadMEBNwithSSBN() throws Exception {
+
+		// the MTheory to use
+		File mtheoryFile = new File(getClass().getResource("/explanationTest.ubf").toURI());
+		assertTrue(mtheoryFile.exists());
+
+		// load the MEBN object
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO2Simple.getInstance().load(mtheoryFile);
+		assertNotNull(mebn);
+		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 2, mebn.getDomainResidentNodes().size());
+
+		// instantiate a class which is responsible to run a query (to generate an SSBN)
+		PROWL2TextModeRunner runner = new PROWL2TextModeRunner();
+
+		// set up the data/knowledge base
+		KnowledgeBase kb = runner.createKnowledgeBase(new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null), mebn);
+		assertNotNull(kb);
+
+		// set up the query
+		Query query = runner.buildQuery(mebn, "MainNode", "a");
+		assertNotNull(query);
+
+		// obtain an ssbn by running the query
+		ProbabilisticNetwork net = runner.executeQueryLaskeyAlgorithm(Collections.singletonList(query), kb, mebn);
+
+		// make sure the query returned a network with 2 nodes
+		assertNotNull(net);
+		assertEquals("Nodes = " + net.getNodes(), 2, net.getNodes().size());
+
+		// make sure the network has a reference to the SSBN object
+		SSBN ssbn = (SSBN) net.getProperty(SSBN.SSBN_NETWORK_PROPERTY_KEY);
+		assertNotNull(ssbn);
+		assertEquals(mebn, ssbn.getMEBN());
+		assertEquals(net, ssbn.getNetwork());
+		assertEquals(2, ssbn.getSsbnNodeList().size());
+		for (SSBNNode ssbnNode : ssbn.getSsbnNodeList()) {
+			// the SSBNNode must be associated with some resident node
+			assertNotNull("Node = " + ssbnNode, ssbnNode.getResident());
+			// there are only 2 possible resident nodes: MainNode and AnotherNode
+			assertTrue("Node = " + ssbnNode + ", resident = " + ssbnNode.getResident(),
+					ssbnNode.getResident().getName().equals("MainNode")
+							|| ssbnNode.getResident().getName().equals("AnotherNode"));
+			assertEquals("Node = " + ssbnNode + ", prob node = " + ssbnNode.getProbNode(),
+					net.getNode(ssbnNode.getProbNode().getName()), ssbnNode.getProbNode());
+			assertEquals("Node = " + ssbnNode + ", states = " + ssbnNode.getActualValues(),
+					ssbnNode.getProbNode().getStatesSize(), ssbnNode.getActualValues().size());
+		}
+
+		// make sure the MEBN has a reference to the SSBN object
+		assertEquals("SSBNs = " + mebn.getGeneratedSSBNs(), 1, mebn.getGeneratedSSBNs().size());
+		assertEquals(ssbn, mebn.getGeneratedSSBNs().iterator().next());
+
+		// prepare the I/O class to save the SSBN
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+
+		// save the MEBN in PR-OWL2-SSBN format
+		File output = File.createTempFile(mebn.getName(), ".owl");
+		output.deleteOnExit();
+		io.save(output, mebn);
+		assertTrue(output.toString(), output.exists());
+
+		// load the file we just saved
+		MultiEntityBayesianNetwork loadedMEBN = (MultiEntityBayesianNetwork) io.load(output);
+		assertNotNull(loadedMEBN);
+
+		// basic assertions on the loaded MEBN
+		assertEquals(mebn.getDomainMFragList().size(), loadedMEBN.getDomainMFragList().size());
+		for (MFrag mFrag : mebn.getDomainMFragList()) {
+			MFrag loadedMFrag = loadedMEBN.getMFragByName(mFrag.getName());
+			assertNotNull("MFrag = " + mFrag, loadedMFrag);
+			assertEquals("MFrag = " + mFrag + ", resident nodes = " + loadedMFrag.getResidentNodeList(),
+					mFrag.getResidentNodeList().size(), loadedMFrag.getResidentNodeList().size());
+			assertEquals("MFrag = " + mFrag + ", input nodes = " + loadedMFrag.getInputNodeList(),
+					mFrag.getInputNodeList().size(), loadedMFrag.getInputNodeList().size());
+			assertEquals("MFrag = " + mFrag + ", context nodes = " + loadedMFrag.getContextNodeList(),
+					mFrag.getContextNodeList().size(), loadedMFrag.getContextNodeList().size());
+			assertEquals("MFrag = " + mFrag + ", ordinary variables = " + loadedMFrag.getOrdinaryVariableList(),
+					mFrag.getOrdinaryVariableList().size(), loadedMFrag.getOrdinaryVariableList().size());
+		}
+
+		// extract the SSBN
+		Collection<SSBN> generatedSSBNs = loadedMEBN.getGeneratedSSBNs();
+		assertNotNull(generatedSSBNs);
+		assertEquals(generatedSSBNs.toString(), 1, generatedSSBNs.size());
+		SSBN loadedSSBN = generatedSSBNs.iterator().next();
+
+		// check the loaded SSBN
+		assertEquals(loadedMEBN, loadedSSBN.getMEBN());
+		assertEquals(ssbn.getFindingList().size(), loadedSSBN.getFindingList().size());
+		assertEquals(ssbn.getSsbnNodeList().size(), loadedSSBN.getSsbnNodeList().size());
+		for (SSBNNode ssbnNode : ssbn.getSsbnNodeList()) {
+
+			// find respective node by name
+			SSBNNode loadedSSBNNode = loadedSSBN.getSsbnNodeList().stream()
+					.filter(node -> node.getName().equals(ssbnNode.getName())).findAny().get();
+
+			// resident nodes must match
+			assertEquals("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode, ssbnNode.getResident().getName(),
+					loadedSSBNNode.getResident().getName());
+
+			// parents must match
+			assertEquals("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode, ssbnNode.getParents().size(),
+					loadedSSBNNode.getParents().size());
+			for (SSBNNode parent : ssbnNode.getParents()) {
+				assertTrue("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode + ", parent = " + parent,
+						loadedSSBNNode.getParents().stream().anyMatch(p -> p.getName().equals(parent.getName())));
+			}
+			// children must match
+			assertEquals("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode, ssbnNode.getChildren().size(),
+					loadedSSBNNode.getChildren().size());
+			for (SSBNNode child : ssbnNode.getChildren()) {
+				assertTrue("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode + ", child = " + child,
+						loadedSSBNNode.getChildren().stream().anyMatch(c -> c.getName().equals(child.getName())));
+			}
+
+			// values/states must be the same, but not necessarily in same order
+			assertEquals("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode, ssbnNode.getActualValues().size(),
+					loadedSSBNNode.getActualValues().size());
+			for (Entity value : ssbnNode.getActualValues()) {
+				assertTrue(
+						"Original = " + ssbnNode + ", loaded = " + loadedSSBNNode + ", values = "
+								+ loadedSSBNNode.getActualValues(),
+						loadedSSBNNode.getActualValues().stream()
+								.anyMatch(val -> val.getName().equals(value.getName())));
+			}
+
+			// arguments must follow the same order
+			assertEquals("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode, ssbnNode.getArguments().size(),
+					loadedSSBNNode.getArguments().size());
+
+			// the network referenced by the SSBN must be the same of the one
+			// referenced by the node.
+			assertEquals("Node = " + loadedSSBNNode + ", net = " + loadedSSBNNode.getProbabilisticNetwork(),
+					loadedSSBN.getNetwork(), loadedSSBNNode.getProbabilisticNetwork());
+			// the node referenced by the SSBNNode must belong to the referenced BN
+			assertEquals("Node = " + loadedSSBNNode + ", prob node = " + loadedSSBNNode.getProbNode(),
+					loadedSSBN.getNetwork().getNode(loadedSSBNNode.getProbNode().getName()),
+					loadedSSBNNode.getProbNode());
+		}
+
+		// extract the BN
+		Network loadedNet = loadedSSBN.getNetwork();
+		// basic assertions
+		assertNotNull(loadedNet);
+
+		// check the nodes
+		assertEquals(loadedNet.getNodes().toString(), net.getNodeCount(), loadedNet.getNodeCount());
+		// check that all nodes in original net are present in the loaded net
+		for (Node originalNode : net.getNodes()) {
+			// extract the loaded node
+			Node node = loadedNet.getNode(originalNode.getName());
+			// make sure the node exists
+			assertNotNull(originalNode.toString(), node);
+			// names must be the same
+			assertEquals(originalNode.toString(), originalNode.getName(), node.getName());
+			// check the states
+			assertEquals(originalNode.toString(), originalNode.getStatesSize(), node.getStatesSize());
+			for (int state = 0; state < originalNode.getStatesSize(); state++) {
+				assertTrue("State = " + originalNode.getStateAt(state),
+						node.getStateIndex(originalNode.getStateAt(state)) >= 0);
+				assertEquals(originalNode.toString(), originalNode.getStateAt(state),
+						node.getStateAt(node.getStateIndex(originalNode.getStateAt(state))));
+			}
+			// check the parents
+			assertEquals(originalNode.getParentNodes().toString(), originalNode.getParentNodes().size(),
+					node.getParentNodes().size());
+			for (INode originalParent : originalNode.getParentNodes()) {
+				// extract the parent in loaded net
+				Node parent = loadedNet.getNode(originalParent.getName());
+				// check that the parent is present in loaded node
+				assertNotNull(originalParent.toString(), parent);
+				assertTrue(node.getParentNodes().toString(), node.getParentNodes().contains(parent));
+			}
+
+			// check the conditional probability tables
+			assertTrue(originalNode.getClass().toString(), originalNode instanceof ProbabilisticNode);
+			assertTrue(node.getClass().toString(), node instanceof ProbabilisticNode);
+			PotentialTable originalTable = ((ProbabilisticNode) originalNode).getProbabilityFunction();
+			PotentialTable table = ((ProbabilisticNode) node).getProbabilityFunction();
+			assertNotNull(originalTable);
+			assertNotNull(table);
+
+			// check the variables in the table
+			assertEquals("Original = " + originalTable + ", obtained = " + table, originalTable.getVariablesSize(),
+					table.getVariablesSize());
+			for (int varIndex = 0; varIndex < originalTable.getVariablesSize(); varIndex++) {
+				// extract the variable in the table
+				INode originalVar = originalTable.getVariableAt(varIndex);
+				// extract respective variable in the loaded net
+				Node var = net.getNode(originalVar.getName());
+				assertEquals(originalVar.toString(), originalVar.getName(), var.getName());
+				// make sure the variable exists in the table
+				assertTrue(table.toString(), table.getVariableIndex(var) >= 0);
+			}
+
+			// check the content of the cells
+			assertEquals("Original = " + originalTable + ", obtained = " + table, originalTable.tableSize(),
+					table.tableSize());
+			// iterate on the cells in the original table
+			for (int origIndex = 0; origIndex < originalTable.tableSize(); origIndex++) {
+				// translate to the index in the loaded table
+				int translatedIndex = table.translateTableIndex(originalTable, origIndex);
+				assertTrue("Index = " + translatedIndex, translatedIndex >= 0);
+				// values in this cell must match
+				assertEquals(originalTable.getValue(origIndex), table.getValue(translatedIndex), 0.00005f);
+			}
+		}
+
+		// check the arcs
+		for (Edge originalEdge : net.getEdges()) {
+			// extract the edge in loaded net
+			Edge edge = loadedNet.getEdge(loadedNet.getNode(originalEdge.getOriginNode().getName()),
+					loadedNet.getNode(originalEdge.getDestinationNode().getName()));
 			assertNotNull(originalEdge.toString(), edge);
 			assertEquals("Original = " + originalEdge + ", obtained = " + edge, originalEdge.getOriginNode().getName(),
 					edge.getOriginNode().getName());
