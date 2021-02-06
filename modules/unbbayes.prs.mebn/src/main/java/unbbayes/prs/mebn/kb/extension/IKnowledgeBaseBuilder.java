@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.prs.mebn.kb.extension;
 
 import unbbayes.controller.mebn.IMEBNMediator;
@@ -28,7 +25,7 @@ public interface IKnowledgeBaseBuilder {
 	 * @throws InstantiationException when we fail to build an instance
 	 * @deprecated use {@link #buildKB(MultiEntityBayesianNetwork, IMEBNMediator)} instead
 	 */
-	@Deprecated
+	@Deprecated(forRemoval = true, since = "1.19.15")
 	public KnowledgeBase buildKB() throws InstantiationException;
 	
 	/**
