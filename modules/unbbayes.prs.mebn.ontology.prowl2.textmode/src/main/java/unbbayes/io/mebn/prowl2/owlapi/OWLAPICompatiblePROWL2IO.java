@@ -144,6 +144,7 @@ import unbbayes.prs.mebn.prowl2.IMEBNElementFactory;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
 import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
+import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
@@ -9135,7 +9136,7 @@ public class OWLAPICompatiblePROWL2IO
 			// wrap the ProbabilisticNode with an instance of SSBNNode
 			SSBNNode ssbnNode = SSBNNode.getInstance((ProbabilisticNetwork) ssbn.getNetwork(),
 					// find associated resident node
-					loadResidentNodeFromBNNode(rvIndividual, ssbn, mebn),
+					loadResidentNodeFromBNNode(rvIndividual, ssbn, mebn, ontology),
 					// the ProbabilisticNode to wrap
 					node,
 					// do not automatically modify the content of the ProbabilisticNode
@@ -9144,7 +9145,7 @@ public class OWLAPICompatiblePROWL2IO
 			ssbn.getSsbnNodeList().add(ssbnNode);
 			
 			// load the arguments (OVInstance) of the SSBN node itself
-			loadSSBNNodeArguments(ssbnNode, rvIndividual, ssbn);
+			loadSSBNNodeArguments(ssbnNode, rvIndividual, ssbn, ontology);
 
 			// keep track of what node was generated from what individual
 			iriToSSBNNodeMap.put(
@@ -9221,8 +9222,23 @@ public class OWLAPICompatiblePROWL2IO
 			} // end of iteration on parent individuals
 		} // end of iteration to load edges
 	}
-	
 
+	/**
+	 * Loads from the ontology the conditional probability distribution of a node
+	 * 
+	 * @param iriToSSBNNodeMap : map from String IRI to the entry: key = individual
+	 *                         of {@link IPROWL2ModelUser#RANDOMVARIABLE} associated
+	 *                         with the {@link SSBN}, value = the generated
+	 *                         {@link SSBNNode}.
+	 * @param ssbn             : the ssbn to fill
+	 * @param mebn             : the {@link MultiEntityBayesianNetwork} to be used
+	 *                         as a reference
+	 * @param ontology         : the ontology to read.
+	 * 
+	 * @see #loadSSBNDeclarativeDistribution(OWLIndividual, SSBNNode, OWLOntology,
+	 *      SSBN, Map)
+	 * @see #loadSSBNPROWLTable(OWLIndividual, SSBNNode, OWLOntology, SSBN, Map)
+	 */
 	protected void loadBNCPTs(Map<String, Entry<OWLIndividual, SSBNNode>> iriToSSBNNodeMap, SSBN ssbn,
 			MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
 		
@@ -9491,16 +9507,77 @@ public class OWLAPICompatiblePROWL2IO
 	 * Loads the resident node associated with the provided ssbn node
 	 * 
 	 * @param rvIndividual : individual of {@link IPROWL2ModelUser#RANDOMVARIABLE}
-	 * @param ssbn           : {@link SSBN} under edit
-	 * @param mebn           : {@link MultiEntityBayesianNetwork} under edit
+	 * @param ssbn         : {@link SSBN} under edit
+	 * @param mebn         : {@link MultiEntityBayesianNetwork} under edit
+	 * @param ontology     : the ontology we are loading
+	 * 
 	 * @return the loaded resident node
+	 * 
+	 * @see #loadSSBNNodeIndividuals(OWLIndividual, SSBN,
+	 *      MultiEntityBayesianNetwork, OWLOntology)
 	 */
 	protected ResidentNode loadResidentNodeFromBNNode(OWLIndividual rvIndividual, SSBN ssbn,
-			MultiEntityBayesianNetwork mebn) {
-		// TODO Auto-generated method stub
-		return new ResidentNode(
-				rvIndividual.isAnonymous() ? ABSURD : rvIndividual.asOWLNamedIndividual().getIRI().getFragment(),
+			MultiEntityBayesianNetwork mebn, OWLOntology ontology) {
+
+		// prepare a stub node which only contains minimal information.
+		// This will be returned if the SSBN node has no link to a resident node.
+		ResidentNode stub = new ResidentNode(
+				// at least make sure the names are unique in the SSBN
+				// because SSBNNode#equals compares resident's names as well.
+				(rvIndividual == null ? ABSURD : extractName(rvIndividual)),
+				// the MFrag can be anything,
+				// given that it has a reference to the MEBN object
 				new MFrag(ABSURD, mebn));
+
+		// extract the factory to get the OWL classes/properties
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// load the MExpression associated with the random variable
+		Optional<OWLIndividual> mExpression = getObjectPropertyValues(rvIndividual,
+				// RandomVariable -> pr-owl:isTypeOfMExpression -> MExpression
+				factory.getOWLObjectProperty(ISTYPEOFMEXPRESSION, getDefaultPrefixManager()), ontology).stream()
+						.findAny();
+		if (!mExpression.isPresent()) {
+			Debug.println(getClass(), "No associated MExpression was found from the individual " + rvIndividual);
+			return stub;
+		}
+
+		// load the MExpression associated with the related resident node
+		Optional<OWLIndividual> originalMExpression = getObjectPropertyValues(mExpression.get(),
+				// MExpression -> pr-owl-ssbn:hasOriginalMExpression -> MExpression
+				factory.getOWLObjectProperty(HASORIGINALMEXPRESSION, PROWL2_SSBN_DEFAULTPREFIXMANAGER), ontology)
+						.stream().findAny();
+		if (!originalMExpression.isPresent()) {
+			Debug.println(getClass(),
+					"No original/resident MExpression was found from the individual " + mExpression.get());
+			return stub;
+		}
+
+		// load the resident node associated with the MExpression
+		Optional<OWLIndividual> residentIndividual = getObjectPropertyValues(originalMExpression.get(),
+				// MExpression -> pr-owl:isMExpressionOf -> Node
+				factory.getOWLObjectProperty(ISMEXPRESSIONOF, getDefaultPrefixManager()), ontology).stream().findAny();
+		if (!residentIndividual.isPresent()) {
+			Debug.println(getClass(), "No resident node was found from the individual " + originalMExpression.get());
+			return stub;
+		}
+
+		// extract the resident node's name.
+		// remove prefixes, if any
+		String residentName = this.extractName(residentIndividual.get().asOWLNamedIndividual());
+		if (residentName.startsWith(RESIDENT_NAME_PREFIX)) {
+			residentName = residentName.substring(RESIDENT_NAME_PREFIX.length());
+		}
+
+		// find the node instance from its name
+		ResidentNode resident = mebn.getDomainResidentNode(residentName);
+		if (resident == null) {
+			Debug.println(getClass(), "No resident node object was found in " + mebn + ". The OWL individual was "
+					+ residentIndividual.get());
+			return stub;
+		}
+
+		return resident;
 	}
 
 	/**
@@ -9511,15 +9588,103 @@ public class OWLAPICompatiblePROWL2IO
 	 *                     must point to a valid {@link ResidentNode}.
 	 * @param rvIndividual : individual of {@link IPROWL2ModelUser#RANDOMVARIABLE}
 	 * @param ssbn         : the {@link SSBN} where the {@link SSBNNode} resides.
+	 * @param ontology     : the ontology to read
 	 */
-	protected void loadSSBNNodeArguments(SSBNNode ssbnNode, OWLIndividual rvIndividual, SSBN ssbn) {
+	protected void loadSSBNNodeArguments(SSBNNode ssbnNode, OWLIndividual rvIndividual, SSBN ssbn, OWLOntology ontology) {
+		
+		// basic assertions
 		if (ssbnNode == null || rvIndividual == null || ssbnNode.getResident() == null) {
 			Debug.println(getClass(), "Ignoring an attempt to fill the arguments of an invalid SSBN node '" + ssbnNode
 					+ "'. The OWL individual was " + rvIndividual);
 			return;
 		}
-		// TODO Auto-generated method stub
-//		throw new UnsupportedOperationException();
+		if (ontology == null) {
+			throw new NullPointerException("No ontology was provided. No argument will be loaded.");
+		}
+
+		// extract the factory to get the OWL classes/properties
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// load the MExpression associated with the random variable
+		Optional<OWLIndividual> mExpression = getObjectPropertyValues(rvIndividual,
+				// RandomVariable -> pr-owl:isTypeOfMExpression -> MExpression
+				factory.getOWLObjectProperty(ISTYPEOFMEXPRESSION, getDefaultPrefixManager()), ontology).stream()
+						.findAny();
+		if (!mExpression.isPresent()) {
+			Debug.println(getClass(),
+					"Arguments will not be loaded: no associated MExpression was found from the individual "
+							+ rvIndividual);
+			return;
+		}
+
+		// extract the resident node so that we can retrieve 
+		// the ordinary variables of the arguments
+		ResidentNode resident = ssbnNode.getResident();
+
+		// prepare a collection of arguments to fill
+		// also keep track of the ordering number
+		Map<OVInstance, Integer> ssbnArgumentsOrder = new HashMap<>();
+		
+		// prepare some properties to be accessed in a loop
+		
+		// Argument -> pr-owl:hasArgumentNumber -> xsd:integer
+		OWLDataProperty hasArgumentNumberProperty = factory.getOWLDataProperty(HASARGUMENTNUMBER, getDefaultPrefixManager());
+		// Argument -> pr-owl:typeOfArgument -> owl:Thing
+		OWLObjectProperty typeOfArgumentProperty = factory.getOWLObjectProperty(TYPEOFARGUMENT, getDefaultPrefixManager());
+		// Argument -> pr-owl:typeOfDataArgument -> owl:Literal
+		OWLDataProperty typeOfDataArgumentProperty = factory.getOWLDataProperty(TYPEOFDATAARGUMENT, getDefaultPrefixManager());
+		
+		// iterate on associated arguments
+		for (OWLIndividual argIndividual : getObjectPropertyValues(mExpression.get(),
+				// MExpression -> pr-owl:hasArgument -> Argument
+				factory.getOWLObjectProperty(getHasArgumentPropertyName(), getDefaultPrefixManager()), ontology)) {
+
+			// obtain the argument number (order of the argument)
+			int argNumber = 1;
+			Optional<OWLLiteral> argNumberLiteral = getDataPropertyValues(argIndividual, 
+					hasArgumentNumberProperty, ontology).stream().findAny();
+			if (argNumberLiteral.isPresent()) {
+				argNumber = argNumberLiteral.get().parseInteger();
+			} else {
+				Debug.println(getClass(), "Argument " + argIndividual + " has no argument number.");
+			}
+
+			// extract the ordinary variable in this position
+			OrdinaryVariable ov = resident.getOrdinaryVariableByIndex(
+					// argument number starts from 1, so subtract 1 to get the index
+					argNumber - 1);
+
+			// extract the value of the argument: owl individual or literal
+			// try pr-owl:typeOfArgument first
+			Optional<OWLObject> valueIndividual = getObjectPropertyValues(argIndividual, typeOfArgumentProperty,
+					ontology).stream().map(ind -> (OWLObject) ind).findAny();
+			if (!valueIndividual.isPresent()) {
+				// retry pr-owl:typeOfDataArgument
+				getDataPropertyValues(argIndividual, typeOfDataArgumentProperty, ontology).stream().findAny();
+			}
+
+			// add the value and the argument number to the mapping
+			ssbnArgumentsOrder.put(
+					// create a new instance of OVInstance
+					OVInstance.getInstance(ov, LiteralEntityInstance.getInstance(
+							// convert OWL individual or OWL Literal to String
+							extractName(valueIndividual
+									// arguments must be associated with some value...
+									.orElseThrow(() -> new IllegalArgumentException(
+											"No value was found for the SSBN node argument " + argIndividual))),
+							// use the same type of the Ordinary Variable
+							ov.getValueType())),
+					argNumber);
+		}
+
+		// sort the arguments by its argument number
+		List<OVInstance> ssbnArguments = new ArrayList<>(ssbnArgumentsOrder.keySet());
+		Collections.sort(ssbnArguments,
+				(arg1, arg2) -> ssbnArgumentsOrder.get(arg1).intValue() - ssbnArgumentsOrder.get(arg2).intValue());
+		
+		// set the arguments in the ssbn node object
+		ssbnNode.setArguments(ssbnArguments);
+		
 	}
 
 	/**

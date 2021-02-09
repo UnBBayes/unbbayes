@@ -266,8 +266,8 @@ public class SaveBNInPROWLSSBNTest {
 						node.getStateAt(node.getStateIndex(originalNode.getStateAt(state))));
 			}
 			// check the parents
-			assertEquals(originalNode.getParentNodes().toString(), originalNode.getParentNodes().size(),
-					node.getParentNodes().size());
+			assertEquals("Expected = " + originalNode.getParentNodes() + ", obtained = " + node.getParentNodes(),
+					originalNode.getParentNodes().size(), node.getParentNodes().size());
 			for (INode originalParent : originalNode.getParentNodes()) {
 				// extract the parent in loaded net
 				Node parent = net.getNode(originalParent.getName());
