@@ -47,4 +47,11 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 	
 	/** Prefix to be used in names of SSBNs */
 	public static final String SSBN_NAME_PREFIX = "SSBN_";
+	
+	/** Object property that connects an {@link #SSBN} to {@link IPROWL2ModelUser#MTHEORY} */
+	public static final String ISSSBNOF = "isSSBNOf";
+	
+	/** Object property that connects the {@link IPROWL2ModelUser#MEXPRESSION} of an {@link unbbayes.prs.mebn.ssbn.SSBNNode}
+	 * to the {@link IPROWL2ModelUser#MEXPRESSION} of its {@link unbbayes.prs.mebn.ssbn.SSBNNode#getResident()} */
+	public static final String HASORIGINALMEXPRESSION = "hasOriginalMExpression";
 }

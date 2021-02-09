@@ -133,6 +133,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.Type;
 import unbbayes.prs.mebn.entity.TypeContainer;
+import unbbayes.prs.mebn.entity.exception.CategoricalStateDoesNotExistException;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.exception.ArgumentNodeAlreadySetException;
@@ -142,6 +143,7 @@ import unbbayes.prs.mebn.prowl2.IMEBNElementFactory;
 import unbbayes.prs.mebn.prowl2.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.prowl2.PROWL2MEBNFactory;
 import unbbayes.prs.mebn.prowl2.entity.ontology.owlapi.OWLAPIObjectEntityContainer;
+import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -1929,9 +1931,9 @@ public class OWLAPICompatiblePROWL2IO
 					objectProperty, ontology)) {
 				// remove prefixes from the name
 				String name = this.extractName(owlIndividualResidentNode.asOWLNamedIndividual());
-				if (name.startsWith(SaverPrOwlIO.RESIDENT_NAME_PREFIX)) {
+				if (name.startsWith(RESIDENT_NAME_PREFIX)) {
 					try {
-						name = name.substring(SaverPrOwlIO.RESIDENT_NAME_PREFIX.length());
+						name = name.substring(RESIDENT_NAME_PREFIX.length());
 					} catch (Exception e) {
 						// ignore, because we can still try the original name
 						e.printStackTrace();
@@ -5898,7 +5900,7 @@ public class OWLAPICompatiblePROWL2IO
 					}
 					// get individual
 					OWLIndividual domainResIndividual = ontology.getOWLOntologyManager().getOWLDataFactory()
-							.getOWLNamedIndividual(SaverPrOwlIO.RESIDENT_NAME_PREFIX + residentNode.getName(),
+							.getOWLNamedIndividual(RESIDENT_NAME_PREFIX + residentNode.getName(),
 									currentPrefixManager);
 					// if new, add it to ontology and commit change
 					ontology.getOWLOntologyManager().addAxiom(ontology, ontology.getOWLOntologyManager()
@@ -7838,7 +7840,7 @@ public class OWLAPICompatiblePROWL2IO
 
 		// save the references to MEBN/SSBN
 		if (ssbn.isPresent()) {
-			throw new UnsupportedOperationException("References to SSBN/MEBN elements cannot be stored yet");
+			this.saveReferenceSSBNtoMEBN(ontology, net, ssbn.get(), ssbnIndividual, nodesInOntology);
 		}
 	}
 
@@ -8293,6 +8295,421 @@ public class OWLAPICompatiblePROWL2IO
 
 		// return the generated string
 		return stringBuilder.toString();
+	}
+
+	/**
+	 * Save the references from the SSBN object to MEBN object (and its contents,
+	 * like the {@link ResidentNode}).
+	 * 
+	 * @param ontology        : the ontology to update
+	 * @param net             : the network to save
+	 * @param ssbn            : the {@link SSBN} object associated with the network
+	 *                        to save.
+	 * @param ssbnIndividual  : the {@link OWLNamedIndividual} which represents the
+	 *                        {@link SSBN}
+	 * @param nodesInOntology : a map from names of {@link Node} in the net to save
+	 *                        to the {@link OWLNamedIndividual} that were created in
+	 *                        {@link #saveBNNodes(OWLOntology, ProbabilisticNetwork, OWLNamedIndividual)}
+	 * @see #saveBN(File, ProbabilisticNetwork)
+	 * @see #saveSSBNIndividual(OWLOntology, ProbabilisticNetwork)
+	 */
+	protected void saveReferenceSSBNtoMEBN(OWLOntology ontology, ProbabilisticNetwork net, SSBN ssbn,
+			OWLNamedIndividual ssbnIndividual, Map<String, OWLNamedIndividual> nodesInOntology) {
+
+		// basic assertions
+		if (ontology == null) {
+			throw new NullPointerException("No ontology was provided while saving the Bayes net " + net);
+
+		}
+		if (ssbn == null) {
+			throw new NullPointerException("The SSBN object was null while saving the references from the Bayes net '"
+					+ net + "' to a MEBN object.");
+		}
+		if (ssbnIndividual == null) {
+			Debug.println(getClass(),
+					"No OWL individual for the SSBN " + ssbn + " was provided. A new individual will be created...");
+			ssbnIndividual = this.saveSSBNIndividual(ontology, net);
+		}
+		if (nodesInOntology == null) {
+			Debug.println(getClass(),
+					"No mapping from nodes to OWL individuals was provided. References from nodes to MEBN elements will not be saved.");
+			nodesInOntology = Collections.emptyMap();
+		}
+
+		// extract the mebn object
+		MultiEntityBayesianNetwork mebn = ssbn.getMEBN();
+		if (mebn == null) {
+			throw new NullPointerException("No associated MEBN object found for the SSBN object '" + ssbn);
+		}
+
+		// extract the factory to access classes and properties
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// Extract the prefix of the current ontology.
+		// This is different from the PR-OWL2 and PR-OWL2-SSBN prefixes.
+		PrefixManager currentPrefix = getOntologyPrefixManager(ontology);
+
+		// obtain the OWL individual that represents the MEBN object
+		OWLNamedIndividual mebnIndividual = null;
+		// check if we can extract the IRI from the MEBN object
+		IRI mebnIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, mebn);
+		if (mebnIRI != null) {
+			// reuse the IRI.
+			mebnIndividual = factory.getOWLNamedIndividual(mebnIRI);
+		} else {
+			// this may or may not create a new IRI/individual.
+			mebnIndividual = factory.getOWLNamedIndividual(mebn.getName(), currentPrefix);
+			Debug.println(getClass(),
+					"No IRI was associated with the MEBN object" + mebn + ". Will use " + mebnIndividual);
+		}
+
+		// save the link from the SSBN to MEBN object
+		// (ssbn:SSBN -> ssbn:isSSBNOf -> pr-owl:MTheory)
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				factory.getOWLObjectPropertyAssertionAxiom(
+						factory.getOWLObjectProperty(ISSSBNOF, PROWL2_SSBN_DEFAULTPREFIXMANAGER), ssbnIndividual,
+						mebnIndividual));
+
+		// iterate on each node in the ssbn
+		// to save its reference to arguments and resident nodes
+		for (SSBNNode ssbnNode : ssbn.getSsbnNodeList()) {
+			if (ssbnNode == null || ssbnNode.getProbNode() == null
+					|| !nodesInOntology.containsKey(ssbnNode.getProbNode().getName())) {
+				Debug.println(getClass(),
+						"Cannot resolve the references to/from the node " + ssbnNode + ". Skipping...");
+				continue;
+			}
+
+			// extract the individual associated with the current node
+			OWLNamedIndividual rvIndividual = nodesInOntology.get(ssbnNode.getProbNode().getName());
+			// Note: nodesInOntology.containsKey was already checked,
+			// so the individual should not be null.
+
+			// get the MExpression that will hold the arguments of the ssbn node
+			// and/or the reference to its original resident node
+			OWLNamedIndividual mExpressionIndividual = factory.getOWLNamedIndividual(
+					IPROWL2ModelUser.MEXPRESSION_PREFIX + ssbnNode.getProbNode().getName(), currentPrefix);
+
+			// extract the associated resident node
+			ResidentNode resident = ssbnNode.getResident();
+
+			// extract the arguments of the ssbn node itself
+			List<OVInstance> arguments = ssbnNode.getArgumentsAsList();
+
+			// if node has arguments or node has a reference to resident node
+			// then connect the mexpression
+			if ((arguments != null && !arguments.isEmpty()) || resident != null) {
+				// if the node is Boolean, make sure this MExpression is a BooleanMExpression
+				if (isBooleanNode(ssbnNode.getProbNode())) {
+					ontology.getOWLOntologyManager().addAxiom(ontology, factory.getOWLClassAssertionAxiom(
+							// the "pr-owl:BooleanMExpression" OWL class
+							factory.getOWLClass(BOOLEANMEXPRESSION, getDefaultPrefixManager()), mExpressionIndividual));
+				}
+
+				// connect the node to the new MExpression
+				// (pr-owl:RandomVariable -> pr-owl:isTypeOfMExpression ->
+				// -> pr-owl:MExpression or pr-owl:BooleanMExpression)
+				ontology.getOWLOntologyManager().addAxiom(ontology, factory.getOWLObjectPropertyAssertionAxiom(
+						// pr-owl:isTypeOfMExpression
+						factory.getOWLObjectProperty(ISTYPEOFMEXPRESSION, getDefaultPrefixManager()),
+						// the subject
+						rvIndividual,
+						// the object
+						mExpressionIndividual));
+			}
+
+			// save the arguments of the SSBNNode
+			if (arguments != null && !arguments.isEmpty()) {
+				for (int argIndex = 0; argIndex < arguments.size(); argIndex++) {
+					OVInstance argInstance = arguments.get(argIndex);
+					this.saveSSBNNodeArgument(argInstance, mExpressionIndividual, ssbnNode,
+							// argument number should start with 1, so add 1 to index
+							argIndex + 1, ssbn, ontology);
+				}
+			}
+
+			// save the link to the resident node
+			if (resident != null) {
+				// extract the associated owl individual
+				OWLNamedIndividual residentIndividual = null;
+
+				// check if we can get the resident's IRI from the mebn object
+				IRI residentIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, resident);
+				if (residentIRI != null) {
+					// reuse the existing one
+					residentIndividual = factory.getOWLNamedIndividual(residentIRI);
+				} else {
+					Debug.println(getClass(), "No OWL individual associated with the resident node " + resident
+							+ " was found. A new individual will be used.");
+					residentIndividual = factory.getOWLNamedIndividual(RESIDENT_NAME_PREFIX + resident.getName(),
+							currentPrefix);
+				}
+
+				// extract the MExpression associated with the resident node
+				Collection<OWLIndividual> residentMExpressions = getObjectPropertyValues(residentIndividual,
+						// pr-owl:DomainResidentNode -> pr-owl:hasMExpression -> pr-owl:MExpression
+						factory.getOWLObjectProperty(getHasMExpressionPropertyName(), getDefaultPrefixManager()),
+						ontology);
+
+				// pick any MExpression.
+				Optional<OWLIndividual> residentMExpression = residentMExpressions.stream().findAny();
+				if (!residentMExpression.isPresent()) {
+					// create a new MExpression if nothing was found
+					OWLNamedIndividual exp = factory.getOWLNamedIndividual(MEXPRESSION_PREFIX + resident.getName(),
+							currentPrefix);
+					// create DomainResidentNode -> hasMExpression -> MExpression
+					ontology.getOWLOntologyManager().addAxiom(ontology,
+							factory.getOWLObjectPropertyAssertionAxiom(
+									factory.getOWLObjectProperty(HASMEXPRESSION, getDefaultPrefixManager()),
+									residentIndividual, exp));
+					residentMExpression = Optional.of(exp);
+				}
+
+				// save the link from the SSBN node to resident nodes
+				ontology.getOWLOntologyManager().addAxiom(ontology, factory.getOWLObjectPropertyAssertionAxiom(
+						// MExpression(SSBNnode)->ssbn:hasOriginalMExpression->MExpression(resident)
+						factory.getOWLObjectProperty(HASORIGINALMEXPRESSION, PROWL2_SSBN_DEFAULTPREFIXMANAGER),
+						mExpressionIndividual, residentMExpression
+								// throw exception if the MExpression of resident node was not generated
+								.orElseThrow(() -> new UncheckedIOException(new IOException(
+										"Could not find/generate an OWL individual of resident node " + resident)))));
+			} else {
+				Debug.println(getClass(), "No resident node was associated with the SSBN node " + ssbnNode);
+			}
+		} // end of iteration on nodes in the ssbn
+	}
+
+	/**
+	 * Save the argument instances associated with an {@link SSBNNode}
+	 * 
+	 * @param argInstance           : the argument instance to save
+	 * @param mExpressionIndividual : the individual of
+	 *                              {@link IPROWL2ModelUser#MEXPRESSION} to connect
+	 *                              the arguments.
+	 * @param ssbnNode              : the owner of the arguments
+	 * @param argumentNumber        : a number (starting from 1) to be used to store
+	 *                              the order of the arguments (because OWL may not
+	 *                              retrieve the order in which property assertions
+	 *                              were inserted).
+	 * @param ssbn                  : a reference to the {@link SSBN} object where
+	 *                              the node belongs to.
+	 * @param ontology              : the ontology to update.
+	 */
+	protected void saveSSBNNodeArgument(OVInstance argInstance, OWLNamedIndividual mExpressionIndividual,
+			SSBNNode ssbnNode, int argumentNumber, SSBN ssbn, OWLOntology ontology) {
+
+		// initial assertions
+		if (argInstance == null || mExpressionIndividual == null || ontology == null) {
+			Debug.println(getClass(), "No argument instance was provided to the MExpression '" + mExpressionIndividual
+					+ "' while adding the argument '" + argInstance + "' of the node " + ssbnNode + " to the ontology " + ontology);
+			return;
+		}
+
+		// prefix of PR-OWL2 definition ontology
+		PrefixManager prowl2Prefix = this.getDefaultPrefixManager();
+
+		// prefix of current ontology
+		PrefixManager currentPrefix = this.getOntologyPrefixManager(ontology);
+
+		// the name of new argument
+		String nameOfArgumentIndividual = "";
+		if (ssbnNode == null || ssbnNode.getProbNode() == null) {
+			// use MExpression's name as a base
+			nameOfArgumentIndividual = this.extractName(mExpressionIndividual);
+		} else {
+			// use node's name as a base
+			nameOfArgumentIndividual = ssbnNode.getProbNode().getName();
+		}
+		// add suffix to name of argument
+		nameOfArgumentIndividual += IPROWL2ModelUser.ARGUMENT_NUMBER_SEPARATOR + argumentNumber;
+
+		// extract factory
+		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
+
+		// hasArgument
+		OWLObjectProperty hasArgumentProperty = factory.getOWLObjectProperty(this.getHasArgumentPropertyName(),
+				prowl2Prefix);
+
+		// arguments of SSBNNodes are supposedly resolved to a single value
+		// (i.e., they are constants)
+		OWLClass argumentClass = factory.getOWLClass(CONSTANTARGUMENT, prowl2Prefix);
+
+		// get new argument
+		OWLIndividual argumentIndividual = factory.getOWLNamedIndividual(nameOfArgumentIndividual, currentPrefix);
+
+		// specify that argumentClass is the type of argumentIndividual
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				factory.getOWLClassAssertionAxiom(argumentClass, argumentIndividual));
+
+		// add axiom: mExpressionIndividual -> hasArgument -> argumentIndividual
+		ontology.getOWLOntologyManager().addAxiom(ontology, factory
+				.getOWLObjectPropertyAssertionAxiom(hasArgumentProperty, mExpressionIndividual, argumentIndividual));
+
+		// add the inverse: argumentIndividual -> isArgumentOf -> mExpressionIndividual
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				// isArgumentOf
+				factory.getOWLObjectPropertyAssertionAxiom(factory.getOWLObjectProperty(ISARGUMENTOF, prowl2Prefix),
+						argumentIndividual, mExpressionIndividual));
+
+		// add axiom: argumentIndividual -> hasArgumentNumber = argNumber
+		ontology.getOWLOntologyManager().addAxiom(ontology,
+				// hasArgumentNumber
+				factory.getOWLDataPropertyAssertionAxiom(factory.getOWLDataProperty(HASARGUMENTNUMBER, prowl2Prefix),
+						// subject
+						argumentIndividual,
+						// object
+						argumentNumber));
+
+		// extract the mebn object
+		MultiEntityBayesianNetwork mebn = null;
+		// try the SSBN object
+		if (ssbn != null) {
+			mebn = ssbn.getMEBN();
+		}
+		// if failed, try the node
+		if (mebn == null && ssbnNode != null) {
+			try {
+				mebn = ssbnNode
+						// extract the resident node associated with this node
+						.getResident()
+						// extract the MFrag where the resident node resides
+						.getMFrag()
+						// extract the MEBN object where the MFrag resides
+						.getMultiEntityBayesianNetwork();
+			} catch (NullPointerException e) {
+				Debug.println(getClass(), "Could not retrieve the MEBN object from the SSBN node " + ssbnNode, e);
+			}
+		}
+		if (mebn == null) {
+			throw new IllegalArgumentException("Could not retrieve a MEBN object from the ssbn: " + ssbn);
+		}
+
+		// prepare the axiom: argumentIndividual -> typeOfArgument -> argument's value
+		Collection<OWLAxiom> typeOfArgumentAxioms = new ArrayList<>();
+
+		// extract/create the OWL individual/literal of the value of this argument
+		OWLObject argValue = null;
+		// check if the IRI of the instance is cached in the mebn object
+		IRI argInstanceIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, argInstance);
+		if (argInstanceIRI != null) {
+			// reuse the cached IRI
+			argValue = factory.getOWLNamedIndividual(argInstanceIRI);
+		} else {
+			// retry assuming that it is an instance of some object entity
+			ObjectEntityInstance entityInstance = mebn.getObjectEntityContainer()
+					.getEntityInstanceByName(argInstance.getEntity().getInstanceName());
+			if (entityInstance != null) {
+				// check cache
+				argInstanceIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, entityInstance);
+				if (argInstanceIRI != null) {
+					// reuse cache
+					argValue = factory.getOWLNamedIndividual(argInstanceIRI);
+				} else {
+					// create new owl individual for this entity instance
+					argValue = factory.getOWLNamedIndividual(entityInstance.getInstanceName(), currentPrefix);
+					// update cache
+					IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entityInstance,
+							((OWLNamedIndividual) argValue).getIRI());
+				}
+			} else {
+				// retry assuming that it is an instance of categorical entity
+				Debug.println(getClass(), argInstance
+						+ " was not an instance of some object entity. Retrying with categorical entities...");
+				CategoricalStateEntity categoricalEntity = null;
+				try {
+					categoricalEntity = mebn.getCategoricalStatesEntityContainer()
+							.getCategoricalState(argInstance.getEntity().getInstanceName());
+				} catch (CategoricalStateDoesNotExistException e) {
+					// no need to handle this exception
+				}
+				if (categoricalEntity != null) {
+					// check cache
+					argInstanceIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, categoricalEntity);
+					if (argInstanceIRI != null) {
+						// reuse cache
+						argValue = factory.getOWLNamedIndividual(argInstanceIRI);
+					} else {
+						// create new owl individual for this entity instance
+						argValue = factory.getOWLNamedIndividual(categoricalEntity.getName(), currentPrefix);
+						// update cache
+						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, categoricalEntity,
+								((OWLNamedIndividual) argValue).getIRI());
+					}
+				} else {
+					// retry assuming that it is an instance of boolean entity
+					Debug.println(getClass(),
+							argInstance + " was not an instance of some categorical entity. Retrying as a boolean...");
+					BooleanStateEntity booleanEntity = mebn.getBooleanStatesEntityContainer()
+							.getBooleanStateEntityByName(argInstance.getEntity().getInstanceName());
+					if (booleanEntity != null) {
+						if (mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().equals(booleanEntity)) {
+							// absurd state is a special owl individual
+							argValue = factory.getOWLNamedIndividual(ABSURD_INDIVIDUAL, prowl2Prefix);
+						} else {
+							// other booleans are xsd:boolean
+							argValue = factory.getOWLLiteral(Boolean.parseBoolean(booleanEntity.getName()));
+						}
+					} else {
+						// retry assuming that it is an instance of boolean entity
+						Debug.println(getClass(),
+								argInstance + " was not a boolean entity. It seems to be a new individual.");
+					}
+				}
+			}
+		}
+
+		// if no individual was found, create a new object entity instance
+		if (argValue == null) {
+			// create an individual of root entity
+			ObjectEntity root = mebn.getObjectEntityContainer().getRootObjectEntity();
+			Debug.println(getClass(), argInstance + " was not an existing entity. It will be added to root = " + root);
+			ObjectEntityInstance entityInstance;
+			try {
+				entityInstance = root.addInstance(argInstance.getEntity().getInstanceName());
+			} catch (TypeException e) {
+				throw new UnsupportedOperationException(
+						"Could not create a new instance " + argInstance + " in the root entity " + root);
+			}
+			try {
+				mebn.getObjectEntityContainer().addEntityInstance(entityInstance);
+			} catch (EntityInstanceAlreadyExistsException e) {
+				Debug.println(getClass(), argInstance + " was already an entity instance. Ignoring duplicates...", e);
+			}
+
+			// create the individual
+			argValue = factory.getOWLNamedIndividual(entityInstance.getInstanceName(), currentPrefix);
+
+			// make sure the new individual will be an instance of owl:Thing
+			typeOfArgumentAxioms
+					.add(factory.getOWLClassAssertionAxiom(factory.getOWLThing(), (OWLIndividual) argValue));
+
+			// update cache
+			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, entityInstance,
+					((OWLNamedIndividual) argValue).getIRI());
+		}
+
+		// different axioms must be created accordingly to the type of the domain
+		if (argValue instanceof OWLIndividual) {
+			// ConstantArgument -> pr-owl:typeOfArgument -> value
+			typeOfArgumentAxioms.add(factory.getOWLObjectPropertyAssertionAxiom(
+					factory.getOWLObjectProperty(TYPEOFARGUMENT, prowl2Prefix), argumentIndividual,
+					(OWLIndividual) argValue));
+			// add the inverse too
+			typeOfArgumentAxioms.add(factory.getOWLObjectPropertyAssertionAxiom(
+					factory.getOWLObjectProperty(ISTYPEOFARGUMENTIN, prowl2Prefix), (OWLIndividual) argValue,
+					argumentIndividual));
+		} else if (argValue instanceof OWLLiteral) {
+			// ConstantArgument -> pr-owl:typeOfDataArgument -> value
+			typeOfArgumentAxioms.add(factory.getOWLDataPropertyAssertionAxiom(
+					factory.getOWLDataProperty(TYPEOFDATAARGUMENT, prowl2Prefix), argumentIndividual,
+					(OWLLiteral) argValue));
+			// there is no way to add the inverse (the value is a literal)
+		} else {
+			throw new UnsupportedOperationException("The owl object " + argValue + " is not supported.");
+		}
+
+		// create and commit the typeOfArgument axioms
+		ontology.getOWLOntologyManager().addAxioms(ontology, typeOfArgumentAxioms.stream());
 	}
 
 	/**

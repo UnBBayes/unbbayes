@@ -12,6 +12,8 @@ import org.semanticweb.owlapi.model.PrefixManager;
 import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.util.DefaultPrefixManager;
 
+import unbbayes.io.mebn.SaverPrOwlIO;
+
 /**
  * I/O classes using PR-OWL2 ontology models should implement this class
  * @author Shou Matsumoto
@@ -160,6 +162,9 @@ public interface IPROWL2ModelUser {
 	
 	/** Name of the object entity representing owl:Thing */
 	public static final String THING = "Thing";
+	
+	/** Prefix to be used for the names of OWL individuals that represent a {@link #DOMAINRESIDENT} */
+	public static final String RESIDENT_NAME_PREFIX = SaverPrOwlIO.RESIDENT_NAME_PREFIX;
 
 	/** Possible ranges of pr-owl:isRepresentedAs. */
 	public enum DeclarativeDistributionFormat {
