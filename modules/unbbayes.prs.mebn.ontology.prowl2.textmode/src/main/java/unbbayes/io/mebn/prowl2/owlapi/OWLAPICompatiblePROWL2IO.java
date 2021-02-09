@@ -7863,7 +7863,7 @@ public class OWLAPICompatiblePROWL2IO
 		OWLDataFactory factory = ontology.getOWLOntologyManager().getOWLDataFactory();
 
 		// Prepare a reference to the SSBN class
-		OWLClass ssbnOWLClass = factory.getOWLClass(SSBNOWLClass, prowlSSBNPrefix);
+		OWLClass ssbnOWLClass = factory.getOWLClass(SSBN_OWL_CLASS, prowlSSBNPrefix);
 
 		// create a new instance
 		OWLNamedIndividual individual = factory.getOWLNamedIndividual(SSBN_NAME_PREFIX + net.getName(), currentPrefix);
@@ -8912,7 +8912,7 @@ public class OWLAPICompatiblePROWL2IO
 		OWLOntology ontology = this.getLastOWLOntology();
 
 		// extract the class that represents an SSBN
-		OWLClass ssbnOWLClass = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(SSBNOWLClass,
+		OWLClass ssbnOWLClass = ontology.getOWLOntologyManager().getOWLDataFactory().getOWLClass(SSBN_OWL_CLASS,
 				PROWL2_SSBN_DEFAULTPREFIXMANAGER);
 
 		// extract the individuals of the SSBN class
@@ -8922,9 +8922,9 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 	/**
-	 * Loads nodes and arcs from an individual of {@link IPROWL2SSBNIO#SSBNOWLClass}
+	 * Loads nodes and arcs from an individual of {@link IPROWL2SSBNIO#SSBN_OWL_CLASS}
 	 * 
-	 * @param ssbnIndividual : OWL individual of {@link IPROWL2SSBNIO#SSBNOWLClass}
+	 * @param ssbnIndividual : OWL individual of {@link IPROWL2SSBNIO#SSBN_OWL_CLASS}
 	 *                       to read.
 	 * @param mebn           : the {@link MultiEntityBayesianNetwork} to update.
 	 * @param reasoner       : the reasoner to read for OWL properties and
@@ -8989,11 +8989,11 @@ public class OWLAPICompatiblePROWL2IO
 
 	/**
 	 * Iterate on individuals of {@link IPROWL2ModelUser#RANDOMVARIABLE} that are
-	 * associated with the OWL individual of {@link IPROWL2SSBNIO#SSBNOWLClass}.
+	 * associated with the OWL individual of {@link IPROWL2SSBNIO#SSBN_OWL_CLASS}.
 	 * 
-	 * @param ssbnIndividual : OWL individual of {@link IPROWL2SSBNIO#SSBNOWLClass}
+	 * @param ssbnIndividual : OWL individual of {@link IPROWL2SSBNIO#SSBN_OWL_CLASS}
 	 * @param ssbn           : the {@link SSBN} generated from the OWL individual of
-	 *                       {@link IPROWL2SSBNIO#SSBNOWLClass}.
+	 *                       {@link IPROWL2SSBNIO#SSBN_OWL_CLASS}.
 	 * @param mebn           : the {@link MultiEntityBayesianNetwork} under edit.
 	 * @param ontology       : the ontology to read
 	 * @return map from String IRI to the entry: key = individual of

@@ -37,7 +37,7 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 			IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + '#');
 	
 	/** Class that represents an SSBN */
-	public static final String SSBNOWLClass = "SSBN";
+	public static final String SSBN_OWL_CLASS = "SSBN";
 	
 	/** Object property that connects a Bayes net's node ({@link IPROWL2ModelUser#RANDOMVARIABLE}) to its parent */
 	public static final String HASSSBNPARENT = "hasSSBNParent";

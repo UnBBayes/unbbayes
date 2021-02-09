@@ -183,7 +183,7 @@ public class SaveBNInPROWLSSBNTest {
 
 		// get the individual of pr-owl-ssbn:SSBN
 		NodeSet<OWLNamedIndividual> ssbnIndividuals = reasoner.getInstances(manager.getOWLDataFactory()
-				.getOWLClass(IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + "#" + IPROWL2SSBNIO.SSBNOWLClass));
+				.getOWLClass(IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + "#" + IPROWL2SSBNIO.SSBN_OWL_CLASS));
 		assertNotNull(ssbnIndividuals);
 		assertEquals(ssbnIndividuals.toString(), 1, ssbnIndividuals.entities().count());
 		OWLNamedIndividual ssbnIndividual = ssbnIndividuals.entities().findAny().orElseThrow();
