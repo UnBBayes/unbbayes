@@ -112,8 +112,8 @@ public class SSBNNode implements INode {
 		this.argumentsForMFrag = new HashMap<MFrag, List<OVInstance>>(); 
 		
 		if (pnet == null) {
-			this.probabilisticNetwork = 
-				new ProbabilisticNetwork(this.resource.getString("DefaultNetworkName"));
+			this.probabilisticNetwork = new ProbabilisticNetwork(
+					this.resource.getString("DefaultNetworkName") + "_" + System.currentTimeMillis());
 		} else {
 			this.probabilisticNetwork = pnet;
 		}

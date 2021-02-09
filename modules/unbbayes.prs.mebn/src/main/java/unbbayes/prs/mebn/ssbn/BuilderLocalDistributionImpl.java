@@ -97,7 +97,7 @@ public class BuilderLocalDistributionImpl implements IBuilderLocalDistribution {
 				logManager.printText(level1, false, "Generating the SSBN network");
 			}
 			
-			pn =  new ProbabilisticNetwork(this.resource.getString("DefaultNetworkName"));
+			pn =  new ProbabilisticNetwork(this.resource.getString("DefaultNetworkName") + "_" + System.currentTimeMillis());
 //			if(listForQuery!=null){
 //				List<SSBNNode> listSSBNNode = SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(listForQuery, pn);
 //			    ssbn.setSsbnNodeList(listSSBNNode); 
