@@ -335,7 +335,7 @@ public class SaveBNInPROWLSSBNTest {
 	 * file).
 	 */
 	@Test
-	@Ignore("Ignored until bugfixes are complete")
+	@Ignore("Ignored until bugfixes are complete.")
 	public void testSaveLoadMEBNwithSSBN() throws Exception {
 
 		// the MTheory to use

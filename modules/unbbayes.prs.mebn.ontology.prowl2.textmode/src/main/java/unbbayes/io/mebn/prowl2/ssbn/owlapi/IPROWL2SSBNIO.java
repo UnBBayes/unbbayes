@@ -30,27 +30,25 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 	/** This is the default path to a local PR-OWL2 SSBN schema file */
 	public static final String PROWL2_SSBN_MODEL_FILE_PATH = "pr-owl/pr-owl-ssbn.owl";
 
-	/**
-	 * This is a prefix manager for {@link IPROWL2SSBNIO#PROWL2_SSBN_NAMESPACEURI}
-	 */
+	/** This is a prefix manager for {@link IPROWL2SSBNIO#PROWL2_SSBN_NAMESPACEURI} */
 	public static final PrefixManager PROWL2_SSBN_DEFAULTPREFIXMANAGER = new DefaultPrefixManager(
 			IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + '#');
-	
+
 	/** Class that represents an SSBN */
 	public static final String SSBN_OWL_CLASS = "SSBN";
-	
+
 	/** Object property that connects a Bayes net's node ({@link IPROWL2ModelUser#RANDOMVARIABLE}) to its parent */
 	public static final String HASSSBNPARENT = "hasSSBNParent";
-	
+
 	/** Object property that connects an {@link #SSBN} to its nodes ({@link IPROWL2ModelUser#RANDOMVARIABLE}) */
 	public static final String HASSSBNNODE = "hasSSBNNode";
-	
+
 	/** Prefix to be used in names of SSBNs */
 	public static final String SSBN_NAME_PREFIX = "SSBN_";
-	
+
 	/** Object property that connects an {@link #SSBN} to {@link IPROWL2ModelUser#MTHEORY} */
 	public static final String ISSSBNOF = "isSSBNOf";
-	
+
 	/** Object property that connects the {@link IPROWL2ModelUser#MEXPRESSION} of an {@link unbbayes.prs.mebn.ssbn.SSBNNode}
 	 * to the {@link IPROWL2ModelUser#MEXPRESSION} of its {@link unbbayes.prs.mebn.ssbn.SSBNNode#getResident()} */
 	public static final String HASORIGINALMEXPRESSION = "hasOriginalMExpression";
