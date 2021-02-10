@@ -332,11 +332,59 @@ public class SaveBNInPROWLSSBNTest {
 	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#load(File)} of
 	 * a {@link MultiEntityBayesianNetwork} associated with an {@link SSBN} (to save
 	 * both the {@link MultiEntityBayesianNetwork} and {@link SSBN} in the same
-	 * file).
+	 * file). The generated PR-OWL-SSBN file will only contain conditional
+	 * probabilities in declarative (script) form.
+	 * 
+	 * @see #testSaveLoadMEBNwithSSBN(OWLAPICompatiblePROWL2IO)
 	 */
 	@Test
-	@Ignore("Ignored until bugfixes are complete.")
-	public void testSaveLoadMEBNwithSSBN() throws Exception {
+	public void testSaveLoadMEBNwithSSBNDeclarativeDist() throws Exception {
+		// the object to test
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+		// force the object to save conditional probabilities in
+		// declarative (script) form.
+		io.setSaveSSBNDeclarativeDistribution(true);
+		testSaveLoadMEBNwithSSBN(io);
+	}
+
+	/**
+	 * Test method for
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#save(java.io.File, unbbayes.prs.Graph)}
+	 * and
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#load(File)} of
+	 * a {@link MultiEntityBayesianNetwork} associated with an {@link SSBN} (to save
+	 * both the {@link MultiEntityBayesianNetwork} and {@link SSBN} in the same
+	 * file). The generated PR-OWL-SSBN file will only contain conditional
+	 * probabilities in PR-OWL Table form.
+	 * 
+	 * @see #testSaveLoadMEBNwithSSBN(OWLAPICompatiblePROWL2IO)
+	 */
+	@Test
+	@Ignore("Ignored until bugfixes are complete")
+	public void testSaveLoadMEBNwithSSBNPROWLTable() throws Exception {
+		// the object to test
+		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
+		assertNotNull(io);
+		// force the object to save conditional probabilities in
+		// table (PR-OWLTable) form.
+		io.setSaveSSBNDeclarativeDistribution(false);
+		testSaveLoadMEBNwithSSBN(io);
+	}
+
+	/**
+	 * Test method for
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#save(java.io.File, unbbayes.prs.Graph)}
+	 * and
+	 * {@link unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO#load(File)} of
+	 * a {@link MultiEntityBayesianNetwork} associated with an {@link SSBN} (to save
+	 * both the {@link MultiEntityBayesianNetwork} and {@link SSBN} in the same
+	 * file).
+	 * 
+	 * @see #testSaveLoadMEBNwithSSBNDeclarativeDist()
+	 * @see #testSaveLoadMEBNwithSSBNPROWLTable()
+	 */
+	public void testSaveLoadMEBNwithSSBN(OWLAPICompatiblePROWL2IO io) throws Exception {
 
 		// the MTheory to use
 		File mtheoryFile = new File(getClass().getResource("/explanationTest.ubf").toURI());
@@ -387,10 +435,6 @@ public class SaveBNInPROWLSSBNTest {
 		// make sure the MEBN has a reference to the SSBN object
 		assertEquals("SSBNs = " + mebn.getGeneratedSSBNs(), 1, mebn.getGeneratedSSBNs().size());
 		assertEquals(ssbn, mebn.getGeneratedSSBNs().iterator().next());
-
-		// prepare the I/O class to save the SSBN
-		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
-		assertNotNull(io);
 
 		// save the MEBN in PR-OWL2-SSBN format
 		File output = File.createTempFile(mebn.getName(), ".owl");
