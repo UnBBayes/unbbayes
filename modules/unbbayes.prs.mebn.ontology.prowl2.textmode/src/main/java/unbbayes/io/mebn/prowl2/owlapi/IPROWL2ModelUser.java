@@ -163,7 +163,9 @@ public interface IPROWL2ModelUser {
 	public static final String ISSUBJECTIN = "isSubjectIn";
 	/**  Name of the data property specifying the owl property related to an argument of a random variable in a PR-OWL2 ontology */
 	public static final String ISOBJECTIN = "isObjectIn";
-	
+
+	/** Name of the object property that connects a {@link #PROWLTABLE} to its conditions {@link #PROBABILITYASSIGNMENT} */
+	public static final String HASPROBABILITYASSIGNMENT = "hasProbabilityAssignment";
 	/** Name of the data property that specifies the state of a cell in the {@link #PROBABILITYASSIGNMENT} */
 	public static final String HASSTATENAME = "hasStateName";
 	/** Name of the data property that specifies the probability of a cell in the {@link #PROBABILITYASSIGNMENT} */

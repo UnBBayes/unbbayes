@@ -36,7 +36,7 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 
 	/** Class that represents an SSBN */
 	public static final String SSBN_OWL_CLASS = "SSBN";
-	
+
 	/** Class that represents a condition in the PR-OWLTable of nodes in the SSBN */
 	public static final String SSBNCONDITIONINGSTATE_CLASS = "SSBNConditioningState";
 
@@ -45,12 +45,20 @@ public interface IPROWL2SSBNIO extends BaseIO, IPROWL2ModelUser, IOWLAPIOntology
 
 	/** Object property that connects an {@link #SSBN} to its nodes ({@link IPROWL2ModelUser#RANDOMVARIABLE}) */
 	public static final String HASSSBNNODE = "hasSSBNNode";
-	
+
 	/** Object property that connects a {@link IPROWL2ModelUser#PROBABILITYASSIGNMENT} to {@link #SSBNCONDITIONINGSTATE_CLASS} */
 	public static final String HASSSBNCONDITIONINGSTATE = "hasSSBNConditioningState";
-	
+
 	/** This is the inverse of {@link #HASSSBNCONDITIONINGSTATE} */
 	public static final String ISSSBNCONDITIONINGSTATEOF = "isSSBNConditioningStateOf";
+
+	/** Object property that connects {@link #SSBNCONDITIONINGSTATE_CLASS} to {@link IPROWL2ModelUser#RANDOMVARIABLE}
+	 * (i.e., the parent/condition) */
+	public static final String HASPARENTINTABLE = "hasParentInTable";
+
+	/** Data property that connects {@link #SSBNCONDITIONINGSTATE_CLASS} to the URI of a state of
+	 * the parent specified by {@link #HASPARENTINTABLE}. */
+	public static final String HASPARENTSTATEINTABLE = "hasParentStateInTable";
 
 	/** Prefix to be used in names of SSBNs */
 	public static final String SSBN_NAME_PREFIX = "SSBN_";

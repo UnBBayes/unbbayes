@@ -15,7 +15,6 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.TurtleDocumentFormatFactory;
@@ -361,7 +360,7 @@ public class SaveBNInPROWLSSBNTest {
 	 * @see #testSaveLoadMEBNwithSSBN(OWLAPICompatiblePROWL2IO)
 	 */
 	@Test
-	@Ignore("Ignored until bugfixes are complete")
+//	@Ignore("Ignored until bugfixes are complete")
 	public void testSaveLoadMEBNwithSSBNPROWLTable() throws Exception {
 		// the object to test
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
