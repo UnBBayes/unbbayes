@@ -41,10 +41,12 @@ public interface IPROWL2ModelUser {
 	public static final String ARGUMENT_NUMBER_SEPARATOR = "_";
 	/** A string to be used as suffixes of MExpressions which are also types of individuals of MExpressionArgument */
 	public static final String INNERMEXPRESSION_SUFFIX = "_inner";
-	
+
 	/** This is simply a prefix on OWL named individuals which represents findings (usually for n-tuples) */
 	public static final String FINDING_PREFIX = "FINDING_"; 
-	
+
+	/** this is a suffix appended to all individuals of {@link #PROWLTABLE} */
+	public static final String PROWLTABLE_SUFIX = DECLARATIVE_DISTRO_SUFIX;
 	/** 
 	 * A string to be used as suffixes of object entity's types, when MEBN or ontology uses Types internally. 
 	 * @deprecated Typer will not be used in future releases
@@ -87,6 +89,8 @@ public interface IPROWL2ModelUser {
 	public static final String SIMPLEMEXPRESSION = "SimpleMExpression";
 	public static final String DECLARATIVEDISTRIBUTION = "DeclarativeDistribution";
 
+	public static final String PROWLTABLE = "PR-OWLTable";
+	
 	public static final String LOGICALOPERATOR = "LogicalOperator";
 	public static final String QUANTIFIER = "Quantifier";
 	
@@ -160,11 +164,19 @@ public interface IPROWL2ModelUser {
 	/**  Name of the data property specifying the owl property related to an argument of a random variable in a PR-OWL2 ontology */
 	public static final String ISOBJECTIN = "isObjectIn";
 	
+	/** Name of the data property that specifies the state of a cell in the {@link #PROBABILITYASSIGNMENT} */
+	public static final String HASSTATENAME = "hasStateName";
+	/** Name of the data property that specifies the probability of a cell in the {@link #PROBABILITYASSIGNMENT} */
+	public static final String HASSTATEPROBABILITY = "hasStateProbability";
+	
 	/** Name of the object entity representing owl:Thing */
 	public static final String THING = "Thing";
 	
 	/** Prefix to be used for the names of OWL individuals that represent a {@link #DOMAINRESIDENT} */
 	public static final String RESIDENT_NAME_PREFIX = SaverPrOwlIO.RESIDENT_NAME_PREFIX;
+
+	/** Prefix to be used for the names of OWL individuals of {@link #PROBABILITYASSIGNMENT} */
+	public static final String PROBABILITY_ASSIGNMENT_PREFIX = PROBABILITYASSIGNMENT + "_";
 
 	/** Possible ranges of pr-owl:isRepresentedAs. */
 	public enum DeclarativeDistributionFormat {
