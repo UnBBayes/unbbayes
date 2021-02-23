@@ -190,7 +190,7 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			
 			
 			// check if we are loading same ontology. If so, reuse reasoner and all other references
-			MultiEntityBayesianNetwork findingMEBN = getDefaultMEBN();
+			MultiEntityBayesianNetwork findingMEBN = getLastLoadedOntology();
 			if (!isSameReference(findingMEBN, file)) {
 				findingMEBN = io.loadMebn(file);
 			}
@@ -320,26 +320,27 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 					return true;
 				}
 			}
+		} else {
+			// extract information about the file
+			// TODO find out a way that we don't have to load full resource
+			OWLOntology fileOntology = null;
+			try {
+				OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+				manager.getIRIMappers().add(getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getIRIMappers());
+				fileOntology = manager.loadOntologyFromOntologyDocument(file);
+			} catch (OWLOntologyCreationException e) {
+				throw new RuntimeException("Failed to extract information from file: " + file.getPath(), e);
+			}
+			// extract the relevant information from ontology id
+			IRI fileIRI = fileOntology.getOntologyID().getOntologyIRI().orElse(IRI.create(file));
+			IRI fileVersion = fileOntology.getOntologyID().getVersionIRI().orElse(IRI.create(file));
+			
+			
+			// they are same ontology if the IRI are matching
+			return mebnIRI.equals(fileIRI) || mebnIRI.equals(fileVersion);
 		}
 		
-		// extract information about the file
-		// TODO find out a way that we don't have to load full resource
-		OWLOntology fileOntology = null;
-		try {
-			OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
-			manager.getIRIMappers().add(getDefaultOWLReasoner().getRootOntology().getOWLOntologyManager().getIRIMappers());
-			fileOntology = manager.loadOntologyFromOntologyDocument(file);
-		} catch (OWLOntologyCreationException e) {
-			throw new RuntimeException("Failed to extract information from file: " + file.getPath(), e);
-		}
-		// extract the relevant information from ontology id
-		IRI fileIRI = fileOntology.getOntologyID().getOntologyIRI().orElse(IRI.create(file));
-		IRI fileVersion = fileOntology.getOntologyID().getVersionIRI().orElse(IRI.create(file));
-		
-		
-		// they are same ontology if the IRI are matching
-		return mebnIRI.equals(fileIRI) || mebnIRI.equals(fileVersion);
-		
+		return false;
 	}
 	/**
 	 * Recursively obtains parents of given object entity
