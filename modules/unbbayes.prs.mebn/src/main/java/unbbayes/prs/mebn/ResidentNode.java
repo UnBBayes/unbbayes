@@ -1249,7 +1249,8 @@ public class ResidentNode extends MultiEntityNode
 			return;
 		}
 		if (aliases == null) {
-			aliases = new HashSet<>();
+			Debug.println(getClass(), "No output argument for aliases was provided.");
+			return;
 		}
 
 		for (IResidentNode alias : resident.getAllEquivalentNodes()) {
