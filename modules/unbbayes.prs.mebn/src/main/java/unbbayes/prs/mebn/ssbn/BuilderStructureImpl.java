@@ -4,7 +4,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.ResourceBundle;
@@ -33,13 +35,17 @@ import unbbayes.util.Debug;
 /**
  * Build the Grand BN from the query nodes and the finding nodes
  * 
- * (Based on SSBN Algorithm proposed in
- *  "MEBN - A language for first-order bayesian knowledges bases"
- *  by Laskey, in Artificial Intelligence #172, 2008)  
+ * (Based on SSBN Algorithm proposed in "MEBN - A language for first-order
+ * bayesian knowledges bases" by Laskey, in Artificial Intelligence #172, 2008)
  * 
  * @author Laecio Lima dos Santos (laecio@gmail.com)
+ * @author cardialfly
+ * 
+ * @version 2021-02-23: modified {@link JacketNode} so that it supports the same
+ *          {@link OrdinaryVariable} repeating multiple times in the arguments
+ *          of input nodes.
+ * 
  */
-
 public class BuilderStructureImpl implements IBuilderStructure{
 
 	SimpleDateFormat sdf = new SimpleDateFormat("HH:mm:ss");
@@ -719,23 +725,34 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				//correspond to the OV of the IX1's MFrag and then set it to the 
 				//SSBNNode. 
 				
-				OrdinaryVariable residentNodeOV = 
-					nodeParent.getCorrespondentOrdinaryVariable(node.getOvArray()[i]);
+//				OrdinaryVariable residentNodeOV = 
+//					nodeParent.getCorrespondentOrdinaryVariable(node.getOvArray()[i]);
+				// it happens that nodes may have the same OV in different indexes,
+				// so we need to handle a collection of OVs instead of just 1.
+				Collection<OrdinaryVariable> residentNodeOVs = 
+						nodeParent.getCorrespondentOrdinaryVariables(node.getOvArray()[i]);
 				
-				if(residentNodeOV != null){
-					newNode.setEntityForOv(
-							residentNodeOV, 
-							node.getEntityArray()[i]); 
-					
-				}
-				
-				if(nodeParent.isInputNode()){
-					int index = nodeParent.getOrdinaryVariableIndex(node.getOvArray()[i]); 
-					if(index!= -1){
-						ovArrayMFrag[index] = node.getOvArray()[i];
+				if(residentNodeOVs != null){
+					for (OrdinaryVariable residentNodeOV : residentNodeOVs) {
+						newNode.setEntityForOv(
+								residentNodeOV, 
+								node.getEntityArray()[i]); 
 					}
 				}
 				
+				if(nodeParent.isInputNode()){
+//					int index = nodeParent.getOrdinaryVariableIndex(node.getOvArray()[i]); 
+					// again, it happens that nodes may have the same OV in different indexes,
+					// so we need to handle a collection of OVs instead of just 1.
+					Collection<Integer> indexes = nodeParent.getOrdinaryVariableIndexes(node.getOvArray()[i]);
+					if (indexes != null) {
+						for (Integer index : indexes) {
+							if(index != -1){
+								ovArrayMFrag[index] = node.getOvArray()[i];
+							}
+						}
+					}
+				}
 			}
 			
 			//2. Create the new OVInstances for the combination
@@ -1229,6 +1246,37 @@ public class BuilderStructureImpl implements IBuilderStructure{
 				return inputNode.getResidentNodePointer().getCorrespondentOrdinaryVariable(ov);
 			}
 		}
+
+		/**
+		 * This is similar to
+		 * {@link #getCorrespondentOrdinaryVariable(OrdinaryVariable)}, but this method
+		 * assumes that an input node may have the same ordinary variable in 2 or more
+		 * positions in the arguments.
+		 * 
+		 * @param ov : the variable to find. If this jacket is a resident node, this
+		 *           method will simply return this object. If this jacket is an input
+		 *           node, this method will return the ordinary variable in the home
+		 *           MFrag (instead of the ordinary variable in the MFrag where the
+		 *           input node belongs).
+		 * @return all the matching ordinary variables
+		 */
+		public Collection<OrdinaryVariable> getCorrespondentOrdinaryVariables(OrdinaryVariable ov) {
+			// prepare the collection to return
+			// use a set (no duplicates) that preserves the order
+			Collection<OrdinaryVariable> ret = new LinkedHashSet<>();
+			if (isResidentNode) {
+				ret.add(ov);
+			} else {
+				// extract the index of this OV in the node pointer
+				// (i.e., index of this OV in the input node
+				// -- which can be different from the ovs in the original resident node)
+				for (Integer index : getOrdinaryVariableIndexes(ov)) {
+					// extract the corresponding OV in the original resident node
+					ret.add(inputNode.getResidentNodePointer().getResidentNode().getOrdinaryVariableByIndex(index));
+				}
+			}
+			return ret;
+		}
 		
 		public int getOrdinaryVariableIndex(OrdinaryVariable ov){
 			if(isResidentNode){
@@ -1236,6 +1284,38 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			}else{
 				return inputNode.getResidentNodePointer().getOrdinaryVariableIndex(ov);
 			}
+		}
+		
+		/**
+		 * This is similar to {@link #getOrdinaryVariableIndex(OrdinaryVariable)},
+		 * but it returns all the occurrences, instead of returning the 1st 
+		 * match.
+		 * 
+		 * @param ov : the {@link OrdinaryVariable} to search
+		 * @return the indexes that matched the search.
+		 */
+		public Collection<Integer> getOrdinaryVariableIndexes(OrdinaryVariable ov) {
+			
+			// prepare the collection to return
+			Collection<Integer> ret = new HashSet<>();
+			
+			// extract the list to search for the OV
+			List<OrdinaryVariable> listToSearch = null;
+			if (isResidentNode()) {
+				listToSearch = residentNode.getOrdinaryVariableList();
+			} else {
+				listToSearch = inputNode.getResidentNodePointer().getOrdinaryVariableList();
+			}
+			
+			// search in the list
+			int index = 0;
+			for (OrdinaryVariable currentOV : listToSearch) {
+				if (currentOV.equals(ov)) {
+					ret.add(index);
+				}
+				index++;
+			}
+			return ret;
 		}
 		
 		public boolean isResidentNode() {
