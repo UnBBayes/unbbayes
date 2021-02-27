@@ -76,6 +76,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.TypeContainer;
+import unbbayes.prs.mebn.entity.exception.CategoricalStateDoesNotExistException;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
@@ -603,10 +604,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		if (!this.getDefaultOWLReasoner().getRootOntology().containsObjectPropertyInSignature(iri, true) 
 				&& !this.getDefaultOWLReasoner().getRootOntology().containsDataPropertyInSignature(iri, true) ) {
 			if (supportsRDFType() && iri.equals(OWLRDFVocabulary.RDF_TYPE.getIRI())) {
-				// do not insert axioms. RDF_TYPE in resident nodes should be read-only
-				Debug.println(getClass(),
-						"Skipping an attempt to save rdf:type axioms from a random variable finding: "
-								+ randomVariableFinding);
+				insertTypeRandomVariableFinding(randomVariableFinding, iri);
 				return;
 			} else {
 				throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology().getOntologyID().getOntologyIRI() + " does not provide property " + iri);
@@ -953,6 +951,149 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 			Debug.println(this.getClass(), "No axiom could be generated from random variable finding " + randomVariableFinding);
 		}
 
+	}
+
+	/**
+	 * Insert a type assertion that is represented by this
+	 * {@link RandomVariableFinding}. Currently, only the
+	 * {@link OWLRDFVocabulary#RDF_TYPE} is supported
+	 * 
+	 * @param randomVariableFinding : the finding specification. The 1st argument is
+	 *                              assumed to be the individual, and the 2nd
+	 *                              argument is assumed to be the type (which may be
+	 *                              a punning of OWL individual and OWL class).
+	 * @param rdfTypeIRI            : current implementation only supports
+	 *                              {@link OWLRDFVocabulary#RDF_TYPE}
+	 * 
+	 * @see #supportsRDFType()
+	 * @see #getDefaultMEBN()
+	 * @see #getDefaultOWLReasoner()
+	 */
+	public void insertTypeRandomVariableFinding(RandomVariableFinding randomVariableFinding, IRI rdfTypeIRI) {
+
+		if (!supportsRDFType()) {
+			Debug.println(getClass(), "Skipping finding to a type property: " + rdfTypeIRI);
+			return;
+		}
+		if (!rdfTypeIRI.equals(OWLRDFVocabulary.RDF_TYPE.getIRI())) {
+			throw new UnsupportedOperationException("Unsupported type IRI: " + rdfTypeIRI);
+		}
+		if (randomVariableFinding.getArguments().length < 1
+				|| randomVariableFinding.getNode().getArgumentList().isEmpty()) {
+			throw new UnsupportedOperationException(
+					"Expected some argument in random variable finding: " + randomVariableFinding);
+		}
+
+		// extract the data factory to obtain the owl property
+		OWLReasoner reasoner = this.getDefaultOWLReasoner();
+		OWLOntology ontology = reasoner.getRootOntology();
+		OWLDataFactory factory = ontology.getOWLOntologyManager()
+				.getOWLDataFactory();
+
+		// extract the instance of MEBN we are working with
+		MultiEntityBayesianNetwork mebn = getDefaultMEBN();
+
+		// check if 1st argument is a type in "subject -> rdf:type -> type"
+		Collection<IRI> isObjectFrom = IRIAwareMultiEntityBayesianNetwork.getIsObjectFromMEBN(mebn,
+				randomVariableFinding.getNode().getArgumentList().get(0));
+		boolean isArg1Type =
+				// if there is no mapping, then arg1 is the subject (individual)
+				(isObjectFrom != null)
+						// if there is a mapping indicating that arg1 is an object, then it is a type
+						&& isObjectFrom.stream().anyMatch(iri -> iri.equals(rdfTypeIRI));
+
+		// extract the IRIs of the subject (individual) and class (type)...
+
+		// extract the IRI of the 1st parameter (1st argument)
+		IRI param1IRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn,
+				randomVariableFinding.getArguments()[0]);
+
+		// extract the IRI of the 2nd parameter (argument 2 or return value)
+		IRI param2IRI = null;
+		if (randomVariableFinding.getArguments().length >= 2) {
+			// the parameter is the 2nd argument
+			param2IRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn,
+					randomVariableFinding.getArguments()[1]);
+		} else if (randomVariableFinding.getState() != null) {
+			// use the return value as the parameter
+			param2IRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, randomVariableFinding.getState());
+			if (param2IRI == null) {
+				// retry by searching an object entity instance
+				ObjectEntityInstance instance = mebn.getObjectEntityContainer()
+						.getEntityInstanceByName(randomVariableFinding.getState().getName());
+				if (instance == null) {
+					param2IRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, instance);
+				}
+			}
+			if (param2IRI == null) {
+				// retry by searching a categorical entity
+				try {
+					CategoricalStateEntity instance = mebn.getCategoricalStatesEntityContainer()
+							.getCategoricalState(randomVariableFinding.getState().getName());
+					if (instance == null) {
+						param2IRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(mebn, instance);
+					}
+				} catch (CategoricalStateDoesNotExistException e) {
+					Debug.println(getClass(), randomVariableFinding.getState() + " is not a categorical entity.", e);
+				}
+			}
+		} // else there is no argument nor value to extract
+
+		// one of the parameter is a class (type), another is an individual (subject)
+		IRI classIRI = null;
+		IRI subjectIRI = null;
+		if (isArg1Type) {
+			// the 1st argument is the type,
+			classIRI = param1IRI;
+			// either the 2nd argument or the return value is the subject
+			subjectIRI = param2IRI;
+		} else {
+			// the 1st argument is the subject,
+			subjectIRI = param1IRI;
+			// either the 2nd argument or the return value is the type
+			classIRI = param2IRI;
+		}
+
+		// some assertions
+		if (classIRI == null) {
+			throw new IllegalStateException("The MTheory" + mebn + " does not provide the IRI of class/type assertion "
+					+ randomVariableFinding);
+		}
+		// skip owl:Thing because it is always implicitly asserted
+		if (factory.getOWLThing().getIRI().equals(classIRI)) {
+			Debug.println(getClass(), "Skipping an assertion to owl:Thing: " + randomVariableFinding);
+			return;
+		}
+		if (classIRI.toString().startsWith(PROWL2_NAMESPACEURI)) {
+			Debug.println(getClass(),
+					"Skipping an assertion of an Object entity to pr-owl2 type: " + randomVariableFinding);
+			return;
+		}
+		if (subjectIRI == null) {
+			throw new IllegalStateException("The MTheory" + mebn
+					+ " does not provide the IRI of object entity individual of the class/type assertion "
+					+ randomVariableFinding);
+		}
+		if (!this.getDefaultOWLReasoner().getRootOntology().containsIndividualInSignature(subjectIRI,
+				Imports.INCLUDED)) {
+			throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology()
+					+ " does not provide individual " + subjectIRI);
+		}
+
+		// extract the actual owl individual that represents the subject
+		OWLIndividual subject = factory.getOWLNamedIndividual(subjectIRI);
+		if (subject == null) {
+			// this is unlikely to happen, but some factory implementations may return null
+			throw new IllegalStateException("Unable to extract OWL individual with IRI " + subjectIRI);
+		}
+		
+		// insert the type assertion if it is not asserted yet
+		OWLClass classToAssert = factory.getOWLClass(classIRI);
+		if (!reasoner.getTypes(subject.asOWLNamedIndividual(), false).containsEntity(classToAssert)) {
+			ontology.getOWLOntologyManager().addAxiom(ontology, factory.getOWLClassAssertionAxiom(
+					// this class IRI can be a punning of OWL class & individual
+					classToAssert, subject));
+		}
 	}
 
 	/**
@@ -1836,13 +1977,13 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					return typePunning;
 
 				} else if (expression.matches(
-						"^(?:owl:)?(?:Thing\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+value\\s+(?:[\\w\\d]*:)?[\\w\\d]+\\s*\\)*$")) {
-					// owl:Thing that ( inverse rdf:type value inst )
-					// extract the inst
+						"^(?:[\\w\\d]+:)?(?:[\\w\\d]+\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+value\\s+(?:[\\w\\d]*:)?[\\w\\d]+\\s*\\)*$")) {
+					// OWLCLASS that ( inverse rdf:type value INST )
+					// extract the INST
 					String inst = expression
-							.replaceAll("(?:owl:)?(?:Thing\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+value\\s+", "")
+							.replaceAll("(?:[\\w\\d]+:)?(?:[\\w\\d]+\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+value\\s+", "")
 							.replaceAll("\\s*\\)*", "");
-					// extract the OWL individual represented by inst
+					// extract the OWL individual represented by INST
 					ObjectEntityInstance entityInstance = getDefaultMEBN().getObjectEntityContainer().getEntityInstanceByName(inst);
 					IRI instanceIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(getDefaultMEBN(), entityInstance);
 					OWLNamedIndividual individual = factory.getOWLNamedIndividual(instanceIRI);
@@ -1852,12 +1993,33 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 							.filter(type -> !type.equals(factory.getOWLThing()))
 							// create individuals with same IRI of classes (punning)
 							.map(type -> factory.getOWLNamedIndividual(type.getIRI())).collect(Collectors.toSet());
-
+					
+					// retain those whose IRIs match with the instances of OWLCLASS
+					// extract the OWLCLASS
+					String entityExpression = expression
+							.replaceAll("(?:\\s+that\\s+)?\\(*\\s*inverse\\s+rdf:type\\s+value\\s+(?:[\\w\\d]*:)?[\\w\\d]+\\s*\\)*$", "");
+					if (!entityExpression.contains("Thing")) {
+						// extract the OWL class represented by this name
+						// and filter the types by such names/IRIs
+						String entityName = entityExpression.replaceAll("^(?:[\\w\\d]+:)", "");
+						ObjectEntity entity = getDefaultMEBN().getObjectEntityContainer()
+								.getObjectEntityByName(entityName);
+						IRI entityIRI = IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(getDefaultMEBN(), entity);
+						Set<IRI> irisToInclude = reasoner.getInstances(factory.getOWLClass(entityIRI), false).entities()
+								.filter(OWLIndividual::isNamed).map(ind -> ind.asOWLNamedIndividual().getIRI())
+								.collect(Collectors.toSet());
+						// filter the type punning
+						typePunning = typePunning.stream().filter(OWLIndividual::isNamed)
+								.filter(pun -> irisToInclude.contains(pun.asOWLNamedIndividual().getIRI()))
+								.collect(Collectors.toSet());
+					}
+					
 					if (typePunning.isEmpty()) {
 						// if not type was found, use owl:Thing
 						typePunning = Collections
 								.singleton(factory.getOWLNamedIndividual(factory.getOWLThing().getIRI()));
 					}
+					
 					
 					// create respective entity instances
 					try {
@@ -1866,9 +2028,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						throw new UnsupportedOperationException(
 								"Could not perform type punning when retrieving " + expression);
 					}
-
+					
 					return typePunning;
-
 				} else {
 					throw new UnsupportedOperationException(
 							"Unsupported 'inverse rdf:type' expression found: " + expression);
@@ -2139,8 +2300,20 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						Debug.println(getClass(), "This version cannot use anonymous OWL individuals in order to fill findings.");
 						continue;
 					}
+					
 					// generate 1st argument 
 					ObjectEntityInstance argument1 = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(subject));
+
+					// make sure the IRI is registered
+					IRI argIRI = IRIAwareMultiEntityBayesianNetwork
+							.getIRIFromMEBN(resident.getMFrag().getMultiEntityBayesianNetwork(), argument1);
+					if (argIRI == null) {
+						IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(
+								resident.getMFrag().getMultiEntityBayesianNetwork(), argument1,
+								subject.asOWLNamedIndividual().getIRI());
+					}
+					
+					
 					if (argument1 != null) {
 						// for each individual, extract the associated value and create resident node's finding
 						for (OWLNamedIndividual object : getObjectPropertyValues(reasoner, subject.asOWLNamedIndividual(), property)) {
@@ -2155,6 +2328,15 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 								ObjectEntityInstance argument2 = resident.getMFrag().getMultiEntityBayesianNetwork().getObjectEntityContainer().getEntityInstanceByName(this.extractName(object));
 								arguments.add(argument2);
 								
+								// make sure the IRI is registered
+								argIRI = IRIAwareMultiEntityBayesianNetwork
+										.getIRIFromMEBN(resident.getMFrag().getMultiEntityBayesianNetwork(), argument2);
+								if (argIRI == null) {
+									IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(
+											resident.getMFrag().getMultiEntityBayesianNetwork(), argument2,
+											object.getIRI());
+								}
+								
 								// generate finding
 								RandomVariableFinding finding = new RandomVariableFinding(
 										resident, 
@@ -2166,8 +2348,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 								resident.addRandomVariableFinding(finding);
 							} catch (Exception e) {
 								// keep going on
-								System.err.println("Error in " + subject + " -> " + property + " -> " + object);
-								System.err.println("But the system will keep loading other findings.");
+								Debug.println("Error in " + subject + " -> " + property + " -> " + object);
+								Debug.println("But the system will keep loading other findings.");
 								Debug.println(getClass(), "Exception was", e);
 							}
 						}
@@ -2176,8 +2358,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 					}
 				} catch (Exception e) {
 					// keep going on
-					System.err.println("Error in " + subject + " -> " + property +  " -> owl:Thing");
-					System.err.println("But the system will keep loading other findings.");
+					Debug.println("Error in " + subject + " -> " + property +  " -> owl:Thing");
+					Debug.println("But the system will keep loading other findings.");
 					Debug.println(getClass(), "Exception was", e);
 				}
 			}
