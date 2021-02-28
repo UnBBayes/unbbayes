@@ -756,21 +756,31 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			}
 			
 			//2. Create the new OVInstances for the combination
-			for(int index = 0; index < ovFaultForNewNodeList.size(); index++){
-				
-				OrdinaryVariable correspondentOV = 
-					nodeParent.getCorrespondentOrdinaryVariable(ovFaultForNewNodeList.get(index));
-				
-				newNode.setEntityForOv(
-						correspondentOV,
-						LiteralEntityInstance.getInstance(
-								possibleCombination[index],
-								ovFaultForNewNodeList.get(index).getValueType())); 
-				
-				if(nodeParent.isInputNode()){
-					int index2 = nodeParent.getOrdinaryVariableIndex(ovFaultForNewNodeList.get(index)); 
-					ovArrayMFrag[index2] = ovFaultForNewNodeList.get(index); 
-				}				
+			for (int index = 0; index < ovFaultForNewNodeList.size(); index++) {
+
+				// it happens that nodes may have the same OV in different indexes,
+				// so we need to handle a collection of OVs instead of just 1.
+				Collection<OrdinaryVariable> correspondentOVs = nodeParent
+						.getCorrespondentOrdinaryVariables(ovFaultForNewNodeList.get(index));
+
+				if (correspondentOVs != null) {
+					for (OrdinaryVariable correspondentOV : correspondentOVs) {
+						newNode.setEntityForOv(correspondentOV, LiteralEntityInstance.getInstance(
+								possibleCombination[index], ovFaultForNewNodeList.get(index).getValueType()));
+					}
+				}
+
+				if (nodeParent.isInputNode()) {
+					// again, it happens that nodes may have the same OV in different indexes,
+					// so we need to handle a collection of OVs instead of just 1.
+					Collection<Integer> indexes2 = nodeParent
+							.getOrdinaryVariableIndexes(ovFaultForNewNodeList.get(index));
+					if (indexes2 != null) {
+						for (Integer index2 : indexes2) {
+							ovArrayMFrag[index2.intValue()] = ovFaultForNewNodeList.get(index);
+						}
+					}
+				}
 			}
 			
 			if(numNodesCreatedInLastBuild > maxNumberNodes){
