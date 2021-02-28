@@ -119,7 +119,13 @@ public class SimpleSSBNNode implements INode {
 				// resulting SSBN (i.e., individuals can potentially belong to multiple entities
 				// simultaneously, so type checking should be loosen -- it's the responsibility
 				// of KB to ensure compatible types)
-				if (!entityArray[i].getInstanceName().equalsIgnoreCase(ssbnNode.entityArray[i].getInstanceName())) {
+				try {
+					if (entityArray[i] != ssbnNode.entityArray[i]
+							&& !entityArray[i].getInstanceName().equalsIgnoreCase(ssbnNode.entityArray[i].getInstanceName())) {
+						return false;
+					} // else both are the same instance or both are null
+				} catch (NullPointerException e) {
+					// one of the instances in entityArray was null
 					return false;
 				}
 			}
