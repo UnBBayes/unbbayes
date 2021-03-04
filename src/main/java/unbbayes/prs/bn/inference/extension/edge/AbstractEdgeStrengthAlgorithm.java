@@ -148,8 +148,6 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 	 */
 	public Float getStrength(Edge edge) {
 
-		Graph net = getNetwork();
-
 		try {
 			// extract map
 			Map<Edge, Float> map = getAllStrength();
@@ -168,12 +166,61 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 
 		return null;
 	}
+	
+	@Override
+	public Float getStrengthNormalized(Edge edge) {
+
+		try {
+			// extract map
+			Map<Edge, Float> map = getAllStrength();
+			if (map == null) {
+				// nothing was found
+				return null;
+			}
+
+			// get the smallest and the largest strength
+			float smallest = Float.POSITIVE_INFINITY;
+			float largest = Float.NEGATIVE_INFINITY;
+			for (Float value : map.values()) {
+				if (value == null || value.isNaN()) {
+					continue;
+				}
+				if (value.floatValue() > largest) {
+					largest = value.floatValue();
+				}
+				if (value.floatValue() < smallest) {
+					smallest = value.floatValue();
+				}
+			}
+
+			// extract the absolute strength
+			Float strength = map.get(edge);
+
+			// normalize
+			if (strength != null && Float.isFinite(smallest)
+					&& Float.isFinite(largest) && largest != smallest) {
+				// normal = "distance from smallest" / "largest total distance"
+				return (strength - smallest) / (largest - smallest);
+			}
+
+			// or else just return the value as-is
+			return strength;
+
+		} catch (Exception e) {
+			Debug.println(AbstractEdgeStrengthAlgorithm.class,
+					"Failed to get normalized strength of arc " + edge
+							+ " from net " + net,
+					e);
+		}
+
+		return null;
+	}
 
 	@SuppressWarnings("unchecked")
 	public Map<Edge, Float> getAllStrength() {
 		try {
 			// return a copy of the map (do not allow changes to original map)
-			return new HashMap<Edge, Float>(
+			return new HashMap<>(
 					(Map<Edge, Float>) getNetwork().getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME));
 		} catch (Exception e) {
 			Debug.println(getClass(), "Could not read the property " + EDGE_TO_STRENGTH_MAP_PROPERTY_NAME

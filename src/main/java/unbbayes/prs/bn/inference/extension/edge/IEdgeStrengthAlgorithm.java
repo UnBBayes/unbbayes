@@ -38,6 +38,19 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 	public Float getStrength(Edge edge);
 
 	/**
+	 * Obtain a normalized arc strength from {@link #getNetwork()}.
+	 * 
+	 * @param edge
+	 *            : arc to get to strength
+	 * 
+	 * @return the {@link #getStrength(Edge)}, but normalized to a value between
+	 *         0 and 1 accordingly to the strength of all arcs.
+	 * 
+	 * @see #getAllStrength()
+	 */
+	public Float getStrengthNormalized(Edge edge);
+
+	/**
 	 * Sets the arc strength at {@link #getNetwork()}.
 	 * 
 	 * @param edge     : arc to set the strength
