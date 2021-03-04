@@ -140,6 +140,13 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 			 * visible
 			 */
 			public void ancestorAdded(AncestorEvent event) {
+				if (getMediator() == null) {
+					return;
+				}
+				if (getMediator().getInferenceAlgorithm() != getInferenceAlgorithm()) {
+					Debug.println(getClass(), getInferenceAlgorithm() + " is not selected. Skipping.");
+					return;
+				}
 				if (getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
 					JunctionTreeAlgorithm junctionTreeAlgorithm = (JunctionTreeAlgorithm) getInferenceAlgorithm();
 					try {
@@ -176,6 +183,13 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 			 * visible
 			 */
 			public void ancestorAdded(AncestorEvent event) {
+				if (getMediator() == null) {
+					return;
+				}
+				if (getMediator().getInferenceAlgorithm() != getInferenceAlgorithm()) {
+					Debug.println(getClass(), getInferenceAlgorithm() + " is not selected. Skipping.");
+					return;
+				}
 				if (getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
 					JunctionTreeAlgorithm junctionTreeAlgorithm = (JunctionTreeAlgorithm) getInferenceAlgorithm();
 					try {
