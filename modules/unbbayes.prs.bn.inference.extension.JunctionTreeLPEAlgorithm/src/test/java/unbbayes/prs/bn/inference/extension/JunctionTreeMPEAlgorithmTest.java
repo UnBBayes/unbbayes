@@ -1,11 +1,13 @@
 package unbbayes.prs.bn.inference.extension;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
-import java.io.IOException;
-import java.net.URISyntaxException;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.Collection;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -15,11 +17,9 @@ import org.junit.Test;
 
 import unbbayes.io.GZIPNetIO;
 import unbbayes.io.NetIO;
-import unbbayes.io.exception.LoadException;
-import unbbayes.prs.Edge;
-import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -115,9 +115,41 @@ public class JunctionTreeMPEAlgorithmTest {
 		// for comparison
 		JunctionTreeMPEAlgorithm algorithm = new JunctionTreeMPEAlgorithm();
 		algorithm.setNet(net);
+		// initialize the algorithm
+		algorithm.run();
+
+		// make sure the clique potentials match with the joint probabilities
+		for (Clique clique : algorithm.getJunctionTree().getCliques()) {
+
+			// marginalize out the variables that are not present in the clique
+			ProbabilisticTable jointProbClone = (ProbabilisticTable) jointProb.clone();
+			Collection<INode> nodesToRemove = new ArrayList<>();
+			for (int varIndex = 0; varIndex < jointProbClone.variableCount(); varIndex++) {
+				Node node = (Node) jointProbClone.getVariableAt(varIndex);
+				if (!clique.getNodesList().contains(node)) {
+					nodesToRemove.add(node);
+				}
+			}
+			for (INode node : nodesToRemove) {
+				jointProbClone.removeVariable(node);
+			}
+
+			// compare with the clique table
+			PotentialTable cliqueTable = clique.getProbabilityFunction();
+			assertEquals(cliqueTable.toString(), cliqueTable.tableSize(), jointProbClone.tableSize());
+			for (int cliqueCell = 0; cliqueCell < cliqueTable.tableSize(); cliqueCell++) {
+				// convert the cell index of clique table to cell index of joint table
+				int jointCell = jointProbClone.translateTableIndex(cliqueTable, cliqueCell);
+				assertTrue("Clique = " + cliqueTable + ", joint = " + jointProbClone + ", cell = " + cliqueCell,
+						jointCell >= 0);
+				// make sure the values in that cell are the same
+				assertEquals("Clique = " + cliqueTable + ", joint = " + jointProbClone + ", cell = " + cliqueCell,
+						jointProbClone.getValue(jointCell), cliqueTable.getValue(cliqueCell), 0.00005f);
+			}
+		}
 
 		// calculate the MPE without evidence
-		algorithm.run();
+		algorithm.propagate();
 
 		// marginal probabilities of the MPE were set to 100%.
 		// make sure they match with the ones obtained from the joint probability
@@ -139,8 +171,9 @@ public class JunctionTreeMPEAlgorithmTest {
 		((ProbabilisticNode) net.getNode("Xray")).addFinding(1);
 		algorithm.propagate();
 
-		// find the MPE from the joint prob.
+		// find the MPE and respective probability from the joint prob.
 		maxIndex = -1;
+		float maxProb = Float.NaN;
 		for (int currentIndex = 0; currentIndex < jointProb.tableSize(); currentIndex++) {
 			if (maxIndex < 0 || jointProb.getValue(currentIndex) > jointProb.getValue(maxIndex)) {
 				// check the states of the given nodes
@@ -150,6 +183,7 @@ public class JunctionTreeMPEAlgorithmTest {
 						// check that Xray = state 1
 						&& states[jointProb.getVariableIndex(net.getNode("Xray"))] == 1) {
 					maxIndex = currentIndex;
+					maxProb = jointProb.getValue(maxIndex);
 				}
 			}
 		}
@@ -169,6 +203,12 @@ public class JunctionTreeMPEAlgorithmTest {
 			assertEquals("Node = " + node + ", marginal = " + node.getMarginalAt(mpeState), 1f,
 					node.getMarginalAt(mpeState), 0.00005f);
 		}
+
+		// make sure the joint probability of the MPE
+		// is present in the root clique.
+		float maxProbCliqueTable = algorithm.getJunctionTree().getN();
+		assertEquals(maxProb, maxProbCliqueTable, 0.000005f);
+
 	}
 
 	/**
@@ -188,6 +228,7 @@ public class JunctionTreeMPEAlgorithmTest {
 		// run the junction tree MPE algorithm
 		JunctionTreeMPEAlgorithm algorithm = new JunctionTreeMPEAlgorithm(net);
 		algorithm.run();
+		algorithm.propagate();
 
 		// make sure the marginals are not infinite nor NaN
 		for (Node node : net.getNodes()) {

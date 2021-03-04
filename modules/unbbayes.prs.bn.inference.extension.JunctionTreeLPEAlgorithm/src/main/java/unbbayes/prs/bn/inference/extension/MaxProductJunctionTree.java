@@ -1,12 +1,10 @@
-/**
- * 
- */
 package unbbayes.prs.bn.inference.extension;
 
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +17,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.PotentialTable.ISumOperation;
 import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.Separator;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -30,8 +29,15 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  */
 public class MaxProductJunctionTree extends JunctionTree implements IPropagationOperationHolder, IExplanationJunctionTree {
 
-	/** Instance called when doing marginalization. This instance max-out values in {@link PotentialTable#removeVariable(INode)} */
+	private static final long serialVersionUID = -1578552075553635178L;
+
+	/** Instance called when doing marginalization. This instance max-out values in {@link PotentialTable#removeVariable(INode)}
+	 * @see #setMaxOperation(ISumOperation) */
 	public static final ISumOperation DEFAULT_MAX_OUT_OPERATION = new ProbabilisticTable().new MaxOperation();
+	
+	/** Instance called when doing marginalization. This instance sum-out values in {@link PotentialTable#removeVariable(INode)} 
+	 * @see #setMaxOperation(ISumOperation)*/
+	public static final ISumOperation DEFAULT_SUM_OUT_OPERATION = new ProbabilisticTable().new SumOperation();
 
 	private PotentialTable.ISumOperation maxOperation;
 
@@ -292,23 +298,28 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 		this.tableExplanationComparator = tableExplanationComparator;
 	}
 
-
-
 	/**
-	 * If set to true, {@link #coleteEvidencia(Clique)} will normalize clique potential table.
-	 * If false, {@link #coleteEvidencia(Clique)} will not normalize clique potential table.
-	 * @return the isToNormalize
+	 * @return If set to true, {@link #coleteEvidencia(Clique)} will normalize
+	 *         clique potential table. If false, {@link #coleteEvidencia(Clique)}
+	 *         will not normalize clique potential table. Setting this to false will
+	 *         speed up the computation, but may cause underflows/overflows. Default
+	 *         is true.
+	 * @see #collectEvidence(Clique, boolean)
+	 * @see #getN()
 	 */
 	public boolean isToNormalize() {
 		return isToNormalize;
 	}
 
-
-
 	/**
-	 * If set to true, {@link #coleteEvidencia(Clique)} will normalize clique potential table.
-	 * If false, {@link #coleteEvidencia(Clique)} will not normalize clique potential table.
-	 * @param isToNormalize the isToNormalize to set
+	 * @param isToNormalize : If set to true, {@link #coleteEvidencia(Clique)} will
+	 *                      normalize clique potential table. If false,
+	 *                      {@link #coleteEvidencia(Clique)} will not normalize
+	 *                      clique potential table. Setting this to false will speed
+	 *                      up the computation, but may cause underflows/overflows.
+	 *                      Default is true.
+	 * @see #collectEvidence(Clique, boolean)
+	 * @see #getN()
 	 */
 	public void setToNormalize(boolean isToNormalize) {
 		this.isToNormalize = isToNormalize;
@@ -387,14 +398,39 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	}
 	
 	/**
+	 * The first run must use sum-out instead of
+	 * max-out.
+	 */
+	@Override
+	protected void initConsistency() throws Exception {
+		ISumOperation backup = getMaxOperation();
+		try {
+			setMaxOperation(DEFAULT_SUM_OUT_OPERATION);
+			super.initConsistency();
+		} finally {
+			setMaxOperation(backup);
+		}
+	}
+
+	/**
 	 * @return the max value in root clique, instead
 	 * of the estimated total probability
+	 * @see #calculateMPEJointProb()
+	 * @see #isToNormalize()
 	 */
 	public float getN() {
 		// initial assertion
 		if (getCliques() == null) {
 			throw new IllegalStateException("Cliques == null");
 		}
+
+		// if normalization is forced,
+		// then the root clique may not contain the correct joint probability.
+		if (isToNormalize()) {
+			// re-calculate using a specialized method
+			return (float) calculateMPEJointProb();
+		} // else it's faster to just get the value in root clique
+
 		// obtain root clique
 		Clique rootClique = null;
 		for (Clique clique : getCliques()) {
@@ -413,19 +449,111 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 		float ret = Float.NaN;
 		PotentialTable table = rootClique.getProbabilityFunction();
 		if (table.tableSize() <= 0) {
-			throw new RuntimeException(rootClique + " == []");
+			throw new IllegalArgumentException(rootClique + " == []");
 		}
 		for (int i = 0; i < table.tableSize(); i++) {
 			float value = table.getValue(i);
-			if (Float.isNaN(ret)){ 
-				ret = value;
-			} else if (getMaxOperation().operate(value, ret) == value) {
+			if (Float.isNaN(ret) || getMaxOperation().operate(value, ret) == value) {
 				ret = value;
 			}
 		}
 		return ret;
 	}
-	
+
+	/**
+	 * @return the joint probability of the MPE calculated from the product of
+	 *         clique potentials divided by the separator potentials.
+	 *         {@link TreeVariable#getMarginalAt(int)} == 100% will be used as the
+	 *         MPE state of a node, and {@link PotentialTable#restoreData()} will be
+	 *         used to obtain the original joint probabilities.
+	 */
+	public double calculateMPEJointProb() {
+
+		// prepare a map from node name to its MPE state
+		Map<String, Integer> nodeToMPEStateMap = new HashMap<>();
+
+		// obtain the MPE states of all nodes
+		getCliques().stream()
+				// extract all nodes
+				.flatMap(clique -> clique.getNodesList().stream())
+				// do not consider duplicates
+				.distinct()
+				// map a node name to its MPE state, which is marked with marginal = 100%
+				.forEach(node -> nodeToMPEStateMap.put(node.getName(), getState100Percent(node)));
+
+		// calculate the product of clique potentials
+		// divided by separator potentials...
+		double product = 1f;
+
+		// multiply 1 clique and divide with 1 separator iteratively
+		// to avoid underflow/overflow of long products.
+		Iterator<Clique> cliqueIterator = getCliques().iterator();
+		Iterator<Separator> sepIterator = getSeparators().iterator();
+		while (cliqueIterator.hasNext() || sepIterator.hasNext()) {
+
+			// multiply clique potential
+			if (cliqueIterator.hasNext()) {
+				Clique clique = cliqueIterator.next();
+				// extract potential.
+				// use a clone to keep the original untouched
+				PotentialTable table = (PotentialTable) clique.getProbabilityFunction().clone();
+				// use the prior joint probability instead of posteriors
+				table.restoreData();
+				// obtain the cell that matches with the MPE
+				int[] mpeCoord = table.getMultidimensionalCoord(0);
+				for (int nodeIndex = 0; nodeIndex < mpeCoord.length; nodeIndex++) {
+					mpeCoord[nodeIndex] =
+							// get the MPE state of current node
+							nodeToMPEStateMap.get(
+									// the key is the node's name
+									table.getVariableAt(nodeIndex).getName()).intValue();
+				}
+				// multiply the probability at the cell that matches with MPE
+				product *= table.getValue(mpeCoord);
+			}
+
+			// divide separator potential
+			if (sepIterator.hasNext()) {
+				Separator sep = sepIterator.next();
+				// extract potential.
+				// use a clone to keep the original untouched
+				PotentialTable table = (PotentialTable) sep.getProbabilityFunction().clone();
+				// use the prior joint probability instead of posterior probabilities
+				table.restoreData();
+				// obtain the cell that matches with the MPE
+				int[] mpeCoord = table.getMultidimensionalCoord(0);
+				for (int nodeIndex = 0; nodeIndex < mpeCoord.length; nodeIndex++) {
+					mpeCoord[nodeIndex] =
+							// get the MPE state of current node
+							nodeToMPEStateMap.get(
+									// the key is the node's name
+									table.getVariableAt(nodeIndex).getName()).intValue();
+				}
+				// divide the probability at the cell that matches with MPE
+				product /= table.getValue(mpeCoord);
+			}
+		}
+
+		return product;
+	}
+
+	/**
+	 * @param node
+	 * @return a state whose marginal is 100% or -1 if such marginal was not found.
+	 */
+	public Integer getState100Percent(Node node) {
+		if (node instanceof TreeVariable) {
+			for (int state = 0; state < node.getStatesSize(); state++) {
+				if (((TreeVariable) node).getMarginalAt(state) >= .999995f) {
+					return state;
+				}
+			}
+		}
+		return -1;
+	}
+
+
+
 	/**
 	 * If true, {@link #absorb(Clique, Clique)} will use singleton temporary lists in order to reduce garbage
 	 * Turn this to false in concurrent calls of {@link #absorb(Clique, Clique)}

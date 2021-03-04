@@ -34,6 +34,8 @@ public class JunctionTreeMPEAlgorithm extends JunctionTreeAlgorithm {
 	private boolean isToCalculateProbOfNonMPE = true;
 	
 	private IJunctionTreeBuilder defaultJunctionTreeBuilder;
+
+	private boolean firstInitialization;
 	
 	/**
 	 * 
@@ -63,7 +65,7 @@ public class JunctionTreeMPEAlgorithm extends JunctionTreeAlgorithm {
 			// indicate the network (consequently, the superclass) to use MaxProductJunctionTree instead of default junction tree.
 			this.getNet().setJunctionTreeBuilder(this.getDefaultJunctionTreeBuilder());
 			super.run();	// run with new JT builder
-			this.propagate();
+//			this.propagate();
 			this.getNet().setJunctionTreeBuilder(backup);	// revert change
 		} else {
 			// run anyway
@@ -80,6 +82,59 @@ public class JunctionTreeMPEAlgorithm extends JunctionTreeAlgorithm {
 		this.markMPEAs100Percent(this.getNetwork(), this.isToCalculateProbOfNonMPE());
 	}
 	
+	
+	
+	@Override
+	public void reset() {
+		resetEvidences(getNet());
+		try {
+			getJunctionTree().initBeliefs();
+		} catch (Exception e) {
+			throw new UnsupportedOperationException(e);
+		}
+		if (isFirstInitialization()) {
+			updateMarginals(getNet());
+			copyMarginals(getNet());
+			setFirstInitialization(false);
+		} else {
+			restoreMarginals(getNet());
+		}
+	}
+
+	/**
+	 * Simply invokes {@link TreeVariable#restoreMarginal()} for all nodes in the
+	 * provided network.
+	 * 
+	 * @param net
+	 */
+	protected void restoreMarginals(ProbabilisticNetwork net) {
+		if (net == null) {
+			return;
+		}
+		for (Node node : net.getNodes()) {
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).restoreMarginal();
+			}
+		}
+	}
+
+	/**
+	 * Simply invokes {@link TreeVariable#copyMarginal()} for all nodes in the
+	 * provided network.
+	 * 
+	 * @param net
+	 */
+	protected void copyMarginals(Graph net) {
+		if (net == null) {
+			return;
+		}
+		for (Node node : net.getNodes()) {
+			if (node instanceof TreeVariable) {
+				((TreeVariable) node).copyMarginal();
+			}
+		}
+	}
+
 	/**
 	 * This method customizes {@link SingleEntityNetwork#updateMarginais()},
 	 * which is protected and thus not visible from this class.
@@ -116,7 +171,7 @@ public class JunctionTreeMPEAlgorithm extends JunctionTreeAlgorithm {
 			IRandomVariable relatedClique = null;
 			try {
 				for (Clique clique : ((SingleEntityNetwork)getNet()).getJunctionTree().getCliques()) {
-					if (clique.getAssociatedProbabilisticNodes().contains(treeVariable)) {
+					if (clique.getAssociatedProbabilisticNodesList().contains(treeVariable)) {
 						relatedClique = clique;
 						break;
 					}
@@ -346,6 +401,23 @@ public class JunctionTreeMPEAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	public boolean isAlgorithmWithNormalization() {
 		return false;
+	}
+
+	/**
+	 * @return this is used in {@link #reset()} to check whether this is the first
+	 *         time a reset is called.
+	 */
+	protected synchronized boolean isFirstInitialization() {
+		return firstInitialization;
+	}
+
+	/**
+	 * @param firstInitialization :
+	 *                            this is used in {@link #reset()} to check whether
+	 *                            this is the first time a reset is called.
+	 */
+	protected synchronized void setFirstInitialization(boolean firstInitialization) {
+		this.firstInitialization = firstInitialization;
 	}
 	
 }

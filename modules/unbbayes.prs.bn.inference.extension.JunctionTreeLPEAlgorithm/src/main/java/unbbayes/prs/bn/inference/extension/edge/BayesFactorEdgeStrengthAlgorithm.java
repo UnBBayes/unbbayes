@@ -956,6 +956,8 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 
 			// init the abduction algorithm
 			abduction.run();
+			// fill MPE states
+			abduction.propagate();
 		}
 
 		// Make sure evidence are propagated:
