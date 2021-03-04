@@ -261,6 +261,10 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 //		for (int c = 0; c < sizeDados; c++) {
 //			auxTab.dataPT.add(dataPT.data[c]);
 //		}
+		// fast copy of the backup as well
+		auxTab.dataCopy.size = dataCopy.size;
+		auxTab.dataCopy.data = new float[dataCopy.size];
+		System.arraycopy(dataCopy.data, 0, auxTab.dataCopy.data, 0, dataCopy.size);
 		auxTab.setSumOperation(this.getSumOperation());
 		return auxTab;
 	}
