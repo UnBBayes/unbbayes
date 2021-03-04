@@ -41,6 +41,8 @@ import unbbayes.util.Debug;
 public class MutualInfoEdgeStrengthTest {
 
 	private static boolean debugMode;
+	private ProbabilisticNetwork net = null;
+	private boolean showGUI = false;
 
 	@BeforeClass
 	public static void setUpBeforeClass() throws Exception {
@@ -57,6 +59,13 @@ public class MutualInfoEdgeStrengthTest {
 
 	@Before
 	public void setUp() throws Exception {
+
+		// load the BN from file
+		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+		assertTrue(input.exists());
+		assertTrue(input.isFile());
+		net = (ProbabilisticNetwork) new NetIO().load(input);
+
 	}
 
 	@After
@@ -65,14 +74,6 @@ public class MutualInfoEdgeStrengthTest {
 
 	@Test
 	public void test() throws Exception {
-		// whether to show the GUI or not
-		boolean showGUI = false;
-
-		// load the BN from file
-		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
-		assertTrue(input.exists());
-		assertTrue(input.isFile());
-		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
 		assertNotNull(net);
 		assertEquals(net.getNodes().size(), net.getNodeCount());
 
@@ -125,7 +126,7 @@ public class MutualInfoEdgeStrengthTest {
 			options.commitChanges();
 			
 			// init algorithm
-			algorithm.run();
+//			algorithm.run();
 			// populate the arc strength
 			algorithm.propagate();
 
@@ -181,5 +182,33 @@ public class MutualInfoEdgeStrengthTest {
 
 		// just to make sure the temp file is deleted
 		tempFile.delete();
+	}
+
+	/**
+	 * @return the net
+	 */
+	public ProbabilisticNetwork getNet() {
+		return net;
+	}
+
+	/**
+	 * @param net the net to set
+	 */
+	public void setNet(ProbabilisticNetwork net) {
+		this.net = net;
+	}
+
+	/**
+	 * @return the showGUI
+	 */
+	public boolean isShowGUI() {
+		return showGUI;
+	}
+
+	/**
+	 * @param showGUI the showGUI to set
+	 */
+	public void setShowGUI(boolean showGUI) {
+		this.showGUI = showGUI;
 	}
 }

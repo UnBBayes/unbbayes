@@ -185,7 +185,7 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 		public BayesFactorGuiEdgeListener() {
 			super();
 			// limit the line width
-			setLineWidthMultiplier(10f);
+			setMaxWidth(15f);
 			setStrengthThreshold(0.01f);
 		}
 

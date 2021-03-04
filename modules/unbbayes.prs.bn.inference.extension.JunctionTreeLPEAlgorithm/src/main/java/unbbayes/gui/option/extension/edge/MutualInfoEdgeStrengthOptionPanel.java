@@ -154,13 +154,19 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 	 * @author cardialfly
 	 */
 	public class GuiEdgeListener implements ComponentListener, ContainerListener {
+		
+		public static final float DEFAULT_MAX_WIDTH = 25f;
+		public static final float DEFAULT_MIN_WIDTH = 1f;
+		
+		private float maxWidth = DEFAULT_MAX_WIDTH;
+		private float minWidth = DEFAULT_MIN_WIDTH;
 
 		private float strengthThreshold = 0.00001f;
 
-		private float lineWidthMultiplier = 60f;
+//		private float lineWidthMultiplier = 60f;
 
-		private Map<Edge, Boolean> directionBackup = new HashMap<Edge, Boolean>();
-		private Map<Edge, BasicStroke> strokeBackup = new HashMap<Edge, BasicStroke>();
+		private Map<Edge, Boolean> directionBackup = new HashMap<>();
+		private Map<Edge, BasicStroke> strokeBackup = new HashMap<>();
 
 		private boolean specialStrokeEnabled = false;
 
@@ -168,14 +174,17 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 		/** Nothing to perform */
 		public void componentRemoved(ContainerEvent e) {
+			// Nothing to perform
 		}
 
 		/** Nothing to perform */
 		public void componentResized(ComponentEvent e) {
+			// Nothing to perform
 		}
 
 		/** Nothing to perform */
 		public void componentMoved(ComponentEvent e) {
+			// Nothing to perform
 		}
 
 		/** Modify stroke, color, and direction of arcs */
@@ -204,8 +213,10 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 				// extract strength of current edge
 				Float strength = null;
+				Float normalStrength = null;
 				if (algorithm instanceof IEdgeStrengthAlgorithm) {
 					strength = ((IEdgeStrengthAlgorithm) algorithm).getStrength(edge);
+					normalStrength = ((IEdgeStrengthAlgorithm) algorithm).getStrengthNormalized(edge);
 				}
 
 				if (strength != null) {
@@ -238,8 +249,11 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 						}
 
 					} else {
+						if (normalStrength == null) {
+							normalStrength = Math.abs(strength);
+						}
 						// let the width of the line to be proportional to strength
-						float width = 1f + Math.abs(strength) * lineWidthMultiplier;
+						float width = getMinWidth() + normalStrength * getLineWidthMultiplier();
 						shape.setStroke(new BasicStroke(width));
 						shape.setLineColor(Color.MAGENTA);
 						shape.repaint();
@@ -395,11 +409,39 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 		}
 
 		public float getLineWidthMultiplier() {
-			return lineWidthMultiplier;
+			return Math.abs(getMaxWidth() - getMinWidth());
 		}
 
-		public void setLineWidthMultiplier(float lineWidthMultiplier) {
-			this.lineWidthMultiplier = lineWidthMultiplier;
+//		public void setLineWidthMultiplier(float lineWidthMultiplier) {
+//			this.lineWidthMultiplier = lineWidthMultiplier;
+//		}
+
+		/**
+		 * @return the maxWidth
+		 */
+		public float getMaxWidth() {
+			return maxWidth;
+		}
+
+		/**
+		 * @param maxWidth the maxWidth to set
+		 */
+		public void setMaxWidth(float maxWidth) {
+			this.maxWidth = maxWidth;
+		}
+
+		/**
+		 * @return the minWidth
+		 */
+		public float getMinWidth() {
+			return minWidth;
+		}
+
+		/**
+		 * @param minWidth the minWidth to set
+		 */
+		public void setMinWidth(float minWidth) {
+			this.minWidth = minWidth;
 		}
 	}
 }
