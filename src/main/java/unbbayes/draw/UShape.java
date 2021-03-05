@@ -290,14 +290,27 @@ public class UShape extends JComponent implements ActionListener,
 
 		popup.add(item);
 		popup.add(item1);
-		
+
 		// TODO use resource file for localization
 		item = new JMenuItem("Auto distribute horizontally");
-		item.addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent ae) {
-				getCanvas().redistributeUShapeProbabilisticNode();
-			}
-		});
+		item.addActionListener(
+				// ignore this ActionEvent parameter
+				ae ->
+				// this lambda expression is equivalent to an ActionListener
+				// with "actionPerformed(ActionEvent ae)" implemented as
+				// follows:
+				getCanvas().redistributeUShapeProbabilisticNode());
+		popup.add(item);
+
+		// TODO use resource file for localization
+		item = new JMenuItem("Auto distribute vertically");
+		item.addActionListener(
+				// ignore this ActionEvent parameter
+				ae ->
+				// this lambda expression is equivalent to an ActionListener
+				// with "actionPerformed(ActionEvent ae)" implemented as
+				// follows:
+				getCanvas().redistributeUShapeProbabilisticNodeVertically());
 		popup.add(item);
 	}
 

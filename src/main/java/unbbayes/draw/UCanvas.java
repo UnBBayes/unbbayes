@@ -17,16 +17,20 @@ import java.awt.event.MouseMotionListener;
 import java.awt.geom.Line2D;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 
 import unbbayes.controller.NetworkController;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 
 /**
@@ -34,13 +38,8 @@ import unbbayes.prs.Node;
  * @author Shou Matsumoto
  */
 public class UCanvas extends JLayeredPane implements MouseMotionListener,
-		MouseListener, ComponentListener, KeyListener
+		MouseListener, ComponentListener, KeyListener {
 
-{
-
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 3124079297866124183L;
 
 	/** @deprecated use {@link #add(java.awt.Component, int)} with -1 in 2nd parameter rather than explicitly specifying layer with thread unsafe attribute.*/
@@ -71,8 +70,6 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	public static final String NODE_ALIGN_VERTICAL = "NodeAlignVERTICAL";
 	
 	public static final String NODE_ALIGN_HORIZONTAL = "NodeAlignHORIZONTAL";
-	
-	
 
 	public String m_state;
 
@@ -123,6 +120,8 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	
 
 	private float confidenceIntervalSpecification = .95f;	// 95% -> upperPercentile = .975; lowerPercentile = .025
+
+	private boolean redistributeByBNDependency = true;
 
 	public UCanvas() {
 		super();
@@ -1017,15 +1016,22 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			}
 		}
 	}
-	
+
+	/**
+	 * Redistributes the selected nodes HORIZONTALLY.
+	 * 
+	 * @see UShape#getState()
+	 * @see UShape#STATE_SELECTED
+	 * @see #redistributeUShapeProbabilisticNode(List)
+	 */
 	public void redistributeUShapeProbabilisticNode() {
-		List<UShape> nodeShapeList = new ArrayList<UShape>();
+		List<UShape> nodeShapeList = new ArrayList<>();
 		for (int i = 0; i < this.getComponentCount(); i++) {
 			Component comp = this.getComponent(i);
 			if (!(comp instanceof UShape)) {
 				continue;
 			}
-			if (((UShape) comp).getState() != UShape.STATE_SELECTED) {
+			if (!((UShape) comp).getState().equals(UShape.STATE_SELECTED)) {
 				// only consider selected nodes
 				continue;
 			}
@@ -1037,21 +1043,26 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 
 	/**
-	 * This method will reorganize the position of 
-	 * the {@link UShapeProbabilisticNode}
-	 * in order to avoid overlapping shapes.
+	 * This method will reorganize the HORIZONTAL position of the
+	 * {@link INodeHolderShape} in order to avoid overlapping shapes.
+	 * 
+	 * @param nodeShapeList
+	 *            : the position of the nodes specified by the {@link UShape} in
+	 *            this list will be updated. If this list is null/empty, then
+	 *            all {@link INodeHolderShape} in {@link #getComponent(int)}
+	 *            will be included.
+	 * 
+	 * @see #redistributeUShapeProbabilisticNode()
+	 * @see #redistributeUShapeProbabilisticNodeVertically(List)
 	 */
-	public void redistributeUShapeProbabilisticNode(List<UShape> nodeShapeList) {
+	public void redistributeUShapeProbabilisticNode(
+			List<UShape> nodeShapeList) {
 
-		if (nodeShapeList == null) {
-			nodeShapeList = new ArrayList<UShape>();
-		}
-//		if (lineList == null) {
-//			lineList = new ArrayList<UShapeLine>();
-//		}
-
-		if (nodeShapeList.isEmpty()) {
-//			lineList.clear();
+		// if list is null or empty, choose all nodes
+		if (nodeShapeList == null || nodeShapeList.isEmpty()) {
+			// make sure we use a new instance,
+			// so that we don't change the original instance (if any)
+			nodeShapeList = new ArrayList<>();
 			for (int i = 0; i < this.getComponentCount(); i++) {
 				Component comp = this.getComponent(i);
 				if (!(comp instanceof UShape)) {
@@ -1059,40 +1070,254 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				}
 				if (comp instanceof INodeHolderShape) {
 					nodeShapeList.add((UShape) comp);
-//				} else if (comp instanceof UShapeLine) {
-//					lineList.add((UShapeLine) comp);
 				}
 			}
 		}
+		
 
-		Collections.sort(nodeShapeList, new Comparator<UShape>() {
-			public int compare(UShape shape1, UShape shape2) {
-				return shape1.getX() - shape2.getX();
+		// if flag is on, redistribute by the parent/child partial order
+		if (isRedistributeByBNDependency()) {
+			// get the nodes associated to the respective shapes
+			Map<INode, UShape> nodeToShapeMap = new HashMap<>();
+			for (UShape shape : nodeShapeList) {
+				if (shape == null) {
+					continue;
+				}
+				Node node = shape.getNode();
+				if (node != null) {
+					nodeToShapeMap.put(node, shape);
+				}
 			}
-		});
 
+			// move the leaf nodes to the left,
+			// their parents next (right) to them, and so on.
+			// Extract the leaf nodes
+			Set<INode> currentNodes = nodeToShapeMap.keySet().stream().filter(
+					// leaf nodes have no children
+					node -> node.getChildNodes().isEmpty())
+					.collect(Collectors.toSet());
+			// horizontal position of the leaf
+			int positionX = nodeShapeList.stream()
+					// use the smallest X position within the provided nodes
+					.map(JComponent::getX).reduce(Math::min)
+					// or else use anything above zero
+					// (here we use default width of 1 node)
+					.orElse((int) (Node.DEFAULT_SIZE.getX()));
+			// parents will be placed this amount at the right of their children
+			int incrementX = (int) Math.round(Node.DEFAULT_SIZE.getX() / 2d);
+			while (!currentNodes.isEmpty()) {
+				Set<INode> nextNodes = new HashSet<>();
+				for (INode node : currentNodes) {
+					// the shape associated with current node
+					UShape shape = nodeToShapeMap.get(node);
+					// move the node to its respective position
+					shape.setLocation(positionX, shape.getY());
+					// add parent to next iteration
+					for (INode parent : node.getParentNodes()) {
+						// only consider those associated with the shapes
+						// provided in the parameter
+						if (nodeToShapeMap.containsKey(parent)) {
+							nextNodes.add(parent);
+						}
+					}
+				}
+				// use the parents in the next iteration
+				currentNodes = nextNodes;
+				// the parent shall be placed next 
+				// (right) to their children
+				positionX += incrementX;
+			}
+		} // else just use their current positions
 
+		// sort by its horizontal position
+		Collections.sort(nodeShapeList,
+				// this lambda is equivalent to a Comparator<UShape>
+				// whose the method compare(UShape shape1, UShape shape2)
+				// is defined as: return shape1.getX() - shape2.getX()
+				(shape1, shape2) -> shape1.getX() - shape2.getX());
+
+		// move the shapes horizontally if they overlap.
+		// NOTE: the list is sorted by horizontal position already
 		for (int s1 = 0; s1 < (nodeShapeList.size() - 1); s1++) {
-
-			if (((nodeShapeList.get(s1).getX() + nodeShapeList.get(s1).getWidth()) >= nodeShapeList.get(s1 + 1).getX())
-					&& (((nodeShapeList.get(s1).getY() + nodeShapeList.get(s1).getHeight()) >= nodeShapeList.get(s1 + 1).getY())
-							|| (nodeShapeList.get(s1 + 1).getY() + nodeShapeList.get(s1 + 1).getHeight()) >= nodeShapeList.get(s1)
-									.getY())) {
+			// check if the current node overlap with the next
+			if (((nodeShapeList.get(s1).getX()
+					+ nodeShapeList.get(s1).getWidth()) >= nodeShapeList
+							.get(s1 + 1).getX())
+					&& (((nodeShapeList.get(s1).getY() + nodeShapeList.get(s1)
+							.getHeight()) >= nodeShapeList.get(s1 + 1).getY())
+							|| (nodeShapeList.get(s1 + 1).getY() + nodeShapeList
+									.get(s1 + 1).getHeight()) >= nodeShapeList
+											.get(s1).getY())) {
+				// if they overlap, move the next nodes
+				// (the ones with larger X) to the "right"
 				int s2 = s1;
 				for (; s2 < nodeShapeList.size() - 1; s2++) {
-					nodeShapeList.get(s2 + 1).setLocation(nodeShapeList.get(s2).getX() + nodeShapeList.get(s2).getWidth() + 10,
-							nodeShapeList.get(s2 + 1).getY());
+					nodeShapeList.get(s2 + 1)
+							.setLocation(nodeShapeList.get(s2).getX()
+									// move accordingly to the width
+									+ nodeShapeList.get(s2).getWidth() + 10,
+									// keep the vertical position the same
+									nodeShapeList.get(s2 + 1).getY());
 					nodeShapeList.get(s2 + 1).repaint();
 				}
-
 			}
 		}
 
+		// make sure the arcs are still connected to the nodes
 		updateLines();
 
+		// resize the canvas accordingly to the new position of the nodes
 		this.fitCanvasSizeToAllUShapes();
 
-		
+	}
+
+	/**
+	 * Redistributes the selected nodes VERTICALLY.
+	 * 
+	 * @see UShape#getState()
+	 * @see UShape#STATE_SELECTED
+	 * @see #redistributeUShapeProbabilisticNodeVertically(List)
+	 * @see #redistributeUShapeProbabilisticNode()
+	 */
+	public void redistributeUShapeProbabilisticNodeVertically() {
+		List<UShape> nodeShapeList = new ArrayList<>();
+		for (int i = 0; i < this.getComponentCount(); i++) {
+			Component comp = this.getComponent(i);
+			if (!(comp instanceof UShape)
+					// only consider selected nodes
+					|| !((UShape) comp).getState()
+							.equals(UShape.STATE_SELECTED)) {
+				continue;
+			}
+			if (comp instanceof INodeHolderShape) {
+				nodeShapeList.add((UShape) comp);
+			}
+		}
+		this.redistributeUShapeProbabilisticNodeVertically(nodeShapeList);
+	}
+
+	/**
+	 * This method will reorganize the VERTICAL position of the
+	 * {@link INodeHolderShape} in order to avoid overlapping shapes.
+	 * 
+	 * @param nodeShapeList
+	 *            : the position of the nodes specified by the {@link UShape} in
+	 *            this list will be updated. If this list is null/empty, then
+	 *            all {@link INodeHolderShape} in {@link #getComponent(int)}
+	 *            will be included.
+	 * 
+	 * @see #isRedistributeByBNDependency()
+	 * @see #redistributeUShapeProbabilisticNodeVertically()
+	 * @see #redistributeUShapeProbabilisticNode(List)
+	 */
+	public void redistributeUShapeProbabilisticNodeVertically(
+			List<UShape> nodeShapeList) {
+
+		// if list is null or empty, choose all nodes
+		if (nodeShapeList == null || nodeShapeList.isEmpty()) {
+			// make sure we use a new instance,
+			// so that we don't change the original instance (if any)
+			nodeShapeList = new ArrayList<>();
+			for (int i = 0; i < this.getComponentCount(); i++) {
+				Component comp = this.getComponent(i);
+				if (!(comp instanceof UShape)) {
+					continue;
+				}
+				if (comp instanceof INodeHolderShape) {
+					nodeShapeList.add((UShape) comp);
+				}
+			}
+		}
+
+		// if flag is on, redistribute by the parent/child partial order
+		if (isRedistributeByBNDependency()) {
+			// get the nodes associated to the respective shapes
+			Map<INode, UShape> nodeToShapeMap = new HashMap<>();
+			for (UShape shape : nodeShapeList) {
+				if (shape == null) {
+					continue;
+				}
+				Node node = shape.getNode();
+				if (node != null) {
+					nodeToShapeMap.put(node, shape);
+				}
+			}
+
+			// move the root nodes to the top,
+			// their children below, and so on.
+			// Extract the root nodes
+			Set<INode> currentNodes = nodeToShapeMap.keySet().stream().filter(
+					// root nodes have no parents
+					node -> node.getParentNodes().isEmpty())
+					.collect(Collectors.toSet());
+			// horizontal position of the root
+			int positionY = nodeShapeList.stream()
+					// use the smallest Y position within the provided nodes
+					.map(JComponent::getY).reduce(Math::min)
+					// or else use anything above zero
+					// (here we use default height of 1 node)
+					.orElse((int) (Node.DEFAULT_SIZE.getY()));
+			// children will be placed this amount below the parent
+			int incrementY = (int) Math.round(Node.DEFAULT_SIZE.getY() / 2d);
+			while (!currentNodes.isEmpty()) {
+				Set<INode> nextNodes = new HashSet<>();
+				for (INode node : currentNodes) {
+					// the shape associated with current node
+					UShape shape = nodeToShapeMap.get(node);
+					// move the node to its respective position
+					shape.setLocation(shape.getX(), positionY);
+					// add child to next iteration
+					for (INode child : node.getChildNodes()) {
+						// only consider those associated with the shapes
+						// provided in the parameter
+						if (nodeToShapeMap.containsKey(child)) {
+							nextNodes.add(child);
+						}
+					}
+				}
+				// use the children in the next iteration
+				currentNodes = nextNodes;
+				// the children shall be placed below their parents
+				positionY += incrementY;
+			}
+		} // else just use their current Y positions
+
+		// sort the list by their current horizontal position
+		Collections.sort(nodeShapeList, (shape1, shape2) -> {
+			return shape1.getY() - shape2.getY();
+		});
+		// adjust their horizontal positions if nodes overlap.
+		for (int s1 = 0; s1 < (nodeShapeList.size() - 1); s1++) {
+			// check if the current node overlap with the next
+			if (((nodeShapeList.get(s1).getX()
+					+ nodeShapeList.get(s1).getWidth()) >= nodeShapeList
+							.get(s1 + 1).getX())
+					&& (((nodeShapeList.get(s1).getY() + nodeShapeList.get(s1)
+							.getHeight()) >= nodeShapeList.get(s1 + 1).getY())
+							|| (nodeShapeList.get(s1 + 1).getY() + nodeShapeList
+									.get(s1 + 1).getHeight()) >= nodeShapeList
+											.get(s1).getY())) {
+				// if they overlap, move the next nodes
+				// (the ones with larger Y) to the "bottom"
+				int s2 = s1;
+				for (; s2 < nodeShapeList.size() - 1; s2++) {
+					nodeShapeList.get(s2 + 1).setLocation(
+							// keep the horizontal position the same
+							nodeShapeList.get(s2 + 1).getX(),
+							nodeShapeList.get(s2).getY()
+									// move accordingly to the height
+									+ nodeShapeList.get(s2).getHeight() + 5);
+					nodeShapeList.get(s2 + 1).repaint();
+				}
+			}
+		}
+
+		// make sure the arcs are still connected to the nodes
+		updateLines();
+
+		// resize the canvas accordingly to the new position of the nodes
+		this.fitCanvasSizeToAllUShapes();
+
 	}
 
 
@@ -1162,6 +1387,29 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 */
 	public void setConfidenceIntervalSpecification(float ci) {
 		this.confidenceIntervalSpecification = ci;
+	}
+
+	/**
+	 * @return if true,
+	 *         {@link #redistributeUShapeProbabilisticNodeVertically(List)} and
+	 *         {@link #redistributeUShapeProbabilisticNode(List)} will use the
+	 *         parent/child partial order for the vertical redistribution of the
+	 *         nodes.
+	 */
+	public boolean isRedistributeByBNDependency() {
+		return redistributeByBNDependency;
+	}
+
+	/**
+	 * @param useBNDependency
+	 *            : if true,
+	 *            {@link #redistributeUShapeProbabilisticNodeVertically(List)}
+	 *            and {@link #redistributeUShapeProbabilisticNode(List)} will
+	 *            use the parent/child partial order for the vertical
+	 *            redistribution of the nodes.
+	 */
+	public void setRedistributeByBNDependency(boolean useBNDependency) {
+		this.redistributeByBNDependency = useBNDependency;
 	}
 
 }
