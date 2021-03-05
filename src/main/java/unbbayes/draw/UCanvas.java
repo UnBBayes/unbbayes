@@ -1306,7 +1306,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 							nodeShapeList.get(s2 + 1).getX(),
 							nodeShapeList.get(s2).getY()
 									// move accordingly to the height
-									+ nodeShapeList.get(s2).getHeight() + 5);
+									+ nodeShapeList.get(s2).getHeight() + 10);
 					nodeShapeList.get(s2 + 1).repaint();
 				}
 			}
