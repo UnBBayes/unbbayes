@@ -1350,18 +1350,17 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					throw new NullPointerException("No compilation pane for "
 							+ this.getName() + " could be obtained.");
 				}
-				// avoid duplicate
-				this.getMediator().getScreen().getContentPane()
-						.remove(component);
-				this.getMediator().getScreen().getCardLayout()
-						.removeLayoutComponent(component);
-
-				this.getMediator().getScreen().getContentPane().add(component,
-						this.getMediator()
-								.getScreen().PN_PANE_PN_COMPILATION_PANE);
-				this.getMediator().getScreen().getCardLayout()
-						.addLayoutComponent(component, this.getMediator()
-								.getScreen().PN_PANE_PN_COMPILATION_PANE);
+				// make sure the compiled net window is present in the content pane
+				if (this.getMediator().getScreen().getContentPane()
+						.getComponentZOrder(component) < 0) {
+					// add to the content pane if not present
+					this.getMediator().getScreen().getContentPane()
+							.add(component, this.getMediator()
+									.getScreen().PN_PANE_PN_COMPILATION_PANE);
+					this.getMediator().getScreen().getCardLayout()
+							.addLayoutComponent(component, this.getMediator()
+									.getScreen().PN_PANE_PN_COMPILATION_PANE);
+				}
 			}
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
