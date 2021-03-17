@@ -833,6 +833,11 @@ public class PNEditionPane extends JPanel {
 
 			// initialize panel builder
 			builder.setProbabilityFunctionOwner(tableOwner);
+			try {
+				builder.setNetwork(controller.getGraph());
+			} catch (Exception e) {
+				Debug.println(getClass(), "Failed to set network of panel builder", e);
+			}
 
 			// add panel as tab
 			try {

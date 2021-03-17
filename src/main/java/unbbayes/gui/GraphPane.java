@@ -726,6 +726,16 @@ public class GraphPane extends UCanvas {
 				this.getNodeDataTransferObject()
 						.getProbabilityFunctionPanelBuilder()
 						.setProbabilityFunctionOwner(newNode);
+				// make sure the reference to the network can be accessed
+				try {
+					this.getNodeDataTransferObject()
+							.getProbabilityFunctionPanelBuilder()
+							.setNetwork(this.controller.getNetwork());
+				} catch (Exception exp) {
+					Debug.println(getClass(),
+							"Failed to update network of probability function panel builder",
+							exp);
+				}
 
 				// display the probability function panel for new node
 				this.controller.getScreen().showProbabilityDistributionPanel(
@@ -1394,6 +1404,11 @@ public class GraphPane extends UCanvas {
 				// notify the probability function panel that the current owner
 				// (node) is different
 				builder.setProbabilityFunctionOwner(s.getNode());
+				try {
+					builder.setNetwork(this.controller.getGraph());
+				} catch (Exception e) {
+					Debug.println(getClass(), "Failed to set network of panel builder", e);
+				}
 				this.controller.getScreen().showProbabilityDistributionPanel(
 						builder);
 			}
