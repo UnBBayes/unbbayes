@@ -50,6 +50,7 @@
         <include>unbbayes.io.NetIO/*.*</include>
         <include>unbbayes.io.XMLBIFIO/*.*</include>
         <include>unbbayes.io.DneIO/*.*</include>
+        <include>unbbayes.io.GZIPNetIO/*.*</include>
       </includes>
     </fileSet>
   </fileSets>
