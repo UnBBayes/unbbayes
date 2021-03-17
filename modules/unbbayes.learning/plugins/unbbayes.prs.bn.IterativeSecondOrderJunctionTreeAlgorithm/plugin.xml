@@ -1,10 +1,15 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin descriptor for Inference module -->
-<plugin id="unbbayes.prs.bn.incrementalJT" version="1.0.0">
+<plugin id="unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm" version="1.0.0">
 	<requires>
 		<import plugin-id="unbbayes.util.extension.core" />
 	</requires>
+	<runtime>
+        <library type="resources" path="icons/" id="icons">
+        	<export prefix="*"/>
+        </library>
+    </runtime>
 
 	<!-- Plugin to include a new panel to choose an algorithm to calculate probability 
 		intervals from tables of absolute counts/frequency -->
@@ -25,6 +30,6 @@
 			value="unbbayes.gui.table.extension.CountTablePanelBuilder" />
 		<parameter id="description"
 			value="Panel to edit absolute frequency (counts) instead of relative frequency (probabilities) to model second-order uncertainty." />
-		<parameter id="icon" value="icon_SIMPLE.gif" />
+		<parameter id="icon" value="baseline_insert_chart_outlined_black_18dp.png" />
 	</extension>
 </plugin>
