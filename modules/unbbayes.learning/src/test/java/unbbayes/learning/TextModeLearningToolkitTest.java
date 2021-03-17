@@ -77,7 +77,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = new File("learnedNetWithExtraArcsDataFreq50.net");
+		File outputFile = File.createTempFile("learnedNetWithExtraArcsDataFreq50_",".net");
 
 		String prefixNodeFrom = "w1";
 		String prefixNodeTo = "w2";
@@ -157,7 +157,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = new File("learnedNetWithExtraArcsDataRange50.net");
+		File outputFile = File.createTempFile("learnedNetWithExtraArcsDataRange50_",".net");
 
 		String prefixNodeFrom = "w1";
 		String prefixNodeTo = "w2";
@@ -235,7 +235,7 @@ public class TextModeLearningToolkitTest {
 	public final void testLearnNet() throws IOException {
 
 		File inputFile = new File("examples/Chest_Clinic.txt");
-		File outputFile = new File("learnedNet.net");
+		File outputFile = File.createTempFile("learnedNet_",".net");
 
 		assertTrue(inputFile.exists());
 
@@ -294,7 +294,7 @@ public class TextModeLearningToolkitTest {
 		File inputFile = new File(url.toURI());
 
 //		File tempFile = new File("tempNetFreq50_2_Greedy.net");
-		File outputFile = new File("learnedDBNFreq50_2_Greedy.net");
+		File outputFile = File.createTempFile("learnedDBNFreq50_2_Greedy_",".net");
 //		File extentedFile = new File("learnedDBNExtraArcsFreq50_2_Greedy.net");
 
 		String prefixNodeFrom = "wPrev_";
@@ -446,7 +446,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = new File("learnedDBNFreq50_3a_Greedy.net");
+		File outputFile = File.createTempFile("learnedDBNFreq50_3a_Greedy_",".net");
 
 		String prefixNodeFrom = "wPrev_";
 		String prefixNodeTo = "wNext_";
@@ -565,7 +565,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = new File("learnedNaiveFreq100_3a.net");
+		File outputFile = File.createTempFile("learnedNaiveFreq100_3a_",".net");
 
 		// variable with this name will be handled in special way
 		String nameClass = "wNext_tb";
@@ -640,7 +640,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = new File("learnedNaiveFreq100_3b.net");
+		File outputFile = File.createTempFile("learnedNaiveFreq100_3b_",".net");
 
 		// variable with this name will be handled in special way
 		String nameClass = "w3_tb";
@@ -715,7 +715,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = new File("learnedDBNFreq50_3b_Greedy.net");
+		File outputFile = File.createTempFile("learnedDBNFreq50_3b_Greedy_",".net");
 
 		// variable with this name will be handled in special way
 		String nameClass = "w3_tb";
