@@ -2570,16 +2570,20 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			} else {
 				this.getNet().updateEvidences();
 			}
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		try {
 			if (this.getMediator() != null) {
 				// if we have access to the controller, update status label
 				float totalEstimateProb = this.getNet().PET();
 				this.getMediator().getScreen()
-						.setStatus(this.getResource()
-								.getString("statusEvidenceProbabilistic")
-								+ (totalEstimateProb * 100.0) + "%");
+				.setStatus(this.getResource()
+						.getString("statusEvidenceProbabilistic")
+						+ (totalEstimateProb * 100.0) + "%");
 			}
 		} catch (Exception e) {
-			throw new RuntimeException(e);
+			Debug.println(getClass(), "Failed to update status label.", e);
 		}
 
 		for (IInferenceAlgorithmListener listener : this
