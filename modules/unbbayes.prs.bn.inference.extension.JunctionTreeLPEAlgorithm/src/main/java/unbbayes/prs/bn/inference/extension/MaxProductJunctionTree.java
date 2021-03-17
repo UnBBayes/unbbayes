@@ -479,7 +479,7 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 				// do not consider duplicates
 				.distinct()
 				// map a node name to its MPE state, which is marked with marginal = 100%
-				.forEach(node -> nodeToMPEStateMap.put(node.getName(), getState100Percent(node)));
+				.forEach(node -> nodeToMPEStateMap.put(node.getName(), getMPEState(node)));
 
 		// calculate the product of clique potentials
 		// divided by separator potentials...
@@ -539,17 +539,26 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 
 	/**
 	 * @param node
-	 * @return a state whose marginal is 100% or -1 if such marginal was not found.
+	 * @return a state whose marginal is 100% or the state
+	 * with greatest marginal if such marginal was not found.
 	 */
-	public Integer getState100Percent(Node node) {
+	public Integer getMPEState(Node node) {
+		int maxState = 0;
 		if (node instanceof TreeVariable) {
+			float maxMarginal = Float.NEGATIVE_INFINITY;
 			for (int state = 0; state < node.getStatesSize(); state++) {
-				if (((TreeVariable) node).getMarginalAt(state) >= .999995f) {
+				float marginal = ((TreeVariable) node).getMarginalAt(state);
+				if (marginal >= .999995f) {
+					// if we found a 100%, immediately return.
 					return state;
+				}
+				if (marginal > maxMarginal) {
+					maxMarginal = marginal;
+					maxState = state;
 				}
 			}
 		}
-		return -1;
+		return maxState;
 	}
 
 
