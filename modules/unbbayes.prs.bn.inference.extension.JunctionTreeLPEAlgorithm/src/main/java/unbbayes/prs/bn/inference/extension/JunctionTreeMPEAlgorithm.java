@@ -71,6 +71,8 @@ public class JunctionTreeMPEAlgorithm extends JunctionTreeAlgorithm {
 			// run anyway
 			super.run();
 		}
+
+		copyMarginals(getNet());
 	}
 
 	/* (non-Javadoc)
