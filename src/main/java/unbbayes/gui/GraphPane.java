@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import javax.swing.BorderFactory;
 import javax.swing.JDialog;
@@ -41,7 +42,6 @@ import javax.swing.JToolBar;
 import javax.swing.JViewport;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -67,6 +67,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -352,9 +353,7 @@ public class GraphPane extends UCanvas {
 		double positionX = originalNode.getPosition().getX() + xPixelsToCopy;
 		double positionY = originalNode.getPosition().getY() + yPixelsToCopy;
 		
-		
-		
-		// FIXME this if else if else if can be improved.
+		// TODO this if else if else if can be improved with clones or sample object pattern.
 		if (originalNode instanceof ProbabilisticNode) {
 			clonedNode = controller.insertProbabilisticNode(positionX,
 					positionY);
@@ -369,13 +368,36 @@ public class GraphPane extends UCanvas {
 			return null;
 		}
 	
-		// // Set general attributes
+		// Set general attributes
+		
 		// Name
 		String newName = originalNode.getName() + "_1";
 		newName = getUniqueName(newName);
 		clonedNode.setName(newName);
-		Debug.println("newNome=" + newName);
+		Debug.println("Cloned: " + newName);
 		
+		// description
+		clonedNode.setDescription(originalNode.getDescription());
+
+		// explanation text
+		clonedNode.setExplanationDescription(originalNode.getExplanationDescription());
+		
+		// explanation phrases/triggers
+		if (originalNode.getPhrasesMap() != null) {
+			Set<Entry<String,ExplanationPhrase>> entrySet = originalNode.getPhrasesMap().entrySet();
+			// some implementations may return null 
+			// (even though it is not allowed by the signature)
+			if (entrySet != null) {
+				for (Entry<String, ExplanationPhrase> entry : entrySet) {
+					// create a new individual, so that original is untouched
+					ExplanationPhrase newPhrase = new ExplanationPhrase(
+							entry.getValue().getPhrase(), 
+							entry.getValue().getNode(), 
+							entry.getValue().getEvidenceType());
+					clonedNode.addExplanationPhrase(newPhrase);
+				}
+			}
+		}
 	
 		// Copy states
 		clonedNode.removeStates();
@@ -1491,7 +1513,10 @@ public class GraphPane extends UCanvas {
 	private void unselectAllNodes(){
 		for(Node node: nodeList){
 			node.setSelected(false);
-			getNodeUShape(node).setState(UShape.STATE_NONE, null);
+			UShape shape = getNodeUShape(node);
+			if (shape != null) {
+				shape.setState(UShape.STATE_NONE, null);
+			}
 		}
 	}
 	
