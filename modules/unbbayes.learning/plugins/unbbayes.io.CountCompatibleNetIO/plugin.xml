@@ -9,7 +9,7 @@
         <import plugin-id="unbbayes.util.extension.core"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="NetIO">
-        <parameter id="class" value="unbbayes.io.CountCompatibleNetIO" />
+        <parameter id="class" value="unbbayes.io.CountCompatibleNetIOPluginWrapper" />
         <parameter id="name" value="NET (Dirichlet dist.)" />
     </extension>
 </plugin>
