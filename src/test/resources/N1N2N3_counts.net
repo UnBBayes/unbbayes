@@ -3,7 +3,8 @@ net
      node_size = (0 0);
      name = "SecondOrderBN";
      UnBBayes_Color_Probabilistic_Description = "-256";
-     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";	 
+     UnBBayes_Count_Tables = "N1,N2,N3";
 }
 
 node N1
