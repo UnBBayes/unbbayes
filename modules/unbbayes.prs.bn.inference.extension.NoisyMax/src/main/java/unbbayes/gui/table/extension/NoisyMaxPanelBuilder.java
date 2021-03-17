@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import javax.swing.border.TitledBorder;
 
 import unbbayes.gui.table.IGUIPotentialTable;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -21,6 +22,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 public class NoisyMaxPanelBuilder implements IProbabilityFunctionPanelBuilder {
 
 	private Node node;
+	private Graph network;
 
 	/**
 	 * Default constructor must be public in order to allow plugin infrastructure to easily instantiate class
@@ -71,4 +73,15 @@ public class NoisyMaxPanelBuilder implements IProbabilityFunctionPanelBuilder {
 		return ret;
 	}
 
+	@Override
+	public void setNetwork(Graph network) {
+		this.network = network;
+	}
+
+	/**
+	 * @return the network set with {@link #setNetwork(Graph)}
+	 */
+	public Graph getNetwork() {
+		return this.network;
+	}
 }

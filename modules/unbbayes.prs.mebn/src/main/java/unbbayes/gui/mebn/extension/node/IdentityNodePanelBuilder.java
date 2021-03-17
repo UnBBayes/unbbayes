@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.mebn.IdentityNode;
 
@@ -18,6 +19,8 @@ public class IdentityNodePanelBuilder implements IProbabilityFunctionPanelBuilde
 	private ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.prs.mebn.resources.Resources.class.getName(),
 			Locale.getDefault(), getClass().getClassLoader());
+
+	private Graph network;
 	
 	/**
 	 * 
@@ -89,6 +92,17 @@ public class IdentityNodePanelBuilder implements IProbabilityFunctionPanelBuilde
 	 */
 	public void setResource(ResourceBundle resource) {
 		this.resource = resource;
+	}
+	@Override
+	public void setNetwork(Graph network) {
+		this.network = network;
+	}
+
+	/**
+	 * @return the network set with {@link #setNetwork(Graph)}
+	 */
+	public Graph getNetwork() {
+		return this.network;
 	}
 
 }

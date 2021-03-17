@@ -18,6 +18,7 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeNode;
 
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.valueTree.IValueTreeNode;
 import unbbayes.prs.bn.valueTree.ValueTreeNode;
@@ -32,6 +33,7 @@ import unbbayes.util.Debug;
 public class ValueTreePanelBuilder implements IProbabilityFunctionPanelBuilder {
 
 	private ValueTreeProbabilisticNode owner;
+	private Graph network;
 
 	/**
 	 * Default constructor is kept public so that plugin infrastructure can instantiate easily
@@ -339,6 +341,18 @@ public class ValueTreePanelBuilder implements IProbabilityFunctionPanelBuilder {
 				this.addChildRecursively(newTreeNode, childOfNextRecursion);
 			}
 		}
+	}
+
+	@Override
+	public void setNetwork(Graph network) {
+		this.network = network;
+	}
+
+	/**
+	 * @return the network set with {@link #setNetwork(Graph)}
+	 */
+	public Graph getNetwork() {
+		return this.network;
 	}
 
 }

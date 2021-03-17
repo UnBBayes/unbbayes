@@ -9,6 +9,7 @@ import javax.swing.border.TitledBorder;
 
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.IGUIPotentialTableFactory;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -22,6 +23,8 @@ public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 	private Node node;
 
 	private IGUIPotentialTableFactory guiTableFactory = new SimpleICIPotentialTableGUI(null);
+
+	private Graph network;
 
 	/**
 	 * Default constructor must be public in order to allow plugin infrastructure to
@@ -77,6 +80,18 @@ public class SimpleICIPanelBuilder implements IProbabilityFunctionPanelBuilder {
 	 */
 	public void setGUITableFactory(IGUIPotentialTableFactory factory) {
 		this.guiTableFactory = factory;
+	}
+
+	@Override
+	public void setNetwork(Graph network) {
+		this.network = network;
+	}
+
+	/**
+	 * @return the network set with {@link #setNetwork(Graph)}
+	 */
+	public Graph getNetwork() {
+		return this.network;
 	}
 
 }
