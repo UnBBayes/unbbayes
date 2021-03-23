@@ -4031,7 +4031,7 @@ public class OWLAPICompatiblePROWL2IO
 //												 this.mapMetaEntity.get(entityInstance.getType().getName()));
 
 					// save explanation (description and alternative labels)
-					saveDescription(ontology, (OWLEntity) individual, entityInstance.getDescription());
+					saveComment(ontology, (OWLEntity) individual, entityInstance.getDescription());
 					saveLabel(ontology, (OWLEntity) individual, entityInstance.getLabel());
 
 				} // and of for each instance of currentEntity
@@ -4104,7 +4104,7 @@ public class OWLAPICompatiblePROWL2IO
 						categoricalStateIndividual.asOWLNamedIndividual().getIRI());
 
 				// save explanation (description and alternative labels)
-				saveDescription(ontology, categoricalStateIndividual, entity.getDescription());
+				saveComment(ontology, categoricalStateIndividual, entity.getDescription());
 				saveLabel(ontology, categoricalStateIndividual, entity.getLabel());
 			}
 		}
@@ -4160,7 +4160,7 @@ public class OWLAPICompatiblePROWL2IO
 				this.getObjectEntityClassesCache().put(entity, owlClass);
 
 				// save explanation (description and alternative labels)
-				saveDescription(ontology, owlClass, entity.getDescription());
+				saveComment(ontology, owlClass, entity.getDescription());
 				saveLabel(ontology, owlClass, entity.getLabel());
 
 				continue;
@@ -4194,7 +4194,7 @@ public class OWLAPICompatiblePROWL2IO
 			}
 
 			// save explanation (description and alternative labels)
-			saveDescription(ontology, newEntityClass, entity.getDescription());
+			saveComment(ontology, newEntityClass, entity.getDescription());
 			saveLabel(ontology, newEntityClass, entity.getLabel());
 
 			// register IRI
@@ -5818,7 +5818,7 @@ public class OWLAPICompatiblePROWL2IO
 		// add comment and label
 		if (mTheoryIndividual.isPresent()) {
 			OWLIndividual individual = mTheoryIndividual.get();
-			this.saveDescription(ontology, individual, mebn.getDescription());
+			this.saveComment(ontology, individual, mebn.getDescription());
 			this.saveLabel(ontology, individual, mebn.getLabel());
 			// register IRI
 			IRIAwareMultiEntityBayesianNetwork.addIRIToMEBN(mebn, mebn, individual.asOWLNamedIndividual().getIRI());
@@ -5882,7 +5882,7 @@ public class OWLAPICompatiblePROWL2IO
 										domainMFragIndividual, mTheoryIndividual.get()));
 
 				// add comment and label
-				this.saveDescription(ontology, domainMFragIndividual, domainMFrag.getDescription());
+				this.saveComment(ontology, domainMFragIndividual, domainMFrag.getDescription());
 				this.saveLabel(ontology, domainMFragIndividual, domainMFrag.getLabel());
 
 				/* hasResidentNode */
@@ -5920,7 +5920,7 @@ public class OWLAPICompatiblePROWL2IO
 									domainResIndividual, domainMFragIndividual));
 
 					// add comment and label
-					this.saveDescription(ontology, domainResIndividual, residentNode.getDescription());
+					this.saveComment(ontology, domainResIndividual, residentNode.getDescription());
 					if (residentNode instanceof ResidentNode) {
 						this.saveLabel(ontology, domainResIndividual,
 								((ResidentNode) residentNode).getAlternativeLabel());
@@ -5966,7 +5966,7 @@ public class OWLAPICompatiblePROWL2IO
 									generativeInputIndividual, domainMFragIndividual));
 
 					// add comment and label
-					this.saveDescription(ontology, generativeInputIndividual, inputNode.getDescription());
+					this.saveComment(ontology, generativeInputIndividual, inputNode.getDescription());
 					this.saveLabel(ontology, generativeInputIndividual, inputNode.getAlternativeLabel());
 
 					// register IRI
@@ -6002,7 +6002,7 @@ public class OWLAPICompatiblePROWL2IO
 									contextIndividual, domainMFragIndividual));
 
 					// add comment and label
-					this.saveDescription(ontology, contextIndividual, contextNode.getDescription());
+					this.saveComment(ontology, contextIndividual, contextNode.getDescription());
 					this.saveLabel(ontology, contextIndividual, contextNode.getAlternativeLabel());
 
 					// register IRI
@@ -6054,7 +6054,7 @@ public class OWLAPICompatiblePROWL2IO
 					}
 
 					// add comment and label
-					this.saveDescription(ontology, oVariableIndividual, oVariable.getDescription());
+					this.saveComment(ontology, oVariableIndividual, oVariable.getDescription());
 					this.saveLabel(ontology, oVariableIndividual, oVariable.getAlternativeLabel());
 
 					// register IRI
@@ -6070,14 +6070,14 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 	/**
-	 * Delegates to {@link #saveDescription(OWLOntology, OWLEntity, String)}
+	 * Delegates to {@link #saveComment(OWLOntology, OWLEntity, String)}
 	 */
-	public void saveDescription(OWLOntology ontology, OWLIndividual ind, String description) {
+	public void saveComment(OWLOntology ontology, OWLIndividual ind, String description) {
 		if (ind == null || description == null) {
 			return;
 		}
 		try {
-			this.saveDescription(ontology, (OWLEntity) ind.asOWLNamedIndividual(), description);
+			this.saveComment(ontology, (OWLEntity) ind.asOWLNamedIndividual(), description);
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -6090,7 +6090,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * @param entity      : where to insert the comment
 	 * @param description : the comment to be written
 	 */
-	public void saveDescription(OWLOntology ontology, OWLEntity entity, String description) {
+	public void saveComment(OWLOntology ontology, OWLEntity entity, String description) {
 		if (description == null || entity == null || ontology == null) {
 			// don't save null description
 			return;
@@ -7726,7 +7726,11 @@ public class OWLAPICompatiblePROWL2IO
 				MultiEntityBayesianNetwork mebn = ssbn.get().getMEBN();
 				if (mebn != null) {
 					// create a reference from MEBN to the new ontology
-					mebn.setStorageImplementor(OWLAPIStorageImplementorDecorator.newInstance(ontology));
+					OWLAPIStorageImplementorDecorator decorator = OWLAPIStorageImplementorDecorator.newInstance(ontology);
+					mebn.setStorageImplementor(decorator);
+
+					// make sure this object knows what reasoner to use
+					setLastOWLReasoner(decorator.getOWLReasoner());
 
 					// replace the manager of object entity to an instance
 					// which also manages OWL entities.
@@ -7989,6 +7993,12 @@ public class OWLAPICompatiblePROWL2IO
 				} // end of iteration on each state
 			} // no need to explicitly enumerate PR-OWL boolean states
 
+			// add description as alternative label
+			this.saveLabel(ontology, (OWLEntity) nodeIndividual, node.getDescription());
+
+			// add explanation text as comment
+			this.saveComment(ontology, (OWLEntity) nodeIndividual, node.getExplanationDescription());
+			
 			// keep track of what individuals were generated from which node
 			ret.put(node.getName(), nodeIndividual);
 
@@ -10082,13 +10092,18 @@ public class OWLAPICompatiblePROWL2IO
 				factory.getOWLObjectProperty(getHasArgumentPropertyName(), getDefaultPrefixManager()), ontology)) {
 
 			// obtain the argument number (order of the argument)
-			int argNumber = 1;
+			int argNumber = -1;
 			Optional<OWLLiteral> argNumberLiteral = getDataPropertyValues(argIndividual, hasArgumentNumberProperty,
 					ontology).stream().findAny();
 			if (argNumberLiteral.isPresent()) {
 				argNumber = argNumberLiteral.get().parseInteger();
 			} else {
 				Debug.println(getClass(), "Argument " + argIndividual + " has no argument number.");
+			}
+
+			if ((argNumber - 1) < 0 || resident.getOrdinaryVariableList().size() <= (argNumber - 1)) {
+				Debug.println(getClass(), "Resident " + resident + " has no argument at position " + argNumber);
+				continue;
 			}
 
 			// extract the ordinary variable in this position
