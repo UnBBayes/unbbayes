@@ -779,7 +779,7 @@ public class UbfIO2Simple extends UbfIO {
 												}
 												try {
 													getLog().debug("Altered values: " 
-															+ resident.getPossibleValueLinkList().get(possibleValueIndex).getState().getName()
+															+ resident.getPossibleValueLinkList().get(possibleValueIndex - 1).getState().getName()
 															+ ", " 
 															+ resident.getPossibleValueLinkList().get(oldIndex).getState().getName());
 												} catch (Throwable t) {
