@@ -1095,7 +1095,7 @@ public class OWLAPICompatiblePROWL2IO
 
 		// comments (description of mebn and mfrags)
 		if (mTheoryObject instanceof OWLEntity) {
-			mebn.setDescription(this.getDescription(ontology, (OWLEntity) mTheoryObject));
+			mebn.setDescription(this.getComment(ontology, (OWLEntity) mTheoryObject));
 			mebn.setLabel(this.getLabel(ontology, (OWLEntity) mTheoryObject));
 		}
 
@@ -1166,7 +1166,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * @param ontology : the ontology being manipulated
 	 * @return a comment as a string or a null value if it is not found
 	 */
-	public String getDescription(OWLOntology ontology, OWLEntity entity) {
+	public String getComment(OWLOntology ontology, OWLEntity entity) {
 		if (entity == null) {
 			return "";
 		}
@@ -1239,11 +1239,11 @@ public class OWLAPICompatiblePROWL2IO
 	 * @param individual
 	 * @param ontology   : the ontology being manipulated
 	 * @return a comment as a string or a null value if it is not found
-	 * @see #getDescription(OWLOntology, OWLEntity)
+	 * @see #getComment(OWLOntology, OWLEntity)
 	 */
-	public String getDescription(OWLOntology ontology, OWLIndividual individual) {
+	public String getComment(OWLOntology ontology, OWLIndividual individual) {
 		try {
-			return this.getDescription(ontology, (OWLEntity) (individual.asOWLNamedIndividual()));
+			return this.getComment(ontology, (OWLEntity) (individual.asOWLNamedIndividual()));
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -1469,7 +1469,7 @@ public class OWLAPICompatiblePROWL2IO
 					mebn.getNamesUsed().add(objectEntityName);
 
 					// the explanation (description and alternative label)
-					objectEntityMebn.setDescription(getDescription(ontology, subClass));
+					objectEntityMebn.setDescription(getComment(ontology, subClass));
 					objectEntityMebn.setLabel(getLabel(ontology, subClass));
 
 				} else {
@@ -1689,7 +1689,7 @@ public class OWLAPICompatiblePROWL2IO
 						ret.put(individualName, addedInstance);
 
 						// the explanation (description and alternative label)
-						addedInstance.setDescription(getDescription(ontology, individual));
+						addedInstance.setDescription(getComment(ontology, individual));
 						addedInstance.setLabel(getLabel(ontology, individual));
 
 						try {
@@ -1773,7 +1773,7 @@ public class OWLAPICompatiblePROWL2IO
 				ret.put(individualName, addedInstance);
 
 				// the explanation (description and alternative label)
-				addedInstance.setDescription(getDescription(ontology, (OWLEntity) individualOfThing));
+				addedInstance.setDescription(getComment(ontology, (OWLEntity) individualOfThing));
 				addedInstance.setLabel(getLabel(ontology, (OWLEntity) individualOfThing));
 
 				try {
@@ -1906,7 +1906,7 @@ public class OWLAPICompatiblePROWL2IO
 			Debug.println(this.getClass(), "DomainMFrag loaded: " + domainMFragIndividual);
 
 			// fill comments
-			domainMFrag.setDescription(this.getDescription(ontology, domainMFragIndividual));
+			domainMFrag.setDescription(this.getComment(ontology, domainMFragIndividual));
 
 			// fill label
 			domainMFrag.setLabel(this.getLabel(ontology, domainMFragIndividual));
@@ -2281,7 +2281,7 @@ public class OWLAPICompatiblePROWL2IO
 
 				Debug.println(this.getClass(), "Domain Resident loaded: " + residentNodeIndividual);
 
-				domainResidentNode.setDescription(getDescription(ontology, residentNodeIndividual));
+				domainResidentNode.setDescription(getComment(ontology, residentNodeIndividual));
 				if (domainResidentNode instanceof Node) {
 					// an alternative label (besides of the one used by GUI)
 					((Node) domainResidentNode).setAlternativeLabel(getLabel(ontology, residentNodeIndividual));
@@ -2704,7 +2704,7 @@ public class OWLAPICompatiblePROWL2IO
 				InputNode generativeInputNode = (InputNode) loadedNode;
 
 				// add comment
-				generativeInputNode.setDescription(this.getDescription(ontology, inputIndividual));
+				generativeInputNode.setDescription(this.getComment(ontology, inputIndividual));
 
 				// add secondary label
 				generativeInputNode.setAlternativeLabel(this.getLabel(ontology, inputIndividual));
@@ -3020,7 +3020,7 @@ public class OWLAPICompatiblePROWL2IO
 
 				Debug.println(this.getClass(), "Ordinary Variable loaded: " + ordinaryVariableIndividual);
 
-				oVariable.setDescription(this.getDescription(ontology, ordinaryVariableIndividual));
+				oVariable.setDescription(this.getComment(ontology, ordinaryVariableIndividual));
 				oVariable.setAlternativeLabel(this.getLabel(ontology, ordinaryVariableIndividual));
 
 				/*
@@ -3266,7 +3266,7 @@ public class OWLAPICompatiblePROWL2IO
 				}
 
 				// add comment
-				contextNode.setDescription(this.getDescription(ontology, contextNodeIndividual));
+				contextNode.setDescription(this.getComment(ontology, contextNodeIndividual));
 
 				// add secondary label
 				contextNode.setAlternativeLabel(this.getLabel(ontology, contextNodeIndividual));
@@ -7998,7 +7998,7 @@ public class OWLAPICompatiblePROWL2IO
 
 			// add explanation text as comment
 			this.saveComment(ontology, (OWLEntity) nodeIndividual, node.getExplanationDescription());
-			
+
 			// keep track of what individuals were generated from which node
 			ret.put(node.getName(), nodeIndividual);
 
@@ -9418,6 +9418,22 @@ public class OWLAPICompatiblePROWL2IO
 			// generate the node instance
 			ProbabilisticNode node = new ProbabilisticNode();
 			node.setName(nodeName);
+
+			// load the description
+			try {
+				node.setDescription(getLabel(ontology, rvIndividual));
+			} catch (Exception e) {
+				Debug.println(getClass(),
+						"Failed to load description of node " + node + " from rdf:label of " + rvIndividual, e);
+			}
+
+			// load the explanation
+			try {
+				node.setExplanationDescription(getComment(ontology, rvIndividual));
+			} catch (Exception e) {
+				Debug.println(getClass(),
+						"Failed to load text explanation of node " + node + " from rdf:comment of " + rvIndividual, e);
+			}
 
 			// load the states
 			Collection<OWLLiteral> stateLiterals = getDataPropertyValues(rvIndividual,

@@ -10,6 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -18,11 +21,15 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.TurtleDocumentFormatFactory;
+import org.semanticweb.owlapi.model.OWLAnnotation;
+import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
+import org.semanticweb.owlapi.search.EntitySearcher;
+import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.prowl2.UbfIO2Simple;
@@ -151,6 +158,12 @@ public class SaveBNInPROWLSSBNTest {
 		assertTrue(net.getNode("Dyspnoea").getParentNodes().toString(),
 				net.getNode("Dyspnoea").getParentNodes().contains(net.getNode("Bronchitis")));
 
+		// force all nodes to have description and explanation text
+		for (Node node : net.getNodes()) {
+			node.setDescription("This is the label of " + node.getName());
+			node.setExplanationDescription("This is the explanation of " + node.getName());
+		}
+
 		// prepare the I/O class to save the BN
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
 		assertNotNull(io);
@@ -202,6 +215,29 @@ public class SaveBNInPROWLSSBNTest {
 				.getOWLObjectProperty(IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + "#" + IPROWL2SSBNIO.HASSSBNNODE));
 		assertEquals(nodeInstances.toString(), net.getNodeCount(), nodeInstances.entities().count());
 
+		// check for label and comments
+		for (OWLNamedIndividual individual : nodeInstances.entities().collect(Collectors.toList())) {
+			// load labels
+			Stream<OWLAnnotation> annotations = EntitySearcher.getAnnotationObjects(individual, ontology,
+					manager.getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_LABEL.getIRI()));
+			// pick the 1st one
+			Optional<OWLAnnotation> label = annotations.filter(annot -> annot.getValue() instanceof OWLLiteral)
+					.findFirst();
+			assertTrue("Labels = " + annotations, label.isPresent());
+			assertTrue("Label = " + label,
+					label.get().literalValue().get().getLiteral().startsWith("This is the label of "));
+
+			// load comments
+			annotations = EntitySearcher.getAnnotationObjects(individual, ontology,
+					manager.getOWLDataFactory().getOWLAnnotationProperty(OWLRDFVocabulary.RDFS_COMMENT.getIRI()));
+			// pick the 1st one
+			Optional<OWLAnnotation> comment = annotations.filter(annot -> annot.getValue() instanceof OWLLiteral)
+					.findFirst();
+			assertTrue("Comments = " + annotations, comment.isPresent());
+			assertTrue("Comment = " + comment,
+					comment.get().literalValue().get().getLiteral().startsWith("This is the explanation of "));
+		}
+
 		output.delete();
 	}
 
@@ -221,6 +257,12 @@ public class SaveBNInPROWLSSBNTest {
 
 		// load the ordinary BN
 		ProbabilisticNetwork originalNet = (ProbabilisticNetwork) new NetIO().load(bnFile);
+
+		// force all nodes to have description and explanation text
+		for (Node node : originalNet.getNodes()) {
+			node.setDescription("This is the label of " + node.getName());
+			node.setExplanationDescription("This is the explanation of " + node.getName());
+		}
 
 		// prepare the I/O class to save the BN
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
@@ -256,6 +298,14 @@ public class SaveBNInPROWLSSBNTest {
 			assertNotNull(originalNode.toString(), node);
 			// names must be the same
 			assertEquals(originalNode.toString(), originalNode.getName(), node.getName());
+
+			// descriptions must match
+			assertEquals(originalNode.toString(), originalNode.getDescription(), node.getDescription());
+
+			// explanations must match
+			assertEquals(originalNode.toString(), originalNode.getExplanationDescription(),
+					node.getExplanationDescription());
+
 			// check the states
 			assertEquals(originalNode.toString(), originalNode.getStatesSize(), node.getStatesSize());
 			for (int state = 0; state < originalNode.getStatesSize(); state++) {
@@ -476,9 +526,9 @@ public class SaveBNInPROWLSSBNTest {
 			SSBNNode loadedSSBNNode = loadedSSBN.getSsbnNodeList().stream()
 					.filter(node -> node.getName().equals(ssbnNode.getName())).findAny().get();
 
-			// resident nodes must match
-			assertEquals("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode, ssbnNode.getResident().getName(),
-					loadedSSBNNode.getResident().getName());
+			// descriptions must match
+			assertEquals(loadedSSBNNode.toString(), ssbnNode.getProbNode().getDescription(),
+					loadedSSBNNode.getProbNode().getDescription());
 
 			// parents must match
 			assertEquals("Original = " + ssbnNode + ", loaded = " + loadedSSBNNode, ssbnNode.getParents().size(),
@@ -535,6 +585,14 @@ public class SaveBNInPROWLSSBNTest {
 			assertNotNull(originalNode.toString(), node);
 			// names must be the same
 			assertEquals(originalNode.toString(), originalNode.getName(), node.getName());
+
+			// descriptions must match
+			assertEquals(originalNode.toString(), originalNode.getDescription(), node.getDescription());
+
+			// explanations must match
+			assertEquals(originalNode.toString(), originalNode.getExplanationDescription(),
+					node.getExplanationDescription());
+
 			// check the states
 			assertEquals(originalNode.toString(), originalNode.getStatesSize(), node.getStatesSize());
 			for (int state = 0; state < originalNode.getStatesSize(); state++) {
