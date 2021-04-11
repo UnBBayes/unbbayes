@@ -245,7 +245,7 @@ public class Clique implements IRandomVariable, java.io.Serializable {
 	 * @return size of the array of children cliques.
 	 * @deprecated : call {@link #getChildren()} instead
 	 */
-	@Deprecated(forRemoval = false, since = "4.22.19")
+	@Deprecated
 	public int getChildrenSize() {
 		return children.size();
 	}
@@ -276,7 +276,7 @@ public class Clique implements IRandomVariable, java.io.Serializable {
 	 * @return child clique in a given index
 	 * @deprecated call {@link #getChildren()} instead
 	 */
-	@Deprecated(forRemoval = false, since = "4.22.19")
+	@Deprecated
 	public Clique getChildAt(int index) {
 		return children.get(index);
 	}
@@ -286,7 +286,7 @@ public class Clique implements IRandomVariable, java.io.Serializable {
 	 * @deprecated use {@link #getNodesList()} instead
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
-	@Deprecated(forRemoval = true, since = "4.22.19")
+	@Deprecated
 	public ArrayList<Node> getNodes() {
 		if (nodes instanceof ArrayList) {
 			return (ArrayList) nodes;
@@ -318,7 +318,7 @@ public class Clique implements IRandomVariable, java.io.Serializable {
 	 * @deprecated use {@link #getAssociatedProbabilisticNodesList()} instead
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
-	@Deprecated(forRemoval = true, since = "4.22.19")
+	@Deprecated
 	public ArrayList<Node> getAssociatedProbabilisticNodes() {
 		if (associatedNodes instanceof ArrayList) {
 			return (ArrayList) associatedNodes;
@@ -351,7 +351,7 @@ public class Clique implements IRandomVariable, java.io.Serializable {
 	 * @deprecated use {@link #getAssociatedUtilityNodesList()} instead
 	 */
 	@SuppressWarnings({ "unchecked", "rawtypes" })
-	@Deprecated(forRemoval = true, since = "4.22.19")
+	@Deprecated
 	public ArrayList<Node> getAssociatedUtilityNodes() {
 		if (associatedUtilNodes instanceof ArrayList) {
 			return (ArrayList) associatedUtilNodes;

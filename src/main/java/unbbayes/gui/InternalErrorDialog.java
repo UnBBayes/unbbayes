@@ -31,7 +31,7 @@ public class InternalErrorDialog {
 	 * @deprecated utility classes only with static methods should never be
 	 *             instantiated. Use {@link #showInternalErrorDialog()} instead.
 	 */
-	@Deprecated(forRemoval = true, since = "4.22.19")
+	@Deprecated
 	public InternalErrorDialog() {
 		showInternalErrorDialog();
 	}

@@ -19,7 +19,7 @@ import java.util.Set;
  * 
  * @deprecated use {@link LinkedHashMap} instead.
  */
-@Deprecated(forRemoval = true, since = "4.22.19")
+@Deprecated
 public class ArrayMap<K, V> extends AbstractMap<K, V>
 		implements java.io.Serializable {
 
