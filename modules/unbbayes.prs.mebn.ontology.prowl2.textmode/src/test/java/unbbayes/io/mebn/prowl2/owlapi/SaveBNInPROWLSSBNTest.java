@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Optional;
@@ -178,7 +178,8 @@ public class SaveBNInPROWLSSBNTest {
 		assertTrue(output.toString(), output.exists());
 
 		// make sure the text was created
-		String turtle = Files.readString(Path.of(output.toURI()));
+//		String turtle = Files.readString(Path.of(output.toURI()));
+		String turtle = new String(Files.readAllBytes(Paths.get(output.toURI())));
 		assertNotNull(turtle);
 		assertFalse(turtle.trim().isEmpty());
 		Debug.println(turtle);
@@ -198,7 +199,7 @@ public class SaveBNInPROWLSSBNTest {
 				.getOWLClass(IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI + "#" + IPROWL2SSBNIO.SSBN_OWL_CLASS));
 		assertNotNull(ssbnIndividuals);
 		assertEquals(ssbnIndividuals.toString(), 1, ssbnIndividuals.entities().count());
-		OWLNamedIndividual ssbnIndividual = ssbnIndividuals.entities().findAny().orElseThrow();
+		OWLNamedIndividual ssbnIndividual = ssbnIndividuals.entities().findAny().orElseThrow(() -> new NullPointerException(ssbnIndividuals.toString()));
 		assertEquals(ssbnIndividual.toString(), IPROWL2SSBNIO.SSBN_NAME_PREFIX + net.getName(),
 				ssbnIndividual.getIRI().getFragment());
 
