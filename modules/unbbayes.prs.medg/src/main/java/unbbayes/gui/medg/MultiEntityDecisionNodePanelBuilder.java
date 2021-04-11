@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.gui.medg;
 
 import java.util.Locale;
@@ -11,6 +8,7 @@ import javax.swing.JPanel;
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.medg.IMEDGNode;
 
@@ -27,6 +25,8 @@ public class MultiEntityDecisionNodePanelBuilder implements IProbabilityFunction
 	
 	private ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.gui.resources.GuiResources.class.getName(),
 			Locale.getDefault(), getClass().getClassLoader());
+
+	private Graph net;
 	
 	/**
 	 * 
@@ -92,6 +92,15 @@ public class MultiEntityDecisionNodePanelBuilder implements IProbabilityFunction
 	 */
 	public void setResource(ResourceBundle resource) {
 		this.resource = resource;
+	}
+
+	@Override
+	public void setNetwork(Graph net) {
+		this.net = net;
+	}
+
+	public Graph getNetwork() {
+		return net;
 	}
 
 }
