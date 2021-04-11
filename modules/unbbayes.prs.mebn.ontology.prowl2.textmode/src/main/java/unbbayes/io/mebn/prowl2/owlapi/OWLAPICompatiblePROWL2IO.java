@@ -740,7 +740,7 @@ public class OWLAPICompatiblePROWL2IO
 	 *             releases, because this is extremely thread-unsafe and hard to
 	 *             extend.
 	 */
-	@Deprecated(forRemoval = false, since = "0.0.1")
+	@Deprecated
 	protected void adjustArgumentOfNodes(MultiEntityBayesianNetwork mebn) {
 
 		for (IResidentNode iresident : this.getMapFilledResidentNodes().values()) {
@@ -823,7 +823,7 @@ public class OWLAPICompatiblePROWL2IO
 	 * @deprecated TODO this method should be moved to {@link ContextNode} in the
 	 *             future.
 	 */
-	@Deprecated(forRemoval = true, since = "0.0.1")
+	@Deprecated
 	protected NodeFormulaTree buildFormulaTree(ContextNode contextNode) {
 
 		NodeFormulaTree nodeFormulaRoot;

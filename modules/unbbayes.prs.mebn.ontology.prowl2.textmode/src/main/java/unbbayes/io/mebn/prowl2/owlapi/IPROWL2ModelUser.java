@@ -51,7 +51,7 @@ public interface IPROWL2ModelUser {
 	 * A string to be used as suffixes of object entity's types, when MEBN or ontology uses Types internally. 
 	 * @deprecated Typer will not be used in future releases
 	 */
-	@Deprecated(forRemoval = true, since = "0.0.1")
+	@Deprecated
 	public static final String TYPE_LABEL_SUFFIX = "_label";
 	
 	/** name of the individual equivalent to {@link #ABSURD}*/
