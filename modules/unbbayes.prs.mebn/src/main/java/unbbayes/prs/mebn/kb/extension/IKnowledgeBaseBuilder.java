@@ -25,7 +25,7 @@ public interface IKnowledgeBaseBuilder {
 	 * @throws InstantiationException when we fail to build an instance
 	 * @deprecated use {@link #buildKB(MultiEntityBayesianNetwork, IMEBNMediator)} instead
 	 */
-	@Deprecated(forRemoval = true, since = "1.19.15")
+	@Deprecated
 	public KnowledgeBase buildKB() throws InstantiationException;
 	
 	/**
