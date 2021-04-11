@@ -499,12 +499,11 @@ public class UnBBayesFrame extends JFrame {
 
 				// Select filter using currently focused window
 				String[] nets = null; // file filter content
-				String filterMessage = null; // message to be added to file
-												// filter
+				// message to be added to file filter
+				String filterMessage = null;
 				String dialogueTitle = null; // title of the file chooser
-				JInternalFrame focusedInnerFrame = desktop.getSelectedFrame(); // currently
-																				// focused
-																				// window
+				// currently focused window
+				JInternalFrame focusedInnerFrame = desktop.getSelectedFrame();
 				UnBBayesModule currentWindow = null;
 
 				File file;
@@ -518,7 +517,19 @@ public class UnBBayesFrame extends JFrame {
 								.getSupportedFilesDescription(false);
 
 						file = currentWindow.getFile();
-						if (file == null) {
+
+						// re-choose file if extension is not supported
+						boolean supports = true;
+						if (file != null) {
+							try {
+								supports = currentWindow.getIO()
+										.supports(file, false);
+							} catch (Exception e) {
+								Debug.println(getClass(), e.getMessage(), e);
+							}
+						}
+
+						if (file == null || !supports) {
 							file = chooseFile(filterMessage, nets);
 							currentWindow.setFile(file);
 						}
@@ -531,7 +542,8 @@ public class UnBBayesFrame extends JFrame {
 				} else {
 					// no window is focused
 					// so, nothing is to be stored by now
-					Debug.println(this.getClass(), "No focused window to save.");
+					Debug.println(this.getClass(),
+							"No focused window to save.");
 					setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 					return;
 				}
