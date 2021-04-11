@@ -142,6 +142,7 @@ public class ControllerResources_pt extends ListResourceBundle {
 
 		// file managing	
 		{"cannotHandleFileFormat", "Este módulo não pode tratar este tipo de arquivo."},
+		{"cannotHandleFileFormatExpected", "Formato esperado"},
 		
 		// Saving graph as image
 		{"useTransparencyTitle", "Transparência"},

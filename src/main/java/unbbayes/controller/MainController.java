@@ -139,9 +139,7 @@ public class MainController {
 		PRE_LOAD_POWERLOOM = true; 
 		PRE_LOAD_PROTEGE = true; 
 	}
-	
-	
-	
+
 	/**
 	 * This method is responsible for creating a new probabilistic network.
 	 *
@@ -156,48 +154,62 @@ public class MainController {
 			}
 		}
 	}
-	
-	
-	
-	
+
 	/**
-	 *  Saves the probabilistic network in both .net and .xml format, depending
-	 *  on the file's extension.
+	 * Saves the probabilistic network in both .net and .xml format, depending
+	 * on the file's extension.
 	 *
-	 * @param file The file where to save the network.
-	 * @param moduleToUse : what module/plugin we shall use in order to store the file
-	 * @throws JAXBException 
-	 * @throws IOException : it can throw {@link FileExtensionIODelegator.MoreThanOneCompatibleIOException}
-	 * if the module uses {@link FileExtensionIODelegator} and when 2 or more IO class can manage the same file.
-	 * @throws FileNotFoundException 
+	 * @param file
+	 *            The file where to save the network.
+	 * @param moduleToUse
+	 *            : what module/plugin we shall use in order to store the file
+	 * @throws JAXBException
+	 * @throws IOException
+	 *             : it can throw
+	 *             {@link FileExtensionIODelegator.MoreThanOneCompatibleIOException}
+	 *             if the module uses {@link FileExtensionIODelegator} and when
+	 *             2 or more IO class can manage the same file.
+	 * @throws FileNotFoundException
 	 */
-	public boolean saveNet(File file, UnBBayesModule moduleToUse) throws NoObjectToBeSavedException, 
-	                    InvalidFileNameException, FileNotFoundException, 
-	                    IOException, Exception{
-		
+	public boolean saveNet(File file, UnBBayesModule moduleToUse)
+			throws NoObjectToBeSavedException, InvalidFileNameException,
+			FileNotFoundException, IOException, Exception {
+
 		try {
 			if (!moduleToUse.getIO().supports(file, false)) {
-				throw new InvalidFileNameException(this.resource.getString("cannotHandleFileFormat"));
+
+				throw new InvalidFileNameException("["
+						+ moduleToUse.getClass().getSimpleName() + "] "
+						+ resource.getString("cannotHandleFileFormat") + "\n"
+						+ file + "\n" + resource.getString("cannotHandleFileFormatExpected") + ": " + moduleToUse.getIO()
+								.getSupportedFilesDescription(false));
 			}
 			moduleToUse.getIO().save(file, moduleToUse.getPersistingGraph());
 		} catch (NullPointerException e) {
-			throw new NoObjectToBeSavedException(this.resource.getString("cannotHandleFileFormat"),e);
-		} 
-		
-		// OBS. FileExtensionIODelegator may throw MoreThanOneCompatibleIOException. 
-		// In such case, UnBBayesFrame will retry using saveNet(File file, BaseIO ioToUse, Graph graphToSave)
-		
-		// OBS. FileExtensionIODelegator.MoreThanOneCompatibleIOException is managed
-		// differently by load and save. This is because load is done by the module and the
-		// save is done by IO (on load, we are not sure what module to use, but on save we
-		// are sure that we should use the currently active module/window).
-		// thats why MoreThanOneCompatibleIOException must be treated by modules on load,
-		// but treated by UnBBayesFrame on save.
-		
+			throw new NoObjectToBeSavedException(
+					resource.getString("cannotHandleFileFormat"), e);
+		}
+
+		/*
+		 * OBS. FileExtensionIODelegator may throw
+		 * MoreThanOneCompatibleIOException. In such case, UnBBayesFrame will
+		 * retry using saveNet(File file, BaseIO ioToUse, Graph graphToSave)
+		 */
+
+		/*
+		 * OBS. FileExtensionIODelegator.MoreThanOneCompatibleIOException is
+		 * managed differently by load and save. This is because load is done by
+		 * the module and the save is done by IO (on load, we are not sure what
+		 * module to use, but on save we are sure that we should use the
+		 * currently active module/window). thats why
+		 * MoreThanOneCompatibleIOException must be treated by modules on load,
+		 * but treated by UnBBayesFrame on save.
+		 */
+
 		return true;
-		
+
 	}
-	
+
 	/**
 	 * Saves the probabilistic network using the given IO class.
 	 * 
@@ -206,19 +218,25 @@ public class MainController {
 	 * @param graphToSave
 	 * @throws IOException
 	 */
-	public boolean saveNet(File file, BaseIO ioToUse, Graph graphToSave) throws IOException {
+	public boolean saveNet(File file, BaseIO ioToUse, Graph graphToSave)
+			throws IOException {
 
 		try {
 			if (!ioToUse.supports(file, false)) {
-				throw new IOException(this.resource.getString("cannotHandleFileFormat"));
+				throw new IOException("[" + ioToUse.getClass().getSimpleName()
+						+ "] " + resource.getString("cannotHandleFileFormat")
+						+ "\n" + file + "\n"
+						+ resource.getString("cannotHandleFileFormatExpected")
+						+ ": " + ioToUse.getSupportedFilesDescription(false));
 			}
 			ioToUse.save(file, graphToSave);
 		} catch (NullPointerException e) {
-			throw new UBIOException(this.resource.getString("cannotHandleFileFormat"),e);
-		} 
-		
+			throw new UBIOException(
+					resource.getString("cannotHandleFileFormat"), e);
+		}
+
 		return true;
-	
+
 	}
 	
 	/**
