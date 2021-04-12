@@ -541,5 +541,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		
 		{"searchNodeToolTip","Buscar nó (Ctrl + F)"},
 		{"regexSearch","Busca por expressão regular"},
+		
+		{"resizeCanvasToolTip","Aumentar tamanho da tela de pintura"},
 	};
 }

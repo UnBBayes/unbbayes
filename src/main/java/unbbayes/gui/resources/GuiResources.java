@@ -540,5 +540,7 @@ public class GuiResources extends ListResourceBundle {
 		
 		{"searchNodeToolTip","Search for a node (Ctrl + F)"},
 		{"regexSearch","Regular expression search"},
+		
+		{"resizeCanvasToolTip","Expand canvas size"},
 	};
 }

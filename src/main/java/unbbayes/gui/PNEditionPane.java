@@ -34,6 +34,7 @@ import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -164,6 +165,8 @@ public class PNEditionPane extends JPanel {
 
 	private JButton btnSearchNode;
 
+	private JButton btnResizeCanvas;
+
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController
 			.newInstance().getBundle(
@@ -209,6 +212,8 @@ public class PNEditionPane extends JPanel {
 		btnHierarchy = new JButton(iconController.getHierarchyIcon());
 		// button to show a popup to search for a node
 		btnSearchNode = new JButton(iconController.getEditFind());
+		// button to resize canvas
+		btnResizeCanvas = new JButton(iconController.getFillIcon());
 
 		// Set tool tip for the following buttons
 		setTooltips();
@@ -242,6 +247,7 @@ public class PNEditionPane extends JPanel {
 		jtbEdition.addSeparator();
 		
 		jtbEdition.add(btnSearchNode);
+		jtbEdition.add(btnResizeCanvas);
 
 		topPanel.add(jtbEdition);
 
@@ -310,6 +316,7 @@ public class PNEditionPane extends JPanel {
 		btnHierarchy.setToolTipText(resource.getString("hierarchyToolTip"));
 
 		btnSearchNode.setToolTipText(resource.getString("searchNodeToolTip"));
+		btnResizeCanvas.setToolTipText(resource.getString("resizeCanvasToolTip"));
 	}
 
 	/**
@@ -513,6 +520,88 @@ public class PNEditionPane extends JPanel {
 							JOptionPane.WARNING_MESSAGE);
 
 				}
+			}
+		});
+
+		btnResizeCanvas.addActionListener(event -> {
+			try {
+				JPanel resizePanel = new JPanel();
+				resizePanel.setLayout(new GridLayout(0, 2));
+
+				Dimension preferredSize = PNEditionPane.this.netWindow
+						.getGraphPane().getPreferredSize();
+
+				resizePanel.add(new JLabel("X: "));
+				JTextField xField = new JTextField(
+						String.valueOf(preferredSize.width));
+				resizePanel.add(xField);
+				resizePanel.add(new JLabel("Y: "));
+				JTextField yField = new JTextField(
+						String.valueOf(preferredSize.height));
+				resizePanel.add(yField);
+
+				// show the dialog
+				int option = JOptionPane.showConfirmDialog(null,
+						resizePanel, getBtnResizeCanvas().getToolTipText(),
+						JOptionPane.OK_CANCEL_OPTION);
+				if (option != JOptionPane.OK_OPTION) {
+					Debug.println(getClass(),
+							"Canceling request to resize canvas");
+					return;
+				}
+
+				// extract the information
+				boolean changed = false;
+				int width = Integer.parseInt(xField.getText());
+				// never decrease
+				if (width < preferredSize.width) {
+					Debug.println(getClass(),
+							"Width will not be decreased from current value: "
+									+ preferredSize.width);
+					width = preferredSize.width;
+				} else if (width > preferredSize.width) {
+					changed = true;
+				}
+				int height = Integer.parseInt(yField.getText());
+				// never decrease
+				if (height < preferredSize.height) {
+					Debug.println(getClass(),
+							"Height will not be decreased from current value: "
+									+ preferredSize.height);
+					height = preferredSize.height;
+				} else if (height > preferredSize.height) {
+					changed = true;
+				}
+
+				if (changed) {
+					// Update client's preferred size
+					// because the area has changed
+					PNEditionPane.this.netWindow.getGraphPane()
+							.setPreferredSize(new Dimension(width, height));
+					// Acknowledge the scroll pane
+					PNEditionPane.this.netWindow.getGraphPane().revalidate();
+					PNEditionPane.this.netWindow.getGraphPane().repaint();
+					Debug.println(getClass(),
+							"Changed canvas size to "
+									+ PNEditionPane.this.netWindow
+											.getGraphPane().getPreferredSize());
+				} else {
+					Debug.println(getClass(),
+							"Canvas size will not be changed: "
+									+ PNEditionPane.this.netWindow
+											.getGraphPane().getPreferredSize());
+				}
+
+			} catch (Exception e) {
+				Debug.println(getClass(), e.getMessage(), e);
+				// print the exception to string
+				ByteArrayOutputStream stream = new ByteArrayOutputStream();
+				PrintStream ps = new PrintStream(stream);
+				e.printStackTrace(ps);
+				JOptionPane.showMessageDialog(PNEditionPane.this,
+						stream.toString(), resource.getString("warningFound"),
+						JOptionPane.WARNING_MESSAGE);
+
 			}
 		});
 		
@@ -1520,6 +1609,20 @@ public class PNEditionPane extends JPanel {
 	 */
 	public void setBtnSearchNode(JButton btnSearchNode) {
 		this.btnSearchNode = btnSearchNode;
+	}
+
+	/**
+	 * @return the btnResizeCanvas
+	 */
+	public JButton getBtnResizeCanvas() {
+		return btnResizeCanvas;
+	}
+
+	/**
+	 * @param btnResizeCanvas the btnResizeCanvas to set
+	 */
+	public void setBtnResizeCanvas(JButton btnResizeCanvas) {
+		this.btnResizeCanvas = btnResizeCanvas;
 	}
 
 	/*Listeners to deal with the resizing of the first row*/
