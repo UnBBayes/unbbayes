@@ -53,12 +53,22 @@
         <include>unbbayes.io.GZIPNetIO/*.*</include>
       </includes>
     </fileSet>
+    <fileSet>
+      <directory>lib/jpf</directory>
+      <outputDirectory>/lib</outputDirectory>
+      <includes>
+      	<!-- Include a custom JPF jar (compatible with both Oracle JDK8 and OpenJDK11) -->
+        <include>jpf-1.5.jar</include>
+      </includes>
+    </fileSet>
   </fileSets>
   <dependencySets>
     <dependencySet>
       <outputDirectory>/lib</outputDirectory>
       <excludes>
       	<exclude>unbbayes*.jar</exclude>
+      	<!-- Exclude the default JPF, so that we can include the custom jar -->
+      	<exclude>jpf-1.5.jar</exclude>
       </excludes>
       <unpack>false</unpack>
       <scope>runtime</scope>      
