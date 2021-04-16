@@ -239,7 +239,8 @@ public class StandardPluginClassLoader extends PluginClassLoader {
         	URL url = getPluginManager().getPathResolver().resolvePath(lib,
                     lib.getPath());
             resourceFilters.put(
-                    url.getPath().replace("!", "").replace("jar/", "jar"),
+                    url.getPath().replace("!", "").replace(".jar/", ".jar")
+                    .replace("jar:file:", "file:"),
                     new ResourceFilter(lib));
         }
     }
@@ -480,13 +481,15 @@ public class StandardPluginClassLoader extends PluginClassLoader {
             ((StandardPluginClassLoader) loader).checkClassVisibility(cls,
                     requestor);
         } else {
-            ResourceFilter filter = resourceFilters.get(lib.toExternalForm());
+        	String externalForm = lib.toExternalForm();
+            ResourceFilter filter = resourceFilters.get(externalForm);
+            if (filter == null) {
+            	// retry with old URI format for jar files (without the "jar!/")
+            	filter = resourceFilters.get(externalForm.replace("!", "").replace(".jar/", ".jar")
+            			.replace("jar:file:", "file:"));
+            }
             log.debug("Searching for exports of " + lib + ", external form = " + lib.toExternalForm());
             if (filter == null) {
-            	for (Entry<String, ResourceFilter> entry : resourceFilters.entrySet()) {
-            		log.debug("Resource filter entry: " + entry.getKey());
-            		log.debug("Resource filter value: " + entry.getValue());
-            	}
                 log.warn("class not visible, no class filter found, lib=" + lib //$NON-NLS-1$
                         + ", class=" + cls + ", this=" + this //$NON-NLS-1$ //$NON-NLS-2$
                         + ", requestor=" + requestor); //$NON-NLS-1$
