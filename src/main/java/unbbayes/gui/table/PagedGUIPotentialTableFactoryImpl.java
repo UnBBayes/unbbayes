@@ -8,7 +8,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.awt.event.KeyListener;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +15,7 @@ import java.util.Locale;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -23,9 +23,12 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.event.TableModelEvent;
+import javax.swing.event.TableModelListener;
 import javax.swing.table.DefaultTableModel;
 
 import unbbayes.controller.IconController;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticTable;
@@ -416,7 +419,7 @@ public class PagedGUIPotentialTableFactoryImpl
 //				numRepetitions *= numStatesPreviousParent;
 
 				// initialize current list of column groups of states
-				List<ColumnGroup> currentStateGroups = new ArrayList<ColumnGroup>();
+				List<ColumnGroup> currentStateGroups = new ArrayList<>();
 
 				// extract the variable at the current index
 				Node currentParent = (Node) potentialTable
@@ -477,7 +480,7 @@ public class PagedGUIPotentialTableFactoryImpl
 
 				// next iteration will populate a new level in the column group
 				lastStateGroups = currentStateGroups;
-				currentStateGroups = new ArrayList<ColumnGroup>(lastStateGroups.size());
+				currentStateGroups = new ArrayList<>(lastStateGroups.size());
 
 				// obviously, next iteration is not the 1st node
 				isFirstNode = false;
@@ -512,9 +515,93 @@ public class PagedGUIPotentialTableFactoryImpl
 			// Shows the caret while editing cell.
 			table.setSurrendersFocusOnKeystroke(true);
 
-			fillWithDefaultTableChangeListener(table);
+			// do not use the default listeners.
+			// use the custom ones for paged tables
+			fillWithPagedTableChangeListener(table);
 
 			this.setTable(table);
+		}
+		
+
+		/**
+		 * This is similar to
+		 * {@link GUIPotentialTableFactoryImpl#fillWithDefaultTableChangeListener(JTable)},
+		 * but a listener specialized for paged tables will be instantiated
+		 * instead of the default.
+		 * 
+		 * @param table
+		 */
+		protected void fillWithPagedTableChangeListener(JTable table) {
+
+			/*
+			 * This listener is pretty much the same of
+			 * GUIPotentialTableFactoryImpl#fillWithDefaultTableChangeListener(
+			 * JTable), but a page offset will be referenced
+			 */
+			table.getModel().addTableModelListener(new TableModelListener() {
+				public void tableChanged(TableModelEvent e) {
+					if (getPotentialTable() == null
+							|| getPotentialTable().getVariablesSize() <= 0) {
+						Debug.println("No probabilistic table found");
+						return;
+					}
+					// extract first
+					INode node = getPotentialTable().getVariableAt(0);
+					// Change state name or reset to its previous value.
+					if (e.getColumn() == 0) {
+						if (!table.getValueAt(e.getLastRow(), e.getColumn())
+								.toString().trim().equals("")) {
+							node.setStateAt(
+									table.getValueAt(e.getLastRow(),
+											e.getColumn()).toString(),
+									e.getLastRow() - (table.getRowCount()
+											- node.getStatesSize()));
+						} else {
+							table.revalidate();
+							table.setValueAt(
+									node.getStateAt(e.getLastRow()
+											- (table.getRowCount()
+													- node.getStatesSize())),
+									e.getLastRow(), e.getColumn());
+						}
+					} else if (getPotentialTable() != null) {
+						// Change the CPT cell or reset to its previous value.
+						String valueText = table
+								.getValueAt(e.getLastRow(), e.getColumn())
+								.toString().replace(',', '.');
+
+						// NOTE: if changing a number in the table,
+						// we need to make sure the page offset is considered
+
+						try {
+							float value = Float.parseFloat(valueText);
+							getPotentialTable().setValue(
+									(e.getColumn() - 1) * node.getStatesSize()
+											+ e.getLastRow()
+							// consider the page offset
+											+ currentPageCell,
+									value);
+						} catch (NumberFormatException nfe) {
+							// Just shows error message if value isn't empty.
+							if (!valueText.trim().equals("")) {
+								JOptionPane.showMessageDialog(null,
+										getResource()
+												.getString("numberFormatError"),
+										getResource().getString("error"),
+										JOptionPane.ERROR_MESSAGE);
+							}
+							table.revalidate();
+							table.setValueAt("" + getPotentialTable().getValue(
+									(e.getColumn() - 1) * node.getStatesSize()
+											+ e.getLastRow()
+							// consider the page offset
+											+ currentPageCell),
+									e.getLastRow(), e.getColumn());
+						}
+					}
+				}
+			});
+
 		}
 
 		/**
@@ -539,7 +626,7 @@ public class PagedGUIPotentialTableFactoryImpl
 			topComponent.setViewport(null);
 			
 			JScrollPane tablePane = new JScrollPane(table);
-			tablePane.setPreferredSize(table.size());
+			tablePane.setPreferredSize(table.getSize());
 			// force the frozen table and the corner table to "disappear",
 			// or else the ones form previously selected node may be shown
 			tablePane.setAlignmentX(Component.LEFT_ALIGNMENT);
