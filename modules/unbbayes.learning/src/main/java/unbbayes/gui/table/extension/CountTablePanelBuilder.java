@@ -2,13 +2,17 @@ package unbbayes.gui.table.extension;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 
+import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.JToolBar;
+import javax.swing.SwingConstants;
 import javax.swing.border.TitledBorder;
-import javax.swing.event.TableModelEvent;
-import javax.swing.event.TableModelListener;
 
+import unbbayes.controller.IconController;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.IGUIPotentialTableFactory;
 import unbbayes.gui.table.PagedGUIPotentialTableFactoryImpl;
@@ -71,10 +75,24 @@ public class CountTablePanelBuilder implements IProbabilityFunctionPanelBuilder 
 		// Do not allow column 0 (state names) to be edited
 		jTable.getColumnModel().getColumn(0).setCellEditor(null);
 
-		// update the original CPT if the count table was changed
-		jTable.getModel().addTableModelListener(new TableModelListener() {
-			@Override
-			public void tableChanged(TableModelEvent e) {
+
+		// wrap to a JPanel and return it
+		JPanel ret = new JPanel(new BorderLayout(0, 0));
+		ret.add(table.getTopComponent(), BorderLayout.CENTER);
+		ret.setSize(table.getTable().getWidth(), table.getTable().getHeight());
+		ret.setPreferredSize(new Dimension(table.getTable().getWidth(), table.getTable().getHeight()));
+		ret.setBorder(new TitledBorder("Absolute frequency"));
+		ret.setToolTipText("Edit the absolute frequency (counts) learned from data.");
+		
+		// add a tool bar and button to copy the counts to CPT
+		JToolBar bar = new JToolBar(SwingConstants.VERTICAL);
+		JButton copytoCPTButton = new JButton("Update CPT", IconController.getInstance().getTableIcon());
+		copytoCPTButton.setToolTipText("Copy the counts to the potential table");
+		bar.add(copytoCPTButton);
+		
+		// update the original CPT
+		copytoCPTButton.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
 
 				// extract the count table
 				PotentialTable countTable = getCountTable();
@@ -98,22 +116,16 @@ public class CountTablePanelBuilder implements IProbabilityFunctionPanelBuilder 
 
 				// fill the CPT with the normalized count table
 				for (int cellIndex = 0; cellIndex < countTable.tableSize(); cellIndex++) {
+					// translate the index of the cells,
+					// because the 2 tables may have cells in different order
+					int translatedIndex = probTable.translateTableIndex(countTable, cellIndex);
 					// set the current cell
-					probTable.setValue(
-							// translate the index of the cells,
-							// because the 2 tables may have cells in different order
-							probTable.translateTableIndex(countTable, cellIndex), countTable.getValue(cellIndex));
+					probTable.setValue(translatedIndex, countTable.getValue(cellIndex));
 				}
 			}
 		});
-
-		// wrap to a JPanel and return it
-		JPanel ret = new JPanel(new BorderLayout(0, 0));
-		ret.add(table.getTopComponent(), BorderLayout.CENTER);
-		ret.setSize(table.getTable().getWidth(), table.getTable().getHeight());
-		ret.setPreferredSize(new Dimension(table.getTable().getWidth(), table.getTable().getHeight()));
-		ret.setBorder(new TitledBorder("Absolute frequency"));
-		ret.setToolTipText("Edit the absolute frequency (counts) learned from data.");
+		ret.add(bar, BorderLayout.WEST);
+		
 		return ret;
 	}
 
@@ -130,8 +142,39 @@ public class CountTablePanelBuilder implements IProbabilityFunctionPanelBuilder 
 
 		Graph graph = getNetwork();
 		if (graph != null) {
-			return (PotentialTable) graph
+			PotentialTable countTable = (PotentialTable) graph
 					.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + owner.getName());
+			if (owner instanceof ProbabilisticNode) {
+				// this boolean var will become true
+				// if we need to create a new count table
+				boolean createCountTable = false;
+				if (countTable == null) {
+					Debug.println(getClass(),
+							"No count table found for " + owner + ". Creating a new one from its CPT...");
+					createCountTable = true;
+				} else if (countTable.tableSize() != ((ProbabilisticNode) owner).getProbabilityFunction().tableSize()) {
+					Debug.println(getClass(),
+							"Size of count table is not matching. CPT size = "
+									+ ((ProbabilisticNode) owner).getProbabilityFunction().tableSize()
+									+ ",  count table size = " + countTable.tableSize());
+					Debug.println(getClass(), "Count table of " + owner + " will be reallocated");
+					createCountTable = true;
+				} // else reuse the obtained count table
+
+				if (createCountTable) {
+					Debug.println(getClass(), "Creating count table of " + owner);
+					try {
+						// copy the potential table and use it as the count table
+						countTable = (PotentialTable) ((ProbabilisticNode) owner).getProbabilityFunction().clone();
+						// store the cloned table
+						graph.addProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + owner.getName(),
+								countTable);
+					} catch (Exception e) {
+						Debug.println(getClass(), "Failed to create a new count table for node " + owner, e);
+					}
+				}
+			}
+			return countTable;
 		}
 
 		return null;
