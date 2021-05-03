@@ -295,7 +295,7 @@ public class EmpiricalDistributionFunctionSampler implements IMonteCarloSampling
 		// sample from empirical distribution function;
 		for (int row = 0; row < sampledNumbersMatrix.length; row++) {
 			for (int column = 0; column < sampledNumbersMatrix[row].length; column++) {
-				sampledNumbersMatrix[row][column] = (float) empiricalDistList.get(column).sample();
+				sampledNumbersMatrix[row][column] = (float) empiricalDistList.get(column).getNextValue();
 			}
 		}
 		
