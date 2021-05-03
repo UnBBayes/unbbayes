@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.math3.distribution.NormalDistribution;
-import org.apache.commons.math3.random.JDKRandomGenerator;
-import org.apache.commons.math3.random.RandomGenerator;
 
 import unbbayes.util.distributions.exceptions.InvalidValueException;
 
@@ -34,8 +32,9 @@ public class GaussianDistributionGenerator implements IProbabilityGenerator{
 	@Override
 	public Map<Double, Double> generateValues(int count) {
 		Map<Double, Double> values =   new HashMap<Double, Double>();
-		RandomGenerator rngen = new JDKRandomGenerator();
-		NormalDistribution normalDist = new NormalDistribution(rngen,mean,std);
+//		RandomGenerator rngen = new JDKRandomGenerator();
+//		NormalDistribution normalDist = new NormalDistribution(rngen,mean,std);
+		NormalDistribution normalDist = new NormalDistribution(mean,std);
 		
 		for (int i=0; i<count; i++) {
 			double value = -1;

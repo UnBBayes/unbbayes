@@ -6,8 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.math3.distribution.WeibullDistribution;
-import org.apache.commons.math3.random.JDKRandomGenerator;
-import org.apache.commons.math3.random.RandomGenerator;
 
 import unbbayes.util.distributions.exceptions.InvalidValueException;
 
@@ -33,8 +31,9 @@ public class WeibullDistributionGenerator implements IProbabilityGenerator {
 	@Override
 	public Map<Double, Double> generateValues(int count) {
 		Map<Double, Double> values = new HashMap<Double, Double>();
-		RandomGenerator rngen = new JDKRandomGenerator();
-		weibullDist = new WeibullDistribution(rngen, alpha, beta);
+//		RandomGenerator rngen = new JDKRandomGenerator();
+//		weibullDist = new WeibullDistribution(rngen, alpha, beta);
+		weibullDist = new WeibullDistribution(alpha, beta);
 
 		for (int i = 0; i < count; i++) {
 
