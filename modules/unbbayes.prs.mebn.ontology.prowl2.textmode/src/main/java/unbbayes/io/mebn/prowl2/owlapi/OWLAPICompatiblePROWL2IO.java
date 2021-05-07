@@ -312,6 +312,8 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	private boolean saveSSBNDeclarativeDistribution = true;
 
+	private boolean eagerLoadLocalPROWLSchema = false;
+
 	/**
 	 * Default constructor is not public. Use {@link #newInstance()} instead. It is
 	 * kept protected to allow extensions, though.
@@ -9210,22 +9212,22 @@ public class OWLAPICompatiblePROWL2IO
 							"Could not import PR-OWL 2 schema from default location. Retrying from local schema files...",
 							unloadableException);
 
-					// set up the local pr-owl schema files
-					String schemaFile = this.setUpLocalPROWLSchema(manager);
-
-					if (isClearOntologiesOnImportFailure()) {
-						// clear the ontology cache to make sure there's no garbage in the manager.
-						// Note: the import map may have garbage, depending on the timing of the import
-						// error.
-						manager.clearOntologies();
-					}
-
 					// retry loading the ontology again and keep reference to it
 					try {
+						// set up the local pr-owl schema files
+						this.setUpLocalPROWLSchema(manager);
+	
+						if (isClearOntologiesOnImportFailure()) {
+							// clear the ontology cache to make sure there's no garbage in the manager.
+							// Note: the import map may have garbage, depending on the timing of the import
+							// error.
+							manager.clearOntologies();
+						}
+
 						this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(documentSource));
 					} catch (OWLOntologyCreationException creationException) {
-						throw new IllegalArgumentException("Could not load PR-OWL 2 schema locally from " + schemaFile,
-								creationException);
+						throw new IllegalArgumentException(
+								"Could not resolve PR-OWL 2 import from local file: " + importIRI, creationException);
 					}
 				} else {
 					// this is not a problem of pr-owl import.
@@ -10167,27 +10169,64 @@ public class OWLAPICompatiblePROWL2IO
 	 * @param manager
 	 * 
 	 * @return loaded location
+	 * @throws OWLOntologyCreationException : if the pr-owl schema could not be added to the manager.
 	 * 
 	 * @see IPROWL2ModelUser#PROWL2_MODEL_FILE_PATH
 	 * @see #getDocumentSourceFactory()
 	 * @see #getOntologyIRIMapperFactory()
 	 */
-	protected String setUpLocalPROWLSchema(OWLOntologyManager manager) {
+	protected String setUpLocalPROWLSchema(OWLOntologyManager manager) throws OWLOntologyCreationException {
 
-		// configure the manager to load the pr-owl2 schema from a local file instead
-		File schemaFile = new File(IPROWL2ModelUser.PROWL2_MODEL_FILE_PATH).getAbsoluteFile();
+		// configure the manager to load the pr-owl2 schema from a local file
+		File schemaFile = null;
+
+		// try the classpath root
+		try {
+			schemaFile = new File(
+					getClass().getClassLoader().getResource(IPROWL2ModelUser.PROWL2_MODEL_FILE_PATH).toURI());
+			if (!schemaFile.exists()) {
+				Debug.println(getClass(), "Could not find local pr-owl schema in the project's classpath: "
+						+ IPROWL2ModelUser.PROWL2_MODEL_FILE_PATH);
+				// make sure we are not pointing to any resource.
+				schemaFile = null;
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to force the manager to load the pr-owl schema from classpath root.", e);
+		}
+		if (schemaFile == null) {
+			Debug.println(getClass(),
+					"Forcing the manager to load the pr-owl schema from the project's root directly...");
+			// try the root directory
+			schemaFile = new File(IPROWL2ModelUser.PROWL2_MODEL_FILE_PATH).getAbsoluteFile();
+			if (!schemaFile.exists()) {
+				Debug.println(getClass(),
+						"Could not find a local pr-owl schema file in the project's root directory: " + schemaFile);
+				// make sure we are not pointing to any resource.
+				schemaFile = null;
+			}
+		}
+
+		if (schemaFile == null) {
+			throw new OWLOntologyCreationException(
+					"Could not find any local pr-owl schema. Base: " + IPROWL2ModelUser.PROWL2_MODEL_FILE_PATH);
+		}
 
 		// the PR-OWL2 schema document source
 		OWLOntologyDocumentSource prowlSchemaSource = getDocumentSourceFactory().generateSource(schemaFile);
-
+		
 		// sets the mapper to, for example, new
 		// AutoVersionIRIMapper(file.getParentFile(), false)
 		// this should force owl:Imports to be resolved locally in same folder too
 		manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(prowlSchemaSource));
-
+		
+		// eagerly load the pr-owl schema if flag is on
+		if (isEagerLoadLocalPROWLSchema()) {
+			manager.loadOntologyFromOntologyDocument(prowlSchemaSource);
+		}
+		
 		Debug.println(getClass(),
 				"Added " + schemaFile + " and its parent " + schemaFile.getParent() + " to IRI mapper.");
-
+		
 		return schemaFile.toString();
 	}
 
@@ -10419,6 +10458,28 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public void setSaveSSBNDeclarativeDistribution(boolean isDeclarativeDist) {
 		this.saveSSBNDeclarativeDistribution = isDeclarativeDist;
+	}
+
+	/**
+	 * @return if true, {@link #loadMebn(File)} will attempt to eagerly load the
+	 *         PR-OWL schema file from a local file. This is false by default.
+	 * 
+	 * @see #setUpLocalPROWLSchema(OWLOntologyManager)
+	 */
+	public boolean isEagerLoadLocalPROWLSchema() {
+		return eagerLoadLocalPROWLSchema;
+	}
+
+	/**
+	 * @param eagerLoadLocalPROWLSchema : if true, {@link #loadMebn(File)} will
+	 *                                  attempt to eagerly load the PR-OWL schema
+	 *                                  file from a local file. This is false by
+	 *                                  default.
+	 * 
+	 * @see #setUpLocalPROWLSchema(OWLOntologyManager)
+	 */
+	public void setEagerLoadLocalPROWLSchema(boolean eagerLoadLocalPROWLSchema) {
+		this.eagerLoadLocalPROWLSchema = eagerLoadLocalPROWLSchema;
 	}
 
 }
