@@ -9,7 +9,10 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Random;
 import java.util.Set;
 
 import org.junit.AfterClass;
@@ -19,8 +22,12 @@ import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Edge;
+import unbbayes.prs.Graph;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 
@@ -783,6 +790,256 @@ public class TextModeLearningToolkitTest {
 			assertTrue(edge.toString(), learnedNet.hasEdge(originInNet, destinationInNet) >= 0);
 
 		}
+	}
+	
+	/**
+	 * This is a test method that performs parameter learning
+	 * without overriding certainties (0% or 100% probabilities)
+	 * specified in {@link TextModeLearningToolkit#getEmptyNet()}
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public final void testParameterLearningHardConstraint() throws Exception {
+		long seed = System.currentTimeMillis();
+		Debug.println(getClass(), "Seed = " + seed);
+
+		// create a template network E<-D->F with 2 states each
+		int numStates = 2;
+		ProbabilisticNetwork templateNet = new ProbabilisticNetwork("DEFNet");
+
+		// create the node D
+		ProbabilisticNode node = new ProbabilisticNode();
+		// node must have a name (which is an ID)
+		node.setName("D");
+		// initialize the states
+		while (node.getStatesSize() < numStates) {
+			node.appendState("state" + node.getStatesSize());
+		}
+		// initialize the CPT
+		node.getProbabilityFunction().addVariable(node);
+		// add it to net
+		templateNet.addNode(node);
+		// create the node E
+		node = new ProbabilisticNode();
+		// node must have a name (which is an ID)
+		node.setName("E");
+		// initialize the states
+		while (node.getStatesSize() < numStates) {
+			node.appendState("state" + node.getStatesSize());
+		}
+		// initialize the CPT
+		node.getProbabilityFunction().addVariable(node);
+		// add it to net
+		templateNet.addNode(node);
+		// create the node F
+		node = new ProbabilisticNode();
+		// node must have a name (which is an ID)
+		node.setName("F");
+		// initialize the states
+		while (node.getStatesSize() < numStates) {
+			node.appendState("state" + node.getStatesSize());
+		}
+		// initialize the CPT
+		node.getProbabilityFunction().addVariable(node);
+		// add it to net
+		templateNet.addNode(node);
+
+		// network must have 3 nodes now
+		assertEquals(3, templateNet.getNodeCount());
+		assertNotNull(templateNet.getNode("D"));
+		assertNotNull(templateNet.getNode("E"));
+		assertNotNull(templateNet.getNode("F"));
+
+		// all nodes must have 2 states
+		for (Node templateNode : templateNet.getNodes()) {
+			assertEquals("Node = " + templateNode, numStates, templateNode.getStatesSize());
+		}
+
+		// create the arc D->E
+		templateNet.addEdge(new Edge(templateNet.getNode("D"), templateNet.getNode("E")));
+		// create the arc D->F
+		templateNet.addEdge(new Edge(templateNet.getNode("D"), templateNet.getNode("F")));
+
+		// network must have 2 arcs now
+		assertEquals(2, templateNet.getEdges().size());
+		assertNotNull(templateNet.getEdge(templateNet.getNode("D"), templateNet.getNode("E")));
+		assertNotNull(templateNet.getEdge(templateNet.getNode("D"), templateNet.getNode("F")));
+
+		// add hard constraints (0%) to some CPTs
+
+		// Set P(D = state0) = 0%
+		node = (ProbabilisticNode) templateNet.getNode("D");
+		node.getProbabilityFunction().setValue(0, 0f);
+		node.getProbabilityFunction().setValue(1, 1f);
+
+		// Set P(F = state0 | D = state1) = 0%
+		node = (ProbabilisticNode) templateNet.getNode("F");
+		node.getProbabilityFunction().setValue(
+				// node.getStatesSize() is the 1st cell of 2nd column in CPT
+				node.getStatesSize(), 0f);
+		node.getProbabilityFunction().setValue(
+				// set the next cell of same column to 100%
+				node.getStatesSize() + 1, 1f);
+
+		// instantiate the learning toolkit (the object to test)
+		TextModeLearningToolkit kit = new TextModeLearningToolkit(
+				// this will initialize the learning variables
+				// with the same nodes in the template net
+				templateNet);
+
+		// force the toolkit to support hard constraints
+		// (i.e., 0% probabilities will not be overwritten by data)
+		kit.setSupportHardConstraints(true);
+
+		// checking the number of learning variables that were generated
+		assertEquals(3, kit.getVariables().size());
+
+		// initialize data in learning toolkit
+		// 10 rows, and 1 column for each node in the template net
+		int[][] data = new int[10][templateNet.getNodeCount()];
+
+		// randomly populate the data
+		Random rand = new Random(seed);
+		for (int row = 0; row < data.length; row++) {
+			for (int column = 0; row < data[row].length; row++) {
+				data[row][column] = rand.nextInt(
+						// the nodes have 2 states
+						numStates);
+			}
+		}
+
+		// initialize the output network structure
+		ProbabilisticNetwork learnedNet = kit.buildNet(
+				// actually, disable structure learning
+				false);
+		assertNotNull(learnedNet);
+		// output network must have the same structure of the template
+		// check nodes
+		assertEquals(templateNet.getNodeCount(), learnedNet.getNodeCount());
+		for (Node templateNode : templateNet.getNodes()) {
+			// output net must have the nodes with same name
+			Node learnedNode = learnedNet.getNode(templateNode.getName());
+			assertNotNull("Node = " + templateNode, learnedNode);
+			// nodes must have same states
+			assertEquals("Node = " + templateNode, templateNode.getStatesSize(), learnedNode.getStatesSize());
+			for (int state = 0; state < templateNode.getStatesSize(); state++) {
+				assertEquals("Node = " + templateNode + ", state = " + state, templateNode.getStateAt(state),
+						learnedNode.getStateAt(state));
+			}
+		}
+		// check arcs
+		assertEquals(templateNet.getEdges().size(), learnedNet.getEdges().size());
+		for (Edge templateEdge : templateNet.getEdges()) {
+			assertNotNull(learnedNet.getEdge(learnedNet.getNode(templateEdge.getOriginNode().getName()),
+					learnedNet.getNode(templateEdge.getDestinationNode().getName())));
+		}
+
+		// add data to learning toolkit
+		// and perform parameter learning
+		kit.runParameterLearning(
+				// the variables to learn
+				kit.getVariables(),
+				// the input data (matrix[row][var] = stateIndex)
+				data,
+				// no repetitions in the data (data is not compressed)
+				null,
+				// number of data entries (rows)
+				data.length);
+
+		// retrieve the output network (learned model) again
+		learnedNet = kit.getLearnedNet();
+		assertNotNull(learnedNet);
+
+		// again, the output network must have the same structure of the template
+		assertEquals(templateNet.getNodeCount(), learnedNet.getNodeCount());
+		for (Node templateNode : templateNet.getNodes()) {
+			// output net must have the nodes with same name
+			Node learnedNode = learnedNet.getNode(templateNode.getName());
+			assertNotNull("Node = " + templateNode, learnedNode);
+			// nodes must have same states
+			assertEquals("Node = " + templateNode, templateNode.getStatesSize(), learnedNode.getStatesSize());
+			for (int state = 0; state < templateNode.getStatesSize(); state++) {
+				assertEquals("Node = " + templateNode + ", state = " + state, templateNode.getStateAt(state),
+						learnedNode.getStateAt(state));
+			}
+		}
+		assertEquals(templateNet.getEdges().size(), learnedNet.getEdges().size());
+		for (Edge templateEdge : templateNet.getEdges()) {
+			assertNotNull(learnedNet.getEdge(learnedNet.getNode(templateEdge.getOriginNode().getName()),
+					learnedNet.getNode(templateEdge.getDestinationNode().getName())));
+		}
+
+		// make sure the hard constraints were not overwritten
+
+		// Check that count(D = state0) = 0%
+		node = (ProbabilisticNode) learnedNet.getNode("D");
+		assertNotNull(node);
+		PotentialTable countTable = kit.getCountTable(learnedNet, node);
+		assertNotNull(countTable);
+		assertEquals("Seed = " + seed, 0f, countTable.getValue(0), 0.00005f);
+
+		// Check that count(F = state0 | D = state1) = 0%
+		node = (ProbabilisticNode) learnedNet.getNode("F");
+		assertNotNull(node);
+		countTable = kit.getCountTable(learnedNet, node);
+		assertNotNull(countTable);
+		assertEquals("Seed = " + seed, 0f, countTable.getValue(
+				// node.getStatesSize() is the 1st cell of 2nd column in CPT
+				node.getStatesSize()), 0.00005f);
+
+		// save the output network
+		CountCompatibleNetIO io = new CountCompatibleNetIO();
+		File outputFile = File.createTempFile(getClass() + ".testParameterLearningHardConstraint", ".net");
+		outputFile.deleteOnExit();
+		io.save(outputFile, learnedNet);
+		assertTrue(outputFile.exists());
+
+		// load network again
+		Network loadedNet = (Network) io.load(outputFile);
+		assertNotNull(loadedNet);
+		// make sure the structure is still the same
+		assertEquals(templateNet.getNodeCount(), loadedNet.getNodeCount());
+		for (Node templateNode : templateNet.getNodes()) {
+			// net must have the nodes with same name
+			Node loadedNode = loadedNet.getNode(templateNode.getName());
+			assertNotNull("Node = " + templateNode, loadedNode);
+			// nodes must have same states
+			assertEquals("Node = " + templateNode, templateNode.getStatesSize(), loadedNode.getStatesSize());
+			for (int state = 0; state < templateNode.getStatesSize(); state++) {
+				assertEquals("Node = " + templateNode + ", state = " + state, templateNode.getStateAt(state),
+						loadedNode.getStateAt(state));
+			}
+		}
+		assertEquals(templateNet.getEdges().size(), loadedNet.getEdges().size());
+		for (Edge templateEdge : templateNet.getEdges()) {
+			assertNotNull(loadedNet.getEdge(loadedNet.getNode(templateEdge.getOriginNode().getName()),
+					loadedNet.getNode(templateEdge.getDestinationNode().getName())));
+		}
+
+		// make sure the count tables are the same
+		for (Node learnedNode : learnedNet.getNodes()) {
+			PotentialTable learnedTable = kit.getCountTable(learnedNet, learnedNode);
+			assertNotNull(learnedTable);
+			PotentialTable loadedTable = kit.getCountTable(loadedNet, loadedNet.getNode(learnedNode.getName()));
+			assertNotNull(loadedTable);
+			assertEquals(learnedTable.variableCount(), loadedTable.variableCount());
+			assertEquals(learnedTable.tableSize(), loadedTable.tableSize());
+			for (int tableIndex = 0; tableIndex < learnedTable.tableSize(); tableIndex++) {
+				float learnedValue = learnedTable.getValue(tableIndex);
+				int indexInLoadedTable = loadedTable.translateTableIndex(learnedTable, tableIndex);
+				assertFalse("Could not translate index " + tableIndex + " of learned table " + learnedTable
+						+ " to loaded table " + loadedTable, indexInLoadedTable < 0);
+				float loadedValue = loadedTable.getValue(indexInLoadedTable);
+				assertEquals("Counts did not match at index " + tableIndex + " of learned table " + learnedTable
+						+ ". Loaded table = " + loadedTable, learnedValue, loadedValue, 0.00005f);
+			}
+		}
+
+		// make sure to delete the temp file
+		// (i.e., assert that resources are released)
+		// Files.delete will throw exception if failed
+		Files.delete(outputFile.toPath());
 	}
 
 }

@@ -2,6 +2,7 @@
 package unbbayes.learning;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import unbbayes.controller.MainController;
@@ -26,30 +27,114 @@ import unbbayes.util.Debug;
  */
 public class TextModeLearningToolkit extends LearningToolkit {
 
-    private int classVariableIndex = -1;
-    
- 
-	private String[] paradigmAlgorithmMetricParam = {
-			AlgorithmController.PARADIGMS.Scoring.name(),	// scoring paradigm
-			AlgorithmController.SCORING_ALGORITHMS.K2.name(),	// K2 algorithm
-			AlgorithmController.METRICS.MDL.name(),				// MDL metric
-			"1"													// default value of parameter is 1
-		};
+	private int classVariableIndex = -1;
 
-	public TextModeLearningToolkit(ProbabilisticNetwork net, List<LearningNode> variables){
+	private String[] paradigmAlgorithmMetricParam = { AlgorithmController.PARADIGMS.Scoring.name(), // scoring paradigm
+			AlgorithmController.SCORING_ALGORITHMS.K2.name(), // K2 algorithm
+			AlgorithmController.METRICS.MDL.name(), // MDL metric
+			"1" // default value of parameter is 1
+	};
+
+	/**
+	 * Initializes the list of variables with the ones found in the provided network
+	 * template
+	 * 
+	 * @param template : the template network
+	 * @return the list of variables generated from the nodes found in the provided
+	 *         network template
+	 * @see #TextModeLearningToolkit(ProbabilisticNetwork)
+	 */
+	protected List<LearningNode> buildLearningNodesFromTemplate(ProbabilisticNetwork template) {
+
+		// basic assertions
+		if (template == null) {
+			Debug.println(getClass(), "No template network was provided.");
+			return Collections.emptyList();
+		}
+
+		// the list to return
+		List<LearningNode> ret = new ArrayList<>(template.getNodeCount());
+
+		// iterate on the nodes in the template
+		int position = 0;
+		for (Node templateNode : template.getNodes()) {
+
+			// extract the name of the node
+			String nodeName = null;
+			if (templateNode == null) {
+				nodeName = "Node" + position;
+			} else {
+				nodeName = templateNode.getName();
+			}
+
+			// create the learning node instance
+			LearningNode learningNode = new LearningNode(nodeName, position);
+
+			// by default, use the name as its description
+			learningNode.setDescription(nodeName);
+
+			// force this node to be active in the process
+			// (it participates to the learning process)
+			learningNode.setParticipa(true);
+
+			// update position for next iteration
+			position++;
+
+			// reset the states of this learning node
+			learningNode.removeStates();
+
+			// append states to the learning node
+			if (templateNode != null) {
+				for (int stateIndex = 0; stateIndex < templateNode.getStatesSize(); stateIndex++) {
+					String stateName = templateNode.getStateAt(stateIndex);
+					learningNode.appendState(stateName);
+				}
+			} else {
+				// use a default "absurd" state if template is invalid
+				learningNode.appendState("absurd");
+			}
+
+			ret.add(learningNode);
+		}
+
+		return ret;
+
+	}
+	
+	/**
+	 * Constructor that initializes the list of variables with the ones found in the
+	 * provided network template
+	 * 
+	 * @param template
+	 * @see #TextModeLearningToolkit(ProbabilisticNetwork, List)
+	 * @see #buildLearningNodesFromTemplate(ProbabilisticNetwork)
+	 */
+	public TextModeLearningToolkit(ProbabilisticNetwork template) {
+		this(null, null);
+
+		// set up the respective attributes
+		setEmptyNet(template);
+		this.setVariables(
+				// build the learning variables from the template
+				buildLearningNodesFromTemplate(template));
+	}
+
+	public TextModeLearningToolkit(ProbabilisticNetwork template, List<LearningNode> variables){
     	
-		if (net != null) {
-			for (Node n : variables) { 
-				Node original = net.getNode(n.getName());
-				n.removeStates();
+		if (template != null) {
+			// make sure the learning variables have the same states 
+			// of the ones in the template
+			for (Node learningNode : variables) { 
+				Node original = template.getNode(learningNode.getName());
+				learningNode.removeStates();
 				for (int i = 0; i < original.getStatesSize(); i++){
 					String state = original.getStateAt(i);
-					n.appendState(state);
+					learningNode.appendState(state);
 				}
 			}
 		}
     	
-    	setEmptyNet(net);
+    	setEmptyNet(template);
     	this.setVariables(variables);
     }
     
@@ -411,14 +496,16 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 	} 
 
 	/**
-	 * @return the vector
+	 * @return the vector that represents how many repetitions each row has. This is
+	 *         used when {@link #isCompacted()} is true.
 	 */
 	public int[] getVector() {
 		return this.vector;
-	} 
+	}
 
 	/**
-	 * @param vector the vector to set
+	 * @param vector : the vector that represents how many repetitions each row has.
+	 *               This is used when {@link #isCompacted()} is true.
 	 */
 	public void setVector(int[] vector) {
 		this.vector = vector;

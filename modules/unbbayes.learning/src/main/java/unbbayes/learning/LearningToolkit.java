@@ -8,10 +8,12 @@ import java.util.Map;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.INode;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
@@ -35,6 +37,10 @@ public abstract class LearningToolkit{
     private ProbabilisticNetwork emptyNet = null;
     private ProbabilisticNetwork learnedNet = null;
     
+	private boolean isSupportNonUniformPriors = false;
+	private boolean isSupportHardConstraints = false;
+	private float nonUniformPriorWeight = 1f;
+    
     /** Error margin used in float comparisons */
 	public static final float TABLE_FLOAT_ERROR_MARGIN = 0.0001f;
 		
@@ -50,66 +56,122 @@ public abstract class LearningToolkit{
 		}
     	this.getProbability(arrayNijkFloat, variable);
     }
-    
-    /**
-     * This method sets the probability of a given learning node using
-     * an array.
-     * @param arrayNijk
-     * @param variable
-     */
-	protected void getProbability(float[][] arrayNijk, LearningNode variable){
-        List<List<Integer>> instanceVector;
-        List<Integer> instance = new ArrayList<>();
-        float probability;
-        int nij;
-        int ri = getStateSize(variable);
-        int nijLength  = getTotalParentStateSize(variable.getPais());
-        instanceVector  = getInstancesAsNodes(variable.getPais());
-        
-        for (int i = 0; i < nijLength;i++) {
-             nij = 0;
-             
-             for (int j = 0; j < ri ; j++) {
-                nij+= arrayNijk[j][i];
-             }
-             
-             if (instanceVector.size() > 0 ) {
-                instance = instanceVector.get(i);
-             }
-             
-             for (int j = 0; j < ri; j++) {
-                  probability = (float)(1 + arrayNijk[j][i])/(ri+nij);
-                  int coord[];
-//                  coord = new int[nijLength+1];
-                  coord = new int[instance.size()+1];
-                  coord[0] = j;
-                  
-                  for(int k = 1; k <= instance.size(); k++){
-                      coord[k] = ((Integer)instance.get(k-1)).intValue();
-                  }
-                  
-                  variable.getProbabilidades().setValue(coord, probability);
-                  // also fill table of counts
-                  String tablePropName = CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + variable.getName();
-                  PotentialTable countTable = null;
-                  countTable = (PotentialTable) getLearnedNet().getProperty(tablePropName );
-                  if (countTable == null) {
-                	  countTable = new ProbabilisticTable();
-                	  for (int varIndex = 0; varIndex < variable.getProbabilidades().getVariablesSize(); varIndex++) {
-                		  	INode var = variable.getProbabilidades().getVariableAt(varIndex);
-                		  	countTable.addVariable(var);
-                	  }
-                  }
-                  countTable.setValue(coord, arrayNijk[j][i]);
-                  learnedNet.addProperty(tablePropName, countTable);
-             }
-             
-             // ajusting probabilities above or below 100% caused by floating point's precision
-             this.fixTotalProbability(variable);
-        }
-    }
-	
-	
+
+	/**
+	 * This method sets the probability of a given learning node using an array.
+	 * This will also update the count tables at
+	 * {@link #getCountTable(Network, Node)}
+	 * 
+	 * @param arrayNijk
+	 * @param variable
+	 * @see CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX
+	 * @see #getEmptyNet()
+	 */
+	protected void getProbability(float[][] arrayNijk, LearningNode variable) {
+		List<List<Integer>> instanceVector;
+		List<Integer> instance = new ArrayList<>();
+		float probability;
+		int nij;
+		int ri = getStateSize(variable);
+		int nijLength = getTotalParentStateSize(variable.getPais());
+		instanceVector = getInstancesAsNodes(variable.getPais());
+
+		for (int i = 0; i < nijLength; i++) {
+			nij = 0;
+
+			for (int j = 0; j < ri; j++) {
+				nij += arrayNijk[j][i];
+			}
+
+			if (instanceVector.size() > 0) {
+				instance = instanceVector.get(i);
+			}
+
+			for (int j = 0; j < ri; j++) {
+				probability = (float) (1 + arrayNijk[j][i]) / (ri + nij);
+				int coord[];
+//				coord = new int[nijLength + 1];
+				coord = new int[instance.size() + 1];
+				coord[0] = j;
+
+				for (int k = 1; k <= instance.size(); k++) {
+					coord[k] = ((Integer) instance.get(k - 1)).intValue();
+				}
+
+				variable.getProbabilidades().setValue(coord, probability);
+				// also fill table of counts
+				String tablePropName = CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + variable.getName();
+				PotentialTable countTable = null;
+				countTable = (PotentialTable) getLearnedNet().getProperty(tablePropName);
+				if (countTable == null) {
+					countTable = new ProbabilisticTable();
+					for (int varIndex = 0; varIndex < variable.getProbabilidades().getVariablesSize(); varIndex++) {
+						INode var = variable.getProbabilidades().getVariableAt(varIndex);
+						countTable.addVariable(var);
+					}
+				}
+
+				float count = arrayNijk[j][i];
+
+				// check if we should consider prior probabilities specified by the user
+				if (isSupportNonUniformPriors() || isSupportHardConstraints()) {
+					// extract prior CPT if needed
+					PotentialTable priorCPT = null;
+					// extract the template net to extract the prior prob
+					ProbabilisticNetwork templateNet = getEmptyNet();
+					if (templateNet != null) {
+						// extract the template node if any
+						Node templateNode = templateNet.getNode(variable.getName());
+						if (templateNode instanceof ProbabilisticNode) {
+							// instanceof returns false if null
+							// extract the non-uniform prior
+							priorCPT = ((ProbabilisticNode) templateNode).getProbabilityFunction();
+						}
+					}
+					if (priorCPT != null) {
+						float prior = priorCPT.getValue(coord);
+						if (prior <= 0f) {
+							// force hard constraint: 0% should not be overridden by data
+							count = 0f;
+						} else if (isSupportNonUniformPriors()) {
+							// append weighted non-uniform prior
+							count += Math.round(getNonUniformPriorWeight() * prior);
+						}
+					}
+				}
+
+				countTable.setValue(coord, count);
+				learnedNet.addProperty(tablePropName, countTable);
+			}
+
+			// ajusting probabilities above or below 100% 
+			// caused by floating point's precision
+			this.fixTotalProbability(variable);
+		}
+	}
+
+	/**
+	 * Extracts the table of absolute frequencies (counts) of a node in a learned
+	 * network
+	 * 
+	 * @param learnedNet : the learned network. See {@link #getLearnedNet()}
+	 * @param node       : a node in the learned network.
+	 * @return a {@link PotentialTable} with the absolute frequencies.
+	 * @see CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX
+	 * @see Network#getProperties()
+	 */
+	public PotentialTable getCountTable(Network learnedNet, Node node) {
+		// extract the name of the property that stores the count table
+		String countTablePropertyName = CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + node.getName();
+		try {
+			return (PotentialTable) learnedNet.getProperty(countTablePropertyName);
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Could not extract property " + countTablePropertyName + " from the network " + learnedNet, e);
+		}
+		return null;
+	}
+
 	/**
 	 * This method fixes the probability values, if the sum of all possible states
 	 * is not equal to 1.
@@ -663,5 +725,80 @@ public abstract class LearningToolkit{
 		this.learnedNet = learnedNet;
 	}
 
+	/**
+	 * @return if true, then {@link #getProbability(float[][], LearningNode)} will
+	 *         initialize the Dirichlet distribution (count table) with values from
+	 *         the CPTs at {@link #getEmptyNet()} multiplied by a weight returned by
+	 *         {@link #getNonUniformPriorWeight()}. This would allow count tables
+	 *         (i.e., parameters of the Dirichlet distribution) to incorporate the
+	 *         priors specified by an expert knowledge, together with the
+	 *         probability distribution calculated from data (with some weight to
+	 *         give more or less priority to the expert knowledge).
+	 */
+	public boolean isSupportNonUniformPriors() {
+		return isSupportNonUniformPriors;
+	}
+
+	/**
+	 * @param support : if true, then
+	 *                {@link #getProbability(float[][], LearningNode)} will
+	 *                initialize the Dirichlet distribution (count table) with
+	 *                values from the CPTs at {@link #getEmptyNet()} multiplied by a
+	 *                weight returned by {@link #getNonUniformPriorWeight()}. This
+	 *                would allow count tables (i.e., parameters of the Dirichlet
+	 *                distribution) to incorporate the priors specified by an expert
+	 *                knowledge, together with the probability distribution
+	 *                calculated from data (with some weight to give more or less
+	 *                priority to the expert knowledge).
+	 */
+	public void setSupportNonUniformPriors(boolean support) {
+		this.isSupportNonUniformPriors = support;
+	}
+
+	/**
+	 * @return if true, then {@link #getProbability(float[][], LearningNode)} will
+	 *         read prior probabilities from {@link #getEmptyNet()} and set the
+	 *         count to 0 at cells in the CPT where 0% probability is found. This
+	 *         can be used to set hard constraints to indicate that impossible
+	 *         states should not be overwritten by data.
+	 */
+	public boolean isSupportHardConstraints() {
+		return isSupportHardConstraints;
+	}
+
+	/**
+	 * @param support : if true, then
+	 *                {@link #getProbability(float[][], LearningNode)} will read
+	 *                prior probabilities from {@link #getEmptyNet()} and set the
+	 *                count to 0 at cells in the CPT where 0% probability is found.
+	 *                This can be used to set hard constraints to indicate that
+	 *                impossible states should not be overwritten by data.
+	 */
+	public void setSupportHardConstraints(boolean support) {
+		this.isSupportHardConstraints = support;
+	}
+
+	/**
+	 * @return a weight to be used in prior probabilities specified by the user if
+	 *         {@link #isSupportNonUniformPriors()} == true. It should be
+	 *         non-negative values. Higher weight indicate higher priority to
+	 *         user-specified prior probability and thus lower priority to data.
+	 * @see #getProbability(float[][], LearningNode)
+	 */
+	public float getNonUniformPriorWeight() {
+		return nonUniformPriorWeight;
+	}
+
+	/**
+	 * @param weight : a weight to be used in prior probabilities specified by the
+	 *               user if {@link #isSupportNonUniformPriors()} == true. It should
+	 *               be non-negative values. Higher weight indicate higher priority
+	 *               to user-specified prior probability and thus lower priority to
+	 *               data.
+	 * @see #getProbability(float[][], LearningNode)
+	 */
+	public void setNonUniformPriorWeight(float weight) {
+		this.nonUniformPriorWeight = weight;
+	}
 
 }
