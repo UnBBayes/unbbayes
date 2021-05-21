@@ -11,7 +11,6 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Random;
 import java.util.Set;
 
@@ -22,7 +21,6 @@ import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Edge;
-import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -37,13 +35,15 @@ import unbbayes.util.Debug;
  */
 public class TextModeLearningToolkitTest {
 
-	private static final String PARADIGMALGORITHMMETRICPARAMSGREEDY[] = { AlgorithmController.PARADIGMS.Scoring.name(), // paradigm
-																														// of
-																														// algorithm
-			AlgorithmController.SCORING_ALGORITHMS.K2.name(), // algorithm in paradigm to use
-			AlgorithmController.METRICS.GH.name(), // metric
-			"-1.5" // special parameter used in algorithm
-	};
+	private static final String PARADIGMALGORITHMMETRICPARAMSGREEDY[] = {
+			// paradigm of algorithm
+			AlgorithmController.PARADIGMS.Scoring.name(),
+			// algorithm in paradigm to use
+			AlgorithmController.SCORING_ALGORITHMS.K2.name(),
+			// metric
+			AlgorithmController.METRICS.GH.name(),
+			// special parameter used in algorithm
+			"-1.5" };
 
 	// IC cannot handle missing values...
 //	private static final String PARADIGMALGORITHMMETRICPARAMSCI[] = {
@@ -84,7 +84,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = File.createTempFile("learnedNetWithExtraArcsDataFreq50_",".net");
+		File outputFile = File.createTempFile("learnedNetWithExtraArcsDataFreq50_", ".net");
 
 		String prefixNodeFrom = "w1";
 		String prefixNodeTo = "w2";
@@ -95,10 +95,10 @@ public class TextModeLearningToolkitTest {
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter
@@ -125,8 +125,8 @@ public class TextModeLearningToolkitTest {
 		}
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model again
 		learnedNet = learningKit.getLearnedNet();
@@ -164,7 +164,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = File.createTempFile("learnedNetWithExtraArcsDataRange50_",".net");
+		File outputFile = File.createTempFile("learnedNetWithExtraArcsDataRange50_", ".net");
 
 		String prefixNodeFrom = "w1";
 		String prefixNodeTo = "w2";
@@ -173,16 +173,16 @@ public class TextModeLearningToolkitTest {
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// checking the data size
-		assertEquals(48, controller.getVariables().size());
+		assertEquals(48, controller.getVariablesList().size());
 		assertEquals(3582, controller.getMatrix().length);
-		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
+		assertEquals(controller.getVariablesList().size(), controller.getMatrix()[0].length);
 		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter
@@ -209,8 +209,8 @@ public class TextModeLearningToolkitTest {
 		}
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model again
 		learnedNet = learningKit.getLearnedNet();
@@ -242,22 +242,22 @@ public class TextModeLearningToolkitTest {
 	public final void testLearnNet() throws IOException {
 
 		File inputFile = new File("examples/Chest_Clinic.txt");
-		File outputFile = File.createTempFile("learnedNet_",".net");
+		File outputFile = File.createTempFile("learnedNet_", ".net");
 
 		assertTrue(inputFile.exists());
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// checking the data size
-		assertEquals(8, controller.getVariables().size());
+		assertEquals(8, controller.getVariablesList().size());
 		assertEquals(1000, controller.getMatrix().length);
-		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
+		assertEquals(controller.getVariablesList().size(), controller.getMatrix()[0].length);
 		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter
@@ -267,8 +267,8 @@ public class TextModeLearningToolkitTest {
 		learningKit.buildNet(true);
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model
 		ProbabilisticNetwork learnedNet = learningKit.getLearnedNet();
@@ -301,7 +301,7 @@ public class TextModeLearningToolkitTest {
 		File inputFile = new File(url.toURI());
 
 //		File tempFile = new File("tempNetFreq50_2_Greedy.net");
-		File outputFile = File.createTempFile("learnedDBNFreq50_2_Greedy_",".net");
+		File outputFile = File.createTempFile("learnedDBNFreq50_2_Greedy_", ".net");
 //		File extentedFile = new File("learnedDBNExtraArcsFreq50_2_Greedy.net");
 
 		String prefixNodeFrom = "wPrev_";
@@ -335,10 +335,10 @@ public class TextModeLearningToolkitTest {
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter
@@ -413,8 +413,8 @@ public class TextModeLearningToolkitTest {
 //		System.out.println("Number of arcs added after static to dynamic node connection: " + newEdges.size());
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model again
 		learnedNet = learningKit.getLearnedNet();
@@ -453,7 +453,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = File.createTempFile("learnedDBNFreq50_3a_Greedy_",".net");
+		File outputFile = File.createTempFile("learnedDBNFreq50_3a_Greedy_", ".net");
 
 		String prefixNodeFrom = "wPrev_";
 		String prefixNodeTo = "wNext_";
@@ -470,10 +470,10 @@ public class TextModeLearningToolkitTest {
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter. This parameter supports EM
@@ -531,8 +531,8 @@ public class TextModeLearningToolkitTest {
 				+ newEdges.size());
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model again
 		learnedNet = learningKit.getLearnedNet();
@@ -572,7 +572,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = File.createTempFile("learnedNaiveFreq100_3a_",".net");
+		File outputFile = File.createTempFile("learnedNaiveFreq100_3a_", ".net");
 
 		// variable with this name will be handled in special way
 		String nameClass = "wNext_tb";
@@ -581,16 +581,16 @@ public class TextModeLearningToolkitTest {
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// checking the data size
-		assertEquals(36, controller.getVariables().size());
+		assertEquals(36, controller.getVariablesList().size());
 		assertEquals(7164, controller.getMatrix().length);
-		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
+		assertEquals(controller.getVariablesList().size(), controller.getMatrix()[0].length);
 		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter. This parameter supports EM
@@ -614,8 +614,8 @@ public class TextModeLearningToolkitTest {
 		}
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model again
 		learnedNet = learningKit.getLearnedNet();
@@ -647,7 +647,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = File.createTempFile("learnedNaiveFreq100_3b_",".net");
+		File outputFile = File.createTempFile("learnedNaiveFreq100_3b_", ".net");
 
 		// variable with this name will be handled in special way
 		String nameClass = "w3_tb";
@@ -656,16 +656,16 @@ public class TextModeLearningToolkitTest {
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// checking the data size
-		assertEquals(37, controller.getVariables().size());
+		assertEquals(37, controller.getVariablesList().size());
 		assertEquals(3582, controller.getMatrix().length);
-		assertEquals(controller.getVariables().size(), controller.getMatrix()[0].length);
+		assertEquals(controller.getVariablesList().size(), controller.getMatrix()[0].length);
 		assertEquals(controller.getMatrix().length, controller.getCaseNumber());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter. This parameter supports EM
@@ -689,8 +689,8 @@ public class TextModeLearningToolkitTest {
 		}
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model again
 		learnedNet = learningKit.getLearnedNet();
@@ -722,7 +722,7 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(url);
 		File inputFile = new File(url.toURI());
 
-		File outputFile = File.createTempFile("learnedDBNFreq50_3b_Greedy_",".net");
+		File outputFile = File.createTempFile("learnedDBNFreq50_3b_Greedy_", ".net");
 
 		// variable with this name will be handled in special way
 		String nameClass = "w3_tb";
@@ -733,10 +733,10 @@ public class TextModeLearningToolkitTest {
 
 		// intantiate controller and learning toolkit
 		TextModeConstructionController controller = new TextModeConstructionController(inputFile, null);
-		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariables());
+		TextModeLearningToolkit learningKit = new TextModeLearningToolkit(null, controller.getVariablesList());
 
 		// initialize data in learning toolkit
-		learningKit.setData(controller.getVariables(), controller.getMatrix(), controller.getVector(),
+		learningKit.setData(controller.getVariablesList(), controller.getMatrix(), controller.getRepeatingRows(),
 				controller.getCaseNumber(), controller.isCompacted());
 
 		// set structure learning parameter. This parameter supports EM
@@ -769,8 +769,8 @@ public class TextModeLearningToolkitTest {
 		System.out.println("Number of new arcs added after class variable: " + newEdges.size());
 
 		// perform parameter learning
-		learningKit.runParameterLearning(controller.getVariables(), controller.getMatrix(), controller.getVector(),
-				controller.getCaseNumber());
+		learningKit.runParameterLearning(controller.getVariablesList(), controller.getMatrix(),
+				controller.getRepeatingRows(), controller.getCaseNumber());
 
 		// retrieve the learned model again
 		learnedNet = learningKit.getLearnedNet();
@@ -791,11 +791,11 @@ public class TextModeLearningToolkitTest {
 
 		}
 	}
-	
+
 	/**
-	 * This is a test method that performs parameter learning
-	 * without overriding certainties (0% or 100% probabilities)
-	 * specified in {@link TextModeLearningToolkit#getEmptyNet()}
+	 * This is a test method that performs parameter learning without overriding
+	 * certainties (0% or 100% probabilities) specified in
+	 * {@link TextModeLearningToolkit#getEmptyNet()}
 	 * 
 	 * @throws Exception
 	 */
