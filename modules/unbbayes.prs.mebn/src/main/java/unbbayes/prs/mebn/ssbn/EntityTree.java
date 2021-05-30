@@ -319,9 +319,16 @@ public class EntityTree{
 				EntityNode parentNode = lastNodeOfAPath; 
 				
 				for(int i = 0; i < ovArray.length; i++){
-					EntityNode node = new EntityNode(arrayEntity[i], ovArray[i], parentNode); 
-					parentNode.addChildren(node);		
-					parentNode = node; 
+					// avoid duplicates
+					if (!ovArray[i].equals(parentNode.getOv())
+							&& !arrayEntity[i].equalsIgnoreCase(parentNode.getEntityName())) {
+						EntityNode node = new EntityNode(arrayEntity[i], ovArray[i], parentNode); 
+						parentNode.addChildren(node);		
+						parentNode = node; 
+//					} else {
+//						Debug.println(getClass(), "Attempted to add duplicate entry as child of entity tree "
+//								+ parentNode + ": " + ovArray[i] + " = " + arrayEntity[i] + "");
+					}
 				}
 				
 			}
