@@ -3858,8 +3858,10 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						String[] value = new String[ordinaryVariableSequence.length];
 						for (int ovIndex = 0; ovIndex < ordinaryVariableSequence.length; ovIndex++) {
 							// extract the index of current ov in resident node
+							OrdinaryVariable ovInResident = residentNode
+									.getOrdinaryVariableByName(ordinaryVariableSequence[ovIndex].getName());
 							int indexInResident = residentNode
-									.getOrdinaryVariableIndex(ordinaryVariableSequence[ovIndex]);
+									.getOrdinaryVariableIndex(ovInResident);
 							// find the value of the ov in the finding
 							if (indexInResident >= 0) {
 								// found entry in the finding
