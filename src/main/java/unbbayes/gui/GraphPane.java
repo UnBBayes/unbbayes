@@ -1877,19 +1877,22 @@ public class GraphPane extends UCanvas {
 			// instantiate table with node name and description
 			Graph net = getGraph();
 			if (net != null) {
-				// there are 2 columns: name and description
-				String[] columnNames = { resource.getString("nameLabel"),
-						resource.getString("descriptionLabel") };
+				// there are 3 columns: ID (name), label, description
+				String[] columnNames = {resource.getString("nodeName"),
+						resource.getString("labelLabel"),
+						resource.getString("descriptionLabel")};
 				// There's 1 row for each node
 				List<Node> nodes = net.getNodes();
 				// populate the data
 				if (nodes != null) {
-					String[][] data = new String[net.getNodeCount()][2];
+					String[][] data = new String[net.getNodeCount()][3];
 					for (int nodeIndex = 0; nodeIndex < data.length; nodeIndex++) {
-						// 1st column is name
+						// 1st column is ID (name)
 						data[nodeIndex][0] = nodes.get(nodeIndex).getName();
 						// 2nd column is description
-						data[nodeIndex][1] = nodes.get(nodeIndex)
+						data[nodeIndex][1] = nodes.get(nodeIndex).getLabel();
+						// 3rd column is description
+						data[nodeIndex][2] = nodes.get(nodeIndex)
 								.getDescription();
 					}
 					// create the table with node name and description

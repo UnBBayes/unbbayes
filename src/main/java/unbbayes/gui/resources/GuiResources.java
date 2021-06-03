@@ -147,6 +147,7 @@ public class GuiResources extends ListResourceBundle {
 		{"previewNetToolTip","Print graph preview"},
 		{"saveNetImageToolTip","Save graph as an image"},
 		{"nameLabel", "Name:"}, 
+		{"labelLabel", "Label:"}, 
 		{"typeLabel", "Type:"}, 
 		{"descriptionLabel","Description:"},
 		{"ordereableLabel", "Is Ordenable"}, 

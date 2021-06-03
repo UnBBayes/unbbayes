@@ -146,6 +146,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"previewNetToolTip","Visualizar a impressão do grafo"},
 		{"saveNetImageToolTip","Salvar o grafo como imagem"},
 		{"nameLabel", "Nome:"}, 
+		{"labelLabel", "Rótulo:"}, 
 		{"typeLabel", "Tipo:"}, 
 		{"descriptionLabel","Descrição:"},
 		{"ordereableLabel", "É Ordenável"}, 
