@@ -402,37 +402,34 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 	protected int getAncestorObjectEntityDistranceRec(MultiEntityBayesianNetwork mebn, ObjectEntity current,
 			ObjectEntity target, int currentStep) {
 
+		// 1st condition to end the recursion:
+		// if we reached the target, then finish recursion.
 		if (current.equals(target)) {
 			return currentStep;
 		}
 
+		// there's no need to recursively visit the root entity
+		if (current.equals(mebn.getObjectEntityContainer().getRootObjectEntity())) {
+			return -1;
+		}
+
 		// go recursively on parents, return smallest non-negative
+		// (negative values shall be ignored)
 		int smallestNonNegative = -1;
 		for (ObjectEntity parent : mebn.getObjectEntityContainer().getParentsOfObjectEntity(current)) {
 
-			if (parent.equals(target)) {
-				// found
-				return currentStep + 1;
-			}
-			if (parent.equals(mebn.getObjectEntityContainer().getRootObjectEntity())) {
-				// reached end of type tree without finding target.
-				return -1;
-			}
-
 			// go recursive, and check if this path is smaller
 			int ret = getAncestorObjectEntityDistranceRec(mebn, parent, target, currentStep + 1);
-			if (smallestNonNegative < 0) {
-				// first evaluation
+			// check if this is the first evaluation
+			if ((smallestNonNegative < 0)
+					// or if we found the first non-negative value
+					|| (ret >= 0 && ret < smallestNonNegative)) {
 				smallestNonNegative = ret;
 				// this will still be negative if ret < 0
-			} else if (ret >= 0 && ret < smallestNonNegative) {
-				// first non-negative value
-				smallestNonNegative = ret;
-			} // if ret < 0, smallestNonNegative is unchanged
+			} // or else, ret was greater than the min we have so far
 		}
 
 		return smallestNonNegative;
-
 	}
 
 	/**
