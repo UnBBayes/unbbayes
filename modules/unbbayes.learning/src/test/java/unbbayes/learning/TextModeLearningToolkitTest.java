@@ -897,12 +897,12 @@ public class TextModeLearningToolkitTest {
 
 		// initialize data in learning toolkit
 		// 10 rows, and 1 column for each node in the template net
-		int[][] data = new int[10][templateNet.getNodeCount()];
+		int[][] data = new int[30][templateNet.getNodeCount()];
 
 		// randomly populate the data
 		Random rand = new Random(seed);
 		for (int row = 0; row < data.length; row++) {
-			for (int column = 0; row < data[row].length; row++) {
+			for (int column = 0; column < data[row].length; column++) {
 				data[row][column] = rand.nextInt(
 						// the nodes have 2 states
 						numStates);
