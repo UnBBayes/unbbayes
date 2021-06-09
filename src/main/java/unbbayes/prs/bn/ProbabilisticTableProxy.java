@@ -1061,11 +1061,14 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (!isUniformProb(value)) {
 			this.initializeProxy();
 			getProxySubject().fillTable(value);
-			return;
+		} else {
+			// This is an uninitialized proxy.
+			// There's no need to actually fill with uniform values.
+			// Just change a flag to indicate that this proxy now represents
+			// a uniform distribution.
+			setUniformMode(true);
 		}
 
-		// this is stub, no need to fill with uniform value, because it already
-		// represents a uniform value.
 	}
 
 	@Override
