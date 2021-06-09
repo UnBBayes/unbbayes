@@ -114,7 +114,7 @@ public abstract class LearningToolkit{
 				float count = arrayNijk[j][i];
 
 				// check if we should consider prior probabilities specified by the user
-				if (isSupportNonUniformPriors() || isSupportHardConstraints()) {
+				if (isSupportHardConstraints() || isSupportNonUniformPriors()) {
 					// extract prior CPT if needed
 					PotentialTable priorCPT = null;
 					// extract the template net to extract the prior prob
