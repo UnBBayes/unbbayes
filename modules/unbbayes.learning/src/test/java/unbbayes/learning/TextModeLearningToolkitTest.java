@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Random;
 import java.util.Set;
@@ -26,6 +27,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.util.Debug;
 
@@ -866,6 +868,12 @@ public class TextModeLearningToolkitTest {
 		assertNotNull(templateNet.getEdge(templateNet.getNode("D"), templateNet.getNode("E")));
 		assertNotNull(templateNet.getEdge(templateNet.getNode("D"), templateNet.getNode("F")));
 
+		// initialize CPTs with uniform distribution
+		for (Node n : templateNet.getNodes()) {
+			PotentialTable table = ((ProbabilisticNode) n).getProbabilityFunction();
+			table.fillTable(1f / ((float) n.getStatesSize()));
+		}
+
 		// add hard constraints (0%) to some CPTs
 
 		// Set P(D = state0) = 0%
@@ -894,6 +902,13 @@ public class TextModeLearningToolkitTest {
 
 		// checking the number of learning variables that were generated
 		assertEquals(3, kit.getVariables().size());
+		
+
+		// keep track of count(E|D) so that we can compare later
+		PotentialTable countEGivenD = new ProbabilisticTable();
+		countEGivenD.addVariable(templateNet.getNode("E"));
+		countEGivenD.addVariable(templateNet.getNode("D"));
+		countEGivenD.fillTable(0f);
 
 		// initialize data in learning toolkit
 		// 10 rows, and 1 column for each node in the template net
@@ -902,11 +917,32 @@ public class TextModeLearningToolkitTest {
 		// randomly populate the data
 		Random rand = new Random(seed);
 		for (int row = 0; row < data.length; row++) {
+			
+			// The coordinate (E = someStateOfE, D = someStateOfD)
+			int[] coordED = new int[countEGivenD.variableCount()];
+			// initialize with invalid states
+			Arrays.fill(coordED, Integer.MIN_VALUE);
+			
 			for (int column = 0; column < data[row].length; column++) {
-				data[row][column] = rand.nextInt(
-						// the nodes have 2 states
-						numStates);
+				
+				// the nodes have 2 states
+				int state = rand.nextInt(numStates);
+				data[row][column] = state;
+
+				// Update the coordinate with the state we just picked.
+				// Get the position/index associated with current node.
+				// index = 0 -> E, index = 1 -> D, index = -1 -> F.
+				int indexInCoord = countEGivenD.getVariableIndex(templateNet.getNodeAt(column));
+				// if the coordinate has this variable (i.e., variable is E or D),
+				// then update the coordinate
+				if (indexInCoord >= 0) {
+					coordED[indexInCoord] = state;
+				}
 			}
+
+			// increment the count in the current coordinate
+			// (i.e., increment the count associated with the data we just generated)
+			countEGivenD.setValue(coordED, countEGivenD.getValue(coordED) + 1);
 		}
 
 		// initialize the output network structure
@@ -987,6 +1023,16 @@ public class TextModeLearningToolkitTest {
 		assertEquals("Seed = " + seed, 0f, countTable.getValue(
 				// node.getStatesSize() is the 1st cell of 2nd column in CPT
 				node.getStatesSize()), 0.00005f);
+
+		// count(E|D) must match
+		node = (ProbabilisticNode) learnedNet.getNode("E");
+		assertNotNull(node);
+		countTable = kit.getCountTable(learnedNet, node);
+		assertNotNull(countTable);
+		assertEquals(countEGivenD.tableSize(), countTable.tableSize());
+		for (int cell = 0; cell < countEGivenD.tableSize(); cell++) {
+			assertEquals("Seed = " + seed, countEGivenD.getValue(cell), countTable.getValue(cell), 0.00005f);
+		}
 
 		// save the output network
 		CountCompatibleNetIO io = new CountCompatibleNetIO();
