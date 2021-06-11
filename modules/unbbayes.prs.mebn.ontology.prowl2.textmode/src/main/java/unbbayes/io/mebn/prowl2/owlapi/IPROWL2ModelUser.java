@@ -180,6 +180,11 @@ public interface IPROWL2ModelUser {
 	/** Prefix to be used for the names of OWL individuals of {@link #PROBABILITYASSIGNMENT} */
 	public static final String PROBABILITY_ASSIGNMENT_PREFIX = PROBABILITYASSIGNMENT + "_";
 
+	/** Name of the annotation property which stores the X position of an SSBN node */
+	public static final String HASSSBNNODEPOSITION_X = "hasSSBNNodePositionX";
+	/** Name of the annotation property which stores the Y position of an SSBN node */
+	public static final String HASSSBNNODEPOSITION_Y = "hasSSBNNodePositionY";
+
 	/** Possible ranges of pr-owl:isRepresentedAs. */
 	public enum DeclarativeDistributionFormat {
 		BIF,

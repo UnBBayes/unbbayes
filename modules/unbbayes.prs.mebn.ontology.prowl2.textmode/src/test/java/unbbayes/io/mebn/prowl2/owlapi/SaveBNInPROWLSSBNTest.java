@@ -358,6 +358,10 @@ public class SaveBNInPROWLSSBNTest {
 				// values in this cell must match
 				assertEquals(originalTable.getValue(origIndex), table.getValue(translatedIndex), 0.00005f);
 			}
+
+			// check the position of the nodes
+			assertEquals(originalNode.toString(), originalNode.getPosition().getX(), node.getPosition().getX(), .5d);
+			assertEquals(originalNode.toString(), originalNode.getPosition().getY(), node.getPosition().getY(), .5d);
 		}
 
 		// check the arcs
@@ -569,6 +573,12 @@ public class SaveBNInPROWLSSBNTest {
 			assertEquals("Node = " + loadedSSBNNode + ", prob node = " + loadedSSBNNode.getProbNode(),
 					loadedSSBN.getNetwork().getNode(loadedSSBNNode.getProbNode().getName()),
 					loadedSSBNNode.getProbNode());
+			
+			// check the position of the nodes
+			assertEquals(ssbnNode.toString(), ssbnNode.getProbNode().getPosition().getX(),
+					loadedSSBNNode.getProbNode().getPosition().getX(), .5d);
+			assertEquals(ssbnNode.toString(), ssbnNode.getProbNode().getPosition().getY(),
+					loadedSSBNNode.getProbNode().getPosition().getY(), .5d);
 		}
 
 		// extract the BN
@@ -645,6 +655,10 @@ public class SaveBNInPROWLSSBNTest {
 				// values in this cell must match
 				assertEquals(originalTable.getValue(origIndex), table.getValue(translatedIndex), 0.00005f);
 			}
+			
+			// check the position of the nodes
+			assertEquals(originalNode.toString(), originalNode.getPosition().getX(), node.getPosition().getX(), .5d);
+			assertEquals(originalNode.toString(), originalNode.getPosition().getY(), node.getPosition().getY(), .5d);
 		}
 
 		// check the arcs
