@@ -56,8 +56,10 @@ import org.semanticweb.owlapi.model.OWLObject;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
 import org.semanticweb.owlapi.model.OWLObjectPropertyExpression;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyAlreadyExistsException;
 import org.semanticweb.owlapi.model.OWLOntologyChange;
 import org.semanticweb.owlapi.model.OWLOntologyCreationException;
+import org.semanticweb.owlapi.model.OWLOntologyDocumentAlreadyExistsException;
 import org.semanticweb.owlapi.model.OWLOntologyID;
 import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
@@ -188,6 +190,16 @@ public class OWLAPICompatiblePROWL2IO
 	protected static final String[] SUPPORTED_EXTENSIONS = { FILEEXTENSION };
 
 	private static final BooleanStatesEntityContainer DEFAULT_BOOLEAN_STATES_ENTITY_CONTAINER = new BooleanStatesEntityContainer();
+	
+//	/**
+//	 * This is a system property key that will enable the Google Guice workaround at
+//	 * {@link #loadMebn(File)} if set to "true". This is disabled by default. For
+//	 * instance, you can set this system property in the command line by using the
+//	 * argument -DUNBBAYES_ENABLE_GOOGLE_GUICE_WORKAROUND=true
+//	 * 
+//	 * @see System#getProperty(String)
+//	 */
+//	public static final String UNBBAYES_ENABLE_GOOGLE_GUICE_WORKAROUND = "UNBBAYES_ENABLE_GOOGLE_GUICE_WORKAROUND";
 
 	// TODO refactor all direct references to IPROWL2ModelUser as references to
 	// fields in this class (using respective getters and setters), so that we can
@@ -1815,7 +1827,7 @@ public class OWLAPICompatiblePROWL2IO
 
 		// use reasoner to extract individuals
 		if (this.getLastOWLReasoner() != null) {
-			if ((mTheoryObject instanceof OWLIndividual) && (mTheoryObject != null)) {
+			if (mTheoryObject instanceof OWLIndividual) {
 				try {
 					// query: DomainMFrag and inverse hasMFrag value <NAME OF THE MTHEORY>
 //					ret.addAll(this.getLastOWLReasoner()
@@ -3773,8 +3785,7 @@ public class OWLAPICompatiblePROWL2IO
 		// extract storage implementor of MEBN
 		// (a reference to an object that loaded/saved the mebn last time - such object
 		// is likely to contain a reference to owl ontology)
-		if (mebn.getStorageImplementor() != null
-				&& mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
+		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
 //			try {
 //				// extract reasoner from storage implementor 
 //				this.setLastOWLReasoner(((IOWLAPIStorageImplementorDecorator)mebn.getStorageImplementor()).getOWLReasoner());
@@ -3817,6 +3828,13 @@ public class OWLAPICompatiblePROWL2IO
 			// make sure we initialize the same mapper we would have if we were loading new
 			// file
 			manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(new IRIDocumentSource(documentIRI)));
+		}
+		
+		// dispose the reasoner if we are saving a completely new ontology
+		// (because the reasoner is associated with the previous ontology)
+		if (!ontology.equals(getLastOWLOntology())) {
+			// this will force the reasoner to be re-instantiated in the getter
+			this.setLastOWLReasoner(null);
 		}
 
 		// do not allow current ontology to use pr-owl (1) URI
@@ -6290,7 +6308,7 @@ public class OWLAPICompatiblePROWL2IO
 	public void resetCache() {
 
 		try {
-			this.setOntologyPrefixCache(new HashMap<OWLOntology, PrefixManager>());
+			this.setOntologyPrefixCache(new HashMap<>());
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -6298,87 +6316,93 @@ public class OWLAPICompatiblePROWL2IO
 		try {
 			// initialize some maps
 			this.setMapFilledInputNodes(new HashMap<String, InputNode>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize some maps
-			this.setRecursivelyAddedArgumentsOfMExpression(new HashMap<String, Argument>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setRecursivelyAddedArgumentsOfMExpression(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 
 		try {
 			// initialize MFrag cache
-			this.setMFragCache(new HashMap<MFrag, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setMFragCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize ResidentNode cache
-			this.setDomainResidentCache(new HashMap<IResidentNode, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setDomainResidentCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize InputNode cache
-			this.setGenerativeInputCache(new HashMap<InputNode, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setGenerativeInputCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize ContextNode cache
-			this.setContextCache(new HashMap<ContextNode, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setContextCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize MetaEntity cache
-			this.setMetaEntityCache(new HashMap<String, String>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setMetaEntityCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize Entity cache
-			this.setObjectEntityClassesCache(new HashMap<Entity, OWLClassExpression>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setObjectEntityClassesCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize ordinary variable cache
-			this.setOrdinaryVariableCache(new HashMap<OrdinaryVariable, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setOrdinaryVariableCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize categorical state entity's cache
-			this.setCategoricalStatesCache(new HashMap<CategoricalStateEntity, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setCategoricalStatesCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize random variable's cache
-			this.setRandomVariableCache(new HashMap<IResidentNode, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setRandomVariableCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize built in random variable's cache
-			this.setBuiltInRVCache(new HashMap<String, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setBuiltInRVCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// initialize built in random variable's cache
-			this.setRandomVariableIndividualToResidentNodeSetCache(new HashMap<OWLIndividual, Set<IResidentNode>>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setRandomVariableIndividualToResidentNodeSetCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		try {
 			// MappingArgument's cache
-			this.setMappingArgumentCache(new HashMap<IResidentNode, OWLIndividual>());
-		} catch (Throwable t) {
-			t.printStackTrace();
+			this.setMappingArgumentCache(new HashMap<>());
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
+		}
+		try {
+			// this will force the parser to be re-instantiated in the getter
+			this.setOwlClassExpressionParserDelegator(null);
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 	}
 
@@ -6941,9 +6965,9 @@ public class OWLAPICompatiblePROWL2IO
 	 * 
 	 * @param owlReasoner
 	 */
-	public void setLastOWLReasoner(OWLReasoner owlReasoner) {
+	public void setLastOWLReasoner(OWLReasoner reasoner) {
 		synchronized (this) {
-			this.owlReasoner = owlReasoner;
+			this.owlReasoner = reasoner;
 		}
 	}
 
@@ -9235,29 +9259,36 @@ public class OWLAPICompatiblePROWL2IO
 	 * @see #getReasonerFactory()
 	 */
 	public MultiEntityBayesianNetwork loadMebn(File file) throws IOException, IOMebnException {
-		// the main access point to ontologies is the OWLOntology and OWLOntologyManager
-		// (both from OWL API)
-		if (this.getLastOWLOntology() == null) {
 
-			// Instantiate the manager to load and control ontologies
-			OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+		// the main access point to OWLAPI is OWLOntology and OWLOntologyManager
+		// Instantiate the manager to load and control ontologies
+//		OWLOntologyManager manager = (getLastOWLOntology() == null) ? OWLManager.createOWLOntologyManager()
+//				// ...or try reusing the existing manager
+//				: getLastOWLOntology().getOWLOntologyManager();
+		// Do not reuse the manager because if manager points to multiple MTheories
+		// then current version of I/O component and the structural reasoner
+		// will get confused about which MTheory to access.
+		// TODO fix this class to support multiple MTheories in the OWL manager.
+		// TODO similarly, also fix the structural reasoner to support multiple MTheories.
+		OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
 
-			// converts the file to OWL ontology document source
-			OWLOntologyDocumentSource documentSource = getDocumentSourceFactory().generateSource(file);
+		// converts the file to OWL ontology document source
+		OWLOntologyDocumentSource documentSource = getDocumentSourceFactory().generateSource(file);
 
-			// sets the mapper to, for example, new
-			// AutoVersionIRIMapper(file.getParentFile(), false)
-			// this should force owl:Imports to be resolved locally in same folder
-			manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(documentSource));
+		// sets the mapper to, for example, new
+		// AutoVersionIRIMapper(file.getParentFile(), false)
+		// this should force owl:Imports to be resolved locally in same folder
+		manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(documentSource));
 
-			// load ontology from file and set as active
-			try {
-				// actually load the ontology and keep reference to it
-				this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(documentSource));
+		// load ontology from file and set as active
+		OWLOntology loadedOntology = null;
+		try {
+			// actually load the ontology and keep reference to it
+			loadedOntology = manager.loadOntologyFromOntologyDocument(documentSource);
 
-				// following code may be required if the loaded version of OWLAPI uses google
-				// guice
-				// this is not required for OWLAPI 5.1.11 or newer
+			// following code may be required if OWLAPI uses google guice.
+			// this is not required anymore in OWLAPI 5.1.11 or newer
+//			if (Boolean.parseBoolean(System.getProperty(UNBBAYES_ENABLE_GOOGLE_GUICE_WORKAROUND, "false")) {
 //				Injector injector = Guice.createInjector(
 //						new OWLAPIImplModule(Concurrency.NON_CONCURRENT),
 //						new OWLAPIParsersModule(), 
@@ -9266,58 +9297,74 @@ public class OWLAPICompatiblePROWL2IO
 //							protected void configure() {
 //								// do not load instance of OWLOntologyFactory from service loader.
 //								// let OWLAPIImplModule load it
-////								new OWLOntologyFactoryImpl(ontologyBuilder);
+////							new OWLOntologyFactoryImpl(ontologyBuilder);
 //								
 //								// do the same of superclass, except for loadInstancesFromServiceLoader(OWLOntologyFactory.class);
 //								loadInstancesFromServiceLoader(OWLParser.class);
-//						        loadInstancesFromServiceLoader(OWLStorer.class);
-//						        loadInstancesFromServiceLoader(OWLOntologyIRIMapper.class);
-//						        loadFactories(OWLDocumentFormatFactory.class, OWLDocumentFormat.class);
-//						        loadFactories(OWLParserFactory.class, OWLParser.class);
-//						        loadFactories(OWLStorerFactory.class, OWLStorer.class);
-//						        loadOntologyManagerFactory();
+//								loadInstancesFromServiceLoader(OWLStorer.class);
+//								loadInstancesFromServiceLoader(OWLOntologyIRIMapper.class);
+//								loadFactories(OWLDocumentFormatFactory.class, OWLDocumentFormat.class);
+//								loadFactories(OWLParserFactory.class, OWLParser.class);
+//								loadFactories(OWLStorerFactory.class, OWLStorer.class);
+//								loadOntologyManagerFactory();
 //							}
 //						}
-//					);
+//						);
 //				OWLOntologyManager manager = OWLManager.createOWLOntologyManager(injector);
 //				OWLOntology ontology = manager.loadOntologyFromOntologyDocument(file);
 //				this.setLastOWLOntology(ontology);
-			} catch (UnloadableImportException unloadableException) {
+//			}
+		} catch (UnloadableImportException unloadableException) {
 
-				// check if the error occurred because of an import to some schema in
-				// www.pr-owl.org
-				IRI importIRI = unloadableException.getImportsDeclaration().getIRI();
-				if (importIRI.getNamespace().equalsIgnoreCase(IRI.create(PROWL2_NAMESPACEURI).getNamespace())) {
+			// check if the error occurred because of import to www.pr-owl.org
+			IRI importIRI = unloadableException.getImportsDeclaration().getIRI();
+			if (importIRI.getNamespace().equalsIgnoreCase(IRI.create(PROWL2_NAMESPACEURI).getNamespace())) {
 
-					Debug.println(getClass(),
-							"Could not import PR-OWL 2 schema from default location. Retrying from local schema files...",
-							unloadableException);
+				Debug.println(getClass(),
+						"Could not import PR-OWL 2 schema from default location. Retrying from local schema files...",
+						unloadableException);
 
-					// retry loading the ontology again and keep reference to it
-					try {
-						// set up the local pr-owl schema files
-						this.setUpLocalPROWLSchema(manager);
-	
-						if (isClearOntologiesOnImportFailure()) {
-							// clear the ontology cache to make sure there's no garbage in the manager.
-							// Note: the import map may have garbage, depending on the timing of the import
-							// error.
-							manager.clearOntologies();
-						}
+				// retry loading the ontology again and keep reference to it
+				try {
+					// set up the local pr-owl schema files
+					this.setUpLocalPROWLSchema(manager);
 
-						this.setLastOWLOntology(manager.loadOntologyFromOntologyDocument(documentSource));
-					} catch (OWLOntologyCreationException creationException) {
-						throw new IllegalArgumentException(
-								"Could not resolve PR-OWL 2 import from local file: " + importIRI, creationException);
+					if (isClearOntologiesOnImportFailure()) {
+						// clear the ontology cache to make sure there's no garbage in the manager.
+						// Note: the import map may have garbage,
+						// depending on the timing of the import error.
+						manager.clearOntologies();
 					}
-				} else {
-					// this is not a problem of pr-owl import.
-					// Just send the exception to the caller
-					throw unloadableException;
+
+					loadedOntology = manager.loadOntologyFromOntologyDocument(documentSource);
+
+				} catch (OWLOntologyCreationException creationException) {
+					throw new IllegalArgumentException(
+							"Could not resolve PR-OWL 2 import from local file: " + importIRI, creationException);
 				}
-			} catch (OWLOntologyCreationException e) {
-				throw new IllegalArgumentException("Failed to load ontology file " + file, e);
+			} else {
+				// this is not a problem of pr-owl import.
+				// Just send the exception to the caller
+				throw unloadableException;
 			}
+		} catch (OWLOntologyAlreadyExistsException | OWLOntologyDocumentAlreadyExistsException e) {
+			Debug.println(getClass(), "Ontology is already in memory. It will not be loaded again...", e);
+			// make sure the ontology won't be updated again
+			loadedOntology = null;
+		} catch (OWLOntologyCreationException e) {
+			throw new IllegalArgumentException("Failed to load ontology file " + file, e);
+		}
+
+		if (loadedOntology != null) {
+			if (this.getLastOWLReasoner() != null) {
+				// The reasoner must be reset now
+				// because the old reasoner is connected to the old ontology.
+				this.setLastOWLReasoner(
+						// Setting to null will force re-initialization later.
+						null);
+				resetCache();
+			}
+			this.setLastOWLOntology(loadedOntology);
 		}
 
 		// specify reasoner if it is not set
@@ -9325,7 +9372,8 @@ public class OWLAPICompatiblePROWL2IO
 			if (this.getLastOWLReasoner() == null && this.getLastOWLOntology() != null) {
 				OWLReasonerFactory factory = getReasonerFactory();
 				this.setLastOWLReasoner(factory.createReasoner(this.getLastOWLOntology()));
-				this.getLastOWLReasoner().precomputeInferences(); // initialize
+				// initialize
+				this.getLastOWLReasoner().precomputeInferences();
 			}
 		} catch (Exception e) {
 			throw new IOMebnException("Failed to start reasoner", e);
@@ -9334,14 +9382,18 @@ public class OWLAPICompatiblePROWL2IO
 		// extract default name
 		String defaultMEBNName = "MEBN";
 		try {
-			defaultMEBNName = this.getLastOWLOntology().getOntologyID().getOntologyIRI().get().getFragment();
+			Optional<IRI> ontologyIRI = this.getLastOWLOntology().getOntologyID().getOntologyIRI();
+			if (ontologyIRI.isPresent()) {
+				defaultMEBNName = ontologyIRI.get().getFragment();
+			}
 		} catch (Exception e) {
-			e.printStackTrace();
+			Debug.println(getClass(), "Could not extract IRI fragment of ontology: " + this.getLastOWLOntology(), e);
 		}
 
 		// instantiate MEBN
 		MultiEntityBayesianNetwork mebn = this.getMEBNFactory().createMEBN(defaultMEBNName);
-		resetCache(); // force cache to be reset
+		// force cache to be reset
+		resetCache();
 
 		// populate MEBN
 		this.loadMEBNFromOntology(mebn, this.getLastOWLOntology(), this.getLastOWLReasoner());
