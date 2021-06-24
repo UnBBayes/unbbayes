@@ -1,0 +1,70 @@
+% UBF file header
+Version=0.04
+PrOwl="defaultDistributionTest.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=3
+NextResident=3
+NextInput=1
+NextContext=2
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=ReferenceMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=isValid
+Type=DomainResidentNode
+Position=80.0,111.0
+Size=100,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=69.0,26.0
+Size=126,60
+Color=-5178237
+
+% MFrag
+MFrag=MainMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=Main
+Type=DomainResidentNode
+Position=93.0,190.0
+Size=96,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Context nodes
+
+
+Node=CX1
+Type=ContextNode
+Position=87.0,101.0
+Size=107,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=ov
+Type=OrdinalVar
+Position=75.0,32.0
+Size=133,60
+Color=-5178237
+
+% Object Entity Instances

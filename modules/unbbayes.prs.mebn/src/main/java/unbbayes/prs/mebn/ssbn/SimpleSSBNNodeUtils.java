@@ -80,11 +80,14 @@ public class SimpleSSBNNodeUtils {
 			if(simple.isFinding()){
 				ssbnNode.setValue(simple.getState()); 
 			}
-			
-			
-			//Default distribution
-			if(simple.isDefaultDistribution()){
-				ssbnNode.setUsingDefaultCPT(true); 
+
+			// check if node shall use default distribution
+			if (simple.isDefaultDistribution()
+					// alternatively, the entire MFrag instance might be set
+					// to use default distribution
+					|| (simple.getMFragInstance() != null && simple.getMFragInstance().isUsingDefaultDistribution())) {
+				// TODO migrate the above if-OR rule to SimpleSSBNNode#isDefaultDistribution() instead
+				ssbnNode.setUsingDefaultCPT(true);
 			}
 			
 			ssbnNode.setPermanent(true); 

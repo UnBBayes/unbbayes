@@ -67,7 +67,7 @@ public class SSBNNode implements INode {
 	
 	private Entity value = null; //setted when this node is a finding
 	
-//	private boolean isUsingDefaultCPT = false;	// checks if this node should use defaultCPT
+	private boolean isUsingDefaultCPT = false;	// checks if this node should use defaultCPT
 	
 	private String strongOVSeparator = ".";	// When creating names for sets of strong OVs, this string/char separates the compound names. Ex. When separator is ".", ovs = {st,z} -> name= "st.z"
 	
@@ -1067,16 +1067,22 @@ public class SSBNNode implements INode {
 	 * @return the isUsingDefaultCPT
 	 */
 	public boolean isUsingDefaultCPT() {
-		return residentNode.getMFrag().isUsingDefaultCPT();
+		return isUsingDefaultCPT 
+				// backward compatibility: use default distribution
+				// if the entire MFrag is set to do so.
+				|| residentNode.getMFrag().isUsingDefaultCPT();
 	}
 
 	/**
-	 * Adds a note whitch determines this mode must (or not) use its default CPT distribution. It also adds a note for
+	 * Adds a note which determines this mode must (or not) use its default CPT distribution. It also adds a note for
 	 * nodes from its MFrag.
 	 * @param isUsingDefaultCPT the isUsingDefaultCPT to set
+	 * 
+	 * @see MFrag#setAsUsingDefaultCPT(boolean)
 	 */
 	public void setUsingDefaultCPT(boolean isUsingDefaultCPT) {
-		residentNode.getMFrag().setAsUsingDefaultCPT(isUsingDefaultCPT);
+//		residentNode.getMFrag().setAsUsingDefaultCPT(isUsingDefaultCPT);
+		this.isUsingDefaultCPT = isUsingDefaultCPT;
 	}
 
 	/**

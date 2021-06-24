@@ -694,17 +694,21 @@ public class SSBNNodeTest extends TestCase {
 	 * Test method for {@link unbbayes.prs.mebn.ssbn.SSBNNode#setUsingDefaultCPT(boolean)}.
 	 */
 	public void testSetIsUsingDefaultCPT() {
-		SSBNNode parent = SSBNNode.getInstance(this.ssbnnode.getProbabilisticNetwork(), (ResidentNode)this.resident.getParents().get(0));
+		SSBNNode parent = SSBNNode.getInstance(this.ssbnnode.getProbabilisticNetwork(),
+				(ResidentNode) this.resident.getParents().get(0));
 		assertTrue(!this.ssbnnode.isUsingDefaultCPT());
 		assertTrue(!parent.isUsingDefaultCPT());
-		
+
 		this.ssbnnode.setUsingDefaultCPT(true);
 		assertTrue(this.ssbnnode.isUsingDefaultCPT());
-		assertTrue(parent.isUsingDefaultCPT());
-		
+		// setting a node to default should not automatically set another node to
+		// default distribution anymore
+		assertTrue(!parent.isUsingDefaultCPT());
+
+		parent.setUsingDefaultCPT(true);
 		this.ssbnnode.setUsingDefaultCPT(false);
 		assertTrue(!this.ssbnnode.isUsingDefaultCPT());
-		assertTrue(!parent.isUsingDefaultCPT());
+		assertTrue(parent.isUsingDefaultCPT());
 	}
 
 	

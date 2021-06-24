@@ -430,5 +430,62 @@ public class TextModeRunnerTest extends TestCase {
 
 	}
 
+	/**
+	 * Regression test to check that default LPD distribution will be used if a
+	 * context node is failing.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testDefaultDistribution() throws Exception {
+
+		File mebnFile = new File(getClass().getResource("/defaultDistributionTest.ubf").toURI());
+
+		// load the model
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(mebnFile);
+		assertNotNull(mebn);
+
+		// it has only 2 resident nodes
+		assertEquals("Resident nodes = " + mebn.getDomainResidentNodes(), 2, mebn.getDomainResidentNodes().size());
+		assertNotNull(mebn.getDomainResidentNode("Main"));
+		assertNotNull(mebn.getDomainResidentNode("isValid"));
+
+		// make sure there is an entity called MyEntity
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("MyEntity"));
+
+		// make sure there are instances a and b
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getEntityInstanceByName("b"));
+		// make sure they are instances of MyEntity
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("MyEntity").getInstanceByName("a"));
+		assertNotNull(mebn.getObjectEntityContainer().getObjectEntityByName("MyEntity").getInstanceByName("b"));
+
+		// set up the facade for reasoning
+		TextModeRunner textModeRunner = new TextModeRunner();
+		textModeRunner.setLogEnabled(true);
+
+		// initialize kb
+		KnowledgeBase knowledgeBase = PowerLoomKB.getNewInstanceKB();
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// Query Main(a)
+		ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(mebn, kb,
+				Collections.singletonList(textModeRunner.new QueryNodeNameAndArguments("Main", "a")));
+
+		// expected: Main(a) = absurd(100%)
+		// because the context node isValid fails.
+		assertNotNull(net);
+		assertEquals("Nodes = " + net.getNodes(), 1, net.getNodeCount());
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("Main__a");
+		assertNotNull(node);
+		int stateIndex = node.getStateIndex("absurd");
+		assertTrue(stateIndex >= 0);
+		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
+
+	}
 
 }
