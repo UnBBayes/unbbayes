@@ -4,8 +4,8 @@
 package unbbayes.gui.mebn.cpt;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
@@ -19,7 +19,6 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -30,6 +29,7 @@ import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.UIManager;
+import javax.swing.WindowConstants;
 import javax.swing.text.BadLocationException;
 
 import org.fife.rsta.ui.CollapsibleSectionPanel;
@@ -56,7 +56,6 @@ import org.fife.ui.rtextarea.SearchResult;
 
 import unbbayes.controller.mebn.IMEBNMediator;
 import unbbayes.controller.mebn.IconController;
-import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.GUIUtils;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.compiler.ICompiler;
@@ -64,18 +63,18 @@ import unbbayes.prs.mebn.exception.MEBNException;
 import unbbayes.util.ResourceController;
 
 /**
- * This is a {@link CPTFrame} (the dialog for editing lpd scripts in UnBBayes-MEBN)
- * which uses {@link RSyntaxTextArea} for text-highlighting, auto-complete, undo/redo, etc.
+ * This is a {@link CPTFrame} (the dialog for editing lpd scripts in
+ * UnBBayes-MEBN) which uses {@link RSyntaxTextArea} for text-highlighting,
+ * auto-complete, undo/redo, etc.
+ * 
  * @author Shou Matsumoto
  */
 public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener {
-
 
 	private static final long serialVersionUID = -2353246954340399648L;
 	private JButton btnCompile;
 	private JTextField txtPosition;
 	private RSyntaxTextArea textArea;
-	
 
 	private CollapsibleSectionPanel collapsibleSectionPanel;
 	private FindDialog findDialog;
@@ -83,113 +82,118 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 	private FindToolBar findToolBar;
 	private ReplaceToolBar replaceToolBar;
 	private StatusBar statusBar;
-	
 
-	private static ResourceBundle resource = ResourceController.newInstance().getBundle(
-			unbbayes.gui.mebn.resources.Resources.class.getName());
+	private static ResourceBundle resource = ResourceController.newInstance()
+			.getBundle(unbbayes.gui.mebn.resources.Resources.class.getName());
 
 	/**
 	 * Default constructor from superclass
+	 * 
 	 * @param mediator
 	 * @param residentNode
 	 */
-	public RSyntaxTextAreaCPTFrame(IMEBNMediator mediator,
-			ResidentNode residentNode) {
-		super((MEBNController) mediator, residentNode);
+	public RSyntaxTextAreaCPTFrame(IMEBNMediator mediator, ResidentNode residentNode) {
+		super(mediator, residentNode);
 	}
 
-	/* (non-Javadoc)
+	/**
 	 * @see unbbayes.gui.mebn.cpt.CPTFrame#initComponents()
 	 */
+	@Override
 	protected void initComponents() {
 		initSearchDialogs();
 
 		textArea = new RSyntaxTextArea(25, 85);
-	    textArea.setText(getResidentNode().getTableFunction());
-	    textArea.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_JAVA);	// TODO use custom syntax style
-	    
-	    // some customization
-	    textArea.setAutoIndentEnabled(true);
-	    textArea.setAnimateBracketMatching(true);
-	    textArea.setAutoscrolls(true);
-	    textArea.setAntiAliasingEnabled(true);
-	    textArea.setCloseCurlyBraces(true);
-	    textArea.setCodeFoldingEnabled(false);
-	    textArea.setDragEnabled(true);
-	    textArea.setFadeCurrentLineHighlight(true);
-	    textArea.setHyperlinksEnabled(false);
-	    textArea.setLineWrap(false);
-	    textArea.setMarkOccurrences(true);
-	    textArea.setPaintMatchedBracketPair(true);
-	    textArea.setRoundedSelectionEdges(true);
-	    textArea.setFont(textArea.getFont().deriveFont(15f));;
-	    
-	    // init autocompletion feature
-	    CompletionProvider provider = createCompletionProvider();
-	    AutoCompletion ac = new AutoCompletion(provider);
-	    ac.install(textArea);	// enable autocompletion for this text area
-	    
-	    collapsibleSectionPanel = new CollapsibleSectionPanel();
-	    
-	    RTextScrollPane scrollPane = new RTextScrollPane(textArea);
-	    collapsibleSectionPanel.add(scrollPane);
-	    
-	    JPanel contentPane = new JPanel(new BorderLayout());
-//	    contentPane.add(sp, BorderLayout.CENTER);
-	    contentPane.add(collapsibleSectionPanel, BorderLayout.CENTER);
-//	    contentPane.add(buildMainButtonsPanel(), BorderLayout.SOUTH);
-	    
-	    setJMenuBar(createMenuBar());
-	    
-	    ErrorStrip errorStrip = new ErrorStrip(textArea);
-	    contentPane.add(errorStrip, BorderLayout.LINE_END);
-	    
-	    statusBar = new StatusBar();
-	    contentPane.add(statusBar, BorderLayout.SOUTH);
-	    
+		textArea.setText(getResidentNode().getTableFunction());
+		// TODO use custom syntax style
+		textArea.setSyntaxEditingStyle(SyntaxConstants.SYNTAX_STYLE_JAVA);
+
+		// some customization
+		textArea.setAutoIndentEnabled(true);
+		textArea.setAnimateBracketMatching(true);
+		textArea.setAutoscrolls(true);
+		textArea.setAntiAliasingEnabled(true);
+		textArea.setCloseCurlyBraces(true);
+		textArea.setCodeFoldingEnabled(false);
+		textArea.setDragEnabled(true);
+		textArea.setFadeCurrentLineHighlight(true);
+		textArea.setHyperlinksEnabled(false);
+		textArea.setLineWrap(false);
+		textArea.setMarkOccurrences(true);
+		textArea.setPaintMatchedBracketPair(true);
+		textArea.setRoundedSelectionEdges(true);
+		textArea.setFont(textArea.getFont().deriveFont(15f));
+
+		// init autocompletion feature
+		CompletionProvider provider = createCompletionProvider();
+		AutoCompletion ac = new AutoCompletion(provider);
+		// enable autocompletion for this text area
+		ac.install(textArea);
+
+		collapsibleSectionPanel = new CollapsibleSectionPanel();
+
+		RTextScrollPane scrollPane = new RTextScrollPane(textArea);
+		collapsibleSectionPanel.add(scrollPane);
+
+		JPanel contentPane = new JPanel(new BorderLayout());
+		contentPane.add(collapsibleSectionPanel, BorderLayout.CENTER);
+
+		setJMenuBar(createMenuBar());
+
+		ErrorStrip errorStrip = new ErrorStrip(textArea);
+		contentPane.add(errorStrip, BorderLayout.LINE_END);
+
+		statusBar = new StatusBar();
+		contentPane.add(statusBar, BorderLayout.SOUTH);
+
 		setContentPane(contentPane);
-    	setLocation(GUIUtils.getCenterPositionForComponent(640,200));
-    	pack(); 
-    	setVisible(true); 
-    	
-    	setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE); 
-    	
+		setLocation(GUIUtils.getCenterPositionForComponent(600, 200));
+		setPreferredSize(new Dimension(600, 200));
+		pack();
+		setVisible(true);
+
+		setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+
 	}
-	
-	
+
 	protected void addItem(Action a, ButtonGroup bg, JMenu menu) {
 		JRadioButtonMenuItem item = new JRadioButtonMenuItem(a);
 		bg.add(item);
 		menu.add(item);
 	}
-	
+
 	protected JMenuBar createMenuBar() {
 
-		// TODO use resources
-		
+		// TODO use menu labels from resources instead
+
 		JMenuBar mb = new JMenuBar();
-		
+
 		JMenu menu;
-		
+
 		menu = new JMenu("File");
-		AbstractAction saveAction = new AbstractAction(resource.getString("saveCPT"), IconController.getInstance().getSaveIcon()) {
+		AbstractAction saveAction = new AbstractAction(resource.getString("saveCPT"),
+				IconController.getInstance().getSaveIcon()) {
+			private static final long serialVersionUID = 8777726180392198364L;
+
 			public void actionPerformed(ActionEvent e) {
-		    	getMebnController().saveCPT(getResidentNode(), getTextArea().getText()); 
-		    	getStatusBar().setLabel("Last saved at " + new Date());
+				getMebnController().saveCPT(getResidentNode(), getTextArea().getText());
+				getStatusBar().setLabel("Last saved at " + new Date());
 			}
 		};
-		saveAction.putValue(AbstractAction.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_S, getToolkit().getMenuShortcutKeyMask()));
+		saveAction.putValue(Action.ACCELERATOR_KEY,
+				KeyStroke.getKeyStroke(KeyEvent.VK_S, getToolkit().getMenuShortcutKeyMask()));
 		menu.add(new JMenuItem(saveAction));
-		
+
 		menu.add(new JMenuItem(new AbstractAction("Exit without saving") {
+			private static final long serialVersionUID = 208803016344596267L;
+
 			public void actionPerformed(ActionEvent e) {
 				// dispose in controller
-		        getMebnController().closeCPTDialog(getResidentNode()); 
+				getMebnController().closeCPTDialog(getResidentNode());
 			}
 		}));
 		mb.add(menu);
-		
-		
+
 		menu = new JMenu("Search");
 		menu.add(new JMenuItem(new ShowFindDialogAction()));
 		menu.add(new JMenuItem(new ShowReplaceDialogAction()));
@@ -198,34 +202,37 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 
 		int ctrl = getToolkit().getMenuShortcutKeyMask();
 		int shift = InputEvent.SHIFT_MASK;
-		KeyStroke ks = KeyStroke.getKeyStroke(KeyEvent.VK_F, ctrl|shift);
+		KeyStroke ks = KeyStroke.getKeyStroke(KeyEvent.VK_F, ctrl | shift);
 		Action a = getCollapsibleSectionPanel().addBottomComponent(ks, findToolBar);
 		a.putValue(Action.NAME, "Show Find Search Bar");
 		menu.add(new JMenuItem(a));
-		ks = KeyStroke.getKeyStroke(KeyEvent.VK_R, ctrl|shift);
+		ks = KeyStroke.getKeyStroke(KeyEvent.VK_R, ctrl | shift);
 		a = getCollapsibleSectionPanel().addBottomComponent(ks, replaceToolBar);
 		a.putValue(Action.NAME, "Show Replace Search Bar");
 		menu.add(new JMenuItem(a));
 
 		mb.add(menu);
 
-		AbstractAction compileAction = new AbstractAction(resource.getString("compileCPT"), IconController.getInstance().getCompileIcon()) {
+		AbstractAction compileAction = new AbstractAction(resource.getString("compileCPT"),
+				IconController.getInstance().getCompileIcon()) {
+			private static final long serialVersionUID = -3359717937913656223L;
+
 			public void actionPerformed(ActionEvent e) {
 				compile();
 			}
 		};
-		compileAction.putValue(AbstractAction.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_B, getToolkit().getMenuShortcutKeyMask()));
+		compileAction.putValue(Action.ACCELERATOR_KEY,
+				KeyStroke.getKeyStroke(KeyEvent.VK_B, getToolkit().getMenuShortcutKeyMask()));
 		JMenuItem item = new JMenuItem(compileAction);
 		item.setToolTipText(resource.getString("compileCPTTip"));
 		menu = new JMenu(resource.getString("toolsMenu"));
 		menu.add(item);
 		mb.add(menu);
-		
 
 		return mb;
 
 	}
-	
+
 	public String getSelectedText() {
 		return textArea.getSelectedText();
 	}
@@ -236,62 +243,56 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 		SearchResult result = null;
 
 		switch (type) {
-			default: // Prevent FindBugs warning later
-			case MARK_ALL:
-				result = SearchEngine.markAll(textArea, context);
-				break;
-			case FIND:
-				result = SearchEngine.find(textArea, context);
-				if (!result.wasFound()) {
-					UIManager.getLookAndFeel().provideErrorFeedback(textArea);
-				}
-				break;
-			case REPLACE:
-				result = SearchEngine.replace(textArea, context);
-				if (!result.wasFound()) {
-					UIManager.getLookAndFeel().provideErrorFeedback(textArea);
-				}
-				break;
-			case REPLACE_ALL:
-				result = SearchEngine.replaceAll(textArea, context);
-				JOptionPane.showMessageDialog(null, result.getCount() +
-						" occurrences replaced.");
-				break;
+		// force some default action to prevent FindBugs warnings
+		default:
+		case MARK_ALL:
+			result = SearchEngine.markAll(textArea, context);
+			break;
+		case FIND:
+			result = SearchEngine.find(textArea, context);
+			if (!result.wasFound()) {
+				UIManager.getLookAndFeel().provideErrorFeedback(textArea);
+			}
+			break;
+		case REPLACE:
+			result = SearchEngine.replace(textArea, context);
+			if (!result.wasFound()) {
+				UIManager.getLookAndFeel().provideErrorFeedback(textArea);
+			}
+			break;
+		case REPLACE_ALL:
+			result = SearchEngine.replaceAll(textArea, context);
+			JOptionPane.showMessageDialog(null, result.getCount() + " occurrences replaced.");
+			break;
 		}
 
 		String text = null;
 		if (result.wasFound()) {
 			text = "Text found; occurrences marked: " + result.getMarkedCount();
-		}
-		else if (type==SearchEvent.Type.MARK_ALL) {
-			if (result.getMarkedCount()>0) {
+		} else if (type == SearchEvent.Type.MARK_ALL) {
+			if (result.getMarkedCount() > 0) {
 				text = "Occurrences marked: " + result.getMarkedCount();
-			}
-			else {
+			} else {
 				text = "";
 			}
-		}
-		else {
+		} else {
 			text = "Text not found";
 		}
 		statusBar.setLabel(text);
 
-	
 	}
-	
 
-	
 	/**
 	 * Creates our Find and Replace dialogs.
 	 */
 	public void initSearchDialogs() {
 
 		findDialog = new FindDialog(this, this);
-		
+
 		replaceDialog = new ReplaceDialog(this, this);
 
-		// This ties the properties of the two dialogs together (match case,
-		// regex, etc.).
+		// This ties the properties of the two dialogs together
+		// (match case, regex, etc.).
 		SearchContext context = findDialog.getSearchContext();
 		replaceDialog.setSearchContext(context);
 
@@ -303,49 +304,18 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 
 	}
 
-
-
-//	/**
-//	 * Panel containing buttons like the "compile" button
-//	 * @return
-//	 */
-//	protected Component buildMainButtonsPanel() {
-//		
-//		JPanel buttonPanel = new JPanel();
-//
-//		Font font = new Font("Serif", Font.PLAIN, 12); 
-//
-//		btnCompile = new JButton(resource.getString("compileCPT"));
-//		btnCompile.setFont(font); 
-//		btnCompile.setToolTipText(resource.getString("compileCPTTip")); 
-//
-//		
-//		txtPosition = new JTextField(); 
-//		txtPosition.setEditable(false); 
-//		txtPosition.setForeground(Color.black); 
-//		txtPosition.setBackground(Color.WHITE); 
-//		txtPosition.setAlignmentX(JTextField.CENTER_ALIGNMENT); 
-//		
-//		setLayout(new GridLayout(1,2)); 
-//		
-//		//Fourth row
-//		buttonPanel.add(txtPosition); 
-//		buttonPanel.add(btnCompile); 
-//
-//		return buttonPanel;
-//	}
-
 	/**
 	 * @return a CompletionProvider which knows all possible completions, and
-	 * analyzes contents of text area at position to determine what completion choices should be presented.
+	 *         analyzes contents of text area at position to determine what
+	 *         completion choices should be presented.
 	 */
 	public CompletionProvider createCompletionProvider() {
-		
+
 		// default implementation of autocompletion (with no semantic analysis)
 		DefaultCompletionProvider provider = new DefaultCompletionProvider();
-		
+
 		// set up auto-completion words from keywords that the compiler declares
-		
+
 		// extract keywords from compiler
 		ICompiler compiler = getResidentNode().getCompiler();
 		Collection<String> keyWords = compiler.getKeyWords();
@@ -355,76 +325,70 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 				provider.addCompletion(new BasicCompletion(provider, keyword));
 			}
 		}
-		
-		
-	    // also add some shorthand completion (similar to sysout or foreach in java+eclipse)
-	    // extract shorthands from compiler
+
+		// Also add some shorthand completion
+		// (similar to sysout or foreach in java+eclipse).
+		// Extract shorthands from compiler
 		Collection<Entry<String, String>> shorthandKeywords = compiler.getShorthandKeywords();
 		if (shorthandKeywords != null) {
 			// add all shorthand completions declared by compiler
 			for (Entry<String, String> entry : shorthandKeywords) {
-				provider.addCompletion(new ShorthandCompletion(provider, 
-						entry.getKey(),
-						entry.getValue(), 
-						entry.getValue()));
+				provider.addCompletion(
+						new ShorthandCompletion(provider, entry.getKey(), entry.getValue(), entry.getValue()));
 			}
 		}
-	    
-	    return provider;
+
+		return provider;
 	}
 
-	/* (non-Javadoc)
+	/**
 	 * @see unbbayes.gui.mebn.cpt.CPTFrame#initListeners()
 	 */
+	@Override
 	protected void initListeners() {
-		
+
 		// listener regarding the operation of closing this frame
 		addWindowListener(new WindowAdapter() {
-		    public void windowClosing(WindowEvent we) {
-		    	// save on close
-		    	getMebnController().saveCPT(getResidentNode(), getTextArea().getText()); 
-		    	// dispose in controller
-		        getMebnController().closeCPTDialog(getResidentNode()); 
-		    }
+			@Override
+			public void windowClosing(WindowEvent we) {
+				// save on close
+				getMebnController().saveCPT(getResidentNode(), getTextArea().getText());
+				// dispose in controller
+				getMebnController().closeCPTDialog(getResidentNode());
+			}
 		});
-		
+
 		// listener for the compile button
 		if (getBtnCompile() != null) {
-			getBtnCompile().addActionListener(new ActionListener(){
-				
-				public void actionPerformed(ActionEvent e) {
-					compile();
-				}
-				
-			}); 
+			getBtnCompile().addActionListener(
+					// just compile the script regardless of the event parameter
+					event -> compile());
 		}
 	}
-	
+
 	public void compile() {
 		ICompiler compiler = getResidentNode().getCompiler();
-		// use getResidentNode().setToLimitQuantityOfParentsInstances(true); to enable chain
+
+		// Extract in advance the default error message from the resources
+		String errorMessage = resource.getString("error");
+
 		try {
 			compiler.init(textArea.getText());
-			compiler.parse(); 
+			compiler.parse();
 			getStatusBar().setLabel(resource.getString("CptCompileOK"));
-//			JOptionPane.showMessageDialog(getMebnController().getCPTEditionFrame(getResidentNode()), 
-//					resource.getString("CptCompileOK"), resource.getString("sucess"), 
-//					JOptionPane.INFORMATION_MESSAGE);
 		} catch (MEBNException e1) {
-			getStatusBar().setLabel("[" + resource.getString("error") + "] " + e1.getMessage() + " > " + compiler.getIndex() + " <");
-			getTextArea().select(compiler.getIndex()-1, compiler.getIndex());
-			JOptionPane.showMessageDialog(getMebnController().getCPTDialog(getResidentNode()), 
-					e1.getMessage() + " > " + compiler.getIndex() + " <", resource.getString("error"), 
-					JOptionPane.ERROR_MESSAGE);
+			getStatusBar().setLabel("[" + errorMessage + "] " + e1.getMessage() + " > " + compiler.getIndex() + " <");
+			getTextArea().select(compiler.getIndex() - 1, compiler.getIndex());
+			JOptionPane.showMessageDialog(getMebnController().getCPTEditionFrame(getResidentNode()),
+					e1.getMessage() + " > " + compiler.getIndex() + " <", errorMessage, JOptionPane.ERROR_MESSAGE);
 		} catch (Exception exc) {
 			// this is an unknown exception...
 			exc.printStackTrace();
-			JOptionPane.showMessageDialog(getMebnController().getCPTDialog(getResidentNode()), 
-					exc.getMessage(), resource.getString("error"), 
-					JOptionPane.ERROR_MESSAGE);
+			JOptionPane.showMessageDialog(getMebnController().getCPTEditionFrame(getResidentNode()), exc.getMessage(),
+					errorMessage, JOptionPane.ERROR_MESSAGE);
 		}
-		
-	
+		// Note: use getResidentNode().setToLimitQuantityOfParentsInstances(true)
+		// to enable/force a chain structure.
 	}
 
 	/**
@@ -552,10 +516,10 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 	protected void setStatusBar(StatusBar statusBar) {
 		this.statusBar = statusBar;
 	}
-	
-	
 
 	protected static class StatusBar extends JPanel {
+
+		private static final long serialVersionUID = 3955743059167356731L;
 
 		private JLabel label;
 
@@ -571,9 +535,10 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 		}
 
 	}
-	
 
 	private class GoToLineAction extends AbstractAction {
+
+		private static final long serialVersionUID = -3041620650464001129L;
 
 		public GoToLineAction() {
 			super("Go To Line...");
@@ -593,22 +558,22 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 			dialog.setMaxLineNumberAllowed(textArea.getLineCount());
 			dialog.setVisible(true);
 			int line = dialog.getLineNumber();
-			if (line>0) {
+			if (line > 0) {
 				try {
-					textArea.setCaretPosition(textArea.getLineStartOffset(line-1));
+					textArea.setCaretPosition(textArea.getLineStartOffset(line - 1));
 				} catch (BadLocationException ble) { // Never happens
 					UIManager.getLookAndFeel().provideErrorFeedback(textArea);
 					ble.printStackTrace();
 				}
 			}
 		}
-		
 
 	}
-	
 
 	private class ShowFindDialogAction extends AbstractAction {
-		
+
+		private static final long serialVersionUID = -8111942866685144240L;
+
 		public ShowFindDialogAction() {
 			super("Find...");
 			int c = getToolkit().getMenuShortcutKeyMask();
@@ -625,9 +590,10 @@ public class RSyntaxTextAreaCPTFrame extends CPTFrame implements SearchListener 
 
 	}
 
-
 	private class ShowReplaceDialogAction extends AbstractAction {
-		
+
+		private static final long serialVersionUID = 112614557707836743L;
+
 		public ShowReplaceDialogAction() {
 			super("Replace...");
 			int c = getToolkit().getMenuShortcutKeyMask();

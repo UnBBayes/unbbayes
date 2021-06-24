@@ -1,5 +1,6 @@
 package unbbayes.gui.mebn.cpt;
 
+import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
@@ -33,7 +34,8 @@ public class CPTFrame extends JFrame{
 	protected void initComponents() {
 		CPTEditionPane cptEditionPane = new CPTEditionPane((MEBNController) getMebnController(), getResidentNode());
     	setContentPane(cptEditionPane);
-    	setLocation(GUIUtils.getCenterPositionForComponent(750,300));
+    	setLocation(GUIUtils.getCenterPositionForComponent(600,200));
+    	setPreferredSize(new Dimension(600,200));
     	pack(); 
     	setVisible(true); 
     	

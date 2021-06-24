@@ -16,7 +16,6 @@ import java.util.ResourceBundle;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
-import javax.swing.JFrame;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -54,7 +53,7 @@ public class CPTEditionPane extends JPanel{
 	
 	private JTextField txtPosition; 
 	
-	private JFrame fatherDialog; 
+//	private JFrame fatherDialog; 
 
 	private static ResourceBundle resource = ResourceController.newInstance().getBundle(
 			unbbayes.gui.mebn.resources.Resources.class.getName());
@@ -64,7 +63,7 @@ public class CPTEditionPane extends JPanel{
 		this.mebnController = mebnController; 
 		this.residentNode = residentNode; 
 
-		fatherDialog = (JFrame)this.getParent(); 
+//		fatherDialog = (JFrame)this.getParent(); 
 		
 		cptTextPane = new CPTTextPane(this); 
 
@@ -90,9 +89,8 @@ public class CPTEditionPane extends JPanel{
 		
 		add(jpOptionsPane, BorderLayout.WEST); 
 		
-//		this.setMinimumSize(new Dimension(750, 300)); 
 		this.setMinimumSize(new Dimension(100, 100)); 
-		this.setPreferredSize(new Dimension(750, 300)); 
+		this.setPreferredSize(new Dimension(600, 200)); 
 	}
 	
 	public ResidentNode getResidentNode(){
@@ -107,9 +105,10 @@ public class CPTEditionPane extends JPanel{
 	 * - jpStates
 	 */
 	private class JpTurnOptionsPane extends JPanel{
-		
+
+		private static final long serialVersionUID = 3644615224349112970L;
+
 		private JButton btnSelectFatherTab; 
-//		private JButton btnSelectArgumentTab; 
 		private JButton btnSelectStatesTab; 
 		private JPanel jpOptions; 
 		private CardLayout cardLayout;   
@@ -139,11 +138,9 @@ public class CPTEditionPane extends JPanel{
 			btnSelectStatesTab = new JButton(resource.getString("statesCPT")); 
 			btnSelectStatesTab.setToolTipText(resource.getString("statesCPTTip")); 
 			
-			btnSelectStatesTab.addActionListener( new ActionListener(){
-				public void actionPerformed(ActionEvent e){
-					cardLayout.show(jpOptions, TAB_STATES); 
-				}
-			}); 
+			btnSelectStatesTab.addActionListener(
+					// ignore the event parameter and just show the card
+					event -> cardLayout.show(jpOptions, TAB_STATES)); 
 			
 			btnSelectFatherTab.addActionListener( new ActionListener(){
 				public void actionPerformed(ActionEvent e){
@@ -151,24 +148,14 @@ public class CPTEditionPane extends JPanel{
 				}
 			}); 
 			
-//			btnSelectArgumentTab.addActionListener( new ActionListener(){
-//				public void actionPerformed(ActionEvent e){
-//					cardLayout.show(jpOptions, TAB_ARGUMENTS); 
-//				}
-//			}); 
-			
 			jpButtons.add(btnSelectFatherTab); 
 			jpButtons.add(btnSelectStatesTab); 
 			
-			//All
 			this.setLayout(new BorderLayout()); 
-//			this.add(jpButtons, BorderLayout.NORTH); 
 			this.add(jpOptions, BorderLayout.CENTER);  
 			
 			this.setPreferredSize(new Dimension(300, 300)); 
-//			this.setMinimumSize(new Dimension(300, 300)); 
 			this.setMinimumSize(new Dimension(100, 100)); 
-//			this.setMaximumSize(new Dimension(300, 300)); 
 		}
 	}
 	
@@ -180,9 +167,6 @@ public class CPTEditionPane extends JPanel{
 	
 	private class JpFather extends JPanel{
 
-		/**
-		 * 
-		 */
 		private static final long serialVersionUID = 1L;
 		private List<InputNode> inputNodeList; 
 		
@@ -203,8 +187,8 @@ public class CPTEditionPane extends JPanel{
 			super(); 
 			setMinimumSize(new Dimension(100,100));			
 
-			residentNodeAuxList = new ArrayList<ResidentNode>(); 
-			fatherNodeList = new ArrayList<MultiEntityNode>(); 
+			residentNodeAuxList = new ArrayList<>(); 
+			fatherNodeList = new ArrayList<>(); 
 			
 			//THE NODE
 			residentNodeAuxList.add(residentNode); 
