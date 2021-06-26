@@ -5166,7 +5166,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		try {
 			SearchResult result = this.solveFormulaTree(context.getFormulaTree(), ovInstances, context, true, true);
 			if (result == null) {
-				ret = false;	// no result found
+//				ret = false;	// no result found
+				ret = null;
 			} else {
 				ret = !result.getValuesResultList().isEmpty();
 			}
