@@ -92,6 +92,7 @@ public class Resources_pt extends GuiResources_pt {
 		{"dseparatedNodePrunerCheckBoxLabel" , " Podar nós d-separados do(s) nó(s) principal(is) "},
 		{"mainPanelBorderTitle" , "Selecione as funcionalidades a habilitar"},
 		{"recursiveLimitBorderTitle" , "Limite de profundidade na recursividade"},
+		{"simpleContextUncertaintyLabel" , " Habilitar incerteza em nós de contexto com predicados booleanos "},
 		
 		/* PLM file manager */
 		/* TODO transfer it to IO package? */

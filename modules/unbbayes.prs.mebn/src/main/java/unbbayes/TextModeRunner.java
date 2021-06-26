@@ -12,9 +12,11 @@ import unbbayes.io.BaseIO;
 import unbbayes.io.log.ILogManager;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.Argument;
 import unbbayes.prs.mebn.IResidentNode;
@@ -60,15 +62,12 @@ public class TextModeRunner {
 	private ISSBNGenerator ssbngenerator;
 	private SSBN lastGeneratedSSBN;
 	
+//	private boolean isSimpleContextNodeUncertaintyEnabled = false;
+	
+	private LaskeyAlgorithmParameters algorithmParameters;
+	
 	public TextModeRunner() {
 		super();
-		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters(); 
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true"); 
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true"); 
-		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true"); 
-	    
-		ssbngenerator = new LaskeySSBNGenerator(parameters);
 	}
 
 	/**
@@ -115,10 +114,10 @@ public class TextModeRunner {
 			return;
 		}
 		ILogManager logManager = ssbn.getLogManager();
-		ProbabilisticNetwork probabilisticNetwork = ssbn.getProbabilisticNetwork();
-		if (logManager != null && probabilisticNetwork != null && probabilisticNetwork.getNodes() != null) {
+		Network net = ssbn.getNetwork();
+		if (logManager != null && net != null && net.getNodes() != null) {
 			logManager.appendSpecialTitle("Result Query: " + ssbn.getQueryList());
-			for (Node node: probabilisticNetwork.getNodes()) {
+			for (Node node: net.getNodes()) {
 				if (!(node instanceof ProbabilisticNode)) {
 					continue;
 				}
@@ -174,11 +173,17 @@ public class TextModeRunner {
 	}
 	
 	public ISSBNGenerator getSSBNgenerator() {
+		if (ssbngenerator == null) {
+			ssbngenerator = new LaskeySSBNGenerator(getAlgorithmParameters());
+		}
 		return ssbngenerator;
 	}
 
 	public void setSSBNgenerator(ISSBNGenerator ssbngenerator) {
 		this.ssbngenerator = ssbngenerator;
+		if (this.ssbngenerator instanceof LaskeySSBNGenerator) {
+			((LaskeySSBNGenerator) this.ssbngenerator).setParameters(getAlgorithmParameters());
+		}
 	}
 
 	/**
@@ -449,42 +454,55 @@ public class TextModeRunner {
 			return;
 		}
 		try {
-			
+
 			TextModeRunner textModeRunner = new TextModeRunner();
-			
+
 			// load ubf/owl
-			
+
 			UbfIO ubf = UbfIO.getInstance();
 			MultiEntityBayesianNetwork mebn = ubf.loadMebn(new File(args[0]));
 
-			
 			// initialize kb
-			
+
 			KnowledgeBase knowledgeBase = PowerLoomKB.getNewInstanceKB();
 			knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
-			
+
 			// load kb
 			knowledgeBase.loadModule(new File(args[1]), true);
-			
-			
-			knowledgeBase = textModeRunner.fillFindings(mebn,knowledgeBase);
-			
-			
+
+			knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
 			// extract params for queries
 			String[] queryParam = new String[args.length - 3];
 			for (int i = 0; i < queryParam.length; i++) {
-				queryParam[i] = args[i+3];
+				queryParam[i] = args[i + 3];
+			}
+
+			ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(mebn, knowledgeBase, args[2], queryParam);
+			if (net == null) {
+				System.err.println("Null net returned");
+				return;
 			}
 			
-			ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(mebn, knowledgeBase, 
-					args[2], queryParam);
-			
-			// do something to net if you want to do so
-			
+			// print the nodes, states, and their marginal probabilities
+			for (Node node : net.getNodes()) {
+				System.out.println("Node " + node + ": ");
+				for (int state = 0; state < node.getStatesSize(); state++) {
+					System.out.print("\t");
+					System.out.print("State " + state + " = " + node.getStateAt(state));
+					if (node instanceof TreeVariable) {
+						System.out.print("\t(" + ((TreeVariable) node).getMarginalAt(state) + ")");
+					}
+					System.out.println(";");
+				}
+			}
+
+			// do something else to net if you want to do so
+
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		
+
 	}
 
 	/**
@@ -519,6 +537,76 @@ public class TextModeRunner {
 		this.lastGeneratedSSBN = lastGeneratedSSBN;
 	}
 
-	
+	/**
+	 * @return true if a simple context node uncertainty that virtually converts
+	 *         context nodes that just refer to a single predicate (i.e., the
+	 *         formula of the context node refers to 1 resident node only) to
+	 *         parents of all resident nodes in the same MFrag. This should be false
+	 *         by default.
+	 * 
+	 * @see #enableSimpleContextNodeUncertainty(boolean)
+	 * @see #getAlgorithmParameters()
+	 * @see LaskeyAlgorithmParameters#ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY
+	 * @see #getSSBNgenerator()
+	 */
+	public boolean isSimpleContextNodeUncertaintyEnabled() {
+		// check algorithm parameters
+		LaskeyAlgorithmParameters params = getAlgorithmParameters();
+		if (params != null) {
+			// return the parameter value
+			return Boolean.parseBoolean(
+					params.getParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY));
+		}
+		// it's false by default
+		return false;
+	}
+
+	/**
+	 * @param enabled : true if a simple context node uncertainty that virtually
+	 *                converts context nodes that just refer to a single predicate
+	 *                (i.e., the formula of the context node refers to 1 resident
+	 *                node only) to parents of all resident nodes in the same MFrag.
+	 *                This should be false by default.
+	 * 
+	 * @see #isSimpleContextNodeUncertaintyEnabled()
+	 * @see #getAlgorithmParameters()
+	 * @see LaskeyAlgorithmParameters#ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY
+	 * @see #getSSBNgenerator()
+	 */
+	public void enableSimpleContextNodeUncertainty(boolean enabled) {
+		// get the algorithm's parameters
+		LaskeyAlgorithmParameters params = getAlgorithmParameters();
+		if (params != null) {
+			// update its value
+			params.setParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY,
+					Boolean.toString(enabled));
+		}
+	}
+
+	/**
+	 * @return the parameters of {@link LaskeySSBNGenerator} to be used to
+	 *         instantiate a new generator at {@link #getSSBNgenerator()} if
+	 *         {@link #setSSBNgenerator(ISSBNGenerator)} is set to null.
+	 */
+	public LaskeyAlgorithmParameters getAlgorithmParameters() {
+		if (algorithmParameters == null) {
+			algorithmParameters = new LaskeyAlgorithmParameters(); 
+			algorithmParameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+			algorithmParameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true"); 
+			algorithmParameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true"); 
+			algorithmParameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true"); 
+		}
+		return algorithmParameters;
+	}
+
+	/**
+	 * @param parameters : the parameters of {@link LaskeySSBNGenerator} to be used
+	 *                   to instantiate a new generator at
+	 *                   {@link #getSSBNgenerator()} if
+	 *                   {@link #setSSBNgenerator(ISSBNGenerator)} is set to null.
+	 */
+	public void setAlgorithmParameters(LaskeyAlgorithmParameters parameters) {
+		this.algorithmParameters = parameters;
+	}
 
 }

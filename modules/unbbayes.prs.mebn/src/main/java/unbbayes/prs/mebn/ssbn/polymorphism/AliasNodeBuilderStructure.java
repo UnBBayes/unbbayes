@@ -126,7 +126,12 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 
 			}
 
-			if (chosenAlias == null || chosenMFragInstance == null) {
+			if (chosenAlias == null
+					// chosenMFragInstance is never null when chosenAlias != null.
+					// If someone changes the previous block, then please re-consider this
+					// if-clause again (e.g., uncomment the ||).
+//					|| chosenMFragInstance == null
+			) {
 				// try next set
 				continue;
 			}

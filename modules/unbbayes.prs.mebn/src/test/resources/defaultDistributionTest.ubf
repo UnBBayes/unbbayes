@@ -13,29 +13,6 @@ NextEntity=1
 % UBF MFrags and Nodes declaration
 
 % MFrag
-MFrag=ReferenceMFrag
-NextOrdinaryVar=2
-
-% Resident nodes
-
-
-Node=isValid
-Type=DomainResidentNode
-Position=80.0,111.0
-Size=100,60
-Color=-66914
-PossibleValuesOrder=false,true,absurd
-
-% Ordinary Variables
-
-
-Node=x
-Type=OrdinalVar
-Position=69.0,26.0
-Size=126,60
-Color=-5178237
-
-% MFrag
 MFrag=MainMFrag
 NextOrdinaryVar=2
 
@@ -65,6 +42,29 @@ Node=ov
 Type=OrdinalVar
 Position=75.0,32.0
 Size=133,60
+Color=-5178237
+
+% MFrag
+MFrag=ReferenceMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=isValid
+Type=DomainResidentNode
+Position=80.0,111.0
+Size=100,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=69.0,26.0
+Size=126,60
 Color=-5178237
 
 % Object Entity Instances

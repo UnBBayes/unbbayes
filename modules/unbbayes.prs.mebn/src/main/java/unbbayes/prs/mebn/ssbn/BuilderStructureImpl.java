@@ -9,6 +9,7 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
@@ -16,11 +17,14 @@ import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.io.log.IdentationLevel;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.Argument;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.ResidentNodePointer;
+import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
@@ -31,6 +35,7 @@ import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.util.Debug;
+import unbbayes.prs.mebn.compiler.Compiler;
 
 /**
  * Build the Grand BN from the query nodes and the finding nodes
@@ -466,12 +471,187 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			evaluateInputNodeParent(node, inputNodeParent);
 		} // End If InputNode List 
 		
+		
+		// If the respective algorithm parameter is enabled,
+		// then also handle context nodes evaluated as "unknown" here...
+		if (isSimpleContextUncertaintyEnabled(getSSBN())) {
+			
+			if (logManager != null) {
+				logManager.printText(level4, false, " 3) Evaluate the context nodes explicitly resolved to the 'UNKNOWN' state");
+			}
+			
+			// iterate on all context nodes in the same MFrag
+			// so that we can create a parent for each unknown context node
+			for (ContextNode context : mFragInstance.getContextNodeList()) {
+				
+				// only consider those explicitly evaluated as "UNKNOWN"
+				if (!ContextNodeEvaluationState.EVALUATION_UNKNOWN.equals(mFragInstance.getStateEvaluationOfContextNode(context))) {
+					continue;
+				}
+				
+				try {
+					// extract the context node's formula
+					NodeFormulaTree formula = context.getFormulaTree();
+					
+					// make sure the root of the formula is the predicate only
+					if (EnumSubType.NODE.equals(formula.getSubTypeNode())) {
+						
+						Object nodeVariable = formula.getNodeVariable();
+						
+						// the predicate (resident node) is referenced by a ResidentNodePointer
+						if (nodeVariable instanceof ResidentNodePointer) {
+							
+							// extract the boolean predicate from formula
+							ResidentNodePointer predicatePointer = (ResidentNodePointer) nodeVariable;
+							
+							// Virtually handle it as a parent input node.
+							// Note: the constructor will not add this new input to the MFrag.
+							InputNode virtualInput = new InputNode("VIRTUAL_INPUT_" + context.getName(), context.getMFrag());
+							
+							// this will create a new resident node pointer...
+							virtualInput.setInputInstanceOf(predicatePointer.getResidentNode());
+							
+							// copy the arguments...
+							OrdinaryVariable[] ovsToCopy = predicatePointer.getOrdinaryVariableArray();
+							for (int index = 0; index < ovsToCopy.length; index++) {
+								virtualInput.getResidentNodePointer().addOrdinaryVariable(ovsToCopy[index], index);
+							}
+							virtualInput.updateLabel();
+
+							// modify the LPD script to reflect the new parent
+							node.getResidentNode().setTableFunction(
+									// append an if-else clause to use default distribution if context is false
+									augmentLPDScriptForContextParent(node.getResidentNode(), predicatePointer));
+							
+							// instantiate the context node as if it were an input node
+							evaluateInputNodeParent(node, virtualInput);
+						}
+					}
+					
+				} catch (Exception e) {
+					Debug.println(getClass(),
+							"Failed to set the uncertain context node " + context + " as parent of " + node, e);
+				}
+			}
+		}
+		
 		node.setFinished(true); 
 		if (logManager != null) {
 			logManager.printText(level4, false, "Node " + node + " setted finished");
 		}
 
 		mFragInstance.setEvaluated(true); 
+	}
+	
+	/**
+	 * This method will append some if-else clauses to the resident node's LPD
+	 * script so that if a context node is true it will use the original LPD, and if
+	 * it fails then it will use default distribution.
+	 * 
+	 * For instance, if the original script looks like the following:
+	 * 
+	 * <pre>
+	 * if ... [...]
+	 * else [DEFAULT_DISTRIBUTION]
+	 * </pre>
+	 * 
+	 * ...Then, the script will be converted to...
+	 * 
+	 * <pre>
+	 * if all ov have (Context = true) [
+	 * 
+	 * if ... [...]
+	 * else [DEFAULT_DISTRIBUTION]
+	 * 
+	 * ] else [DEFAULT_DISTRIBUTION]
+	 * </pre>
+	 * 
+	 * @param owner   : the owner of the LPD
+	 * @param pointer : the parent node (used by the context node to refer to a
+	 *                resident node).
+	 */
+	public String augmentLPDScriptForContextParent(ResidentNode owner, ResidentNodePointer pointer) {
+		
+		if (owner == null) {
+			return "";
+		}
+		
+		String script = owner.getTableFunction();
+		if (script == null || script.trim().isEmpty()) {
+			// there is no need to change the script
+			// because default and non-default are the same
+			Debug.println(getClass(), "LPD script of " + owner
+					+ " was not changed because no script was found (uniform distribution will be used by default).");
+			return "";
+		}
+		
+		// Extract the DEFAULT_DISTRIBUTION.
+		// It should contain the '[' and ']'
+		String defaultBlock = null;
+		if (owner.getCompiler() != null) {
+			defaultBlock = owner.getCompiler().getDefaultScriptBlock(script);
+		} else {
+			Debug.println(getClass(), "Resident node " + owner
+					+ " was not associated with any LPD script compiler. A new instance will be created...");
+			Compiler compiler = Compiler.getInstance(owner);
+			owner.setCompiler(compiler);
+			defaultBlock = compiler.getDefaultScriptBlock(script);
+		}
+		
+		// find any ov to use in the script
+		Optional<OrdinaryVariable> anyOV = pointer.getOrdinaryVariableList().stream().findAny();
+		if (!anyOV.isPresent()) {
+			// this predicate does not have any parents.
+			throw new UnsupportedOperationException("Current version cannot handle predicates with no arguments. Context = " + pointer);
+		}
+		
+		// build the new script
+		StringBuilder ret = new StringBuilder();
+		
+		// if all ov have (context = true) [
+		ret.append("if all ");
+		ret.append(anyOV.get().getName());
+		ret.append(" have ( ");
+		ret.append(pointer.getResidentNode().getName());
+		ret.append(" = true ) [ \n");
+		
+		// <the original distribution>
+		ret.append(script);
+
+		// ] else [<copy of the last else block>]
+		ret.append("\n ] else ");
+		// default block supposedly starts with '[' and ends with ']' already
+		ret.append(defaultBlock);
+		
+		return ret.toString();
+	}
+
+	/**
+	 * @param container : the {@link SSBN} containing the
+	 *                  {@link SSBN#getParameters()} to check
+	 * 
+	 * @return true if {@link SSBN#getParameters()} of {@link #getSSBN()} contains
+	 *         the parameter
+	 *         {@link LaskeyAlgorithmParameters#ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY}
+	 *         with value true. False otherwise.
+	 * 
+	 * @see #evaluateNodeInMFragInstance(MFragInstance, SimpleSSBNNode)
+	 */
+	public boolean isSimpleContextUncertaintyEnabled(SSBN container) {
+
+		// extract the algorithm parameters from the ssbn instance
+		if (container != null) {
+			Parameters params = container.getParameters();
+
+			// Note: instanceof returns false for null objects
+			return (params instanceof LaskeyAlgorithmParameters)
+					// check if this parameter flag is enabled
+					&& Boolean.parseBoolean(
+							params.getParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY));
+		}
+
+		// return false by default
+		return false;
 	}
 
 	/**

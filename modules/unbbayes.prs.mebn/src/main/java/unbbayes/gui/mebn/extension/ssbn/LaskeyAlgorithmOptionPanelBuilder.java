@@ -4,7 +4,6 @@
 package unbbayes.gui.mebn.extension.ssbn;
 
 import java.awt.BorderLayout;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,12 +32,15 @@ import unbbayes.util.Debug;
  * This class is a panel used by {@link OptionsDialog} in order
  * to fill informations for laskey's SSBN generation algorithm.
  * This class is a part of the plugin infrastructure for MEBN module.
+ * 
  * @author Shou Matsumoto
  *
  */
 public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements ISSBNOptionPanelBuilder {
 
-    /** Resource file from this package. Resource is not static, to enable hotplug */
+	private static final long serialVersionUID = -7846885270816757821L;
+
+	/** Resource file from this package. Resource is not static, to enable hotplug */
   	private ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.gui.mebn.resources.Resources.class.getName());
 	
@@ -77,6 +79,8 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 	private JTextField recursivityLimitTextField;
 
 	private JCheckBox sanityCheckBox;
+
+	private JCheckBox simpleContextUncertaintyCheckBox;
 
 	/**
 	 * Default constructor is mandatory for plugin compatibility
@@ -141,6 +145,8 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 				Boolean.parseBoolean(parameters.getParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION)));
 		userInteractionCheckBox  = new JCheckBox(this.resource.getString("userInteractionCheckBoxLabel"),
 				Boolean.parseBoolean(parameters.getParameterValue(LaskeyAlgorithmParameters.USE_USER_INTERATION)));
+		simpleContextUncertaintyCheckBox = new JCheckBox(this.resource.getString("simpleContextUncertaintyLabel"),
+				Boolean.parseBoolean(parameters.getParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY)));
 		
 		// pruning configurations
 		pruneConfigurationPanel = new JPanel(new GridLayout(0,1,10,10));
@@ -191,6 +197,7 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 //		checkBoxPanel.add(cptGenerationCheckBox);
 //		checkBoxPanel.add(userInteractionCheckBox);
 		checkBoxPanel.add(pruneCheckBox);
+		checkBoxPanel.add(simpleContextUncertaintyCheckBox);
 		
 		ISSBNGenerator generator = getSSBNGenerator();
 		if (generator instanceof LaskeySSBNGenerator) {
@@ -223,6 +230,8 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 				String.valueOf(this.getCptGenerationCheckBox().isSelected()));
 		this.getParameters().setParameterValue(LaskeyAlgorithmParameters.USE_USER_INTERATION, 
 				String.valueOf(this.getUserInteractionCheckBox().isSelected()));
+		this.getParameters().setParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY, 
+				String.valueOf(this.getSimpleContextUncertaintyCheckBox().isSelected()));
 		
 		// recursive limit panel
 		this.getParameters().setParameterValue(LaskeyAlgorithmParameters.USE_USER_INTERATION, 
@@ -270,6 +279,8 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 				this.getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION)));
 		this.getUserInteractionCheckBox().setSelected(Boolean.parseBoolean(
 				this.getParameters().getParameterValue(LaskeyAlgorithmParameters.USE_USER_INTERATION)));
+		this.getSimpleContextUncertaintyCheckBox().setSelected(Boolean.parseBoolean(
+				this.getParameters().getParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY)));
 		
 		// recursive limit panel
 		this.getRecursivityLimitTextField().setText(
@@ -479,6 +490,20 @@ public class LaskeyAlgorithmOptionPanelBuilder extends JScrollPane implements IS
 
 	public void setSanityCheckBox(JCheckBox sanityCheckBox) {
 		this.sanityCheckBox = sanityCheckBox;
+	}
+
+	/**
+	 * @return the simpleContextUncertaintyCheckBox
+	 */
+	public JCheckBox getSimpleContextUncertaintyCheckBox() {
+		return simpleContextUncertaintyCheckBox;
+	}
+
+	/**
+	 * @param simpleContextUncertaintyCheckBox the simpleContextUncertaintyCheckBox to set
+	 */
+	public void setSimpleContextUncertaintyCheckBox(JCheckBox simpleContextUncertaintyCheckBox) {
+		this.simpleContextUncertaintyCheckBox = simpleContextUncertaintyCheckBox;
 	}
 
 }

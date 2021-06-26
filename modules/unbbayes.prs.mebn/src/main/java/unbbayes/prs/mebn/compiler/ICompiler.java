@@ -77,5 +77,16 @@ public interface ICompiler {
 	 * For instance, keyword may be "if" and the shorthand completion may return "if any x have (Node=state) []"
 	 */
 	public Collection<Entry<String, String>> getShorthandKeywords();
+
+	/**
+	 * @param script
+	 * 
+	 * @return Extracts the block of this script which declares the default
+	 *         distribution. It may be null/empty if the script does not explicitly
+	 *         declare any default distribution. It will be a block delimited by the
+	 *         block delimiters inclusively (i.e., the returned string will start
+	 *         with '[' and end with ']')
+	 */
+	public String getDefaultScriptBlock(String script);
 	
 }

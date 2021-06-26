@@ -752,7 +752,8 @@ public class PowerLoomKB implements KnowledgeBase {
 			return false;
 		} else if (PLI.isUnknown(answer)) {
 			Debug.println("Result: unknown");
-			return false;
+//			return false;
+			return null;
 		} else {
 			return false;
 		}

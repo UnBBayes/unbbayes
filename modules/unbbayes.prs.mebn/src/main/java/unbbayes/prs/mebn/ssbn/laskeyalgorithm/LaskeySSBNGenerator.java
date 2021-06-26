@@ -41,9 +41,9 @@ import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.pruner.IPruneStructure;
 import unbbayes.prs.mebn.ssbn.pruner.impl.PruneStructureImpl;
-import unbbayes.prs.mebn.ssbn.util.PositionAdjustmentUtils;
 import unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil;
 import unbbayes.util.Debug;
+import unbbayes.util.PositionAdjustmentUtils;
 
 /**
  * Implementation of the Laskey's SSBN Algorithm
@@ -275,7 +275,7 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		
 		// adjust position of nodes
 		try {
-			PositionAdjustmentUtils.adjustPositionProbabilisticNetwork(ssbn.getProbabilisticNetwork());
+			PositionAdjustmentUtils.adjustPositionProbabilisticNetwork((ProbabilisticNetwork) ssbn.getNetwork());
 		} catch (Exception e) {
 			Debug.println(getClass(), e.getMessage(), e);
 		}

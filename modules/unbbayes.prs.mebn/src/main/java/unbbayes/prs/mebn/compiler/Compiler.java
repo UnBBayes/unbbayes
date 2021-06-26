@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.compiler;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -10,6 +11,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Map.Entry;
 import java.util.ResourceBundle;
 import java.util.TreeMap;
@@ -40,6 +42,7 @@ import unbbayes.prs.mebn.compiler.exception.TableFunctionMalformedException;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunction;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
 import unbbayes.prs.mebn.compiler.extension.jpf.UserDefinedFunctionPluginManager;
+import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -469,6 +472,7 @@ public class Compiler implements ICompiler {
 	 * @see #clearCache()
 	 */
 	public void init(String text, boolean isToResetCache) {
+		Debug.println(getClass(), "Parsing LPD script of " + getNode() + ": \n" + text);
 		if (isToResetCache) {
 			this.clearCache();
 		}
@@ -528,6 +532,39 @@ public class Compiler implements ICompiler {
 	public void parse(String table) throws MEBNException {
 		this.init(table);
 		this.parse();
+	}
+	
+
+	/**
+	 * @param script
+	 * 
+	 * @return Extracts the block of this script which declares the default
+	 *         distribution. It may be null/empty if the script does not explicitly
+	 *         declare any default distribution. It will be a block delimited by the
+	 *         block delimiters inclusively (i.e., the returned string will start
+	 *         with '[' and end with ']')
+	 */
+	public String getDefaultScriptBlock(String script) {
+		
+		try {
+			this.parse(script);
+		} catch (MEBNException e) {
+			throw new IllegalArgumentException("Failed to parse script...", e);
+		}
+		
+		TempTable parsedTable = getTempTable();
+		if (parsedTable == null) {
+			return null;
+		}
+		
+		TempTableHeaderCell defaultClause = parsedTable.getDefaultClause();
+		if (defaultClause == null) {
+			return null;
+		}
+		
+		// TempTableHeaderCell#toString() supposedly returns the script
+		// from beginning of the block to end.
+		return defaultClause.toString();
 	}
 	
 	/**
@@ -1029,6 +1066,9 @@ public class Compiler implements ICompiler {
 	protected void ifStatement(INestedIfElseClauseContainer upperIf)
 			throws NoDefaultDistributionDeclaredException, InvalidConditionantException, SomeStateUndeclaredException,
 			InvalidProbabilityRangeException, TableFunctionMalformedException {
+		
+		upperIf.setScriptBeginIndex(this.index - 1);
+		
 		// SCAN FOR IF. Note that any blank spaces were already skipped
 		scan();
 		matchString("IF");
@@ -1125,6 +1165,8 @@ public class Compiler implements ICompiler {
 			// The statement found was not an else statement
 			throw new NoDefaultDistributionDeclaredException(getNode().toString());
 		}
+		
+		upperIf.setScriptEndIndex(this.index);
 		
 		// we may have another if/else clause after this...
 		
@@ -1672,11 +1714,22 @@ public class Compiler implements ICompiler {
 			InvalidProbabilityRangeException, TableFunctionMalformedException {
 		if (look == '[') {
 
+			upperIf.setScriptBeginIndex(this.index - 1);
+
 			match('[');
 
 			assignmentOrIf(upperIf);
 
 			match(']');
+
+			if (this.index < text.length) {
+				upperIf.setScriptEndIndex(this.index
+						// if there is an else clause next,
+						// do not count the index of the "else" keyword
+						-1);
+			} else {
+				upperIf.setScriptEndIndex(this.index);
+			}
 
 		} else {
 			this.expected("[");
@@ -2387,40 +2440,52 @@ public class Compiler implements ICompiler {
 	 * @return if node or ordinary variable with name == conditionantName is a valid conditionant.
 	 */
 	protected boolean isValidConditionant(MultiEntityBayesianNetwork mebn, ResidentNode node, String conditionantName) {
-		
-		Node conditionant = mebn.getNode(conditionantName); // fortunately, mebn.getNode(conditionantName) is case-sensitive already (and LPD needs to be case-sensitive)
-		
-		
+
+		// fortunately, mebn.getNode(conditionantName) is case-sensitive already
+		// (and LPD needs to be case-sensitive)
+		Node conditionant = mebn.getNode(conditionantName);
+
 		if (conditionant != null) {
-			
-			//	Check if it's parent of current node	
+
+			// Check if it's parent of current node
 			if (node.getParents().contains(conditionant)) {
 				return true;
-			} else {	// parent may be an input node
+			} else { // parent may be an input node
 				ArrayList<Node> parents = node.getParents();
 				for (int i = 0; i < parents.size(); i++) {
-					if (parents.get(i) instanceof InputNode) {
-						if ( ((InputNode)(parents.get(i))).getInputInstanceOf().equals(conditionant) ) {
-							return true;
-						}
+					if ((parents.get(i) instanceof InputNode)
+							&& ((InputNode) (parents.get(i))).getInputInstanceOf().equals(conditionant)) {
+						return true;
 					}
 				}
 			}
-			
-			
-			
-			//	Check if it's a context node. Not necessary, because contexts are parents of all residents
+
+			// Check if it's a context node. Not necessary, because contexts are parents of
+			// all residents
 			// TODO verify if it isn't a redundant check, since context node might not be
 			// parents of all resident nodes
-			
+			boolean hasContextParent = node.getMFrag().getContextNodeList().stream()
+					.map(context -> context.getFormulaTree()).filter(Objects::nonNull)
+					.filter(formula -> EnumSubType.NODE.equals(formula.getSubTypeNode()))
+					.map(formula -> formula.getNodeVariable()).filter(var -> (var instanceof ResidentNodePointer))
+					.map(var -> ((ResidentNodePointer) var))
+					.anyMatch(pointer -> pointer.getResidentNode().equals(conditionant));
+			if (hasContextParent) {
+				return true;
+			}
+
 			// OVs can be nodes
 //			return false;	// this is a node, but not a parent
 		}
-		
+
 		// conditionant may be an ordinary variable
-		// fortunately, node.getMFrag().getOrdinaryVariableByName(conditionantName) is case-sensitive already (and LPD needs to be case-sensitive)
-		return node.getMFrag().getOrdinaryVariableByName(conditionantName) != null;	// return true if we found an OV. Return false if we did not.
-			
+		// fortunately, node.getMFrag().getOrdinaryVariableByName(conditionantName) is
+		// case-sensitive already (and LPD needs to be case-sensitive)
+
+		// return true if we found an OV.
+		// Return false if we did not.
+		return node.getMFrag().getOrdinaryVariableByName(conditionantName) != null;
+
 	}
 	
 	/**
@@ -2744,7 +2809,7 @@ public class Compiler implements ICompiler {
 		 * @throws NullPointerException: if nestedClause is null
 		 */
 		public void addNestedClause(TempTableHeaderCell nestedClause);
-		
+
 		/**
 		 * Looks for the first if/else clause (performing deep scan - searches every nested if/else clause
 		 * as well) which the bExpression returns true.
@@ -2839,17 +2904,70 @@ public class Compiler implements ICompiler {
 		 * must be used.
 		 */
 		public SSBNNode getSSBNNode();
+
+		/**
+		 * @return index of {@link Compiler#text} where this statement begins.
+		 * 
+		 * @see Compiler#index
+		 */
+		public int getScriptBeginIndex();
+
+		/**
+		 * @param index of {@link Compiler#text} where this statement begins.
+		 * 
+		 * @see Compiler#index
+		 */
+		public void setScriptBeginIndex(int index);
+
+		/**
+		 * @return index of {@link Compiler#text} where this statement ends.
+		 * 
+		 * @see Compiler#index
+		 */
+		public int getScriptEndIndex();
+
+		/**
+		 * @param index of {@link Compiler#text} where this statement ends.
+		 * 
+		 * @see Compiler#index
+		 */
+		public void setScriptEndIndex(int index);
+		
+		public String toString();
+
 	}
 	
 	/**
 	 * This class represents the root of the if-else clause (i.e. this is outside all if clauses in the script).
 	 * In other words, this represents the entire script itself.
+	 * 
+	 * <pre>
+	 * This temporally represents a parsed CPT, to make potential table generation easier, like:
+	 * 
+	 * (TempTableHeaderCell)      (TempTableHeaderCell)      (TempTableHeaderCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 * </pre>
+	 * 
+	 * Where TempTableHeaderCell contains the parent and its expected value in the
+	 * table. TempTableProbabilityCell represents a possible value of THIS node and
+	 * its occurrence probability.
+	 * 
 	 * @author Shou Matsumoto
 	 */
 	public class TempTable implements INestedIfElseClauseContainer{
 		
 		private List<TempTableHeaderCell> clauses = null;
 		private Map<String, IExpressionValue> userDefinedVariables;
+		
+		private int scriptBeginIndex = -1;
+		private int scriptEndIndex = -1;
 		
 		/**
 		 * Represents the temporary CPT table (a list of if-else clauses)
@@ -3029,7 +3147,47 @@ public class Compiler implements ICompiler {
 			}
 			return ret;
 		}
-		
+
+		@Override
+		public int getScriptBeginIndex() {
+			return scriptBeginIndex;
+		}
+
+		@Override
+		public void setScriptBeginIndex(int index) {
+			scriptBeginIndex = index;
+		}
+
+		@Override
+		public int getScriptEndIndex() {
+			return scriptEndIndex;
+		}
+
+		@Override
+		public void setScriptEndIndex(int index) {
+			scriptEndIndex = index;
+		}
+
+		@Override
+		public String toString() {
+			try {
+				// return the script from begin index to end index
+				int beginIndex = getScriptBeginIndex();
+				int endIndex = getScriptEndIndex();
+				char[] script = getText();
+				if (beginIndex >= 0 && endIndex >= beginIndex) {
+					// do not exceed the length of the script
+					if (endIndex > script.length) {
+						endIndex = script.length;
+					}
+					return String.valueOf(script, beginIndex, endIndex - beginIndex);
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(),
+						"Failed to extract script from index " + getScriptBeginIndex() + " to " + getScriptEndIndex(), e);
+			}
+			return super.toString();
+		}
 		
 	}
 	
@@ -3061,6 +3219,9 @@ public class Compiler implements ICompiler {
 		private INestedIfElseClauseContainer upperContainer = null;
 		
 		private Map<String, IExpressionValue> userDefinedVariables;
+		
+		private int scriptBeginIndex = -1;
+		private int scriptEndIndex = -1;
 		
 		/**
 		 * Represents an entry for temporary table header (parents and their expected single values
@@ -3753,6 +3914,44 @@ public class Compiler implements ICompiler {
 				}
 			}
 			return ret;
+		}
+		@Override
+		public int getScriptBeginIndex() {
+			return scriptBeginIndex;
+		}
+		@Override
+		public void setScriptBeginIndex(int index) {
+			scriptBeginIndex = index;
+		}
+		@Override
+		public int getScriptEndIndex() {
+			return scriptEndIndex;
+		}
+		@Override
+		public void setScriptEndIndex(int index) {
+			scriptEndIndex = index;
+		}
+		
+		@Override
+		public String toString() {
+			try {
+				// return the script from begin index to end index
+				int beginIndex = getScriptBeginIndex();
+				int endIndex = getScriptEndIndex();
+				char[] script = getText();
+				if (beginIndex >= 0 && endIndex >= beginIndex) {
+					// do not exceed the length of the script
+					if (endIndex > script.length) {
+						endIndex = script.length;
+					}
+					return String.valueOf(script, beginIndex, endIndex - beginIndex);
+				}
+			} catch (Exception e) {
+				Debug.println(getClass(),
+						"Failed to extract script from index " + getScriptBeginIndex() + " to " + getScriptEndIndex(),
+						e);
+			}
+			return super.toString();
 		}
 	}
 	
@@ -5240,6 +5439,24 @@ public class Compiler implements ICompiler {
 
 
 	/**
+	 * <pre>
+	 * This temporally represents a parsed CPT, to make potential table generation easier, like:
+	 * 
+	 * (TempTableHeaderCell)      (TempTableHeaderCell)      (TempTableHeaderCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 * </pre>
+	 * 
+	 * Where TempTableHeaderCell contains the parent and its expected value in the
+	 * table. TempTableProbabilityCell represents a possible value of THIS node and
+	 * its occurrence probability.
+	 * 
 	 * @return the tempTable
 	 */
 	protected TempTable getTempTable() {
@@ -5248,6 +5465,24 @@ public class Compiler implements ICompiler {
 
 
 	/**
+	 * <pre>
+	 * This temporally represents a parsed CPT, to make potential table generation easier, like:
+	 * 
+	 * (TempTableHeaderCell)      (TempTableHeaderCell)      (TempTableHeaderCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 *          |                          |                            |
+	 * (TempTableProbabilityCell) (TempTableProbabilityCell) (TempTableProbabilityCell)
+	 * </pre>
+	 * 
+	 * Where TempTableHeaderCell contains the parent and its expected value in the
+	 * table. TempTableProbabilityCell represents a possible value of THIS node and
+	 * its occurrence probability.
+	 * 
 	 * @param tempTable the tempTable to set
 	 */
 	protected void setTempTable(TempTable tempTable) {

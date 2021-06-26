@@ -473,7 +473,7 @@ public class TextModeRunnerTest extends TestCase {
 		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
 
 		// Query Main(a)
-		ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(mebn, kb,
+		ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(mebn, knowledgeBase,
 				Collections.singletonList(textModeRunner.new QueryNodeNameAndArguments("Main", "a")));
 
 		// expected: Main(a) = absurd(100%)

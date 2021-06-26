@@ -8,17 +8,23 @@ import java.util.Set;
 import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.io.log.IdentationLevel;
 import unbbayes.prs.mebn.ContextNode;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.builtInRV.BuiltInRVNot;
 import unbbayes.prs.mebn.context.EnumSubType;
 import unbbayes.prs.mebn.context.EnumType;
 import unbbayes.prs.mebn.context.NodeFormulaTree;
+import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
+import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.SearchResult;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
+import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.util.Debug;
 
 public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
@@ -65,7 +71,7 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		//Consider that the Tree with the know ordinary variables are already mounted. 
 		//Consider that the only ordinary variables filled are the already know OV
 		List<OVInstance> originalOvInstanceList = mFragInstance.getOVInstanceList(); 
-		List<OrdinaryVariable> originalOVFilledList = new ArrayList(); 
+		List<OrdinaryVariable> originalOVFilledList = new ArrayList<>(); 
 		
 		for(OVInstance ovInstance: originalOvInstanceList){
 			originalOVFilledList.add(ovInstance.getOv()); 
@@ -290,30 +296,48 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 				
 				boolean result = false; 
 				
-				if(resultBoolean!= null){
-					if(resultBoolean.booleanValue()){
-						result = true; 
+				if (resultBoolean != null) {
+					result = resultBoolean.booleanValue();
+				} else {
+					
+//					throw new MFragContextFailException(contextNode, "Error evaluating node " + contextNode);
+					
+					// check if the parameter to treat context node uncertainty of simple predicates is enabled
+					if (isSimpleContextUncertaintyEnabled(this.ssbn)
+							&& isSimplePredicateContextNode(contextNode)) {
+
+						// explicitly mark it as "unknown"
+						mFragInstance.setStateEvaluationOfContextNode(contextNode,
+								ContextNodeEvaluationState.EVALUATION_UNKNOWN);
+
+						if (logManager != null) {
+							logManager.printText(IdentationLevel.LEVEL_5, false,
+									"Boolean predicate node evaluated as UNKNOWN: " + contextNode);
+						}
+
+						// do not let the other blocks of code to overwrite this evaluation
+						continue;
 					}
-				}else{
-					throw new MFragContextFailException("Error evaluating node " + contextNode); 
 				}
 				
-				if(result){
-					mFragInstance.setStateEvaluationOfContextNode(contextNode, 
-							ContextNodeEvaluationState.EVALUATION_OK); 
+				if (result) {
+					mFragInstance.setStateEvaluationOfContextNode(contextNode,
+							ContextNodeEvaluationState.EVALUATION_OK);
 					if (logManager != null) {
 						logManager.printText(IdentationLevel.LEVEL_5, false, "Node evaluated OK");
 					}
-					
-					continue; 
-				}else{
-					mFragInstance.setStateEvaluationOfContextNode(contextNode, 
+
+					continue;
+				} else {
+					mFragInstance.setStateEvaluationOfContextNode(contextNode,
 							ContextNodeEvaluationState.EVALUATION_FAIL);
-					mFragInstance.setUseDefaultDistribution(true); 
+					mFragInstance.setUseDefaultDistribution(true);
 					if (logManager != null) {
 						logManager.printText(IdentationLevel.LEVEL_5, false, "Node evaluated FALSE");
 					}
-					break; //don't need evaluate the others nodes... the MFrag already don't is true 
+					// no need to evaluate the others... the MFrag should use default distribution
+					// anyway
+					break;
 				}
 				
 			}else{ //ovInstancesFault.size() != 0		
@@ -406,15 +430,11 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 											searchResult.getOrdinaryVariableSequence(), 
 											searchResult.getValuesResultList()); 
 
-									//								mFragInstance.addOVValuesCombination(
-									//										searchResult.getOrdinaryVariableSequence(), 
-									//										searchResult.getValuesResultList());
 
 									haveValidResult = true; 
 
 								} catch (MFragContextFailException e) {
 
-									//							e.printStackTrace(); 
 									if (logManager != null) {
 										logManager.printText(IdentationLevel.LEVEL_5, false, e.getMessage());
 									}
@@ -588,29 +608,47 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 							//because, this node, used to recover the possible values, fail. 
 							throw e; 
 						}
-					}else{
-						//No results!!! We can only return the default distribution, except if the node is in the format accepted by the uncertainty reference strategy
-						
-						if(avaliator.testContextNodeFormatRestriction(contextNode)){
-							
+					} else {
+						// No results!!! We can only return the default distribution, except if the node
+						// is in the format accepted by the uncertainty reference strategy
+
+						if (avaliator.testContextNodeFormatRestriction(contextNode)) {
+
 							if (logManager != null) {
-								logManager.printText(IdentationLevel.LEVEL_5, false, 
+								logManager.printText(IdentationLevel.LEVEL_5, false,
 										"The uncertain reference is possible. ");
 							}
-							possibleReferenceUncertainNodes.add(contextNode); 
+							possibleReferenceUncertainNodes.add(contextNode);
 							
-						}else{
-							//Here we can try the uncertainty reference strategy!!! 
+						} else if (isSimpleContextUncertaintyEnabled(this.ssbn)
+								&& isSimplePredicateContextNode(contextNode)) {
+							// This is to check if we should handle the uncertainty 
+							// of context nodes with simple predicates 
+							// (i.e., the root of the context formula is a boolean resident node)
 
-							mFragInstance.setStateEvaluationOfContextNode(contextNode, 
-									ContextNodeEvaluationState.EVALUATION_FAIL); 
-							mFragInstance.setUseDefaultDistribution(true); 
+							// explicitly mark it as "unknown"
+							mFragInstance.setStateEvaluationOfContextNode(contextNode,
+									ContextNodeEvaluationState.EVALUATION_UNKNOWN);
+
 							if (logManager != null) {
-								logManager.printText(IdentationLevel.LEVEL_5, false, "Fail: Invalid Context node Formula");
-								logManager.printText(IdentationLevel.LEVEL_4, false,"Still ov fault... nothing more to do. " +
-										"Use default distribution");
+								logManager.printText(IdentationLevel.LEVEL_5, false,
+										"Boolean predicate node evaluated as UNKNOWN: " + contextNode);
 							}
-							break; //don't is necessary evaluate the others nodes 
+
+						} else {
+							// Here we can try the uncertainty reference strategy!!!
+							// TODO implement complex types of uncertainty of context nodes
+
+							mFragInstance.setStateEvaluationOfContextNode(contextNode,
+									ContextNodeEvaluationState.EVALUATION_FAIL);
+							mFragInstance.setUseDefaultDistribution(true);
+							if (logManager != null) {
+								logManager.printText(IdentationLevel.LEVEL_5, false,
+										"Fail: Invalid Context node Formula");
+								logManager.printText(IdentationLevel.LEVEL_4, false,
+										"Still ov fault... nothing more to do. " + "Use default distribution");
+							}
+							break; // don't is necessary evaluate the others nodes
 						}
 					}
 				}
@@ -718,6 +756,110 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 		
 		//Return mFragInstance with the ordinary variables filled. 
 		return mFragInstance; 
+	}
+
+	/**
+	 * @param contextNode : the node to check
+	 * 
+	 * @return true if the context node contains only a single boolean predicate
+	 *         (resident node) with nothing else (e.g., no other operands at all).
+	 *         False otherwise.
+	 */
+	protected boolean isSimplePredicateContextNode(ContextNode contextNode) {
+
+		if (contextNode == null) {
+			return false;
+		}
+
+		NodeFormulaTree formula = contextNode.getFormulaTree();
+
+		EnumType type = formula.getTypeNode();
+		EnumSubType subType = formula.getSubTypeNode();
+
+		// predicates are either operands or variables
+		if ((EnumType.OPERAND.equals(type) || EnumType.VARIABLE.equals(type))
+				// predicates are resident nodes
+				&& EnumSubType.NODE.equals(subType)) {
+
+			// make sure the associated resident node is boolean
+			Object nodeVariable = formula.getNodeVariable();
+
+			if (nodeVariable instanceof ResidentNodePointer) {
+				ResidentNode resident = ((ResidentNodePointer) nodeVariable).getResidentNode();
+				return (resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES)
+						// resident.getTypeOfStates() is a shortcut to check the type of resident node,
+						// but it does not guarantee for sure, so double check its states.
+						|| hasBooleanStatesOnly(resident);
+			}
+		}
+		// else if the root of this formula is not a node,
+		// then it's not a simple predicate anyway
+		return false;
+	}
+
+	/**
+	 * @param resident : this method simply checks that all possible values of this
+	 *                 node are boolean (false, true, absurd).
+	 *                 
+	 * @return true if this node is boolean. False otherwise
+	 * @see #isSimplePredicateContextNode(ContextNode)
+	 */
+	protected boolean hasBooleanStatesOnly(ResidentNode resident) {
+
+		if (resident == null) {
+			return false;
+		}
+
+		// just reuse code from BooleanStatesEntityContainer
+		BooleanStatesEntityContainer container = null;
+		try {
+			// reuse the one associated with the MTheory
+			container = resident.getMFrag().getMultiEntityBayesianNetwork().getBooleanStatesEntityContainer();
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to extract the boolean states container from the MTheory associated with the node "
+							+ resident + ". Creating a new instance instead...",
+					e);
+			container = new BooleanStatesEntityContainer();
+		}
+
+		// make sure all the possible values of this resident node 
+		// belong to the boolean states container
+		for (Entity possibleVal : resident.getPossibleValueList()) {
+			if (container.getBooleanStateEntityByName(possibleVal.getName()) == null) {
+				// this state is not boolean
+				return false;
+			}
+		}
+
+		// all states are present in the container
+		return true;
+	}
+
+	/**
+	 * @param ssbn : the {@link SSBN} with {@link SSBN#getParameters()} to evaluate.
+	 * @return true if {@link SSBN#getParameters()} of {@link #ssbn} contains the
+	 *         parameter
+	 *         {@link LaskeyAlgorithmParameters#ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY}
+	 *         with value true. False otherwise.
+	 * 
+	 * @see #evaluateMFragContextNodes(MFragInstance)
+	 */
+	protected boolean isSimpleContextUncertaintyEnabled(SSBN ssbn) {
+
+		// extract the algorithm parameters from the ssbn instance
+		if (ssbn != null) {
+			Parameters params = ssbn.getParameters();
+
+			// Note: instanceof returns false for null objects
+			return (params instanceof LaskeyAlgorithmParameters)
+					// check if this parameter flag is enabled
+					&& Boolean.parseBoolean(
+							params.getParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY));
+		}
+
+		// return false by default
+		return false;
 	}
 
 	private List<OrdinaryVariable> getNotFilledOVs(List<OrdinaryVariable> ovFilledList, 

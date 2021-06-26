@@ -89,6 +89,7 @@ public class Resources extends GuiResources {
 		{"dseparatedNodePrunerCheckBoxLabel" , " Prune nodes d-separated from queries "},
 		{"mainPanelBorderTitle" , "Choose the functionalities to be enabled"},
 		{"recursiveLimitBorderTitle" , "Recursivity depth limit"},
+		{"simpleContextUncertaintyLabel" , " Enable uncertainty of context nodes with boolean predicates "},
 		
 		/* PLM file manager */
 		/* TODO transfer it to IO package? */
