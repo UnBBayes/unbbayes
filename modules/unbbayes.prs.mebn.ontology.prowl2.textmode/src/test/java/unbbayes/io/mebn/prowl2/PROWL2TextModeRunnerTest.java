@@ -109,12 +109,11 @@ public class PROWL2TextModeRunnerTest {
 
 		// copy blank ABox file (to be filled later with evidences and entity instances)
 		// to same directory of ubf file
-		Files.copy(getClass().getResourceAsStream("/VehicleIdentificationTBox/bkp/VehicleIdentificationABoxBlank.owl"), // blank
-																														// source
-																														// to
-																														// copy
-				new File(owlFile.getParentFile(), "VehicleIdentificationABox.owl").toPath(), // destination directory
-																								// and new file name
+		Files.copy(getClass().getResourceAsStream(
+				// blank source to copy
+				"/VehicleIdentificationTBox/bkp/VehicleIdentificationABoxBlank.owl"), 
+				// destination directory and new file name
+				new File(owlFile.getParentFile(), "VehicleIdentificationABox.owl").toPath(), 
 				StandardCopyOption.REPLACE_EXISTING); // overwrite existing
 
 		// get java.io.File instance of the ABox file I just copied
