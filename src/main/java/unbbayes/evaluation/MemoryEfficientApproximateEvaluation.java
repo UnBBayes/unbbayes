@@ -16,6 +16,8 @@ import unbbayes.simulation.montecarlo.sampling.MapMonteCarloSampling;
 import unbbayes.util.Debug;
 
 public class MemoryEfficientApproximateEvaluation extends AEvaluation {
+	
+	private static Random random = new Random();
 
 	// ------- VALUES THAT DO NOT CHANGE --------//
 
@@ -313,7 +315,7 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 				System.out.println("\n\n");
 				
 				// Add random costs for each
-				evidenceEvaluation.setCost((new Random()).nextFloat() * 1000);
+				evidenceEvaluation.setCost(random.nextFloat() * 1000);
 			}
 			
 			System.out.println("\n");

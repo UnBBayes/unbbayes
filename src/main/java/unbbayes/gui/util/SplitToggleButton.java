@@ -154,7 +154,7 @@ public class SplitToggleButton extends JToggleButton implements ActionListener{
    */
   public void addActionListener(ActionListener al){
     this.mainButton.addActionListener(al);
-    this.addActionListener(al);
+    super.addActionListener(al);
   }
 
 	/**

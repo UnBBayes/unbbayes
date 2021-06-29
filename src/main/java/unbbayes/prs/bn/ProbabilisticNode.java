@@ -19,7 +19,7 @@ import unbbayes.util.SetToolkit;
  * @author Rommel Carvalho
  */
 public class ProbabilisticNode extends TreeVariable implements IRandomVariable, IProbabilityFunctionAdapter,
-		java.io.Serializable {
+		java.io.Serializable, Cloneable {
 
 	private static final long serialVersionUID = -8362313890037632119L;
 

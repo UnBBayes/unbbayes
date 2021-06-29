@@ -15,7 +15,7 @@ public class UShapeFrame extends UShape   implements INodeHolderShape
 	private static final long serialVersionUID = -4179123071455600926L;
 	
 	protected Rectangle2D rect;
-	protected Rectangle rectTitle;
+//	protected Rectangle rectTitle;
 	protected int heightTitle = 30;	
 	
 	public UShapeFrame(UCanvas c, Node n, int x, int y, int w, int h)

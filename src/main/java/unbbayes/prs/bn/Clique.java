@@ -17,7 +17,7 @@ import unbbayes.util.Debug;
  * @author Rommel
  * @version 06/27/2001
  */
-public class Clique implements IRandomVariable, java.io.Serializable {
+public class Clique implements IRandomVariable, java.io.Serializable, Cloneable {
 
 	/** Serialization runtime version number */
 	private static final long serialVersionUID = 0;

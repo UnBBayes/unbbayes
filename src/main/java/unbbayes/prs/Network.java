@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
-import unbbayes.prs.Node.NodeNameChangedEvent;
 import unbbayes.prs.Node.NodeNameChangedListener;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -20,6 +19,8 @@ import unbbayes.util.Debug;
 
 public class Network implements Graph{
 	
+	private static final long serialVersionUID = -7765241655719967464L;
+
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.prs.bn.resources.BnResources.class.getName(), Locale.getDefault(), Network.class.getClassLoader());
 
@@ -45,31 +46,33 @@ public class Network implements Graph{
 
 	private boolean clearPropertiesOnStructureChange = false;
 
+	protected Network() {
+		nodeList = new ArrayList<>();
+		edgeList = new ArrayList<>();
+		// ConcurrentHashMap might be better for thread safety, although slower
+		nodeIndexes = new HashMap<>();
+
+		// Event responsible for updating the index
+		// for the node that just changed its name.
+		nodeNameChangedListener = event -> {
+			// TODO do not allow names to be changed to existing node name
+//    		if (nodeIndexes.containsKey(event.getNewName())) {
+//    			throw new IllegalArgumentException(resource.getString("duplicateNodeName")+": " + event.getNewName());
+//    		}
+			Integer index = nodeIndexes.get(event.getOldName());
+
+			if (index != null) {
+				synchronized (nodeIndexes) {
+					nodeIndexes.remove(event.getOldName());
+					nodeIndexes.put(event.getNewName(), index);
+				}
+			}
+		};
+	}
+	
 	public Network(String name) {
+		this();
 		this.id = this.name = name;
-		nodeList = new ArrayList<Node>();
-        edgeList = new ArrayList<Edge>();
-//        nodeIndexes = new ConcurrentHashMap<String,Integer>();	// concurrent hash maps are thread safe, although slower
-        nodeIndexes = new HashMap<String,Integer>();	
-        
-        // Event responsible for updating the index for the node that just changed its name.
-        nodeNameChangedListener = new NodeNameChangedListener() {
-        	public void nodeNameChanged(NodeNameChangedEvent event) {
-        		// TODO do not allow names to be changed to existing node name
-//        		if (nodeIndexes.containsKey(event.getNewName())) {
-//        			throw new IllegalArgumentException(resource.getString("duplicateNodeName")+": " + event.getNewName());
-//        		}
-        		Integer index = nodeIndexes.get(event.getOldName());
-        		
-        		if(index!=null){
-        			synchronized (nodeIndexes) {
-        				nodeIndexes.remove(event.getOldName());
-        				nodeIndexes.put(event.getNewName(), index);
-					}
-        		}
-        		
-        	}
-        };
 	}
 
 	/**

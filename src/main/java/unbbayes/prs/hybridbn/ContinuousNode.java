@@ -26,7 +26,7 @@ public class ContinuousNode extends TreeVariable implements Serializable {
 	
 	private static final long serialVersionUID = 1L;
 	
-	private CNNormalDistribution cnNormalDistribution;
+	private transient CNNormalDistribution cnNormalDistribution;
 	
 	private ResourceBundle resource = ResourceController.newInstance().getBundle(
 			unbbayes.prs.hybridbn.resources.HybridBnResources.class.getName());

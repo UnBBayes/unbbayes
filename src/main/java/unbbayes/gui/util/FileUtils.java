@@ -8,7 +8,7 @@ package unbbayes.gui.util;
 public class FileUtils {
 
 	public static String getNameOfFileWithoutPath(String nameWithPath){
-		String[] nameComponents = nameWithPath.split("\\"); //TODO for all systems?
+		String[] nameComponents = nameWithPath.split("\\\\"); //TODO for all systems?
 		return nameComponents[nameComponents.length - 1]; 
 	}
 	

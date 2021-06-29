@@ -487,6 +487,9 @@ public class XMLBIFIO {
 			node = new DecisionNode();
 		} else if (nodeType == VariableType.UTILITY) {
 			node = new UtilityNode();
+		} else {
+			throw new IllegalArgumentException("Unknown variable type '"
+					+ nodeType + "' of variable " + variable);
 		}
 		
 		node.setName(variable.getName());

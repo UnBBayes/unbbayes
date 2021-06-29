@@ -1,11 +1,12 @@
 package unbbayes.prs;
 
+import java.io.Serializable;
 import java.util.List;
 
 /** 
  * Interface for a graph constituting of Nodes and Edges
  */
-public interface Graph {
+public interface Graph extends Serializable {
 
 		/**
 		 *  This is a list of edges in this graph

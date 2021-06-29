@@ -78,27 +78,22 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		ellipse = new Ellipse2D.Double(GAP,GAP,getWidth()-GAP*2-1,getHeight()-GAP*2-1); 
 	} 
 
-	public void shapeTypeChange(String s) 
-	{  
+	public void shapeTypeChange(String s) {
 		super.setShapeType(s);
-		
-		if( s == STYPE_NONE )
-		{
+
+		if (STYPE_NONE.equals(s)) {
 			setBounds(getX(), getY(), getWidth(), getHeight());
-			node.setDisplayMode(Node.DISPLAY_MODE_ELLIPSE ); 
-		}
-		else
-		if( s == STYPE_BAR )
-		{
-			node.setDisplayMode(Node.DISPLAY_MODE_BAR );
+			node.setDisplayMode(Node.DISPLAY_MODE_ELLIPSE);
+		} else if (STYPE_BAR.equals(s)) {
+			node.setDisplayMode(Node.DISPLAY_MODE_BAR);
 			if (isResizeToShowLongStateNames()) {
 				// resize to a width that can show long state names
 				setSize(calculateExpectedStateBarWidth(), getHeight());
 			}
 		}
-		
+
 		update();
-	}	
+	}
 	 	 
 	public void removeShapeState()
 	{	

@@ -153,8 +153,9 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		repaint();
 	}
 
-	public void receiveMessage(String Msg) {
-		if (Msg == STATE_MOVE) {
+	@Override
+	public void receiveMessage(String message) {
+		if (STATE_MOVE.equals(message)) {
 			update();
 		}
 	}
@@ -442,8 +443,8 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		if (shape1.isVisible() == false)
 			showResizeBtn();
 
-		shape1.move((int) pSource.x - GAP / 2, (int) pSource.y - GAP / 2);
-		shape2.move((int) pTarget.x - GAP / 2, (int) pTarget.y - GAP / 2);
+		shape1.setLocation((int) pSource.x - GAP / 2, (int) pSource.y - GAP / 2);
+		shape2.setLocation((int) pTarget.x - GAP / 2, (int) pTarget.y - GAP / 2);
 	}
 
 	public void setLearningLineSelection(boolean b) {

@@ -514,6 +514,9 @@ public class XMLBIFIO {
 				node.setColor(UtilityNode.getStaticColor()  );
 			else
 				node.setColor(new Color(variable.getCOLOR()));
+		} else {
+			throw new IllegalArgumentException("Unknown variable type '"
+					+ nodeType + "' of variable " + variable);
 		}
 		
 		node.setName(variable.getName());

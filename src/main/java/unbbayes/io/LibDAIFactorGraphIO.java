@@ -87,7 +87,9 @@ public class LibDAIFactorGraphIO implements BaseIO {
 				// TODO check whether we need to reorder nodes, so that nodes with lower indexes are always parents of higher indexes.
 				int nodeIndex = net.getNodeIndex(cpt.getVariableAt(i).getName());
 				if (i < 0) {
-					System.setProperty("line.separator", lineSeparatorBkp);
+					if (lineSeparatorBkp != null) {
+						System.setProperty("line.separator", lineSeparatorBkp);
+					}
 					throw new IllegalArgumentException("Indexes of nodes in " + net + " are inconsistent.");
 				}
 				stream.print(nodeIndex);	

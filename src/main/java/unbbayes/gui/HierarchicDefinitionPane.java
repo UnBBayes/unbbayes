@@ -332,7 +332,7 @@ public class HierarchicDefinitionPane extends JPanel
         disableButtons();
         String newNodeName = JOptionPane.showInternalInputDialog(this,"","Add Top Folder",JOptionPane.QUESTION_MESSAGE);
         enableButtons();
-        if ((newNodeName != null)&&(newNodeName != null)&&(!newNodeName.equals("")))
+        if ((newNodeName != null)&&(!newNodeName.equals("")))
         {
           DefaultMutableTreeNode root = ((DefaultMutableTreeNode)model.getRoot());
           insertNewNode(root,newNodeName);
@@ -343,7 +343,7 @@ public class HierarchicDefinitionPane extends JPanel
         disableButtons();
         String newNodeName = JOptionPane.showInternalInputDialog(this,"","Add Child Folder",JOptionPane.QUESTION_MESSAGE);
         enableButtons();
-        if ((newNodeName != null)&&(newNodeName != null)&&(!newNodeName.equals("")))
+        if ((newNodeName != null)&&(!newNodeName.equals("")))
         {
           insertNewNode(selectedNode,newNodeName);
         }

@@ -32,12 +32,12 @@ public class JunctionTreeID extends JunctionTree implements java.io.Serializable
         Separator separator = getSeparator(clique1, clique2);
         super.absorb(clique1, clique2);
 //        clique1.absorb(clique2, separator.getPotentialTable());
-        ArrayList<Node> toDie = SetToolkit.clone(clique2.getNodes());
-        toDie.removeAll(separator.getNodes());
         
         if (separator == null) {
         	return;
         }
+        ArrayList<Node> toDie = SetToolkit.clone(clique2.getNodes());
+        toDie.removeAll(separator.getNodes());
 
         PotentialTable originalSeparatorUtilityTable = (PotentialTable) separator.getUtilityTable().clone();
         if (originalSeparatorUtilityTable.tableSize() <= 0) {

@@ -326,7 +326,11 @@ public class Edge implements java.io.Serializable {
 		this.isChangeDirectionSupported = isRevertEdgeSupported;
 	}
 	
-	
+
+	@Override
+	public int hashCode() {
+		return super.hashCode();
+	}
 
 }
 

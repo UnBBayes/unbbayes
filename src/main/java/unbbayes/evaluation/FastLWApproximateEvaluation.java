@@ -13,6 +13,8 @@ import unbbayes.util.longtask.ILongTaskProgressObserver;
 import unbbayes.util.longtask.LongTaskProgressChangedEvent;
 
 public class FastLWApproximateEvaluation extends AEvaluation implements ILongTaskProgressObserver {
+	
+	private static Random random = new Random();
 
 	// ------- VALUES THAT DO NOT CHANGE --------//
 
@@ -335,7 +337,7 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 				System.out.println("\n\n");
 				
 				// Add random costs for each
-				evidenceEvaluation.setCost((new Random()).nextFloat() * 1000);
+				evidenceEvaluation.setCost(random.nextFloat() * 1000);
 			}
 			
 			System.out.println("\n");

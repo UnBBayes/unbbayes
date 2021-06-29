@@ -11,6 +11,8 @@ import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
 import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
 
 public class FastMCApproximateEvaluation extends AEvaluation {
+	
+	private static Random random = new Random();
 
 	// ------- VALUES THAT DO NOT CHANGE --------//
 
@@ -294,7 +296,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 				System.out.println("\n\n");
 				
 				// Add random costs for each
-				evidenceEvaluation.setCost((new Random()).nextFloat() * 1000);
+				evidenceEvaluation.setCost(random.nextFloat() * 1000);
 			}
 			
 			System.out.println("\n");

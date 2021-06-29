@@ -4,7 +4,6 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 import unbbayes.prs.bn.PotentialTable;
-import unbbayes.prs.bn.ProbabilisticTable;
 import unbbayes.prs.bn.cpt.ITableFunction;
 import unbbayes.util.Debug;
 import unbbayes.util.ResourceController;

@@ -25,6 +25,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.Debug;
 import unbbayes.util.DefaultStateIntervalParser;
 import unbbayes.util.IStateIntervalParser;
 
@@ -172,7 +173,11 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
 		
 		float recordAsNumber = Float.NaN;
 		try {
-			recordAsNumber = Float.parseFloat(valueInRecord);
+			if (valueInRecord != null) {
+				recordAsNumber = Float.parseFloat(valueInRecord);
+			} else {
+				Debug.println(getClass(), "Null record value found for node " + node);
+			}
 		} catch (NumberFormatException e) {
 			// This is not a number. Simply ignore.
 			recordAsNumber = Float.NaN;

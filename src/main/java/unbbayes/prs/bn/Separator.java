@@ -329,6 +329,12 @@ public class Separator implements IRandomVariable, java.io.Serializable {
 	public void setInternalIdentificator(int internalIdentificator) {
 		this.internalIdentificator = internalIdentificator;
 	}
+	
+
+	@Override
+	public int hashCode() {
+		return super.hashCode();
+	}
 
 //	/**
 //	 * This method simply fills all entries in {@link #getProbabilityFunction()}

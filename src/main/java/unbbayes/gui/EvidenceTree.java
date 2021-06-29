@@ -404,19 +404,25 @@ public class EvidenceTree extends JTree {
 	}
 	
 	//by young 
-	public void selectTreeItemByState(Node node, String stateName) 
-	{
+	public void selectTreeItemByState(Node node, String stateName) {
 		DefaultMutableTreeNode parent = findUserObject(node);
-		for (int i = 0; i < parent.getChildCount(); i++) 
-		{
-			DefaultMutableTreeNode auxNode = (DefaultMutableTreeNode) parent.getChildAt(i);
-			
+		if (parent == null) {
+			throw new IllegalArgumentException(
+					"Unable to find an entry in this tree associated with the node "
+							+ node);
+		}
+		for (int i = 0; i < parent.getChildCount(); i++) {
+			DefaultMutableTreeNode auxNode = (DefaultMutableTreeNode) parent
+					.getChildAt(i);
+
 			int n = parent.getIndex(auxNode);
-			if( node.getStateAt(n) == stateName )
-			{
-				treeDoubleClick( auxNode , false);	// false means that this is not a "negative" evidence (i.e. this is a normal evidence)
+			if (node.getStateAt(n).equals(stateName)) {
+				treeDoubleClick(auxNode,
+						// false means that this is not a "negative" evidence
+						// (i.e. this is a normal evidence)
+						false);
 				return;
-			}			
+			}
 		}
 	}
 	

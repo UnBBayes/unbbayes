@@ -1,5 +1,7 @@
 package unbbayes.prs.bn;
 
+import java.io.Serializable;
+
 import unbbayes.prs.Graph;
 
 /**
@@ -9,7 +11,7 @@ import unbbayes.prs.Graph;
  * @author Shou Matsumoto
  *
  */
-public interface IJunctionTreeBuilder {
+public interface IJunctionTreeBuilder extends Serializable {
 
 	/**
 	 * @return instance of {@link IJunctionTree}

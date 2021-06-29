@@ -367,33 +367,33 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		
 		int n = this.getComponentCount();
 		for (int i = 0; i < n; i++) {
+
 			UShape shape = (UShape) this.getComponent(i);
 
-			if (shape.getState() == UShape.STATE_SELECTED) { 
-				if (str == NODE_ALIGN_LEFT ||
-					str == NODE_ALIGN_RIGHT ||
-					str == NODE_ALIGN_TOP ||
-					str == NODE_ALIGN_BOTTOM){					
-					left = Math.min(left, shape.getCenterX()); 
-					right = Math.max(right, shape.getCenterX()); 
-					top = Math.min(top, shape.getCenterY()); 
-					bottom = Math.max(bottom, shape.getCenterY());
-				}  
+			if (UShape.STATE_SELECTED.equals(shape.getState())
+					&& (NODE_ALIGN_LEFT.equals(str)
+							|| NODE_ALIGN_RIGHT.equals(str)
+							|| NODE_ALIGN_TOP.equals(str)
+							|| NODE_ALIGN_BOTTOM.equals(str))) {
+				left = Math.min(left, shape.getCenterX());
+				right = Math.max(right, shape.getCenterX());
+				top = Math.min(top, shape.getCenterY());
+				bottom = Math.max(bottom, shape.getCenterY());
 			}
 		} 
 		
 		for (int i = 0; i < n; i++) {
 			UShape shape = (UShape) this.getComponent(i);
 
-			if (shape.getState() == UShape.STATE_SELECTED) {
-				if (str == NODE_ALIGN_LEFT)
-					shape.move(left - shape.getWidth() / 2, shape.getY());
-				else if (str == NODE_ALIGN_RIGHT)
-					shape.move(right - shape.getWidth() / 2, shape.getY());
-				else if (str == NODE_ALIGN_TOP)
-					shape.move(shape.getX(), top - shape.getHeight() / 2);
-				else if (str == NODE_ALIGN_BOTTOM)
-					shape.move(shape.getX(), bottom - shape.getHeight() / 2); 
+			if (UShape.STATE_SELECTED.equals(shape.getState())) {
+				if (NODE_ALIGN_LEFT.equals(str))
+					shape.setLocation(left - shape.getWidth() / 2, shape.getY());
+				else if (NODE_ALIGN_RIGHT.equals(str))
+					shape.setLocation(right - shape.getWidth() / 2, shape.getY());
+				else if (NODE_ALIGN_TOP.equals(str))
+					shape.setLocation(shape.getX(), top - shape.getHeight() / 2);
+				else if (NODE_ALIGN_BOTTOM.equals(str))
+					shape.setLocation(shape.getX(), bottom - shape.getHeight() / 2); 
 			}
 		}
 
@@ -407,7 +407,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 	
 	public void onAlignNodes_VERTICAL(String str) {
-		if (str != NODE_ALIGN_VERTICAL)
+		if (!NODE_ALIGN_VERTICAL.equals(str))
 			return;
 		int top = 0; 
 		int topOld = 0; 
@@ -473,7 +473,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	
 
 	public void onAlignNodes_HORIZONTAL(String str) {
-		if (str != NODE_ALIGN_HORIZONTAL)
+		if (!NODE_ALIGN_HORIZONTAL.equals(str))
 			return;
 				
 		int left = 0; 
@@ -482,16 +482,16 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		int totalW = 0; 
 		int totalBoxW = 0;  
 		int totalGapW = 0;
-		int GapW = 0;
+		int gapW = 0;
 		int moveW = 0;  
 		int n = this.getComponentCount();
-		Map<Integer, UShape> ordered = new HashMap<Integer, UShape>();
-		List<UShape> selected = new ArrayList<UShape>();
+		Map<Integer, UShape> ordered = new HashMap<>();
+		List<UShape> selected = new ArrayList<>();
 		
 		// find selected
 		for (int i = 0; i < n; i++) {
 			UShape shape = (UShape) this.getComponent(i);
-			if (shape.getState() == UShape.STATE_SELECTED) 
+			if (UShape.STATE_SELECTED.equals(shape.getState())) 
 				selected.add(shape);
 		}
 		
@@ -522,7 +522,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		
 		totalW = right - left; 
 		totalGapW = totalW - totalBoxW;
-		GapW = totalGapW/(ordered.size() - 1); 
+		gapW = totalGapW/(ordered.size() - 1); 
 				 
 		for (Integer i : ordered.keySet()){
 			UShape shape = ordered.get(i);
@@ -532,7 +532,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				continue;
 			}
 			
-			moveW += GapW;
+			moveW += gapW;
 			shape.move(moveW , shape.getY());
 			moveW = shape.getCenterX() + shape.getWidth()/2;
 		} 
@@ -594,7 +594,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				UShape shape = (UShape) this.getComponent(i);
 
 				if (shape.getState() == UShape.STATE_SELECTED
-						&& dragPoint.x > 0 && dragPoint.x > 0) {
+						&& dragPoint.x > 0 && dragPoint.y > 0) {
 					Line2D line = new Line2D.Double(shape.getCenterX(),
 							shape.getCenterY(), dragPoint.x, dragPoint.y);
 

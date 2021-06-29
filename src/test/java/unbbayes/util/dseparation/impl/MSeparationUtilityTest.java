@@ -463,6 +463,7 @@ public class MSeparationUtilityTest extends TestCase {
 	 * with cycles.
 	 */
 	public void testGetAllAncestorsCycle() {
+		Random random = new Random();
 		
 		// create a chain with cycles
 		INode leaf = new ProbabilisticNode();
@@ -472,7 +473,7 @@ public class MSeparationUtilityTest extends TestCase {
 		INode child = leaf;
 		for (int i = 0; i < 100; i++) {
 			INode parent = null;
-			if (new Random().nextBoolean()) {
+			if (random.nextBoolean()) {
 				parent = new ProbabilisticNode();
 			} else {
 				parent = new DecisionNode();
@@ -1053,7 +1054,7 @@ public class MSeparationUtilityTest extends TestCase {
 		}
 
 		public void setName(String name) {
-			this.setName(name);
+			this.name = name;
 		}
 
 		public void setParentNodes(List<INode> parents) {

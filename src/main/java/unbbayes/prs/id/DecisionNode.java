@@ -12,7 +12,7 @@ import unbbayes.util.SetToolkit;
  *
  *@author     Michael e Rommel
  */
-public class DecisionNode extends TreeVariable implements java.io.Serializable {
+public class DecisionNode extends TreeVariable implements java.io.Serializable, Cloneable {
 	
     /**
 	 * 

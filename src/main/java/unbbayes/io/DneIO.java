@@ -446,10 +446,7 @@ public class DneIO implements BaseIO {
 	protected void loadNodeDeclaration (StreamTokenizer st, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder)
 										throws IOException , LoadException{
 		if (st.sval.equals("node")) {
-				Node auxNode = null;
-				if (st.sval.equals("node")) {
-					auxNode = networkBuilder.getProbabilisticNodeBuilder().buildNode();
-				}
+				Node auxNode = networkBuilder.getProbabilisticNodeBuilder().buildNode();
 
 				getNext(st);
 				auxNode.setName(st.sval);

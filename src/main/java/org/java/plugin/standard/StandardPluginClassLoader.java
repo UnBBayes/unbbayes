@@ -116,7 +116,7 @@ public class StandardPluginClassLoader extends PluginClassLoader {
         return result.toArray(new URL[result.size()]);
     }
 
-    private static File getLibCacheFolder() {
+    private static synchronized File getLibCacheFolder() {
         if (libCacheFolder != null) {
             return libCacheFolderInitialized ? libCacheFolder : null;
         }

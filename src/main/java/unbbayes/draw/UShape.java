@@ -430,24 +430,24 @@ public class UShape extends JComponent implements ActionListener,
 		m_state = s;
 
 		if (getUseSelection() == true) {
-			if (s == STATE_WAIT_EDIT) {
+			if (STATE_WAIT_EDIT.equals(s)) {
 				createTextBox();
-			} else if (s == STATE_UPDATE) {
+			} else if (STATE_UPDATE.equals(s)) {
 				update();
 				m_state = STATE_NONE;
-			} else if (s == STATE_SELECTED) {
+			} else if (STATE_SELECTED.equals(s)) {
 				moveResizeBtn();
 				removeTextBox();
 				getCanvas().requestFocus();
-			} else if (s == STATE_RESIZED) {
+			} else if (STATE_RESIZED.equals(s)) {
 				moveResizeBtn();
 				removeTextBox();
 				update();
 				m_state = STATE_SELECTED;
-			} else if (s == STATE_CHANGECURSOR) {
+			} else if (STATE_CHANGECURSOR.equals(s)) {
 				Cursor customCursor = (Cursor) o;
 				setCursor(customCursor);
-			} else if (s == STATE_NONE) {
+			} else if (STATE_NONE.equals(s)) {
 				hideResizeBtn();
 				removeTextBox();
 			}
@@ -598,7 +598,7 @@ public class UShape extends JComponent implements ActionListener,
 
 		strNew = checkLimitedTextSize(g, rect, str);
 
-		if (strNew != str)
+		if (!strNew.equals(str))
 			return strNew + "...";
 
 		return str;
@@ -635,20 +635,19 @@ public class UShape extends JComponent implements ActionListener,
 			int leftGap = 2;
 			int topGap = 2;
 
-			if (strType == TTYPE_CENTER) {
+			if (TTYPE_CENTER.equals(strType)) {
 				x = (int) (rect.getWidth() / 2 - (rectStatic.getWidth() / 2));
 				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (strType == TTYPE_LEFT) {
-
+			} else if (TTYPE_LEFT.equals(strType)) {
 				x = leftGap;
 				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (strType == TTYPE_RIGHT) {
+			} else if (TTYPE_RIGHT.equals(strType)) {
 				x = (int) (rect.getWidth() - rectStatic.getWidth());
 				y = topGap
 						+ (int) (rect.getHeight() / 2 - rectStatic.getHeight() / 2);
 			}
 
-			rectStatic.move((int) rect.getX() + x, (int) rect.getY() + y);
+			rectStatic.setLocation((int) rect.getX() + x, (int) rect.getY() + y);
 
 			// +----+
 			// |Text|

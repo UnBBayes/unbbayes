@@ -185,7 +185,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 				nodes.remove(null);	// do not allow null content
 				clique = this.getCliqueContainingAllNodes((SingleEntityNetwork) net, nodes);
 			}
-		} else if (!clique.getNodes().contains(mainNode) || !clique.getNodes().containsAll(parentNodes)) {
+		} else if (!clique.getNodesList().contains(mainNode) || !clique.getNodesList().containsAll(parentNodes)) {
 			throw new NoCliqueException(clique + " should contain " + mainNode + " and " + parentNodes);
 		}
 		
@@ -554,9 +554,9 @@ public class InCliqueConditionalProbabilityExtractor implements
 			return ret;
 		}
 		visitedCliques.add(currentClique);
-		if (currentClique.getNodes() != null && currentClique.getNodes().contains(mainNode)) {
-			if (currentClique.getNodes().containsAll(includedParentNodes)) {
-				ret.addAll(currentClique.getNodes());
+		if (currentClique.getNodesList() != null && currentClique.getNodesList().contains(mainNode)) {
+			if (currentClique.getNodesList().containsAll(includedParentNodes)) {
+				ret.addAll(currentClique.getNodesList());
 				ret.remove(mainNode);
 			}
 			if (currentClique.getParent() != null) {
@@ -617,7 +617,7 @@ public class InCliqueConditionalProbabilityExtractor implements
 			// append nodes which are inside the obtained cliques
 			if (cliques != null) {
 				for (Clique clique : cliques) {
-					ret.addAll(clique.getNodes());
+					ret.addAll(clique.getNodesList());
 				}
 			}
 		}

@@ -35,7 +35,7 @@ public class EvidenceIO implements IEvidenceIO {
 		
 		// initial assertions
 		if (file == null || !file.isFile()) {
-			throw new IllegalArgumentException(file.getName() + " is not a file.");
+			throw new IllegalArgumentException(file + " is not a file.");
 		}
 		
 		if ((graph == null)
