@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.io.mebn;
 
 import java.io.File;
@@ -17,10 +14,6 @@ import unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 
-/**
- * @author MImran
- *
- */
 public class TestOWLAPICompatiblePROWL2IO extends TestCase {
 	
 	private OWLAPICompatiblePROWL2IO io = null;
