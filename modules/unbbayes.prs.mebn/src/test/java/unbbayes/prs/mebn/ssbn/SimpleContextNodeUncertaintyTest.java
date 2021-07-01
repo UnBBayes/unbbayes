@@ -1,9 +1,5 @@
 package unbbayes.prs.mebn.ssbn;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-
 import java.io.File;
 import java.util.Collections;
 
@@ -13,6 +9,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import junit.framework.TestCase;
 import unbbayes.TextModeRunner;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -30,7 +27,7 @@ import unbbayes.util.Debug;
  * 
  * @author Shou Matsumoto
  */
-public class SimpleContextNodeUncertaintyTest {
+public class SimpleContextNodeUncertaintyTest extends TestCase {
 
 	private static boolean debugMode;
 

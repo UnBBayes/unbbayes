@@ -1,14 +1,11 @@
 package unbbayes.prs.mebn.ssbn.polymorphism;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-
 import java.io.File;
 import java.util.Collection;
 
 import org.junit.Test;
 
+import junit.framework.TestCase;
 import unbbayes.TextModeRunner;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -32,14 +29,14 @@ import unbbayes.util.Debug;
  * 
  * TODO save/load, 
  */
-public class AliasNodeBuilderStructureTest {
+public class AliasNodeBuilderStructureTest extends TestCase {
 
 	/**
 	 * Test method for
 	 * {@link unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure#getAncestorObjectEntityDistrance(MultiEntityBayesianNetwork, ObjectEntity, ObjectEntity)}.
 	 */
 	@Test
-	public void testGetAncestorObjectEntityDistrance() throws Exception {
+	public final void testGetAncestorObjectEntityDistrance() throws Exception {
 
 		// load base model
 		MultiEntityBayesianNetwork mebn = UbfIO.getInstance()
@@ -138,7 +135,7 @@ public class AliasNodeBuilderStructureTest {
 	 * {@link unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure#getLeafEntities(MultiEntityBayesianNetwork, unbbayes.prs.mebn.ssbn.ILiteralEntityInstance)}.
 	 */
 	@Test
-	public void testGetLeafEntities() throws Exception {
+	public final void testGetLeafEntities() throws Exception {
 
 		// load base model
 		MultiEntityBayesianNetwork mebn = UbfIO.getInstance()
@@ -264,7 +261,7 @@ public class AliasNodeBuilderStructureTest {
 	 * {@link unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure#getAllAliases(unbbayes.prs.mebn.IResidentNode)}.
 	 */
 	@Test
-	public void testGetAllAliases() throws Exception {
+	public final void testGetAllAliases() throws Exception {
 
 		// load base model
 		MultiEntityBayesianNetwork mebn = UbfIO.getInstance()
@@ -329,7 +326,7 @@ public class AliasNodeBuilderStructureTest {
 	 */
 	@SuppressWarnings("deprecation")
 	@Test
-	public void testBuildStructure() throws Exception {
+	public final void testBuildStructure() throws Exception {
 		Debug.setDebug(true);
 
 		// load base model

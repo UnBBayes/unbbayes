@@ -1,10 +1,5 @@
 package unbbayes.io.mebn;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-
 import java.io.File;
 
 import org.junit.After;
@@ -13,6 +8,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import junit.framework.TestCase;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.entity.CategoricalStateEntity;
 import unbbayes.prs.mebn.entity.Entity;
@@ -23,7 +19,7 @@ import unbbayes.prs.mebn.entity.ObjectEntityInstance;
  * @author basic tests for explanations (description and alternative label) of
  *         {@link Entity}.
  */
-public class SaveLoadEntityExplanationTest {
+public class SaveLoadEntityExplanationTest extends TestCase {
 
 	/**
 	 * @throws java.lang.Exception

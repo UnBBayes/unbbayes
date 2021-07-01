@@ -1,9 +1,5 @@
 package unbbayes.prs.mebn.ssbn.util;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-
 import java.io.File;
 import java.net.URL;
 import java.util.Collections;
@@ -14,6 +10,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import junit.framework.TestCase;
 import unbbayes.TextModeRunner;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Edge;
@@ -35,7 +32,7 @@ import unbbayes.util.Debug;
  * @author cardialfly
  *
  */
-public class SSBNDescriptionFillerImplTest {
+public class SSBNDescriptionFillerImplTest extends TestCase {
 
 	private static boolean debug = true;
 

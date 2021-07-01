@@ -1,8 +1,5 @@
 package unbbayes.prs.mebn;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-
 import java.awt.Dimension;
 import java.io.File;
 import java.util.Collection;
@@ -14,13 +11,14 @@ import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import junit.framework.TestCase;
 import unbbayes.controller.mebn.MEBNController;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.mebn.MEBNNetworkWindow;
 import unbbayes.io.mebn.UbfIO;
 import unbbayes.prs.Node;
 
-public class OrganizeNodesTest {
+public class OrganizeNodesTest extends TestCase {
 
 	@BeforeClass
 	public static void setUpBeforeClass() throws Exception {

@@ -3,24 +3,18 @@
  */
 package unbbayes.prs.mebn.entity;
 
-import static org.junit.Assert.*;
-
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import junit.framework.TestCase;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
-import unbbayes.prs.mebn.entity.ObjectEntity;
-import unbbayes.prs.mebn.entity.ObjectEntityContainer;
-import unbbayes.prs.mebn.entity.ObjectEntityInstance;
-import unbbayes.prs.mebn.entity.Type;
-import unbbayes.prs.mebn.entity.TypeContainer;
 
 /**
  * @author Shou Matsumoto
  *
  */
-public class ObjectEntityConteinerTest {
+public class ObjectEntityConteinerTest extends TestCase {
 
 	MultiEntityBayesianNetwork mebn = null;
 	ObjectEntityContainer container = null;

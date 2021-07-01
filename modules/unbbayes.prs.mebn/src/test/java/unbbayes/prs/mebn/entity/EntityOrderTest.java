@@ -1,13 +1,12 @@
 package unbbayes.prs.mebn.entity;
 
-import static org.junit.Assert.*;
-
 import java.util.Random;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import junit.framework.TestCase;
 import unbbayes.prs.mebn.entity.exception.ObjectEntityHasInstancesException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 
@@ -16,7 +15,7 @@ import unbbayes.prs.mebn.entity.exception.TypeException;
  * @author cardialfly
  * @see Entity#compareTo(Entity)
  */
-public class EntityOrderTest {
+public class EntityOrderTest extends TestCase {
 
 	/**
 	 * @throws java.lang.Exception
