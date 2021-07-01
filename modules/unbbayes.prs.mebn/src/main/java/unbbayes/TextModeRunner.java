@@ -188,15 +188,17 @@ public class TextModeRunner {
 
 	/**
 	 * Entry point for laskey algorithm.
+	 * 
 	 * @param mebn
 	 * @param kb
 	 * @param nameOfResidentNodeInQuery
 	 * @param argValuesInOrder
 	 * @return
 	 * @throws Exception
-	 * @deprecated use {@link #callLaskeyAlgorithm(MultiEntityBayesianNetwork, KnowledgeBase, Collection)} with a collection
-	 * with only 1 entry.
-	 * with a map with 1 key instead.
+	 * @deprecated use
+	 *             {@link #callLaskeyAlgorithm(MultiEntityBayesianNetwork, KnowledgeBase, Collection)}
+	 *             with a collection with only 1 entry (with a map with 1 key)
+	 *             instead.
 	 */
 	public ProbabilisticNetwork callLaskeyAlgorithm(MultiEntityBayesianNetwork mebn,
 			KnowledgeBase kb,

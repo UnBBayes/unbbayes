@@ -8,9 +8,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
+import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.ResidentNode;
@@ -18,6 +20,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.MFragInstance;
+import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SimpleSSBNNode;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
@@ -73,11 +76,14 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 			aliases.add(mainResident);
 		}
 
-		// sort resident nodes by how close its arguments are with argument in home
-		// mfrag
+		// sort resident nodes by how close its arguments are 
+		// with the argument in home mfrag
 		List<Set<IResidentNode>> sorted = filterAndSortByArgument(
 				mainResident.getMFrag().getMultiEntityBayesianNetwork(), node, aliases);
 
+		// keep track of the 1st alias (closest in the argument's type hierarchy)
+		// because we can use it as the "default" alias when all aliases fail.
+		Entry<ResidentNode, MFragInstance> firstAlias = null;
 		for (Set<IResidentNode> ties : sorted) {
 
 			// tie-break by evaluating context nodes
@@ -101,6 +107,15 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 
 				// evaluate mfrag instance to see if context nodes are passing
 				evaluateMFragInstance(mFragInstance, node);
+				
+				// set the first alias if not set yet
+				if (firstAlias == null) {
+					Optional<Entry<ResidentNode, MFragInstance>> aliasEntry = Collections
+							.singletonMap(res, mFragInstance).entrySet().stream().findAny();
+					if (aliasEntry.isPresent()) {
+						firstAlias = aliasEntry.get();
+					}
+				}
 
 				// ignore this alias if context is not passing
 				if (mFragInstance.isUsingDefaultDistribution()) {
@@ -154,13 +169,47 @@ public class AliasNodeBuilderStructure extends BuilderStructureImpl {
 
 		} // end of loop for each alias (until 1st compatible alias is evaluated)
 
-		// if code reached this point without returning in previous loop, then no alias
-		// was compatible with context nodes
-		// if all aliases have context nodes failing, use default: distribution from
-		// main resident.
-		node.setResidentNode(mainResident); // revert reference to main resident
-		// run same code of superclass
-		super.evaluateUnfinishedRV(node);
+		// If code reached this point without returning in previous loop, 
+		// then no alias was compatible with context nodes.
+		// If all aliases have context nodes failing, 
+		// use default: distribution from main resident.
+		
+		// revert reference to main resident
+		node.setResidentNode(mainResident); 
+
+		// explicitly indicate that all aliases have failed,
+		// so we should use default distribution...
+		SSBN ssbn = getSSBN();
+		if (firstAlias != null 
+				&& isSimpleContextUncertaintyEnabled(ssbn)) {
+			
+			// explicitly terminate the process
+			// because all valid aliases have failed.
+			node.setFinished(true);
+			node.setResidentNode(firstAlias.getKey());
+			node.setMFragInstance(firstAlias.getValue());
+			
+			// indicate that this alias does not fulfill the requirements
+			// of the context node either.
+			node.getMFragInstance().setEvaluated(true);
+			node.getMFragInstance().setUseDefaultDistribution(true);
+
+			if (ssbn != null) {
+				ISSBNLogManager logManager = ssbn.getLogManager();
+				if (logManager != null) {
+					logManager.printText(null, false,
+							"Polymorphic node " + node + " is marked as 'finished' because all aliases have failed");
+				}
+			}
+
+			// for compatibility, make sure current mfrag is in the mappings
+			node.setOVArrayForMFrag(node.getMFragInstance().getMFragOrigin(), node.getOvArray());
+			node.getResidentNode().getInputInstanceFromList().addAll(mainResident.getInputInstanceFromList());
+		} else {
+			// run same code of superclass
+			super.evaluateUnfinishedRV(node);
+		}
+		
 	}
 
 	/**

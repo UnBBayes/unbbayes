@@ -2,6 +2,7 @@ package unbbayes.prs.mebn.ssbn.polymorphism;
 
 import java.io.File;
 import java.util.Collection;
+import java.util.Collections;
 
 import org.junit.Test;
 
@@ -466,6 +467,152 @@ public class AliasNodeBuilderStructureTest extends TestCase {
 		arg = another1;
 		bn = runner.callLaskeyAlgorithm(mebn, kb, "AnotherEntityMFrag.Parent", arg.getInstanceName());
 		assertNotNull(bn);
+		assertEquals(1, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		
+	}
+
+	/**
+	 * This is the same of {@link #testBuildStructure()}, but with simple context
+	 * node uncertainty (uncertainty of context nodes containing only 1 boolean
+	 * resident node) is enabled.
+	 * 
+	 * @see LaskeyAlgorithmParameters#ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY
+	 */
+	@Test
+	public final void testBuildStructureSimpleContextUncertainty() throws Exception {
+		Debug.setDebug(true);
+		
+		// load base model
+		MultiEntityBayesianNetwork mebn = UbfIO.getInstance()
+				.loadMebn(new File(getClass().getResource("/ChildParentExample.ubf").toURI()));
+		
+		// extract some resident nodes
+		ResidentNode parent1 = mebn.getDomainResidentNode("Parent");
+		ResidentNode parent2 = mebn.getDomainResidentNode("SubSubEntityFrag.Parent");
+		ResidentNode parent3 = mebn.getDomainResidentNode("AnotherEntityMFrag.Parent");
+		
+		// artificially create transitive alias connections
+		parent1.addEquivalentNode(parent2);
+		parent2.addEquivalentNode(parent3);
+		assertNotNull(parent3);
+		
+		// extract some entities
+		ObjectEntity myEntity = mebn.getObjectEntityContainer().getObjectEntityByName("MyEntity");
+		ObjectEntity mySubEntity = mebn.getObjectEntityContainer().getObjectEntityByName("MySubEntity");
+		ObjectEntity mySubSubEntity = mebn.getObjectEntityContainer().getObjectEntityByName("MySubSubEntity");
+		ObjectEntity anotherEntity = mebn.getObjectEntityContainer().getObjectEntityByName("AnotherEntity");
+		
+		// add individuals to entities as if we were loading with a dl reasoner
+		ObjectEntityInstance my1 = myEntity.addInstance("my1");
+		mebn.getObjectEntityContainer().addEntityInstance(my1);
+		
+		ObjectEntityInstance sub1 = myEntity.addInstance("sub1");
+		mebn.getObjectEntityContainer().addEntityInstance(sub1);
+		sub1 = mySubEntity.addInstance("sub1");
+		mebn.getObjectEntityContainer().getListEntityInstances().add(sub1);
+		
+		ObjectEntityInstance subsub1 = myEntity.addInstance("subsub1");
+		mebn.getObjectEntityContainer().addEntityInstance(subsub1);
+		subsub1 = mySubEntity.addInstance("subsub1");
+		mebn.getObjectEntityContainer().getListEntityInstances().add(subsub1);
+		subsub1 = mySubSubEntity.addInstance("subsub1");
+		mebn.getObjectEntityContainer().getListEntityInstances().add(subsub1);
+		
+		ObjectEntityInstance another1 = myEntity.addInstance("another1");
+		mebn.getObjectEntityContainer().addEntityInstance(another1);
+		another1 = anotherEntity.addInstance("another1");
+		mebn.getObjectEntityContainer().getListEntityInstances().add(another1);
+		
+		
+		// add some findings by default:
+		// isMySubEntityOK(sub1) = true
+		ResidentNode resident = mebn.getDomainResidentNode("isMySubEntityOK");
+		ObjectEntityInstance[] arguments = {sub1};
+		Entity state = mebn.getBooleanStatesEntityContainer().getTrueStateEntity();
+		resident.addRandomVariableFinding(new RandomVariableFinding(resident, arguments, state , mebn));
+		// isMySubSubEntityOK(subsub1) = true
+		resident = mebn.getDomainResidentNode("isMySubSubEntityOK");
+		arguments[0] = subsub1;
+		state = mebn.getBooleanStatesEntityContainer().getTrueStateEntity();
+		resident.addRandomVariableFinding(new RandomVariableFinding(resident, arguments, state , mebn));
+		// isAnotherEntityOK(another1) = false
+		resident = mebn.getDomainResidentNode("isAnotherEntityOK");
+		arguments[0] = another1;
+		state = mebn.getBooleanStatesEntityContainer().getFalseStateEntity();
+		resident.addRandomVariableFinding(new RandomVariableFinding(resident, arguments, state , mebn));
+		
+		// use an ssbn algorithm which uses the AliasNodeBuilderStructure
+		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters(); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_INITIALIZATION, "true");
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_BUILDER, "true"); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_PRUNE, "true"); 
+		parameters.setParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION, "true"); 
+		// enable simple context uncertainty
+		parameters.setParameterValue(LaskeyAlgorithmParameters.ENABLE_SIMPLE_CONTEXT_NODE_UNCERTAINTY, "true"); 
+		LaskeySSBNGenerator ssbngenerator = new LaskeySSBNGenerator(parameters);
+		ssbngenerator.setBuilderStructure(AliasNodeBuilderStructure.newInstance());
+		
+		// prepare the facade to run reasoning
+		TextModeRunner runner = new TextModeRunner();
+		// enable simple context uncertainty
+		runner.enableSimpleContextNodeUncertainty(true);
+		runner.setSSBNgenerator(ssbngenerator);
+		
+		// initialize kb
+		KnowledgeBase kb = PowerLoomKB.getNewInstanceKB();
+		kb = runner.createKnowledgeBase(kb, mebn);
+		
+		// run a few queries with polymorphism & simple context uncertainty
+		ObjectEntityInstance arg = my1;
+		ProbabilisticNetwork bn = runner.callLaskeyAlgorithm(mebn, kb,
+				Collections.singletonList(runner.new QueryNodeNameAndArguments("Child", arg.getInstanceName())));
+		assertEquals(4, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubEntityNode__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("isMySubEntityOK__" + arg.getInstanceName()));
+		
+		arg = sub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, Collections.singletonList(runner.new QueryNodeNameAndArguments("Child", arg.getInstanceName())));
+		assertEquals(3, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubEntityNode__" + arg.getInstanceName()));
+		
+		arg = subsub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb,
+				Collections.singletonList(runner.new QueryNodeNameAndArguments("Child", arg.getInstanceName())));
+		assertEquals(3, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubSubEntityNode__" + arg.getInstanceName()));
+		
+		arg = another1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb,
+				Collections.singletonList(runner.new QueryNodeNameAndArguments("Child", arg.getInstanceName())));
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Child__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		
+		
+		arg = sub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb,
+				Collections.singletonList(runner.new QueryNodeNameAndArguments("Parent", arg.getInstanceName())));
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubEntityNode__" + arg.getInstanceName()));
+		
+		arg = subsub1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb,
+				Collections.singletonList(runner.new QueryNodeNameAndArguments("Parent", arg.getInstanceName())));
+		assertEquals(2, bn.getNodeCount());
+		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
+		assertNotNull(bn.getNode("SubSubEntityNode__" + arg.getInstanceName()));
+		
+		arg = another1;
+		bn = runner.callLaskeyAlgorithm(mebn, kb, Collections.singletonList(
+				runner.new QueryNodeNameAndArguments("AnotherEntityMFrag.Parent", arg.getInstanceName())));
 		assertEquals(1, bn.getNodeCount());
 		assertNotNull(bn.getNode("Parent__" + arg.getInstanceName()));
 		
