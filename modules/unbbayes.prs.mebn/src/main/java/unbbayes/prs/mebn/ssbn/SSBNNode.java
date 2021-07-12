@@ -15,10 +15,12 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.compiler.Compiler;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.entity.Entity;
@@ -31,6 +33,8 @@ import unbbayes.util.Debug;
  * @author Laecio Santos
  */
 public class SSBNNode implements INode {
+	
+	// TODO unbbayes.prs.mebn.ssbn.SimpleSSBNNode is already playing a similar role. We should join SimpleSSBNNode and SSBNNode (e.g., wrap SimpleSSBNNode within SSBNNode).
 	
 	private static int count = 0; 
 	private int id; 
@@ -81,6 +85,10 @@ public class SSBNNode implements INode {
 		unbbayes.util.ResourceController.newInstance().getBundle(unbbayes.prs.mebn.ssbn.resources.Resources.class.getName());	
 	
 	private boolean permanent; //Indicate if the node is permanent or only a node test for the search of findings
+	
+	private String customLPDScript = null;
+	
+	private Collection<ResidentNodePointer> predicateContextNodeParents;
 	
 	// Constructors	
 	
@@ -776,6 +784,7 @@ public class SSBNNode implements INode {
 		// adds parents with strongOVs + weakOVs
 		for (String weakov : weakOVs) {			
 			for (int i = weakOVs.indexOf(weakov); i < weakOVs.size(); i++) {
+				@SuppressWarnings("unchecked")
 				ArrayList<String> aux = (ArrayList<String>)strongOVList.clone();
 				aux.add(weakOVs.get(i));
 				ret.addAll(this.getParentSetByStrongOV(true, aux.toArray(new String[aux.size()])));
@@ -1574,6 +1583,8 @@ public class SSBNNode implements INode {
 	 * returns a copy of child nodes.
 	 * @deprecated use {@link #getChildren()} instead
 	 */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	@Deprecated
 	public List<INode> getChildNodes() {
 		return (List)this.getChildren();
 	}
@@ -1582,6 +1593,8 @@ public class SSBNNode implements INode {
 	 * Returns a copy of parent nodes.
 	 * @deprecated use {@link #getParents()} instead
 	 */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	@Deprecated
 	public List<INode> getParentNodes() {
 		return (List)this.getParents();
 	}
@@ -1711,6 +1724,92 @@ public class SSBNNode implements INode {
 	protected void setCurrentlySelectedMFragByTurnArguments(
 			MFrag currentlySelectedMFragByTurnArguments) {
 		this.currentlySelectedMFragByTurnArguments = currentlySelectedMFragByTurnArguments;
+	}
+
+	/**
+	 * @return the LPD script of {@link #getResident()} or a custom LPD script (if
+	 *         not null) set specially for this {@link SSBNNode} (the latter is
+	 *         useful to temporarily modify the LPD script of a instance of a
+	 *         resident node while generating an SSBN).
+	 * 
+	 * @see #setCustomLPDScript(String)
+	 * @see unbbayes.prs.mebn.compiler.Compiler#init(SSBNNode)
+	 */
+	public String getTableFunction() {
+
+		// check if there is any custom script set for this node
+		String script = this.getCustomLPDScript();
+
+		// if not, we shall return the LPD script of the original resident node
+		ResidentNode resident = getResident();
+		if ((script == null || script.trim().isEmpty()) && (resident != null)) {
+			return resident.getTableFunction();
+		}
+
+		return script;
+	}
+
+	/**
+	 * @return if not null, then this script will be used to compile the conditional
+	 *         probability function of this {@link SSBNNode} instead of
+	 *         {@link IResidentNode#getTableFunction()}. Set this value to null in
+	 *         order to deactivate custom LPD scripts (custom scripts can be useful
+	 *         to temporarily modify the LPD script of a instance of a resident node
+	 *         while generating an SSBN). Default is null.
+	 * 
+	 * @see #getCustomLPDScript()
+	 * @see #getTableFunction()
+	 * @see unbbayes.prs.mebn.compiler.Compiler#init(SSBNNode)
+	 */
+	public String getCustomLPDScript() {
+		return customLPDScript;
+	}
+
+	/**
+	 * @param customLPDScript : if not null, then this script will be used to
+	 *                        compile the conditional probability function of this
+	 *                        {@link SSBNNode} instead of
+	 *                        {@link IResidentNode#getTableFunction()}. Set this
+	 *                        value to null in order to deactivate custom LPD
+	 *                        scripts (custom scripts can be useful to temporarily
+	 *                        modify the LPD script of a instance of a resident node
+	 *                        while generating an SSBN). Default is null.
+	 * 
+	 * @see #getCustomLPDScript()
+	 * @see #getTableFunction()
+	 * @see unbbayes.prs.mebn.compiler.Compiler#init(SSBNNode)
+	 */
+	public void setCustomLPDScript(String customLPDScript) {
+		this.customLPDScript = customLPDScript;
+	}
+
+	/**
+	 * @return the predicates that should be considered as parents of resident nodes
+	 *         because it is related to a context node that is uncertain.
+	 * 
+	 * @see unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils#translateSimpleSSBNNodeListToSSBNNodeList(List,
+	 *      ProbabilisticNetwork)
+	 * @see unbbayes.prs.mebn.compiler.Compiler#augmentLPDScriptForContextParent()
+	 * @see #setCustomLPDScript(String)
+	 * @see #setPredicateContextNodeParents(Collection)
+	 */
+	public Collection<ResidentNodePointer> getPredicateContextNodeParents() {
+		return predicateContextNodeParents;
+	}
+
+	/**
+	 * @param parents : the predicates that should be considered as parents of
+	 *                resident nodes because it is related to a context node that is
+	 *                uncertain.
+	 * 
+	 * @see unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils#translateSimpleSSBNNodeListToSSBNNodeList(List,
+	 *      ProbabilisticNetwork)
+	 * @see unbbayes.prs.mebn.compiler.Compiler#augmentLPDScriptForContextParent()
+	 * @see #setCustomLPDScript(String)
+	 * @see #getPredicateContextNodeParents()
+	 */
+	public void setPredicateContextNodeParents(Collection<ResidentNodePointer> parents) {
+		this.predicateContextNodeParents = parents;
 	}
 
 }

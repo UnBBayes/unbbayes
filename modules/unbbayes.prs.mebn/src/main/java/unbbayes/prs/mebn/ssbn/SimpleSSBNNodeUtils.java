@@ -198,6 +198,12 @@ public class SimpleSSBNNodeUtils {
 				}
 				
 			}
+			
+			// also copy the simple predicate context nodes
+			// (context nodes that represent boolean resident nodes 
+			// that became parents of all resident nodes in the same MFrag)
+			ssbnNode.setPredicateContextNodeParents(simple.getPredicateContextNodeParents());
+			
 			if (simple.isNodeInAVirualChain()) {
 				// change the name of chain nodes
 				ssbnNode.getProbNode().setName("Chain"+ simple.getStepsForChainNodeToReachMainNode() + "_" + ssbnNode.getProbNode().getName());
@@ -263,10 +269,11 @@ public class SimpleSSBNNodeUtils {
 			
 		}
 		
+		@SuppressWarnings("unchecked")
 		List<SimpleSSBNNode>[] nodesPerNetworkArray = new List[nextNetworkId]; 
 		
 		for(int i = 0; i < nodesPerNetworkArray.length; i++){
-			nodesPerNetworkArray[i] = new ArrayList<SimpleSSBNNode>(); 
+			nodesPerNetworkArray[i] = new ArrayList<>(); 
 		}
 		
 		for(SimpleSSBNNodeNetworkAssociation nodeNetAssociation: nodeNetAssociationList){

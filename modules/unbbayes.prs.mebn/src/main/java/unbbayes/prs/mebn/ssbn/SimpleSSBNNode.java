@@ -1,6 +1,7 @@
 package unbbayes.prs.mebn.ssbn;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -13,15 +14,21 @@ import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
 import unbbayes.prs.mebn.ResidentNode;
+import unbbayes.prs.mebn.ResidentNodePointer;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.util.Debug;
 
 /**
- * A SimpleSSBNNode is a node used in the construction of the grand SSBN. This only 
- * have the information necessary for build the SSBN, not for the construction of
- * the CPT's. 
+ * A SimpleSSBNNode is a node used in the construction of the grand SSBN. This
+ * only have the information necessary for build the SSBN, not for the
+ * construction of the CPT's.
  * 
  * @author Laecio Lima dos Santos (laecio@gmail.com)
+ * 
+ * @version 20210712 -- added {@link #getCustomLPDScript()} to override the LPD
+ *          script when unexpected parents (e.g., context nodes) are dynamically
+ *          inserted while building the SSBN.
+ * @author Shou Matsumoto
  */
 public class SimpleSSBNNode implements INode {
 
@@ -53,6 +60,7 @@ public class SimpleSSBNNode implements INode {
 	
 	private int stepsForChainNodeToReachMainNode = 0;	// values <= 0 indicate that this node does not belong to a chain
 	
+	private Collection<ResidentNodePointer> predicateContextNodeParents;
 	
 	protected SimpleSSBNNode(ResidentNode residentNode){
 		
@@ -666,6 +674,74 @@ public class SimpleSSBNNode implements INode {
 	public void setStepsForChainNodeToReachMainNode(
 			int stepsForChainNodeToReachMainNode) {
 		this.stepsForChainNodeToReachMainNode = stepsForChainNodeToReachMainNode;
+	}
+
+	/**
+	 * @return the predicates that should be considered as parents of resident nodes
+	 *         because it is related to a context node that is uncertain. This
+	 *         method will return a copy, NOT a reference to the original
+	 *         collection. The returned collection is non-null.
+	 * 
+	 * @see #addPredicateContextNodeParent(ResidentNodePointer)
+	 * @see unbbayes.prs.mebn.ssbn.SimpleSSBNNodeUtils#translateSimpleSSBNNodeListToSSBNNodeList(List, unbbayes.prs.bn.ProbabilisticNetwork)
+	 */
+	public synchronized Collection<ResidentNodePointer> getPredicateContextNodeParents() {
+		if (predicateContextNodeParents == null) {
+			return Collections.emptyList();
+		}
+		return new ArrayList<>(predicateContextNodeParents);
+	}
+
+	/**
+	 * @param predicateContextNodeParents : the predicates that should be considered
+	 *                                    as parents of resident nodes because it is
+	 *                                    related to a context node that is
+	 *                                    uncertain.
+	 * 
+	 * @see #addPredicateContextNodeParent(ResidentNodePointer)
+	 */
+	protected synchronized void setPredicateContextNodeParents(Collection<ResidentNodePointer> predicateContextNodeParents) {
+		this.predicateContextNodeParents = predicateContextNodeParents;
+	}
+
+	/**
+	 * Add a new predicate that should be considered as parents of resident nodes
+	 * because it is related to a context node that is uncertain.
+	 * 
+	 * @param pointer : the predicate -- must be a pointer to a boolean resident
+	 *                node.
+	 * 
+	 * @see #getPredicateContextNodeParents()
+	 */
+	public synchronized void addPredicateContextNodeParent(ResidentNodePointer pointer) {
+		if (predicateContextNodeParents == null) {
+			predicateContextNodeParents = new ArrayList<>();
+		}
+		predicateContextNodeParents.add(pointer);
+	}
+
+	/**
+	 * Removes a predicate from {@link #getPredicateContextNodeParents()}.
+	 * 
+	 * @param pointer : the predicate to remove.
+	 * 
+	 * @see #addPredicateContextNodeParent(ResidentNodePointer)
+	 */
+	public synchronized boolean removePredicateContextNodeParent(ResidentNodePointer pointer) {
+		if (predicateContextNodeParents != null) {
+			return predicateContextNodeParents.remove(pointer);
+		}
+		return false;
+	}
+
+	/**
+	 * Clears {@link #getPredicateContextNodeParents()}
+	 * 
+	 * @see #addPredicateContextNodeParent(ResidentNodePointer)
+	 * @see #removePredicateContextNodeParent(ResidentNodePointer)
+	 */
+	public synchronized void clearPredicateContextNodeParent() {
+		predicateContextNodeParents = null;
 	}
 
 }

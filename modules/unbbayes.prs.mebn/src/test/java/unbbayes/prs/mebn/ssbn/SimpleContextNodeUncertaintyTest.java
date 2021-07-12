@@ -1,5 +1,7 @@
 package unbbayes.prs.mebn.ssbn;
 
+import static org.junit.Assert.assertNotEquals;
+
 import java.io.File;
 import java.util.Collections;
 
@@ -217,6 +219,72 @@ public class SimpleContextNodeUncertaintyTest extends TestCase {
 		stateIndex = node.getStateIndex("absurd");
 		assertTrue(stateIndex >= 0);
 		assertEquals(0.79f, node.getMarginalAt(stateIndex), 0.005f);
+
+	}
+	
+	/**
+	 * Test method that will check whether a context node whose its formula contains
+	 * only a boolean resident node (and does not use any other operands) can be
+	 * virtually considered as input nodes (parents of all resident nodes in the
+	 * same MFrag), but this should happen only in 1 instantiation and not in the
+	 * other instances of the MFrag (i.e., context nodes fail in 1 instance, but not
+	 * in another instance of the same MFrag).
+	 * 
+	 * The file src/test/resources/simplePredicateUncertaintyTest2.ubf will be used
+	 * as the MTheory. It contains a Trigger(x) node that will create 2 instances of
+	 * the same MFrag containing nodes RX4(y) (the child) and RX3(y) (the parent).
+	 * This MFrag has the context node isOK(x) and isFine(y) which will be true for
+	 * isOK(b) and isFine(b), but unknown for other instances.
+	 */
+	@Test
+	public final void testExecuteReferenceUncertaintyModelWithEvidence() throws Exception {
+
+		File mebnFile = new File(getClass().getResource("/simplePredicateUncertaintyTest2.ubf").toURI());
+		File kbFile = new File(getClass().getResource("/simplePredicateUncertaintyTest2.plm").toURI());
+
+		// load the model
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(mebnFile);
+		assertNotNull(mebn);
+
+		// set up the facade for reasoning
+		TextModeRunner textModeRunner = new TextModeRunner();
+		textModeRunner.setLogEnabled(true);
+
+		// make sure simple context node uncertainty is enabled
+		textModeRunner.enableSimpleContextNodeUncertainty(true);
+
+		// initialize kb
+		KnowledgeBase knowledgeBase = PowerLoomKB.getNewInstanceKB();
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the abox file.
+		knowledgeBase.loadModule(kbFile, true);
+
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// Query Trigger(a)
+		ProbabilisticNetwork net = textModeRunner.callLaskeyAlgorithm(mebn, knowledgeBase,
+				Collections.singletonList(textModeRunner.new QueryNodeNameAndArguments("Trigger", "a")));
+
+		// 7 expected nodes:
+		// Trigger(a) , RX4(A), RX3(A), isOK(A), isFine(A), RX4(B), RX3(B)
+		assertEquals("Nodes = " + net.getNodes(), 7, net.getNodeCount());
+		assertNotNull(net.getNode("Trigger__a"));
+		// Powerloom seems to convert the names of entity instances to uppercase
+		assertNotNull(net.getNode("RX4__A"));
+		assertNotNull(net.getNode("RX3__A"));
+		assertNotNull(net.getNode("isOK__A"));
+		assertNotNull(net.getNode("isFine__A"));
+		assertNotNull(net.getNode("RX4__B"));
+		assertNotNull(net.getNode("RX3__B"));
+
+		// RX4(B) should NOT have the default distribution [absurd = 1]
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("RX4__B");
+		int stateIndex = node.getStateIndex("absurd");
+		assertTrue(stateIndex >= 0);
+		assertNotEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
 
 	}
 

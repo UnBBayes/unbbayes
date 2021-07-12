@@ -9,7 +9,6 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.stream.Collectors;
 
@@ -35,7 +34,6 @@ import unbbayes.prs.mebn.ssbn.exception.MFragContextFailException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.util.Debug;
-import unbbayes.prs.mebn.compiler.Compiler;
 
 /**
  * Build the Grand BN from the query nodes and the finding nodes
@@ -500,17 +498,18 @@ public class BuilderStructureImpl implements IBuilderStructure{
 						
 						// the predicate (resident node) is referenced by a ResidentNodePointer
 						if (nodeVariable instanceof ResidentNodePointer) {
-							
+
 							// extract the boolean predicate from formula
 							ResidentNodePointer predicatePointer = (ResidentNodePointer) nodeVariable;
-							
+
 							// Virtually handle it as a parent input node.
 							// Note: the constructor will not add this new input to the MFrag.
-							InputNode virtualInput = new InputNode("VIRTUAL_INPUT_" + context.getName(), context.getMFrag());
-							
+							InputNode virtualInput = new InputNode("VIRTUAL_INPUT_" + context.getName(),
+									context.getMFrag());
+
 							// this will create a new resident node pointer...
 							virtualInput.setInputInstanceOf(predicatePointer.getResidentNode());
-							
+
 							// copy the arguments...
 							OrdinaryVariable[] ovsToCopy = predicatePointer.getOrdinaryVariableArray();
 							for (int index = 0; index < ovsToCopy.length; index++) {
@@ -518,11 +517,12 @@ public class BuilderStructureImpl implements IBuilderStructure{
 							}
 							virtualInput.updateLabel();
 
-							// modify the LPD script to reflect the new parent
-							node.getResidentNode().setTableFunction(
-									// append an if-else clause to use default distribution if context is false
-									augmentLPDScriptForContextParent(node.getResidentNode(), predicatePointer));
-							
+							// mark this context node as a parent of the current SSBNNode
+							// so that the LPD compiler can override the script later
+							// by appending an if-else clause to use default distribution 
+							// if context == false
+							node.addPredicateContextNodeParent(predicatePointer);
+
 							// instantiate the context node as if it were an input node
 							evaluateInputNodeParent(node, virtualInput);
 						}
@@ -543,88 +543,6 @@ public class BuilderStructureImpl implements IBuilderStructure{
 		mFragInstance.setEvaluated(true); 
 	}
 	
-	/**
-	 * This method will append some if-else clauses to the resident node's LPD
-	 * script so that if a context node is true it will use the original LPD, and if
-	 * it fails then it will use default distribution.
-	 * 
-	 * For instance, if the original script looks like the following:
-	 * 
-	 * <pre>
-	 * if ... [...]
-	 * else [DEFAULT_DISTRIBUTION]
-	 * </pre>
-	 * 
-	 * ...Then, the script will be converted to...
-	 * 
-	 * <pre>
-	 * if all ov have (Context = true) [
-	 * 
-	 * if ... [...]
-	 * else [DEFAULT_DISTRIBUTION]
-	 * 
-	 * ] else [DEFAULT_DISTRIBUTION]
-	 * </pre>
-	 * 
-	 * @param owner   : the owner of the LPD
-	 * @param pointer : the parent node (used by the context node to refer to a
-	 *                resident node).
-	 */
-	public String augmentLPDScriptForContextParent(ResidentNode owner, ResidentNodePointer pointer) {
-		
-		if (owner == null) {
-			return "";
-		}
-		
-		String script = owner.getTableFunction();
-		if (script == null || script.trim().isEmpty()) {
-			// there is no need to change the script
-			// because default and non-default are the same
-			Debug.println(getClass(), "LPD script of " + owner
-					+ " was not changed because no script was found (uniform distribution will be used by default).");
-			return "";
-		}
-		
-		// Extract the DEFAULT_DISTRIBUTION.
-		// It should contain the '[' and ']'
-		String defaultBlock = null;
-		if (owner.getCompiler() != null) {
-			defaultBlock = owner.getCompiler().getDefaultScriptBlock(script);
-		} else {
-			Debug.println(getClass(), "Resident node " + owner
-					+ " was not associated with any LPD script compiler. A new instance will be created...");
-			Compiler compiler = Compiler.getInstance(owner);
-			owner.setCompiler(compiler);
-			defaultBlock = compiler.getDefaultScriptBlock(script);
-		}
-		
-		// find any ov to use in the script
-		Optional<OrdinaryVariable> anyOV = pointer.getOrdinaryVariableList().stream().findAny();
-		if (!anyOV.isPresent()) {
-			// this predicate does not have any parents.
-			throw new UnsupportedOperationException("Current version cannot handle predicates with no arguments. Context = " + pointer);
-		}
-		
-		// build the new script
-		StringBuilder ret = new StringBuilder();
-		
-		// if all ov have (context = true) [
-		ret.append("if all ");
-		ret.append(anyOV.get().getName());
-		ret.append(" have ( ");
-		ret.append(pointer.getResidentNode().getName());
-		ret.append(" = true ) [ \n");
-		
-		// <the original distribution>
-		ret.append(script);
-
-		// ] else [<copy of the last else block>]
-		ret.append("\n ] else ");
-		// default block supposedly starts with '[' and ends with ']' already
-		ret.append(defaultBlock);
-		
-		return ret.toString();
-	}
 
 	/**
 	 * @param container : the {@link SSBN} containing the

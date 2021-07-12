@@ -1,7 +1,6 @@
 package unbbayes.prs.mebn.compiler;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -11,8 +10,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Map.Entry;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.TreeMap;
 
@@ -503,10 +503,17 @@ public class Compiler implements ICompiler {
 		this.setSSBNNode(ssbnnode);
 		//this.node = ssbnnode.getResident();	//setSSBNNode already does it.
 		
-		String pseudocode = this.node.getTableFunction();
+		// append new clauses to the LPD script
+		// accordingly to uncertain context node parents.
+		this.augmentLPDScriptForContextParent();
 		
-		if (this.ssbnnode.getProbNode() != null) {
-			this.setPotentialTable(this.ssbnnode.getProbNode().getProbabilityFunction());			
+		// ssbnnode.getTableFunction is either the original resident's LPD script
+		// or a custom LPD generated 
+		ssbnnode = getSSBNNode();
+		String pseudocode = ssbnnode.getTableFunction();
+		
+		if (ssbnnode.getProbNode() != null) {
+			this.setPotentialTable(ssbnnode.getProbNode().getProbabilityFunction());			
 		}
 		// do not clear cache
 		this.init(pseudocode, false);
@@ -1067,7 +1074,9 @@ public class Compiler implements ICompiler {
 			throws NoDefaultDistributionDeclaredException, InvalidConditionantException, SomeStateUndeclaredException,
 			InvalidProbabilityRangeException, TableFunctionMalformedException {
 		
-		upperIf.setScriptBeginIndex(this.index - 1);
+		if (upperIf != null) {
+			upperIf.setScriptBeginIndex(this.index - 1);
+		}
 		
 		// SCAN FOR IF. Note that any blank spaces were already skipped
 		scan();
@@ -2569,7 +2578,7 @@ public class Compiler implements ICompiler {
 				}
 				// if reached this point, we did not find function with specified name
 				// Debug.println("UNKNOWN FUNCTION FOUND: " + this.value);
-				throw new TableFunctionMalformedException(((getSSBNNode()!=null)?getSSBNNode():getNode()) + " : " + this.getResource().getString("UnexpectedTokenFound")
+				throw new TableFunctionMalformedException(((getSSBNNode()!=null)?getSSBNNode():getNode()) + " : " + Compiler.getResource().getString("UnexpectedTokenFound")
 						+ ": " + value);
 			}
 		}
@@ -4526,7 +4535,7 @@ public class Compiler implements ICompiler {
 			
 			// initial assertions
 			if (evaluationList == null) {
-				return Collections.EMPTY_LIST;
+				return Collections.emptyList();
 			}
 			
 			// this is the filter to be applied
@@ -4749,11 +4758,11 @@ public class Compiler implements ICompiler {
 	public class UniformComplementProbabilityValue extends IExpressionValue {
 
 		private TempTableHeaderCell currentHeader;
-		private Entity entity;
+//		private Entity entity;
 
 		public UniformComplementProbabilityValue(TempTableHeaderCell currentHeader, Entity entity) {
 			this.currentHeader = currentHeader;
-			this.entity = entity;
+//			this.entity = entity;
 		}
 
 		public String getValue() throws InvalidProbabilityRangeException {
@@ -5285,6 +5294,7 @@ public class Compiler implements ICompiler {
 	 * @param memento
 	 */
 	public void restoreMemento(Object memento) {
+		@SuppressWarnings("unchecked")
 		Map<String, Object> temp = (Map<String, Object>)memento;
 		this.index = (Integer)(temp.get("index"));
 		this.look = (Character) temp.get("look");
@@ -5971,6 +5981,136 @@ public class Compiler implements ICompiler {
 		return ret;
 	}
 
+	/**
+	 * This method will append some if-else clauses to the resident node's LPD
+	 * script so that if a context node is true it will use the original LPD, and if
+	 * it fails then it will use default distribution.
+	 * 
+	 * For instance, if the original script looks like the following:
+	 * 
+	 * <pre>
+	 * if ... [...]
+	 * else [DEFAULT_DISTRIBUTION]
+	 * </pre>
+	 * 
+	 * ...Then, the script will be converted to...
+	 * 
+	 * <pre>
+	 * if all ov have (Context = true) [
+	 * 
+	 * if ... [...]
+	 * else [DEFAULT_DISTRIBUTION]
+	 * 
+	 * ] else [DEFAULT_DISTRIBUTION]
+	 * </pre>
+	 * 
+	 * @param node   : the owner of the LPD
+	 * @param pointer : the parent node (used by the context node to refer to a
+	 *                resident node).
+	 * 
+	 * @see #getSSBNNode()
+	 * @see #init(SSBNNode)
+	 * @see SSBNNode#getPredicateContextNodeParents()
+	 * @see SSBNNode#getTableFunction()
+	 * @see SSBNNode#setCustomLPDScript(String)
+	 */
+	public void augmentLPDScriptForContextParent() {
+		
+		SSBNNode ssbnNode = this.getSSBNNode();
+		
+		if (ssbnNode == null) {
+			Debug.println(getClass(), "No SSBN node found for compiler " + this);
+			return;
+		}
+		
+		ResidentNode resident = ssbnNode.getResident();
+		if (resident == null) {
+			Debug.println(getClass(), "No resident node found for SSBN Node " + ssbnNode);
+			return;
+		}
+		
+		Collection<ResidentNodePointer> contextNodeParents = ssbnNode.getPredicateContextNodeParents();
+		if (contextNodeParents == null || contextNodeParents.isEmpty()) {
+			// no need to augment this LPD script
+			// because there were no parents created from uncertain context nodes.
+			Debug.println(getClass(), "Not augmenting LPD script of " + ssbnNode
+					+ " because it is not associated with any parent context node.");
+			return;
+		}
+		
+		// extract the original LPD script stored in the resident node
+		String originalScript = resident.getTableFunction();
+		if (originalScript == null || originalScript.trim().isEmpty()) {
+			// there is no need to change the script
+			// because default and non-default are the same
+			Debug.println(getClass(), "LPD script of " + resident
+					+ " was not changed because no script was found (uniform distribution will be used by default).");
+			return;
+		}
+		
+		// Extract the DEFAULT_DISTRIBUTION.
+		// It should contain the '[' and ']'
+		String defaultBlock = null;
+		if (resident.getCompiler() != null) {
+			defaultBlock = resident.getCompiler().getDefaultScriptBlock(originalScript);
+		} else {
+			Debug.println(getClass(), "Resident node " + resident
+					+ " was not associated with any LPD script compiler. A new instance will be created...");
+			Compiler compiler = Compiler.getInstance(resident);
+			resident.setCompiler(compiler);
+			defaultBlock = compiler.getDefaultScriptBlock(originalScript);
+		}
+		
+		// iteratively append if-else clauses to the script
+		for (ResidentNodePointer pointer : contextNodeParents) {
+
+			// Reset the script for the scope of current loop...
+			// Note: ssbnNode.getTableFunction() returns the original LPD script from
+			// the resident node if no custom LPD was set.
+			String script = ssbnNode.getTableFunction();
+			// The if below is probably redundant...
+//			if (script == null || script.trim().isEmpty()) {
+//				// there is no need to change the script
+//				// because default and non-default are the same
+//				Debug.println(getClass(), "LPD script of " + resident
+//						+ " was not changed because no script was found (uniform distribution will be used by default).");
+//				continue;
+//			}
+
+			Debug.println(getClass(),
+					"Augmenting LPD script of " + ssbnNode + " based on parent context node " + pointer);
+			
+			// find any ov to use in the script
+			Optional<OrdinaryVariable> anyOV = pointer.getOrdinaryVariableList().stream().findAny();
+			if (!anyOV.isPresent()) {
+				// this predicate does not have any parents.
+				throw new UnsupportedOperationException("Current version cannot handle predicates with no arguments. Context = " + pointer);
+			}
+			
+			// build the new script
+			StringBuilder ret = new StringBuilder();
+			
+			// if all ov have (context = true) [
+			ret.append("if all ");
+			ret.append(anyOV.get().getName());
+			ret.append(" have ( ");
+			ret.append(pointer.getResidentNode().getName());
+			ret.append(" = true ) [ \n");
+			
+			// <the original distribution>
+			ret.append(script);
+			
+			// ] else [<copy of the last else block>]
+			ret.append("\n ] else ");
+			// default block supposedly starts with '[' and ends with ']' already
+			ret.append(defaultBlock);
+			
+			// update the custom LPD that will override the resident's LPD script.
+			// Each iteration will append a new if-clause to the custom script.
+			ssbnNode.setCustomLPDScript(ret.toString());
+		}
+		
+	}
 
 
 }

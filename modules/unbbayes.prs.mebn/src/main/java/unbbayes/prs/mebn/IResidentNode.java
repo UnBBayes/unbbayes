@@ -4,7 +4,6 @@ import java.util.Collection;
 import java.util.List;
 
 import unbbayes.io.mebn.SaverPrOwlIO;
-import unbbayes.prs.INode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.mebn.compiler.ICompiler;
 import unbbayes.prs.mebn.entity.Entity;
