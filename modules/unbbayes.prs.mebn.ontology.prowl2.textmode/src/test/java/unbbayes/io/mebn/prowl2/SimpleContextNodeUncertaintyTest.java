@@ -171,7 +171,7 @@ public class SimpleContextNodeUncertaintyTest {
 	@Test
 	public final void testExecuteReferenceUncertaintyModel() throws Exception {
 
-		File mebnFile = new File(getClass().getResource("/SimpleContextUncertainty.ubf").toURI());
+		File mebnFile = new File(getClass().getResource("/SimpleContextUncertainty.owl").toURI());
 
 		// set up the I/O to load the model
 		UbfIO io = UbfIO2Simple.getInstance();
@@ -240,6 +240,79 @@ public class SimpleContextNodeUncertaintyTest {
 		assertTrue(stateIndex >= 0);
 		assertEquals(0.79f, node.getMarginalAt(stateIndex), 0.005f);
 
+	}
+
+	/**
+	 * Test method that will check whether a context node whose its formula contains
+	 * only a boolean resident node (and does not use any other operands) can be
+	 * virtually considered as input nodes (parents of all resident nodes in the
+	 * same MFrag), but this should happen only in 1 instantiation and not in the
+	 * other instances of the MFrag (i.e., context nodes fail in 1 instance, but not
+	 * in another instance of the same MFrag).
+	 * 
+	 * The file src/test/resources/simplePredicateUncertaintyTest2.ubf will be used
+	 * as the MTheory. It contains a Trigger(x) node that will create 2 instances of
+	 * the same MFrag containing nodes RX4(y) (the child) and RX3(y) (the parent).
+	 * This MFrag has the context node isOK(x) and isFine(y) which will be true for
+	 * isOK(b) and isFine(b), but unknown for other instances.
+	 */
+	@Test
+	public final void testExecuteReferenceUncertaintyModelWithEvidence() throws Exception {
+
+		File mebnFile = new File(getClass().getResource("/SimpleContextUncertainty2.owl").toURI());
+
+		// set up the I/O to load the model
+		UbfIO io = UbfIO2Simple.getInstance();
+
+		// use a simple reasoner that does not perform full DL reasoning
+		StructuralDecompositionReasonerFactory reasonerFactory = new StructuralDecompositionReasonerFactory();
+		((OWLAPICompatiblePROWL2IO) io.getProwlIO()).setReasonerFactory(reasonerFactory);
+
+		// load the model
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) io.load(mebnFile);
+
+		// set up the facade for reasoning
+		PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
+		textModeRunner.setLogEnabled(true);
+		unbbayes.util.Debug.setDebug(true);
+
+		// make sure simple context node uncertainty is enabled
+		textModeRunner.enableSimpleContextNodeUncertainty(true);
+
+		// initialize kb
+		KnowledgeBase knowledgeBase = new PROWL2KnowledgeBaseBuilder().buildKB(mebn, null);
+
+		knowledgeBase = textModeRunner.createKnowledgeBase(knowledgeBase, mebn);
+		assertNotNull(knowledgeBase);
+
+		// associate kb with the a-box file.
+		knowledgeBase.loadModule(
+				// this a-box is stored in the same file of MTheory
+				mebnFile, true);
+
+		// copy findings from blank KB to mebn instance
+		knowledgeBase = textModeRunner.fillFindings(mebn, knowledgeBase);
+
+		// Query Main(a)
+		ProbabilisticNetwork net = textModeRunner.executeQueryLaskeyAlgorithm(
+				Collections.singletonList(textModeRunner.buildQuery(mebn, "Trigger", "a")), knowledgeBase, mebn);
+
+		// 7 expected nodes:
+		// Trigger(a) , RX4(A), RX3(A), isOK(A), isFine(A), RX4(B), RX3(B)
+		assertEquals("Nodes = " + net.getNodes(), 7, net.getNodeCount());
+		assertNotNull(net.getNode("Trigger__a"));
+		assertNotNull(net.getNode("RX4__a"));
+		assertNotNull(net.getNode("RX3__a"));
+		assertNotNull(net.getNode("isOK__a"));
+		assertNotNull(net.getNode("isFine__a"));
+		assertNotNull(net.getNode("RX4__b"));
+		assertNotNull(net.getNode("RX3__b"));
+
+		// RX4(B) should NOT have the default distribution [absurd = 1]
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("RX4__b");
+		int stateIndex = node.getStateIndex("absurd");
+		assertTrue(stateIndex >= 0);
+		assertTrue("P(absurd) = " + node.getMarginalAt(stateIndex), node.getMarginalAt(stateIndex) < 1f - 0.005f);
 	}
 
 }
