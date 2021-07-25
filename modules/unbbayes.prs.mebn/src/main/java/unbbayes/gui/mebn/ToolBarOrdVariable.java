@@ -94,11 +94,13 @@ public class ToolBarOrdVariable extends JToolBar{
   									try {
 										mebnController.renameOrdinaryVariable(ov, name);
 									} catch (DuplicatedNameException e1) {
+										e1.printStackTrace();
 										JOptionPane.showMessageDialog(null, 
 												resource.getString("nameDuplicated"), 
 												resource.getString("nameError"), 
 												JOptionPane.ERROR_MESSAGE);
 									} catch (ReservedWordException e2) {
+										e2.printStackTrace();
 		  	  							JOptionPane.showMessageDialog(mebnController.getScreen(),
 		  	  									resource.getString("nameReserved"),
 		  	  									resource.getString("nameError"),

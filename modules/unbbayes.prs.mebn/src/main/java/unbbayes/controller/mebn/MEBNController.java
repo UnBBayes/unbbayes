@@ -215,7 +215,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	/*-------------------------------------------------------------------------*/
 
 	/** Load resource file from this package */
-	@SuppressWarnings("deprecation")
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
 
@@ -1519,7 +1518,12 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 			throw new DuplicatedNameException(name);
 		}
 		
-		checkName(name);
+		try {
+			checkName(name);
+		} catch (DuplicatedNameException e) {
+			// PR-OWL usually supports "MFragName.OVName" as well
+			checkName(ov.getMFrag().getName() + "." + name);
+		}
 		ov.setName(name);
 		ov.updateLabel();
 		mebnEditionPane.getNetworkWindow().getGraphPane().update();
@@ -2823,7 +2827,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	 *--------------------------------------------------------------------------/
 	
 		/** Load resource file from this package */
-	@SuppressWarnings("deprecation")
 	private static ResourceBundle resourcePN = unbbayes.util.ResourceController.newInstance()
 			.getBundle(unbbayes.controller.mebn.resources.Resources.class.getName());
 
