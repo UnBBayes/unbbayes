@@ -231,43 +231,43 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			// extract the object entity container of the MTheory (the one that is being edited by the user now) and iterate on object entities
 			ObjectEntityContainer entityContainerInTBOX = getDefaultMEBN().getObjectEntityContainer();
 			
-
 			final OWLReasoner findingReasoner = ((IOWLAPIStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getOWLReasoner();
-			for (ObjectEntityInstance instanceInFinding : entityContainerInFinding.getListEntityInstances()) {
+			
+			// iterate on all entities and then on their instances
+			for (ObjectEntity entityInFinding : entityContainerInFinding.getListEntity()) {
+
 				// look for object entity with same name in tbox
-				ObjectEntity entityInFinding = instanceInFinding.getInstanceOf();
-				ObjectEntity respectiveEntityInTBOX = entityContainerInTBOX.getObjectEntityByName(entityInFinding.getName());
-				if (respectiveEntityInTBOX == null) {
+				ObjectEntity entityInTBOX = entityContainerInTBOX.getObjectEntityByName(entityInFinding.getName());
+				if (entityInTBOX == null) {
 					// did not find equivalent class
-					System.err.println("Could not find object entity of " + instanceInFinding + " in TBox. Ignoring.");
+					Debug.println(getClass(),
+							"Could not find object entity " + entityInFinding + " in TBox. Ignoring...");
 					continue;
 				}
-				
-				Collection<ObjectEntity> compatibleEntitiesInTBox = this.getAncestorObjectEntities(entityContainerInTBOX,respectiveEntityInTBOX);
-				compatibleEntitiesInTBox.add(respectiveEntityInTBOX);	// also consider self
-				
-				// register individuals to all compatible classes in TBox
-				for (ObjectEntity entityInTBOX : compatibleEntitiesInTBox) {
-					ObjectEntityInstance instanceInTBox = entityContainerInTBOX.getEntityInstanceByName(instanceInFinding.getName());
+
+				// register the individual to the entity in TBox
+				for (ObjectEntityInstance instanceInFinding : entityInFinding.getInstanceList()) {
+					// avoid duplicates
+					ObjectEntityInstance instanceInTBox = entityContainerInTBOX
+							.getEntityInstanceByName(instanceInFinding.getName());
 					if (instanceInTBox != null) {
-						Debug.println(getClass(), "Instance was already inserted for another entity: " + instanceInTBox + ". Avoiding duplicates.");
+						Debug.println(getClass(), "Instance was already inserted for another entity: " + instanceInTBox
+								+ ". Avoiding duplicates.");
 						// make sure instance can be accessed from entity
 						if (entityInTBOX.getInstanceByName(instanceInTBox.getInstanceName()) == null) {
 							entityInTBOX.getInstanceList().add(instanceInTBox);
 						}
 					} else {
+						// create a new instance in TBox
 						try {
 							instanceInTBox = entityInTBOX.addInstance(instanceInFinding.getInstanceName());
 							entityContainerInTBOX.addEntityInstance(instanceInTBox);
 						} catch (TypeException | EntityInstanceAlreadyExistsException e) {
-							Debug.println(getClass(),"Could not add instance" + instanceInFinding, e);
+							Debug.println(getClass(), "Could not add instance" + instanceInFinding, e);
 						}
 					}
-				}
-				
-				
-			}
-			
+				} // end of loop on instances
+			} // end of loop on entities
 			
 			// update reasoner
 //			this.setDefaultOWLReasoner(buildOWLReasoner(ProtegeOWLReasonerInfoAdapter.getInstance(currentReasonerInfo)));
