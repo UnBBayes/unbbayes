@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.IRI;
@@ -222,24 +224,85 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 //			}
 			// The above restriction (abox declaring OWL:import to tbox) is relaxed in current version
 			
-			
-			// load entity instances (from findingMEBN to current MTheory), because caller doesn't seem to be loading them.
-			
-			// extract the object entity container of the finding ontology (the one we just loaded)
+			// load entity instances (from findingMEBN to current MTheory)
+			// because caller doesn't seem to be loading them.
+
+			// extract the object entity container of the finding ontology 
+			// (the one we just loaded)
 			ObjectEntityContainer entityContainerInFinding = findingMEBN.getObjectEntityContainer();
-			
-			// extract the object entity container of the MTheory (the one that is being edited by the user now) and iterate on object entities
+
+			// extract the object entity container of the MTheory (the one that is being
+			// edited by the user now) and iterate on object entities
 			ObjectEntityContainer entityContainerInTBOX = getDefaultMEBN().getObjectEntityContainer();
-			
-			final OWLReasoner findingReasoner = ((IOWLAPIStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getOWLReasoner();
-			
+
+			final OWLReasoner findingReasoner = ((IOWLAPIStorageImplementorDecorator) findingMEBN
+					.getStorageImplementor()).getOWLReasoner();
+
 			// iterate on all entities and then on their instances
 			for (ObjectEntity entityInFinding : entityContainerInFinding.getListEntity()) {
 
 				// look for object entity with same name in tbox
 				ObjectEntity entityInTBOX = entityContainerInTBOX.getObjectEntityByName(entityInFinding.getName());
+				
+				if (entityInTBOX == null && supportsRDFType()) {
+					// Did not find equivalent class, but since supportsRDFType == true,
+					// types should be dynamically resolved as individuals (as OWL punning),
+					// so dynamically add a new object entity now.
+
+					// Find a candidate for parent entity in TBox
+					ObjectEntity parentInTBox = null;
+					Collection<ObjectEntity> candidatesInABox = entityContainerInFinding
+							.getParentsOfObjectEntity(entityInFinding);
+
+					// Recursively visit ancestors until we find a match.
+					// I'm just using a "for" loop with max 32767 loops to avoid infinite loop
+					for (int i = 0; ((i < 32767) && parentInTBox == null); i++) {
+
+						// if no candidate was found, then use owl:Thing as default parent
+						if (candidatesInABox == null || candidatesInABox.isEmpty()
+						// or if the only candidate is the root, then also use owl:Thing as default
+								|| (candidatesInABox.size() == 1 && entityContainerInFinding.getRootObjectEntity()
+										.equals(candidatesInABox.iterator().next()))) {
+							parentInTBox = entityContainerInTBOX.getRootObjectEntity();
+						} else {
+							// find equivalent parent entity in TBox
+							parentInTBox = candidatesInABox.stream()
+									// convert to a stream of entities present in the TBox
+									.map(entity -> entityContainerInTBOX.getObjectEntityByName(entity.getName()))
+									// ignore null entries
+									// (getObjectEntityByName returns null if no match was found)
+									.filter(Objects::nonNull)
+									// any match would work
+									.findAny()
+									// return null if no match was found at all
+									.orElse(null);
+
+							// if no parent was found, go 1 level above in the hierarchy
+							if (parentInTBox == null) {
+								candidatesInABox = candidatesInABox.stream()
+										// convert to a stream of parents of current candidates
+										.flatMap(entity -> entityContainerInFinding.getParentsOfObjectEntity(entity)
+												.stream())
+										// remove null entries (if any)
+										.filter(Objects::nonNull)
+										// use a set to avoid duplicates
+										.collect(Collectors.toSet());
+							}
+						}
+					} // end of for loop to find proper parent for new entity
+
+					// dynamically create the new entity
+					try {
+						entityInTBOX = entityContainerInTBOX.createObjectEntity(entityInFinding.getName(),
+								parentInTBox);
+					} catch (TypeException e) {
+						Debug.println(getClass(), "Could not dynamically create new object entity '" + entityInFinding
+								+ "'. Skipping...");
+					}
+				}
+
 				if (entityInTBOX == null) {
-					// did not find equivalent class
+					// still, could not find nor create equivalent class at all...
 					Debug.println(getClass(),
 							"Could not find object entity " + entityInFinding + " in TBox. Ignoring...");
 					continue;
