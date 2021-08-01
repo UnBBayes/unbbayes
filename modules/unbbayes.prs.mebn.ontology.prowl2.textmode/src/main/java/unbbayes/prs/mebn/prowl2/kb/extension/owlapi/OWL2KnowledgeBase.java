@@ -1076,8 +1076,8 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 		}
 		if (!this.getDefaultOWLReasoner().getRootOntology().containsIndividualInSignature(subjectIRI,
 				Imports.INCLUDED)) {
-			throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology()
-					+ " does not provide individual " + subjectIRI);
+			throw new IllegalStateException("Ontology " + this.getDefaultOWLReasoner().getRootOntology().getOntologyID().getOntologyIRI()
+					+ " does not provide individual " + subjectIRI + ". The random variable finding was: " + randomVariableFinding);
 		}
 
 		// extract the actual owl individual that represents the subject
