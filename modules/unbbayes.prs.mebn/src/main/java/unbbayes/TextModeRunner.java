@@ -96,8 +96,12 @@ public class TextModeRunner {
 		
 		for(MFrag mfrag: mebn.getDomainMFragList()){
 			for(IResidentNode residentNode : mfrag.getResidentNodeList()){
-				for(RandomVariableFinding finding: residentNode.getRandomVariableFindingList()){
-					knowledgeBase.insertRandomVariableFinding(finding); 
+				for (RandomVariableFinding finding : residentNode.getRandomVariableFindingList()) {
+					try {
+						knowledgeBase.insertRandomVariableFinding(finding);
+					} catch (Exception e) {
+						Debug.println(getClass(), "Could not insert random variable finding " + finding, e);
+					}
 				}
 			}
 		}
