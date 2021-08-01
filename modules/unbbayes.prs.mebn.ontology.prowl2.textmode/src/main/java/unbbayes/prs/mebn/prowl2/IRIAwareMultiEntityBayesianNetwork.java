@@ -305,18 +305,18 @@ public class IRIAwareMultiEntityBayesianNetwork extends
 	/**
 	 * This is an adaptor to obtain a value from {@link #getIriMap()} if mebn is a {@link IRIAwareMultiEntityBayesianNetwork}
 	 * @param mebn
-	 * @param key
+	 * @param resident
 	 * @return value
 	 */
-	public static IRI getDefineUncertaintyFromMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Object key) {
+	public static IRI getDefineUncertaintyFromMEBN(@Nonnull MultiEntityBayesianNetwork mebn, Object resident) {
 		if (mebn instanceof IRIAwareMultiEntityBayesianNetwork) {
 			if (((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap() != null) {
-				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap().get(key);
+				return ((IRIAwareMultiEntityBayesianNetwork)mebn).getDefineUncertaintyOfMap().get(resident);
 			}
 		} 
 
 		// add to generic properties if not a compatible type
-		return (IRI) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "." + key.toString() + "#" + DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY);
+		return (IRI) mebn.getProperty(IRIAwareMultiEntityBayesianNetwork.class.getName() + "." + resident.toString() + "#" + DEFINES_UNCERTAINTY_OF_MAPPING_PROPERTY);
 		
 	}
 	
