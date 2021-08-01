@@ -628,16 +628,25 @@ public class ResidentNode extends MultiEntityNode
 	
 	/*-------------------------- STATES ----------------------------------*/
 	
-	/* (non-Javadoc)
+	/**
+	 * @see IResidentNode#BOOLEAN_RV_STATES
+	 * @see IResidentNode#CATEGORY_RV_STATES
+	 * @see IResidentNode#OBJECT_ENTITY
+	 * 
 	 * @see unbbayes.prs.mebn.IResidentNode#getTypeOfStates()
 	 */
+	@Override
 	public int getTypeOfStates() {
 		return typeOfStates;
 	}
 
-	/* (non-Javadoc)
+	/**
+	 * @see IResidentNode#BOOLEAN_RV_STATES
+	 * @see IResidentNode#CATEGORY_RV_STATES
+	 * @see IResidentNode#OBJECT_ENTITY
 	 * @see unbbayes.prs.mebn.IResidentNode#setTypeOfStates(int)
 	 */
+	@Override
 	public void setTypeOfStates(int typeOfStates) {
 		this.typeOfStates = typeOfStates;
 	}

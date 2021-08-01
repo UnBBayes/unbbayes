@@ -5,6 +5,7 @@ import java.awt.Point;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import unbbayes.prs.Node;
@@ -115,6 +116,13 @@ public abstract class MultiEntityNode extends Node implements IMultiEntityNode {
 	 */
 	public void removeArgument(Argument arg){
 		argumentList.remove(arg); 
+	}
+	
+	@Override
+	public void sortArguments() {
+		if (argumentList != null) {
+			Collections.sort(argumentList, (arg1, arg2) -> arg1.getArgNumber() - arg2.getArgNumber());
+		}
 	}
     
 

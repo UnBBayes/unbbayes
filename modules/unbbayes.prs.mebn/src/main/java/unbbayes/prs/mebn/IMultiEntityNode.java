@@ -30,6 +30,11 @@ public interface IMultiEntityNode extends INode {
 	public abstract void addArgument(Argument arg);
 
 	public abstract void removeArgument(Argument arg);
+	
+	/**
+	 * Sorts the arguments by its {@link Argument#getArgNumber()}
+	 */
+	public abstract void sortArguments();
 
 	public abstract void addInnerTermOfList(MultiEntityNode instance);
 
