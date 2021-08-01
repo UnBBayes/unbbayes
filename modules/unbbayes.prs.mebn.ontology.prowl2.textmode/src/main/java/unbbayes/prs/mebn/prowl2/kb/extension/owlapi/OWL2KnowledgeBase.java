@@ -2613,7 +2613,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 						resident.addRandomVariableFinding(finding);
 					} else {
 						// print error message, but keep going on in order to load other findings
-						System.err.println("Node " + resident + " has " + resident.getArgumentList().size() 
+						Debug.println(getClass(), "Node " + resident + " has " + resident.getArgumentList().size() 
 								+ " arguments, but found a finding represented as " + argumentInstancesList.size() + "-tuple: " + tuple);
 					}
 					
