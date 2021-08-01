@@ -330,6 +330,8 @@ public class OWLAPICompatiblePROWL2IO
 
 	private boolean isSaveNodePosition = true;
 
+	private boolean isForceDeterministicArgumentOrder = true;
+
 	/**
 	 * Default constructor is not public. Use {@link #newInstance()} instead. It is
 	 * kept protected to allow extensions, though.
@@ -590,6 +592,11 @@ public class OWLAPICompatiblePROWL2IO
 
 			// make sure OVs in arguments are pointing to OVs in correct MFrag
 			this.fixOrdinaryVariablesInArguments(mebn);
+			
+			// sort the arguments of resident nodes if flag is set
+			if (isForceDeterministicArgumentOrder()) {
+				sortResidentNodeArguments(mebn);
+			}
 
 		} catch (Exception e) {
 			owlapiObjectEntityContainer.setToCreateOWLEntity(true); // re-enable automatic creation of entities
@@ -597,6 +604,22 @@ public class OWLAPICompatiblePROWL2IO
 		}
 
 		owlapiObjectEntityContainer.setToCreateOWLEntity(true); // re-enable automatic creation of entities
+	}
+
+	/**
+	 * Simply calls {@link unbbayes.prs.mebn.IMultiEntityNode#sortArguments()} for
+	 * each resident node in each mfrag.
+	 * 
+	 * @param mebn
+	 */
+	protected void sortResidentNodeArguments(MultiEntityBayesianNetwork mebn) {
+		if (mebn != null) {
+			for (MFrag mFrag : mebn.getMFragList()) {
+				for (ResidentNode resident : mFrag.getResidentNodeList()) {
+					resident.sortArguments();
+				}
+			}
+		}
 	}
 
 	/**
@@ -10731,6 +10754,31 @@ public class OWLAPICompatiblePROWL2IO
 	 */
 	public void setSaveNodePosition(boolean save) {
 		this.isSaveNodePosition = save;
+	}
+
+	/**
+	 * @return if true, then
+	 *         {@link #loadMEBNFromOntology(MultiEntityBayesianNetwork, OWLOntology, OWLReasoner)}
+	 *         will make sure the order of {@link IResidentNode#getArgumentList()}
+	 *         is the same of {@link IResidentNode#getOrdinaryVariableList()}
+	 * 
+	 * @see #sortResidentNodeArguments(MultiEntityBayesianNetwork)
+	 */
+	public boolean isForceDeterministicArgumentOrder() {
+		return isForceDeterministicArgumentOrder;
+	}
+
+	/**
+	 * @param force : if true, then
+	 *              {@link #loadMEBNFromOntology(MultiEntityBayesianNetwork, OWLOntology, OWLReasoner)}
+	 *              will make sure the order of
+	 *              {@link IResidentNode#getArgumentList()} is the same of
+	 *              {@link IResidentNode#getOrdinaryVariableList()}
+	 * 
+	 * @see #sortResidentNodeArguments(MultiEntityBayesianNetwork)
+	 */
+	public void setForceDeterministicArgumentOrder(boolean force) {
+		this.isForceDeterministicArgumentOrder = force;
 	}
 
 }
