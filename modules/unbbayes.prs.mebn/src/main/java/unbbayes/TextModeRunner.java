@@ -325,8 +325,7 @@ public class TextModeRunner {
 			try {
 				 knowledgeBase.fillFindings(resident);
 			 } catch (Exception e) {
-				 e.printStackTrace();
-				 continue;
+				 Debug.println(getClass(), "Could not fill findings for node " + resident, e);
 			 }
 		}
 		return knowledgeBase;
