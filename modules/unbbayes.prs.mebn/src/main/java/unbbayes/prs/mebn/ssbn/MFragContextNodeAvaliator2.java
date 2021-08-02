@@ -453,26 +453,33 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 
 							}else{ //search result = null 
 
-								//TODO 
-
-								//Here the strategy changed. We are adding only possible values to the tree, so it never will be broken. 
-								//If the searchResult return null/0 elements, the line of the tree for that evaluation have to be destroyed. 
-								//If in the final tree, we destroy every paths, the evaluation of the node should be false. 
-								OrdinaryVariable[] ovEvaluationArray = new OrdinaryVariable[newOVInstanceList.size()];
-								String[] entityValueArray = new String[newOVInstanceList.size()]; 
-
-								for(int i = 0; i < newOVInstanceList.size(); i++){
-									ovEvaluationArray[i] = newOVInstanceList.get(i).getOv();
-									entityValueArray[i] = newOVInstanceList.get(i).getEntity().getInstanceName(); 
-								}
-
-								// This line of evaluation don't is more possible because we don't have evaluation for the new nodes 
-								mFragInstance.removePossibleOVValuesEvaluation(ovEvaluationArray, entityValueArray);
+								// check if the flag to run simple context node uncertainty is enabled
+								if (!(isSimpleContextUncertaintyEnabled(this.ssbn)
+										&& isSimplePredicateContextNode(contextNode))) {
+									// We should *NOT* use the simple context node uncertainty algorithm
+									
+									//TODO 
+									
+									//Here the strategy changed. We are adding only possible values to the tree, so it never will be broken. 
+									//If the searchResult return null/0 elements, the line of the tree for that evaluation have to be destroyed. 
+									//If in the final tree, we destroy every paths, the evaluation of the node should be false. 
+									OrdinaryVariable[] ovEvaluationArray = new OrdinaryVariable[newOVInstanceList.size()];
+									String[] entityValueArray = new String[newOVInstanceList.size()]; 
+									
+									for(int i = 0; i < newOVInstanceList.size(); i++){
+										ovEvaluationArray[i] = newOVInstanceList.get(i).getOv();
+										entityValueArray[i] = newOVInstanceList.get(i).getEntity().getInstanceName(); 
+									}
+									
+									// This line of evaluation don't is more possible because we don't have evaluation for the new nodes 
+									mFragInstance.removePossibleOVValuesEvaluation(ovEvaluationArray, entityValueArray);
+									
+								} // else we should use the simple context node uncertainty algorithm
+								
 								if (logManager != null) {
 									logManager.printText(IdentationLevel.LEVEL_5, false,"Evaluation Path fail!");
 								}
 								continue; 
-
 							}
 						}else{ //No OV Fault 
 
@@ -541,7 +548,20 @@ public class MFragContextNodeAvaliator2  implements IMFragContextNodeAvaliator {
 							//This nodes will be evaluated out of the loop
 							
 							continue; 
-							
+						} else if (isSimpleContextUncertaintyEnabled(this.ssbn)
+								&& isSimplePredicateContextNode(contextNode)) {
+							// This context node is a simple boolean predicate
+							// and we can virtually convert them to input nodes
+							// by using the simple context node uncertainty algorithm
+
+							// explicitly mark it as "unknown"
+							mFragInstance.setStateEvaluationOfContextNode(contextNode,
+									ContextNodeEvaluationState.EVALUATION_UNKNOWN);
+							if (logManager != null) {
+								logManager.printText(IdentationLevel.LEVEL_5, false,
+										"Boolean predicate node evaluated as UNKNOWN: " + contextNode);
+							}
+							continue; 
 						}else{
 							mFragInstance.setStateEvaluationOfContextNode(contextNode, 
 									ContextNodeEvaluationState.EVALUATION_FAIL); 
