@@ -1688,7 +1688,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		IJunctionTree junctionTree = jtBuilder.buildJunctionTree(getNet());
 
-		resetEvidences(net);
+//		resetEvidences(net);
 
 		this.cliques(net, nodeEliminationOrder, junctionTree);
 		this.strongTreeMethod(net, nodeEliminationOrder, junctionTree);
