@@ -488,6 +488,17 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 			super(originalNet.getName());
 			this.originalNet = originalNet;
 			setCreateLog(originalNet.isCreateLog());
+			
+			// also clone the builder of Junction tree, so that the junction trees generated
+			// from the clone are also instances of the same class
+			// (useful when JT is customized for some purpose)
+			this.setJunctionTreeBuilder(originalNet.getJunctionTreeBuilder());
+
+			// for the purpose of edge strength algorithm,
+			// we don't need to clone a junction tree.
+			// So, just add a reference to the original object,
+			// simply to avoid some NullPointerException
+			this.setJunctionTree(originalNet.getJunctionTree());
 
 			// copy nodes
 			for (Node node : originalNet.getNodes()) {
@@ -511,6 +522,10 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 				// So just create references to original junction tree objects
 				// simply to avoid a NullPointerException
 				newNode.setAssociatedClique(((ProbabilisticNode) node).getAssociatedClique());
+				
+				// this is just to make sure the marginals match with clique potentials
+				newNode.updateMarginal();
+				newNode.copyMarginal();
 			}
 
 			// copy edges, but accordingly to CPT
@@ -550,16 +565,6 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 				}
 			}
 
-			// also clone the builder of Junction tree, so that the junction trees generated
-			// from the clone are also instances of the same class
-			// (useful when JT is customized for some purpose)
-			this.setJunctionTreeBuilder(originalNet.getJunctionTreeBuilder());
-
-			// for the purpose of edge strength algorithm,
-			// we don't need to clone a junction tree.
-			// So, just add a reference to the original object,
-			// simply to avoid some NullPointerException
-			this.setJunctionTree(originalNet.getJunctionTree());
 
 		}
 
