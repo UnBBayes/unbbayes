@@ -5,6 +5,7 @@ import java.util.List;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.util.Debug;
 
 /**
  * Abstract class for variables that will be shown in the tree of nodes and states with 
@@ -63,6 +64,63 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     	int size = marginalList.length;
     	marginalCopy = new float[size];
     	System.arraycopy(marginalList, 0, marginalCopy, 0, size);
+    }
+    
+	/**
+	 * This will copy the backup of marginals (see {@link #copyMarginal()} and
+	 * {@link #restoreMarginal()}) from another node to this node. After calling
+	 * this method, this.{@link #restoreMarginal()} will set
+	 * this.{@link #getMarginalAt(int)} to those when
+	 * another.{@link #copyMarginal()} was invoked (i.e., P(this.backup) = P(another.backup)).
+	 * For example:
+	 * 
+	 * <pre>
+	 * // The initial marginals & backups/copies of nodes 'another' and 'this' are: 
+	 * // P(another) = [.4, .6]
+	 * // P(anotherCopy) = null
+	 * // P(this) = [1, 0]
+	 * // P(thisCopy) = null
+	 * 
+	 * // This sets P(anotherCopy) = P(another)
+	 * another.copyMarginal();
+	 * 
+	 * // Current values are:
+	 * // P(another) = [.4, .6]
+	 * // P(anotherCopy) = [.4, .6]
+	 * // P(this) = [1, 0]
+	 * // P(thisCopy) = null
+	 * 
+	 * // This sets P(another) = [.9, .1]
+	 * another.setMarginalAt(0, 0.9);
+	 * another.setMarginalAt(1, 0.1);
+	 * 
+	 * // Current values are:
+	 * // P(another) = [.9, .1]
+	 * // P(anotherCopy) = [.4, .6]
+	 * // P(this) = [1, 0]
+	 * // P(thisCopy) = null
+	 * 
+	 * // This sets P(thisCopy) = P(anotherCopy)
+	 * this.copyMarginalCopy(another);
+	 * 
+	 * // Final values are:
+	 * // P(another) = [.9, .1]
+	 * // P(anotherCopy) = [.4, .6]
+	 * // P(this) = [1, 0]
+	 * // P(thisCopy) = [.4, .6]
+	 * </pre>
+	 * 
+	 * @param another
+	 */
+    public void copyMarginalCopy(TreeVariable another) {
+		if (another == null || another.marginalCopy == null) {
+			Debug.println(getClass(),
+					"Skipping attempt to access marginal copy == null.");
+			return;
+		}
+    	int size = another.marginalCopy.length;
+    	this.marginalCopy = new float[size];
+    	System.arraycopy(another.marginalCopy, 0, this.marginalCopy, 0, size);
     }
     
     public void restoreMarginal() {
