@@ -1353,6 +1353,7 @@ public class MSeparationUtility implements IDSeparationUtility {
 	}
 
 	/**
+	 * This will also reset the cache.
 	 * @param shortestPathCacheHolder
 	 *            : object to hold the cache of shortest paths in
 	 *            {@link Network#getProperties()} with the key
@@ -1362,6 +1363,36 @@ public class MSeparationUtility implements IDSeparationUtility {
 	 */
 	protected void setShortestPathCacheHolder(Network shortestPathCacheHolder) {
 		this.shortestPathCacheHolder = shortestPathCacheHolder;
+		clearShortestPathCache(shortestPathCacheHolder);
+	}
+	
+	/**
+	 * Clears all the cached dijkstra's shortest path cache.
+	 * 
+	 * @param cacheHolder
+	 *            : the cache will be removed from this network.
+	 * 
+	 * @see #getShortestPathCacheHolder()
+	 * @see #getInverseDirectionDijkstraCache(INode)
+	 * @see #setInverseDirectionDijkstraCache(INode, Map)
+	 */
+	protected void clearShortestPathCache(Network cacheHolder) {
+		if (cacheHolder == null) {
+			return;
+		}
+		Map<String, Object> properties = cacheHolder.getProperties();
+		if (properties == null) {
+			return;
+		}
+		Collection<String> keysToRemove = new HashSet<>();
+		for (String key : properties.keySet()) {
+			if (key.startsWith(SHORTEST_PATH_CACHE_PROPERTY_KEY)) {
+				keysToRemove.add(key);
+			}
+		}
+		for (String key : keysToRemove) {
+			properties.remove(key);
+		}
 	}
 
 	/**
