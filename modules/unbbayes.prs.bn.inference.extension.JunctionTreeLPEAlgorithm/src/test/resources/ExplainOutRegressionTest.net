@@ -1,0 +1,48 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     tree = "(C1,C2,C3,C4)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node C1
+{
+     label = "C1";
+     position = (22 46);
+     states = ("false" "true");
+}
+
+node C2
+{
+     label = "C2";
+     position = (482 46);
+     states = ("false" "true");
+}
+
+node C3
+{
+     label = "C3";
+     position = (187 271);
+     states = ("false" "true");
+}
+
+potential (C1)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (C2)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (C3 | C2 C1)
+{
+ data = ((( 1.0 0.0 )
+( 0.5 0.5 ))
+(( 0.9 0.1 )
+( 0.4 0.6 )));
+}
+

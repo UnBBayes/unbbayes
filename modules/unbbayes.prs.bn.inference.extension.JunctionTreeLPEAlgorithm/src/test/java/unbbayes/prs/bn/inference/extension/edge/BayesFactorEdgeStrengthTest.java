@@ -454,4 +454,150 @@ public class BayesFactorEdgeStrengthTest {
 		// just to make sure the temp file is deleted
 		tempFile.delete();
 	}
+
+	/**
+	 * This is a regression test that happened when we have the following structure:
+	 * 
+	 * <pre>
+	 * C1   C2(target)
+	 *  \   /
+	 *   v v
+	 *    C3
+	 * </pre>
+	 * 
+	 * If we simultaneously insert an evidence to C3 and C1 (or if we add evidence
+	 * first to C3, propagate and then add evidence to C1), the inter-causal
+	 * influence C1->C2 works. However, if we add an evidence to C1, propagate, and
+	 * then add evidence to C4, the inter-causal influence C1->C2 does not work.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testExplainOutRegression() throws Exception {
+		// whether to show the GUI or not
+		boolean showGUI = Boolean.parseBoolean(System.getenv("eclipse_IDE"));
+
+		// load the BN from file
+		File input = new File(getClass().getResource("/ExplainOutRegressionTest.net").toURI());
+		assertTrue(input.exists());
+		assertTrue(input.isFile());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
+		assertNotNull(net);
+		assertEquals(net.getNodes().size(), net.getNodeCount());
+
+		// the object to test
+		BayesFactorEdgeStrengthAlgorithm algorithm = new BayesFactorEdgeStrengthAlgorithm(
+				// wrap a junction tree algorithm
+				new JunctionTreeAlgorithm());
+		algorithm.setNetwork(net);
+
+		// use C2 as the class variable
+		Node mainVar = net.getNode("C2");
+		assertNotNull(mainVar);
+		algorithm.setMainVariable(mainVar);
+		assertEquals(mainVar, algorithm.getMainVariable());
+
+		// init algorithm
+		algorithm.run();
+
+		// add evidence to C1
+		ProbabilisticNode c1 = (ProbabilisticNode) net.getNode("C1");
+		assertNotNull(c1);
+		int c1Evidence = 1;
+		c1.addFinding(c1Evidence);
+		assertEquals(c1Evidence, algorithm.getMainStates().get(c1).intValue());
+
+		// populate the arc strength
+		algorithm.propagate();
+
+		// add evidence to C3
+		ProbabilisticNode c3 = (ProbabilisticNode) net.getNode("C3");
+		assertNotNull(c3);
+		int c3Evidence = 1;
+		c3.addFinding(c3Evidence);
+		assertEquals(c3Evidence, algorithm.getMainStates().get(c3).intValue());
+
+		// populate the arc strength
+		algorithm.propagate();
+
+		// make sure the algorithm has created a virtual inter-causal arc
+		assertNotNull(net.getEdge(net.getNode("C1"), net.getNode("C2")));
+		// the effect of evidence must be negative (explaining-out)
+		assertTrue(algorithm.getStrength(net.getEdge(net.getNode("C1"), net.getNode("C2"))) < -0.01f);
+
+		// Test if we can access GUI programatically
+		// to generate PNG image of the canvas
+		File tempFile = File.createTempFile(net.getName(), ".png");
+		tempFile.deleteOnExit();
+		NetworkWindow window = null;
+		BayesFactorEdgeStrengthOptionPanel options = new BayesFactorEdgeStrengthOptionPanel(algorithm);
+		if (tempFile.canWrite()) {
+
+			// generate window with canvas to draw the BN
+			window = new NetworkWindow(net);
+			// tell the controller that this is the algorithm we chose
+			window.getController().setInferenceAlgorithm(algorithm);
+
+			// set up GUI of algorithm
+			options.setMediator(window.getController());
+
+			// flush changes to option panel
+			options.commitChanges();
+
+			// init algorithm
+//			algorithm.run();
+			// populate the arc strength
+//			algorithm.propagate();
+
+			// switch to compilation pane
+			// to access viewport of compiled BN
+			window.changeToPNCompilationPane();
+
+			Rectangle canvasSize = window.getController().calculateNetRectangle();
+			BufferedImage bufferedImage = new BufferedImage(canvasSize.width, canvasSize.height,
+					BufferedImage.TYPE_INT_ARGB);
+
+			Graphics2D graphic = bufferedImage.createGraphics();
+			window.getGraphPane().getGraphViewport().paint(graphic);
+			graphic.dispose();
+
+			// save image to temporary file
+			ImageIO.write(bufferedImage, "png", tempFile);
+			assertTrue(tempFile.exists());
+			assertTrue(tempFile.isFile());
+
+			// return to normal mode
+			window.changeToPNEditionPane();
+		}
+
+		// remove automatic arcs
+		algorithm.restoreNetBackup(true);
+
+		// arcs should be equal to the ones before we ran the algorithm
+		assertEquals(net.getEdges().toString(), 2, net.getEdges().size());
+
+		if (showGUI) {
+
+			// reuse GUI methods instead
+			JDialog frame = new JDialog(JOptionPane.getRootFrame(), "PNG image", true);
+			ImageIcon image = new ImageIcon(tempFile.toURI().toURL());
+			frame.getContentPane().add(new JScrollPane(new JLabel(image)));
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+
+			// show interactive popup
+			assertNotNull(window);
+			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
+			frame.getContentPane().add(window);
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+		}
+
+		assertEquals(net.getEdges().toString(), 3, net.getNodeCount());
+
+		// just to make sure the temp file is deleted
+		tempFile.delete();
+	}
 }

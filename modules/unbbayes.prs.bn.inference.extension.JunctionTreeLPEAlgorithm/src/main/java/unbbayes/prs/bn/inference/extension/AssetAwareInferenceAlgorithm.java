@@ -827,6 +827,9 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 	 * @return the inferenceAlgorithmListener
 	 */
 	public List<IInferenceAlgorithmListener> getInferenceAlgorithmListener() {
+		if (inferenceAlgorithmListener == null) {
+			inferenceAlgorithmListener = new ArrayList<>();
+		}
 		return inferenceAlgorithmListener;
 	}
 

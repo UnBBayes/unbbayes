@@ -576,8 +576,11 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 					clique.getNodesList().add(parent);
 				}
 				// Extract conditional probability from fake clique
-				cpt = (PotentialTable) extractor.buildCondicionalProbability(originInBackup,
-						Collections.singletonList(destinationInBackup), backup, this.getWrappedObject(),
+//				cpt = (PotentialTable) extractor.buildCondicionalProbability(originInBackup,
+//						Collections.singletonList(destinationInBackup), backup, this.getWrappedObject(),
+//						InCliqueConditionalProbabilityExtractor.DEFAULT_CLIQUE_EVIDENCE_UPDATER, clique);
+				cpt = (PotentialTable) extractor.buildCondicionalProbability(destinationInBackup,
+						Collections.singletonList(originInBackup), backup, this.getWrappedObject(),
 						InCliqueConditionalProbabilityExtractor.DEFAULT_CLIQUE_EVIDENCE_UPDATER, clique);
 			}
 

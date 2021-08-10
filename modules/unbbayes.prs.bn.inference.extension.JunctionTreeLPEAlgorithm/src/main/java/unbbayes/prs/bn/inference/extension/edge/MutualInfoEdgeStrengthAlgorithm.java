@@ -50,8 +50,6 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 	 */
 	public static final IInferenceAlgorithmListener FILL_EDGE_STRENGTH_LISTENER = new IInferenceAlgorithmListener() {
 
-		private Collection<Edge> moralizationArcs = new HashSet<Edge>();
-
 		public void onBeforeRun(IInferenceAlgorithm algorithm) {
 		}
 
@@ -70,7 +68,7 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 		public void onAfterRun(IInferenceAlgorithm algorithm) {
 
 			Graph g = algorithm.getNetwork();
-			if (g == null || !(g instanceof ProbabilisticNetwork)) {
+			if (!(g instanceof ProbabilisticNetwork)) {
 				Debug.println(getClass(), "Network was " + ((g == null) ? "null" : ("an instance of ") + g.getClass()));
 				return;
 			}
@@ -81,21 +79,18 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 
 			// extract the network again (after backup)
 			g = algorithm.getNetwork();
-			if (g == null || !(g instanceof ProbabilisticNetwork)) {
+			if (!(g instanceof ProbabilisticNetwork)) {
 				Debug.println(getClass(), "Network was " + ((g == null) ? "null" : ("an instance of ") + g.getClass()));
 				return;
 			}
 
 			Network net = (Network) g;
+			Collection<Edge> moralizationArcs = new HashSet<>();
 			for (Node node : net.getNodes()) {
 				List<Node> parents = node.getParents();
 				// iterate on pairs of parents
 				for (int parentInd1 = 0; parentInd1 < parents.size() - 1; parentInd1++) {
 					Node parent1 = parents.get(parentInd1);
-					if (moralizationArcs.contains(net.getEdge(parent1, node))) {
-						// this parent was created by previously generated moralization arc. Ignore it
-						continue;
-					}
 					for (int parentInd2 = parentInd1 + 1; parentInd2 < parents.size(); parentInd2++) {
 						Node parent2 = parents.get(parentInd2);
 						Edge edge = net.getEdge(parent1, parent2);
@@ -103,24 +98,29 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 							// connect parents
 							edge = new Edge(parent1, parent2);
 							edge.setDirection(false);
-							if (moralizationArcs.contains(net.getEdge(parent2, node))) {
-								// this parent was created by previously generated moralization arc. Ignore it
-								continue;
-							}
 							moralizationArcs.add(edge);
-							try {
-								net.addEdge(edge);
-							} catch (InvalidParentException e) {
-								throw new RuntimeException("Could not add moralization arc " + edge, e);
-							}
-							if (algorithm instanceof IEdgeStrengthAlgorithm) {
-								// indicate that the strength of moral arcs are 0 by default
-								((IEdgeStrengthAlgorithm) algorithm).setStrength(edge, 0f);
-							}
-						}
-					}
+						} // else no need to connect these parents
+					} // end of iteration on second parent
+				} // end of iteration on first parent
+			} // end of iteration on children
+			
+			// Actually add all the moralization arcs at once now,
+			// so that moralization arcs won't cause creation of other arcs
+			// -- avoid the situation when one parent became child due to moralization 
+			// arc and it causes another moralization arc.
+			for (Edge edge : moralizationArcs) {
+				try {
+					net.addEdge(edge);
+					Debug.println(getClass(), "Added moralization arc: " + edge);
+				} catch (InvalidParentException e) {
+					throw new UnsupportedOperationException("Could not add moralization arc: " + edge, e);
+				}
+				if (algorithm instanceof IEdgeStrengthAlgorithm) {
+					// indicate that the strength of moral arcs are 0 by default
+					((IEdgeStrengthAlgorithm) algorithm).setStrength(edge, 0f);
 				}
 			}
+			
 			Debug.println(getClass(),
 					"Moralized parents before calculating arc strength. Net hash = " + net.hashCode());
 
