@@ -375,52 +375,25 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			// The change bellow is to adhere to feature request #3314855
 			// Save the list of evidence entered
 			Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
-			Set<String> negativeEvidenceNodeNames = new HashSet<String>(); // name
-																			// of
-																			// nodes
-																			// in
-																			// evidenceMap
-																			// whose
-																			// evidences
-																			// are
-																			// negative
-																			// (indicate
-																			// evidence
-																			// NOT
-																			// in
-																			// a
-																			// given
-																			// state)
-			Map<String, float[]> likelihoodMap = new HashMap<String, float[]>(); // backup
-																					// plan
-																					// for
-																					// cases
-																					// when
-																					// we
-																					// could
-																					// not
-																					// create
-																					// virtual
-																					// nodes
+			/*
+			 * Name of nodes in evidenceMap whose evidences are negative
+			 * (indicate evidence NOT in a given state)
+			 */
+			Set<String> negativeEvidenceNodeNames = new HashSet<String>(); 
+			/*
+			 * backup plan for cases when we could not create virtual nodes
+			 */
+			Map<String, float[]> likelihoodMap = new HashMap<String, float[]>(); 
 
 			if ((algorithm.getNetwork() != null) && (algorithm
 					.getNetwork() instanceof SingleEntityNetwork)) {
 				SingleEntityNetwork net = (SingleEntityNetwork) algorithm
 						.getNetwork();
-				for (Node n : new ArrayList<Node>(net.getNodes())) { // iterate
-																		// in a
-																		// new
-																		// list,
-																		// because
-																		// net.getNodes
-																		// may
-																		// suffer
-																		// concurrent
-																		// changes
-																		// because
-																		// of
-																		// virtual
-																		// nodes.
+				/*
+				 * Iterate in a new list, because net.getNodes may suffer
+				 * concurrent changes because of virtual nodes.
+				 */
+				for (Node n : new ArrayList<Node>(net.getNodes())) { 
 					if (n instanceof TreeVariable) {
 						TreeVariable node = (TreeVariable) n;
 						if (node.hasEvidence()) {
@@ -446,13 +419,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 										// prepare list of nodes to add
 										// soft/likelihood evidence
 										List<INode> evidenceNodes = new ArrayList<INode>();
-										evidenceNodes.add(node); // the main
-																	// node is
-																	// the one
-																	// carrying
-																	// the
-																	// likelihood
-																	// ratio
+										/*
+										 * The main node is the one carrying the
+										 * likelihood ratio
+										 */
+										evidenceNodes.add(node); 
 										// if conditional soft evidence, add all
 										// condition nodes (if non-conditional,
 										// then this will add an empty list)
@@ -468,16 +439,17 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 													algorithm.getNetwork(),
 													evidenceNodes);
 											if (virtual != null) {
-												// store the hard evidence of
-												// the new virtual node, so that
-												// it can be retrieved after
-												// reset
-												// hard evidence of virtual node
-												// is never a "NOT" evidence
-												// (evidence is always about a
-												// given particular state, and
-												// never about values "NOT" in a
-												// given state)
+												/*
+												 * Store the hard evidence of
+												 * the new virtual node, so that
+												 * it can be retrieved after
+												 * reset hard evidence of
+												 * virtual node is never a "NOT"
+												 * evidence (evidence is always
+												 * about a given particular
+												 * state, and never about values
+												 * "NOT" in a given state)
+												 */
 												evidenceMap.put(
 														virtual.getName(),
 														((TreeVariable) virtual)
@@ -488,16 +460,20 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 													"Could not create virtual node for "
 															+ node,
 													e);
-											// backup plan: use old routine
-											// (although it is not entirely
-											// correct)
-											// backup the likelihood values
+											/*
+											 * backup plan: use old routine
+											 * (although it is not entirely
+											 * correct) backup the likelihood
+											 * values
+											 */
 											likelihoodMap.put(node.getName(),
 													node.getLikelihood());
-											// putting in evidenceMap will mark
-											// this node as evidence (no matter
-											// what kind of evidence it is
-											// actually)
+											/*
+											 * Putting in evidenceMap will mark
+											 * this node as evidence (no matter
+											 * what kind of evidence it is
+											 * actually)
+											 */
 											evidenceMap.put(node.getName(), 0);
 										}
 									} catch (Exception e) {
@@ -891,21 +867,29 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 							.getJunctionTree();
 					for (Clique clique : junctionTree.getCliques()) {
 						PotentialTable table = clique.getProbabilityFunction();
+						boolean hasChanged = false;
 						for (int cell = 0; cell < table.tableSize(); cell++) {
 							if (table.getValue(cell) <= 0f) {
 								table.setValue(cell, VIRTUAL_ZERO_PROBABILITY);
+								hasChanged = true;
 							}
 						}
-						table.normalize();
+						if (hasChanged) {
+							table.normalize();
+						}
 					}
 					for (Separator sep : junctionTree.getSeparators()) {
 						PotentialTable table = sep.getProbabilityFunction();
+						boolean hasChanged = false;
 						for (int cell = 0; cell < table.tableSize(); cell++) {
 							if (table.getValue(cell) <= 0f) {
 								table.setValue(cell, VIRTUAL_ZERO_PROBABILITY);
+								hasChanged = true;
 							}
 						}
-						table.normalize();
+						if (hasChanged) {
+							table.normalize();
+						}
 					}
 				}
 			} catch (Exception e) {
