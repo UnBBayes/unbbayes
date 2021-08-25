@@ -536,9 +536,19 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 			copyPotential.addVariable(newNode);
 		}
 
-		// copy the values of clique potential
+		// copy the backup first
+		try {
+			for (int cell = 0; cell < origPotential.tableSize(); cell++) {
+				copyPotential.setValue(cell, origPotential.getCopiedValue(cell));
+			}
+			// initialize and save backup
+			copyPotential.copyData();
+		} catch (NullPointerException | ArrayIndexOutOfBoundsException e) {
+			Debug.println(getClass(), "Failed to copy backup values", e);
+		}
+		
+		// overwrite with current values in clique potential
 		copyPotential.setValues(origPotential.getValues());
-		copyPotential.copyData();
 
 		return newClique;
 	}
