@@ -1,6 +1,5 @@
 package unbbayes.prs.bn.inference.extension.edge;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -16,6 +15,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ApproximateMutualInformationAlgorithmWrapper;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -60,6 +60,8 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	private boolean applyLikelihoodRatioToInterCausalRelation = true;
 
 	private IInferenceAlgorithm abductionAlgorithm = null;
+	
+	private ApproximateMutualInformationAlgorithmWrapper approximateJointProbCalculator;
 
 	/**
 	 * This is an example of algorithm that can be used to calculate relevant states
@@ -351,7 +353,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		ProbabilisticNode destinationInBackup = (ProbabilisticNode) backup.getNode(destination.getName());
 		// extract CPTs in original net (before any arc inversions)
 		PotentialTable cpt = null;
-		boolean isInterCausalRelation = false;
+//		boolean isInterCausalRelation = false;
 //		if (originInBackup.getProbabilityFunction().indexOfVariable(destinationInBackup) >= 0) {
 //			// CPT of origin node contains both nodes
 //			// (destination node was a parent in original network)
@@ -437,63 +439,31 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		} else {
 			// use approximation
 			
-			// extract cpt containing both nodes and its owner (child)
-			PotentialTable childCPT = null;
-			ProbabilisticNode child = null;
-			List<ProbabilisticNode> parents = new ArrayList<ProbabilisticNode>();
+			// check if there is a CPT that already contains both nodes
+			PotentialTable exactMatchCPT = null;
 			if (originInBackup.getProbabilityFunction().indexOfVariable(destinationInBackup) >= 0) {
+				// Check CPT because child/parent reference is not so reliable when edge is being added
 				// CPT of origin node contains both nodes
-				child = originInBackup;
-				childCPT = child.getProbabilityFunction();
-				// iterate on parents (starting from index 1 because index 0 is the child).
-				for (int varIndex = 1; varIndex < childCPT.getVariablesSize(); varIndex++) {
-					INode currentVar = childCPT.getVariableAt(varIndex);
-					// ignore null
-					if (currentVar == null
-							// ignore non-probabilistic nodes
-							|| !(currentVar instanceof ProbabilisticNode)) {
-						continue;
-					}
-					parents.add((ProbabilisticNode) currentVar);
+				PotentialTable childCPT = originInBackup.getProbabilityFunction();
+				if (childCPT.variableCount() == 2) {
+					// CPT has only the destination and origin nodes
+					exactMatchCPT = childCPT;
 				}
 			} else if (destinationInBackup.getProbabilityFunction().indexOfVariable(originInBackup) >= 0) {
+				// Check CPT because child/parent reference is not so reliable when edge is being added
 				// CPT of destination node contains both nodes
-				child = destinationInBackup;
-				childCPT = child.getProbabilityFunction();
-				// iterate on parents (starting from index 1 because index 0 is the child).
-				for (int varIndex = 1; varIndex < childCPT.getVariablesSize(); varIndex++) {
-					INode currentVar = childCPT.getVariableAt(varIndex);
-					// ignore null
-					if (currentVar == null
-							// ignore non-probabilistic nodes
-							|| !(currentVar instanceof ProbabilisticNode)) {
-						continue;
-					}
-					parents.add((ProbabilisticNode) currentVar);
-				}
-			} else {
-				// This is intercausal relation. Get common child
-				isInterCausalRelation = true;
-				childCPT = getCPTfromCommonChild(originInBackup, destinationInBackup);
-				child = (ProbabilisticNode) childCPT.getVariableAt(0);
-				// iterate on parents (starting from index 1 because index 0 is the child).
-				for (int varIndex = 1; varIndex < childCPT.getVariablesSize(); varIndex++) {
-					INode currentVar = childCPT.getVariableAt(varIndex);
-					// ignore null
-					if (currentVar == null
-							// ignore non-probabilistic nodes
-							|| !(currentVar instanceof ProbabilisticNode)) {
-						continue;
-					}
-					parents.add((ProbabilisticNode) currentVar);
+				PotentialTable childCPT = destinationInBackup.getProbabilityFunction();
+				if (childCPT.variableCount() == 2) {
+					// CPT has only the destination and origin nodes
+					exactMatchCPT = childCPT;
 				}
 			}
 
-			if (parents.size() == 1) {
+			if (exactMatchCPT != null) {
 				// this is an exact match
 				// i.e., CPT with origin and destination only.
 				// we can use it directly
-				cpt = childCPT;
+				cpt = exactMatchCPT;
 			} else {
 				// make an approximation by using a joint table
 
@@ -503,111 +473,30 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				// The last approximation is exact when B and Z are independent
 				// (this can happen, for example, in polytrees)
 
-				// create a fake clique and clique table
-				// use a clone of childCPT just to ensure indexes are in sync.
-				// Contents (probs) will be overwritten later, though.
-				PotentialTable cliqueTable = (PotentialTable) childCPT.clone();
-
-				// fill clique table with
-				// P(CHILD|PARENT,OTHER)P(PARENT)PRODUCT[N in OTHERS][P(N)]
-				// = P(CHILD|PARENTS)*PRODUCT[N in PARENTS][P(N)]
-				for (int cell = 0; cell < childCPT.tableSize(); cell++) {
-
-					// P(CHILD|PARENTS)
-					float product = childCPT.getValue(cell);
-					if (product <= 0f) {
-						// zero is a singular point we want to avoid.
-						// add a small probability to avoid zero
-						product = getVirtualZeroProb();
-					}
-
-					// extract states associated with current cell
-					// so that we can access parents' states
-					int[] states = childCPT.getMultidimensionalCoord(cell);
-
-					// Calculate PRODUCT[N in PARENTS][P(N)]
-					// Index 0 is the child, index >= 1 are the parents
-					for (int parentIndex = 1; parentIndex < childCPT.getVariablesSize(); parentIndex++) {
-						// extract current parent
-						INode parent = childCPT.getVariableAt(parentIndex);
-						if (parent == null || !(parent instanceof ProbabilisticNode)) {
-							continue;
-						}
-						// get state of current parent
-						int state = states[parentIndex];
-						// P(N)
-//						float value = ((ProbabilisticNode) parent).getMarginalAt(state);
-						float value = ((ProbabilisticNode) backup.getNode(parent.getName())).getMarginalAt(state);
-						if (value <= 0f) {
-							// avoid the singular point zero again
-							value = getVirtualZeroProb();
-						}
-						product *= value;
-					}
-
-					// Set current cell in clique to
-					// P(CHILD|PARENTS)*PRODUCT[N in PARENTS][P(N)]
-					cliqueTable.setValue(cell, product);
-					// note: cell in child cpt and clique table are in sync,
-					// so we can use same cell index
-				}
-
-				// if this is intercausal relation,
-				// there is evidence from descendant.
-				// Activate intercausal conditional dependence
-				// by virtually adding soft evidence to common child
-				if (isInterCausalRelation) {
-					// extract child node in current net
-					// because child is instance in backup net
-					TreeVariable currentChild = (TreeVariable) ((Network) getNetwork()).getNode(child.getName());
-					// calculate ratio between previous and current marginal
-					float[] marginalRatio = new float[child.getStatesSize()];
-					if (isApplyLikelihoodRatioToInterCausalRelation()) {
-						for (int state = 0; state < marginalRatio.length; state++) {
-							float newProb = currentChild.getMarginalAt(state);
-							float oldProb = child.getMarginalAt(state);
-							if (newProb == oldProb) {
-								// this should work with zeros, infinites...
-								marginalRatio[state] = 1f;
-							} else {
-								marginalRatio[state] = newProb / oldProb;
-							}
-						}
-					} else {
-						// virtually consider that there's evidence to main state
-						// fill other states with near zero likelihood
-						Arrays.fill(marginalRatio, getVirtualZeroProb());
-						// fill main state with near 100% likelihood
-						marginalRatio[mainStates.get(currentChild)] = 1f - getVirtualZeroProb();
-					}
-
-					// multiply ratio to clique
-					for (int cell = 0; cell < cliqueTable.tableSize(); cell++) {
-						int[] states = cliqueTable.getMultidimensionalCoord(cell);
-						// multiply ratio to current cell
-						cliqueTable.setValue(cell, cliqueTable.getValue(cell)
-								// the index of child is 0 because we cloned child's CPT
-								* marginalRatio[states[0]]);
-					}
-				}
-
-				// ensure the table is normalized
-				cliqueTable.normalize();
+				// reuse code from ApproximateMutualInformationAlgorithmWrapper
+//				PotentialTable cliqueTable = new ApproximateMutualInformationAlgorithmWrapper(getWrappedObject())
+//						.getApproximateJointProbability(originInBackup, destinationInBackup);
+				ApproximateMutualInformationAlgorithmWrapper calculator = getApproximateJointProbCalculator();
+				calculator.setWrappedAlgorithm(getWrappedObject());
+				PotentialTable cliqueTable = calculator
+						.getApproximateJointProbability(originInBackup, destinationInBackup);
 
 				// conditional probability extractor requires
 				// joint table to be inside a clique
 				Clique clique = new Clique(cliqueTable);
 				// add the nodes to the clique, for compatibility
-				clique.getNodesList().add(child);
-				for (ProbabilisticNode parent : parents) {
-					clique.getNodesList().add(parent);
+				for (int i = 0; i < cliqueTable.variableCount(); i++) {
+					clique.getNodesList().add((Node) cliqueTable.getVariableAt(i));
 				}
+				
 				// Extract conditional probability from fake clique
 //				cpt = (PotentialTable) extractor.buildCondicionalProbability(originInBackup,
 //						Collections.singletonList(destinationInBackup), backup, this.getWrappedObject(),
 //						InCliqueConditionalProbabilityExtractor.DEFAULT_CLIQUE_EVIDENCE_UPDATER, clique);
 				cpt = (PotentialTable) extractor.buildCondicionalProbability(destinationInBackup,
-						Collections.singletonList(originInBackup), backup, this.getWrappedObject(),
+						Collections.singletonList(originInBackup), backup, 
+						// no need to use any complex reasoning to get conditional prob from joint prob.
+						null,
 						InCliqueConditionalProbabilityExtractor.DEFAULT_CLIQUE_EVIDENCE_UPDATER, clique);
 			}
 
@@ -773,38 +662,39 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		return (float) (Math.log(bayesFactor) / Math.log(2));
 	}
 
-	/**
-	 * Try to extract CPT from common child.
-	 * 
-	 * @param parent1 : first parent with common child. The parents are not directly
-	 *                connected.
-	 * @param parent2 : second parent with common child.
-	 * 
-	 * @return a cloned instance
-	 */
-	public PotentialTable getCPTfromCommonChild(ProbabilisticNode parent1, ProbabilisticNode parent2) {
 
-		List<INode> commonChildren = new ArrayList<INode>(parent1.getChildNodes());
-		commonChildren.retainAll(parent2.getChildren());
-		// use smallest CPT of common children
-		PotentialTable childCPT = null;
-		for (INode child : commonChildren) {
-			if (child instanceof ProbabilisticNode) {
-				PotentialTable current = ((ProbabilisticNode) child).getProbabilityFunction();
-				if (childCPT == null || childCPT.tableSize() > current.tableSize()) {
-					childCPT = current;
-				}
-			}
-		}
-		if (childCPT == null) {
-//			throw new IllegalArgumentException(
-//					"Could not obtain CPT for the nodes in edge " + parent1 + " -> " + parent2);
-			return null;
-		}
-
-		// return a clone to avoid modifications to original
-		return (PotentialTable) childCPT.clone();
-	}
+//	/**
+//	 * Try to extract CPT from common child.
+//	 * 
+//	 * @param parent1 : first parent with common child. The parents are not directly
+//	 *                connected.
+//	 * @param parent2 : second parent with common child.
+//	 * 
+//	 * @return a cloned instance
+//	 */
+//	public PotentialTable getCPTfromCommonChild(ProbabilisticNode parent1, ProbabilisticNode parent2) {
+//
+//		List<INode> commonChildren = new ArrayList<INode>(parent1.getChildNodes());
+//		commonChildren.retainAll(parent2.getChildren());
+//		// use smallest CPT of common children
+//		PotentialTable childCPT = null;
+//		for (INode child : commonChildren) {
+//			if (child instanceof ProbabilisticNode) {
+//				PotentialTable current = ((ProbabilisticNode) child).getProbabilityFunction();
+//				if (childCPT == null || childCPT.tableSize() > current.tableSize()) {
+//					childCPT = current;
+//				}
+//			}
+//		}
+//		if (childCPT == null) {
+////			throw new IllegalArgumentException(
+////					"Could not obtain CPT for the nodes in edge " + parent1 + " -> " + parent2);
+//			return null;
+//		}
+//
+//		// return a clone to avoid modifications to original
+//		return (PotentialTable) childCPT.clone();
+//	}
 
 	/**
 	 * @return edges (can be new instances) in the path connecting the
@@ -1173,6 +1063,25 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	 */
 	public void setAbductionAlgorithm(IInferenceAlgorithm abductionAlgorithm) {
 		this.abductionAlgorithm = abductionAlgorithm;
+	}
+
+	/**
+	 * @return the approximateJointProbCalculator
+	 */
+	public synchronized ApproximateMutualInformationAlgorithmWrapper getApproximateJointProbCalculator() {
+		if (approximateJointProbCalculator == null) {
+			approximateJointProbCalculator = new ApproximateMutualInformationAlgorithmWrapper(getWrappedObject());
+		}
+		return approximateJointProbCalculator;
+	}
+
+	/**
+	 * @param approximateJointProbCalculator the approximateJointProbCalculator to
+	 *                                       set
+	 */
+	public synchronized void setApproximateJointProbCalculator(
+			ApproximateMutualInformationAlgorithmWrapper approximateJointProbCalculator) {
+		this.approximateJointProbCalculator = approximateJointProbCalculator;
 	}
 
 }
