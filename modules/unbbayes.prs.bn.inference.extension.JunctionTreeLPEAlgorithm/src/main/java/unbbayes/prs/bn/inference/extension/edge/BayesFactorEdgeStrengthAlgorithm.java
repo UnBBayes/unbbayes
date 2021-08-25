@@ -404,9 +404,36 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		if (isUseCliquePotentials() && extractor != null && (backup.getJunctionTree() != null)
 				&& (originInBackup.getAssociatedClique() != null
 						|| destinationInBackup.getAssociatedClique() != null)) {
+
+			/*
+			 * Use clique's prior probs (instead of current/posterior probs) if the origin
+			 * node is an evidence (evidence are virtually constant, so there is no way to
+			 * calculate Bayes factor)
+			 */
+			Clique cliqueToUse = null;
+			if (origin.hasEvidence()) {
+				try {
+					// clone the clique
+					cliqueToUse = (Clique) extractor
+							.getCliqueContainingAllNodes(backup, Arrays.asList(originInBackup, destinationInBackup))
+							.clone();
+					// use the prior probability instead of posterior
+					cliqueToUse.getProbabilityFunction().restoreData();
+				} catch (Exception e) {
+					Debug.println(getClass(), "Failed to clone a clique containing " + edge
+							+ ". The original instance will be used instead.", e);
+					cliqueToUse = null;
+				}
+			} // else cliqueToUse = null (force new search)
+
 			// use the default method (exact calculation)
-			cpt = (PotentialTable) extractor.buildCondicionalProbability(originInBackup,
-					Collections.singletonList(destinationInBackup), backup, this.getWrappedObject());
+			cpt = (PotentialTable) extractor.buildCondicionalProbability(destinationInBackup,
+					Collections.singletonList(originInBackup), backup, this.getWrappedObject(),
+					InCliqueConditionalProbabilityExtractor.DEFAULT_CLIQUE_EVIDENCE_UPDATER,
+					// Use the cloned instance that points to prior probabilities
+					// (instead of original clique which uses posterior probabilities).
+					// Note: if clique is null, a matching clique will be searched automatically.
+					cliqueToUse);
 		} else {
 			// use approximation
 			

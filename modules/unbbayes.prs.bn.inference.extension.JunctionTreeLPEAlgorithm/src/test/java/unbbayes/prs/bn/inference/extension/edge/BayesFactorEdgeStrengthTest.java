@@ -76,7 +76,7 @@ public class BayesFactorEdgeStrengthTest {
 	 * @throws Exception
 	 */
 	@Test
-	public void test() throws Exception {
+	public void testUseCPTs() throws Exception {
 		// whether to show the GUI or not
 		boolean showGUI = Boolean.parseBoolean(System.getenv("eclipse_IDE"));
 
@@ -99,6 +99,8 @@ public class BayesFactorEdgeStrengthTest {
 				// wrap a junction tree algorithm
 				new JunctionTreeAlgorithm());
 		algorithm.setNetwork(net);
+		// use CPTs instead of clique potentials
+		algorithm.setUseCliquePotentials(false);
 
 		// use LungCancer as the class variable
 		Node mainVar = net.getNode("LungCancer");
@@ -267,6 +269,203 @@ public class BayesFactorEdgeStrengthTest {
 		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
 		assertTrue(net.getEdges().toString(), net.getEdges().size() >= numEdges);
 
+		// just to make sure the temp file is deleted
+		tempFile.delete();
+	}
+	
+	/**
+	 * Compares the effect of {@link BayesFactorEdgeStrengthAlgorithm#setUseCliquePotentials(boolean)}
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testUseCliquePotentials() throws Exception {
+		// whether to show the GUI or not
+		boolean showGUI = Boolean.parseBoolean(System.getenv("eclipse_IDE"));
+		
+		// load the BN from file
+		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+		assertTrue(input.exists());
+		assertTrue(input.isFile());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
+		assertNotNull(net);
+		assertEquals(net.getNodes().size(), net.getNodeCount());
+		
+		int expectedNodeCount = 8;
+		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
+		
+		int numEdges = net.getEdges().size();
+		assertEquals(net.getEdges().toString(), 8, numEdges);
+		
+		// the object to test
+		BayesFactorEdgeStrengthAlgorithm algorithm1 = new BayesFactorEdgeStrengthAlgorithm(
+				// wrap a junction tree algorithm
+				new JunctionTreeAlgorithm());
+		algorithm1.setUseCliquePotentials(true);
+		algorithm1.setNetwork(net);
+		
+		// use LungCancer as the class variable
+		Node mainVar = net.getNode("LungCancer");
+		assertNotNull(mainVar);
+		algorithm1.setMainVariable(mainVar);
+		assertEquals(mainVar, algorithm1.getMainVariable());
+		// force main state of main variable to be state 0
+		algorithm1.getMainStates().put(mainVar, 0);
+		
+		// make sure main states are set
+		// default = last states
+		Map<INode, Integer> mainStates = algorithm1.getMainStates();
+		assertNotNull(mainStates);
+		assertEquals(net.getNodeCount(), mainStates.size());
+		for (Entry<INode, Integer> entry : mainStates.entrySet()) {
+			if (entry.getKey().equals(mainVar)) {
+				assertEquals(entry.toString(), 0, entry.getValue().intValue());
+			} else {
+				assertEquals(entry.toString(), entry.getKey().getStatesSize() - 1, entry.getValue().intValue());
+			}
+		}
+		
+		// init algorithm
+		algorithm1.run();
+		
+		// add evidence to x-ray
+		ProbabilisticNode xRayNode = (ProbabilisticNode) net.getNode("Xray");
+		assertNotNull(xRayNode);
+		int xRayEvidence = 2;
+		xRayNode.addFinding(xRayEvidence);
+		assertEquals(xRayEvidence, algorithm1.getMainStates().get(xRayNode).intValue());
+		
+		// add evidence to asia
+		ProbabilisticNode asiaNode = (ProbabilisticNode) net.getNode("Asia");
+		assertNotNull(asiaNode);
+		int asiaEvidence = 2;
+		asiaNode.addFinding(asiaEvidence);
+		assertEquals(asiaEvidence, algorithm1.getMainStates().get(asiaNode).intValue());
+		
+		// make sure the main var was not changed
+		assertEquals(mainVar, algorithm1.getMainVariable());
+		
+		// make sure main states are set
+		// default = last states or evidence state
+		mainStates = algorithm1.getMainStates();
+		assertNotNull(mainStates);
+		assertEquals(net.getNodeCount(), mainStates.size());
+		for (Entry<INode, Integer> entry : mainStates.entrySet()) {
+			if (entry.getKey().equals(xRayNode)) {
+				assertEquals(entry.toString(), xRayEvidence, entry.getValue().intValue());
+			} else if (entry.getKey().equals(asiaNode)) {
+				assertEquals(entry.toString(), asiaEvidence, entry.getValue().intValue());
+			} else if (entry.getKey().equals(mainVar)) {
+				assertEquals(entry.toString(), 0, entry.getValue().intValue());
+			} else {
+				assertEquals(entry.toString(), entry.getKey().getStatesSize() - 1, entry.getValue().intValue());
+			}
+		}
+		
+		// populate the arc strength
+		algorithm1.propagate();
+		
+		// make sure the arc strength were created
+		// to path: Xray -> TuberculosisOrCancer -> LungCancer
+		Set<Edge> edgesWithStrength = new HashSet<Edge>();
+		assertNotNull(net.getEdge(xRayNode, net.getNode("TuberculosisOrCancer")));
+		edgesWithStrength.add(net.getEdge(xRayNode, net.getNode("TuberculosisOrCancer")));
+		assertTrue(algorithm1.getStrength(net.getEdge(xRayNode, net.getNode("TuberculosisOrCancer"))) > 0.01f);
+		
+		assertNotNull(net.getEdge(net.getNode("TuberculosisOrCancer"), mainVar));
+		edgesWithStrength.add(net.getEdge(net.getNode("TuberculosisOrCancer"), mainVar));
+		assertTrue(algorithm1.getStrength(net.getEdge(net.getNode("TuberculosisOrCancer"), mainVar)) < -0.01f);
+		
+		assertNotNull(net.getEdge(net.getNode("Asia"), net.getNode("Tuberculosis")));
+		edgesWithStrength.add(net.getEdge(net.getNode("Asia"), net.getNode("Tuberculosis")));
+		assertTrue(algorithm1.getStrength(net.getEdge(net.getNode("Asia"), net.getNode("Tuberculosis"))) > 0.01f);
+		
+		assertNotNull(net.getEdge(net.getNode("Tuberculosis"), mainVar));
+		edgesWithStrength.add(net.getEdge(net.getNode("Tuberculosis"), mainVar));
+		assertTrue(algorithm1.getStrength(net.getEdge(net.getNode("Tuberculosis"), mainVar)) > 0.01f);
+		
+		for (Edge edge : net.getEdges()) {
+			Float strength = algorithm1.getStrength(edge);
+			if (edgesWithStrength.contains(edge)) {
+				assertNotNull(edge.toString(), strength);
+				assertFalse(edge.toString(), strength.isNaN());
+			} else {
+				assertTrue("Edge = " + edge + ", strength = " + strength,
+						strength == null || Math.abs(strength) < 0.001);
+			}
+		}
+		
+		// algorithm may add new edges
+		assertTrue(net.getEdges().size() >= numEdges);
+		
+		// Test if we can access GUI programatically
+		// to generate PNG image of the canvas
+		File tempFile = File.createTempFile(net.getName(), ".png");
+		tempFile.deleteOnExit();
+		NetworkWindow window = null;
+		if (tempFile.canWrite()) {
+			
+			// generate window with canvas to draw the BN
+			window = new NetworkWindow(net);
+			// tell the controller that this is the algorithm we chose
+			window.getController().setInferenceAlgorithm(algorithm1);
+			
+			// set up GUI of algorithm
+			BayesFactorEdgeStrengthOptionPanel options = new BayesFactorEdgeStrengthOptionPanel(algorithm1);
+			options.setMediator(window.getController());
+			
+			// flush changes to option panel
+			options.commitChanges();
+			
+			// switch to compilation pane
+			// to access viewport of compiled BN
+			window.changeToPNCompilationPane();
+			
+			Rectangle canvasSize = window.getController().calculateNetRectangle();
+			BufferedImage bufferedImage = new BufferedImage(canvasSize.width, canvasSize.height,
+					BufferedImage.TYPE_INT_ARGB);
+			
+			Graphics2D graphic = bufferedImage.createGraphics();
+			window.getGraphPane().getGraphViewport().paint(graphic);
+			graphic.dispose();
+			
+			// save image to temporary file
+			ImageIO.write(bufferedImage, "png", tempFile);
+			assertTrue(tempFile.exists());
+			assertTrue(tempFile.isFile());
+			
+			// return to normal mode
+			window.changeToPNEditionPane();
+		}
+		
+		// remove automatic arcs
+		algorithm1.restoreNetBackup(true);
+		
+		// arcs should be equal to the ones before we ran the algorithm
+		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());
+		
+		if (showGUI) {
+			
+			// reuse GUI methods instead
+			JDialog frame = new JDialog(JOptionPane.getRootFrame(), "PNG image", true);
+			ImageIcon image = new ImageIcon(tempFile.toURI().toURL());
+			frame.getContentPane().add(new JScrollPane(new JLabel(image)));
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+			
+			// show interactive popup
+			assertNotNull(window);
+			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
+			frame.getContentPane().add(window);
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+		}
+		
+		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
+		assertTrue(net.getEdges().toString(), net.getEdges().size() >= numEdges);
+		
 		// just to make sure the temp file is deleted
 		tempFile.delete();
 	}
