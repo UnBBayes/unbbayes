@@ -524,8 +524,10 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 				newNode.setAssociatedClique(((ProbabilisticNode) node).getAssociatedClique());
 				
 				// this is just to make sure the marginals match with clique potentials
-				newNode.updateMarginal();
-				newNode.copyMarginal();
+				if (newNode.getAssociatedClique() != null) {
+					newNode.updateMarginal();
+					newNode.copyMarginal();
+				}
 			}
 
 			// copy edges, but accordingly to CPT
