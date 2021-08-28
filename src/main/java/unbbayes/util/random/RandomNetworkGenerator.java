@@ -22,7 +22,10 @@ import unbbayes.util.Debug;
  * Default implementation of {@link IRandomNetworkGenerator} which generates
  * random {@link ProbabilisticNetwork} with the specified size (number of nodes)
  * and treewidth (parents per node). CPTs will also be randomly generated and
- * normalized with {@link #setNormalizationFunction(ITableFunction)}
+ * normalized with {@link #setNormalizationFunction(ITableFunction)}. The name
+ * of nodes are NodeX (with X being an integer starting from 0). The name of the
+ * states are 0, 1, 2, 3, .... Strict ordering of parents is imposed (i.e.,
+ * NodeX can be parent of NodeY only when X < Y).
  * 
  * @author Shou Matsumoto
  */
@@ -136,6 +139,11 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 		return ret;
 	}
 
+	/**
+	 * The name of generated nodes are NodeX (with X being an integer starting
+	 * from 0). The name of the states are 0, 1, 2, 3, .... Strict ordering of
+	 * parents is imposed (i.e., NodeX can be parent of NodeY only when X < Y).
+	 */
 	@Override
 	public Graph generateRandomNet() {
 
@@ -234,7 +242,7 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 
 		// Create the arcs.
 		// Strict variable ordering is imposed
-		// (i.e., NodeX is parent of NodeY only if X < Y).
+		// (i.e., NodeX can be parent of NodeY if X < Y).
 		for (int currentNodeIndex = 0; currentNodeIndex < totalNodes; currentNodeIndex++) {
 
 			// pick the node at current index
@@ -250,7 +258,7 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 							// include the upper bound
 							+ 1),
 					// Strict variable ordering is imposed
-					// (NodeX is parent of NodeY only if X < Y).
+					// (NodeX can be parent of NodeY if X < Y).
 					currentNodeIndex);
 
 			// Retrieve the candidates for parent.
