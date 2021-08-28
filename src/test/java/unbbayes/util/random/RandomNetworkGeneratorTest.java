@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -69,7 +70,7 @@ public class RandomNetworkGeneratorTest {
 
 		// use a controlled seed so that we can debug
 		// when there's any error.
-		generator.setRandomSeed(seed);
+		generator.setRandom(new Random(seed));
 
 		// generate the random net
 		Graph graph = generator.generateRandomNet();
@@ -222,7 +223,7 @@ public class RandomNetworkGeneratorTest {
 		int numStatesMax = 3;
 		int treeWidth = 5;
 		IRandomNetworkGenerator generator = RandomNetworkGenerator.getInstance(
-				numNodes, numStatesMin, numStatesMax, treeWidth, seed,
+				numNodes, numStatesMin, numStatesMax, treeWidth, new Random(seed),
 				DefaultProbabilisticNetworkBuilder.newInstance());
 		assertNotNull("Seed = " + seed, generator);
 

@@ -1,5 +1,7 @@
 package unbbayes.util.random;
 
+import java.util.Random;
+
 import unbbayes.prs.Graph;
 
 /**
@@ -19,10 +21,11 @@ public interface IRandomNetworkGenerator {
 	public Graph generateRandomNet();
 
 	/**
-	 * Forces the random seed to the specified value (for reproducebility).
+	 * Forces the random number generator
+	 * to use the specified object (for reproducebility).
 	 * 
-	 * @param seed
+	 * @param rand
 	 */
-	public void setRandomSeed(long seed);
+	public void setRandom(Random rand);
 
 }

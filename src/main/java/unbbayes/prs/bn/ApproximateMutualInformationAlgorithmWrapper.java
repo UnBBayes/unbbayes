@@ -83,12 +83,22 @@ public class ApproximateMutualInformationAlgorithmWrapper
 			int stateNode2 = coord[jointTable.getVariableIndex((Node) node2)];
 
 			// P(X,Y)log(P(X,Y) / P(X)P(Y))
-			sum += jointProb * Math.log(jointProb / (((ProbabilisticNode) node1)
-					.getMarginalAt(stateNode1)
-					* ((ProbabilisticNode) node2).getMarginalAt(stateNode2)));
+			float probNode1 = ((ProbabilisticNode) node1)
+					.getMarginalAt(stateNode1);
+			float probNode2 = ((ProbabilisticNode) node2)
+					.getMarginalAt(stateNode2);
+
+			double factorCurrentState = jointProb * (Math.log(jointProb)
+					// use a subtraction outside log instead of division 
+					// inside log, to avoid underflow
+					- Math.log(probNode1) - Math.log(probNode2));
+			if (!Double.isNaN(factorCurrentState)) {
+				// ignore zero probabilities which will cause log to be NaN
+				sum += factorCurrentState;
+			}
 		}
 
-		return sum;
+		return Math.abs(sum);
 	}
 
 	/**

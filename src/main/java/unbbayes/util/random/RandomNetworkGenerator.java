@@ -33,7 +33,7 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 
 	private ITableFunction normalizationFunction = null;
 
-	private long seed = System.currentTimeMillis();
+	private Random rand = new Random();
 
 	private int numNodes = 30;
 
@@ -99,7 +99,7 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 	public static IRandomNetworkGenerator getInstance(int numNodes,
 			int maxTreeWidth) {
 		return RandomNetworkGenerator.getInstance(numNodes, 2, 3, maxTreeWidth,
-				System.currentTimeMillis(), null);
+				new Random(System.currentTimeMillis()), null);
 	}
 
 	/**
@@ -111,8 +111,8 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 	 *            : maximum number of states in the nodes.
 	 * @param maxTreeWidth
 	 *            : maximum number of parents per node.
-	 * @param seed
-	 *            : random seed (for reproducibility).
+	 * @param random
+	 *            : random number generator (for reproducibility).
 	 * @param builder
 	 *            : the builder to instantiate empty instances of
 	 *            {@link ProbabilisticNetwork}. If set to null, a default
@@ -127,12 +127,12 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 	 * @see #setNetworkBuilder(IProbabilisticNetworkBuilder)
 	 */
 	public static IRandomNetworkGenerator getInstance(int numNodes,
-			int minNumStates, int maxNumStates, int maxTreeWidth, long seed,
+			int minNumStates, int maxNumStates, int maxTreeWidth, Random random,
 			IProbabilisticNetworkBuilder builder) {
 		RandomNetworkGenerator ret = new RandomNetworkGenerator();
 		ret.setNumNodes(numNodes);
 		ret.setMaxTreeWidth(maxTreeWidth);
-		ret.setRandomSeed(seed);
+		ret.setRandom(random);
 		ret.setNetworkBuilder(builder);
 		ret.setMinNumStates(minNumStates);
 		ret.setMaxNumStates(maxNumStates);
@@ -150,7 +150,7 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 		// extract/initialize the parameters and utility objects
 
 		// the default random number generator
-		Random rand = new Random(getRandomSeed());
+		Random rand = getRandom();
 
 		// the object responsible for instantiating the network and nodes
 		IProbabilisticNetworkBuilder builder = getNetworkBuilder();
@@ -322,15 +322,18 @@ public class RandomNetworkGenerator implements IRandomNetworkGenerator {
 	}
 
 	@Override
-	public void setRandomSeed(long seed) {
-		this.seed = seed;
+	public void setRandom(Random rand) {
+		this.rand = rand;
 	}
 
 	/**
-	 * @return the seed set with {@link #setRandomSeed(long)}
+	 * @return the random number generator set with {@link #setRandom(Random)}
 	 */
-	public long getRandomSeed() {
-		return this.seed;
+	public Random getRandom() {
+		if (rand == null) {
+			rand = new Random();
+		}
+		return this.rand;
 	}
 
 	/**
