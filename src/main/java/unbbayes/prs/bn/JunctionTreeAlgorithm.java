@@ -4650,26 +4650,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// iterate on all state space
 		for (int stateNode1 = 0; stateNode1 < numStatesNode1; stateNode1++) {
 
-			nodesAndStatesForJointProb.put(probNode1, stateNode1); // this map
-																	// is going
-																	// to be
-																	// used to
-																	// calculate
-																	// joint
-																	// probability
+			// this map is going to be used to calculate joint prob
+			nodesAndStatesForJointProb.put(probNode1, stateNode1); 
 
 			for (int stateNode2 = 0; stateNode2 < numStatesNode2; stateNode2++) {
 
-				nodesAndStatesForJointProb.put(probNode2, stateNode2); // this
-																		// map
-																		// is
-																		// going
-																		// to be
-																		// used
-																		// to
-																		// calculate
-																		// joint
-																		// probability
+				// this map is going to be used to calculate joint probability
+				nodesAndStatesForJointProb.put(probNode2, stateNode2); 
 
 				// extract the joint probability of current combination of
 				// states
