@@ -96,7 +96,16 @@ public class MutualInfoEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgorit
 						Edge edge = net.getEdge(parent1, parent2);
 						if (edge == null) {
 							// connect parents
-							edge = new Edge(parent1, parent2);
+							// try to preserve variable ordering
+							Node from = parent1;
+							Node to = parent2;
+							if (net.getNodeIndex(parent1.getName()) > net.getNodeIndex(parent2.getName())) {
+								// let nodes with lower indexes to be parents, in general
+								// (some algorithms require this type of variable ordering)
+								from = parent2;
+								to = parent1;
+							}
+							edge = new Edge(from, to);
 							edge.setDirection(false);
 							moralizationArcs.add(edge);
 						} // else no need to connect these parents
