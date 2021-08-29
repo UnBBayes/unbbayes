@@ -224,7 +224,9 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 					(Map<Edge, Float>) getNetwork().getProperty(EDGE_TO_STRENGTH_MAP_PROPERTY_NAME));
 		} catch (Exception e) {
 			Debug.println(getClass(), "Could not read the property " + EDGE_TO_STRENGTH_MAP_PROPERTY_NAME
-					+ " from network " + getNetwork(), e);
+					+ " from network " + getNetwork()
+					//, e
+					);
 		}
 		return Collections.emptyMap();
 	}
