@@ -68,6 +68,13 @@ public class ApproximateMutualInformationAlgorithmWrapper
 			throw new IllegalArgumentException(
 					node2 + " does not have associated marginal probability");
 		}
+		
+		// shortcut: if one of the nodes has positive hard evidence,
+		// then it is considered as a constant and has no mutual information
+		if (hasPositiveHardEvidence((ProbabilisticNode) node1)
+				|| hasPositiveHardEvidence((ProbabilisticNode) node2)) {
+			return 0d;
+		}
 
 		PotentialTable jointTable = getApproximateJointProbability(
 				(ProbabilisticNode) node1, (ProbabilisticNode) node2);
@@ -99,6 +106,42 @@ public class ApproximateMutualInformationAlgorithmWrapper
 		}
 
 		return Math.abs(sum);
+	}
+
+	/**
+	 * @param node
+	 * @return true if there is a hard evidence to node setting only
+	 * one of its states to 100% probability.
+	 */
+	public boolean hasPositiveHardEvidence(ProbabilisticNode node) {
+		if (node == null) {
+			return false;
+		}
+		
+		if (!node.hasEvidence()) {
+			return false;
+		}
+		
+		// do not consider likelihood evidence
+		// TODO likelihood evidence setting all but 1 state to 0 is positive hard evidence
+		if (node.hasLikelihood()) {
+			return false;
+		}
+		
+		// evidence can be negative or positive
+		
+		// if sum exceeds 1, then its negative
+		// (because more than 1 state was set to 1).
+		float sum = 0;
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			sum += Math.abs(node.getMarginalAt(i));
+		}
+		
+		if (sum > 1.00005f) {
+			return false;
+		}
+		
+		return true;
 	}
 
 	/**
