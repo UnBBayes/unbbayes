@@ -39,6 +39,7 @@ import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
 import unbbayes.prs.mebn.ssbn.exception.SSBNNodeGeneralException;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
 import unbbayes.prs.mebn.ssbn.util.SSBNDebugInformationUtil;
 import unbbayes.util.Debug;
 
@@ -179,6 +180,8 @@ public class TextModeRunner {
 	public ISSBNGenerator getSSBNgenerator() {
 		if (ssbngenerator == null) {
 			ssbngenerator = new LaskeySSBNGenerator(getAlgorithmParameters());
+			// add support for polymorphism
+			((LaskeySSBNGenerator) ssbngenerator).setBuilderStructure(AliasNodeBuilderStructure.newInstance());
 		}
 		return ssbngenerator;
 	}
@@ -447,6 +450,52 @@ public class TextModeRunner {
 		public String[] getArguments() {
 			return arguments;
 		}
+	}
+	
+
+	/**
+	 * Helper method to build an instance of {@link Query}
+	 * to be used in {@link #executeQueryLaskeyAlgorithm(List, KnowledgeBase, MultiEntityBayesianNetwork)}
+	 * @param mebn
+	 * @param nodeName
+	 * @param arguments
+	 * @return
+	 */
+	public Query buildQuery(MultiEntityBayesianNetwork mebn, String nodeName, String...arguments) {
+		
+		if (mebn == null) {
+			throw new NullPointerException("MEBN should not be null");
+		}
+		if (nodeName == null 
+				|| nodeName.isEmpty()) {
+			throw new IllegalArgumentException("Queried resident node name should not be null/empty");
+		}
+		if (arguments == null) {
+			arguments = new String[0];
+		}
+		
+		// extract the resident node to query
+		ResidentNode resident = mebn.getDomainResidentNode(nodeName);
+		
+		// check if arguments are matching
+		if (arguments.length != resident.getOrdinaryVariableList().size()) {
+			throw new IllegalArgumentException("Expected number of arguments of node " + resident 
+					+ " is " + resident.getOrdinaryVariableList().size()
+					+ ", but " + arguments.length + " was provided.");
+		}
+		
+		// convert list of names of arguments to actual arguments of OVInstance
+		List<OVInstance> actualArgs = new ArrayList<>();
+		for (int argIndex = 0; argIndex < arguments.length; argIndex++) {
+			// extract the variable of argument in current index
+			OrdinaryVariable ov = resident.getOrdinaryVariableByIndex(argIndex);
+			// create the argument
+			actualArgs.add(OVInstance.getInstance(ov,
+					LiteralEntityInstance.getInstance(arguments[argIndex], ov.getValueType())));
+		}
+		
+		// return the query
+		return new Query(resident, actualArgs);
 	}
 
 	/**

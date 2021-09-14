@@ -4,10 +4,8 @@
 package unbbayes.prs.mebn.prowl2;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.List;
 
 import unbbayes.TextModeRunner;
 import unbbayes.io.mebn.MebnIO;
@@ -16,14 +14,9 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
-import unbbayes.prs.mebn.OrdinaryVariable;
-import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
-import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
-import unbbayes.prs.mebn.ssbn.OVInstance;
-import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
@@ -88,50 +81,6 @@ public class PROWL2TextModeRunner extends TextModeRunner {
 		return super.callLaskeyAlgorithm(mebn, kb, queryNodeNamesAndParameters);
 	}
 	
-	/**
-	 * Helper method to build an instance of {@link Query}
-	 * to be used in {@link #executeQueryLaskeyAlgorithm(List, KnowledgeBase, MultiEntityBayesianNetwork)}
-	 * @param mebn
-	 * @param nodeName
-	 * @param arguments
-	 * @return
-	 */
-	public Query buildQuery(MultiEntityBayesianNetwork mebn, String nodeName, String...arguments) {
-		
-		if (mebn == null) {
-			throw new NullPointerException("MEBN should not be null");
-		}
-		if (nodeName == null 
-				|| nodeName.isEmpty()) {
-			throw new IllegalArgumentException("Queried resident node name should not be null/empty");
-		}
-		if (arguments == null) {
-			arguments = new String[0];
-		}
-		
-		// extract the resident node to query
-		ResidentNode resident = mebn.getDomainResidentNode(nodeName);
-		
-		// check if arguments are matching
-		if (arguments.length != resident.getOrdinaryVariableList().size()) {
-			throw new IllegalArgumentException("Expected number of arguments of node " + resident 
-					+ " is " + resident.getOrdinaryVariableList().size()
-					+ ", but " + arguments.length + " was provided.");
-		}
-		
-		// convert list of names of arguments to actual arguments of OVInstance
-		List<OVInstance> actualArgs = new ArrayList<>();
-		for (int argIndex = 0; argIndex < arguments.length; argIndex++) {
-			// extract the variable of argument in current index
-			OrdinaryVariable ov = resident.getOrdinaryVariableByIndex(argIndex);
-			// create the argument
-			actualArgs.add(OVInstance.getInstance(ov,
-					LiteralEntityInstance.getInstance(arguments[argIndex], ov.getValueType())));
-		}
-		
-		// return the query
-		return new Query(resident, actualArgs);
-	}
 
 	/**
 	 * Reads a UBF + PR-OWL 2, and executes a query using laskey's algorithm + HermiT
@@ -144,7 +93,7 @@ public class PROWL2TextModeRunner extends TextModeRunner {
 		}
 		try {
 			
-			PROWL2TextModeRunner textModeRunner = new PROWL2TextModeRunner();
+			TextModeRunner textModeRunner = new PROWL2TextModeRunner();
 			
 			// load owl2 only (content in ubf is not needed when not using GUI)
 			MebnIO mebnIO = OWLAPICompatiblePROWL2IO.newInstance();
