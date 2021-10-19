@@ -258,12 +258,12 @@ public class BayesFactorEdgeStrengthTest {
 			frame.setVisible(true);
 
 			// show interactive popup
-			assertNotNull(window);
-			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
-			frame.getContentPane().add(window);
-			frame.setPreferredSize(new Dimension(800, 600));
-			frame.pack();
-			frame.setVisible(true);
+//			assertNotNull(window);
+//			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
+//			frame.getContentPane().add(window);
+//			frame.setPreferredSize(new Dimension(800, 600));
+//			frame.pack();
+//			frame.setVisible(true);
 		}
 
 		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
@@ -455,12 +455,12 @@ public class BayesFactorEdgeStrengthTest {
 			frame.setVisible(true);
 			
 			// show interactive popup
-			assertNotNull(window);
-			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
-			frame.getContentPane().add(window);
-			frame.setPreferredSize(new Dimension(800, 600));
-			frame.pack();
-			frame.setVisible(true);
+//			assertNotNull(window);
+//			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
+//			frame.getContentPane().add(window);
+//			frame.setPreferredSize(new Dimension(800, 600));
+//			frame.pack();
+//			frame.setVisible(true);
 		}
 		
 		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
@@ -639,12 +639,12 @@ public class BayesFactorEdgeStrengthTest {
 			frame.setVisible(true);
 
 			// show interactive popup
-			assertNotNull(window);
-			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
-			frame.getContentPane().add(window);
-			frame.setPreferredSize(new Dimension(800, 600));
-			frame.pack();
-			frame.setVisible(true);
+//			assertNotNull(window);
+//			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
+//			frame.getContentPane().add(window);
+//			frame.setPreferredSize(new Dimension(800, 600));
+//			frame.pack();
+//			frame.setVisible(true);
 		}
 
 		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
@@ -786,12 +786,12 @@ public class BayesFactorEdgeStrengthTest {
 			frame.setVisible(true);
 
 			// show interactive popup
-			assertNotNull(window);
-			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
-			frame.getContentPane().add(window);
-			frame.setPreferredSize(new Dimension(800, 600));
-			frame.pack();
-			frame.setVisible(true);
+//			assertNotNull(window);
+//			frame = new JDialog(JOptionPane.getRootFrame(), "Interactive GUI", true);
+//			frame.getContentPane().add(window);
+//			frame.setPreferredSize(new Dimension(800, 600));
+//			frame.pack();
+//			frame.setVisible(true);
 		}
 
 		assertEquals(net.getEdges().toString(), 3, net.getNodeCount());
