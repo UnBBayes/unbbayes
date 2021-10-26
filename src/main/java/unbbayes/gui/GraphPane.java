@@ -16,6 +16,8 @@ import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowListener;
 import java.awt.geom.Point2D;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -29,6 +31,7 @@ import java.util.ResourceBundle;
 import java.util.Set;
 
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JMenuItem;
@@ -49,6 +52,8 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 
+import org.apache.commons.math3.util.MultidimensionalCounter.Iterator;
+
 import unbbayes.controller.IconController;
 import unbbayes.controller.NetworkController;
 import unbbayes.draw.IEdgeHolderShape;
@@ -65,6 +70,7 @@ import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ExplanationPhrase;
@@ -81,6 +87,7 @@ import unbbayes.util.Debug;
 import unbbayes.util.clipboard.InternalClipboard;
 import unbbayes.util.extension.dto.INodeClassDataTransferObject;
 import unbbayes.util.extension.manager.CorePluginNodeManager;
+import unbbayes.util.dseparation.impl.MSeparationUtility;
 
 /**
  * This class has to draw a bayesian network. This is a <code>JPanel</code> and
@@ -1735,6 +1742,14 @@ public class GraphPane extends UCanvas {
 		private JTable nodeTable;
 
 		private JScrollPane tableScrollPane = null;
+		
+		private Boolean filterNodeFunctionality;
+			
+		private JButton btnSaveNet;
+		
+		private static final String FILTER_NODE_TOOL_TIP_NAME= "filterNodeToolTip";
+		
+		private MSeparationUtility mSeparationUtility = MSeparationUtility.newInstance();
 
 		@Override
 		public void keyTyped(KeyEvent e) {
@@ -1748,7 +1763,11 @@ public class GraphPane extends UCanvas {
 		public void keyReleased(KeyEvent e) {
 			// Capture Ctrl + F = Search nodes
 			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_F) {
+				filterNodeFunctionality = false;
 				showSearchPopup();
+			} else if (e.isControlDown() && e.isShiftDown() && e.getKeyCode() == KeyEvent.VK_F) {
+				filterNodeFunctionality = true;
+				showFilterNodePopup();
 			}
 		}
 
@@ -1758,100 +1777,22 @@ public class GraphPane extends UCanvas {
 		 * @see #resetNodeTable()
 		 */
 		public void showSearchPopup() {
-			// pop-up a search frame
-			if (searchPopup != null) {
-				// reset the table before showing it again.
-				resetNodeTable();
-				searchPopup.setVisible(true);
-			} else {
-				// instantiate the pop-up
-				searchPopup = new JDialog((JFrame) null, resource.getString("searchNodeToolTip"), true);
-				searchPopup.setLayout(new BorderLayout());
-
-				// the main panel
-				mainPanel = new JPanel(new BorderLayout());
-				mainPanel.setToolTipText(resource.getString("searchNodeToolTip"));
-				mainPanel.setBorder(BorderFactory.createTitledBorder(resource.getString("nodeName")));
-				searchPopup.add(new JScrollPane(mainPanel),
-						BorderLayout.CENTER);
-				searchPopup.add(mainPanel, BorderLayout.CENTER);
-
-				// toolbar to contain search text field
-				searchToolBar = new JToolBar(JToolBar.HORIZONTAL);
-				searchToolBar.setBorder(
-						BorderFactory.createTitledBorder(resource.getString("regexSearch")));
-				mainPanel.add(searchToolBar, BorderLayout.NORTH);
-				searchPopup.add(searchToolBar, BorderLayout.NORTH);
-
-				// the text field for the search
-				searchText = new JTextField(50);
-				searchToolBar.add(searchText);
-
-				// add listener to filter text field
-				searchText.getDocument()
-						.addDocumentListener(new DocumentListener() {
-							@Override
-							public void removeUpdate(DocumentEvent e) {
-								changedUpdate(e);
-							}
-
-							@Override
-							public void insertUpdate(DocumentEvent e) {
-								changedUpdate(e);
-							}
-
-							@Override
-							public void changedUpdate(DocumentEvent docEvent) {
-								try {
-									// set up a row sorter that will filter
-									// the table
-									TableRowSorter<TableModel> sorter = new TableRowSorter<TableModel>(
-											nodeTable.getModel());
-
-									String filter = searchText.getText();
-									if (filter == null
-											|| filter.trim().isEmpty()) {
-										// no filtering
-										nodeTable.setRowSorter(null);
-									} else {
-										// regex filtering
-										sorter.setRowFilter(
-												RowFilter.regexFilter(
-														// use (?i) for case
-														// insensitive flag
-														"(?i).*" + filter
-																+ ".*"));
-										nodeTable.setRowSorter(sorter);
-									}
-
-									nodeTable.updateUI();
-									nodeTable.repaint();
-								} catch (Exception e) {
-									// print the exception to string
-									ByteArrayOutputStream stream = new ByteArrayOutputStream();
-									PrintStream ps = new PrintStream(stream);
-									e.printStackTrace(ps);
-									System.err.println(stream.toString());
-									JOptionPane.showMessageDialog(searchPopup,
-											stream.toString(), resource.getString("warningFound"),
-											JOptionPane.WARNING_MESSAGE);
-								}
-
-							}
-						});
-
-				// set up table to list node name and description
-				resetNodeTable();
-
-				// show the pop-up
-				Dimension dim = new Dimension(400, 300);
-				searchPopup.setPreferredSize(dim);
-				searchPopup.setBounds(100, 100, dim.width, dim.height);
-				searchPopup.pack();
-				searchPopup.setVisible(true);
-			}
+			filterNodeFunctionality = false;
+			searchFilterCommonFunctionality("searchNodeToolTip");
+			
 		}
-
+		
+		/**
+		 * Actually shows the popup to filter nodes.
+		 * 
+		 * @see #resetNodeTable()
+		 */
+		public void showFilterNodePopup() {
+			filterNodeFunctionality = true;
+			searchFilterCommonFunctionality(FILTER_NODE_TOOL_TIP_NAME);
+		}
+		
+		
 		/**
 		 * Instantiates and sets up a table listing up node names and its
 		 * descriptions
@@ -1916,53 +1857,53 @@ public class GraphPane extends UCanvas {
 				// empty table
 				nodeTable = new JTable();
 			}
-
+			
+			if (filterNodeFunctionality) {
+				addSaveNetBtnListener();
+				addSearchPopUpListener();
+				filterNodes();
+				
+			} else {
 			// make sure only 1 element can be selected when clicked
-			nodeTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-
-			// add listener to select/show the node when row is clicked
-			nodeTable.addMouseListener(new MouseAdapter() {
-				public void mouseReleased(MouseEvent mouseEvent) {
-					JTable table = (JTable) mouseEvent.getSource();
-					int row = table.getSelectedRow();
-					if (row != -1) {
-						try {
-							// extract the name of the selected node
-							Object nodeName = table.getModel().getValueAt(
-									// convert filtered row to original row
-									table.convertRowIndexToModel(row),
-									// name is in 1st column
-									0);
-							// get the selected node
-							Node node = null;
-							Graph graph = getGraph();
-							if (graph instanceof Network) {
-								node = ((Network) graph).getNode(nodeName.toString());
-							} else {
-								// just do a linear search
-								for (Node n : graph.getNodes()) {
-									if (nodeName.toString().equalsIgnoreCase(n.getName())) {
-										node = n;
-										break;
+				nodeTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+	
+				// add listener to select/show the node when row is clicked
+				nodeTable.addMouseListener(new MouseAdapter() {
+					public void mouseReleased(MouseEvent mouseEvent) {
+						JTable table = (JTable) mouseEvent.getSource();
+						int row = table.getSelectedRow();
+						if (row != -1) {
+							try {
+								// extract the name of the selected node
+								Object nodeName = table.getModel().getValueAt(
+										// convert filtered row to original row
+										table.convertRowIndexToModel(row),
+										// name is in 1st column
+										0);
+								// get the selected node
+								Node node = null;
+								Graph graph = getGraph();
+								if (graph instanceof Network) {
+									node = ((Network) graph).getNode(nodeName.toString());
+								} else {
+									// just do a linear search
+									for (Node n : graph.getNodes()) {
+										if (nodeName.toString().equalsIgnoreCase(n.getName())) {
+											node = n;
+											break;
+										}
 									}
 								}
+								// move focus/view
+								scrollToNode(node);
+							} catch (Exception e) {
+								handleCommonException(e);
 							}
-							// move focus/view
-							scrollToNode(node);
-						} catch (Exception e) {
-							// print the exception to string
-							ByteArrayOutputStream stream = new ByteArrayOutputStream();
-							PrintStream ps = new PrintStream(stream);
-							e.printStackTrace(ps);
-							System.err.println(stream.toString());
-							JOptionPane.showMessageDialog(searchPopup,
-									stream.toString(), resource.getString("warningFound"),
-									JOptionPane.WARNING_MESSAGE);
+	
 						}
-
 					}
-				}
-			});
+				});
+			}
 
 			nodeTable.setFillsViewportHeight(true);
 			nodeTable.setPreferredScrollableViewportSize(
@@ -2111,6 +2052,334 @@ public class GraphPane extends UCanvas {
 		 */
 		public void setTableScrollPane(JScrollPane tableScrollPane) {
 			this.tableScrollPane = tableScrollPane;
+		}
+		
+		public JButton getBtnSaveNet() {
+			return btnSaveNet;
+		}
+		/**
+		 * Common functionality of the search and filter pop up
+		 * @param popupName indicates name of the window
+		 */
+		private void searchFilterCommonFunctionality(String popupName) {
+			if (searchPopup != null) {
+				// reset the table before showing it again.
+				resetNodeTable();
+				searchPopup.setVisible(true);
+			} else {
+				// instantiate the pop-up
+				searchPopup = new JDialog((JFrame) null, resource.getString(popupName), true);
+				searchPopup.setLayout(new BorderLayout());
+			
+				// the main panel
+				mainPanel = new JPanel(new BorderLayout());
+				mainPanel.setToolTipText(resource.getString(popupName));
+				mainPanel.setBorder(BorderFactory.createTitledBorder(resource.getString("nodeName")));
+				searchPopup.add(new JScrollPane(mainPanel),
+						BorderLayout.CENTER);
+				searchPopup.add(mainPanel, BorderLayout.CENTER);
+
+				// toolbar to contain search text field
+				searchToolBar = new JToolBar(JToolBar.HORIZONTAL);
+				searchToolBar.setBorder(
+						BorderFactory.createTitledBorder(resource.getString("regexSearch")));
+				mainPanel.add(searchToolBar, BorderLayout.NORTH);
+				searchPopup.add(searchToolBar, BorderLayout.NORTH);
+				
+				// the text field for the search
+				searchText = new JTextField(50);
+				searchToolBar.add(searchText);
+				
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					btnSaveNet = new JButton(iconController.getSaveNetIcon());
+					btnSaveNet.setToolTipText(resource
+							.getString("saveNetImageToolTip"));
+					searchToolBar.add(btnSaveNet);
+				}
+				
+				// add listener to filter text field
+				searchText.getDocument()
+						.addDocumentListener(new DocumentListener() {
+							@Override
+							public void removeUpdate(DocumentEvent e) {
+								changedUpdate(e);
+							}
+
+							@Override
+							public void insertUpdate(DocumentEvent e) {
+								changedUpdate(e);
+							}
+
+							@Override
+							public void changedUpdate(DocumentEvent docEvent) {
+								try {
+									// set up a row sorter that will filter
+									// the table
+									TableRowSorter<TableModel> sorter = new TableRowSorter<TableModel>(
+											nodeTable.getModel());
+
+									String filter = searchText.getText();
+									if (filter == null
+											|| filter.trim().isEmpty()) {
+										// no filtering
+										nodeTable.setRowSorter(null);
+									} else {
+										// regex filtering
+										sorter.setRowFilter(
+												RowFilter.regexFilter(
+														// use (?i) for case
+														// insensitive flag
+														"(?i).*" + filter
+																+ ".*"));
+										nodeTable.setRowSorter(sorter);
+									}
+
+									nodeTable.updateUI();
+									nodeTable.repaint();
+								} catch (Exception e) {
+									// print the exception to string
+									ByteArrayOutputStream stream = new ByteArrayOutputStream();
+									PrintStream ps = new PrintStream(stream);
+									e.printStackTrace(ps);
+									System.err.println(stream.toString());
+									JOptionPane.showMessageDialog(searchPopup,
+											stream.toString(), resource.getString("warningFound"),
+											JOptionPane.WARNING_MESSAGE);
+								}
+
+							}
+						});
+
+				// set up table to list node name and description
+				resetNodeTable();
+
+				// show the pop-up
+				Dimension dim = new Dimension(400, 300);
+				searchPopup.setPreferredSize(dim);
+				searchPopup.setBounds(100, 100, dim.width, dim.height);
+				searchPopup.pack();
+				searchPopup.setVisible(true);
+			}
+		}
+		
+		/**
+		 * Update the graph according to the filtered nodes
+		 */
+		private void filterNodes() {
+			nodeTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+			List<Component> addedComponent = new ArrayList<>();
+			
+			nodeTable.addMouseListener(new MouseAdapter() {
+				@SuppressWarnings("deprecation")
+				public void mouseReleased(MouseEvent mouseEvent) {
+					try {
+						enableFilteredOutNodes();
+						deleteAddedEdges(addedComponent);
+						JTable table = (JTable) mouseEvent.getSource();
+						int[] selectedRows = table.getSelectedRows();
+						int rowCount = selectedRows.length;
+						if (rowCount > 0) {
+						
+							List<Node> filteredNodes = getFilteredNodes(table);
+							disableFilteredOutNodes(filteredNodes);
+							NetworkWindow window = getController().getScreen();
+							
+							for (int sourceNode = 0; sourceNode < rowCount; sourceNode++) {
+								
+								for (int destinationNode = 0; destinationNode < rowCount; destinationNode++) {
+									
+									if (sourceNode != destinationNode) {
+										boolean isShortestPathPresent = checkShortestPath(filteredNodes.get(sourceNode), filteredNodes.get(destinationNode), filteredNodes, 
+												mSeparationUtility, addedComponent);
+										
+										if (!isShortestPathPresent) {
+											checkOtherPath(filteredNodes.get(sourceNode), filteredNodes.get(destinationNode), filteredNodes, 
+													mSeparationUtility, addedComponent);
+										}
+									
+									}
+									
+								}
+								
+							}
+						}
+							
+					} catch (Exception e) {
+							handleCommonException(e);
+					}
+
+				}
+			});
+		}
+		
+		/**
+		 * Return list of selected nodes in the filter node functionality
+		 * @param table indicates node search table
+		 * @return
+		 */
+		private List<Node> getFilteredNodes(JTable table) {
+			
+			List<Node> filteredNodes = new ArrayList<>();
+			int[] selectedRows = table.getSelectedRows();
+			
+			for (int rowIterator = 0; rowIterator < selectedRows.length; rowIterator++) {
+				Object nodeName = table.getModel().getValueAt(
+						table.convertRowIndexToModel(selectedRows[rowIterator]), 0);
+				Node node = null;
+				Graph graph = getGraph();
+				if (graph instanceof Network) {
+					node = ((Network) graph).getNode(nodeName.toString());
+				} else {
+					for (Node n : graph.getNodes()) {
+						if (nodeName.toString().equalsIgnoreCase(n.getName())) {
+							node = n;
+							break;
+						}
+					}
+				}
+				filteredNodes.add(node);
+			}
+			
+			return filteredNodes;
+		}
+		
+		/**
+		 * Check the shortest path between the source and the destination node
+		 * If there is direct path between the source and the destination node then draw line between them and return true
+		 * If intermediate node of shortest path is filtered out then return true otherwise return false
+		 * true value indicates move to next filtered node, false value indicates check for other paths
+		 * @param sourceNode filtered source node
+		 * @param destinationNode  filtered destination node
+		 * @param filteredNodes list of filtered nodes
+		 * @param mSeparationUtility used to get path between the nodes
+		 * @param addedComponent keeps track of added edges so we can remove them after use
+		 * @return
+		 */
+		private boolean checkShortestPath (Node sourceNode, Node destinationNode, List<Node> filteredNodes, 
+				MSeparationUtility mSeparationUtility, List<Component> addedComponent) {
+			
+			mSeparationUtility.setShortestPathOnly(true, null);
+			try {
+				Set<List<INode>> connectingNodes = mSeparationUtility.getRoutes(sourceNode, destinationNode);
+				
+				List<INode> connectionList=new ArrayList<>();
+				java.util.Iterator<List<INode>> iterator = connectingNodes.iterator();
+			
+				if(iterator.hasNext())
+					 connectionList = iterator.next();
+				if (connectionList.isEmpty()) {
+					return true;
+				}
+				if(connectionList.size() == 2) {
+					addedComponent.add(addUShapeLineBetweenFilteredNode(sourceNode, destinationNode));
+					return true;
+				} 
+					
+				for (int connection = 1; connection < connectionList.size() - 1; connection++) {
+					if (filteredNodes.contains(connectionList.get(connection))) {
+						return true;	
+					}
+				}
+			} catch (IllegalArgumentException e) {
+				Debug.println(getClass(), e.getMessage(), e);
+			}
+			return false;
+		}
+		
+		/**
+		 * Check all paths between source and destination node
+		 * if intermediate nodes are not filtered then dotted line is added between the source and destination node
+		 * @param sourceNode filtered source node
+		 * @param destinationNode  filtered destination node
+		 * @param filteredNodes list of filtered nodes
+		 * @param mSeparationUtility used to get path between the nodes
+		 * @param addedComponent keeps track of added edges so we can remove them after use
+		 */
+		private void checkOtherPath (Node sourceNode, Node destinationNode, List<Node> filteredNodes, 
+				MSeparationUtility mSeparationUtility, List<Component> addedComponent) {
+			mSeparationUtility.setShortestPathOnly(false, null);
+			Set<List<INode>> connectingNodes = mSeparationUtility.getRoutes(sourceNode, destinationNode);
+			
+			boolean containsPathNode = false;
+			java.util.Iterator<List<INode>> iterator = connectingNodes.iterator();
+			List<INode> connectionList=new ArrayList<>();
+			while (iterator.hasNext()) {
+				connectionList = iterator.next();
+				System.out.println(connectionList);
+				if (connectionList.size() == 2) {
+					addedComponent.add(addUShapeLineBetweenFilteredNode(sourceNode, destinationNode));
+					return;
+				}
+				for (int connection = 1; connection < connectionList.size() - 1; connection++) {
+					if (filteredNodes.contains(connectionList.get(connection))) {
+						containsPathNode = true;
+						break;		
+					}
+				}
+				if (containsPathNode) {
+					break;
+				}
+			}
+		    if (!containsPathNode && !connectingNodes.isEmpty())
+		    	addedComponent.add(addUShapeDashedLineBetweenFilteredNode(sourceNode, destinationNode));
+
+		}
+		/**
+		 * Reset the graph when filter node pop up is closed
+		 */
+		private void addSearchPopUpListener() {
+			getSearchPopup().addWindowListener(new WindowListener() {
+				@Override
+				public void windowClosed(WindowEvent e) {}
+
+				@Override
+				public void windowOpened(WindowEvent e) {}
+
+				@Override
+				public void windowClosing(WindowEvent e) {
+					// TODO Auto-generated method stub
+					if (filterNodeFunctionality) 
+						resetGraph();
+				}
+
+				@Override
+				public void windowIconified(WindowEvent e) {}
+
+				@Override
+				public void windowDeiconified(WindowEvent e) {}
+
+				@Override
+				public void windowActivated(WindowEvent e) {}
+
+				@Override
+				public void windowDeactivated(WindowEvent e) {}
+				
+			});
+		}
+		
+		/**
+		 * Listener for save network button
+		 */
+		private void addSaveNetBtnListener() {
+			getBtnSaveNet().addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					controller.saveNetImage();
+				}
+			});
+		}
+		
+		/**
+		 * common Exception Handler
+		 * @param e
+		 */
+		private void handleCommonException(Exception e) {
+			ByteArrayOutputStream stream = new ByteArrayOutputStream();
+			PrintStream ps = new PrintStream(stream);
+			e.printStackTrace(ps);
+			System.err.println(stream.toString());
+			JOptionPane.showMessageDialog(searchPopup,
+					stream.toString(), resource.getString("warningFound"),
+					JOptionPane.WARNING_MESSAGE);
 		}
 	}
 	

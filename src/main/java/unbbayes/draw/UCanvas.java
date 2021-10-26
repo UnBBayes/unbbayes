@@ -30,6 +30,7 @@ import javax.swing.JLayeredPane;
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 
 import unbbayes.controller.NetworkController;
+import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 
@@ -238,7 +239,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		setPreferredSize(s);
 		setSize(s);
 	}
-
+	
 	// by young4
 	public List<UShape> getSelectedShapes() {
 		selectedShapes.clear();
@@ -1319,9 +1320,87 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		this.fitCanvasSizeToAllUShapes();
 
 	}
-
-
-
+	
+	/**
+	 * Adds dotted between the source and the destination node
+	 * @param source source node
+	 * @param destination destination node
+	 * @return added line
+	 */
+	public Component addUShapeDashedLineBetweenFilteredNode(Node source, Node destination) {
+		UShapeLine line = new UShapeLine(this, getNodeUShape(source), getNodeUShape(destination));
+		line.setEdge(new Edge(source, destination));
+		Component c= add(line, -1);
+		line.setStroke(UShapeLine.dashed);
+		line.paintComponent(line.getGraphics());
+		return c;
+	
+	}
+	
+	/**
+	 * Adds line between the source and the destination node
+	 * @param source source node
+	 * @param destination destination node
+	 * @return added line
+	 */
+	public Component addUShapeLineBetweenFilteredNode(Node source, Node destination) {
+		UShapeLine line = new UShapeLine(this, getNodeUShape(source), getNodeUShape(destination));
+		line.setEdge(new Edge(source, destination));
+		Component c= add(line, -1);
+		line.paintComponent(line.getGraphics());
+		return c;
+	}
+	
+	/**
+	 * Disable filtered out nodes and all the edges
+	 * @param filteredNodes 
+	 */
+	public void disableFilteredOutNodes(List<Node> filteredNodes) {
+		int totalComponent = this.getComponentCount();
+		for (int component = 0; component < totalComponent; component++) {
+			UShape shape = (UShape) this.getComponent(component);
+			
+				if (shape instanceof INodeHolderShape
+						&& (((INodeHolderShape) shape).getNode() != null) && !filteredNodes.contains(((INodeHolderShape) shape).getNode())) {
+					shape.setVisible(false);
+				}
+				if (shape instanceof IEdgeHolderShape
+						&& (((IEdgeHolderShape) shape).getEdge() != null)) {
+					shape.setVisible(false);
+				}
+			
+		}
+	}
+	
+	/**
+	 * Enable all the nodes before starting filter node functionality
+	 */
+	public void enableFilteredOutNodes() {
+		int totalComponent = this.getComponentCount();
+		for (int component = 0; component < totalComponent; component++) {
+			UShape shape = (UShape) this.getComponent(component);
+			
+			if (shape instanceof INodeHolderShape
+					&& (((INodeHolderShape) shape).getNode() != null)) {
+				shape.setVisible(true);
+			} else if (shape instanceof IEdgeHolderShape
+					&& (((IEdgeHolderShape) shape).getEdge() != null)) {
+				shape.setVisible(true);
+			}
+		}
+	}
+	
+	/**
+	 * Deletes added edge while filtering nodes
+	 * @param componentList list of added edges
+	 */
+	public void deleteAddedEdges(List<Component> componentList) {
+		for (int component = 0; component < componentList.size(); component++) {
+			UShape shape = (UShape) componentList.get(component);
+			shape.setVisible(false);
+		}
+	}
+	
 	/**
 	 * @return if true, {@link #paintComponent(Graphics)} of {@link UShapeState}
 	 *         associated with nodes in this canvas will assume that marginal

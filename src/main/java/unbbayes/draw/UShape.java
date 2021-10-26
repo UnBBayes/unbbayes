@@ -691,6 +691,7 @@ public class UShape extends JComponent implements ActionListener,
 	public void removeTextBox() {
 		if (textInput != null) {
 			boolean isValidName = true;
+			boolean duplicateName = false;
 			setName(textInput.getText());
 //			Debug.println(textInput.getText());
 
@@ -708,6 +709,8 @@ public class UShape extends JComponent implements ActionListener,
 							controller.setNodeName(node, textInput.getText());
 						} catch (RuntimeException e) {
 							e.printStackTrace();
+							duplicateName = true;
+							
 						}
 					} else {
 						node.setName(textInput.getText());
@@ -731,6 +734,13 @@ public class UShape extends JComponent implements ActionListener,
 			if (!isValidName) {
 				JOptionPane.showMessageDialog(this.getParent(),
 						resource.getString("nameError"),
+						resource.getString("nameException"),
+						JOptionPane.ERROR_MESSAGE);
+			}
+			
+			if (duplicateName) {
+				JOptionPane.showMessageDialog(this.getParent(),
+						resource.getString("nameDuplicated"),
 						resource.getString("nameException"),
 						JOptionPane.ERROR_MESSAGE);
 			}

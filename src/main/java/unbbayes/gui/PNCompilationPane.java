@@ -8,11 +8,14 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -58,6 +61,7 @@ public class PNCompilationPane extends JPanel {
     private final JButton printNet;
     private final JButton previewNet;
     private final JButton saveNetImage;
+    private final JButton btnFilterNodes;
 
     private final IconController iconController = IconController.getInstance();
 
@@ -102,7 +106,7 @@ public class PNCompilationPane extends JPanel {
         printNet          = new JButton(iconController.getPrintNetIcon());
         previewNet        = new JButton(iconController.getPrintPreviewNetIcon());
         saveNetImage      = new JButton(iconController.getSaveNetIcon());
-
+        btnFilterNodes    = new JButton(iconController.getFiterNodeIcon());
 
         //setar tooltip para esses bot_es
         propagate.setToolTipText(resource.getString("propagateToolTip") + " (Ctrl + P)");
@@ -115,6 +119,7 @@ public class PNCompilationPane extends JPanel {
         printNet.setToolTipText(resource.getString("printNetToolTip"));
         previewNet.setToolTipText(resource.getString("previewNetToolTip"));
         saveNetImage.setToolTipText(resource.getString("saveNetImageToolTip"));
+        btnFilterNodes.setToolTipText(resource.getString("filterNodeToolTip"));
 
 		// add key bindings so that we can press ctrl+p to propagate
 		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
@@ -235,6 +240,26 @@ public class PNCompilationPane extends JPanel {
                 controller.saveNetImage();
             }
         });
+        
+    	btnFilterNodes.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent event) {
+				try {
+					netWindow.getGraphPane().new SearchNodeKeyManager()
+							.showFilterNodePopup();
+				} catch (Exception e) {
+					// print the exception to string
+					ByteArrayOutputStream stream = new ByteArrayOutputStream();
+					PrintStream ps = new PrintStream(stream);
+					e.printStackTrace(ps);
+					System.err.println(stream.toString());
+					JOptionPane.showMessageDialog(PNCompilationPane.this,
+							stream.toString(), resource.getString("warningFound"),
+							JOptionPane.WARNING_MESSAGE);
+
+				}
+			}
+		});
 
         //colocar bot_es e controladores do look-and-feel no toolbar e esse no topPanel
         jtbCompilation.add(printNet);
@@ -253,6 +278,7 @@ public class PNCompilationPane extends JPanel {
         jtbCompilation.add(log);
         jtbCompilation.add(reset);
         jtbCompilation.add(removeEvidence);
+        jtbCompilation.add(btnFilterNodes);
 
         topPanel.add(jtbCompilation);
 
@@ -361,6 +387,13 @@ public class PNCompilationPane extends JPanel {
 
 	public JButton getSaveNetImage() {
 		return this.saveNetImage;
+	}
+
+	/**
+	 * @return the btnFilterNodes
+	 */
+	public JButton getBtnFilterNodes() {
+		return btnFilterNodes;
 	}
 
 	/**

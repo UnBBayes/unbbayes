@@ -1,5 +1,6 @@
 package unbbayes.controller;
 
+import java.awt.image.BufferedImage;
 import java.io.Serializable;
 
 import javax.swing.ImageIcon;
@@ -311,11 +312,14 @@ public class IconController implements Serializable {
 	
 	protected ImageIcon changeNodeTypeIcon; 
 	
+	protected ImageIcon filterNode;
+	
 	protected ImageIcon tableIcon = new ImageIcon(getClass().getResource(
 		"/icons/tableIcon.png"));
 
 	private ImageIcon tileHorizontallyIcon;
 
+	private ImageIcon emptyIcon = new ImageIcon(new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB));
 	
 	
 	public static IconController getInstance() {
@@ -328,12 +332,20 @@ public class IconController implements Serializable {
 	protected IconController() {
 	}
 	
+	public ImageIcon getEmptyIcon() {
+		return emptyIcon;
+	}
+	
 	public ImageIcon getTriangleIcon() {
 		if (triangleIcon != null) {
 			return triangleIcon;
 		} else {
-			triangleIcon = new ImageIcon(getClass()
-					.getResource("/icons/triangle.gif"));
+			try {
+				triangleIcon = new ImageIcon(getClass()
+						.getResource("/icons/triangle.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return triangleIcon;
 		}
 	}
@@ -342,8 +354,12 @@ public class IconController implements Serializable {
 		if (warningIcon != null) {
 			return warningIcon;
 		} else {
-			warningIcon = new ImageIcon(getClass()
-					.getResource("/icons/emblem-important.png"));
+			try {
+				warningIcon = new ImageIcon(getClass()
+						.getResource("/icons/emblem-important.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return warningIcon;
 		}
 	}
@@ -352,8 +368,12 @@ public class IconController implements Serializable {
 		if (unbbayesIcon != null) {
 			return unbbayesIcon;
 		} else {
-			unbbayesIcon = new ImageIcon(getClass()
-					.getResource("/icons/unbbayes.png"));
+			try {
+				unbbayesIcon = new ImageIcon(getClass()
+						.getResource("/icons/unbbayes.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return unbbayesIcon;
 		}
 	}
@@ -362,8 +382,12 @@ public class IconController implements Serializable {
 		if (metalIcon != null) {
 			return metalIcon;
 		} else {
-			metalIcon = new ImageIcon(getClass()
-					.getResource("/icons/metal.gif"));
+			try {
+				metalIcon = new ImageIcon(getClass()
+						.getResource("/icons/metal.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return metalIcon;
 		}
 	}
@@ -372,8 +396,12 @@ public class IconController implements Serializable {
 		if (motifIcon != null) {
 			return motifIcon;
 		} else {
-			motifIcon = new ImageIcon(getClass()
-					.getResource("/icons/motif.gif"));
+			try {
+				motifIcon = new ImageIcon(getClass()
+						.getResource("/icons/motif.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return motifIcon;
 		}
 	}
@@ -382,8 +410,12 @@ public class IconController implements Serializable {
 		if (windowsIcon != null) {
 			return windowsIcon;
 		} else {
-			windowsIcon = new ImageIcon(getClass().getResource(
-					"/icons/windows.gif"));
+			try {
+				windowsIcon = new ImageIcon(getClass().getResource(
+						"/icons/windows.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return windowsIcon;
 		}
 	}
@@ -392,8 +424,12 @@ public class IconController implements Serializable {
 		if (cascadeIcon != null) {
 			return cascadeIcon;
 		} else {
-			cascadeIcon = new ImageIcon(getClass().getResource(
-					"/icons/cascade.gif"));
+			try {
+				cascadeIcon = new ImageIcon(getClass().getResource(
+						"/icons/cascade.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return cascadeIcon;
 		}
 	}
@@ -402,7 +438,11 @@ public class IconController implements Serializable {
 		if (tileIcon != null) {
 			return tileIcon;
 		} else {
-			tileIcon = new ImageIcon(getClass().getResource("/icons/tile.gif"));
+			try {
+				tileIcon = new ImageIcon(getClass().getResource("/icons/tile.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return tileIcon;
 		}
 	}
@@ -411,7 +451,11 @@ public class IconController implements Serializable {
 		if (tileHorizontallyIcon != null) {
 			return tileHorizontallyIcon;
 		} else {
-			tileHorizontallyIcon = new ImageIcon(getClass().getResource("/icons/tileHorizontally.gif"));
+			try {
+				tileHorizontallyIcon = new ImageIcon(getClass().getResource("/icons/tileHorizontally.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return tileHorizontallyIcon;
 		}
 	}
@@ -420,7 +464,11 @@ public class IconController implements Serializable {
 		if (helpIcon != null) {
 			return helpIcon;
 		} else {
-			helpIcon = new ImageIcon(getClass().getResource("/icons/help.gif"));
+			try {
+				helpIcon = new ImageIcon(getClass().getResource("/icons/help.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return helpIcon;
 		}
 	}
@@ -429,8 +477,12 @@ public class IconController implements Serializable {
 		if (globalOptionIcon != null) {
 			return globalOptionIcon;
 		} else {
-			globalOptionIcon = new ImageIcon(getClass().getResource(
-					"/icons/preferences-system.png"));
+			try {
+				globalOptionIcon = new ImageIcon(getClass().getResource(
+						"/icons/preferences-system.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return globalOptionIcon;
 		}
 	}
@@ -439,8 +491,12 @@ public class IconController implements Serializable {
 		if (printIcon != null) {
 			return printIcon;
 		} else {
-			printIcon = new ImageIcon(getClass()
-					.getResource("/icons/document-print.png"));
+			try {
+				printIcon = new ImageIcon(getClass()
+						.getResource("/icons/document-print.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return printIcon;
 		}
 	}
@@ -449,8 +505,12 @@ public class IconController implements Serializable {
 		if (visualizeIcon != null) {
 			return visualizeIcon;
 		} else {
-			visualizeIcon = new ImageIcon(getClass().getResource(
-					"/icons/visualize.gif"));
+			try {
+				visualizeIcon = new ImageIcon(getClass().getResource(
+						"/icons/visualize.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return visualizeIcon;
 		}
 	}
@@ -459,8 +519,12 @@ public class IconController implements Serializable {
 		if (evaluateIcon != null) {
 			return evaluateIcon;
 		} else {
-			evaluateIcon = new ImageIcon(getClass().getResource(
-					"/icons/eye.gif"));
+			try {
+				evaluateIcon = new ImageIcon(getClass().getResource(
+						"/icons/eye.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return evaluateIcon;
 		}
 	}
@@ -469,8 +533,12 @@ public class IconController implements Serializable {
 		if (compileIcon != null) {
 			return compileIcon;
 		} else {
-			compileIcon = new ImageIcon(getClass().getResource(
-					"/icons/compile.gif"));
+			try {
+				compileIcon = new ImageIcon(getClass().getResource(
+						"/icons/compile.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return compileIcon;
 		}
 	}
@@ -479,7 +547,11 @@ public class IconController implements Serializable {
 		if (openIcon != null) {
 			return openIcon;
 		} else {
-			openIcon = new ImageIcon(getClass().getResource("/icons/document-open.png"));
+			try {
+				openIcon = new ImageIcon(getClass().getResource("/icons/document-open.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return openIcon;
 		}
 	}
@@ -488,7 +560,11 @@ public class IconController implements Serializable {
 		if (saveIcon != null) {
 			return saveIcon;
 		} else {
-			saveIcon = new ImageIcon(getClass().getResource("/icons/document-save.png"));
+			try {
+				saveIcon = new ImageIcon(getClass().getResource("/icons/document-save.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return saveIcon;
 		}
 	}
@@ -497,8 +573,12 @@ public class IconController implements Serializable {
 		if (returnIcon != null) {
 			return returnIcon;
 		} else {
-			returnIcon = new ImageIcon(getClass().getResource(
-					"/icons/return.gif"));
+			try {
+				returnIcon = new ImageIcon(getClass().getResource(
+						"/icons/return.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return returnIcon;
 		}
 	}
@@ -507,8 +587,12 @@ public class IconController implements Serializable {
 		if (diagnosticMetaphorIcon != null) {
 			return diagnosticMetaphorIcon;
 		} else {
-			diagnosticMetaphorIcon = new ImageIcon(getClass().getResource(
-					"/icons/diagnostic-metaphor.gif"));
+			try {
+				diagnosticMetaphorIcon = new ImageIcon(getClass().getResource(
+						"/icons/diagnostic-metaphor.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return diagnosticMetaphorIcon;
 		}
 	}
@@ -517,8 +601,12 @@ public class IconController implements Serializable {
 		if (diagnosticMetaphorRollOverIcon != null) {
 			return diagnosticMetaphorRollOverIcon;
 		} else {
-			diagnosticMetaphorRollOverIcon = new ImageIcon(getClass()
-					.getResource("/icons/diagnostics-metaphor.gif"));
+			try {
+				diagnosticMetaphorRollOverIcon = new ImageIcon(getClass()
+						.getResource("/icons/diagnostics-metaphor.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return diagnosticMetaphorRollOverIcon;
 		}
 	}
@@ -527,8 +615,12 @@ public class IconController implements Serializable {
 		if (openMetaphorIcon != null) {
 			return openMetaphorIcon;
 		} else {
-			openMetaphorIcon = new ImageIcon(getClass().getResource(
-					"/icons/open-metaphor.gif"));
+			try {
+				openMetaphorIcon = new ImageIcon(getClass().getResource(
+						"/icons/open-metaphor.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return openMetaphorIcon;
 		}
 	}
@@ -537,8 +629,12 @@ public class IconController implements Serializable {
 		if (openMetaphorRollOverIcon != null) {
 			return openMetaphorRollOverIcon;
 		} else {
-			openMetaphorRollOverIcon = new ImageIcon(getClass().getResource(
-					"/icons/opens-metaphor.gif"));
+			try {
+				openMetaphorRollOverIcon = new ImageIcon(getClass().getResource(
+						"/icons/opens-metaphor.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return openMetaphorRollOverIcon;
 		}
 	}
@@ -547,8 +643,12 @@ public class IconController implements Serializable {
 		if (saveMetaphorIcon != null) {
 			return saveMetaphorIcon;
 		} else {
-			saveMetaphorIcon = new ImageIcon(getClass().getResource(
-					"/icons/save-metaphor.gif"));
+			try {
+				saveMetaphorIcon = new ImageIcon(getClass().getResource(
+						"/icons/save-metaphor.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return saveMetaphorIcon;
 		}
 	}
@@ -557,8 +657,12 @@ public class IconController implements Serializable {
 		if (saveMetaphorRollOverIcon != null) {
 			return saveMetaphorRollOverIcon;
 		} else {
-			saveMetaphorRollOverIcon = new ImageIcon(getClass().getResource(
-					"/icons/saves-metaphor.gif"));
+			try {
+				saveMetaphorRollOverIcon = new ImageIcon(getClass().getResource(
+						"/icons/saves-metaphor.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return saveMetaphorRollOverIcon;
 		}
 	}
@@ -567,8 +671,12 @@ public class IconController implements Serializable {
 		if (emptyStateIcon != null) {
 			return emptyStateIcon;
 		} else {
-			emptyStateIcon = new ImageIcon(getClass().getResource(
-					"/icons/empty-state.gif"));
+			try {
+				emptyStateIcon = new ImageIcon(getClass().getResource(
+						"/icons/empty-state.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return emptyStateIcon;
 		}
 	}
@@ -577,8 +685,12 @@ public class IconController implements Serializable {
 		if (folderSmallIcon != null) {
 			return folderSmallIcon;
 		} else {
-			folderSmallIcon = new ImageIcon(getClass().getResource(
-					"/icons/folder-small.gif"));
+			try {
+				folderSmallIcon = new ImageIcon(getClass().getResource(
+						"/icons/folder-small.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return folderSmallIcon;
 		}
 	}
@@ -587,7 +699,11 @@ public class IconController implements Serializable {
 		if (moreIcon != null) {
 			return moreIcon;
 		} else {
-			moreIcon = new ImageIcon(getClass().getResource("/icons/list-add.png"));
+			try {
+				moreIcon = new ImageIcon(getClass().getResource("/icons/list-add.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return moreIcon;
 		}
 	}
@@ -596,8 +712,12 @@ public class IconController implements Serializable {
 		if (noStateIcon != null) {
 			return noStateIcon;
 		} else {
-			noStateIcon = new ImageIcon(getClass().getResource(
-					"/icons/no-state.gif"));
+			try {
+				noStateIcon = new ImageIcon(getClass().getResource(
+						"/icons/no-state.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return noStateIcon;
 		}
 	}
@@ -606,8 +726,12 @@ public class IconController implements Serializable {
 		if (yesStateIcon != null) {
 			return yesStateIcon;
 		} else {
-			yesStateIcon = new ImageIcon(getClass().getResource(
-					"/icons/yes-state.gif"));
+			try {
+				yesStateIcon = new ImageIcon(getClass().getResource(
+						"/icons/yes-state.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return yesStateIcon;
 		}
 	}
@@ -616,8 +740,12 @@ public class IconController implements Serializable {
 		if (colapseIcon != null) {
 			return colapseIcon;
 		} else {
-			colapseIcon = new ImageIcon(getClass().getResource(
-					"/icons/contract-nodes.gif"));
+			try {
+				colapseIcon = new ImageIcon(getClass().getResource(
+						"/icons/contract-nodes.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return colapseIcon;
 		}
 	}
@@ -626,8 +754,12 @@ public class IconController implements Serializable {
 		if (homeIcon != null) {
 			return homeIcon;
 		} else {
-			homeIcon = new ImageIcon(getClass().getResource(
-					"/icons/home.png"));
+			try {
+				homeIcon = new ImageIcon(getClass().getResource(
+						"/icons/home.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return homeIcon;
 		}
 	}
@@ -636,8 +768,12 @@ public class IconController implements Serializable {
 		if (expandIcon != null) {
 			return expandIcon;
 		} else {
-			expandIcon = new ImageIcon(getClass().getResource(
-					"/icons/expand-nodes.gif"));
+			try {
+				expandIcon = new ImageIcon(getClass().getResource(
+						"/icons/expand-nodes.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return expandIcon;
 		}
 	}
@@ -646,8 +782,12 @@ public class IconController implements Serializable {
 		if (propagateIcon != null) {
 			return propagateIcon;
 		} else {
-			propagateIcon = new ImageIcon(getClass().getResource(
-					"/icons/propagate.gif"));
+			try {
+				propagateIcon = new ImageIcon(getClass().getResource(
+						"/icons/propagate.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return propagateIcon;
 		}
 	}
@@ -656,8 +796,12 @@ public class IconController implements Serializable {
 		if (printPreviewTableIcon != null) {
 			return printPreviewTableIcon;
 		} else {
-			printPreviewTableIcon = new ImageIcon(getClass().getResource(
-					"/icons/document-print-preview-table.png"));
+			try {
+				printPreviewTableIcon = new ImageIcon(getClass().getResource(
+						"/icons/document-print-preview-table.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return printPreviewTableIcon;
 		}
 	}
@@ -666,8 +810,12 @@ public class IconController implements Serializable {
 		if (printTableIcon != null) {
 			return printTableIcon;
 		} else {
-			printTableIcon = new ImageIcon(getClass().getResource(
-					"/icons/document-print-table.png"));
+			try {
+				printTableIcon = new ImageIcon(getClass().getResource(
+						"/icons/document-print-table.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return printTableIcon;
 		}
 	}
@@ -676,7 +824,11 @@ public class IconController implements Serializable {
 		if (edgeIcon != null) {
 			return edgeIcon;
 		} else {
-			edgeIcon = new ImageIcon(getClass().getResource("/icons/arc.gif"));
+			try {
+				edgeIcon = new ImageIcon(getClass().getResource("/icons/arc.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return edgeIcon;
 		}
 	}
@@ -685,8 +837,12 @@ public class IconController implements Serializable {
 		if (printNetIcon != null) {
 			return printNetIcon;
 		} else {
-			printNetIcon = new ImageIcon(getClass().getResource(
-					"/icons/document-print-graph.png"));
+			try {
+				printNetIcon = new ImageIcon(getClass().getResource(
+						"/icons/document-print-graph.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return printNetIcon;
 		}
 	}
@@ -695,8 +851,12 @@ public class IconController implements Serializable {
 		if (printPreviewNetIcon != null) {
 			return printPreviewNetIcon;
 		} else {
-			printPreviewNetIcon = new ImageIcon(getClass().getResource(
-					"/icons/document-print-preview-graph.png"));
+			try {
+				printPreviewNetIcon = new ImageIcon(getClass().getResource(
+						"/icons/document-print-preview-graph.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return printPreviewNetIcon;
 		}
 	}
@@ -705,8 +865,12 @@ public class IconController implements Serializable {
 		if (saveNetIcon != null) {
 			return saveNetIcon;
 		} else {
-			saveNetIcon = new ImageIcon(getClass().getResource(
-					"/icons/document-save-graph.png"));
+			try {
+				saveNetIcon = new ImageIcon(getClass().getResource(
+						"/icons/document-save-graph.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return saveNetIcon;
 		}
 	}
@@ -715,8 +879,12 @@ public class IconController implements Serializable {
 		if (folderSmallDisabledIcon != null) {
 			return folderSmallDisabledIcon;
 		} else {
-			folderSmallDisabledIcon = new ImageIcon(getClass().getResource(
-					"/icons/folder-small-disabled.gif"));
+			try {
+				folderSmallDisabledIcon = new ImageIcon(getClass().getResource(
+						"/icons/folder-small-disabled.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return folderSmallDisabledIcon;
 		}
 	}
@@ -725,8 +893,12 @@ public class IconController implements Serializable {
 		if (greenBallIcon != null) {
 			return greenBallIcon;
 		} else {
-			greenBallIcon = new ImageIcon(getClass().getResource(
-					"/icons/green-ball.gif"));
+			try {
+				greenBallIcon = new ImageIcon(getClass().getResource(
+						"/icons/green-ball.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return greenBallIcon;
 		}
 	}
@@ -736,8 +908,12 @@ public class IconController implements Serializable {
 		if (yellowBallIcon != null) {
 			return yellowBallIcon;
 		} else {
-			yellowBallIcon = new ImageIcon(getClass().getResource(
-					"/icons/yellow-ball.gif"));
+			try {
+				yellowBallIcon = new ImageIcon(getClass().getResource(
+						"/icons/yellow-ball.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return yellowBallIcon;
 		}
 	}
@@ -758,8 +934,12 @@ public class IconController implements Serializable {
 		if (addFolderIcon != null) {
 			return addFolderIcon;
 		} else {
-			addFolderIcon = new ImageIcon(getClass().getResource(
-					"/icons/add-folder.gif"));
+			try {
+				addFolderIcon = new ImageIcon(getClass().getResource(
+						"/icons/add-folder.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return addFolderIcon;
 		}
 	}
@@ -768,8 +948,12 @@ public class IconController implements Serializable {
 		if (deleteFolderIcon != null) {
 			return deleteFolderIcon;
 		} else {
-			deleteFolderIcon = new ImageIcon(getClass().getResource(
-					"/icons/delete-folder.gif"));
+			try {
+				deleteFolderIcon = new ImageIcon(getClass().getResource(
+						"/icons/delete-folder.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return deleteFolderIcon;
 		}
 	}
@@ -778,7 +962,11 @@ public class IconController implements Serializable {
 		if (editIcon != null) {
 			return editIcon;
 		} else {
-			editIcon = new ImageIcon(getClass().getResource("/icons/edit-paste.png"));
+			try {
+				editIcon = new ImageIcon(getClass().getResource("/icons/edit-paste.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return editIcon;
 		}
 	}
@@ -787,8 +975,12 @@ public class IconController implements Serializable {
 		if (renameFolderIcon != null) {
 			return renameFolderIcon;
 		} else {
-			renameFolderIcon = new ImageIcon(getClass().getResource(
-					"/icons/rename-folder.gif"));
+			try {
+				renameFolderIcon = new ImageIcon(getClass().getResource(
+						"/icons/rename-folder.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return renameFolderIcon;
 		}
 	}
@@ -797,7 +989,11 @@ public class IconController implements Serializable {
 		if (newIcon != null) {
 			return newIcon;
 		} else {
-			newIcon = new ImageIcon(getClass().getResource("/icons/document-new.png"));
+			try {
+				newIcon = new ImageIcon(getClass().getResource("/icons/document-new.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return newIcon;
 		}
 	}
@@ -806,7 +1002,11 @@ public class IconController implements Serializable {
 		if (newBNIcon != null) {
 			return newBNIcon;
 		} else {
-			newBNIcon = new ImageIcon(getClass().getResource("/icons/new-bn.png"));
+			try {
+				newBNIcon = new ImageIcon(getClass().getResource("/icons/new-bn.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return newBNIcon;
 		}
 	}	
@@ -818,7 +1018,11 @@ public class IconController implements Serializable {
 		if (lessIcon != null) {
 			return lessIcon;
 		} else {
-			lessIcon = new ImageIcon(getClass().getResource("/icons/list-remove.png"));
+			try {
+				lessIcon = new ImageIcon(getClass().getResource("/icons/list-remove.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return lessIcon;
 		}
 	}
@@ -845,8 +1049,12 @@ public class IconController implements Serializable {
 		if (informationIcon != null) {
 			return informationIcon;
 		} else {
-			informationIcon = new ImageIcon(getClass().getResource(
-					"/icons/information.gif"));
+			try {
+				informationIcon = new ImageIcon(getClass().getResource(
+						"/icons/information.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return informationIcon;
 		}
 	}
@@ -855,8 +1063,12 @@ public class IconController implements Serializable {
 		if (initializeIcon != null) {
 			return initializeIcon;
 		} else {
-			initializeIcon = new ImageIcon(getClass().getResource(
-					"/icons/initialize.gif"));
+			try {
+				initializeIcon = new ImageIcon(getClass().getResource(
+						"/icons/initialize.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return initializeIcon;
 		}
 	}
@@ -865,8 +1077,12 @@ public class IconController implements Serializable {
 		if (removeEvidenceIcon != null) {
 			return removeEvidenceIcon;
 		} else {
-			removeEvidenceIcon = new ImageIcon(getClass().getResource(
-					"/icons/removeEvidence.gif"));
+			try {
+				removeEvidenceIcon = new ImageIcon(getClass().getResource(
+						"/icons/removeEvidence.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return removeEvidenceIcon;
 		}
 	}
@@ -876,8 +1092,12 @@ public class IconController implements Serializable {
 		if (LineCursor != null) {
 			return LineCursor;
 		} else {
-			LineCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-line.gif"));
+			try {
+				LineCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-line.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return LineCursor;
 		}
 	}
@@ -887,8 +1107,12 @@ public class IconController implements Serializable {
 		if (contextNodeCursor != null) {
 			return contextNodeCursor;
 		} else {
-			contextNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-context.gif"));
+			try {
+				contextNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-context.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return contextNodeCursor;
 		}
 	}
@@ -898,8 +1122,12 @@ public class IconController implements Serializable {
 		if (continueNodeCursor != null) {
 			return continueNodeCursor;
 		} else {
-			continueNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-continue.gif"));
+			try {
+				continueNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-continue.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return continueNodeCursor;
 		}
 	}
@@ -909,8 +1137,12 @@ public class IconController implements Serializable {
 		if (decisionNodeCursor != null) {
 			return decisionNodeCursor;
 		} else {
-			decisionNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-decision.gif"));
+			try {
+				decisionNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-decision.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return decisionNodeCursor;
 		}
 	}
@@ -920,8 +1152,12 @@ public class IconController implements Serializable {
 		if (ellipsisNodeCursor != null) {
 			return ellipsisNodeCursor;
 		} else {
-			ellipsisNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-ellipsis.gif"));
+			try {
+				ellipsisNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-ellipsis.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return ellipsisNodeCursor;
 		}
 	}
@@ -931,8 +1167,12 @@ public class IconController implements Serializable {
 		if (inputNodeCursor != null) {
 			return inputNodeCursor;
 		} else {
-			inputNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-input.gif"));
+			try {
+				inputNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-input.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return inputNodeCursor;
 		}
 	}
@@ -942,8 +1182,12 @@ public class IconController implements Serializable {
 		if (ovariableNodeCursor != null) {
 			return ovariableNodeCursor;
 		} else {
-			ovariableNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-ovariable.gif"));
+			try {
+				ovariableNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-ovariable.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return ovariableNodeCursor;
 		}
 	}
@@ -953,8 +1197,12 @@ public class IconController implements Serializable {
 		if (residentNodeCursor != null) {
 			return residentNodeCursor;
 		} else {
-			residentNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-resident.gif"));
+			try {
+				residentNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-resident.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return residentNodeCursor;
 		}
 	}
@@ -964,8 +1212,12 @@ public class IconController implements Serializable {
 		if (utilityNodeCursor != null) {
 			return utilityNodeCursor;
 		} else {
-			utilityNodeCursor = new ImageIcon(getClass().getResource(
-					"/icons/cursor-utility.gif"));
+			try {
+				utilityNodeCursor = new ImageIcon(getClass().getResource(
+						"/icons/cursor-utility.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return utilityNodeCursor;
 		}
 	}
@@ -974,8 +1226,12 @@ public class IconController implements Serializable {
 		if (decisionNodeIcon != null) {
 			return decisionNodeIcon;
 		} else {
-			decisionNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/decision-node.gif"));
+			try {
+				decisionNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/decision-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return decisionNodeIcon;
 		}
 	}
@@ -984,8 +1240,12 @@ public class IconController implements Serializable {
 		if (ellipsisIcon != null) {
 			return ellipsisIcon;
 		} else {
-			ellipsisIcon = new ImageIcon(getClass().getResource(
-					"/icons/ellipsis.gif"));
+			try {
+				ellipsisIcon = new ImageIcon(getClass().getResource(
+						"/icons/ellipsis.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return ellipsisIcon;
 		}
 	}
@@ -994,8 +1254,12 @@ public class IconController implements Serializable {
 		if (hierarchyIcon != null) {
 			return hierarchyIcon;
 		} else {
-			hierarchyIcon = new ImageIcon(getClass().getResource(
-					"/icons/hierarchy.gif"));
+			try {
+				hierarchyIcon = new ImageIcon(getClass().getResource(
+						"/icons/hierarchy.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return hierarchyIcon;
 		}
 	}
@@ -1004,8 +1268,12 @@ public class IconController implements Serializable {
 		if (saveTableIcon != null) {
 			return saveTableIcon;
 		} else {
-			saveTableIcon = new ImageIcon(getClass().getResource(
-					"/icons/document-save-table.png"));
+			try {
+				saveTableIcon = new ImageIcon(getClass().getResource(
+						"/icons/document-save-table.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return saveTableIcon;
 		}
 	}
@@ -1014,8 +1282,12 @@ public class IconController implements Serializable {
 		if (selectionIcon != null) {
 			return selectionIcon;
 		} else {
-			selectionIcon = new ImageIcon(getClass().getResource(
-					"/icons/selection.gif"));
+			try {
+				selectionIcon = new ImageIcon(getClass().getResource(
+						"/icons/selection.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return selectionIcon;
 		}
 	}
@@ -1024,8 +1296,12 @@ public class IconController implements Serializable {
 		if (utilityNodeIcon != null) {
 			return utilityNodeIcon;
 		} else {
-			utilityNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/utility-node.gif"));
+			try {
+				utilityNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/utility-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return utilityNodeIcon;
 		}
 	}
@@ -1034,7 +1310,11 @@ public class IconController implements Serializable {
 		if (fillIcon != null) {
 			return fillIcon;
 		} else {
-			fillIcon = new ImageIcon(getClass().getResource("/icons/fill.gif"));
+			try {
+				fillIcon = new ImageIcon(getClass().getResource("/icons/fill.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return fillIcon;
 		}
 	}
@@ -1043,8 +1323,12 @@ public class IconController implements Serializable {
 		if (resetSizeIcon != null) {
 			return resetSizeIcon;
 		} else {
-			resetSizeIcon = new ImageIcon(getClass().getResource(
-					"/icons/reset_size.gif"));
+			try {
+				resetSizeIcon = new ImageIcon(getClass().getResource(
+						"/icons/reset_size.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return resetSizeIcon;
 		}
 	}
@@ -1053,7 +1337,11 @@ public class IconController implements Serializable {
 		if (gridIcon != null) {
 			return gridIcon;
 		} else {
-			gridIcon = new ImageIcon(getClass().getResource("/icons/grid.gif"));
+			try {
+				gridIcon = new ImageIcon(getClass().getResource("/icons/grid.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return gridIcon;
 		}
 	}
@@ -1062,8 +1350,12 @@ public class IconController implements Serializable {
 		if (openModelIcon != null) {
 			return openModelIcon;
 		} else {
-			openModelIcon = new ImageIcon(getClass().getResource(
-					"/icons/open4.gif"));
+			try {
+				openModelIcon = new ImageIcon(getClass().getResource(
+						"/icons/open4.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return openModelIcon;
 		}
 	}
@@ -1082,8 +1374,12 @@ public class IconController implements Serializable {
 		if (grayBorderIcon != null) {
 			return grayBorderIcon;
 		} else {
-			grayBorderIcon = new ImageIcon(getClass().getResource(
-					"/icons/gray-border-box.gif"));
+			try {
+				grayBorderIcon = new ImageIcon(getClass().getResource(
+						"/icons/gray-border-box.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return grayBorderIcon;
 		}
 	}
@@ -1092,8 +1388,12 @@ public class IconController implements Serializable {
 		if (grayBoxIcon != null) {
 			return grayBoxIcon;
 		} else {
-			grayBoxIcon = new ImageIcon(getClass().getResource(
-					"/icons/gray-box-box.gif"));
+			try {
+				grayBoxIcon = new ImageIcon(getClass().getResource(
+						"/icons/gray-box-box.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return grayBoxIcon;
 		}
 	}	
@@ -1103,8 +1403,12 @@ public class IconController implements Serializable {
 		if (contextNodeIcon != null) {
 			return contextNodeIcon;
 		} else {
-			contextNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/context-node.gif"));
+			try {
+				contextNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/context-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return contextNodeIcon;
 		}
 	}
@@ -1113,8 +1417,12 @@ public class IconController implements Serializable {
 		if (inputNodeIcon != null) {
 			return inputNodeIcon;
 		} else {
-			inputNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/input-node.gif"));
+			try {
+				inputNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/input-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return inputNodeIcon;
 		}
 	}
@@ -1123,8 +1431,12 @@ public class IconController implements Serializable {
 		if (residentNodeIcon != null) {
 			return residentNodeIcon;
 		} else {
-			residentNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/resident-node.gif"));
+			try {
+				residentNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/resident-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return residentNodeIcon;
 		}
 	}
@@ -1133,8 +1445,12 @@ public class IconController implements Serializable {
 		if (mfragIcon != null) {
 			return mfragIcon;
 		} else {
-			mfragIcon = new ImageIcon(getClass().getResource(
-					"/icons/mfrag.gif"));
+			try {
+				mfragIcon = new ImageIcon(getClass().getResource(
+						"/icons/mfrag.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return mfragIcon;
 		}
 	}
@@ -1143,8 +1459,12 @@ public class IconController implements Serializable {
 		if (boxContextNodeIcon != null) {
 			return boxContextNodeIcon;
 		} else {
-			boxContextNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/context-box.gif"));
+			try {
+				boxContextNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/context-box.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return boxContextNodeIcon;
 		}
 	}
@@ -1153,8 +1473,12 @@ public class IconController implements Serializable {
 		if (boxInputNodeIcon != null) {
 			return boxInputNodeIcon;
 		} else {
-			boxInputNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/input-box.gif"));
+			try {
+				boxInputNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/input-box.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return boxInputNodeIcon;
 		}
 	}
@@ -1163,8 +1487,12 @@ public class IconController implements Serializable {
 		if (boxResidentNodeIcon != null) {
 			return boxResidentNodeIcon;
 		} else {
-			boxResidentNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/resident-box.gif"));
+			try {
+				boxResidentNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/resident-box.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return boxResidentNodeIcon;
 		}
 	}
@@ -1173,8 +1501,12 @@ public class IconController implements Serializable {
 		if (boxMfragIcon != null) {
 			return boxMfragIcon;
 		} else {
-			boxMfragIcon = new ImageIcon(getClass().getResource(
-					"/icons/mfrag-box.gif"));
+			try {
+				boxMfragIcon = new ImageIcon(getClass().getResource(
+						"/icons/mfrag-box.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return boxMfragIcon;
 		}
 	}
@@ -1183,8 +1515,12 @@ public class IconController implements Serializable {
 		if (xIcon != null) {
 			return xIcon;
 		} else {
-			xIcon = new ImageIcon(getClass().getResource(
-					"/icons/x.png"));
+			try {
+				xIcon = new ImageIcon(getClass().getResource(
+						"/icons/x.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return xIcon;
 		}
 	}	
@@ -1193,8 +1529,12 @@ public class IconController implements Serializable {
 		if (setBoxIcon != null) {
 			return setBoxIcon;
 		} else {
-			setBoxIcon = new ImageIcon(getClass().getResource(
-					"/icons/set-box.gif"));
+			try {
+				setBoxIcon = new ImageIcon(getClass().getResource(
+						"/icons/set-box.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return setBoxIcon;
 		}
 	}	
@@ -1203,8 +1543,12 @@ public class IconController implements Serializable {
 		if (eyeIcon != null) {
 			return eyeIcon;
 		} else {
-			eyeIcon = new ImageIcon(getClass().getResource(
-					"/icons/eye.gif"));
+			try {
+				eyeIcon = new ImageIcon(getClass().getResource(
+						"/icons/eye.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return eyeIcon;
 		}
 	}		
@@ -1214,8 +1558,12 @@ public class IconController implements Serializable {
 		if (yellowNodeIcon != null) {
 			return yellowNodeIcon;
 		} else {
-			yellowNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/yellow-node.gif"));
+			try {
+				yellowNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/yellow-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return yellowNodeIcon;
 		}
 	}	
@@ -1225,8 +1573,12 @@ public class IconController implements Serializable {
 		if (continousNodeIcon != null) {
 			return continousNodeIcon;
 		} else {
-			continousNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/continous-node.gif"));
+			try {
+				continousNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/continous-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return continousNodeIcon;
 		}
 	}	
@@ -1235,8 +1587,12 @@ public class IconController implements Serializable {
 		if (greenNodeIcon != null) {
 			return greenNodeIcon;
 		} else {
-			greenNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/green-node.gif"));
+			try {
+				greenNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/green-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return greenNodeIcon;
 		}
 	}	
@@ -1245,8 +1601,12 @@ public class IconController implements Serializable {
 		if (blueNodeIcon != null) {
 			return blueNodeIcon;
 		} else {
-			blueNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/blue-node.gif"));
+			try {
+				blueNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/blue-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return blueNodeIcon;
 		}
 	}	
@@ -1255,8 +1615,12 @@ public class IconController implements Serializable {
 		if (grayNodeIcon != null) {
 			return grayNodeIcon;
 		} else {
-			grayNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/gray-node.gif"));
+			try {
+				grayNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/gray-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return grayNodeIcon;
 		}
 	}		
@@ -1265,8 +1629,12 @@ public class IconController implements Serializable {
 		if (orangeNodeIcon != null) {
 			return orangeNodeIcon;
 		} else {
-			orangeNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/orange-node.gif"));
+			try {
+				orangeNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/orange-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return orangeNodeIcon;
 		}
 	}	
@@ -1275,8 +1643,12 @@ public class IconController implements Serializable {
 		if (mTheoryNodeIcon != null) {
 			return mTheoryNodeIcon;
 		} else {
-			mTheoryNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/mtheory-node.gif"));
+			try {
+				mTheoryNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/mtheory-node.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return mTheoryNodeIcon;
 		}
 	}	
@@ -1285,8 +1657,12 @@ public class IconController implements Serializable {
 		if (functIcon != null) {
 			return functIcon;
 		} else {
-			functIcon = new ImageIcon(getClass().getResource(
-					"/icons/funct.gif"));
+			try {
+				functIcon = new ImageIcon(getClass().getResource(
+						"/icons/funct.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return functIcon;
 		}
 	}	
@@ -1295,8 +1671,12 @@ public class IconController implements Serializable {
 		if (stateIcon != null) {
 			return stateIcon;
 		} else {
-			stateIcon = new ImageIcon(getClass().getResource(
-					"/icons/state.gif"));
+			try {
+				stateIcon = new ImageIcon(getClass().getResource(
+						"/icons/state.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return stateIcon;
 		}
 	}	
@@ -1307,8 +1687,12 @@ public class IconController implements Serializable {
 		if (andIcon != null) {
 			return andIcon;
 		} else {
-			andIcon = new ImageIcon(getClass().getResource(
-					"/icons/and.gif"));
+			try {
+				andIcon = new ImageIcon(getClass().getResource(
+						"/icons/and.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return andIcon;
 		}
 	}			
@@ -1318,8 +1702,12 @@ public class IconController implements Serializable {
 		if (orIcon != null) {
 			return orIcon;
 		} else {
-			orIcon = new ImageIcon(getClass().getResource(
-					"/icons/or.gif"));
+			try {
+				orIcon = new ImageIcon(getClass().getResource(
+						"/icons/or.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return orIcon;
 		}
 	}
@@ -1329,8 +1717,12 @@ public class IconController implements Serializable {
 		if (notIcon != null) {
 			return notIcon;
 		} else {
-			notIcon = new ImageIcon(getClass().getResource(
-					"/icons/not.gif"));
+			try {
+				notIcon = new ImageIcon(getClass().getResource(
+						"/icons/not.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return notIcon;
 		}
 	}
@@ -1340,8 +1732,12 @@ public class IconController implements Serializable {
 		if (equalIcon != null) {
 			return equalIcon;
 		} else {
-			equalIcon = new ImageIcon(getClass().getResource(
-					"/icons/equal.gif"));
+			try {
+				equalIcon = new ImageIcon(getClass().getResource(
+						"/icons/equal.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return equalIcon;
 		}
 	}
@@ -1351,8 +1747,12 @@ public class IconController implements Serializable {
 		if (iffIcon != null) {
 			return iffIcon;
 		} else {
-			iffIcon = new ImageIcon(getClass().getResource(
-					"/icons/iff.gif"));
+			try {
+				iffIcon = new ImageIcon(getClass().getResource(
+						"/icons/iff.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return iffIcon;
 		}
 	}
@@ -1362,8 +1762,12 @@ public class IconController implements Serializable {
 		if (impliesIcon != null) {
 			return impliesIcon;
 		} else {
-			impliesIcon = new ImageIcon(getClass().getResource(
-					"/icons/implies.gif"));
+			try {
+				impliesIcon = new ImageIcon(getClass().getResource(
+						"/icons/implies.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return impliesIcon;
 		}
 	}
@@ -1373,8 +1777,12 @@ public class IconController implements Serializable {
 		if (forallIcon != null) {
 			return forallIcon;
 		} else {
-			forallIcon = new ImageIcon(getClass().getResource(
-					"/icons/forall.gif"));
+			try {
+				forallIcon = new ImageIcon(getClass().getResource(
+						"/icons/forall.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return forallIcon;
 		}
 	}
@@ -1384,8 +1792,12 @@ public class IconController implements Serializable {
 		if (existsIcon != null) {
 			return existsIcon;
 		} else {
-			existsIcon = new ImageIcon(getClass().getResource(
-					"/icons/exists.gif"));
+			try {
+				existsIcon = new ImageIcon(getClass().getResource(
+						"/icons/exists.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return existsIcon;
 		}
 	}
@@ -1396,8 +1808,12 @@ public class IconController implements Serializable {
 		if (entityInstanceIcon != null) {
 			return entityInstanceIcon;
 		} else {
-			entityInstanceIcon = new ImageIcon(getClass().getResource(
-					"/icons/entityNode.gif"));
+			try {
+				entityInstanceIcon = new ImageIcon(getClass().getResource(
+						"/icons/entityNode.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return entityInstanceIcon;
 		}
 	}
@@ -1406,8 +1822,12 @@ public class IconController implements Serializable {
 		if (objectEntityIcon != null) {
 			return objectEntityIcon;
 		} else {
-			objectEntityIcon = new ImageIcon(getClass().getResource(
-					"/icons/object-entity.gif"));
+			try {
+				objectEntityIcon = new ImageIcon(getClass().getResource(
+						"/icons/object-entity.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return objectEntityIcon;
 		}
 	}
@@ -1416,8 +1836,12 @@ public class IconController implements Serializable {
 		if (ovariableNodeIcon != null) {
 			return ovariableNodeIcon;
 		} else {
-			ovariableNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/ovariableNode.gif"));
+			try {
+				ovariableNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/ovariableNode.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return ovariableNodeIcon;
 		}
 	}
@@ -1426,8 +1850,12 @@ public class IconController implements Serializable {
 		if (categoryStateIcon != null) {
 			return categoryStateIcon;
 		} else {
-			categoryStateIcon = new ImageIcon(getClass().getResource(
-					"/icons/category-state.gif"));
+			try {
+				categoryStateIcon = new ImageIcon(getClass().getResource(
+						"/icons/category-state.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return categoryStateIcon;
 		}
 	}
@@ -1436,8 +1864,12 @@ public class IconController implements Serializable {
 		if (entityStateIcon != null) {
 			return entityStateIcon;
 		} else {
-			entityStateIcon = new ImageIcon(getClass().getResource(
-					"/icons/entity-state.gif"));
+			try {
+				entityStateIcon = new ImageIcon(getClass().getResource(
+						"/icons/entity-state.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return entityStateIcon;
 		}
 	}
@@ -1446,8 +1878,12 @@ public class IconController implements Serializable {
 		if (booleanStateIcon != null) {
 			return booleanStateIcon;
 		} else {
-			booleanStateIcon = new ImageIcon(getClass().getResource(
-					"/icons/boolean-state.gif"));
+			try {
+				booleanStateIcon = new ImageIcon(getClass().getResource(
+						"/icons/boolean-state.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return booleanStateIcon;
 		}
 	}
@@ -1456,8 +1892,12 @@ public class IconController implements Serializable {
 		if (nodeNodeIcon != null) {
 			return nodeNodeIcon;
 		} else {
-			nodeNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/nodeNode.gif"));
+			try {
+				nodeNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/nodeNode.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return nodeNodeIcon;
 		}
 	}
@@ -1466,8 +1906,12 @@ public class IconController implements Serializable {
 		if (emptyNodeIcon != null) {
 			return emptyNodeIcon;
 		} else {
-			emptyNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/emptyNode.gif"));
+			try {
+				emptyNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/emptyNode.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return emptyNodeIcon;
 		}
 	}	
@@ -1476,8 +1920,12 @@ public class IconController implements Serializable {
 		if (argumentsIcon != null) {
 			return argumentsIcon;
 		} else {
-			argumentsIcon = new ImageIcon(getClass().getResource(
-					"/icons/arguments.gif"));
+			try {
+				argumentsIcon = new ImageIcon(getClass().getResource(
+						"/icons/arguments.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return argumentsIcon;
 		}
 	}
@@ -1486,8 +1934,12 @@ public class IconController implements Serializable {
 		if (skolenNodeIcon != null) {
 			return skolenNodeIcon;
 		} else {
-			skolenNodeIcon = new ImageIcon(getClass().getResource(
-					"/icons/skolenNode.gif"));
+			try {
+				skolenNodeIcon = new ImageIcon(getClass().getResource(
+						"/icons/skolenNode.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return skolenNodeIcon;
 		}
 	}	
@@ -1496,8 +1948,12 @@ public class IconController implements Serializable {
 		if (downIcon != null) {
 			return downIcon;
 		} else {
-			downIcon = new ImageIcon(getClass().getResource(
-					"/icons/down.png"));
+			try {
+				downIcon = new ImageIcon(getClass().getResource(
+						"/icons/down.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return downIcon;
 		}
 	}	
@@ -1506,8 +1962,12 @@ public class IconController implements Serializable {
 		if (upIcon != null) {
 			return upIcon;
 		} else {
-			upIcon = new ImageIcon(getClass().getResource(
-					"/icons/up.png"));
+			try {
+				upIcon = new ImageIcon(getClass().getResource(
+						"/icons/up.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return upIcon;
 		}
 	}
@@ -1516,8 +1976,12 @@ public class IconController implements Serializable {
 		if (boxVariablesIcon != null) {
 			return boxVariablesIcon;
 		} else {
-			boxVariablesIcon = new ImageIcon(getClass().getResource(
-					"/icons/boxVariables.gif"));
+			try {
+				boxVariablesIcon = new ImageIcon(getClass().getResource(
+						"/icons/boxVariables.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return boxVariablesIcon;
 		}
 	}	
@@ -1526,8 +1990,12 @@ public class IconController implements Serializable {
 		if (booleanIcon != null) {
 			return booleanIcon;
 		} else {
-			booleanIcon = new ImageIcon(getClass().getResource(
-					"/icons/boolean.png"));
+			try {
+				booleanIcon = new ImageIcon(getClass().getResource(
+						"/icons/boolean.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return booleanIcon;
 		}
 	}
@@ -1536,8 +2004,12 @@ public class IconController implements Serializable {
 		if (edit != null) {
 			return edit;
 		} else {
-			edit = new ImageIcon(getClass().getResource(
-					"/icons/edit.gif"));
+			try {
+				edit = new ImageIcon(getClass().getResource(
+						"/icons/edit.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return edit;
 		}
 	}
@@ -1546,8 +2018,12 @@ public class IconController implements Serializable {
 		if (editClear != null) {
 			return editClear;
 		} else {
-			editClear = new ImageIcon(getClass().getResource(
-					"/icons/edit-clear.png"));
+			try {
+				editClear = new ImageIcon(getClass().getResource(
+						"/icons/edit-clear.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return editClear;
 		}
 	}
@@ -1556,8 +2032,12 @@ public class IconController implements Serializable {
 		if (editUndo != null) {
 			return editUndo;
 		} else {
-			editUndo = new ImageIcon(getClass().getResource(
-					"/icons/edit-undo.png"));
+			try {
+				editUndo = new ImageIcon(getClass().getResource(
+						"/icons/edit-undo.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return editUndo;
 		}
 	}
@@ -1566,8 +2046,12 @@ public class IconController implements Serializable {
 		if (editDelete != null) {
 			return editDelete;
 		} else {
-			editDelete = new ImageIcon(getClass().getResource(
-					"/icons/edit-delete.png"));
+			try {
+				editDelete = new ImageIcon(getClass().getResource(
+						"/icons/edit-delete.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return editDelete;
 		}
 	}
@@ -1576,18 +2060,40 @@ public class IconController implements Serializable {
 		if (editFind != null) {
 			return editFind;
 		} else {
-			editFind = new ImageIcon(getClass().getResource(
-					"/icons/edit-find.png"));
+			try {
+				editFind = new ImageIcon(getClass().getResource(
+						"/icons/edit-find.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return editFind;
 		}
 	}
-
+	
+	public ImageIcon getFiterNodeIcon() {
+		if (filterNode != null) {
+			return filterNode;
+		} else {
+			try {
+				filterNode = new ImageIcon(getClass().getResource(
+						"/icons/filter-node.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
+			return filterNode;
+		}
+	}
+	
 	public ImageIcon getEntityInstance() {
 		if (entityInstance != null) {
 			return entityInstance;
 		} else {
-			entityInstance = new ImageIcon(getClass().getResource(
-					"/icons/entity-intance.gif"));
+			try {
+				entityInstance = new ImageIcon(getClass().getResource(
+						"/icons/entity-intance.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return entityInstance;
 		}
 	}
@@ -1596,8 +2102,12 @@ public class IconController implements Serializable {
 		if (nodeInstance != null) {
 			return nodeInstance;
 		} else {
-			nodeInstance = new ImageIcon(getClass().getResource(
-					"/icons/node-instance.gif"));
+			try {
+				nodeInstance = new ImageIcon(getClass().getResource(
+						"/icons/node-instance.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return nodeInstance;
 		}
 	}	
@@ -1606,8 +2116,12 @@ public class IconController implements Serializable {
 		if (goNextIcon != null) {
 			return goNextIcon;
 		} else {
-			goNextIcon = new ImageIcon(getClass().getResource(
-					"/icons/go-next.png"));
+			try {
+				goNextIcon = new ImageIcon(getClass().getResource(
+						"/icons/go-next.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return goNextIcon;
 		}
 	}	
@@ -1616,8 +2130,12 @@ public class IconController implements Serializable {
 		if (goPreviousIcon != null) {
 			return goPreviousIcon;
 		} else {
-			goPreviousIcon = new ImageIcon(getClass().getResource(
-					"/icons/go-previous.png"));
+			try {
+				goPreviousIcon = new ImageIcon(getClass().getResource(
+						"/icons/go-previous.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return goPreviousIcon;
 		}
 	}	
@@ -1626,8 +2144,12 @@ public class IconController implements Serializable {
 		if (processStopIcon != null) {
 			return processStopIcon;
 		} else {
-			processStopIcon = new ImageIcon(getClass().getResource(
-					"/icons/process-stop.png"));
+			try {
+				processStopIcon = new ImageIcon(getClass().getResource(
+						"/icons/process-stop.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return processStopIcon;
 		}
 	}	
@@ -1636,8 +2158,12 @@ public class IconController implements Serializable {
 		if (saveFindingsIcon != null) {
 			return saveFindingsIcon;
 		} else {
-			saveFindingsIcon = new ImageIcon(getClass().getResource(
-					"/icons/save-findings.png"));
+			try {
+				saveFindingsIcon = new ImageIcon(getClass().getResource(
+						"/icons/save-findings.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return saveFindingsIcon;
 		}
 	}	
@@ -1646,8 +2172,12 @@ public class IconController implements Serializable {
 		if (loadFindingsIcon != null) {
 			return loadFindingsIcon;
 		} else {
-			loadFindingsIcon = new ImageIcon(getClass().getResource(
-					"/icons/load-findings.png"));
+			try {
+				loadFindingsIcon = new ImageIcon(getClass().getResource(
+						"/icons/load-findings.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return loadFindingsIcon;
 		}
 	}	
@@ -1656,8 +2186,12 @@ public class IconController implements Serializable {
 		if (ssbnIcon != null) {
 			return ssbnIcon;
 		} else {
-			ssbnIcon = new ImageIcon(getClass().getResource(
-					"/icons/ssbn.png"));
+			try {
+				ssbnIcon = new ImageIcon(getClass().getResource(
+						"/icons/ssbn.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return ssbnIcon;
 		}
 	}	
@@ -1666,8 +2200,12 @@ public class IconController implements Serializable {
 		if (arrowIcon != null) {
 			return arrowIcon;
 		} else {
-			arrowIcon = new ImageIcon(getClass().getResource(
-					"/icons/arrow.png"));
+			try {
+				arrowIcon = new ImageIcon(getClass().getResource(
+						"/icons/arrow.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return arrowIcon;
 		}
 	}	
@@ -1694,7 +2232,11 @@ public class IconController implements Serializable {
 		if (newClassIcon != null) {
 			return newClassIcon;
 		} else {
-			newClassIcon = new ImageIcon(getClass().getResource("/icons/class-new.png"));
+			try {
+				newClassIcon = new ImageIcon(getClass().getResource("/icons/class-new.png"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return newClassIcon;
 		}
 	}
@@ -1703,7 +2245,11 @@ public class IconController implements Serializable {
 		if (changeNodeTypeIcon != null) {
 			return changeNodeTypeIcon;
 		} else {
-			changeNodeTypeIcon = new ImageIcon(getClass().getResource("/icons/change-node-type.gif"));
+			try {
+				changeNodeTypeIcon = new ImageIcon(getClass().getResource("/icons/change-node-type.gif"));
+			} catch (NullPointerException e) {
+				return getEmptyIcon();
+			}
 			return changeNodeTypeIcon;
 		}
 	}

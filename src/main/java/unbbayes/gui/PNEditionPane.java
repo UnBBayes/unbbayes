@@ -164,6 +164,8 @@ public class PNEditionPane extends JPanel {
 	private JButton btnSearchNode;
 
 	private JButton btnResizeCanvas;
+	
+	private JButton btnFilterNodes;
 
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController
@@ -212,7 +214,8 @@ public class PNEditionPane extends JPanel {
 		btnSearchNode = new JButton(iconController.getEditFind());
 		// button to resize canvas
 		btnResizeCanvas = new JButton(iconController.getFillIcon());
-
+		// button to show a popup to filter nodes
+		btnFilterNodes = new JButton(iconController.getFiterNodeIcon());
 		// Set tool tip for the following buttons
 		setTooltips();
 
@@ -245,6 +248,7 @@ public class PNEditionPane extends JPanel {
 		jtbEdition.addSeparator();
 		
 		jtbEdition.add(btnSearchNode);
+		jtbEdition.add(btnFilterNodes);
 		jtbEdition.add(btnResizeCanvas);
 
 		topPanel.add(jtbEdition);
@@ -315,6 +319,7 @@ public class PNEditionPane extends JPanel {
 
 		btnSearchNode.setToolTipText(resource.getString("searchNodeToolTip"));
 		btnResizeCanvas.setToolTipText(resource.getString("resizeCanvasToolTip"));
+		btnFilterNodes.setToolTipText(resource.getString("filterNodeToolTip"));
 	}
 
 	/**
@@ -508,19 +513,23 @@ public class PNEditionPane extends JPanel {
 					netWindow.getGraphPane().new SearchNodeKeyManager()
 							.showSearchPopup();
 				} catch (Exception e) {
-					// print the exception to string
-					ByteArrayOutputStream stream = new ByteArrayOutputStream();
-					PrintStream ps = new PrintStream(stream);
-					e.printStackTrace(ps);
-					System.err.println(stream.toString());
-					JOptionPane.showMessageDialog(PNEditionPane.this,
-							stream.toString(), resource.getString("warningFound"),
-							JOptionPane.WARNING_MESSAGE);
-
+					handleCommonException(e);
 				}
 			}
 		});
-
+		
+		btnFilterNodes.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent event) {
+				try {
+					netWindow.getGraphPane().new SearchNodeKeyManager()
+							.showFilterNodePopup();
+				} catch (Exception e) {
+					handleCommonException(e);
+				}
+			}
+		});
+		
 		btnResizeCanvas.addActionListener(event -> {
 			try {
 				JPanel resizePanel = new JPanel();
@@ -1622,7 +1631,21 @@ public class PNEditionPane extends JPanel {
 	public void setBtnResizeCanvas(JButton btnResizeCanvas) {
 		this.btnResizeCanvas = btnResizeCanvas;
 	}
+	
+	/**
+	 * @return the btnFilterNodes
+	 */
+	public JButton getBtnFilterNodes() {
+		return btnFilterNodes;
+	}
 
+	/**
+	 * @param btnFilterNode to set btnFilterNodes
+	 */
+	public void setBtnFilterNodes(JButton btnFilterNodes) {
+		this.btnFilterNodes = btnFilterNodes;
+	}
+	
 	/*Listeners to deal with the resizing of the first row*/
 	private class ColumnResizedListener implements MouseMotionListener{
 		JTable rows;
@@ -1686,4 +1709,18 @@ public class PNEditionPane extends JPanel {
             }
         }
     }
+	
+	/**
+	 * common exception handler
+	 * @param e
+	 */
+	private void handleCommonException(Exception e) {
+		ByteArrayOutputStream stream = new ByteArrayOutputStream();
+		PrintStream ps = new PrintStream(stream);
+		e.printStackTrace(ps);
+		System.err.println(stream.toString());
+		JOptionPane.showMessageDialog(PNEditionPane.this,
+				stream.toString(), resource.getString("warningFound"),
+				JOptionPane.WARNING_MESSAGE);
+	}
 }
