@@ -757,11 +757,19 @@ public class MSeparationUtility implements IDSeparationUtility {
 		// keep track of unvisited nodes.
 		// I'm using a set instead of a queue to avoid duplicates.
 		Set<INode> unvisitedNodes = new HashSet<>(nodes);
+		Set<INode> visitedNodes = new HashSet<>();
 		// iterate until there's no more unvisited nodes
 		while (!unvisitedNodes.isEmpty()) {
 			// pop a node from the queue
 			INode currentNode = unvisitedNodes.iterator().next();
 			unvisitedNodes.remove(currentNode);
+			if(visitedNodes.contains(currentNode)) {
+				// Breadth-first search may visit a node 2 times if there are loops.
+				// Loops are different from cycles.
+//				Debug.println(getClass(), "Skipping " + currentNode + " because it was already visited.");
+				continue;
+			}
+			visitedNodes.add(currentNode);
 
 			// extract the children
 			Set<INode> children = new HashSet<>(currentNode.getChildNodes());
