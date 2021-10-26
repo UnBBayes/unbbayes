@@ -61,6 +61,10 @@ public class PNCompilationPane extends JPanel {
     private final JButton printNet;
     private final JButton previewNet;
     private final JButton saveNetImage;
+    
+    /**
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+     */
     private final JButton btnFilterNodes;
 
     private final IconController iconController = IconController.getInstance();

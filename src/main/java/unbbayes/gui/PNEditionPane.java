@@ -165,6 +165,9 @@ public class PNEditionPane extends JPanel {
 
 	private JButton btnResizeCanvas;
 	
+	/**
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+     */
 	private JButton btnFilterNodes;
 
 	/** Load resource file from this package */

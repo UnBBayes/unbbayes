@@ -1743,10 +1743,16 @@ public class GraphPane extends UCanvas {
 
 		private JScrollPane tableScrollPane = null;
 		
+		/**
+		 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+		 */
 		private Boolean filterNodeFunctionality;
 			
 		private JButton btnSaveNet;
 		
+		/**
+		 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+		 */
 		private static final String FILTER_NODE_TOOL_TIP_NAME= "filterNodeToolTip";
 		
 		private MSeparationUtility mSeparationUtility = MSeparationUtility.newInstance();

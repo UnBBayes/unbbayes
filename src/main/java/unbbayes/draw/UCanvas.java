@@ -1326,6 +1326,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * @param source source node
 	 * @param destination destination node
 	 * @return added line
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 	 */
 	public Component addUShapeDashedLineBetweenFilteredNode(Node source, Node destination) {
 		UShapeLine line = new UShapeLine(this, getNodeUShape(source), getNodeUShape(destination));
@@ -1342,6 +1343,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	 * @param source source node
 	 * @param destination destination node
 	 * @return added line
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 	 */
 	public Component addUShapeLineBetweenFilteredNode(Node source, Node destination) {
 		UShapeLine line = new UShapeLine(this, getNodeUShape(source), getNodeUShape(destination));
@@ -1354,6 +1356,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	/**
 	 * Disable filtered out nodes and all the edges
 	 * @param filteredNodes 
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 	 */
 	public void disableFilteredOutNodes(List<Node> filteredNodes) {
 		int totalComponent = this.getComponentCount();
@@ -1374,6 +1377,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	
 	/**
 	 * Enable all the nodes before starting filter node functionality
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 	 */
 	public void enableFilteredOutNodes() {
 		int totalComponent = this.getComponentCount();
@@ -1393,6 +1397,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	/**
 	 * Deletes added edge while filtering nodes
 	 * @param componentList list of added edges
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 	 */
 	public void deleteAddedEdges(List<Component> componentList) {
 		for (int component = 0; component < componentList.size(); component++) {
