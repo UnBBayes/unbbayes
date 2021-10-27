@@ -760,13 +760,23 @@ public class MSeparationUtility implements IDSeparationUtility {
 		Set<INode> visitedNodes = new HashSet<>();
 		// iterate until there's no more unvisited nodes
 		while (!unvisitedNodes.isEmpty()) {
+			
 			// pop a node from the queue
 			INode currentNode = unvisitedNodes.iterator().next();
 			unvisitedNodes.remove(currentNode);
-			if(visitedNodes.contains(currentNode)) {
-				// Breadth-first search may visit a node 2 times if there are loops.
-				// Loops are different from cycles.
-//				Debug.println(getClass(), "Skipping " + currentNode + " because it was already visited.");
+			
+			if (visitedNodes.contains(currentNode)) {
+				/**
+				 * Skip node if it was already visited. Breadth-first search may
+				 * visit a node 2 times if there are loops, such as:
+				 * 
+				 * <pre>
+				 * (N1)-->(N2)
+				 *  |      |
+				 *  |      V
+				 *   ---->(N3)
+				 * </pre>
+				 */
 				continue;
 			}
 			visitedNodes.add(currentNode);
