@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -12,7 +13,9 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
@@ -20,6 +23,8 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.table.DefaultTableModel;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -27,10 +32,12 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import unbbayes.gui.GraphPane.SearchNodeKeyManager;
 import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
  * These are some tests related to the visual rendering of BNs with
@@ -40,7 +47,11 @@ import unbbayes.prs.Node;
  * @author cardialfly
  */
 public class GraphPaneTest {
-
+	
+	private NetworkWindow window;
+	private SearchNodeKeyManager searchNodeKeyManager;
+	private ProbabilisticNetwork net;
+	
 	/**
 	 * @throws java.lang.Exception
 	 */
@@ -60,6 +71,8 @@ public class GraphPaneTest {
 	 */
 	@Before
 	public void setUp() throws Exception {
+		setUpForFilterNodeFunctionality();
+	
 	}
 
 	/**
@@ -194,5 +207,139 @@ public class GraphPaneTest {
 		tempFile.delete();
 		assertFalse(tempFile.exists());
 	}
+	
+	/**
+	 * This method tests filter node functionality by selecting all the nodes
+	 * @throws Exception
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+	 */
+	@Test
+	public void testFilterNode_FilterAllNodes() throws Exception {
+		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 7);
+		List<Component> addedComponents = new ArrayList<>();
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		assertEquals(8, addedComponents.size());
+		checkFilteredImage();
+	}
+	
+	/**
+	 * This Method tests filter node functionality by selecting two disconnected nodes
+	 * @throws Exception
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+	 */
+	@Test
+	public void testFilterNode_FilterDisconnected2Nodes() throws Exception {
+		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 1);
+		List<Component> addedComponents = new ArrayList<>();
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		assertEquals(0, addedComponents.size());
+		checkFilteredImage();
+	}
+	
+	/**
+	 * This Method tests filter node functionality by selecting 2 directly connected nodes and one disconnected node
+	 * @throws Exception
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+	 */
+	@Test
+	public void testFilterNode_Filter2DirectlyConnectedNode_1DisconnectedNode() throws Exception {
+		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 2);
+		List<Component> addedComponents = new ArrayList<>();
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		assertEquals(1, addedComponents.size());
+		checkFilteredImage();
+	}
+	
+	/**
+	 * This Method tests filter node functionality in generic case
+	 * @throws Exception
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+	 */
+	@Test
+	public void testFilterNode_FilterNodes() throws Exception {
+		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 5);
+		List<Component> addedComponents = new ArrayList<>();
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		assertEquals(7, addedComponents.size());
+		checkFilteredImage();
+	}
+	
+	/**
+	 * This method helps to setup network and window for filter node functionality
+	 * @throws Exception
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+	 */
+	private void setUpForFilterNodeFunctionality() throws Exception {
+		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+		assertTrue(input.exists());
+		assertTrue(input.isFile());
+		this.net = (ProbabilisticNetwork) new NetIO().load(input);
+		assertNotNull(net);
+		assertEquals(net.getNodes().size(), net.getNodeCount());
 
+		int expectedNodeCount = 8;
+		assertEquals(net.getEdges().toString(), expectedNodeCount, net.getNodeCount());
+		int numEdges = net.getEdges().size();
+		assertEquals(net.getEdges().toString(), 8, numEdges);
+		this.window = new NetworkWindow(net);
+		this.window.getGraphPane().update();
+		
+		this.searchNodeKeyManager = this.window.getGraphPane().new SearchNodeKeyManager();
+		
+		List<Node> nodes = net.getNodes();
+		String[] columnNames = {"nodeName","labelLabel","descriptionLabel"};
+		if (nodes != null) {
+			String[][] data = new String[nodes.size()][3];
+			for (int nodeIndex = 0; nodeIndex < data.length; nodeIndex++) {
+				data[nodeIndex][0] = nodes.get(nodeIndex).getName();
+				data[nodeIndex][1] = nodes.get(nodeIndex).getLabel();
+				data[nodeIndex][2] = nodes.get(nodeIndex).getDescription();
+			}
+		
+			DefaultTableModel model = new DefaultTableModel(data, columnNames) {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public boolean isCellEditable(int row, int column) {
+					return false;
+				}
+			};
+			searchNodeKeyManager.setNodeTable(new JTable(model));
+		}
+	}
+	
+	/**
+	 * This method generates the filtered node image in the eclipse environment
+	 * @throws IOException
+	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
+	 */
+	private void checkFilteredImage() throws IOException {
+		Rectangle canvasSize = window.getController().calculateNetRectangle();
+		BufferedImage bufferedImage = new BufferedImage(canvasSize.width,
+				canvasSize.height, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphic = bufferedImage.createGraphics();
+		window.getGraphPane().getGraphViewport().paint(graphic);
+		graphic.dispose();
+
+		// save image to temporary file
+		File tempFile = File.createTempFile(this.net.toString(), ".png");
+		tempFile.deleteOnExit();
+		ImageIO.write(bufferedImage, "png", tempFile);
+		assertTrue(tempFile.exists());
+		assertTrue(tempFile.isFile());
+
+		// show popup if environment variable is set
+		if (Boolean.parseBoolean(System.getenv("eclipse_IDE"))) {
+			JDialog frame = new JDialog(JOptionPane.getRootFrame(), "Filtered Node image",
+					true);
+			ImageIcon image = new ImageIcon(tempFile.toURI().toURL());
+			frame.getContentPane().add(new JScrollPane(new JLabel(image)));
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+		}
+
+		tempFile.delete();
+		assertFalse(tempFile.exists());
+	}
 }

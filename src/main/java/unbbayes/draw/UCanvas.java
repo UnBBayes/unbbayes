@@ -33,6 +33,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.util.Debug;
 
 /**
  * @author Cheol Young Park
@@ -1333,7 +1334,13 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		line.setEdge(new Edge(source, destination));
 		Component c= add(line, -1);
 		line.setStroke(UShapeLine.dashed);
-		line.paintComponent(line.getGraphics());
+		
+		//graphics will be null in the unit test cases when the view is not visible
+		try {
+			line.paintComponent(line.getGraphics());
+		} catch(Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
+		}
 		return c;
 	
 	}
@@ -1349,7 +1356,13 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		UShapeLine line = new UShapeLine(this, getNodeUShape(source), getNodeUShape(destination));
 		line.setEdge(new Edge(source, destination));
 		Component c= add(line, -1);
-		line.paintComponent(line.getGraphics());
+		
+		//graphics will be null in the unit test cases when the view is not visible
+		try {
+			line.paintComponent(line.getGraphics());
+		} catch(Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
+		}
 		return c;
 	}
 	
