@@ -1746,7 +1746,7 @@ public class GraphPane extends UCanvas {
 		/**
 		 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 		 */
-		private Boolean filterNodeFunctionality;
+		private Boolean filterNodeFunctionality = false;
 			
 		private JButton btnSaveNet;
 		
@@ -1767,11 +1767,19 @@ public class GraphPane extends UCanvas {
 
 		@Override
 		public void keyReleased(KeyEvent e) {
-			// Capture Ctrl + F = Search nodes
+			// Capture Ctrl + F = Search nodes, Ctrl + L = Filter nodes
 			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_F) {
+				if (Boolean.TRUE.equals(filterNodeFunctionality)) {
+					searchPopup = null;
+					tableScrollPane = null;
+				}
 				filterNodeFunctionality = false;
 				showSearchPopup();
-			} else if (e.isControlDown() && e.isShiftDown() && e.getKeyCode() == KeyEvent.VK_F) {
+			} else if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_L) {
+				if (Boolean.FALSE.equals(filterNodeFunctionality)) {
+					searchPopup = null;
+					tableScrollPane = null;
+				}
 				filterNodeFunctionality = true;
 				showFilterNodePopup();
 			}
@@ -1872,41 +1880,20 @@ public class GraphPane extends UCanvas {
 			} else {
 			// make sure only 1 element can be selected when clicked
 				nodeTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-	
+				nodeTable.addKeyListener(new KeyListener() {
+					@Override
+					public void keyTyped(KeyEvent keyEvent) {}
+					@Override
+					public void keyPressed(KeyEvent keyEvent) {}
+					@Override
+					public void keyReleased(KeyEvent keyEvent) {
+						keyAndMouseEventsForSearchNodes(keyEvent.getSource());
+					}
+				});
 				// add listener to select/show the node when row is clicked
 				nodeTable.addMouseListener(new MouseAdapter() {
 					public void mouseReleased(MouseEvent mouseEvent) {
-						JTable table = (JTable) mouseEvent.getSource();
-						int row = table.getSelectedRow();
-						if (row != -1) {
-							try {
-								// extract the name of the selected node
-								Object nodeName = table.getModel().getValueAt(
-										// convert filtered row to original row
-										table.convertRowIndexToModel(row),
-										// name is in 1st column
-										0);
-								// get the selected node
-								Node node = null;
-								Graph graph = getGraph();
-								if (graph instanceof Network) {
-									node = ((Network) graph).getNode(nodeName.toString());
-								} else {
-									// just do a linear search
-									for (Node n : graph.getNodes()) {
-										if (nodeName.toString().equalsIgnoreCase(n.getName())) {
-											node = n;
-											break;
-										}
-									}
-								}
-								// move focus/view
-								scrollToNode(node);
-							} catch (Exception e) {
-								handleCommonException(e);
-							}
-	
-						}
+						keyAndMouseEventsForSearchNodes(mouseEvent.getSource());
 					}
 				});
 			}
@@ -2174,48 +2161,102 @@ public class GraphPane extends UCanvas {
 		private void filterNodes() {
 			nodeTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 			List<Component> addedComponent = new ArrayList<>();
+			nodeTable.addKeyListener(new KeyListener() {
+				@Override
+				public void keyTyped(KeyEvent keyEvent) {}
+				@Override
+				public void keyPressed(KeyEvent keyEvent) {}
+				@Override
+				public void keyReleased(KeyEvent keyEvent) {
+					keyAndMouseEventsForFilterNodes(keyEvent.getSource(), addedComponent);
+				}
+			});
 			
 			nodeTable.addMouseListener(new MouseAdapter() {
 				@SuppressWarnings("deprecation")
 				public void mouseReleased(MouseEvent mouseEvent) {
-					try {
-						enableFilteredOutNodes();
-						deleteAddedEdges(addedComponent);
-						JTable table = (JTable) mouseEvent.getSource();
-						int[] selectedRows = table.getSelectedRows();
-						int rowCount = selectedRows.length;
-						if (rowCount > 0) {
-						
-							List<Node> filteredNodes = getFilteredNodes(table);
-							disableFilteredOutNodes(filteredNodes);
-							NetworkWindow window = getController().getScreen();
-							
-							for (int sourceNode = 0; sourceNode < rowCount; sourceNode++) {
-								
-								for (int destinationNode = 0; destinationNode < rowCount; destinationNode++) {
-									
-									if (sourceNode != destinationNode) {
-										boolean isShortestPathPresent = checkShortestPath(filteredNodes.get(sourceNode), filteredNodes.get(destinationNode), filteredNodes, 
-												mSeparationUtility, addedComponent);
-										
-										if (!isShortestPathPresent) {
-											checkOtherPath(filteredNodes.get(sourceNode), filteredNodes.get(destinationNode), filteredNodes, 
-													mSeparationUtility, addedComponent);
-										}
-									
-									}
-									
-								}
-								
-							}
-						}
-							
-					} catch (Exception e) {
-							handleCommonException(e);
-					}
-
+					keyAndMouseEventsForFilterNodes(mouseEvent.getSource(), addedComponent);
 				}
 			});
+		}
+		
+		/**
+		 * Handles key and mouse pressed events for the filter node functionality
+		 * @param eventSource mousePressed or keyPressed event source
+		 */
+		public void keyAndMouseEventsForFilterNodes(Object eventSource, List<Component> addedComponent) {
+			try {
+				enableFilteredOutNodes();
+				deleteAddedEdges(addedComponent);
+				JTable table = (JTable) eventSource;
+				int[] selectedRows = table.getSelectedRows();
+				int rowCount = selectedRows.length;
+
+				if (rowCount > 0) {
+				
+					List<Node> filteredNodes = getFilteredNodes(table);
+					disableFilteredOutNodes(filteredNodes);
+					
+					for (int sourceNode = 0; sourceNode < rowCount; sourceNode++) {
+						
+						for (int destinationNode = 0; destinationNode < rowCount; destinationNode++) {
+							
+							if (sourceNode != destinationNode) {
+								boolean isShortestPathPresent = checkShortestPath(filteredNodes.get(sourceNode), filteredNodes.get(destinationNode), filteredNodes, 
+										mSeparationUtility, addedComponent);
+								
+								if (!isShortestPathPresent) {
+									checkOtherPath(filteredNodes.get(sourceNode), filteredNodes.get(destinationNode), filteredNodes, 
+											mSeparationUtility, addedComponent);
+								}
+							
+							}
+							
+						}
+						
+					}
+				}
+					
+			} catch (Exception e) {
+				handleCommonException(e);
+			}
+		}
+		
+		/**
+		 * Handles key and mouse pressed events for the search node functionality
+		 * @param eventSource mousePressed or keyPressed event source
+		 */
+		private void keyAndMouseEventsForSearchNodes(Object eventSource) {
+			JTable table = (JTable) eventSource;
+			int row = table.getSelectedRow();
+			if (row != -1) {
+				try {
+					// extract the name of the selected node
+					Object nodeName = table.getModel().getValueAt(
+							// convert filtered row to original row
+							table.convertRowIndexToModel(row),
+							// name is in 1st column
+							0);
+					// get the selected node
+					Node node = null;
+					Graph graph = getGraph();
+					if (graph instanceof Network) {
+						node = ((Network) graph).getNode(nodeName.toString());
+					} else {
+						// just do a linear search
+						for (Node n : graph.getNodes()) {
+							if (nodeName.toString().equalsIgnoreCase(n.getName())) {
+								node = n;
+								break;
+							}
+						}
+					}
+					// move focus/view
+					scrollToNode(node);
+				} catch (Exception e) {
+					handleCommonException(e);
+				}
+			}
 		}
 		
 		/**
@@ -2223,7 +2264,7 @@ public class GraphPane extends UCanvas {
 		 * @param table indicates node search table
 		 * @return
 		 */
-		private List<Node> getFilteredNodes(JTable table) {
+		public List<Node> getFilteredNodes(JTable table) {
 			
 			List<Node> filteredNodes = new ArrayList<>();
 			int[] selectedRows = table.getSelectedRows();
@@ -2308,10 +2349,9 @@ public class GraphPane extends UCanvas {
 			
 			boolean containsPathNode = false;
 			java.util.Iterator<List<INode>> iterator = connectingNodes.iterator();
-			List<INode> connectionList=new ArrayList<>();
+			List<INode> connectionList;
 			while (iterator.hasNext()) {
 				connectionList = iterator.next();
-				System.out.println(connectionList);
 				if (connectionList.size() == 2) {
 					addedComponent.add(addUShapeLineBetweenFilteredNode(sourceNode, destinationNode));
 					return;
@@ -2343,8 +2383,7 @@ public class GraphPane extends UCanvas {
 
 				@Override
 				public void windowClosing(WindowEvent e) {
-					// TODO Auto-generated method stub
-					if (filterNodeFunctionality) 
+					if (Boolean.TRUE.equals(filterNodeFunctionality)) 
 						resetGraph();
 				}
 

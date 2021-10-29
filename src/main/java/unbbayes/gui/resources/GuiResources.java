@@ -544,6 +544,6 @@ public class GuiResources extends ListResourceBundle {
 		
 		{"resizeCanvasToolTip","Expand canvas size"},
 		
-		{"filterNodeToolTip", "Filter Node (Ctrl + Shift + F)"},
+		{"filterNodeToolTip", "Filter Node (Ctrl + L)"},
 	};
 }

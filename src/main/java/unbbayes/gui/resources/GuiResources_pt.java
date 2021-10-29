@@ -545,6 +545,6 @@ public class GuiResources_pt extends ListResourceBundle {
 		
 		{"resizeCanvasToolTip","Aumentar tamanho da tela de pintura"},
 		
-		{"filterNodeToolTip", "Filtrar nó (Ctrl + Shift + F)"},
+		{"filterNodeToolTip", "Filtrar nó (Ctrl + L)"},
 	};
 }
