@@ -222,6 +222,9 @@
 		<name>University of Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<properties>
+   		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+ 	</properties>
 	<build>
 		<plugins>
 			<plugin>
