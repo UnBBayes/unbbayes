@@ -19,6 +19,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
+import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
 import javax.swing.KeyStroke;
@@ -65,7 +66,7 @@ public class PNCompilationPane extends JPanel {
     /**
 	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
      */
-    private final JButton btnFilterNodes;
+    private final JToggleButton btnFilterNodes;
 
     private final IconController iconController = IconController.getInstance();
 
@@ -110,7 +111,7 @@ public class PNCompilationPane extends JPanel {
         printNet          = new JButton(iconController.getPrintNetIcon());
         previewNet        = new JButton(iconController.getPrintPreviewNetIcon());
         saveNetImage      = new JButton(iconController.getSaveNetIcon());
-        btnFilterNodes    = new JButton(iconController.getFiterNodeIcon());
+        btnFilterNodes    = new JToggleButton(iconController.getFiterNodeIcon());
 
         //setar tooltip para esses bot_es
         propagate.setToolTipText(resource.getString("propagateToolTip") + " (Ctrl + P)");
@@ -133,6 +134,7 @@ public class PNCompilationPane extends JPanel {
 			private static final long serialVersionUID = 7216994160743385022L;
 			@Override
 			public void actionPerformed(ActionEvent e) {
+				checkIfFilterIsOn();
 				propagate.doClick();
 			}
 		});
@@ -144,6 +146,7 @@ public class PNCompilationPane extends JPanel {
 			private static final long serialVersionUID = -89744080114248016L;
 			@Override
 			public void actionPerformed(ActionEvent e) {
+				checkIfFilterIsOn();
 				reset.doClick();
 			}
 		});
@@ -157,6 +160,7 @@ public class PNCompilationPane extends JPanel {
 			private static final long serialVersionUID = -2375321675077766777L;
 			@Override
 			public void actionPerformed(ActionEvent e) {
+				checkIfFilterIsOn();
 				removeEvidence.doClick();
 			}
 		});
@@ -164,6 +168,7 @@ public class PNCompilationPane extends JPanel {
         //mostra o log da rede compilada
         log.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent ae) {
+            	checkIfFilterIsOn();
             	//by young2
                 netWindow.getGraphPane().compiled(false, null);
                 TextAreaDialog jd = new TextAreaDialog(netWindow.getUnbbayesFrame(), false);
@@ -178,6 +183,7 @@ public class PNCompilationPane extends JPanel {
         //ao clicar no bot_o reset, chama-se o m_todo de inicia__o de cren_as da rede
         reset.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
+            	checkIfFilterIsOn();
                 controller.initialize();
             }
         });
@@ -185,6 +191,7 @@ public class PNCompilationPane extends JPanel {
         // Remove the finding of the selected node
         removeEvidence.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
+            	checkIfFilterIsOn();
             	controller.removeEvidence(controller.getSelectedNode());
             }
         });
@@ -192,6 +199,7 @@ public class PNCompilationPane extends JPanel {
         //volta para o modo de edi__o e constru__o da rede
         editMode.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent ae) {
+            	checkIfFilterIsOn();
                 netWindow.changeToPNEditionPane();
             }
         });
@@ -200,6 +208,7 @@ public class PNCompilationPane extends JPanel {
         //propagar as evidencias
         propagate.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent ae) {
+                	checkIfFilterIsOn();
                     controller.propagate();
                 }
         });
@@ -208,6 +217,7 @@ public class PNCompilationPane extends JPanel {
         //contrair _rvore de evid_ncias
         collapse.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent ae) {
+                	checkIfFilterIsOn();
                     setCursor(new Cursor(Cursor.WAIT_CURSOR));
                     evidenceTree.collapseTree();
                     setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
@@ -218,6 +228,7 @@ public class PNCompilationPane extends JPanel {
         //expandir _rvore de evid_ncias
         expand.addActionListener(new ActionListener() {
                 public void actionPerformed(ActionEvent ae) {
+                	checkIfFilterIsOn();
                     setCursor(new Cursor(Cursor.WAIT_CURSOR));
                     evidenceTree.expandTree();
                     setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
@@ -249,8 +260,14 @@ public class PNCompilationPane extends JPanel {
 			@Override
 			public void actionPerformed(ActionEvent event) {
 				try {
-					netWindow.getGraphPane().new SearchNodeKeyManager()
+					if (btnFilterNodes.isSelected()  && Boolean.FALSE.equals(netWindow.getGraphPane().isFilterNodeFunctionality())) {
+						netWindow.getGraphPane().new SearchNodeKeyManager()
 							.showFilterNodePopup();
+					} else {
+						if (netWindow.getGraphPane().getSearchPopup() != null) {
+							netWindow.getGraphPane().getSearchPopup().dispose();
+						}
+					}
 				} catch (Exception e) {
 					// print the exception to string
 					ByteArrayOutputStream stream = new ByteArrayOutputStream();
@@ -396,7 +413,7 @@ public class PNCompilationPane extends JPanel {
 	/**
 	 * @return the btnFilterNodes
 	 */
-	public JButton getBtnFilterNodes() {
+	public JToggleButton getBtnFilterNodes() {
 		return btnFilterNodes;
 	}
 
@@ -412,5 +429,11 @@ public class PNCompilationPane extends JPanel {
 	 */
 	public JPanel getTopPanel() {
 		return topPanel;
+	}
+	
+	private void checkIfFilterIsOn() {
+		if (btnFilterNodes.isSelected() && netWindow.getGraphPane().getSearchPopup() != null) {
+			netWindow.getGraphPane().getSearchPopup().dispose();
+		}
 	}
 }

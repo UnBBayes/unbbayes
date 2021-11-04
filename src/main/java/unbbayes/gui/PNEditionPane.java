@@ -168,7 +168,7 @@ public class PNEditionPane extends JPanel {
 	/**
 	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
      */
-	private JButton btnFilterNodes;
+	private JToggleButton btnFilterNodes;
 
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController
@@ -180,7 +180,7 @@ public class PNEditionPane extends JPanel {
 		this.netWindow = _netWindow;
 		this.controller = _controller;
 		this.setLayout(new BorderLayout());
-
+		
 		final JTable jtable = new JTable();
 		// setar o auto resize off para que a tabela fique do tamanho ideal
 		jtable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -193,7 +193,7 @@ public class PNEditionPane extends JPanel {
 		bottomPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
 		status = new JLabel(resource.getString("statusReadyLabel"));
 
-		// criar labels e textfields que ser�o usados no jtbState
+		// create labels and textfields which will be used in jtbState
 		lblName = new JLabel(resource.getString("nameLabel") + " ");
 		lblDescription = new JLabel(resource.getString("descriptionLabel")
 				+ " ");
@@ -218,7 +218,7 @@ public class PNEditionPane extends JPanel {
 		// button to resize canvas
 		btnResizeCanvas = new JButton(iconController.getFillIcon());
 		// button to show a popup to filter nodes
-		btnFilterNodes = new JButton(iconController.getFiterNodeIcon());
+		btnFilterNodes = new JToggleButton(iconController.getFiterNodeIcon());
 		// Set tool tip for the following buttons
 		setTooltips();
 
@@ -256,8 +256,8 @@ public class PNEditionPane extends JPanel {
 
 		topPanel.add(jtbEdition);
 
-		// colocar bot�es, labels e textfields no toolbar e coloc�-lo no
-		// topPanel
+		// put buttons, labels and textfields in toolbar 
+		// and add them into the topPanel
 		jtbState.add(lblName);
 		jtbState.add(txtName);
 
@@ -333,6 +333,7 @@ public class PNEditionPane extends JPanel {
 		// opcoes
 		btnGlobalOption.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				checkIfFilterIsOn();
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
 				if (go == null) {
 					go = new GlobalOptionsDialog(controller);
@@ -347,6 +348,7 @@ public class PNEditionPane extends JPanel {
 		// hierarquia
 		btnHierarchy.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				checkIfFilterIsOn();
 				netWindow.changeToHierarchy();
 			}
 		});
@@ -354,7 +356,7 @@ public class PNEditionPane extends JPanel {
 		// Compile the network when this button is pressed
 		btnCompile.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-
+				checkIfFilterIsOn();
 				new CompilationThread(controller, netWindow);
 
 			}
@@ -363,6 +365,7 @@ public class PNEditionPane extends JPanel {
 		// Call the evaluate method in the controller
 		btnEvaluate.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				checkIfFilterIsOn();
 				controller.evaluateNetwork();
 			}
 		});
@@ -370,7 +373,7 @@ public class PNEditionPane extends JPanel {
 		// listener responsible for updating the node's name.
 		txtName.addKeyListener(new KeyAdapter() {
 			public void keyPressed(KeyEvent e) {
-
+				checkIfFilterIsOn();
 				// get selected object
 				Object selected = netWindow.getGraphPane().getSelected();
 
@@ -413,6 +416,7 @@ public class PNEditionPane extends JPanel {
 		// listener responsavel pela atualizacao do texo da descricao do no
 		txtDescription.addKeyListener(new KeyAdapter() {
 			public void keyPressed(KeyEvent e) {
+				checkIfFilterIsOn();
 				Object selected = netWindow.getGraphPane().getSelected();
 				if (selected instanceof Node) {
 					Node nodeAux = (Node) selected;
@@ -448,6 +452,7 @@ public class PNEditionPane extends JPanel {
 		// para que esse remova um estado do no
 		btnRemoveState.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
 					controller.removeState((Node) netWindow.getGraphPane()
 							.getSelected());
@@ -460,6 +465,7 @@ public class PNEditionPane extends JPanel {
 		// para que esse insira um novo estado no no
 		btnAddState.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
 					controller.insertState((Node) netWindow.getGraphPane()
 							.getSelected());
@@ -512,6 +518,7 @@ public class PNEditionPane extends JPanel {
 		btnSearchNode.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent event) {
+				checkIfFilterIsOn();
 				try {
 					netWindow.getGraphPane().new SearchNodeKeyManager()
 							.showSearchPopup();
@@ -525,8 +532,14 @@ public class PNEditionPane extends JPanel {
 			@Override
 			public void actionPerformed(ActionEvent event) {
 				try {
-					netWindow.getGraphPane().new SearchNodeKeyManager()
+					if (btnFilterNodes.isSelected() && Boolean.FALSE.equals(netWindow.getGraphPane().isFilterNodeFunctionality())) {
+						netWindow.getGraphPane().new SearchNodeKeyManager()
 							.showFilterNodePopup();
+					} else {
+						if (netWindow.getGraphPane().getSearchPopup() != null) {
+							netWindow.getGraphPane().getSearchPopup().dispose();
+						}
+					}
 				} catch (Exception e) {
 					handleCommonException(e);
 				}
@@ -1044,6 +1057,7 @@ public class PNEditionPane extends JPanel {
 				// Run function on selected table
 				btnRun.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent e) {
+						checkIfFilterIsOn();
 						// Store selected function
 						selectedFunction = cmbFunction.getSelectedIndex();
 						// Apply selected function
@@ -1287,14 +1301,16 @@ public class PNEditionPane extends JPanel {
 
 			btnResetCursor.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
+					checkIfFilterIsOn();
 					netWindow.getGraphPane().setAction(GraphAction.NONE);
 				}
 			});
 
-			// ao clicar no bot�o btnAddEdge setamos as vari�veis booleanas e os
-			// estados dos but�es
+			// when clicking the button btnAddEdge, this will set the boolean vars
+			// and the states of the buttons.
 			btnAddEdge.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
+					checkIfFilterIsOn();
 					netWindow.getGraphPane().setAction(GraphAction.CREATE_EDGE);
 				}
 			});
@@ -1310,28 +1326,28 @@ public class PNEditionPane extends JPanel {
 			// }
 			// });
 
-			// ao clicar no bot�o node setamos as vari�veis booleanas e os
-			// estados dos but�es
+			// when clicking the button, it will switch the flag
 			btnAddProbabilisticNode.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
+					checkIfFilterIsOn();
 					netWindow.getGraphPane().setAction(
 							GraphAction.CREATE_PROBABILISTIC_NODE);
 				}
 			});
 
-			// ao clicar no bot�o btnAddDecisionNode setamos as vari�veis
-			// booleanas e os estados dos but�es
+			// when clicking the button, it will switch the flag
 			btnAddDecisionNode.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
+					checkIfFilterIsOn();
 					netWindow.getGraphPane().setAction(
 							GraphAction.CREATE_DECISION_NODE);
 				}
 			});
 
-			// ao clicar no bot�o btnAddUtilityNode setamos as vari�veis
-			// booleanas e os estados dos but�es
+			// when clicking the button, it will switch the flag
 			btnAddUtilityNode.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
+					checkIfFilterIsOn();
 					netWindow.getGraphPane().setAction(
 							GraphAction.CREATE_UTILITY_NODE);
 				}
@@ -1339,8 +1355,8 @@ public class PNEditionPane extends JPanel {
 
 			// by young2
 			/*
-			 * //ao clicar no bot�o node setamos as vari�veis booleanas e os
-			 * estados dos but�es btnSelectObject.addActionListener(new
+			 * // when clicking the button, it will switch the flag
+			 * btnSelectObject.addActionListener(new
 			 * ActionListener() { public void actionPerformed(ActionEvent ae) {
 			 * netWindow
 			 * .getGraphPane().setAction(GraphAction.SELECT_MANY_OBJECTS); } });
@@ -1348,6 +1364,7 @@ public class PNEditionPane extends JPanel {
 
 			btnDeleteSelectedItem.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
+					checkIfFilterIsOn();
 					controller.getSENController().deleteSelectedItem();
 				}
 			});
@@ -1519,6 +1536,7 @@ public class PNEditionPane extends JPanel {
 				button.setToolTipText(dto.getDescription());
 				button.addActionListener(new ActionListener() {
 					public void actionPerformed(ActionEvent e) {
+						checkIfFilterIsOn();
 						netWindow.getGraphPane().setAction(
 								GraphAction.ADD_PLUGIN_NODE, dto);
 					}
@@ -1638,14 +1656,14 @@ public class PNEditionPane extends JPanel {
 	/**
 	 * @return the btnFilterNodes
 	 */
-	public JButton getBtnFilterNodes() {
+	public JToggleButton getBtnFilterNodes() {
 		return btnFilterNodes;
 	}
 
 	/**
 	 * @param btnFilterNode to set btnFilterNodes
 	 */
-	public void setBtnFilterNodes(JButton btnFilterNodes) {
+	public void setBtnFilterNodes(JToggleButton btnFilterNodes) {
 		this.btnFilterNodes = btnFilterNodes;
 	}
 	
@@ -1725,5 +1743,11 @@ public class PNEditionPane extends JPanel {
 		JOptionPane.showMessageDialog(PNEditionPane.this,
 				stream.toString(), resource.getString("warningFound"),
 				JOptionPane.WARNING_MESSAGE);
+	}
+	
+	public void checkIfFilterIsOn() {
+		if (btnFilterNodes.isSelected() && netWindow.getGraphPane().getSearchPopup() != null) {
+			netWindow.getGraphPane().getSearchPopup().dispose();
+		}
 	}
 }

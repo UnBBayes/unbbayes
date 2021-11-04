@@ -215,9 +215,9 @@ public class GraphPaneTest {
 	 */
 	@Test
 	public void testFilterNode_FilterAllNodes() throws Exception {
-		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 7);
+		this.window.getGraphPane().getNodeTable().setRowSelectionInterval(0, 7);
 		List<Component> addedComponents = new ArrayList<>();
-		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(this.window.getGraphPane().getNodeTable(), addedComponents);
 		assertEquals(8, addedComponents.size());
 		checkFilteredImage();
 	}
@@ -229,9 +229,9 @@ public class GraphPaneTest {
 	 */
 	@Test
 	public void testFilterNode_FilterDisconnected2Nodes() throws Exception {
-		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 1);
+		this.window.getGraphPane().getNodeTable().setRowSelectionInterval(0, 1);
 		List<Component> addedComponents = new ArrayList<>();
-		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(this.window.getGraphPane().getNodeTable(), addedComponents);
 		assertEquals(0, addedComponents.size());
 		checkFilteredImage();
 	}
@@ -243,9 +243,9 @@ public class GraphPaneTest {
 	 */
 	@Test
 	public void testFilterNode_Filter2DirectlyConnectedNode_1DisconnectedNode() throws Exception {
-		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 2);
+		this.window.getGraphPane().getNodeTable().setRowSelectionInterval(0, 2);
 		List<Component> addedComponents = new ArrayList<>();
-		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(this.window.getGraphPane().getNodeTable(), addedComponents);
 		assertEquals(1, addedComponents.size());
 		checkFilteredImage();
 	}
@@ -257,9 +257,9 @@ public class GraphPaneTest {
 	 */
 	@Test
 	public void testFilterNode_FilterNodes() throws Exception {
-		this.searchNodeKeyManager.getNodeTable().setRowSelectionInterval(0, 5);
+		this.window.getGraphPane().getNodeTable().setRowSelectionInterval(0, 5);
 		List<Component> addedComponents = new ArrayList<>();
-		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(searchNodeKeyManager.getNodeTable(), addedComponents);
+		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(this.window.getGraphPane().getNodeTable(), addedComponents);
 		assertEquals(7, addedComponents.size());
 		checkFilteredImage();
 	}
@@ -304,7 +304,7 @@ public class GraphPaneTest {
 					return false;
 				}
 			};
-			searchNodeKeyManager.setNodeTable(new JTable(model));
+			this.window.getGraphPane().setNodeTable(new JTable(model));
 		}
 	}
 	

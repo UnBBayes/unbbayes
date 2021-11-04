@@ -163,6 +163,20 @@ public class GraphPane extends UCanvas {
 			.newInstance();
 	
 	private List<LabelUpdaterCommand> labelHandlers;
+	
+	private static Boolean filterNodeFunctionality = false;
+	
+	private static Window searchPopup = null;
+	
+	private JPanel mainPanel;
+
+	private JTextField searchText;
+
+	private JToolBar searchToolBar;
+
+	private JTable nodeTable;
+
+	private JScrollPane tableScrollPane = null;
 
 	/**
 	 * Implementation of {@link LabelUpdaterCommand} which will set
@@ -1122,6 +1136,8 @@ public class GraphPane extends UCanvas {
 	 */
 	@Override
 	public void update() {
+		
+		setFilterNodeButtonOff();
 		setPaneMode(PANEMODE_NONE);
 		
 		// keep track of stroke information for each lines in canvas
@@ -1532,6 +1548,95 @@ public class GraphPane extends UCanvas {
 	public void setToUseSelectionForLines(boolean toUseSelectionForLines) {
 		this.toUseSelectionForLines = toUseSelectionForLines;
 	}
+	
+	/**
+	 * @return the searchPopup
+	 */
+	public Window getSearchPopup() {
+		return searchPopup;
+	}
+	
+	
+	
+	/**
+	 * @return the mainPanel
+	 */
+	public JPanel getMainPanel() {
+		return mainPanel;
+	}
+
+	/**
+	 * @param mainPanel
+	 *            the mainPanel to set
+	 */
+	public void setMainPanel(JPanel mainPanel) {
+		this.mainPanel = mainPanel;
+	}
+
+	/**
+	 * @return the searchText
+	 */
+	public JTextField getSearchText() {
+		return searchText;
+	}
+
+	/**
+	 * @param searchText
+	 *            the searchText to set
+	 */
+	public void setSearchText(JTextField searchText) {
+		this.searchText = searchText;
+	}
+
+	/**
+	 * @return the searchToolBar
+	 */
+	public JToolBar getSearchToolBar() {
+		return searchToolBar;
+	}
+
+	/**
+	 * @param searchToolBar
+	 *            the searchToolBar to set
+	 */
+	public void setSearchToolBar(JToolBar searchToolBar) {
+		this.searchToolBar = searchToolBar;
+	}
+
+	/**
+	 * @return the nodeTable
+	 */
+	public JTable getNodeTable() {
+		return nodeTable;
+	}
+
+	/**
+	 * @param nodeTable
+	 *            the nodeTable to set
+	 */
+	public void setNodeTable(JTable nodeTable) {
+		this.nodeTable = nodeTable;
+	}
+
+	/**
+	 * @return the tableScrollPane
+	 */
+	public JScrollPane getTableScrollPane() {
+		return tableScrollPane;
+	}
+
+	/**
+	 * @param tableScrollPane
+	 *            the tableScrollPane to set
+	 */
+	public void setTableScrollPane(JScrollPane tableScrollPane) {
+		this.tableScrollPane = tableScrollPane;
+	}
+	
+	public Boolean isFilterNodeFunctionality() {
+		return filterNodeFunctionality;
+	}
+	
 	private void unselectAllNodes(){
 		for(Node node: nodeList){
 			node.setSelected(false);
@@ -1601,7 +1706,7 @@ public class GraphPane extends UCanvas {
 			setLabelUpdaterChain(Collections.singletonList(DEFAULT_LABEL_UPDATER));
 		}
 	}
-
+	
 	public class CopyPasteKeyManager implements KeyListener {
 
 		public void keyTyped(KeyEvent e) {
@@ -1730,25 +1835,6 @@ public class GraphPane extends UCanvas {
 	 *
 	 */
 	public class SearchNodeKeyManager implements KeyListener {
-
-		private Window searchPopup = null;
-
-		private JPanel mainPanel;
-
-		private JTextField searchText;
-
-		private JToolBar searchToolBar;
-
-		private JTable nodeTable;
-
-		private JScrollPane tableScrollPane = null;
-		
-		/**
-		 * @author Nikita Patil (npatil4@c4i.gmu.edu)
-		 */
-		private Boolean filterNodeFunctionality = false;
-			
-		private JButton btnSaveNet;
 		
 		/**
 		 * @author Nikita Patil (npatil4@c4i.gmu.edu)
@@ -1769,18 +1855,9 @@ public class GraphPane extends UCanvas {
 		public void keyReleased(KeyEvent e) {
 			// Capture Ctrl + F = Search nodes, Ctrl + L = Filter nodes
 			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_F) {
-				if (Boolean.TRUE.equals(filterNodeFunctionality)) {
-					searchPopup = null;
-					tableScrollPane = null;
-				}
-				filterNodeFunctionality = false;
 				showSearchPopup();
 			} else if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_L) {
-				if (Boolean.FALSE.equals(filterNodeFunctionality)) {
-					searchPopup = null;
-					tableScrollPane = null;
-				}
-				filterNodeFunctionality = true;
+				setFilterNodeButtonOn();
 				showFilterNodePopup();
 			}
 		}
@@ -1791,6 +1868,10 @@ public class GraphPane extends UCanvas {
 		 * @see #resetNodeTable()
 		 */
 		public void showSearchPopup() {
+			if (Boolean.TRUE.equals(filterNodeFunctionality) && searchPopup != null) {
+				disposeSearchPopup();
+				update();
+			}
 			filterNodeFunctionality = false;
 			searchFilterCommonFunctionality("searchNodeToolTip");
 			
@@ -1802,6 +1883,9 @@ public class GraphPane extends UCanvas {
 		 * @see #resetNodeTable()
 		 */
 		public void showFilterNodePopup() {
+			if (Boolean.FALSE.equals(filterNodeFunctionality) && searchPopup != null) {
+				disposeSearchPopup();
+			}
 			filterNodeFunctionality = true;
 			searchFilterCommonFunctionality(FILTER_NODE_TOOL_TIP_NAME);
 		}
@@ -1872,8 +1956,7 @@ public class GraphPane extends UCanvas {
 				nodeTable = new JTable();
 			}
 			
-			if (filterNodeFunctionality) {
-				addSaveNetBtnListener();
+			if (Boolean.TRUE.equals(filterNodeFunctionality)) {
 				addSearchPopUpListener();
 				filterNodes();
 				
@@ -1958,99 +2041,6 @@ public class GraphPane extends UCanvas {
 		}
 
 		/**
-		 * @return the searchPopup
-		 */
-		public Window getSearchPopup() {
-			return searchPopup;
-		}
-
-		/**
-		 * @param searchPopup
-		 *            the searchPopup to set
-		 */
-		protected void setSearchPopup(Window searchPopup) {
-			this.searchPopup = searchPopup;
-		}
-
-		/**
-		 * @return the mainPanel
-		 */
-		public JPanel getMainPanel() {
-			return mainPanel;
-		}
-
-		/**
-		 * @param mainPanel
-		 *            the mainPanel to set
-		 */
-		public void setMainPanel(JPanel mainPanel) {
-			this.mainPanel = mainPanel;
-		}
-
-		/**
-		 * @return the searchText
-		 */
-		public JTextField getSearchText() {
-			return searchText;
-		}
-
-		/**
-		 * @param searchText
-		 *            the searchText to set
-		 */
-		public void setSearchText(JTextField searchText) {
-			this.searchText = searchText;
-		}
-
-		/**
-		 * @return the searchToolBar
-		 */
-		public JToolBar getSearchToolBar() {
-			return searchToolBar;
-		}
-
-		/**
-		 * @param searchToolBar
-		 *            the searchToolBar to set
-		 */
-		public void setSearchToolBar(JToolBar searchToolBar) {
-			this.searchToolBar = searchToolBar;
-		}
-
-		/**
-		 * @return the nodeTable
-		 */
-		public JTable getNodeTable() {
-			return nodeTable;
-		}
-
-		/**
-		 * @param nodeTable
-		 *            the nodeTable to set
-		 */
-		public void setNodeTable(JTable nodeTable) {
-			this.nodeTable = nodeTable;
-		}
-
-		/**
-		 * @return the tableScrollPane
-		 */
-		public JScrollPane getTableScrollPane() {
-			return tableScrollPane;
-		}
-
-		/**
-		 * @param tableScrollPane
-		 *            the tableScrollPane to set
-		 */
-		public void setTableScrollPane(JScrollPane tableScrollPane) {
-			this.tableScrollPane = tableScrollPane;
-		}
-		
-		public JButton getBtnSaveNet() {
-			return btnSaveNet;
-		}
-		/**
 		 * Common functionality of the search and filter pop up
 		 * @param popupName indicates name of the window
 		 */
@@ -2061,7 +2051,11 @@ public class GraphPane extends UCanvas {
 				searchPopup.setVisible(true);
 			} else {
 				// instantiate the pop-up
-				searchPopup = new JDialog((JFrame) null, resource.getString(popupName), true);
+				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
+					searchPopup = new JDialog((JFrame) null, resource.getString(popupName), false);
+				} else {
+					searchPopup = new JDialog((JFrame) null, resource.getString(popupName), true);
+				}
 				searchPopup.setLayout(new BorderLayout());
 			
 				// the main panel
@@ -2082,13 +2076,6 @@ public class GraphPane extends UCanvas {
 				// the text field for the search
 				searchText = new JTextField(50);
 				searchToolBar.add(searchText);
-				
-				if (popupName.equals(FILTER_NODE_TOOL_TIP_NAME)) {
-					btnSaveNet = new JButton(iconController.getSaveNetIcon());
-					btnSaveNet.setToolTipText(resource
-							.getString("saveNetImageToolTip"));
-					searchToolBar.add(btnSaveNet);
-				}
 				
 				// add listener to filter text field
 				searchText.getDocument()
@@ -2373,18 +2360,19 @@ public class GraphPane extends UCanvas {
 		/**
 		 * Reset the graph when filter node pop up is closed
 		 */
-		private void addSearchPopUpListener() {
+		public void addSearchPopUpListener() {
 			getSearchPopup().addWindowListener(new WindowListener() {
 				@Override
-				public void windowClosed(WindowEvent e) {}
+				public void windowClosed(WindowEvent e) {
+					closeFilterNodeFunctionality();
+				}
 
 				@Override
 				public void windowOpened(WindowEvent e) {}
 
 				@Override
 				public void windowClosing(WindowEvent e) {
-					if (Boolean.TRUE.equals(filterNodeFunctionality)) 
-						resetGraph();
+					closeFilterNodeFunctionality();
 				}
 
 				@Override
@@ -2403,17 +2391,6 @@ public class GraphPane extends UCanvas {
 		}
 		
 		/**
-		 * Listener for save network button
-		 */
-		private void addSaveNetBtnListener() {
-			getBtnSaveNet().addActionListener(new ActionListener() {
-				public void actionPerformed(ActionEvent e) {
-					controller.saveNetImage();
-				}
-			});
-		}
-		
-		/**
 		 * common Exception Handler
 		 * @param e
 		 */
@@ -2426,6 +2403,53 @@ public class GraphPane extends UCanvas {
 					stream.toString(), resource.getString("warningFound"),
 					JOptionPane.WARNING_MESSAGE);
 		}
+		
+		/**
+		 * This methods deselect filter node toggle button and Also sets filterNodeFunctionality to false
+		 * Also updates original view 
+		 */
+		private void closeFilterNodeFunctionality() {
+			if (Boolean.TRUE.equals(filterNodeFunctionality)) {
+				setFilterNodeButtonOff();
+				update();
+				filterNodeFunctionality = false;
+				searchPopup = null;
+				tableScrollPane = null;
+			}
+		}
+		
+		private void disposeSearchPopup() {
+			searchPopup.dispose();
+			searchPopup = null;
+			tableScrollPane = null;
+		}
+		
 	}
 	
+	/**
+	 * This methods sets filter node button off when any other edit functionality is called
+	 */
+	private void setFilterNodeButtonOff() {
+		if (getController().getScreen().getNetWindowEdition() != null &&
+				getController().getScreen().getNetWindowEdition().getBtnFilterNodes() != null)
+			getController().getScreen().getNetWindowEdition().getBtnFilterNodes().setSelected(false);
+		
+		if (getController().getScreen().getNetWindowCompilation() != null && 
+				getController().getScreen().getNetWindowCompilation().getBtnFilterNodes() != null)
+			getController().getScreen().getNetWindowCompilation().getBtnFilterNodes().setSelected(false);
+		
+	}
+	
+	/**
+	 * This method sets filter node button on when filter node functionality is accessed using keyboard
+	 */
+	private void setFilterNodeButtonOn() {
+		if (getController().getScreen().getNetWindowEdition() != null &&
+				getController().getScreen().getNetWindowEdition().getBtnFilterNodes() != null)
+			getController().getScreen().getNetWindowEdition().getBtnFilterNodes().setSelected(true);
+		
+		if (getController().getScreen().getNetWindowCompilation() != null &&
+				getController().getScreen().getNetWindowCompilation().getBtnFilterNodes() != null)
+			getController().getScreen().getNetWindowCompilation().getBtnFilterNodes().setSelected(true);
+	}
 }

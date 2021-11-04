@@ -206,14 +206,20 @@ public class NetworkWindow extends UnBBayesModule {
 		jspGraph.getHorizontalScrollBar().addAdjustmentListener(
 				new AdjustmentListener() {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
-						graphPane.update();
+						// Do not Update view when filter functionality is on during scrolling
+						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
+							graphPane.update();
+						}
 					}
 				});
 
 		jspGraph.getVerticalScrollBar().addAdjustmentListener(
 				new AdjustmentListener() {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
-						graphPane.update();
+						// Do not Update view when filter functionality is on during scrolling
+						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
+							graphPane.update();
+						}
 					}
 				});
 	}
