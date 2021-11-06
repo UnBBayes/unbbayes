@@ -330,6 +330,15 @@
 		</pluginManagement>
 	</build>
 
+	<!-- Dependencies that are not present in maven central repository are here -->
+	<repositories>
+		<repository>
+			<id>UnBBayes-repo</id>
+			<name>Custom maven repository</name>
+			<url>file://${project.basedir}/lib/repository</url>
+		</repository>
+	</repositories>
+
 	<dependencies>
 
 		<!-- JAVAHELP -->
@@ -572,7 +581,7 @@
 			-->
 			<groupId>net.sf.jpf</groupId>
 			<artifactId>jpf</artifactId>
-			<version>1.5</version>
+			<version>1.5-SNAPSHOT</version>
 			
 			
 		</dependency>
