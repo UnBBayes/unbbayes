@@ -6,28 +6,18 @@ The first thing needed is to install the maven project in your computer.
 After that, it is necessary to install the maven plugin for your IDE, in this case, the Eclipse IDE.
 The update site for this plugin is: http://q4e.googlecode.com/svn/trunk/updatesite/.
 
-Before using this new Maven project, it is necessary to install the following libraries in
-the local repository. These jars were not found in common remote repositories.
+Before using this new Maven project, it is necessary to install the UnBBayes libraries/jars in
+your local maven repository. These jars were not found in common remote repositories.
+
+In Windows, go to "<MEBN>/lib/" and run the "install_repository.bat" script to install all jars under "<MEBN>/lib/".
+In Unix-like systems, go to "<MEBN>/lib/" and run the "install_repository.sh" instead.
+
+If you do not have UnBBayes core in your local mvn repository already, 
+then please build a jar file of UnBBayes core (or download it from sourceforge <https://sourceforge.net/projects/unbbayes/>)
+and run the "mvn install:install-file" command.
+For example: mvn install:install-file -DgroupId=br.unb.cic -DartifactId=unbbayes -Dversion=<VERSION OF YOUR JAR> -Dpackaging=jar -Dfile=<YOUR JAR FILE>
 
 In the near future, these files shall be in unbbayes's remote project.
-
-Go to \mvn_lib\powerloom>
-mvn install:install-file -DgroupId=guess -DartifactId=powerloom -Dversion=1.0 -Dpackaging=jar -Dfile=powerloom.jar
-mvn install:install-file -DgroupId=guess -DartifactId=stella -Dversion=1.0 -Dpackaging=jar -Dfile=stella.jar
-
-Go to \mvn_lib\protege>
-mvn install:install-file -DgroupId=guess -DartifactId=protege -Dversion=3.2 -Dpackaging=jar -Dfile=protege.jar
-
-Go to \mvn_lib\protege\edu.stanford.smi.protegex.owl>
-mvn install:install-file -DgroupId=guess -DartifactId=iri -Dversion=2.4 -Dpackaging=jar -Dfile=iri.jar
-mvn install:install-file -DgroupId=guess -DartifactId=jena -Dversion=2.4 -Dpackaging=jar -Dfile=jena.jar
-mvn install:install-file -DgroupId=guess -DartifactId=protege-owl -Dversion=3.2 -Dpackaging=jar -Dfile=protege-owl.jar
-
-
-<If you do not have UnBBayes in your local mvn repository, then execute the below command>
-Go to \mvn_lib\unbbayes\>
-mvn install:install-file -Dpackaging=jar -Dfile=unbbayes-4.1.0.jar -DpomFile=pom.xml
-
 
 
 CREATING A RELEASE

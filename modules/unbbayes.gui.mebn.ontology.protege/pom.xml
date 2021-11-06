@@ -167,6 +167,13 @@
 				<version>1.19.15-SNAPSHOT</version>
 			</dependency>
 			
+			<dependency>
+				<groupId>br.unb.cic</groupId>
+				<artifactId>unbbayes</artifactId>
+				<version>4.22.19-SNAPSHOT</version>
+				<scope>provided</scope>
+			</dependency>
+			
 			<!-- Protege 4.1 (it handles OWL2) -->
 			 <dependency>
 			    <groupId>guess</groupId>

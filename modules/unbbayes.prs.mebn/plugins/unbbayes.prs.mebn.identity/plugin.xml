@@ -3,7 +3,7 @@
 <!-- This is a plugin for new nodes in MEBN.  -->
 <plugin id="unbbayes.prs.mebn.identity" version="1.0.0">
     <requires>
-        <import plugin-id="unbbayes.prs.mebn"/>
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15"/>
         <import plugin-id="unbbayes.io.mebn.UbfIO" plugin-version="1.1.0"/>
     </requires>
     <runtime>

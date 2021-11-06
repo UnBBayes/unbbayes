@@ -234,16 +234,23 @@
 	</build>
 
 
-		<dependencies>
-			<!-- This is a plugin project for UnBBayes. Since it uses classes from the core, 
-			     UnBBayes is indeed a dependency -->
-			
+	<!-- Dependencies that are not present in maven central repository are here -->
+	<repositories>
+		<repository>
+			<id>UnBBayes-repo</id>
+			<name>Custom maven repository</name>
+			<url>file://${project.basedir}/lib/repository</url>
+		</repository>
+	</repositories>
+
+	<dependencies>
+		<!-- This is a plugin project for UnBBayes. Since it uses classes from the 
+			core, UnBBayes is indeed a dependency -->
+	
 		<!-- PROTEGE-OWL -->
-		<!--
-			ICU is a mature, widely used set of C/C++ and Java libraries
-			providing Unicode and Globalization support for software
-			applications. Necessary for Protege. http://www.icu-project.org/
-		-->
+		<!-- ICU is a mature, widely used set of C/C++ and Java libraries providing 
+			Unicode and Globalization support for software applications. Necessary for 
+			Protege. http://www.icu-project.org/ -->
 		<dependency>
 			<groupId>com.ibm.icu</groupId>
 			<artifactId>icu4j</artifactId>
@@ -255,89 +262,76 @@
 			<artifactId>iri</artifactId>
 			<version>2.4</version>
 		</dependency>
-		
-		<!--
-			Jena is a Java framework for building Semantic Web applications. It
-			provides a programmatic environment for RDF, RDFS and OWL, SPARQL
-			and includes a rule-based inference engine. Necessary for Protege.
-			http://jena.sourceforge.net/
-		-->
+	
+		<!-- Jena is a Java framework for building Semantic Web applications. It 
+			provides a programmatic environment for RDF, RDFS and OWL, SPARQL and includes 
+			a rule-based inference engine. Necessary for Protege. http://jena.sourceforge.net/ -->
 		<dependency>
 			<groupId>guess</groupId>
 			<artifactId>jena</artifactId>
 			<version>2.4</version>
 		</dependency>
-		
-		
-		<!--
-			PowerLoom is a full-function, logic-based knowledge representation
-			and reasoning system, that supports all aspects of knowledge-based
-			applications.
-			http://www.isi.edu/isd/LOOM/PowerLoom/documentation/manual/manual_2.html
-		-->
+	
+	
+		<!-- PowerLoom is a full-function, logic-based knowledge representation 
+			and reasoning system, that supports all aspects of knowledge-based applications. 
+			http://www.isi.edu/isd/LOOM/PowerLoom/documentation/manual/manual_2.html -->
 		<dependency>
 			<groupId>guess</groupId>
 			<artifactId>powerloom</artifactId>
 			<version>1.0</version>
 		</dependency>
-		
-		<!--
-			STELLA is a strongly typed, object-oriented, Lisp-like language,
-			designed to facilitate symbolic programming tasks in artificial
-			intelligence applications. Necessary for PowerLoom.
-			http://www.isi.edu/isd/LOOM/Stella/
-		-->
+	
+		<!-- STELLA is a strongly typed, object-oriented, Lisp-like language, designed 
+			to facilitate symbolic programming tasks in artificial intelligence applications. 
+			Necessary for PowerLoom. http://www.isi.edu/isd/LOOM/Stella/ -->
 		<dependency>
 			<groupId>guess</groupId>
 			<artifactId>stella</artifactId>
 			<version>1.0</version>
 		</dependency>
-
-		<!--
-			Protégé is a free, open source ontology editor and knowledge-base
-			framework. http://protege.stanford.edu/
-		-->
+	
+		<!-- Protégé is a free, open source ontology editor and knowledge-base framework. 
+			http://protege.stanford.edu/ -->
 		<dependency>
 			<groupId>guess</groupId>
 			<artifactId>protege</artifactId>
 			<version>3.2</version>
 		</dependency>
-
-		<!--
-			The Protégé-OWL editor is an extension of Protégé that supports the
-			Web Ontology Language (OWL).
-			http://protege.stanford.edu/overview/protege-owl.html
-		-->
-
+	
+		<!-- The Protégé-OWL editor is an extension of Protégé that supports the 
+			Web Ontology Language (OWL). http://protege.stanford.edu/overview/protege-owl.html -->
+	
 		<dependency>
 			<groupId>guess</groupId>
 			<artifactId>protege-owl</artifactId>
 			<version>3.2</version>
 		</dependency>
-		
-		<!--
-			The Xerces Java Parser 1.4.4 supports the XML 1.0 recommendation and
-			contains advanced parser functionality, such as support for the
-			W3C's XML Schema recommendation version 1.0, DOM Level 2 version
-			1.0, and SAX Version 2, in addition to supporting the
-			industry-standard DOM Level 1 and SAX version 1 APIs. Necessary for
-			Protege. http://xerces.apache.org/xerces-j/
-		-->
+	
+		<!-- The Xerces Java Parser 1.4.4 supports the XML 1.0 recommendation and 
+			contains advanced parser functionality, such as support for the W3C's XML 
+			Schema recommendation version 1.0, DOM Level 2 version 1.0, and SAX Version 
+			2, in addition to supporting the industry-standard DOM Level 1 and SAX version 
+			1 APIs. Necessary for Protege. http://xerces.apache.org/xerces-j/ -->
 		<dependency>
 			<groupId>xerces</groupId>
 			<artifactId>xercesImpl</artifactId>
 			<version>2.8.1</version>
 		</dependency>
-		
-		<!-- RSyntaxTextArea is a library for text areas with syntax highlighting in swing -->
-		<!-- It's licensed under modified BSD license (the 3-clause BSD license), which is GPL compatible accordingly to https://www.gnu.org/licenses/license-list.en.html#GPLCompatibleLicenses -->
+	
+		<!-- RSyntaxTextArea is a library for text areas with syntax highlighting 
+			in swing -->
+		<!-- It's licensed under modified BSD license (the 3-clause BSD license), 
+			which is GPL compatible accordingly to https://www.gnu.org/licenses/license-list.en.html#GPLCompatibleLicenses -->
 		<dependency>
 			<groupId>com.fifesoft</groupId>
 			<artifactId>rsyntaxtextarea</artifactId>
 			<version>2.6.1</version>
 		</dependency>
-		<!-- Autocomplete library of RSyntaxTextArea enables autocomplete feature in RSyntaxTextArea -->
-		<!-- It's licensed under modified BSD license (the 3-clause BSD license), which is GPL compatible accordingly to https://www.gnu.org/licenses/license-list.en.html#GPLCompatibleLicenses -->
+		<!-- Autocomplete library of RSyntaxTextArea enables autocomplete feature 
+			in RSyntaxTextArea -->
+		<!-- It's licensed under modified BSD license (the 3-clause BSD license), 
+			which is GPL compatible accordingly to https://www.gnu.org/licenses/license-list.en.html#GPLCompatibleLicenses -->
 		<dependency>
 			<groupId>com.fifesoft</groupId>
 			<artifactId>autocomplete</artifactId>
@@ -348,31 +342,27 @@
 			<artifactId>rstaui</artifactId>
 			<version>2.6.0</version>
 		</dependency>
-			
+	
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>4.22.19-SNAPSHOT</version>
-			<optional>false</optional>
+			<scope>provided</scope>
 		</dependency>
-		
-
+	
 		<!-- JUNIT -->
-			<!--
-				JUnit is a simple framework to write repeatable tests. It is an
-				instance of the xUnit architecture for unit testing frameworks.
-				http://junit.sourceforge.net/
-			-->
-			<!-- JUnit should not be included to distributables of GPL projects, because it is released under Eclipse public license, which is incompatible with GPL -->
-		
-		
+		<!-- JUnit is a simple framework to write repeatable tests. It is an instance 
+			of the xUnit architecture for unit testing frameworks. http://junit.sourceforge.net/ -->
+		<!-- JUnit should not be included to distributables of GPL projects, because 
+			it is released under Eclipse public license, which is incompatible with GPL -->
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
 			<version>4.12</version>
 			<scope>test</scope>
 		</dependency>
-		</dependencies>
+	</dependencies>
+
 	<reporting>
 		<plugins>
 			<plugin>
