@@ -252,7 +252,7 @@
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
 			<version>4.22.19-SNAPSHOT</version>
-			<scope>provided</scope>
+			<scope>compile</scope>
 		</dependency>
 	</dependencies>
 	

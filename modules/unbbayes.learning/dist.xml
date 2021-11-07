@@ -67,23 +67,5 @@
 		</fileSet>
 	</fileSets>
 
-
-	<dependencySets>
-		<dependencySet>
-			<outputDirectory>${artifactId}-${version}/lib</outputDirectory>
-			<unpack>false</unpack>
-			<scope>runtime</scope>
-			<includes>
-				<include>*:jar:*</include>
-			</includes>
-			<excludes>
-				<exclude>*:sources</exclude>
-				<exclude>br.unb.cic:*</exclude>
-				<exclude>net.sf.jpf:*</exclude>
-				<exclude>junit:*</exclude>
-			</excludes>
-		</dependencySet>
-	</dependencySets>
-
 </assembly>
 
