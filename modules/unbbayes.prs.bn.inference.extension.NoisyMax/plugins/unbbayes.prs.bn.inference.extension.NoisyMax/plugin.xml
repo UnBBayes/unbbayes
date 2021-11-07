@@ -1,9 +1,9 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin descriptor for noisy-max feature -->
-<plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.1.1">
+<plugin id="unbbayes.prs.bn.inference.extension.NoisyMax" version="0.1.2">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
     </requires>
     <runtime>
         <library type="resources" path="icons/" id="icons">
@@ -11,7 +11,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.bn.inference.extension.NoisyMax" path="unbbayes.prs.bn.inference.extension.NoisyMax-0.1.1.jar" type="code" >
+        <library id="unbbayes.prs.bn.inference.extension.NoisyMax" path="unbbayes.prs.bn.inference.extension.NoisyMax-0.1.2-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
