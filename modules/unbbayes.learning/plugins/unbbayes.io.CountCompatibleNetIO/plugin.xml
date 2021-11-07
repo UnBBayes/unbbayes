@@ -4,9 +4,12 @@
     in non-standard NET format (this is used to support 2nd order Bayes nets, in which 
     conditional probability tables represent probability *distribution* 
     instead of actual probabilities) -->
-<plugin id="unbbayes.io.NetIO" version="2.0.0">	<!-- Override old NetIO -->
+<!-- Override old NetIO -->
+<!-- <plugin id="unbbayes.io.NetIO" version="2.0.0"> -->
+<plugin id="unbbayes.io.CountCompatibleNetIO" version="1.0.1">	
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.learning" plugin-version="1.3.2"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="NetIO">
         <parameter id="class" value="unbbayes.io.CountCompatibleNetIOPluginWrapper" />
