@@ -4027,6 +4027,9 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		this.isToCompileNormallyWhenLoopyAndDeletingArcs = isToCompileNormallyWhenLoopyAndDeletingArcs;
 	}
 
-
+	@Override
+	public String getName() {
+		return super.getName() + " (incremental)";
+	}
 
 }
