@@ -217,13 +217,17 @@
 		<name>Universidade de Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<properties>
+   		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+ 	</properties>
 	<build>
 		<plugins>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.7</source>
-					<target>1.7</target>
+					<source>1.8</source>
+					<target>1.8</target>
+					<encoding>UTF-8</encoding>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -249,6 +253,7 @@
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
 				<version>4.22.19-SNAPSHOT</version>
+				<scope>provided</scope>
 			</dependency>
 			
 			
