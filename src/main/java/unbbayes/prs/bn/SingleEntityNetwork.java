@@ -1485,7 +1485,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	 * @return the arcs generated when inserting non-directed arcs to this net
 	 * @see #moralize()
 	 */
-	protected List<Edge> getMarkovArcs() {
+	public List<Edge> getMarkovArcs() {
 		return this.arcosMarkov;
 	}
 
@@ -1494,7 +1494,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	 * @param markovArcs : the arcs generated when inserting non-directed arcs to this net
 	 * @see #moralize()
 	 */
-	protected void setMarkovArcs(List<Edge> markovArcs) {
+	public void setMarkovArcs(List<Edge> markovArcs) {
 		this.arcosMarkov = markovArcs;
 	}
 
