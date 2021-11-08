@@ -1,9 +1,9 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
 <!-- This is a plugin descriptor for Monte Carlo Sampling module -->
-<plugin id="unbbayes.simulation.montecarlo.sampling" version="1.1.0">
+<plugin id="unbbayes.simulation.montecarlo.sampling" version="1.1.1">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
     </requires>
     <runtime>
      	<library type="resources" path="icons/" id="icons">
@@ -11,7 +11,10 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.simulation.montecarlo.sampling" path="unbbayes.simulation.montecarlo.sampling-1.1.0.jar" type="code" >
+        <library id="unbbayes.simulation.montecarlo.sampling" path="unbbayes.simulation.montecarlo.sampling-1.1.1-SNAPSHOT.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+        <library id="yamlbeans" path="lib/yamlbeans-1.08.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>

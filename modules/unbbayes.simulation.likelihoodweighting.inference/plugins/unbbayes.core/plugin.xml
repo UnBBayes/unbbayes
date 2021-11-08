@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
-<plugin id="unbbayes.util.extension.core" version="1.0.1"
+<plugin id="unbbayes.util.extension.core" version="4.22.19"
     class="unbbayes.util.extension.PluginCore">
     <runtime>
         <library id="core" path="/" type="code">
@@ -172,7 +172,7 @@
     	 	name: the name of the panel. This is going to be used as a label for the panel
     	 	
     	 	panelBuilder: class implementing unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder. This is basically
-    	 	      a class holding a swing JPanel, displayed to the user in order to edit this node's information, such as
+    	 	      a class hoalding a swing JPanel, displayed to the user in order to edit this node's information, such as
     	 	      probability distribution functions and other specific details.
     	 	       
     	 	description: a brief description of the panel. This is going to be used a tool tip text.
