@@ -1502,7 +1502,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	/**
 	 * @return the copy of arcs generated in {@link #moralize()}
 	 */
-	protected List<Edge> getEdgesCopy() {
+	public List<Edge> getEdgesCopy() {
 		return this.copiaArcos;
 	}
 
@@ -1510,7 +1510,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	/**
 	 * @param edgesCopy : the copy of arcs generated in {@link #moralize()}
 	 */
-	protected void setEdgesCopy(List<Edge> edgesCopy) {
+	public void setEdgesCopy(List<Edge> edgesCopy) {
 		this.copiaArcos = edgesCopy;
 	}
 	
