@@ -4,7 +4,8 @@
 <!-- This is not a new plugin, because it only adds special config into existing algorithm -->
 <plugin id="unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel" version="1.1.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.11.5"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm" plugin-version="2.0.0"/>
     </requires>
     <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="AutomaticAbsortionJunctionTreeOptionPanel">
         <parameter id="class" value="unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel" />

@@ -1,9 +1,10 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This plug-in adds support for value trees: a hierarchy of states (states of nodes that can be decomposed to other states) -->
 <plugin id="unbbayes.prs.bn.valueTree" version="1.1.0">
     <requires>
-        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.17.8"/>
-        <import plugin-id="unbbayes.prs.bn.inference.extension.MinProductJunctionTree"/>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm" plugin-version="2.0.0"/>
     </requires>
     <runtime>
         <library id="valueTree" path="classes/" type="code">
@@ -26,6 +27,6 @@
     </extension> 
      <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="ValueTreeNetIO">
         <parameter id="class" value="unbbayes.io.ValueTreeNetIO" />
-        <parameter id="name" value="ValueTree" />
+        <parameter id="name" value="ValueTree (alpha)" />
     </extension>
 </plugin>

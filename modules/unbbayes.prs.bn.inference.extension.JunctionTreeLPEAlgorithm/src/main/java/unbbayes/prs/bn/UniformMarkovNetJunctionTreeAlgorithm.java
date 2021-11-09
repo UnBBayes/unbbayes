@@ -14,6 +14,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
+import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -75,7 +76,7 @@ public class UniformMarkovNetJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#getName()
 	 */
 	public String getName() {
-		return "UniformMarkovNetJunctionTree";
+		return "Markov Net (alpha)";
 	}
 	
 	/**
@@ -108,18 +109,18 @@ public class UniformMarkovNetJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 		});
 		
 		// check utility nodes
-		ret.add(new IJunctionTreeCommand() {
-			public void undoAction(IInferenceAlgorithm algorithm, Graph graph) throws UndoableJTCommandException {throw new UndoableJTCommandException();}
-			public void doAction(IInferenceAlgorithm algorithm, Graph graph) {
-				if (graph.getNodeCount() > 0) {
-					try {
-						verifyUtility(graph);
-					} catch (Exception e) {
-						throw new RuntimeException(e);
-					}
-				}
-			}
-		});
+//		ret.add(new IJunctionTreeCommand() {
+//			public void undoAction(IInferenceAlgorithm algorithm, Graph graph) throws UndoableJTCommandException {throw new UndoableJTCommandException();}
+//			public void doAction(IInferenceAlgorithm algorithm, Graph graph) {
+//				if (graph.getNodeCount() > 0) {
+//					try {
+//						verifyUtility(graph);
+//					} catch (Throwable e) {
+//						throw new RuntimeException(e);
+//					}
+//				}
+//			}
+//		});
 		
 		// check cycles
 		ret.add(new IJunctionTreeCommand() {
@@ -130,7 +131,7 @@ public class UniformMarkovNetJunctionTreeAlgorithm extends JunctionTreeAlgorithm
 					try {
 						// TODO move the content of net.verifyCycles() to this class
 						net.verifyCycles();
-					} catch (Exception e) {
+					} catch (Throwable e) {
 						throw new RuntimeException(e);
 					}
 				}

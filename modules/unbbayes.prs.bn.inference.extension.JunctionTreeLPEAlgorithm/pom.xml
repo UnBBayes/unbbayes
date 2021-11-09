@@ -206,6 +206,9 @@
 		<name>Universidade de Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<properties>
+   		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+ 	</properties>
 	<build>
 		<plugins>
 			<plugin>
@@ -213,6 +216,7 @@
 				<configuration>
 					<source>1.8</source>
 					<target>1.8</target>
+					<encoding>UTF-8</encoding>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -231,70 +235,33 @@
 			</plugin>
 		</plugins>
 	</build>
-		<dependencies>
-			<!-- This is a plugin project for UnBBayes. Since it uses classes from the core, 
-			     UnBBayes is indeed a dependency -->
-			<dependency>
-				<groupId>br.unb.cic</groupId>
-				<artifactId>unbbayes</artifactId>
-				<version>4.22.19-SNAPSHOT</version>
-			</dependency>
-			
-			
-			<!-- This is for dynamic JT compilation algorithm -->
-			<dependency>
-				<groupId>edu.gmu</groupId>
-				<artifactId>unbbayes.prs.bn.incrementalJT</artifactId>
-				<version>1.0.3-SNAPSHOT</version>
-			</dependency>
-			
-			
-			<!-- This is for calculating arc strengths with approximate algorithms -->
-			<dependency>
-				<groupId>br.unb.cic</groupId>
-				<artifactId>unbbayes.simulation.likelihoodweighting.inference</artifactId>
-				<version>1.2.0-SNAPSHOT</version>
-				<scope>test</scope>
-				<optional>true</optional>
-			</dependency>
-			
-			<!-- This is for reading csv files -->
-<!-- 			<dependency> -->
-<!-- 				<groupId>net.sf.opencsv</groupId> -->
-<!-- 				<artifactId>opencsv</artifactId> -->
-<!-- 				<version>2.3</version> -->
-<!-- 			</dependency> -->
-			
-			<!-- This is for Base64 encoding using javax -->
-<!-- 			<dependency> -->
-<!-- 				<groupId>javax.mail</groupId> -->
-<!-- 				<artifactId>javax.mail-api</artifactId> -->
-<!-- 				<version>1.4.7</version> -->
-<!-- 			</dependency> -->
 
-			<!-- This is for Base 64 encoding using apache commons -->
-<!-- 			<dependency> -->
-<!-- 				<groupId>commons-codec</groupId> -->
-<!-- 				<artifactId>commons-codec</artifactId> -->
-<!-- 				<version>1.9</version> -->
-<!-- 			</dependency> -->
-			
-			<!-- JUNIT -->
-			<!--
-				JUnit is a simple framework to write repeatable tests. It is an
-				instance of the xUnit architecture for unit testing frameworks.
-				http://junit.sourceforge.net/
-			-->
-			<!-- This project does not use JUnit 
-			<dependency>
-				<groupId>junit</groupId>
-				<artifactId>junit</artifactId>
-				<version>4.1</version>
-			</dependency>
-			 -->
-			<!-- JUNIT -->
+	<dependencies>
+		<!-- This is a plugin project for UnBBayes. Since it uses classes from 
+			the core, UnBBayes is indeed a dependency -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.22.19-SNAPSHOT</version>
+		</dependency>
 
+		<!-- This is for dynamic JT compilation algorithm -->
+		<dependency>
+			<groupId>edu.gmu</groupId>
+			<artifactId>unbbayes.prs.bn.incrementalJT</artifactId>
+			<version>1.0.3-SNAPSHOT</version>
+		</dependency>
+
+		<!-- This is for calculating arc strengths with approximate algorithms -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes.simulation.likelihoodweighting.inference</artifactId>
+			<version>1.2.0-SNAPSHOT</version>
+			<scope>test</scope>
+			<optional>true</optional>
+		</dependency>
 	</dependencies>
+	
 	<reporting>
 		<plugins>
 			<plugin>

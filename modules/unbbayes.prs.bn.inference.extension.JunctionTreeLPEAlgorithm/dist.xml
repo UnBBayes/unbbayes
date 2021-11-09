@@ -3,20 +3,12 @@
 	<formats>
 		<format>zip</format>
 	</formats>
-	<includeBaseDirectory>true</includeBaseDirectory>
-	<dependencySets>
-		<dependencySet>
-			<outputDirectory>/</outputDirectory>
-			<useProjectArtifact>true</useProjectArtifact>
-			<unpack>true</unpack>
-			<scope>runtime</scope>
-		</dependencySet>
-	</dependencySets>
+	<includeBaseDirectory>false</includeBaseDirectory>
 	<fileSets>
 		<fileSet>
 			<directory>plugins/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/icons/
 			</directory>
-			<outputDirectory>icons</outputDirectory>
+			<outputDirectory>${artifactId}-${version}/icons</outputDirectory>
 			<includes>
 				<include>**/*</include>
 			</includes>
@@ -24,7 +16,7 @@
 		<fileSet>
 			<directory>plugins/unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm/
 			</directory>
-			<outputDirectory></outputDirectory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
 			<includes>
 				<include>plugin.xml</include>
 				<include>README.txt</include>
@@ -33,7 +25,7 @@
 		<fileSet>
 			<directory>plugins/unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/icons/
 			</directory>
-			<outputDirectory>icons</outputDirectory>
+			<outputDirectory>unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/icons</outputDirectory>
 			<includes>
 				<include>**/*</include>
 			</includes>
@@ -41,7 +33,41 @@
 		<fileSet>
 			<directory>plugins/unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/
 			</directory>
-			<outputDirectory></outputDirectory>
+			<outputDirectory>unbbayes.gui.option.extension.AutomaticAbsortionJunctionTreeOptionPanel/</outputDirectory>
+			<includes>
+				<include>plugin.xml</include>
+				<include>README.txt</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>plugins/unbbayes.prs.bn.valueTree/icons/
+			</directory>
+			<outputDirectory>unbbayes.prs.bn.valueTree/icons</outputDirectory>
+			<includes>
+				<include>**/*</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>plugins/unbbayes.prs.bn.valueTree/
+			</directory>
+			<outputDirectory>unbbayes.prs.bn.valueTree/</outputDirectory>
+			<includes>
+				<include>plugin.xml</include>
+				<include>README.txt</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>plugins/unbbayes.prs.markov/icons/
+			</directory>
+			<outputDirectory>unbbayes.prs.markov/icons</outputDirectory>
+			<includes>
+				<include>**/*</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>plugins/unbbayes.prs.markov/
+			</directory>
+			<outputDirectory>unbbayes.prs.markov/</outputDirectory>
 			<includes>
 				<include>plugin.xml</include>
 				<include>README.txt</include>
@@ -49,7 +75,7 @@
 		</fileSet>
 		<fileSet>
 			<directory>target/</directory>
-			<outputDirectory></outputDirectory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
 			<includes>
 				<include>*.jar</include>
 			</includes>
