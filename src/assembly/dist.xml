@@ -64,7 +64,9 @@
 			<outputDirectory>/lib</outputDirectory>
 			<excludes>
 				<exclude>unbbayes*.*</exclude>
+				<exclude>br.unb.cic:unbbayes</exclude>
 				<exclude>junit*.*</exclude>
+				<exclude>junit:junit</exclude>
 				<exclude>hamcrest*.*</exclude>
 			</excludes>
 			<unpack>false</unpack>
