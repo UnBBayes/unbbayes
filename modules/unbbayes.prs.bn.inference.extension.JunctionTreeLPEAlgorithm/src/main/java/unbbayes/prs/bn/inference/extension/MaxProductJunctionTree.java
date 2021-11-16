@@ -2,12 +2,15 @@ package unbbayes.prs.bn.inference.extension;
 
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
+import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -20,14 +23,15 @@ import unbbayes.prs.bn.Separator;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 
 /**
  * This is a junction tree which does max-value search in {@link #absorb(unbbayes.prs.bn.Clique, unbbayes.prs.bn.Clique)}
  * instead of marginalization.
+ * 
  * @author Shou Matsumoto
- *
  */
-public class MaxProductJunctionTree extends JunctionTree implements IPropagationOperationHolder, IExplanationJunctionTree {
+public class MaxProductJunctionTree extends JunctionTree implements IPropagationOperationHolder, IExplanationJunctionTree, INodeFilterAlgorithm {
 
 	private static final long serialVersionUID = -1578552075553635178L;
 
@@ -49,7 +53,9 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	private static boolean isToUseSingletonListsInAbsorb = true;
 	/** This is the singleton temporary list used by {@link #absorb(Clique, Clique)} when {@link #isToUseSingletonListsInAbsorb()} == true */
 	private static List<Node> singletonListForAbsorb = new ArrayList<Node>(7);
-	
+
+	private Collection<INode> nodesToIgnore;
+
 	/**
 	 * Default constructor
 	 */
@@ -65,12 +71,11 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 			t.printStackTrace();
 		}
 	}
-	
-	
 
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.bn.JunctionTree#absorb(unbbayes.prs.bn.Clique, unbbayes.prs.bn.Clique)
 	 */
+	@Override
 	protected void absorb(Clique clique1, Clique clique2) {
 		Separator sep = getSeparator(clique1, clique2);
 		if (sep == null) {
@@ -103,23 +108,36 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 		}
 
 		// temporary table for ratio calculation
-		PotentialTable dummyTable =
-			(PotentialTable) clique2.getProbabilityFunction().getTemporaryClone();
-		
+		PotentialTable dummyTable = clique2.getProbabilityFunction().getTemporaryClone();
+
+		// extract the nodes NOT to max-out
+		// (default sum-out operation will be used instead)
+		Collection<INode> nodesToSumOut = getNodesToIgnore();
+
 		for (int i = 0; i < maxOut.size(); i++) {
-			PotentialTable.ISumOperation backupOp = dummyTable.getSumOperation();	// backup real op
-			// TODO store maximum values so that we can update content of dummyTable with max instead of marginal
-			dummyTable.setSumOperation(getMaxOperation());	// substitute op w/ operator for comparison (max) instead of sum (marginal)
-			// remove maxout (this will automatically marginalize)
-			dummyTable.removeVariable(maxOut.get(i));	// no normalization, 
-			// TODO the removal did a marginalization. Do max right now
-			dummyTable.setSumOperation(backupOp);	// restore previous op
+			// extract the node to sum/max out
+			Node nodeToRemove = maxOut.get(i);
+
+			// backup original operation
+			PotentialTable.ISumOperation backupOp = dummyTable.getSumOperation();
+
+			// substitute w/ operator for comparison (max) instead of sum (marginal)
+			// if it is applicable for the current node
+			if (!nodesToSumOut.contains(nodeToRemove)) {
+				dummyTable.setSumOperation(getMaxOperation());
+			} // else use default sum-out operation (default marginalization)
+
+			// Remove node (this will automatically marginalize).
+			// No normalization is required because: if max-out then no normalization
+			// required, and if sum-out then it will be normal 
+			// given that it was previously normalized.
+			dummyTable.removeVariable(nodeToRemove);
+
+			// restore backup
+			dummyTable.setSumOperation(backupOp);
 		}
-		
 
-		PotentialTable originalSeparatorTable =
-			(PotentialTable) sepTab.getTemporaryClone();
-
+		PotentialTable originalSeparatorTable = sepTab.getTemporaryClone();
 		for (int i = sepTab.tableSize() - 1; i >= 0; i--) {
 			sepTab.setValue(i, dummyTable.getValue(i));
 		}
@@ -580,5 +598,104 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	public static void setToUseSingletonListsInAbsorb(
 			boolean isToUseSingletonListsInAbsorb) {
 		MaxProductJunctionTree.isToUseSingletonListsInAbsorb = isToUseSingletonListsInAbsorb;
+	}
+
+
+
+	@Override
+	public void setNetwork(Graph g) throws IllegalArgumentException {
+		// TODO Auto-generated method stub
+		
+	}
+
+
+
+	@Override
+	public Graph getNetwork() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+
+
+	@Override
+	public void run() throws IllegalStateException {
+		// TODO Auto-generated method stub
+		
+	}
+
+
+
+	@Override
+	public String getName() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+
+
+	@Override
+	public String getDescription() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+
+
+	@Override
+	public void reset() {
+		// TODO Auto-generated method stub
+		
+	}
+
+
+
+	@Override
+	public void propagate() {
+		// TODO Auto-generated method stub
+		
+	}
+
+
+
+	@Override
+	public void addInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
+		// TODO Auto-generated method stub
+		
+	}
+
+
+
+	@Override
+	public void removeInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
+		// TODO Auto-generated method stub
+		
+	}
+
+
+
+	@Override
+	public void setMediator(INetworkMediator mediator) {
+		// TODO Auto-generated method stub
+		
+	}
+
+	@Override
+	public INetworkMediator getMediator() {
+		// TODO Auto-generated method stub
+		return null;
+	}
+
+	@Override
+	public synchronized Collection<INode> getNodesToIgnore() {
+		if (nodesToIgnore == null) {
+			nodesToIgnore = new HashSet<>();
+		}
+		return nodesToIgnore;
+	}
+
+	@Override
+	public synchronized void setNodesToIgnore(Collection<INode> nodesToIgnore) {
+		this.nodesToIgnore = nodesToIgnore;
 	}
 }

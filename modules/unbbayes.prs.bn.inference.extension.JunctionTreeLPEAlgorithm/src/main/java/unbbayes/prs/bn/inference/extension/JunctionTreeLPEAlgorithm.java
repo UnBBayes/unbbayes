@@ -20,7 +20,7 @@ import unbbayes.util.Debug;
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeLPEAlgorithm extends JunctionTreeMPEAlgorithm {
+public class JunctionTreeLPEAlgorithm extends JunctionTreeMAPAlgorithm {
 
 
 	/** Default value of {@link #getDefaultJunctionTreeBuilder()} */

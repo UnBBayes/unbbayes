@@ -10,7 +10,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeLPEComplementAlgorithm extends JunctionTreeMPEAlgorithm {
+public class JunctionTreeLPEComplementAlgorithm extends JunctionTreeMAPAlgorithm {
 
 
 	/**

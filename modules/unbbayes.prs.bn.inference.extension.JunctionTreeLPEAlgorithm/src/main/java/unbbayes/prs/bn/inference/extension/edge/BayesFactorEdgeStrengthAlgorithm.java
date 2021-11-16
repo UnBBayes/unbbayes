@@ -24,7 +24,7 @@ import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
-import unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm;
+import unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm;
 import unbbayes.util.Debug;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IClassVariableInferenceAlgorithm;
@@ -69,9 +69,9 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	 * 
 	 * @see #getAbductionAlgorithm()
 	 * @see #initMostProbableStates()
-	 * @see JunctionTreeMPEAlgorithm
+	 * @see JunctionTreeMAPAlgorithm
 	 */
-	public static final IInferenceAlgorithm MPE_ABDUCTION_ALGORITHM = new JunctionTreeMPEAlgorithm();
+	public static final IInferenceAlgorithm MPE_ABDUCTION_ALGORITHM = new JunctionTreeMAPAlgorithm();
 
 	/**
 	 * Instances of {@link BayesFactorEdgeStrengthAlgorithm} will contain this

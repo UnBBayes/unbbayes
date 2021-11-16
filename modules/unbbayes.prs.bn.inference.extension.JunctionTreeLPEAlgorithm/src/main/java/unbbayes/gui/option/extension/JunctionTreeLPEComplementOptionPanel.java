@@ -9,7 +9,7 @@ import unbbayes.prs.bn.inference.extension.JunctionTreeLPEComplementAlgorithm;
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeLPEComplementOptionPanel extends JunctionTreeMPEOptionPanel {
+public class JunctionTreeLPEComplementOptionPanel extends JunctionTreeMAPOptionPanel {
 
 	private static final long serialVersionUID = -7815171835909757541L;
 

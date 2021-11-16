@@ -28,12 +28,12 @@ import unbbayes.util.Debug;
 
 /**
  * JUnit tests for
- * {@link unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm}.
+ * {@link unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm}.
  * 
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeMPEAlgorithmTest {
+public class JunctionTreeMAPAlgorithmTest {
 
 	private static boolean debugMode;
 
@@ -70,7 +70,7 @@ public class JunctionTreeMPEAlgorithmTest {
 
 	/**
 	 * Test method for
-	 * {@link unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm#propagate()}.
+	 * {@link unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm#propagate()}.
 	 */
 	@Test
 	public void testPropagate() throws Exception {
@@ -113,7 +113,7 @@ public class JunctionTreeMPEAlgorithmTest {
 
 		// run the Most Probable Explanation Algorithm (MPE)
 		// for comparison
-		JunctionTreeMPEAlgorithm algorithm = new JunctionTreeMPEAlgorithm();
+		JunctionTreeMAPAlgorithm algorithm = new JunctionTreeMAPAlgorithm();
 		algorithm.setNet(net);
 		// initialize the algorithm
 		algorithm.run();
@@ -213,7 +213,7 @@ public class JunctionTreeMPEAlgorithmTest {
 
 	/**
 	 * Regression test for
-	 * {@link unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm#propagate()}
+	 * {@link unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm#propagate()}
 	 * to check for underflows that were happening to a large network.
 	 */
 	@Test
@@ -226,7 +226,7 @@ public class JunctionTreeMPEAlgorithmTest {
 		assertFalse(net.getEdges().isEmpty());
 
 		// run the junction tree MPE algorithm
-		JunctionTreeMPEAlgorithm algorithm = new JunctionTreeMPEAlgorithm(net);
+		JunctionTreeMAPAlgorithm algorithm = new JunctionTreeMAPAlgorithm(net);
 		algorithm.run();
 		algorithm.propagate();
 

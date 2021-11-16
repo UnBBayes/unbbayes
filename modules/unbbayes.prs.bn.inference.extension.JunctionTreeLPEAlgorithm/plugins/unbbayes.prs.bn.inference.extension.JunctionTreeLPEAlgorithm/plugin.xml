@@ -12,7 +12,7 @@
         </library>
     </runtime>
     <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MaxProductJunctionTree">
-        <parameter id="class" value="unbbayes.gui.option.extension.JunctionTreeMPEOptionPanel" />
+        <parameter id="class" value="unbbayes.gui.option.extension.JunctionTreeMAPOptionPanel" />
     </extension>
     <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MinProductJunctionTree">
         <parameter id="class" value="unbbayes.gui.option.extension.JunctionTreeLPEOptionPanel" />

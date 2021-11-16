@@ -2291,7 +2291,7 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 	}
 
 	/* (non-Javadoc)
-	 * @see unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm#updateMarginals(unbbayes.prs.Graph)
+	 * @see unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm#updateMarginals(unbbayes.prs.Graph)
 	 */
 	protected void updateMarginals(Graph graph) {
 		//  do nothing, because marginals are not important for asset nodes
@@ -2409,7 +2409,7 @@ public class AssetPropagationInferenceAlgorithm extends AbstractAssetNetAlgorith
 	 * and most probable explanation (max-out - {@link unbbayes.prs.bn.PotentialTable.MaxOperation}) operations.
 	 * Hence, by setting cells to 0, the cell will be ignored in all 3 types of currently implemented 
 	 * algorithms based on junction tree (i.e. {@link unbbayes.prs.bn.JunctionTreeAlgorithm},
-	 * {@link unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}, {@link unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm}).
+	 * {@link unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}, {@link unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm}).
 	 * This method will also attempt to delete the node from the network.
 	 * @param origEvidences : only assets related to states of this node will be changed. 
 	 * {@link AssetNetwork#removeNode(Node)} will be used in order to delete this node from the {@link #getAssetNetwork()}.

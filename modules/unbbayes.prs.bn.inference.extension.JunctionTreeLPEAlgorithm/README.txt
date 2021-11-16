@@ -56,7 +56,9 @@ Note: some useful classes/interfaces in this plug-in (when used as library) are:
 Class - edu.gmu.ace.scicast.MarkovEngineImpl (main class of the Markov Engine backend in DAGGRE project <http://daggre.org/>)
 Interface - edu.gmu.ace.scicast.MarkovEngineInterface (interface of MarkovEngineImpl)
 
-Class - unbbayes.prs.bn.inference.extension.JunctionTreeMPEAlgorithm (UnBBayes' inference algorithm class for most probable explanation algorithm)
+Class - unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm (UnBBayes' inference algorithm class for most probable explanation algorithm)
 Class - unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm (UnBBayes' inference algorithm class for "least" probable explanation algorithm)
 Class - unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithm (UnBBayes' inference algorithm class for asset's update algorithm - the core of Markov Engine backend).
 Test suite - unbbayes.prs.bn.inference.extension.AssetAwareInferenceAlgorithmTest (Sample usage of AssetAwareInferenceAlgorithm and soft evidence - can also be used as sample for the other algorithms if adapted).
+Class - unbbayes.prs.bn.inference.extension.edge.BayesFactorEdgeStrengthAlgorithm (Bayes factor dynamic qualitative belief propagation -- to display direction and strength of influence with arc coloring and thickness).
+Class - unbbayes.prs.bn.inference.extension.edge.MutualInfoEdgeStrengthAlgorithm (Mutual Information dynamic qualitative explanation -- to display information entropy with arc thickness).

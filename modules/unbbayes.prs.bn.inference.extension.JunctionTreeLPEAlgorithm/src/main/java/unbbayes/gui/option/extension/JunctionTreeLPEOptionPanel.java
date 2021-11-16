@@ -9,7 +9,7 @@ import unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm;
  * @author Shou Matsumoto
  *
  */
-public class JunctionTreeLPEOptionPanel extends JunctionTreeMPEOptionPanel {
+public class JunctionTreeLPEOptionPanel extends JunctionTreeMAPOptionPanel {
 
 	private static final long serialVersionUID = -7418822697405220796L;
 
