@@ -44,12 +44,10 @@ public class DefaultJunctionTreeBuilder implements IJunctionTreeBuilder {
 	 * @see unbbayes.prs.bn.IJunctionTreeBuilder#buildJunctionTree(unbbayes.prs.Graph)
 	 */
 	public IJunctionTree buildJunctionTree(Graph network)  throws InstantiationException, IllegalAccessException {
-		if (network != null) {
-			if (network instanceof SingleEntityNetwork) {
-				SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) network;
-				if (singleEntityNetwork.isID()) {
-					this.setJunctionTreeClass(JunctionTreeID.class);
-				}
+		if (network instanceof SingleEntityNetwork) {
+			SingleEntityNetwork singleEntityNetwork = (SingleEntityNetwork) network;
+			if (singleEntityNetwork.isID()) {
+				this.setJunctionTreeClass(JunctionTreeID.class);
 			}
 		}
 		return (IJunctionTree)this.getJunctionTreeClass().newInstance();	// empty junction tree
