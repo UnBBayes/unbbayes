@@ -31,7 +31,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  * 
  * @author Shou Matsumoto
  */
-public class MaxProductJunctionTree extends JunctionTree implements IPropagationOperationHolder, IExplanationJunctionTree, INodeFilterAlgorithm {
+public class MaxProductJunctionTree extends JunctionTree implements IPropagationOperationHolder, IExplanationJunctionTree, INodeFilterImplementation {
 
 	private static final long serialVersionUID = -1578552075553635178L;
 
@@ -598,92 +598,6 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	public static void setToUseSingletonListsInAbsorb(
 			boolean isToUseSingletonListsInAbsorb) {
 		MaxProductJunctionTree.isToUseSingletonListsInAbsorb = isToUseSingletonListsInAbsorb;
-	}
-
-
-
-	@Override
-	public void setNetwork(Graph g) throws IllegalArgumentException {
-		// TODO Auto-generated method stub
-		
-	}
-
-
-
-	@Override
-	public Graph getNetwork() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-
-
-	@Override
-	public void run() throws IllegalStateException {
-		// TODO Auto-generated method stub
-		
-	}
-
-
-
-	@Override
-	public String getName() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-
-
-	@Override
-	public String getDescription() {
-		// TODO Auto-generated method stub
-		return null;
-	}
-
-
-
-	@Override
-	public void reset() {
-		// TODO Auto-generated method stub
-		
-	}
-
-
-
-	@Override
-	public void propagate() {
-		// TODO Auto-generated method stub
-		
-	}
-
-
-
-	@Override
-	public void addInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
-		// TODO Auto-generated method stub
-		
-	}
-
-
-
-	@Override
-	public void removeInferencceAlgorithmListener(IInferenceAlgorithmListener listener) {
-		// TODO Auto-generated method stub
-		
-	}
-
-
-
-	@Override
-	public void setMediator(INetworkMediator mediator) {
-		// TODO Auto-generated method stub
-		
-	}
-
-	@Override
-	public INetworkMediator getMediator() {
-		// TODO Auto-generated method stub
-		return null;
 	}
 
 	@Override

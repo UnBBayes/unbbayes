@@ -281,7 +281,12 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				// use the 1st node of the net by default
 				mainVariable = getNetwork().getNodes().stream().findFirst().get();
 			} catch (Exception e) {
-				Debug.println(getClass(), "Could not initialize main variable at getMainVariable()", e);
+				try {
+					mainVariable = getMediator().getGraph().getNodes().stream().findFirst().get();
+				} catch (Exception e2) {
+					Debug.println(getClass(), "Could not initialize main variable at getMainVariable()", e);
+					Debug.println(getClass(), "The second attempt failed too...", e2);
+				}
 			}
 		}
 		return mainVariable;

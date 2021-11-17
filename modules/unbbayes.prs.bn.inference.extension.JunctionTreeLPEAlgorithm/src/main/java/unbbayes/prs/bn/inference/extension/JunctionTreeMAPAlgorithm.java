@@ -3,18 +3,21 @@
  */
 package unbbayes.prs.bn.inference.extension;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Map.Entry;
 
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
-import unbbayes.prs.bn.DefaultJunctionTreeBuilder;
 import unbbayes.prs.bn.IJunctionTree;
 import unbbayes.prs.bn.IJunctionTreeBuilder;
+import unbbayes.prs.bn.IMapJunctionTreeBuilder;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.MAPJunctionTreeBuilder;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -33,8 +36,7 @@ import unbbayes.util.Debug;
 public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 
 	/** Default value of {@link #getJunctionTreeBuilder()} */
-	public static final IJunctionTreeBuilder DEFAULT_MAX_PROPAGATION_JUNCTION_TREE_BUILDER = new DefaultJunctionTreeBuilder(
-			MaxProductJunctionTree.class);
+	public static final IMapJunctionTreeBuilder DEFAULT_MAX_PROPAGATION_JUNCTION_TREE_BUILDER = new MAPJunctionTreeBuilder();
 
 	private IJunctionTreeBuilder defaultJunctionTreeBuilder = DEFAULT_MAX_PROPAGATION_JUNCTION_TREE_BUILDER;
 
@@ -241,12 +243,13 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 * 		Posterior (most possible is set to 100%): most possible state = 100%, other state = 30/70%
 	 * 
 	 */
+	@SuppressWarnings("deprecation")
 	protected void markMPEAs100Percent(Graph network, boolean isToCalculateRelativeProb) {
 		// The change bellow is to adhere to feature request #3314855
 		// Save the list of evidence entered
-		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
+		Map<String, Integer> evidenceMap = new HashMap<>();
 		// Mapping likelihood also to fix bug #3316285
-		Map<String, Float[]> likelihoodMap = new HashMap<String, Float[]>();
+		Map<String, float[]> likelihoodMap = new HashMap<>();
 		
 		for (Node node : network.getNodes()) {
 			// only consider nodes with a value in the JTree at the left side of BN compilation pane
@@ -257,10 +260,10 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				// remember evidence of this node, because we are going to clear them and restore them again
 				if (nodeWithMarginal.hasEvidence() && !isToCalculateRelativeProb) {
 					if (nodeWithMarginal.hasLikelihood()) {
-						Float[] likelihood = new Float[nodeWithMarginal.getStatesSize()];
+						float[] likelihood = new float[nodeWithMarginal.getStatesSize()];
 						for (int i = 0; i < nodeWithMarginal.getStatesSize(); i++) {
-				            likelihood[i] = nodeWithMarginal.getMarginalAt(i);
-				        }
+							likelihood[i] = nodeWithMarginal.getMarginalAt(i);
+						}
 						likelihoodMap.put(nodeWithMarginal.getName(), likelihood);
 					} else {
 						evidenceMap.put(nodeWithMarginal.getName(), nodeWithMarginal.getEvidence());
@@ -304,15 +307,12 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				// Reset evidence in order to allow changes in node which already had a different evidence set
 				this.reset();
 				// Enter the list of evidence again
-				for (String name : evidenceMap.keySet()) {
-					((TreeVariable)singleEntityNetwork.getNode(name)).addFinding(evidenceMap.get(name));
+				for (Entry<String, Integer> entry : evidenceMap.entrySet()) {
+					((TreeVariable) singleEntityNetwork.getNode(entry.getKey())).addFinding(entry.getValue());
 				}
 				// Enter the likelihood 
 				for (String name : likelihoodMap.keySet()) {
-					float[] likelihood = new float[likelihoodMap.get(name).length];
-					for (int i = 0; i < likelihood.length; i++) {
-						likelihood[i] = likelihoodMap.get(name)[i];
-					}
+					float[] likelihood = Arrays.copyOf(likelihoodMap.get(name), likelihoodMap.get(name).length);
 					((TreeVariable)singleEntityNetwork.getNode(name)).addLikeliHood(likelihood);
 				}
 				// Finally propagate evidence
@@ -321,7 +321,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 				if (this.getMediator() != null) {
 					// if we have access to the controller, update status label
 					float totalEstimateProb = this.getNet().PET();
-					this.getMediator().getScreen().setStatus(this.getResource()
+					this.getMediator().getScreen().setStatus(getResource()
 							.getString("statusEvidenceProbabilistic")
 							+ (totalEstimateProb * 100.0) + "%");
 				}
@@ -346,7 +346,7 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	@Override
 	public String getName() {
-		return "Junction Tree MPE";
+		return "Maximum a Posteriori";
 	}
 
 
