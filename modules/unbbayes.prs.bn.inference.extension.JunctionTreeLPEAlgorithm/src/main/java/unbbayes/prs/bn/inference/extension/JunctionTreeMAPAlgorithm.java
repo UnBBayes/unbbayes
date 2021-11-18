@@ -4,6 +4,8 @@
 package unbbayes.prs.bn.inference.extension;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -43,6 +45,8 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	private boolean isToCalculateProbOfNonMPE = true;
 
 	private boolean firstInitialization;
+	
+	private boolean ignoreEvidenceUnselectedNodes = false;
 
 	/**
 	 * The UnBBayes legacy plug-in framework require default constructors with no
@@ -82,6 +86,14 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#propagate()
 	 */
 	public void propagate() {
+		if (isIgnoreEvidenceUnselectedNodes()) {
+			// reset evidence of nodes marked to ignore
+			for (INode node : getNodesToIgnore()) {
+				if (node instanceof TreeVariable) {
+					((TreeVariable) node).resetEvidence();
+				}
+			}
+		}
 		super.propagate();
 		this.updateMarginals(this.getNetwork());
 		this.markMPEAs100Percent(this.getNetwork(), this.isToCalculateProbOfNonMPE());
@@ -330,9 +342,32 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 			}
 		}
 	}
-	
-	
-	
+
+	/**
+	 * @return just delegates to {@link #getDefaultJunctionTreeBuilder()}'s
+	 *         {@link INodeFilterImplementation#getNodesToIgnore()}.
+	 */
+	public Collection<INode> getNodesToIgnore() {
+		if (defaultJunctionTreeBuilder instanceof INodeFilterImplementation) {
+			return ((INodeFilterImplementation) defaultJunctionTreeBuilder).getNodesToIgnore();
+		}
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Just delegates to {@link #getDefaultJunctionTreeBuilder()}'s
+	 * {@link INodeFilterImplementation#setNodesToIgnore(Collection)}.
+	 * 
+	 * @param toIgnore : a collection of the nodes that shall be ignored bythis
+	 *                 inference algorithm.
+	 * 
+	 */
+	public void setNodesToIgnore(Collection<INode> toIgnore) {
+		if (defaultJunctionTreeBuilder instanceof INodeFilterImplementation) {
+			((INodeFilterImplementation) defaultJunctionTreeBuilder).setNodesToIgnore(toIgnore);
+		}
+	}
+
 	/* (non-Javadoc)
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getDescription()
 	 */
@@ -423,5 +458,21 @@ public class JunctionTreeMAPAlgorithm extends JunctionTreeAlgorithm {
 	protected synchronized void setFirstInitialization(boolean firstInitialization) {
 		this.firstInitialization = firstInitialization;
 	}
-	
+
+	/**
+	 * @return if true, evidence of nodes in {@link #getNodesToIgnore()} will not be
+	 *         processed.
+	 */
+	public boolean isIgnoreEvidenceUnselectedNodes() {
+		return ignoreEvidenceUnselectedNodes;
+	}
+
+	/**
+	 * @param ignore : if true, evidence of nodes in {@link #getNodesToIgnore()}
+	 *               will not be processed.
+	 */
+	public void setIgnoreEvidenceUnselectedNodes(boolean ignore) {
+		this.ignoreEvidenceUnselectedNodes = ignore;
+	}
+
 }

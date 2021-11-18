@@ -1,6 +1,7 @@
 package unbbayes.gui.option.extension;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -10,6 +11,7 @@ import javax.swing.DefaultListModel;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
@@ -20,8 +22,8 @@ import javax.swing.border.EmptyBorder;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.IMapJunctionTreeBuilder;
 import unbbayes.prs.bn.MAPJunctionTreeBuilder;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
@@ -42,6 +44,14 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 	private JList<JCheckBox> checkboxList;
 	private JScrollPane listScrollPane;
 	private JLabel descriptionLabel;
+
+	private JPanel mainPanel;
+
+	private JCheckBox ignoreEvidenceCheckbox;
+	
+	private static Color defaultNodeColor = ProbabilisticNode.getDescriptionColor();
+	
+	private Color ignoredNodeColor = Color.DARK_GRAY;
 
 	/**
 	 * Default constructor of plug-ins must be public.
@@ -76,22 +86,31 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 		this.removeAll();
 
 		this.setLayout(new BorderLayout());
+		mainPanel = new JPanel(new BorderLayout());
+		this.add(mainPanel, BorderLayout.CENTER);
 
 		selectLabel = new JLabel("Select the nodes to consider:", SwingConstants.CENTER);
-		this.add(selectLabel, BorderLayout.NORTH);
+		mainPanel.add(selectLabel, BorderLayout.NORTH);
 
 		checkboxList = new JList<>(new DefaultListModel<>());
 		checkboxList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 		checkboxList.setCellRenderer(new CheckBoxCellRenderer());
 
-		listScrollPane = new JScrollPane();
-		listScrollPane.setViewportView(checkboxList);
-		checkboxList.setLayoutOrientation(JList.VERTICAL);
+		listScrollPane = new JScrollPane(checkboxList);
+		checkboxList.setLayoutOrientation(JList.VERTICAL_WRAP);
 
-		this.add(listScrollPane, BorderLayout.CENTER);
+		mainPanel.add(listScrollPane, BorderLayout.CENTER);
 
 		descriptionLabel = new JLabel();
-		this.add(descriptionLabel, BorderLayout.SOUTH);
+		mainPanel.add(descriptionLabel, BorderLayout.SOUTH);
+
+		boolean checked = false;
+		JunctionTreeMAPAlgorithm alg = getInferenceAlgorithm();
+		if (alg != null) {
+			checked = alg.isIgnoreEvidenceUnselectedNodes();
+		}
+		ignoreEvidenceCheckbox = new JCheckBox("Ignore evidence in unselected nodes.", checked);
+		this.add(ignoreEvidenceCheckbox, BorderLayout.SOUTH);
 
 		this.resetCheckBoxList();
 	}
@@ -106,23 +125,15 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 			return;
 		}
 
-		JunctionTreeMAPAlgorithm alg = getInferenceAlgorithm();
-		if (alg == null) {
-			Debug.println(getClass(), "Inference algorithm was null");
-			return;
-		}
-
 		Network net = mediator.getNetwork();
 		if (net == null) {
-			Debug.println(getClass(), "No network was associated with the algorithm: " + alg);
+			Debug.println(getClass(), "No network was found.");
 			return;
 		}
 
-		IMapJunctionTreeBuilder builder = null;
-		if (alg.getDefaultJunctionTreeBuilder() instanceof IMapJunctionTreeBuilder) {
-			builder = (IMapJunctionTreeBuilder) alg.getDefaultJunctionTreeBuilder();
-		} else {
-			Debug.println(getClass(), alg + " was not associated with a " + IMapJunctionTreeBuilder.class.getName());
+		JunctionTreeMAPAlgorithm alg = getInferenceAlgorithm();
+		if (alg == null) {
+			Debug.println(getClass(), "Inference algorithm was not found");
 			return;
 		}
 
@@ -130,7 +141,7 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 		dataModel.clear();
 
 		for (Node node : net.getNodes()) {
-			boolean selected = !builder.getNodesToIgnore().contains(node);
+			boolean selected = !alg.getNodesToIgnore().contains(node);
 			dataModel.addElement(new JCheckBox(node.getName(), selected));
 		}
 
@@ -172,10 +183,11 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 
 			// listener to check the checkbox
 			checkboxList.addMouseListener(new MouseAdapter() {
+				@Override
 				public void mousePressed(MouseEvent e) {
 					int index = checkboxList.locationToIndex(e.getPoint());
 					if (index != -1) {
-						JCheckBox checkbox = (JCheckBox) checkboxList.getModel().getElementAt(index);
+						JCheckBox checkbox = checkboxList.getModel().getElementAt(index);
 						checkbox.setSelected(!checkbox.isSelected());
 						checkboxList.repaint();
 					}
@@ -188,21 +200,25 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 	public void commitChanges() {
 		try {
 			Network net = getMediator().getNetwork();
-			IMapJunctionTreeBuilder builder = ((IMapJunctionTreeBuilder) getInferenceAlgorithm()
-					.getDefaultJunctionTreeBuilder());
-			builder.getNodesToIgnore().clear();
+			getInferenceAlgorithm().getNodesToIgnore().clear();
 
 			for (Enumeration<JCheckBox> iterator = ((DefaultListModel<JCheckBox>) checkboxList.getModel())
 					.elements(); iterator.hasMoreElements();) {
 				JCheckBox checkBox = iterator.nextElement();
 				Node node = net.getNode(checkBox.getText());
 				if (!checkBox.isSelected()) {
-					builder.getNodesToIgnore().add(node);
+					getInferenceAlgorithm().getNodesToIgnore().add(node);
+					node.setColor(getIgnoredNodeColor());
+				} else {
+					node.setColor(getDefaultNodeColor());
 				}
 			}
+
+			getInferenceAlgorithm().setIgnoreEvidenceUnselectedNodes(this.getIgnoreEvidenceCheckbox().isSelected());
+
 		} catch (Exception e) {
 			revertChanges();
-			throw new RuntimeException(e);
+			throw new UnsupportedOperationException("Failed to commit changes.", e);
 		}
 	}
 
@@ -210,8 +226,11 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 	public void revertChanges() {
 		try {
 			this.resetCheckBoxList();
+
+			this.getIgnoreEvidenceCheckbox().setSelected(getInferenceAlgorithm().isIgnoreEvidenceUnselectedNodes());
+
 		} catch (Exception e) {
-			throw new RuntimeException(e);
+			throw new UnsupportedOperationException("Failed to revert/reset changes.", e);
 		}
 	}
 
@@ -268,6 +287,50 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 		this.descriptionLabel = descriptionLabel;
 	}
 
+	public JPanel getMainPanel() {
+		return mainPanel;
+	}
+
+	public void setMainPanel(JPanel mainPanel) {
+		this.mainPanel = mainPanel;
+	}
+
+	public JCheckBox getIgnoreEvidenceCheckbox() {
+		return ignoreEvidenceCheckbox;
+	}
+
+	public void setIgnoreEvidenceCheckbox(JCheckBox ignoreEvidenceCheckbox) {
+		this.ignoreEvidenceCheckbox = ignoreEvidenceCheckbox;
+	}
+
+	/**
+	 * @return the default color of nodes.
+	 */
+	public static Color getDefaultNodeColor() {
+		return defaultNodeColor;
+	}
+
+	/**
+	 * @param defaultNodeColor : the default color of nodes.
+	 */
+	public static void setDefaultNodeColor(Color defaultNodeColor) {
+		JunctionTreeMAPOptionPanel.defaultNodeColor = defaultNodeColor;
+	}
+
+	/**
+	 * @return color of ignored nodes
+	 */
+	public Color getIgnoredNodeColor() {
+		return ignoredNodeColor;
+	}
+
+	/**
+	 * @param ignoredNodeColor : color of ignored nodes
+	 */
+	public void setIgnoredNodeColor(Color ignoredNodeColor) {
+		this.ignoredNodeColor = ignoredNodeColor;
+	}
+
 	/**
 	 * A list cell renderer for a list of checkboxes with node names as labels.
 	 * 
@@ -286,7 +349,6 @@ public class JunctionTreeMAPOptionPanel extends InferenceAlgorithmOptionPanel {
 			value.setBackground(isSelected ? list.getSelectionBackground() : list.getBackground());
 			value.setForeground(isSelected ? list.getSelectionForeground() : list.getForeground());
 			value.setEnabled(list.isEnabled());
-//			value.setSelected(isSelected);
 			value.setFont(list.getFont());
 			value.setFocusPainted(false);
 			value.setBorderPainted(true);
