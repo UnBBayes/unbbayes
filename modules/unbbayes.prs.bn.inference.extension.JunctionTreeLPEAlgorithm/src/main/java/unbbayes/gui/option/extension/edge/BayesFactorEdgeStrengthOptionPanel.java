@@ -3,6 +3,7 @@ package unbbayes.gui.option.extension.edge;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ContainerEvent;
@@ -41,6 +42,8 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 	private static final long serialVersionUID = 5810928722806456779L;
 	private JComboBox<INode> mainNodeComboBox;
 	private JComboBox<IInferenceAlgorithm> abductionComboBox;
+
+	private float[] negativeStrengthShapeDash = { 3f, 2f };
 
 	/**
 	 * Default constructor of plug-ins must be public.
@@ -167,6 +170,14 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 		this.abductionComboBox = abductionComboBox;
 	}
 
+	public float[] getNegativeStrengthShapeDash() {
+		return negativeStrengthShapeDash;
+	}
+
+	public void setNegativeStrengthShapeDash(float[] negativeStrengthShapeDash) {
+		this.negativeStrengthShapeDash = negativeStrengthShapeDash;
+	}
+
 	/**
 	 * This is a listener that will change the stroke of arcs in the GUI accordingly
 	 * to edge strength calculated by {@link BayesFactorEdgeStrengthAlgorithm}. This
@@ -178,7 +189,19 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 	public class BayesFactorGuiEdgeListener extends GuiEdgeListener {
 
 		private Color mainNodeColorBackup = null;
-
+		
+		private Color positiveInfluenceColor = 
+//												new Color(0x64, 0x8F, 0xFF); 
+												new Color(0x5D, 0x3A, 0x9B); 
+//												new Color(0x00, 0x5A, 0xB5);
+//												Color.GREEN;
+		
+		private Color negativeInfluenceColor = 
+//												new Color(0xFE, 0x61, 0x00); 
+												new Color(0xE6, 0x61, 0x00); 
+//												new Color(0xDC, 0x32, 0x20);
+//												Color.RED;
+		
 		/**
 		 * Default constructor
 		 */
@@ -261,6 +284,10 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 
 				// extract the line (in GUI) and respective edge object
 				UShapeLine shape = (UShapeLine) component;
+				
+				// disable labels by default
+				shape.setDisplayLabel(false);
+				
 				Edge edge = shape.getEdge();
 
 				// extract the mediator (to access GUI)
@@ -302,51 +329,53 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 					}
 				}
 
-				if (strength != null) {
-
-//					try {
-//						Debug.println(getClass(), "Main state of " + edge.getOriginNode() + " is "
-//								+ ((IEdgeStrengthAlgorithm) algorithm).getMainStates().get(edge.getOriginNode()));
-//						Debug.println(getClass(), "Main state of " + edge.getDestinationNode() + " is "
-//								+ ((IEdgeStrengthAlgorithm) algorithm).getMainStates().get(edge.getDestinationNode()));
-//					} catch (Throwable t) {
-//						Debug.println(getClass(), "Failed to trace/debug main states of nodes in edge " + edge, t);
-//					}
-
-					// the stroke of the line
-					if (Math.abs(strength) < getStrengthThreshold()) {
-						// null influence
-						// take out the direction of the arc
-						edge.setDirection(false);
-
-						// use gray dashed line
-						shape.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f,
-								getLowStrengthShapeDash(), 0.0f));
-						shape.setLineColor(Color.GRAY);
-						shape.repaint();
-					} else {
-						// this is negative or positive influence
-						// restore the direction of the arc
-						edge.setDirection(true);
-
-						// let the width of the line to be proportional to strength
-						float width = 1f + (Math.abs(strength) / totalStrength) * getLineWidthMultiplier();
-						if (Float.isNaN(width) || width < 1f) {
-							// do not allow width smaller than 1pt
-							width = 1f;
-						}
-						shape.setStroke(new BasicStroke(width));
-						Debug.println(getClass(), "Setting width of edge... " + edge + " strength = " + strength);
-
-						if (strength > 0) {
-							// positive influence
-							shape.setLineColor(Color.GREEN);
-						} else {
-							// negative influence
-							shape.setLineColor(Color.RED);
-						}
-						shape.repaint();
+				if (strength == null) {
+					// consider it equivalent to "no influence" 
+					// (because it does not belong to the active path)
+					strength = 0f;
+				}
+				
+				// the stroke of the line
+				if (Math.abs(strength) < getStrengthThreshold()) {
+					// null influence
+					// take out the direction of the arc
+					edge.setDirection(false);
+					
+					// use gray dashed line
+					shape.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f
+							, getLowStrengthShapeDash(), 0.0f
+							));
+					shape.setLineColor(Color.GRAY);
+					shape.repaint();
+				} else {
+					// this is negative or positive influence
+					// restore the direction of the arc
+					edge.setDirection(true);
+					
+					// let the width of the line to be proportional to strength
+					float width = 1f + (Math.abs(strength) / totalStrength) * getLineWidthMultiplier();
+					if (Float.isNaN(width) || width < 1f) {
+						// do not allow width smaller than 1pt
+						width = 1f;
 					}
+					
+					Debug.println(getClass(), "Setting width of edge... " + edge + " strength = " + strength);
+					if (strength > 0) {
+						// positive influence
+						shape.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+						shape.setLineColor(getPositiveInfluenceColor());
+						shape.setLabel("+");
+					} else {
+						// negative influence
+						shape.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10.0f
+								, getNegativeStrengthShapeDash(), 1f
+								));
+						shape.setLineColor(getNegativeInfluenceColor());
+						shape.setLabel("–");
+					}
+					shape.setDisplayLabel(true);
+					shape.setLineLabelFont(new Font("Arial", Font.BOLD, 16));
+					shape.repaint();
 				}
 			}
 		}
@@ -457,5 +486,58 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 			this.mainNodeColorBackup = mainNodeColorBackup;
 		}
 
+		/**
+		 * @return color to be used in arcs with positive influence. A color contrast of
+		 *         #005AB5 VS #DC3220 gives an accessible pallette accordingly to IBM
+		 *         color design standards (https://www.ibm.com/design/language/color/)
+		 *         and design systems digital gov
+		 *         (https://designsystem.digital.gov/design-tokens/color/overview/). See
+		 *         also (https://davidmathlogic.com/colorblind/).
+		 */
+		public Color getPositiveInfluenceColor() {
+			return positiveInfluenceColor;
+		}
+
+		/**
+		 * @param positiveInfluenceColor : color to be used in arcs with positive
+		 *                               influence. A color contrast of #005AB5 VS
+		 *                               #DC3220 gives an accessible pallette
+		 *                               accordingly to IBM color design standards
+		 *                               (https://www.ibm.com/design/language/color/)
+		 *                               and design systems digital gov
+		 *                               (https://designsystem.digital.gov/design-tokens/color/overview/).
+		 *                               See also
+		 *                               (https://davidmathlogic.com/colorblind/).
+		 */
+		public void setPositiveInfluenceColor(Color positiveInfluenceColor) {
+			this.positiveInfluenceColor = positiveInfluenceColor;
+		}
+
+		/**
+		 * @return color to be used in arcs with negative influence. A color contrast of
+		 *         #005AB5 VS #DC3220 gives an accessible pallette accordingly to IBM
+		 *         color design standards (https://www.ibm.com/design/language/color/)
+		 *         and design systems digital gov
+		 *         (https://designsystem.digital.gov/design-tokens/color/overview/). See
+		 *         also (https://davidmathlogic.com/colorblind/).
+		 */
+		public Color getNegativeInfluenceColor() {
+			return negativeInfluenceColor;
+		}
+
+		/**
+		 * @param negativeInfluenceColor : color to be used in arcs with negative
+		 *                               influence. A color contrast of #005AB5 VS
+		 *                               #DC3220 gives an accessible pallette
+		 *                               accordingly to IBM color design standards
+		 *                               (https://www.ibm.com/design/language/color/)
+		 *                               and design systems digital gov
+		 *                               (https://designsystem.digital.gov/design-tokens/color/overview/).
+		 *                               See also
+		 *                               (https://davidmathlogic.com/colorblind/).
+		 */
+		public void setNegativeInfluenceColor(Color negativeInfluenceColor) {
+			this.negativeInfluenceColor = negativeInfluenceColor;
+		}
 	}
 }
