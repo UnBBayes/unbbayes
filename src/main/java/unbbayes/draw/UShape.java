@@ -569,11 +569,19 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public String checkLimitedTextSize(Graphics g, Rectangle rect, String str) {
+		return this.checkLimitedTextSize(g, rect, str, m_pFont);
+	}
+	
+	public String checkLimitedTextSize(Graphics g, Rectangle rect, String str, Font font) {
 		int w = 0;
 		int h = 0;
 		int l;
 
-		g.setFont(m_pFont);
+		if (font == null) {
+			font = m_pFont;
+		}
+		
+		g.setFont(font);
 		FontMetrics fm = g.getFontMetrics();
 
 		w = fm.stringWidth(str + "#####");
@@ -594,9 +602,13 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public String getLimitedTextSize(Graphics g, Rectangle rect, String str) {
+		return this.getLimitedTextSize(g, rect, str, m_pFont);
+	}
+	
+	public String getLimitedTextSize(Graphics g, Rectangle rect, String str, Font font) {
 		String strNew;
 
-		strNew = checkLimitedTextSize(g, rect, str);
+		strNew = checkLimitedTextSize(g, rect, str, font);
 
 		if (!strNew.equals(str))
 			return strNew + "...";
@@ -625,9 +637,14 @@ public class UShape extends JComponent implements ActionListener,
 
 	public void drawText(Graphics g, Rectangle rect, String strName,
 			String strType) {
+		this.drawText(g, rect, strName, strType, m_pFont);
+	}
+	
+	public void drawText(Graphics g, Rectangle rect, String strName,
+			String strType, Font font) {
 		if (!strName.equals("") && getState() != STATE_WAIT_EDIT) {
 			String str;
-			str = getLimitedTextSize(g, rect, strName);
+			str = getLimitedTextSize(g, rect, strName, font);
 			Rectangle rectStatic = getTextRect(str);
 
 			int x = 0;

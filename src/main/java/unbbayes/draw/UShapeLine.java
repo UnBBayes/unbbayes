@@ -1,9 +1,12 @@
 package unbbayes.draw;
 
 import java.awt.BasicStroke;
+import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
@@ -44,6 +47,10 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 	protected Edge edge;
 
 	protected GeneralPath parallelogram;
+
+	private boolean isDisplayLabel = false;
+
+	private Font lineLabelFont = m_pFont;
 
 	public UShapeLine(UCanvas c, UShape source, UShape target) {
 		super(c, null, 0, 0, 0, 0);
@@ -180,6 +187,23 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 			drawArrow(g2);
 		}
 
+		if (isDisplayLabel()) {
+			Color colorBackup = g2.getColor();
+			try {
+				g2.setColor(Color.BLACK);
+				this.drawText(g2,
+						new Rectangle(-10, -10, this.getBounds().width + 10,
+								this.getBounds().height),
+						getLabel(), TTYPE_CENTER,
+						getLineLabelFont());
+			} catch (Exception e) {
+				Debug.println(getClass(),
+						"Failed to print label of arc: " + getLabel(), e);
+			} finally {
+				g2.setColor(colorBackup);
+			}
+		}
+		
 	}
 
 	public void drawArrow(Graphics2D g) {
@@ -461,5 +485,39 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 	 */
 	public void setDirection(int direction) {
 		this.direction = direction;
+	}
+
+	/**
+	 * @return if true, {@link #paintComponent(Graphics)} will display the
+	 *         {@link #getLabel()}.
+	 */
+	public boolean isDisplayLabel() {
+		return isDisplayLabel;
+	}
+
+	/**
+	 * @param isDisplayLabel
+	 *            : if true, {@link #paintComponent(Graphics)} will display the
+	 *            {@link #getLabel()}.
+	 */
+	public void setDisplayLabel(boolean isDisplayLabel) {
+		this.isDisplayLabel = isDisplayLabel;
+	}
+
+	/**
+	 * @return font to be used in {@link #paintComponent(Graphics)} for labels
+	 *         of lines when {@link #isDisplayLabel()} is set.
+	 */
+	public Font getLineLabelFont() {
+		return lineLabelFont;
+	}
+
+	/**
+	 * @param lineLabelFont
+	 *            : font to be used in {@link #paintComponent(Graphics)} for
+	 *            labels of lines when {@link #isDisplayLabel()} is set.
+	 */
+	public void setLineLabelFont(Font lineLabelFont) {
+		this.lineLabelFont = lineLabelFont;
 	}
 }
