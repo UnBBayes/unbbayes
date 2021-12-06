@@ -65,6 +65,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	
 	/** Single array containing "net" */
 	public static final String[] SUPPORTED_EXTENSIONS = {"net"};
+
+	public static final String UNBBAYES_COLOR_ATTRIBUTE_NAME = "UNBBAYES_NODE_COLOR";
 	
 	private String name = "NET";
 	
@@ -699,7 +701,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			
 			getNext(st);
 		}  //by young
-		else if (st.sval.equals("color")) {
+		else if (st.sval.equals(UNBBAYES_COLOR_ATTRIBUTE_NAME)) {
 			getNext(st);
 			int c = Integer.parseInt(st.sval);
 		 
@@ -927,7 +929,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void saveNodeDeclarationBody(PrintStream stream, Node node, SingleEntityNetwork net) {
 			
 			this.saveNodeLabelAndPosition(stream, node);
-		
+
+			stream.println(
+					"     " + UNBBAYES_COLOR_ATTRIBUTE_NAME + " = \""
+						+ node.getColor().getRGB()
+						+ "\";");
 
 			if (node instanceof ContinuousNode) {
 				// a continuous node only needs to save label and position				
@@ -1149,14 +1155,6 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				+ " "
 				+ (int) node.getPosition().getY()
 				+ ");");
-		
-		// the following code was generating an invalid file (hugin cannot open it)
-		//by young
-//		stream.println(
-//				"     color = ("
-//					+ (int)node.getColor().getRGB()
-//					+ ");");
-		//by young end
 	}
 
 	/**
