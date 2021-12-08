@@ -9,7 +9,11 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.ContainerEvent;
 import java.awt.event.ContainerListener;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -188,7 +192,7 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 	 */
 	public class BayesFactorGuiEdgeListener extends GuiEdgeListener {
 
-		private Color mainNodeColorBackup = null;
+		private Map<Node, Color> nodeColorBackups = new HashMap<>();
 		
 		private Color positiveInfluenceColor = 
 //												new Color(0x64, 0x8F, 0xFF); 
@@ -198,10 +202,12 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 		
 		private Color negativeInfluenceColor = 
 //												new Color(0xFE, 0x61, 0x00); 
-												new Color(0xE6, 0x61, 0x00); 
+												new Color(0xE6, 0x61, 0x00);
 //												new Color(0xDC, 0x32, 0x20);
 //												Color.RED;
-		
+
+		private Color inactiveNodeColor = Color.WHITE;
+
 		/**
 		 * Default constructor
 		 */
@@ -238,6 +244,7 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 			}
 
 			if (!isSpecialStrokeEnabled()) {
+//				Debug.println(getClass(), "Special arc stroke is not enabled now. Skipping...");
 				return;
 			} else if (component instanceof UShapeProbabilisticNode) {
 				// the component was a node in the GUI
@@ -279,7 +286,49 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 							}
 						}
 					}
-				});
+				}); // end of listener to change label of selected state to red
+				
+				// also shade the node if it does not belong to active path
+				if (algorithm instanceof IEdgeStrengthAlgorithm) {
+
+					// retrieve all nodes in active path
+					// (those with arcs containing some non-null strength)
+					Set<Node> nodesInActivePath = ((IEdgeStrengthAlgorithm) algorithm).getAllStrength().keySet()
+							.stream()
+							// retrieve all nodes connected by such arcs
+							.flatMap(edge -> Stream.of(edge.getOriginNode(), edge.getDestinationNode()))
+							// obtain the nodes, avoid duplicates
+							.collect(Collectors.toSet());
+
+					if (!nodesInActivePath.isEmpty()) {
+						// main variable should be ignored
+						INode mainVariable = null;
+						if (algorithm instanceof IClassVariableInferenceAlgorithm) {
+							mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
+						}
+						// using a final variable so that it can be accessed from lambda expressions
+						final INode nodeToIgnore = mainVariable;
+
+						// shade the nodes not in the active path
+						algorithm.getNetwork().getNodes().stream()
+								// ignore the main variable
+								.filter(node -> !(node.equals(nodeToIgnore)))
+								// change the colors of other nodes
+								.forEach(node -> {
+									if (nodesInActivePath.contains(node)) {
+										// use default (backup) color
+										Color color = getNodeColorBackups().get(node);
+										if (color != null) {
+											node.setColor(getNodeColorBackups().get(node));
+										}
+									} else {
+										// nodes not in active path should be shaded
+										node.setColor(getInactiveNodeColor());
+									}
+								});
+					} // else algorithm was not executed yet
+				}
+				
 			} else if (component instanceof UShapeLine) {
 
 				// extract the line (in GUI) and respective edge object
@@ -396,19 +445,22 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 						getMediator().getScreen().getNetWindowCompilation()
 								.removeComponentListener(getDefaultGUIEdgeListener());
 					} catch (Exception e2) {
+						Debug.println(getClass(), "Failed to remove component listener", e2);
 					}
 					return;
 				}
 			} catch (Exception t) {
+				Debug.println(getClass(), "Could not retrieve inference algorithm from mediator", t);
 			}
 
 			if (e.getComponent() instanceof PNCompilationPane) {
 				// compilation pane was selected.
-				// backup color of main node
+				// backup colors of nodes
+				algorithm.getNetwork().getNodes().stream().forEach(node -> getNodeColorBackups().put(node, node.getColor()));
+				// and change main node to cyan
 				if (algorithm instanceof IClassVariableInferenceAlgorithm) {
 					INode mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
 					if (mainVariable instanceof Node) {
-						mainNodeColorBackup = ((Node) mainVariable).getColor();
 						((Node) mainVariable).setColor(Color.CYAN);
 					}
 				}
@@ -417,15 +469,12 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 
 			} else if (e.getComponent() instanceof PNEditionPane) {
 				// BN edit pane was selected.
-				// restore to backup
-				if (algorithm instanceof IClassVariableInferenceAlgorithm) {
-					INode mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
-					if (mainVariable instanceof Node) {
-						if (mainNodeColorBackup != null) {
-							((Node) mainVariable).setColor(mainNodeColorBackup);
-						}
-					}
-				}
+				// restore to backups
+				algorithm.getNetwork().getNodes().stream()
+						// make sure the backup exists
+						.filter(node -> (getNodeColorBackups().get(node) != null))
+						// restore to backup
+						.forEach(node -> node.setColor(getNodeColorBackups().get(node)));
 				// do not call superclass method if we are not showing a compilation pane
 			}
 		}
@@ -451,39 +500,40 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 						getMediator().getScreen().getNetWindowCompilation()
 								.removeComponentListener(getDefaultGUIEdgeListener());
 					} catch (Exception e2) {
+						Debug.println(getClass(), "Failed to remove component listener", e2);
 					}
 					return;
 				}
 			} catch (Exception t) {
+				Debug.println(getClass(), "Could not retrieve inference algorithm from mediator", t);
 			}
 
 			// this is to make sure that color of node is restored
 			// immediately when component is hidden
-			if (algorithm instanceof IClassVariableInferenceAlgorithm) {
-				INode mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
-				if ((mainVariable instanceof Node) && mainNodeColorBackup != null) {
-					((Node) mainVariable).setColor(mainNodeColorBackup);
-				}
-			}
+			algorithm.getNetwork().getNodes().stream()
+					// make sure the backup exists
+					.filter(node -> (getNodeColorBackups().get(node) != null))
+					// restore to backup
+					.forEach(node -> node.setColor(getNodeColorBackups().get(node)));
 
 			super.componentHidden(e);
 
 		}
 
 		/**
-		 * @return the mainNodeColorBackup
+		 * @return the nodeColorBackups
 		 * @see #componentShown(ComponentEvent)
 		 */
-		public Color getMainNodeColorBackup() {
-			return mainNodeColorBackup;
+		public Map<Node, Color> getNodeColorBackups() {
+			return nodeColorBackups;
 		}
 
 		/**
-		 * @param mainNodeColorBackup the mainNodeColorBackup to set
+		 * @param nodeColorBackups the nodeColorBackups to set
 		 * @see #componentShown(ComponentEvent)
 		 */
-		public void setMainNodeColorBackup(Color mainNodeColorBackup) {
-			this.mainNodeColorBackup = mainNodeColorBackup;
+		public void setMainNodeColorBackup(Map<Node, Color> nodeColorBackups) {
+			this.nodeColorBackups = nodeColorBackups;
 		}
 
 		/**
@@ -539,5 +589,20 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 		public void setNegativeInfluenceColor(Color negativeInfluenceColor) {
 			this.negativeInfluenceColor = negativeInfluenceColor;
 		}
+
+		/**
+		 * @return color of nodes not in the active path
+		 */
+		public Color getInactiveNodeColor() {
+			return inactiveNodeColor;
+		}
+
+		/**
+		 * @param inactiveNodeColor : color of nodes not in the active path
+		 */
+		public void setInactiveNodeColor(Color inactiveNodeColor) {
+			this.inactiveNodeColor = inactiveNodeColor;
+		}
+
 	}
 }
