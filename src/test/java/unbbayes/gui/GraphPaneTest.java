@@ -210,6 +210,7 @@ public class GraphPaneTest {
 	
 	/**
 	 * This method tests filter node functionality by selecting all the nodes
+	 * expected value of newly added edge is zero as all nodes are selected so no new edges are added
 	 * @throws Exception
 	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 	 */
@@ -218,7 +219,7 @@ public class GraphPaneTest {
 		this.window.getGraphPane().getNodeTable().setRowSelectionInterval(0, 7);
 		List<Component> addedComponents = new ArrayList<>();
 		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(this.window.getGraphPane().getNodeTable(), addedComponents);
-		assertEquals(8, addedComponents.size());
+		assertEquals(0, addedComponents.size());
 		checkFilteredImage();
 	}
 	
@@ -246,7 +247,7 @@ public class GraphPaneTest {
 		this.window.getGraphPane().getNodeTable().setRowSelectionInterval(0, 2);
 		List<Component> addedComponents = new ArrayList<>();
 		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(this.window.getGraphPane().getNodeTable(), addedComponents);
-		assertEquals(1, addedComponents.size());
+		assertEquals(0, addedComponents.size());
 		checkFilteredImage();
 	}
 	
@@ -260,7 +261,7 @@ public class GraphPaneTest {
 		this.window.getGraphPane().getNodeTable().setRowSelectionInterval(0, 5);
 		List<Component> addedComponents = new ArrayList<>();
 		searchNodeKeyManager.keyAndMouseEventsForFilterNodes(this.window.getGraphPane().getNodeTable(), addedComponents);
-		assertEquals(7, addedComponents.size());
+		assertEquals(4, addedComponents.size());
 		checkFilteredImage();
 	}
 	

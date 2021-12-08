@@ -2305,7 +2305,6 @@ public class GraphPane extends UCanvas {
 					return true;
 				}
 				if(connectionList.size() == 2) {
-					addedComponent.add(addUShapeLineBetweenFilteredNode(sourceNode, destinationNode));
 					return true;
 				} 
 					
@@ -2340,7 +2339,6 @@ public class GraphPane extends UCanvas {
 			while (iterator.hasNext()) {
 				connectionList = iterator.next();
 				if (connectionList.size() == 2) {
-					addedComponent.add(addUShapeLineBetweenFilteredNode(sourceNode, destinationNode));
 					return;
 				}
 				for (int connection = 1; connection < connectionList.size() - 1; connection++) {

@@ -1346,28 +1346,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 	
 	/**
-	 * Adds line between the source and the destination node
-	 * @param source source node
-	 * @param destination destination node
-	 * @return added line
-	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
-	 */
-	public Component addUShapeLineBetweenFilteredNode(Node source, Node destination) {
-		UShapeLine line = new UShapeLine(this, getNodeUShape(source), getNodeUShape(destination));
-		line.setEdge(new Edge(source, destination));
-		Component c= add(line, -1);
-		
-		//graphics will be null in the unit test cases when the view is not visible
-		try {
-			line.paintComponent(line.getGraphics());
-		} catch(Exception e) {
-			Debug.println(getClass(), e.getMessage(), e);
-		}
-		return c;
-	}
-	
-	/**
-	 * Disable filtered out nodes and all the edges
+	 * Disable filtered out nodes and the edges between filtered out nodes
 	 * @param filteredNodes 
 	 * @author Nikita Patil (npatil4@c4i.gmu.edu)
 	 */
@@ -1382,10 +1361,13 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				}
 				if (shape instanceof IEdgeHolderShape
 						&& (((IEdgeHolderShape) shape).getEdge() != null)) {
-					shape.setVisible(false);
+					Edge edge = ((IEdgeHolderShape) shape).getEdge();
+					if (!(filteredNodes.contains(edge.getOriginNode()) && filteredNodes.contains(edge.getDestinationNode()))) {
+						shape.setVisible(false);
+					}
 				}
-			
 		}
+		
 	}
 	
 	/**
