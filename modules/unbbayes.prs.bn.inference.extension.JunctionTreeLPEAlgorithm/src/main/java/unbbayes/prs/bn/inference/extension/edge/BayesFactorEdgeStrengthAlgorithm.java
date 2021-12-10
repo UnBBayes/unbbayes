@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Set;
 
 import unbbayes.controller.INetworkMediator;
@@ -171,9 +172,15 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 			// make sure we can calculate mutual information
 			if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
 				BayesFactorEdgeStrengthAlgorithm bfAlgorithm = (BayesFactorEdgeStrengthAlgorithm) algorithm;
-				for (Edge edge : bfAlgorithm.buildArcsToMainNode()) {
-					bfAlgorithm.setStrength(edge, bfAlgorithm.calculateNewStrength(edge));
-				}
+
+				// obtain the arcs in the active path between evidence and main node
+				bfAlgorithm.buildArcsToMainNode(true)
+						// iterate on the values
+						.values().stream().flatMap(Collection::stream)
+						// avoid visiting the same edge twice
+						.distinct()
+						// updae the strength of this edge
+						.forEach(edge -> bfAlgorithm.setStrength(edge, bfAlgorithm.calculateNewStrength(edge)));
 			} else {
 				Debug.println(getClass(),
 						"Skipping Edge#setStrength(float) because of unknown algorithm class: " + algorithm.getClass());
@@ -702,10 +709,12 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 //	}
 
 	/**
-	 * @return edges (can be new instances) in the path connecting the
-	 *         {@link #getMainVariable()} to variables with evidence.
+	 * @param resetStrength : if true, strength of retrieved edge will be initialized/reset to zero.
+	 * 
+	 * @return map from an evidence node to edges (can be new instances) in the path connecting the
+	 *         {@link #getMainVariable()} to/from the variables with evidence.
 	 */
-	public Collection<Edge> buildArcsToMainNode() {
+	public Map<INode, Collection<Edge>> buildArcsToMainNode(boolean resetStrength) {
 
 		// the utility to extract active paths
 		MSeparationUtility separationUtil = MSeparationUtility.newInstance();
@@ -714,7 +723,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		Graph g = getNetwork();
 		if (!(g instanceof ProbabilisticNetwork)) {
 			Debug.println(getClass(), g + " is not a ProbabilisticNetwork. Ignoring...");
-			return Collections.emptyList();
+			return Collections.emptyMap();
 		}
 		ProbabilisticNetwork currentNet = (ProbabilisticNetwork) g;
 
@@ -753,7 +762,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				evidenceNodesInOrigNet);
 
 		// the collection to return
-		Collection<Edge> ret = new HashSet<Edge>();
+		Map<INode, Collection<Edge>> ret = new HashMap<>();
 
 		// find shortest active paths from each evidence to main var
 		separationUtil.setShortestPathOnly(true, originalNet);
@@ -801,8 +810,10 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 							// Create new edge to represent it.
 							edge = new Edge(from, to);
 							currentNet.addEdge(edge);
-							// force strength to be zero at this point
-							setStrength(edge, 0f);
+							if (resetStrength) {
+								// force strength to be zero at this point
+								setStrength(edge, 0f);
+							}
 						} else if (!edge.getOriginNode().equals(from)) {
 							// arc is inverted
 							edge.changeDirection();
@@ -817,7 +828,7 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				}
 			}
 			if (currentArcs != null) {
-				ret.addAll(currentArcs);
+				ret.put(origEvidence, currentArcs);
 			}
 		}
 
@@ -939,6 +950,33 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		}
 		// set the attribute, just in case getMainStates isn't a reference
 		setMainStates(mainStates);
+	}
+
+	/**
+	 * @param nodesToConsider : set of nodes to be included in the return. Nodes
+	 *                        with no evidence ({@link TreeVariable#hasEvidence()}
+	 *                        == false) will be ignored.
+	 * 
+	 * @return map indicating whether the influence of each evidence influences
+	 *         positively (true) or negatively (false) to the main target node
+	 *         {@link #getMainVariable()}.
+	 */
+	public Map<INode, Boolean> getGlobalQualitativeInfluenceDirection() {
+
+		Map<INode, Boolean> ret = new HashMap<>();
+
+		// reuse the method that retrieves active arcs
+		Map<INode, Collection<Edge>> activeArcs = this.buildArcsToMainNode(false);
+		for (Entry<INode, Collection<Edge>> entry : activeArcs.entrySet()) {
+			// if there are odd number of negative arc strength,
+			// then the influence is globally negative.
+			long count = entry.getValue().stream().filter(edge -> getStrength(edge) < 0f).count();
+			// zero or even numbers indicate positive global influence,
+			// and odd numbers indicate negative global influence
+			ret.put(entry.getKey(), Boolean.valueOf((count % 2) == 0));
+		}
+
+		return ret;
 	}
 
 	/**
