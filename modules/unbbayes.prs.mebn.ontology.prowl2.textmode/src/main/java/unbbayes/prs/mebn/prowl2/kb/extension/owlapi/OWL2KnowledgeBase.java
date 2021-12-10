@@ -5695,7 +5695,7 @@ public class OWL2KnowledgeBase implements KnowledgeBase, IOWLClassExpressionPars
 	 * @param isToResetCache the isToResetCache to set
 	 */
 	public void setIsToResetCache(boolean isToResetCache) {
-		Debug.println(getClass(),  "Requests for resetting cache is " + (isToResetCache ? "enabled" : "blocked"));
+//		Debug.println(getClass(),  "Requests for resetting cache is " + (isToResetCache ? "enabled" : "blocked"));
 		this.isToResetCache = isToResetCache;
 	}
 
