@@ -1,0 +1,77 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node N0
+{
+     label = "Grand parent";
+     position = (78 128);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N1
+{
+     label = "Parent";
+     position = (344 248);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N2
+{
+     label = "Main";
+     position = (618 364);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N3
+{
+     label = "Child";
+     position = (888 468);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N4
+{
+     label = "Grand child";
+     position = (1138 564);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+potential (N0)
+{
+ data = ( 0.5 0.5 );
+}
+
+potential (N1 | N0)
+{
+ data = (( 0.9 0.1 )
+( 0.1 0.9 ));
+}
+
+potential (N2 | N1)
+{
+ data = (( 1.0 0.0 )
+( 0.25 0.75 ));
+}
+
+potential (N3 | N2)
+{
+ data = (( 1.0 0.0 )
+( 0.1 0.9 ));
+}
+
+potential (N4 | N3)
+{
+ data = (( 0.9 0.1 )
+( 0.1 0.9 ));
+}
+
