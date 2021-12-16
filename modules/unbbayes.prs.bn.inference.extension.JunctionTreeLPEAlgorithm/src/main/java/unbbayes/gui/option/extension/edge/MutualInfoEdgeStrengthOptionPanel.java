@@ -20,6 +20,7 @@ import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.inference.extension.edge.IEdgeStrengthAlgorithm;
 import unbbayes.prs.bn.inference.extension.edge.MutualInfoEdgeStrengthAlgorithm;
 import unbbayes.util.Debug;
@@ -161,8 +162,6 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 		private float maxWidth = DEFAULT_MAX_WIDTH;
 		private float minWidth = DEFAULT_MIN_WIDTH;
 
-		private float strengthThreshold = 0.00001f;
-
 //		private float lineWidthMultiplier = 60f;
 
 		private Map<Edge, Boolean> directionBackup = new HashMap<>();
@@ -224,7 +223,7 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 					edge.setDirection(false);
 
 					// the stroke of the line
-					if (strength < strengthThreshold) {
+					if (strength < getStrengthThreshold()) {
 
 						// use a different rendering if edge has evidence
 						boolean hasEvidence = false;
@@ -384,12 +383,22 @@ public class MutualInfoEdgeStrengthOptionPanel extends InferenceAlgorithmOptionP
 
 		/** Strength below this value will be considered as ignorable. */
 		public float getStrengthThreshold() {
-			return strengthThreshold;
+			IInferenceAlgorithm alg = getInferenceAlgorithm();
+			if (alg instanceof AbstractEdgeStrengthAlgorithm) {
+				return ((AbstractEdgeStrengthAlgorithm) alg).getStrengthThreshold();
+			}
+			return IEdgeStrengthAlgorithm.DEFAULT_STRENGTH_THRESHOLD;
 		}
 
 		/** Strength below this value will be considered as ignorable. */
 		public void setStrengthThreshold(float strengthThreshold) {
-			this.strengthThreshold = strengthThreshold;
+			IInferenceAlgorithm alg = getInferenceAlgorithm();
+			if (alg instanceof AbstractEdgeStrengthAlgorithm) {
+				((AbstractEdgeStrengthAlgorithm) alg).setStrengthThreshold(strengthThreshold);
+			} else {
+				throw new UnsupportedOperationException(
+						"This operation is only supported when getInferenceAlgoritm() != null");
+			}
 		}
 
 		protected boolean isSpecialStrokeEnabled() {

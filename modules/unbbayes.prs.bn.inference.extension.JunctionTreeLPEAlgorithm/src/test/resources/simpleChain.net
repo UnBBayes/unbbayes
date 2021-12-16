@@ -10,7 +10,7 @@ net
 node N0
 {
      label = "Grand parent";
-     position = (52 15);
+     position = (26 16);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("false" "true");
 }
@@ -18,7 +18,7 @@ node N0
 node N1
 {
      label = "Parent";
-     position = (53 121);
+     position = (26 116);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("false" "true");
 }
@@ -26,7 +26,7 @@ node N1
 node N2
 {
      label = "Main";
-     position = (177 221);
+     position = (27 218);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("false" "true");
 }
@@ -34,7 +34,7 @@ node N2
 node N3
 {
      label = "Child";
-     position = (306 122);
+     position = (288 218);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("false" "true");
 }
@@ -42,7 +42,15 @@ node N3
 node N4
 {
      label = "Grand child";
-     position = (305 15);
+     position = (287 116);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node N5
+{
+     label = "Negligible";
+     position = (287 16);
      UNBBAYES_NODE_COLOR = "-256";
      states = ("false" "true");
 }
@@ -74,5 +82,11 @@ potential (N4 | N3)
 {
  data = (( 0.9 0.1 )
 ( 0.1 0.9 ));
+}
+
+potential (N5 | N4)
+{
+ data = (( 0.5 0.5 )
+( 0.5 0.5 ));
 }
 

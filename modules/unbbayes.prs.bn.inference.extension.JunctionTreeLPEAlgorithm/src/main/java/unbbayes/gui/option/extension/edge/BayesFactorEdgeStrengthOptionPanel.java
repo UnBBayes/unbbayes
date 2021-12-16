@@ -338,16 +338,6 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 
 				if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
 
-//					INode mainVariable = ((BayesFactorEdgeStrengthAlgorithm) algorithm).getMainVariable();
-//					String mainVarName = "";
-//					if (mainVariable != null) {
-//						mainVarName = mainVariable.getName();
-//					}
-//					// do not display main node's name if it's too long
-//					if (mainVarName.length() > 15) {
-//						mainVarName = "";
-//					}
-
 					// extract the influence map that identifies positive/negative overall influence
 					Map<INode, Boolean> influence = ((BayesFactorEdgeStrengthAlgorithm) algorithm)
 							.getGlobalQualitativeInfluenceDirection();
@@ -358,15 +348,18 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 						// make sure names/labels are not automatically updated
 						nodeShape.setEnableUpdateNodeInformation(false);
 
-						if (Boolean.TRUE.equals(influence.get(nodeShape.getNode()))) {
+						if (influence.get(nodeShape.getNode()) == null) {
+							// map contains explicit map to NULL
+							// this suggests an active path with negligible influence
+							nodeShape.setLineColor(Color.LIGHT_GRAY);
+							nodeShape.setName(nodeShape.getNode().getName() + " (∅)");
+						} else if (Boolean.TRUE.equals(influence.get(nodeShape.getNode()))) {
 							// positive influence
 							nodeShape.setLineColor(getPositiveInfluenceColor());
-//							nodeShape.setName(nodeShape.getNode().getName() + " (+ " + mainVarName + ")");
 							nodeShape.setName(nodeShape.getNode().getName() + " (+)");
 						} else {
 							// negative influence
 							nodeShape.setLineColor(getNegativeInfluenceColor());
-//							nodeShape.setName(nodeShape.getNode().getName() + " (– " + mainVarName + ")");
 							nodeShape.setName(nodeShape.getNode().getName() + " (–)");
 						}
 						// make sure the label also follows the component name

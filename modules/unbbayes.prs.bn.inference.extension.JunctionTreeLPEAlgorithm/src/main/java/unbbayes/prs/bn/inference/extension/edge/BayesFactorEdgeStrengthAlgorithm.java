@@ -985,12 +985,23 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		// reuse the method that retrieves active arcs
 		Map<INode, Collection<Edge>> activeArcs = this.buildArcsToMainNode(false);
 		for (Entry<INode, Collection<Edge>> entry : activeArcs.entrySet()) {
-			// if there are odd number of negative arc strength,
-			// then the influence is globally negative.
-			long count = entry.getValue().stream().filter(edge -> getStrength(edge) < 0f).count();
-			// zero or even numbers indicate positive global influence,
-			// and odd numbers indicate negative global influence
-			ret.put(entry.getKey(), Boolean.valueOf((count % 2) == 0));
+			// if there is any arc with zero influence,
+			// then global influence is also zero
+			if (entry.getValue().stream().anyMatch(edge -> Math.abs(getStrength(edge)) < getStrengthThreshold())) {
+				// map to Boolean null to indicate that
+				// there is active path, but with negligible influence
+				ret.put(entry.getKey(), null);
+			} else {
+				// if there are odd number of negative arc strength,
+				// then the influence is globally negative.
+				long count = entry.getValue().stream()
+						// pick those with negative strength
+						// only consider arc strength with absolute values above the threshold
+						.filter(edge -> getStrength(edge) < 0f).count();
+				// zero or even numbers indicate positive global influence,
+				// and odd numbers indicate negative global influence
+				ret.put(entry.getKey(), Boolean.valueOf((count % 2) == 0));
+			}
 		}
 
 		// update cache

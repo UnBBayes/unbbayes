@@ -3,6 +3,7 @@ package unbbayes.prs.bn.inference.extension.edge;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Dimension;
@@ -810,7 +811,7 @@ public class BayesFactorEdgeStrengthTest {
 	 * </p>
 	 * 
 	 * <pre>
-	 * N0 -> N1 -> N2 -> N3 -> N4
+	 * N0 -> N1 -> N2 -> N3 -> N4 -> N5
 	 * </pre>
 	 * 
 	 * @throws Exception
@@ -821,7 +822,7 @@ public class BayesFactorEdgeStrengthTest {
 		// whether to show the GUI or not
 		boolean showGUI = Boolean.parseBoolean(System.getenv("eclipse_IDE"));
 
-		// load the network "N0 -> N1 -> N2 -> N3 -> N4" from file
+		// load the network "N0 -> N1 -> N2 -> N3 -> N4 -> N5" from file
 		File input = new File(getClass().getResource("/simpleChain.net").toURI());
 		assertTrue(input.exists());
 		assertTrue(input.isFile());
@@ -870,13 +871,13 @@ public class BayesFactorEdgeStrengthTest {
 
 		// the map should contain the 2 evidence nodes
 		assertEquals("Map = " + influences, 2, influences.size());
-		assertNotNull("Map = " + influences, influences.get(n0));
-		assertNotNull("Map = " + influences, influences.get(n4));
 
 		// Influence of N0 to main node should be positive
+		assertNotNull("Map = " + influences, influences.get(n0));
 		assertTrue(influences.get(n0));
 
 		// Influence of N4 to main node should be negative
+		assertNotNull("Map = " + influences, influences.get(n4));
 		assertFalse(influences.get(n4));
 
 		if (showGUI) {
@@ -936,6 +937,13 @@ public class BayesFactorEdgeStrengthTest {
 		// add evidence to N4 = false
 		n4.addFinding(n4Evidence);
 
+		// add evidence to N5 = true
+		ProbabilisticNode n5 = (ProbabilisticNode) net.getNode("N5");
+		assertNotNull(n5);
+		int n5Evidence = 1;
+		n5.addFinding(n5Evidence);
+		assertEquals(n5Evidence, algorithm.getMainStates().get(n5).intValue());
+
 		// update the influence
 		algorithm.propagate();
 
@@ -946,19 +954,22 @@ public class BayesFactorEdgeStrengthTest {
 		// obtain the map of global influences
 		influences = algorithm.getGlobalQualitativeInfluenceDirection();
 
-		// the map should contain the 2 evidence nodes
-		assertEquals("Map = " + influences, 2, influences.size());
-		assertNotNull("Map = " + influences, influences.get(n0));
-		assertNotNull("Map = " + influences, influences.get(n4));
+		// the map should contain the 3 evidence nodes
+		assertEquals("Map = " + influences, 3, influences.size());
 
 		// Influence of N0 to main node should be negative now
+		assertNotNull("Map = " + influences, influences.get(n0));
 		assertFalse(influences.get(n0));
 
 		// Influence of N4 to main node should be positive now
+		assertNotNull("Map = " + influences, influences.get(n4));
 		assertTrue(influences.get(n4));
 
-		if (showGUI) {
+		// Influence of N5 to main node should be present but negligible
+		assertTrue("Map = " + influences, influences.containsKey(n5));
+		assertNull("Map = " + influences, influences.get(n5));
 
+		if (showGUI) {
 			// generate window with canvas to draw the BN
 			NetworkWindow window = new NetworkWindow(net);
 			// tell the controller that this is the algorithm we chose
