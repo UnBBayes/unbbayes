@@ -799,4 +799,209 @@ public class BayesFactorEdgeStrengthTest {
 		// just to make sure the temp file is deleted
 		tempFile.delete();
 	}
+	
+	/**
+	 * <p>
+	 * This is a test method for
+	 * {@link BayesFactorEdgeStrengthAlgorithm#getGlobalQualitativeInfluenceDirection()}.
+	 * </p>
+	 * <p>
+	 * The Bayes net is a chain of Boolean nodes:
+	 * </p>
+	 * 
+	 * <pre>
+	 * N0 -> N1 -> N2 -> N3 -> N4
+	 * </pre>
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testGetGlobalQualitativeInfluenceDirection() throws Exception {
+
+		// whether to show the GUI or not
+		boolean showGUI = Boolean.parseBoolean(System.getenv("eclipse_IDE"));
+
+		// load the network "N0 -> N1 -> N2 -> N3 -> N4" from file
+		File input = new File(getClass().getResource("/simpleChain.net").toURI());
+		assertTrue(input.exists());
+		assertTrue(input.isFile());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
+		assertNotNull(net);
+		assertEquals(net.getNodes().size(), net.getNodeCount());
+
+		// the object to test
+		BayesFactorEdgeStrengthAlgorithm algorithm = new BayesFactorEdgeStrengthAlgorithm(
+				// wrap a junction tree algorithm
+				new JunctionTreeAlgorithm());
+		algorithm.setNetwork(net);
+
+		// use N2 as the class variable
+		Node mainVar = net.getNode("N2");
+		assertNotNull(mainVar);
+		algorithm.setMainVariable(mainVar);
+		assertEquals(mainVar, algorithm.getMainVariable());
+
+		// init algorithm
+		algorithm.run();
+
+		// add evidence to N0 = true
+		ProbabilisticNode n0 = (ProbabilisticNode) net.getNode("N0");
+		assertNotNull(n0);
+		int n0Evidence = 1;
+		n0.addFinding(n0Evidence);
+		assertEquals(n0Evidence, algorithm.getMainStates().get(n0).intValue());
+
+		// add evidence to N4 = false
+		ProbabilisticNode n4 = (ProbabilisticNode) net.getNode("N4");
+		assertNotNull(n4);
+		int n4Evidence = 0;
+		n4.addFinding(n4Evidence);
+		assertEquals(n4Evidence, algorithm.getMainStates().get(n4).intValue());
+
+		// populate the arc strength
+		algorithm.propagate();
+
+		// the main variable & state should not change
+		assertEquals(mainVar, algorithm.getMainVariable());
+		assertEquals(1, algorithm.getMainStates().get(mainVar).intValue());
+
+		// obtain the map of global influences
+		Map<INode, Boolean> influences = algorithm.getGlobalQualitativeInfluenceDirection();
+
+		// the map should contain the 2 evidence nodes
+		assertEquals("Map = " + influences, 2, influences.size());
+		assertNotNull("Map = " + influences, influences.get(n0));
+		assertNotNull("Map = " + influences, influences.get(n4));
+
+		// Influence of N0 to main node should be positive
+		assertTrue(influences.get(n0));
+
+		// Influence of N4 to main node should be negative
+		assertFalse(influences.get(n4));
+
+		if (showGUI) {
+			// generate window with canvas to draw the BN
+			NetworkWindow window = new NetworkWindow(net);
+			// tell the controller that this is the algorithm we chose
+			window.getController().setInferenceAlgorithm(algorithm);
+
+			// set up GUI of algorithm
+			BayesFactorEdgeStrengthOptionPanel options = new BayesFactorEdgeStrengthOptionPanel(algorithm);
+			options.setMediator(window.getController());
+
+			// flush changes to option panel
+			options.commitChanges();
+
+			// switch to compilation pane
+			// to access viewport of compiled BN
+			window.changeToPNCompilationPane();
+
+			Rectangle canvasSize = window.getController().calculateNetRectangle();
+			BufferedImage bufferedImage = new BufferedImage(canvasSize.width, canvasSize.height,
+					BufferedImage.TYPE_INT_ARGB);
+
+			Graphics2D graphic = bufferedImage.createGraphics();
+			window.getGraphPane().getGraphViewport().paint(graphic);
+			graphic.dispose();
+
+			// save image to temporary file
+			File tempFile = File.createTempFile(net.getName(), ".png");
+			tempFile.deleteOnExit();
+			ImageIO.write(bufferedImage, "png", tempFile);
+			assertTrue(tempFile.exists());
+			assertTrue(tempFile.isFile());
+
+			// reuse GUI methods instead
+			JDialog frame = new JDialog(JOptionPane.getRootFrame(), "PNG image", true);
+			ImageIcon image = new ImageIcon(tempFile.toURI().toURL());
+			frame.getContentPane().add(new JScrollPane(new JLabel(image)));
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+
+			tempFile.delete();
+			options.setEnabled(false);
+			window.setEnabled(false);
+			window.dispose();
+		}
+
+		// change the main state of main node
+		algorithm.getMainStates().put(mainVar, 0);
+
+		// reset the evidence
+		algorithm.reset();
+
+		// add evidence to N0 = true
+		n0.addFinding(n0Evidence);
+		// add evidence to N4 = false
+		n4.addFinding(n4Evidence);
+
+		// update the influence
+		algorithm.propagate();
+
+		// the main variable & state should not change
+		assertEquals(mainVar, algorithm.getMainVariable());
+		assertEquals(0, algorithm.getMainStates().get(mainVar).intValue());
+
+		// obtain the map of global influences
+		influences = algorithm.getGlobalQualitativeInfluenceDirection();
+
+		// the map should contain the 2 evidence nodes
+		assertEquals("Map = " + influences, 2, influences.size());
+		assertNotNull("Map = " + influences, influences.get(n0));
+		assertNotNull("Map = " + influences, influences.get(n4));
+
+		// Influence of N0 to main node should be negative now
+		assertFalse(influences.get(n0));
+
+		// Influence of N4 to main node should be positive now
+		assertTrue(influences.get(n4));
+
+		if (showGUI) {
+
+			// generate window with canvas to draw the BN
+			NetworkWindow window = new NetworkWindow(net);
+			// tell the controller that this is the algorithm we chose
+			window.getController().setInferenceAlgorithm(algorithm);
+
+			// set up GUI of algorithm
+			BayesFactorEdgeStrengthOptionPanel options = new BayesFactorEdgeStrengthOptionPanel(algorithm);
+			options.setMediator(window.getController());
+
+			// flush changes to option panel
+			options.commitChanges();
+
+			// switch to compilation pane
+			// to access viewport of compiled BN
+			window.changeToPNCompilationPane();
+
+			Rectangle canvasSize = window.getController().calculateNetRectangle();
+			BufferedImage bufferedImage = new BufferedImage(canvasSize.width, canvasSize.height,
+					BufferedImage.TYPE_INT_ARGB);
+
+			Graphics2D graphic = bufferedImage.createGraphics();
+			window.getGraphPane().getGraphViewport().paint(graphic);
+			graphic.dispose();
+
+			// save image to temporary file
+			File tempFile = File.createTempFile(net.getName(), ".png");
+			tempFile.deleteOnExit();
+			ImageIO.write(bufferedImage, "png", tempFile);
+			assertTrue(tempFile.exists());
+			assertTrue(tempFile.isFile());
+
+			// reuse GUI methods instead
+			JDialog frame = new JDialog(JOptionPane.getRootFrame(), "PNG image", true);
+			ImageIcon image = new ImageIcon(tempFile.toURI().toURL());
+			frame.getContentPane().add(new JScrollPane(new JLabel(image)));
+			frame.setPreferredSize(new Dimension(800, 600));
+			frame.pack();
+			frame.setVisible(true);
+
+			tempFile.delete();
+			options.setEnabled(false);
+			window.setEnabled(false);
+			window.dispose();
+		}
+	}
 }

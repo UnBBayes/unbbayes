@@ -64,6 +64,9 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	
 	private ApproximateMutualInformationAlgorithmWrapper approximateJointProbCalculator;
 
+	/** Null represents uninitialized cache. */
+	private Map<INode, Boolean> globalQualitativeInfluenceDirectionCache = null;
+
 	/**
 	 * This is an example of algorithm that can be used to calculate relevant states
 	 * by abduction.
@@ -100,14 +103,17 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		public void onBeforeReset(IInferenceAlgorithm algorithm) {
 			if ((algorithm.getNetwork() instanceof ProbabilisticNetwork)
 					&& (algorithm instanceof IEdgeStrengthAlgorithm)) {
-
 				// restore to backup
 				((IEdgeStrengthAlgorithm) algorithm).restoreNetBackup(false);
 
 				// re-backup (because above code will delete the old backup)
 				((IEdgeStrengthAlgorithm) algorithm).backupAndCloneNet((ProbabilisticNetwork) algorithm.getNetwork(),
 						false);
+			}
 
+			if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
+				// reset cache
+				((BayesFactorEdgeStrengthAlgorithm) algorithm).setGlobalQualitativeInfluenceDirectionCache(null);
 			}
 		}
 
@@ -123,6 +129,9 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 				((BayesFactorEdgeStrengthAlgorithm) algorithm).initMostProbableStates(
 						// do not force reset
 						false);
+
+				// reset cache
+				((BayesFactorEdgeStrengthAlgorithm) algorithm).setGlobalQualitativeInfluenceDirectionCache(null);
 			}
 		}
 
@@ -963,7 +972,15 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	 */
 	public Map<INode, Boolean> getGlobalQualitativeInfluenceDirection() {
 
-		Map<INode, Boolean> ret = new HashMap<>();
+		// check cache
+		Map<INode, Boolean> ret = getGlobalQualitativeInfluenceDirectionCache();
+		// Return the cache if the cache was found.
+		if (ret != null) {
+			// return a different instance, so that changes won't affect original cache
+			return new HashMap<>(ret);
+		} else {
+			ret = new HashMap<>();
+		}
 
 		// reuse the method that retrieves active arcs
 		Map<INode, Collection<Edge>> activeArcs = this.buildArcsToMainNode(false);
@@ -975,6 +992,11 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 			// and odd numbers indicate negative global influence
 			ret.put(entry.getKey(), Boolean.valueOf((count % 2) == 0));
 		}
+
+		// update cache
+		setGlobalQualitativeInfluenceDirectionCache(
+				// use a different instance, so that changes to ret won't affect the cache
+				new HashMap<>(ret));
 
 		return ret;
 	}
@@ -1125,6 +1147,30 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	public synchronized void setApproximateJointProbCalculator(
 			ApproximateMutualInformationAlgorithmWrapper approximateJointProbCalculator) {
 		this.approximateJointProbCalculator = approximateJointProbCalculator;
+	}
+
+	/**
+	 * The cache of {@link #getGlobalQualitativeInfluenceDirection()}. This cache is
+	 * reset by {@link #DEFAULT_BAYES_FACTOR_ALGORITHM_LISTENER} in the method
+	 * {@link IInferenceAlgorithmListener#onBeforePropagate(IInferenceAlgorithm)}
+	 * and {@link IInferenceAlgorithmListener#onBeforeReset(IInferenceAlgorithm)}.
+	 * 
+	 * @return the cache. Set it to null to reset the cache.
+	 */
+	protected Map<INode, Boolean> getGlobalQualitativeInfluenceDirectionCache() {
+		return globalQualitativeInfluenceDirectionCache;
+	}
+
+	/**
+	 * The cache of {@link #getGlobalQualitativeInfluenceDirection()}. This cache is
+	 * reset by {@link #DEFAULT_BAYES_FACTOR_ALGORITHM_LISTENER} in the method
+	 * {@link IInferenceAlgorithmListener#onBeforePropagate(IInferenceAlgorithm)}
+	 * and {@link IInferenceAlgorithmListener#onBeforeReset(IInferenceAlgorithm)}.
+	 * 
+	 * @param cache : the cache to set. Set it to null to reset the cache.
+	 */
+	protected void setGlobalQualitativeInfluenceDirectionCache(Map<INode, Boolean> cache) {
+		this.globalQualitativeInfluenceDirectionCache = cache;
 	}
 
 }

@@ -249,6 +249,14 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 			} else if (component instanceof UShapeProbabilisticNode) {
 				// the component was a node in the GUI
 				final UShapeProbabilisticNode nodeShape = (UShapeProbabilisticNode) component;
+
+				// Reset to default color == Blue.
+				// TODO refactor the shape classes so that default colors are in a single place
+				nodeShape.setLineColor(Color.BLUE);
+
+				// information about the name/color of node should be refreshed by default
+				nodeShape.setEnableUpdateNodeInformation(true);
+
 				// add a listener to change color of labels of main states
 				nodeShape.addContainerListener(new ContainerListener() {
 					public void componentRemoved(ContainerEvent e) {
@@ -300,35 +308,77 @@ public class BayesFactorEdgeStrengthOptionPanel extends MutualInfoEdgeStrengthOp
 							// obtain the nodes, avoid duplicates
 							.collect(Collectors.toSet());
 
-					if (!nodesInActivePath.isEmpty()) {
-						// main variable should be ignored
-						INode mainVariable = null;
-						if (algorithm instanceof IClassVariableInferenceAlgorithm) {
-							mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
+					// main variable should be ignored
+					INode mainVariable = null;
+					if (algorithm instanceof IClassVariableInferenceAlgorithm) {
+						mainVariable = ((IClassVariableInferenceAlgorithm) algorithm).getMainVariable();
+					}
+					// using a final variable so that it can be accessed from lambda expressions
+					final INode nodeToIgnore = mainVariable;
+					
+					// shade the nodes not in the active path
+					algorithm.getNetwork().getNodes().stream()
+					// ignore the main variable
+					.filter(node -> !(node.equals(nodeToIgnore)))
+					// change the colors of other nodes
+					.forEach(node -> {
+						if (nodesInActivePath.isEmpty() 
+								|| nodesInActivePath.contains(node)) {
+							// use default (backup) color
+							Color color = getNodeColorBackups().get(node);
+							if (color != null) {
+								node.setColor(getNodeColorBackups().get(node));
+							}
+						} else {
+							// nodes not in active path should be shaded
+							node.setColor(getInactiveNodeColor());
 						}
-						// using a final variable so that it can be accessed from lambda expressions
-						final INode nodeToIgnore = mainVariable;
-
-						// shade the nodes not in the active path
-						algorithm.getNetwork().getNodes().stream()
-								// ignore the main variable
-								.filter(node -> !(node.equals(nodeToIgnore)))
-								// change the colors of other nodes
-								.forEach(node -> {
-									if (nodesInActivePath.contains(node)) {
-										// use default (backup) color
-										Color color = getNodeColorBackups().get(node);
-										if (color != null) {
-											node.setColor(getNodeColorBackups().get(node));
-										}
-									} else {
-										// nodes not in active path should be shaded
-										node.setColor(getInactiveNodeColor());
-									}
-								});
-					} // else algorithm was not executed yet
+					});
 				}
-				
+
+				if (algorithm instanceof BayesFactorEdgeStrengthAlgorithm) {
+
+//					INode mainVariable = ((BayesFactorEdgeStrengthAlgorithm) algorithm).getMainVariable();
+//					String mainVarName = "";
+//					if (mainVariable != null) {
+//						mainVarName = mainVariable.getName();
+//					}
+//					// do not display main node's name if it's too long
+//					if (mainVarName.length() > 15) {
+//						mainVarName = "";
+//					}
+
+					// extract the influence map that identifies positive/negative overall influence
+					Map<INode, Boolean> influence = ((BayesFactorEdgeStrengthAlgorithm) algorithm)
+							.getGlobalQualitativeInfluenceDirection();
+
+					Node node = nodeShape.getNode();
+					if (node != null && influence.containsKey(node)) {
+
+						// make sure names/labels are not automatically updated
+						nodeShape.setEnableUpdateNodeInformation(false);
+
+						if (Boolean.TRUE.equals(influence.get(nodeShape.getNode()))) {
+							// positive influence
+							nodeShape.setLineColor(getPositiveInfluenceColor());
+//							nodeShape.setName(nodeShape.getNode().getName() + " (+ " + mainVarName + ")");
+							nodeShape.setName(nodeShape.getNode().getName() + " (+)");
+						} else {
+							// negative influence
+							nodeShape.setLineColor(getNegativeInfluenceColor());
+//							nodeShape.setName(nodeShape.getNode().getName() + " (– " + mainVarName + ")");
+							nodeShape.setName(nodeShape.getNode().getName() + " (–)");
+						}
+						// make sure the label also follows the component name
+						nodeShape.setLabel(nodeShape.getName());
+
+						nodeShape.update();
+						nodeShape.updateUI();
+						nodeShape.repaint();
+
+					} // else node is not in active path
+				}
+
 			} else if (component instanceof UShapeLine) {
 
 				// extract the line (in GUI) and respective edge object
