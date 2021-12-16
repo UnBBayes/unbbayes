@@ -24,6 +24,12 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 	 */
 	public static final String EDGE_TO_STRENGTH_MAP_PROPERTY_NAME = IEdgeStrengthAlgorithm.class.getName()
 			+ "#EDGE_TO_STRENGTH_MAP_PROPERTY_NAME";
+	
+
+	/**
+	 * Default threshold to be considered a negligible influence.
+	 */
+	public static final float DEFAULT_STRENGTH_THRESHOLD = 0.00001f;
 
 	/**
 	 * Obtain the arc strength from {@link #getNetwork()}.
@@ -112,5 +118,14 @@ public interface IEdgeStrengthAlgorithm extends IInferenceAlgorithm {
 	 * @param delete : if true, backup will be removed after restored.
 	 */
 	public void restoreNetBackup(boolean delete);
+
+
+	/** Strength below this value will be considered as negligible. 
+	 * @see #DEFAULT_STRENGTH_THRESHOLD*/
+	public float getStrengthThreshold();
+
+	/** Strength below this value will be considered as negligible. 
+	 * @see #DEFAULT_STRENGTH_THRESHOLD*/
+	public void setStrengthThreshold(float strengthThreshold);
 
 }

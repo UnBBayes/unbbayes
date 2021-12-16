@@ -28,11 +28,14 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
  */
 public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgorithm {
 
+
 	private Graph net;
 	private List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
 	private INetworkMediator mediator;
 	private Map<INode, Integer> mainStates;
 	private ProbabilisticNetwork netBackup = null;
+	
+	private float strengthThreshold = DEFAULT_STRENGTH_THRESHOLD;
 
 	/**
 	 * Default constructor
@@ -465,6 +468,16 @@ public abstract class AbstractEdgeStrengthAlgorithm implements IEdgeStrengthAlgo
 	 */
 	protected synchronized void setNetBackup(ProbabilisticNetwork netBackup) {
 		this.netBackup = netBackup;
+	}
+
+	@Override
+	public float getStrengthThreshold() {
+		return strengthThreshold;
+	}
+
+	@Override
+	public void setStrengthThreshold(float strengthThreshold) {
+		this.strengthThreshold = strengthThreshold;
 	}
 
 	/**
