@@ -49,6 +49,8 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	protected Color stateColor[] = {Color.BLUE, Color.RED, Color.GREEN, Color.ORANGE, Color.CYAN, Color.DARK_GRAY, Color.MAGENTA, Color.ORANGE, Color.PINK, Color.YELLOW };
 
 	private boolean resizeToShowLongStateNames = true;
+
+	private boolean enableUpdateNodeInformation = true;
 	 
 	public static final String STYPE_BAR  = "Bar";
  
@@ -279,7 +281,17 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 //		getCanvas().onShapeChanged(this);
 	}
 	   
-	
+	/**
+	 * Overrides {@link UShape#updateNodeInformation()}
+	 * so that it is only invoked when {@link #isEnableUpdateNodeInformation()}
+	 * is true.
+	 */
+	@Override
+	public void updateNodeInformation() {
+		if (isEnableUpdateNodeInformation()) {
+			super.updateNodeInformation();
+		}
+	}
 	   
 	@Override
 	public void resizeToFitText() {
@@ -486,8 +498,22 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	 */
 	public void setResizeToShowLongStateNames(boolean resizeToShowLongStateNames) {
 		this.resizeToShowLongStateNames = resizeToShowLongStateNames;
-	} 
-	
-	
+	}
+
+	/**
+	 * @return if false, {@link #updateNodeInformation()} will be disabled.
+	 */
+	public boolean isEnableUpdateNodeInformation() {
+		return enableUpdateNodeInformation;
+	}
+
+	/**
+	 * @param enable
+	 *            : if false, {@link #updateNodeInformation()} will be disabled.
+	 */
+	public void setEnableUpdateNodeInformation(boolean enable) {
+		this.enableUpdateNodeInformation = enable;
+	}
+
 }
 
