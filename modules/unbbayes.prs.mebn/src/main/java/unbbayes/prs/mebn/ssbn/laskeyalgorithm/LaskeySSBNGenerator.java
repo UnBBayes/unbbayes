@@ -3,6 +3,7 @@ package unbbayes.prs.mebn.ssbn.laskeyalgorithm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
+import java.util.stream.Collectors;
 
 import unbbayes.io.log.ISSBNLogManager;
 import unbbayes.io.log.IdentationLevel;
@@ -12,6 +13,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTable;
+import unbbayes.prs.bn.ProbabilisticTableProxy;
 import unbbayes.prs.bn.cpt.impl.UniformTableFunction;
 import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.mebn.MFrag;
@@ -171,21 +173,39 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		long pruneTime = System.currentTimeMillis(); 
 		
 		//Step 4: 
-		if(Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION))){
-			
+		long buildCPTTime = System.currentTimeMillis(); 
+		if (Boolean.valueOf(getParameters().getParameterValue(LaskeyAlgorithmParameters.DO_CPT_GENERATION))) {
+
+			// run LPD compilation
+
 			if (logManager != null) {
 				logManager.skipLine();
-				logManager.printText(null, false, resourceLog.getString("006_Step4_BuildCPT")); 
-				logManager.skipLine(); 
+				logManager.printText(null, false, resourceLog.getString("006_Step4_BuildCPT"));
+				logManager.skipLine();
 			}
-			
+
 			buildLocalDistribution(ssbn);
 			if (logManager != null) {
-				logManager.printText(null, false, resourceLog.getString("010_StepFinished")); 
-				logManager.skipLine(); 
+				logManager.printText(null, false, resourceLog.getString("010_StepFinished"));
+				logManager.skipLine();
 				logManager.printSectionSeparation();
 			}
-		} else {
+
+			if (logManager != null) {
+				long time1 = System.currentTimeMillis();
+				long deltaTime = time1 - time0;
+				SSBNDebugInformationUtil.printAndSaveCurrentNetwork(ssbn);
+				logManager.printBox1Bar();
+				logManager.printBox1(resourceLog.getString("007_ExecutionSucces"));
+				logManager.printBox1(resourceLog.getString("009_Time") + ": " + deltaTime + " ms");
+				logManager.printBox1Bar();
+				logManager.skipLine();
+			}
+
+			// we should only clean up if the LPD scripts were compiled already.
+			this.cleanUpSSBN(ssbn);
+
+		} else {// skip LPD compilation
 			// for some reason, the buildLocalDistribution is responsible for converting SSBN to ProbabilisticNetwork (because of the so called "Simple" SSBN nodes) in legacy code.
 			// because of this, if CPT generation is disabled, we need to explicitly convert SSBN to Probabilistic network.
 			// TODO migrate this responsibility from buildLocalDistribution to buildStructure
@@ -197,9 +217,16 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 			if (net == null) {
 				// convert ssbn to probabilistic network if it was not done yet
 				net =  new ProbabilisticNetwork("SSBN");
-				List<SSBNNode> listSSBNNode = SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(ssbn.getSimpleSsbnNodeList(), (ProbabilisticNetwork) net);
-				ssbn.setSsbnNodeList(listSSBNNode); 
-				ssbn.setNetwork(net); 
+			}
+			List<SSBNNode> listSSBNNode = SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(ssbn.getSimpleSsbnNodeList(), (ProbabilisticNetwork) net);
+			ssbn.setSsbnNodeList(listSSBNNode); 
+			ssbn.setNetwork(net); 
+			
+			if (listSSBNNode != null) {
+				List<SSBNNode> nullArgNodes = listSSBNNode.stream().filter(n -> n.getArguments() == null).collect(Collectors.toList());
+				if (!nullArgNodes.isEmpty()) {
+					throw new IllegalStateException("There is a node with no arguments: " + nullArgNodes);
+				}
 			}
 			
 			// this table function will be used to make the cpts uniform
@@ -214,29 +241,19 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 						if (probNode.getProbabilityFunction().getVariableIndex(probNode) < 0) {	// just to avoid duplicate entry
 							probNode.getProbabilityFunction().addVariable(probNode);
 						}
-						
-						uniformDistributionGenerator.applyFunction((ProbabilisticTable) probNode.getProbabilityFunction());
+						// force uniform distribution if this table is not a proxy
+						if (probNode.getProbabilityFunction() instanceof ProbabilisticTableProxy) {
+							((ProbabilisticTableProxy)probNode.getProbabilityFunction()).setUniformMode(true);
+						} else {
+							uniformDistributionGenerator.applyFunction((ProbabilisticTable) probNode.getProbabilityFunction());
+						}
 					} catch (Exception e) {
 						Debug.println(SimpleSSBNNodeUtils.class, "Failed to make the distribution uniform for node " + node, e);
 					}
 				}
 			}
-		}
-		
-		long buildCPTTime = System.currentTimeMillis(); 
-		
-		if (logManager != null) {
-			long time1 = System.currentTimeMillis(); 
-			long deltaTime = time1 - time0; 
-			SSBNDebugInformationUtil.printAndSaveCurrentNetwork(ssbn); 
-			logManager.printBox1Bar();
-			logManager.printBox1(resourceLog.getString("007_ExecutionSucces")); 
-			logManager.printBox1(resourceLog.getString("009_Time") + ": " + deltaTime + " ms"); 
-			logManager.printBox1Bar(); 
-			logManager.skipLine(); 
-		}
-		
-		this.cleanUpSSBN(ssbn);
+			// Do not clear cache related to LPD scripts
+		} // end of: skipping LPD compilation
 		
 		if (ssbn.getNetwork().getNodeCount() != ssbn.getNetwork().getNodeIndexes().keySet().size()) {
 			// inconsistency on the quantity of indexed nodes and actual nodes
@@ -259,19 +276,19 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 		long finalTime = System.currentTimeMillis();
 		
 		// TODO it's preferable that classes in API do not write to System streams directly. For benchmarking, profiling tools like jvisualvm (it comes with jdk) can be handy.
-		System.out.println("-------------------------------------------------------------------------------");
-		System.out.println("Benchmark Overview");
-		System.out.println("Inicialization  Time : " + (inicializationTime  - initialTime ) + "ms");
-		System.out.println("Build Structure Time : " + (buildStructureTime  - inicializationTime ) + "ms");
-		System.out.println("Prune Structure Time : " + (pruneTime  - buildStructureTime ) + "ms");
-		System.out.println("Build CPT Time : " + (buildCPTTime  - pruneTime ) + "ms");
-		System.out.println("Compilation Time : " + (compilationTime  - buildCPTTime ) + "ms");
-		System.out.println("Final Time : " + (finalTime   - initialTime ) + "ms");
-		System.out.println(" ");
-		System.out.println("Nodes After Initialization: " + numberNodesAfterInitialization);
-		System.out.println("Nodes After Builder: " + numberNodesAfterBuilder);
-		System.out.println("Nodes After Prune: " + numberNodesAfterPrune);
-		System.out.println("-------------------------------------------------------------------------------");
+		Debug.println("-------------------------------------------------------------------------------");
+		Debug.println("Benchmark Overview");
+		Debug.println("Inicialization  Time : " + (inicializationTime  - initialTime ) + "ms");
+		Debug.println("Build Structure Time : " + (buildStructureTime  - inicializationTime ) + "ms");
+		Debug.println("Prune Structure Time : " + (pruneTime  - buildStructureTime ) + "ms");
+		Debug.println("Build CPT Time : " + (buildCPTTime  - pruneTime ) + "ms");
+		Debug.println("Compilation Time : " + (compilationTime  - buildCPTTime ) + "ms");
+		Debug.println("Final Time : " + (finalTime   - initialTime ) + "ms");
+		Debug.println(" ");
+		Debug.println("Nodes After Initialization: " + numberNodesAfterInitialization);
+		Debug.println("Nodes After Builder: " + numberNodesAfterBuilder);
+		Debug.println("Nodes After Prune: " + numberNodesAfterPrune);
+		Debug.println("-------------------------------------------------------------------------------");
 		
 		// adjust position of nodes
 		try {
@@ -305,15 +322,25 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	protected void compileAndInitializeSSBN(SSBN ssbn) throws Exception {
 		ssbn.compileAndInitializeSSBN();
 	}
-	
-	private void cleanUpSSBN(SSBN ssbn){
-		ssbn.getSimpleSsbnNodeList().clear();
-		for (SSBNNode node : ssbn.getSsbnNodeList()) {
-			node.clearArgumentsForMFrag();
-//			node.setCompiler(null); // this will set resident node's compiler to null!!
-		}
-		
-//		System.gc();
+
+	/**
+	 * Just clean up the cache related to local probability distributions.
+	 * 
+	 * @param ssbn
+	 * 
+	 * @see #getBuildLocalDistribution()
+	 * @see IBuilderLocalDistribution#cleanUpSSBN(SSBN)
+	 */
+	protected void cleanUpSSBN(SSBN ssbn) {
+		getBuildLocalDistribution().cleanUpSSBN(ssbn);
+		// the following was migrated to getBuildLocalDistribution().cleanUpSSBN(ssbn)
+//		ssbn.getSimpleSsbnNodeList().clear();
+//		for (SSBNNode node : ssbn.getSsbnNodeList()) {
+//			node.clearArgumentsForMFrag();
+////			node.setCompiler(null); // this will set resident node's compiler to null!!
+//		}
+//		
+////		System.gc();
 	}
 
 	private void printSimpleSSBNNodeList(SSBN ssbn) {

@@ -1,6 +1,10 @@
 package unbbayes.prs.mebn.ssbn;
 
+import java.util.Objects;
+
+import unbbayes.prs.mebn.MFrag;
 import unbbayes.prs.mebn.OrdinaryVariable;
+import unbbayes.util.Debug;
 
 /**
  * Represents a ordinary variable instanciate for a entity 
@@ -70,10 +74,15 @@ public class OVInstance {
 	}
 
 	/**
-	 * Two OVInstances are equals if
-	 * - its ov are of the same MFrag 
-	 * - its ov have the same name
-	 * - its entity instance have the same name
+	 * Two {@link OVInstance} are equivalent when:
+	 * <ul>
+	 * <li>The {@link #getOv()} belong to same {@link MFrag}</li>
+	 * <li>The {@link #getOv()} have the same name</li>
+	 * <li>The {@link #getEntity()} have the same
+	 * {@link ILiteralEntityInstance#getInstanceName()}</li>
+	 * </ul>
+	 * 
+	 * @see #hashCode()
 	 */
 	@Override
 	public boolean equals(Object arg0) {
@@ -89,7 +98,24 @@ public class OVInstance {
 		} 
 		return false;
 	}
-	
-	
-	
+
+	/**
+	 * This is a combined hash code that reflects the equivalency criteria of
+	 * {@link #equals(Object)} (i.e., this hash code combines the hash code of
+	 * {@link MFrag} of {@link #getOv()}, the name of {@link #getOv()}, and
+	 * {@link ILiteralEntityInstance#getInstanceName()} of {@link #getEntity()}).
+	 * 
+	 * @see #equals(Object)
+	 */
+	@Override
+	public int hashCode() {
+		// the combined hash code
+		try {
+			return Objects.hash(getOv().getMFrag(), getOv().getName(), getEntity().getInstanceName());
+		} catch (Exception e) {
+			Debug.println(getClass(), "Failed to generate hash code of " + this, e);
+		}
+		return super.hashCode();
+	}
+
 }

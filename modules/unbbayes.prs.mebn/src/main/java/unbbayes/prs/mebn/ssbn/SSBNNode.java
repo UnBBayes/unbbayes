@@ -1224,11 +1224,16 @@ public class SSBNNode implements INode {
 	}
 	
 	public String toString(){
-		String ret = residentNode.getName(); 
+		String ret = "null";
+		if (residentNode != null) {
+			ret = residentNode.getName(); 
+		}
 		
 		ret+="(";
-		for(OVInstance instance: arguments){
-			ret+= instance.toString();
+		if (arguments != null) {
+			for(OVInstance instance: arguments){
+				ret+= instance.toString();
+			}
 		}
 		ret+=")";
 		
@@ -1459,23 +1464,27 @@ public class SSBNNode implements INode {
 	 * @param mFrag
 	 * @param listArgumentsOfMFrag
 	 */
-	public void addArgumentsForMFrag(MFrag mFrag, List<OVInstance> listArgumentsOfMFrag){
-		
-		if (mFrag != null 
-				&& mFrag.equals(this.getResident().getMFrag())	// the new MFrag is the same as the resident's one
-				&& !(new HashSet<OVInstance>(this.argumentsResidentMFrag).equals(
-						new HashSet<OVInstance>(listArgumentsOfMFrag)))) {
-			// We are trying to set arguments that are different to the 
-			// resident's one, but we're using the same MFrag it indicates 
-			// that this SSBN node is "immediate recursive" 
+	public void addArgumentsForMFrag(MFrag mFrag, List<OVInstance> listArgumentsOfMFrag) {
+
+		// check if this is direct recursive parent
+		// (i.e., the direct parent is an instance of the current resident node)
+		if (mFrag != null
+				// the new MFrag should be the same if this is direct recursive
+				&& mFrag.equals(this.getResident().getMFrag())
+				// the arguments should be different if this is direct recursive
+				&& !(new HashSet<OVInstance>(this.argumentsResidentMFrag)
+						.equals(new HashSet<OVInstance>(listArgumentsOfMFrag)))) {
+			// We are trying to set arguments that are different to the
+			// resident's one, but we're using the same MFrag it indicates
+			// that this SSBN node is "immediate recursive"
 			// (an input node referencing a resident node within the same MFrag)
 			// we must actively set it as recursive
 			this.setRecursiveOVInstanceList(listArgumentsOfMFrag);
 			return;
 		}
-		
-		argumentsForMFrag.put(mFrag, listArgumentsOfMFrag); 
-	
+
+		argumentsForMFrag.put(mFrag, listArgumentsOfMFrag);
+
 	}
 	
 	/**

@@ -661,6 +661,11 @@ public class TextModeRunner {
 	 */
 	public void setAlgorithmParameters(LaskeyAlgorithmParameters parameters) {
 		this.algorithmParameters = parameters;
+		// propagate the changes to the current ssbn generator
+		ISSBNGenerator generator = getSSBNgenerator();
+		if (generator instanceof LaskeySSBNGenerator) {
+			((LaskeySSBNGenerator) generator).setParameters(parameters);
+		}
 	}
 
 }

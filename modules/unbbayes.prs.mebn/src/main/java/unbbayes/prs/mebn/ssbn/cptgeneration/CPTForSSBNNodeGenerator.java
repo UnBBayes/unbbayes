@@ -126,6 +126,9 @@ public class CPTForSSBNNodeGenerator {
 	 * @throws SSBNNodeGeneralException 
 	 */
 	private void generateCPT(SSBNNode ssbnNode) throws MEBNException, SSBNNodeGeneralException {
+		if (logManager != null) {
+			logManager.printText(level2, false,"Setting up CPT compilation for node " + ssbnNode); 
+		}
 		
 		//Change the ov of the fathers for the ov when it is a father. 
 		//This is for solve the problem of recursion, when the SSBNNode 
@@ -141,7 +144,7 @@ public class CPTForSSBNNodeGenerator {
 		}
 		
 		if (logManager != null) {
-			logManager.printText(level2, false,"Generate CPT for node " + ssbnNode.getUniqueName()); 
+			logManager.printText(level2, false,"Generate CPT for node: " + ssbnNode.getUniqueName()); 
 			logManager.printText(level3, false,"Parents:"); 
 			for(SSBNNode parent: ssbnNode.getParents()){
 				logManager.printText(level4, false, parent.toString()); 

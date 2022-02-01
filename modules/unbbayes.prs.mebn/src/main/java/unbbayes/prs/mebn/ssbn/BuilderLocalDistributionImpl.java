@@ -55,7 +55,6 @@ public class BuilderLocalDistributionImpl implements IBuilderLocalDistribution {
 	
 	public void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException {
 		
-		ProbabilisticNetwork pn; 
 		SimpleSSBNNode nodeOfQuery;
 		
 		ISSBNLogManager logManager = ssbn.getLogManager();
@@ -97,15 +96,20 @@ public class BuilderLocalDistributionImpl implements IBuilderLocalDistribution {
 				logManager.printText(level1, false, "Generating the SSBN network");
 			}
 			
-			pn =  new ProbabilisticNetwork(this.resource.getString("DefaultNetworkName") + "_" + System.currentTimeMillis());
 //			if(listForQuery!=null){
 //				List<SSBNNode> listSSBNNode = SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(listForQuery, pn);
 //			    ssbn.setSsbnNodeList(listSSBNNode); 
 //				ssbn.setProbabilisticNetwork(pn); 
 //			}else{
-				List<SSBNNode> listSSBNNode = SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(ssbn.getSimpleSsbnNodeList(), pn);
-			    ssbn.setSsbnNodeList(listSSBNNode); 
-				ssbn.setProbabilisticNetwork(pn); 
+				List<SimpleSSBNNode> simpleSsbnNodeList = ssbn.getSimpleSsbnNodeList();
+				// if there are simplified SSBN nodes and no 'complete' ssbn nodes yet,
+				// convert the simple nodes to the 'complete' ones.
+				if ((simpleSsbnNodeList != null && !simpleSsbnNodeList.isEmpty())
+						&& (ssbn.getSsbnNodeList().isEmpty())) {
+					ProbabilisticNetwork pn =  new ProbabilisticNetwork(this.resource.getString("DefaultNetworkName") + "_" + System.currentTimeMillis());
+					ssbn.setSsbnNodeList(SimpleSSBNNodeUtils.translateSimpleSSBNNodeListToSSBNNodeList(ssbn.getSimpleSsbnNodeList(), pn)); 
+					ssbn.setProbabilisticNetwork(pn); 
+				}
 //			}
 			if (logManager != null) {
 				logManager.skipLine();
@@ -360,6 +364,17 @@ public class BuilderLocalDistributionImpl implements IBuilderLocalDistribution {
 			ICPTForSSBNNodeGeneratorBuilder cptForSSBNNodeGeneratorBuilder) {
 		this.cptForSSBNNodeGeneratorBuilder = cptForSSBNNodeGeneratorBuilder;
 	}
-	
-	
+
+	/**
+	 * Clears {@link SSBN#getSimpleSsbnNodeList()} and
+	 * {@link SSBNNode#getArgumentsForMFragMap()}
+	 */
+	@Override
+	public void cleanUpSSBN(SSBN ssbn) {
+		ssbn.getSimpleSsbnNodeList().clear();
+		for (SSBNNode node : ssbn.getSsbnNodeList()) {
+			node.clearArgumentsForMFrag();
+		}
+	}
+
 }

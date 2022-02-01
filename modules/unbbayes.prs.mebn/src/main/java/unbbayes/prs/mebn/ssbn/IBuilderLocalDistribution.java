@@ -15,6 +15,13 @@ public interface IBuilderLocalDistribution {
 	 * @throws SSBNNodeGeneralException 
 	 * @throws MEBNException 
 	 */
-	public void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException; 
+	public void buildLocalDistribution(SSBN ssbn) throws MEBNException, SSBNNodeGeneralException;
+
+	/**
+	 * Clear up some cache related to local probability distributions.
+	 * 
+	 * @param ssbn : the object containing the cache objects.
+	 */
+	public void cleanUpSSBN(SSBN ssbn); 
 	
 }
