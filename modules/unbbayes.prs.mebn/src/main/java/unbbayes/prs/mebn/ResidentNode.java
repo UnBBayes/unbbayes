@@ -144,9 +144,15 @@ public class ResidentNode extends MultiEntityNode
     	List<OrdinaryVariable> ordinaryVariableList = getOrdinaryVariableList();
     	
     	String newLabel = name;
+    	
+    	String mFragName = "";
+    	MFrag mfrag = getMFrag();
+    	if (mfrag != null) {
+    		mFragName = mfrag.getName();
+    	}
     	// remove prefix/namespace if present
-    	if (newLabel.startsWith(getMFrag().getName() + SaverPrOwlIO.SCOPE_SEPARATOR)) {
-    		newLabel = newLabel.replaceFirst(getMFrag().getName() + "\\" + SaverPrOwlIO.SCOPE_SEPARATOR, "");
+    	if (newLabel.startsWith(mFragName + SaverPrOwlIO.SCOPE_SEPARATOR)) {
+    		newLabel = newLabel.replaceFirst(mFragName + "\\" + SaverPrOwlIO.SCOPE_SEPARATOR, "");
     	}
     	
     	newLabel += "("; 
