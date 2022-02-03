@@ -209,8 +209,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 			// make sure resulting table has at least the expected size
 			long expectedTableSize = getDataStubSize();
-			if (expectedTableSize > Integer.MAX_VALUE) {
-				throw new RuntimeException("Cannot instantiate potential table of size " + expectedTableSize);
+			if (Long.compareUnsigned(expectedTableSize, Integer.MAX_VALUE) > 0) {
+				throw new ArrayIndexOutOfBoundsException("Cannot instantiate potential table of size " + Long.toUnsignedString(expectedTableSize));
 			}
 			// using a for-loop to avoid infinite loop in buggy tables
 			for (int i = 0; i < expectedTableSize; i++) {
@@ -501,6 +501,11 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 *            : the subject in which this object is a proxy of.
 	 */
 	public void setProxySubject(PotentialTable proxySubject) {
+		if (proxySubject == null) {
+			// this is probably reseting the proxy...
+			// make sure the table size is in sync after reset
+			this.setDataStubSize(this.tableSize());
+		}
 		this.proxySubject = proxySubject;
 	}
 
@@ -745,8 +750,9 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			return getProxySubject().tableSize();
 		}
 		long size = getDataStubSize();
-		if (size > Integer.MAX_VALUE) {
-			throw new ArithmeticException("Integer overflow. Table size of " + getVariableAt(0) + " is " + size);
+		if (Long.compareUnsigned(size, Integer.MAX_VALUE) > 0) {
+			throw new ArithmeticException("Integer overflow. Table size of "
+					+ getVariableAt(0) + " is " + Long.toUnsignedString(size));
 		}
 		return (int) size;
 	}
@@ -810,20 +816,32 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		// reduce size proportionally, since we are removing a node
 		long originalSize = this.getDataStubSize();
 		if (variable.getStatesSize() != 0) {
-			this.setDataStubSize(originalSize / variable.getStatesSize());
+			this.setDataStubSize(Long.divideUnsigned(originalSize, variable.getStatesSize()));
 		}
 
 		if (this.getDataStubSize() == 0 && getVariablesSize() > 0) {
 			// table has variables, but its size became 0...
+			// re-adjust based on product space
+			long product = 1;
+			for (int i = 0; i < getVariablesSize(); i++) {
+				if (i != index) {
+					product *= getVariableAt(index).getStatesSize();
+				}
+			}
 			Debug.println(getClass(), "Size of CPT of " + getVariableAt(0)
 					+ " became 0 after removing " + variable
-					+ ". Re-adjusting to " + getVariableAt(0).getStatesSize());
-			this.setDataStubSize(getVariableAt(0).getStatesSize());
+					+ " (i.e., potential under/over flow). Re-adjusting to " + Long.toUnsignedString(product));
+			this.setDataStubSize(product);
 		}
 
 		notifyModification();
 
 		variableList.remove(index);
+
+		if (variableList.size() == 1 && tableSize() <= 0) {
+			// force table size to be equal to num states of owner
+			setDataStubSize(variableList.get(0).getStatesSize());
+		}
 	}
 
 	@Override
@@ -963,7 +981,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 		int numStatesOfNewVar = newVariable.getStatesSize();
 
-		if (variableList.size() == 0) {
+		if (variableList.isEmpty()) {
 			// this is the first time we add a variable to this CPT.
 			setDataStubSize(numStatesOfNewVar);
 		} else {
