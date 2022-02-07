@@ -41,6 +41,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	private int sumOutMultiplier = 1;
 
+	private Float uniformProbCache = null;
+
 	/**
 	 * Default constructor is not public for encapsulation, but it is not
 	 * private in order to enable easy extension.
@@ -399,6 +401,11 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 * @see #isUniformProb(float)
 	 */
 	public float getUniformProb() {
+		
+		if (uniformProbCache != null) {
+			return uniformProbCache;
+		}
+		
 		float uniform = Float.NaN;
 		if (getVariablesSize() <= 0) {
 			// value shall be 1 (plus/minus error) to be uniform
@@ -407,7 +414,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			INode myVar = getVariableAt(0);
 			uniform = 1f / myVar.getStatesSize();
 		}
-		return uniform * sumOutMultiplier;
+		uniformProbCache = uniform * sumOutMultiplier;
+		return uniformProbCache;
 	}
 
 	/**
@@ -877,11 +885,16 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			getProxySubject().setValue(index, value);
 			// dispose proxy if this new value caused subject to be
 			// uniform/constant
-			disposeProxySubject(true);
+			if ((Math.abs(value - getUniformProb()) < PROB_ERROR_MARGIN) // uniform
+					// 0 or 1 suggests constant
+					|| (Math.abs(value - 1f) < PROB_ERROR_MARGIN)
+					|| (Math.abs(value) < PROB_ERROR_MARGIN)) {
+				disposeProxySubject(true);
+			}
 			return;
 		}
 
-		// table is a stub. Check if we should instantiate
+		// else table is a stub. Check if we should instantiate
 		if (isUniformProb(value)) {
 			// indicate that this proxy is uniform distribution
 			setUniformMode(true);
@@ -1206,6 +1219,8 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (isInitialized()) {
 			getProxySubject().notifyModification();
 		}
+		// reset cache
+		setUniformProbCache(null);
 	}
 
 	@Override
@@ -1285,6 +1300,25 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	@Override
 	public String toString() {
 		return super.toString() + " -> " + getProxySubject();
+	}
+
+	/**
+	 * @return the cache of {@link #getUniformProb()}
+	 * 
+	 * @see #notifyModification()
+	 */
+	protected Float getUniformProbCache() {
+		return uniformProbCache;
+	}
+
+	/**
+	 * @param uniformProbCache
+	 *            : the cache of {@link #getUniformProb()}
+	 * 
+	 * @see #notifyModification()
+	 */
+	protected void setUniformProbCache(Float uniformProbCache) {
+		this.uniformProbCache = uniformProbCache;
 	}
 
 }
