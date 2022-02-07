@@ -914,13 +914,17 @@ public class Compiler implements ICompiler {
 				// nodes) are not actually the same instances compared to the previous time this
 				// method was called
 				PotentialTable table = ssbnnode.getProbNode().getProbabilityFunction();
-				if (cachedCPT instanceof ProbabilisticTableProxy) {
+				boolean isUpdated = false;
+				if ((cachedCPT instanceof ProbabilisticTableProxy)
+						&& !((ProbabilisticTableProxy) cachedCPT).isInitialized()) {
 					// for proxy objects, accessing by indexes may be faster
 					// due to smaller memory usage...
 					for (int cell = 0; cell < table.tableSize(); cell++) {
 						table.setValue(cell, cachedCPT.getValue(cell));
 					}
-				} else {
+					isUpdated = true;
+				}
+				if (!isUpdated) {
 					table.setValues(cachedCPT.getValues());
 				}
 				return table;
