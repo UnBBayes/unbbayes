@@ -101,6 +101,18 @@ public class ConstantValueContextPanel extends JPanel {
 				listModel.addElement(entity);
 			}
 
+			// add boolean values
+			// avoid inserting same names
+			if (!namesAdded.contains(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity().getName())) {
+				listModel.addElement(mebn.getBooleanStatesEntityContainer().getAbsurdStateEntity());
+			}
+			if (!namesAdded.contains(mebn.getBooleanStatesEntityContainer().getTrueStateEntity().getName())) {
+				listModel.addElement(mebn.getBooleanStatesEntityContainer().getTrueStateEntity());
+			}
+			if (!namesAdded.contains(mebn.getBooleanStatesEntityContainer().getFalseStateEntity().getName())) {
+				listModel.addElement(mebn.getBooleanStatesEntityContainer().getFalseStateEntity());
+			}
+
 			jlEntities.setModel(listModel);
 		}
 
