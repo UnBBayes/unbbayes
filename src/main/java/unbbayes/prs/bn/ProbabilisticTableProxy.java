@@ -406,16 +406,31 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 			return uniformProbCache;
 		}
 		
-		float uniform = Float.NaN;
-		if (getVariablesSize() <= 0) {
+		
+		int statesSize = getTableOwnerStatesSize();
+		float uniform;
+		if (statesSize <= 0) {
 			// value shall be 1 (plus/minus error) to be uniform
 			uniform = 1f;
 		} else {
-			INode myVar = getVariableAt(0);
-			uniform = 1f / myVar.getStatesSize();
+			uniform = 1f / statesSize;
 		}
 		uniformProbCache = uniform * sumOutMultiplier;
 		return uniformProbCache;
+	}
+
+	/**
+	 * @return the number of states of the owner of this table. The owner is
+	 *         usually the {@link #getVariableAt(int)} at index 0.
+	 * 
+	 * @see INode#getStatesSize()
+	 */
+	public int getTableOwnerStatesSize() {
+		if (getVariablesSize() <= 0) {
+			return 0;
+		}
+		INode myVar = getVariableAt(0);
+		return myVar.getStatesSize();
 	}
 
 	/**
@@ -759,8 +774,14 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 		long size = getDataStubSize();
 		if (Long.compareUnsigned(size, Integer.MAX_VALUE) > 0) {
-			throw new ArithmeticException("Integer overflow. Table size of "
-					+ getVariableAt(0) + " is " + Long.toUnsignedString(size));
+			Debug.println(getClass(),
+					"Potential integer overflow. Actual table size of "
+							+ getVariableAt(0) + " is "
+							+ Long.toUnsignedString(size));
+			throw new ArithmeticException(
+					"Potential integer overflow. Actual table size of "
+							+ getVariableAt(0) + " is "
+							+ Long.toUnsignedString(size));
 		}
 		return (int) size;
 	}
@@ -1221,6 +1242,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 		// reset cache
 		setUniformProbCache(null);
+		valuesCache = null;
 	}
 
 	@Override
@@ -1319,6 +1341,25 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 */
 	protected void setUniformProbCache(Float uniformProbCache) {
 		this.uniformProbCache = uniformProbCache;
+	}
+
+	/**
+	 * @return cache of {@link #getValues()}
+	 * 
+	 * @see #notifyModification()
+	 */
+	protected float[] getValuesCache() {
+		return valuesCache;
+	}
+
+	/**
+	 * @param valuesCache
+	 *            : cache of {@link #getValues()}
+	 * 
+	 * @see #notifyModification()
+	 */
+	protected void setValuesCache(float[] valuesCache) {
+		this.valuesCache = valuesCache;
 	}
 
 }
