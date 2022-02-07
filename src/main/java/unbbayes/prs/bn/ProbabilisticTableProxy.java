@@ -527,7 +527,14 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		if (proxySubject == null) {
 			// this is probably reseting the proxy...
 			// make sure the table size is in sync after reset
-			this.setDataStubSize(this.tableSize());
+			long backup = this.getDataStubSize();
+			try {
+				this.setDataStubSize(this.tableSize());
+			} catch (ProbabilisticTableProxySizeOverflowException e) {
+				Debug.println(getClass(),
+						"Ignoring attempt to synchronize table size.", e);
+				this.setDataStubSize(backup);
+			}
 		}
 		this.proxySubject = proxySubject;
 	}
@@ -778,12 +785,34 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 					"Potential integer overflow. Actual table size of "
 							+ getVariableAt(0) + " is "
 							+ Long.toUnsignedString(size));
-			throw new ArithmeticException(
+			throw new ProbabilisticTableProxySizeOverflowException(
 					"Potential integer overflow. Actual table size of "
 							+ getVariableAt(0) + " is "
 							+ Long.toUnsignedString(size));
 		}
 		return (int) size;
+	}
+
+	/**
+	 * An {@link ArithmeticException} that is thrown when the
+	 * {@link ProbabilisticTableProxy} has a size that cannot be handled by an
+	 * actual instance (i.e., when the table size may exceed the maximum integer
+	 * size).
+	 * 
+	 * @author Shou Matsumoto
+	 */
+	public class ProbabilisticTableProxySizeOverflowException
+			extends ArrayIndexOutOfBoundsException {
+		private static final long serialVersionUID = 3057164957988813763L;
+
+		public ProbabilisticTableProxySizeOverflowException() {
+			this("Potential integer overflow in "
+					+ ProbabilisticTableProxy.class);
+		}
+
+		public ProbabilisticTableProxySizeOverflowException(String s) {
+			super(s);
+		}
 	}
 
 	@Override

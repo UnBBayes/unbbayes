@@ -16,6 +16,7 @@ import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
 import unbbayes.prs.JointProbabilityTest;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticTableProxy.ProbabilisticTableProxySizeOverflowException;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
 
 /**
@@ -264,7 +265,7 @@ public class ProbabilisticTableProxyTest {
 		// negative should indicate overflow
 		try {
 			assertTrue(child.getProbabilityFunction().tableSize() < 0);
-		} catch (ArithmeticException e) {
+		} catch (ProbabilisticTableProxySizeOverflowException e) {
 			assertTrue(e.getMessage().toLowerCase().contains("overflow"));
 		}
 
