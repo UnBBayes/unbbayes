@@ -10,12 +10,10 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 
 import org.junit.Test;
-import org.junit.internal.TextListener;
-import org.junit.runner.JUnitCore;
-import org.junit.runner.Result;
 
 import unbbayes.io.NetIO;
 import unbbayes.io.exception.LoadException;
+import unbbayes.prs.Edge;
 import unbbayes.prs.JointProbabilityTest;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
@@ -209,5 +207,67 @@ public class ProbabilisticTableProxyTest {
 		
 	}
 
+	@Test
+	public void testIntegerOverflow() throws Exception {
+
+		// enable proxy
+		((ProbabilisticTableFactory) ProbabilisticTableFactory.getInstance())
+				.setUseProxy(true);
+
+		ProbabilisticNetwork net = new ProbabilisticNetwork("Test");
+
+		// create child node
+		ProbabilisticNode child = new ProbabilisticNode();
+		child.setName("Child");
+		child.appendState("0");
+		child.appendState("1");
+		child.getProbabilityFunction().addVariable(child);
+		net.addNode(child);
+
+		assertEquals(2, child.getProbabilityFunction().tableSize());
+
+		int numNodesOverflow = 0;
+		for (; numNodesOverflow < Integer.MAX_VALUE; numNodesOverflow++) {
+			if (Math.pow(child.getStatesSize(),
+					numNodesOverflow) > Integer.MAX_VALUE) {
+				break;
+			}
+		}
+
+		assertEquals(31, numNodesOverflow);
+		assertTrue(Math.pow(child.getStatesSize(), numNodesOverflow - 1) <= Integer.MAX_VALUE);
+		assertTrue(Math.pow(child.getStatesSize(), numNodesOverflow) > Integer.MAX_VALUE);
+
+		// add parent nodes
+		for (int numNodesInTable = 1; numNodesInTable < numNodesOverflow; numNodesInTable++) {
+
+			assertTrue(
+					"Num vars = "
+							+ child.getProbabilityFunction().variableCount()
+							+ ", table size = "
+							+ child.getProbabilityFunction().tableSize(),
+					child.getProbabilityFunction().tableSize() > 0);
+
+			ProbabilisticNode parent = new ProbabilisticNode();
+			parent.setName("Parent" + numNodesInTable);
+			for (int state = 0; state < child.getStatesSize(); state++) {
+				parent.appendState(Integer.toString(state));
+			}
+			parent.getProbabilityFunction().addVariable(parent);
+			net.addNode(parent);
+			net.addEdge(new Edge(parent, child));
+
+			assertEquals(numNodesInTable + 1,
+					child.getProbabilityFunction().variableCount());
+		}
+
+		// negative should indicate overflow
+		try {
+			assertTrue(child.getProbabilityFunction().tableSize() < 0);
+		} catch (ArithmeticException e) {
+			assertTrue(e.getMessage().toLowerCase().contains("overflow"));
+		}
+
+	}
 
 }
