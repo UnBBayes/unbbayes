@@ -910,9 +910,19 @@ public class Compiler implements ICompiler {
 		if (cachedLPD != null) {
 			if (cachedLPD instanceof PotentialTable) {
 				PotentialTable cachedCPT = (PotentialTable) cachedLPD;
-				// copy only the content (values), because the variables (parent and current nodes) are not actually the same instances compared to the previous time this method was called
-				PotentialTable table  = ssbnnode.getProbNode().getProbabilityFunction();
-				table.setValues(cachedCPT.getValues());
+				// copy only the content (values), because the variables (parent and current
+				// nodes) are not actually the same instances compared to the previous time this
+				// method was called
+				PotentialTable table = ssbnnode.getProbNode().getProbabilityFunction();
+				if (cachedCPT instanceof ProbabilisticTableProxy) {
+					// for proxy objects, accessing by indexes may be faster
+					// due to smaller memory usage...
+					for (int cell = 0; cell < table.tableSize(); cell++) {
+						table.setValue(cell, cachedCPT.getValue(cell));
+					}
+				} else {
+					table.setValues(cachedCPT.getValues());
+				}
 				return table;
 			} else {
 				Debug.println(getClass(), "Compiler is not returning a PotentialTable. Cache may not be usable, thus we are not using cache.");
