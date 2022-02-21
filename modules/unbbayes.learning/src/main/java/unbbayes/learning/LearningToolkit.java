@@ -2,6 +2,7 @@ package unbbayes.learning;
 
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -275,7 +276,7 @@ public abstract class LearningToolkit{
 		for (int i = 0; i < parentsLength; i++) {
 			Node node = parents.get(i);
 			if (node instanceof LearningNode) {
-				positionVector[i] = (byte) getPosInData((LearningNode) node);
+				positionVector[i] = getPosInData((LearningNode) node);
 			} else {
 				positionVector[i] = -1;
 			}
@@ -283,15 +284,18 @@ public abstract class LearningToolkit{
 			stateVector[i] = maxVector[i];
 		}
 		
-		/*Posicao da Variável*/
+		// the position of the current variable in data
 		int pos = getPosInData(variable);
-		/*Linhas do arquivo que possuem algum valor faltante ou na variavel ou nos pais dessa*/
-		List<Integer> linhasFaltantes = new ArrayList<>();
+		// rows in the data with any missing data in the variable itself or in its parents
+		List<Integer> missingRows = new ArrayList<>();
 		
 		
 		for (int dataRow = 0; dataRow < caseNumber; dataRow++) {
 //			int index = 0;
-			List<Integer> indexesNotInData = new ArrayList<Integer>(positionVector.length);	// support parents not declared in data
+			// use a list to support parents not declared in data
+			// (parents declared in data will have only 1 entry, while the number of entries
+			// for parents not found in data will be the number of its states)
+			List<Integer> jointStatesOfCurrentParentInData = new ArrayList<Integer>(positionVector.length);	
 			
 			for (int parentIndex = positionVector.length - 1; parentIndex >= 0; parentIndex--) {
 				int position = positionVector[parentIndex];
@@ -299,8 +303,9 @@ public abstract class LearningToolkit{
 					// 2nd iteration and so on
 					if (position >= 0) {
 //						index += dataBase[dataRow][position] * maxVector[parentIndex + 1];
-						for (int i = 0; i < indexesNotInData.size(); i++) {
-							indexesNotInData.set(i, indexesNotInData.get(i) + dataBase[dataRow][position] * maxVector[parentIndex + 1]);
+						for (int i = 0; i < jointStatesOfCurrentParentInData.size(); i++) {
+							jointStatesOfCurrentParentInData.set(i, jointStatesOfCurrentParentInData.get(i)
+									+ dataBase[dataRow][position] * maxVector[parentIndex + 1]);
 						}
 					} else {
 						// Negative position means parent was not in data
@@ -310,15 +315,17 @@ public abstract class LearningToolkit{
 						int parentStateSize = getStateSize(parent);
 						
 						// update indexes
-						List<Integer> newIndexes = new ArrayList<Integer>(indexesNotInData.size() * parentStateSize);
-						for (int i = 0; i < indexesNotInData.size(); i++) {
+						List<Integer> newIndexes = new ArrayList<Integer>(
+								jointStatesOfCurrentParentInData.size() * parentStateSize);
+						for (int i = 0; i < jointStatesOfCurrentParentInData.size(); i++) {
 							for (int state = 0; state < parentStateSize; state++) {
 								// register all states of current parent
-								newIndexes.add(indexesNotInData.get(i) + state * maxVector[parentIndex + 1]);
+								newIndexes.add(
+										jointStatesOfCurrentParentInData.get(i) + state * maxVector[parentIndex + 1]);
 							}
 						}
 						// new indexes are considering all previous non-learning node parents as well
-						indexesNotInData = newIndexes;
+						jointStatesOfCurrentParentInData = newIndexes;
 					}
 					if (dataRow == 0) {
 						maxVector[parentIndex] *= maxVector[parentIndex + 1];
@@ -328,7 +335,8 @@ public abstract class LearningToolkit{
 					// 1st iteration
 					if (position >= 0) {
 //						index = dataBase[dataRow][position];
-						indexesNotInData.add(dataBase[dataRow][position]);
+						// if parent is known, then just keep track of its state in data
+						jointStatesOfCurrentParentInData.add(dataBase[dataRow][position]);
 					} else {
 						// Negative position means parent was not in data
 						// (parent is not an instance of LearningNode).
@@ -336,36 +344,45 @@ public abstract class LearningToolkit{
 						Node parent = parents.get(parentIndex);
 						int parentStateSize = getStateSize(parent);
 						for (int state = 0; state < parentStateSize; state++) {
-							// register all states of current parent
-							indexesNotInData.add(state);
+							// register all states of current parent when parent is unknown
+							// i.e., parent is not found in data
+							jointStatesOfCurrentParentInData.add(state);
 						}
 					}
 				}
 			}
 			if (!isMissingValue(positionVector, pos, dataRow)) {
 				if (parentsLength == 0) {
+					// there are no parents to this node
 					if (!compacted) {
 						arrayNijk[dataBase[dataRow][getPosInData(variable)]][0]++;
 					} else {
 						arrayNijk[dataBase[dataRow][getPosInData(variable)]][0] += vector[dataRow];
 					}
 				} else {
-					for (Integer ind : indexesNotInData) {
+					// If parent was found in data, statesOfCurrentParentInData has only 1 entry.
+					// If parent is unknown (not found in data), the number of entries in statesOfCurrentParentInData 
+					// is the number of states of unknown parent.
+					for (Integer ind : jointStatesOfCurrentParentInData) {
 						if (!compacted) {
 //							arrayNijk[dataBase[i][pos]][index]++;
-							arrayNijk[dataBase[dataRow][pos]][ind] += 1f/((float)indexesNotInData.size());
+							// append 1 if parent is known,
+							// append 1/numStates if parent is unknown.
+							arrayNijk[dataBase[dataRow][pos]][ind] += 1f
+									/ ((float) jointStatesOfCurrentParentInData.size());
 						} else {
 //							arrayNijk[dataBase[i][pos]][index] += vector[i];
-							arrayNijk[dataBase[dataRow][pos]][ind] += vector[dataRow]/((float)indexesNotInData.size());
+							arrayNijk[dataBase[dataRow][pos]][ind] += vector[dataRow]
+									/ ((float) jointStatesOfCurrentParentInData.size());
 						}
 					}
 				}
 			} else {
-				linhasFaltantes.add(new Integer(dataRow));
+				missingRows.add(dataRow);
 			}
 		}
-		/*Se existir linhas faltantes*/
-		if (linhasFaltantes.size() > 0) {
+		// if there are rows with missing data in current variable or any of its parents
+		if (!missingRows.isEmpty()) {
 			float[][] arrayNijkMissing = null;
 //			int[][] vetorRepeticao = null;
 			if (parentsLength == 0) {
@@ -373,9 +390,9 @@ public abstract class LearningToolkit{
 			} else {
 				arrayNijkMissing = new float[getStateSize(variable)][getTotalParentStateSize(parents)];				
 			}
-			for (int i = 0; i < linhasFaltantes.size(); i++) {
-				int line = ((Integer) linhasFaltantes.get(i)).intValue();
-				/*Array que contem o valor dos pais da variável*/
+			for (int i = 0; i < missingRows.size(); i++) {
+				int line = ((Integer) missingRows.get(i)).intValue();
+				// array containing the states of the parents
 				int[] missingVector = getMissingVector(positionVector, line);
 				List<Integer> stateMissingVector = getStateMissingVector(stateVector, line, missingVector);
 				List<List<Integer>> instances = getInstances(stateMissingVector);
@@ -399,7 +416,7 @@ public abstract class LearningToolkit{
 					}
 
 				}
-				if (instances.size() == 0) {
+				if (instances.isEmpty()) {
 					for (int k = 0; k < getStateSize(variable); k++) {						
 						arrayNijkMissing[k][0] += (float) 1 / getStateSize(variable);
 					}
@@ -412,11 +429,12 @@ public abstract class LearningToolkit{
 	}
 
 	protected int[] copy(int[] missingVector) {
-		int[] completeVector = new int[missingVector.length];
-		for (int i = 0; i < missingVector.length; i++) {
-			completeVector[i] = missingVector[i];
-		}
-		return completeVector;
+//		int[] completeVector = new int[missingVector.length];
+//		for (int i = 0; i < missingVector.length; i++) {
+//			completeVector[i] = missingVector[i];
+//		}
+//		return completeVector;
+		return Arrays.copyOf(missingVector, missingVector.length);
 	}
 
 	protected float[][] getProbability(float[][] arrayNijkMissing, float[][] arrayNijk, LearningNode variable) {
