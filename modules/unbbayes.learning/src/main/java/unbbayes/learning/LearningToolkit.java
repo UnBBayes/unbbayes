@@ -101,6 +101,7 @@ public abstract class LearningToolkit{
 
 				variable.getProbabilidades().setValue(coord, probability);
 				// also fill table of counts
+				// TODO ensure the variables in table of counts has same order or learning nodes when parameter learning is invoked twice
 				String tablePropName = CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + variable.getName();
 				PotentialTable countTable = null;
 				countTable = (PotentialTable) getLearnedNet().getProperty(tablePropName);
@@ -130,7 +131,12 @@ public abstract class LearningToolkit{
 						}
 					}
 					if (priorCPT != null) {
-						float prior = priorCPT.getValue(coord);
+//						float prior = priorCPT.getValue(coord);
+						float prior = priorCPT.getValue(
+								// Translate the index because variables may not be in the same order...
+								// TODO optimize by ensuring the variables to be in the same order.
+								priorCPT.translateTableIndex(variable.getProbabilityFunction(),
+										variable.getProbabilityFunction().getLinearCoord(coord)));
 						if (prior <= 0f) {
 							// force hard constraint: 0% should not be overridden by data
 							count = 0f;
