@@ -72,7 +72,8 @@ public class EvidenceTree extends JTree {
 	@Deprecated
 	public static final String TEXTOUTPUTMODEMODE_USE_DESC		= "UseDescription";
 
-	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder(); 
+//	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder(); 
+	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new ConditionalLikelihoodEvidenceDialogBuilder(); 
 	
 		
 	public EvidenceTree(SingleEntityNetwork sen, final NetworkWindow netWindow) {

@@ -10,8 +10,8 @@ import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
 
 import unbbayes.controller.INetworkMediator;
+import unbbayes.gui.ConditionalLikelihoodEvidenceDialogBuilder;
 import unbbayes.gui.ILikelihoodEvidenceDialogBuilder;
-import unbbayes.gui.LikelihoodEvidenceDialogBuilder;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.SoftEvidenceDialogBuilder;
 import unbbayes.prs.Network;
@@ -45,7 +45,8 @@ public class JunctionTreeOptionPanel extends InferenceAlgorithmOptionPanel {
 	private ILikelihoodExtractor likelihoodEvidenceLikelihoodExtractor = LikelihoodExtractor
 			.newInstance();
 
-	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder();
+//	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new LikelihoodEvidenceDialogBuilder();
+	private ILikelihoodEvidenceDialogBuilder likelihoodEvidenceDialogBuilder = new ConditionalLikelihoodEvidenceDialogBuilder();
 
 	private ILikelihoodEvidenceDialogBuilder softEvidenceDialogBuilder = new SoftEvidenceDialogBuilder();
 

@@ -402,8 +402,9 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 	 */
 	public float getUniformProb() {
 		
-		if (uniformProbCache != null) {
-			return uniformProbCache;
+		Float cache =  getUniformProbCache();
+		if (cache != null) {
+			return cache;
 		}
 		
 		
@@ -415,8 +416,9 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		} else {
 			uniform = 1f / statesSize;
 		}
-		uniformProbCache = uniform * sumOutMultiplier;
-		return uniformProbCache;
+		cache = uniform * sumOutMultiplier;
+		setUniformProbCache(cache);
+		return cache;
 	}
 
 	/**
@@ -1212,27 +1214,28 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		int retSize = tableSize();
 
 		// return a new array of desired values
-		if (valuesCache != null) {
-			if (valuesCache.length == retSize) {
-				// use cache if available
-				return valuesCache;
-			}
+		float[] cache = getValuesCache();
+		if (cache != null
+				&& cache.length == retSize) {
+			// use cache if available
+			return cache;
 		}
 
-		valuesCache = new float[retSize];
+		cache = new float[retSize];
 
 		if (!isUniformMode()) {
 			// fill 1st states with 1 and everything else with 0
-			for (int cell = 0; cell < valuesCache.length; cell++) {
-				valuesCache[cell] = getConstantProb(cell);
+			for (int cell = 0; cell < cache.length; cell++) {
+				cache[cell] = getConstantProb(cell);
 			}
 		} else {
 			// just fill with uniform
 			float uniform = getUniformProb();
-			Arrays.fill(valuesCache, uniform);
+			Arrays.fill(cache, uniform);
 		}
 
-		return valuesCache;
+		setValuesCache(cache);
+		return cache;
 	}
 
 	@Override
@@ -1271,7 +1274,7 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 		}
 		// reset cache
 		setUniformProbCache(null);
-		valuesCache = null;
+		setValuesCache(null);
 	}
 
 	@Override
