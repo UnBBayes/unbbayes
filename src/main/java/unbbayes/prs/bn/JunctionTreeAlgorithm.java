@@ -899,7 +899,149 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		}
 	};
-	
+
+	/**
+	 * Positive hard evidence will be automatically absorbed with this listener.
+	 * Note: virtual nodes supposedly have positive hard evidence,
+	 * so this can be used to absorb virtual evidence too.
+	 * 
+	 * @see #addInferencceAlgorithmListener(IInferenceAlgorithmListener)
+	 */
+	public static final IInferenceAlgorithmListener AUTOMATIC_POSITIVE_HARD_EVIDENCE_ABSORTION_LISTENER = new IInferenceAlgorithmListener() {
+
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {/* Empty method */}
+		public void onAfterRun(IInferenceAlgorithm algorithm) {/* Empty method */}
+		public void onAfterReset(IInferenceAlgorithm algorithm) {/* Empty method */}
+
+		/** Explicitly disallow hybrid networks */
+		public void onBeforeRun(IInferenceAlgorithm algorithm) {
+
+			if (algorithm == null) {
+				Debug.println(getClass(), "Algorithm == null");
+				return;
+			}
+
+			if (algorithm.getNetwork() instanceof SingleEntityNetwork) {
+				SingleEntityNetwork sen = (SingleEntityNetwork) algorithm
+						.getNetwork();
+
+				if (sen.isHybridBN()) {
+					// TODO use resource file instead
+					throw new IllegalArgumentException(algorithm.getName()
+							+ " cannot handle continuous nodes. \n\n Please, go to the Global Options and choose another inference algorithm.");
+				}
+			}
+		}
+
+		/**
+		 * Add virtual nodes. This code was added here (before propagation)
+		 * because we need current marginal (i.e. prior probabilities) to
+		 * calculate likelihood ratio of soft evidence by using Jeffrey's rule.
+		 */
+		public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+
+			// we will iterate on all nodes and check whether they have
+			// soft/likelihood evidences. If so, create virtual nodes
+			if (algorithm.getNetwork() instanceof SingleEntityNetwork) {
+
+				SingleEntityNetwork singleEntNet = (SingleEntityNetwork) algorithm
+						.getNetwork();
+
+				// iterate in a new list, because net.getNodes may suffer
+				// concurrent changes because of virtual nodes.
+				for (Node n : new ArrayList<Node>(singleEntNet.getNodes())) {
+					if (n instanceof TreeVariable) {
+
+						TreeVariable node = (TreeVariable) n;
+
+						if (node.hasEvidence() && node.hasLikelihood()
+								&& (algorithm instanceof JunctionTreeAlgorithm)) {
+
+							JunctionTreeAlgorithm jt = (JunctionTreeAlgorithm) algorithm;
+
+							// Enter the likelihood as virtual nodes
+							try {
+								// prepare list of nodes to add
+								// soft/likelihood evidence
+								List<INode> evidenceNodes = new ArrayList<INode>();
+
+								// the main node is the one carrying the
+								// likelihood ratio
+								evidenceNodes.add(node);
+
+								// if conditional soft evidence, add all
+								// condition nodes (if non-conditional,
+								// then this will add an empty list)
+								evidenceNodes.addAll(jt.getLikelihoodExtractor()
+										.extractLikelihoodParents(
+												algorithm.getNetwork(), node));
+
+								// create the virtual node
+								jt.addVirtualNode(algorithm.getNetwork(),
+										evidenceNodes);
+
+							} catch (Exception e) {
+								throw new UnsupportedOperationException(
+										"Failed to create virtual nodes for "
+												+ node,
+										e);
+							}
+						}
+					}
+				}
+			}
+			// Finally propagate evidence
+		}
+
+		/**
+		 * Guarantee that each clique is normalized if the network is
+		 * disconnected, and clear/absorb virtual nodes
+		 */
+		public void onAfterPropagate(IInferenceAlgorithm algorithm) {
+			if (algorithm == null) {
+				Debug.println(getClass(), "Algorithm == null");
+				return;
+			}
+
+			if (algorithm.getNetwork() instanceof SingleEntityNetwork) {
+
+				SingleEntityNetwork network = (SingleEntityNetwork) algorithm
+						.getNetwork();
+
+				if (!network.isConnected()
+						&& network.getJunctionTree() != null) {
+					// network is disconnected.
+					// extract all cliques and normalize them
+					for (Clique clique : network.getJunctionTree()
+							.getCliques()) {
+						try {
+							clique.normalize();
+							for (Node node : clique
+									.getAssociatedProbabilisticNodes()) {
+								if (node instanceof TreeVariable) {
+									((TreeVariable) node).updateMarginal();
+								}
+							}
+						} catch (Exception e) {
+							throw new UnsupportedOperationException(
+									"Failed to normalize and update marginals of nodes in clique "
+											+ clique,
+									e);
+						}
+					}
+				}
+			}
+
+			// clear virtual nodes if this is using junction tree algorithm or
+			// algorithms related to it
+			if (algorithm instanceof JunctionTreeAlgorithm) {
+				((JunctionTreeAlgorithm) algorithm).clearVirtualNodes();
+				// Update CPTs regarding current clique potentials
+				((JunctionTreeAlgorithm) algorithm).updateCPTBasedOnCliques();
+			}
+		}
+	};
+
 	/**
 	 * Default constructor for plugin support
 	 */
@@ -3349,43 +3491,19 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			return;
 		}
 
-		// fill the findings
-		Map<INode, List<Float>> hardEvidenceEntry = new HashMap<INode, List<Float>>(); // will
-																						// store
-																						// elements
-																						// in
-																						// evidences
-																						// which
-																						// were
-																						// hard
-																						// evidences
-		Map<INode, List<Float>> entriesToBeDeleted = new HashMap<INode, List<Float>>(); // will
-																						// store
-																						// elements
-																						// in
-																						// evidences
-																						// which
-																						// were
-																						// not
-																						// negative
-																						// hard
-																						// evidences
-																						// (because
-																						// negative
-																						// evidences
-																						// will
-																						// set
-																						// states
-																						// to
-																						// 0%,
-																						// and
-																						// shall
-																						// not
-																						// be
-																						// delete
-																						// node
-																						// from
-																						// net)
+		/*
+		 * Fill the findings. Will store elements in evidences which were hard
+		 * evidences
+		 */
+		Map<INode, List<Float>> hardEvidenceEntry = new HashMap<INode, List<Float>>();
+
+		/*
+		 * Will store elements in evidences which were not negative hard
+		 * evidences (because negative evidences will set states to 0%, and
+		 * shall not be delete node from net)
+		 */
+		Map<INode, List<Float>> entriesToBeDeleted = new HashMap<INode, List<Float>>();
+		
 		List<TreeVariable> nodesToResetEvidenceAtTheEnd = new ArrayList<TreeVariable>(
 				evidences.size()); // TreeVariable#resetEvidence() will be
 									// called for nodes in this list will
@@ -3424,12 +3542,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				// use trades instead.
 				// check if it is normalized
 				float sum = 0f;
-				float[] likelihood = new float[prob.size()]; // also, use same
-																// loop to
-																// convert to an
-																// array of
-																// float instead
-																// of Float
+				/*
+				 * Also, use same loop to convert to an array of 
+				 * float instead of Float
+				 */
+				float[] likelihood = new float[prob.size()]; 
+				
 				for (int i = 0; i < prob.size(); i++) {
 					Float value = prob.get(i);
 					if (isUnspecifiedProb(value)) {
@@ -3473,14 +3591,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					isNegativeHardEvidence = false;
 					// also mark this entry as positive (actually, non-negative)
 					// hard evidence.
-					entriesToBeDeleted.put(entry.getKey(), entry.getValue()); // normal
-																				// hard
-																				// evidences
-																				// will
-																				// be
-																				// deleted
-																				// from
-																				// net
+					
+					/*
+					 * normal hard evidences will be deleted
+					 * from net
+					 */
+					entriesToBeDeleted.put(entry.getKey(), entry.getValue()); 
 				} else {
 					isNegativeHardEvidence = true;
 					resolvedState = -resolvedState - 1;
@@ -3505,20 +3621,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					}
 				}
 
-				// by turning the flag of findings on and providing the desired
-				// marginal, we can add any type of hard evidence
-				// (either those which sets specified state to 1 or those which
-				// sets specified states to 0)
-				probNode.addFinding(resolvedState, isNegativeHardEvidence); // just
-																			// to
-																			// set
-																			// the
-																			// flag
-																			// indicating
-																			// presence
-																			// of
-																			// a
-																			// finding
+				/*
+				 * By turning the flag of findings on and providing the desired
+				 * marginal, we can add any type of hard evidence (either those
+				 * which sets specified state to 1 or those which sets specified
+				 * states to 0). Just set the flag indicating presence of a
+				 * finding
+				 */
+				probNode.addFinding(resolvedState, isNegativeHardEvidence); 
 
 				hasProbChange = true; // indicate that at least one node was
 										// marked for a change
@@ -3555,11 +3665,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// delete resolved nodes
 		if (isToDeleteNode) {
-			for (INode node : entriesToBeDeleted.keySet()) { // only delete
-																// nodes which
-																// are not
-																// negative hard
-																// evidence
+			// only delete nodes which are not negative hard evidence
+			for (INode node : entriesToBeDeleted.keySet()) { 
 				// connect the parents, because they shall be conditionally
 				// dependent even after resolution
 				if (isToConnectParentsWhenAbsorbingNode()) {
@@ -3629,36 +3736,26 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						}
 					}
 				}
-				getNet().removeNode((Node) node); // this will supposedly delete
-													// the nodes from cliques as
-													// well
+				// this will supposedly delete the nodes from cliques as well
+				getNet().removeNode((Node) node); 
 			}
-			// special treatment if the node to remove makes the clique to
-			// become empty
-			List<Clique> emptyCliques = new ArrayList<Clique>(); // keep track
-																	// of which
-																	// cliques
-																	// were
-																	// detected
-																	// to be
-																	// empty
+			/*
+			 * Special treatment if the node to remove makes the clique to
+			 * become empty. Keep track of which cliques were detected to be
+			 * empty
+			 */
+			List<Clique> emptyCliques = new ArrayList<Clique>(); 
 			for (Clique clique : getNet().getJunctionTree().getCliques()) {
 				// TODO update only the important clique
 				if (clique.getProbabilityFunction().tableSize() <= 0) {
 					clique.getProbabilityFunction()
-							.addVariable(ONE_STATE_PROBNODE); // this node has
-																// only 1 state
-					clique.getProbabilityFunction().setValue(0, 1f); // if there
-																		// is
-																		// only
-																		// 1
-																		// possible
-																		// state,
-																		// it
-																		// should
-																		// have
-																		// 100%
-																		// probability4
+							// this node has only 1 state
+							.addVariable(ONE_STATE_PROBNODE);
+					/*
+					 * if there is only 1 possible state, it should have 100%
+					 * probability4
+					 */
+					clique.getProbabilityFunction().setValue(0, 1f); 
 					// don't forget to keep track of empty cliques, so that we
 					// can eventually remove them later if necessary
 					emptyCliques.add(clique);
