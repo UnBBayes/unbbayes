@@ -35,7 +35,6 @@ import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.bn.cpt.IArbitraryConditionalProbabilityExtractor;
 import unbbayes.prs.bn.cpt.impl.InCliqueConditionalProbabilityExtractor;
-import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
@@ -61,11 +60,11 @@ public class ConditionalLikelihoodEvidenceDialogBuilder
 				List<INode> parentNodes, Graph net,
 				IInferenceAlgorithm algorithm) {
 
-			// create a table that has only "1" in its cells
+			// create a table that has uniform values in its cells
 			// but does not actually carry data in the table
 			ProbabilisticTableProxy proxy = new ProbabilisticTableProxy() {
 				private static final long serialVersionUID = 6859177001860509617L;
-
+				/** Return 1 as neutral uniform likelihood. */
 				@Override
 				protected Float getUniformProbCache() {
 					return 1f;
@@ -327,17 +326,44 @@ public class ConditionalLikelihoodEvidenceDialogBuilder
 		getOkButton().addActionListener(e -> {
 			if (nodeToAddLikelihood instanceof TreeVariable) {
 				TreeVariable node = (TreeVariable) nodeToAddLikelihood;
-				// getLastProbabilisticTable is holding user edit. First,
-				// normalize it
-				new NormalizeTableFunction()
-						.applyFunction(getLastProbabilisticTable());
+				
+				
 
 				// The likelihood evidence vector is the user input CPT
-				// converted to a uni-dimensional array
+				// converted to a uni-dimensional array.
 				float[] likelihood = new float[getLastProbabilisticTable()
 						.tableSize()];
+				/*
+				 * Normalize the likelihoods if there are values above 1. It's
+				 * OK for the sum of likelihood to exceed 1. However,
+				 * conditional likelihood evidence may generate CPTs with
+				 * negative values in virtual evidence nodes if there are
+				 * likelihoods above 1, so just make sure each value in
+				 * likelihood array is between [0,1] (its sum may exceed 1,
+				 * though).
+				 */
+				boolean normalize = false;
+				double sum = 0f;
 				for (int i = 0; i < likelihood.length; i++) {
 					likelihood[i] = getLastProbabilisticTable().getValue(i);
+					// just make sure there are no negative values
+					if (likelihood[i] < 0f) {
+						// TODO use localized resource instead
+						String message = likelihood[i] + ": likelihood < 0";
+						JOptionPane.showMessageDialog(dialog, message,
+								getResource().getString("error"),
+								JOptionPane.WARNING_MESSAGE);
+						throw new IllegalArgumentException(message);
+					} else if (likelihood[i] > 1f) {
+						normalize = true;
+					}
+					sum += likelihood[i];
+				}
+				if (normalize) {
+					// just divide the values in the array with the sum
+					for (int i = 0; i < likelihood.length; i++) {
+						likelihood[i] /= sum;
+					}
 				}
 
 				// the node.getLikelihoodParents() is already filled with

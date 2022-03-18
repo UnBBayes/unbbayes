@@ -121,8 +121,10 @@ public class LikelihoodEvidenceDialogBuilder implements ILikelihoodEvidenceDialo
 	protected ProbabilisticTable buildTableForLikelihoodEvidenceInput(Graph graph, INode nodeToAddLikelihood) {
 		ProbabilisticTable ret = new ProbabilisticTable();
 		ret.addVariable(nodeToAddLikelihood);
+//		float uniform = 1f / nodeToAddLikelihood.getStatesSize();
+		float uniform = 1f; // just use 1 as neutral value
 		for (int i = 0; i < ret.tableSize(); i++) {
-			ret.setValue(i, 1);
+			ret.setValue(i, uniform);
 		}
 		return ret;
 	}

@@ -1,6 +1,3 @@
-/**
- * 
- */
 package unbbayes.prs.bn;
 
 import java.util.ArrayList;
@@ -12,9 +9,8 @@ import unbbayes.util.Debug;
 
 /**
  * This is the default implementation of {@link ILikelihoodExtractor}.
- * Use
+ * 
  * @author Shou Matsumoto
- *
  */
 public class LikelihoodExtractor implements ILikelihoodExtractor {
 
@@ -41,9 +37,35 @@ public class LikelihoodExtractor implements ILikelihoodExtractor {
 	 */
 	public float[] extractLikelihoodRatio(Graph graph, INode node) {
 		try {
-			return ((TreeVariable)node).getLikelihood();
-		}catch (Exception e) {
-			Debug.println(getClass(), e.getMessage(),e);
+			// retrieve the likelihood
+			float[] ret = ((TreeVariable) node).getLikelihood();
+
+			// if any value is not between [0,1], we need to normalize
+//			double sum = 0d;
+//			boolean normalize = false;
+//			for (int i = 0; i < ret.length; i++) {
+//				if (ret[i] < 0f) {
+//					throw new IllegalArgumentException("Negative likelihood "
+//							+ ret[i] + " found for node " + node);
+//				} else if (ret[i] > 1f) {
+//					normalize = true;
+//				}
+//				sum += ret[i];
+//			}
+//			if (normalize) {
+//				// just divide by the sum
+//				for (int i = 0; i < ret.length; i++) {
+//					ret[i] /= sum;
+//				}
+//			}
+			// the above block was moved to ConditionalLikelihoodEvidenceDialogBuilder
+			// to avoid unnecessary overhead in core kernel methods.
+			
+			// TODO the neutral likelihood to keep the parent marginal untouched is proportional to current CPT;
+
+			return ret;
+		} catch (Exception e) {
+			Debug.println(getClass(), e.getMessage(), e);
 		}
 		return null;
 	}
