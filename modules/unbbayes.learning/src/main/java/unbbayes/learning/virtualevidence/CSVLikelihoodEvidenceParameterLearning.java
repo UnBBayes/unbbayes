@@ -377,7 +377,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				// all cells not related to condition will have
 				// default null/neutral likelihood of 1
 				
-				// TODO the neutral likelihood may require jeffreys rule;
+				// TODO the neutral likelihood to keep the parent marginal untouched is proportional to current CPT;
 				for (int offset = 0; offset < node.getStatesSize(); offset++) {
 					table.setValue(base + offset, 1f);
 				}
