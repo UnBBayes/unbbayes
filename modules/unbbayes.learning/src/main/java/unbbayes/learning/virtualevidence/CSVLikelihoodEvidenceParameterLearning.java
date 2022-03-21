@@ -17,6 +17,8 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.LikelihoodExtractor;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTable;
@@ -91,6 +93,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	private ProbabilisticNetwork probNet;
 
 	private ITableFunction likelihoodTableNormalizer = new NormalizeTableFunction();
+
+	private float dirichletDefaultPrior = 1f;
 
 	/**
 	 * Default constructor is protected to restrict direct access. Use
@@ -238,12 +242,30 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				}
 			}
 
+			
+			// count the frequency of class variable to update its CPT after loop
+			int[] classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
+			
 			// iterate on the records and add likelihood evidence
 			for (CSVRecord record : csvParser) {
-				// TODO count frequency of classvar and update its CPT after loop;
-				processRecord(algorithm, record, headerNodes);
-
+				// Process this row.
+				processRecord(algorithm, record, headerNodes, classVarAbsoluteFrequency);
 			}
+
+			// The structure is expected to be a naive bayes.
+			// The class variable (1st header) supposedly has no parent,
+			// so we can just update its CPT directly.
+			// Otherwise, we should use soft evidence.
+			PotentialTable classVarTable = headerNodes[0].getProbabilityFunction();
+			for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
+				classVarTable.setValue(state, classVarAbsoluteFrequency[state]
+						// In Dirichlet-based parameter learning, the prior probability
+						// should be considered (added) to get the average posterior.
+						// This is usually "1" by default.
+						+ getDirichletDefaultPrior());
+			}
+			// normalize table to get relative frequencies (probabilities)
+			new NormalizeTableFunction().applyFunction(classVarTable);
 
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
@@ -253,15 +275,25 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	/**
 	 * Process a single row in the input CSV data.
 	 * 
-	 * @param algorithm   : {@link IInferenceAlgorithm#propagate()} will be called
-	 *                    to propagate the virtual evidence. We assume that
-	 *                    {@link IInferenceAlgorithm#run()} was already called, and
-	 *                    {@link IInferenceAlgorithm#getNetwork()} is already
-	 *                    pointing to {@link #getNet()}.
-	 * @param record      : the row to process
-	 * @param headerNodes : array representing the header
+	 * @param algorithm                 : {@link IInferenceAlgorithm#propagate()}
+	 *                                  will be called to propagate the virtual
+	 *                                  evidence. We assume that
+	 *                                  {@link IInferenceAlgorithm#run()} was
+	 *                                  already called, and
+	 *                                  {@link IInferenceAlgorithm#getNetwork()} is
+	 *                                  already pointing to {@link #getNet()}.
+	 * @param record                    : the row to process
+	 * @param headerNodes               : array representing the header
+	 * @param classVarAbsoluteFrequency : this array will be filled with absolute
+	 *                                  frequency (counts) of how many occurrences
+	 *                                  of each of the states in the class variable
+	 *                                  (i.e., the 1st header) were found in the
+	 *                                  data.
+	 * 
+	 * @see #run()
 	 */
-	protected void processRecord(IInferenceAlgorithm algorithm, CSVRecord record, ProbabilisticNode[] headerNodes) {
+	protected void processRecord(IInferenceAlgorithm algorithm, CSVRecord record, ProbabilisticNode[] headerNodes,
+			int[] classVarAbsoluteFrequency) {
 
 		// basic assertions
 		if (algorithm == null || record == null || headerNodes == null) {
@@ -271,11 +303,27 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			throw new IllegalArgumentException("Header had " + headerNodes.length + " columns, but record "
 					+ record.getRecordNumber() + " had " + record.size() + " columns.");
 		}
-
+		if (classVarAbsoluteFrequency == null) {
+			classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
+		} else if (classVarAbsoluteFrequency.length != headerNodes[0].getStatesSize()) {
+			throw new IllegalArgumentException(
+					"Class variable " + headerNodes[0] + " had " + headerNodes[0].getStatesSize()
+							+ " states, but the frequency counter only supports " + classVarAbsoluteFrequency.length);
+		}
+		
 		Debug.println(getClass(), "Processing record " + record.getRecordNumber());
 
 		// extract the state (a.k.a. value) of the class variable
 		String classVarValue = record.get(headerNodes[0].getName());
+
+		// find index of this state in the class variable
+		int classVarValueIndex = headerNodes[0].getStateIndex(classVarValue);
+		if (classVarValueIndex < 0) {
+			throw new IllegalArgumentException(
+					"The state " + classVarValue + " was not found in the class variable " + headerNodes[0]);
+		}
+		// increment the counter of this class var's value
+		classVarAbsoluteFrequency[classVarValueIndex]++;
 
 		// iterate on other columns
 		// (assuming that the class variable was in the column 0)
@@ -313,6 +361,61 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	protected void addVirtualEvidence(ProbabilisticNode node, float likelihood, ProbabilisticNode condition,
 			String conditionState) {
 
+		// basic assertions
+		basicAssertionAddVirtualEvidence(node, likelihood, condition, conditionState);
+
+		// extract the index of the state
+		int conditionStateIndex = condition.getStateIndex(conditionState);
+		if (conditionStateIndex < 0) {
+			throw new IllegalArgumentException("State " + conditionState + " was not found in node " + condition);
+		}
+
+		// extract the state that represent the "true" state
+		int trueState = getTrueState(node);
+
+		// set up array of likelihood by populating a table
+		ProbabilisticTable table = new ProbabilisticTable();
+
+		// add node and condition so that table represents
+		// the likelihood of P(node|condition)
+		table.addVariable(node);
+		table.addVariable(condition);
+
+		// iterate on the table: base will point to the 1st cell in the column.
+		for (int base = 0; base < table.tableSize();
+				// increment the number of states so that we always point to
+				// the beginning of next column
+				base += node.getStatesSize()) {
+			// check what's the state of the condition in current cell.
+			// the condition is the node in index 1
+			if (table.getMultidimensionalCoord(base)[1] == conditionStateIndex) {
+				// This is a cell related to the condition.
+
+				// distribute (1f - likelihood) uniformly across non-true states
+				table.fillTable((1f - likelihood) / (node.getStatesSize() - 1f),
+						// fill from current base to next base (exclusive)
+						base, base + node.getStatesSize());
+
+				// Make sure to fill the true state with likelihood
+				table.setValue(base + trueState, likelihood);
+			} else {
+				// all cells not related to condition will have
+				// uniform distribution by default
+				table.fillTable(1f / node.getStatesSize(),
+						// fill from current base to next base (exclusive)
+						base, base + node.getStatesSize());
+			}
+		}
+
+		// we need to normalize the table before setting it as likelihood evidence
+		getLikelihoodTableNormalizer().applyFunction(table);
+
+		// insert the conditional likelihood finding
+		node.addLikeliHood(table.getValues(), Collections.singletonList(condition));
+	}
+
+	private void basicAssertionAddVirtualEvidence(ProbabilisticNode node, float likelihood, ProbabilisticNode condition,
+			String conditionState) {
 		Debug.println(getClass(), "Adding likelihood evidence '" + likelihood + "' to " + node + "; given " + condition
 				+ " = " + conditionState);
 
@@ -325,14 +428,16 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		if (condition == null || conditionState == null) {
 			throw new NullPointerException("Invalid condition: " + condition + " = " + conditionState);
 		}
+	}
 
-		// extract the index of the state
-		int conditionStateIndex = condition.getStateIndex(conditionState);
-		if (conditionStateIndex < 0) {
-			throw new IllegalArgumentException("State " + conditionState + " was not found in node " + condition);
-		}
-
-		// extract the state that represent the "true" state
+	/**
+	 * @param node
+	 * @return the index of the state that represents values like "true", "T",
+	 *         "yes", etc. The last state will be returned if not found.
+	 * 
+	 * @see #addVirtualEvidence(ProbabilisticNode, float, ProbabilisticNode, String)
+	 */
+	protected int getTrueState(ProbabilisticNode node) {
 		int trueState = 0;
 		for (; trueState < node.getStatesSize(); trueState++) {
 			if (node.getStateAt(trueState).toLowerCase().contains("true")
@@ -346,49 +451,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 			// (e.g., assume that false = 0 and true = 1)
 			trueState = node.getStatesSize() - 1;
 		}
-
-		// set up array of likelihood by populating a table
-		ProbabilisticTable table = new ProbabilisticTable();
-
-		// add node and condition so that table represents
-		// the likelihood of P(node|condition)
-		table.addVariable(node);
-		table.addVariable(condition);
-
-		// iterate on the table. Offset will point to the 1st cell in the column.
-		for (int base = 0; base < table.tableSize();
-				// increment the number of states so that we always point to
-				// the beginning of next column
-				base += node.getStatesSize()) {
-			// check what's the state of the condition in current cell.
-			// the condition is the node in index 1
-			if (table.getMultidimensionalCoord(base)[1] == conditionStateIndex) {
-				// This is a cell related to the condition.
-				for (int offset = 0; offset < node.getStatesSize(); offset++) {
-					if (offset == trueState) {
-						// Fill the true state with likelihood
-						table.setValue(base + offset, likelihood);
-					} else {
-						// ... and distribute (1f - likelihood) uniformly through the other states
-						table.setValue(base + offset, (1f - likelihood) / (node.getStatesSize() - 1f));
-					}
-				}
-			} else {
-				// all cells not related to condition will have
-				// default null/neutral likelihood of 1
-				
-				// TODO the neutral likelihood to keep the parent marginal untouched is proportional to current CPT;
-				for (int offset = 0; offset < node.getStatesSize(); offset++) {
-					table.setValue(base + offset, 1f);
-				}
-			}
-		}
-
-		// we need to normalize the table before setting it as likelihood evidence
-		getLikelihoodTableNormalizer().applyFunction(table);
-
-		// insert the conditional likelihood finding
-		node.addLikeliHood(table.getValues(), Collections.singletonList(condition));
+		return trueState;
 	}
 
 	/**
@@ -400,12 +463,18 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 */
 	public synchronized IInferenceAlgorithm getAlgorithm() {
 		if (virtualEvidencePropagationAlgorithm == null) {
-			virtualEvidencePropagationAlgorithm = new JunctionTreeAlgorithm();
+			JunctionTreeAlgorithm alg = new JunctionTreeAlgorithm();
+			// use likelihood evidence as the default method of virtual evidence 
+			alg.setLikelihoodExtractor(LikelihoodExtractor.newInstance(
+					// conditional likelihood evidence won't change parent's marginal probability
+//					true
+					));
 			// clear listeners
-			virtualEvidencePropagationAlgorithm.removeInferencceAlgorithmListener(null);
+			alg.removeInferencceAlgorithmListener(null);
 			// make sure virtual evidence are absorbed
-			virtualEvidencePropagationAlgorithm.addInferencceAlgorithmListener(
+			alg.addInferencceAlgorithmListener(
 					JunctionTreeAlgorithm.AUTOMATIC_POSITIVE_HARD_EVIDENCE_ABSORTION_LISTENER);
+			virtualEvidencePropagationAlgorithm = alg;
 		}
 		return virtualEvidencePropagationAlgorithm;
 	}
@@ -462,6 +531,27 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 */
 	public void setLikelihoodTableNormalizer(ITableFunction likelihoodTableNormalizer) {
 		this.likelihoodTableNormalizer = likelihoodTableNormalizer;
+	}
+
+	/**
+	 * @return the dirichletDefaultPrior : this value is added to the alpha
+	 *         parameters of a Dirichlet distribution to learn the parameters of a
+	 *         discrete node (so that states with 0 frequency in data won't be
+	 *         considered as impossible). This value is 1 by default.
+	 */
+	public float getDirichletDefaultPrior() {
+		return dirichletDefaultPrior;
+	}
+
+	/**
+	 * @param dirichletDefaultPrior : this value is added to the alpha parameters of
+	 *                              a Dirichlet distribution to learn the parameters
+	 *                              of a discrete node (so that states with 0
+	 *                              frequency in data won't be considered as
+	 *                              impossible). This value is 1 by default.
+	 */
+	public void setDirichletDefaultPrior(float dirichletDefaultPrior) {
+		this.dirichletDefaultPrior = dirichletDefaultPrior;
 	}
 
 }

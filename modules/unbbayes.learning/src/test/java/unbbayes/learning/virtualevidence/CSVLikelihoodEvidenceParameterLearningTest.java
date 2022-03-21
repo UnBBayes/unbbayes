@@ -11,7 +11,6 @@ import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.prs.Edge;
@@ -70,7 +69,7 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 	 * {@link unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearning#run()}.
 	 */
 	@Test
-	@Ignore("Still under adjustment")
+//	@Ignore("Still under adjustment")
 	public final void test() throws Exception {
 
 		// build simple DEF network and training data
@@ -111,16 +110,37 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 			assertEquals(1f / 3f, table.getValue(cell), 0.00005f);
 		}
 
-		// probabilities of E and F should have changed
+		// probabilities of E should have changed
 		table = ((ProbabilisticNode) net.getNode("E")).getProbabilityFunction();
 		assertEquals(3 * 2, table.tableSize());
-
-		// P(E=true|D=state0) should be near 90%
-		assertEquals(.9f, table.getValue(0), .25f);
-		// P(E=true|D=state1) should be near 50%
-		assertEquals(.5f, table.getValue(2), .25f);
-		// P(E=true|D=state2) should be near 10%
-		assertEquals(.1f, table.getValue(4), .25f);
+		// P(E=true|D=state0) should be near 90%.
+		// Index of (E=true,D=state0) = 1*1 + 2*0 = 1 
+		// (because true is index 1 and state0 is index 0)
+		assertEquals(.9f, table.getValue(1), .1f);
+		// P(E=true|D=state1) should be near 45%.
+		// Index of (E=true,D=state1) = 1*1 + 2*1 = 3 
+		// (because true is index 1 and state1 is index 1)
+		assertEquals(.45f, table.getValue(3), .1f);
+		// P(E=true|D=state2) should be near 10%.
+		// Index of (E=true,D=state2) = 1*1 + 2*2 = 5 
+		// (because true is index 1 and state2 is index 2)
+		assertEquals(.1f, table.getValue(5), .1f);
+		
+		// probabilities of F should have changed
+		table = ((ProbabilisticNode) net.getNode("F")).getProbabilityFunction();
+		assertEquals(3 * 2, table.tableSize());
+		// P(F=T|D=state0) should be near 10%.
+		// Index of (F=T,D=state0) = 1*0 + 2*0 = 0
+		// (because T is index 0 and state0 is index 0)
+		assertEquals(.1f, table.getValue(0), .1f);
+		// P(F=T|D=state1) should be near 50%.
+		// Index of (F=T,D=state1) = 1*0 + 2*1 = 2 
+		// (because T is index 0 and state1 is index 1)
+		assertEquals(.5f, table.getValue(2), .1f);
+		// P(F=T|D=state2) should be near 90%.
+		// Index of (F=T,D=state2) = 1*0 + 2*2 = 4 
+		// (because T is index 0 and state2 is index 2)
+		assertEquals(.9f, table.getValue(4), .1f);
 	}
 
 	/**
