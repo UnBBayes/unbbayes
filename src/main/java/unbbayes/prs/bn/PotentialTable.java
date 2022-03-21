@@ -1114,22 +1114,47 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
     }
 	
 	/**
-	 * This method simply fills all entries in {@link #dataPT}
-	 * with the provided value, which is the null value in multiplication and division
-	 * (these two operations are the ones used in junction tree propagation
-	 * for global consistency between tables in cliques and separators)
-	 * @param value : the value to fill
+	 * This method simply fills all entries in {@link #dataPT} with the provided
+	 * value, which is the null value in multiplication and division (these two
+	 * operations are the ones used in junction tree propagation for global
+	 * consistency between tables in cliques and separators)
+	 * 
+	 * @param value
+	 *            : the value to fill
+	 * 
 	 * @see JunctionTree#initBelief(Separator)
 	 * @see JunctionTree#initConsistency()
 	 * @see #setValue(int, float)
+	 * @see Arrays#fill(float[], float)
 	 */
 	public void fillTable(float value) {
 		Arrays.fill(dataPT.data, value);
-		// Arrays#fill seems to be faster than calling PotentialTable#setValue multiple times
+		// Arrays#fill seems to be faster than calling 
+		// PotentialTable#setValue multiple times
 //		int tableSize = tableSize();
 //		for (int i = 0; i < tableSize; i++) {
 //			setValue(i, 1f);
 //		}
+	}
+
+	/**
+	 * This method simply fills all entries starting from the index "from"
+	 * (inclusive) to "to" (exclusive) in {@link #dataPT} with the provided
+	 * value.
+	 * 
+	 * @param value
+	 *            : the value to fill
+	 * @param fromIndex
+	 *            : index to begin (inclusive).
+	 * @param toIndex
+	 *            : index to end (exclusive).
+	 * 
+	 * @see #setValue(int, float)
+	 * @see #fillTable(float)
+	 * @see Arrays#fill(float[], int, int, float)
+	 */
+	public void fillTable(float value, int fromIndex, int toIndex) {
+		Arrays.fill(dataPT.data, fromIndex, toIndex, value);
 	}
 	
 	/**

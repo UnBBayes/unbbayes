@@ -1132,26 +1132,32 @@ public class ProbabilisticTableProxy extends ProbabilisticTable {
 
 	@Override
 	public void fillTable(float value) {
+		this.fillTable(value, 0, tableSize());
+	}
+
+	@Override
+	public void fillTable(float value, int fromIndex, int toIndex) {
 		if (isInitialized()) {
-			getProxySubject().fillTable(value);
+			getProxySubject().fillTable(value, fromIndex, toIndex);
 			// dispose proxy if this new value caused subject to be
 			// uniform/constant
 			disposeProxySubject(true);
 			return;
 		}
 
-		// if filling with non-uniform, instantiate table and fill
-		if (!isUniformProb(value)) {
-			this.initializeProxy();
-			getProxySubject().fillTable(value);
-		} else {
+		if (fromIndex == 0
+				&& toIndex == tableSize()
+				&& isUniformProb(value)) {
 			// This is an uninitialized proxy.
 			// There's no need to actually fill with uniform values.
 			// Just change a flag to indicate that this proxy now represents
 			// a uniform distribution.
 			setUniformMode(true);
+		} else {
+			// instantiate table and fill
+			this.initializeProxy();
+			getProxySubject().fillTable(value, fromIndex, toIndex);
 		}
-
 	}
 
 	@Override
