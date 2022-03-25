@@ -42,4 +42,13 @@
 		<parameter id="icon" value="ban.png" />
 		<parameter id="category" value="tool" />
     </extension>
+    
+    <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="VirtualEvidenceLearning">
+        <parameter id="class" value="unbbayes.learning.gui.extension.virtualevidence.LikelihoodParameterLearningModule" />
+        <parameter id="name" value="Virtual Evidence Learning" />
+        <parameter id="builder" value="unbbayes.learning.gui.extension.virtualevidence.LikelihoodParameterLearningModule" />
+		<parameter id="description" value="Parameter learning of Naive Bayes model with virtual likelihood evidence" />
+		<parameter id="icon" value="virtual.gif" />
+		<parameter id="category" value="tool" />
+    </extension>
 </plugin>

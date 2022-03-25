@@ -2,6 +2,7 @@ package unbbayes.learning.virtualevidence;
 
 import java.io.InputStream;
 
+import unbbayes.io.BaseIO;
 import unbbayes.prs.Graph;
 
 /**
@@ -37,5 +38,10 @@ public interface VirtualEvidenceParameterLearning {
 	 * {@link #getNet()}
 	 */
 	public void run();
+
+	/**
+	 * @return I/O class responsible for loading networks.
+	 */
+	public BaseIO getNetworkIO();
 
 }

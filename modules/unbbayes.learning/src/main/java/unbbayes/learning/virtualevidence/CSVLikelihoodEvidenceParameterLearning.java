@@ -1,6 +1,7 @@
 package unbbayes.learning.virtualevidence;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -13,6 +14,10 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 
+import unbbayes.io.BaseIO;
+import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.exception.LoadException;
+import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -64,7 +69,7 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * 
  * @author Shou Matsumoto
  */
-public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidenceParameterLearning {
+public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidenceParameterLearning, BaseIO {
 
 	/**
 	 * Default csv format used to store evidence. It's a comma separated value
@@ -96,6 +101,10 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 	private float dirichletDefaultPrior = 1f;
 
+	private BaseIO ioDelegator = PluginAwareFileExtensionIODelegator.newInstance();
+
+	private String name = "Likelihood evidence learning kit";
+
 	/**
 	 * Default constructor is protected to restrict direct access. Use
 	 * {@link #getInstance(ProbabilisticNetwork, InputStream, IInferenceAlgorithm)}
@@ -103,6 +112,15 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 */
 	protected CSVLikelihoodEvidenceParameterLearning() {
 		// empty constructor
+	}
+	
+	/**
+	 * Default constructor method with no parameters
+	 * 
+	 * @return a new instance of {@link CSVLikelihoodEvidenceParameterLearning}
+	 */
+	public static VirtualEvidenceParameterLearning getInstance() {
+		return new CSVLikelihoodEvidenceParameterLearning();
 	}
 
 	/**
@@ -113,7 +131,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 * @return a new instance of {@link CSVLikelihoodEvidenceParameterLearning}
 	 */
 	public static VirtualEvidenceParameterLearning getInstance(ProbabilisticNetwork net, InputStream csvStream) {
-		CSVLikelihoodEvidenceParameterLearning ret = new CSVLikelihoodEvidenceParameterLearning();
+		VirtualEvidenceParameterLearning ret = getInstance();
 		ret.setNet(net);
 		ret.setTrainingData(csvStream);
 		return ret;
@@ -242,10 +260,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				}
 			}
 
-			
 			// count the frequency of class variable to update its CPT after loop
 			int[] classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
-			
+
 			// iterate on the records and add likelihood evidence
 			for (CSVRecord record : csvParser) {
 				// Process this row.
@@ -310,7 +327,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 					"Class variable " + headerNodes[0] + " had " + headerNodes[0].getStatesSize()
 							+ " states, but the frequency counter only supports " + classVarAbsoluteFrequency.length);
 		}
-		
+
 		Debug.println(getClass(), "Processing record " + record.getRecordNumber());
 
 		// extract the state (a.k.a. value) of the class variable
@@ -464,11 +481,11 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	public synchronized IInferenceAlgorithm getAlgorithm() {
 		if (virtualEvidencePropagationAlgorithm == null) {
 			JunctionTreeAlgorithm alg = new JunctionTreeAlgorithm();
-			// use likelihood evidence as the default method of virtual evidence 
+			// use likelihood evidence as the default method of virtual evidence
 			alg.setLikelihoodExtractor(LikelihoodExtractor.newInstance(
-					// conditional likelihood evidence won't change parent's marginal probability
+			// conditional likelihood evidence won't change parent's marginal probability
 //					true
-					));
+			));
 			// clear listeners
 			alg.removeInferencceAlgorithmListener(null);
 			// make sure virtual evidence are absorbed
@@ -552,6 +569,68 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 */
 	public void setDirichletDefaultPrior(float dirichletDefaultPrior) {
 		this.dirichletDefaultPrior = dirichletDefaultPrior;
+	}
+
+	@Override
+	public Graph load(File input) throws LoadException, IOException {
+
+		Graph graph = getIoDelegator().load(input);
+
+		this.setNet(graph);
+
+		this.run();
+
+		return getNet();
+	}
+
+	@Override
+	public void save(File output, Graph net) throws IOException {
+		getIoDelegator().save(output, net);
+	}
+
+	@Override
+	public boolean supports(File file, boolean isLoadOnly) {
+		return getIoDelegator().supports(file, isLoadOnly);
+	}
+
+	@Override
+	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
+		return getIoDelegator().getSupportedFileExtensions(isLoadOnly);
+	}
+
+	@Override
+	public String getSupportedFilesDescription(boolean isLoadOnly) {
+		return getIoDelegator().getSupportedFilesDescription(isLoadOnly);
+	}
+
+	@Override
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	@Override
+	public String getName() {
+		return this.name;
+	}
+
+	/**
+	 * @return the ioDelegator
+	 * @see FileExtensionIODelegator
+	 */
+	public BaseIO getIoDelegator() {
+		return ioDelegator;
+	}
+
+	/**
+	 * @param ioDelegator the ioDelegator to set
+	 */
+	public void setIoDelegator(BaseIO ioDelegator) {
+		this.ioDelegator = ioDelegator;
+	}
+
+	@Override
+	public BaseIO getNetworkIO() {
+		return this;
 	}
 
 }
