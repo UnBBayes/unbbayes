@@ -29,7 +29,7 @@ public interface VirtualEvidenceParameterLearning {
 	 * @param input : tells an implementation of this interface to read training
 	 *              data from this input
 	 */
-	public void setTrainingData(InputStream input);
+	public void setData(InputStream input);
 
 	/**
 	 * Actually performs the parameter learning in the network at

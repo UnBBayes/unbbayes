@@ -225,7 +225,7 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 		Debug.println(getClass(), "Reading data file: " + dataFile);
 		try (InputStream stream = new BufferedInputStream(new FileInputStream(dataFile))) {
 			learning.setNet(graph);
-			learning.setTrainingData(stream);
+			learning.setData(stream);
 			learning.run();
 		}
 

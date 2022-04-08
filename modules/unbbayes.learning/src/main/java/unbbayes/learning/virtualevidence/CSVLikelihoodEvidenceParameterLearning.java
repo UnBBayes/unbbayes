@@ -105,6 +105,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 	private String name = "Likelihood evidence learning kit";
 
+	private boolean isUpdateClassVarCPT = true;
+
 	/**
 	 * Default constructor is protected to restrict direct access. Use
 	 * {@link #getInstance(ProbabilisticNetwork, InputStream, IInferenceAlgorithm)}
@@ -113,7 +115,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	protected CSVLikelihoodEvidenceParameterLearning() {
 		// empty constructor
 	}
-	
+
 	/**
 	 * Default constructor method with no parameters
 	 * 
@@ -133,7 +135,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	public static VirtualEvidenceParameterLearning getInstance(ProbabilisticNetwork net, InputStream csvStream) {
 		VirtualEvidenceParameterLearning ret = getInstance();
 		ret.setNet(net);
-		ret.setTrainingData(csvStream);
+		ret.setData(csvStream);
 		return ret;
 	}
 
@@ -168,7 +170,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 *                     as 1-number.
 	 */
 	@Override
-	public void setTrainingData(InputStream trainingData) {
+	public void setData(InputStream trainingData) {
 		this.trainingData = trainingData;
 	}
 
@@ -191,7 +193,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	 *         the likelihood of Var_N=true, while the likelihood of Var_N=false
 	 *         will be interpreted as 1-number.
 	 */
-	public InputStream getTrainingData() {
+	public InputStream getData() {
 		return trainingData;
 	}
 
@@ -213,7 +215,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		algorithm.run();
 
 		// open the data stream and parse as CSV
-		try (CSVParser csvParser = new CSVParser(new BufferedReader(new InputStreamReader(getTrainingData())),
+		try (CSVParser csvParser = new CSVParser(new BufferedReader(new InputStreamReader(getData())),
 				// use this CSV format configuration
 				// (by default, ordinary comma-separated values with headers)
 				getCSVFormat())) {
@@ -269,20 +271,22 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				processRecord(algorithm, record, headerNodes, classVarAbsoluteFrequency);
 			}
 
-			// The structure is expected to be a naive bayes.
-			// The class variable (1st header) supposedly has no parent,
-			// so we can just update its CPT directly.
-			// Otherwise, we should use soft evidence.
-			PotentialTable classVarTable = headerNodes[0].getProbabilityFunction();
-			for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
-				classVarTable.setValue(state, classVarAbsoluteFrequency[state]
-						// In Dirichlet-based parameter learning, the prior probability
-						// should be considered (added) to get the average posterior.
-						// This is usually "1" by default.
-						+ getDirichletDefaultPrior());
+			if (isUpdateClassVarCPT()) {
+				// The structure is expected to be a naive bayes.
+				// The class variable (1st header) supposedly has no parent,
+				// so we can just update its CPT directly.
+				// Otherwise, we should use soft evidence.
+				PotentialTable classVarTable = headerNodes[0].getProbabilityFunction();
+				for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
+					classVarTable.setValue(state, classVarAbsoluteFrequency[state]
+							// In Dirichlet-based parameter learning, the prior probability
+							// should be considered (added) to get the average posterior.
+							// This is usually "1" by default.
+							+ getDirichletDefaultPrior());
+				}
+				// normalize table to get relative frequencies (probabilities)
+				new NormalizeTableFunction().applyFunction(classVarTable);
 			}
-			// normalize table to get relative frequencies (probabilities)
-			new NormalizeTableFunction().applyFunction(classVarTable);
 
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
@@ -382,9 +386,12 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		basicAssertionAddVirtualEvidence(node, likelihood, condition, conditionState);
 
 		// extract the index of the state
-		int conditionStateIndex = condition.getStateIndex(conditionState);
-		if (conditionStateIndex < 0) {
-			throw new IllegalArgumentException("State " + conditionState + " was not found in node " + condition);
+		int conditionStateIndex = -1;
+		if (condition != null) {
+			conditionStateIndex = condition.getStateIndex(conditionState);
+			if (conditionStateIndex < 0) {
+				throw new IllegalArgumentException("State " + conditionState + " was not found in node " + condition);
+			}
 		}
 
 		// extract the state that represent the "true" state
@@ -396,7 +403,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		// add node and condition so that table represents
 		// the likelihood of P(node|condition)
 		table.addVariable(node);
-		table.addVariable(condition);
+		if (condition != null) {
+			table.addVariable(condition);
+		}
 
 		// iterate on the table: base will point to the 1st cell in the column.
 		for (int base = 0; base < table.tableSize();
@@ -405,7 +414,7 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				base += node.getStatesSize()) {
 			// check what's the state of the condition in current cell.
 			// the condition is the node in index 1
-			if (table.getMultidimensionalCoord(base)[1] == conditionStateIndex) {
+			if (condition == null || table.getMultidimensionalCoord(base)[1] == conditionStateIndex) {
 				// This is a cell related to the condition.
 
 				// distribute (1f - likelihood) uniformly across non-true states
@@ -428,7 +437,10 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		getLikelihoodTableNormalizer().applyFunction(table);
 
 		// insert the conditional likelihood finding
-		node.addLikeliHood(table.getValues(), Collections.singletonList(condition));
+		node.addLikeliHood(table.getValues(),
+				// If there is a condition, generate a singleton list and pass it.
+				// Otherwise (if condition is null), just use null.
+				((condition != null) ? Collections.singletonList(condition) : null));
 	}
 
 	private void basicAssertionAddVirtualEvidence(ProbabilisticNode node, float likelihood, ProbabilisticNode condition,
@@ -442,9 +454,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		if (node == null) {
 			throw new NullPointerException("Cannot add likelihood evidence to null node.");
 		}
-		if (condition == null || conditionState == null) {
-			throw new NullPointerException("Invalid condition: " + condition + " = " + conditionState);
-		}
+//		if (condition == null || conditionState == null) {
+//			throw new NullPointerException("Invalid condition: " + condition + " = " + conditionState);
+//		}
 	}
 
 	/**
@@ -510,9 +522,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 	/**
 	 * @return the CSV format assumed by {@link #run()} when parsing the
-	 *         {@link #getTrainingData()}. Set this to a different instance to
-	 *         customize the input stream format (e.g., use tabs instead of comma,
-	 *         do not trim whitespaces, etc.).
+	 *         {@link #getData()}. Set this to a different instance to customize the
+	 *         input stream format (e.g., use tabs instead of comma, do not trim
+	 *         whitespaces, etc.).
 	 * 
 	 * @see #DEFAULT_CSV_FILE_FORMAT
 	 */
@@ -522,8 +534,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 
 	/**
 	 * @param csvFormat : the CSV format assumed by {@link #run()} when parsing the
-	 *                  {@link #getTrainingData()}. Set this to a different instance
-	 *                  to customize the input stream format (e.g., use tabs instead
+	 *                  {@link #getData()}. Set this to a different instance to
+	 *                  customize the input stream format (e.g., use tabs instead
 	 * 
 	 *                  of comma, do not trim whitespaces, etc.).
 	 * @see #DEFAULT_CSV_FILE_FORMAT
@@ -631,6 +643,23 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	@Override
 	public BaseIO getNetworkIO() {
 		return this;
+	}
+
+	/**
+	 * @return if true, {@link #run()} will update the CPT of the class variable at
+	 *         the end of the process. Default is true.
+	 */
+	public boolean isUpdateClassVarCPT() {
+		return isUpdateClassVarCPT;
+	}
+
+	/**
+	 * @param isUpdateClassVarCPT : if true, {@link #run()} will update the CPT of
+	 *                            the class variable at the end of the process.
+	 *                            Default is true.
+	 */
+	public void setUpdateClassVarCPT(boolean isUpdateClassVarCPT) {
+		this.isUpdateClassVarCPT = isUpdateClassVarCPT;
 	}
 
 }
