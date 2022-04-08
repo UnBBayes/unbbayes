@@ -20,7 +20,18 @@ public interface IEvidenceIO {
 	 * @param net : the network where the evidences will be inserted into.
 	 */
 	public void loadEvidences(File file, Graph net) throws IOException;
-	
+
+	/**
+	 * Save evidence/predictions to file.
+	 * 
+	 * @param output
+	 *            : file to save
+	 * @param net
+	 *            : network to read evidence from
+	 * 
+	 * @throws IOException
+	 */
+	public void saveEvidence(File output, Graph net) throws IOException;
 
     /**
      * Returns true if the file is supported by this IO class. It may be implemented as simple extension check.

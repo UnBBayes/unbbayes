@@ -152,7 +152,11 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
         }
         
 	}
-	
+
+	@Override
+	public void saveEvidence(File out, Graph net) throws IOException {
+		throw new UnsupportedOperationException("Save is not supported");
+	}
 
 	/**
 	 * Will check for state indicated by record.
@@ -260,6 +264,7 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
 	/* (non-Javadoc)
 	 * @see unbbayes.io.IEvidenceIO#supports(java.io.File, boolean)
 	 */
+	@Override
 	public boolean supports(File file, boolean isLoadOnly) {
 		if (!isLoadOnly) {
 			return false;
@@ -270,6 +275,7 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
 	/* (non-Javadoc)
 	 * @see unbbayes.io.IEvidenceIO#getSupportedFileExtensions(boolean)
 	 */
+	@Override
 	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
 		if (!isLoadOnly) {
 			return null;
@@ -280,7 +286,11 @@ public class CSVMultiEvidenceIO implements IEvidenceIO {
 	/* (non-Javadoc)
 	 * @see unbbayes.io.IEvidenceIO#getSupportedFilesDescription(boolean)
 	 */
+	@Override
 	public String getSupportedFilesDescription(boolean isLoadOnly) {
+		if (!isLoadOnly) {
+			return "";
+		}
 		return "Comma or tab separated files (.txt or .csv)";
 	}
 

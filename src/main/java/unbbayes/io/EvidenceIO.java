@@ -13,6 +13,7 @@ import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.util.Debug;
 
 /**
  * Default implementation of {@link IEvidenceIO}
@@ -28,9 +29,7 @@ public class EvidenceIO implements IEvidenceIO {
 	 */
 	public EvidenceIO() {}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.io.IEvidenceIO#loadEvidences(java.io.File, unbbayes.prs.Graph)
-	 */
+	@Override
 	public void loadEvidences(File file, Graph graph) throws IOException {
 		
 		// initial assertions
@@ -99,10 +98,17 @@ public class EvidenceIO implements IEvidenceIO {
 		
 	}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.io.IEvidenceIO#supports(java.io.File, boolean)
-	 */
+	@Override
+	public void saveEvidence(File out, Graph net) throws IOException {
+		throw new UnsupportedOperationException("Save is not supported");
+	}
+
+	@Override
 	public boolean supports(File file, boolean isLoadOnly) {
+		if (!isLoadOnly) {
+			Debug.println(getClass(), "Save not supported");
+			return false;
+		}
 		if (file == null) {
 			return false;
 		}
@@ -112,24 +118,26 @@ public class EvidenceIO implements IEvidenceIO {
 		return false;
 	}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.io.IEvidenceIO#getSupportedFileExtensions(boolean)
-	 */
+	@Override
 	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
+		if (!isLoadOnly) {
+			Debug.println(getClass(), "No extensions available -- this class does not support 'save'");
+			return new String[0];
+		}
 		String[] ret = {"in", "txt"};
 		return ret;
 	}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.io.IEvidenceIO#getSupportedFilesDescription(boolean)
-	 */
+	@Override
 	public String getSupportedFilesDescription(boolean isLoadOnly) {
+		if (!isLoadOnly) {
+			Debug.println(getClass(), "No description available -- this class does not support 'save'");
+			return "";
+		}
 		return "Evidences in format \"NAME: value\"";
 	}
 
-	/* (non-Javadoc)
-	 * @see unbbayes.io.IEvidenceIO#getName()
-	 */
+	@Override
 	public String getName() {
 		return "Evidences";
 	}
