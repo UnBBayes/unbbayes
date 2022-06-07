@@ -5,6 +5,7 @@ net
      tree = "(Asia,Tuberculose,Fumante,Cance,TbOrca,XRay,Bronquite,Dispneia)";
      UnBBayes_Color_Probabilistic_Description = "-256";
      UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+     UnBBayes_Count_Tables = "Asia,Tuberculose,Fumante,Cance,TbOrca,XRay,Bronquite,Dispneia";
 }
 
 node Asia
