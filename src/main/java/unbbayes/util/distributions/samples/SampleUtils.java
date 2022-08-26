@@ -9,6 +9,18 @@ import unbbayes.util.distributions.models.IProbabilityGenerator.DISTRIBUTION_TYP
 import unbbayes.util.distributions.models.PoissonDistributionGenerator;
 import unbbayes.util.distributions.models.WeibullDistributionGenerator;
 
+/**
+ *
+ * @deprecated directly use the implementations of {@link IProbabilityGenerator}
+ *             instead.
+ *
+ * @see BetaDistributionGenerator
+ * @see ExponentialDistributionGenerator
+ * @see GaussianDistributionGenerator
+ * @see PoissonDistributionGenerator
+ * @see WeibullDistributionGenerator
+ */
+@Deprecated(forRemoval = true, since = "4.22.19")
 public class SampleUtils {
 
 	public static String parseToString(float[] value) {
@@ -115,7 +127,7 @@ public class SampleUtils {
 			betaGen = new BetaDistributionGenerator(alpha, beta);
 			float seed = betaGen.generateSamples(1).get(0).floatValue();
 			samples = derivate(betaGen, seed, number_states);
-			
+
 		} catch (InvalidValueException e) {
 			e.printStackTrace();
 		}
@@ -130,15 +142,15 @@ public class SampleUtils {
 			expoGen = new ExponentialDistributionGenerator(rate);
 			float seed = expoGen.generateSamples(1).get(0).floatValue();
 			samples = derivate(expoGen, seed, number_states);
-			
+
 		} catch (InvalidValueException e) {
 			e.printStackTrace();
 		}
 		return samples;
 	}
 
-	private static float[] derivate(IProbabilityGenerator pbGen,
-			float seed, int number_samples) {
+	private static float[] derivate(IProbabilityGenerator pbGen, float seed,
+			int number_samples) {
 		float[] samples = new float[number_samples];
 		samples[0] = seed;
 		float max = 1 - samples[0];
