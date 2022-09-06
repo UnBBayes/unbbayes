@@ -1,0 +1,4 @@
+UNBBAYES PLUGIN - UnBBayes Subjective Bayesian Network 
+
+----------------------------
+0.0.1 - First release after support for plug-ins.

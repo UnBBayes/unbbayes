@@ -1,0 +1,54 @@
+<assembly>
+	<id>dist</id>
+	<formats>
+		<format>zip</format>
+	</formats>
+	<includeBaseDirectory>false</includeBaseDirectory>
+	<fileSets>
+		<fileSet>
+			<directory>plugins/unbbayes.prs.sbn/icons</directory>
+			<outputDirectory>${artifactId}-${version}/icons</outputDirectory>
+			<includes>
+				<include>**/*</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>plugins/unbbayes.prs.sbn/</directory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
+			<includes>
+				<include>plugin.xml</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>plugins/unbbayes.prs.sbn/</directory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
+			<includes>
+				<include>README.txt</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>./</directory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
+			<includes>
+				<include>RELEASE.txt</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>target/</directory>
+			<outputDirectory>${artifactId}-${version}/</outputDirectory>
+			<includes>
+				<include>*.jar</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>examples/</directory>
+			<outputDirectory>${artifactId}-${version}/examples</outputDirectory>
+			<includes>
+				<include>**/*</include>
+			</includes>
+		</fileSet>
+
+	</fileSets>
+
+</assembly>
+
