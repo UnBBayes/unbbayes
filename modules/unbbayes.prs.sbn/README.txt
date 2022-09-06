@@ -3,11 +3,12 @@ CONFIGURING MAVEN
 
 The first thing needed is to install the maven project in your computer.
 
-After that, it is necessary to install the maven plugin for your IDE, in this case, the Eclipse IDE.
-The update site for this plugin is: http://q4e.googlecode.com/svn/trunk/updatesite/.
+After that, it is necessary to install the maven plugin for your IDE.
+IDEs like Eclipse usually comes with the Maven plugin embedded by default.
 
 Before using this new Maven project, it is necessary to install the following libraries in
-the local repository. These jars were not found in common remote repositories.
+the local repository. These jars cannot be found in the Maven central repository, so
+we suggest to checkout these projects and keep them in the workspace (with workspace resolution enabled).
 
 - UnBBayes
 - unbbayes.learning
