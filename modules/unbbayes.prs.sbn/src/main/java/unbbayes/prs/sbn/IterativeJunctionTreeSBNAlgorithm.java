@@ -66,4 +66,9 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 		// TODO Auto-generated constructor stub
 	}
 
+	@Override
+	public String getName() {
+		return "Monte-Carlo SBN";
+	}
+
 }

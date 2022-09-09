@@ -28,7 +28,7 @@ public class IterativeJunctionTreeSBNAlgorithmOptionPanel extends InferenceAlgor
 	@Override
 	public IInferenceAlgorithm getInferenceAlgorithm() {
 		// TODO Auto-generated method stub
-		return null;
+		return new IterativeJunctionTreeSBNAlgorithm();
 	}
 
 	@Override

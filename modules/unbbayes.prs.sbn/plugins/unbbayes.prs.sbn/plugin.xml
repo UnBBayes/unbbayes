@@ -39,7 +39,7 @@
 	<!-- Plugin to include a new panel to choose an algorithm to calculate/retrieve 
 		posterior opinions -->
 	<extension plugin-id="unbbayes.util.extension.core"
-		point-id="InferenceAlgorithm" id="IterativeJunctionTreeSBN">
+		point-id="InferenceAlgorithm" id="Monte-Carlo SBN">
 		<parameter id="class"
 			value="unbbayes.sbn.gui.option.IterativeJunctionTreeSBNAlgorithmOptionPanel" />
 	</extension>
