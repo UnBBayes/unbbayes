@@ -23,8 +23,7 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 
 	@Override
 	public String getFunctionName() {
-		// TODO Auto-generated method stub
-		return null;
+		return "Opinion-Beta/Dirichlet";
 	}
 
 	@Override
