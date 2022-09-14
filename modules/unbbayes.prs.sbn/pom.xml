@@ -3,8 +3,8 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>edu.gmu.c4i</groupId>
 	<artifactId>unbbayes.prs.sbn</artifactId>
-	<name>UnBBayes Subjective Bayesian Network</name>
-	<description>Implementation of Bayes nets with second-order uncertainty based on Subjective Logic's opinions</description>
+	<name>UnBBayes-SBN</name>
+	<description>Implementation of Subjective Bayesian Network -- a Bayesian Network with second-order uncertainty based on Subjective Logic's opinions</description>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
 	<version>0.0.1-SNAPSHOT</version>
