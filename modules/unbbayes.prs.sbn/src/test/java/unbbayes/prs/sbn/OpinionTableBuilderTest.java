@@ -55,6 +55,8 @@ public class OpinionTableBuilderTest {
 	@Test
 	public final void testGetProbabilityFunction() throws Exception {
 		
+		// [MODELING/TRAINING]
+		
 		// load a sample network from file
 		// Load the "E<-D->F" network 
 		Graph graph = new CountCompatibleNetIO().load(new File(getClass().getResource("/DEF.net").toURI()));
@@ -80,9 +82,16 @@ public class OpinionTableBuilderTest {
 		// retrieve the count tables (i.e., the beta parameters).
 		PotentialTable countTableD = builderToTest.getCountTable(net, nodeD);
 		
+		
+
+		
 		// invoke the loadProbabilityFunction with the above count tables
 		
 		// retrieve the opinion table by invoking getProbabilityFunction
+		
+		// make sure the retrieved opinion table contains b,d, and u.
+		
+		// make sure b + d + u = 1
 		
 		// "manually" calculate what's the (b,d,u) values expected from the above beta parameters
 		// and compare with the (b,d,u) values returned by the getProbabilityFunction
@@ -92,6 +101,8 @@ public class OpinionTableBuilderTest {
 //		double obtained = 1.0001;
 //		double errorMargin= 0.005;
 //		assertEquals("Some message", expected,  obtained, errorMargin);
+		
+		
 	}
 	
 	/**
@@ -102,6 +113,8 @@ public class OpinionTableBuilderTest {
 	 */
 	@Test
 	public final void testApplyFunction() throws Exception {
+		// [Reasoning/testing/production]
+		// TODO test the translation from opinion to counts, extreme cases (infinite or zero u)
 		throw new UnsupportedOperationException("Not implemented yet");
 	}
 
