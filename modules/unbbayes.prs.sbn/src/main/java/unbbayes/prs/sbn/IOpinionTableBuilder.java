@@ -95,7 +95,7 @@ public interface IOpinionTableBuilder extends IProbabilityFunctionAdapter, IProb
 	 *                   {@link #loadProbabilityFunction(IProbabilityFunction)}.
 	 */
 	@Override
-	public void applyFunction(PotentialTable countTable);
+	public void applyFunction(PotentialTable opinionTable);
 
 	/**
 	 * @return a default implementation of {@link IOpinionTableBuilder}
