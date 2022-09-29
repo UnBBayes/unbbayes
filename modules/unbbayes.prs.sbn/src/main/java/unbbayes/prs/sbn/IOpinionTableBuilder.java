@@ -101,7 +101,7 @@ public interface IOpinionTableBuilder extends IProbabilityFunctionAdapter, IProb
 	 * @return a default implementation of {@link IOpinionTableBuilder}
 	 */
 	public static IOpinionTableBuilder newInstance() {
-		return new OpinionTableBuilder();
+		return OpinionTableBuilder.getInstance();
 	}
 
 }
