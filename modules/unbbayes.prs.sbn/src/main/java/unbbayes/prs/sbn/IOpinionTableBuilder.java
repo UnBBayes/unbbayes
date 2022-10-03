@@ -62,10 +62,10 @@ public interface IOpinionTableBuilder extends IProbabilityFunctionAdapter, IProb
 	/**
 	 * The builder function that constructs an opinion table from a count table. The
 	 * constructed opinion table should be stored so that it can be retrieved later
-	 * with {@link #getProbabilityFunction()}.
+	 * with {@link #getOpinionTable()}.
 	 * 
-	 * @param countTable : the conditional count table. Conditional count tables
-	 *                   represent the Beta/Dirichlet parameters.
+	 * @param countTable : the original conditional count table. Conditional count
+	 *                   tables represent the Beta/Dirichlet parameters.
 	 */
 	@Override
 	public void loadProbabilityFunction(IProbabilityFunction countTable);
@@ -76,23 +76,30 @@ public interface IOpinionTableBuilder extends IProbabilityFunctionAdapter, IProb
 	 * table translated from the wrapped count table).
 	 * 
 	 * @return a reference to the opinion table built by
-	 *         {@link #loadProbabilityFunction(IProbabilityFunction)}. It should be
-	 *         a reference, so that changes to the content (just the changes to its
-	 *         stored numeric values, not its structure) of this table {e.g., @link
-	 *         PotentialTable#getValue(int)} can be reflected in
-	 *         {@link #applyFunction(PotentialTable)}.
+	 *         {@link #loadProbabilityFunction(IProbabilityFunction)}.
+	 */
+	public IProbabilityFunction getOpinionTable();
+
+	/**
+	 * Returns the original count table that was passed to
+	 * {@link #loadProbabilityFunction(IProbabilityFunction)}
+	 * 
+	 * @return the original count table.
 	 */
 	@Override
 	public IProbabilityFunction getProbabilityFunction();
 
 	/**
 	 * A helper function that can be used to overwrite an existing count table based
-	 * on the values stored/changed in the opinion table of
-	 * {@link #getProbabilityFunction()}.
+	 * on the values stored/changed in {@link #getOpinionTable()}.
 	 * 
-	 * @param countTable : it should be the equal to (or at least structurally
-	 *                   compatible with the) count table provided in
-	 *                   {@link #loadProbabilityFunction(IProbabilityFunction)}.
+	 * @param opinionTable : this is usually the {@link #getOpinionTable()} after
+	 *                     user edits. It should be structurally compatible with the
+	 *                     original count table provided in
+	 *                     {@link #loadProbabilityFunction(IProbabilityFunction)}.
+	 *                     The {@link #getProbabilityFunction()} shall be
+	 *                     overwritten with Beta/Dirichlet parameters estimated from
+	 *                     this opinion table.
 	 */
 	@Override
 	public void applyFunction(PotentialTable opinionTable);
