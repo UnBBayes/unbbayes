@@ -106,7 +106,7 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 		// accessing the nodes
 		for (int index = 1; index < countTable.variableCount(); index++) {
 			ProbabilisticNode parentClone = ((ProbabilisticNode) countTable.getVariableAt(index)).basicClone();
-			net.addNode(childClone);
+			net.addNode(parentClone);
 			try {
 				// This will also create new columns to the table
 				net.addEdge(new Edge(parentClone, childClone));
@@ -155,7 +155,7 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 	@Override
 	public void applyFunction(PotentialTable opinionTable) {
 		// TODO
-		throw new UnsupportedOperationException("Not implemented yet");
+		logger.warn("Not implemented yet");
 	}
 
 	/**
