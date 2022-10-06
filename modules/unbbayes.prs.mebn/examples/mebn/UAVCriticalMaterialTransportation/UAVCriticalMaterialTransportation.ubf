@@ -1,0 +1,139 @@
+% UBF file header
+Version=0.04
+PrOwl="UAVCriticalMaterialTransportation.owl"
+
+% UBF MTheory declaration
+MTheory=UAVCriticalMaterialTransportation
+NextMFrag=4
+NextResident=7
+NextInput=2
+NextContext=3
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=ReferenceMFrag
+NextOrdinaryVar=4
+
+% Resident nodes
+
+
+Node=isHospitalInRegion
+Type=DomainResidentNode
+Position=68.0,166.0
+Size=171,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=isUAVServesRegion
+Type=DomainResidentNode
+Position=77.0,237.0
+Size=163,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=h
+Type=OrdinalVar
+Position=150.0,24.0
+Size=125,60
+Color=-5178237
+
+Node=r
+Type=OrdinalVar
+Position=27.0,21.0
+Size=118,60
+Color=-5178237
+
+Node=v
+Type=OrdinalVar
+Position=92.0,83.0
+Size=105,60
+Color=-5178237
+
+% MFrag
+MFrag=UAVMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=UAVStatus
+Type=DomainResidentNode
+Position=48.0,122.0
+Size=120,60
+Color=-66914
+PossibleValuesOrder=A_Inoperative,B_Acceptable,C_Operational
+
+% Ordinary Variables
+
+
+Node=v
+Type=OrdinalVar
+Position=22.0,25.0
+Size=105,60
+Color=-5178237
+
+% MFrag
+MFrag=TransportFrag
+NextOrdinaryVar=4
+
+% Resident nodes
+
+
+Node=GoalAchievement
+Type=DomainResidentNode
+Position=126.0,341.0
+Size=156,60
+Color=-66914
+PossibleValuesOrder=A_None,B_Medium,C_High
+
+% Input nodes
+
+
+Node=IX1
+Type=GenerativeInputNode
+Position=146.0,210.0
+Size=120,60
+Color=-2302756
+
+% Context nodes
+
+
+Node=CX1
+Type=ContextNode
+Position=42.0,113.0
+Size=168,60
+Color=-5178237
+
+Node=CX2
+Type=ContextNode
+Position=216.0,118.0
+Size=176,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=h
+Type=OrdinalVar
+Position=39.0,35.0
+Size=125,60
+Color=-5178237
+
+Node=r
+Type=OrdinalVar
+Position=159.0,38.0
+Size=118,60
+Color=-5178237
+
+Node=v
+Type=OrdinalVar
+Position=279.0,40.0
+Size=105,60
+Color=-5178237
+
+% Object Entity Instances
