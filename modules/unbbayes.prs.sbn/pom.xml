@@ -133,11 +133,11 @@
 			<version>4.22.19-SNAPSHOT</version>
 			<scope>compile</scope>
 			<exclusions>
-				<exclusion>
-					<!-- Do not load old log4j -->
-					<groupId>log4j</groupId>
-					<artifactId>log4j</artifactId>
-				</exclusion>
+				<!-- Do not load old log4j -->
+<!-- 				<exclusion> -->
+<!-- 					<groupId>log4j</groupId> -->
+<!-- 					<artifactId>log4j</artifactId> -->
+<!-- 				</exclusion> -->
 			</exclusions>
 		</dependency>
 
