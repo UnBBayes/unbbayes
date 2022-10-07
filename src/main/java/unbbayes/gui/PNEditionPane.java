@@ -674,6 +674,7 @@ public class PNEditionPane extends JPanel {
 		// ajusting divider's location
 		// int location = table.getPreferredSize().height +
 		// centerPanel.getDividerSize() + 2 + btnCPS.getPreferredSize().height;
+		int origLocation = centerPanel.getDividerLocation();
 		int location = 60;
 		if (distributionPane != null) {
 			location += distributionPane.getPreferredSize().height
@@ -699,7 +700,12 @@ public class PNEditionPane extends JPanel {
 				location = (netWindow.getHeight() / 3);
 			}
 		}
+		// do not make it smaller than it was
+		if (origLocation > location) {
+			location = origLocation;
+		}
 		centerPanel.setDividerLocation(location);
+		centerPanel.setLastDividerLocation(location);
 	}
 
 	/**
