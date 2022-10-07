@@ -89,6 +89,25 @@ public class OpinionTablePanelBuilder extends CountTablePanelBuilder {
 		// Do not allow column 0 (state names) to be edited
 		jTable.getColumnModel().getColumn(0).setCellEditor(null);
 
+		if (opinionTable.getVariablesSize() == 1) {
+			/**
+			 * The owner of this table does not have any parents. The table will look like:
+			 * 
+			 * <pre>
+			 * ==============================
+			 * |	States	|	Probability	|
+			 * ==============================
+			 * |	false	|	.1			|
+			 * |	true	|	.9			|
+			 * ==============================
+			 * </pre>
+			 * 
+			 * We shall change the header "Probability" to "Opinion".
+			 */
+			jTable.getColumnModel().getColumn(1).setHeaderValue("Opinion");
+			jTable.getTableHeader().repaint();
+		}
+
 		// wrap to a JPanel and return it
 		JPanel ret = new JPanel(new BorderLayout(0, 0));
 		ret.add(table.getTopComponent(), BorderLayout.CENTER);
@@ -104,13 +123,17 @@ public class OpinionTablePanelBuilder extends CountTablePanelBuilder {
 		updateOriginalButton.setToolTipText("Overwrite the original potential table with the specified opinions");
 		bar.add(updateOriginalButton);
 
-		// update the original CPT and count tabloe
+		// update the original CPT and count table
 		updateOriginalButton.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				logger.debug("Updating original table...");
 
+				// normalize opinion table
+				PotentialTable opinionTable = getOpinionTable();
+				TABLE_NORMALIZER.applyFunction(opinionTable);
+
 				// apply changes to the original count table
-				getOpinionTableBuilder().applyFunction(getOpinionTable());
+				getOpinionTableBuilder().applyFunction(opinionTable);
 
 				// extract the count table
 				PotentialTable countTable = getCountTable();
