@@ -66,7 +66,8 @@ public class CountTablePanelBuilder implements IProbabilityFunctionPanelBuilder 
 	public JPanel buildProbabilityFunctionEditionPanel() {
 		IGUIPotentialTableFactory factory = getGuiTableFactory();
 
-		factory.setPotentialTable(getCountTable());
+		PotentialTable countTable = getCountTable();
+		factory.setPotentialTable(countTable);
 
 		IGUIPotentialTable table = factory.makeTable();
 
@@ -74,6 +75,25 @@ public class CountTablePanelBuilder implements IProbabilityFunctionPanelBuilder 
 
 		// Do not allow column 0 (state names) to be edited
 		jTable.getColumnModel().getColumn(0).setCellEditor(null);
+
+		if (countTable.getVariablesSize() == 1) {
+			/**
+			 * The owner of this table does not have any parents. The table will look like:
+			 * 
+			 * <pre>
+			 * ==============================
+			 * |	States	|	Probability	|
+			 * ==============================
+			 * |	false	|	.1			|
+			 * |	true	|	.9			|
+			 * ==============================
+			 * </pre>
+			 * 
+			 * We shall change the header "Probability" to "Frequency".
+			 */
+			jTable.getColumnModel().getColumn(1).setHeaderValue("Frequency");
+			jTable.getTableHeader().repaint();
+		}
 
 
 		// wrap to a JPanel and return it
