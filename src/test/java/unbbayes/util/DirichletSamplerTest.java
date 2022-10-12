@@ -3,13 +3,13 @@
  */
 package unbbayes.util;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Random;
 
 import org.junit.After;
 import org.junit.Before;
@@ -145,8 +145,28 @@ public class DirichletSamplerTest {
 		}
 	}
 
+	/**
+	 * Uses {@link Dirichlet#learnParametersWithDigamma(Object[])} to learn the
+	 * alpha and beta parameters of dirichlet.
+	 * 
+	 * @param initialAlpha
+	 *            : alpha parameters to start the iteration.
+	 *            {@link Dirichlet#learnParametersWithDigamma(Object[])} is an
+	 *            iterative process that searches for the maximum likelihood
+	 *            starting from this point.
+	 * @param numIterations
+	 *            : number of histograms to sample (this is used for training --
+	 *            it impacts the precision)
+	 * @param histogramSize
+	 *            : number of beta-binomial samples to be used to sample a
+	 *            histogram (this is used to generate 1 sample -- does not
+	 *            impact the precision so much compared to the number of
+	 *            iterations).
+	 * @return 1-dimensional array containing 2 elements: the alpha and beta
+	 *         parameters of Beta distribution.
+	 */
 	public double[] learnBetaDist(double initialAlpha[], int numIterations,
-			int numSamples) {
+			int histogramSize) {
 		Randoms random = new Randoms();
 
 		Dirichlet betaSampler = new Dirichlet(initialAlpha);
@@ -155,7 +175,7 @@ public class DirichletSamplerTest {
 		for (int iteration = 0; iteration < numIterations; iteration++) {
 			double[] distribution = betaSampler.nextDistribution();
 			int[] histogram = new int[distribution.length];
-			for (int sample = 0; sample < numSamples; sample++) {
+			for (int sample = 0; sample < histogramSize; sample++) {
 				histogram[random.nextDiscrete(distribution)]++;
 			}
 			observations[iteration] = histogram;
