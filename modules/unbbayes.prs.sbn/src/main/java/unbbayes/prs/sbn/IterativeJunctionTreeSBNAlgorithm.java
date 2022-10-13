@@ -124,6 +124,10 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 								"Could not add GUI listener to undo factorization when returning to edit mode.", e);
 					}
 				}
+				
+				// TODO use IMarginalOpinionEstimator to calculate opinion and call TreeVariable#setMarginalAt to set the values.
+				
+				// TODO clean the statistics of the marginals so that GUI won't display the red interval bar.
 			}
 
 			/**
