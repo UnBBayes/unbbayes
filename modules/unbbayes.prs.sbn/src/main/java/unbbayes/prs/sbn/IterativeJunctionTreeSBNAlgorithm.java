@@ -131,6 +131,10 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 				@SuppressWarnings({ "rawtypes", "unchecked" })
 				Map<ProbabilisticNode, List<StatisticalSummary>> mapNodeStateStatistics = (Map) net
 						.getProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
+				if (mapNodeStateStatistics == null || mapNodeStateStatistics.isEmpty()) {
+					logger.warn("No statistics found for the marginals of the nodes in the network: {}", net);
+					return;
+				}
 
 				// Use IMarginalOpinionEstimator to calculate opinion and call
 				// TreeVariable#setMarginalAt to set the values.
@@ -168,7 +172,7 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 					}
 				}
 
-				// Clean the statistics of the marginals 
+				// Clean the statistics of the marginals
 				// so that GUI won't display the red interval bar.
 				net.removeProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
 			}
@@ -193,7 +197,7 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 			}
 
 			/**
-			 * Remove the uncertainty statess.
+			 * Remove the uncertainty states.
 			 * 
 			 * @see IterativeJunctionTreeSBNAlgorithm#removeUncertaintyStates(Graph)
 			 */
@@ -264,6 +268,7 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 		for (Node node : graph.getNodes()) {
 			// Duplicates are acceptable
 			node.appendState(stateToAppend);
+			logger.debug("Added state '{}' to node '{}'", stateToAppend, node);
 		}
 
 	}
