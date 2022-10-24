@@ -67,6 +67,8 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 	private AncestorListener returnToEditModeListener;
 
+	private IMarginalOpinionEstimator marginalOpinionEstimator = IMarginalOpinionEstimator.getInstance();
+
 	/**
 	 * Default constructor made visible for easy inheritance
 	 */
@@ -124,10 +126,12 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 								"Could not add GUI listener to undo factorization when returning to edit mode.", e);
 					}
 				}
-				
-				// TODO use IMarginalOpinionEstimator to calculate opinion and call TreeVariable#setMarginalAt to set the values.
-				
-				// TODO clean the statistics of the marginals so that GUI won't display the red interval bar.
+
+				// TODO use IMarginalOpinionEstimator to calculate opinion and call
+				// TreeVariable#setMarginalAt to set the values.
+
+				// TODO clean the statistics of the marginals so that GUI won't display the red
+				// interval bar.
 			}
 
 			/**
@@ -267,6 +271,31 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	 */
 	public void setUncertaintyStateName(String uncertaintyStateName) {
 		this.uncertaintyStateName = uncertaintyStateName;
+	}
+
+	/**
+	 * @return the object that will calculate posterior opinions based on statistics
+	 *         at
+	 *         {@link IterativeSecondOrderJunctionTreeAlgorithm#STATE_SUMMARY_STATISTICS_PROPERTY_NAME})
+	 * 
+	 * 
+	 * @see org.apache.commons.math3.stat.descriptive.DescriptiveStatistics
+	 * 
+	 */
+	public IMarginalOpinionEstimator getMarginalOpinionEstimator() {
+		return marginalOpinionEstimator;
+	}
+
+	/**
+	 * @param marginalOpinionEstimator : the object that will calculate posterior
+	 *                                 opinions based on statistics at
+	 *                                 {@link IterativeSecondOrderJunctionTreeAlgorithm#STATE_SUMMARY_STATISTICS_PROPERTY_NAME})
+	 * 
+	 * 
+	 * @see org.apache.commons.math3.stat.descriptive.DescriptiveStatistics
+	 */
+	public void setMarginalOpinionEstimator(IMarginalOpinionEstimator marginalOpinionEstimator) {
+		this.marginalOpinionEstimator = marginalOpinionEstimator;
 	}
 
 }
