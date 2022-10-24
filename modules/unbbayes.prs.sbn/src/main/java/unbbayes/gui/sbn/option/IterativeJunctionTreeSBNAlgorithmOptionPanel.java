@@ -17,6 +17,8 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  */
 public class IterativeJunctionTreeSBNAlgorithmOptionPanel extends InferenceAlgorithmOptionPanel {
 
+	private IterativeJunctionTreeSBNAlgorithm inferenceAlgorithm = new IterativeJunctionTreeSBNAlgorithm();
+
 	/**
 	 * Default constructor is kept public in order to allow plug-in framework to
 	 * instantiate it
@@ -27,14 +29,16 @@ public class IterativeJunctionTreeSBNAlgorithmOptionPanel extends InferenceAlgor
 
 	@Override
 	public IInferenceAlgorithm getInferenceAlgorithm() {
-		// TODO Auto-generated method stub
-		return new IterativeJunctionTreeSBNAlgorithm();
+		return inferenceAlgorithm;
 	}
 
 	@Override
 	public void commitChanges() {
-		// TODO Auto-generated method stub
-
+		// Make sure the algorithm knows who was the controller/mediator of GUI
+		IInferenceAlgorithm algorithm = getInferenceAlgorithm();
+		if (algorithm instanceof IterativeJunctionTreeSBNAlgorithm) {
+			((IterativeJunctionTreeSBNAlgorithm) algorithm).setOptionPanel(this);
+		}
 	}
 
 	@Override

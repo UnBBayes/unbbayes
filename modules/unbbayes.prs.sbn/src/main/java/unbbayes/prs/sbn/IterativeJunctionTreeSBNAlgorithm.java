@@ -2,18 +2,24 @@ package unbbayes.prs.sbn;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Map.Entry;
 
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
 
+import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import unbbayes.prs.Graph;
+import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.sbn.IMarginalOpinionEstimator.IOpinionDTO;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -107,14 +113,71 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 			 * Includes an additional state called "uncertainty" (it's from subjective
 			 * logic's opinion)
 			 */
+			@Override
 			public void onAfterPropagate(IInferenceAlgorithm algorithm) {
 
+				// extract the network
+				Graph graph = algorithm.getNetwork();
+				if (!(graph instanceof Network)) {
+					logger.warn("Current implementation only supports {}. Obtained: {}.", Network.class, graph);
+					return;
+				}
+				Network net = (Network) algorithm.getNetwork();
+
 				// actually add the uncertainty state for all nodes in the network
+				addUncertaintyStates(net);
 
-				addUncertaintyStates(algorithm.getNetwork());
+				// extract map of node to summary statistics of states
+				@SuppressWarnings({ "rawtypes", "unchecked" })
+				Map<ProbabilisticNode, List<StatisticalSummary>> mapNodeStateStatistics = (Map) net
+						.getProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
 
-				// insert listener that will undo the above factorization if this was called
-				// from GUI
+				// Use IMarginalOpinionEstimator to calculate opinion and call
+				// TreeVariable#setMarginalAt to set the values.
+				IMarginalOpinionEstimator estimator = getMarginalOpinionEstimator();
+				for (Entry<ProbabilisticNode, List<StatisticalSummary>> entry : mapNodeStateStatistics.entrySet()) {
+
+					IOpinionDTO opinion = estimator.getOpinion(entry.getKey(), entry.getValue());
+
+					// Extract the respective node.
+					// Search by name, since they might be different objects.
+					Node node = net.getNode(entry.getKey().getName());
+
+					// extract the new marginals and epistemic uncertainty
+					List<Float> newMarginals = opinion.getMarginals();
+					if (node.getStatesSize() < newMarginals.size()) {
+						logger.warn(
+								"Marginal of node {} is expected to have the length '{}', but the node only had {} states.",
+								node, opinion.getMarginals().size(), node.getStatesSize());
+					} else if (node instanceof TreeVariable) {
+						// actually overwrite the marginals
+						for (int stateIndex = 0; stateIndex < newMarginals.size(); stateIndex++) {
+							((TreeVariable) node).setMarginalAt(stateIndex, newMarginals.get(stateIndex).floatValue());
+						}
+						// also overwrite the uncertainty value
+						int uncertaintyStateIndex = node.getStateIndex(getUncertaintyStateName());
+						if (uncertaintyStateIndex >= 0) {
+							((TreeVariable) node).setMarginalAt(uncertaintyStateIndex,
+									opinion.getEpistemicUncertainty());
+						} else {
+							logger.warn("Node {} did not have the opinion uncertainty state {}", node,
+									getUncertaintyStateName());
+						}
+					} else {
+						logger.warn("Node {} was not a variable with marginals. Ignoring...", node);
+					}
+				}
+
+				// Clean the statistics of the marginals 
+				// so that GUI won't display the red interval bar.
+				net.removeProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
+			}
+
+			/**
+			 * Add a listener that will reset the network when returning to edit mode
+			 */
+			@Override
+			public void onAfterRun(IInferenceAlgorithm algorithm) {
 				if (getMediator() != null) {
 					try {
 						getMediator().getScreen().getNetWindowEdition()
@@ -127,47 +190,31 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 					}
 				}
 
-				// TODO use IMarginalOpinionEstimator to calculate opinion and call
-				// TreeVariable#setMarginalAt to set the values.
-
-				// TODO clean the statistics of the marginals so that GUI won't display the red
-				// interval bar.
 			}
 
 			/**
-			 * Revert/reset the changes to the nodes (remove the additional "uncertainty"
-			 * state).
+			 * Remove the uncertainty statess.
+			 * 
+			 * @see IterativeJunctionTreeSBNAlgorithm#removeUncertaintyStates(Graph)
 			 */
-			public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+			@Override
+			public void onBeforeReset(IInferenceAlgorithm algorithm) {
 				removeUncertaintyStates(algorithm.getNetwork());
 			}
 
-			/**
-			 * Delegates to {@link #onBeforePropagate(IInferenceAlgorithm)}
-			 */
+			@Override
+			public void onBeforePropagate(IInferenceAlgorithm algorithm) {
+				// do nothing
+			}
+
+			@Override
 			public void onBeforeRun(IInferenceAlgorithm algorithm) {
-				onBeforePropagate(algorithm);
+				// do nothing
 			}
 
-			/**
-			 * Delegates to {@link #onBeforePropagate(IInferenceAlgorithm)}
-			 */
-			public void onBeforeReset(IInferenceAlgorithm algorithm) {
-				onBeforePropagate(algorithm);
-			}
-
-			/**
-			 * Delegates to {@link #onAfterPropagate(IInferenceAlgorithm)}
-			 */
-			public void onAfterRun(IInferenceAlgorithm algorithm) {
-				onAfterPropagate(algorithm);
-			}
-
-			/**
-			 * Delegates to {@link #onAfterPropagate(IInferenceAlgorithm)}
-			 */
+			@Override
 			public void onAfterReset(IInferenceAlgorithm algorithm) {
-				onAfterPropagate(algorithm);
+				// do nothing
 			}
 		});
 
