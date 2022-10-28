@@ -22,7 +22,7 @@
 		</library>
 	</runtime>
 
-	<!-- Table to edit conditional opinions -->
+	<!-- GUI table to edit conditional opinions -->
 	<extension plugin-id="unbbayes.util.extension.core"
 		point-id="ProbabilityFunctionPanel" id="OpinionTable">
 		<parameter id="class"
@@ -36,8 +36,7 @@
 	</extension>
 
 
-	<!-- Plugin to include a new panel to choose an algorithm to calculate/retrieve 
-		posterior opinions -->
+	<!-- GUI of algorithm to calculate/retrieve posterior opinions -->
 	<extension plugin-id="unbbayes.util.extension.core"
 		point-id="InferenceAlgorithm" id="Monte-Carlo SBN">
 		<parameter id="class"
