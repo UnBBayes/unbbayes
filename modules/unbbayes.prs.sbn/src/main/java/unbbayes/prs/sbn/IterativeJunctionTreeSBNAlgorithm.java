@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 
 import javax.swing.event.AncestorEvent;
 import javax.swing.event.AncestorListener;
@@ -14,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import unbbayes.controller.INetworkMediator;
+import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -23,12 +23,12 @@ import unbbayes.prs.bn.IJunctionTreeBuilder;
 import unbbayes.prs.bn.ILikelihoodExtractor;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.sbn.IMarginalOpinionEstimator.IOpinionDTO;
-import unbbayes.util.Debug;
 import unbbayes.util.dseparation.impl.MSeparationUtility;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
@@ -63,8 +63,11 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * For instance, we can clone the original network, add 1 state (epistemic
  * uncertainty) to each node, use {@link TreeVariable#setMarginalAt(int, float)}
  * to set the beliefs (and epistemic uncertainty values) based on estimated
- * posterior marginal opinions, and invoke GUI classes/methods to display such
- * beliefs in GUI.
+ * posterior marginal opinions.
+ * </p>
+ * <p>
+ * Most of the above logic is implemented in
+ * {@link #DEFAULT_SBN_ALGORITHM_LISTENER}.
  * </p>
  * 
  * 
@@ -87,148 +90,304 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 	private IMarginalOpinionEstimator marginalOpinionEstimator = IMarginalOpinionEstimator.getInstance();
 
+	// Error = 1/2 precision = 0.0001/2 = 0.00005
+	private float probErrorMargin = 5E-5f;
+
 	public static final IInferenceAlgorithmListener DEFAULT_SBN_ALGORITHM_LISTENER = new IInferenceAlgorithmListener() {
 
 		/**
-		 * Includes an additional state called "uncertainty" (it's from subjective
-		 * logic's opinion)
+		 * <p>
+		 * This method clones the network and passes it to the
+		 * {@link IterativeJunctionTreeSBNAlgorithm#getDelegate()} at the startup of the
+		 * inference algorithm. Also, it appends the uncertainty state
+		 * ({@link IterativeJunctionTreeSBNAlgorithm#getUncertaintyStateName()}) to all
+		 * nodes in the original network, so that the marginals of the nodes in the
+		 * original network (that is shown in the GUI) will contain values of subjective
+		 * opinions.
+		 * </p>
+		 * <p>
+		 * The subjective opinions (marginals) above will be filled when
+		 * {@link #onAfterPropagate(IInferenceAlgorithm)} is invoked.
+		 * </p>
+		 * <p>
+		 * Also adds the ancestor listener at
+		 * {@link IterativeJunctionTreeSBNAlgorithm#getReturnToEditModeListener()} so
+		 * that the uncertainty states are removed when returning to BN edit mode.
+		 * </p>
 		 */
 		@Override
-		public void onAfterPropagate(IInferenceAlgorithm algorithm) {
+		public void onBeforeRun(IInferenceAlgorithm alg) {
 
-			// this listener only supports IterativeJunctionTreeSBNAlgorithm
-			if (!(algorithm instanceof IterativeJunctionTreeSBNAlgorithm)) {
-				logger.warn("Incompatible algorithm '{}'. Skipping onAfterPropagate event...", algorithm);
+			// current version only supports this class
+			if (!(alg instanceof IterativeJunctionTreeSBNAlgorithm)) {
+				logger.warn("Current version only supports instances of '{}'. Got '{}'.",
+						IterativeJunctionTreeSBNAlgorithm.class, alg);
 				return;
 			}
-			IterativeJunctionTreeSBNAlgorithm sbnAlgorithm = (IterativeJunctionTreeSBNAlgorithm) algorithm;
+			// cast the algorithm
+			IterativeJunctionTreeSBNAlgorithm algorithm = (IterativeJunctionTreeSBNAlgorithm) alg;
 
-			// extract the network
-			ProbabilisticNetwork net = sbnAlgorithm.getNet();
+			// extract the original network
+			ProbabilisticNetwork originalNet = algorithm.getNet();
 
-			// actually add the uncertainty state for all nodes in the network
-			sbnAlgorithm.addUncertaintyStates(net);
+			// generates a clone
+			ProbabilisticNetworkClone cloneNet = algorithm.new ProbabilisticNetworkClone(originalNet);
 
-			// extract map of node to summary statistics of states
-			@SuppressWarnings({ "rawtypes", "unchecked" })
-			Map<ProbabilisticNode, List<StatisticalSummary>> mapNodeStateStatistics = (Map) net
-					.getProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
-			if (mapNodeStateStatistics == null || mapNodeStateStatistics.isEmpty()) {
-				logger.warn("No statistics found for the marginals of the nodes in the network: {}", net);
-				return;
+			// also copy the count tables (without cloning)
+			for (Node origNode : originalNet.getNodes()) {
+				// just copy the property (key-value map) that stores the count tables.
+				String propertyName = CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + origNode.getName();
+				cloneNet.addProperty(propertyName, originalNet.getProperty(propertyName));
 			}
 
-			// extract the name of the state representing the subjective uncertainty
-			String uncertaintyState = sbnAlgorithm.getUncertaintyStateName();
+			// pass the clone to the delegator
+			algorithm.getDelegate().setNetwork(cloneNet);
 
-			// Use IMarginalOpinionEstimator to calculate opinion and call
-			// TreeVariable#setMarginalAt to set the values.
-			IMarginalOpinionEstimator estimator = sbnAlgorithm.getMarginalOpinionEstimator();
-			for (Entry<ProbabilisticNode, List<StatisticalSummary>> entry : mapNodeStateStatistics.entrySet()) {
+			// append the new "uncertainty" states to the original network
+			algorithm.addUncertaintyStates(originalNet);
 
-				IOpinionDTO opinion = estimator.getOpinion(entry.getKey(), entry.getValue());
-
-				// Extract the respective node.
-				// Search by name, since they might be different objects.
-				Node node = net.getNode(entry.getKey().getName());
-
-				// extract the new marginals and epistemic uncertainty
-				List<Float> newMarginals = opinion.getMarginals();
-				if (node.getStatesSize() < newMarginals.size()) {
-					logger.warn(
-							"Marginal of node {} is expected to have the length '{}', but the node only had {} states.",
-							node, opinion.getMarginals().size(), node.getStatesSize());
-				} else if (node instanceof TreeVariable) {
-
-					// actually overwrite the marginals
-					for (int stateIndex = 0; stateIndex < newMarginals.size(); stateIndex++) {
-						((TreeVariable) node).setMarginalAt(stateIndex, newMarginals.get(stateIndex).floatValue());
-					}
-					// also overwrite the uncertainty value
-					int uncertaintyStateIndex = node.getStateIndex(uncertaintyState);
-					if (uncertaintyStateIndex >= 0) {
-						((TreeVariable) node).setMarginalAt(uncertaintyStateIndex, opinion.getEpistemicUncertainty());
-					} else {
-						logger.warn("Node {} did not have the opinion uncertainty state {}", node, uncertaintyState);
-					}
-				} else {
-					logger.warn("Node {} was not a variable with marginals. Ignoring...", node);
-				}
-			}
-
-			// Clean the statistics of the marginals
-			// so that GUI won't display the red interval bar.
-			sbnAlgorithm.clearStatistics(net);
-		}
-
-		/**
-		 * Add a listener that will reset the network when returning to edit mode
-		 */
-		@Override
-		public void onAfterRun(IInferenceAlgorithm algorithm) {
-
-			// this listener only supports IterativeJunctionTreeSBNAlgorithm
-			if (!(algorithm instanceof IterativeJunctionTreeSBNAlgorithm)) {
-				logger.warn("Incompatible algorithm '{}'. Skipping listener event...", algorithm);
-				return;
-			}
-			IterativeJunctionTreeSBNAlgorithm sbnAlgorithm = (IterativeJunctionTreeSBNAlgorithm) algorithm;
-
-			if (sbnAlgorithm.getMediator() != null) {
+			// Add JFrame's ancestor listener so that the above uncertainty states
+			// are removed when the GUI returns to BN edit mode.
+			if (algorithm.getMediator() != null) {
 				try {
 
 					// remove first to avoid double insertion
-					sbnAlgorithm.getMediator().getScreen().getNetWindowEdition()
-							.removeAncestorListener(sbnAlgorithm.getReturnToEditModeListener());
+					algorithm.getMediator().getScreen().getNetWindowEdition()
+							.removeAncestorListener(algorithm.getReturnToEditModeListener());
 
 					// add the listener to be triggered when returning to edit mode
-					sbnAlgorithm.getMediator().getScreen().getNetWindowEdition()
-							.addAncestorListener(sbnAlgorithm.getReturnToEditModeListener());
+					algorithm.getMediator().getScreen().getNetWindowEdition()
+							.addAncestorListener(algorithm.getReturnToEditModeListener());
 
 					logger.debug(
 							"Included ancestor listener to screen so that it resets the network when exiting compilation mode");
 				} catch (Exception e) {
-					Debug.println(getClass(),
-							"Could not add GUI listener to undo factorization when returning to edit mode.", e);
+					logger.warn("Could not add GUI listener to undo factorization when returning to edit mode.", e);
+				}
+			}
+		}
+
+		/**
+		 * This method reads the
+		 * {@link IterativeSecondOrderJunctionTreeAlgorithm#STATE_SUMMARY_STATISTICS_PROPERTY_NAME}
+		 * (i.e., the sufficient statistics) of the cloned network (the one passed to
+		 * {@link IterativeJunctionTreeSBNAlgorithm#getDelegate()}), uses
+		 * {@link IterativeJunctionTreeSBNAlgorithm#getMarginalOpinionEstimator()} to
+		 * calculate the opinions, and fills the marginals of the original network
+		 * (expected to contain the uncertain state -- see
+		 * {@link IterativeJunctionTreeSBNAlgorithm#getUncertaintyStateName()}) so that
+		 * such opinion values can be displayed in the GUI by the UnBBayes framework.
+		 * 
+		 * @see #onBeforeRun(IInferenceAlgorithm)
+		 */
+		@Override
+		public void onAfterPropagate(IInferenceAlgorithm alg) {
+
+			// current version only supports this class
+			if (!(alg instanceof IterativeJunctionTreeSBNAlgorithm)) {
+				logger.warn("Current version only supports instances of '{}'. Got '{}'.",
+						IterativeJunctionTreeSBNAlgorithm.class, alg);
+				return;
+			}
+			// cast the algorithm
+			IterativeJunctionTreeSBNAlgorithm algorithm = (IterativeJunctionTreeSBNAlgorithm) alg;
+
+			// extract the network with posterior probabilities
+			// (i.e., the clone generated at onBeforeRun)
+			ProbabilisticNetwork posteriorNet = algorithm.getDelegate().getNet();
+			if (posteriorNet == null) {
+				throw new IllegalStateException(
+						"No network with posterior probability distribution was found. This might be a desync or class incompatibility.");
+			}
+
+			// also extract the original network
+			ProbabilisticNetwork originalNet = algorithm.getNet();
+			if (originalNet == null) {
+				throw new IllegalStateException(
+						"No network was found for the algorithm '" + algorithm + "'. The network must be specified.");
+			}
+
+			// extract map of node to summary statistics of states
+			@SuppressWarnings({ "rawtypes", "unchecked" })
+			Map<ProbabilisticNode, List<StatisticalSummary>> mapNodeStateStatistics = (Map) posteriorNet
+					.getProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
+			if (mapNodeStateStatistics == null || mapNodeStateStatistics.isEmpty()) {
+				logger.warn("No statistics found for the marginals of the nodes in the network: {}", posteriorNet);
+
+				// just fill with "normal" (classic) marginals
+				for (Node nodeInOrigNet : originalNet.getNodes()) {
+
+					// search the respective node in cloned net, by its name
+					Node nodeInPosterior = posteriorNet.getNode(nodeInOrigNet.getName());
+
+					if ((nodeInOrigNet instanceof TreeVariable) && (nodeInPosterior instanceof TreeVariable)) {
+						// just copy the current marginals
+						for (int state = 0; state < nodeInPosterior.getStatesSize(); state++) {
+							((TreeVariable) nodeInOrigNet).setMarginalAt(state,
+									((TreeVariable) nodeInPosterior).getMarginalAt(state));
+						}
+						// the uncertainty would be zero by default
+					} else {
+						logger.debug("Ignoring node '{}'. It was not an instance of '{}'", nodeInOrigNet,
+								TreeVariable.class);
+					}
+				}
+
+				return;
+			}
+
+			// the object that calculates the opinion from the statistics
+			IMarginalOpinionEstimator opinionEstimator = algorithm.getMarginalOpinionEstimator();
+
+			// fill the opinions as marginals in the original network
+			for (Node nodeInOrigNet : originalNet.getNodes()) {
+				if (nodeInOrigNet instanceof TreeVariable) {
+
+					// search the respective node in cloned net, by its name
+					Node nodeInPosterior = posteriorNet.getNode(nodeInOrigNet.getName());
+
+					// extract the statistics of this node
+					List<StatisticalSummary> statList = mapNodeStateStatistics.get(
+							// the key should be the node in the cloned net
+							nodeInPosterior);
+					if (statList == null) {
+						logger.warn("Posterior statistics of node '{}' was not found.", nodeInOrigNet);
+						continue;
+					}
+
+					// calculate the opinion
+					IOpinionDTO opinion = opinionEstimator.getOpinion(nodeInOrigNet, statList);
+
+					// fill marginals with the above opinion
+					List<Float> opinionMarginals = opinion.getMarginals();
+					// the size of the marginal list should match with the number of states
+					// (without the uncertainty state, though)
+					for (int state = 0; state < opinionMarginals.size(); state++) {
+						((TreeVariable) nodeInOrigNet).setMarginalAt(state, opinionMarginals.get(state));
+					}
+
+					// fill the uncertainty state
+					((TreeVariable) nodeInOrigNet).setMarginalAt(
+							// It's expected to be the last state,
+							// but let's search by its name,
+							// for precaution.
+							nodeInOrigNet.getStateIndex(algorithm.getUncertaintyStateName()),
+							// getEpistemicUncertainty is the "uncertainty" value
+							opinion.getEpistemicUncertainty());
+
+				} else {
+					logger.debug("Ignoring node '{}'. It was not an instance of '{}'", nodeInOrigNet,
+							TreeVariable.class);
+				}
+			}
+		}
+
+		/**
+		 * Perform the same of {@link #onAfterPropagate(IInferenceAlgorithm)} (i.e.,
+		 * fill the marginals with subjective opinions found at
+		 * {@link IterativeSecondOrderJunctionTreeAlgorithm#STATE_SUMMARY_STATISTICS_PROPERTY_NAME}).
+		 * Then, also make sure the {@link TreeVariable#copyMarginal()} so that the
+		 * prior probabilities/opinions are backed-up.
+		 */
+		@Override
+		public void onAfterRun(IInferenceAlgorithm algorithm) {
+
+			this.onAfterPropagate(algorithm);
+
+			// backup prior opinions/probabilities
+			for (Node node : algorithm.getNetwork().getNodes()) {
+				if (node instanceof TreeVariable) {
+					((TreeVariable) node).copyMarginal();
+				}
+			}
+		}
+
+		/**
+		 * Make sure to reset the evidence of original and cloned networks.
+		 */
+		@Override
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {
+
+			// reset the evidence on original net
+			// regardless of the clone
+			for (Node node : algorithm.getNetwork().getNodes()) {
+				if (node instanceof TreeVariable) {
+					((TreeVariable) node).resetEvidence();
+					((TreeVariable) node).restoreMarginal();
+				}
+			}
+
+			// now handle the clone
+			if (algorithm instanceof IterativeJunctionTreeSBNAlgorithm) {
+				// reset the evidence on clone net
+				for (Node clonedNode : ((IterativeJunctionTreeSBNAlgorithm) algorithm).getDelegate().getNet()
+						.getNodes()) {
+					if (clonedNode instanceof TreeVariable) {
+						// reset the evidence of the clone node
+						((TreeVariable) clonedNode).resetEvidence();
+					}
 				}
 			}
 
 		}
 
 		/**
-		 * Remove the uncertainty states.
-		 * 
-		 * @see IterativeJunctionTreeSBNAlgorithm#removeUncertaintyStates(Graph)
+		 * Make sure the evidence in the original network is copied to the cloned
+		 * network
 		 */
 		@Override
-		public void onBeforeReset(IInferenceAlgorithm algorithm) {
-
-			// this listener only supports IterativeJunctionTreeSBNAlgorithm
-			if (!(algorithm instanceof IterativeJunctionTreeSBNAlgorithm)) {
-				logger.warn("Incompatible algorithm '{}'. Skipping listener event...", algorithm);
-				return;
-			}
-			IterativeJunctionTreeSBNAlgorithm sbnAlgorithm = (IterativeJunctionTreeSBNAlgorithm) algorithm;
-
-			sbnAlgorithm.removeUncertaintyStates(sbnAlgorithm.getNetwork());
-		}
-
-		@Override
 		public void onBeforePropagate(IInferenceAlgorithm algorithm) {
-			// perform the same of onBeforeReset
-			onBeforeReset(algorithm);
-			// TODO hard evidence to the subjective uncertainty should be translated to soft evidence.
-		}
+			if (algorithm instanceof IterativeJunctionTreeSBNAlgorithm) {
 
-		@Override
-		public void onBeforeRun(IInferenceAlgorithm algorithm) {
-			// do nothing
+				// extract the cloned net
+				ProbabilisticNetwork clonedNet = ((IterativeJunctionTreeSBNAlgorithm) algorithm).getDelegate().getNet();
+
+				// extract the original net too
+				ProbabilisticNetwork origNet = ((IterativeJunctionTreeSBNAlgorithm) algorithm).getNet();
+
+				// extract the error margin to use when comparing probabilities
+				float errorMargin = ((IterativeJunctionTreeSBNAlgorithm) algorithm).getProbErrorMargin();
+
+				// copy the evidence in original network to the cloned network
+				for (Node origNode : origNet.getNodes()) {
+
+					// find the node in the cloned network, by name
+					Node clonedNode = clonedNet.getNode(origNode.getName());
+
+					// copy the evidence, likelihood vector,
+					// and array of parents in the likelihood vector
+					if ((origNode instanceof TreeVariable) && (clonedNode instanceof TreeVariable)) {
+
+						// copy hard evidence
+						if (((TreeVariable) origNode).hasEvidence()) {
+
+							// if marginal at the evidence state is zero (with some error margin),
+							// then this was a negative evidence
+							boolean isNegative = Math.abs(((TreeVariable) origNode)
+									.getMarginalAt(((TreeVariable) origNode).getEvidence())) < errorMargin;
+
+							((TreeVariable) clonedNode).addFinding(((TreeVariable) origNode).getEvidence(), isNegative);
+
+						}
+
+						// also copy virtual evidence
+						if (((TreeVariable) origNode).hasLikelihood()) {
+							((TreeVariable) clonedNode).addLikeliHood(((TreeVariable) origNode).getLikelihood(),
+									((TreeVariable) origNode).getLikelihoodParents());
+						}
+					} else {
+						logger.warn("Could not copy evidence: node {} expected to be a {}", origNode,
+								TreeVariable.class);
+					}
+				}
+			}
 		}
 
 		@Override
 		public void onAfterReset(IInferenceAlgorithm algorithm) {
-			// do nothing
+			// Nothing to run
 		}
+
 	};
 
 	/**
@@ -280,6 +439,12 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 		logger.debug("Initiated algorithm {}", this);
 	}
 
+	/**
+	 * @return a listener that will be executed when the GUI returns from compile
+	 *         mode to edit mode. This should reset all changes we made to the
+	 *         {@link #getNet()}. For instance, the additional uncertainty states
+	 *         must be removed.
+	 */
 	public AncestorListener getReturnToEditModeListener() {
 		if (returnToEditModeListener == null) {
 			returnToEditModeListener = new AncestorListener() {
@@ -314,7 +479,8 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 	/**
 	 * @param graph : the "uncertainty" state will be included at the end of all
-	 *              nodes in this graph.
+	 *              nodes in this graph. The CPTs will be also backed-up by invoking
+	 *              {@link PotentialTable#copyData()}.
 	 */
 	public void addUncertaintyStates(Graph graph) {
 
@@ -324,6 +490,16 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 		// extract the name of the state to append: "uncertainty"
 		String stateToAppend = getUncertaintyStateName();
+
+		// Backup the values in the CPT before appending any state.
+		// We must run this in the beginning because appending a state
+		// to a parent will affect its children's CPTs.
+		logger.debug("Making a backup of the CPTs...");
+		for (Node node : graph.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				((ProbabilisticNode) node).getProbabilityFunction().copyData();
+			}
+		}
 
 		// Append as the last state of all nodes
 		for (Node node : graph.getNodes()) {
@@ -340,10 +516,13 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 				((TreeVariable) node).initMarginalList();
 
 				// also make sure the list of standard deviation is clean
-				double[] origstdev = node.getStandardDeviation();
 				double[] stdev = new double[node.getStatesSize()];
-				Arrays.fill(stdev, 0d);
-				System.arraycopy(origstdev, 0, stdev, 0, Math.min(origstdev.length, stdev.length));
+				double[] origstdev = node.getStandardDeviation();
+				if (origstdev != null) {
+					System.arraycopy(origstdev, 0, stdev, 0, Math.min(origstdev.length, stdev.length));
+				} else {
+					Arrays.fill(stdev, 0d);
+				}
 				node.setStandardDeviation(stdev);
 
 				// make sure the backup list of marginals is also initialized
@@ -356,11 +535,12 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	}
 
 	/**
-	 * Performs the inverse of {@link #addUncertaintyStates(Graph)}
+	 * Performs the inverse of {@link #addUncertaintyStates(Graph)}.
 	 * 
 	 * @param graph : the "uncertainty" state will be removed from this network. We
 	 *              expect the "uncertainty" state to be the last states of each
-	 *              nodes.
+	 *              nodes. The CPTs will be restored with
+	 *              {@link PotentialTable#restoreData()}.
 	 */
 	public void removeUncertaintyStates(Graph graph) {
 
@@ -389,6 +569,15 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 
 		logger.debug("Removed the state '{}' from network {}", stateToRemove, graph);
 
+		// Revert the CPTs, because removing the states may have
+		// changed its content automatically
+		// (depending on the marginalization algorithm).
+		logger.debug("Restoring the CPTs...");
+		for (Node node : graph.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				((ProbabilisticNode) node).getProbabilityFunction().restoreData();
+			}
+		}
 	}
 
 	/**
@@ -796,42 +985,6 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	@Override
 	public void makeAdjacents(ProbabilisticNetwork net) {
 		delegate.makeAdjacents(net);
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setNetwork(unbbayes.prs.Graph)
-	 * @see #getDelegate()
-	 */
-	@Override
-	public void setNetwork(Graph g) throws IllegalArgumentException {
-		delegate.setNetwork(g);
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getNetwork()
-	 * @see #getDelegate()
-	 */
-	@Override
-	public Graph getNetwork() {
-		return delegate.getNetwork();
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getNet()
-	 * @see #getDelegate()
-	 */
-	@Override
-	public ProbabilisticNetwork getNet() {
-		return delegate.getNet();
-	}
-
-	/**
-	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setNet(unbbayes.prs.bn.ProbabilisticNetwork)
-	 * @see #getDelegate()
-	 */
-	@Override
-	public void setNet(ProbabilisticNetwork net) {
-		delegate.setNet(net);
 	}
 
 	/**
@@ -1262,6 +1415,23 @@ public class IterativeJunctionTreeSBNAlgorithm extends IterativeSecondOrderJunct
 	@Override
 	public Graph getTranslatedFormat() {
 		return delegate.getTranslatedFormat();
+	}
+
+	/**
+	 * @return the error margin to be used when comparing probabilities. Default is:
+	 *         error = 1/2 precision = 0.0001/2 = 0.00005.
+	 */
+	public float getProbErrorMargin() {
+		return probErrorMargin;
+	}
+
+	/**
+	 * @param probErrorMargin : the error margin to be used when comparing
+	 *                        probabilities. Default is: error = 1/2 precision =
+	 *                        0.0001/2 = 0.00005.
+	 */
+	public void setProbErrorMargin(float probErrorMargin) {
+		this.probErrorMargin = probErrorMargin;
 	}
 
 }
