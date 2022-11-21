@@ -35,14 +35,21 @@ public class Main {
 		Options options = new Options();
 		options.addOption("h", "help", false, "Prints this help.");
 		options.addOption("n", "network", true, "Input SBN model file (e.g., .NET).");
-		options.addOption("e", "evidence", true, "File specifying the evidence.");
+		options.addOption("e", "evidence", true, "File specifying the evidence. Typically, the format would be like:"
+				+ "<NODE NAME 1>,<EVIDENCE STATE>\n"
+				+ "<NODE NAME 2>,<EVIDENCE STATE>\n"
+				+ "<NODE NAME 3>,<EVIDENCE STATE>\n"
+				+ "(...)");
 		options.addOption("o", "output", true, "File containing the output.\n"
 				+ "If not specified, the output will be printe to the console.\n"
-				+ "Typically, the format would be like:\n" + "<NODE NAME 1>\n" + "- <STATE NAME 1> : <BELIEF VALUE 1>\n"
-				+ "- <STATE NAME 2> : <BELIEF VALUE 2>\n" + "\t (...)\n" + "- <STATE NAME N> : <BELIEF VALUE N>\n"
-				+ "- Uncertainty : <UNCERTAINTY VALUE>\n" + "<NODE NAME 2>\n" + "- <STATE NAME 1> : <BELIEF VALUE 1>\n"
-				+ "- <STATE NAME 2> : <BELIEF VALUE 2>\n" + "\t (...)\n" + "- <STATE NAME M> : <BELIEF VALUE M>\n"
-				+ "- Uncertainty : <UNCERTAINTY VALUE>\n" + "\t (...)\n");
+				+ "Typically, the format would be like:\n" 
+				+ "<NODE NAME 1>,<STATE NAME 1>,<BELIEF VALUE 1>\n"
+				+ "<NODE NAME 1>,<STATE NAME 2>,<BELIEF VALUE 2>\n"
+				+ "<NODE NAME 1>,uncertainty,<uncertainty VALUE>\n"
+				+ "<NODE NAME 2>,<STATE NAME 1>,<BELIEF VALUE 1>\n"
+				+ "<NODE NAME 2>,<STATE NAME 2>,<BELIEF VALUE 2>\n"
+				+ "<NODE NAME 1>,uncertainty,<uncertainty VALUE>\n"
+				+ "(...)");
 
 		// parse the command line arguments
 		logger.debug("Reading the command line arguments.");
