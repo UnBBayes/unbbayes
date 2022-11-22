@@ -59,7 +59,9 @@ public class Main {
 		// print help if argument is set,
 		// or if any mandatory argument is not set
 		if (cmd.hasOption('h') || !cmd.hasOption("network")) {
-			new HelpFormatter().printHelp("unbbayes.prs.sbn", options);
+			new HelpFormatter().printHelp(
+					"java -jar unbbayes.prs.sbn-<VERSION>-jar-with-dependencies.jar",
+					options);
 			return;
 		}
 
