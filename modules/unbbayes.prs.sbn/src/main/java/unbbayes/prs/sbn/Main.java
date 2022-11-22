@@ -42,10 +42,10 @@ public class Main {
 		options.addOption("h", "help", false, "Prints this help.");
 		options.addOption("n", "network", true, "Input SBN model file (e.g., .NET).");
 		options.addOption("e", "evidence", true,
-				"File specifying the evidence. Typically, the format would be like:"
+				"CSV file specifying the evidence. Typically, the format would be like:\n"
 						+ "<NODE NAME 1>,<EVIDENCE STATE>\n" + "<NODE NAME 2>,<EVIDENCE STATE>\n"
 						+ "<NODE NAME 3>,<EVIDENCE STATE>\n" + "(...)");
-		options.addOption("o", "output", true, "File containing the output.\n"
+		options.addOption("o", "output", true, "CSV file containing the output.\n"
 				+ "If not specified, the output will be printe to the console.\n"
 				+ "Typically, the format would be like:\n" + "<NODE NAME 1>,<STATE NAME 1>,<BELIEF VALUE 1>\n"
 				+ "<NODE NAME 1>,<STATE NAME 2>,<BELIEF VALUE 2>\n" + "<NODE NAME 1>,uncertainty,<uncertainty VALUE>\n"
