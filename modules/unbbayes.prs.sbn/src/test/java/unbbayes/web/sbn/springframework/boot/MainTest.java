@@ -1,0 +1,83 @@
+package unbbayes.web.sbn.springframework.boot;
+
+import static org.hamcrest.Matchers.*;
+import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStreamReader;
+import java.util.List;
+
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class MainTest {
+
+	@Autowired
+	private MockMvc mvc;
+
+	@Test
+	void testIndex() throws Exception {
+		mvc.perform(MockMvcRequestBuilders.get("/").accept(MediaType.APPLICATION_JSON)).andExpect(status().isOk())
+				.andExpect(content().string(startsWith("Welcome to UnBBayes-SBN web interface.")));
+	}
+
+	@Test
+	void test() throws Exception {
+
+		// load the network
+		ResultActions result = mvc
+				.perform(MockMvcRequestBuilders.get("/load?path=test.net").accept(MediaType.APPLICATION_JSON));
+		result.andExpect(status().isOk()).andExpect(content().string(not(emptyOrNullString())));
+		
+		// extract the net ID
+		String netID = result.andReturn().getResponse().getContentAsString();
+
+		// compile the network
+		mvc.perform(MockMvcRequestBuilders.get("/compile?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
+				.andExpect(status().isOk()).andExpect(content().string(containsStringIgnoringCase("success")));
+
+		// prepare evidence
+		CSVFormat csvFormat = CSVFormat.DEFAULT.withDelimiter(',').withQuote('"');
+		String evidence = "\"A\",\"true\"";
+
+		// insert and propagate evidence
+		result = mvc
+				.perform(MockMvcRequestBuilders.get("/propagate?netID=" + netID + "&evidence=" + evidence)
+						.accept(MediaType.TEXT_PLAIN_VALUE))
+				.andExpect(status().isOk()).andExpect(content().string(not(emptyOrNullString())));
+		// obtain the posterior marginals
+		String marginalsCSV = result.andReturn().getResponse().getContentAsString();
+		CSVParser parser = CSVParser.parse(new InputStreamReader(new ByteArrayInputStream(marginalsCSV.getBytes())),
+				csvFormat);
+		List<CSVRecord> records = parser.getRecords();
+		// must have at least 1 entry
+		assertFalse(records.isEmpty());
+		// 3 columns: Node name, state, probability
+		assertEquals(3, records.get(0).size());
+
+		// query the marginals again
+		result = mvc.perform(MockMvcRequestBuilders.get("/marginals?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
+				.andExpect(status().isOk()).andExpect(content().string(not(emptyOrNullString())));
+		marginalsCSV = result.andReturn().getResponse().getContentAsString();
+		parser = CSVParser.parse(new InputStreamReader(new ByteArrayInputStream(marginalsCSV.getBytes())), csvFormat);
+		// must have at least 1 entry
+		assertFalse(records.isEmpty());
+		// 3 columns: Node name, state, probability
+		assertEquals(3, records.get(0).size());
+
+	}
+
+}
