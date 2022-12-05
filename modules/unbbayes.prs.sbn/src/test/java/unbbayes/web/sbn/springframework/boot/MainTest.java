@@ -21,6 +21,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
+/**
+ * 
+ * This is a JUnit test for the HTTP/REST API of UnBBayes-SBN.
+ * 
+ * @author Shou Matsumoto
+ *
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 class MainTest {
@@ -28,12 +35,28 @@ class MainTest {
 	@Autowired
 	private MockMvc mvc;
 
+	/**
+	 * Tests the access to the root index.
+	 * 
+	 * @throws Exception
+	 */
 	@Test
 	void testIndex() throws Exception {
 		mvc.perform(MockMvcRequestBuilders.get("/").accept(MediaType.APPLICATION_JSON)).andExpect(status().isOk())
 				.andExpect(content().string(startsWith("Welcome to UnBBayes-SBN web interface.")));
 	}
 
+	/**
+	 * Tests the access to the main functionalities:
+	 * <ol>
+	 * <li>/load</li>
+	 * <li>/compile</li>
+	 * <li>/propagate</li>
+	 * <li>/marginals</li>
+	 * </ol>
+	 * 
+	 * @throws Exception
+	 */
 	@Test
 	void test() throws Exception {
 
@@ -41,7 +64,7 @@ class MainTest {
 		ResultActions result = mvc
 				.perform(MockMvcRequestBuilders.get("/load?path=test.net").accept(MediaType.APPLICATION_JSON));
 		result.andExpect(status().isOk()).andExpect(content().string(not(emptyOrNullString())));
-		
+
 		// extract the net ID
 		String netID = result.andReturn().getResponse().getContentAsString();
 
