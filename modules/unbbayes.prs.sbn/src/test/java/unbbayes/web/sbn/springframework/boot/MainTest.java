@@ -70,7 +70,7 @@ class MainTest {
 
 		// compile the network
 		mvc.perform(MockMvcRequestBuilders.get("/compile?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
-				.andExpect(status().isOk()).andExpect(content().string(containsStringIgnoringCase("success")));
+				.andExpect(status().isOk());
 
 		// prepare evidence
 		CSVFormat csvFormat = CSVFormat.DEFAULT.withDelimiter(',').withQuote('"');
@@ -101,6 +101,18 @@ class MainTest {
 		// 3 columns: Node name, state, probability
 		assertEquals(3, records.get(0).size());
 
+		// dispose this network
+		mvc.perform(MockMvcRequestBuilders.get("/dispose?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
+				.andExpect(status().isOk());
+
+		// All requests should fail (indicate a bad request)
+		// after the network with this ID is disposed
+		mvc.perform(MockMvcRequestBuilders.get("/marginals?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
+				.andExpect(status().isBadRequest());
+		mvc.perform(MockMvcRequestBuilders.get("/compile?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
+				.andExpect(status().isBadRequest());
+		mvc.perform(MockMvcRequestBuilders.get("/propagate?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
+				.andExpect(status().isBadRequest());
 	}
 
 }
