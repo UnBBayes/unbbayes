@@ -1,8 +1,5 @@
 package unbbayes.prs.sbn;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -16,11 +13,13 @@ import java.util.List;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -43,7 +42,7 @@ public class MainTest {
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@BeforeClass
+	@BeforeAll
 	public static void setUpBeforeClass() throws Exception {
 		debugMode = Debug.isDebugMode();
 		Debug.setDebug(true);
@@ -52,7 +51,7 @@ public class MainTest {
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@AfterClass
+	@AfterAll
 	public static void tearDownAfterClass() throws Exception {
 		Debug.setDebug(debugMode);
 	}
@@ -60,14 +59,14 @@ public class MainTest {
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@Before
+	@BeforeEach
 	public void setUp() throws Exception {
 	}
 
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@After
+	@AfterEach
 	public void tearDown() throws Exception {
 	}
 
@@ -76,7 +75,7 @@ public class MainTest {
 	 * {@link unbbayes.prs.sbn.RunnableIterativeJunctionTreeSBNAlgorithm#run()}.
 	 */
 	@Test
-	public final void testRun() throws Exception {
+	final void testRun() throws Exception {
 
 		// stream to print the output report
 		ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
@@ -177,56 +176,56 @@ public class MainTest {
 				int evidence = -1;
 
 				// must have node name, state, and probability
-				assertEquals("[" + i + "] " + record.toString(), 3, record.size());
+				assertEquals(3, record.size(), "[" + i + "] " + record.toString());
 
 				// last column must be a number between 0 and 1 (with error margin)
-				assertTrue("[" + i + "] " + record.toString(), Double.parseDouble(record.get(2)) >= -PROB_ERROR);
-				assertTrue("[" + i + "] " + record.toString(), Double.parseDouble(record.get(2)) <= 1 + PROB_ERROR);
+				assertTrue(Double.parseDouble(record.get(2)) >= -PROB_ERROR, "[" + i + "] " + record.toString());
+				assertTrue(Double.parseDouble(record.get(2)) <= 1 + PROB_ERROR, "[" + i + "] " + record.toString());
 
 				// check 1st column (node name)
 				if (i <= 2) {
 					// first 3 rows are about D
-					assertEquals("[" + i + "] " + record.toString(), "D", record.get(0));
+					assertEquals("D", record.get(0), "[" + i + "] " + record.toString());
 				} else if (i <= 5) {
 					// next 3 rows are about E
-					assertEquals("[" + i + "] " + record.toString(), "E", record.get(0));
+					assertEquals("E", record.get(0), "[" + i + "] " + record.toString());
 					evidence = 1;
 				} else {
 					// last 3 rows are about F
 					evidence = 0;
-					assertEquals("[" + i + "] " + record.toString(), "F", record.get(0));
+					assertEquals("F", record.get(0), "[" + i + "] " + record.toString());
 				}
 
 				// check 2nd column
 				switch (i % 3) {
 				case 0:
 					// 1st row is about false
-					assertEquals("[" + i + "] " + record.toString(), "false", record.get(1));
+					assertEquals("false", record.get(1), "[" + i + "] " + record.toString());
 					if (evidence == 0) {
-						assertEquals("[" + i + "] " + record.toString(), 1d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(1d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					} else if (evidence == 1) {
-						assertEquals("[" + i + "] " + record.toString(), 0d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(0d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					}
 					break;
 				case 1:
 					// 2nd row is about true
-					assertEquals("[" + i + "] " + record.toString(), "true", record.get(1));
+					assertEquals("true", record.get(1), "[" + i + "] " + record.toString());
 					if (evidence == 0) {
-						assertEquals("[" + i + "] " + record.toString(), 0d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(0d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					} else if (evidence == 1) {
-						assertEquals("[" + i + "] " + record.toString(), 1d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(1d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					}
 					break;
 				default:
 					// 3rd row is about uncertainty
-					assertEquals("[" + i + "] " + record.toString(), "uncertainty", record.get(1));
+					assertEquals("uncertainty", record.get(1), "[" + i + "] " + record.toString());
 					if (evidence >= 0) {
-						assertEquals("[" + i + "] " + record.toString(), 0d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(0d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					}
 					break;
 				}
@@ -241,7 +240,7 @@ public class MainTest {
 	 * Test method for {@link unbbayes.prs.sbn.Main#main(String[])}.
 	 */
 	@Test
-	public final void test() throws Exception {
+	final void test() throws Exception {
 		String[] help = { "-h" };
 		Main.main(help);
 
@@ -306,55 +305,55 @@ public class MainTest {
 				int evidence = -1;
 
 				// must have node name, state, and probability
-				assertEquals("[" + i + "] " + record.toString(), 3, record.size());
+				assertEquals(3, record.size(), "[" + i + "] " + record.toString());
 
 				// last column must be a number between 0 and 1 (with error margin)
-				assertTrue("[" + i + "] " + record.toString(), Double.parseDouble(record.get(2)) >= -PROB_ERROR);
-				assertTrue("[" + i + "] " + record.toString(), Double.parseDouble(record.get(2)) <= 1 + PROB_ERROR);
+				assertTrue(Double.parseDouble(record.get(2)) >= -PROB_ERROR, "[" + i + "] " + record.toString());
+				assertTrue(Double.parseDouble(record.get(2)) <= 1 + PROB_ERROR, "[" + i + "] " + record.toString());
 
 				// check 1st column (node name)
 				if (i <= 2) {
 					// first 3 rows are about D
-					assertEquals("[" + i + "] " + record.toString(), "D", record.get(0));
+					assertEquals("D", record.get(0), "[" + i + "] " + record.toString());
 					evidence = 1;
 				} else if (i <= 5) {
 					// next 3 rows are about E
-					assertEquals("[" + i + "] " + record.toString(), "E", record.get(0));
+					assertEquals("E", record.get(0), "[" + i + "] " + record.toString());
 				} else {
 					// last 3 rows are about F
-					assertEquals("[" + i + "] " + record.toString(), "F", record.get(0));
+					assertEquals("F", record.get(0), "[" + i + "] " + record.toString());
 				}
 
 				// check 2nd column
 				switch (i % 3) {
 				case 0:
 					// 1st row is about false
-					assertEquals("[" + i + "] " + record.toString(), "false", record.get(1));
+					assertEquals("false", record.get(1), "[" + i + "] " + record.toString());
 					if (evidence == 0) {
-						assertEquals("[" + i + "] " + record.toString(), 1d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(1d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					} else if (evidence == 1) {
-						assertEquals("[" + i + "] " + record.toString(), 0d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(0d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					}
 					break;
 				case 1:
 					// 2nd row is about true
-					assertEquals("[" + i + "] " + record.toString(), "true", record.get(1));
+					assertEquals("true", record.get(1), "[" + i + "] " + record.toString());
 					if (evidence == 0) {
-						assertEquals("[" + i + "] " + record.toString(), 0d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(0d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					} else if (evidence == 1) {
-						assertEquals("[" + i + "] " + record.toString(), 1d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(1d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					}
 					break;
 				default:
 					// 3rd row is about uncertainty
-					assertEquals("[" + i + "] " + record.toString(), "uncertainty", record.get(1));
+					assertEquals("uncertainty", record.get(1), "[" + i + "] " + record.toString());
 					if (evidence >= 0) {
-						assertEquals("[" + i + "] " + record.toString(), 0d, Double.parseDouble(record.get(2)),
-								PROB_ERROR);
+						assertEquals(0d, Double.parseDouble(record.get(2)), PROB_ERROR,
+								"[" + i + "] " + record.toString());
 					}
 					break;
 				}

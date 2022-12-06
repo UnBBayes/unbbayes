@@ -1,18 +1,15 @@
 package unbbayes.prs.sbn;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
@@ -35,33 +32,33 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@BeforeClass
+	@BeforeAll
 	public static void setUpBeforeClass() throws Exception {
 	}
 
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@AfterClass
+	@AfterAll
 	public static void tearDownAfterClass() throws Exception {
 	}
 
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@Before
+	@BeforeEach
 	public void setUp() throws Exception {
 	}
 
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@After
+	@AfterEach
 	public void tearDown() throws Exception {
 	}
 
 	@Test
-	public final void test() throws Exception {
+	final void test() throws Exception {
 
 		// load a sample network from file
 		// Load the "E<-D->F" network
@@ -86,22 +83,22 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 		Map<String, float[]> originalMarginals = new HashMap<>();
 		for (Node node : net.getNodes()) {
 			// make sure the node has marginal probabilities
-			assertTrue(node.toString(), node instanceof TreeVariable);
+			assertTrue(node instanceof TreeVariable, node.toString());
 			// make sure the node is boolean (2 states ) + uncertainty
-			assertEquals(node.toString(), 3, node.getStatesSize());
-			assertTrue(node.toString(), node.hasState("uncertainty"));
+			assertEquals(3, node.getStatesSize(), node.toString());
+			assertTrue(node.hasState("uncertainty"), node.toString());
 			// make sure sum is 1
 			float sum = 0;
 			float[] marginals = new float[node.getStatesSize()];
 			for (int state = 0; state < node.getStatesSize(); state++) {
 				float prob = ((TreeVariable) node).getMarginalAt(state);
 				// values must be between [0,1]
-				assertTrue(node.toString() + ": " + prob, prob >= -PROB_ERROR);
-				assertTrue(node.toString() + ": " + prob, prob <= 1f + PROB_ERROR);
+				assertTrue(prob >= -PROB_ERROR, node.toString() + ": " + prob);
+				assertTrue(prob <= 1f + PROB_ERROR, node.toString() + ": " + prob);
 				sum += prob;
 				marginals[state] = prob;
 			}
-			assertEquals(node.toString() + ": " + sum, 1f, sum, PROB_ERROR);
+			assertEquals(1f, sum, PROB_ERROR, node.toString() + ": " + sum);
 			originalMarginals.put(node.getName(), marginals);
 		}
 		assertEquals(3, originalMarginals.size());
@@ -118,20 +115,20 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 
 		for (Node node : net.getNodes()) {
 			// make sure the node has marginal probabilities
-			assertTrue(node.toString(), node instanceof TreeVariable);
+			assertTrue(node instanceof TreeVariable, node.toString());
 			// make sure the node is boolean (2 states ) + uncertainty
-			assertEquals(node.toString(), 3, node.getStatesSize());
-			assertTrue(node.toString(), node.hasState("uncertainty"));
+			assertEquals(3, node.getStatesSize(), node.toString());
+			assertTrue(node.hasState("uncertainty"), node.toString());
 
 			// uncertainty should be non-zero at this point, except for evidence
 			if (node.equals(evidenceNode)) {
 				// evidence node should have 0 uncertainty
-				assertEquals(node.toString(), 0f,
-						((TreeVariable) node).getMarginalAt(node.getStateIndex("uncertainty")), PROB_ERROR);
+				assertEquals(0f, ((TreeVariable) node).getMarginalAt(node.getStateIndex("uncertainty")), PROB_ERROR,
+						node.toString());
 			} else {
 				// non-evidence should have non-zero uncertainty
-				assertTrue(node.toString(),
-						((TreeVariable) node).getMarginalAt(node.getStateIndex("uncertainty")) > -PROB_ERROR);
+				assertTrue(((TreeVariable) node).getMarginalAt(node.getStateIndex("uncertainty")) > -PROB_ERROR,
+						node.toString());
 			}
 
 			// make sure sum is 1
@@ -139,11 +136,11 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 			for (int state = 0; state < node.getStatesSize(); state++) {
 				float prob = ((TreeVariable) node).getMarginalAt(state);
 				// values must be between [0,1]
-				assertTrue(node.toString() + ": " + prob, prob >= -PROB_ERROR);
-				assertTrue(node.toString() + ": " + prob, prob <= 1f + PROB_ERROR);
+				assertTrue(prob >= -PROB_ERROR, node.toString() + ": " + prob);
+				assertTrue(prob <= 1f + PROB_ERROR, node.toString() + ": " + prob);
 				sum += prob;
 			}
-			assertEquals(node.toString() + ": " + sum, 1f, sum, PROB_ERROR);
+			assertEquals(1f, sum, PROB_ERROR, node.toString() + ": " + sum);
 		}
 
 		// reset evidence
@@ -154,12 +151,12 @@ public class IterativeJunctionTreeSBNAlgorithmTest {
 		// compare with original
 		for (Node node : net.getNodes()) {
 			float[] marginals = originalMarginals.get(node.getName());
-			assertNotNull(node.toString(), marginals);
-			assertEquals(node.toString(), 3, marginals.length);
+			assertNotNull(marginals, node.toString());
+			assertEquals(3, marginals.length, node.toString());
 			for (int state = 0; state < node.getStatesSize(); state++) {
 				float prob = ((TreeVariable) node).getMarginalAt(state);
 				// values must match with marginals before propagation
-				assertEquals(node.toString() + ", " + state, marginals[state], prob, PROB_ERROR);
+				assertEquals(marginals[state], prob, PROB_ERROR, node.toString() + ", " + state);
 			}
 		}
 	}

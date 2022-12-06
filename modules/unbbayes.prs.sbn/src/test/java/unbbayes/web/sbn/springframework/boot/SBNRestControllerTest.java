@@ -1,11 +1,15 @@
 package unbbayes.web.sbn.springframework.boot;
 
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.emptyOrNullString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.util.List;
 
@@ -30,7 +34,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-class MainTest {
+class SBNRestControllerTest {
 
 	@Autowired
 	private MockMvc mvc;
@@ -53,6 +57,7 @@ class MainTest {
 	 * <li>/compile</li>
 	 * <li>/propagate</li>
 	 * <li>/marginals</li>
+	 * <li>/dispose</li>
 	 * </ol>
 	 * 
 	 * @throws Exception
@@ -61,8 +66,9 @@ class MainTest {
 	void test() throws Exception {
 
 		// load the network
-		ResultActions result = mvc
-				.perform(MockMvcRequestBuilders.get("/load?path=test.net").accept(MediaType.APPLICATION_JSON));
+		File netFile = new File(getClass().getResource("/DEF.net").toURI()).getAbsoluteFile();
+		ResultActions result = mvc.perform(
+				MockMvcRequestBuilders.get("/load?path=" + netFile.getPath()).accept(MediaType.APPLICATION_JSON));
 		result.andExpect(status().isOk()).andExpect(content().string(not(emptyOrNullString())));
 
 		// extract the net ID
@@ -74,12 +80,14 @@ class MainTest {
 
 		// prepare evidence
 		CSVFormat csvFormat = CSVFormat.DEFAULT.withDelimiter(',').withQuote('"');
-		String evidence = "\"A\",\"true\"";
+		String evidence = "\"E\",\"true\"";
 
 		// insert and propagate evidence
-		result = mvc
-				.perform(MockMvcRequestBuilders.get("/propagate?netID=" + netID + "&evidence=" + evidence)
-						.accept(MediaType.TEXT_PLAIN_VALUE))
+		mvc.perform(MockMvcRequestBuilders.get("/propagate?netID=" + netID + "&evidence=" + evidence)
+				.accept(MediaType.TEXT_PLAIN_VALUE)).andExpect(status().isOk());
+
+		// query the marginals after propagation
+		result = mvc.perform(MockMvcRequestBuilders.get("/marginals?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
 				.andExpect(status().isOk()).andExpect(content().string(not(emptyOrNullString())));
 		// obtain the posterior marginals
 		String marginalsCSV = result.andReturn().getResponse().getContentAsString();

@@ -7,6 +7,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.io.Reader;
 import java.io.UncheckedIOException;
 
 import org.apache.commons.csv.CSVFormat;
@@ -135,7 +136,7 @@ public class RunnableIterativeJunctionTreeSBNAlgorithm implements Runnable {
 
 			// read file as csv
 			try {
-				populateEvidence(net, evidenceFile);
+				populateEvidence(net, new BufferedReader(new InputStreamReader(new FileInputStream(evidenceFile))));
 			} catch (IOException e) {
 				throw new UncheckedIOException(e);
 			}
@@ -198,18 +199,18 @@ public class RunnableIterativeJunctionTreeSBNAlgorithm implements Runnable {
 	 * </pre>
 	 * 
 	 * @param net
-	 * @param evidenceFile
+	 * @param evidenceReader
 	 * @throws IOException
 	 * 
 	 * @see {@link TreeVariable#addFinding(int)}
 	 * @see #getVirtualEvidencePrefix()
 	 * @see {@link TreeVariable#addLikeliHood(float[])}
 	 */
-	public void populateEvidence(ProbabilisticNetwork net, File evidenceFile) throws IOException {
+	public void populateEvidence(ProbabilisticNetwork net, Reader evidenceReader) throws IOException {
 
 		// open the data stream and parse as CSV
 		try (CSVParser csvParser = new CSVParser(
-				new BufferedReader(new InputStreamReader(new FileInputStream(evidenceFile))),
+				evidenceReader,
 				// use this CSV format configuration
 				// (by default, ordinary comma-separated values with headers)
 				getCSVFormat())) {
@@ -227,7 +228,7 @@ public class RunnableIterativeJunctionTreeSBNAlgorithm implements Runnable {
 				String nodeName = record.get(0);
 				Node node = net.getNode(nodeName);
 				if (!(node instanceof TreeVariable)) {
-					logger.warn("Node {} does not support evidence", node);
+					logger.warn("Node {} does not support evidence", nodeName);
 					continue;
 				}
 

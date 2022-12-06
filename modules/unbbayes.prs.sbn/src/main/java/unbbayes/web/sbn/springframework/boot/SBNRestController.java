@@ -1,7 +1,10 @@
 package unbbayes.web.sbn.springframework.boot;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
@@ -20,7 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TreeVariable;
+import unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithm;
+import unbbayes.prs.sbn.RunnableIterativeJunctionTreeSBNAlgorithm;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+import unbbayes.web.sbn.springframework.boot.exception.NoNetIDFoundException;
 
 /**
  * Default controller of {@link unbbayes.web.sbn.springframework.boot.Main}
@@ -32,9 +41,11 @@ public class SBNRestController {
 
 	private static Logger logger = LoggerFactory.getLogger(SBNRestController.class);
 
-	private Map<String, Graph> networkMap;
+	private Map<String, IInferenceAlgorithm> algorithmMap;
 
 	private BaseIO netIO;
+
+	private RunnableIterativeJunctionTreeSBNAlgorithm algorithmToolkit;
 
 	/**
 	 * Default constructor with no arguments
@@ -53,7 +64,7 @@ public class SBNRestController {
 	@ExceptionHandler(value = { IOException.class, RuntimeException.class })
 	@ResponseStatus(HttpStatus.CONFLICT)
 	public @ResponseBody ResponseEntity<Object> handleException(Exception e) {
-		return new ResponseEntity<Object>(e.getMessage(), HttpStatus.BAD_REQUEST);
+		return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
 	}
 
 	/**
@@ -112,30 +123,64 @@ public class SBNRestController {
 			}
 		}
 
-//		if (net == null) {
-//			throw new IOException("Failed to load network from path: " + path);
-//		}
+		if (net == null) {
+			throw new IOException("Failed to load network from path: " + path);
+		}
+
+		// generate the network key by using a hash
+		String netID = net + String.valueOf(net.hashCode());
 
 		// save the network to the mapping
-		// TODO
+		// use the iterative JT algorithm by default (also as a placeholder)
+		IterativeJunctionTreeSBNAlgorithm placeholder = new IterativeJunctionTreeSBNAlgorithm();
+		placeholder.setNetwork(net);
+		getAlgorithmMap().put(netID, placeholder);
 
-		getNetworkMap().put("STUB_NET", new ProbabilisticNetwork("STUB_NET"));
-
-		return "STUB_NET";
+		return netID;
 	}
 
 	/**
 	 * ./compile -- compiles/resets a loaded network
 	 * 
-	 * @param netID: ID of the network to compile. This ID should be the one
-	 *               returned by {@link #load(String)}.
+	 * @param netID:         ID of the network to compile. This ID should be the one
+	 *                       returned by {@link #load(String)}.
+	 * @param algorithmClass : the inference algorithm class to use. See
+	 *                       {@link IInferenceAlgorithm}
 	 */
 	@GetMapping("/compile")
-	public void compile(@RequestParam(name = "netID", required = true) String netID) {
-		if (!getNetworkMap().containsKey(netID)) {
-			throw new IllegalArgumentException(netID);
+	public void compile(@RequestParam(name = "netID", required = true) String netID,
+			@RequestParam(name = "algorithmClass", required = false) String algorithmClass) {
+
+		// extract the network from the ID
+		IInferenceAlgorithm algorithm = getAlgorithmMap().get(netID);
+		if (algorithm == null) {
+			throw new NoNetIDFoundException(netID);
 		}
-		// TODO stub
+
+		// extract the network to compile
+		Graph graph = algorithm.getNetwork();
+
+		// load a new algorithm, if specified
+		if (algorithmClass == null || algorithmClass.trim().isEmpty()) {
+			// keep using the default algorithm
+			logger.debug("No algorithm was specified. Using default...");
+		} else {
+			// use reflection to load the specified inference algorithm
+			logger.debug("Loading algorithm '{}'", algorithmClass);
+			try {
+				Class<?> clz = getClass().getClassLoader().loadClass(algorithmClass);
+				algorithm = (IInferenceAlgorithm) clz.getDeclaredConstructor().newInstance();
+			} catch (Exception e) {
+				throw new IllegalArgumentException("Could not load algorithm class '" + algorithmClass
+						+ "'. Expected a subclass/implementation of " + IInferenceAlgorithm.class, e);
+			}
+			algorithm.setNetwork(graph);
+		}
+
+		// compile the network
+		logger.debug("Compiling the network '{}' with the algorithm '{}'", graph, algorithm);
+		algorithm.run();
+
 	}
 
 	/**
@@ -148,19 +193,38 @@ public class SBNRestController {
 	 *                  should contain node's names (string), the 2nd column should
 	 *                  contain the evidence state's names (string).
 	 * 
-	 * @return a CSV of marginal opinions/probabilities in the same format of
-	 *         {@link #marginals(String)}.
 	 */
 	@GetMapping("/propagate")
-	public String propagate(@RequestParam(name = "netID", required = true) String netID,
+	public void propagate(@RequestParam(name = "netID", required = true) String netID,
 			@RequestParam(name = "evidence", required = false, defaultValue = "") String evidence) {
 
-		if (!getNetworkMap().containsKey(netID)) {
-			throw new IllegalArgumentException(netID);
+		// extract the algorithm from the ID
+		IInferenceAlgorithm algorithm = getAlgorithmMap().get(netID);
+		if (algorithm == null) {
+			throw new NoNetIDFoundException(netID);
 		}
 
-		// TODO stub
-		return marginals(netID);
+		// extract the network
+		Graph graph = algorithm.getNetwork();
+
+		// fill evidence, if any
+		if (evidence != null && !evidence.trim().isEmpty()) {
+
+			logger.debug("Adding evidence to network '{}'", netID);
+			logger.debug("Evidence:\n{}", evidence);
+
+			try (Reader reader = new InputStreamReader(new ByteArrayInputStream(evidence.getBytes()))) {
+				// reuse existing implementation to populate evidence
+				getAlgorithmToolkit().populateEvidence((ProbabilisticNetwork) graph, reader);
+			} catch (Exception e) {
+				throw new UnsupportedOperationException("Failed to load evidence to network " + netID, e);
+			}
+		}
+
+		// propagate evidence
+		logger.debug("Propagating evidence");
+		algorithm.propagate();
+
 	}
 
 	/**
@@ -175,11 +239,77 @@ public class SBNRestController {
 	 */
 	@GetMapping("/marginals")
 	public String marginals(@RequestParam(name = "netID", required = true) String netID) {
-		if (!getNetworkMap().containsKey(netID)) {
-			throw new IllegalArgumentException(netID);
+
+		// extract the algorithm from the ID
+		IInferenceAlgorithm algorithm = getAlgorithmMap().get(netID);
+		if (algorithm == null) {
+			throw new NoNetIDFoundException(netID);
 		}
-		// TODO stub
-		return "A,false,.5" + "\nA,true,.5" + "\nB,false,.5" + "\nB,true,.5";
+
+		// generate a csv (string) of marginals
+		return marginals(algorithm.getNetwork());
+	}
+
+	/**
+	 * @param graph : network to read the marginals
+	 * @return a CSV specifying the marginal opinions/probabilities of each
+	 *         node/states. The 1st column will be the node names (string), the 2nd
+	 *         column will be the state's names (string), and the 3rd column will be
+	 *         the probability/opinion values (real number).
+	 * @see #marginals(String)
+	 * @see #propagate(String, String)
+	 */
+	public String marginals(Graph graph) {
+		if (graph == null) {
+			throw new NullPointerException("Cannot retrieve marginals. No network was provided.");
+		}
+
+		logger.debug("Writing a csv of marginals of the network {}", graph);
+
+		// the string (CSV) to return
+		StringBuilder builder = new StringBuilder();
+
+		// iterate on nodes
+		for (Node node : graph.getNodes()) {
+
+			// make sure the list of marginals is present
+			if (!(node instanceof TreeVariable) || !((TreeVariable) node).isMarginalList()) {
+				logger.warn("Skipping node '{}' because it was not associated with any marginal probability/opinion",
+						node);
+				continue;
+			}
+
+			// iterate on states
+			for (int state = 0; state < node.getStatesSize(); state++) {
+
+				// extract the state's name
+				String stateName = node.getStateAt(state);
+
+				// extract the marginal
+				float marginal = ((TreeVariable) node).getMarginalAt(state);
+
+				// the row should contain: "node name, state name, marginal"
+				builder.append(node.getName());
+				builder.append(',');
+				builder.append(stateName);
+				builder.append(',');
+				builder.append(marginal);
+				builder.append("\n");
+
+			} // end of iteration on states
+
+		} // end of iteration on nodes
+
+		// return the obtained marginals
+		String csv = builder.toString();
+		if (csv.isEmpty()) {
+			throw new IllegalStateException(
+					"Unable to retrieve the marginals of network " + graph + ". Please, make sure it is compiled.");
+		}
+
+		logger.debug("Retrieved marginals:\n{}", csv);
+
+		return csv;
 	}
 
 	/**
@@ -198,30 +328,36 @@ public class SBNRestController {
 		logger.debug("Disposing network ID '{}'", netID);
 
 		try {
-			Graph removedGraph = getNetworkMap().remove(netID);
-			logger.debug("Disposed network: {}", removedGraph);
+			IInferenceAlgorithm removed = getAlgorithmMap().remove(netID);
+			if (removed != null) {
+				logger.debug("Disposed net = {}; disposed algorithm = {}", removed.getNetwork(), removed.getName());
+			} else {
+				logger.debug("Nothing was disposed. No object associated with net ID {}", netID);
+			}
 		} catch (Exception e) {
 			throw new IOException("Failed to dispose the network with ID = " + netID, e);
 		}
 	}
 
 	/**
-	 * @return a mapping from network ID to the network object.
+	 * @return a mapping from network ID to the network algorithm object (which also
+	 *         has a reference to the network).
 	 * @see #load(String)
 	 */
-	public synchronized Map<String, Graph> getNetworkMap() {
-		if (networkMap == null) {
-			networkMap = new HashMap<>();
+	public synchronized Map<String, IInferenceAlgorithm> getAlgorithmMap() {
+		if (algorithmMap == null) {
+			algorithmMap = new HashMap<>();
 		}
-		return networkMap;
+		return algorithmMap;
 	}
 
 	/**
-	 * @param networkMap : a mapping from network ID to the network object.
+	 * @param algorithmMap : a mapping from network ID to the network algorithm
+	 *                     object (which also has a reference to the network).
 	 * @see #load(String)
 	 */
-	public synchronized void setNetworkMap(Map<String, Graph> networkMap) {
-		this.networkMap = networkMap;
+	public synchronized void setNetworkMap(Map<String, IInferenceAlgorithm> algorithmMap) {
+		this.algorithmMap = algorithmMap;
 	}
 
 	/**
@@ -241,6 +377,29 @@ public class SBNRestController {
 	 */
 	public synchronized void setNetIO(BaseIO netIO) {
 		this.netIO = netIO;
+	}
+
+	/**
+	 * @return the toolkit to be used for miscellaneous operations like reading the
+	 *         evidence.
+	 * @see RunnableIterativeJunctionTreeSBNAlgorithm#populateEvidence(unbbayes.prs.bn.ProbabilisticNetwork,
+	 *      java.io.Reader)
+	 */
+	public synchronized RunnableIterativeJunctionTreeSBNAlgorithm getAlgorithmToolkit() {
+		if (algorithmToolkit == null) {
+			algorithmToolkit = RunnableIterativeJunctionTreeSBNAlgorithm.getInstance();
+		}
+		return algorithmToolkit;
+	}
+
+	/**
+	 * @param algorithmToolkit : the toolkit to be used for miscellaneous operations
+	 *                         like reading the evidence.
+	 * @see RunnableIterativeJunctionTreeSBNAlgorithm#populateEvidence(unbbayes.prs.bn.ProbabilisticNetwork,
+	 *      java.io.Reader)
+	 */
+	public synchronized void setAlgorithmToolkit(RunnableIterativeJunctionTreeSBNAlgorithm algorithmToolkit) {
+		this.algorithmToolkit = algorithmToolkit;
 	}
 
 }
