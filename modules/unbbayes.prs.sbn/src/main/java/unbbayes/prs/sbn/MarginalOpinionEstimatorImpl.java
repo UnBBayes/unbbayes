@@ -213,14 +213,12 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 			try {
 				StringBuilder builder = new StringBuilder();
 				builder.append("Marginals = [");
-				for (Iterator iterator = getMarginals().iterator(); iterator.hasNext();) {
-					Float marginal = (Float) iterator.next();
+				for (Iterator<Float> iterator = getMarginals().iterator(); iterator.hasNext();) {
+					Float marginal = iterator.next();
 					builder.append(marginal);
 					if (iterator.hasNext()) {
 						builder.append(", ");
 					}
-				}
-				for (Float marginal : getMarginals()) {
 				}
 				builder.append("]; Uncertainty = ");
 				builder.append(getEpistemicUncertainty());

@@ -1,5 +1,10 @@
 package unbbayes.prs.sbn;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -13,8 +18,6 @@ import java.util.List;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
-
-import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,8 +25,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.Graph;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
 import unbbayes.util.Debug;
 
 /**
@@ -55,6 +62,8 @@ public class MainTest {
 	public static void tearDownAfterClass() throws Exception {
 		Debug.setDebug(debugMode);
 	}
+
+	private boolean isAddCountToBetaParameters = false;
 
 	/**
 	 * @throws java.lang.Exception
@@ -363,6 +372,90 @@ public class MainTest {
 		}
 
 		Files.delete(evidenceFile.toPath());
+		Files.delete(outputFile.toPath());
+	}
+
+	/**
+	 * Test method for {@link unbbayes.prs.sbn.RunnableSBNParameterLearning#run()}
+	 * invoked via {@link Main}.
+	 */
+	@Test
+	final void testTraining() throws Exception {
+
+		// create an evidence CSV file that sets D=true.
+		File evidenceFile = File.createTempFile(getClass().getName(), ".evidence.csv");
+		try (PrintWriter writer = new PrintWriter(evidenceFile)) {
+			writer.println("\"D\",\"true\"");
+		}
+		evidenceFile.deleteOnExit();
+
+		// the output file location
+		File outputFile = File.createTempFile(getClass().getName(), ".trained.net");
+		outputFile.delete();
+
+		String[] args = {
+				// network to load
+				"-n", new File(getClass().getResource("/DEF.net").toURI()).getAbsolutePath(),
+				// training data to use
+				"-t", new File(getClass().getResource("/DEF_TrainingData.txt").toURI()).getAbsolutePath(),
+				// where to write the output
+				"-o", outputFile.getAbsolutePath() };
+		Main.main(args);
+
+		// load the output as a net file
+		assertTrue(outputFile.exists());
+		Graph loadedGraph = new CountCompatibleNetIO().load(outputFile);
+		assertTrue(loadedGraph instanceof ProbabilisticNetwork);
+		ProbabilisticNetwork trainedNet = (ProbabilisticNetwork) loadedGraph;
+
+		// Network: E<-D->F
+		assertEquals(3, trainedNet.getNodeCount());
+		assertEquals(2, trainedNet.getEdges().size());
+
+		// object to handle count tables
+		OpinionTableBuilder countTableHandler = (OpinionTableBuilder) OpinionTableBuilder.getInstance();
+
+		for (Node trainedNode : trainedNet.getNodes()) {
+
+			// the CPT must not be uniform anymore after parameter learning
+			PotentialTable table = ((ProbabilisticNode) trainedNode).getProbabilityFunction();
+			boolean isAllUniform = true;
+			for (int cell = 0; cell < table.tableSize(); cell++) {
+				// if any cell is not 50%, then it is not uniform distribution
+				if (Math.abs(.5f - table.getValue(cell)) > PROB_ERROR) {
+					isAllUniform = false;
+					break;
+				}
+			}
+			assertFalse(isAllUniform, trainedNode.toString());
+
+			// the count tables must exist
+			PotentialTable countTable = countTableHandler.getCountTable(trainedNet, trainedNode);
+			assertNotNull(countTable, trainedNode.toString());
+			assertEquals(table.tableSize(), countTable.tableSize(), trainedNode.toString());
+
+			// the sum of counts must be 30 (number of rows in the training data)
+			assertEquals(30, countTable.getSum(), trainedNode.toString());
+
+			// the normalized count table should match cpt
+			if (isAddCountToBetaParameters) {
+				// add 1 to cells
+				for (int cell = 0; cell < countTable.tableSize(); cell++) {
+					countTable.setValue(cell, countTable.getValue(cell) + 1);
+				}
+			}
+
+			// normalize
+			new NormalizeTableFunction().applyFunction(countTable);
+			// compare with error margin
+			for (int cell = 0; cell < countTable.tableSize(); cell++) {
+				assertEquals(table.getValue(cell), countTable.getValue(cell), PROB_ERROR,
+						"Node = " + trainedNode + ", cell = " + cell);
+			}
+
+		} // end of iteration on nodes
+
+		// make sure the temporary files are cleaned up
 		Files.delete(outputFile.toPath());
 	}
 
