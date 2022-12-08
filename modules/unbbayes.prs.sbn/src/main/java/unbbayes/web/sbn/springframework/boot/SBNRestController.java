@@ -5,7 +5,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,9 +19,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriUtils;
 
-import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.io.NetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -43,7 +44,7 @@ public class SBNRestController {
 
 	private Map<String, IInferenceAlgorithm> algorithmMap;
 
-	private BaseIO netIO;
+	private NetIO netIO;
 
 	private RunnableIterativeJunctionTreeSBNAlgorithm algorithmToolkit;
 
@@ -74,66 +75,52 @@ public class SBNRestController {
 	public String index() {
 		logger.debug("Root index accessed.");
 		return "Welcome to UnBBayes-SBN web interface." + "\n Please, access:"
-				+ "\n\t ./load -- loads a network from a path and returns a net ID"
+				+ "\n\t ./load -- loads a network from a string in NET specification and returns a net ID"
 				+ "\n\t ./compile -- compiles/resets a loaded network"
 				+ "\n\t ./propagate --  inserts evidence (CSV) to a loaded network, propagate belief, and print the marginals (CSV)"
 				+ "\n\t ./marginals -- print current marginals (CSV)" + "\n\t ./dispose -- Dispose a network ID";
 	}
 
 	/**
-	 * ./load -- loads a network from a path and returns a net ID
+	 * ./load -- loads a network from a string in NET specification and returns a
+	 * net ID.
 	 * 
-	 * @param path : path of the network file to load
+	 * @param net : string in Hugin NET specification version 3.
 	 * @return network ID to be used in the other methods.
 	 * @throws IOException : when there is an I/O failure.
 	 */
 	@GetMapping("/load")
-	public String load(@RequestParam(name = "path", required = false, defaultValue = "default.net") String path)
-			throws IOException {
+	public String load(@RequestParam(name = "net", required = true) String net) throws IOException {
 
 		// use the UnBBayes I/O object to load the network
-		BaseIO io = getNetIO();
+		NetIO io = getNetIO();
 		logger.debug("Retrieved UnBBayes I/O object: {}", io);
 
-		Graph net = null;
-		// try as URI
-		logger.debug("Loading path '{}' as URI...", path);
-		try {
-			net = io.load(new File(URI.create(path)));
-		} catch (Exception e) {
-			logger.debug("Could not load the network from URI '{}'. Retrying with other alternatives...", path, e);
-		}
-		if (net == null) {
-			// try from classloader
-			logger.debug("Retrying '{}' from classloader...", path);
-			try {
-				net = io.load(new File(getClass().getResource(path).toURI()));
-			} catch (Exception e) {
-				logger.debug("Failed to load network from classloader path '{}'. Retrying another alternative", path,
-						e);
-			}
-		}
-		if (net == null) {
-			// try as root path
-			logger.debug("Retrying '{}' from root...", path);
-			try {
-				net = io.load(new File(path));
-			} catch (Exception e) {
-				logger.debug("Failed to load network from root path '{}'.", path, e);
-			}
-		}
+		logger.debug("URL-encoded net input:\n{}", net);
 
-		if (net == null) {
-			throw new IOException("Failed to load network from path: " + path);
+		// decode the provided string
+		final String decodedNetString = UriUtils.decode(net, StandardCharsets.UTF_8);
+
+		// read from string instead of from file
+		logger.debug("Loading NET specification:\n{}", decodedNetString);
+		io.setReaderBuilder(
+				// file will be ignored. A string will be read byte-by-byte instead
+				file -> new InputStreamReader(new ByteArrayInputStream(decodedNetString.getBytes())));
+		// load the network from this string in NET specification
+		Graph graph = io.load(
+				// this file will be ignored, but we should pass a non-null file
+				new File("./" + getClass().getName() + ".net"));
+		if (graph == null) {
+			throw new IOException("Failed to load network from NET specification...");
 		}
 
 		// generate the network key by using a hash
-		String netID = net + String.valueOf(net.hashCode());
+		String netID = graph + String.valueOf(graph.hashCode());
 
 		// save the network to the mapping
 		// use the iterative JT algorithm by default (also as a placeholder)
 		IterativeJunctionTreeSBNAlgorithm placeholder = new IterativeJunctionTreeSBNAlgorithm();
-		placeholder.setNetwork(net);
+		placeholder.setNetwork(graph);
 		getAlgorithmMap().put(netID, placeholder);
 
 		return netID;
@@ -364,7 +351,7 @@ public class SBNRestController {
 	 * @return the I/O object to be used to load/save a network object.
 	 * @see CountCompatibleNetIO
 	 */
-	public synchronized BaseIO getNetIO() {
+	public synchronized NetIO getNetIO() {
 		if (netIO == null) {
 			netIO = new CountCompatibleNetIO();
 		}
@@ -375,7 +362,7 @@ public class SBNRestController {
 	 * @param netIO : the I/O object to be used to load/save a network object.
 	 * @see CountCompatibleNetIO
 	 */
-	public synchronized void setNetIO(BaseIO netIO) {
+	public synchronized void setNetIO(NetIO netIO) {
 		this.netIO = netIO;
 	}
 

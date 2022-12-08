@@ -9,8 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.apache.commons.csv.CSVFormat;
@@ -24,6 +26,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.util.UriUtils;
 
 /**
  * 
@@ -65,10 +68,13 @@ class SBNRestControllerTest {
 	@Test
 	void test() throws Exception {
 
-		// load the network
-		File netFile = new File(getClass().getResource("/DEF.net").toURI()).getAbsoluteFile();
-		ResultActions result = mvc.perform(
-				MockMvcRequestBuilders.get("/load?path=" + netFile.getPath()).accept(MediaType.APPLICATION_JSON));
+		// load the network as a string in NET format
+		String netString = Files.readString(Path.of(getClass().getResource("/DEF.net").toURI()));
+		// encode to URL-friendly format
+		netString = UriUtils.encode(netString, StandardCharsets.UTF_8);
+
+		ResultActions result = mvc
+				.perform(MockMvcRequestBuilders.get("/load?net=" + netString).accept(MediaType.APPLICATION_JSON));
 		result.andExpect(status().isOk()).andExpect(content().string(not(emptyOrNullString())));
 
 		// extract the net ID
