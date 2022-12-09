@@ -1,14 +1,19 @@
 package unbbayes.prs.sbn;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import unbbayes.prs.INode;
+import unbbayes.prs.Network;
+import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
+import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * 
@@ -24,6 +29,15 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	private static Logger logger = LoggerFactory.getLogger(MarginalOpinionEstimatorImpl.class);
 
 	private OpinionTableBuilder opinionTranslator;
+
+	/** The default non-informative prior weight "W" used to estimate opinions. */
+	public static final float DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT = 2;
+
+	private float nonInformativePriorWeight = DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT;
+
+	private boolean isHandleExtremeCases = true;
+
+	private boolean isApplyBaseRate = false;
 
 	/**
 	 * Default constructor is protected to avoid direct public access, but still
@@ -61,6 +75,8 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	 * s = beta - 1
 	 * </pre>
 	 * 
+	 * @param node         : the node that owns this marginal opinion.
+	 * 
 	 * @param meanTrue     : mean of the belief (true) state of a boolean random
 	 *                     variable.
 	 * @param varianceTrue : variance (square of the standard deviation) of the
@@ -69,7 +85,7 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	 * @return a data transfer object containing the belief, disbelief, and
 	 *         uncertainty values of the marginal opinion.
 	 */
-	public IOpinionDTO getBinomialOpinion(float meanTrue, float varianceTrue) {
+	public IOpinionDTO getBinomialOpinion(INode node, float meanTrue, float varianceTrue) {
 
 		logger.debug("Estimating opinions from mean = {}, variance = {}", meanTrue, varianceTrue);
 
@@ -100,25 +116,86 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 			float alpha = (((1 - meanTrue) / varianceTrue) - (1 / meanTrue)) * (meanTrue * meanTrue);
 			float beta = alpha * ((1 / meanTrue) - 1);
 
-			// Note: we should use count parameters
-			float r = alpha - 1;
-			if (r < 0) {
-				logger.warn("Obtained negative r parameter ({}). Rounding...", r);
-				r = 0f;
+			// extract the default base rate from old marginals
+			float baseRateTrue = 0.5f;
+			if (isApplyBaseRateAsPriorProbability() && (node instanceof ProbabilisticNode)) {
+				// use the prior probability as the base rate
+				ProbabilisticNode clone = ((ProbabilisticNode) node).basicClone();
+				clone.copyMarginalCopy((ProbabilisticNode) node);
+				clone.restoreMarginal();
+				baseRateTrue = clone.getMarginalAt(1);
 			}
-			float s = beta - 1;
+
+			// Note: we should use count parameters
+			float r = alpha - 1f;
+			boolean isBaseRateActive = false;
+			if (r < 0) {
+				logger.warn("Obtained negative r parameter ({}).", r);
+				isBaseRateActive = true;
+			}
+			float s = beta - 1f;
 			if (s < 0) {
-				logger.warn("Obtained negative s parameter ({}). Rounding...", s);
-				s = 0f;
+				logger.warn("Obtained negative s parameter ({}).", s);
+				isBaseRateActive = true;
+			}
+			if (isApplyBaseRateAsPriorProbability() && isBaseRateActive) {
+				// count parameters r and s will be re-adjusted
+				// considering that the base rate is the prior probabilities.
+				r = alpha - ((1f - baseRateTrue) * getNonInformativePriorWeight());
+				s = beta - (baseRateTrue * getNonInformativePriorWeight());
 			}
 
 			// Convert (r,s) to opinion (b,d,u).
 			// b: belief
-			marginals.add(getOpinionTranslator().translateB(r, s));
+			float belief = getOpinionTranslator().translateB(r, s);
 			// d: disbelief
-			marginals.add(getOpinionTranslator().translateD(r, s));
+			float disbelief = getOpinionTranslator().translateD(r, s);
 			// u: uncertainty
 			uncertainty = getOpinionTranslator().translateU(r, s);
+
+			// extreme cases (i.e., near 0% and 100%) can cause the approximation to go wild
+			// so round to 0% (or 100%) and adjust the uncertainty
+			if (isHandleExtremeCases()) {
+				if (belief < 0f) {
+					// set belief = 0 and adjust uncertainty so that sum is 1
+					logger.debug("Belief was {}. Rounding to zero...", belief);
+					float remaining = belief;
+					belief = 0f;
+					// Note: remaining is negative
+					uncertainty += remaining;
+					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
+				}
+				if (disbelief < 0f) {
+					// set disbelief = 0 and adjust uncertainty so that sum is 1
+					logger.debug("Disbelief was {}. Rounding to zero...", disbelief);
+					float remaining = disbelief;
+					disbelief = 0f;
+					// Note: remaining is negative
+					uncertainty += remaining;
+					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
+				}
+				if (belief > 1f) {
+					// force belief = 1, disbelief = 0, uncertainty = 0.
+					logger.debug("Belief was {}. Rounding to 1.", belief);
+					belief = 1f;
+					disbelief = 0f;
+					uncertainty = 0f;
+				}
+				if (disbelief > 1f) {
+					// force disbelief = 1, belief = 0, uncertainty = 0.
+					logger.debug("Disbelief was {}. Rounding to 1.", disbelief);
+					disbelief = 1f;
+					belief = 0f;
+					uncertainty = 0f;
+				}
+			}
+
+			// update the marginals
+
+			// index 0 should represent "false" (disbelief)
+			marginals.add(disbelief);
+			// index 1 should represent "true" (belief)
+			marginals.add(belief);
 		}
 
 		// wrap to data transfer object and return
@@ -150,7 +227,28 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 		float variance = (float) marginalStats.get(1).getVariance();
 
 		// get binomial opinion
-		return getBinomialOpinion(mean, variance);
+		return getBinomialOpinion(node, mean, variance);
+	}
+
+	/**
+	 * Obtains the list of statistics of marginal probabilities, if present.
+	 * 
+	 * @param net  : the network where the node resides.
+	 * @param node : the marginal probabilities of the states of this node will be
+	 *             considered.
+	 * 
+	 * @return statistics of marginal probabilities for each state of the node
+	 * 
+	 * @see unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm#STATE_SUMMARY_STATISTICS_PROPERTY_NAME
+	 */
+	public List<StatisticalSummary> getMarginalStatistics(Network net, INode node) {
+		@SuppressWarnings("unchecked")
+		Map<ProbabilisticNode, List<StatisticalSummary>> mapStatisticsByState = (Map<ProbabilisticNode, List<StatisticalSummary>>) net
+				.getProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
+		if (mapStatisticsByState == null) {
+			return Collections.emptyList();
+		}
+		return mapStatisticsByState.get(node);
 	}
 
 	/**
@@ -178,6 +276,68 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	 */
 	public synchronized void setOpinionTranslator(OpinionTableBuilder opinionTranslator) {
 		this.opinionTranslator = opinionTranslator;
+	}
+
+	/**
+	 * @return non-informative prior weight "W" used for estimating opinions.
+	 * 
+	 * @see #DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT
+	 */
+	public float getNonInformativePriorWeight() {
+		return nonInformativePriorWeight;
+	}
+
+	/**
+	 * @param nonInformativePriorWeight : non-informative prior weight "W" used for
+	 *                                  estimating opinions.
+	 * 
+	 * @see #DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT
+	 */
+	public void setNonInformativePriorWeight(float nonInformativePriorWeight) {
+		this.nonInformativePriorWeight = nonInformativePriorWeight;
+	}
+
+	/**
+	 * @return Extreme cases (i.e., near 0% and 100%) can cause the approximation to
+	 *         go wild. This attribute should be set to true to round such extreme
+	 *         cases (to 0% or 100%) and proportionally adjust the other states
+	 *         (e.g., the uncertainty).
+	 * 
+	 */
+	public boolean isHandleExtremeCases() {
+		return isHandleExtremeCases;
+	}
+
+	/**
+	 * @param isHandleExtremeCases : Extreme cases (i.e., near 0% and 100%) can
+	 *                             cause the approximation to go wild. This
+	 *                             attribute should be set to true to round such
+	 *                             extreme cases (to 0% or 100%) and proportionally
+	 *                             adjust the other states (e.g., the uncertainty).
+	 */
+	public void setHandleExtremeCases(boolean isHandleExtremeCases) {
+		this.isHandleExtremeCases = isHandleExtremeCases;
+	}
+
+	/**
+	 * @return if true, {@link #getBinomialOpinion(INode, float, float)} will
+	 *         attempt to calculate the beta parameters proportionally to the base
+	 *         rate parameters, assuming that such base rate is the prior
+	 *         probabilities.
+	 */
+	public boolean isApplyBaseRateAsPriorProbability() {
+		return isApplyBaseRate;
+	}
+
+	/**
+	 * @param isApplyBaseRate : if true,
+	 *                        {@link #getBinomialOpinion(INode, float, float)} will
+	 *                        attempt to calculate the beta parameters
+	 *                        proportionally to the base rate parameters, assuming
+	 *                        that such base rate is the prior probabilities.
+	 */
+	public void setApplyBaseRateAsPriorProbability(boolean isApplyBaseRate) {
+		this.isApplyBaseRate = isApplyBaseRate;
 	}
 
 	/**
