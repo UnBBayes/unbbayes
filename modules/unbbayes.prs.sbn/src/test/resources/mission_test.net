@@ -1,0 +1,126 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     tree = "(C1,C2,C3,C4,C5,C6,C7,C8)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+     UnBBayes_Count_Tables = "Mission,Task1,Task2,Task3,ServiceA,UAV1,ServiceB,Vehicle1";
+}
+
+node Mission
+{
+     label = "C1";
+     position = (851 162);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task1
+{
+     label = "C2";
+     position = (641 260);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task2
+{
+     label = "C3";
+     position = (421 154);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Task3
+{
+     label = "C4";
+     position = (425 369);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node ServiceA
+{
+     label = "C5";
+     position = (641 47);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node UAV1
+{
+     label = "C6";
+     position = (308 47);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node ServiceB
+{
+     label = "C7";
+     position = (182 262);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node Vehicle1
+{
+     label = "C8";
+     position = (36 150);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+potential (Mission | Task1)
+{
+ data = (( 7.0 0.0 )
+( 1.0 12.0 ));
+}
+
+potential (Task1 | ServiceA Task3 Task2)
+{
+ data = (((( 3.0 0.0 )
+( 1.0 0.0 ))
+(( 1.0 0.0 )
+( 1.0 0.0 )))
+((( 2.0 1.0 )
+( 1.0 2.0 ))
+(( 1.0 2.0 )
+( 1.0 4.0 ))));
+}
+
+potential (Task2 | ServiceB)
+{
+ data = (( 2.0 1.0 )
+( 2.0 15.0 ));
+}
+
+potential (Task3 | ServiceB)
+{
+ data = (( 1.0 1.0 )
+( 2.0 16.0 ));
+}
+
+potential (ServiceA | UAV1)
+{
+ data = (( 11.0 1.0 )
+( 1.0 7.0 ));
+}
+
+potential (UAV1)
+{
+ data = ( 10.0 10.0 );
+}
+
+potential (ServiceB | Vehicle1)
+{
+ data = (( 10.0 5.0 )
+( 1.0 4.0 ));
+}
+
+potential (Vehicle1)
+{
+ data = ( 5.0 15.0 );
+}
+
