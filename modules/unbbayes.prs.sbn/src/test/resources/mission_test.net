@@ -84,10 +84,10 @@ potential (Task1 | ServiceA Task3 Task2)
 ( 1.0 0.0 ))
 (( 1.0 0.0 )
 ( 1.0 0.0 )))
-((( 2.0 1.0 )
-( 1.0 2.0 ))
-(( 1.0 2.0 )
-( 1.0 4.0 ))));
+((( 1.0 2.0 )
+( 1.0 4.0 ))
+(( 1.0 4.0 )
+( 1.0 0.0 ))));
 }
 
 potential (Task2 | ServiceB)
@@ -98,8 +98,8 @@ potential (Task2 | ServiceB)
 
 potential (Task3 | ServiceB)
 {
- data = (( 1.0 1.0 )
-( 2.0 16.0 ));
+ data = (( 5.0 10.0 )
+( 1.0 4.0 ));
 }
 
 potential (ServiceA | UAV1)
