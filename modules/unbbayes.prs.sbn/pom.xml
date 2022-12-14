@@ -5,13 +5,14 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>edu.gmu.c4i</groupId>
 	<artifactId>unbbayes.prs.sbn</artifactId>
-	<name>UnBBayes-SBN</name>
+	<name>UnBBayes-SBN Parent project</name>
 	<description>Implementation of Subjective Bayesian Network -- a Bayesian Network with second-order uncertainty based on Subjective Logic's opinions</description>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this 
 		is included as library -->
-	<version>0.0.1-SNAPSHOT</version>
+	<version>${unbbayes.prs.sbn.version}</version>
 	<url>http://unbbayes.sourceforge.net</url>
+	<packaging>pom</packaging>
 
 	<licenses>
 		<license>
@@ -90,33 +91,19 @@
 
 
 	<properties>
+		<unbbayes.prs.sbn.version>0.0.1-SNAPSHOT</unbbayes.prs.sbn.version>
+
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<java.version>11</java.version>
+
+		<maven.compiler.target>${java.version}</maven.compiler.target>
+		<maven.compiler.source>${java.version}</maven.compiler.source>
+		<version.compiler.plugin>3.10.1</version.compiler.plugin>
+		<version.assembly.plugin>3.4.2</version.assembly.plugin>
+
 	</properties>
 
-	<build>
-		<plugins>
-			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-compiler-plugin</artifactId>
-				<version>3.10.1</version>
-				<configuration>
-					<source>11</source>
-					<target>11</target>
-					<encoding>UTF-8</encoding>
-				</configuration>
-			</plugin>
-			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-assembly-plugin</artifactId>
-				<version>3.4.2</version>
-				<configuration>
-					<descriptors>
-						<descriptor>dist.xml</descriptor>
-					</descriptors>
-				</configuration>
-			</plugin>
-		</plugins>
-	</build>
+
 
 	<!-- Dependencies that are not present in maven central repository are here -->
 	<repositories>
@@ -141,7 +128,7 @@
 				<!-- <groupId>log4j</groupId> -->
 				<!-- <artifactId>log4j</artifactId> -->
 				<!-- </exclusion> -->
-			
+
 				<!-- Do not load old JUnit -->
 				<exclusion>
 					<groupId>junit</groupId>
@@ -185,41 +172,18 @@
 			<version>2.17.2</version>
 		</dependency>
 
-		<!-- Spring boot (web service) -->
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-web</artifactId>
-			<version>2.7.6</version>
-			<exclusions>
-				<exclusion>
-					<groupId>org.springframework.boot</groupId>
-					<artifactId>spring-boot-starter-logging</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-test</artifactId>
-			<version>2.7.6</version>
-			<scope>test</scope>
-			<exclusions>
-				<exclusion>
-					<groupId>org.springframework.boot</groupId>
-					<artifactId>spring-boot-starter-logging</artifactId>
-				</exclusion>
-			</exclusions>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-log4j2</artifactId>
-			<version>2.7.6</version>
-		</dependency>
 
-		<!-- JUnit supposedly compatible with Hamcrest  -->
+		<!-- JUnit supposedly compatible with Hamcrest -->
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
 			<version>4.11</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter-engine</artifactId>
+			<version>5.4.0</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
