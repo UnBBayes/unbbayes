@@ -1,23 +1,22 @@
 package unbbayes.prs.sbn;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-import org.junit.After;
-import org.junit.AfterClass;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.IProbabilityFunction;
+
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
@@ -31,19 +30,19 @@ public class OpinionTableBuilderTest {
 
 	private static Logger logger = LoggerFactory.getLogger(OpinionTableBuilderTest.class);
 
-	@BeforeClass
+	@BeforeAll
 	public static void setUpBeforeClass() throws Exception {
 	}
 
-	@AfterClass
+	@AfterAll
 	public static void tearDownAfterClass() throws Exception {
 	}
 
-	@Before
+	@BeforeEach
 	public void setUp() throws Exception {
 	}
 
-	@After
+	@AfterEach
 	public void tearDown() throws Exception {
 	}
 
@@ -84,18 +83,22 @@ public class OpinionTableBuilderTest {
 		// retrieve the count tables (i.e., the beta parameters).
 		PotentialTable countTableD = builderToTest.getCountTable(net, nodeD);
 
+		// count table of D should have size 2 (only the alpha and beta parameter)
+		assertEquals(2, countTableD.tableSize());
+		
+		
+		// invoke the loadProbabilityFunction with the above count tables
 		builderToTest.loadProbabilityFunction(countTableD);
+		
+		// retrieve the opinion table by invoking getOpinionTable
 		PotentialTable opinionTable = (PotentialTable) builderToTest.getOpinionTable();
 
-		// count table of D should have size 2 (only the alpha and beta parameter)
-
-		// invoke the loadProbabilityFunction with the above count tables
-
-		// retrieve the opinion table by invoking getProbabilityFunction
-
+		
 		// make sure the retrieved opinion table contains b,d, and u.
+		assertEquals(3, opinionTable.tableSize()); 
 
 		// make sure b + d + u = 1
+		assertEquals(1, opinionTable.getValue(0) + opinionTable.getValue(1) + opinionTable.getValue(2), 0.00005);
 
 		// "manually" calculate what's the (b,d,u) values expected from the above beta
 		// parameters
@@ -171,15 +174,96 @@ public class OpinionTableBuilderTest {
 		 * 
 		 * This is the case of E and F
 		 */
-		float obtained = opinionTable.getValue(0);
-		float error = 0.00005f;
-		float expected = 0.166666666666667f;
-		assertEquals("Message to be printed when failed", expected, obtained, error);
+		 assertEquals(0.166666666666667, opinionTable.getValue(0), 0.00005);
+		 
+		 assertEquals(0.666666666666667, opinionTable.getValue(1), 0.00005);
+		 
+		 assertEquals(0.166666666666667, opinionTable.getValue(2), 0.00005);
 
 		// repeat the process for nodes E and F too.
+		  
+		//testing for node E
+		// retrieve the "E" node
+		Node nodeE = net.getNode("E");
+		// make sure the node was retrieved
+		assertNotNull(nodeE);
 
+		// retrieve the count tables (i.e., the beta parameters).
+		PotentialTable countTableE = builderToTest.getCountTable(net, nodeE);
+
+		// count table of E should have size 4 (only the alpha and beta parameter)
+		assertEquals(4, countTableE.tableSize());
+			
+			
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableE);
+			
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+
+			
+		// make sure the retrieved opinion table contains b,d, and u.
+		assertEquals(6, opinionTable.tableSize()); 
+
+		// make sure b + d + u = 1
+		//assertEquals(1, opinionTable.getValue(0) + opinionTable.getValue(1) + opinionTable.getValue(2), 0.00005);
+		
+		
+		assertEquals(0.5, opinionTable.getValue(0), 0.00005);
+		 
+		assertEquals(0, opinionTable.getValue(1), 0.00005);
+		 
+		assertEquals(0.5, opinionTable.getValue(2), 0.00005);
+				
+		assertEquals(0.2, opinionTable.getValue(3), 0.00005);
+		 
+		assertEquals(0.6, opinionTable.getValue(4), 0.00005);
+		 
+		assertEquals(0.2, opinionTable.getValue(5), 0.00005);
+
+		
+		//testing for node F
+		// retrieve the "F" node
+		Node nodeF = net.getNode("F");
+		// make sure the node was retrieved
+		assertNotNull(nodeF);
+
+		// retrieve the count tables (i.e., the beta parameters).
+		PotentialTable countTableF = builderToTest.getCountTable(net, nodeF);
+
+		// count table of F should have size 4 (only the alpha and beta parameter)
+		assertEquals(4, countTableF.tableSize());
+					
+					
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableF);
+					
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+
+					
+		// make sure the retrieved opinion table contains b,d, and u.
+		assertEquals(6, opinionTable.tableSize()); 
+
+		// make sure b + d + u = 1
+		//assertEquals(1, opinionTable.getValue(0) + opinionTable.getValue(1) + opinionTable.getValue(2), 0.00005);
+				
+				
+		assertEquals(0.25, opinionTable.getValue(0), 0.00005);
+				 
+		assertEquals(0.25, opinionTable.getValue(1), 0.00005);
+				 
+		assertEquals(0.5, opinionTable.getValue(2), 0.00005);
+						
+		assertEquals(0.6, opinionTable.getValue(3), 0.00005);
+				 
+		assertEquals(0.2, opinionTable.getValue(4), 0.00005);
+				 
+		assertEquals(0.2, opinionTable.getValue(5), 0.00005);
+		
+		//assertEquals(1, opinionTable.getValue(3) + opinionTable.getValue(4) + opinionTable.getValue(5), 0.00005);
+		
 		// count table of E and F should have size 4
-
 	}
 
 	/**
@@ -193,7 +277,340 @@ public class OpinionTableBuilderTest {
 		// [Reasoning/testing/production]
 		// TODO test the translation from opinion to counts, extreme cases (infinite or
 		// zero u)
-		throw new UnsupportedOperationException("Not implemented yet");
+		
+		Graph graph = new CountCompatibleNetIO().load(new File(getClass().getResource("/DEF.net").toURI()));
+		assertNotNull(graph);
+
+		// cast graph to probabilistic network
+		ProbabilisticNetwork net = (ProbabilisticNetwork) graph;
+
+		// instantiate the object to test
+		OpinionTableBuilder builderToTest = (OpinionTableBuilder) OpinionTableBuilder.getInstance();
+
+		// make sure the static constructor method returned something
+		//assertNotNull(builderToTest);
+
+		// retrieve the "D" node
+		Node nodeD = net.getNode("D");
+		// make sure the node was retrieved
+		assertNotNull(nodeD);
+
+		// retrieve the count tables (i.e., the beta parameters).
+		PotentialTable countTableD = builderToTest.getCountTable(net, nodeD);
+		
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+				
+		// retrieve the opinion table by invoking getOpinionTable
+		PotentialTable opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+		
+		
+		
+		//extreme case1: d=0; b=0.5; u =0.5
+		opinionTable.setValue(0, 0.0f);
+		opinionTable.setValue(1, 0.5f);
+		opinionTable.setValue(2, 0.5f);
+		
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+		
+		
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+				
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+						
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+		
+		//checking it overwrote correctly
+		assertEquals(0.0f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.5f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.5f, opinionTable.getValue(2), 0.00005);
+		
+		
+		//extreme case2: d=0.5; b=0; u =0.5
+		opinionTable.setValue(0, 0.5f);
+		opinionTable.setValue(1, 0.0f);
+		opinionTable.setValue(2, 0.5f);
+				
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+				
+				
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+						
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+								
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+				
+		//checking it overwrote correctly
+		assertEquals(0.5f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.0f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.5f, opinionTable.getValue(2), 0.00005);
+		
+		
+		//extreme case3: d=0.5; b=0.5; u =0.0
+		opinionTable.setValue(0, 0.5f);
+		opinionTable.setValue(1, 0.5f);
+		opinionTable.setValue(2, 0.0f);
+								
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+		
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+								
+		try {							
+			// invoke the loadProbabilityFunction with the above count tables
+			builderToTest.loadProbabilityFunction(countTableD);
+			
+			
+			// retrieve the opinion table by invoking getOpinionTable
+			opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+			fail("It should throw out NumberFormatException");
+	
+		} catch (NumberFormatException e) {
+			assertEquals("This implementation does not accept inifinite data", e.getMessage());
+		}			
+		
+		
+		//extreme case4: d=1.0; b=0.0; u =0.0
+		opinionTable.setValue(0, 1.0f);
+		opinionTable.setValue(1, 0.0f);
+		opinionTable.setValue(2, 0.0f);
+						
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+						
+						
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+		
+		try {							
+			// invoke the loadProbabilityFunction with the above count tables
+			builderToTest.loadProbabilityFunction(countTableD);
+			
+			
+			// retrieve the opinion table by invoking getOpinionTable
+			opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+			fail("It should throw out NumberFormatException");
+	
+		} catch (NumberFormatException e) {
+			assertEquals("This implementation does not accept inifinite data", e.getMessage());
+		}	
+								
+		
+		
+		
+		//extreme case5: d=0.0; b=1.0; u =0.0
+		opinionTable.setValue(0, 0.0f);
+		opinionTable.setValue(1, 1.0f);
+		opinionTable.setValue(2, 0.0f);
+								
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+								
+								
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+		
+		try {							
+			// invoke the loadProbabilityFunction with the above count tables
+			builderToTest.loadProbabilityFunction(countTableD);
+			
+			
+			// retrieve the opinion table by invoking getOpinionTable
+			opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+			fail("It should throw out NumberFormatException");
+	
+		} catch (NumberFormatException e) {
+			assertEquals("This implementation does not accept inifinite data", e.getMessage());
+		}	
+										
+		
+		
+		
+		//extreme case6: d=0.0; b=0.0; u =1.0
+		opinionTable.setValue(0, 0.0f);
+		opinionTable.setValue(1, 0.0f);
+		opinionTable.setValue(2, 1.0f);
+										
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+										
+										
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+												
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+														
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+										
+		//checking it overwrote correctly
+		assertEquals(0.0f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.0f, opinionTable.getValue(1), 0.00005);
+		assertEquals(1.0f, opinionTable.getValue(2), 0.00005);		
+
+	
+		//average case1: d=0.6 ; b=0.2, u=0.2
+		opinionTable.setValue(0, 0.6f);
+		opinionTable.setValue(1, 0.2f);
+		opinionTable.setValue(2, 0.2f);
+		
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+		
+		
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+				
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+						
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+		
+		//checking it overwrote correctly
+		assertEquals(0.6f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.2f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.2f, opinionTable.getValue(2), 0.00005);
+		
+		
+		//average case2: d=0.4 ; b=0.5, u=0.1
+		opinionTable.setValue(0, 0.4f);
+		opinionTable.setValue(1, 0.5f);
+		opinionTable.setValue(2, 0.1f);
+		
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+		
+		
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+				
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+						
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+		
+		//checking it overwrote correctly
+		assertEquals(0.4f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.5f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.1f, opinionTable.getValue(2), 0.00005);
+		
+		//average case3: d=0.3 ; b=0.2, u=0.5
+		opinionTable.setValue(0, 0.3f);
+		opinionTable.setValue(1, 0.2f);
+		opinionTable.setValue(2, 0.5f);
+		
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+		
+		
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+				
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+						
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+		
+		//checking it overwrote correctly
+		assertEquals(0.3f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.2f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.5f, opinionTable.getValue(2), 0.00005);
+		
+		
+		//average case4: d=0.7 ; b=0.1, u=0.2
+		opinionTable.setValue(0, 0.7f);
+		opinionTable.setValue(1, 0.1f);
+		opinionTable.setValue(2, 0.2f);
+		
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+		
+		
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+				
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+						
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+		
+		//checking it overwrote correctly
+		assertEquals(0.7f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.1f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.2f, opinionTable.getValue(2), 0.00005);
+		
+		
+		//average case5: d=0.1 ; b=0.6, u=0.3
+		opinionTable.setValue(0, 0.1f);
+		opinionTable.setValue(1, 0.6f);
+		opinionTable.setValue(2, 0.3f);
+		
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+		
+		
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+				
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+						
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+		
+		//checking it overwrote correctly
+		assertEquals(0.1f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.6f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.3f, opinionTable.getValue(2), 0.00005);
+		
+		
+		//average case6: d=0.3 ; b=0.1, u=0.6
+		opinionTable.setValue(0, 0.3f);
+		opinionTable.setValue(1, 0.1f);
+		opinionTable.setValue(2, 0.6f);
+				
+		//overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+				
+				
+		// retrieve the count tables (i.e., the beta parameters).
+		countTableD = builderToTest.getCountTable(net, nodeD);
+						
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTableD);
+								
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+				
+	   //checking it overwrote correctly
+		assertEquals(0.3f, opinionTable.getValue(0), 0.00005);
+		assertEquals(0.1f, opinionTable.getValue(1), 0.00005);
+		assertEquals(0.6f, opinionTable.getValue(2), 0.00005);		
 	}
 
 }
+
+
+
+
+
+
+
+
+
+
+

@@ -1,5 +1,7 @@
 package unbbayes.prs.sbn;
 
+import java.util.Iterator;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -74,12 +76,12 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 		// Clone subnet
 		ProbabilisticNetwork net = new ProbabilisticNetwork("clone subnet");
 
-		PotentialTable countTable = getCountTable();
+		PotentialTable countTable = getCountTable(); //contains r and s 
 		if (countTable == null) {
 			throw new IllegalStateException("You should call loadProbabilityFunction before this method.");
 		}
 
-		// Clone child
+		// Clone child (82-117 cloning a net that contains b,d,u)
 		ProbabilisticNode childClone = ((ProbabilisticNode) countTable.getVariableAt(0)).basicClone();
 		if (childClone.getStatesSize() != 2) {
 			throw new UnsupportedOperationException("Current implementation assumes binomial nodes only, but node "
@@ -118,10 +120,33 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 
 		// Done with cloning
 
-		// now extract the opinion table (and populate it later)
+		// now extract the opinion table (and populate it later)  
 		PotentialTable opinionTable = childClone.getProbabilityFunction();
+		
+		// getting the number or rows in countable 
+		int numRows = countTable.getVariableAt(0).getStatesSize();
+		
+		if (numRows != 2) {
+			throw new UnsupportedOperationException("Only boolean variables are allowed; The variable was: "+ countTable.getVariableAt(0));
+		}
 
-		// TODO translate (s, r) to (b,d,u) and store to opinionTable
+		// for loop for countTable (alt + down for switching the order of lines); (command+shift+f = auto formatting)
+		for (int offset = 0, opinionOffset = 0; offset < countTable.tableSize(); offset += numRows) {
+			// translate (s, r) to (b,d,u) and store to opinionTable
+			float s = countTable.getValue(offset); // 1st cell of each column
+			float r = countTable.getValue(offset + 1); // 2nd cell of each column
+
+			float b = this.translateB(r, s); // equivalent to r
+			float d = this.translateD(r, s); // equivalent to s
+
+			float u = this.translateU(r, s);
+			opinionTable.setValue(opinionOffset, d); // 1st cell
+			opinionTable.setValue(opinionOffset + 1, b); // 2nd cell
+
+			opinionTable.setValue(opinionOffset + 2, u); // 3rd cell
+			opinionOffset += numRows + 1;
+		}
+		
 
 		logger.debug("Finished translation...");
 		return opinionTable;
@@ -131,20 +156,81 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 	/**
 	 * Description here
 	 * 
-	 * @param r : description about the parameters...
-	 * @param s : ...
-	 * @return : return value...
+	 * @param r : denote the number of observations of X 
+	 * @param s : denote the number of observations of Xﾌ�
+	 * @return : belief of X
+	 * @throws NumberFormatException
 	 */
 	protected float translateB(float r, float s) {
+		if (Float.isInfinite(r) || (Float.isInfinite(s))) {
+			throw new NumberFormatException("This implementation does not accept inifinite data");
+		}
 		return r / (2 + r + s);
 	}
-
+	
+	/**
+	 * Description here
+	 * 
+	 * @param r : denote the number of observations of X 
+	 * @param s : denote the number of observations of Xﾌ�
+	 * @return : disbelief of X
+	 * @throws NumberFormatException
+	 */
 	protected float translateD(float r, float s) {
+		if (Float.isInfinite(r) || (Float.isInfinite(s))) {
+			throw new NumberFormatException("This implementation does not accept inifinite data");
+		}
 		return s / (2 + r + s);
 	}
 
+	/**
+	 * Description here
+	 * 
+	 * @param r : denote the number of observations of X 
+	 * @param s : denote the number of observations of Xﾌ�
+	 * @return : uncertainty of X
+	 * @throws NumberFormatException
+	 */
 	protected float translateU(float r, float s) {
+		if (Float.isInfinite(r) || (Float.isInfinite(s))) {
+			throw new NumberFormatException("This implementation does not accept inifinite data");
+	    }
 		return 2 / (2 + r + s);
+	}
+	
+	
+	/**
+	 * Description here
+	 * 
+	 * @param b : denote the belif of X
+	 * @param u : uncertainty of X
+	 * @return : the number of observations of X
+	 */
+	protected float translateR(float b, float u) {
+		if (u != 0){
+			return (2*b)/u;
+		}
+		else {
+			float positiveInf = Float.POSITIVE_INFINITY;
+			return b * positiveInf;
+		}
+	}
+	
+	/**
+	 * Description here
+	 * 
+	 * @param d : denote the disbelif of X
+	 * @param u : uncertainty of X
+	 * @return : the number of observations of Xﾌ�
+	 */
+	protected float translateS(float d, float u) {
+		if (u != 0){
+			return (2*d)/u;
+		}
+		else {
+			float positiveInf = Float.POSITIVE_INFINITY;
+			return d * positiveInf;
+		}
 	}
 
 	@Override
@@ -152,10 +238,41 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 		return getCountTable();
 	}
 
+	
 	@Override
 	public void applyFunction(PotentialTable opinionTable) {
-		// TODO
-		logger.warn("Not implemented yet");
+		
+		logger.debug("Started translating opinion to countTable...");
+		
+		PotentialTable countTable = getCountTable(); //contains r and s 
+		if (countTable == null) {
+			throw new IllegalStateException("You should call loadProbabilityFunction before this method.");
+		}
+		
+		// getting the number or rows in countable 
+		int numRows = countTable.getVariableAt(0).getStatesSize();
+		
+		if (numRows != 2) {
+			throw new UnsupportedOperationException("Only boolean variables are allowed; The variable was: "+ countTable.getVariableAt(0));
+		}
+
+		// for loop for countTable (alt + down for switching the order of lines); (command+shift+f = auto formatting)
+		for (int offset = 0, opinionOffset = 0; offset < countTable.tableSize(); offset += numRows) {
+			// translate (b,d,u) to (s, r) and storing them to countTable
+			float d = opinionTable.getValue(opinionOffset);    			
+			float b = opinionTable.getValue(opinionOffset+1);    
+			float u = opinionTable.getValue(opinionOffset+2);    
+			
+			float s = this.translateS(d, u);
+			float r = this.translateR(b, u);
+			
+			countTable.setValue(offset, s); // 1st cell
+			countTable.setValue(offset + 1, r); // 2nd cell
+
+			opinionOffset += numRows + 1;
+		}
+		logger.debug("Finished translation...");
+	
 	}
 
 	/**
@@ -257,17 +374,17 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 	}
 
 	/**
-	 * @return the opinionTable
+	 * @return the countTable
 	 */
 	public PotentialTable getCountTable() {
 		return countTable;
 	}
 
 	/**
-	 * @param opinionTable the opinionTable to set
+	 * @param countTable the countTable to set
 	 */
-	public void setCountTable(PotentialTable opinionTable) {
-		this.countTable = opinionTable;
+	public void setCountTable(PotentialTable countTable) {
+		this.countTable = countTable;
 	}
 
 }

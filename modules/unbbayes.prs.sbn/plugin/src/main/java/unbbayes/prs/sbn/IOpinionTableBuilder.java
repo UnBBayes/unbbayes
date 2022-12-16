@@ -64,16 +64,21 @@ public interface IOpinionTableBuilder extends IProbabilityFunctionAdapter, IProb
 	 * constructed opinion table should be stored so that it can be retrieved later
 	 * with {@link #getOpinionTable()}.
 	 * 
+	 * translate counts to opinion -eager translation
+	 * 
 	 * @param countTable : the original conditional count table. Conditional count
 	 *                   tables represent the Beta/Dirichlet parameters.
 	 */
 	@Override
 	public void loadProbabilityFunction(IProbabilityFunction countTable);
+	
 
 	/**
 	 * Obtains the opinion table built in the last call of
 	 * {@link #loadProbabilityFunction(IProbabilityFunction)} (i.e., the opinion
 	 * table translated from the wrapped count table).
+	 * 
+	 * translate counts to opinion -lazy translation
 	 * 
 	 * @return a reference to the opinion table built by
 	 *         {@link #loadProbabilityFunction(IProbabilityFunction)}.
@@ -93,6 +98,8 @@ public interface IOpinionTableBuilder extends IProbabilityFunctionAdapter, IProb
 	 * A helper function that can be used to overwrite an existing count table based
 	 * on the values stored/changed in {@link #getOpinionTable()}.
 	 * 
+	 * translate opinion table to counts 
+	 * 
 	 * @param opinionTable : this is usually the {@link #getOpinionTable()} after
 	 *                     user edits. It should be structurally compatible with the
 	 *                     original count table provided in
@@ -100,9 +107,11 @@ public interface IOpinionTableBuilder extends IProbabilityFunctionAdapter, IProb
 	 *                     The {@link #getProbabilityFunction()} shall be
 	 *                     overwritten with Beta/Dirichlet parameters estimated from
 	 *                     this opinion table.
+	 *                     
+	 *                     
 	 */
 	@Override
-	public void applyFunction(PotentialTable opinionTable);
+	public void applyFunction(PotentialTable opinionTable);  
 
 	/**
 	 * @return a default implementation of {@link IOpinionTableBuilder}
