@@ -40,9 +40,7 @@
 						<configuration>
 							<archive>
 								<manifest>
-									<mainClass>
-										com.baeldung.executable.ExecutableMavenJar
-									</mainClass>
+									<mainClass>unbbayes.web.sbn.springframework.boot.Main</mainClass>
 								</manifest>
 							</archive>
 							<descriptorRefs>
@@ -62,7 +60,7 @@
 		<!-- Dependency to sibling module -->
 		<dependency>
 			<groupId>edu.gmu.c4i</groupId>
-			<artifactId>unbbayes.prs.sbn.plugin</artifactId>
+			<artifactId>unbbayes.prs.sbn.cli</artifactId>
 			<version>${unbbayes.prs.sbn.version}</version>
 		</dependency>
 
