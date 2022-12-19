@@ -30,7 +30,7 @@ import unbbayes.prs.sbn.IMarginalOpinionEstimator.IOpinionDTO;
 public class MarginalOpinionEstimatorImplTest {
 
 	public static final float ERROR_MARGIN = 0.00005f;
-	public static final float ERROR_MARGIN_APPROX = 0.05f;
+	public static final float ERROR_MARGIN_APPROX = 0.1f;
 
 	/**
 	 * @throws java.lang.Exception
