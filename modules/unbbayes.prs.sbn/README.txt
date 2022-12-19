@@ -23,7 +23,13 @@ CREATING A RELEASE
 1. Change the pom file so that it defines the right version (majorVersion.NumberOfFeatures.NumberOfFixedBugs).
 2. Define the features implemented and bugs fixed in the RELEASE.txt file
 3. Create dist file. Go to the projects root folder command line and run*:
-mvn assembly:assembly -Dmaven.test.skip=true
+mvn clean package
+
+4. If your project is a dependency to another project, then also run the following to install your jar file to your local repository:
+mvn install:install-file -Dpackaging=jar -DpomFile=pom.xml -Dfile=<path-to-jar-file>
+
+5. If your project is a multi-module maven project, you may need to also install the top-level pom.xml with the following command:
+mvn install:install-file -Dpackaging=pom -DpomFile=pom.xml -Dfile=pom.xml
 
 RUNNING ON UNBBAYES
 -------------------
