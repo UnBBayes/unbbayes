@@ -76,11 +76,55 @@ public class SBNRestController {
 	@GetMapping("/")
 	public String index() {
 		logger.debug("Root index accessed.");
+
+		// some long or constant strings...
+		String netString = "net%0A%7B%0A%20%20%20%20%20name%20%3D%20%22New%20BN%22%3B%0A%20%20%20%20%20UnBBayes_Count_Tables%20%3D%20%22D%2CE%2CF%22%3B%0A%7D%0Anode%20D%0A%7B%0A%20%20%20%20%20label%20%3D%20%22Parent%22%3B%0A%20%20%20%20%20position%20%3D%20%28360%2051%29%3B%0A%20%20%20%20%20states%20%3D%20%28%22false%22%20%22true%22%29%3B%0A%7D%0Anode%20E%0A%7B%0A%20%20%20%20%20label%20%3D%20%22Child1%22%3B%0A%20%20%20%20%20position%20%3D%20%28179%20234%29%3B%0A%20%20%20%20%20states%20%3D%20%28%22false%22%20%22true%22%29%3B%0A%7D%0Anode%20F%0A%7B%0A%20%20%20%20%20label%20%3D%20%22Child2%22%3B%0A%20%20%20%20%20position%20%3D%20%28550%20221%29%3B%0A%20%20%20%20%20states%20%3D%20%28%22false%22%20%22true%22%29%3B%0A%7D%0Apotential%20%28D%29%0A%7B%0A%20data%20%3D%20%28%202.0%208.0%20%29%3B%0A%7D%0Apotential%20%28E%20%7C%20D%29%0A%7B%0A%20data%20%3D%20%28%28%202.0%200.0%20%29%0A%28%202.0%206.0%20%29%29%3B%0A%7D%0Apotential%20%28F%20%7C%20D%29%0A%7B%0A%20data%20%3D%20%28%28%201.0%201.0%20%29%0A%28%206.0%202.0%20%29%29%3B%0A%7D";
+		String parameters = "\n\t\t Parameters:";
+		String example = "\n\t\t Example:";
+		String netID = "\n\t\t\t netID: the identifier returned by '/load'.";
+
 		return "<pre>" + "Welcome to UnBBayes-SBN web interface." + "\n Please, access:"
-				+ "\n\t ./load -- loads a network from a string in NET specification and returns a net ID"
-				+ "\n\t ./compile -- compiles/resets a loaded network"
-				+ "\n\t ./propagate --  inserts evidence (CSV) to a loaded network, propagate belief, and print the marginals (CSV)"
-				+ "\n\t ./marginals -- print current marginals (CSV)" + "\n\t ./dispose -- Dispose a network ID"
+				// Documentation about the load feature
+				// (reads a network in Hutin NET specification)
+				+ "\n\t ./load -- loads a network from a string in NET specification and returns a net ID."
+				+ parameters
+				+ "\n\t\t\t net: URL-encoded network specification in Hugin NET format version 3."
+				+ example
+				+ "\n\t\t\t http://localhost:8080/load?net="
+				+ netString
+				// Documentation about the compile feature
+				// (optional feature to calculate prior probabilities -- or to reset)
+				+ "\n\n\t ./compile -- compiles/resets a loaded network"
+				+ parameters
+				+ netID
+				+ "\n\t\t\t algorithmClass [OPTIONAL]: class name (with namespace) of the inference algorithm to use."
+				+ example
+				+ "\n\t\t\t http://localhost:8080/compile?netID=MyNet123456&algorithmClass="
+				+ IterativeJunctionTreeSBNAlgorithm.class.getName()
+				// Documentation about the propagate feature
+				// (insert and propagate findings/evidence)
+				+ "\n\n\t ./propagate --  inserts evidence (CSV) to a loaded network, propagate belief, and print the marginals (CSV)"
+				+ parameters
+				+ netID
+				+ "\n\t\t\t evidence [OPTIONAL]: URL-encoded CSV that specifies the hard evidence of nodes. "
+				+ "\n\t\t\t\t 1st column should contain node's names (string), "
+				+ "\n\t\t\t\t the 2nd column should contain the evidence state's names (string)."
+				+ example
+				+ "\n\t\t\t http://localhost:8080/propagate?netID=MyNet123456&evidence=D%2Ctrue%0AE%2Cfalse"
+				// Documentation about the marginals feature
+				// (retrieve current marginal probabilities)
+				+ "\n\n\t ./marginals -- print current marginals (CSV)" 
+				+ parameters
+				+ netID
+				+ example
+				+ "\n\t\t\t http://localhost:8080/marginals?netID=MyNet123456"
+				// Documentation about the dispose feature
+				// (delete the network and release memory)
+				+ "\n\n\t ./dispose -- Dispose a network ID"
+				+ parameters
+				+ netID
+				+ example
+				+ "\n\t\t\t http://localhost:8080/dispose?netID=MyNet123456"
 				+ "</pre>";
 	}
 
