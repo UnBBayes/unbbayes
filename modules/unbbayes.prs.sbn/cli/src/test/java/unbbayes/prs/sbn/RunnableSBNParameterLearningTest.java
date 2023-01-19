@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.JunctionTreeAlgorithm.ProbabilisticNetworkClone;
@@ -120,7 +121,7 @@ class RunnableSBNParameterLearningTest {
 		ProbabilisticNetwork trainedNet = (ProbabilisticNetwork) trainedGraph;
 
 		// object to handle count tables
-		OpinionTableBuilder countTableHandler = (OpinionTableBuilder) OpinionTableBuilder.getInstance();
+//		OpinionTableBuilder countTableHandler = (OpinionTableBuilder) OpinionTableBuilder.getInstance();
 
 		// the trained network should have the same structure of the template/original
 		assertEquals(structureClone.getNodes().size(), trainedNet.getNodes().size());
@@ -148,7 +149,8 @@ class RunnableSBNParameterLearningTest {
 			assertFalse(isAllUniform, node.toString());
 
 			// the count tables must exist
-			PotentialTable countTable = countTableHandler.getCountTable(trainedNet, trainedNode);
+//			PotentialTable countTable = countTableHandler.getCountTable(trainedNet, trainedNode);
+			PotentialTable countTable = this.getCountTable(trainedNet, trainedNode);
 			assertNotNull(countTable, trainedNode.toString());
 			assertEquals(table.tableSize(), countTable.tableSize(), trainedNode.toString());
 
@@ -172,5 +174,9 @@ class RunnableSBNParameterLearningTest {
 		} // end of iteration on nodes
 
 	} // end of testRun
+
+	public PotentialTable getCountTable(Graph graph, INode owner) {
+		return (PotentialTable) graph.getProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + owner.getName());
+	}
 
 }
