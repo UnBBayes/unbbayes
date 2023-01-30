@@ -1,7 +1,5 @@
 package unbbayes.prs.sbn;
 
-import java.util.Iterator;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -89,11 +87,11 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 		}
 
 		// making sure the rows in the cloned table will contain (d,b,u)
-		childClone.setStateAt("d", 0);
-		childClone.setStateAt("b", 1);
+//		childClone.setStateAt("d", 0);
+//		childClone.setStateAt("b", 1);
 		// the child is binomial,
 		// so we need to append 1 additional state to represent the uncertainty
-		childClone.appendState("u");
+		childClone.appendState("uncertainty");
 
 		// Basicclone did not clone the table. It only created an empty table.
 		// Adding the owner to the 0th index will initialize the table with the states
@@ -113,8 +111,9 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 				// This will also create new columns to the table
 				net.addEdge(new Edge(parentClone, childClone));
 			} catch (InvalidParentException e) {
-				logger.warn("Failed to add parent {} to child {}", parentClone, childClone, e);
-				throw new UnsupportedOperationException(e);
+//				logger.warn("Failed to add parent {} to child {}", parentClone, childClone, e);
+				throw new UnsupportedOperationException(
+						"Failed to add parent '" + parentClone + "' to child '" + childClone + "'", e);
 			}
 		}
 
