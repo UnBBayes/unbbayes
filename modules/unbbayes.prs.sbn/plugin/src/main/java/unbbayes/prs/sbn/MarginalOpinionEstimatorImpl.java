@@ -382,6 +382,27 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 
 	}
 
+	/**
+	 * <pre>
+	 * AVG = alpha_i / alpha_0
+	 * VAR = AVG(1-AVG) / (alpha_0 + 1)
+	 * </pre>
+	 * <pre>
+	 * alpha_0 = SUM_j[alpha_j]
+	 * </pre>
+	 * <pre>
+	 * VAR(alpha_0 + 1) = AVG(1-AVG)
+	 * VAR*alpha_0 + VAR = AVG-AVG^2
+	 * alpha_0 = (AVG(1-AVG))/VAR - 1
+	 * </pre>
+	 * <pre>
+	 * AVG = alpha_i / alpha_0
+	 * alpha_i = alpha_0 * AVG
+	 * alpha_i = ((AVG(1-AVG))/VAR - 1)* AVG
+	 * </pre>
+	 * @param statisticalSummary
+	 * @return
+	 */
 	private float calculateDirichletAlphaParameter(StatisticalSummary statisticalSummary) {
 		// TODO Auto-generated method stub
 		throw new UnsupportedOperationException("Not implemented yet");
