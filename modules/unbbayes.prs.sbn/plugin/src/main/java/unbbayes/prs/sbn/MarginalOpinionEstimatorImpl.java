@@ -217,17 +217,189 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 
 		logger.debug("Estimating opinions of node {}", node);
 
-		if (marginalStats.size() != 2) {
+		// only nodes with 2 or more states are supported
+		if (marginalStats.size() <= 1) {
 			throw new IllegalArgumentException("Only boolean random variables are allowed. " + marginalStats.size()
 					+ " statistics were provided for node " + node);
 		}
 
-		// extract the mean and variance of the belief (true) state
-		float mean = (float) marginalStats.get(1).getMean();
-		float variance = (float) marginalStats.get(1).getVariance();
+		if (marginalStats.size() > 2) {
+			// multinomial case
+			return getMultinomialOpinion(node, marginalStats);
+		} else {
+			// binomial case: use exact calculation.
+			// extract the mean and variance of the belief (true) state
+			float mean = (float) marginalStats.get(1).getMean();
+			float variance = (float) marginalStats.get(1).getVariance();
 
-		// get binomial opinion
-		return getBinomialOpinion(node, mean, variance);
+			// get binomial opinion
+			return getBinomialOpinion(node, mean, variance);
+		}
+
+	}
+
+	/**
+	 * Converts a statistics of marginal probabilities to Dirichlet parameters,
+	 * and then to multinomial opinions.
+	 * 
+	 * @param node : the owner of the marginal probabilities
+	 * @param marginalStats : a statistics of the marginal probabilities.
+	 * @return a data transfer object representing the opinion (marginal likelihoods + uncertainty parameter).
+	 */
+	protected IOpinionDTO getMultinomialOpinion(INode node, List<StatisticalSummary> marginalStats) {
+
+		if (marginalStats == null) {
+			throw new NullPointerException("The list of statistics of the marginal probabilities was null...");
+		}
+
+		if (marginalStats.size() < 2) {
+			throw new UnsupportedOperationException("Dirichlet distribution is not ");
+		}
+
+		if (marginalStats.size() == 2) {
+			logger.warn("Invoked getMultinomialOpinion for with node '" + node + "' with 2 states.");
+//			return getBinomialOpinion(node, (float) marginalStats.get(0).getMean(),
+//					(float) marginalStats.get(0).getVariance());
+			// use the same algorithm for binary nodes too.
+		}
+
+		logger.debug("Estimating approximate multinomial opinion of multinomial node '{}' with {} states", node,
+				marginalStats.size());
+
+		// This list stores (b1, ... , bn)
+		List<Float> marginals = new ArrayList<>(marginalStats.size());
+
+		// this is "u"
+		float uncertainty = 1f;
+
+		// check if this has hard evidence
+		int evidence = getHardEvidenceState(marginalStats);
+		if (evidence >= 0) {
+			// this is a hard evidence.
+			// hard evidence has no uncertainty
+			uncertainty = 0f;
+			// fill the list of marginals with 0
+			// (but 1 for the evidence state)
+			for (int i = 0; i < marginalStats.size(); i++) {
+				if (i == evidence) {
+					marginals.add(1f);
+				} else {
+					marginals.add(0f);
+				}
+			}
+		} else {
+			// common case:
+			// calculate alpha parameters of Dirichlet distribution
+			for (int state = 0; state < marginalStats.size(); state++) {
+
+				float alpha = calculateDirichletAlphaParameter(marginalStats.get(state));
+
+				// extract the default base rate from old marginals
+				float baseRateTrue = 1f / marginalStats.size();
+				if (isApplyBaseRateAsPriorProbability() && (node instanceof ProbabilisticNode)) {
+					// use the prior probability as the base rate
+					ProbabilisticNode clone = ((ProbabilisticNode) node).basicClone();
+					clone.copyMarginalCopy((ProbabilisticNode) node);
+					clone.restoreMarginal();
+					baseRateTrue = clone.getMarginalAt(1);
+				}
+
+				// Note: we should use count parameters
+				float r = alpha - 1f;
+				boolean isBaseRateActive = false;
+				if (r < 0) {
+					logger.warn("Obtained negative r parameter ({}).", r);
+					isBaseRateActive = true;
+				}
+				if (isApplyBaseRateAsPriorProbability() && isBaseRateActive) {
+					// count parameters r and s will be re-adjusted
+					// considering that the base rate is the prior probabilities.
+					r = alpha - ((1f - baseRateTrue) * getNonInformativePriorWeight());
+				}
+
+				// TODO Convert counts to opinion
+				float belief = calculateMultinomialOpinionBelief(r);
+				// update the marginals
+				marginals.add(belief);
+
+			} // end of iteration on all states
+
+		} // end of else (i.e., the common case)
+
+		// extreme cases (i.e., near 0% and 100%) can cause the approximation to go wild
+		// so round to 0% (or 100%) and adjust the uncertainty
+		if (isHandleExtremeCases()) {
+
+			float sum = marginals.stream().reduce(0f, (x, y) -> x + y);
+
+			for (int state = 0; state < marginals.size(); state++) {
+
+				float belief = marginals.get(state);
+				float disbelief = sum - belief;
+
+				if (belief < 0f) {
+					// set belief = 0 and adjust uncertainty so that sum is 1
+					logger.debug("Belief was {}. Rounding to zero...", belief);
+					float remaining = belief;
+					belief = 0f;
+					// Note: remaining is negative
+					uncertainty += remaining;
+					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
+				}
+				if (disbelief < 0f) {
+					// set disbelief = 0 and adjust uncertainty so that sum is 1
+					logger.debug("Disbelief was {}. Rounding to zero...", disbelief);
+					float remaining = disbelief;
+					disbelief = 0f;
+					// Note: remaining is negative
+					uncertainty += remaining;
+					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
+				}
+				if (belief > 1f) {
+					// force belief = 1, disbelief = 0, uncertainty = 0.
+					logger.debug("Belief was {}. Rounding to 1.", belief);
+					belief = 1f;
+					disbelief = 0f;
+					uncertainty = 0f;
+				}
+				if (disbelief > 1f) {
+					// force disbelief = 1, belief = 0, uncertainty = 0.
+					logger.debug("Disbelief was {}. Rounding to 1.", disbelief);
+					disbelief = 1f;
+					belief = 0f;
+					uncertainty = 0f;
+				}
+
+			}
+		}
+
+		// wrap to data transfer object and return
+		OpinionDTO dto = new OpinionDTO(marginals, uncertainty);
+
+		logger.debug("Estimated opinion: {}", dto);
+
+		return dto;
+
+	}
+
+	private float calculateDirichletAlphaParameter(StatisticalSummary statisticalSummary) {
+		// TODO Auto-generated method stub
+		throw new UnsupportedOperationException("Not implemented yet");
+	}
+
+	private float calculateMultinomialOpinionBelief(float r) {
+		// TODO Auto-generated method stub
+		throw new UnsupportedOperationException("Not implemented yet");
+	}
+
+	/**
+	 * @param marginalStats : If variance == 0 (with error margin) in any state,
+	 *                      then we have a hard evidence...
+	 * @return -1 if no hard evidence was found. The state of the evidence if found.
+	 */
+	protected int getHardEvidenceState(List<StatisticalSummary> marginalStats) {
+		// TODO Auto-generated method stub
+		throw new UnsupportedOperationException("Multinomial variables not supported yet");
 	}
 
 	/**
