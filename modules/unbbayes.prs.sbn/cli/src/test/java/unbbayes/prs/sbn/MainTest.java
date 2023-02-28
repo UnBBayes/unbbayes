@@ -458,5 +458,52 @@ public class MainTest {
 		// make sure the temporary files are cleaned up
 		Files.delete(outputFile.toPath());
 	}
+	
+
+	@Test
+	final void testRegressionTrue() throws Exception {
+
+		// the output file location
+		File outputFile = File.createTempFile(getClass().getName() + ".testRegressionTrue", ".trained.net");
+		outputFile.delete();
+
+		String[] args = {
+				// network to load
+				"-n", new File(getClass().getResource("/DEF_initial.net").toURI()).getAbsolutePath(),
+				// training data to use
+				"-t", new File(getClass().getResource("/DEF_TrainingData_true.txt").toURI()).getAbsolutePath(),
+				// where to write the output
+				"-o", outputFile.getAbsolutePath() };
+		Main.main(args);
+
+		// load the output as a net file
+		assertTrue(outputFile.exists());
+		Graph loadedGraph = new CountCompatibleNetIO().load(outputFile);
+		assertTrue(loadedGraph instanceof ProbabilisticNetwork);
+		ProbabilisticNetwork trainedNet = (ProbabilisticNetwork) loadedGraph;
+
+		// Network: E<-D->F
+		assertEquals(3, trainedNet.getNodeCount());
+		assertEquals(2, trainedNet.getEdges().size());
+
+		// object to handle count tables
+		OpinionTableBuilder countTableHandler = (OpinionTableBuilder) OpinionTableBuilder.getInstance();
+		
+		// the count tables must exist
+		ProbabilisticNode trainedNode = (ProbabilisticNode) trainedNet.getNode("E");
+		assertNotNull(trainedNode);
+		PotentialTable countTable = countTableHandler.getCountTable(trainedNet, trainedNode);
+		assertNotNull(countTable, trainedNode.toString());
+		assertEquals(2, countTable.tableSize(), trainedNode.toString());
+		
+		// the false state must have no data
+		assertEquals(0f, countTable.getValue(0), 0.00005f);
+		// the true state must have full data
+		assertEquals(2640f, countTable.getValue(1), 0.00005f);
+		
+		
+		// make sure the temporary files are cleaned up
+		Files.delete(outputFile.toPath());
+	}
 
 }
