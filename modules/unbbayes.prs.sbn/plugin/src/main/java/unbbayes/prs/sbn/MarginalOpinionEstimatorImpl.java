@@ -260,24 +260,23 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 			logger.warn("Invoked getMultinomialOpinion for with node '" + node + "' with 2 states.");
 //			return getBinomialOpinion(node, (float) marginalStats.get(0).getMean(),
 //					(float) marginalStats.get(0).getVariance());
-			// use the same algorithm for binary nodes too.
+			// the same algorithm should work for binary nodes too...
 		}
 
 		logger.debug("Estimating approximate multinomial opinion of multinomial node '{}' with {} states", node,
 				marginalStats.size());
 
-		// This list stores (b1, ... , bn)
-		List<Float> marginals = new ArrayList<>(marginalStats.size());
-
-		// this is "u"
-		float uncertainty = 1f;
-
 		// check if this has hard evidence
 		int evidence = getHardEvidenceState(marginalStats);
+		OpinionDTO opinion = null;
 		if (evidence >= 0) {
 			// this is a hard evidence.
 			// hard evidence has no uncertainty
-			uncertainty = 0f;
+			// This list stores (b1, ... , bn)
+			List<Float> marginals = new ArrayList<>(marginalStats.size());
+			// this is "u"
+			float uncertainty = 0f;
+
 			// fill the list of marginals with 0
 			// (but 1 for the evidence state)
 			for (int i = 0; i < marginalStats.size(); i++) {
@@ -287,102 +286,28 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 					marginals.add(0f);
 				}
 			}
+			// wrap to data transfer object and return
+			opinion = new OpinionDTO(marginals, uncertainty);
 		} else {
-			// common case:
+			// The common case...
 			// calculate alpha parameters of Dirichlet distribution
-			for (int state = 0; state < marginalStats.size(); state++) {
-
-				float alpha = calculateDirichletAlphaParameter(marginalStats.get(state));
-
-				// extract the default base rate from old marginals
-				float baseRateTrue = 1f / marginalStats.size();
-				if (isApplyBaseRateAsPriorProbability() && (node instanceof ProbabilisticNode)) {
-					// use the prior probability as the base rate
-					ProbabilisticNode clone = ((ProbabilisticNode) node).basicClone();
-					clone.copyMarginalCopy((ProbabilisticNode) node);
-					clone.restoreMarginal();
-					baseRateTrue = clone.getMarginalAt(1);
-				}
-
-				// Note: we should use count parameters
-				float r = alpha - 1f;
-				boolean isBaseRateActive = false;
-				if (r < 0) {
-					logger.warn("Obtained negative r parameter ({}).", r);
-					isBaseRateActive = true;
-				}
-				if (isApplyBaseRateAsPriorProbability() && isBaseRateActive) {
-					// count parameters r and s will be re-adjusted
-					// considering that the base rate is the prior probabilities.
-					r = alpha - ((1f - baseRateTrue) * getNonInformativePriorWeight());
-				}
-
-				// TODO Convert counts to opinion
-				float belief = calculateMultinomialOpinionBelief(r);
-				// update the marginals
-				marginals.add(belief);
-
-			} // end of iteration on all states
-
+			List<Float> alphas = calculateDirichletAlphaParameter(marginalStats);
+			// calculate opinion beliefs from alphas
+			opinion = calculateMultinomialOpinionBeliefsAndUncertainty(alphas);
 		} // end of else (i.e., the common case)
 
-		// extreme cases (i.e., near 0% and 100%) can cause the approximation to go wild
-		// so round to 0% (or 100%) and adjust the uncertainty
-		if (isHandleExtremeCases()) {
-
-			float sum = marginals.stream().reduce(0f, (x, y) -> x + y);
-
-			for (int state = 0; state < marginals.size(); state++) {
-
-				float belief = marginals.get(state);
-				float disbelief = sum - belief;
-
-				if (belief < 0f) {
-					// set belief = 0 and adjust uncertainty so that sum is 1
-					logger.debug("Belief was {}. Rounding to zero...", belief);
-					float remaining = belief;
-					belief = 0f;
-					// Note: remaining is negative
-					uncertainty += remaining;
-					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
-				}
-				if (disbelief < 0f) {
-					// set disbelief = 0 and adjust uncertainty so that sum is 1
-					logger.debug("Disbelief was {}. Rounding to zero...", disbelief);
-					float remaining = disbelief;
-					disbelief = 0f;
-					// Note: remaining is negative
-					uncertainty += remaining;
-					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
-				}
-				if (belief > 1f) {
-					// force belief = 1, disbelief = 0, uncertainty = 0.
-					logger.debug("Belief was {}. Rounding to 1.", belief);
-					belief = 1f;
-					disbelief = 0f;
-					uncertainty = 0f;
-				}
-				if (disbelief > 1f) {
-					// force disbelief = 1, belief = 0, uncertainty = 0.
-					logger.debug("Disbelief was {}. Rounding to 1.", disbelief);
-					disbelief = 1f;
-					belief = 0f;
-					uncertainty = 0f;
-				}
-
-			}
-		}
-
-		// wrap to data transfer object and return
-		OpinionDTO dto = new OpinionDTO(marginals, uncertainty);
-
-		logger.debug("Estimated opinion: {}", dto);
-
-		return dto;
+		logger.debug("Estimated opinion: {}", opinion);
+		if (opinion == null) {
+			throw new NullPointerException("Could not instantiate list of posterior marginal opinions...");
+		};
+		return opinion;
 
 	}
+	
 
 	/**
+	 * Calculates the Dirichlet alpha parameters from means and variances
+	 * of marginal probabilities.
 	 * <pre>
 	 * AVG = alpha_i / alpha_0
 	 * VAR = AVG(1-AVG) / (alpha_0 + 1)
@@ -400,17 +325,173 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	 * alpha_i = alpha_0 * AVG
 	 * alpha_i = ((AVG(1-AVG))/VAR - 1)* AVG
 	 * </pre>
-	 * @param statisticalSummary
+	 * @param marginalStats
 	 * @return
 	 */
-	private float calculateDirichletAlphaParameter(StatisticalSummary statisticalSummary) {
-		// TODO Auto-generated method stub
-		throw new UnsupportedOperationException("Not implemented yet");
+	private List<Float> calculateDirichletAlphaParameter(List<StatisticalSummary> marginalStats) {
+
+		if (marginalStats == null) {
+			throw new NullPointerException("No list of marginal statistics were provided.");
+		}
+
+		// alpha_i = ((AVG(1-AVG))/VAR - 1)* AVG
+		List<Float> alphas = new ArrayList<>(marginalStats.size());
+		for (StatisticalSummary stat : marginalStats) {
+			double average = stat.getMean();
+			double variance = stat.getVariance();
+			double alpha = ((average * (1 - average)) / variance - 1) * average;
+			alphas.add((float) alpha);
+		}
+
+		return alphas;
+
 	}
 
-	private float calculateMultinomialOpinionBelief(float r) {
-		// TODO Auto-generated method stub
-		throw new UnsupportedOperationException("Not implemented yet");
+	
+
+	/**
+	 * Calculates the beliefs and uncertainty from Dirichlet alpha parameters.
+	 * The following formula is used: 
+	 * <pre>
+	 * r_i = alpha_i - 1;
+	 * </pre>
+	 * <pre>
+	 * belief = r_i / (W + SUM_j[r_j])
+	 * </pre>
+	 * <pre>
+	 * uncertainty = W / (W + SUM_j[r_j])
+	 * </pre>
+	 * 
+	 * @param alphas : the Dirichlet alpha parameters
+	 * @return opinion beliefs (first few elements) and uncertainty (last element)
+	 * 
+	 * @see #calculateMultinomialOpinionUncertainty(List)
+	 * @see #calculateDirichletAlphaParameter(List)
+	 */
+	protected OpinionDTO calculateMultinomialOpinionBeliefsAndUncertainty(List<Float> alphas) {
+
+		// estimate all r parameters
+		List<Float> rParams = new ArrayList<>(alphas.size());
+		for (int state = 0; state < alphas.size(); state++) {
+
+			float alpha = alphas.get(state);
+
+			// extract the default base rate from old marginals
+			float baseRateTrue = 1f / alphas.size();
+//			if (isApplyBaseRateAsPriorProbability() && (node instanceof ProbabilisticNode)) {
+//				// use the prior probability as the base rate
+//				ProbabilisticNode clone = ((ProbabilisticNode) node).basicClone();
+//				clone.copyMarginalCopy((ProbabilisticNode) node);
+//				clone.restoreMarginal();
+//				baseRateTrue = clone.getMarginalAt(1);
+//			}
+
+			// Note: we should use count parameters
+			// r_i = alpha_i - 1;
+			float r = alpha - 1f;
+			boolean isBaseRateActive = false;
+			if (r < 0) {
+				logger.warn("Obtained negative r parameter ({}).", r);
+				isBaseRateActive = true;
+			}
+			if (isApplyBaseRateAsPriorProbability() && isBaseRateActive) {
+				// count parameters r and s will be re-adjusted
+				// considering that the base rate is the prior probabilities.
+				r = alpha - ((1f - baseRateTrue) * getNonInformativePriorWeight());
+			}
+
+			rParams.add(r);
+
+		} // end of iteration on all states
+
+		// calculate SUM_j[r_j]
+		float sum = rParams.stream().reduce(0f, (a, b) -> a + b);
+
+		// obtain W
+		float w = getDefaultDirichhletW(alphas);
+
+		// Convert counts to opinion belief
+		// belief = r_i / (W + SUM_j[r_j])
+		List<Float> beliefs = new ArrayList<>(rParams.size());
+		for (Float r : rParams) {
+			beliefs.add(r / (w + sum));
+		}
+
+		// uncertainty = W / (W + SUM_j[r_j])
+		float uncertainty = w / (w + sum);
+
+		// extreme cases (i.e., near 0% and 100%) can cause the approximation to go wild
+		// so round to 0% (or 100%) and adjust the uncertainty
+		if (isHandleExtremeCases()) {
+
+//			float sum = beliefs.stream().reduce(0f, (x, y) -> x + y);
+
+			for (int state = 0; state < beliefs.size(); state++) {
+
+				float belief = beliefs.get(state);
+//				float disbelief = sum - belief;
+
+				if (belief < 0f) {
+					// set belief = 0 and adjust uncertainty so that sum is 1
+					logger.debug("Belief was {}. Rounding to zero...", belief);
+					float remaining = belief;
+					belief = 0f;
+					beliefs.set(state, belief);
+					// Note: remaining is negative
+					uncertainty += remaining;
+					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
+				}
+//				if (disbelief < 0f) {
+//					// set disbelief = 0 and adjust uncertainty so that sum is 1
+//					logger.debug("Disbelief was {}. Rounding to zero...", disbelief);
+//					float remaining = disbelief;
+//					disbelief = 0f;
+//					// Note: remaining is negative
+//					uncertainty += remaining;
+//					logger.debug("Uncertainty was  adjusted to {}.", uncertainty);
+//				}
+				if (belief > 1f) {
+					// force belief = 1, disbelief = 0, uncertainty = 0.
+					logger.debug("Belief was {}. Rounding to 1.", belief);
+					belief = 1f;
+					for (int i = 0; i < beliefs.size(); i++) {
+						if (i == state) {
+							beliefs.set(state, belief);
+						} else {
+							beliefs.set(state, 0f);
+						}
+					}
+//					disbelief = 0f;
+					uncertainty = 0f;
+				}
+//				if (disbelief > 1f) {
+//					// force disbelief = 1, belief = 0, uncertainty = 0.
+//					logger.debug("Disbelief was {}. Rounding to 1.", disbelief);
+//					disbelief = 1f;
+//					belief = 0f;
+//					uncertainty = 0f;
+//				}
+
+			}
+		}
+
+		return new OpinionDTO(beliefs, uncertainty);
+	}
+
+
+
+
+	/**
+	 * Obtains the W parameter of Dirichlet distribution,
+	 * which denotes the uncertain evidence in data (it's usually 2 in beta distribution).
+	 * @param alphas
+	 * @return the number of states of the node (i.e., the size of alpha parameter).
+	 */
+	protected float getDefaultDirichhletW(List<Float> alphas) {
+		if (alphas == null) {
+			throw new NullPointerException("A null list was provided as the alpha parameters of Dirichlet distribution when calculating the 'W' parameter.");
+		}
+		return alphas.size();
 	}
 
 	/**
@@ -419,8 +500,28 @@ public class MarginalOpinionEstimatorImpl implements IMarginalOpinionEstimator {
 	 * @return -1 if no hard evidence was found. The state of the evidence if found.
 	 */
 	protected int getHardEvidenceState(List<StatisticalSummary> marginalStats) {
-		// TODO Auto-generated method stub
-		throw new UnsupportedOperationException("Multinomial variables not supported yet");
+		
+		if (marginalStats == null) {
+			logger.warn("The provided list of statistics of the marginal probabilities was null. Hard evidence cannot be detected.");
+			return -1;
+		}
+		
+		// iterate on states of current node/variable
+		for (int state = 0; state < marginalStats.size(); state++) {
+			// extract the statistics of current state
+			StatisticalSummary current = marginalStats.get(state);
+			// find the state which is 100% with near zero variance
+			if (current.getVariance() <= ERROR_MARGIN) {
+				// this is near zero variance.
+				// check if it's set to 100%
+				if (Math.abs(1d - current.getMean()) <= ERROR_MARGIN) {
+					return state;
+				}
+			}
+		} // end of iteration on state
+		
+		// no hard evidence found
+		return -1;
 	}
 
 	/**
