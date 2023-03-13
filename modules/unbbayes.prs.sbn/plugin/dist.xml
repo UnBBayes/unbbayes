@@ -49,6 +49,44 @@
 		</fileSet>
 
 	</fileSets>
+	
+	<dependencySets>
+		<dependencySet>
+			<outputDirectory>${artifactId}-${version}/lib</outputDirectory>
+			<unpack>false</unpack>
+			<scope>runtime</scope>
+			<includes>
+				<include>*:jar:*</include>
+			</includes>
+			<excludes>
+				<exclude>*:sources</exclude>
+				<exclude>unbbayes:*</exclude>
+				<exclude>javax.help:javahelp</exclude>
+				<exclude>jaxme:*</exclude>
+				<exclude>xalan:*</exclude>
+				<exclude>net.sf.jpf:*</exclude>
+				
+				<exclude>edu.gmu.c4i:*</exclude>
+				<exclude>br.unb.cic:*</exclude>
+				
+				<exclude>*:arpack_combined_all:*</exclude>
+				<exclude>*:bsh:*</exclude>
+				<exclude>*:commons-csv:*</exclude>
+				<exclude>*:commons-logging:*</exclude>
+				<exclude>*:commons-math3:*</exclude>
+				<exclude>*:commons-cli:*</exclude>
+				<exclude>*:jdom:*</exclude>
+				<exclude>*:jgrapht:*</exclude>
+				<exclude>*:json:*</exclude>
+				<exclude>*:jwnl:*</exclude>
+				<exclude>*:mallet:*</exclude>
+				<exclude>*:mtj:*</exclude>
+				<exclude>*:netlib-java:*</exclude>
+				<exclude>*:trove4j:*</exclude>
+				<exclude>*:xml-apis:*</exclude>
+			</excludes>
+		</dependencySet>
+	</dependencySets>
 
 </assembly>
 
