@@ -17,6 +17,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -136,7 +138,8 @@ public class SBNRestController {
 	 * @return network ID to be used in the other methods.
 	 * @throws IOException : when there is an I/O failure.
 	 */
-	@GetMapping("/load")
+	@RequestMapping(value = "/load", method = { RequestMethod.GET, RequestMethod.POST })
+	@ResponseBody
 	public String load(@RequestParam(name = "net", required = true) String net) throws IOException {
 
 		// use the UnBBayes I/O object to load the network
@@ -192,7 +195,7 @@ public class SBNRestController {
 	 * @param algorithmClass : the inference algorithm class to use. See
 	 *                       {@link IInferenceAlgorithm}
 	 */
-	@GetMapping("/compile")
+	@RequestMapping(value = "/compile", method = { RequestMethod.GET, RequestMethod.POST })
 	public void compile(@RequestParam(name = "netID", required = true) String netID,
 			@RequestParam(name = "algorithmClass", required = false) String algorithmClass) {
 
@@ -248,7 +251,7 @@ public class SBNRestController {
 	 *                  contain the evidence state's names (string).
 	 * 
 	 */
-	@GetMapping("/propagate")
+	@RequestMapping(value = "/propagate", method = { RequestMethod.GET, RequestMethod.POST })
 	public void propagate(@RequestParam(name = "netID", required = true) String netID,
 			@RequestParam(name = "evidence", required = false, defaultValue = "") String evidence) {
 
@@ -296,7 +299,7 @@ public class SBNRestController {
 	 *         column will be the state's names (string), and the 3rd column will be
 	 *         the probability/opinion values (real number).
 	 */
-	@GetMapping("/marginals")
+	@RequestMapping(value = "/marginals", method = { RequestMethod.GET, RequestMethod.POST })
 	public String marginals(@RequestParam(name = "netID", required = true) String netID) {
 
 		// extract the algorithm from the ID
@@ -385,7 +388,7 @@ public class SBNRestController {
 	 * 
 	 * @throws IOException : when there is an I/O failure.
 	 */
-	@GetMapping("/dispose")
+	@RequestMapping(value = "/dispose", method = { RequestMethod.GET, RequestMethod.POST })
 	public void dispose(@RequestParam(name = "netID", required = true) String netID) throws IOException {
 
 		logger.debug("Disposing network ID '{}'", netID);
