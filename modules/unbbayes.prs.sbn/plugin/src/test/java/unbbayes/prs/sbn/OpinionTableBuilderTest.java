@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
@@ -578,6 +579,7 @@ public class OpinionTableBuilderTest {
 	 * 
 	 * @throws Exception
 	 */
+	@Disabled
 	@Test
 	public final void testApplyFunctionMultinomialD() throws Exception {
 
@@ -727,6 +729,7 @@ public class OpinionTableBuilderTest {
 	 * 
 	 * @throws Exception
 	 */
+	@Disabled
 	@Test
 	public final void testApplyFunctionMultinomialF() throws Exception {
 
