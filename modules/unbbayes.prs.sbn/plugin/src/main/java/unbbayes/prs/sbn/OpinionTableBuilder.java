@@ -71,16 +71,47 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 	public IProbabilityFunction getOpinionTable() {
 		logger.debug("Started translating count table to opinion...");
 
-		// Clone subnet
-		ProbabilisticNetwork net = new ProbabilisticNetwork("clone subnet");
-
-		PotentialTable countTable = getCountTable(); //contains r and s 
-		if (countTable == null) {
+		PotentialTable absoluteFrequencyTable = getCountTable(); // contains r and s
+		if (absoluteFrequencyTable == null) {
 			throw new IllegalStateException("You should call loadProbabilityFunction before this method.");
 		}
 
+		if (absoluteFrequencyTable.getVariableAt(0).getStatesSize() == 2) {
+			return getBinaryOpinionTable(absoluteFrequencyTable);
+		} else {
+			return getMultinomialOpinionTable(absoluteFrequencyTable);
+		}
+	}
+
+	/**
+	 * Original implementation of opinion tables limited to binary variables.
+	 * This method was already tested, so we chose to keep it as-is and extend
+	 * it to a multinomial version at {@link #getMultinomialOpinionTable(PotentialTable)}
+	 * instead.
+	 * 
+	 * @param countTable : the table of absolute frequency of data
+	 * @return the opinion table
+	 * @see #getMultinomialOpinionTable(PotentialTable)
+	 */
+	protected IProbabilityFunction getBinaryOpinionTable(PotentialTable countTable) {
+
+		if (countTable == null) {
+			throw new IllegalStateException("A null count table was provided to getBinaryOpinionTable... This might be due to version incompatibility.");
+		}
+		logger.debug("Started translating count table to BINARY opinion...");
+
+		
+		ProbabilisticNode childNode = (ProbabilisticNode) countTable.getVariableAt(0);
+		if (childNode.getStatesSize() != 2) {
+			throw new UnsupportedOperationException("Current implementation assumes binomial nodes only, but node "
+					+ childNode + " was non-binomial.");
+		}
+
+		// Clone subnet
+		ProbabilisticNetwork net = new ProbabilisticNetwork("clone subnet");
+		
 		// Clone child (82-117 cloning a net that contains b,d,u)
-		ProbabilisticNode childClone = ((ProbabilisticNode) countTable.getVariableAt(0)).basicClone();
+		ProbabilisticNode childClone = childNode.basicClone();
 		if (childClone.getStatesSize() != 2) {
 			throw new UnsupportedOperationException("Current implementation assumes binomial nodes only, but node "
 					+ childClone + " was non-binomial.");
@@ -149,6 +180,99 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 
 		logger.debug("Finished translation...");
 		return opinionTable;
+
+	
+	}
+	
+	/**
+	 * Extension of {@link #getBinaryOpinionTable(PotentialTable)} for multinomial variables
+	 * @param countTable : the table of absolute data frequency.
+	 * @return multinomial opinion table.
+	 */
+	protected IProbabilityFunction getMultinomialOpinionTable(PotentialTable countTable) {
+		throw new UnsupportedOperationException();
+
+//		if (countTable == null) {
+//			throw new IllegalStateException(
+//					"A null count table was provided to getBinaryOpinionTable... This might be due to version incompatibility.");
+//		}
+//		logger.debug("Started translating count table to MULTINOMIAL opinion...");
+//
+//		ProbabilisticNode childNode = (ProbabilisticNode) countTable.getVariableAt(0);
+//		if (childNode.getStatesSize() == 2) {
+//			logger.warn("getMultinomialOpinionTable was invoked for a binary variable. Repassing to the binary method instead... The table was: {}", countTable);
+//			return getBinaryOpinionTable(countTable);
+//		}
+//
+//		// Clone subnet
+//		ProbabilisticNetwork net = new ProbabilisticNetwork("clone subnet");
+//
+//		// Clone child (82-117 cloning a net that contains b,d,u)
+//		ProbabilisticNode childClone = childNode.basicClone();
+//		if (childClone.getStatesSize() != 2) {
+//			throw new UnsupportedOperationException("Current implementation assumes binomial nodes only, but node "
+//					+ childClone + " was non-binomial.");
+//		}
+//
+//		// so we need to append 1 additional state to represent the uncertainty
+//		childClone.appendState("uncertainty");
+//
+//		// Basicclone did not clone the table. It only created an empty table.
+//		// Adding the owner to the 0th index will initialize the table with the states
+//		// that the onwer has.
+//		// This function also creates the rows in the table
+//		// (based on the number of states in the owner node)
+//		childClone.getProbabilityFunction().addVariable(childClone);
+//
+//		// add child to subnet
+//		net.addNode(childClone);
+//
+//		// accessing the nodes
+//		for (int index = 1; index < countTable.variableCount(); index++) {
+//			ProbabilisticNode parentClone = ((ProbabilisticNode) countTable.getVariableAt(index)).basicClone();
+//			net.addNode(parentClone);
+//			try {
+//				// This will also create new columns to the table
+//				net.addEdge(new Edge(parentClone, childClone));
+//			} catch (InvalidParentException e) {
+//				throw new UnsupportedOperationException(
+//						"Failed to add parent '" + parentClone + "' to child '" + childClone + "'", e);
+//			}
+//		}
+//
+//		// Done with cloning
+//
+//		// now extract the opinion table (and populate it later)
+//		PotentialTable opinionTable = childClone.getProbabilityFunction();
+//
+//		// getting the number or rows in countable
+//		int numRows = countTable.getVariableAt(0).getStatesSize();
+//
+//		if (numRows != 2) {
+//			throw new UnsupportedOperationException(
+//					"Only boolean variables are allowed; The variable was: " + countTable.getVariableAt(0));
+//		}
+//
+//		// for loop for countTable (alt + down for switching the order of lines);
+//		// (command+shift+f = auto formatting)
+//		for (int offset = 0, opinionOffset = 0; offset < countTable.tableSize(); offset += numRows) {
+//			// translate (s, r) to (b,d,u) and store to opinionTable
+//			float s = countTable.getValue(offset); // 1st cell of each column
+//			float r = countTable.getValue(offset + 1); // 2nd cell of each column
+//
+//			float b = this.translateB(r, s); // equivalent to r
+//			float d = this.translateD(r, s); // equivalent to s
+//
+//			float u = this.translateU(r, s);
+//			opinionTable.setValue(opinionOffset, d); // 1st cell
+//			opinionTable.setValue(opinionOffset + 1, b); // 2nd cell
+//
+//			opinionTable.setValue(opinionOffset + 2, u); // 3rd cell
+//			opinionOffset += numRows + 1;
+//		}
+//
+//		logger.debug("Finished translation...");
+//		return opinionTable;
 
 	}
 
