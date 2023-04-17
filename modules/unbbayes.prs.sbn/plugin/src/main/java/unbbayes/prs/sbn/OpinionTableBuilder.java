@@ -27,6 +27,11 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 
 	private static Logger logger = LoggerFactory.getLogger(OpinionTableBuilder.class);
 
+	/** The default non-informative prior weight "W" used to estimate opinions. */
+	public static final float DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT = 2;
+
+	private float nonInformativePriorWeight = DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT;
+
 	private PotentialTable countTable;
 
 	/**
@@ -183,155 +188,234 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 
 	
 	}
-	
+
 	/**
-	 * Extension of {@link #getBinaryOpinionTable(PotentialTable)} for multinomial variables
+	 * Extension of {@link #getBinaryOpinionTable(PotentialTable)} for multinomial
+	 * variables.
+	 * <p>
+	 * The belief b_i of state i is given as:
+	 * </p>
+	 * 
+	 * <pre>
+	 * b_i = r_i / (W + SUM_j[r_j])
+	 * </pre>
+	 * <p>
+	 * The uncertainty u is given as:
+	 * </p>
+	 * 
+	 * <pre>
+	 * u = W / (W + SUM_j[r_j])
+	 * </pre>
+	 * 
+	 * While W is the non-informative prior weight, r_i is the absolute frequency of
+	 * the i-th state
+	 * 
 	 * @param countTable : the table of absolute data frequency.
 	 * @return multinomial opinion table.
 	 */
 	protected IProbabilityFunction getMultinomialOpinionTable(PotentialTable countTable) {
-		throw new UnsupportedOperationException();
 
-//		if (countTable == null) {
-//			throw new IllegalStateException(
-//					"A null count table was provided to getBinaryOpinionTable... This might be due to version incompatibility.");
-//		}
-//		logger.debug("Started translating count table to MULTINOMIAL opinion...");
-//
-//		ProbabilisticNode childNode = (ProbabilisticNode) countTable.getVariableAt(0);
-//		if (childNode.getStatesSize() == 2) {
-//			logger.warn("getMultinomialOpinionTable was invoked for a binary variable. Repassing to the binary method instead... The table was: {}", countTable);
-//			return getBinaryOpinionTable(countTable);
-//		}
-//
-//		// Clone subnet
-//		ProbabilisticNetwork net = new ProbabilisticNetwork("clone subnet");
-//
-//		// Clone child (82-117 cloning a net that contains b,d,u)
-//		ProbabilisticNode childClone = childNode.basicClone();
-//		if (childClone.getStatesSize() != 2) {
-//			throw new UnsupportedOperationException("Current implementation assumes binomial nodes only, but node "
-//					+ childClone + " was non-binomial.");
-//		}
-//
-//		// so we need to append 1 additional state to represent the uncertainty
-//		childClone.appendState("uncertainty");
-//
-//		// Basicclone did not clone the table. It only created an empty table.
-//		// Adding the owner to the 0th index will initialize the table with the states
-//		// that the onwer has.
-//		// This function also creates the rows in the table
-//		// (based on the number of states in the owner node)
-//		childClone.getProbabilityFunction().addVariable(childClone);
-//
-//		// add child to subnet
-//		net.addNode(childClone);
-//
-//		// accessing the nodes
-//		for (int index = 1; index < countTable.variableCount(); index++) {
-//			ProbabilisticNode parentClone = ((ProbabilisticNode) countTable.getVariableAt(index)).basicClone();
-//			net.addNode(parentClone);
-//			try {
-//				// This will also create new columns to the table
-//				net.addEdge(new Edge(parentClone, childClone));
-//			} catch (InvalidParentException e) {
-//				throw new UnsupportedOperationException(
-//						"Failed to add parent '" + parentClone + "' to child '" + childClone + "'", e);
-//			}
-//		}
-//
-//		// Done with cloning
-//
-//		// now extract the opinion table (and populate it later)
-//		PotentialTable opinionTable = childClone.getProbabilityFunction();
-//
-//		// getting the number or rows in countable
-//		int numRows = countTable.getVariableAt(0).getStatesSize();
-//
-//		if (numRows != 2) {
-//			throw new UnsupportedOperationException(
-//					"Only boolean variables are allowed; The variable was: " + countTable.getVariableAt(0));
-//		}
-//
-//		// for loop for countTable (alt + down for switching the order of lines);
-//		// (command+shift+f = auto formatting)
-//		for (int offset = 0, opinionOffset = 0; offset < countTable.tableSize(); offset += numRows) {
-//			// translate (s, r) to (b,d,u) and store to opinionTable
-//			float s = countTable.getValue(offset); // 1st cell of each column
-//			float r = countTable.getValue(offset + 1); // 2nd cell of each column
-//
-//			float b = this.translateB(r, s); // equivalent to r
-//			float d = this.translateD(r, s); // equivalent to s
-//
-//			float u = this.translateU(r, s);
-//			opinionTable.setValue(opinionOffset, d); // 1st cell
-//			opinionTable.setValue(opinionOffset + 1, b); // 2nd cell
-//
-//			opinionTable.setValue(opinionOffset + 2, u); // 3rd cell
-//			opinionOffset += numRows + 1;
-//		}
-//
-//		logger.debug("Finished translation...");
-//		return opinionTable;
+		if (countTable == null) {
+			throw new IllegalStateException(
+					"A null count table was provided to getBinaryOpinionTable... This might be due to version incompatibility.");
+		}
+		logger.debug("Started translating count table to MULTINOMIAL opinion...");
+
+		ProbabilisticNode childNode = (ProbabilisticNode) countTable.getVariableAt(0);
+		if (childNode.getStatesSize() == 2) {
+			logger.warn(
+					"getMultinomialOpinionTable was invoked for a binary variable. Repassing to the binary method instead... The table was: {}",
+					countTable);
+			return getBinaryOpinionTable(countTable);
+		}
+
+		// Clone subnet
+		ProbabilisticNetwork net = new ProbabilisticNetwork("clone subnet");
+
+		// Clone child
+		ProbabilisticNode childClone = childNode.basicClone();
+		if (childClone.getStatesSize() == 2) {
+			throw new UnsupportedOperationException(
+					"Invoked a method for non-binomial nodes, but " + childClone + " was binomial.");
+		}
+
+		// so we need to append 1 additional state to represent the uncertainty
+		childClone.appendState("uncertainty");
+
+		if (childClone.getProbabilityFunction().getVariableIndex(childClone) < 0) {
+			// Basicclone did not clone the table. It only created an empty table.
+			// Adding the owner to the 0th index will initialize the table with the states
+			// that the onwer has.
+			// This function also creates the rows in the table
+			// (based on the number of states in the owner node)
+			childClone.getProbabilityFunction().addVariable(childClone);
+		}
+
+		// add child to subnet
+		net.addNode(childClone);
+
+		// accessing the nodes
+		for (int index = 1; index < countTable.variableCount(); index++) {
+			ProbabilisticNode parentClone = ((ProbabilisticNode) countTable.getVariableAt(index)).basicClone();
+			net.addNode(parentClone);
+			try {
+				// This will also create new columns to the table
+				net.addEdge(new Edge(parentClone, childClone));
+			} catch (InvalidParentException e) {
+				throw new UnsupportedOperationException(
+						"Failed to add parent '" + parentClone + "' to child '" + childClone + "'", e);
+			}
+		}
+
+		// Done with cloning
+
+		// now extract the opinion table (and populate it later)
+		PotentialTable opinionTable = childClone.getProbabilityFunction();
+
+		// getting the number or rows in countable
+		int numRows = countTable.getVariableAt(0).getStatesSize();
+
+		// for loop for countTable
+		for (int offsetOriginalTable = 0, offsetNewTable = 0; offsetOriginalTable < countTable.tableSize();) {
+
+			// iterate on the cells of current column in order to
+			// calculate the sum of absolute frequency for the current column
+			float sum = 0f;
+			for (int row = 0; row < numRows; row++) {
+				sum += countTable.getValue(offsetOriginalTable + row);
+			}
+
+			// Now that we have the sum, iterate again on each cell in current column
+			for (int row = 0; row < numRows; row++) {
+				// extract r_i
+				float r = countTable.getValue(offsetOriginalTable + row);
+
+				// b_i = r_i / (W + SUM_j[r_j])
+				float b = this.translateMultinomialBelief(r, sum, getNonInformativePriorWeight());
+				opinionTable.setValue(offsetNewTable + row, b);
+			}
+
+			// u = W / (W + SUM_j[r_j])
+			float u = this.translateMultinomialUncertainty(sum, getNonInformativePriorWeight());
+			opinionTable.setValue(offsetNewTable + numRows, u); // last row
+
+			// go to next column in both tables
+			// next column in original (count) table
+			offsetNewTable += numRows + 1;
+			// next column in new (opinion) table
+			offsetOriginalTable += numRows;
+		}
+
+		logger.debug("Finished translation...");
+		return opinionTable;
 
 	}
 
 	/**
-	 * Description here
+	 * Translate absolute counts to opinion's belief.
+	 * 
+	 * <pre>
+	 * b_i = r_i / (W + SUM_j[r_j])
+	 * </pre>
+	 * 
+	 * @param r   : denote the number of observations of X
+	 * @param sum : total number of observations of X.
+	 * @param W   : non-informative prior weight. See
+	 *            {@link #getNonInformativePriorWeight()}
+	 * @return : belief of X
+	 * @throws NumberFormatException
+	 * @see {@link #getNonInformativePriorWeight()}
+	 */
+	protected float translateMultinomialBelief(float r, float sum, float W) {
+		if (Float.isInfinite(r) || Float.isInfinite(sum) || Float.isInfinite(W)) {
+			throw new NumberFormatException("This implementation does not accept inifinite data");
+		}
+		return r / (W + sum);
+	}
+
+	/**
+	 * Translate absolute counts to opinion's uncertainty.
+	 * 
+	 * <pre>
+	 * u = W / (W + SUM_j[r_j])
+	 * </pre>
+	 * 
+	 * @param sum : total number of observations of X.
+	 * @param W   : non-informative prior weight. See
+	 *            {@link #getNonInformativePriorWeight()}
+	 * @return : uncertainty of X
+	 * @throws NumberFormatException
+	 */
+	private float translateMultinomialUncertainty(float sum, float W) {
+		if (Float.isInfinite(sum) || Float.isInfinite(W)) {
+			throw new NumberFormatException("This implementation does not accept inifinite data");
+		}
+		return W / (W + sum);
+	}
+
+	/**
+	 * Translate absolute counts to opinion's belief.
 	 * 
 	 * @param r : denote the number of observations of X 
 	 * @param s : denote the number of observations of Xﾌ�
 	 * @return : belief of X
 	 * @throws NumberFormatException
+	 * @see {@link #getNonInformativePriorWeight()}
 	 */
 	protected float translateB(float r, float s) {
 		if (Float.isInfinite(r) || (Float.isInfinite(s))) {
 			throw new NumberFormatException("This implementation does not accept inifinite data");
 		}
-		return r / (2 + r + s);
+		return r / (getNonInformativePriorWeight() + r + s);
 	}
 	
 	/**
-	 * Description here
+	 * Translate absolute counts to opinion's disbelief.
 	 * 
 	 * @param r : denote the number of observations of X 
 	 * @param s : denote the number of observations of Xﾌ�
 	 * @return : disbelief of X
 	 * @throws NumberFormatException
+	 * @see {@link #getNonInformativePriorWeight()}
 	 */
 	protected float translateD(float r, float s) {
 		if (Float.isInfinite(r) || (Float.isInfinite(s))) {
 			throw new NumberFormatException("This implementation does not accept inifinite data");
 		}
-		return s / (2 + r + s);
+		return s / (getNonInformativePriorWeight() + r + s);
 	}
 
 	/**
-	 * Description here
+	 * Translate absolute counts to opinion's uncertainty.
 	 * 
 	 * @param r : denote the number of observations of X 
 	 * @param s : denote the number of observations of Xﾌ�
 	 * @return : uncertainty of X
 	 * @throws NumberFormatException
+	 * @see {@link #getNonInformativePriorWeight()}
 	 */
 	protected float translateU(float r, float s) {
 		if (Float.isInfinite(r) || (Float.isInfinite(s))) {
 			throw new NumberFormatException("This implementation does not accept inifinite data");
 	    }
-		return 2 / (2 + r + s);
+		return getNonInformativePriorWeight() / (getNonInformativePriorWeight() + r + s);
 	}
 	
 	
 	/**
-	 * Description here
+	 * Translate opinion to absolute counts.
 	 * 
-	 * @param b : denote the belif of X
+	 * @param b : denote the belief of X
 	 * @param u : uncertainty of X
 	 * @return : the number of observations of X
+	 * @see {@link #getNonInformativePriorWeight()}
+	 * @see #translateS(float, float)
+	 * @see #translateB(float, float)
+	 * @see #translateU(float, float)
 	 */
 	protected float translateR(float b, float u) {
 		if (u != 0){
-			return (2*b)/u;
+			return (getNonInformativePriorWeight()*b)/u;
 		}
 		else {
 			float positiveInf = Float.POSITIVE_INFINITY;
@@ -340,15 +424,20 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 	}
 	
 	/**
-	 * Description here
+	 * Translate opinion to absolute counts.
 	 * 
 	 * @param d : denote the disbelif of X
 	 * @param u : uncertainty of X
 	 * @return : the number of observations of Xﾌ�
+	 * @see {@link #getNonInformativePriorWeight()}
+	 * @see #translateR(float, float))
+	 * @see #translateD(float, float)
+	 * @see #translateU(float, float)
+
 	 */
 	protected float translateS(float d, float u) {
 		if (u != 0){
-			return (2*d)/u;
+			return (getNonInformativePriorWeight()*d)/u;
 		}
 		else {
 			float positiveInf = Float.POSITIVE_INFINITY;
@@ -510,4 +599,22 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 		this.countTable = countTable;
 	}
 
+	/**
+	 * @return non-informative prior weight "W" used for estimating opinions.
+	 * 
+	 * @see #DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT
+	 */
+	public float getNonInformativePriorWeight() {
+		return nonInformativePriorWeight;
+	}
+
+	/**
+	 * @param nonInformativePriorWeight : non-informative prior weight "W" used for
+	 *                                  estimating opinions.
+	 * 
+	 * @see #DEFAULT_NON_INFORMATIVE_PRIOR_WEIGHT
+	 */
+	public void setNonInformativePriorWeight(float nonInformativePriorWeight) {
+		this.nonInformativePriorWeight = nonInformativePriorWeight;
+	}
 }
