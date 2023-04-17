@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import unbbayes.gui.table.extension.CountTablePanelBuilder;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
@@ -503,6 +504,58 @@ public class MainTest {
 		
 		
 		// make sure the temporary files are cleaned up
+		Files.delete(outputFile.toPath());
+	}
+	
+
+	/**
+	 * Regression test method for {@link unbbayes.prs.sbn.Main#main(String[])}
+	 * for newest_sv6.net and test_newest_100.txt.
+	 * This configuration is adding 1 to the false count table.
+	 */
+	@Test
+	final void vtSV6RegressionTest() throws Exception {
+
+		// create an evidence CSV file that sets D=true.
+		File trainingFile = new File(getClass().getResource("/test_newest_100.txt").toURI()).getAbsoluteFile();
+
+		// the output file location
+		File outputFile = File.createTempFile(getClass().getName(), ".vtSV6RegressionTest.output.csv");
+		outputFile.delete();
+
+		String[] args = {
+				// network to load
+				"-n", new File(getClass().getResource("/newest_sv6.net").toURI()).getAbsolutePath(),
+				// training file
+				"-t", trainingFile.getAbsolutePath(),
+				// where to write the output
+				"-o", outputFile.getAbsolutePath() };
+		Main.main(args);
+
+		assertTrue(outputFile.exists());
+
+		// load the trained network file
+		ProbabilisticNetwork trainedNet = (ProbabilisticNetwork) new CountCompatibleNetIO().load(outputFile);
+		assertNotNull(trainedNet);
+		assertTrue(trainedNet.getNodeCount() > 0);
+
+		CountTablePanelBuilder countTableHandler = new CountTablePanelBuilder();
+		countTableHandler.setNetwork(trainedNet);
+
+		// check count tables
+		for (Node node : trainedNet.getNodes()) {
+			// ignore some deterministic nodes that are not actually "trained"
+			if (node.getName().startsWith("OR")
+					|| node.getName().startsWith("AND")
+					|| node.getName().startsWith("sv6")) {
+				continue;
+			}
+			countTableHandler.setProbabilityFunctionOwner(node);
+			PotentialTable countTable = countTableHandler.getCountTable();
+			assertNotNull(countTable, node.toString());
+			assertEquals(300, countTable.getSum(), 0.05d, node.toString());
+		}
+
 		Files.delete(outputFile.toPath());
 	}
 
