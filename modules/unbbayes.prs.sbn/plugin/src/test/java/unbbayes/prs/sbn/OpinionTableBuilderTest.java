@@ -579,7 +579,7 @@ public class OpinionTableBuilderTest {
 	 * 
 	 * @throws Exception
 	 */
-	@Disabled
+//	@Disabled
 	@Test
 	public final void testApplyFunctionMultinomialD() throws Exception {
 
@@ -729,7 +729,7 @@ public class OpinionTableBuilderTest {
 	 * 
 	 * @throws Exception
 	 */
-	@Disabled
+//	@Disabled
 	@Test
 	public final void testApplyFunctionMultinomialF() throws Exception {
 
@@ -757,7 +757,7 @@ public class OpinionTableBuilderTest {
 		// retrieve the opinion table by invoking getOpinionTable
 		PotentialTable opinionTable = (PotentialTable) builderToTest.getOpinionTable();
 		// opinion table must have +1 state for uncertainty
-		assertEquals(3 * 7 + 1, opinionTable.tableSize());
+		assertEquals(3 * (7 + 1), opinionTable.tableSize());
 
 		// extreme case1: b0=.5; bi=0; u=.5
 		for (int pivot = 0; pivot < opinionTable.tableSize(); pivot += (node.getStatesSize() + 1)) {
@@ -785,7 +785,7 @@ public class OpinionTableBuilderTest {
 		// retrieve the opinion table by invoking getOpinionTable
 		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
 		// opinion table must have +1 state for uncertainty
-		assertEquals(3 * 7 + 1, opinionTable.tableSize());
+		assertEquals(3 * (7 + 1), opinionTable.tableSize());
 
 		// checking it overwrote correctly
 		for (int pivot = 0; pivot < opinionTable.tableSize(); pivot += (node.getStatesSize() + 1)) {

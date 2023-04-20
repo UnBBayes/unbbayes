@@ -416,34 +416,33 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 	protected float translateR(float b, float u) {
 		if (u != 0){
 			return (getNonInformativePriorWeight()*b)/u;
-		}
-		else {
+		} else {
 			float positiveInf = Float.POSITIVE_INFINITY;
 			return b * positiveInf;
 		}
 	}
 	
-	/**
-	 * Translate opinion to absolute counts.
-	 * 
-	 * @param d : denote the disbelif of X
-	 * @param u : uncertainty of X
-	 * @return : the number of observations of Xﾌ�
-	 * @see {@link #getNonInformativePriorWeight()}
-	 * @see #translateR(float, float))
-	 * @see #translateD(float, float)
-	 * @see #translateU(float, float)
-
-	 */
-	protected float translateS(float d, float u) {
-		if (u != 0){
-			return (getNonInformativePriorWeight()*d)/u;
-		}
-		else {
-			float positiveInf = Float.POSITIVE_INFINITY;
-			return d * positiveInf;
-		}
-	}
+//	/**
+//	 * Translate opinion to absolute counts.
+//	 * 
+//	 * @param d : denote the disbelif of X
+//	 * @param u : uncertainty of X
+//	 * @return : the number of observations of Xﾌ�
+//	 * @see {@link #getNonInformativePriorWeight()}
+//	 * @see #translateR(float, float))
+//	 * @see #translateD(float, float)
+//	 * @see #translateU(float, float)
+//
+//	 */
+//	protected float translateS(float d, float u) {
+//		if (u != 0){
+//			return (getNonInformativePriorWeight()*d)/u;
+//		}
+//		else {
+//			float positiveInf = Float.POSITIVE_INFINITY;
+//			return d * positiveInf;
+//		}
+//	}
 
 	@Override
 	public IProbabilityFunction getProbabilityFunction() {
@@ -463,25 +462,22 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 		
 		// getting the number or rows in countable 
 		int numRows = countTable.getVariableAt(0).getStatesSize();
-		
-		if (numRows != 2) {
-			throw new UnsupportedOperationException("Only boolean variables are allowed; The variable was: "+ countTable.getVariableAt(0));
-		}
 
 		// for loop for countTable (alt + down for switching the order of lines); (command+shift+f = auto formatting)
-		for (int offset = 0, opinionOffset = 0; offset < countTable.tableSize(); offset += numRows) {
-			// translate (b,d,u) to (s, r) and storing them to countTable
-			float d = opinionTable.getValue(opinionOffset);    			
-			float b = opinionTable.getValue(opinionOffset+1);    
-			float u = opinionTable.getValue(opinionOffset+2);    
+		for (int countTableoOffset = 0, opinionTableOffset = 0; countTableoOffset < countTable.tableSize(); ) {
 			
-			float s = this.translateS(d, u);
-			float r = this.translateR(b, u);
+			// extract uncertainty at the last row
+			float u = opinionTable.getValue(numRows);  
 			
-			countTable.setValue(offset, s); // 1st cell
-			countTable.setValue(offset + 1, r); // 2nd cell
+			// extract belief and translate (b,u) to absolute counts
+			for (int state = 0; state < numRows; state++) {
+				float b = opinionTable.getValue(opinionTableOffset + state);    
+				float r = this.translateR(b, u);
+				countTable.setValue(countTableoOffset + state, r);
+			}
 
-			opinionOffset += numRows + 1;
+			opinionTableOffset += numRows + 1;
+			countTableoOffset += numRows;
 		}
 		logger.debug("Finished translation...");
 	
