@@ -4,16 +4,21 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.util.Map;
+import java.util.Map.Entry;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.DefaultParser;
 import org.apache.commons.cli.HelpFormatter;
 import org.apache.commons.cli.Options;
+import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Graph;
+import unbbayes.prs.sbn.sensitivity.ISBNSensitivityAnalysis;
+import unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis;
 
 /**
  *
@@ -61,7 +66,14 @@ public class Main {
 						+ "<NODE NAME 1>,uncertainty,<uncertainty VALUE>\n"
 						+ "<NODE NAME 2>,<STATE NAME 1>,<BELIEF VALUE 1>\n"
 						+ "<NODE NAME 2>,<STATE NAME 2>,<BELIEF VALUE 2>\n"
-						+ "<NODE NAME 1>,uncertainty,<uncertainty VALUE>\n" + "(...)");
+						+ "<NODE NAME 1>,uncertainty,<uncertainty VALUE>\n" + "(...)\n\n\n"
+						+ "If running in sensitivity analysis mode, then the outcoume will be:\n"
+						+ "NODE,MIN,MAX\n"
+						+ "<NODE NAME 1>,<MIN1>,<MAX1>\n"
+						+ "<NODE NAME 2>,<MIN2>,<MAX2>\n"
+						+ "(...)" );
+		options.addOption("s", "sensitivity", true,
+				"Runs in sensitivity analysis mode. The node and state to analyze must be specified as \"<NODE NAME>,<STATE NAME>\"");
 
 		// parse the command line arguments
 		logger.debug("Reading the command line arguments.");
@@ -108,8 +120,38 @@ public class Main {
 			logger.debug("Evidence file = {}", file);
 			out = new PrintStream(file);
 		}
+		
+		String sensitivityNode = null;
+		int sensitivityState = 0;
+		if (cmd.hasOption("sensitivity")) {
+			String nodeState = cmd.getOptionValue("sensitivity");
+			logger.debug("Sensitivity analysis mode: {}", nodeState);
+			String[] split = nodeState.split(",");
+			sensitivityNode = split[0];
+			sensitivityState = Integer.parseInt(split[1]);
+		}
 
-		if (trainingData == null) {
+		if (sensitivityNode != null) {
+			logger.debug("Running sensitivity analysis. Node =  {}, state = {}", sensitivityNode, sensitivityState);
+
+			ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
+			Map<String, StatisticalSummary> result = analysis.run(net, sensitivityNode, sensitivityState);
+
+			// print header
+			out.println("NODE,MIN,MAX");
+
+			// print values
+			for (Entry<String, StatisticalSummary> entry : result.entrySet()) {
+				// <NODE>,<MIN>,<MAX>
+				out.print(entry.getKey());
+				out.print(',');
+				out.print(entry.getValue().getMin());
+				out.print(',');
+				out.print(entry.getValue().getMax());
+				out.println();
+			}
+
+		} else if (trainingData == null) {
 
 			logger.debug("Starting SBN inference...");
 

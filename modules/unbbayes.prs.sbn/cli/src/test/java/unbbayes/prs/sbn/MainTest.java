@@ -459,7 +459,6 @@ public class MainTest {
 		// make sure the temporary files are cleaned up
 		Files.delete(outputFile.toPath());
 	}
-	
 
 	@Test
 	final void testRegressionTrue() throws Exception {
@@ -489,29 +488,27 @@ public class MainTest {
 
 		// object to handle count tables
 		OpinionTableBuilder countTableHandler = (OpinionTableBuilder) OpinionTableBuilder.getInstance();
-		
+
 		// the count tables must exist
 		ProbabilisticNode trainedNode = (ProbabilisticNode) trainedNet.getNode("E");
 		assertNotNull(trainedNode);
 		PotentialTable countTable = countTableHandler.getCountTable(trainedNet, trainedNode);
 		assertNotNull(countTable, trainedNode.toString());
 		assertEquals(2, countTable.tableSize(), trainedNode.toString());
-		
+
 		// the false state must have no data
 		assertEquals(0f, countTable.getValue(0), 0.00005f);
 		// the true state must have full data
 		assertEquals(2640f, countTable.getValue(1), 0.00005f);
-		
-		
+
 		// make sure the temporary files are cleaned up
 		Files.delete(outputFile.toPath());
 	}
-	
 
 	/**
-	 * Regression test method for {@link unbbayes.prs.sbn.Main#main(String[])}
-	 * for newest_sv6.net and test_newest_100.txt.
-	 * This configuration is adding 1 to the false count table.
+	 * Regression test method for {@link unbbayes.prs.sbn.Main#main(String[])} for
+	 * newest_sv6.net and test_newest_100.txt. This configuration is adding 1 to the
+	 * false count table.
 	 */
 	@Test
 	final void vtSV6RegressionTest() throws Exception {
@@ -545,8 +542,7 @@ public class MainTest {
 		// check count tables
 		for (Node node : trainedNet.getNodes()) {
 			// ignore some deterministic nodes that are not actually "trained"
-			if (node.getName().startsWith("OR")
-					|| node.getName().startsWith("AND")
+			if (node.getName().startsWith("OR") || node.getName().startsWith("AND")
 					|| node.getName().startsWith("sv6")) {
 				continue;
 			}
@@ -557,6 +553,68 @@ public class MainTest {
 		}
 
 		Files.delete(outputFile.toPath());
+	}
+
+	/**
+	 * Test of main on sensitivity analysis mode.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	final void mainSensitivityAnalysisTest() throws Exception {
+
+		// the output file location
+		File outputFile = File.createTempFile(getClass().getName(), ".sensitivity.output.csv");
+		outputFile.delete();
+
+		File netFile = new File(getClass().getResource("/sbn_trained.net").toURI());
+
+		String[] args = {
+				// network to load
+				"-n", netFile.getAbsolutePath(),
+				// sensitivity analysis mode: analyze node D, state 1
+				"-s", "Mission,1",
+				// where to write the output
+				"-o", outputFile.getAbsolutePath() };
+		Main.main(args);
+
+		assertTrue(outputFile.exists());
+
+		// load the output as CSV
+		String readString = Files.readString(outputFile.toPath());
+		CSVParser parser = CSVParser.parse(readString, CSVFormat.DEFAULT.withFirstRecordAsHeader());
+		List<CSVRecord> records = parser.getRecords();
+
+		// read the network to compare
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
+
+		// number of records should match number of nodes minus the tested node
+		assertEquals(net.getNodeCount() - 1, records.size());
+
+		for (CSVRecord rec : records) {
+
+			assertEquals(3, rec.size());
+
+			// 1st column should be node name
+			String nodeName = rec.get(0);
+			assertNotNull(net.getNode(nodeName), rec.toString());
+
+			// 2nd column should be min
+			double min = Double.parseDouble(rec.get(1));
+			assertFalse(Double.isNaN(min), rec.toString());
+			assertTrue(min < (1 + PROB_ERROR), rec.toString());
+			assertTrue(min > -PROB_ERROR, rec.toString());
+
+			// 3rd column should be max
+			double max = Double.parseDouble(rec.get(1));
+			assertFalse(Double.isNaN(max), rec.toString());
+			assertTrue(max < (1 + PROB_ERROR), rec.toString());
+			assertTrue(max >= min, rec.toString());
+		}
+		parser.close();
+
+		outputFile.deleteOnExit();
+		outputFile.delete();
 	}
 
 }
