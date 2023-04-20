@@ -594,6 +594,7 @@ public class MainTest {
 
 		// read the console content as string
 		String consoleOutput = byteArrayStream.toString();
+		System.out.println(consoleOutput);
 
 		// make sure the header was printed
 		assertTrue(consoleOutput.contains("NODE,MIN,MAX"), consoleOutput);
