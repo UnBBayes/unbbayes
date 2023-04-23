@@ -670,4 +670,66 @@ public class MainTest {
 		outputFile.delete();
 	}
 
+	/**
+	 * Test of main on sensitivity analysis mode for the UAV_SBN_simple.net.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	final void mainSensitivityAnalysisUAVFileTest() throws Exception {
+		
+		// the output file location
+		File outputFile = File.createTempFile(getClass().getName(), "GMU_UAV_SBN.net.sensitivity.output.csv");
+		outputFile.delete();
+		
+		File netFile = new File(getClass().getResource("/GMU_UAV_SBN.net").toURI());
+		
+		String[] args = {
+				// network to load
+				"-n", netFile.getAbsolutePath(),
+				// sensitivity analysis mode: analyze 'Goal' node, uncertainty mass (state 2)
+				"-s", "Goal,2",
+				// where to write the output
+				"-o", outputFile.getAbsolutePath() };
+		Main.main(args);
+		
+		assertTrue(outputFile.exists());
+		
+		// load the output as CSV
+		String readString = Files.readString(outputFile.toPath());
+		CSVParser parser = CSVParser.parse(readString, CSVFormat.DEFAULT.withFirstRecordAsHeader());
+		List<CSVRecord> records = parser.getRecords();
+		
+		// read the network to compare
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
+		
+		// number of records should match number of nodes minus the tested node
+		assertEquals(net.getNodeCount() - 1, records.size());
+		
+		for (CSVRecord rec : records) {
+			
+			assertEquals(3, rec.size());
+			
+			// 1st column should be node name
+			String nodeName = rec.get(0);
+			assertNotNull(net.getNode(nodeName), rec.toString());
+			
+			// 2nd column should be min
+			double min = Double.parseDouble(rec.get(1));
+			assertFalse(Double.isNaN(min), rec.toString());
+			assertTrue(min < (1 + PROB_ERROR), rec.toString());
+			assertTrue(min > -PROB_ERROR, rec.toString());
+			
+			// 3rd column should be max
+			double max = Double.parseDouble(rec.get(1));
+			assertFalse(Double.isNaN(max), rec.toString());
+			assertTrue(max < (1 + PROB_ERROR), rec.toString());
+			assertTrue(max >= min, rec.toString());
+		}
+		parser.close();
+		
+		outputFile.deleteOnExit();
+		outputFile.delete();
+	}
+
 }
