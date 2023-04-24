@@ -87,15 +87,24 @@ public class WhatIfSBNSensitivityAnalysis implements ISBNSensitivityAnalysis {
 			int numStates = node.getStatesSize() - 1;
 
 			SummaryStatistics stat = new SummaryStatistics();
-
+			
+			// collect statistics without evidence
+			algorithm.propagate();
+			if (state >= node.getStatesSize()) {
+				state = node.getStatesSize() - 1;
+			}
+			stat.addValue(queryNode.getMarginalAt(state));
+			
+			algorithm.reset();
+			//collect statistics with evidence
 			for (int evidenceState = 0; evidenceState < numStates; evidenceState++) {
 
 				node.addFinding(evidenceState);
 				algorithm.propagate();
 
-				if (state >= node.getStatesSize()) {
-					state = node.getStatesSize() - 1;
-				}
+//				if (state >= node.getStatesSize()) {
+//					state = node.getStatesSize() - 1;
+//				}
 
 				stat.addValue(queryNode.getMarginalAt(state));
 			}
