@@ -855,6 +855,87 @@ public class OpinionTableBuilderTest {
 		}
 
 	}
+	
+
+	/**
+	 * Regression test for a bug that happens in
+	 * opinion tables with multiple columns, the 1st column
+	 * has very low uncertainty, and other columns
+	 * have high uncertainty: the bug causes all columns
+	 * in the respective count table to have very
+	 * high counts.
+	 *
+	 *
+	 * @throws Exception
+	 */
+	@Disabled
+	@Test
+	public final void testRegressionLowUncertainty1stColumn() throws Exception {
+		
+		Graph graph = new CountCompatibleNetIO().load(new File(getClass().getResource("/DEF.net").toURI()));
+		assertNotNull(graph);
+
+		// cast graph to probabilistic network
+		ProbabilisticNetwork net = (ProbabilisticNetwork) graph;
+
+		// instantiate the object to test
+		OpinionTableBuilder builderToTest = (OpinionTableBuilder) OpinionTableBuilder.getInstance();
+
+		
+		// retrieve the node to test
+		Node nodeE = net.getNode("E");
+		// make sure the node was retrieved
+		assertNotNull(nodeE);
+
+		// retrieve the count tables (i.e., the beta parameters).
+		PotentialTable countTable = builderToTest.getCountTable(net, nodeE);
+
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTable);
+
+		// retrieve the opinion table by invoking getOpinionTable
+		PotentialTable opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+
+		// Set very low uncertainty in 1st column
+		opinionTable.setValue(0, 0.0f);
+		opinionTable.setValue(1, 0.0001f);
+		opinionTable.setValue(2, 0.9999f); // uncertainty
+		
+		// Set high uncertainty in 2nd column
+		opinionTable.setValue(3, 0.2f);
+		opinionTable.setValue(4, 0.2f);
+		opinionTable.setValue(5, 0.6f); // uncertainty
+
+		// overwriting to the original opinion table
+		builderToTest.applyFunction(opinionTable);
+
+		// retrieve the count tables (i.e., the beta parameters).
+		countTable = builderToTest.getCountTable(net, nodeE);
+
+		// Make sure the absolute counts are consistent
+		// Low uncertainty = high counts
+		assertTrue(1000 < countTable.getValue(1));
+		// High uncertainty = low counts
+		assertTrue(1000 > countTable.getValue(2));
+		assertTrue(1000 > countTable.getValue(3));
+		
+		// invoke the loadProbabilityFunction with the above count tables
+		builderToTest.loadProbabilityFunction(countTable);
+
+		// retrieve the opinion table by invoking getOpinionTable
+		opinionTable = (PotentialTable) builderToTest.getOpinionTable();
+
+		// checking it overwrote correctly
+		assertEquals(0.0f, opinionTable.getValue(0), PROB_ERROR_MARGIN);
+		assertEquals(0.0001f, opinionTable.getValue(1), PROB_ERROR_MARGIN);
+		assertEquals(0.9999f, opinionTable.getValue(2), PROB_ERROR_MARGIN);
+		assertEquals(0.2f, opinionTable.getValue(3), PROB_ERROR_MARGIN);
+		assertEquals(0.2f, opinionTable.getValue(4), PROB_ERROR_MARGIN);
+		assertEquals(0.6f, opinionTable.getValue(5), PROB_ERROR_MARGIN);
+		
+	}
+
+	
 
 }
 
