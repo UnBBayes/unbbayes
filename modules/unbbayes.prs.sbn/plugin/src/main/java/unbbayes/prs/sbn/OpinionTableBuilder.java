@@ -467,7 +467,7 @@ public class OpinionTableBuilder implements IOpinionTableBuilder {
 		for (int countTableoOffset = 0, opinionTableOffset = 0; countTableoOffset < countTable.tableSize(); ) {
 			
 			// extract uncertainty at the last row
-			float u = opinionTable.getValue(numRows);  
+			float u = opinionTable.getValue(opinionTableOffset + numRows);  
 			
 			// extract belief and translate (b,u) to absolute counts
 			for (int state = 0; state < numRows; state++) {

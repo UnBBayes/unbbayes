@@ -868,7 +868,7 @@ public class OpinionTableBuilderTest {
 	 *
 	 * @throws Exception
 	 */
-	@Disabled
+//	@Disabled
 	@Test
 	public final void testRegressionLowUncertainty1stColumn() throws Exception {
 		
@@ -898,8 +898,8 @@ public class OpinionTableBuilderTest {
 
 		// Set very low uncertainty in 1st column
 		opinionTable.setValue(0, 0.0f);
-		opinionTable.setValue(1, 0.0001f);
-		opinionTable.setValue(2, 0.9999f); // uncertainty
+		opinionTable.setValue(1, 0.9999f);
+		opinionTable.setValue(2, 0.0001f); // uncertainty
 		
 		// Set high uncertainty in 2nd column
 		opinionTable.setValue(3, 0.2f);
@@ -927,8 +927,8 @@ public class OpinionTableBuilderTest {
 
 		// checking it overwrote correctly
 		assertEquals(0.0f, opinionTable.getValue(0), PROB_ERROR_MARGIN);
-		assertEquals(0.0001f, opinionTable.getValue(1), PROB_ERROR_MARGIN);
-		assertEquals(0.9999f, opinionTable.getValue(2), PROB_ERROR_MARGIN);
+		assertEquals(0.9999f, opinionTable.getValue(1), PROB_ERROR_MARGIN);
+		assertEquals(0.0001f, opinionTable.getValue(2), PROB_ERROR_MARGIN);
 		assertEquals(0.2f, opinionTable.getValue(3), PROB_ERROR_MARGIN);
 		assertEquals(0.2f, opinionTable.getValue(4), PROB_ERROR_MARGIN);
 		assertEquals(0.6f, opinionTable.getValue(5), PROB_ERROR_MARGIN);
