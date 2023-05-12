@@ -768,7 +768,7 @@ public class OpinionTableBuilderTest {
 				opinionTable.setValue(pivot + row, 0f);
 			}
 			// uncertainty
-			opinionTable.setValue(node.getStatesSize(), 0.5f);
+			opinionTable.setValue(pivot + node.getStatesSize(), 0.5f);
 		}
 
 		// overwriting to the original opinion table
@@ -807,7 +807,7 @@ public class OpinionTableBuilderTest {
 				opinionTable.setValue(pivot + row, 1f / node.getStatesSize());
 			}
 			// uncertainty
-			opinionTable.setValue(node.getStatesSize(), 0f);
+			opinionTable.setValue(pivot + node.getStatesSize(), 0f);
 		}
 
 		// overwriting to the original opinion table
