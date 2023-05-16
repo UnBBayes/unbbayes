@@ -76,7 +76,18 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	private String defaultNodeNamePrefix = "";
 
 	private boolean isToDisableDirection = false;
+
+	private boolean forceTableSizeJointState = false;
 	
+	public NetIO() {
+		super();
+		try {
+			this.setForceTableSizeJointState(Debug.isDebugMode());
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+
 	/**
 	 *  Loads a NET format file using default node/network builder.
 	 *  In other words, this method returns exactly instances of ProbabilisticNetwork filled
@@ -1082,8 +1093,33 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			int[] coord;
 			boolean[] paren = new boolean[sizeVa1];
 
-			int sizeDados = auxTabPot.tableSize();
-			for (int tableCellIndex = 0; tableCellIndex < sizeDados; tableCellIndex++) {	// iterating on each cell of the table
+			int dataSize = auxTabPot.tableSize();
+			// calculate the joint state size to make sure it's consistent
+			if (isForceTableSizeJointState()) {
+				int numJointStates = 1;
+				for (int varIndex = 0; varIndex < auxTabPot
+						.variableCount(); varIndex++) {
+					numJointStates *= auxTabPot.getVariableAt(varIndex)
+							.getStatesSize();
+				}
+				if (numJointStates != dataSize) {
+					Debug.println("[WARNING] expected table size of "
+							+ auxTabPot + " is " + numJointStates
+							+ ", but obtained " + dataSize);
+					if (numJointStates < dataSize) {
+						Debug.println(
+								"[WARNING] forcing table size of " + auxTabPot
+										+ " to " + numJointStates + " now...");
+						dataSize = numJointStates;
+					} else {
+						throw new ArrayIndexOutOfBoundsException(
+								"Expected table size of " + auxTabPot + " is "
+										+ numJointStates + ", but obtained "
+										+ dataSize);
+					}
+				}
+			}
+			for (int tableCellIndex = 0; tableCellIndex < dataSize; tableCellIndex++) {	// iterating on each cell of the table
 				coord = auxTabPot.getMultidimensionalCoord(tableCellIndex);
 
 				int tableVarIndex = 0;		// index to be used to iterate on variables in the table
@@ -1325,5 +1361,28 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	public void setToDisableDirection(boolean isToDisableDirection) {
 		this.isToDisableDirection = isToDisableDirection;
 	}
-	
+
+	/**
+	 * @return if true,
+	 *         {@link #savePotentialDeclarationBody(PrintStream, Node, SingleEntityNetwork)}
+	 *         will enforce the potential size to be the calculated joint state
+	 *         instead of {@link PotentialTable#tableSize()}. This is to make
+	 *         sure {@link PotentialTable#tableSize()} is consistent.
+	 */
+	public boolean isForceTableSizeJointState() {
+		return forceTableSizeJointState;
+	}
+
+	/**
+	 * @param forceTableSizeJointState
+	 *            : if true,
+	 *            {@link #savePotentialDeclarationBody(PrintStream, Node, SingleEntityNetwork)}
+	 *            will enforce the potential size to be the calculated joint
+	 *            state instead of {@link PotentialTable#tableSize()}. This is
+	 *            to make sure {@link PotentialTable#tableSize()} is consistent.
+	 */
+	public void setForceTableSizeJointState(boolean forceTableSizeJointState) {
+		this.forceTableSizeJointState = forceTableSizeJointState;
+	}
+
 }
