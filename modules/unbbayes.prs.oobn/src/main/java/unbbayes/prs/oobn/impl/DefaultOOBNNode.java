@@ -297,17 +297,17 @@ public class DefaultOOBNNode implements IOOBNNode {
 		
 		// a node must never be a parent of 2 or more instance input nodes
 		// we are not testing it to ordinal input node because addParent is doing so
-		if ((node.getType() == node.TYPE_INSTANCE_INPUT) ) {			
-			if (this.getOOBNChildren() != null) {
-				// check if this already has an input instance node
-				for (IOOBNNode child : this.getOOBNChildren()) {
-					if ((child.getType() == child.TYPE_INSTANCE_INPUT)) {
-						throw new IllegalArgumentException(resource.getString("NoNodeIsParentOf2InstanceInput"));
-					}
-				}
-			}			
-			
-		}
+//		if ((node.getType() == node.TYPE_INSTANCE_INPUT) ) {			
+//			if (this.getOOBNChildren() != null) {
+//				// check if this already has an input instance node
+//				for (IOOBNNode child : this.getOOBNChildren()) {
+//					if ((child.getType() == child.TYPE_INSTANCE_INPUT)) {
+//						throw new IllegalArgumentException(resource.getString("NoNodeIsParentOf2InstanceInput"));
+//					}
+//				}
+//			}			
+//			
+//		}
 		
 		
 		if ((this.getType() == this.TYPE_INSTANCE)) {
