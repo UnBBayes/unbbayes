@@ -141,8 +141,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	/** This is the error margin used when comparing probabilities */
 	public static final float ERROR_MARGIN = 0.00005f;
-	
-	/** Probability to be considered effectively as zero in {@link #FORCE_IMPOSSIBLE_EVIDENCE_ALGORITHM_LISTENER} */
+
+	/**
+	 * Probability to be considered effectively as zero in
+	 * {@link #FORCE_IMPOSSIBLE_EVIDENCE_ALGORITHM_LISTENER}
+	 */
 	public static final float VIRTUAL_ZERO_PROBABILITY = 1E-20f;
 
 	/**
@@ -379,11 +382,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			 * Name of nodes in evidenceMap whose evidences are negative
 			 * (indicate evidence NOT in a given state)
 			 */
-			Set<String> negativeEvidenceNodeNames = new HashSet<String>(); 
+			Set<String> negativeEvidenceNodeNames = new HashSet<String>();
 			/*
 			 * backup plan for cases when we could not create virtual nodes
 			 */
-			Map<String, float[]> likelihoodMap = new HashMap<String, float[]>(); 
+			Map<String, float[]> likelihoodMap = new HashMap<String, float[]>();
 
 			if ((algorithm.getNetwork() != null) && (algorithm
 					.getNetwork() instanceof SingleEntityNetwork)) {
@@ -393,7 +396,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				 * Iterate in a new list, because net.getNodes may suffer
 				 * concurrent changes because of virtual nodes.
 				 */
-				for (Node n : new ArrayList<Node>(net.getNodes())) { 
+				for (Node n : new ArrayList<Node>(net.getNodes())) {
 					if (n instanceof TreeVariable) {
 						TreeVariable node = (TreeVariable) n;
 						if (node.hasEvidence()) {
@@ -423,7 +426,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 										 * The main node is the one carrying the
 										 * likelihood ratio
 										 */
-										evidenceNodes.add(node); 
+										evidenceNodes.add(node);
 										// if conditional soft evidence, add all
 										// condition nodes (if non-conditional,
 										// then this will add an empty list)
@@ -592,7 +595,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			}
 		}
 	};
-	
 
 	/**
 	 * This listener can be used to print marginals to console after
@@ -860,7 +862,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 //						}
 //					}
 //				}
-				
+
 				// force 0% in cliques to become low, non-zero probability
 				if (algorithm instanceof JunctionTreeAlgorithm) {
 					IJunctionTree junctionTree = ((JunctionTreeAlgorithm) algorithm)
@@ -902,16 +904,21 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	/**
 	 * Positive hard evidence will be automatically absorbed with this listener.
-	 * Note: virtual nodes supposedly have positive hard evidence,
-	 * so this can be used to absorb virtual evidence too.
+	 * Note: virtual nodes supposedly have positive hard evidence, so this can
+	 * be used to absorb virtual evidence too.
 	 * 
 	 * @see #addInferencceAlgorithmListener(IInferenceAlgorithmListener)
 	 */
 	public static final IInferenceAlgorithmListener AUTOMATIC_POSITIVE_HARD_EVIDENCE_ABSORTION_LISTENER = new IInferenceAlgorithmListener() {
 
-		public void onBeforeReset(IInferenceAlgorithm algorithm) {/* Empty method */}
-		public void onAfterRun(IInferenceAlgorithm algorithm) {/* Empty method */}
-		public void onAfterReset(IInferenceAlgorithm algorithm) {/* Empty method */}
+		public void onBeforeReset(IInferenceAlgorithm algorithm) {
+			/* Empty method */}
+
+		public void onAfterRun(IInferenceAlgorithm algorithm) {
+			/* Empty method */}
+
+		public void onAfterReset(IInferenceAlgorithm algorithm) {
+			/* Empty method */}
 
 		/** Explicitly disallow hybrid networks */
 		public void onBeforeRun(IInferenceAlgorithm algorithm) {
@@ -1049,7 +1056,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		super();
 		// initialize commands for checkConsistency
 		try {
-			this.setVerifyConsistencyCommandList(this.initConsistencyCommandList());
+			this.setVerifyConsistencyCommandList(
+					this.initConsistencyCommandList());
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -1058,11 +1066,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// "mandatory", so it is interesting to be able to disable them when
 		// needed)
 		try {
-			this.addInferencceAlgorithmListener(DEFAULT_INFERENCE_ALGORITHM_LISTENER);
+			this.addInferencceAlgorithmListener(
+					DEFAULT_INFERENCE_ALGORITHM_LISTENER);
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
-		
+
 		// allow evidence to impossible states forcefully
 //		try {
 //			this.addInferencceAlgorithmListener(FORCE_IMPOSSIBLE_EVIDENCE_ALGORITHM_LISTENER);
@@ -1476,7 +1485,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					throw new NullPointerException("No compilation pane for "
 							+ this.getName() + " could be obtained.");
 				}
-				// make sure the compiled net window is present in the content pane
+				// make sure the compiled net window is present in the content
+				// pane
 				if (this.getMediator().getScreen().getContentPane()
 						.getComponentZOrder(component) < 0) {
 					// add to the content pane if not present
@@ -2704,9 +2714,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				// if we have access to the controller, update status label
 				float totalEstimateProb = this.getNet().PET();
 				this.getMediator().getScreen()
-				.setStatus(this.getResource()
-						.getString("statusEvidenceProbabilistic")
-						+ (totalEstimateProb * 100.0) + "%");
+						.setStatus(this.getResource()
+								.getString("statusEvidenceProbabilistic")
+								+ (totalEstimateProb * 100.0) + "%");
 			}
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed to update status label.", e);
@@ -3503,7 +3513,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		 * shall not be delete node from net)
 		 */
 		Map<INode, List<Float>> entriesToBeDeleted = new HashMap<INode, List<Float>>();
-		
+
 		List<TreeVariable> nodesToResetEvidenceAtTheEnd = new ArrayList<TreeVariable>(
 				evidences.size()); // TreeVariable#resetEvidence() will be
 									// called for nodes in this list will
@@ -3543,11 +3553,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				// check if it is normalized
 				float sum = 0f;
 				/*
-				 * Also, use same loop to convert to an array of 
-				 * float instead of Float
+				 * Also, use same loop to convert to an array of float instead
+				 * of Float
 				 */
-				float[] likelihood = new float[prob.size()]; 
-				
+				float[] likelihood = new float[prob.size()];
+
 				for (int i = 0; i < prob.size(); i++) {
 					Float value = prob.get(i);
 					if (isUnspecifiedProb(value)) {
@@ -3591,12 +3601,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					isNegativeHardEvidence = false;
 					// also mark this entry as positive (actually, non-negative)
 					// hard evidence.
-					
+
 					/*
-					 * normal hard evidences will be deleted
-					 * from net
+					 * normal hard evidences will be deleted from net
 					 */
-					entriesToBeDeleted.put(entry.getKey(), entry.getValue()); 
+					entriesToBeDeleted.put(entry.getKey(), entry.getValue());
 				} else {
 					isNegativeHardEvidence = true;
 					resolvedState = -resolvedState - 1;
@@ -3628,7 +3637,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				 * states to 0). Just set the flag indicating presence of a
 				 * finding
 				 */
-				probNode.addFinding(resolvedState, isNegativeHardEvidence); 
+				probNode.addFinding(resolvedState, isNegativeHardEvidence);
 
 				hasProbChange = true; // indicate that at least one node was
 										// marked for a change
@@ -3666,7 +3675,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		// delete resolved nodes
 		if (isToDeleteNode) {
 			// only delete nodes which are not negative hard evidence
-			for (INode node : entriesToBeDeleted.keySet()) { 
+			for (INode node : entriesToBeDeleted.keySet()) {
 				// connect the parents, because they shall be conditionally
 				// dependent even after resolution
 				if (isToConnectParentsWhenAbsorbingNode()) {
@@ -3737,14 +3746,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					}
 				}
 				// this will supposedly delete the nodes from cliques as well
-				getNet().removeNode((Node) node); 
+				getNet().removeNode((Node) node);
 			}
 			/*
 			 * Special treatment if the node to remove makes the clique to
 			 * become empty. Keep track of which cliques were detected to be
 			 * empty
 			 */
-			List<Clique> emptyCliques = new ArrayList<Clique>(); 
+			List<Clique> emptyCliques = new ArrayList<Clique>();
 			for (Clique clique : getNet().getJunctionTree().getCliques()) {
 				// TODO update only the important clique
 				if (clique.getProbabilityFunction().tableSize() <= 0) {
@@ -3755,7 +3764,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					 * if there is only 1 possible state, it should have 100%
 					 * probability4
 					 */
-					clique.getProbabilityFunction().setValue(0, 1f); 
+					clique.getProbabilityFunction().setValue(0, 1f);
 					// don't forget to keep track of empty cliques, so that we
 					// can eventually remove them later if necessary
 					emptyCliques.add(clique);
@@ -4292,21 +4301,6 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				this.addNode(newNode);
 			}
 
-			// copy edges
-//			for (Edge oldEdge : originalNet.getEdges()) {
-//				Node node1 = this.getNode(oldEdge.getOriginNode().getName());
-//				Node node2 = this.getNode(oldEdge.getDestinationNode().getName());
-//				if (node1 == null || node2 == null) {
-//					Debug.println(getClass(), oldEdge + " has a node which was not copied to the cloned network.");
-//					continue;
-//				}
-//				Edge newEdge = new Edge(node1, node2);
-//				try {
-//					this.addEdge(newEdge);
-//				} catch (InvalidParentException e) {
-//					throw new RuntimeException("Could not clone edge " + oldEdge +" of network " + originalNet , e);
-//				}
-//			}
 			// copy edges, but accordingly to CPT
 			for (Node node : originalNet.getNodes()) {
 				if (!(node instanceof ProbabilisticNode)) {
@@ -4372,20 +4366,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				}
 			}
 
-			// mapping between original cliques/separator to copied
-			// clique/separator
-			// (cliques are needed posteriorly in order to copy separators, and
-			// seps are needed in order to copy relation from node to
-			// clique/separators)
-			Map<IRandomVariable, IRandomVariable> oldCliqueToNewCliqueMap = new HashMap<IRandomVariable, IRandomVariable>(); // cannot
-																																// use
-																																// tree
-																																// map,
-																																// because
-																																// cliques
-																																// are
-																																// not
-																																// comparable
+			/*
+			 * This is a mapping between original cliques/separator to copied
+			 * clique/separator (cliques are needed posteriorly in order to copy
+			 * separators, and seps are needed in order to copy relation from
+			 * node to clique/separators). It cannot be a tree map, because
+			 * cliques are not comparable.
+			 */
+			Map<IRandomVariable, IRandomVariable> oldCliqueToNewCliqueMap = new HashMap<>();
 
 			// copy cliques if there are cliques to copy
 			if (originalNet.getJunctionTree() != null
@@ -4467,13 +4455,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						continue;
 					}
 
-					// copy potential
-					newPotential.setValues(origPotential.getValues()); // they
-																		// supposedly
-																		// have
-																		// the
-																		// same
-																		// size
+					// Copy potential.
+					// They supposedly have the same size.
+					newPotential.setValues(origPotential.getValues()); 
 
 					// NOTE: this is ignoring utility table and nodes
 					this.getJunctionTree().addSeparator(newSeparator);
@@ -4556,20 +4540,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	public ProbabilisticNetwork updateCPTBasedOnCliques() {
 		InCliqueConditionalProbabilityExtractor cptExtractor = (InCliqueConditionalProbabilityExtractor) InCliqueConditionalProbabilityExtractor
 				.newInstance();
-		cptExtractor.setToJoinCliquesWhenNoCliqueFound(true); // force the
-																// extractor to
-																// join cliques
-																// when there is
-																// no clique
-																// containing
-																// all questions
-																// simultaneously
+		/*
+		 * Force the extractor to join cliques when there is no
+		 * clique containing all questions simultaneously.
+		 */
+		cptExtractor.setToJoinCliquesWhenNoCliqueFound(true); 
 
-		NormalizeTableFunction normalizer = new NormalizeTableFunction(); // responsible
-																			// for
-																			// normalizing
-																			// the
-																			// CPT
+		// responsible for normalizing the CPT
+		NormalizeTableFunction normalizer = new NormalizeTableFunction(); 
 
 		for (Node node : getNet().getNodes()) {
 			if (node instanceof ProbabilisticNode) {
@@ -4583,9 +4561,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						.buildCondicionalProbability(node,
 								(List) oldCPT.variableList.subList(1,
 										oldCPT.variableList.size()),
-								getNet(), null); // null as the algorithm forces
-													// the return to be
-													// conditional probabilities
+								getNet(),
+								// null because the algorithm forces
+								// the return to be
+								// conditional probabilities
+								null);
 
 				// iterate over columns of the table, not over each cell
 				for (int indexOf1stCellOfColumn = 0; indexOf1stCellOfColumn < oldCPT
@@ -4605,19 +4585,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						}
 					}
 
-					// if it is impossible state, then fill with uniform
-					// distribution. If it is a possible state, then update with
-					// new distribution
-					int statesSize = oldCPT.getVariableAt(0).getStatesSize(); // this
-																				// is
-																				// how
-																				// many
-																				// cells
-																				// to
-																				// fill
-																				// in
-																				// this
-																				// iteration
+					/*
+					 * If it is impossible state, then fill with uniform
+					 * distribution. If it is a possible state, then update with
+					 * new distribution. This is how many cells to fill in
+					 * this iteration
+					 */
+					int statesSize = oldCPT.getVariableAt(0).getStatesSize(); 
+					
 					if (isImpossibleState) {
 						// this is an invalid column in cpt (because parents are
 						// impossible), so fill with uniform.
@@ -4748,12 +4723,12 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (int stateNode1 = 0; stateNode1 < numStatesNode1; stateNode1++) {
 
 			// this map is going to be used to calculate joint prob
-			nodesAndStatesForJointProb.put(probNode1, stateNode1); 
+			nodesAndStatesForJointProb.put(probNode1, stateNode1);
 
 			for (int stateNode2 = 0; stateNode2 < numStatesNode2; stateNode2++) {
 
 				// this map is going to be used to calculate joint probability
-				nodesAndStatesForJointProb.put(probNode2, stateNode2); 
+				nodesAndStatesForJointProb.put(probNode2, stateNode2);
 
 				// extract the joint probability of current combination of
 				// states
@@ -4767,7 +4742,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				// -log2(marginal2) =
 				// log2(joint)-log2(marginal1)-log2(marginal2)
 //				ret += joint * (
-//					(Math.log(joint) / Math.log(2)) 								// dividing by log(2) is equivalent of calculating log with base 2
+//					// dividing by log(2) is equivalent of calculating log with base 2
+//					(Math.log(joint) / Math.log(2)) 								
 //					- (Math.log(node1.getMarginalAt(stateNode1)) / Math.log(2) ) 
 //					- (Math.log(node2.getMarginalAt(stateNode2)) / Math.log(2) )
 //				);
@@ -5076,18 +5052,20 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			node.setDescription(descriptionBuilder.toString());
 			nameBuilder = null;
 			descriptionBuilder = null;
-			
+
 			// set to average position
-			node.setPosition(sumX /  nodesList.size(), sumY /  nodesList.size());
-			
+			node.setPosition(sumX / nodesList.size(), sumY / nodesList.size());
+
 			// state of node is the joint state (x, y, z)
 			node.removeAllStates();
 			PotentialTable cliqueTable = clique.getProbabilityFunction();
-			for (int jointState = 0; jointState < cliqueTable.tableSize(); jointState++) {
+			for (int jointState = 0; jointState < cliqueTable
+					.tableSize(); jointState++) {
 				int[] states = cliqueTable.getMultidimensionalCoord(jointState);
 				StringBuilder stateBuilder = new StringBuilder("(");
 				for (int varIndex = 0; varIndex < states.length; varIndex++) {
-					stateBuilder.append(cliqueTable.getVariableAt(varIndex).getStateAt(states[varIndex]));
+					stateBuilder.append(cliqueTable.getVariableAt(varIndex)
+							.getStateAt(states[varIndex]));
 					if (varIndex + 1 < states.length) {
 						stateBuilder.append(", ");
 					}
@@ -5095,58 +5073,61 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				stateBuilder.append(")");
 				node.appendState(stateBuilder.toString());
 			}
-			
+
 			// set CPT as clique table
 			PotentialTable table = node.getProbabilityFunction();
 			// make sure table does not contain the node itself
 			table.removeVariable(node, false);
 			// table has same variables of clique table
-			for (int varIndex = 0; varIndex < cliqueTable.getVariablesSize(); varIndex++) {
+			for (int varIndex = 0; varIndex < cliqueTable
+					.getVariablesSize(); varIndex++) {
 				table.addVariable(cliqueTable.getVariableAt(varIndex));
 			}
 			// table has same cells of clique table
 			table.setValues(cliqueTable.getValues());
-			
+
 			// keep track of which clique generated which node
 			cliqueToNodeMap.put(clique, node);
-			
+
 			// also set marginals as the clique potential
 			node.initMarginalList();
 			node.setMarginalProbabilities(cliqueTable.getValues());
 //			node.copyMarginal();
-			
+
 			ret.addNode(node);
 		}
 
 		// create an undirected arc for each separator
 		for (Clique clique : junctionTree.getCliques()) {
-			
+
 			// extract the node generated from this clique
 			ProbabilisticNode child = cliqueToNodeMap.get(clique);
 			if (child == null) {
 				continue;
 			}
-			
+
 			// extract the nodes generated from parent clique
 			ProbabilisticNode parent = cliqueToNodeMap.get(clique.getParent());
 			if (parent == null) {
 				child.setColor(Color.LIGHT_GRAY);
 				continue;
 			}
-			
+
 			// set parent/child relationship
 			try {
 				child.addParent(parent);
 				parent.addChild(child);
 			} catch (InvalidParentException e) {
-				throw new RuntimeException("Failed to add parent " + parent + " to child " + child, e);
+				throw new RuntimeException(
+						"Failed to add parent " + parent + " to child " + child,
+						e);
 			}
-			
+
 			// Create undirected arc.
 			Edge edge = new Edge(parent, child);
 			edge.setDirection(false);
-			
-			// do not use Network#addEdge because 
+
+			// do not use Network#addEdge because
 			// it will automatically change the table
 			ret.getEdges().add(edge);
 		}

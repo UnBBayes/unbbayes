@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
+import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.prs.Node.NodeNameChangedListener;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -45,6 +46,8 @@ public class Network implements Graph{
 	private String label = null;
 
 	private boolean clearPropertiesOnStructureChange = false;
+
+	private boolean isClearCountTablePropertiesOnStructureChange = true;
 
 	protected Network() {
 		nodeList = new ArrayList<>();
@@ -214,6 +217,19 @@ public class Network implements Graph{
 			auxTab.addVariable(edge.getOriginNode());
 		}
 
+		// clear count tables if property is set
+		try {
+			if (isClearCountTablePropertiesOnStructureChange()) {
+				// remove the count table of destination node, if present
+				removeProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX
+						+ edge.getDestinationNode().getName());
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear the count table properties on addEdge(). New edge was: "
+							+ edge,
+					e);
+		}
 		// clear properties if flag is set
 		try {
 			if (isClearPropertiesOnStructureChange()) {
@@ -301,6 +317,21 @@ public class Network implements Graph{
 			auxPotentialTable = (PotentialTable) auxTabledVariable
 					.getProbabilityFunction();
 			auxPotentialTable.removeVariable(edge.getOriginNode(), true);
+		}
+		
+
+		// clear count tables if property is set
+		try {
+			if (isClearCountTablePropertiesOnStructureChange()) {
+				// remove the count table of destination node, if present
+				removeProperty(CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX
+						+ edge.getDestinationNode().getName());
+			}
+		} catch (Exception e) {
+			Debug.println(getClass(),
+					"Failed to clear the count table properties on removeArc(). Old edge was: "
+							+ edge,
+					e);
 		}
 	}
 
@@ -569,6 +600,21 @@ public class Network implements Graph{
 	public void setClearPropertiesOnStructureChange(
 			boolean clearPropertiesOnStructureChange) {
 		this.clearPropertiesOnStructureChange = clearPropertiesOnStructureChange;
+	}
+
+	/**
+	 * @return the isClearCountTablePropertiesOnStructureChange
+	 */
+	public boolean isClearCountTablePropertiesOnStructureChange() {
+		return isClearCountTablePropertiesOnStructureChange;
+	}
+
+	/**
+	 * @param isClearCountTablePropertiesOnStructureChange the isClearCountTablePropertiesOnStructureChange to set
+	 */
+	public void setClearCountTablePropertiesOnStructureChange(
+			boolean isClearCountTablePropertiesOnStructureChange) {
+		this.isClearCountTablePropertiesOnStructureChange = isClearCountTablePropertiesOnStructureChange;
 	}
 
 }

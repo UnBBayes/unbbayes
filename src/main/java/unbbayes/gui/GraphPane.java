@@ -74,6 +74,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ExplanationPhrase;
+import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -1757,17 +1758,17 @@ public class GraphPane extends UCanvas {
 
 		private void pasteAndDrawNodes(List<Node> group) {
 
-			int yPixelsToCopy = 100, xPixelsToCopy = 100;
-			
-			// Relative node position based on the mouse position.
-			if (group.size() > 0) {
-				Node firstNode = group.get(0);
-				xPixelsToCopy = (int) (mouseX - firstNode.getPosition().getX() - firstNode
-						.getSize().getX() / 2);
-				yPixelsToCopy = (int) (mouseY - firstNode.getPosition().getY() - firstNode
-						.getSize().getY() / 2);
-			}
+			int yPixelsToCopy = 100; 
+			int xPixelsToCopy = 100;
 
+			// Relative node position based on the mouse position.
+			if (!group.isEmpty()) {
+				Node firstNode = group.get(0);
+				xPixelsToCopy = (int) (mouseX - firstNode.getPosition().getX()
+						- firstNode.getSize().getX() / 2);
+				yPixelsToCopy = (int) (mouseY - firstNode.getPosition().getY()
+						- firstNode.getSize().getY() / 2);
+			}
 
 			HashMap<Node, Node> originalClonedHash = new HashMap<Node, Node>();
 			unselectAllNodes();
@@ -1781,42 +1782,87 @@ public class GraphPane extends UCanvas {
 				}
 
 				// Clone the root and their children recursively
-				Node clonedNode = addClonedNode(node, xPixelsToCopy, yPixelsToCopy);
+				Node clonedNode = addClonedNode(node, xPixelsToCopy,
+						yPixelsToCopy);
 				originalClonedHash.put(node, clonedNode);
 			}
-			
-			//re-iterate to draw the edges
+
+			// re-iterate to draw the edges
 			for (Entry<Node, Node> entry : originalClonedHash.entrySet()) {
-				Node fatherOriginal = entry.getKey();
-				Node fatherCloned = entry.getValue();
-				List<Node> originalChildNodes = fatherOriginal.getChildren();
-				for(Node originalChildNode: originalChildNodes){
-					Node childCloned = originalClonedHash.get(originalChildNode);
-					if(childCloned != null){
+				Node childOriginal = entry.getKey();
+				Node childCloned = entry.getValue();
+
+				// edges must be added in the same order that they appear in CPT
+				List<INode> sortedOriginalParentNodes;
+				if (childOriginal instanceof IRandomVariable) {
+					// use the same order they appear in the CPT
+					sortedOriginalParentNodes = new ArrayList<>(
+							childOriginal.getParents().size());
+					IProbabilityFunction cpt = ((IRandomVariable) childOriginal)
+							.getProbabilityFunction();
+					// do not use index 0
+					// because index 0 is the cpt owner
+					// (we only need the parents)
+					for (int varIndex = 1; varIndex < cpt
+							.variableCount(); varIndex++) {
+						sortedOriginalParentNodes
+								.add(cpt.getVariableAt(varIndex));
+					}
+				} else {
+					// just use the order of inclusion
+					sortedOriginalParentNodes = childOriginal.getParentNodes();
+				}
+				for (INode nodeInterface : sortedOriginalParentNodes) {
+					if (nodeInterface instanceof Node) {
+						Node originalParentNode = (Node) nodeInterface;
+						Node parentCloned = originalClonedHash
+								.get(originalParentNode);
+						if (parentCloned != null) {
 							UShapeLine line = new UShapeLine(GraphPane.this,
-									getNodeUShape(fatherCloned), getNodeUShape(childCloned));
-
-							Edge edge = new Edge(fatherCloned, childCloned);
+									getNodeUShape(parentCloned),
+									getNodeUShape(childCloned));
+							
+							Edge edge = new Edge(parentCloned, childCloned);
 							line.setEdge(edge);
-
+							
 							line.setLearningLineSelection(false);
 							addShape(line);
 							insertEdge(edge);
 							onDrawConnectLineReleased(line, 0, 0);
+							
+						}
+					} // else parent is not a Node
+				} // end of iteration on parents
+			} // end of iteration on cloned nodes
 
-					}
-				}	
-			}
 			onSelectionChanged();
-			// note: at this point, values at sharedNodes stores all nodes that were cloned 
-			// copy cpt for each node
+
+			// note: at this point, values at sharedNodes stores all nodes that
+			// were cloned copy cpt for each node
 			for (Entry<Node, Node> entry : originalClonedHash.entrySet()) {
 				Node original = entry.getKey();
 				Node cloned = entry.getValue();
-				
-				if (cloned instanceof IProbabilityFunctionAdapter && original instanceof IRandomVariable) {
-					// adapt and clone the probability function (which stores probability for probabilistic nodes, and utility for utility nodes)
-					((IProbabilityFunctionAdapter) cloned).loadProbabilityFunction(((IRandomVariable)original).getProbabilityFunction());
+
+				if (cloned instanceof IProbabilityFunctionAdapter
+						&& original instanceof IRandomVariable) {
+					// adapt and clone the probability function (which stores
+					// probability for probabilistic nodes, and utility for
+					// utility nodes)
+					((IProbabilityFunctionAdapter) cloned)
+							.loadProbabilityFunction(
+									((IRandomVariable) original)
+											.getProbabilityFunction());
+					/*
+					 * Note: ProbabilisticNode#loadProbabilityFunction will
+					 * *NOT* be able to automatically detect the difference in
+					 * parents because the nodes that belongs to CPT of original
+					 * node are different from those in the cloned node (i.e.,
+					 * the parents of the cloned node are also clones, not the
+					 * original parents), so this method will not be able to
+					 * detect which parents are missing in the CPT and thus it
+					 * will simply copy the CPT as-is (instead of automatically
+					 * selecting the cells to copy).
+					 */
 				}
 			}
 
