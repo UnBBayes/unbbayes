@@ -1,9 +1,11 @@
 package unbbayes.prs.sbn;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.nio.file.Files;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -16,6 +18,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.learning.preprocessor.DataPreprocessor;
+import unbbayes.learning.preprocessor.NodeNamePreprocessor;
 import unbbayes.prs.Graph;
 import unbbayes.prs.sbn.sensitivity.ISBNSensitivityAnalysis;
 import unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis;
@@ -74,6 +78,9 @@ public class Main {
 						+ "(...)" );
 		options.addOption("s", "sensitivity", true,
 				"Runs in sensitivity analysis mode. The node and state to analyze must be specified as \"<NODE NAME>,<STATE NAME>\"");
+		options.addOption("p", "preprocess", true,
+				"Preprocess/correct the training data with the specified instance of '" + DataPreprocessor.class + "'"
+				+ "\n\t Example: " + NodeNamePreprocessor.class);
 
 		// parse the command line arguments
 		logger.debug("Reading the command line arguments.");
@@ -88,37 +95,61 @@ public class Main {
 
 		// check if training (parameter learning) mode is on
 		// training data will become non-null if it's in training mode
-		InputStream trainingData = null;
+//		InputStream trainingData = null;
+		File trainingDataFile = null;
 		if (cmd.hasOption("training")) {
 			String path = cmd.getOptionValue("training");
 			logger.debug("Training data path = {}", path);
-			trainingData = new FileInputStream(new File(path).getAbsoluteFile());
+			trainingDataFile = new File(path).getAbsoluteFile();
+//			trainingData = new FileInputStream(trainingDataFile);
 		}
+		
 
 		// "network" is a mandatory argument
 		Graph net = null;
+		File networkFile = null;
 		if (cmd.hasOption("network")) {
 			String path = cmd.getOptionValue("network");
 			logger.debug("Network path = {}", path);
-			File file = new File(path).getAbsoluteFile();
-			logger.debug("Network file = {}", file);
-			net = new CountCompatibleNetIO().load(file);
+			networkFile = new File(path).getAbsoluteFile();
+			logger.debug("Network file = {}", networkFile);
+			net = new CountCompatibleNetIO().load(networkFile);
+		}
+
+		// check if we should automatically fix the training data
+		if (cmd.hasOption("preprocess")) {
+			String clz = cmd.getOptionValue("preprocess");
+			logger.debug("Loading preprocessor '{}'", clz);
+			try {
+				// load processor with reflection
+				DataPreprocessor processor = (DataPreprocessor) Main.class.getClassLoader().loadClass(clz)
+						.getConstructor().newInstance();
+
+				// write corrected data to temporary file
+				File correctedTrainingDataFile = Files.createTempFile(trainingDataFile.getName(), ".corrected.txt")
+						.toFile();
+				processor.process(networkFile.toPath(), trainingDataFile.toPath(), correctedTrainingDataFile.toPath());
+
+				// use the new file from now on
+				trainingDataFile = correctedTrainingDataFile;
+			} catch (Exception e) {
+				logger.warn("Failed to use '{}' to preprocess/correct data '{}'", clz, trainingDataFile, e);
+			}
 		}
 
 		String evidencePath = null;
-		if (trainingData == null // not in training mode
+		if (trainingDataFile == null // not in training mode
 				&& cmd.hasOption("evidence")) {
 			evidencePath = cmd.getOptionValue("evidence");
 			logger.debug("Evidence path = {}", evidencePath);
 		}
 
-		PrintStream out = System.out;
+		File outputFile = null;
 		if (cmd.hasOption("output")) {
 			String path = cmd.getOptionValue("output");
-			logger.debug("Evidence path = {}", path);
-			File file = new File(path).getAbsoluteFile();
-			logger.debug("Evidence file = {}", file);
-			out = new PrintStream(file);
+			logger.debug("Output path = {}", path);
+			outputFile = new File(path).getAbsoluteFile();
+			logger.debug("Output file = {}", outputFile);
 		}
 		
 		String sensitivityNode = null;
@@ -137,30 +168,49 @@ public class Main {
 			ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
 			Map<String, StatisticalSummary> result = analysis.run(net, sensitivityNode, sensitivityState);
 
-			// print header
-			out.println("NODE,MIN,MAX");
+			// print directly to file or to a temporary stream
+			ByteArrayOutputStream byteArrayOutStream = new ByteArrayOutputStream();
+			try (PrintStream out = ((outputFile != null)?new PrintStream(outputFile):new PrintStream(byteArrayOutStream))) {
+				// print header
+				out.println("NODE,MIN,MAX");
 
-			// print values
-			for (Entry<String, StatisticalSummary> entry : result.entrySet()) {
-				// <NODE>,<MIN>,<MAX>
-				out.print(entry.getKey());
-				out.print(',');
-				out.print(entry.getValue().getMin());
-				out.print(',');
-				out.print(entry.getValue().getMax());
-				out.println();
+				// print values
+				for (Entry<String, StatisticalSummary> entry : result.entrySet()) {
+					// <NODE>,<MIN>,<MAX>
+					out.print(entry.getKey());
+					out.print(',');
+					out.print(entry.getValue().getMin());
+					out.print(',');
+					out.print(entry.getValue().getMax());
+					out.println();
+				}
+
+			} finally {
+				// log to console
+				if (outputFile == null) {
+					System.out.println(byteArrayOutStream.toString());
+				}
 			}
-
-		} else if (trainingData == null) {
+			
+		} else if (trainingDataFile == null) {
 
 			logger.debug("Starting SBN inference...");
-
-			// not in training mode: run the algorithm with a driver
-			RunnableIterativeJunctionTreeSBNAlgorithm
-					// instantiate and set up the algorithm
-					.getInstance(new IterativeJunctionTreeSBNAlgorithm(), net, evidencePath, out)
-					// run the algorithm
-					.run();
+			
+			// print directly to file or to a temporary stream
+			ByteArrayOutputStream byteArrayOutStream = new ByteArrayOutputStream();
+			try (PrintStream out = ((outputFile != null)?new PrintStream(outputFile):new PrintStream(byteArrayOutStream))) {
+				// not in training mode: run the algorithm with a driver
+				RunnableIterativeJunctionTreeSBNAlgorithm
+				// instantiate and set up the algorithm
+				.getInstance(new IterativeJunctionTreeSBNAlgorithm(), net, evidencePath, out)
+				// run the algorithm
+				.run();
+			} finally {
+				// log to console
+				if (outputFile == null) {
+					System.out.println(byteArrayOutStream.toString());
+				}
+			}
 
 		} else {
 
@@ -168,20 +218,23 @@ public class Main {
 
 			// training mode: run parameter learning
 			final Graph networkStructure = net;
-			final InputStream trainingDataInputStream = trainingData;
-			RunnableSBNParameterLearning learning = RunnableSBNParameterLearning.getInstance(
-					// just provide the network structure as-is
-					() -> networkStructure,
-					// just provide the input stream as-is
-					() -> trainingDataInputStream);
+			Graph trainedNet = null;
+			try (InputStream trainingDataInputStream = new FileInputStream(trainingDataFile)) {
+				RunnableSBNParameterLearning learning = RunnableSBNParameterLearning.getInstance(
+						// just provide the network structure as-is
+						() -> networkStructure,
+						// just provide the input stream as-is
+						() -> trainingDataInputStream);
 
-			// run the parameter learning
-			logger.debug("Starting SBN parameter learning...");
-			learning.run();
+				// run the parameter learning
+				logger.debug("Starting SBN parameter learning...");
+				learning.run();
 
-			// retrieve the learned network
-			logger.debug("Retrieving trained network...");
-			Graph trainedNet = learning.getTrainedNet();
+				// retrieve the learned network
+				logger.debug("Retrieving trained network...");
+				trainedNet = learning.getTrainedNet();
+			}
+
 			if (trainedNet == null) {
 				throw new IllegalStateException("Failed to generate trained network.");
 			}
@@ -190,15 +243,23 @@ public class Main {
 			logger.debug("Saving/printing trained network...");
 			CountCompatibleNetIO io = new CountCompatibleNetIO();
 			// write to the output print stream instead of file
-			final PrintStream stream = out;
-			io.setPrintStreamBuilder(
-					// file will be ignored.
-					file -> stream);
-			io.save(
-					// file will be ignored, but we need to provide a non-null file...
-					new File("./" + Main.class + ".net"),
-					// the network to write to print stream
-					trainedNet);
+			ByteArrayOutputStream byteArrayOutStream = new ByteArrayOutputStream();
+			// print directly to file or to a temporary stream
+			try (PrintStream stream = ((outputFile != null)?new PrintStream(outputFile):new PrintStream(byteArrayOutStream))) {
+				io.setPrintStreamBuilder(
+						// file will be ignored.
+						file -> stream);
+				io.save(
+						// file will be ignored, but we need to provide a non-null file...
+						new File("./" + Main.class + ".net"),
+						// the network to write to print stream
+						trainedNet);
+			} finally {
+				// log to console
+				if (outputFile == null) {
+					System.out.println(byteArrayOutStream.toString());
+				}
+			}
 
 		} // end of training mode
 

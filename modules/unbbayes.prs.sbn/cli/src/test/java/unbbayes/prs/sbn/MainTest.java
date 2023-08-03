@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -584,7 +585,7 @@ public class MainTest {
 
 		// Print the what-if analysis to the print stream
 		Main.main(args);
-		
+
 		printStream.flush();
 		byteArrayStream.flush();
 
@@ -615,13 +616,13 @@ public class MainTest {
 	 */
 	@Test
 	final void mainSensitivityAnalysisFileTest() throws Exception {
-		
+
 		// the output file location
 		File outputFile = File.createTempFile(getClass().getName(), ".sensitivity.output.csv");
 		outputFile.delete();
-		
+
 		File netFile = new File(getClass().getResource("/sbn_trained.net").toURI());
-		
+
 		String[] args = {
 				// network to load
 				"-n", netFile.getAbsolutePath(),
@@ -630,34 +631,34 @@ public class MainTest {
 				// where to write the output
 				"-o", outputFile.getAbsolutePath() };
 		Main.main(args);
-		
+
 		assertTrue(outputFile.exists());
-		
+
 		// load the output as CSV
 		String readString = Files.readString(outputFile.toPath());
 		CSVParser parser = CSVParser.parse(readString, CSVFormat.DEFAULT.withFirstRecordAsHeader());
 		List<CSVRecord> records = parser.getRecords();
-		
+
 		// read the network to compare
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
-		
+
 		// number of records should match number of nodes minus the tested node
 		assertEquals(net.getNodeCount() - 1, records.size());
-		
+
 		for (CSVRecord rec : records) {
-			
+
 			assertEquals(3, rec.size());
-			
+
 			// 1st column should be node name
 			String nodeName = rec.get(0);
 			assertNotNull(net.getNode(nodeName), rec.toString());
-			
+
 			// 2nd column should be min
 			double min = Double.parseDouble(rec.get(1));
 			assertFalse(Double.isNaN(min), rec.toString());
 			assertTrue(min < (1 + PROB_ERROR), rec.toString());
 			assertTrue(min > -PROB_ERROR, rec.toString());
-			
+
 			// 3rd column should be max
 			double max = Double.parseDouble(rec.get(1));
 			assertFalse(Double.isNaN(max), rec.toString());
@@ -665,7 +666,7 @@ public class MainTest {
 			assertTrue(max >= min, rec.toString());
 		}
 		parser.close();
-		
+
 		outputFile.deleteOnExit();
 		outputFile.delete();
 	}
@@ -677,13 +678,13 @@ public class MainTest {
 	 */
 	@Test
 	final void mainSensitivityAnalysisUAVFileTest() throws Exception {
-		
+
 		// the output file location
 		File outputFile = File.createTempFile(getClass().getName(), "GMU_UAV_SBN.net.sensitivity.output.csv");
 		outputFile.delete();
-		
+
 		File netFile = new File(getClass().getResource("/GMU_UAV_SBN.net").toURI());
-		
+
 		String[] args = {
 				// network to load
 				"-n", netFile.getAbsolutePath(),
@@ -692,34 +693,34 @@ public class MainTest {
 				// where to write the output
 				"-o", outputFile.getAbsolutePath() };
 		Main.main(args);
-		
+
 		assertTrue(outputFile.exists());
-		
+
 		// load the output as CSV
 		String readString = Files.readString(outputFile.toPath());
 		CSVParser parser = CSVParser.parse(readString, CSVFormat.DEFAULT.withFirstRecordAsHeader());
 		List<CSVRecord> records = parser.getRecords();
-		
+
 		// read the network to compare
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
-		
+
 		// number of records should match number of nodes minus the tested node
 		assertEquals(net.getNodeCount() - 1, records.size());
-		
+
 		for (CSVRecord rec : records) {
-			
+
 			assertEquals(3, rec.size());
-			
+
 			// 1st column should be node name
 			String nodeName = rec.get(0);
 			assertNotNull(net.getNode(nodeName), rec.toString());
-			
+
 			// 2nd column should be min
 			double min = Double.parseDouble(rec.get(1));
 			assertFalse(Double.isNaN(min), rec.toString());
 			assertTrue(min < (1 + PROB_ERROR), rec.toString());
 			assertTrue(min > -PROB_ERROR, rec.toString());
-			
+
 			// 3rd column should be max
 			double max = Double.parseDouble(rec.get(1));
 			assertFalse(Double.isNaN(max), rec.toString());
@@ -727,9 +728,71 @@ public class MainTest {
 			assertTrue(max >= min, rec.toString());
 		}
 		parser.close();
-		
+
 		outputFile.deleteOnExit();
 		outputFile.delete();
+	}
+
+	/**
+	 * Regression test method for {@link unbbayes.prs.sbn.Main#main(String[])} for
+	 * iotTrainingRegressionTest.net and iotTrainingRegressionTest.txt. This
+	 * configuration is failing in the parameter learning (a node in data seems to
+	 * be absent in the network).
+	 */
+	@Test
+	final void iotTrainingRegressionTest() throws Exception {
+
+		// training data for parameter learning
+		File trainingFile = new File(getClass().getResource("/iotTrainingRegressionTest.txt").toURI())
+				.getAbsoluteFile();
+
+		File netFile = new File(getClass().getResource("/iotTrainingRegressionTest.net").toURI());
+
+		// the output file location
+		File outputFile = File.createTempFile(getClass().getName(), ".iotTrainingRegressionTest.output.csv");
+		// make sure it doesn't exist before run
+		Files.deleteIfExists(outputFile.toPath());
+
+		String[] args = {
+				// network to load
+				"-n", netFile.getAbsolutePath(),
+				// training file
+				"-t", trainingFile.getAbsolutePath(),
+				// where to write the output
+				"-o", outputFile.getAbsolutePath() };
+		try {
+			Main.main(args);
+			fail("Should fail because net does not contain some of the nodes...");
+		} catch (Exception e) {
+			assertTrue(e instanceof NullPointerException);
+		}
+
+		// make sure output doesn't exist before next run
+		Files.deleteIfExists(outputFile.toPath());
+
+		// rerun with preprocessed/corrected data and new output location
+		String[] correctedArgs = {
+				// network to load
+				"-n", netFile.getAbsolutePath(),
+				// training file
+				"-t", trainingFile.getAbsolutePath(),
+				// where to write the output
+				"-o", outputFile.getAbsolutePath(),
+				// fix the training file so that it does not contain extra nodes
+				"-p", "unbbayes.learning.preprocessor.NodeNamePreprocessor" };
+		Main.main(correctedArgs);
+
+		// sanity check on the trained network file
+		assertTrue(outputFile.exists());
+		ProbabilisticNetwork trainedNet = (ProbabilisticNetwork) new CountCompatibleNetIO().load(outputFile);
+		assertNotNull(trainedNet);
+		assertTrue(trainedNet.getNodeCount() > 0);
+
+		CountTablePanelBuilder countTableHandler = new CountTablePanelBuilder();
+		countTableHandler.setNetwork(trainedNet);
+
+		// make sure the output net file is deleted after test
+		Files.delete(outputFile.toPath());
 	}
 
 }
