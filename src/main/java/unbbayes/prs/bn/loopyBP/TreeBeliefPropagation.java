@@ -7,6 +7,9 @@ import java.util.List;
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
@@ -32,7 +35,7 @@ public class TreeBeliefPropagation implements IInferenceAlgorithm {
 	 * Default constructor
 	 */
 	public TreeBeliefPropagation() {
-		// TODO Auto-generated constructor stub
+		// Nothing to initialize (most attributes are lazy-loaded/initialized)
 	}
 
 	@Override
@@ -109,6 +112,38 @@ public class TreeBeliefPropagation implements IInferenceAlgorithm {
 	 * @see #calculateBelief(TreeVariable)
 	 */
 	public float[] calculatePriorVector(TreeVariable node) {
+
+		if (!(node instanceof ProbabilisticNode)) {
+			Debug.println(getClass(), "Non-probabilistic node '" + node
+					+ "' was provided to prior vector. Returning empty prior vector...");
+			return new float[0];
+		}
+
+		// extract the Conditional Probability Table of node given its parents
+		PotentialTable cpt = ((ProbabilisticNode) node)
+				.getProbabilityFunction();
+		if (cpt == null || cpt.tableSize() <= 0) {
+//			throw new IllegalArgumentException("No valid CPT found for node: " + node);
+			Debug.println(getClass(), "No valid CPT found for node '" + node
+					+ "'. Returning empty prior...");
+			return new float[0];
+		}
+
+		// the array to return
+		float[] prior = new float[node.getStatesSize()];
+
+		// calculate dot product (sum of products)
+		// initialize with identity of sum
+		Arrays.fill(prior, 0f);
+		
+		for (Node parent : node.getParents()) {
+			
+			// obtain the pi message from parent to this node
+			float[] pi = updatePi((TreeVariable) parent, node);
+			
+			
+		}
+
 		throw new UnsupportedOperationException("Not implemented yet");
 	}
 
