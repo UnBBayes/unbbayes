@@ -54,7 +54,8 @@ class WhatIfSBNSensitivityAnalysisTest {
 
 	/**
 	 * Test method for
-	 * {@link unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis#run(unbbayes.prs.Graph, java.lang.String, int)}.
+	 * {@link unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis#run(unbbayes.prs.Graph, java.lang.String, java.lang.String)}
+	 * which queries the index of belief mass.
 	 */
 	@Test
 	final void testRun() throws Exception {
@@ -64,7 +65,7 @@ class WhatIfSBNSensitivityAnalysisTest {
 
 		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
 
-		Map<String, StatisticalSummary> results = analysis.run(net, "D", 0);
+		Map<String, StatisticalSummary> results = analysis.run(net, "D", "0");
 
 		assertEquals(2, results.size());
 
@@ -82,7 +83,8 @@ class WhatIfSBNSensitivityAnalysisTest {
 
 	/**
 	 * Test method for
-	 * {@link unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis#run(unbbayes.prs.Graph, java.lang.String, int)}.
+	 * {@link unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis#run(unbbayes.prs.Graph, java.lang.String, java.lang.String)}
+	 * which queries the index of uncertainty mass.
 	 */
 	@Test
 	final void testRunUncertainty() throws Exception {
@@ -93,7 +95,7 @@ class WhatIfSBNSensitivityAnalysisTest {
 		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
 
 		// query the uncertainty state "2"
-		Map<String, StatisticalSummary> results = analysis.run(net, "D", 2);
+		Map<String, StatisticalSummary> results = analysis.run(net, "D", "2");
 
 		assertEquals(2, results.size());
 
@@ -102,6 +104,65 @@ class WhatIfSBNSensitivityAnalysisTest {
 
 		/**
 		 * Expected approximate values: E -> [.15, .37]; F -> [.15, .40];
+		 */
+		assertEquals(.15, results.get("E").getMin(), .15);
+		assertEquals(.37, results.get("E").getMax(), .15);
+		assertEquals(.15, results.get("F").getMin(), .15);
+		assertEquals(.40, results.get("F").getMax(), .15);
+	}
+
+	/**
+	 * Test method for
+	 * {@link unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis#run(unbbayes.prs.Graph, java.lang.String, java.lang.String)}
+	 * with the expression "b + 0.5u".
+	 */
+	@Test
+	final void testRunExpression() throws Exception {
+
+		File netFile = new File(getClass().getResource("/DEF.net").toURI());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
+
+		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
+
+		// query the expression "belief + a*uncertainty", with a = 1/2.
+		Map<String, StatisticalSummary> results = analysis.run(net, "D", "b + 0.5u");
+
+		assertEquals(2, results.size());
+
+		assertTrue(results.keySet().contains("E"));
+		assertTrue(results.keySet().contains("F"));
+
+		// Compare with expected approximate values of b + au
+		assertEquals(0.50495, results.get("E").getMin(), .15);
+		assertEquals(0.89375, results.get("E").getMax(), .15);
+		assertEquals(0.621, results.get("F").getMin(), .15);
+		assertEquals(0.8039, results.get("F").getMax(), .15);
+	}
+
+	/**
+	 * Test method for
+	 * {@link unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysis#run(unbbayes.prs.Graph, java.lang.String, java.lang.String)}
+	 * with the expression "1 - (b0 + b1)", which should be the same results of
+	 * {@link #testRunUncertainty()}.
+	 */
+	@Test
+	final void testRunExpression2() throws Exception {
+
+		File netFile = new File(getClass().getResource("/DEF.net").toURI());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
+
+		ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
+
+		// query the expression "1 - belief - disbelief"
+		Map<String, StatisticalSummary> results = analysis.run(net, "D", "1 - (b0 + b1)");
+
+		assertEquals(2, results.size());
+
+		assertTrue(results.keySet().contains("E"));
+		assertTrue(results.keySet().contains("F"));
+
+		/**
+		 * Expected approximate values are the same of {@link #testRunUncertainty()}
 		 */
 		assertEquals(.15, results.get("E").getMin(), .15);
 		assertEquals(.37, results.get("E").getMax(), .15);

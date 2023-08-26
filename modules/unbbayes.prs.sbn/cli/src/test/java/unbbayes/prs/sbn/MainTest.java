@@ -571,6 +571,59 @@ public class MainTest {
 		String[] args = {
 				// network to load
 				"-n", netFile.getAbsolutePath(),
+				// sensitivity analysis mode: analyze 'Mission' node, state 0 (belief)
+				"-s", missionNodeName + ",0" };
+
+		// Create a stream to hold the console output
+		ByteArrayOutputStream byteArrayStream = new ByteArrayOutputStream();
+		PrintStream printStream = new PrintStream(byteArrayStream);
+
+		// Backup the original System.out
+		PrintStream backup = System.out;
+		// Tell Java to print console output to this byte array instead
+		System.setOut(printStream);
+
+		// Print the what-if analysis to the print stream
+		Main.main(args);
+
+		printStream.flush();
+		byteArrayStream.flush();
+
+		// Restore backup
+		System.out.flush();
+		System.setOut(backup);
+
+		// read the console content as string
+		String consoleOutput = byteArrayStream.toString();
+		System.out.println(consoleOutput);
+
+		// make sure the header was printed
+		assertTrue(consoleOutput.contains("NODE,MIN,MAX"), consoleOutput);
+
+		// read the network to compare
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
+		// make sure all nodes (except the Mission) was printed
+		for (Node node : net.getNodes()) {
+			assertTrue(consoleOutput.contains(node.getName() + ","), node.toString() + ":\n\n" + consoleOutput);
+		}
+
+	}
+
+	/**
+	 * Test of main on sensitivity analysis mode, for the uncertainty mass.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	final void mainSensitivityAnalysisUncertaintyTest() throws Exception {
+
+		File netFile = new File(getClass().getResource("/sbn_trained.net").toURI());
+
+		String missionNodeName = "Mission";
+
+		String[] args = {
+				// network to load
+				"-n", netFile.getAbsolutePath(),
 				// sensitivity analysis mode: analyze 'Mission' node, state 2 (uncertainty mass)
 				"-s", missionNodeName + ",2" };
 
@@ -690,6 +743,70 @@ public class MainTest {
 				"-n", netFile.getAbsolutePath(),
 				// sensitivity analysis mode: analyze 'Goal' node, uncertainty mass (state 2)
 				"-s", "Goal,2",
+				// where to write the output
+				"-o", outputFile.getAbsolutePath() };
+		Main.main(args);
+
+		assertTrue(outputFile.exists());
+
+		// load the output as CSV
+		String readString = Files.readString(outputFile.toPath());
+		CSVParser parser = CSVParser.parse(readString, CSVFormat.DEFAULT.withFirstRecordAsHeader());
+		List<CSVRecord> records = parser.getRecords();
+
+		// read the network to compare
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO().load(netFile);
+
+		// number of records should match number of nodes minus the tested node
+		assertEquals(net.getNodeCount() - 1, records.size());
+
+		for (CSVRecord rec : records) {
+
+			assertEquals(3, rec.size());
+
+			// 1st column should be node name
+			String nodeName = rec.get(0);
+			assertNotNull(net.getNode(nodeName), rec.toString());
+
+			// 2nd column should be min
+			double min = Double.parseDouble(rec.get(1));
+			assertFalse(Double.isNaN(min), rec.toString());
+			assertTrue(min < (1 + PROB_ERROR), rec.toString());
+			assertTrue(min > -PROB_ERROR, rec.toString());
+
+			// 3rd column should be max
+			double max = Double.parseDouble(rec.get(1));
+			assertFalse(Double.isNaN(max), rec.toString());
+			assertTrue(max < (1 + PROB_ERROR), rec.toString());
+			assertTrue(max >= min, rec.toString());
+		}
+		parser.close();
+
+		outputFile.deleteOnExit();
+		outputFile.delete();
+	}
+
+	/**
+	 * Test of main on sensitivity analysis mode, with the output specified as an
+	 * expression instead of the state index.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	final void mainSensitivityAnalysisExpressionTest() throws Exception {
+
+		// the output file location
+		File outputFile = File.createTempFile(getClass().getName(), ".sensitivity.output.csv");
+		outputFile.delete();
+
+		File netFile = new File(getClass().getResource("/sbn_trained.net").toURI());
+
+		String[] args = {
+				// network to load
+				"-n", netFile.getAbsolutePath(),
+				// sensitivity analysis mode: analyze 'Mission' node, expression = 'b + 0.5*u' 
+				// (i.e., belief + a * uncertainty; with a = 1/2)
+				"-s", "Mission,b + 0.5u",
 				// where to write the output
 				"-o", outputFile.getAbsolutePath() };
 		Main.main(args);

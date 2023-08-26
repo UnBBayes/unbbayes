@@ -54,5 +54,16 @@
 	</build>
 
 
+	<dependencies>
+
+		<!-- Simple parser of arithmetic expression (with variables) -->
+		<dependency>
+			<!-- Note: Released under the Apache License -->
+			<groupId>net.objecthunter</groupId>
+			<artifactId>exp4j</artifactId>
+			<version>0.4.8</version>
+		</dependency>
+
+	</dependencies>
 
 </project>

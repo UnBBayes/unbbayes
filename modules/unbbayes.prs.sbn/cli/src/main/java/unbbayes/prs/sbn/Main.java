@@ -77,7 +77,18 @@ public class Main {
 						+ "<NODE NAME 2>,<MIN2>,<MAX2>\n"
 						+ "(...)" );
 		options.addOption("s", "sensitivity", true,
-				"Runs in sensitivity analysis mode. The node and state to analyze must be specified as \"<NODE NAME>,<STATE NAME>\"");
+				"Runs in sensitivity analysis mode. The node and state to analyze must be specified as \"<NODE NAME>,<STATE INDEX>\"."
+						+ "\n\n\"<STATE INDEX>\" can be substituted with an in-fix expression like 'b + 0.5u' or 'b0+b1+b2+b3', with the following default variable definitions:"
+						+ "\n\n\t - BOOLEAN NODE:"
+						+ "\n\t\t -- b: belief ('<STATE INDEX> = 0');"
+						+ "\n\t\t -- d: disbelief ('<STATE INDEX> = 1');"
+						+ "\n\t\t -- u: uncertainty mass ('<STATE INDEX> = 2')."
+						+ "\n\n\t - DISCRETE NODE:"
+						+ "\n\t\t -- b0: belief mass of state at index 0;" 
+						+ "\n\t\t -- b1: belief mass of state at index 1;"
+						+ "\n\t\t -- b2: belief mass of state at index 2;"
+						+ "\n\t\t (...)"
+						+ "\n\t\t -- u: uncertainty mass.");
 		options.addOption("p", "preprocess", true,
 				"Preprocess/correct the training data with the specified instance of '" + DataPreprocessor.class + "'"
 				+ "\n\t Example: " + NodeNamePreprocessor.class);
@@ -153,20 +164,20 @@ public class Main {
 		}
 		
 		String sensitivityNode = null;
-		int sensitivityState = 0;
+		String sensitivityOutputExpression = "0";
 		if (cmd.hasOption("sensitivity")) {
 			String nodeState = cmd.getOptionValue("sensitivity");
 			logger.debug("Sensitivity analysis mode: {}", nodeState);
 			String[] split = nodeState.split(",");
 			sensitivityNode = split[0];
-			sensitivityState = Integer.parseInt(split[1]);
+			sensitivityOutputExpression = split[1];
 		}
 
 		if (sensitivityNode != null) {
-			logger.debug("Running sensitivity analysis. Node =  {}, state = {}", sensitivityNode, sensitivityState);
+			logger.debug("Running sensitivity analysis. Node =  {}, outupt = {}", sensitivityNode, sensitivityOutputExpression);
 
 			ISBNSensitivityAnalysis analysis = WhatIfSBNSensitivityAnalysis.getInstance();
-			Map<String, StatisticalSummary> result = analysis.run(net, sensitivityNode, sensitivityState);
+			Map<String, StatisticalSummary> result = analysis.run(net, sensitivityNode, sensitivityOutputExpression);
 
 			// print directly to file or to a temporary stream
 			ByteArrayOutputStream byteArrayOutStream = new ByteArrayOutputStream();

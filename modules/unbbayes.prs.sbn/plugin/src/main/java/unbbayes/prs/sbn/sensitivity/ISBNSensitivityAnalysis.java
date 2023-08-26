@@ -20,13 +20,14 @@ public interface ISBNSensitivityAnalysis {
 	 * @param graph          : graph to analyze
 	 * 
 	 * @param nodeToAnalyze  : name of the node analyze
-	 * @param stateToAnalyze : index of the state of the node to analyze
+	 * @param expressionToAnalyze : expression specifying the output to collect the statistics.
+	 * For example: 'b0', 'b + 0.5*u', '1'
 	 * 
 	 * @return result of analysis. Key contains names of all nodes to permutate
 	 *         (i.e., all nodes except the one to analyze) and the value is a
 	 *         statistics of how the probability of the node to analyzed has
 	 *         changed.
 	 */
-	Map<String, StatisticalSummary> run(Graph graph, String nodeToAnalyze, int stateToAnalyze);
+	Map<String, StatisticalSummary> run(Graph graph, String nodeToAnalyze, String expressionToAnalyze);
 
 }
