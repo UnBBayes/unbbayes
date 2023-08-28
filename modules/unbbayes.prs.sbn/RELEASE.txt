@@ -1,4 +1,6 @@
 UNBBAYES PLUGIN - UnBBayes Subjective Bayesian Network 
 
 ----------------------------
+0.1.1 - Supporting what-if analysis in CLI with arithmetic expressions.
+
 0.0.1 - First release after support for plug-ins.
