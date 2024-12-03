@@ -198,23 +198,41 @@ public class PrOwlIO extends PROWLModelUser implements MebnIO {
 	 */
 	
 	public void saveMebn(File file, MultiEntityBayesianNetwork mebn) throws IOException, IOMebnException{
-	   
-	   JenaOWLModel jenaOWLModel = null;
-	   try{
-		   MEBNStorageImplementorDecorator decorator = (MEBNStorageImplementorDecorator)mebn.getStorageImplementor();
-		   if (decorator != null) {
-			   jenaOWLModel = (JenaOWLModel)(decorator.getAdaptee());
-			   // clear the old pr-owl model, so that we can save it without repeating elements and not to re-insert deleted elements
-			   this.clearAllPROWLModel(((OWLModel)decorator.getAdaptee()));
-		   }
-	   } catch (Exception e) {
-		   e.printStackTrace();
-		   jenaOWLModel = null;
-	   }
-	   
-	   
-	   saver.saveMebn(file, mebn, jenaOWLModel); 
-	   
+
+		JenaOWLModel jenaOWLModel = null;
+		try {
+			MEBNStorageImplementorDecorator decorator = (MEBNStorageImplementorDecorator) mebn.getStorageImplementor();
+			if (decorator != null) {
+				jenaOWLModel = (JenaOWLModel) (decorator.getAdaptee());
+
+				// a quick sanity check before accessing the OWL model...
+				try {
+					if (!(jenaOWLModel.getOWLIndividuals().iterator().next() instanceof OWLIndividual)) {
+						Debug.println(getClass(),
+								"An individual in the current OWL model was not an instance of OWLIndividual. This model is inconsistent. The OWL model will be re-generated to fix this...");
+						// setting this to null will re-generate it later
+						jenaOWLModel = null;
+					}
+				} catch (Exception e) {
+					Debug.println(getClass(), "Sanity check has failed. Re-generate OWL model...", e);
+					// setting this to null will re-generate it later
+					jenaOWLModel = null;
+				}
+
+				if (jenaOWLModel != null) {
+					// clear the old pr-owl model, so that we can save it without repeating elements
+					// and not to re-insert deleted elements
+					this.clearAllPROWLModel(((OWLModel) jenaOWLModel));
+				}
+
+			}
+		} catch (Exception e) {
+			e.printStackTrace();
+			jenaOWLModel = null;
+		}
+
+		saver.saveMebn(file, mebn, jenaOWLModel);
+
 	   // update reference to last edited ontology
 	   try{
 		   OWLModel model = saver.getLastOWLModel();
