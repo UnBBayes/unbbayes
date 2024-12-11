@@ -95,6 +95,7 @@ public class PowerLoomKBInsertFindingsTest extends TestCase {
 
 		// save the findings to a file (temporary)
 		File findingsFile = File.createTempFile("PowerLoomKBInsertFindingsTest_testMEBNAPI", ".plm");
+		findingsFile.deleteOnExit();
 		kb.saveFindings(mebn, findingsFile);
 		assertTrue(findingsFile.exists());
 		assertTrue(findingsFile.length() > 0);
@@ -118,6 +119,7 @@ public class PowerLoomKBInsertFindingsTest extends TestCase {
 		assertTrue(findingsFileContent.contains("(ASSERT (RX2 EX2INST1))"));
 		assertTrue(findingsFileContent.contains("(ASSERT (NOT (RX2 EX2INST2)))"));
 
+		Files.delete(findingsFile.toPath());
 	}
 
 	/**
@@ -208,6 +210,7 @@ public class PowerLoomKBInsertFindingsTest extends TestCase {
 		assertNotNull(findingsRX2);
 		assertEquals(2, findingsRX2.size());
 
+		Files.delete(findingsFile.toPath());
 	}
 
 }
