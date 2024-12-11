@@ -4,13 +4,14 @@ CONFIGURING MAVEN
 The first thing needed is to install the maven project in your computer.
 
 After that, it is necessary to install the maven plugin for your IDE, in this case, the Eclipse IDE.
-The update site for this plugin is: http://q4e.googlecode.com/svn/trunk/updatesite/.
 
-Before using this new Maven project, it is necessary to install the UnBBayes libraries/jars in
-your local maven repository. These jars were not found in common remote repositories.
+Libraries that are not available in the official central maven repository can be found in [MEBN PROJECT]/lib/repository.
+The pom.xml is configured to read this directory, but if your instance of maven is unable to read local arbitrary directories and interpret them as maven repositories,
+then you may need to actually install these libraries to your existing local maven repository.
 
-In Windows, go to "<MEBN>/lib/" and run the "install_repository.bat" script to install all jars under "<MEBN>/lib/".
-In Unix-like systems, go to "<MEBN>/lib/" and run the "install_repository.sh" instead.
+To actually install the above libraries in your local maven repository, please follow the steps below:
+- In Windows, go to "<MEBN>/lib/" and run the "install_repository.bat" script to install all jars under "<MEBN>/lib/".
+- In Unix-like systems, go to "<MEBN>/lib/" and run the "install_repository.sh" instead.
 
 If you do not have UnBBayes core in your local mvn repository already, 
 then please build a jar file of UnBBayes core (or download it from sourceforge <https://sourceforge.net/projects/unbbayes/>)

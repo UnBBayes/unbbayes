@@ -1,0 +1,51 @@
+% UBF file header
+Version=0.04
+PrOwl="PowerLoomKBInsertFindingsTest.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=2
+NextResident=3
+NextInput=1
+NextContext=1
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=DMFrag1
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=RX1
+Type=DomainResidentNode
+Position=150.0,125.0
+Size=107,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=RX2
+Type=DomainResidentNode
+Position=150.0,209.0
+Size=107,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=OX1
+Type=OrdinalVar
+Position=47.0,17.0
+Size=129,60
+Color=-5178237
+
+Node=OX2
+Type=OrdinalVar
+Position=248.0,15.0
+Size=129,60
+Color=-5178237
+
+% Object Entity Instances
