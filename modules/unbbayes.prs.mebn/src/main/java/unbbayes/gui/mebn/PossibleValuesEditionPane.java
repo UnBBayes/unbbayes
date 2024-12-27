@@ -88,7 +88,7 @@ public class PossibleValuesEditionPane extends JPanel {
 
 	private DefaultListModel statesListModel;
 
-	private final Pattern wordPattern = Pattern.compile("[a-zA-Z_0-9]*");
+	private final Pattern wordPattern = Pattern.compile("[a-zA-Z_][a-zA-Z_0-9]*");
 
 	private Matcher matcher;
 
