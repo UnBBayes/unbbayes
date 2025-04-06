@@ -1,0 +1,365 @@
+package unbbayes.io.mebn.prowl2.owlapi;
+
+import unbbayes.io.BaseIO;
+import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.io.DneIO;
+import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.GZIPNetIO;
+import unbbayes.io.IdAwareCSVMultiEvidenceIO;
+import unbbayes.io.LibDAIFactorGraphIO;
+import unbbayes.io.XMLBIFIO;
+import unbbayes.util.Debug;
+
+/**
+ * 
+ * <h1>Naive-Bayes hypothesis management to keep the N most likely individuals
+ * in an OWL file:</h1>
+ * <p>
+ * The program under test reads a tab/whitespace separated data file that
+ * represents findings. This file has the names of nodes (features) of the naive
+ * Bayes model (a classic BN model stored in the supported formats like: .net,
+ * .xml, .dne, .gzip, etc.) in the 1st row, and the data/evidence in the other
+ * rows. The 1st column indicate the instance/case ID. For example:
+ * </p>
+ * 
+ * <pre>
+ * ID	attrib1	attrib2	attrib3	attrib4
+ * obj1	state1	true	state2	false
+ * obj2	state2	false	state1	true
+ * obj3	state4	false	state3	false
+ * </pre>
+ * <p>
+ * The rows in the above file will be read individually as evidence to the
+ * naiveBayes model and the probability of the non-evidence node (it's usually
+ * the target/root node) will be considered in the next step.
+ * </p>
+ * <p>
+ * This will also also read a separate OWL file and filter out the N
+ * (user-specified number) top most probable individuals represented with the
+ * IDs in the above tab/whitespace separated file. In other words, the
+ * naive-bayes classifier will classify an ID with a give likelihood, and the
+ * instances whose identifiers do not match with the N likely IDs will be
+ * removed from the given OWL file. A new filtered OWL file will be generated as
+ * a consequence.
+ * </p>
+ * 
+ * @version 2025/04/06
+ * @author cardialfly
+ */
+public class NaiveBayesHypothesisManagement implements Runnable {
+
+	private IdAwareCSVMultiEvidenceIO idAwareEvidenceIO;
+
+	private BaseIO netIO;
+
+	private String pathOntologyToFilter;
+
+	private String outputPath;
+
+	private String pathNaiveBayes;
+
+	private String pathEvidenceData;
+
+	private int stateToRead = 1;
+
+	private int numIdsToPick = 10;
+
+	private String rankingClass = ".*";
+
+	private float probThreshold = 0f;
+
+	/**
+	 * Use {@link #getInstance()} for public access.
+	 */
+	protected NaiveBayesHypothesisManagement() {
+		// Auto-generated constructor stub
+	}
+
+	/**
+	 * Invokes
+	 * {@link #getInstance(String, String, String, String, int, int, String, float)}
+	 * with some default values.
+	 * 
+	 * @param pathNaiveBayes       : path to the naive bayes model
+	 * @param pathEvidenceData     : path to the evidence data (tab/whitespace
+	 *                             separated states).
+	 * @param pathOntologyToFilter : path to the ontology containing individuals to
+	 *                             filter by top 'N' IDs.
+	 * @return
+	 */
+	public static NaiveBayesHypothesisManagement getInstance(String pathNaiveBayes, String pathEvidenceData,
+			String pathOntologyToFilter) {
+		return NaiveBayesHypothesisManagement.getInstance(pathNaiveBayes, pathEvidenceData, pathOntologyToFilter,
+				"./output.owl", 1, 10, ".*", 0f);
+	}
+
+	/**
+	 * Main constructor method initializing fields.
+	 * 
+	 * @param pathNaiveBayes       : path to the naive bayes model
+	 * @param pathEvidenceData     : path to the evidence data (tab/whitespace
+	 *                             separated states).
+	 * @param pathOntologyToFilter : path to the ontology containing individuals to
+	 *                             filter by top 'N' IDs.
+	 * @param outputPath           : pathOntologyToFilter with individuals filtered
+	 *                             out.
+	 * @param stateToRead          : which state in the target node of the naive
+	 *                             bayes model we should read for probabilities.
+	 * @param numIdsToPick         : The 'N' (i.e., how many individuals to retain).
+	 * @param rankingClass         : only the individuals in this owl class (regex)
+	 *                             will be considered.
+	 * @param probThreshold        : probabilities below this value won't be
+	 *                             considered when ranking and picking the top N
+	 *                             most probable individuals' IDs.
+	 * 
+	 * @return a new instance of {@link NaiveBayesHypothesisManagement},
+	 *         initializing fields.
+	 */
+	public static NaiveBayesHypothesisManagement getInstance(String pathNaiveBayes, String pathEvidenceData,
+			String pathOntologyToFilter, String outputPath, int stateToRead, int numIdsToPick, String rankingClass,
+			float probThreshold) {
+		NaiveBayesHypothesisManagement ret = new NaiveBayesHypothesisManagement();
+		ret.setPathNaiveBayes(pathNaiveBayes);
+		ret.setPathEvidenceData(pathEvidenceData);
+		ret.setPathOntologyToFilter(pathOntologyToFilter);
+		ret.setOutputPath(outputPath);
+		ret.setStateToRead(stateToRead);
+		ret.setNumIdsToPick(numIdsToPick);
+		ret.setRankingClass(rankingClass);
+		ret.setProbThreshold(probThreshold);
+		return ret;
+	}
+
+	/**
+	 * <p>
+	 * The main procedure implemented by this {@link Runnable} instance.
+	 * </p>
+	 * 
+	 * <ol>
+	 * <li>Load the Naive Bayes file {@link #getPathNaiveBayes()} and evidence
+	 * {@link #getPathEvidenceData()}</li>
+	 * 
+	 * <li>For each evidence, read the ID and the evidence.</li>
+	 * 
+	 * <li>Propagate the evidence and stores the probability of the target node. The
+	 * target node will be the 1st non-evidence root node. If no root node is
+	 * provided, then it's the 1st non-evidence node. If all nodes are evidence
+	 * nodes, then it will simply return the 1st root node. The state to read for
+	 * its marginal probability is {@link #getStateToRead()}.</li>
+	 * 
+	 * <li>Generate a ranking of IDs by the marginal probability read (descendant
+	 * order). Probabilities below a threshold {@link #getProbThreshold()} will be
+	 * ignored in this ranking. This ranking will be organized by class/category
+	 * </li>
+	 * 
+	 * <li>Pick the top N ({@link #getNumIdsToPick()}) IDs to retain</li>
+	 * 
+	 * <li>Read the base ontology to filter
+	 * ({@link #getPathOntologyToFilter()})</li>
+	 * 
+	 * <li>Remove the individuals not in the top N in the ranking. Only those
+	 * individuals of the OWL class whose names match with
+	 * {@link #getRankingClass()} will be considered.</li>
+	 * 
+	 * <li>Save the resulting ontology in {@link #getOutputPath()}</li>
+	 * 
+	 * </ol>
+	 */
+	@Override
+	public void run() {
+
+		throw new UnsupportedOperationException("Not implemented yet");
+
+	}
+
+	/**
+	 * @return the object responsible for reading the evidence for the naive bayes
+	 *         model.
+	 */
+	public synchronized IdAwareCSVMultiEvidenceIO getIdAwareEvidenceIO() {
+		if (idAwareEvidenceIO == null) {
+			// Lazy-loading
+			try {
+				idAwareEvidenceIO = IdAwareCSVMultiEvidenceIO.getInstance();
+			} catch (Exception e) {
+				Debug.println(getClass(), "Failed to initialize 'IdAwareCSVMultiEvidenceIO'", e);
+			}
+		}
+		return idAwareEvidenceIO;
+	}
+
+	/**
+	 * @param idAwareEvidenceIO : the object responsible for reading the evidence
+	 *                          for the naive bayes model.
+	 */
+	public synchronized void setIdAwareEvidenceIO(IdAwareCSVMultiEvidenceIO idAwareEvidenceIO) {
+		this.idAwareEvidenceIO = idAwareEvidenceIO;
+	}
+
+	/**
+	 * @return the netIO
+	 */
+	public synchronized BaseIO getNetIO() {
+
+		if (netIO == null) {
+			// Lazy-loading
+
+			// prepare an I/O object which delegates to NetIO or DneIO or XMLBIFIO
+			// accordingly to file extension
+			FileExtensionIODelegator io = FileExtensionIODelegator.newInstance();
+
+			// Add support for .net (Hugin NET specification) format
+//			io.getDelegators().add(new NetIO());
+			// CountCompatibleNetIO extends NetIO and supports CPT of dirichlet counts too.
+			io.getDelegators().add(new CountCompatibleNetIO());
+			// The following can read a GZIP-compressed NET format.
+			io.getDelegators().add(new GZIPNetIO());
+
+			// add support for other classic BN formats too
+			io.getDelegators().add(new DneIO());
+			io.getDelegators().add(new XMLBIFIO());
+			io.getDelegators().add(new LibDAIFactorGraphIO());
+
+			// set the I/O object
+			netIO = io;
+		}
+
+		return netIO;
+
+	}
+
+	/**
+	 * @param netIO the netIO to set
+	 */
+	public synchronized void setNetIO(BaseIO netIO) {
+		this.netIO = netIO;
+	}
+
+	/**
+	 * @return path to the ontology to filter.
+	 */
+	public String getPathOntologyToFilter() {
+		return pathOntologyToFilter;
+	}
+
+	/**
+	 * @param pathOntologyToFilter the pathOntologyToFilter to set
+	 */
+	public void setPathOntologyToFilter(String pathOntologyToFilter) {
+		this.pathOntologyToFilter = pathOntologyToFilter;
+	}
+
+	/**
+	 * @return the pathNaiveBayes
+	 */
+	public String getPathNaiveBayes() {
+		return pathNaiveBayes;
+	}
+
+	/**
+	 * @param pathNaiveBayes the pathNaiveBayes to set
+	 */
+	public void setPathNaiveBayes(String pathNaiveBayes) {
+		this.pathNaiveBayes = pathNaiveBayes;
+	}
+
+	/**
+	 * @return the pathEvidenceData
+	 */
+	public String getPathEvidenceData() {
+		return pathEvidenceData;
+	}
+
+	/**
+	 * @param pathEvidenceData the pathEvidenceData to set
+	 */
+	public void setPathEvidenceData(String pathEvidenceData) {
+		this.pathEvidenceData = pathEvidenceData;
+	}
+
+	/**
+	 * @return the outputPath
+	 */
+	public String getOutputPath() {
+		return outputPath;
+	}
+
+	/**
+	 * @param outputPath the outputPath to set
+	 */
+	public void setOutputPath(String outputPath) {
+		this.outputPath = outputPath;
+	}
+
+	/**
+	 * @return the index of the state to read the probabilities to generate a
+	 *         ranking of likelihood.
+	 */
+	public int getStateToRead() {
+		return stateToRead;
+	}
+
+	/**
+	 * @param stateToRead : the index of the state to read the probabilities to
+	 *                    generate a ranking of likelihood.
+	 */
+	public void setStateToRead(int stateToRead) {
+		this.stateToRead = stateToRead;
+	}
+
+	/**
+	 * @return the top N IDs in the probability ranking will be kept and the others
+	 *         will be filtered out at {@link #run()}. This method returns N.
+	 */
+	public int getNumIdsToPick() {
+		return numIdsToPick;
+	}
+
+	/**
+	 * @param numIdsToPick : this is the 'N' in the top 'N' IDs in the probability
+	 *                     ranking will be kept and the others will be filtered out
+	 *                     at {@link #run()}.
+	 */
+	public void setNumIdsToPick(int numIdsToPick) {
+		this.numIdsToPick = numIdsToPick;
+	}
+
+	/**
+	 * @return probabilities below this threshold will be ignored in the ranking of
+	 *         {@link #run()}.
+	 */
+	public float getProbThreshold() {
+		return probThreshold;
+	}
+
+	/**
+	 * @param probThreshold : probabilities below this threshold will be ignored in
+	 *                      the ranking of {@link #run()}.
+	 */
+	public void setProbThreshold(float probThreshold) {
+		this.probThreshold = probThreshold;
+	}
+
+	/**
+	 * @return a regex specifying the category (OWL class) in which the ranking of
+	 *         IDs of individuals will be created and separated. So, {@link #run()}
+	 *         will not create a ranking of all individuals, but only those matching
+	 *         with the OWL class specified by this attribute.
+	 * 
+	 */
+	public String getRankingClass() {
+		return rankingClass;
+	}
+
+	/**
+	 * @param rankingClass : a regex specifying the category (OWL class) in which
+	 *                     the ranking of IDs of individuals will be created and
+	 *                     separated. So, {@link #run()} will not create a ranking
+	 *                     of all individuals, but only those matching with the OWL
+	 *                     class specified by this attribute.
+	 */
+	public void setRankingClass(String rankingClass) {
+		this.rankingClass = rankingClass;
+	}
+
+}
