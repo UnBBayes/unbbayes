@@ -11,7 +11,47 @@ import org.apache.commons.csv.CSVRecord;
 import unbbayes.util.Debug;
 
 /**
- * @author smats
+ * <p>
+ * This class can be used to run a process that will generate multiple OWL
+ * instances (with similar names) of a given OWL class. The result will be a
+ * String that specifies the OWL individuals in turtle format.
+ * </p>
+ * 
+ * <p>
+ * This class expects a specification like the following:
+ * </p>
+ * 
+ * <h1>CSV specification</h1>
+ * 
+ * <p>
+ * The specification is a comma-separated text specifying what individuals to
+ * create. Each row follows the following pattern:
+ * </p>
+ * 
+ * <pre>
+ * [OWL CLASS NAME],[NUMBER OF INDIVIDUALS TO CREATE],[OPTIONAL: PREFIX TO USE FOR THE NAMES OF INDIVIDUALS]
+ * </pre>
+ * 
+ * Example of a specification:
+ * 
+ * <pre>
+ * MEO_Defender,1, 
+ * BLUEFOR,2,blue_
+ * REDFOR,3,red_
+ * </pre>
+ * 
+ * The above specification will generate the following OWL individuals:
+ * 
+ * <ul>
+ * <li>"MEO_Defender1(MEO_Defender)"</li>
+ * <li>blue_1(BLUEFOR)</li>
+ * <li>blue_2(BLUEFOR)</li>
+ * <li>red_1(REDFOR)</li>
+ * <li>red_2(REDFOR)</li>
+ * </ul>
+ * 
+ * @author cardialfly
+ * @version 2025/04/07
  *
  */
 public class SimpleTurtleIndividualGenerator implements Callable<String> {
