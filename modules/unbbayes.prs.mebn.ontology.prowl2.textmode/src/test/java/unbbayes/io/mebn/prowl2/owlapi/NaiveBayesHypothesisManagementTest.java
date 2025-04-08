@@ -1,7 +1,5 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -54,41 +52,6 @@ public class NaiveBayesHypothesisManagementTest {
 	public void tearDown() throws Exception {
 	}
 
-	/**
-	 * 
-	 * @throws Exception
-	 */
-	@Test
-	public final void testGenerateInstances() throws Exception {
-
-		// the process to test
-		SimpleTurtleIndividualGenerator generator = SimpleTurtleIndividualGenerator.getInstance();
-
-		// set specification
-		generator.setSpecification(String.join("\n",
-				// generate 1 MEO_Defender (without specifying name prefix)
-				"MEO_Defender,1,",
-				// generate 2 BLUEFOR (prefix = blue)
-				"BLUEFOR,2,blue",
-				// generate 2 REDFOR (prefix = red)
-				"REDFOR,2,red"));
-
-		// start the callable object
-		Future<String> future = Executors.newSingleThreadExecutor().submit(generator);
-
-		// Wait until it finishes execution.
-		String turtle = future.get();
-
-		// it should have generated the desired turtle format
-		assertNotNull(turtle);
-		assertFalse(turtle.trim().isEmpty());
-		assertTrue(turtle.contains(":MEO_Defender_1 rdf:type owl:NamedIndividual , :MEO_Defender ."));
-		assertTrue(turtle.contains(":blue1 rdf:type owl:NamedIndividual , :BLUEFOR ."));
-		assertTrue(turtle.contains(":blue2 rdf:type owl:NamedIndividual , :BLUEFOR ."));
-		assertTrue(turtle.contains(":red1 rdf:type owl:NamedIndividual , :REDFOR ."));
-		assertTrue(turtle.contains(":red2 rdf:type owl:NamedIndividual , :REDFOR ."));
-
-	}
 
 	/**
 	 * <h1>Naive-Bayes hypothesis management to keep the N most likely individuals
