@@ -1,5 +1,9 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
 import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
 import unbbayes.io.DneIO;
@@ -8,6 +12,8 @@ import unbbayes.io.GZIPNetIO;
 import unbbayes.io.IdAwareCSVMultiEvidenceIO;
 import unbbayes.io.LibDAIFactorGraphIO;
 import unbbayes.io.XMLBIFIO;
+import unbbayes.prs.Graph;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
 
 /**
@@ -168,7 +174,48 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	@Override
 	public void run() {
 
-		throw new UnsupportedOperationException("Not implemented yet");
+		// Load the Naive Bayes file getPathNaiveBayes() 
+
+		File bnFile = new File(getPathNaiveBayes());
+		if (!bnFile.exists()) {
+			// wrap to an unchecked exception
+			throw new UncheckedIOException(new IOException("File not found: " + getPathNaiveBayes()));
+		}
+		// the file must contain a valid probabilistic network (BN)
+		ProbabilisticNetwork net = null;
+		try {
+			Graph graph = getNetIO().load(bnFile);
+			if (graph instanceof ProbabilisticNetwork) {
+				net = (ProbabilisticNetwork) graph;
+			} else {
+				Debug.println(getClass(), "Could not convert network to " + ProbabilisticNetwork.class.getSimpleName()
+						+ ". Graph was '" + graph + "', I/O component was '" + getNetIO() + "', file was: " + bnFile);
+			}
+		} catch (IOException e) {
+			throw new UncheckedIOException("Failed to load Naive Bayes model at: " + bnFile, e);
+		}
+		if (net == null) {
+			throw new UncheckedIOException(new IOException("The model specified in the file must be a "
+					+ ProbabilisticNetwork.class.getSimpleName() + ". File = " + bnFile));
+		}
+		
+		// Load the evidence getPathEvidenceData()
+
+		// 2.For each evidence, read the ID and the evidence.
+		// 3.Propagate the evidence and stores the probability of the target node.
+		// Thetarget node will be the 1st non-evidence root node. If no root node
+		// isprovided, then it's the 1st non-evidence node. If all nodes are
+		// evidencenodes, then it will simply return the 1st root node. The state to
+		// read forits marginal probability is getStateToRead().
+		// 4.Generate a ranking of IDs by the marginal probability read
+		// (descendantorder). Probabilities below a threshold getProbThreshold() will
+		// beignored in this ranking. This ranking will be organized by class/category
+		// 5.Pick the top N (getNumIdsToPick()) IDs to retain
+		// 6.Read the base ontology to filter(getPathOntologyToFilter())
+		// 7.Remove the individuals not in the top N in the ranking. Only
+		// thoseindividuals of the OWL class whose names match with getRankingClass()
+		// will be considered.
+		// 8.Save the resulting ontology in getOutputPath()
 
 	}
 

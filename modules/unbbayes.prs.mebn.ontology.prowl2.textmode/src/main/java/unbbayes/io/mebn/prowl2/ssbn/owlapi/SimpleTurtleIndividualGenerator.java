@@ -1,4 +1,4 @@
-package unbbayes.io.mebn.prowl2.owlapi;
+package unbbayes.io.mebn.prowl2.ssbn.owlapi;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;

@@ -2,6 +2,8 @@ package unbbayes.io;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -101,6 +103,10 @@ public class IdAwareCSVMultiEvidenceIO extends CSVMultiEvidenceIO implements IEv
 
 			// call supermethod with the clone instead
 			super.loadEvidences(file, clone);
+
+			// copy the mapping of evidence from the clone to the original net
+			g.addProperty(MULTI_EVIDENCE_LIST_MAP_PROPERTY_NAME,
+					clone.getProperty(MULTI_EVIDENCE_LIST_MAP_PROPERTY_NAME));
 		} else {
 			Debug.println(getClass(), "[WARN] There is already a node with name '" + getIdColumnName()
 					+ "'. The program will continue, but this may cause undesired results...");
@@ -148,13 +154,101 @@ public class IdAwareCSVMultiEvidenceIO extends CSVMultiEvidenceIO implements IEv
 	public List<Map<String, Integer>> getLastEvidenceRead(Graph net) {
 
 		try {
-			return ((List<Map<String, Integer>>) ((Network) net).getProperty(MULTI_EVIDENCE_LIST_MAP_PROPERTY_NAME));
+			List<Map<String, Integer>> ret = ((List<Map<String, Integer>>) ((Network) net)
+					.getProperty(MULTI_EVIDENCE_LIST_MAP_PROPERTY_NAME));
+			if (ret == null) {
+				// return empty list instead
+				return Collections.emptyList();
+			}
+			return ret;
 		} catch (Exception e) {
 			Debug.println(getClass(), "Failed to extract property '" + MULTI_EVIDENCE_LIST_MAP_PROPERTY_NAME
 					+ "' from the network: " + net, e);
 		}
 
 		return Collections.emptyList();
+	}
+
+	/**
+	 * Just saves the content of {@link #getLastEvidenceRead(Graph)} as a
+	 * tab-separated text file.
+	 */
+	@Override
+	public void saveEvidence(File out, Graph graph) throws IOException {
+
+		Network net = (Network) graph;
+
+		// extract the evidence
+		List<Map<String, Integer>> evidenceList = getLastEvidenceRead(graph);
+		if (evidenceList == null || evidenceList.isEmpty()) {
+			throw new IOException("There is no evidence in the network to save. Net = '" + graph + "'; File: " + out);
+		}
+
+		// start printing to file
+		try (PrintWriter writer = new PrintWriter(out)) {
+
+			// Prepare the header. Use the 1st map to retrieve the attribute names.
+			// Use a list so that the order of attributes remains constant.
+			List<String> attribNames = new ArrayList<>(evidenceList.get(0).keySet());
+
+			// Sort by alphabetic order, but make sure "ID" is always the 1st column
+			attribNames.sort((name1, name2) -> {
+				if (name1.equalsIgnoreCase("ID")) {
+					return -1;
+				} else if (name2.equalsIgnoreCase("ID")) {
+					return 1;
+				}
+				// alphabetic order
+				return name1.compareTo(name2);
+			});
+
+			// Print the header.
+
+			// Print the "ID" column...
+			writer.print(attribNames.get(0));
+
+			// ...Then, print the remaining columns (tab-separated)
+			for (int i = 1; i < attribNames.size(); i++) {
+				writer.print("\t" + attribNames.get(i));
+			}
+
+			writer.println();
+
+			// Print the body.
+			for (Map<String, Integer> evidence : evidenceList) {
+
+				// Print the "ID" column...
+				writer.print(evidence.get(
+						// Make sure all columns are in sync with the header.
+						attribNames.get(0)));
+
+				// ...Then, print the remaining columns (tab-separated).
+				for (int i = 1; i < attribNames.size(); i++) {
+
+					// Body shall contain *names* of states (not indexes)
+
+					// Extract the node object of current attribute,
+					// so that we can extract the name of states.
+					Node node = net.getNode(attribNames.get(i));
+
+					// Extract name of current state
+					String stateName = node.getStateAt(
+							// evidence contains indexes of states
+							evidence.get(
+									// Make sure all columns are in sync with the header.
+									attribNames.get(i)));
+
+					// write the name of the state
+					writer.print("\t" + stateName);
+				}
+
+				// Go to next row...
+				writer.println();
+
+			} // end of iteration to print the body
+
+		} // close the PrintWriter
+
 	}
 
 	/**

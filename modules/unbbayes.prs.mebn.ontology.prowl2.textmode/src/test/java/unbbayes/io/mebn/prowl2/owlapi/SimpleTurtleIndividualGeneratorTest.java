@@ -17,6 +17,8 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import unbbayes.io.mebn.prowl2.ssbn.owlapi.SimpleTurtleIndividualGenerator;
+
 /**
  * Test unit for {@link SimpleTurtleIndividualGenerator}
  * 
@@ -92,7 +94,7 @@ public class SimpleTurtleIndividualGeneratorTest {
 
 	/**
 	 * Test method for
-	 * {@link unbbayes.io.mebn.prowl2.owlapi.SimpleTurtleIndividualGenerator#call()}
+	 * {@link unbbayes.io.mebn.prowl2.ssbn.owlapi.SimpleTurtleIndividualGenerator#call()}
 	 * for higher number of individuals.
 	 */
 	@Test
