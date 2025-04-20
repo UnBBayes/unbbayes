@@ -92,13 +92,12 @@ public class NaiveBayesHypothesisManagementTest {
 	public final void test() throws Exception {
 
 		String pathNaiveBayes = null;
-		String pathEvidenceData = null;
 		String pathOntologyToFilter = null;
 
 		File outputFile = File.createTempFile("NaiveBayesHypothesisManagement", ".output.owl");
 		outputFile.delete();
 
-		NaiveBayesHypothesisManagement hm = NaiveBayesHypothesisManagement.getInstance(pathNaiveBayes, pathEvidenceData,
+		NaiveBayesHypothesisManagement hm = NaiveBayesHypothesisManagement.getInstance(pathNaiveBayes, 
 				pathOntologyToFilter, outputFile.getAbsolutePath(), // path to store output
 				1, // state to read from naive bayes
 				10, // top 10 instances will be retained

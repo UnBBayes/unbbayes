@@ -1,13 +1,18 @@
 package unbbayes.io.mebn.prowl2.ssbn.owlapi;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.util.concurrent.Callable;
+import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
 
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 
+import unbbayes.prs.Graph;
 import unbbayes.util.Debug;
 
 /**
@@ -54,7 +59,7 @@ import unbbayes.util.Debug;
  * @version 2025/04/07
  *
  */
-public class SimpleTurtleIndividualGenerator implements Callable<String> {
+public class SimpleTurtleIndividualGenerator implements IOntologyIndividualGenerator {
 
 	private String specification = String.join("\n", "MEO_Defender,1,", "BLUEFOR,2,blue_", "REDFOR,3,red_");
 
@@ -143,6 +148,7 @@ public class SimpleTurtleIndividualGenerator implements Callable<String> {
 	/**
 	 * @return the URI of the ontology to generate.
 	 */
+	@Override
 	public synchronized String getOntologyURI() {
 		if (ontologyURI == null || ontologyURI.trim().isEmpty()) {
 			// lazy load
@@ -155,6 +161,7 @@ public class SimpleTurtleIndividualGenerator implements Callable<String> {
 	/**
 	 * @param ontologyURI : the URI of the ontology to generate.
 	 */
+	@Override
 	public synchronized void setOntologyURI(String ontologyURI) {
 		this.ontologyURI = ontologyURI;
 	}
@@ -218,6 +225,24 @@ public class SimpleTurtleIndividualGenerator implements Callable<String> {
 	 */
 	public void setCSVFormat(CSVFormat csvFormat) {
 		this.csvFormat = csvFormat;
+	}
+
+	/**
+	 * Reads an input stream and sets that as {@link #setSpecification(String)}.
+	 */
+	@Override
+	public void setInputSpecification(InputStream input) throws IOException {
+		// Just read the input stream as a text
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+			this.setSpecification(
+					// read all lines and append to a single string.
+					reader.lines().collect(Collectors.joining("\n")));
+		}
+	}
+
+	@Override
+	public void setNet(Graph net) {
+		Debug.println(getClass(), "setNet is not supported by: " + getClass());
 	}
 
 }

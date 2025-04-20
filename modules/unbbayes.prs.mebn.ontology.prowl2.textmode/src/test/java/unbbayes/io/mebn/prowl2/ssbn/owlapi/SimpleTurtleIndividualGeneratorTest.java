@@ -1,4 +1,4 @@
-package unbbayes.io.mebn.prowl2.owlapi;
+package unbbayes.io.mebn.prowl2.ssbn.owlapi;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -17,7 +17,7 @@ import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
-import unbbayes.io.mebn.prowl2.ssbn.owlapi.SimpleTurtleIndividualGenerator;
+import unbbayes.util.Debug;
 
 /**
  * Test unit for {@link SimpleTurtleIndividualGenerator}
@@ -27,18 +27,27 @@ import unbbayes.io.mebn.prowl2.ssbn.owlapi.SimpleTurtleIndividualGenerator;
  */
 public class SimpleTurtleIndividualGeneratorTest {
 
+	private static boolean debugMode;
+
 	/**
+	 * Start debug mode.
+	 * 
 	 * @throws java.lang.Exception
 	 */
 	@BeforeClass
 	public static void setUpBeforeClass() throws Exception {
+		debugMode = Debug.isDebugMode();
+		Debug.setDebug(true);
 	}
 
 	/**
+	 * Reset debug mode.
+	 * 
 	 * @throws java.lang.Exception
 	 */
 	@AfterClass
 	public static void tearDownAfterClass() throws Exception {
+		Debug.setDebug(debugMode);
 	}
 
 	/**

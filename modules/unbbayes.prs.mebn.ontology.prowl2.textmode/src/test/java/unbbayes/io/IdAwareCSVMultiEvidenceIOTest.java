@@ -103,29 +103,29 @@ public class IdAwareCSVMultiEvidenceIOTest {
 	 * 
 	 * <pre>
 	 * ID	A1	A2	A3	A4
-	 * 0	false	false	false	false
-	 * 1	false	false	false	true
-	 * 2	false	false	true	false
-	 * 3	false	false	true	true
-	 * 4	false	true	false	false
-	 * 5	false	true	false	true
-	 * 6	false	true	true	false
-	 * 7	false	true	true	true
-	 * 8	true	false	false	false
-	 * 9	true	false	false	true
-	 * 10	true	false	true	false
-	 * 11	true	false	true	true
-	 * 12	true	true	false	false
-	 * 13	true	true	false	true
-	 * 14	true	true	true	false
-	 * 15	true	true	true	true
+	 * I0	false	false	false	false
+	 * I1	false	false	false	true
+	 * I2	false	false	true	false
+	 * I3	false	false	true	true
+	 * I4	false	true	false	false
+	 * I5	false	true	false	true
+	 * I6	false	true	true	false
+	 * I7	false	true	true	true
+	 * I8	true	false	false	false
+	 * I9	true	false	false	true
+	 * I10	true	false	true	false
+	 * I11	true	false	true	true
+	 * I12	true	true	false	false
+	 * I13	true	true	false	true
+	 * I14	true	true	true	false
+	 * I15	true	true	true	true
 	 * </pre>
 	 * 
 	 * A Naive Bayes model with 1 root ("Root") and 4 leaves ("A1", "A2", "A3",
 	 * "A4") will be loaded.
 	 */
 	@Test
-	public final void testLoadEvidences() throws Exception {
+	public final void testLoadEvidence() throws Exception {
 
 		// The object to test
 		IdAwareCSVMultiEvidenceIO io = IdAwareCSVMultiEvidenceIO.getInstance();
@@ -148,14 +148,14 @@ public class IdAwareCSVMultiEvidenceIOTest {
 		io.loadEvidences(evidenceFile, net);
 
 		// read the loaded evidence list
-		List<Map<String, Integer>> evidenceList = io.getLastEvidenceRead(net);
+		List<Map<String, String>> evidenceList = io.getLastEvidenceRead(net);
 		assertNotNull(evidenceList);
 
 		// sanity check on its content
 		assertEquals(16, evidenceList.size());
 		for (int i = 0; i < 16; i++) {
 			// extract the current evidence
-			Map<String, Integer> evidence = evidenceList.get(i);
+			Map<String, String> evidence = evidenceList.get(i);
 			assertNotNull("i = " + i, evidence);
 
 			// evidence should contain the ID + 4 values
@@ -163,6 +163,9 @@ public class IdAwareCSVMultiEvidenceIOTest {
 
 			// the evidence in this test must contain an "ID"
 			assertTrue("i = " + i, evidence.containsKey("ID"));
+
+			// ID should match "I<NUMBER>"
+			assertTrue("i = " + i + "; ID = " + evidence.get("ID"), evidence.get("ID").matches("I\\d+"));
 
 			// check the content of the evidence
 			for (int attribIndex = 1; attribIndex <= 4; attribIndex++) {
@@ -178,7 +181,9 @@ public class IdAwareCSVMultiEvidenceIOTest {
 				assertEquals("i = " + i + "; attrib = " + attribIndex,
 						// convert the current ID to binary,
 						// ...and get the bit at index of current attribute
-						getBinary(i, 4)[attribIndex - 1], evidence.get("A" + attribIndex).intValue());
+						getBinary(i, 4)[attribIndex - 1],
+						// Convert string {"false", "true"} to int {0, 1}:
+						(Boolean.valueOf(evidence.get("A" + attribIndex).toLowerCase()) ? 1 : 0));
 			}
 		}
 
@@ -220,14 +225,14 @@ public class IdAwareCSVMultiEvidenceIOTest {
 		io.loadEvidences(temp, net);
 
 		// read the loaded evidence list
-		List<Map<String, Integer>> evidenceList = io.getLastEvidenceRead(net);
+		List<Map<String, String>> evidenceList = io.getLastEvidenceRead(net);
 		assertFalse(evidenceList.isEmpty());
 
 		// sanity check on its content
 		assertEquals(16, evidenceList.size());
 		for (int i = 0; i < 16; i++) {
 			// extract the current evidence
-			Map<String, Integer> evidence = evidenceList.get(i);
+			Map<String, String> evidence = evidenceList.get(i);
 			assertNotNull("i = " + i, evidence);
 
 			// evidence should contain the ID + 4 values
@@ -250,7 +255,9 @@ public class IdAwareCSVMultiEvidenceIOTest {
 				assertEquals("i = " + i + "; attrib = " + attribIndex,
 						// convert the current ID to binary,
 						// ...and get the bit at index of current attribute
-						getBinary(i, 4)[attribIndex - 1], evidence.get("A" + attribIndex).intValue());
+						getBinary(i, 4)[attribIndex - 1],
+						// Convert string {"false", "true"} to int {0, 1}:
+						(Boolean.valueOf(evidence.get("A" + attribIndex).toLowerCase()) ? 1 : 0));
 			}
 		}
 

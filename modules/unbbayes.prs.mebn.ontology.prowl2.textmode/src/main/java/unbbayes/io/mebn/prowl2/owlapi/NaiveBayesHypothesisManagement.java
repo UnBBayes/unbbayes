@@ -1,8 +1,12 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Map;
+import java.util.Random;
 
 import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
@@ -12,7 +16,10 @@ import unbbayes.io.GZIPNetIO;
 import unbbayes.io.IdAwareCSVMultiEvidenceIO;
 import unbbayes.io.LibDAIFactorGraphIO;
 import unbbayes.io.XMLBIFIO;
+import unbbayes.io.mebn.prowl2.ssbn.owlapi.IOntologyIndividualGenerator;
+import unbbayes.io.mebn.prowl2.ssbn.owlapi.RandomEvidenceCSVGenerator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
 
@@ -64,8 +71,6 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 
 	private String pathNaiveBayes;
 
-	private String pathEvidenceData;
-
 	private int stateToRead = 1;
 
 	private int numIdsToPick = 10;
@@ -73,6 +78,8 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	private String rankingClass = ".*";
 
 	private float probThreshold = 0f;
+
+	private IOntologyIndividualGenerator individualGenerator;
 
 	/**
 	 * Use {@link #getInstance()} for public access.
@@ -87,24 +94,20 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * with some default values.
 	 * 
 	 * @param pathNaiveBayes       : path to the naive bayes model
-	 * @param pathEvidenceData     : path to the evidence data (tab/whitespace
-	 *                             separated states).
 	 * @param pathOntologyToFilter : path to the ontology containing individuals to
 	 *                             filter by top 'N' IDs.
 	 * @return
 	 */
 	public static NaiveBayesHypothesisManagement getInstance(String pathNaiveBayes, String pathEvidenceData,
 			String pathOntologyToFilter) {
-		return NaiveBayesHypothesisManagement.getInstance(pathNaiveBayes, pathEvidenceData, pathOntologyToFilter,
-				"./output.owl", 1, 10, ".*", 0f);
+		return NaiveBayesHypothesisManagement.getInstance(pathNaiveBayes, pathOntologyToFilter, "./output.owl", 1, 10,
+				".*", 0f);
 	}
 
 	/**
 	 * Main constructor method initializing fields.
 	 * 
 	 * @param pathNaiveBayes       : path to the naive bayes model
-	 * @param pathEvidenceData     : path to the evidence data (tab/whitespace
-	 *                             separated states).
 	 * @param pathOntologyToFilter : path to the ontology containing individuals to
 	 *                             filter by top 'N' IDs.
 	 * @param outputPath           : pathOntologyToFilter with individuals filtered
@@ -121,12 +124,10 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * @return a new instance of {@link NaiveBayesHypothesisManagement},
 	 *         initializing fields.
 	 */
-	public static NaiveBayesHypothesisManagement getInstance(String pathNaiveBayes, String pathEvidenceData,
-			String pathOntologyToFilter, String outputPath, int stateToRead, int numIdsToPick, String rankingClass,
-			float probThreshold) {
+	public static NaiveBayesHypothesisManagement getInstance(String pathNaiveBayes, String pathOntologyToFilter,
+			String outputPath, int stateToRead, int numIdsToPick, String rankingClass, float probThreshold) {
 		NaiveBayesHypothesisManagement ret = new NaiveBayesHypothesisManagement();
 		ret.setPathNaiveBayes(pathNaiveBayes);
-		ret.setPathEvidenceData(pathEvidenceData);
 		ret.setPathOntologyToFilter(pathOntologyToFilter);
 		ret.setOutputPath(outputPath);
 		ret.setStateToRead(stateToRead);
@@ -142,6 +143,9 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * </p>
 	 * 
 	 * <ol>
+	 * 
+	 * <li>Run an instance of {@link IOntologyIndividualGenerator}</li>
+	 * 
 	 * <li>Load the Naive Bayes file {@link #getPathNaiveBayes()} and evidence
 	 * {@link #getPathEvidenceData()}</li>
 	 * 
@@ -174,7 +178,7 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	@Override
 	public void run() {
 
-		// Load the Naive Bayes file getPathNaiveBayes() 
+		// Load the Naive Bayes file getPathNaiveBayes()
 
 		File bnFile = new File(getPathNaiveBayes());
 		if (!bnFile.exists()) {
@@ -198,23 +202,73 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 			throw new UncheckedIOException(new IOException("The model specified in the file must be a "
 					+ ProbabilisticNetwork.class.getSimpleName() + ". File = " + bnFile));
 		}
+
+		// make sure the individuals generator can refer to the network we just loaded
+		getIndividualGenerator().setNet(net);
+
+		// load the input ontology for the generator
+		try {
+			getIndividualGenerator().setInputSpecification(new FileInputStream(new File(getPathOntologyToFilter())));
+		} catch (IOException e) {
+			throw new UncheckedIOException("Failed to load input ontology: " + getPathOntologyToFilter(), e);
+		}
+
+		// generate the test evidence and store as temp file
+		File tempEvidenceFile = null;
+		try {
+			tempEvidenceFile = File.createTempFile(getClass().getSimpleName(), ".evidence.txt");
+		} catch (IOException e) {
+			throw new UncheckedIOException("Failed to create temp file for evidence...", e);
+		}
+		Debug.println(getClass(), "Generating individuals and saving to: " + tempEvidenceFile);
+		try (FileWriter writer = new FileWriter(tempEvidenceFile)) {
+			writer.write(getIndividualGenerator().call());
+		} catch (Exception e) {
+			throw new UnsupportedOperationException("Failed to write individuals in temp file: " + tempEvidenceFile, e);
+		}
+
+		// Parse the evidence
+		try {
+			getIdAwareEvidenceIO().loadEvidences(tempEvidenceFile, net);
+		} catch (IOException e) {
+			throw new UncheckedIOException("Failed to load temporary evidence file: " + tempEvidenceFile, e);
+		}
 		
-		// Load the evidence getPathEvidenceData()
+		// compile the network with Junction Tree
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm();
+		algorithm.setNet(net);
+		algorithm.run();
 
 		// 2.For each evidence, read the ID and the evidence.
-		// 3.Propagate the evidence and stores the probability of the target node.
-		// Thetarget node will be the 1st non-evidence root node. If no root node
-		// isprovided, then it's the 1st non-evidence node. If all nodes are
-		// evidencenodes, then it will simply return the 1st root node. The state to
-		// read forits marginal probability is getStateToRead().
+		for (Map<String, String> evidence : getIdAwareEvidenceIO().getLastEvidenceRead(net)) {
+			String id = evidence.get("ID");
+			String className = evidence.get("CLASS");
+
+			// 3.Propagate the evidence and stores the probability of the target node.
+			// The target node will be the 1st non-evidence root node. If no root node
+			// is provided, then it's the 1st non-evidence node. If all nodes are
+			// evidence nodes, then it will simply return the 1st root node. The state to
+			// read for its marginal probability is getStateToRead().
+			
+			// TODO;
+			
+			// remove evidence (prepare for next iteration)
+			algorithm.reset();
+		}
+
+
 		// 4.Generate a ranking of IDs by the marginal probability read
-		// (descendantorder). Probabilities below a threshold getProbThreshold() will
-		// beignored in this ranking. This ranking will be organized by class/category
+		// (descendant order). Probabilities below a threshold getProbThreshold() will
+		// be ignored in this ranking. This ranking will be organized by class/category
+
 		// 5.Pick the top N (getNumIdsToPick()) IDs to retain
+
 		// 6.Read the base ontology to filter(getPathOntologyToFilter())
+
 		// 7.Remove the individuals not in the top N in the ranking. Only
-		// thoseindividuals of the OWL class whose names match with getRankingClass()
+		// those individuals of the OWL class whose names match with getRankingClass()
 		// will be considered.
+
 		// 8.Save the resulting ontology in getOutputPath()
 
 	}
@@ -311,20 +365,6 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	}
 
 	/**
-	 * @return the pathEvidenceData
-	 */
-	public String getPathEvidenceData() {
-		return pathEvidenceData;
-	}
-
-	/**
-	 * @param pathEvidenceData the pathEvidenceData to set
-	 */
-	public void setPathEvidenceData(String pathEvidenceData) {
-		this.pathEvidenceData = pathEvidenceData;
-	}
-
-	/**
 	 * @return the outputPath
 	 */
 	public String getOutputPath() {
@@ -407,6 +447,25 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 */
 	public void setRankingClass(String rankingClass) {
 		this.rankingClass = rankingClass;
+	}
+
+	/**
+	 * @return the generator responsible for automatically instantiating individuals
+	 *         for the hypothesis test.
+	 */
+	public synchronized IOntologyIndividualGenerator getIndividualGenerator() {
+		if (individualGenerator == null) {
+			individualGenerator = RandomEvidenceCSVGenerator.getInstance(null, new Random(System.currentTimeMillis()));
+		}
+		return individualGenerator;
+	}
+
+	/**
+	 * @param individualGenerator : the generator responsible for automatically
+	 *                            instantiating individuals for the hypothesis test.
+	 */
+	public synchronized void setIndividualGenerator(IOntologyIndividualGenerator individualGenerator) {
+		this.individualGenerator = individualGenerator;
 	}
 
 }
