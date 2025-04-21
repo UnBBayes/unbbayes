@@ -1,5 +1,6 @@
 package unbbayes.io.mebn.prowl2.ssbn.owlapi;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -59,6 +60,7 @@ public class RandomEvidenceCSVGenerator implements IOntologyIndividualGenerator 
 	public static RandomEvidenceCSVGenerator getInstance(Graph graph, Random random) {
 		RandomEvidenceCSVGenerator ret = new RandomEvidenceCSVGenerator();
 		ret.setNet(graph);
+		ret.setRandom(random);
 		return ret;
 	}
 
@@ -67,9 +69,9 @@ public class RandomEvidenceCSVGenerator implements IOntologyIndividualGenerator 
 
 		OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
 		OWLOntology ontology = null;
-		try {
+		try (BufferedInputStream buffer = new BufferedInputStream(inputSpecification)) {
 			Debug.println(getClass(), "Loading ontology...");
-			ontology = manager.loadOntologyFromOntologyDocument(inputSpecification);
+			ontology = manager.loadOntologyFromOntologyDocument(buffer);
 		} catch (OWLOntologyCreationException e) {
 			throw new IOException("Failed to load individuals from input ontology.", e);
 		}

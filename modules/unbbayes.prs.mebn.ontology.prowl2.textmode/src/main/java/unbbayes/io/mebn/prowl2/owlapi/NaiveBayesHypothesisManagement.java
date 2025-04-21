@@ -1,12 +1,31 @@
 package unbbayes.io.mebn.prowl2.owlapi;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Random;
+import java.util.stream.Collector;
+import java.util.stream.Collectors;
+
+import org.semanticweb.owlapi.apibinding.OWLManager;
+import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyCreationException;
+import org.semanticweb.owlapi.model.OWLOntologyManager;
+import org.semanticweb.owlapi.model.OWLOntologyStorageException;
+import org.semanticweb.owlapi.model.parameters.ChangeApplied;
+import org.semanticweb.owlapi.reasoner.OWLReasoner;
+import org.semanticweb.owlapi.reasoner.OWLReasonerFactory;
+import org.semanticweb.owlapi.util.OWLEntityRemover;
 
 import unbbayes.io.BaseIO;
 import unbbayes.io.CountCompatibleNetIO;
@@ -16,11 +35,14 @@ import unbbayes.io.GZIPNetIO;
 import unbbayes.io.IdAwareCSVMultiEvidenceIO;
 import unbbayes.io.LibDAIFactorGraphIO;
 import unbbayes.io.XMLBIFIO;
+import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.IOntologyIndividualGenerator;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.RandomEvidenceCSVGenerator;
 import unbbayes.prs.Graph;
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.Debug;
 
 /**
@@ -71,15 +93,18 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 
 	private String pathNaiveBayes;
 
+	/** Default: 1 means "true" in boolean variables. */
 	private int stateToRead = 1;
 
 	private int numIdsToPick = 10;
 
-	private String rankingClass = ".*";
+	private String rankingClassNameRegex = null;
 
 	private float probThreshold = 0f;
 
 	private IOntologyIndividualGenerator individualGenerator;
+
+	private OWLReasonerFactory reasonerFactory;
 
 	/**
 	 * Use {@link #getInstance()} for public access.
@@ -98,8 +123,7 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 *                             filter by top 'N' IDs.
 	 * @return
 	 */
-	public static NaiveBayesHypothesisManagement getInstance(String pathNaiveBayes, String pathEvidenceData,
-			String pathOntologyToFilter) {
+	public static NaiveBayesHypothesisManagement getInstance(String pathNaiveBayes, String pathOntologyToFilter) {
 		return NaiveBayesHypothesisManagement.getInstance(pathNaiveBayes, pathOntologyToFilter, "./output.owl", 1, 10,
 				".*", 0f);
 	}
@@ -132,7 +156,7 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		ret.setOutputPath(outputPath);
 		ret.setStateToRead(stateToRead);
 		ret.setNumIdsToPick(numIdsToPick);
-		ret.setRankingClass(rankingClass);
+		ret.setRankingClassNameRegex(rankingClass);
 		ret.setProbThreshold(probThreshold);
 		return ret;
 	}
@@ -169,38 +193,32 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 * 
 	 * <li>Remove the individuals not in the top N in the ranking. Only those
 	 * individuals of the OWL class whose names match with
-	 * {@link #getRankingClass()} will be considered.</li>
+	 * {@link #getRankingClassNameRegex()} will be considered.</li>
 	 * 
 	 * <li>Save the resulting ontology in {@link #getOutputPath()}</li>
 	 * 
 	 * </ol>
+	 * 
+	 * @see #getOWLOntology(String)
+	 * @see #getReasonerFactory()
+	 * @see #loadSimpleBayesNetModel(String)
+	 * @see #getIndividualGenerator()
+	 * @see #getIdAwareEvidenceIO()
+	 * @see JunctionTreeAlgorithm
+	 * @see #insertAllEvidence(ProbabilisticNetwork, Map)
+	 * @see #getCurrentTargetNode(ProbabilisticNetwork)
+	 * @see #generateClassNameToIDRanking(Map, Map, String, float, int)
+	 * @see #getOWLOntology(String)
 	 */
 	@Override
 	public void run() {
 
 		// Load the Naive Bayes file getPathNaiveBayes()
-
-		File bnFile = new File(getPathNaiveBayes());
-		if (!bnFile.exists()) {
-			// wrap to an unchecked exception
-			throw new UncheckedIOException(new IOException("File not found: " + getPathNaiveBayes()));
-		}
-		// the file must contain a valid probabilistic network (BN)
 		ProbabilisticNetwork net = null;
 		try {
-			Graph graph = getNetIO().load(bnFile);
-			if (graph instanceof ProbabilisticNetwork) {
-				net = (ProbabilisticNetwork) graph;
-			} else {
-				Debug.println(getClass(), "Could not convert network to " + ProbabilisticNetwork.class.getSimpleName()
-						+ ". Graph was '" + graph + "', I/O component was '" + getNetIO() + "', file was: " + bnFile);
-			}
+			net = this.loadSimpleBayesNetModel(getPathNaiveBayes());
 		} catch (IOException e) {
-			throw new UncheckedIOException("Failed to load Naive Bayes model at: " + bnFile, e);
-		}
-		if (net == null) {
-			throw new UncheckedIOException(new IOException("The model specified in the file must be a "
-					+ ProbabilisticNetwork.class.getSimpleName() + ". File = " + bnFile));
+			throw new UncheckedIOException("Failed to load network at: " + getPathNaiveBayes(), e);
 		}
 
 		// make sure the individuals generator can refer to the network we just loaded
@@ -233,44 +251,414 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 		} catch (IOException e) {
 			throw new UncheckedIOException("Failed to load temporary evidence file: " + tempEvidenceFile, e);
 		}
-		
+
 		// compile the network with Junction Tree
 		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm();
 		algorithm.setNet(net);
 		algorithm.run();
 
+		// Keep track of posterior marginal probabilities for each ID.
+		Map<String, Float> idToProbMap = new HashMap<>();
+
+		// Keep track of the class name of each individual's ID.
+		Map<String, String> idToClassNameMap = new HashMap<>();
+
 		// 2.For each evidence, read the ID and the evidence.
 		for (Map<String, String> evidence : getIdAwareEvidenceIO().getLastEvidenceRead(net)) {
+
+			// extract the ID and the class
 			String id = evidence.get("ID");
 			String className = evidence.get("CLASS");
+			// keep track of ID and its class...
+			idToClassNameMap.put(id, className);
 
-			// 3.Propagate the evidence and stores the probability of the target node.
-			// The target node will be the 1st non-evidence root node. If no root node
-			// is provided, then it's the 1st non-evidence node. If all nodes are
-			// evidence nodes, then it will simply return the 1st root node. The state to
-			// read for its marginal probability is getStateToRead().
-			
-			// TODO;
-			
-			// remove evidence (prepare for next iteration)
+			// Insert all the evidence at once
+			// (hard evidence can be inserted all at once).
+			this.insertAllEvidence(net, evidence);
+
+			// 3. Propagate the evidence
+			algorithm.propagate();
+
+			// Extract and store the posterior probability of the target node.
+
+			// Find the target node (non-evidence root node).
+			ProbabilisticNode target = this.getCurrentTargetNode(net);
+
+			// Keep track of posterior marginal probability of target node (and its ID).
+			idToProbMap.put(id,
+					// The state to read for its marginal probability is getStateToRead().
+					target.getMarginalAt(getStateToRead()));
+
+			// Remove evidence, to prepare for next iteration.
 			algorithm.reset();
 		}
 
+		// 4.Generate a ranking of IDs...
+		// This ranking will be organized by class/category
 
-		// 4.Generate a ranking of IDs by the marginal probability read
-		// (descendant order). Probabilities below a threshold getProbThreshold() will
-		// be ignored in this ranking. This ranking will be organized by class/category
-
-		// 5.Pick the top N (getNumIdsToPick()) IDs to retain
+		Map<String, List<String>> classNameToIDRanking = this.generateClassNameToIDRanking(
+				// Mapping from ID to its posterior marginal probability (to rank)
+				idToProbMap,
+				// Mapping from ID to its class name.
+				idToClassNameMap,
+				// Only those individuals of the OWL class whose names match with
+				// getRankingClassNameRegex() will be considered.
+				// Empty/null shall disable this filter.
+				getRankingClassNameRegex(),
+				// Probabilities below this threshold will be ignored.
+				getProbThreshold(),
+				// Pick the top N (getNumIdsToPick()) IDs to retain:
+				getNumIdsToPick());
 
 		// 6.Read the base ontology to filter(getPathOntologyToFilter())
+		OWLOntology ontology = this.getOWLOntology(getPathOntologyToFilter());
 
-		// 7.Remove the individuals not in the top N in the ranking. Only
-		// those individuals of the OWL class whose names match with getRankingClass()
-		// will be considered.
+		// 7.Remove the individuals not in the ranking.
+		this.removeIndividualsNotInRanking(ontology, classNameToIDRanking);
 
 		// 8.Save the resulting ontology in getOutputPath()
+		this.saveOntology(ontology, getOutputPath());
 
+	}
+
+	/**
+	 * Save the ontology to the specified output path.
+	 * 
+	 * @param ontology   : the ontology to save
+	 * @param outputPath : the path to the location to save.
+	 * 
+	 * @return the saved ontology (reloaded).
+	 * 
+	 * @see #run()
+	 * @see #getOutputPath()
+	 */
+	protected OWLOntology saveOntology(OWLOntology ontology, String outputPath) {
+
+		try (BufferedOutputStream stream = new BufferedOutputStream(new FileOutputStream(new File(outputPath)))) {
+
+			Debug.println(getClass(), "Saving the ontology to path: " + outputPath);
+			ontology.getOWLOntologyManager().saveOntology(ontology, stream);
+
+//			Debug.println(getClass(), "Cleaning old ontology...");
+//			ontology.getOWLOntologyManager().getOntologyStorers().clear();
+//			ontology.getOWLOntologyManager().getIRIMappers().clear();
+//			ontology.getOWLOntologyManager().clearOntologies();
+//
+//			// reload owl ontology
+//			// (so that ontology.saveOntology() saves to new path)
+//			Debug.println(getClass(), "Reloading saved ontology...");
+//			return getOWLOntology(outputPath);
+
+			return ontology;
+
+		} catch (OWLOntologyStorageException | IOException e) {
+			throw new UnsupportedOperationException(
+					"Failed to save ontology to path '" + outputPath + "'. Ontology: " + ontology, e);
+		}
+
+	}
+
+	/**
+	 * Remove the OWL individuals not in the ranking.
+	 * 
+	 * @param ontology         : the ontology whose individuals shall be removed.
+	 * 
+	 * @param classNameToIDMap : mapping from class name to individuals to remove.
+	 * 
+	 * @see #getReasonerFactory()
+	 */
+	protected void removeIndividualsNotInRanking(OWLOntology ontology, Map<String, List<String>> classNameToIDMap) {
+
+		// get a reasoner to access the ontology
+		Debug.println(getClass(), "Retrieving an OWL reasoner to access OWL individuals...");
+		OWLReasoner reasoner = getReasonerFactory().createReasoner(ontology);
+
+		// A class responsible for removing individuals from the ontology.
+		OWLEntityRemover remover = new OWLEntityRemover(ontology);
+
+		// Retrieve individuals in the ontology and apply remover when applicable.
+		Debug.println(getClass(), "Applying the OWL entity remover to individuals...");
+		// First, get all subclasses of owl:Thing (i.e., get all valid named classes)...
+		reasoner.getSubClasses(ontology.getOWLOntologyManager().getOWLDataFactory().getOWLThing(), false).entities()
+				// Find those classes that are present in the ranking...
+				.filter(owlClass -> classNameToIDMap.containsKey(
+						// We assume the IRI fragment is the "name"...
+						owlClass.getIRI().getFragment()))
+				// Find the instances of that class...
+				.flatMap(owlClass -> reasoner.getInstances(owlClass, false).entities()
+						// Filter out those instances not in the ranking...
+						.filter(ind -> !classNameToIDMap.get(
+								// Again, we assume the IRI fragment is the "name"...
+								owlClass.getIRI().getFragment()).contains(
+										// We also assume the IRI fragment is the individual's "name"...
+										ind.getIRI().getFragment())))
+				// Apply the remover to each individual we found...
+				.forEach(ind -> ind.accept(remover));
+
+		// Apply the changes to the ontology.
+		ChangeApplied status = ontology.getOWLOntologyManager().applyChanges(remover.getChanges());
+		Debug.println(getClass(), "Changes applied. Status: " + status);
+
+		if (!ChangeApplied.SUCCESSFULLY.equals(status)) {
+			throw new UnsupportedOperationException(
+					"Failed to remove instances in ontology '" + ontology.getOntologyID().getOntologyIRI()
+							+ "'. Status = " + status + "; ranking = " + classNameToIDMap);
+		}
+	}
+
+	/**
+	 * Reads an ontology from the specified path.
+	 * 
+	 * @param path : the path to the input ontology.
+	 * 
+	 * @return a new instance of {@link OWLOntology} read from the stream.
+	 * 
+	 * @throws IOException : if the ontology could not be loaded
+	 */
+	protected OWLOntology getOWLOntology(String path) {
+
+		try (BufferedInputStream stream = new BufferedInputStream(new FileInputStream(new File(path)))) {
+
+			OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+			return manager.loadOntologyFromOntologyDocument(stream);
+
+		} catch (OWLOntologyCreationException | IOException e) {
+
+			throw new IllegalArgumentException("Failed to load ontology in path: " + getPathOntologyToFilter(), e);
+
+		}
+
+	}
+
+	/**
+	 * Generate a ranking of IDs sorted by the marginal probabilities. This ranking
+	 * will be organized by class/category Pick the top N IDs to retain.
+	 * 
+	 * @param idToProbMap      : mapping from ID to its posterior marginal
+	 *                         probability (to be used for the ranking). The ranking
+	 *                         will organize IDs by this value in descendant order.
+	 * @param idToClassNameMap : mapping from ID to its class name.
+	 * @param classRegex       : only classes with names matching with this regular
+	 *                         expression will be considered.
+	 * @param probThreshold    : marginal probabilities below this threshold will be
+	 *                         ignored.
+	 * @param limitIDs         : limit of number of IDs per class to retain.
+	 * 
+	 * @return a mapping from class name to list of IDs (sorted by marginal
+	 *         probabilities, in descendant order).
+	 * 
+	 * @see #run()
+	 * @see #getProbThreshold()
+	 * @see #getNumIdsToPick()
+	 * @see #getRankingClassNameRegex()
+	 * @see #getLimitedSizeListCollector(int)
+	 */
+	protected Map<String, List<String>> generateClassNameToIDRanking(Map<String, Float> idToProbMap,
+			Map<String, String> idToClassNameMap, String classRegex, float probThreshold, int limitIDs) {
+
+		// Consider null and empty regex equally (to be ignored).
+		if (classRegex != null && classRegex.trim().isEmpty()) {
+			classRegex = null;
+		}
+		final String regexToUse = classRegex;
+
+		return idToProbMap.entrySet().stream()
+				// Apply threshold.
+				.filter(entry -> entry.getValue() >= probThreshold)
+				// Apply regex filter related to name of class.
+				// Do not apply filter if regex was null...
+				.filter(entry -> ((regexToUse == null) || (idToClassNameMap.get(entry.getKey()).matches(regexToUse))))
+				// Sorted by marginal probability, in *descendant* order.
+				.sorted((o1, o2) -> o2.getValue().compareTo(o1.getValue()))
+				// Convert to a mapping from class name to ID,
+				// preserving the order of IDs...
+				.collect(Collectors.groupingBy(
+						// New key is the class name.
+						entry -> idToClassNameMap.get(entry.getKey()),
+						// New value is a list of IDs
+						Collectors.mapping(Map.Entry::getKey,
+								// Add the IDs of same class to a list,
+								// but the list shall have limited size.
+								getLimitedSizeListCollector(limitIDs))));
+
+	}
+
+	/**
+	 * Creates an efficient collector (compared to
+	 * {@link Collectors#collectingAndThen(Collector, java.util.function.Function)})
+	 * to perform an operation similar to {@link Collectors#toList()}, but with a
+	 * limit on the size of the generated list.
+	 * 
+	 * @param <T>   : the type of the content of the list.
+	 * @param limit : a number specifying the maximum size of the list.
+	 * 
+	 * @return a {@link Collector} instance that will create a list with limited
+	 *         size for a java stream.
+	 */
+	protected <T> Collector<T, ?, List<T>> getLimitedSizeListCollector(int limit) {
+		return Collector.of(ArrayList::new, (l, e) -> {
+			if (l.size() < limit)
+				l.add(e);
+		}, (l1, l2) -> {
+			l1.addAll(l2.subList(0, Math.min(l2.size(), Math.max(0, limit - l1.size()))));
+			return l1;
+		});
+	}
+
+	/**
+	 * Loads a Naive Bayes model (or just a simple Bayes net model).
+	 * 
+	 * @param netPath : path to the network model to load. The format is specified
+	 *                by the object in {@link #getNetIO()}.
+	 * 
+	 * @return the loaded Bayes net model.
+	 * 
+	 * @throws IOException : when no model could be read, or the loaded model is
+	 *                     invalid (e.g., empty network).
+	 * 
+	 * @see #run()
+	 * @see #getNetIO()
+	 * @see #getPathNaiveBayes()
+	 */
+	protected ProbabilisticNetwork loadSimpleBayesNetModel(String netPath) throws IOException {
+
+		File bnFile = new File(netPath);
+		if (!bnFile.exists()) {
+			// wrap to an unchecked exception
+			throw new IOException("File not found: " + getPathNaiveBayes());
+		}
+		// the file must contain a valid probabilistic network (BN)
+		ProbabilisticNetwork net = null;
+		try {
+			Graph graph = getNetIO().load(bnFile);
+			if (graph instanceof ProbabilisticNetwork) {
+				net = (ProbabilisticNetwork) graph;
+			} else {
+				Debug.println(getClass(), "Could not convert network to " + ProbabilisticNetwork.class.getSimpleName()
+						+ ". Graph was '" + graph + "', I/O component was '" + getNetIO() + "', file was: " + bnFile);
+			}
+		} catch (IOException e) {
+			throw new IOException("Failed to load Naive Bayes model at: " + bnFile, e);
+		}
+		if (net == null || net.getNodes().isEmpty()) {
+			throw new IOException("The model specified in the file must be a non-empty "
+					+ ProbabilisticNetwork.class.getSimpleName() + ". File = " + bnFile);
+		}
+
+		return net;
+	}
+
+	/**
+	 * Reads evidence specification and inserts all of them to the specified Bayes
+	 * net.
+	 * 
+	 * @param net      : Bayes net to add evidence with
+	 *                 {@link ProbabilisticNode#addFinding(int)}
+	 * @param evidence : evidence specification: map from node name (who to add
+	 *                 evidence) to state name (evidence's value).
+	 * 
+	 * @see JunctionTreeAlgorithm#getNet()
+	 * @see #run()
+	 */
+	protected void insertAllEvidence(ProbabilisticNetwork net, Map<String, String> evidence) {
+
+		// iterate on all evidence
+		for (Entry<String, String> entry : evidence.entrySet()) {
+
+			// Search for the node by its name
+			Node node = net.getNode(entry.getKey());
+
+			// Make sure it's a probabilistic node.
+			// The "instanceof" returns false for null.
+			if (node instanceof ProbabilisticNode) {
+				ProbabilisticNode nodeToAddEvidence = (ProbabilisticNode) node;
+
+				// find the state (to add evidence) by its name
+				int stateIndex = nodeToAddEvidence.getStateIndex(entry.getValue());
+
+				// make sure we found the state with such name
+				if (stateIndex >= 0 && stateIndex < nodeToAddEvidence.getStatesSize()) {
+					Debug.println(getClass(), "Adding evidence: node = " + nodeToAddEvidence + "; state index = "
+							+ stateIndex + ". Original evidence specification: " + entry);
+
+					// Insert evidence to this node.
+					nodeToAddEvidence.addFinding(stateIndex);
+
+				} else {
+					Debug.println(getClass(), "State not found in node. Evidence = " + entry);
+				}
+			} else {
+				Debug.println(getClass(), "Skipping evidence: " + entry);
+			}
+		}
+	}
+
+	/**
+	 * The target node will be the 1st non-evidence root node. If no such root node
+	 * was provided, then it's the 1st non-evidence node. If all nodes were evidence
+	 * nodes, then it will simply return the 1st root node (Note: its probability
+	 * will be either 0% or 100% due to hard evidence). If even this condition
+	 * fails, simply get the 1st probabilistic node...
+	 * 
+	 * @param net : the network to search. Nodes in it should have
+	 *            {@link ProbabilisticNode#hasEvidence()} enabled to detect nodes
+	 *            with evidence.
+	 * 
+	 * @return the target node for the current network with current evidence set.
+	 * 
+	 * @throws ClassCastException : if no instance of {@link ProbabilisticNode} was
+	 *                            found.
+	 * 
+	 * @see ProbabilisticNode#getParentNodes()
+	 * @see JunctionTreeAlgorithm#getNet()
+	 * @see #run()
+	 */
+	protected ProbabilisticNode getCurrentTargetNode(ProbabilisticNetwork net) {
+
+		// The target node will be the 1st non-evidence root node.
+		return net.getNodes().stream()
+				// Get the root nodes
+				.filter(n -> n.getParentNodes().isEmpty())
+				// Make sure we only access probabilistic nodes
+				// (those containing marginal probabilities)
+				.filter(ProbabilisticNode.class::isInstance).map(ProbabilisticNode.class::cast)
+				// Get nodes with no evidence
+				.filter(n -> !n.hasEvidence())
+				// Get the 1st one found.
+				.findFirst()
+				// If no such root node was provided, then it's the 1st non-evidence node.
+				.orElse(net.getNodes().stream()
+						// Again, make sure we only access probabilistic nodes
+						// (those containing marginal probabilities)
+						.filter(ProbabilisticNode.class::isInstance).map(ProbabilisticNode.class::cast)
+						// Get nodes with no evidence
+						.filter(n -> !n.hasEvidence())
+						// Get the 1st one found.
+						.findFirst()
+						// If all nodes were evidence nodes,
+						// then it will simply return the 1st root node
+						// (Note: its probability will be either 0% or 100% due to hard evidence).
+						.orElse(net.getNodes().stream()
+								// Get the root nodes
+								.filter(n -> n.getParentNodes().isEmpty())
+								// Make sure we only access probabilistic nodes
+								// (those containing marginal probabilities)
+								.filter(ProbabilisticNode.class::isInstance).map(ProbabilisticNode.class::cast)
+								// Get the 1st one found.
+								.findFirst()
+								// If even this condition fails, simply get the 1st probabilistic node...
+								.orElse(net.getNodes().stream()
+										// Get the root nodes
+										.filter(n -> n.getParentNodes().isEmpty())
+										// Make sure we only access probabilistic nodes
+										// (those containing marginal probabilities)
+										.filter(ProbabilisticNode.class::isInstance).map(ProbabilisticNode.class::cast)
+										// Get the 1st one found.
+										.findFirst()
+										// Throw exception if no probabilistic node was found...
+										.orElseThrow(() -> new ClassCastException(
+												"No instance of '" + ProbabilisticNode.class.getSimpleName()
+														+ "' was found in the network...")))));
 	}
 
 	/**
@@ -309,9 +697,9 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 			// accordingly to file extension
 			FileExtensionIODelegator io = FileExtensionIODelegator.newInstance();
 
-			// Add support for .net (Hugin NET specification) format
-//			io.getDelegators().add(new NetIO());
-			// CountCompatibleNetIO extends NetIO and supports CPT of dirichlet counts too.
+			// Add support for .net (Hugin NET specification) format:
+			// CountCompatibleNetIO extends NetIO (for NET format)
+			// and also supports CPT of Dirichlet parameters as well.
 			io.getDelegators().add(new CountCompatibleNetIO());
 			// The following can read a GZIP-compressed NET format.
 			io.getDelegators().add(new GZIPNetIO());
@@ -380,7 +768,8 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 
 	/**
 	 * @return the index of the state to read the probabilities to generate a
-	 *         ranking of likelihood.
+	 *         ranking of likelihood. Default is 1 (i.e., "true" in boolean
+	 *         variables).
 	 */
 	public int getStateToRead() {
 		return stateToRead;
@@ -388,7 +777,8 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 
 	/**
 	 * @param stateToRead : the index of the state to read the probabilities to
-	 *                    generate a ranking of likelihood.
+	 *                    generate a ranking of likelihood. Default is 1 (i.e.,
+	 *                    "true" in boolean variables).
 	 */
 	public void setStateToRead(int stateToRead) {
 		this.stateToRead = stateToRead;
@@ -428,25 +818,30 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	}
 
 	/**
-	 * @return a regex specifying the category (OWL class) in which the ranking of
-	 *         IDs of individuals will be created and separated. So, {@link #run()}
-	 *         will not create a ranking of all individuals, but only those matching
-	 *         with the OWL class specified by this attribute.
+	 * @return a regular expression specifying the category (OWL class) in which the
+	 *         ranking of IDs of individuals will be created and separated. So,
+	 *         {@link #run()} will not create a ranking of all individuals, but only
+	 *         those matching with the OWL class specified by this attribute.
+	 *         Null/empty shall disable this filter.
 	 * 
+	 * @see #generateClassNameToIDRanking(Map, Map, String, float, int)
 	 */
-	public String getRankingClass() {
-		return rankingClass;
+	public String getRankingClassNameRegex() {
+		return rankingClassNameRegex;
 	}
 
 	/**
-	 * @param rankingClass : a regex specifying the category (OWL class) in which
-	 *                     the ranking of IDs of individuals will be created and
-	 *                     separated. So, {@link #run()} will not create a ranking
-	 *                     of all individuals, but only those matching with the OWL
-	 *                     class specified by this attribute.
+	 * @param classNameRegex : a regular expression specifying the category (OWL
+	 *                       class) in which the ranking of IDs of individuals will
+	 *                       be created and separated. So, {@link #run()} will not
+	 *                       create a ranking of all individuals, but only those
+	 *                       matching with the OWL class specified by this
+	 *                       attribute. Null/empty shall disable this filter.
+	 * 
+	 * @see #generateClassNameToIDRanking(Map, Map, String, float, int)
 	 */
-	public void setRankingClass(String rankingClass) {
-		this.rankingClass = rankingClass;
+	public void setRankingClassNameRegex(String classNameRegex) {
+		this.rankingClassNameRegex = classNameRegex;
 	}
 
 	/**
@@ -466,6 +861,25 @@ public class NaiveBayesHypothesisManagement implements Runnable {
 	 */
 	public synchronized void setIndividualGenerator(IOntologyIndividualGenerator individualGenerator) {
 		this.individualGenerator = individualGenerator;
+	}
+
+	/**
+	 * @return the factory to be used so that {@link #run()} can access OWL
+	 *         reasoners to retrieve OWL individuals.
+	 */
+	public synchronized OWLReasonerFactory getReasonerFactory() {
+		if (reasonerFactory == null) {
+			reasonerFactory = new StructuralDecompositionReasonerFactory();
+		}
+		return reasonerFactory;
+	}
+
+	/**
+	 * @param factory : the factory to be used so that {@link #run()} can access OWL
+	 *                reasoners to retrieve OWL individuals.
+	 */
+	public synchronized void setReasonerFactory(OWLReasonerFactory factory) {
+		this.reasonerFactory = factory;
 	}
 
 }
