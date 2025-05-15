@@ -17,8 +17,11 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.RandomVariableFinding;
 import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.Entity;
+import unbbayes.prs.mebn.entity.ObjectEntity;
+import unbbayes.prs.mebn.entity.ObjectEntityInstance;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
 import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
@@ -486,6 +489,210 @@ public class TextModeRunnerTest extends TestCase {
 		assertTrue(stateIndex >= 0);
 		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
 
+	}
+	
+
+	/**
+	 * Performs something similar to {@link #testCallLaskeyAlgorithm()}, but
+	 * findings will be inserted "manually" instead of loading such findings from a
+	 * PLM file.
+	 * 
+	 * @throws Exception
+	 */
+	public final void testManualFindings() throws Exception {
+
+		// Let's explicitly load a different instance of MEBN
+		// without starting up the knowledge base
+		// (i.e., do not use attributes from #setUp).
+
+		// Prepare the facade to run reasoning.
+		// Skip all the algorithm parameter setup,
+		// so that we can use default configurations only...
+		TextModeRunner runner = new TextModeRunner();
+
+		// Load the MEBN model from a UBF/OWL file
+		MultiEntityBayesianNetwork mebn = UbfIO.getInstance()
+				.loadMebn(new File("src/test/resources/mebn/VehicleIdentification.ubf"));
+
+		// Clean-up instances/individuals present in the OWL file.
+		// (we want to start from clean instances instead)
+		for (ObjectEntity entity : mebn.getObjectEntityContainer().getListEntity()) {
+			mebn.getObjectEntityContainer().clearAllInstances(entity);
+		}
+
+		// First, let's add findings about instances/individuals of entities...
+
+		// Specify instances/individuals of object entities (a.k.a. classes):
+
+		// Object entity instance: MYOBJECT isA Object
+		mebn.getObjectEntityContainer().addEntityInstance(
+				mebn.getObjectEntityContainer().getObjectEntityByName("Object").addInstance("MYOBJECT"));
+
+		// Object entity instance: MYREGION isA Region
+		mebn.getObjectEntityContainer().addEntityInstance(
+				mebn.getObjectEntityContainer().getObjectEntityByName("Region").addInstance("MYREGION"));
+
+		// Object entity instance: MYREPORT isA Report
+		mebn.getObjectEntityContainer().addEntityInstance(
+				mebn.getObjectEntityContainer().getObjectEntityByName("Report").addInstance("MYREPORT"));
+
+		// Object entity instance: NOW isA TimeStep
+		mebn.getObjectEntityContainer().addEntityInstance(
+				mebn.getObjectEntityContainer().getObjectEntityByName("TimeStep").addInstance("NOW"));
+
+		// Now, let's start inserting the findings about resident nodes...
+
+		// Insert findings -- values of predicates/functions:
+
+		// Finding: P(ReportedObject(MYREPORT) = MYOBJECT)) = 100%
+		// Find the resident node to add finding...
+		ResidentNode nodeToAddFinding = mebn.getDomainResidentNode("ReportedObject");
+		// Add the finding...
+		nodeToAddFinding.addRandomVariableFinding(new RandomVariableFinding(
+				// Reference to the original resident node:
+				nodeToAddFinding,
+				// Arguments of the finding (it must be an array):
+				new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName("MYREPORT") },
+				// Value/state of the finding: instance of object entity.
+				mebn.getObjectEntityContainer().getEntityInstanceByName("MYOBJECT"),
+				// Reference to the original MEBN model:
+				mebn));
+
+		// Finding: P(ReportedRegion(MYREPORT) = MYREGION)) = 100%
+		// Find the resident node to add finding...
+		nodeToAddFinding = mebn.getDomainResidentNode("ReportedRegion");
+		// Add the finding...
+		nodeToAddFinding.addRandomVariableFinding(new RandomVariableFinding(
+				// Reference to the original resident node:
+				nodeToAddFinding,
+				// Arguments of the finding (it must be an array):
+				new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName("MYREPORT") },
+				// Value/state of the finding: instance of object entity.
+				mebn.getObjectEntityContainer().getEntityInstanceByName("MYREGION"),
+				// Reference to the original MEBN model:
+				mebn));
+
+		// Finding: P(Location(MYOBJECT) = MYREGION)) = 100%
+		// Find the resident node to add finding...
+		nodeToAddFinding = mebn.getDomainResidentNode("Location");
+		// Add the finding...
+		nodeToAddFinding.addRandomVariableFinding(new RandomVariableFinding(
+				// Reference to the original resident node:
+				nodeToAddFinding,
+				// Arguments of the finding (it must be an array):
+				new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName("MYOBJECT") },
+				// Value/state of the finding: instance of object entity.
+				mebn.getObjectEntityContainer().getEntityInstanceByName("MYREGION"),
+				// Reference to the original MEBN model:
+				mebn));
+
+		// Finding: P(MTI(MYREPORT, NOW) = SLOW)) = 100%
+		// Find the resident node to add finding...
+		nodeToAddFinding = mebn.getDomainResidentNode("MTI");
+		// Add the finding...
+		nodeToAddFinding.addRandomVariableFinding(new RandomVariableFinding(
+				// Reference to the original resident node:
+				nodeToAddFinding,
+				// Arguments of the finding (it must be an array):
+				new ObjectEntityInstance[] {
+						// 1st argument
+						mebn.getObjectEntityContainer().getEntityInstanceByName("MYREPORT"),
+						// 2nd argument
+						mebn.getObjectEntityContainer().getEntityInstanceByName("NOW") },
+				// Value/state of the finding: categorical entity.
+				nodeToAddFinding.getPossibleValueByName("SLOW").getState(),
+				// Reference to the original MEBN model:
+				mebn));
+
+		// Finding: P(TerrainType(MYREGION) = VERYROUGH)) = 100%
+		// Find the resident node to add finding...
+		nodeToAddFinding = mebn.getDomainResidentNode("TerrainType");
+		// Add the finding...
+		nodeToAddFinding.addRandomVariableFinding(new RandomVariableFinding(
+				// Reference to the original resident node:
+				nodeToAddFinding,
+				// Arguments of the finding (it must be an array):
+				new ObjectEntityInstance[] { mebn.getObjectEntityContainer().getEntityInstanceByName("MYREGION") },
+				// Value/state of the finding: categorical entity.
+				nodeToAddFinding.getPossibleValueByName("VERYROUGH").getState(),
+				// Reference to the original MEBN model:
+				mebn));
+
+		// Startup a Knowledge Base (KB) to use.
+		// This shall also ensure our manually-generated findings are loaded into the
+		// KB.
+		KnowledgeBase kb = runner.createKnowledgeBase(PowerLoomKB.getNewInstanceKB(), mebn);
+
+		// Do NOT load findings from PLM file now
+		// because we want to only use the manually-inserted ones...
+
+		// Make sure only the desired entity instances were loaded...
+		assertEquals(1, kb.getEntityByType("OBJECT_LABEL").size());
+		assertEquals(1, kb.getEntityByType("REGION_LABEL").size());
+		assertEquals(1, kb.getEntityByType("REPORT_LABEL").size());
+		assertEquals(1, kb.getEntityByType("TIMESTEP_LABEL").size());
+
+		// Start the MEBN reasoning by querying a node...
+		// The returned ProbabilisticNetwork is a classic Bayes net
+		// specifying the probability distribution of P(ObjectType(MYOBJECT))
+		// given findings (evidence) and its dependencies (parents and ancestor nodes).
+		ProbabilisticNetwork net = runner.callLaskeyAlgorithm(
+				// The MEBN model to query
+				mebn,
+				// The Knowledge base to look for findings & entity instances
+				kb,
+				// Single query: ObjectType(MYOBJECT)
+				Collections.singletonList(runner.new QueryNodeNameAndArguments("ObjectType", "MYOBJECT")));
+
+		// The names of the generated nodes are in the following format:
+		// <Name of the resident node> + "_" + ["_" + <Name of argument>]+
+		// (e.g., ObjectType__MYOBJECT; MTI__MYREPORT_NOW, etc.)
+
+		/*
+		 * Expected SSBN:
+		 * 
+		 * ObjectType__MYOBJECT: [NonVehicle: 4.25, Tracked: 92.8, Wheeled: 2.95];
+		 * 
+		 * MTI__MYREPORT_NOW: [Fast: 0, Medium: 0, NoReport: 0, Slow: 100];
+		 * 
+		 * TerrainType__MYREGION: [OffRoad: 0, Road: 0, VeryRough: 100];
+		 * 
+		 * Speed__MYOBJECT_NOW: [Fast: 0.05, Medium: 3.86, Slow: 95.93, Stationary:
+		 * 0.15, VeryFast: 0.01].
+		 */
+		assertEquals(4, net.getNodeCount());
+
+		// Check states and marginals...
+
+		// Note: ProbabilisticNetwork#getNode(String) is case sensitive...
+		ProbabilisticNode node = (ProbabilisticNode) net.getNode("ObjectType__MYOBJECT");
+		assertEquals(3, node.getStatesSize());
+		assertEquals(4.25, node.getMarginalAt(0) * 100, .01);
+		assertEquals(92.8, node.getMarginalAt(1) * 100, .01);
+		assertEquals(2.95, node.getMarginalAt(2) * 100, .01);
+
+		node = (ProbabilisticNode) net.getNode("MTI__MYREPORT_NOW");
+		assertEquals(4, node.getStatesSize());
+		assertEquals(0, node.getMarginalAt(0) * 100, .01);
+		assertEquals(0, node.getMarginalAt(1) * 100, .01);
+		assertEquals(0, node.getMarginalAt(2) * 100, .01);
+		assertEquals(100, node.getMarginalAt(3) * 100, .01);
+
+		node = (ProbabilisticNode) net.getNode("TerrainType__MYREGION");
+		assertEquals(3, node.getStatesSize());
+		assertEquals(0, node.getMarginalAt(0) * 100, .01);
+		assertEquals(0, node.getMarginalAt(1) * 100, .01);
+		assertEquals(100, node.getMarginalAt(2) * 100, .01);
+
+		// Let's use streams to find node by name (case insensitive).
+		node = (ProbabilisticNode) net.getNodes().stream()
+				.filter(n -> n.getName().equalsIgnoreCase("Speed__MYOBJECT_NOW")).findAny().orElseThrow();
+		assertEquals(5, node.getStatesSize());
+		assertEquals(.05, node.getMarginalAt(0) * 100, .01);
+		assertEquals(3.86, node.getMarginalAt(1) * 100, .01);
+		assertEquals(95.93, node.getMarginalAt(2) * 100, .01);
+		assertEquals(0.15, node.getMarginalAt(3) * 100, .01);
+		assertEquals(0.01, node.getMarginalAt(4) * 100, .01);
 	}
 
 }
