@@ -5390,6 +5390,9 @@ public class OWLAPICompatiblePROWL2IO
 		// hasPossibleValues
 		OWLDataProperty hasPossibleValues = factory.getOWLDataProperty(HASPOSSIBLEVALUES, prowl2Prefix);
 
+		// Extract container to check for boolean nodes
+		BooleanStatesEntityContainer booleanStatesContainer = mebn.getBooleanStatesEntityContainer();
+
 		// OBS. globally exclusivenesses are not present in PR-OWL 2 ontologies
 
 		// check cache (which is also filled with aliases)
@@ -5409,9 +5412,14 @@ public class OWLAPICompatiblePROWL2IO
 					continue;
 				}
 
+				// ignore "absurd" because it can be non-boolean as well
+				if (booleanStatesContainer.getAbsurdStateEntity().equals(state.getState())) {
+					continue;
+				}
+
 				// at this point, found 1st non-null state.
 				// check if this is boolean
-				if (TypeContainer.typeBoolean.equals(state.getState().getType())) {
+				if (booleanStatesContainer.getTrueStateEntity().getType().equals(state.getState().getType())) {
 					// connect node to boolean random variable class instead of general random
 					// variable
 					randomVariableClass = booleanRandomVariableClass;
