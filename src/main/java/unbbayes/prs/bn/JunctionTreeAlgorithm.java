@@ -128,6 +128,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	private boolean isToUsePotentialTableEntropy = true;
 
+	private boolean isPrintNetDebugMetrics = Debug.isDebugMode();
+
 //	/**
 //	 * Joint probability calculation with up to this amount of nodes will use optimization.
 //	 */
@@ -1447,6 +1449,10 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 */
 	public void run() throws IllegalStateException {
 
+		if (Debug.isDebugMode() && isPrintNetDebugMetrics()) {
+			this.printNetworkMetrics(getNet());
+		}
+
 		// make sure all internal IDs were initialized
 		this.initInternalIdentificators();
 
@@ -1454,7 +1460,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				.getInferenceAlgorithmListeners()) {
 			listener.onBeforeRun(this);
 		}
-		if (this.getNet() == null || this.getNet().getNodes().size() == 0) {
+		if (this.getNet() == null || this.getNet().getNodes().isEmpty()) {
 			throw new IllegalStateException(
 					resource.getString("EmptyNetException"));
 		}
@@ -1506,6 +1512,91 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 				.getInferenceAlgorithmListeners()) {
 			listener.onAfterRun(this);
 		}
+	}
+	
+
+	/**
+	 * Similarly to {@link #printNetworkMetrics(ProbabilisticNetwork)},
+	 * this method will print to {@link Debug} some metrics relevant to junction tree algorithm.
+	 * @param junctionTree
+	 */
+	public void printJunctionTreeMetrics(IJunctionTree junctionTree) {
+
+		Debug.println(getClass(), "====================================");
+		if (junctionTree == null) {
+			Debug.println(getClass(), "No junction tree was provided...");
+		} else {
+			Debug.println(getClass(), "Number of nodes per clique: ");
+			int maxNumNodes = -1;
+			long maxStateProduct = -1;
+			for (Clique clique : junctionTree.getCliques()) {
+				// calculate product of states
+				long stateProduct = 1;
+				try {
+					for (Node node : clique.getNodesList()) {
+						stateProduct *= node.getStatesSize();
+					}
+				} catch (Exception e) {
+					Debug.println(getClass(),
+							"Failed to calculate product space...", e);
+				}
+				Debug.println(getClass(),
+						"\t [" + clique.toString() + "] : number of nodes = "
+								+ clique.getNodesList().size()
+								+ " ; estimated table size = " + stateProduct);
+				if (clique.getNodesList().size() > maxNumNodes) {
+					maxNumNodes = clique.getNodesList().size();
+				}
+				if (stateProduct > maxStateProduct) {
+					maxStateProduct = stateProduct;
+				}
+			}
+			Debug.println(getClass(), "Max number of nodes: " + maxNumNodes);
+			Debug.println(getClass(), "Max table size: " + maxStateProduct);
+		}
+
+		Debug.println(getClass(), "====================================");
+
+	}
+
+	/**
+	 * Just prints to the {@link Debug} some metrics relevant to junction tree
+	 * algorithm.
+	 * 
+	 * @param net
+	 *            : the network to extract the metrics
+	 */
+	public void printNetworkMetrics(ProbabilisticNetwork net) {
+
+		Debug.println(getClass(), "============== " + getClass().getSimpleName()
+				+ " ==============");
+		Debug.println(getClass(), "Number of nodes: " + net.getNodeCount());
+		Debug.println(getClass(), "Number of arcs: " + net.getEdges().size());
+		Debug.println(getClass(), "Number of parents per node: ");
+		int maxParentSize = -1;
+		int maxTableSize = -1;
+		for (Node node : net.getNodes()) {
+			int tableSize = -1;
+			if (node instanceof ProbabilisticNode) {
+				tableSize = ((ProbabilisticNode) node).getProbabilityFunction()
+						.tableSize();
+			}
+			Debug.println(getClass(),
+					"\t " + node.getName() + " : Num parents = "
+							+ node.getParentNodes().size() + " ; CPT size = "
+							+ ((tableSize >= 0) ? tableSize : "unknown"));
+			if (node.getParentNodes().size() > maxParentSize) {
+				maxParentSize = node.getParentNodes().size();
+			}
+			if (tableSize > maxTableSize) {
+				maxTableSize = tableSize;
+			}
+		}
+		Debug.println(getClass(),
+				"Max number of parents per node: " + ((maxParentSize >= 0)?maxParentSize:"N/A"));
+		Debug.println(getClass(), "Max CPT size: " + ((maxTableSize >= 0)?maxTableSize:"N/A"));
+		Debug.println(getClass(), "============== " + getClass().getSimpleName()
+				+ " ==============");
 	}
 
 	/**
@@ -1829,6 +1920,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		this.cliques(net, nodeEliminationOrder, junctionTree);
 		this.strongTreeMethod(net, nodeEliminationOrder, junctionTree);
 		this.sortCliqueNodes(net, nodeEliminationOrder, junctionTree);
+		
+		// At this point, cliques were created, 
+		// but their potential tables are not created yet.
+		if (Debug.isDebugMode() && isPrintNetDebugMetrics()) {
+			printJunctionTreeMetrics(junctionTree);
+		}
+		
 		this.addVariablesToCliqueAndSeparatorTables(net, junctionTree);
 		this.associateCliques(net, junctionTree);
 		try {
@@ -4457,7 +4555,7 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 					// Copy potential.
 					// They supposedly have the same size.
-					newPotential.setValues(origPotential.getValues()); 
+					newPotential.setValues(origPotential.getValues());
 
 					// NOTE: this is ignoring utility table and nodes
 					this.getJunctionTree().addSeparator(newSeparator);
@@ -4541,13 +4639,13 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		InCliqueConditionalProbabilityExtractor cptExtractor = (InCliqueConditionalProbabilityExtractor) InCliqueConditionalProbabilityExtractor
 				.newInstance();
 		/*
-		 * Force the extractor to join cliques when there is no
-		 * clique containing all questions simultaneously.
+		 * Force the extractor to join cliques when there is no clique
+		 * containing all questions simultaneously.
 		 */
-		cptExtractor.setToJoinCliquesWhenNoCliqueFound(true); 
+		cptExtractor.setToJoinCliquesWhenNoCliqueFound(true);
 
 		// responsible for normalizing the CPT
-		NormalizeTableFunction normalizer = new NormalizeTableFunction(); 
+		NormalizeTableFunction normalizer = new NormalizeTableFunction();
 
 		for (Node node : getNet().getNodes()) {
 			if (node instanceof ProbabilisticNode) {
@@ -4588,11 +4686,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					/*
 					 * If it is impossible state, then fill with uniform
 					 * distribution. If it is a possible state, then update with
-					 * new distribution. This is how many cells to fill in
-					 * this iteration
+					 * new distribution. This is how many cells to fill in this
+					 * iteration
 					 */
-					int statesSize = oldCPT.getVariableAt(0).getStatesSize(); 
-					
+					int statesSize = oldCPT.getVariableAt(0).getStatesSize();
+
 					if (isImpossibleState) {
 						// this is an invalid column in cpt (because parents are
 						// impossible), so fill with uniform.
@@ -5134,6 +5232,20 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 		// return the network
 		return ret;
+	}
+
+	/**
+	 * @return the isPrintNetDebugMetrics
+	 */
+	public boolean isPrintNetDebugMetrics() {
+		return isPrintNetDebugMetrics;
+	}
+
+	/**
+	 * @param isPrintNetDebugMetrics the isPrintNetDebugMetrics to set
+	 */
+	public void setPrintNetDebugMetrics(boolean isPrintNetDebugMetrics) {
+		this.isPrintNetDebugMetrics = isPrintNetDebugMetrics;
 	}
 
 //	/**
