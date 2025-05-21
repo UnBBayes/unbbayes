@@ -282,88 +282,96 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		
 	}
-		
-	
-	
-	/*
-	 * This method should be called before the load of a powerloom file. It is 
-	 * necessary to correct the names of the modules loaded. 
+
+	/**
+	 * This method should be called before the load of a powerloom file. It is
+	 * necessary to correct the names of the modules loaded.
+	 * A temporary module called "Temp.plm" will be created.
 	 * 
-	 * @throws IOException 
+	 * @param file : the file to load.
+	 * 
+	 * @param findingModule : true if this should be considered as a finding module as in {@link #writeModuleFindingDefinition(BufferedWriter)}.
+	 * False if it should be considered as a generative module as in {@link #writeModuleGenerativeDefinition(BufferedWriter)}.
+	 * 
+	 * @return
+	 * 
+	 * @throws UBIOException
+	 * @see {@link #preLoadAndWrite(BufferedReader, File, boolean)}
 	 */
-	private File preLoad(File file, boolean findingModule) throws UBIOException{
-		
-		boolean continueReading = true;
-		boolean endOfFile = false; 
-		
-		//The file will be read line per line and rewrite in a new file
-		//with the modifications. 
-		
-		BufferedReader reader;
-		try {
-			reader = new BufferedReader(new FileReader(file));
-		} catch (FileNotFoundException e1) {
-			throw new UBIOException(UBIOException.ED_CREATE_FILE, file.getName()); 
-		}
-		File newFile = new File("Temp.plm"); 
-		BufferedWriter writer;
-		try {
-			writer = new BufferedWriter(new FileWriter(newFile));
+	private File preLoad(File file, boolean findingModule) throws UBIOException {
+
+		File newFile = new File("Temp.plm");
+		try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+
+			this.preLoadAndWrite(reader, newFile, findingModule);
+
 		} catch (IOException e) {
-			throw new UBIOException(UBIOException.ED_CREATE_FILE, newFile.getName()); 
-		} 
-	
-		/*
-		 * The lines before the first assert command will be removed and 
-		 * substitute for the definitions of modules with the "id" for the
-		 * instance of KB assigned to this findings set. 
-		 */
-		
-		try{
-
-			while(continueReading && !endOfFile){
-				String line = reader.readLine();
-
-				if(line == null){
-					endOfFile = true; 
-					break; 
-				}
-
-				Pattern defModulePattern = Pattern.compile(".*ASSERT.*");
-				Matcher matcher = defModulePattern.matcher(line); 
-				if(matcher.matches()){
-					if(findingModule){
-						writeModuleFindingDefinition(writer);
-					}else{
-						writeModuleGenerativeDefinition(writer);
-					}
-					writer.write(line); 
-					writer.newLine(); 
-					continueReading = false; 
-				}
-			}
-
-			//Read the rest of the file
-			if(!endOfFile){
-				String line = null; 
-				while((line = reader.readLine()) != null){
-					writer.write(line);
-					writer.newLine(); 
-				}
-			}
-
-			writer.flush(); 
-			writer.close(); 
-
+			throw new UBIOException(UBIOException.ED_CREATE_FILE, e);
 		}
-		catch(IOException e){
-		     throw new UBIOException(UBIOException.ED_READWRITE_FILE);   
-		}
-	    
-	    return newFile; 
-		
+
+		return newFile;
+
 	}
-	
+
+	/**
+	 * <p>
+	 * A reader will be used to read a PLM file. The file will be read line per line and rewrite in a new file
+	 * with the modifications.
+	 * </p>
+	 * 
+	 * <p>
+	 * The lines before the first assert command will be removed and substitute for
+	 * the definitions of modules with the "id" for the instance of KB assigned to
+	 * this findings set.
+	 * </p>
+	 * 
+	 * @param reader
+	 * @param newFile
+	 * @param findingModule
+	 * @throws IOException
+	 * 
+	 * @see {@link #preLoad(File, boolean)}
+	 */
+	private void preLoadAndWrite(BufferedReader reader, File newFile, boolean findingModule) throws IOException {
+
+		try (BufferedWriter writer = new BufferedWriter(new FileWriter(newFile))) {
+
+			try {
+
+				boolean continueReading = true;
+				while (continueReading) {
+					String line = reader.readLine();
+
+					if (line == null) {
+						break;
+					}
+
+					Pattern defModulePattern = Pattern.compile(".*ASSERT.*");
+					Matcher matcher = defModulePattern.matcher(line);
+					if (matcher.matches()) {
+						if (findingModule) {
+							writeModuleFindingDefinition(writer);
+						} else {
+							writeModuleGenerativeDefinition(writer);
+						}
+						writer.write(line);
+						writer.newLine();
+						continueReading = false;
+					}
+				}
+
+				// Read the rest of the file
+				for (String line = null; (line = reader.readLine()) != null;) {
+					writer.write(line);
+					writer.newLine();
+				}
+
+			} catch (IOException e) {
+				throw new UBIOException(UBIOException.ED_READWRITE_FILE, e);
+			}
+		}
+	}
+
 	/*
 	 * write: 
 	 * (CL:IN-PACKAGE "STELLA")
