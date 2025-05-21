@@ -15,7 +15,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
+import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.IProbabilityFunction;
@@ -24,6 +26,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticTableProxy;
 import unbbayes.prs.bn.cpt.ITableFunction;
 import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
+import unbbayes.prs.mebn.BuiltInRV;
+import unbbayes.prs.mebn.ContextNode;
 import unbbayes.prs.mebn.IResidentNode;
 import unbbayes.prs.mebn.InputNode;
 import unbbayes.prs.mebn.MFrag;
@@ -43,6 +47,7 @@ import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunction;
 import unbbayes.prs.mebn.compiler.extension.IUserDefinedFunctionBuilder;
 import unbbayes.prs.mebn.compiler.extension.jpf.UserDefinedFunctionPluginManager;
 import unbbayes.prs.mebn.context.EnumSubType;
+import unbbayes.prs.mebn.context.NodeFormulaTree;
 import unbbayes.prs.mebn.entity.BooleanStatesEntityContainer;
 import unbbayes.prs.mebn.entity.Entity;
 import unbbayes.prs.mebn.entity.ObjectEntity;
@@ -691,9 +696,10 @@ public class Compiler implements ICompiler {
 						// this is because such parents must be considered as instances of the other parent
 						continue;
 					}
-					if (!residentNameToCurrentValueMap.containsKey(parentSSBNNode.getResident().getName())) {
-						residentNameToCurrentValueMap.put(parentSSBNNode.getResident().getName(), new ArrayList<>());
-					}
+//					if (!residentNameToCurrentValueMap.containsKey(removeMFragScopePrefix(parentSSBNNode.getResident().getName()))) {
+//						residentNameToCurrentValueMap.put(removeMFragScopePrefix(parentSSBNNode.getResident().getName()), new ArrayList<>());
+//					}
+					residentNameToCurrentValueMap.putIfAbsent(removeMFragScopePrefix(parentSSBNNode.getResident().getName()), new ArrayList<>());
 				}
 				
 				// fill map at this loop. Note that parents.size, currentIteratorValue.size, and
@@ -719,7 +725,7 @@ public class Compiler implements ICompiler {
 						}
 					}
 					EntityAndArguments val = new EntityAndArguments(currentIteratorValue.get(j),new ArrayList<>(parentSSBNNode.getArguments()));
-					residentNameToCurrentValueMap.get(key).add(val);
+					residentNameToCurrentValueMap.get(removeMFragScopePrefix(key)).add(val);
 				}
 				
 				MultiEntityBayesianNetwork mebn = getMEBN();
@@ -1578,7 +1584,7 @@ public class Compiler implements ICompiler {
 			if (parent == null || parent.getName() == null) {
 				continue;
 			}
-			if (parent.getName().equalsIgnoreCase(parentName)) {
+			if (this.residentNameEquals(parent.getName(), parentName)) {
 				parentsToConsider.add(parent);
 			}
 		}
@@ -1592,7 +1598,7 @@ public class Compiler implements ICompiler {
 			if (residentNodePointer.getResidentNode() == null || residentNodePointer.getResidentNode().getName() == null) {
 				continue;
 			}
-			if (residentNodePointer.getResidentNode().getName().equalsIgnoreCase(parentName)) {
+			if (this.residentNameEquals(residentNodePointer.getResidentNode().getName(), parentName)) {
 				parentsToConsider.add(parent);
 			}
 		}
@@ -1673,6 +1679,101 @@ public class Compiler implements ICompiler {
 		
 		skipWhite();
 		return ret;
+	}
+
+	/**
+	 * Compares two resident nodes (or built-in RVs) by their names. It uses
+	 * {@link #residentNameEquals(String, String)} to ignore case and MFrag scope
+	 * prefix.
+	 * 
+	 * @param nodeOrBuiltInRV1 : expected to be a {@link INode} or {@link BuiltInRV}
+	 * @param nodeOrBuiltInRV2
+	 * 
+	 * @return true if the nodes are equivalent by name (ignoring case and scope
+	 *         prefix). False otherwise.
+	 * 
+	 * @see SaverPrOwlIO.SCOPE_SEPARATOR
+	 */
+	private boolean residentOrBuiltInRVEquals(Object nodeOrBuiltInRV1, Object nodeOrBuiltInRV2) {
+		// Compare their names, but ignore case and scope prefix.
+		return this.residentNameEquals(this.extractNodeOrBuiltInRVName(nodeOrBuiltInRV1),
+				this.extractNodeOrBuiltInRVName(nodeOrBuiltInRV2));
+	}
+
+	/**
+	 * @param nodeOrBuiltInRV : expected to be an instance of {@link BuiltInRV} or
+	 *                        {@link INode}
+	 * 
+	 * @return ((BuiltInRV) nodeOrBuiltInRV).getName() or
+	 *         ((INode)nodeOrBuiltInRV).getName() or nodeOrBuiltInRV.toString().
+	 *         Empty string if nodeOrBuiltInRV was null.
+	 */
+	private String extractNodeOrBuiltInRVName(Object nodeOrBuiltInRV) {
+
+		// consider null equivalent to empty string
+		if (nodeOrBuiltInRV == null) {
+			return "";
+		}
+
+		// return nodeOrBuiltInRV.toString() by default
+		String ret = nodeOrBuiltInRV.toString();
+
+		// just check its type
+		if (nodeOrBuiltInRV instanceof BuiltInRV) {
+			ret = ((BuiltInRV) nodeOrBuiltInRV).getName();
+		} else if (nodeOrBuiltInRV instanceof INode) {
+			ret = ((INode) nodeOrBuiltInRV).getName();
+		}
+
+		return ret;
+	}
+
+	/**
+	 * Make sure names of resident nodes are equal, ignoring case and MFrag
+	 * prefix/scope.
+	 * 
+	 * @param name1
+	 * @param name2
+	 * 
+	 * @return true if the names are compatible (ignoring case and prefix/scope).
+	 * 
+	 * @see #removeMFragScopePrefix(String)
+	 * @see SaverPrOwlIO.SCOPE_SEPARATOR
+	 */
+	protected boolean residentNameEquals(String name1, String name2) {
+		// remove scope prefixes
+		return this.removeMFragScopePrefix(name1).equalsIgnoreCase(this.removeMFragScopePrefix(name2));
+	}
+
+	/**
+	 * Remove MFrag name prefix from a name of a resident node.
+	 * 
+	 * @param name : name to remove prefix.
+	 * 
+	 * @return the name with the MFrag scope prefix removed. Empty if name was null.
+	 *         It will return the unchanged name if
+	 *         {@link SaverPrOwlIO#SCOPE_SEPARATOR} is not present.
+	 * 
+	 * @see SaverPrOwlIO.SCOPE_SEPARATOR
+	 */
+	protected String removeMFragScopePrefix(String name) {
+		if (name == null) {
+			return "";
+		}
+		name = name.trim();
+		
+		String[] split = name.split(
+				// Make sure to escape special regex characters...
+				Pattern.quote(SaverPrOwlIO.SCOPE_SEPARATOR));
+
+		// get the last non-empty string after the scope separator...
+		for (int i = split.length - 1; i >= 0; i--) {
+			String current = split[i].trim();
+			if (!current.isEmpty()) {
+				return current;
+			}
+		}
+		return name;
 	}
 
 	/**
@@ -2477,7 +2578,8 @@ public class Compiler implements ICompiler {
 				ArrayList<Node> parents = node.getParents();
 				for (int i = 0; i < parents.size(); i++) {
 					if ((parents.get(i) instanceof InputNode)
-							&& ((InputNode) (parents.get(i))).getInputInstanceOf().equals(conditionant)) {
+							// ((InputNode) (parents.get(i))).getInputInstanceOf().equals(conditionant)
+							&& this.residentOrBuiltInRVEquals(((InputNode) (parents.get(i))).getInputInstanceOf(), conditionant)) {
 						return true;
 					}
 				}
@@ -2488,11 +2590,11 @@ public class Compiler implements ICompiler {
 			// TODO verify if it isn't a redundant check, since context node might not be
 			// parents of all resident nodes
 			boolean hasContextParent = node.getMFrag().getContextNodeList().stream()
-					.map(context -> context.getFormulaTree()).filter(Objects::nonNull)
+					.map(ContextNode::getFormulaTree).filter(Objects::nonNull)
 					.filter(formula -> EnumSubType.NODE.equals(formula.getSubTypeNode()))
-					.map(formula -> formula.getNodeVariable()).filter(var -> (var instanceof ResidentNodePointer))
-					.map(var -> ((ResidentNodePointer) var))
-					.anyMatch(pointer -> pointer.getResidentNode().equals(conditionant));
+					.map(NodeFormulaTree::getNodeVariable).filter(ResidentNodePointer.class::isInstance)
+					.map(ResidentNodePointer.class::cast)
+					.anyMatch(pointer -> residentNameEquals(pointer.getResidentNode().getName(), conditionant.getName()));
 			if (hasContextParent) {
 				return true;
 			}
@@ -3518,7 +3620,7 @@ public class Compiler implements ICompiler {
 				if (!leaf.isKnownValue()) {
 					// if leaf is not set to be a constant value, then we should set it to 
 					// evaluate a combination of entities
-					leaf.setEvaluationList(valuesOnCPTColumn.get(leaf.getParent().getName()));
+					leaf.setEvaluationList(valuesOnCPTColumn.get(removeMFragScopePrefix(leaf.getParent().getName())));
 				}
 			}
 			
@@ -3708,19 +3810,20 @@ public class Compiler implements ICompiler {
 			
 			// extract condicionants declared within the expression
 			for (TempTableHeader headParent : this.getParents()) {
-				 found = false;
-				 // look for headParent inside parents (set of similar parents)
-				 for (SSBNNode node : parents) {
-					if (node.getResident().equals(headParent.getParent())) {
+				found = false;
+				// look for headParent inside parents (set of similar parents)
+				for (SSBNNode node : parents) {
+					// if (node.getResident().equals(headParent.getParent())) ...
+					if (residentNameEquals(node.getResident().getName(), headParent.getParent().getName())) {
 						// if node names are the same, then we found it
 						found = true;
 						break;
 					}
-				 }
-			     if (!found) {
-			    	 // if we did not find a condicionant (inside expression) inside the parent set
-			    	 headParent.setKnownValue(true);
-			     }
+				}
+				if (!found) {
+					// if we did not find a condicionant (inside expression) inside the parent set
+					headParent.setKnownValue(true);
+				}
 			}
 		}
 		/* (non-Javadoc)
@@ -4156,13 +4259,12 @@ public class Compiler implements ICompiler {
 			}
 			if (arg0 instanceof TempTableHeader) {
 				TempTableHeader arg = (TempTableHeader)arg0;
-				if (this.parent.getName().equalsIgnoreCase(arg.getParent().getName())) {
+				// if (this.parent.getName().equalsIgnoreCase(arg.getParent().getName())) ...
+				if (residentNameEquals(this.parent.getName(), arg.getParent().getName())) {
 					if (this.value == null) {
 						return arg.getValue() == null;
-					} else if (this.value.getName().equalsIgnoreCase(arg.getValue().getName())) {
-						return true;
 					} else {
-						return false;
+						return this.value.getName().equalsIgnoreCase(arg.getValue().getName());
 					}
 				} else {
 					return false;
@@ -4388,20 +4490,20 @@ public class Compiler implements ICompiler {
 				return true;
 			}
 			if (arg0 instanceof TempTableHeaderVariableEqualsVariable) {
-				TempTableHeaderVariableEqualsVariable arg = (TempTableHeaderVariableEqualsVariable)arg0;
-				if (this.header1.getParent().getName().equalsIgnoreCase(arg.getHeader1().getParent().getName())) {
-					if (this.header2.getParent().getName().equalsIgnoreCase(arg.getHeader2().getParent().getName())) {
-						return true;
-					} else {
-						return false;
-					}
+				TempTableHeaderVariableEqualsVariable arg = (TempTableHeaderVariableEqualsVariable) arg0;
+				if (
+				// this.header1.getParent().getName().equalsIgnoreCase(arg.getHeader1().getParent().getName())
+				residentNameEquals(this.header1.getParent().getName(), arg.getHeader1().getParent().getName())) {
+					return
+					// this.header2.getParent().getName().equalsIgnoreCase(arg.getHeader2().getParent().getName())
+					residentNameEquals(this.header2.getParent().getName(), arg.getHeader2().getParent().getName());
 				} else {
 					return false;
 				}
 			} else {
 				return false;
 			}
-			//return false;
+			// return false;
 		}
 		
 //		public boolean hasEmbeddedNodeDeclaration() { return getHeader1().hasEmbeddedNodeDeclaration() || getHeader2().hasEmbeddedNodeDeclaration(); }
@@ -5845,7 +5947,8 @@ public class Compiler implements ICompiler {
 					parent.getName() + " = OV" ).entrySet().iterator().next());
 			
 			try {
-				if (!parent.getName().equals(nodeName)) {
+				// !parent.getName().equals(nodeName)
+				if (!residentNameEquals(parent.getName(), nodeName)) {
 					ret.add(Collections.singletonMap(
 							parent.getName(),
 							parent.getName() + " = " + nodeName).entrySet().iterator().next());
@@ -5873,7 +5976,9 @@ public class Compiler implements ICompiler {
 					parent.getResidentNodePointer().getResidentNode().getName() + " = OV" ).entrySet().iterator().next());
 			
 			try {
-				if (!parent.getResidentNodePointer().getResidentNode().getName().equals(nodeName)) {
+				// !parent.getResidentNodePointer().getResidentNode().getName().equals(nodeName)
+				if (!residentNameEquals(parent.getResidentNodePointer().getResidentNode().getName(), nodeName)
+						) {
 					ret.add(Collections.singletonMap(
 							parent.getResidentNodePointer().getResidentNode().getName(),
 							parent.getResidentNodePointer().getResidentNode().getName() + " = " + nodeName).entrySet().iterator().next());
