@@ -3,6 +3,7 @@ package unbbayes.io.mebn.prowl2.owlapi;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.io.StreamTokenizer;
 import java.io.StringReader;
@@ -9313,9 +9314,10 @@ public class OWLAPICompatiblePROWL2IO
 
 		// load ontology from file and set as active
 		OWLOntology loadedOntology = null;
-		try {
+		// make sure the file is released after it's loaded
+		try(InputStream stream = documentSource.getInputStream().orElseThrow()) {
 			// actually load the ontology and keep reference to it
-			loadedOntology = manager.loadOntologyFromOntologyDocument(documentSource);
+			loadedOntology = manager.loadOntologyFromOntologyDocument(stream);
 
 			// following code may be required if OWLAPI uses google guice.
 			// this is not required anymore in OWLAPI 5.1.11 or newer
@@ -9382,7 +9384,7 @@ public class OWLAPICompatiblePROWL2IO
 			Debug.println(getClass(), "Ontology is already in memory. It will not be loaded again...", e);
 			// make sure the ontology won't be updated again
 			loadedOntology = null;
-		} catch (OWLOntologyCreationException e) {
+		} catch (Exception e) {
 			throw new IllegalArgumentException("Failed to load ontology file " + file, e);
 		}
 
