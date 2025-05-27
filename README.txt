@@ -51,6 +51,26 @@ mvn site:deploy -Dmaven.test.skip=true
 to the sourceforge server. Read http://docs.codehaus.org/display/MAVENUSER/MavenAndSourceforge 
 for details.
 
+LOGS AND CONSOLE OUTPUTS
+---------------------------
+UnBBayes uses two types of logs:
+
+1. unbbayes.util.Debug:
+This can be enabled by running UnBBayes with the command line argument "-d" 
+or by invoking unbbayes.utl.Debug#setDebug(true). 
+You can disable it by not using the command line argument "-d"
+or by invoking unbbayes.utl.Debug#setDebug(false).
+
+2. Log4j:
+You can enable it by adding a log4j configuration file 
+(log4j.properties or log4j.xml) in the classpath
+or by specifying such configuration file in the command line
+argument "-Dlog4j.configuration=file:/<PATH TO log4j.properties>"
+See <https://logging.apache.org/log4j> for more details.
+For instance, you can completely disable log4j by 
+using a log4j.properties file containing the following configuration:
+
+	log4j.rootLogger = OFF
 
 CANDIDATES FOR NEXT RELEASE
 ---------------------------
