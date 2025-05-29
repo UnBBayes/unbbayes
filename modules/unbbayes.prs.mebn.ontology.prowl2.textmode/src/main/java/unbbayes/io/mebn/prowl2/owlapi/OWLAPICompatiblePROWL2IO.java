@@ -9315,7 +9315,9 @@ public class OWLAPICompatiblePROWL2IO
 		// load ontology from file and set as active
 		OWLOntology loadedOntology = null;
 		// make sure the file is released after it's loaded
-		try(InputStream stream = documentSource.getInputStream().orElseThrow()) {
+		try (InputStream stream = documentSource.getInputStream()
+				.orElseThrow(() -> new IOMebnException("Failed to extract input stream (" + file + ")",
+						documentSource.toString()))) {
 			// actually load the ontology and keep reference to it
 			loadedOntology = manager.loadOntologyFromOntologyDocument(stream);
 
