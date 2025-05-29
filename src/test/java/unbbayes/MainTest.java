@@ -80,7 +80,8 @@ public class MainTest {
 		
 		Main.main(args);
 		
-		String outputString = Files.readString(output.toPath());
+//		String outputString = Files.readString(output.toPath());
+		String outputString = new String(Files.readAllBytes(output.toPath()));
 		
 		// Expected:
 		// D=0.6666667,0.33333334
@@ -124,7 +125,8 @@ public class MainTest {
 		
 		Main.main(args);
 		
-		String outputString = Files.readString(output.toPath());
+//		String outputString = Files.readString(output.toPath());
+		String outputString = new String(Files.readAllBytes(output.toPath()));
 		
 		// Expected:
 		// Prob=0.33333334

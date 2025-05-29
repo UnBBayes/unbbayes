@@ -20,7 +20,7 @@ import unbbayes.util.distributions.models.WeibullDistributionGenerator;
  * @see PoissonDistributionGenerator
  * @see WeibullDistributionGenerator
  */
-@Deprecated(forRemoval = true, since = "4.22.19")
+@Deprecated()
 public class SampleUtils {
 
 	public static String parseToString(float[] value) {

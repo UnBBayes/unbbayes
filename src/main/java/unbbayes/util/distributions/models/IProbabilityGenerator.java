@@ -28,7 +28,7 @@ public interface IProbabilityGenerator {
 	 * @see PoissonDistributionGenerator
 	 * @see WeibullDistributionGenerator
 	 */
-	@Deprecated(forRemoval = true, since = "4.22.19")
+	@Deprecated()
 	public enum DISTRIBUTION_TYPE {
 		BETA, EXPONENTIAL, GAUSSIAN, POISSON, WEIBULL
 	}
