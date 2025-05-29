@@ -76,7 +76,7 @@ public class PowerLoomKBInsertFindingsTest extends TestCase {
 				// the node to add finding: RX2
 				mebn.getDomainResidentNode("RX2"),
 				// arguments: array containing only the literal "ex2Inst1"
-				Collections.singletonList(ex2Inst1).toArray(ObjectEntityInstance[]::new),
+				Collections.singletonList(ex2Inst1).toArray(new ObjectEntityInstance[1]),
 				// the value of the finding = true
 				mebn.getBooleanStatesEntityContainer().getTrueStateEntity(),
 				// the MTheory we're considering
@@ -87,7 +87,7 @@ public class PowerLoomKBInsertFindingsTest extends TestCase {
 				// the node to add finding: RX2
 				mebn.getDomainResidentNode("RX2"),
 				// arguments: array containing only the literal "ex2Inst2"
-				Collections.singletonList(ex2Inst2).toArray(ObjectEntityInstance[]::new),
+				Collections.singletonList(ex2Inst2).toArray(new ObjectEntityInstance[1]),
 				// the value of the finding = false
 				mebn.getBooleanStatesEntityContainer().getFalseStateEntity(),
 				// the MTheory we're considering
@@ -101,7 +101,8 @@ public class PowerLoomKBInsertFindingsTest extends TestCase {
 		assertTrue(findingsFile.length() > 0);
 
 		// open the saved PLM file as a text
-		String findingsFileContent = Files.readString(findingsFile.toPath());
+//		String findingsFileContent = Files.readString(findingsFile.toPath());
+		String findingsFileContent = new String(Files.readAllBytes(findingsFile.toPath()));
 		assertNotNull(findingsFileContent);
 		assertFalse(findingsFileContent.trim().isEmpty());
 

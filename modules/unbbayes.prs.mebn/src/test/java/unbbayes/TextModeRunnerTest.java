@@ -686,7 +686,8 @@ public class TextModeRunnerTest extends TestCase {
 
 		// Let's use streams to find node by name (case insensitive).
 		node = (ProbabilisticNode) net.getNodes().stream()
-				.filter(n -> n.getName().equalsIgnoreCase("Speed__MYOBJECT_NOW")).findAny().orElseThrow();
+				.filter(n -> n.getName().equalsIgnoreCase("Speed__MYOBJECT_NOW")).findAny()
+				.orElseThrow(() -> new NullPointerException("Speed__MYOBJECT_NOW not found"));
 		assertEquals(5, node.getStatesSize());
 		assertEquals(.05, node.getMarginalAt(0) * 100, .01);
 		assertEquals(3.86, node.getMarginalAt(1) * 100, .01);
