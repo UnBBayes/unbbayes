@@ -41,6 +41,7 @@ class UnBBayesRestApplicationTest {
 	 */
 	@BeforeAll
 	static void setUpBeforeClass() throws Exception {
+		// No set up required
 	}
 
 	/**
@@ -48,6 +49,7 @@ class UnBBayesRestApplicationTest {
 	 */
 	@AfterAll
 	static void tearDownAfterClass() throws Exception {
+		// No set up required
 	}
 
 	/**
@@ -55,6 +57,7 @@ class UnBBayesRestApplicationTest {
 	 */
 	@BeforeEach
 	void setUp() throws Exception {
+		// No set up required
 	}
 
 	/**
@@ -62,6 +65,7 @@ class UnBBayesRestApplicationTest {
 	 */
 	@AfterEach
 	void tearDown() throws Exception {
+		// No set up required
 	}
 
 	/**
@@ -105,7 +109,7 @@ class UnBBayesRestApplicationTest {
 		// the return status must be "OK" (200)
 		assertEquals(200, response.getStatusCode().value());
 
-		// the content should be {"success":true}
+		// the content should be a JSON like '{"success":true}'
 		logger.debug("Request returned: {}", response);
 		assertTrue(new JSONObject(response.getBody()).has("id"));
 

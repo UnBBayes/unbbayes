@@ -7,7 +7,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import unbbayes.server.springframework.boot.rest.annotations.StringRequestParamOrBody;
@@ -27,7 +26,6 @@ public class UnBBayesRestController {
 	 * @return just a default welcome message
 	 */
 	@RequestMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE)
-	@ResponseBody
 	public String index() {
 		logger.info("Received a request to root index.");
 		return """
@@ -75,7 +73,6 @@ public class UnBBayesRestController {
 
 		String networkID = String.valueOf(System.currentTimeMillis());
 
-//		return networkID;
 		return "{\"id\" : " + networkID + "}";
 	}
 

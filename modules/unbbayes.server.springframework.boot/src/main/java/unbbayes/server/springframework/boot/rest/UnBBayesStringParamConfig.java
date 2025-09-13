@@ -72,67 +72,7 @@ public class UnBBayesStringParamConfig implements WebMvcConfigurer {
 	public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
 
 		// create a composite resolver that supports the custom annotation
-		HandlerMethodArgumentResolverComposite composite = new HandlerMethodArgumentResolverComposite() {
-			@Override
-			public boolean supportsParameter(MethodParameter parameter) {
-				// just call the same method
-				return UnBBayesStringParamConfig.this.supportsParameter(parameter);
-			}
-
-			/** Delegate to all supported resolvers instead of running only the 1st match */
-			@Override
-			public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
-					NativeWebRequest webRequest, WebDataBinderFactory binderFactory) throws Exception {
-
-				// extract all solvers that can handle this argument
-				List<HandlerMethodArgumentResolver> supportedResolvers = this.getResolvers().stream()
-						.filter(item -> item.supportsParameter(parameter)).toList();
-
-				// Do not stop when no resolver was found.
-				// Just ignore the parameter...
-				if (supportedResolvers.isEmpty()) {
-					logger.warn("Ignoring parameter... No resolver found for {}", parameter);
-					return Optional.empty();
-				}
-
-				// The superclass does not iterate on all solvers,
-				// so it may stop with the 1st error/null.
-				// Instead, we continue with next resolver if failed or null.
-				Optional<Object> resolution = null;
-				for (HandlerMethodArgumentResolver resolver : supportedResolvers) {
-					try {
-						Object ret = resolver.resolveArgument(parameter, mavContainer, webRequest, binderFactory);
-
-						// returned value may be Optional or Object
-						if (ret instanceof Optional<?> opt) {
-							// Convert Optional<?> to Optional<Object>
-							resolution = Optional.ofNullable(opt.orElse(null));
-						} else {
-							resolution = Optional.ofNullable(ret);
-						}
-					} catch (Exception e) {
-						getLogger().debug("Argument resolver '{}' failed when handling parameter '{}'. Trying next...",
-								resolver, parameter, e);
-						resolution = Optional.empty();
-					}
-
-					// just use the 1st effective non-null resolution
-					if (resolution.isPresent()) {
-						break;
-					}
-				}
-
-				// use any resolution
-				// (just using the 1st if there are multiple matches)
-				if (resolution != null) {
-					return resolution;
-				}
-
-				// no resolution was found at all...
-				throw new IllegalArgumentException("Unsupported parameter type ["
-						+ parameter.getParameterType().getName() + "]. supportsParameter should be called first.");
-			} // end of resolveArgument
-		}; // end of
+		HandlerMethodArgumentResolverComposite composite = new CustomHandlerMethodArgumentResolverComposite();
 
 		composite.clear();
 
@@ -161,6 +101,70 @@ public class UnBBayesStringParamConfig implements WebMvcConfigurer {
 		});
 
 		resolvers.add(composite);
+	}
+
+	/**
+	 * A custom argument resolver that can extract a text input parameter either
+	 * from a POST /GET query parameter (x-www-form-urlencoded), or from a POST raw
+	 * request body. For the REST controller, it will be transparent whether a text
+	 * parameter was passed as a form query parameter or a POST body.
+	 */
+	protected class CustomHandlerMethodArgumentResolverComposite extends HandlerMethodArgumentResolverComposite {
+
+		@Override
+		public boolean supportsParameter(MethodParameter parameter) {
+			// just call the same method
+			return UnBBayesStringParamConfig.this.supportsParameter(parameter);
+		}
+
+		/** Delegate to all supported resolvers instead of running only the 1st match */
+		@Override
+		public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
+				NativeWebRequest webRequest, WebDataBinderFactory binderFactory) throws Exception {
+
+			// extract all solvers that can handle this argument
+			List<HandlerMethodArgumentResolver> supportedResolvers = this.getResolvers().stream()
+					.filter(item -> item.supportsParameter(parameter)).toList();
+
+			// Do not stop when no resolver was found.
+			// Just ignore the parameter...
+			if (supportedResolvers.isEmpty()) {
+				logger.warn("Ignoring parameter... No resolver found for {}", parameter);
+				return Optional.empty();
+			}
+
+			// The superclass does not iterate on all solvers,
+			// so it may stop with the 1st error/null.
+			// Instead, we continue with next resolver if failed or null.
+			Optional<Object> resolution = Optional.empty();
+			for (HandlerMethodArgumentResolver resolver : supportedResolvers) {
+				try {
+					Object ret = resolver.resolveArgument(parameter, mavContainer, webRequest, binderFactory);
+
+					// returned value may be Optional or Object
+					if (ret instanceof Optional<?> opt) {
+						// Convert Optional<?> to Optional<Object>
+						resolution = Optional.ofNullable(opt.orElse(null));
+					} else {
+						resolution = Optional.ofNullable(ret);
+					}
+				} catch (Exception e) {
+					getLogger().debug("Argument resolver '{}' failed when handling parameter '{}'. Trying next...",
+							resolver, parameter, e);
+					resolution = Optional.empty();
+				}
+
+				// just use the 1st effective non-null resolution
+				if (resolution.isPresent()) {
+					break;
+				}
+			}
+
+			// use any resolution
+			// (just using the 1st if there are multiple matches)
+			return resolution;
+
+		} // end of resolveArgument
 	}
 
 	/**
