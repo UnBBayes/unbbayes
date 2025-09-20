@@ -1,5 +1,6 @@
 package unbbayes.server.springframework.boot.rest;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -21,6 +22,20 @@ import unbbayes.server.springframework.boot.rest.annotations.StringRequestParamO
 public class UnBBayesRestController {
 
 	private Logger logger = LoggerFactory.getLogger(UnBBayesRestController.class);
+
+	/**
+	 * Default JSON message that indicates a successful operation.
+	 */
+	public static final String DEFAULT_SUCCESS_MESSAGE_JSON = "{\"success\" : \"true\"}";
+
+	/**
+	 * Default JSON message that indicates a failure.
+	 */
+	public static final String DEFAULT_FAILURE_MESSAGE_JSON = "{\"success\" : \"false\"}";
+
+	/****************************************************************************************************************
+	 * Misc API methods
+	 ******************************************************************************************************************/
 
 	/**
 	 * @return just a default welcome message
@@ -56,6 +71,10 @@ public class UnBBayesRestController {
 				""";
 	}
 
+	/****************************************************************************************************************
+	 * API methods for creating and editing a Bayes net
+	 ******************************************************************************************************************/
+
 	/**
 	 * Creates a new Bayes net instance
 	 * 
@@ -69,7 +88,7 @@ public class UnBBayesRestController {
 
 		logger.info("Creating new network... Parameters = {}", input);
 
-		logger.error("Not implemented yet...");
+		logger.error("'initialize' not implemented yet...");
 
 		String networkID = String.valueOf(System.currentTimeMillis());
 
@@ -80,6 +99,8 @@ public class UnBBayesRestController {
 	 * Dispose the network to free space.
 	 * 
 	 * @param id : the network identifier returned by {@link #initialize(Optional)}.
+	 *           If null/empty, all loaded networks will be disposed.
+	 * 
 	 * @return success/error status message. Example: {"success" : "true"}
 	 */
 	@RequestMapping(value = "/dispose")
@@ -89,9 +110,393 @@ public class UnBBayesRestController {
 
 		logger.error("Not implemented yet...");
 
-		return "{\"success\" : \"" + true + "\"}";
+		return DEFAULT_FAILURE_MESSAGE_JSON;
 	}
 
-	// TODO implement other BN methods
+	/**
+	 * Exports an existing Bayes net instance to a text serialized format that can
+	 * be opened with Bayes net GUI applications such as Netica, Hugin, or UnBBayes.
+	 * 
+	 * @param id : the network identifier returned by {@link #initialize(Optional)}.
+	 * 
+	 * @return The text-serialized Bayes net in NET specification version 3.
+	 */
+	@RequestMapping(value = "/export")
+	public String export(@RequestParam String id) {
+
+		logger.info("Exporting network id: {}", id);
+
+		return "Not implemented yet...";
+	}
+
+	/**
+	 * Exports an existing Bayes net instance to a text serialized format that can
+	 * be opened with Bayes net GUI applications such as Netica, Hugin, or UnBBayes.
+	 * 
+	 * @param netId        : the network identifier returned by
+	 *                     {@link #initialize(Optional)}.
+	 * 
+	 * @param nodeName:    name/id of the node to add.
+	 * 
+	 * @param description: description/comment for the node to add.
+	 * 
+	 * @param states:      list of possible states of this node.
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 */
+	@RequestMapping(value = "/addNode")
+	public String addNode(@RequestParam String netId, @RequestParam String nodeName, @RequestParam String description,
+			@RequestParam List<String> states) {
+		logger.error("Node info: netId = '{}', nodeName = '{}', states = '{}'", netId, nodeName, states);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Add multiple nodes at once
+	 * 
+	 * @param netId,   : the network identifier returned by
+	 *                 {@link #initialize(Optional)}.
+	 * 
+	 * @param nodeDTOs : JSON list specifying multiple nodes. The following is a
+	 *                 sample:
+	 * 
+	 *                 <pre>
+	 * [
+	 * 	{
+	 * 		"name" : "MyNode1",
+	 * 		"description" : "This is a description of MyNode1",
+	 * 		"states" : ["state1", "state2", "state3"]
+	 * 	},
+	 * 	{
+	 * 		"name" : "MyNode2",
+	 * 		"description" : "This is a description of MyNode2",
+	 * 		"states" : ["false", "true"]
+	 * 	}
+	 * ]
+	 *                 </pre>
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 */
+	@RequestMapping(value = "/addNodes")
+	public String addNodes(@RequestParam String netId, @StringRequestParamOrBody Optional<String> nodeDTOsJSON) {
+		logger.error("Node DTO: {}", nodeDTOsJSON);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	@RequestMapping(value = "/appendStates")
+	public String appendStates(@RequestParam String netId, @RequestParam String nodeName,
+			@RequestParam List<String> states) {
+		logger.error("Node info: netId = '{}', nodeName = '{}', states = '{}'", netId, nodeName, states);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	@RequestMapping(value = "/removeLastStates")
+	public String removeLastStates(@RequestParam String netId, @RequestParam String nodeName,
+			@RequestParam int numStates) {
+		logger.error("Node info: netId = '{}', nodeName = '{}', numStates = '{}'", netId, nodeName, numStates);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Returns the basic information (name, description, states) of a given node.
+	 * 
+	 * @param netId    : the network identifier returned by
+	 *                 {@link #initialize(Optional)}.
+	 * 
+	 * @param nodeName : name/id of the node to read.
+	 * 
+	 * @return JSON representing the name, description, states. The following is a
+	 *         sample:
+	 * 
+	 *         <pre>
+	 * 	{
+	 * 		"name" : "MyNode1",
+	 * 		"description" : "This is a description of MyNode1",
+	 * 		"states" : ["state1", "state2", "state3"]
+	 * 	}
+	 *         </pre>
+	 */
+	@RequestMapping(value = "/getNodeInfo")
+	public String getNodeInfo(@RequestParam String netId, @RequestParam String nodeName) {
+		logger.error("Node info: netId = '{}', nodeName = '{}'", netId, nodeName);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Returns the basic information (name, description, states) of all nodes in a
+	 * network.
+	 * 
+	 * @param netId : the network identifier returned by
+	 *              {@link #initialize(Optional)}.
+	 * 
+	 * 
+	 * @return JSON array representing the tuples (name, description, states) of a
+	 *         node. The following is a sample:
+	 * 
+	 *         <pre>
+	 * [
+	 * 	{
+	 * 		"name" : "MyNode1",
+	 * 		"description" : "This is a description of MyNode1",
+	 * 		"states" : ["state1", "state2", "state3"]
+	 * 	},
+	 * 	{
+	 * 		"name" : "MyNode2",
+	 * 		"description" : "This is a description of MyNode2",
+	 * 		"states" : ["false", "true"]
+	 * 	}
+	 * ]
+	 *         </pre>
+	 */
+	@RequestMapping(value = "/getNodesInfo")
+	public String getNodesInfo(@RequestParam String netId) {
+		logger.error("Node info: netId = '{}'", netId);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Returns a list of IDs of all nodes in a network.
+	 * 
+	 * @param netId : the network identifier returned by
+	 *              {@link #initialize(Optional)}.
+	 * 
+	 * 
+	 * @return JSON array of the names (a.k.a. IDs) of the nodes. The following is a
+	 *         sample:
+	 * 
+	 *         <pre>
+	 * ["MyNode1", "MyNode2", "MyNode3"]
+	 *         </pre>
+	 */
+	@RequestMapping(value = "/getNodeIDs")
+	public String getNodeIDs(@RequestParam String netId) {
+		logger.error("Network info: netId = '{}'", netId);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	@RequestMapping(value = "/addEdge")
+	public String addEdge(@RequestParam String netId, @RequestParam String nodeNameFrom,
+			@RequestParam String nodeNameTo) {
+		logger.error("Edge info: netId = '{}', nodeNameFrom = '{}', nodeNameTo = '{}'", netId, nodeNameFrom,
+				nodeNameTo);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	@RequestMapping(value = "/removeEdge")
+	public String removeEdge(@RequestParam String netId, @RequestParam String nodeNameFrom,
+			@RequestParam String nodeNameTo) {
+		logger.error("Edge info to remove: netId = '{}', nodeNameFrom = '{}', nodeNameTo = '{}'", netId, nodeNameFrom,
+				nodeNameTo);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Insert multiple edges specified in JSON.
+	 * 
+	 * @param netId : the network identifier returned by
+	 *              {@link #initialize(Optional)}.
+	 * 
+	 * @param edges : JSON array specifying the edges to add. The following is a
+	 *              sample:
+	 * 
+	 *              <pre>
+	 * [
+	 * 	{
+	 * 		"nodeNameFrom" : "parentNode1",
+	 * 		"nodeNameTo" : "childNode1"
+	 * 	},
+	 * 	{
+	 * 		"nodeNameFrom" : "parentNode2",
+	 * 		"nodeNameTo" : "childNode2"
+	 * 	}
+	 * ]
+	 *              </pre>
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 */
+	@RequestMapping(value = "/addEdges")
+	public String addEdges(@RequestParam String netId, @StringRequestParamOrBody String edges) {
+		logger.error("Node info: netId = '{}', edges = '{}'", netId, edges);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Obtains all edges in the network.
+	 * 
+	 * @param netId : the network identifier returned by
+	 *              {@link #initialize(Optional)}.
+	 * 
+	 * @return JSON array specifying all the edges in the network. The following is
+	 *         a sample:
+	 * 
+	 *         <pre>
+	 * [
+	 * 	{
+	 * 		"nodeNameFrom" : "parentNode1",
+	 * 		"nodeNameTo" : "childNode1"
+	 * 	},
+	 * 	{
+	 * 		"nodeNameFrom" : "parentNode2",
+	 * 		"nodeNameTo" : "childNode2"
+	 * 	}
+	 * ]
+	 *         </pre>
+	 * 
+	 */
+	@RequestMapping(value = "/getEdges")
+	public String getEdges(@RequestParam String netId) {
+		logger.error("Net info: netId = '{}'", netId);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Returns a JSON text that specifies the Conditional Probability Table of a
+	 * node.
+	 * 
+	 * @param netId    : the Bayes net identifier returned by
+	 *                 {@link #initialize(Optional)}
+	 * @param nodeName : the name/id of the node in the network to obtain the CPT.
+	 * 
+	 * @return a JSON text that specifies the CPT. The following is a sample:
+	 * 
+	 *         <pre>
+	 * {
+	 * 	"variables" : ["ownerNode", "firstParent", "secondParent", "thirdParent"],
+	 * 	"probabilities" : [ 0.1, 0.9, 0.5, 0.5, 0.6, 0.4, 0.2, 0.8, 0.3, 0.7, 0.6, 0.4, 0.9, 0.1, 0.8, 0.2 ]
+	 * }
+	 *         </pre>
+	 *         <p>
+	 *         The "probabilities" field is an array that serializes the N-dimension
+	 *         matrix (with N = number of nodes in the "variables" field) to 1
+	 *         dimension. For example, a 4-dimension matrix notation like
+	 *         "X[i][j][k][l]" (i is the index that iterates on the possible states
+	 *         of the 1st node in "variables" -- i.e. "ownerNode" -- j iterates on
+	 *         the 2nd node -- i.e. "firstParent" -- k iterates on the 3rd --
+	 *         "secondParent" -- and l iterates on the last -- "thirdParent") is
+	 *         serialized to 1 dimension as follows (also assuming that all nodes
+	 *         have 2 states {0, 1} each):
+	 *         </p>
+	 * 
+	 *         <pre>
+	 * [ X[0][0][0][0], X[1][0][0][0], X[0][1][0][0], X[1][1][0][0], X[0][0][1][0], X[1][0][1][0], X[0][1][1][0], X[1][1][1][0], X[0][0][0][1], X[1][0][0][1], X[0][1][0][1], X[1][1][0][1], X[0][0][1][1], X[1][0][1][1], X[0][1][1][1], X[1][1][1][1] ]
+	 *         </pre>
+	 * 
+	 */
+	@RequestMapping(value = "/getCPT")
+	public String getCPT(@RequestParam String netId, @RequestParam String nodeName) {
+		logger.error("CPT info: netId = '{}', nodeName = '{}'", netId, nodeName);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Sets the CPT of a given node.
+	 * 
+	 * @param netId    : the Bayes net identifier returned by
+	 *                 {@link #initialize(Optional)}
+	 * 
+	 * @param nodeName : the name/id of the node in the network to obtain the CPT.
+	 * 
+	 * @param cptJSON  : a JSON text that specifies the CPT. The following is a
+	 *                 sample:
+	 * 
+	 *                 <pre>
+	 * {
+	 * 	"variables" : ["ownerNode", "firstParent", "secondParent", "thirdParent"],
+	 * 	"probabilities" : [ 0.1, 0.9, 0.5, 0.5, 0.6, 0.4, 0.2, 0.8, 0.3, 0.7, 0.6, 0.4, 0.9, 0.1, 0.8, 0.2 ]
+	 * }
+	 *                 </pre>
+	 *                 <p>
+	 *                 The "probabilities" field is an array that serializes the
+	 *                 N-dimension matrix (with N = number of nodes in the
+	 *                 "variables" field) to 1 dimension. For example, a 4-dimension
+	 *                 matrix notation like "X[i][j][k][l]" (i is the index that
+	 *                 iterates on the possible states of the 1st node in
+	 *                 "variables" -- i.e. "ownerNode" -- j iterates on the 2nd node
+	 *                 -- i.e. "firstParent" -- k iterates on the 3rd --
+	 *                 "secondParent" -- and l iterates on the last --
+	 *                 "thirdParent") is serialized to 1 dimension as follows (also
+	 *                 assuming that all nodes have 2 states {0, 1} each):
+	 *                 </p>
+	 * 
+	 *                 <pre>
+	 * [ X[0][0][0][0], X[1][0][0][0], X[0][1][0][0], X[1][1][0][0], X[0][0][1][0], X[1][0][1][0], X[0][1][1][0], X[1][1][1][0], X[0][0][0][1], X[1][0][0][1], X[0][1][0][1], X[1][1][0][1], X[0][0][1][1], X[1][0][1][1], X[0][1][1][1], X[1][1][1][1] ]
+	 *                 </pre>
+	 *                 <p>
+	 *                 The "variables" field is optional. If omitted, then the
+	 *                 existing list of variables (in existing order) will be
+	 *                 used/applied.
+	 *                 </p>
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 */
+	@RequestMapping(value = "/setCPT")
+	public String setCPT(@RequestParam String netId, @RequestParam String nodeName,
+			@StringRequestParamOrBody Optional<String> cptJSON) {
+		logger.error("CPT info: netId = '{}', nodeName = '{}', cpt = {}", netId, nodeName, cptJSON);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/****************************************************************************************************************
+	 * Inference API methods
+	 ******************************************************************************************************************/
+
+	/**
+	 * Compiles/resets the network, adds evidence, propagates evidence, and returns
+	 * posterior marginal probabilities of all nodes.
+	 * 
+	 * @param netId    : the Bayes net identifier returned by
+	 *                 {@link #initialize(Optional)}
+	 * 
+	 * @param evidence : JSON array representing the evidence. The following is a
+	 *                 sample:
+	 * 
+	 *                 <pre>
+	 * [
+	 * 	{
+	 * 		"name" : "MyNode1",
+	 * 		"evidence" : "state2"
+	 * 	},
+	 * 	{
+	 * 		"name" : "MyNode2",
+	 * 		"evidence" : "true"
+	 * 	},
+	 * 	{
+	 * 		"name" : "MyNode3",
+	 * 		"softEvidence" : [0.7, 0.3]
+	 * 	}
+	 * ]
+	 *                 </pre>
+	 * 
+	 *                 The first two elements illustrates a hard evidence. The third
+	 *                 element illustrates a soft evidence. If both "softEvidence"
+	 *                 and "evidence" fields are specified, the "evidence" field
+	 *                 will be considered/prioritized.
+	 * 
+	 * @return a JSON array representing the marginal probabilities of all nodes in
+	 *         the network. The following is an example:
+	 * 
+	 *         <pre>
+	 * [
+	 * 	{
+	 * 		"name" : "node1",
+	 * 		"probabilities" : [0.0, 1.0]
+	 * 	},
+	 * 	{
+	 * 		"name" : "node2",
+	 * 		"probabilities" : [0.9, 0.1]
+	 * 	},
+	 * 	{
+	 * 		"name" : "node3",
+	 * 		"probabilities" : [0.55, 0.45]
+	 * 	}
+	 * ]
+	 *         </pre>
+	 */
+	@RequestMapping(value = "/calculatePosteriorProbabilities")
+	public String calculatePosteriorProbabilities(@RequestParam String netId,
+			@StringRequestParamOrBody Optional<String> evidence) {
+		logger.error("Not implemented yet");
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
 
 }
