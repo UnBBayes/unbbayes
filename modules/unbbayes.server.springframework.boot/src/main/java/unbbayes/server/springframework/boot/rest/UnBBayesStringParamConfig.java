@@ -30,6 +30,7 @@ import unbbayes.server.springframework.boot.rest.annotations.StringRequestParamO
  * @author Shou Matsumoto
  * 
  * @see unbbayes.server.springframework.boot.rest.UnBBayesRestController
+ * @see unbbayes.server.springframework.boot.rest.annotations.StringRequestParamOrBody
  */
 @Configuration
 public class UnBBayesStringParamConfig implements WebMvcConfigurer {

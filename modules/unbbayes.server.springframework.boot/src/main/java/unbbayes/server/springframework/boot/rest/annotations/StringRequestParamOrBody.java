@@ -13,6 +13,8 @@ import java.lang.annotation.Target;
  * {@link java.lang.String} data.
  * 
  * @author Shou Matsumoto
+ * 
+ * @see unbbayes.server.springframework.boot.rest.UnBBayesStringParamConfig
  */
 @Retention(RUNTIME)
 @Target(PARAMETER)

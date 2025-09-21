@@ -1,0 +1,1234 @@
+<!DOCTYPE HTML>
+<html lang="en">
+<head>
+<title>UnBBayes REST API</title>
+</head>
+<body class="class-declaration-page">
+	<div class="flex-box">
+
+		<div class="flex-content">
+			<main role="main">
+				<!-- ======== START OF CLASS DATA ======== -->
+				<div class="header">
+					<h1 title="Welcome to the UnBBayes REST API" class="title">Welcome
+						to the UnBBayes REST API</h1>
+				</div>
+
+
+				<section class="class-description" id="class-description">
+					<hr>
+
+
+					<div class="block">This is a RESTful API with basic methods
+						for editing and reasoning with classic Bayesian networks.</div>
+
+				</section>
+
+				<section class="details">
+					<ul class="details-list">
+						<!-- ============ FIELD DETAIL =========== -->
+						<li>
+							<section class="field-details" id="field-detail">
+								<h2>Field Details</h2>
+								<ul class="member-list">
+									<li>
+										<section class="detail" id="DEFAULT_SUCCESS_MESSAGE_JSON">
+											<h3>DEFAULT_SUCCESS_MESSAGE_JSON</h3>
+											<div class="member-signature">
+												<span class="modifiers">public static final</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">DEFAULT_SUCCESS_MESSAGE_JSON</span>
+											</div>
+											<div class="block">Default JSON message that indicates
+												a successful operation.</div>
+											<dl class="notes">
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list">
+														<li><a
+															href="../../../../../constant-values.html#unbbayes.server.springframework.boot.rest.UnBBayesRestController.DEFAULT_SUCCESS_MESSAGE_JSON">Constant
+																Field Values</a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail" id="DEFAULT_FAILURE_MESSAGE_JSON">
+											<h3>DEFAULT_FAILURE_MESSAGE_JSON</h3>
+											<div class="member-signature">
+												<span class="modifiers">public static final</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">DEFAULT_FAILURE_MESSAGE_JSON</span>
+											</div>
+											<div class="block">Default JSON message that indicates
+												a failure.</div>
+											<dl class="notes">
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list">
+														<li><a
+															href="../../../../../constant-values.html#unbbayes.server.springframework.boot.rest.UnBBayesRestController.DEFAULT_FAILURE_MESSAGE_JSON">Constant
+																Field Values</a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+								</ul>
+							</section>
+						</li>
+						<!-- ========= CONSTRUCTOR DETAIL ======== -->
+						<li>
+							<section class="constructor-details" id="constructor-detail">
+								<h2>Constructor Details</h2>
+								<ul class="member-list">
+									<li>
+										<section class="detail" id="&lt;init&gt;()">
+											<h3>UnBBayesRestController</h3>
+											<div class="member-signature">
+												<span class="modifiers">public</span>&nbsp;<span
+													class="element-name">UnBBayesRestController</span>()
+											</div>
+										</section>
+									</li>
+								</ul>
+							</section>
+						</li>
+						<!-- ============ METHOD DETAIL ========== -->
+						<li>
+							<section class="method-details" id="method-detail">
+								<h2>Method Details</h2>
+								<ul class="member-list">
+									<li>
+										<section class="detail" id="index()">
+											<h3>index</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping(value="/",
+													produces="text/html") </span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">index</span>()
+											</div>
+											<div class="block">Default message to show when
+												accessing the root index of the REST API.</div>
+											<dl class="notes">
+												<dt>Returns:</dt>
+												<dd>just a default welcome message.</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail" id="initialize(java.util.Optional)">
+											<h3>initialize</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/initialize")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">initialize</span>
+												<wbr>
+												<span class="parameters">(<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+													title="class or interface in java.util"
+													class="external-link">Optional</a>&lt;<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&gt;&nbsp;input)
+												</span>
+											</div>
+											<div class="block">Creates a new Bayes net instance</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>input</code>
+													- : optional NET specification.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>The network identifier to be used as reference in
+													other methods. Example: "123456"</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail" id="dispose(java.util.Optional)">
+											<h3>dispose</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/dispose")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">dispose</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+													title="class or interface in java.util"
+													class="external-link">Optional</a>&lt;<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&gt;&nbsp;id)
+												</span>
+											</div>
+											<div class="block">Dispose the network to free space.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>id</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+													If null/empty, all loaded networks will be disposed.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail" id="export(java.lang.String)">
+											<h3>export</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/export")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">export</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;id)
+												</span>
+											</div>
+											<div class="block">Exports an existing Bayes net
+												instance to a text serialized format that can be opened with
+												Bayes net GUI applications such as Netica, Hugin, or
+												UnBBayes.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>id</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>The text-serialized Bayes net in NET specification
+													version 3.</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)">
+											<h3>addNode</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/addNode")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">addNode</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeName,
+													@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;description,
+													@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
+													title="class or interface in java.util"
+													class="external-link">List</a>&lt;<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&gt;&nbsp;states)
+												</span>
+											</div>
+											<div class="block">Add a new node to an existing Bayes
+												net.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeName</code>
+													- : name/id of the node to add.
+												</dd>
+												<dd>
+													<code>description</code>
+													- : description/comment for the node to add.
+												</dd>
+												<dd>
+													<code>states</code>
+													- : list of possible states for this node.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#addNodes(java.lang.String,java.util.Optional)"><code>addNodes(String,
+																	Optional)</code></a></li>
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
+														<li><a
+															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																	String)</code></a></li>
+														<li><a
+															href="#removeNode(java.lang.String,java.lang.String)"><code>removeNode(String,
+																	String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="addNodes(java.lang.String,java.util.Optional)">
+											<h3>addNodes</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/addNodes")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">addNodes</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+													title="class or interface in java.util"
+													class="external-link">Optional</a>&lt;<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&gt;&nbsp;nodeDTOsJSON)
+												</span>
+											</div>
+											<div class="block">Add multiple nodes at once.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeDTOsJSON</code>
+													- : JSON list specifying multiple nodes. The following is a
+													sample:
+
+													<pre>
+ [
+        {
+                "name" : "MyNode1",
+                "description" : "This is a description of MyNode1",
+                "states" : ["state1", "state2", "state3"]
+        },
+        {
+                "name" : "MyNode2",
+                "description" : "This is a description of MyNode2",
+                "states" : ["false", "true"]
+        }
+ ]
+                     </pre>
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)"><code>addNode(String,
+																	String, String, List)</code></a></li>
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
+														<li><a
+															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																	String)</code></a></li>
+														<li><a
+															href="#removeNode(java.lang.String,java.lang.String)"><code>removeNode(String,
+																	String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="removeNode(java.lang.String,java.lang.String)">
+											<h3>removeNode</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/removeNode")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">removeNode</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeName)
+												</span>
+											</div>
+											<div class="block">Removes a node from an existing
+												network.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeName</code>
+													- : the name/id of the node to remove.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)"><code>addNode(String,
+																	String, String, List)</code></a></li>
+														<li><a
+															href="#addNodes(java.lang.String,java.util.Optional)"><code>addNodes(String,
+																	Optional)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="appendStates(java.lang.String,java.lang.String,java.util.List)">
+											<h3>appendStates</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/appendStates")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">appendStates</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeName,
+													@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
+													title="class or interface in java.util"
+													class="external-link">List</a>&lt;<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&gt;&nbsp;states)
+												</span>
+											</div>
+											<div class="block">Append new possible states to an
+												existing node.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeName</code>
+													- : the name/id of the node to append new states.
+												</dd>
+												<dd>
+													<code>states</code>
+													- : list of new possible states to append (at the end).
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#removeLastStates(java.lang.String,java.lang.String,int)"><code>removeLastStates(String,
+																	String, int)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="removeLastStates(java.lang.String,java.lang.String,int)">
+											<h3>removeLastStates</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/removeLastStates")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">removeLastStates</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeName,
+													@RequestParam int&nbsp;numStates)
+												</span>
+											</div>
+											<div class="block">Removes the last few states from a
+												given node.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeName</code>
+													- : the name/id of the node to append new states.
+												</dd>
+												<dd>
+													<code>numStates</code>
+													- : how many states to remove.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#appendStates(java.lang.String,java.lang.String,java.util.List)"><code>appendStates(String,
+																	String, List)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="getNodeInfo(java.lang.String,java.lang.String)">
+											<h3>getNodeInfo</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/getNodeInfo")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">getNodeInfo</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeName)
+												</span>
+											</div>
+											<div class="block">Returns the basic information (name,
+												description, states) of a given node.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeName</code>
+													- : name/id of the node to read.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>
+													JSON representing the name, description, states. The
+													following is a sample:
+
+													<pre>
+        {
+                "name" : "MyNode1",
+                "description" : "This is a description of MyNode1",
+                "states" : ["state1", "state2", "state3"]
+        }
+         </pre>
+												</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list">
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail" id="getNodesInfo(java.lang.String)">
+											<h3>getNodesInfo</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/getNodesInfo")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">getNodesInfo</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId)
+												</span>
+											</div>
+											<div class="block">Returns the basic information (name,
+												description, states) of all nodes in a network.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>
+													JSON array representing the tuples (name, description,
+													states) of a node. The following is a sample:
+
+													<pre>
+ [
+        {
+                "name" : "MyNode1",
+                "description" : "This is a description of MyNode1",
+                "states" : ["state1", "state2", "state3"]
+        },
+        {
+                "name" : "MyNode2",
+                "description" : "This is a description of MyNode2",
+                "states" : ["false", "true"]
+        }
+ ]
+         </pre>
+												</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a
+															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																	String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail" id="getNodeIDs(java.lang.String)">
+											<h3>getNodeIDs</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/getNodeIDs")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">getNodeIDs</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId)
+												</span>
+											</div>
+											<div class="block">Returns a list of IDs of all nodes
+												in a network.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>
+													JSON array of the names (a.k.a. IDs) of the nodes. The
+													following is a sample:
+
+													<pre>
+ ["MyNode1", "MyNode2", "MyNode3"]
+         </pre>
+												</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																	String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="addEdge(java.lang.String,java.lang.String,java.lang.String)">
+											<h3>addEdge</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/addEdge")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">addEdge</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeNameFrom,
+													@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeNameTo)
+												</span>
+											</div>
+											<div class="block">Adds a new arc/edge to connect two
+												nodes in a network.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeNameFrom</code>
+													- : the name/id of the origin node of the arc/edge.
+												</dd>
+												<dd>
+													<code>nodeNameTo</code>
+													- : the name/id of the destination node of the arc/edge.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#addEdges(java.lang.String,java.lang.String)"><code>addEdges(String,
+																	String)</code></a></li>
+														<li><a
+															href="#removeEdge(java.lang.String,java.lang.String,java.lang.String)"><code>removeEdge(String,
+																	String, String)</code></a></li>
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="removeEdge(java.lang.String,java.lang.String,java.lang.String)">
+											<h3>removeEdge</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/removeEdge")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">removeEdge</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeNameFrom,
+													@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeNameTo)
+												</span>
+											</div>
+											<div class="block">Removes an arc/edge in a Bayes net.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>nodeNameFrom</code>
+													- : the name/id of the origin node of the arc/edge.
+												</dd>
+												<dd>
+													<code>nodeNameTo</code>
+													- : the name/id of the destination node of the arc/edge.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#addEdge(java.lang.String,java.lang.String,java.lang.String)"><code>addEdge(String,
+																	String, String)</code></a></li>
+														<li><a
+															href="#addEdges(java.lang.String,java.lang.String)"><code>addEdges(String,
+																	String)</code></a></li>
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="addEdges(java.lang.String,java.lang.String)">
+											<h3>addEdges</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/addEdges")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">addEdges</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;edges)
+												</span>
+											</div>
+											<div class="block">Insert multiple edges specified in
+												JSON.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dd>
+													<code>edges</code>
+													- : JSON array specifying the edges to add. The following
+													is a sample:
+
+													<pre>
+ [
+        {
+                "nodeNameFrom" : "parentNode1",
+                "nodeNameTo" : "childNode1"
+        },
+        {
+                "nodeNameFrom" : "parentNode2",
+                "nodeNameTo" : "childNode2"
+        }
+ ]
+              </pre>
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#addEdge(java.lang.String,java.lang.String,java.lang.String)"><code>addEdge(String,
+																	String, String)</code></a></li>
+														<li><a
+															href="#removeEdge(java.lang.String,java.lang.String,java.lang.String)"><code>removeEdge(String,
+																	String, String)</code></a></li>
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail" id="getEdges(java.lang.String)">
+											<h3>getEdges</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/getEdges")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">getEdges</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId)
+												</span>
+											</div>
+											<div class="block">Obtains all edges in the network.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the network identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>
+													JSON array specifying all the edges in the network. The
+													following is a sample:
+
+													<pre>
+ [
+        {
+                "nodeNameFrom" : "parentNode1",
+                "nodeNameTo" : "childNode1"
+        },
+        {
+                "nodeNameFrom" : "parentNode2",
+                "nodeNameTo" : "childNode2"
+        }
+ ]
+         </pre>
+												</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
+														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a
+															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																	String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="getCPT(java.lang.String,java.lang.String)">
+											<h3>getCPT</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/getCPT")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">getCPT</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeName)
+												</span>
+											</div>
+											<div class="block">Returns a JSON text that specifies
+												the Conditional Probability Table of a node.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the Bayes net identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>
+												</dd>
+												<dd>
+													<code>nodeName</code>
+													- : the name/id of the node in the network to obtain the
+													CPT.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>
+													a JSON text that specifies the CPT. The following is a
+													sample:
+
+													<pre>
+ {
+        "variables" : ["ownerNode", "firstParent", "secondParent", "thirdParent"],
+        "probabilities" : [ 0.1, 0.9, 0.5, 0.5, 0.6, 0.4, 0.2, 0.8, 0.3, 0.7, 0.6, 0.4, 0.9, 0.1, 0.8, 0.2 ]
+ }
+         </pre>
+													<p>The "probabilities" field is an array that
+														serializes the N-dimension matrix (with N = number of
+														nodes in the "variables" field) to 1 dimension. For
+														example, a 4-dimension matrix notation like
+														"X[i][j][k][l]" (i is the index that iterates on the
+														possible states of the 1st node in "variables" -- i.e.
+														"ownerNode" -- j iterates on the 2nd node -- i.e.
+														"firstParent" -- k iterates on the 3rd -- "secondParent"
+														-- and l iterates on the last -- "thirdParent") is
+														serialized to 1 dimension as follows (also assuming that
+														all nodes have 2 states {0, 1} each):</p>
+
+													<pre>
+ [ X[0][0][0][0], X[1][0][0][0], X[0][1][0][0], X[1][1][0][0], X[0][0][1][0], X[1][0][1][0], X[0][1][1][0], X[1][1][1][0], X[0][0][0][1], X[1][0][0][1], X[0][1][0][1], X[1][1][0][1], X[0][0][1][1], X[1][0][1][1], X[0][1][1][1], X[1][1][1][1] ]
+         </pre>
+												</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#setCPT(java.lang.String,java.lang.String,java.util.Optional)"><code>setCPT(String,
+																	String, Optional)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="setCPT(java.lang.String,java.lang.String,java.util.Optional)">
+											<h3>setCPT</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/setCPT")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">setCPT</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, @RequestParam
+													<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;nodeName, <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+													title="class or interface in java.util"
+													class="external-link">Optional</a>&lt;<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&gt;&nbsp;cptJSON)
+												</span>
+											</div>
+											<div class="block">Sets the CPT of a given node.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the Bayes net identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>
+												</dd>
+												<dd>
+													<code>nodeName</code>
+													- : the name/id of the node in the network to obtain the
+													CPT.
+												</dd>
+												<dd>
+													<code>cptJSON</code>
+													- : a JSON text that specifies the CPT. The following is a
+													sample:
+
+													<pre>
+ {
+        "variables" : ["ownerNode", "firstParent", "secondParent", "thirdParent"],
+        "probabilities" : [ 0.1, 0.9, 0.5, 0.5, 0.6, 0.4, 0.2, 0.8, 0.3, 0.7, 0.6, 0.4, 0.9, 0.1, 0.8, 0.2 ]
+ }
+                 </pre>
+													<p>The "probabilities" field is an array that
+														serializes the N-dimension matrix (with N = number of
+														nodes in the "variables" field) to 1 dimension. For
+														example, a 4-dimension matrix notation like
+														"X[i][j][k][l]" (i is the index that iterates on the
+														possible states of the 1st node in "variables" -- i.e.
+														"ownerNode" -- j iterates on the 2nd node -- i.e.
+														"firstParent" -- k iterates on the 3rd -- "secondParent"
+														-- and l iterates on the last -- "thirdParent") is
+														serialized to 1 dimension as follows (also assuming that
+														all nodes have 2 states {0, 1} each):</p>
+
+													<pre>
+ [ X[0][0][0][0], X[1][0][0][0], X[0][1][0][0], X[1][1][0][0], X[0][0][1][0], X[1][0][1][0], X[0][1][1][0], X[1][1][1][0], X[0][0][0][1], X[1][0][0][1], X[0][1][0][1], X[1][1][0][1], X[0][0][1][1], X[1][0][1][1], X[0][1][1][1], X[1][1][1][1] ]
+                 </pre>
+													<p>The "variables" field is optional. If omitted, then
+														the existing list of variables (in existing order) will be
+														used/applied.</p>
+												</dd>
+												<dt>Returns:</dt>
+												<dd>success/error status message. Example: {"success" :
+													"true"}</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list-long">
+														<li><a
+															href="#getCPT(java.lang.String,java.lang.String)"><code>getCPT(String,
+																	String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+									<li>
+										<section class="detail"
+											id="calculatePosteriorProbabilities(java.lang.String,java.util.Optional)">
+											<h3>calculatePosteriorProbabilities</h3>
+											<div class="member-signature">
+												<span class="annotations">@RequestMapping("/calculatePosteriorProbabilities")
+												</span><span class="modifiers">public</span>&nbsp;<span
+													class="return-type"><a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a></span>&nbsp;<span
+													class="element-name">calculatePosteriorProbabilities</span>
+												<wbr>
+												<span class="parameters">(@RequestParam <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&nbsp;netId, <a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+													title="class or interface in java.util"
+													class="external-link">Optional</a>&lt;<a
+													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+													title="class or interface in java.lang"
+													class="external-link">String</a>&gt;&nbsp;evidence)
+												</span>
+											</div>
+											<div class="block">Compiles/resets the network, adds
+												evidence, propagates evidence, and returns posterior
+												marginal probabilities of all nodes.</div>
+											<dl class="notes">
+												<dt>Parameters:</dt>
+												<dd>
+													<code>netId</code>
+													- : the Bayes net identifier returned by <a
+														href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>
+												</dd>
+												<dd>
+													<code>evidence</code>
+													- : JSON array representing the evidence. The following is
+													a sample:
+
+													<pre>
+ [
+        {
+                "name" : "MyNode1",
+                "evidence" : "state2"
+        },
+        {
+                "name" : "MyNode2",
+                "evidence" : "true"
+        },
+        {
+                "name" : "MyNode3",
+                "softEvidence" : [0.7, 0.3]
+        }
+ ]
+                 </pre>
+
+													The first two elements illustrates a hard evidence. The
+													third element illustrates a soft evidence. If both
+													"softEvidence" and "evidence" fields are specified, the
+													"evidence" field will be considered/prioritized.
+												</dd>
+												<dt>Returns:</dt>
+												<dd>
+													a JSON array representing the marginal probabilities of all
+													nodes in the network. The following is an example:
+
+													<pre>
+ [
+        {
+                "name" : "node1",
+                "probabilities" : [0.0, 1.0]
+        },
+        {
+                "name" : "node2",
+                "probabilities" : [0.9, 0.1]
+        },
+        {
+                "name" : "node3",
+                "probabilities" : [0.55, 0.45]
+        }
+ ]
+         </pre>
+												</dd>
+												<dt>See Also:</dt>
+												<dd>
+													<ul class="tag-list">
+														<li><a href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a></li>
+														<li><a href="#dispose(java.util.Optional)"><code>dispose(Optional)</code></a></li>
+														<li><a href="#export(java.lang.String)"><code>export(String)</code></a></li>
+													</ul>
+												</dd>
+											</dl>
+										</section>
+									</li>
+								</ul>
+							</section>
+						</li>
+					</ul>
+				</section>
+				<!-- ========= END OF CLASS DATA ========= -->
+			</main>
+		</div>
+	</div>
+</body>
+</html>

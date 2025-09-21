@@ -5,10 +5,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.ImportResource;
 
 /**
- * Starts the sample web application
+ * Starts the web application
  * 
  * @author Shou Matsumoto
  *
+ * @see unbbayes.server.springframework.boot.rest.UnBBayesRestController
  */
 @SpringBootApplication(scanBasePackages = { "unbbayes.server.springframework.boot.rest" })
 @ImportResource("classpath:beans.xml")

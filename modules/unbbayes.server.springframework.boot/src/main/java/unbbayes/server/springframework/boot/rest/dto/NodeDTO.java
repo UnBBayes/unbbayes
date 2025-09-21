@@ -3,7 +3,9 @@ package unbbayes.server.springframework.boot.rest.dto;
 import java.util.List;
 
 /**
- * Data Transfer Object for nodes in the Bayesian Network
+ * Data Transfer Object for nodes in the Bayesian Network.
+ * 
+ * @see unbbayes.server.springframework.boot.rest.UnBBayesRestController
  */
 public class NodeDTO {
 

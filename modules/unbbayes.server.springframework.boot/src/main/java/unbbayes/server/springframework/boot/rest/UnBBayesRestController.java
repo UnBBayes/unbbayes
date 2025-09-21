@@ -13,10 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 import unbbayes.server.springframework.boot.rest.annotations.StringRequestParamOrBody;
 
 /**
- * Default REST controller with basic API methods. This is also reused/autowired
- * by muscat-dynamic-radar, muscat-dynamic-optical, muscat-dynamic-fusion.
+ * Default REST controller with basic API methods for editing and reasoning with
+ * classic Bayesian networks.
  * 
  * @author Shou Matsumoto
+ * 
+ * @see unbbayes.server.springframework.boot.UnBBayesRestApplication
  */
 @RestController
 public class UnBBayesRestController {
@@ -38,34 +40,68 @@ public class UnBBayesRestController {
 	 ******************************************************************************************************************/
 
 	/**
-	 * @return just a default welcome message
+	 * Default message to show when accessing the root index of the REST API.
+	 * 
+	 * @return just a default welcome message.
 	 */
 	@RequestMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE)
 	public String index() {
 		logger.info("Received a request to root index.");
 		return """
 				<html>
+
 				<head>
 					<meta charset="UTF-8">
 					<title>UnBBayes REST API</title>
 				</head>
+
 				<body>
-				<h1>Welcome to the UnBBayes REST API.</h1>
+				<h1>Welcome to the UnBBayes REST API</h1>
 				<p>
-				Please, access <a href="./initialize">./initialize</a> to instantiate a new network.
-					<blockquote>
-						This method will return a network ID in JSON (e.g., '{"id" : "123456"}').<br/>
-						A parameter (or an HTTP request body) called "input" can be used to specify the network content in NET format.<br/>
-						An empty network will be created if nothing is passed as input.
-					</blockquote>
+				This is a RESTful API with basic methods for editing and reasoning with classic Bayesian networks.
+				<br/>
+				The following list summarizes the available methods:
 				</p>
-				<p>
-				You may access <a href="./dispose">./dispose</a> to dispose a network and release space.
-					<blockquote>
-						A parameter called "id" should be used to specify the network to dispose.<br/>
-						This method will return a success/failure flag in JSON (e.g., "{"success" : "true"}").
-					</blockquote>
-				</p>
+				<ul>
+					<li>
+					<a href="./initialize">./initialize</a> : Creates a new Bayes net instance.
+						<blockquote>
+						Parameter: input - optional NET specification.
+						<br/>
+						Return: the network identifier to be used as reference in other methods. Example: "123456"
+						</blockquote>
+					</li>
+					<li>
+					<a href="./dispose">./dispose</a> : Dispose the network to free space.
+						<blockquote>
+						Parameter: id - the network identifier returned by initialize(Optional). If null/empty, all loaded networks will be disposed.
+						<br/>
+						Return: success/error status message. Example: {"success" : "true"}
+						</blockquote>
+					</li>
+					<li> <a href="./export">./export</a> : Exports an existing Bayes net instance to a text serialized format that can be opened with Bayes net GUI applications such as Netica, Hugin, or UnBBayes.
+						<blockquote>
+						Parameter: id - the network identifier returned by ./initialize.
+						<br/>
+						Return: The text-serialized Bayes net in NET specification version 3.
+						</blockquote>
+					</li>
+					<li> <a href="./addNode">./addNode</a> : Add a new node to an existing Bayes net.
+						<blockquote>
+						Parameter: 
+							<br/>
+							netId - the network identifier returned by initialize(Optional).
+							<br/>
+							nodeName - name/id of the node to add.
+							<br/>
+							description - description/comment for the node to add.
+							<br/>
+							states - list of possible states for this node.
+						<br/>
+						Return: success/error status message. Example: {"success" : "true"}
+						</blockquote>
+					</li>
+				</ul>
 				</body>
 				</html>
 				""";
@@ -130,19 +166,21 @@ public class UnBBayesRestController {
 	}
 
 	/**
-	 * Exports an existing Bayes net instance to a text serialized format that can
-	 * be opened with Bayes net GUI applications such as Netica, Hugin, or UnBBayes.
+	 * Add a new node to an existing Bayes net.
 	 * 
 	 * @param netId        : the network identifier returned by
 	 *                     {@link #initialize(Optional)}.
-	 * 
 	 * @param nodeName:    name/id of the node to add.
-	 * 
 	 * @param description: description/comment for the node to add.
-	 * 
-	 * @param states:      list of possible states of this node.
+	 * @param states:      list of possible states for this node.
 	 * 
 	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #addNodes(String, Optional)
+	 * @see #getNodeIDs(String)
+	 * @see #getNodesInfo(String)
+	 * @see #getNodeInfo(String, String)
+	 * @see #removeNode(String, String)
 	 */
 	@RequestMapping(value = "/addNode")
 	public String addNode(@RequestParam String netId, @RequestParam String nodeName, @RequestParam String description,
@@ -152,15 +190,14 @@ public class UnBBayesRestController {
 	}
 
 	/**
-	 * Add multiple nodes at once
+	 * Add multiple nodes at once.
 	 * 
-	 * @param netId,   : the network identifier returned by
-	 *                 {@link #initialize(Optional)}.
+	 * @param netId        : the network identifier returned by
+	 *                     {@link #initialize(Optional)}.
+	 * @param nodeDTOsJSON : JSON list specifying multiple nodes. The following is a
+	 *                     sample:
 	 * 
-	 * @param nodeDTOs : JSON list specifying multiple nodes. The following is a
-	 *                 sample:
-	 * 
-	 *                 <pre>
+	 *                     <pre>
 	 * [
 	 * 	{
 	 * 		"name" : "MyNode1",
@@ -173,9 +210,15 @@ public class UnBBayesRestController {
 	 * 		"states" : ["false", "true"]
 	 * 	}
 	 * ]
-	 *                 </pre>
+	 *                     </pre>
 	 * 
 	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #addNode(String, String, String, List)
+	 * @see #getNodeIDs(String)
+	 * @see #getNodesInfo(String)
+	 * @see #getNodeInfo(String, String)
+	 * @see #removeNode(String, String)
 	 */
 	@RequestMapping(value = "/addNodes")
 	public String addNodes(@RequestParam String netId, @StringRequestParamOrBody Optional<String> nodeDTOsJSON) {
@@ -183,6 +226,36 @@ public class UnBBayesRestController {
 		return DEFAULT_FAILURE_MESSAGE_JSON;
 	}
 
+	/**
+	 * Removes a node from an existing network.
+	 * 
+	 * @param netId    : the network identifier returned by
+	 *                 {@link #initialize(Optional)}.
+	 * @param nodeName : the name/id of the node to remove.
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #addNode(String, String, String, List)
+	 * @see #addNodes(String, Optional)
+	 */
+	@RequestMapping(value = "/removeNode")
+	public String removeNode(@RequestParam String netId, @RequestParam String nodeName) {
+		logger.error("Remove node {}", nodeName);
+		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * Append new possible states to an existing node.
+	 * 
+	 * @param netId    : the network identifier returned by
+	 *                 {@link #initialize(Optional)}.
+	 * @param nodeName : the name/id of the node to append new states.
+	 * @param states   : list of new possible states to append (at the end).
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #removeLastStates(String, String, int)
+	 */
 	@RequestMapping(value = "/appendStates")
 	public String appendStates(@RequestParam String netId, @RequestParam String nodeName,
 			@RequestParam List<String> states) {
@@ -190,6 +263,19 @@ public class UnBBayesRestController {
 		return DEFAULT_FAILURE_MESSAGE_JSON;
 	}
 
+	/**
+	 * Removes the last few states from a given node.
+	 * 
+	 * @param netId     : the network identifier returned by
+	 *                  {@link #initialize(Optional)}.
+	 * 
+	 * @param nodeName  : the name/id of the node to append new states.
+	 * @param numStates : how many states to remove.
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #appendStates(String, String, List)
+	 */
 	@RequestMapping(value = "/removeLastStates")
 	public String removeLastStates(@RequestParam String netId, @RequestParam String nodeName,
 			@RequestParam int numStates) {
@@ -215,6 +301,9 @@ public class UnBBayesRestController {
 	 * 		"states" : ["state1", "state2", "state3"]
 	 * 	}
 	 *         </pre>
+	 * 
+	 * @see #getNodeIDs(String)
+	 * @see #getNodesInfo(String)
 	 */
 	@RequestMapping(value = "/getNodeInfo")
 	public String getNodeInfo(@RequestParam String netId, @RequestParam String nodeName) {
@@ -247,6 +336,9 @@ public class UnBBayesRestController {
 	 * 	}
 	 * ]
 	 *         </pre>
+	 * 
+	 * @see #getNodeIDs(String)
+	 * @see #getNodeInfo(String, String)
 	 */
 	@RequestMapping(value = "/getNodesInfo")
 	public String getNodesInfo(@RequestParam String netId) {
@@ -267,6 +359,8 @@ public class UnBBayesRestController {
 	 *         <pre>
 	 * ["MyNode1", "MyNode2", "MyNode3"]
 	 *         </pre>
+	 * 
+	 * @see #getNodeInfo(String, String)
 	 */
 	@RequestMapping(value = "/getNodeIDs")
 	public String getNodeIDs(@RequestParam String netId) {
@@ -274,6 +368,20 @@ public class UnBBayesRestController {
 		return DEFAULT_FAILURE_MESSAGE_JSON;
 	}
 
+	/**
+	 * Adds a new arc/edge to connect two nodes in a network.
+	 * 
+	 * @param netId        : the network identifier returned by
+	 *                     {@link #initialize(Optional)}.
+	 * @param nodeNameFrom : the name/id of the origin node of the arc/edge.
+	 * @param nodeNameTo   : the name/id of the destination node of the arc/edge.
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #addEdges(String, String)
+	 * @see #removeEdge(String, String, String)
+	 * @see #getNodeIDs(String)
+	 */
 	@RequestMapping(value = "/addEdge")
 	public String addEdge(@RequestParam String netId, @RequestParam String nodeNameFrom,
 			@RequestParam String nodeNameTo) {
@@ -282,6 +390,20 @@ public class UnBBayesRestController {
 		return DEFAULT_FAILURE_MESSAGE_JSON;
 	}
 
+	/**
+	 * Removes an arc/edge in a Bayes net.
+	 * 
+	 * @param netId        : the network identifier returned by
+	 *                     {@link #initialize(Optional)}.
+	 * @param nodeNameFrom : the name/id of the origin node of the arc/edge.
+	 * @param nodeNameTo   : the name/id of the destination node of the arc/edge.
+	 * 
+	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #addEdge(String, String, String)
+	 * @see #addEdges(String, String)
+	 * @see #getNodeIDs(String)
+	 */
 	@RequestMapping(value = "/removeEdge")
 	public String removeEdge(@RequestParam String netId, @RequestParam String nodeNameFrom,
 			@RequestParam String nodeNameTo) {
@@ -313,6 +435,11 @@ public class UnBBayesRestController {
 	 *              </pre>
 	 * 
 	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #addEdge(String, String, String)
+	 * @see #removeEdge(String, String, String)
+	 * @see #getNodeIDs(String)
+	 * @see #getNodesInfo(String)
 	 */
 	@RequestMapping(value = "/addEdges")
 	public String addEdges(@RequestParam String netId, @StringRequestParamOrBody String edges) {
@@ -342,6 +469,9 @@ public class UnBBayesRestController {
 	 * ]
 	 *         </pre>
 	 * 
+	 * @see #getNodesInfo(String)
+	 * @see #getNodeIDs(String)
+	 * @see #getNodeInfo(String, String)
 	 */
 	@RequestMapping(value = "/getEdges")
 	public String getEdges(@RequestParam String netId) {
@@ -381,6 +511,7 @@ public class UnBBayesRestController {
 	 * [ X[0][0][0][0], X[1][0][0][0], X[0][1][0][0], X[1][1][0][0], X[0][0][1][0], X[1][0][1][0], X[0][1][1][0], X[1][1][1][0], X[0][0][0][1], X[1][0][0][1], X[0][1][0][1], X[1][1][0][1], X[0][0][1][1], X[1][0][1][1], X[0][1][1][1], X[1][1][1][1] ]
 	 *         </pre>
 	 * 
+	 * @see #setCPT(String, String, Optional)
 	 */
 	@RequestMapping(value = "/getCPT")
 	public String getCPT(@RequestParam String netId, @RequestParam String nodeName) {
@@ -428,6 +559,8 @@ public class UnBBayesRestController {
 	 *                 </p>
 	 * 
 	 * @return success/error status message. Example: {"success" : "true"}
+	 * 
+	 * @see #getCPT(String, String)
 	 */
 	@RequestMapping(value = "/setCPT")
 	public String setCPT(@RequestParam String netId, @RequestParam String nodeName,
@@ -491,6 +624,10 @@ public class UnBBayesRestController {
 	 * 	}
 	 * ]
 	 *         </pre>
+	 * 
+	 * @see #initialize(Optional)
+	 * @see #dispose(Optional)
+	 * @see #export(String)
 	 */
 	@RequestMapping(value = "/calculatePosteriorProbabilities")
 	public String calculatePosteriorProbabilities(@RequestParam String netId,
