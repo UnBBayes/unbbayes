@@ -2,6 +2,16 @@
 <html lang="en">
 <head>
 <title>UnBBayes REST API</title>
+
+<style>
+	div.member-signature {
+		background-color: powderblue;
+		font-family: "Courier New", Courier, monospace;
+		margin-top: 20px;
+		margin-bottom: 20px;
+	}
+</style>
+
 </head>
 <body class="class-declaration-page">
 	<div class="flex-box">
@@ -26,112 +36,17 @@
 
 				<section class="details">
 					<ul class="details-list">
-						<!-- ============ FIELD DETAIL =========== -->
-						<li>
-							<section class="field-details" id="field-detail">
-								<h2>Field Details</h2>
-								<ul class="member-list">
-									<li>
-										<section class="detail" id="DEFAULT_SUCCESS_MESSAGE_JSON">
-											<h3>DEFAULT_SUCCESS_MESSAGE_JSON</h3>
-											<div class="member-signature">
-												<span class="modifiers">public static final</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
-													class="element-name">DEFAULT_SUCCESS_MESSAGE_JSON</span>
-											</div>
-											<div class="block">Default JSON message that indicates
-												a successful operation.</div>
-											<dl class="notes">
-												<dt>See Also:</dt>
-												<dd>
-													<ul class="tag-list">
-														<li><a
-															href="../../../../../constant-values.html#unbbayes.server.springframework.boot.rest.UnBBayesRestController.DEFAULT_SUCCESS_MESSAGE_JSON">Constant
-																Field Values</a></li>
-													</ul>
-												</dd>
-											</dl>
-										</section>
-									</li>
-									<li>
-										<section class="detail" id="DEFAULT_FAILURE_MESSAGE_JSON">
-											<h3>DEFAULT_FAILURE_MESSAGE_JSON</h3>
-											<div class="member-signature">
-												<span class="modifiers">public static final</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
-													class="element-name">DEFAULT_FAILURE_MESSAGE_JSON</span>
-											</div>
-											<div class="block">Default JSON message that indicates
-												a failure.</div>
-											<dl class="notes">
-												<dt>See Also:</dt>
-												<dd>
-													<ul class="tag-list">
-														<li><a
-															href="../../../../../constant-values.html#unbbayes.server.springframework.boot.rest.UnBBayesRestController.DEFAULT_FAILURE_MESSAGE_JSON">Constant
-																Field Values</a></li>
-													</ul>
-												</dd>
-											</dl>
-										</section>
-									</li>
-								</ul>
-							</section>
-						</li>
-						<!-- ========= CONSTRUCTOR DETAIL ======== -->
-						<li>
-							<section class="constructor-details" id="constructor-detail">
-								<h2>Constructor Details</h2>
-								<ul class="member-list">
-									<li>
-										<section class="detail" id="&lt;init&gt;()">
-											<h3>UnBBayesRestController</h3>
-											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="element-name">UnBBayesRestController</span>()
-											</div>
-										</section>
-									</li>
-								</ul>
-							</section>
-						</li>
 						<!-- ============ METHOD DETAIL ========== -->
 						<li>
 							<section class="method-details" id="method-detail">
-								<h2>Method Details</h2>
+								<h2>REST API methods:</h2>
 								<ul class="member-list">
-									<li>
-										<section class="detail" id="index()">
-											<h3>index</h3>
-											<div class="member-signature">
-												<span class="annotations">@RequestMapping(value="/",
-													produces="text/html") </span><span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
-													class="element-name">index</span>()
-											</div>
-											<div class="block">Default message to show when
-												accessing the root index of the REST API.</div>
-											<dl class="notes">
-												<dt>Returns:</dt>
-												<dd>just a default welcome message.</dd>
-											</dl>
-										</section>
-									</li>
+									
 									<li>
 										<section class="detail" id="initialize(java.util.Optional)">
-											<h3>initialize</h3>
+											<h3><a href="./initialize">./initialize</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/initialize")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
@@ -162,17 +77,16 @@
 									</li>
 									<li>
 										<section class="detail" id="dispose(java.util.Optional)">
-											<h3>dispose</h3>
+											<h3><a href="./dispose">./dispose</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/dispose")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">dispose</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
 													title="class or interface in java.util"
 													class="external-link">Optional</a>&lt;<a
@@ -198,17 +112,16 @@
 									</li>
 									<li>
 										<section class="detail" id="export(java.lang.String)">
-											<h3>export</h3>
+											<h3><a href="./export">./export</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/export")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">export</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;id)
@@ -234,29 +147,25 @@
 									<li>
 										<section class="detail"
 											id="addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)">
-											<h3>addNode</h3>
+											<h3><a href="./addNode">./addNode</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/addNode")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addNode</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName,
-													@RequestParam <a
+													class="external-link">String</a>&nbsp;nodeName,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;description,
-													@RequestParam <a
+													class="external-link">String</a>&nbsp;description,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
 													title="class or interface in java.util"
 													class="external-link">List</a>&lt;<a
@@ -311,17 +220,16 @@
 									<li>
 										<section class="detail"
 											id="addNodes(java.lang.String,java.util.Optional)">
-											<h3>addNodes</h3>
+											<h3><a href="./addNodes">./addNodes</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/addNodes")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addNodes</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;netId, <a
@@ -386,21 +294,19 @@
 									<li>
 										<section class="detail"
 											id="removeNode(java.lang.String,java.lang.String)">
-											<h3>removeNode</h3>
+											<h3><a href="./removeNode">./removeNode</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/removeNode")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">removeNode</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;nodeName)
@@ -439,25 +345,22 @@
 									<li>
 										<section class="detail"
 											id="appendStates(java.lang.String,java.lang.String,java.util.List)">
-											<h3>appendStates</h3>
+											<h3><a href="./appendStates">./appendStates</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/appendStates")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">appendStates</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName,
-													@RequestParam <a
+													class="external-link">String</a>&nbsp;nodeName,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
 													title="class or interface in java.util"
 													class="external-link">List</a>&lt;<a
@@ -500,25 +403,22 @@
 									<li>
 										<section class="detail"
 											id="removeLastStates(java.lang.String,java.lang.String,int)">
-											<h3>removeLastStates</h3>
+											<h3><a href="./removeLastStates">./removeLastStates</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/removeLastStates")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">removeLastStates</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName,
-													@RequestParam int&nbsp;numStates)
+													class="external-link">String</a>&nbsp;nodeName,int&nbsp;numStates)
 												</span>
 											</div>
 											<div class="block">Removes the last few states from a
@@ -555,21 +455,19 @@
 									<li>
 										<section class="detail"
 											id="getNodeInfo(java.lang.String,java.lang.String)">
-											<h3>getNodeInfo</h3>
+											<h3><a href="./getNodeInfo">./getNodeInfo</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/getNodeInfo")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getNodeInfo</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;nodeName)
@@ -613,17 +511,16 @@
 									</li>
 									<li>
 										<section class="detail" id="getNodesInfo(java.lang.String)">
-											<h3>getNodesInfo</h3>
+											<h3><a href="./getNodesInfo">./getNodesInfo</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/getNodesInfo")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getNodesInfo</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;netId)
@@ -672,17 +569,16 @@
 									</li>
 									<li>
 										<section class="detail" id="getNodeIDs(java.lang.String)">
-											<h3>getNodeIDs</h3>
+											<h3><a href="./getNodeIDs">./getNodeIDs</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/getNodeIDs")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getNodeIDs</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;netId)
@@ -720,25 +616,22 @@
 									<li>
 										<section class="detail"
 											id="addEdge(java.lang.String,java.lang.String,java.lang.String)">
-											<h3>addEdge</h3>
+											<h3><a href="./addEdge">./addEdge</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/addEdge")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addEdge</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeNameFrom,
-													@RequestParam <a
+													class="external-link">String</a>&nbsp;nodeNameFrom,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;nodeNameTo)
@@ -782,25 +675,22 @@
 									<li>
 										<section class="detail"
 											id="removeEdge(java.lang.String,java.lang.String,java.lang.String)">
-											<h3>removeEdge</h3>
+											<h3><a href="./removeEdge">./removeEdge</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/removeEdge")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">removeEdge</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeNameFrom,
-													@RequestParam <a
+													class="external-link">String</a>&nbsp;nodeNameFrom,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;nodeNameTo)
@@ -843,17 +733,16 @@
 									<li>
 										<section class="detail"
 											id="addEdges(java.lang.String,java.lang.String)">
-											<h3>addEdges</h3>
+											<h3><a href="./addEdges">./addEdges</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/addEdges")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addEdges</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;netId, <a
@@ -910,17 +799,16 @@
 									</li>
 									<li>
 										<section class="detail" id="getEdges(java.lang.String)">
-											<h3>getEdges</h3>
+											<h3><a href="./getEdges">./getEdges</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/getEdges")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getEdges</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;netId)
@@ -968,21 +856,19 @@
 									<li>
 										<section class="detail"
 											id="getCPT(java.lang.String,java.lang.String)">
-											<h3>getCPT</h3>
+											<h3><a href="./getCPT">./getCPT</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/getCPT")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getCPT</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;nodeName)
@@ -1043,21 +929,19 @@
 									<li>
 										<section class="detail"
 											id="setCPT(java.lang.String,java.lang.String,java.util.Optional)">
-											<h3>setCPT</h3>
+											<h3><a href="./setCPT">./setCPT</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/setCPT")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">setCPT</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, @RequestParam
-													<a
+													class="external-link">String</a>&nbsp;netId,<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;nodeName, <a
@@ -1129,17 +1013,16 @@
 									<li>
 										<section class="detail"
 											id="calculatePosteriorProbabilities(java.lang.String,java.util.Optional)">
-											<h3>calculatePosteriorProbabilities</h3>
+											<h3><a href="./calculatePosteriorProbabilities">./calculatePosteriorProbabilities</a></h3>
 											<div class="member-signature">
-												<span class="annotations">@RequestMapping("/calculatePosteriorProbabilities")
-												</span><span class="modifiers">public</span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span
 													class="return-type"><a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a></span>&nbsp;<span
 													class="element-name">calculatePosteriorProbabilities</span>
 												<wbr>
-												<span class="parameters">(@RequestParam <a
+												<span class="parameters">(<a
 													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
 													title="class or interface in java.lang"
 													class="external-link">String</a>&nbsp;netId, <a

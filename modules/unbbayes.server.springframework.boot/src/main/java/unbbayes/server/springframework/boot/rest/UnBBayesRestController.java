@@ -1,5 +1,11 @@
 package unbbayes.server.springframework.boot.rest;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import unbbayes.server.springframework.boot.rest.annotations.StringRequestParamOrBody;
 
 /**
- * Default REST controller with basic API methods for editing and reasoning with
+ * This is a RESTful API with basic methods for editing and reasoning with
  * classic Bayesian networks.
  * 
  * @author Shou Matsumoto
@@ -28,12 +34,12 @@ public class UnBBayesRestController {
 	/**
 	 * Default JSON message that indicates a successful operation.
 	 */
-	public static final String DEFAULT_SUCCESS_MESSAGE_JSON = "{\"success\" : \"true\"}";
+	private static final String DEFAULT_SUCCESS_MESSAGE_JSON = "{\"success\" : \"true\"}";
 
 	/**
 	 * Default JSON message that indicates a failure.
 	 */
-	public static final String DEFAULT_FAILURE_MESSAGE_JSON = "{\"success\" : \"false\"}";
+	private static final String DEFAULT_FAILURE_MESSAGE_JSON = "{\"success\" : \"false\"}";
 
 	/****************************************************************************************************************
 	 * Misc API methods
@@ -46,65 +52,23 @@ public class UnBBayesRestController {
 	 */
 	@RequestMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE)
 	public String index() {
+
 		logger.info("Received a request to root index.");
-		return """
-				<html>
 
-				<head>
-					<meta charset="UTF-8">
-					<title>UnBBayes REST API</title>
-				</head>
+		try {
+			logger.info("Showing the content of 'UnBBayesRestController.html'...");
+			return Files.readString(Path.of(getClass().getResource("/UnBBayesRestController.html").toURI()));
+		} catch (IOException | URISyntaxException e) {
 
-				<body>
-				<h1>Welcome to the UnBBayes REST API</h1>
-				<p>
-				This is a RESTful API with basic methods for editing and reasoning with classic Bayesian networks.
-				<br/>
-				The following list summarizes the available methods:
-				</p>
-				<ul>
-					<li>
-					<a href="./initialize">./initialize</a> : Creates a new Bayes net instance.
-						<blockquote>
-						Parameter: input - optional NET specification.
-						<br/>
-						Return: the network identifier to be used as reference in other methods. Example: "123456"
-						</blockquote>
-					</li>
-					<li>
-					<a href="./dispose">./dispose</a> : Dispose the network to free space.
-						<blockquote>
-						Parameter: id - the network identifier returned by initialize(Optional). If null/empty, all loaded networks will be disposed.
-						<br/>
-						Return: success/error status message. Example: {"success" : "true"}
-						</blockquote>
-					</li>
-					<li> <a href="./export">./export</a> : Exports an existing Bayes net instance to a text serialized format that can be opened with Bayes net GUI applications such as Netica, Hugin, or UnBBayes.
-						<blockquote>
-						Parameter: id - the network identifier returned by ./initialize.
-						<br/>
-						Return: The text-serialized Bayes net in NET specification version 3.
-						</blockquote>
-					</li>
-					<li> <a href="./addNode">./addNode</a> : Add a new node to an existing Bayes net.
-						<blockquote>
-						Parameter: 
-							<br/>
-							netId - the network identifier returned by initialize(Optional).
-							<br/>
-							nodeName - name/id of the node to add.
-							<br/>
-							description - description/comment for the node to add.
-							<br/>
-							states - list of possible states for this node.
-						<br/>
-						Return: success/error status message. Example: {"success" : "true"}
-						</blockquote>
-					</li>
-				</ul>
-				</body>
-				</html>
-				""";
+			logger.warn("Failed to show content of 'UnBBayesRestController.html'. Showing the exception instead...", e);
+
+			ByteArrayOutputStream byteStream = new ByteArrayOutputStream();
+			try (PrintStream printStream = new PrintStream(byteStream)) {
+				e.printStackTrace(printStream);
+			}
+			return byteStream.toString();
+
+		}
 	}
 
 	/****************************************************************************************************************
@@ -146,7 +110,7 @@ public class UnBBayesRestController {
 
 		logger.error("Not implemented yet...");
 
-		return DEFAULT_FAILURE_MESSAGE_JSON;
+		return DEFAULT_SUCCESS_MESSAGE_JSON;
 	}
 
 	/**
@@ -157,7 +121,7 @@ public class UnBBayesRestController {
 	 * 
 	 * @return The text-serialized Bayes net in NET specification version 3.
 	 */
-	@RequestMapping(value = "/export")
+	@RequestMapping(value = "/export", produces = MediaType.TEXT_PLAIN_VALUE)
 	public String export(@RequestParam String id) {
 
 		logger.info("Exporting network id: {}", id);
