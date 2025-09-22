@@ -1,18 +1,20 @@
 <!DOCTYPE HTML>
 <html lang="en">
-<head>
-<title>UnBBayes REST API</title>
 
-<style>
-	div.member-signature {
-		background-color: powderblue;
-		font-family: "Courier New", Courier, monospace;
-		margin-top: 20px;
-		margin-bottom: 20px;
-	}
-</style>
+<head>
+	<title>UnBBayes REST API</title>
+
+	<style>
+		div.member-signature {
+			background-color: powderblue;
+			font-family: "Courier New", Courier, monospace;
+			margin-top: 20px;
+			margin-bottom: 20px;
+		}
+	</style>
 
 </head>
+
 <body class="class-declaration-page">
 	<div class="flex-box">
 
@@ -28,12 +30,52 @@
 				<section class="class-description" id="class-description">
 					<hr>
 
-
 					<div class="block">This is a RESTful API with basic methods
 						for editing and reasoning with classic Bayesian networks.</div>
 
-				</section>
+					<div class="block">
+						This page provides auto-generated documentation for the interface methods.
+						The documentation follows a Javadoc-like format and includes the URLs for accessing each REST
+						method, along with detailed parameter specifications.
+						Although the method signatures are presented in a Java-like style, they represent RESTful
+						endpoints:
+						<ul>
+							<li>
+								The method name corresponds to the URL path (e.g., ./METHOD_NAME).
+							</li>
+							<li>
+								The arguments are the HTTP input parameters.
+							</li>
+							<li>
+								The return values are the HTTP responses.
+							</li>
+						</ul>
+					</div>
 
+					<div class="block">
+						Please Note the Following Guidelines:
+						<ul>
+							<li><strong>Input Parameters:</strong><br>
+								Parameters should be passed using the <code>x-www-form-urlencoded</code> format in the
+								HTTP request. Both <code>GET</code> and <code>POST</code> methods are supported.
+							</li>
+
+							<li><strong>JSON Parameters:</strong><br>
+								Parameters expecting JSON-formatted text can be sent either as
+								<code>x-www-form-urlencoded</code> (via <code>GET</code> or <code>POST</code> form
+								parameters) or as raw text in the body of a <code>POST</code> request. You may choose
+								whichever method is more convenient for your use case.
+							</li>
+
+							<li><strong>Return Values:</strong><br>
+								Responses are returned in the HTTP response body, adhering to RESTful standards.
+							</li>
+						</ul>
+
+					</div>
+
+				</section>
+				<hr />
 				<section class="details">
 					<ul class="details-list">
 						<!-- ============ METHOD DETAIL ========== -->
@@ -41,25 +83,24 @@
 							<section class="method-details" id="method-detail">
 								<h2>REST API methods:</h2>
 								<ul class="member-list">
-									
+
 									<li>
 										<section class="detail" id="initialize(java.util.Optional)">
 											<h3><a href="./initialize">./initialize</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">initialize</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
-													title="class or interface in java.util"
-													class="external-link">Optional</a>&lt;<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&gt;&nbsp;input)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+														title="class or interface in java.util"
+														class="external-link">Optional</a>&lt;<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&gt;&nbsp;input)
 												</span>
 											</div>
 											<div class="block">Creates a new Bayes net instance</div>
@@ -79,20 +120,19 @@
 										<section class="detail" id="dispose(java.util.Optional)">
 											<h3><a href="./dispose">./dispose</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">dispose</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
-													title="class or interface in java.util"
-													class="external-link">Optional</a>&lt;<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&gt;&nbsp;id)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+														title="class or interface in java.util"
+														class="external-link">Optional</a>&lt;<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&gt;&nbsp;id)
 												</span>
 											</div>
 											<div class="block">Dispose the network to free space.</div>
@@ -114,17 +154,16 @@
 										<section class="detail" id="export(java.lang.String)">
 											<h3><a href="./export">./export</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">export</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;id)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;id)
 												</span>
 											</div>
 											<div class="block">Exports an existing Bayes net
@@ -149,29 +188,28 @@
 											id="addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)">
 											<h3><a href="./addNode">./addNode</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addNode</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;description,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
-													title="class or interface in java.util"
-													class="external-link">List</a>&lt;<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&gt;&nbsp;states)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeName,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;description,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
+														title="class or interface in java.util"
+														class="external-link">List</a>&lt;<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&gt;&nbsp;states)
 												</span>
 											</div>
 											<div class="block">Add a new node to an existing Bayes
@@ -201,16 +239,17 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list-long">
-														<li><a
-															href="#addNodes(java.lang.String,java.util.Optional)"><code>addNodes(String,
+														<li><a href="#addNodes(java.lang.String,java.util.Optional)"><code>addNodes(String,
 																	Optional)</code></a></li>
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
-														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
 														<li><a
-															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
+														<li><a
+																href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a>
+														</li>
+														<li><a href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
 																	String)</code></a></li>
-														<li><a
-															href="#removeNode(java.lang.String,java.lang.String)"><code>removeNode(String,
+														<li><a href="#removeNode(java.lang.String,java.lang.String)"><code>removeNode(String,
 																	String)</code></a></li>
 													</ul>
 												</dd>
@@ -218,27 +257,25 @@
 										</section>
 									</li>
 									<li>
-										<section class="detail"
-											id="addNodes(java.lang.String,java.util.Optional)">
+										<section class="detail" id="addNodes(java.lang.String,java.util.Optional)">
 											<h3><a href="./addNodes">./addNodes</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addNodes</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, <a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
-													title="class or interface in java.util"
-													class="external-link">Optional</a>&lt;<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&gt;&nbsp;nodeDTOsJSON)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId, <a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+														title="class or interface in java.util"
+														class="external-link">Optional</a>&lt;<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&gt;&nbsp;nodeDTOsJSON)
 												</span>
 											</div>
 											<div class="block">Add multiple nodes at once.</div>
@@ -276,15 +313,17 @@
 												<dd>
 													<ul class="tag-list-long">
 														<li><a
-															href="#addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)"><code>addNode(String,
+																href="#addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)"><code>addNode(String,
 																	String, String, List)</code></a></li>
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
-														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
 														<li><a
-															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
+														<li><a
+																href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a>
+														</li>
+														<li><a href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
 																	String)</code></a></li>
-														<li><a
-															href="#removeNode(java.lang.String,java.lang.String)"><code>removeNode(String,
+														<li><a href="#removeNode(java.lang.String,java.lang.String)"><code>removeNode(String,
 																	String)</code></a></li>
 													</ul>
 												</dd>
@@ -292,24 +331,22 @@
 										</section>
 									</li>
 									<li>
-										<section class="detail"
-											id="removeNode(java.lang.String,java.lang.String)">
+										<section class="detail" id="removeNode(java.lang.String,java.lang.String)">
 											<h3><a href="./removeNode">./removeNode</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">removeNode</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeName)
 												</span>
 											</div>
 											<div class="block">Removes a node from an existing
@@ -332,10 +369,9 @@
 												<dd>
 													<ul class="tag-list-long">
 														<li><a
-															href="#addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)"><code>addNode(String,
+																href="#addNode(java.lang.String,java.lang.String,java.lang.String,java.util.List)"><code>addNode(String,
 																	String, String, List)</code></a></li>
-														<li><a
-															href="#addNodes(java.lang.String,java.util.Optional)"><code>addNodes(String,
+														<li><a href="#addNodes(java.lang.String,java.util.Optional)"><code>addNodes(String,
 																	Optional)</code></a></li>
 													</ul>
 												</dd>
@@ -347,26 +383,25 @@
 											id="appendStates(java.lang.String,java.lang.String,java.util.List)">
 											<h3><a href="./appendStates">./appendStates</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">appendStates</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
-													title="class or interface in java.util"
-													class="external-link">List</a>&lt;<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&gt;&nbsp;states)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeName,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/List.html"
+														title="class or interface in java.util"
+														class="external-link">List</a>&lt;<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&gt;&nbsp;states)
 												</span>
 											</div>
 											<div class="block">Append new possible states to an
@@ -393,7 +428,7 @@
 												<dd>
 													<ul class="tag-list-long">
 														<li><a
-															href="#removeLastStates(java.lang.String,java.lang.String,int)"><code>removeLastStates(String,
+																href="#removeLastStates(java.lang.String,java.lang.String,int)"><code>removeLastStates(String,
 																	String, int)</code></a></li>
 													</ul>
 												</dd>
@@ -405,20 +440,19 @@
 											id="removeLastStates(java.lang.String,java.lang.String,int)">
 											<h3><a href="./removeLastStates">./removeLastStates</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">removeLastStates</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName,int&nbsp;numStates)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeName,int&nbsp;numStates)
 												</span>
 											</div>
 											<div class="block">Removes the last few states from a
@@ -445,7 +479,7 @@
 												<dd>
 													<ul class="tag-list-long">
 														<li><a
-															href="#appendStates(java.lang.String,java.lang.String,java.util.List)"><code>appendStates(String,
+																href="#appendStates(java.lang.String,java.lang.String,java.util.List)"><code>appendStates(String,
 																	String, List)</code></a></li>
 													</ul>
 												</dd>
@@ -453,24 +487,22 @@
 										</section>
 									</li>
 									<li>
-										<section class="detail"
-											id="getNodeInfo(java.lang.String,java.lang.String)">
+										<section class="detail" id="getNodeInfo(java.lang.String,java.lang.String)">
 											<h3><a href="./getNodeInfo">./getNodeInfo</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getNodeInfo</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeName)
 												</span>
 											</div>
 											<div class="block">Returns the basic information (name,
@@ -502,8 +534,12 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list">
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
-														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
+														<li><a
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
+														<li><a
+																href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a>
+														</li>
 													</ul>
 												</dd>
 											</dl>
@@ -513,17 +549,16 @@
 										<section class="detail" id="getNodesInfo(java.lang.String)">
 											<h3><a href="./getNodesInfo">./getNodesInfo</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getNodesInfo</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId)
 												</span>
 											</div>
 											<div class="block">Returns the basic information (name,
@@ -558,9 +593,10 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list-long">
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
 														<li><a
-															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
+														<li><a href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
 																	String)</code></a></li>
 													</ul>
 												</dd>
@@ -571,17 +607,16 @@
 										<section class="detail" id="getNodeIDs(java.lang.String)">
 											<h3><a href="./getNodeIDs">./getNodeIDs</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getNodeIDs</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId)
 												</span>
 											</div>
 											<div class="block">Returns a list of IDs of all nodes
@@ -605,8 +640,7 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list-long">
-														<li><a
-															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+														<li><a href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
 																	String)</code></a></li>
 													</ul>
 												</dd>
@@ -618,23 +652,22 @@
 											id="addEdge(java.lang.String,java.lang.String,java.lang.String)">
 											<h3><a href="./addEdge">./addEdge</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addEdge</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeNameFrom,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeNameTo)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeNameFrom,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeNameTo)
 												</span>
 											</div>
 											<div class="block">Adds a new arc/edge to connect two
@@ -660,13 +693,14 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list-long">
-														<li><a
-															href="#addEdges(java.lang.String,java.lang.String)"><code>addEdges(String,
+														<li><a href="#addEdges(java.lang.String,java.lang.String)"><code>addEdges(String,
 																	String)</code></a></li>
 														<li><a
-															href="#removeEdge(java.lang.String,java.lang.String,java.lang.String)"><code>removeEdge(String,
+																href="#removeEdge(java.lang.String,java.lang.String,java.lang.String)"><code>removeEdge(String,
 																	String, String)</code></a></li>
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
 													</ul>
 												</dd>
 											</dl>
@@ -677,23 +711,22 @@
 											id="removeEdge(java.lang.String,java.lang.String,java.lang.String)">
 											<h3><a href="./removeEdge">./removeEdge</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">removeEdge</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeNameFrom,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeNameTo)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeNameFrom,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeNameTo)
 												</span>
 											</div>
 											<div class="block">Removes an arc/edge in a Bayes net.</div>
@@ -719,36 +752,35 @@
 												<dd>
 													<ul class="tag-list-long">
 														<li><a
-															href="#addEdge(java.lang.String,java.lang.String,java.lang.String)"><code>addEdge(String,
+																href="#addEdge(java.lang.String,java.lang.String,java.lang.String)"><code>addEdge(String,
 																	String, String)</code></a></li>
-														<li><a
-															href="#addEdges(java.lang.String,java.lang.String)"><code>addEdges(String,
+														<li><a href="#addEdges(java.lang.String,java.lang.String)"><code>addEdges(String,
 																	String)</code></a></li>
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
+														<li><a
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
 													</ul>
 												</dd>
 											</dl>
 										</section>
 									</li>
 									<li>
-										<section class="detail"
-											id="addEdges(java.lang.String,java.lang.String)">
+										<section class="detail" id="addEdges(java.lang.String,java.lang.String)">
 											<h3><a href="./addEdges">./addEdges</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">addEdges</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, <a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;edges)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId, <a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;edges)
 												</span>
 											</div>
 											<div class="block">Insert multiple edges specified in
@@ -785,13 +817,17 @@
 												<dd>
 													<ul class="tag-list-long">
 														<li><a
-															href="#addEdge(java.lang.String,java.lang.String,java.lang.String)"><code>addEdge(String,
+																href="#addEdge(java.lang.String,java.lang.String,java.lang.String)"><code>addEdge(String,
 																	String, String)</code></a></li>
 														<li><a
-															href="#removeEdge(java.lang.String,java.lang.String,java.lang.String)"><code>removeEdge(String,
+																href="#removeEdge(java.lang.String,java.lang.String,java.lang.String)"><code>removeEdge(String,
 																	String, String)</code></a></li>
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
-														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
+														<li><a
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
+														<li><a
+																href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a>
+														</li>
 													</ul>
 												</dd>
 											</dl>
@@ -801,17 +837,16 @@
 										<section class="detail" id="getEdges(java.lang.String)">
 											<h3><a href="./getEdges">./getEdges</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getEdges</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId)
 												</span>
 											</div>
 											<div class="block">Obtains all edges in the network.</div>
@@ -843,10 +878,13 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list-long">
-														<li><a href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a></li>
-														<li><a href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a></li>
 														<li><a
-															href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
+																href="#getNodesInfo(java.lang.String)"><code>getNodesInfo(String)</code></a>
+														</li>
+														<li><a
+																href="#getNodeIDs(java.lang.String)"><code>getNodeIDs(String)</code></a>
+														</li>
+														<li><a href="#getNodeInfo(java.lang.String,java.lang.String)"><code>getNodeInfo(String,
 																	String)</code></a></li>
 													</ul>
 												</dd>
@@ -854,24 +892,22 @@
 										</section>
 									</li>
 									<li>
-										<section class="detail"
-											id="getCPT(java.lang.String,java.lang.String)">
+										<section class="detail" id="getCPT(java.lang.String,java.lang.String)">
 											<h3><a href="./getCPT">./getCPT</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">getCPT</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeName)
 												</span>
 											</div>
 											<div class="block">Returns a JSON text that specifies
@@ -919,7 +955,7 @@
 												<dd>
 													<ul class="tag-list-long">
 														<li><a
-															href="#setCPT(java.lang.String,java.lang.String,java.util.Optional)"><code>setCPT(String,
+																href="#setCPT(java.lang.String,java.lang.String,java.util.Optional)"><code>setCPT(String,
 																	String, Optional)</code></a></li>
 													</ul>
 												</dd>
@@ -931,26 +967,25 @@
 											id="setCPT(java.lang.String,java.lang.String,java.util.Optional)">
 											<h3><a href="./setCPT">./setCPT</a></h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">setCPT</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId,<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;nodeName, <a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
-													title="class or interface in java.util"
-													class="external-link">Optional</a>&lt;<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&gt;&nbsp;cptJSON)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId,<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;nodeName, <a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+														title="class or interface in java.util"
+														class="external-link">Optional</a>&lt;<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&gt;&nbsp;cptJSON)
 												</span>
 											</div>
 											<div class="block">Sets the CPT of a given node.</div>
@@ -1002,8 +1037,7 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list-long">
-														<li><a
-															href="#getCPT(java.lang.String,java.lang.String)"><code>getCPT(String,
+														<li><a href="#getCPT(java.lang.String,java.lang.String)"><code>getCPT(String,
 																	String)</code></a></li>
 													</ul>
 												</dd>
@@ -1013,25 +1047,26 @@
 									<li>
 										<section class="detail"
 											id="calculatePosteriorProbabilities(java.lang.String,java.util.Optional)">
-											<h3><a href="./calculatePosteriorProbabilities">./calculatePosteriorProbabilities</a></h3>
+											<h3><a
+													href="./calculatePosteriorProbabilities">./calculatePosteriorProbabilities</a>
+											</h3>
 											<div class="member-signature">
-												<span class="modifiers">public</span>&nbsp;<span
-													class="return-type"><a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a></span>&nbsp;<span
+												<span class="modifiers">public</span>&nbsp;<span class="return-type"><a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a></span>&nbsp;<span
 													class="element-name">calculatePosteriorProbabilities</span>
 												<wbr>
 												<span class="parameters">(<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&nbsp;netId, <a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
-													title="class or interface in java.util"
-													class="external-link">Optional</a>&lt;<a
-													href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
-													title="class or interface in java.lang"
-													class="external-link">String</a>&gt;&nbsp;evidence)
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&nbsp;netId, <a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/util/Optional.html"
+														title="class or interface in java.util"
+														class="external-link">Optional</a>&lt;<a
+														href="https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/lang/String.html"
+														title="class or interface in java.lang"
+														class="external-link">String</a>&gt;&nbsp;evidence)
 												</span>
 											</div>
 											<div class="block">Compiles/resets the network, adds
@@ -1096,9 +1131,15 @@
 												<dt>See Also:</dt>
 												<dd>
 													<ul class="tag-list">
-														<li><a href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a></li>
-														<li><a href="#dispose(java.util.Optional)"><code>dispose(Optional)</code></a></li>
-														<li><a href="#export(java.lang.String)"><code>export(String)</code></a></li>
+														<li><a
+																href="#initialize(java.util.Optional)"><code>initialize(Optional)</code></a>
+														</li>
+														<li><a
+																href="#dispose(java.util.Optional)"><code>dispose(Optional)</code></a>
+														</li>
+														<li><a
+																href="#export(java.lang.String)"><code>export(String)</code></a>
+														</li>
 													</ul>
 												</dd>
 											</dl>
@@ -1111,7 +1152,21 @@
 				</section>
 				<!-- ========= END OF CLASS DATA ========= -->
 			</main>
+
+			<hr />
+
+			<blockquote>
+				This is an open-source project, and the source code is hosted on SourceForge:<br>
+				<a href="https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.server.springframework.boot/">
+					https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.server.springframework.boot/
+				</a>
+				<br>
+				<br>
+				Updated versions will be made available at this location.
+			</blockquote>
+
 		</div>
 	</div>
 </body>
+
 </html>
