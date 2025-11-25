@@ -138,13 +138,15 @@
 		<developer>
 			<id>shou</id>
 			<name>Shou Matsumoto</name>
-			<email>cardialfly@gmail.com</email>
+			<email>smatsum2@gmu.edu</email>
 			<roles>
+				<role>Project Manager</role>
+				<role>Architect</role>
 				<role>Developer</role>
 			</roles>
-			<organization>University of Brasilia - UnB</organization>
-			<organizationUrl>www.unb.br</organizationUrl>
-			<timezone>-3</timezone>
+			<organization>George Mason University, C5I Center</organization>
+			<organizationUrl>https://c5i.gmu.edu/</organizationUrl>
+			<timezone>-5</timezone>
 		</developer>
 		<developer>
 			<id>young</id>
