@@ -17,8 +17,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,6 +80,15 @@ public class DneIO implements BaseIO {
 	
 	/** The nodes that got the "absurd" state while loading (see {@link #isToUseAbsurdState()}) */
 	private Set<Node> nodesWithAbsurdState = new HashSet<Node>();
+
+	/** Non-fatal problems found by the last load (issue #116). */
+	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
+
+	/**
+	 * Nodes with blocks that were skipped, by the first word before the block (e.g. "user"), in the
+	 * order they were found. Reported as one warning per kind of block at the end of a load (#116).
+	 */
+	private Map<String, List<String>> nodesWithIgnoredBlocks = new LinkedHashMap<String, List<String>>();
 	
 	/**
 	 *  Loads a NET format file using default node/network builder.
@@ -178,6 +189,8 @@ public class DneIO implements BaseIO {
 				throws IOException, LoadException {
 		
 		this.nodesWithAbsurdState.clear();
+		this.loadWarnings = new ArrayList<LoadWarning>();
+		this.nodesWithIgnoredBlocks.clear();
 		Reader r = new StringReader(this.normalizeStrings(this.readText(input)));
 		StreamTokenizer st = new StreamTokenizer(r);
 		this.setUpStreamTokenizer(st);
@@ -229,7 +242,44 @@ public class DneIO implements BaseIO {
 		
 		r.close();
 		
+		this.reportIgnoredBlocks();
 	}	
+
+	/**
+	 * @return the non-fatal problems found by the last load (issue #116): blocks of nodes that were
+	 * skipped (e.g. user-defined fields), "statetitles" that could not name the states, and the
+	 * policies of solved decision nodes, which are ignored.
+	 * @see BaseIO#getLoadWarnings()
+	 */
+	public List<LoadWarning> getLoadWarnings() {
+		return Collections.unmodifiableList(this.loadWarnings);
+	}
+
+	/**
+	 * Reports a non-fatal problem of the file being loaded (issue #116).
+	 * Subclasses may call it for problems of their own.
+	 * @param warning : the problem
+	 * @see #getLoadWarnings()
+	 */
+	protected void addLoadWarning(LoadWarning warning) {
+		this.loadWarnings.add(warning);
+	}
+
+	/**
+	 * Adds one warning per kind of skipped block (e.g. "user"), naming the nodes that had one (#116).
+	 */
+	protected void reportIgnoredBlocks() {
+		for (Map.Entry<String, List<String>> entry : this.nodesWithIgnoredBlocks.entrySet()) {
+			List<String> nodes = entry.getValue();
+			String kind = entry.getKey();
+			String what = kind.equals("user") ? "user-defined fields (\"user\" blocks)" : "\"" + kind + "\" blocks";
+			this.addLoadWarning(new LoadWarning(LoadWarning.DNE_BLOCK_IGNORED,
+					"UnBBayes does not read the " + what + " of nodes, which were ignored in "
+					+ nodes.size() + (nodes.size() == 1 ? " node: " : " nodes: ") + String.join(", ", nodes)
+					+ ". Saving the file does not write them.",
+					(nodes.size() == 1) ? nodes.get(0) : null, 0));
+		}
+	}
 
 	protected int getNext(StreamTokenizer st) throws IOException {
 		return this.getNext(st, DEFAULT_EXCEPTION_CHARS);
@@ -813,6 +863,9 @@ public class DneIO implements BaseIO {
 		List<String> stateIds = null;
 		List<String> stateTitles = null;
 		
+		// the words of the current attribute that is not read, e.g. "user U1" before a block (#116)
+		List<String> ignoredWords = new ArrayList<String>();
+		
 		while (st.ttype != '}') {
 			if (st.ttype == StreamTokenizer.TT_EOF) {
 				throw new LoadException(ERROR_NET + " l."
@@ -827,6 +880,16 @@ public class DneIO implements BaseIO {
 			if (st.ttype == '{') {
 				// a block that UnBBayes does not read, e.g. the user-defined fields "user U1 { ... };" (issue #113).
 				// Its closing brace is not the end of the node.
+				String kind = ignoredWords.isEmpty() ? "{" : ignoredWords.get(0);
+				List<String> nodes = this.nodesWithIgnoredBlocks.get(kind);
+				if (nodes == null) {
+					nodes = new ArrayList<String>();
+					this.nodesWithIgnoredBlocks.put(kind, nodes);
+				}
+				if (!nodes.contains(node.getName())) {
+					nodes.add(node.getName());
+				}
+				ignoredWords.clear();
 				this.skipBlock(st, node.getName());
 				continue;
 			}
@@ -898,8 +961,9 @@ public class DneIO implements BaseIO {
 					throw new IOException("Found node with 0 states: " + node);
 				}
 				entries.add(lastStateBeforeSplitter);
-				if (numStates == 1) {
+				if (numStates == 1 && isToUpdateNode) {
 					// nodes with only 1 state is actually a constant
+					// (not if the list is ignored: "statetitles" with 1 entry after 2 "states" (#116))
 					isConstantNode = true;
 				}
 				if (numStates > 1 && isToUseAbsurdState() && isToUpdateNode
@@ -955,6 +1019,13 @@ public class DneIO implements BaseIO {
 					&& node.getType() == Node.DECISION_NODE_TYPE) {
 				// the policy (functable) and the expected utilities (belief) Netica computed.
 				// UnBBayes computes them when it compiles the network: ignore.
+				if (!st.sval.equals("belief")) {
+					this.addLoadWarning(new LoadWarning(LoadWarning.DNE_DECISION_POLICY_IGNORED,
+							"The policy of decision node " + node.getName() + " (its \"" + st.sval
+							+ "\", from a network solved by Netica) was ignored: UnBBayes computes"
+							+ " the policy when it compiles the network.",
+							node.getName(), 0));
+				}
 				while (getNext(st) != ';');
 				getNext(st);
 			} else if ((st.sval.equals("probs") || st.sval.equals("functable"))
@@ -1057,6 +1128,11 @@ public class DneIO implements BaseIO {
 			} else {
 				// Ignore for now...
 				// TODO treat other types of attributes
+				if (st.sval.equals(";")) {
+					ignoredWords.clear();
+				} else if (st.ttype == StreamTokenizer.TT_WORD) {
+					ignoredWords.add(st.sval);
+				}
 				getNext(st);
 			}
 		}
@@ -1085,6 +1161,10 @@ public class DneIO implements BaseIO {
 		if (ids.size() != titles.size() || node.getStatesSize() < ids.size()) {
 			Debug.println(getClass(), "Node " + node.getName() + " has " + ids.size() + " states and "
 					+ titles.size() + " state titles: the titles are ignored");
+			this.addLoadWarning(new LoadWarning(LoadWarning.DNE_STATE_TITLES_MISMATCH,
+					"Node " + node.getName() + " has " + ids.size() + " states and " + titles.size()
+					+ " state titles: the titles were ignored and the states keep their identifiers.",
+					node.getName(), 0));
 			return;
 		}
 		List<String> names = new ArrayList<String>();
@@ -1100,6 +1180,10 @@ public class DneIO implements BaseIO {
 		if (unique.size() != node.getStatesSize()) {
 			Debug.println(getClass(), "The state titles of node " + node.getName()
 					+ " are not unique: the states keep their identifiers");
+			this.addLoadWarning(new LoadWarning(LoadWarning.DNE_STATE_TITLES_DUPLICATE,
+					"The state titles of node " + node.getName() + " are not unique (" + String.join(", ", names)
+					+ "): the titles were ignored and the states keep their identifiers.",
+					node.getName(), 0));
 			return;
 		}
 		for (int i = 0; i < names.size(); i++) {

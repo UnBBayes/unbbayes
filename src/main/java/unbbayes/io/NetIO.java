@@ -12,6 +12,8 @@ import java.io.PrintStream;
 import java.io.Reader;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Stack;
 
@@ -78,6 +80,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	private boolean isToDisableDirection = false;
 
 	private boolean forceTableSizeJointState = false;
+	
+	/** Non-fatal problems found by the last load (issue #116). */
+	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
 	
 	public NetIO() {
 		super();
@@ -242,6 +247,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
 		
+		this.loadWarnings = new ArrayList<LoadWarning>();
 		Reader reader = this.getReaderBuilder().getReaderFromFile(input);
 		StreamTokenizer st = new StreamTokenizer(reader);
 		
@@ -283,6 +289,56 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	public Reader getReaderFromFile(File file)  throws FileNotFoundException {
 		return (new BufferedReader(new FileReader(file)));
+	}
+
+	/**
+	 * @return the non-fatal problems found by the last load (issue #116): labels of the hierarchy
+	 * of an older file repaired, and quoted strings of an older file cut at an unescaped quote.
+	 * @see BaseIO#getLoadWarnings()
+	 */
+	public List<LoadWarning> getLoadWarnings() {
+		return Collections.unmodifiableList(this.loadWarnings);
+	}
+
+	/**
+	 * Reports a non-fatal problem of the file being loaded (issue #116).
+	 * Subclasses may call it for problems of their own.
+	 * @param warning : the problem
+	 * @see #getLoadWarnings()
+	 */
+	protected void addLoadWarning(LoadWarning warning) {
+		this.loadWarnings.add(warning);
+	}
+
+	/**
+	 * Skips the rest of the line, as {@link #readTillEOL(StreamTokenizer)}, and reports a warning if
+	 * it is not blank (issue #116): files written before #109 did not escape the quotes of
+	 * explanation texts, so a text with a quote ends there and the rest of the line is lost.
+	 * @param tokenizer : tokenizer whose last token is the quoted string
+	 * @param nodeName : node of the string, for the warning
+	 * @param what : what the string is, for the warning (e.g. "explanation phrase")
+	 * @param read : the part of the string that was read, for the warning
+	 */
+	protected void readTillEOLWarningIfNotBlank(StreamTokenizer tokenizer, String nodeName, String what, String read)
+			throws IOException {
+		StringBuilder rest = new StringBuilder();
+		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL && tokenizer.ttype != StreamTokenizer.TT_EOF) {
+			if (tokenizer.ttype == StreamTokenizer.TT_WORD) {
+				rest.append(tokenizer.sval);
+			} else if (tokenizer.ttype == '"') {
+				rest.append('"').append(tokenizer.sval).append('"');
+			} else if (tokenizer.ttype != StreamTokenizer.TT_NUMBER) {
+				rest.append((char) tokenizer.ttype);
+			}
+		}
+		tokenizer.pushBack();
+		if (!rest.toString().trim().isEmpty()) {
+			this.addLoadWarning(new LoadWarning(LoadWarning.NET_UNESCAPED_QUOTE,
+					"The " + what + " of node " + nodeName + " has a quote that is not escaped"
+					+ " (a file written by an older version): only \"" + read
+					+ "\" was read, and the rest of the line was ignored: " + rest.toString().trim(),
+					nodeName, 0));
+		}
 	}
 
 	protected int getNext(StreamTokenizer st) throws IOException {
@@ -893,7 +949,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				labels.add(entry.getLabel());
 			}
 		}
-		boolean changed = false;
+		List<String> repaired = new ArrayList<String>();
 		for (NodeHierarchy.Entry entry : hierarchy.getRoot().breadthFirst()) {
 			if (entry == hierarchy.getRoot() || entry.isLeaf()) {
 				continue;
@@ -907,11 +963,19 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				entry.removeAllChildren();
 				entry.setLabel(joined);
 				labels.add(joined);
-				changed = true;
+				repaired.add(joined);
 			}
 		}
-		if (changed) {
+		if (!repaired.isEmpty()) {
 			hierarchy.fireChanged();
+			// one warning for the file (an SSBN has many such labels), naming the first ones (issue #116)
+			int shown = Math.min(3, repaired.size());
+			String examples = String.join(", ", repaired.subList(0, shown)) + (repaired.size() > shown ? ", ..." : "");
+			this.addLoadWarning(new LoadWarning(LoadWarning.NET_HIERARCHY_LABELS_REPAIRED,
+					"The node hierarchy was written by an older version without escapes: " + repaired.size()
+					+ (repaired.size() == 1 ? " label was" : " labels were")
+					+ " read as folders and repaired (" + examples + ")."
+					+ " Saving the file writes them escaped."));
 		}
 	}
 	
@@ -988,7 +1052,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			node.setExplanationDescription(
 				unformatString(st.sval));
 			node.setInformationType(Node.EXPLANATION_TYPE);
-			readTillEOL(st);
+			readTillEOLWarningIfNotBlank(st, node.getName(), "explanation description", st.sval);
 			getNext(st);
 		} else if (st.sval.equals("%frase")) {
 			getNext(st);
@@ -1011,7 +1075,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			explanationPhrase.setPhrase(
 				unformatString(st.sval));
 			node.addExplanationPhrase(explanationPhrase);
-			readTillEOL(st);
+			readTillEOLWarningIfNotBlank(st, node.getName(),
+					"explanation phrase for " + explanationPhrase.getNode(), st.sval);
 			getNext(st);
 		} else if (st.sval.contains("HR_")) {
 			// this is a HUGIN specific declaration.
