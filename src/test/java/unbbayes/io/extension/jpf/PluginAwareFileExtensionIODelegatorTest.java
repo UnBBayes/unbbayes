@@ -137,8 +137,7 @@ public class PluginAwareFileExtensionIODelegatorTest {
 
 		assertEquals("Opening/closing windows must not add (strong) listeners to the plugin holder",
 				listenersBefore, countHolderListeners());
-		// Note: we do not assert that closed windows are garbage collected, because
-		// NetworkWindow instances are currently retained by something outside the
-		// plugin holder (not related to issue #35).
+		// Whether closed windows are garbage collected is checked by
+		// unbbayes.gui.NetworkWindowGarbageCollectionTest (issue #53).
 	}
 }
