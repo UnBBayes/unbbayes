@@ -277,6 +277,8 @@ public class GuiResources extends ListResourceBundle {
         {"copyItem","Copy"},
         {"pasteItem","Paste"},
         {"deleteItem","Delete"},
+        {"addNodeEdit","Add Node"},
+        {"addArcEdit","Add Arc"},
         {"selectAllItem","Select All"},
         {"pasteWarningTitle","Paste"},
         {"pasteMissingParents","{0} is not linked to {1}, which is not in this network. Its table now averages over {1}."},

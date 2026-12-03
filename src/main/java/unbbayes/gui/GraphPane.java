@@ -793,6 +793,9 @@ public class GraphPane extends UCanvas {
 			}
 				break;
 			}
+			if (newNode != null) {
+				recordAddedNode(newNode);
+			}
 		}
 
 	}
@@ -1421,7 +1424,17 @@ public class GraphPane extends UCanvas {
 			Edge e = new Edge(line.getSource().getNode(), line.getTarget()
 					.getNode());
 			if (e != null) {
+				// the child's table before the arc grows it, so undo can put it back exactly
+				NodeGroupSnapshot.TableState childBefore = NodeGroupSnapshot
+						.captureTables(Collections.singletonList(e.getDestinationNode()));
+				// Network.addEdge ignores an arc that is already there but still reports
+				// success; recording that would make undo remove the existing arc
+				boolean isNew = controller == null || controller.getGraph() == null
+						|| !controller.getGraph().getEdges().contains(e);
 				if (insertEdge(e) == true) {
+					if (isNew) {
+						recordAddedArc(e, childBefore);
+					}
 					line.setEdge(e);
 					line.setLearningLineSelection(this
 							.isToUseSelectionForLines());
@@ -1989,6 +2002,46 @@ public class GraphPane extends UCanvas {
 			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
 					resource.getString("pasteItem"), afterUndoOrRedo));
 		}
+	}
+
+	/**
+	 * Records that the user just added {@code node} with one of the "add node" tools, so
+	 * Edit → Undo removes it again. Nothing is recorded if the node did not end up in the
+	 * network (e.g. a plug-in builder failed).
+	 */
+	private void recordAddedNode(Node node) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (graph instanceof Network && graph.getNodes().contains(node)) {
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph,
+					Collections.singletonList(node), Collections.<Edge> emptyList());
+			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
+					resource.getString("addNodeEdit"), afterUndoOrRedo));
+		}
+	}
+
+	/**
+	 * Records that the user just drew {@code edge}. Undo removes it and writes back the
+	 * child's table as it was before ({@code childBefore}), rather than averaging the new
+	 * parent away, so edits made to the bigger table don't leak into the restored one.
+	 */
+	private void recordAddedArc(Edge edge, NodeGroupSnapshot.TableState childBefore) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (graph instanceof Network && containsSameEdge(graph.getEdges(), edge)) {
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph,
+					Collections.<Node> emptyList(), Collections.singletonList(edge));
+			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
+					resource.getString("addArcEdit"), afterUndoOrRedo, childBefore));
+		}
+	}
+
+	/** True if {@code edges} holds this very edge object ({@link Edge#equals} compares ends). */
+	private static boolean containsSameEdge(List<Edge> edges, Edge edge) {
+		for (Edge candidate : edges) {
+			if (candidate == edge) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The arcs whose lines are selected on the canvas. */
