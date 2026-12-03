@@ -867,7 +867,7 @@ public class GraphPane extends UCanvas {
 
 		switch (action) {
 		case CREATE_CONTINUOUS_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getContinueNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -876,7 +876,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_PROBABILISTIC_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getEllipsisNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -885,7 +885,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_DECISION_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getDecisionNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -894,7 +894,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_UTILITY_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getUtilityNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -903,7 +903,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_CONTEXT_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getContextNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -912,8 +912,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_INPUT_NODE: {
-			customCursor = toolkit
-					.createCustomCursor(iconController.getInputNodeCursor()
+			customCursor = createToolCursor(toolkit, iconController.getInputNodeCursor()
 							.getImage(), new Point(0, 0), "Cursor");
 			setCursor(customCursor);
 			setState(STATE_NONE);
@@ -921,7 +920,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_RESIDENT_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getResidentNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -930,7 +929,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_ORDINARYVARIABLE_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getOvariableNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -939,7 +938,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_EDGE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getLineCursor().getImage(), new Point(0, 0), "Cursor");
 			setCursor(customCursor);
 			setState(STATE_CONNECT_COMP);
@@ -964,7 +963,7 @@ public class GraphPane extends UCanvas {
 					|| this.getNodeDataTransferObject().getCursorIcon() == null) {
 				customCursor = new Cursor(Cursor.CROSSHAIR_CURSOR);
 			} else {
-				customCursor = toolkit.createCustomCursor(
+				customCursor = createToolCursor(toolkit, 
 						this.getNodeDataTransferObject().getCursorIcon()
 								.getImage(), new Point(0, 0), "Cursor");
 			}
@@ -979,6 +978,19 @@ public class GraphPane extends UCanvas {
 		}
 
 		this.action = action;
+	}
+
+	/**
+	 * The cursor shown while a tool is active. Without a display (headless runs, e.g. tests)
+	 * there are no custom cursors and {@link Toolkit#createCustomCursor} throws, so the
+	 * default cursor is used and the tool still works.
+	 */
+	private static Cursor createToolCursor(Toolkit toolkit, java.awt.Image image, Point hotSpot,
+			String name) {
+		if (GraphicsEnvironment.isHeadless()) {
+			return Cursor.getDefaultCursor();
+		}
+		return toolkit.createCustomCursor(image, hotSpot, name);
 	}
 
 	/**
