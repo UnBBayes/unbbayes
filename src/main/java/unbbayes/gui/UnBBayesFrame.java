@@ -1204,6 +1204,12 @@ public class UnBBayesFrame extends JFrame {
 		helpMenu.add(aboutItem);
 
 		menu.add(fileMenu);
+		// Edit: undo/redo, cut/copy/paste, delete, select all (issue #5)
+		menu.add(new EditMenu(resource, new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		}));
 		menu.add(viewMenu);
 		menu.add(toolsMenu);
 		menu.add(samplingMenu);
