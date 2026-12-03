@@ -32,18 +32,19 @@ public class ExcelAdapter implements ActionListener {
 	public ExcelAdapter(JTable myJTable) {
 		jTable1 = myJTable;
 		KeyStroke copy = KeyStroke.getKeyStroke(KeyEvent.VK_C,
-				Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx(), false);
+				unbbayes.gui.util.Shortcuts.menuMask(), false); // headless-safe
 		// Identifying the copy KeyStroke user can modify this
 		// to copy on some other Key combination.
 		KeyStroke paste = KeyStroke.getKeyStroke(KeyEvent.VK_V,
-				Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx(), false);
+				unbbayes.gui.util.Shortcuts.menuMask(), false); // headless-safe
 		// Identifying the Paste KeyStroke user can modify this
 		// to copy on some other Key combination.
 		jTable1.registerKeyboardAction(this, "Copy", copy,
 				JComponent.WHEN_FOCUSED);
 		jTable1.registerKeyboardAction(this, "Paste", paste,
 				JComponent.WHEN_FOCUSED);
-		system = Toolkit.getDefaultToolkit().getSystemClipboard();
+		// the system clipboard is fetched when copying or pasting, not here: asking for it
+		// throws without a display, which made the CPT table fail to build headless
 	}
 
 	/**
@@ -99,6 +100,7 @@ public class ExcelAdapter implements ActionListener {
 			int startRow = (jTable1.getSelectedRows())[0];
 			int startCol = (jTable1.getSelectedColumns())[0];
 			try {
+				system = Toolkit.getDefaultToolkit().getSystemClipboard();
 				String trstring = (String) (system.getContents(this)
 						.getTransferData(DataFlavor.stringFlavor));
 				Debug.println("String is:" + trstring);
