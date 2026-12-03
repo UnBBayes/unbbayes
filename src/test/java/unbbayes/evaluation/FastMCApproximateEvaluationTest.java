@@ -1,0 +1,177 @@
+package unbbayes.evaluation;
+
+import static org.junit.Assert.assertEquals;
+
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.junit.Test;
+
+import unbbayes.io.NetIO;
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
+
+/**
+ * Checks that {@link FastMCApproximateEvaluation} estimates the confusion matrices of
+ * {@link ExactEvaluation} without bias (#56).
+ * <p>
+ * Each entry CM[i][j] of the Monte Carlo estimate is a mean, over the trials whose sampled
+ * target state is j, of the exact posterior P(T=i | evidence of that trial). The values
+ * averaged lie in [0, 1], so the standard error of an entry is at most 0.5 / sqrt(N_j), where
+ * N_j is about sampleSize * P(T=j). The comparisons below allow {@link #STANDARD_ERRORS} of
+ * that bound for the rarest target state, so the tolerance follows from the sample size
+ * instead of being picked to make a run pass.
+ */
+public class FastMCApproximateEvaluationTest {
+
+	/** Seed for every sample in this class: the issue number, chosen before any run. */
+	private static final long SEED = 56L;
+
+	/** Number of worst-case standard errors allowed between an estimate and the exact value. */
+	private static final double STANDARD_ERRORS = 4;
+
+	/**
+	 * Minimal reproduction of #56. The evidence E has 100 equally likely states and does not
+	 * depend on the target T, so every posterior P(T | e) is the prior (1/2, 1/2) and the exact
+	 * confusion matrix has 0.5 in every entry (PCC 0.5). With 50 trials nearly every sampled
+	 * evidence state is seen once, and the old estimator, which took P(T | e) from the same
+	 * trials it then classified, put most of them in their own class: with this seed it gave
+	 * cm[0][0] = 0.87 instead of 0.5. Since the posterior is now exact, every trial adds exactly 0.5 and the estimate
+	 * equals the exact value whatever the sample.
+	 */
+	@Test
+	public void testUninformativeEvidenceIsNotOptimistic() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("independent");
+		ProbabilisticNode target = newNode(net, "T", 2);
+		ProbabilisticNode evidence = newNode(net, "E", 100);
+		net.addEdge(new Edge(target, evidence));
+		fillUniform(target.getProbabilityFunction());
+		fillUniform(evidence.getProbabilityFunction());
+
+		ExactEvaluation exact = new ExactEvaluation();
+		quietly(() -> exact.evaluate(net, list("T"), list("E"), true));
+		assertEquals(0.5, exact.getEvidenceSetPCC(), 1e-6);
+
+		FastMCApproximateEvaluation approximate = new FastMCApproximateEvaluation(50, SEED);
+		quietly(() -> approximate.evaluate(net, list("T"), list("E"), true));
+		float[][] cm = approximate.getEvidenceSetCM();
+		for (int i = 0; i < 2; i++) {
+			for (int j = 0; j < 2; j++) {
+				assertEquals("cm[" + i + "][" + j + "]", 0.5, cm[i][j], 1e-6);
+			}
+		}
+		assertEquals(0.5, approximate.getEvidenceSetPCC(), 1e-6);
+	}
+
+	/**
+	 * WetGrass, every metric (evidence set, individual and marginal confusion matrices),
+	 * 100,000 trials against {@link ExactEvaluation}.
+	 */
+	@Test
+	public void testMatchesExactEvaluationOnWetGrass() throws Exception {
+		assertMatchesExact("src/test/resources/testCases/evaluation/WetGrass.xml", "Springler",
+				list("Cloudy", "Rain", "Wet"), 100000);
+	}
+
+	/**
+	 * Asia (chest clinic), target "Has bronchitis" from four of the other nodes, every metric,
+	 * 100,000 trials against {@link ExactEvaluation}.
+	 */
+	@Test
+	public void testMatchesExactEvaluationOnAsia() throws Exception {
+		assertMatchesExact("src/test/resources/testCases/asia.net", "B",
+				list("A", "S", "X", "D"), 100000);
+	}
+
+	private void assertMatchesExact(String netFile, String targetName, List<String> evidenceNames,
+			int sampleSize) throws Exception {
+		List<String> targetNames = list(targetName);
+
+		ExactEvaluation exact = new ExactEvaluation();
+		quietly(() -> exact.evaluate(load(netFile), targetNames, evidenceNames, false));
+
+		ProbabilisticNetwork net = load(netFile);
+		FastMCApproximateEvaluation approximate = new FastMCApproximateEvaluation(sampleSize, SEED);
+		quietly(() -> approximate.evaluate(net, targetNames, evidenceNames, false));
+
+		// Tolerance from the rarest target state (prior marginal of the compiled network).
+		net.compile();
+		TreeVariable target = (TreeVariable) net.getNode(targetName);
+		double minPrior = 1;
+		for (int i = 0; i < target.getStatesSize(); i++) {
+			minPrior = Math.min(minPrior, target.getMarginalAt(i));
+		}
+		double delta = STANDARD_ERRORS * 0.5 / Math.sqrt(sampleSize * minPrior);
+
+		assertCMEquals("evidence set", exact.getEvidenceSetCM(), approximate.getEvidenceSetCM(), delta);
+		assertEquals("PCC", exact.getEvidenceSetPCC(), approximate.getEvidenceSetPCC(), delta);
+		for (int k = 0; k < evidenceNames.size(); k++) {
+			EvidenceEvaluation e = exact.getEvidenceEvaluationList().get(k);
+			EvidenceEvaluation a = approximate.getEvidenceEvaluationList().get(k);
+			assertEquals(e.getName(), a.getName());
+			assertCMEquals(e.getName() + " individual", e.getIndividualLCM(), a.getIndividualLCM(), delta);
+			assertCMEquals(e.getName() + " marginal", e.getMarginalCM(), a.getMarginalCM(), delta);
+			assertEquals(e.getName() + " individual PCC", e.getIndividualPCC(), a.getIndividualPCC(), delta);
+			assertEquals(e.getName() + " marginal PCC", e.getMarginalPCC(), a.getMarginalPCC(), delta);
+		}
+	}
+
+	private static void assertCMEquals(String what, float[][] expected, float[][] actual, double delta) {
+		assertEquals(what + " size", expected.length, actual.length);
+		for (int i = 0; i < expected.length; i++) {
+			for (int j = 0; j < expected.length; j++) {
+				assertEquals(what + " cm[" + i + "][" + j + "]", expected[i][j], actual[i][j], delta);
+			}
+		}
+	}
+
+	private static ProbabilisticNode newNode(ProbabilisticNetwork net, String name, int states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		for (int i = 0; i < states; i++) {
+			node.appendState(name + i);
+		}
+		node.getProbabilityFunction().addVariable(node);
+		net.addNode(node);
+		return node;
+	}
+
+	private static void fillUniform(PotentialTable table) {
+		int states = table.getVariableAt(0).getStatesSize();
+		for (int i = 0; i < table.tableSize(); i++) {
+			table.setValue(i, 1f / states);
+		}
+	}
+
+	private static ProbabilisticNetwork load(String file) throws Exception {
+		if (file.endsWith(".net")) {
+			return (ProbabilisticNetwork) new NetIO().load(new java.io.File(file));
+		}
+		return (ProbabilisticNetwork) new unbbayes.io.XMLBIFIO().load(new java.io.File(file));
+	}
+
+	private static List<String> list(String... names) {
+		return new ArrayList<String>(Arrays.asList(names));
+	}
+
+	private interface Action {
+		void run() throws Exception;
+	}
+
+	/** Runs the action without the evaluations' timing output on System.out. */
+	private static void quietly(Action action) throws Exception {
+		PrintStream out = System.out;
+		System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+		try {
+			action.run();
+		} finally {
+			System.setOut(out);
+		}
+	}
+}

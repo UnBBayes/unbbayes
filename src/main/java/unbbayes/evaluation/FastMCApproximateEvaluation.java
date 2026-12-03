@@ -1,7 +1,9 @@
 package unbbayes.evaluation;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import unbbayes.evaluation.exception.EvaluationException;
@@ -10,6 +12,11 @@ import unbbayes.prs.bn.TreeVariable;
 import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
 import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
 
+/**
+ * Estimates the confusion matrices of {@link ExactEvaluation} from a forward (Monte Carlo)
+ * sample of the network: the evidence configurations are sampled, while the posterior of the
+ * target given each sampled configuration is computed exactly with the junction tree (#56).
+ */
 public class FastMCApproximateEvaluation extends AEvaluation {
 	
 	private static Random random = new Random();
@@ -124,97 +131,61 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 			positionEvidenceNodeList[i] = positionNodeList.indexOf((Node)evidenceNodeList[i]);
 		}
 
-		// 2. Count # of occurrences of evidence nodes given target nodes
-		int[] frequencyEvidenceGivenTargetList = new int[statesProduct];
-		int[] frequencyEvidenceList = new int[targetStatesProduct];
-
-		// Iterate over all cases in the MC sample
-		for (int i = 0; i < sampleMatrix.length; i++) {
-			// Row to compute the frequency
-			int row = 0;
-			int currentStatesProduct = evidenceStatesProduct;
-			for (int j = positionTargetNodeList.length - 1; j >= 0; j--) {
-				byte state = sampleMatrix[i][positionTargetNodeList[j]];
-				row += state * currentStatesProduct;
-				currentStatesProduct *= positionNodeList.get(positionTargetNodeList[j]).getStatesSize();
-			}
-
-			// Add to total frequency for evidence nodes independent of state
-			frequencyEvidenceList[(int) (row / evidenceStatesProduct)]++;
-
-			currentStatesProduct = evidenceStatesProduct;
-			for (int j = 0; j < positionEvidenceNodeList.length; j++) {
-				currentStatesProduct /= positionNodeList.get(
-						positionEvidenceNodeList[j]).getStatesSize();
-				byte state = sampleMatrix[i][positionEvidenceNodeList[j]];
-				row += state * currentStatesProduct;
-			}
-
-			// Add to total frequency for specific evidences
-			frequencyEvidenceGivenTargetList[row]++;
-		}
-
-		// 3. Compute probabilities for evidence nodes given target nodes
-		float[] postProbEvidenceGivenTarget = new float[statesProduct];
-		for (int i = 0; i < postProbEvidenceGivenTarget.length; i++) {
-			float n = (float) frequencyEvidenceList[(int) (i / evidenceStatesProduct)];
-			if (n != 0) {
-				postProbEvidenceGivenTarget[i] = (float) frequencyEvidenceGivenTargetList[i]
-						/ n;
-			}
-		}
-
-		// 4. Compute probabilities for target given evidence using evidence
-		// given target
-		// P(T|E) = P(E|T)P(T)
-		float[] postProbTargetGivenEvidence = new float[statesProduct];
-		int row = 0;
-		float prob = 0.0f;
-		float[] normalizationList = new float[evidenceStatesProduct];
+		// 2. Estimate CM[i][j] = SUM_e P(T=i|e) P(e|T=j), the chance of classifying the target as i
+		// when its true state is j. It is estimated as the mean of P(T=i|e) over the evidence e of
+		// the trials whose sampled target state is j.
+		//
+		// The posterior of each sampled evidence configuration is computed exactly, by propagating
+		// it in the junction tree (once per distinct configuration), and is NOT estimated from the
+		// sample's own frequencies. Estimating it from the same sample that is then scored (as this
+		// class used to do) is a resubstitution estimate: each trial is classified with a posterior
+		// that already counts that trial, so the CM is optimistic. The bias is large when there are
+		// many evidence configurations for the number of trials (AirID: 54,000 configurations, PCC
+		// 0.7599 instead of 0.7095 with 500,000 trials, 0.96 with 10,000 trials) and shrinks only
+		// like 1/n (#56). With the exact posterior each trial with T=j adds an unbiased term, so
+		// each CM entry is an unbiased mean (given that T=j was sampled at all) whose standard
+		// error is at most 0.5/sqrt(number of trials with T=j).
+		int statesSize = targetNode.getStatesSize();
+		int targetPosition = positionTargetNodeList[0];
+		double[][] sumPosterior = new double[statesSize][statesSize];
+		int[] targetFrequency = new int[statesSize];
+		Map<Long, float[]> posteriorByEvidence = new HashMap<Long, float[]>();
 		try {
 			net.compile();
+			for (int i = 0; i < sampleMatrix.length; i++) {
+				byte[] trial = sampleMatrix[i];
+				long evidenceKey = 0;
+				for (int k = 0; k < positionEvidenceNodeList.length; k++) {
+					evidenceKey = evidenceKey * evidenceNodeList[k].getStatesSize()
+							+ trial[positionEvidenceNodeList[k]];
+				}
+				float[] posterior = posteriorByEvidence.get(evidenceKey);
+				if (posterior == null) {
+					posterior = getPosteriorTargetGivenEvidence(trial);
+					posteriorByEvidence.put(evidenceKey, posterior);
+				}
+				int j = trial[targetPosition];
+				targetFrequency[j]++;
+				for (int t = 0; t < statesSize; t++) {
+					sumPosterior[t][j] += posterior[t];
+				}
+			}
+			// Leave the network without findings, as it was before the evaluation.
+			net.initialize();
+		} catch (EvaluationException e) {
+			throw e;
 		} catch (Exception e) {
 			throw new EvaluationException(e.getMessage());
 		}
-		for (int i = 0; i < targetNode.getStatesSize(); i++) {
-			for (int j = 0; j < evidenceStatesProduct; j++) {
-				row = j + i * evidenceStatesProduct;
-				prob = postProbEvidenceGivenTarget[row]
-						* targetNode.getMarginalAt(i);
-				postProbTargetGivenEvidence[row] = prob;
-				normalizationList[j] += prob;
-			}
-		}
 
-		float norm = 0;
-		for (int i = 0; i < postProbTargetGivenEvidence.length; i++) {
-			norm = normalizationList[i % evidenceStatesProduct];
-			if (norm != 0) {
-				postProbTargetGivenEvidence[i] /= norm;
-			}
-		}
-
-		// 5. Compute probabilities for target given target
-		// P(T|T) = P(T|E)P(E|T)
-		float[] postProbTargetGivenTarget = new float[(int) Math.pow(targetNode
-				.getStatesSize(), 2)];
-		int statesSize = targetNode.getStatesSize();
-		row = 0;
-		int index = 0;
-		for (int i = 0; i < statesProduct; i++) {
-			for (int j = 0; j < statesSize; j++) {
-				row = ((int) (i / evidenceStatesProduct)) * statesSize + j;
-				index = (i % evidenceStatesProduct) + j * evidenceStatesProduct;
-				postProbTargetGivenTarget[row] += postProbTargetGivenEvidence[i]
-						* postProbEvidenceGivenTarget[index];
-			}
-		}
-
-		// 6. Set CM
+		// 3. Set CM. A target state that was never sampled keeps a column of zeros.
 		float[][] CM = new float[statesSize][statesSize];
-		for (int i = 0; i < statesSize; i++) {
-			for (int j = 0; j < statesSize; j++) {
-				CM[i][j] = postProbTargetGivenTarget[i * statesSize + j];
+		for (int j = 0; j < statesSize; j++) {
+			if (targetFrequency[j] == 0) {
+				continue;
+			}
+			for (int i = 0; i < statesSize; i++) {
+				CM[i][j] = (float) (sumPosterior[i][j] / targetFrequency[j]);
 			}
 		}
 		
@@ -224,6 +195,30 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		return CM;
 	}
 
+
+	/**
+	 * Computes P(T | e) exactly for the evidence states of the given trial, by entering them
+	 * as findings in the compiled network and propagating.
+	 * @param trial a row of the sample matrix.
+	 * @return the posterior of the target node, indexed by its state.
+	 */
+	protected float[] getPosteriorTargetGivenEvidence(byte[] trial) throws EvaluationException {
+		try {
+			// Removes the findings of the previous configuration and restores the prior beliefs.
+			net.initialize();
+			for (int k = 0; k < evidenceNodeList.length; k++) {
+				evidenceNodeList[k].addFinding(trial[positionEvidenceNodeList[k]]);
+			}
+			net.updateEvidences();
+		} catch (Exception e) {
+			throw new EvaluationException(e.getMessage());
+		}
+		float[] posterior = new float[targetNode.getStatesSize()];
+		for (int t = 0; t < posterior.length; t++) {
+			posterior[t] = targetNode.getMarginalAt(t);
+		}
+		return posterior;
+	}
 
 	public static void main(String[] args) throws Exception {
 		
