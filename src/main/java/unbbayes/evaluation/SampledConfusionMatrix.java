@@ -35,9 +35,10 @@ import unbbayes.prs.bn.TreeVariable;
  * is of order 1/N_j.
  * <p>
  * Usage: create it for one CM, {@link #add(byte[], double, int)} every trial, then read
- * {@link #getCM()}. The constructor compiles the network,
- * which removes its findings: read the conditions with {@link #getConditions(ProbabilisticNetwork)}
- * before sampling. The network is left compiled and without findings by every call.
+ * {@link #getCM()} and {@link #getPCCStandardError()}. The constructor compiles the network,
+ * which removes its findings: read the conditions with
+ * {@link #getConditions(ProbabilisticNetwork)} before sampling. The network is left compiled
+ * and without findings by every call.
  */
 final class SampledConfusionMatrix {
 
@@ -54,8 +55,10 @@ final class SampledConfusionMatrix {
 
 	/** sumPosterior[i][j] = SUM_{k: T_k=j} w_k P(T=i | e_k, c) */
 	private final double[][] sumPosterior;
-	/** SUM_{k: T_k=j} w_k */
-	private final double[] sumWeight;
+	/** SUM_{k: T_k=j} w_k, SUM w_k^2, and the sums of w_k^2 p and w_k^2 p^2 for p = P(T=j | e_k, c) */
+	private final double[] sumWeight, sumWeight2, sumWeight2Diagonal, sumWeight2Diagonal2;
+	/** number of trials with positive weight by sampled target state, N_j */
+	private final int[] trials;
 
 	/**
 	 * Compiles the network, so its findings are removed.
@@ -86,6 +89,10 @@ final class SampledConfusionMatrix {
 		}
 		sumPosterior = new double[states][states];
 		sumWeight = new double[states];
+		sumWeight2 = new double[states];
+		sumWeight2Diagonal = new double[states];
+		sumWeight2Diagonal2 = new double[states];
+		trials = new int[states];
 		try {
 			net.compile();
 		} catch (Exception e) {
@@ -131,8 +138,13 @@ final class SampledConfusionMatrix {
 			posteriorByEvidence.put(key, posterior);
 		}
 		int j = trial[targetPosition];
+		trials[j] += count;
 		double totalWeight = weight * count;
+		double totalWeight2 = weight * weight * count;
 		sumWeight[j] += totalWeight;
+		sumWeight2[j] += totalWeight2;
+		sumWeight2Diagonal[j] += totalWeight2 * posterior[j];
+		sumWeight2Diagonal2[j] += totalWeight2 * posterior[j] * posterior[j];
 		for (int i = 0; i < states; i++) {
 			sumPosterior[i][j] += totalWeight * posterior[i];
 		}
@@ -177,5 +189,31 @@ final class SampledConfusionMatrix {
 			}
 		}
 		return cm;
+	}
+
+	/**
+	 * Estimates the standard error of the PCC of {@link #getCM()} (the mean of its diagonal)
+	 * as an estimate of the exact PCC, given the number of trials sampled in each target state.
+	 * Each diagonal entry is a weighted mean of x_k = P(T=j | e_k, c), whose variance is
+	 * estimated by SUM w_k^2 (x_k - mean)^2 / (SUM w_k)^2 / (1 - SUM w_k^2 / (SUM w_k)^2). With
+	 * unit weights this is the usual s^2/N_j, with the unbiased sample variance s^2; with
+	 * likelihood weights it is the large-sample (delta method) variance of a ratio estimate,
+	 * with the same small-sample correction (the last factor, N_j/(N_j - 1) for unit weights).
+	 * The entries of different columns come from different trials, so their variances add up.
+	 * @return the standard error, or NaN if a target state was sampled fewer than twice.
+	 */
+	double getPCCStandardError() {
+		double variance = 0;
+		for (int j = 0; j < states; j++) {
+			if (trials[j] < 2) {
+				return Double.NaN;
+			}
+			double mean = sumPosterior[j][j] / sumWeight[j];
+			double squares = sumWeight2Diagonal2[j] - 2 * mean * sumWeight2Diagonal[j]
+					+ mean * mean * sumWeight2[j];
+			double concentration = sumWeight2[j] / (sumWeight[j] * sumWeight[j]);
+			variance += Math.max(0, squares) / (sumWeight[j] * sumWeight[j]) / (1 - concentration);
+		}
+		return Math.sqrt(variance) / states;
 	}
 }

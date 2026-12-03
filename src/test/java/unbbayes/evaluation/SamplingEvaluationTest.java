@@ -25,7 +25,8 @@ import unbbayes.prs.bn.TreeVariable;
 /**
  * Checks that the sampling evaluations ({@link FastMCApproximateEvaluation},
  * {@link FastLWApproximateEvaluation} and {@link MemoryEfficientApproximateEvaluation})
- * estimate the confusion matrices of {@link ExactEvaluation} without bias (#56, #61).
+ * estimate the confusion matrices of {@link ExactEvaluation} without bias (#56, #61), and that
+ * their {@link AEvaluation#getError()} is the standard error of the PCC.
  * <p>
  * Each entry CM[i][j] of an estimate is a mean, over the trials whose sampled target state is
  * j, of the exact posterior P(T=i | evidence of that trial). The values averaged lie in [0, 1],
@@ -71,7 +72,8 @@ public class SamplingEvaluationTest {
 	 * sampled evidence state is seen once, and the old estimators, which took P(T | e) from the
 	 * same trials they then classified, put most of them in their own class: with this seed
 	 * they gave cm[0][0] = 0.87 instead of 0.5. Since the posterior is now exact, every trial
-	 * adds exactly 0.5 and the estimate equals the exact value whatever the sample.
+	 * adds exactly 0.5 and the estimate equals the exact value whatever the sample. For the
+	 * same reason its standard error is 0.
 	 */
 	@Test
 	public void testUninformativeEvidenceIsNotOptimistic() throws Exception {
@@ -95,6 +97,40 @@ public class SamplingEvaluationTest {
 			}
 		}
 		assertEquals(0.5, approximate.getEvidenceSetPCC(), 1e-6);
+		assertEquals(0, approximate.getError(), 1e-6);
+	}
+
+	/**
+	 * Checks getError() against a standard error known in closed form. T has 2 equally likely
+	 * states and the evidence E reports T correctly with probability 0.8, so P(T=j | e) is 0.8
+	 * when e = j and 0.2 otherwise. Given T = j it is 0.8 with probability 0.8 and 0.2 with
+	 * probability 0.2: mean 0.68 (the exact PCC) and variance 0.6^2 * 0.8 * 0.2 = 0.0576. The
+	 * PCC is the mean of the two diagonal entries, each a mean over about n/2 trials, so its
+	 * standard error is sqrt(2 * 0.0576 / (n/2)) / 2 = 0.24 / sqrt(n). With n = 10,000 the
+	 * estimated standard deviation of each column, and the split of trials between the columns,
+	 * are each off by about 1%, so 5% is about 4 of their standard errors. The old getError()
+	 * returned 1/sqrt(n), 4.2 times too large here.
+	 */
+	@Test
+	public void testErrorIsTheStandardErrorOfThePCC() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("sensor");
+		ProbabilisticNode target = newNode(net, "T", 2);
+		ProbabilisticNode evidence = newNode(net, "E", 2);
+		net.addEdge(new Edge(target, evidence));
+		fillUniform(target.getProbabilityFunction());
+		// P(E | T): E = T with probability 0.8 (symmetric, so the order of the cells is moot).
+		PotentialTable table = evidence.getProbabilityFunction();
+		table.setValue(0, 0.8f);
+		table.setValue(1, 0.2f);
+		table.setValue(2, 0.2f);
+		table.setValue(3, 0.8f);
+
+		int n = 10000;
+		AEvaluation approximate = factory.create(n, SEED);
+		quietly(() -> approximate.evaluate(net, list("T"), list("E"), true));
+		assertEquals("PCC", 0.68, approximate.getEvidenceSetPCC(), STANDARD_ERRORS * 0.24 / Math.sqrt(n));
+		double expected = 0.24 / Math.sqrt(n);
+		assertEquals("standard error", expected, approximate.getError(), 0.05 * expected);
 	}
 
 	/**

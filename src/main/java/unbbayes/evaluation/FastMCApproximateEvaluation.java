@@ -42,8 +42,12 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 
 	// -------- OUTPUT VALUES - EVALUATION --------//
 
+	/**
+	 * @return the estimated standard error of {@link #getEvidenceSetPCC()}, from the spread of
+	 * the posteriors averaged in each column (see {@link IEvaluation#getError()}).
+	 */
 	public float getError() {
-		return (float) (1/Math.sqrt(this.sampleSize));
+		return (float) evidenceSetPCCStandardError;
 	}
 	
 	/**
@@ -143,6 +147,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 			estimate.add(sampleMatrix[i], 1, 1);
 		}
 		float[][] CM = estimate.getCM();
+		lastPCCStandardError = estimate.getPCCStandardError();
 		
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for computing CM: " + (float)(end-init)/1000);
