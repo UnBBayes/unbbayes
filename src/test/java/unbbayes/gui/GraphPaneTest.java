@@ -728,4 +728,24 @@ public class GraphPaneTest {
 		}
 		assertTrue(pane.canUndo());
 	}
+
+	/**
+	 * If undo cannot be done (here: a node not tracked by undo now has the deleted node's
+	 * name), nothing throws, the history is cleared and the network is left as it was.
+	 */
+	@Test
+	public void testFailedUndoClearsHistory() {
+		GraphPane pane = this.window.getGraphPane();
+		select(pane, "Asia");
+		pane.deleteSelection();
+		unbbayes.prs.bn.ProbabilisticNode other = new unbbayes.prs.bn.ProbabilisticNode();
+		other.setName("Asia");
+		net.addNode(other); // not recorded by undo
+		int nodes = net.getNodeCount();
+		pane.undo();
+		assertFalse(pane.canUndo());
+		assertFalse(pane.canRedo());
+		assertEquals(nodes, net.getNodeCount());
+		assertTrue(net.getNode("Asia") == other);
+	}
 }

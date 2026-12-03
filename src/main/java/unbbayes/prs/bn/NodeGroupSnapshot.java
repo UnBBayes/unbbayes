@@ -146,11 +146,17 @@ public final class NodeGroupSnapshot {
 	 * Puts the captured nodes, arcs and tables back into {@code network}. Used to undo a
 	 * delete and to redo a paste.
 	 *
-	 * @throws IllegalStateException if a node's name is now taken by another node, or an arc
-	 *                               can no longer be added; the network may then be partly
-	 *                               restored
+	 * @throws IllegalStateException if a node's name is now taken by another node (checked
+	 *                               before anything changes), or an arc can no longer be
+	 *                               added (the network may then be partly restored)
 	 */
 	public void restoreInto(Network network) {
+		// check every name first, so a conflict changes nothing
+		for (Node node : nodes) {
+			if (network.getNode(node.getName()) != null) {
+				throw new IllegalStateException("name already used: " + node.getName());
+			}
+		}
 		for (Node node : nodes) {
 			// Network.removeNode leaves the removed node's own parent and child lists as they
 			// were; clear them, or re-adding the arcs below would list each one twice
@@ -159,9 +165,6 @@ public final class NodeGroupSnapshot {
 			}
 			for (Node child : new ArrayList<Node>(node.getChildren())) {
 				node.removeChild(child);
-			}
-			if (network.getNode(node.getName()) != null) {
-				throw new IllegalStateException("name already used: " + node.getName());
 			}
 			network.addNode(node);
 		}

@@ -153,4 +153,25 @@ public class NodeGroupSnapshotTest {
 			assertNotEquals("TuberculosisOrCancer", edge.getOriginNode().getName());
 		}
 	}
+
+	/** A name conflict on one node of a group changes nothing: no node is half-restored. */
+	@Test
+	public void nameConflictRestoresNothing() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		Node asia = net.getNode("Asia");
+		Node smoker = net.getNode("Smoker");
+		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Arrays.asList(asia, smoker),
+				Collections.<Edge> emptyList());
+		snapshot.removeFrom(net);
+		ProbabilisticNode other = new ProbabilisticNode();
+		other.setName("Smoker");
+		net.addNode(other);
+		String before = signature(net);
+		try {
+			snapshot.restoreInto(net);
+		} catch (IllegalStateException expected) {
+			// expected
+		}
+		assertEquals(before, signature(net));
+	}
 }

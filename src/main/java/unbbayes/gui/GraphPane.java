@@ -1920,7 +1920,10 @@ public class GraphPane extends UCanvas {
 			try {
 				undoManager.undo();
 			} catch (CannotUndoException e) {
-				Debug.println(GraphPane.class, "Cannot undo", e);
+				// e.g. a later edit that undo does not track yet took a deleted node's name;
+				// the manager's position is unreliable now, so start a fresh history
+				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
+				undoManager.discardAllEdits();
 			}
 		}
 	}
@@ -1931,7 +1934,8 @@ public class GraphPane extends UCanvas {
 			try {
 				undoManager.redo();
 			} catch (CannotRedoException e) {
-				Debug.println(GraphPane.class, "Cannot redo", e);
+				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
+				undoManager.discardAllEdits();
 			}
 		}
 	}
