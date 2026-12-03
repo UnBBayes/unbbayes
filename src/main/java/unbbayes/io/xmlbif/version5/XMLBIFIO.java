@@ -10,10 +10,6 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
-import javax.swing.tree.TreeModel;
-import javax.swing.tree.TreeNode;
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
 import javax.xml.bind.Marshaller;
@@ -21,13 +17,13 @@ import javax.xml.bind.Unmarshaller;
 
 import org.xml.sax.InputSource;
 
-import unbbayes.gui.HierarchicTree;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.xmlbif.version5.xmlclasses.ObjectFactory;
 import unbbayes.io.xmlbif.version5.xmlclasses.XMLBIF;
 import unbbayes.io.xmlbif.version5.xmlclasses.XMLBIFType;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -84,15 +80,10 @@ public class XMLBIFIO {
 			
 			if((hierarchy.getRoot()).size() > 0){ 
 				try {
-					DefaultMutableTreeNode root; 
-					root = loadHierarchicTree( hierarchy );
-					
-					// construct tree
-					DefaultTreeModel model = new DefaultTreeModel(root);
-					HierarchicTree hierarchicTree =
-							new HierarchicTree(model);
-					
-					pn.setHierarchicTree(hierarchicTree);
+					// the hierarchy is a NodeHierarchy, not a Swing tree, since #66
+					NodeHierarchy nodeHierarchy = new NodeHierarchy();
+					nodeHierarchy.setRoot(loadHierarchicTree( hierarchy ));
+					pn.setNodeHierarchy(nodeHierarchy);
 				} catch (Exception e) {
 					Debug.println(XMLBIFIO.class, "Failed to set hierarchic tree. Ignoring", e);
 				}
@@ -248,14 +239,11 @@ public class XMLBIFIO {
 		xmlBif.setStaticProperty(staticProperty);
 		
 		/*------------------HIERARCHY---------------------------------------*/
-		HierarchicTree ht = net.getHierarchicTree();
+		NodeHierarchy nodeHierarchy = net.getNodeHierarchy();
 		
 		XMLBIFType.HierarchyType hierarchy = of.createXMLBIFTypeHierarchyType();  	
 		
-		TreeModel model = ht.getModel();	    	
-		TreeNode root = (TreeNode)model.getRoot();
-		
-		processTreeNode(root, model, hierarchy); 
+		processTreeNode(nodeHierarchy.getRoot(), hierarchy); 
 		
 		xmlBif.setHierarchy(hierarchy);
 		
@@ -592,27 +580,23 @@ public class XMLBIFIO {
 	 * it does the same for all its children. 
 	 */
 	private static void processTreeNode (
-			TreeNode node,
-			TreeModel model, 
+			NodeHierarchy.Entry node,
 			XMLBIFType.HierarchyType hierarchy) throws JAXBException{
 		
 		ObjectFactory of = new ObjectFactory(); 
-		List<TreeNode> childList = new ArrayList<TreeNode>(); //armazena os filhos do nodo 
 		
 		XMLBIFType.HierarchyType.RootType root = of.createXMLBIFTypeHierarchyTypeRootType(); 
 		
-		root.setName(node.toString());
+		root.setName(node.getLabel());
 		
 		//insert children as level and save'em to be searched after
-		int childCount = model.getChildCount(node);
+		int childCount = node.getChildCount();
 		if (!node.isLeaf()) {
 			for (int i = 0; i < childCount; i++) {
 				//Insercao
 				XMLBIFType.HierarchyType.RootType.LevelType level = of.createXMLBIFTypeHierarchyTypeRootTypeLevelType(); 
-				level.setName(((TreeNode)model.getChild(node,i)).toString()); 					
+				level.setName(node.getChildAt(i).getLabel()); 					
 				
-				//Armazenar para percorre-lo depois
-				childList.add((TreeNode)model.getChild(node,i)); 
 				root.getLevel().add(level); 
 				
 			}
@@ -622,25 +606,25 @@ public class XMLBIFIO {
 			//percorrer filhos
 			for (int i = 0; i < childCount; i++){
 				//Verificar as hierarchias dos filhos
-				processTreeNode((TreeNode) model.getChild(node, i), model, hierarchy);	
+				processTreeNode(node.getChildAt(i), hierarchy);	
 			}
 		}
 		
 	}
 	
 	
-	private static DefaultMutableTreeNode loadHierarchicTree(XMLBIFType.HierarchyType hierarchy){
+	private static NodeHierarchy.Entry loadHierarchicTree(XMLBIFType.HierarchyType hierarchy){
 		
 		boolean out = false; 
 		
 		ArrayList rootList = (ArrayList)hierarchy.getRoot(); 
 		XMLBIFType.HierarchyType.RootType rootXML = (XMLBIFType.HierarchyType.RootType) rootList.get(0); 
 		
-		DefaultMutableTreeNode root = new DefaultMutableTreeNode(rootXML.getName());
+		NodeHierarchy.Entry root = new NodeHierarchy.Entry(rootXML.getName());
 		
-		DefaultMutableTreeNode actualNode = root;
+		NodeHierarchy.Entry actualNode = root;
 		
-		ArrayList<DefaultMutableTreeNode> rootsTree = new ArrayList<DefaultMutableTreeNode>(); 
+		ArrayList<NodeHierarchy.Entry> rootsTree = new ArrayList<NodeHierarchy.Entry>(); 
 		
 		rootsTree.add(actualNode); 
 		
@@ -655,7 +639,7 @@ public class XMLBIFIO {
 			// add children
 			for(int j = 0; j < childList.size(); j++){
 				XMLBIFType.HierarchyType.RootType.LevelType child = (XMLBIFType.HierarchyType.RootType.LevelType)childList.get(j); 
-				DefaultMutableTreeNode childNode = new DefaultMutableTreeNode(child.getName()); 
+				NodeHierarchy.Entry childNode = new NodeHierarchy.Entry(child.getName()); 
 
 				actualNode.add(childNode); 
 				rootsTree.add(childNode); 
@@ -665,11 +649,11 @@ public class XMLBIFIO {
 	}
 	
 	/* returns a node with specified name and removes it from the list*/
-	private static DefaultMutableTreeNode getActualNode(ArrayList<DefaultMutableTreeNode> rootsTree, String name){
+	private static NodeHierarchy.Entry getActualNode(ArrayList<NodeHierarchy.Entry> rootsTree, String name){
 	    boolean found = false;  
 		int index = 0; 
 	    
-		DefaultMutableTreeNode node = null; 
+		NodeHierarchy.Entry node = null; 
 		while (found == false){
 			if (name.compareTo(rootsTree.get(index).toString()) != 0){
 				index++; 

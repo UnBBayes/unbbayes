@@ -7,7 +7,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
 import java.util.Enumeration;
 import java.util.ResourceBundle;
 
@@ -57,16 +56,6 @@ public class HierarchicDefinitionPane extends JPanel
   private JButton edit;
   private JButton collapse;
   private JLabel statusBar;
-  /**
-   * Mouse listener this pane added to the network's hierarchic tree.
-   * @see #release()
-   */
-  private MouseListener hierarchicTreeMouseListener;
-  /**
-   * The network's hierarchic tree that {@link #hierarchicTreeMouseListener} was added to.
-   * @see #release()
-   */
-  private HierarchicTree listenedHierarchicTree;
   private DefaultMutableTreeNode selectedNode;
   protected IconController iconController = IconController.getInstance();
 
@@ -88,7 +77,9 @@ public class HierarchicDefinitionPane extends JPanel
     centerPanel    = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
     bottomPanel    = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
     statusBar      = new JLabel("Definicao da hierarquia");
-    hierarchicTree = net.getHierarchicTree();
+    // this pane's own view of the network's node hierarchy (#66): edits are written back to
+    // the network, and the network keeps no reference to this view
+    hierarchicTree = HierarchicTree.createView(net.getNodeHierarchy());
 
     //cria botoes que serao usados nodeList toolbars
     deleteButton        = new JButton(iconController.getDeleteFolderIcon());
@@ -155,10 +146,7 @@ public class HierarchicDefinitionPane extends JPanel
     });
 
     //trata os eventos de mouse para a arvore de hierarquia
-    // The tree belongs to the network, which can outlive this pane (#53): keep the
-    // listener and the tree it was added to, so that release() can remove it.
-    listenedHierarchicTree = hierarchicTree;
-    hierarchicTreeMouseListener = new MouseAdapter()
+    hierarchicTree.addMouseListener(new MouseAdapter()
     {
       private int oldRow = -1;
 
@@ -183,8 +171,7 @@ public class HierarchicDefinitionPane extends JPanel
           }
         }
       }
-    };
-    listenedHierarchicTree.addMouseListener(hierarchicTreeMouseListener);
+    });
 
     //coloca botoes no toolbar e edte no painel principal
     jToolBar.add(expand);
@@ -258,9 +245,18 @@ public class HierarchicDefinitionPane extends JPanel
     updateExplanationTree();
   }
 
+  /**
+   * Shows the network's node hierarchy (and its explanation nodes) again: links the hierarchy to
+   * the description nodes, adding the missing ones at its top level, and rebuilds both trees.
+   * Called each time the pane is shown, and after a folder is deleted.
+   */
   public void updateExplanationTree()
   {
-    this.hierarchicTree = net.getHierarchicTree();
+    if (hierarchicTree.getNodeHierarchy() != net.getNodeHierarchy())
+    {
+      // the network's hierarchy was replaced (e.g. by SingleEntityNetwork#setNodeHierarchy)
+      hierarchicTree.bindTo(net.getNodeHierarchy());
+    }
 
     hierarchicTree.setProbabilisticNetwork(net,HierarchicTree.DESCRIPTION_TYPE);
     model = (DefaultTreeModel)hierarchicTree.getModel();
@@ -276,34 +272,17 @@ public class HierarchicDefinitionPane extends JPanel
   }
 
   /**
-   * Detaches this pane from the network's {@link HierarchicTree} (see
-   * {@link SingleEntityNetwork#getHierarchicTree()}). Called when the window is
-   * disposed.
-   * <br/><br/>
-   * The tree is owned by the network, not by this pane, and the network can outlive the
-   * window (e.g. a network shown again in a new window, or kept by a plug-in or a test).
-   * While the tree keeps this pane's mouse listener, or stays inside this pane's
-   * viewport (a child keeps a reference to its parent, and the viewport adds a component
-   * listener to its view), the network keeps this pane and the whole
-   * {@link NetworkWindow} reachable, so the closed window is never garbage collected (#53).
-   * <br/><br/>
-   * The tree is removed from the viewport only if it is still there: another window
-   * showing the same network may have taken it already. This method can be called more
-   * than once.
+   * Does nothing since #66.
+   * <br/>
+   * Before #66 the network owned the Swing tree shown by this pane, so this method detached the
+   * pane from it when the window was disposed, otherwise the network kept the closed window in
+   * memory (#53). The pane now shows its own view of the network's
+   * {@link unbbayes.prs.NodeHierarchy}, and the network keeps no reference to it.
+   * @deprecated not needed any more; kept for plug-ins that call it.
    */
+  @Deprecated
   public void release()
   {
-    if (listenedHierarchicTree != null && hierarchicTreeMouseListener != null)
-    {
-      listenedHierarchicTree.removeMouseListener(hierarchicTreeMouseListener);
-    }
-    listenedHierarchicTree = null;
-    hierarchicTreeMouseListener = null;
-    if (hierarchicTree != null && descriptionScrollPane != null
-        && hierarchicTree.getParent() == descriptionScrollPane.getViewport())
-    {
-      descriptionScrollPane.getViewport().remove(hierarchicTree);
-    }
   }
 
   private void deleteButton_actionPerformed(ActionEvent e)

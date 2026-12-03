@@ -3,6 +3,7 @@ package unbbayes.io;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
@@ -12,10 +13,14 @@ import java.io.InputStreamReader;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeModel;
 
 import org.junit.Test;
 
+import unbbayes.gui.HierarchicTree;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.SingleEntityNetwork;
@@ -26,7 +31,10 @@ import unbbayes.prs.bn.SingleEntityNetwork;
  * <br/><br/>
  * They were written before the hierarchy was moved out of the Swing tree, and passed on the old
  * code: they describe the behaviour that must be kept (which labels are read, which are added
- * when a .net file is loaded, and what is written back).
+ * when a .net file is loaded, and what is written back). They read the hierarchy through the
+ * deprecated Swing view ({@link SingleEntityNetwork#getHierarchicTree()}), which plug-ins may still
+ * use; {@link #describeTree(SingleEntityNetwork)} also checks that the new model
+ * ({@link SingleEntityNetwork#getNodeHierarchy()}) has the same content.
  * <br/><br/>
  * Fixtures (src/test/resources/testCases/hierarchy):
  * <ul>
@@ -73,6 +81,8 @@ public class NodeHierarchyRoundTripTest {
 		TreeModel model = net.getHierarchicTree().getModel();
 		StringBuilder sb = new StringBuilder();
 		describe(model, model.getRoot(), sb);
+		// the model and its deprecated Swing view must agree (#66)
+		assertEquals(net.getNodeHierarchy().toString(), sb.toString());
 		return sb.toString();
 	}
 
@@ -151,6 +161,105 @@ public class NodeHierarchyRoundTripTest {
 		File savedAgain = tempFile(".net");
 		io.save(savedAgain, reloaded);
 		assertEquals(ASIA_FOLDERS_SAVED_TREE, savedTreeDeclaration(savedAgain));
+	}
+
+	/**
+	 * After loading a .net file, the entries of the hierarchy that stand for description nodes are
+	 * linked to them, without loading Swing.
+	 */
+	@Test
+	public void testLoadedHierarchyIsLinkedToNodes() throws Exception {
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(resource("asia-folders.net"));
+		NodeHierarchy hierarchy = net.getNodeHierarchy();
+		assertEquals(ASIA_FOLDERS_LOADED, hierarchy.toString());
+		assertSame(net.getNode("S"), hierarchy.find("Smoker?").getNode());
+		assertEquals("Habits", hierarchy.findEntryOf(net.getNode("S")).getParent().getLabel());
+		assertNull(hierarchy.find("Causes").getNode());
+		assertNull(hierarchy.find("Empty folder").getNode());
+		assertEquals(8, hierarchy.getNodes().size());
+	}
+
+	/**
+	 * Changes made to the model are saved, in .net and XMLBIF.
+	 */
+	@Test
+	public void testChangesToTheModelAreSaved() throws Exception {
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(resource("asia-folders.net"));
+		NodeHierarchy hierarchy = net.getNodeHierarchy();
+		NodeHierarchy.Entry folder = hierarchy.getRoot().add("Lung");
+		folder.add(hierarchy.find("Has lung cancer"));
+		hierarchy.getRoot().remove(hierarchy.find("Empty folder"));
+		hierarchy.fireChanged();
+		String expected = "(Symptoms(Positive X-ray?,Dyspnoea?),Causes(Habits(Smoker?),Visit to Asia?),"
+				+ "Has bronchitis,Has tuberculosis,Tuberculosis or cancer,Lung(Has lung cancer))";
+
+		File saved = tempFile(".net");
+		new NetIO().save(saved, net);
+		assertEquals(expected, savedTreeDeclaration(saved));
+
+		File xml = tempFile(".xml");
+		new XMLBIFIO().save(xml, net);
+		assertEquals("Information Variable" + expected, new XMLBIFIO().load(xml).getNodeHierarchy().toString());
+	}
+
+	/**
+	 * The deprecated {@link SingleEntityNetwork#setHierarchicTree(HierarchicTree)} still replaces the
+	 * hierarchy, and edits made to that tree are kept (plug-ins written before #66).
+	 */
+	@SuppressWarnings("deprecation")
+	@Test
+	public void testDeprecatedSwingBridge() throws Exception {
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(resource("asia-folders.net"));
+		DefaultMutableTreeNode root = new DefaultMutableTreeNode("Information Variable");
+		DefaultMutableTreeNode folder = new DefaultMutableTreeNode("Folder");
+		root.add(folder);
+		folder.add(new DefaultMutableTreeNode("Smoker?"));
+		HierarchicTree tree = new HierarchicTree(new DefaultTreeModel(root));
+		net.setHierarchicTree(tree);
+		assertSame(tree, net.getHierarchicTree());
+		assertEquals("Information Variable(Folder(Smoker?))", net.getNodeHierarchy().toString());
+
+		// an edit of the tree's model is written to the hierarchy
+		DefaultTreeModel model = (DefaultTreeModel) tree.getModel();
+		model.insertNodeInto(new DefaultMutableTreeNode("Other"), root, 1);
+		assertEquals("Information Variable(Folder(Smoker?),Other)", net.getNodeHierarchy().toString());
+
+		// a change of the hierarchy is shown by the tree returned next
+		net.getNodeHierarchy().getRoot().add("Third");
+		net.getNodeHierarchy().fireChanged();
+		assertSame(tree, net.getHierarchicTree());
+		assertEquals("Information Variable(Folder(Smoker?),Other,Third)", describeTree(net));
+
+		File saved = tempFile(".net");
+		new NetIO().save(saved, net);
+		assertEquals("(Folder(Smoker?),Other,Third)", savedTreeDeclaration(saved));
+
+		net.setHierarchicTree(null);
+		assertTrue(net.getNodeHierarchy().isEmpty());
+	}
+
+	/**
+	 * The deprecated Swing-based methods of {@link NetIO} still parse and write declarations.
+	 */
+	@SuppressWarnings("deprecation")
+	@Test
+	public void testDeprecatedNetIOMethods() throws Exception {
+		final String declaration = "(A(B,C(D)),E)";
+		NetIO io = new NetIO() {
+			{
+				DefaultMutableTreeNode root = new DefaultMutableTreeNode("R");
+				loadHierarchicTree(new StringBuffer(declaration), root);
+				DefaultTreeModel model = new DefaultTreeModel(root);
+				assertEquals(declaration, saveHierarchicTree(new HierarchicTree(model)));
+				StringBuffer sb = new StringBuffer();
+				processTreeNode(root.getChildAt(0), sb, model);
+				assertEquals("A(B,C(D))", sb.toString());
+				assertEquals("Information Variable" + declaration, loadNodeHierarchy(declaration).toString());
+				assertEquals(declaration, saveNodeHierarchy(loadNodeHierarchy(declaration)));
+				assertNull(saveNodeHierarchy(new NodeHierarchy()));
+			}
+		};
+		assertNotNull(io);
 	}
 
 	/**

@@ -36,7 +36,9 @@ import unbbayes.prs.bn.TreeVariable;
  * network (and so the network and its window);</li>
  * <li>a network keeps its {@link HierarchicTree}, and each window added a mouse listener to
  * it and put it in its own viewport, so a network that outlived its window (e.g. shown again
- * in a new window) kept every window that had shown it.</li>
+ * in a new window) kept every window that had shown it. Since #66 the network keeps a
+ * Swing-free {@link unbbayes.prs.NodeHierarchy} instead, and each window builds its own
+ * {@link HierarchicTree} view of it, so this test also checks that the view does not leak.</li>
  * </ul>
  * The window tests run in a separate JVM: AWT and Swing keep some objects in static caches
  * held by soft references (e.g. painted title bar images, which reference their window), and
