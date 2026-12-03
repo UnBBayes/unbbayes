@@ -1,0 +1,84 @@
+# UnBBayes
+
+UnBBayes is a plug-in based open source framework, written in Java, for
+modelling, learning and reasoning with probabilistic networks. It has a GUI
+and an API for inference, sampling, machine learning and evaluation. It
+supports Bayesian networks, influence diagrams, multiple-sectioned and
+object-oriented Bayesian networks, hybrid Bayesian networks, Multi-Entity
+Bayesian Networks (MEBN) and PR-OWL, probabilistic relational models, and
+structure and parameter learning of Bayesian networks (see [`paper.md`](paper.md)).
+
+UnBBayes is developed at the University of Brasília (UnB) and George Mason
+University (GMU), and has been in development since 2001.
+
+- Project page, releases, mailing lists and tracker: <https://sourceforge.net/projects/unbbayes/>
+- Paper / citation: [`paper.md`](paper.md)
+- Release notes: [`RELEASE.txt`](RELEASE.txt)
+- Older notes (Maven/Eclipse set-up, release steps, logging): [`README.txt`](README.txt)
+
+## Where development happens
+
+The canonical repository is **Subversion on SourceForge** (`<scm>` in
+[`pom.xml`](pom.xml)). This GitHub repository is a mirror. Whether
+development moves to GitHub has **not been decided** by the maintainers.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Download a release
+
+Released versions are published on the SourceForge project page as a zip.
+The zip contains the UnBBayes jar, `lib/` (dependencies), `plugins/`,
+`examples/`, `LICENSE.txt`, `RELEASE.txt` and the launchers `unbbayes.sh`
+and `unbbayes.bat`.
+
+## Build
+
+Requirements: a JDK and Maven. The code is compiled for Java 8
+(`<source>`/`<target>` 1.8 in `pom.xml`); it builds and its tests pass with
+JDK 21 and Maven 3.9. Dependencies that are not on Maven Central are in
+`lib/repository`, which `pom.xml` declares as a local repository, so no
+extra step is needed.
+
+```sh
+mvn -DskipTests package                   # target/unbbayes-<version>.jar
+mvn -DskipTests package assembly:single   # target/unbbayes-<version>-dist.zip
+```
+
+The jar's manifest sets `unbbayes.Main` as the main class and expects the
+dependencies in a `lib/` folder next to it, so `target/unbbayes-<version>.jar`
+does not start on its own. Use the dist zip (layout from
+[`src/assembly/dist.xml`](src/assembly/dist.xml)).
+
+## Run
+
+Unzip the dist zip (or a release) and, in the unzipped folder, run
+`./unbbayes.sh` (Linux/macOS) or `unbbayes.bat` (Windows), or:
+
+```sh
+java -jar unbbayes-<version>.jar
+```
+
+The launchers add `-Xms128M -Xmx1024M` and
+`-Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer`,
+and name the jar of the version they were built with; run them from the
+unzipped folder.
+
+Command-line options (see `unbbayes.Main` and `unbbayes.example.TextModeRunner`):
+
+- `-d` turns on debug output (`unbbayes.util.Debug`).
+- `-h` prints the text-mode options. `-n FILE` together with options such as
+  `-i`, `-o`, `-q` runs inference in text mode without the GUI.
+- `-gui -n FILE` opens the network `FILE` (`.net`, `.xml` XMLBIF, `.dne`) in the GUI.
+
+The look and feel (Metal, Motif or the system one) is chosen in
+**View > Look and Feel** for the running session. Settings such as recently
+opened files are kept in `config.cfg`, read from and written to the current
+working directory.
+
+> **In progress.** Open pull requests change some of the above: FlatLaf light,
+> dark and system themes (with a `-Dunbbayes.theme` option), a per-user
+> `config.cfg`, and fixes to the launchers. They are not on `main` yet; see
+> the review guide in issue [#97](https://github.com/UnBBayes/unbbayes/issues/97).
+
+## License
+
+GNU Lesser General Public License, version 3. See [`LICENSE.txt`](LICENSE.txt).
