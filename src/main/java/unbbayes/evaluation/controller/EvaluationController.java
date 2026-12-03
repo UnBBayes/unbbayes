@@ -20,9 +20,11 @@ import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.evaluation.gui.EvaluationPane;
 import unbbayes.gui.LongTaskProgressBar;
 import unbbayes.gui.util.SwingThreads;
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 
 public class EvaluationController {
 	
@@ -106,59 +108,36 @@ public class EvaluationController {
 			return; // invalid input, already reported
 		}
 
-		Map<String, String> nodeFindingMap = request.nodeFindingMap;
-		ProbabilisticNode node;
-		for (String nodeName : nodeFindingMap.keySet()) {
-			node = (ProbabilisticNode)network.getNode(nodeName);
-			for (int i = 0; i < node.getStatesSize(); i++) {
-				if (nodeFindingMap.get(nodeName).equals(node.getStateAt(i))) {
-					node.initMarginalList();
-					node.addFinding(i);
-				}
-			}
-		}
-		
-		final List<EvidenceEvaluation> evidenceEvaluationList;
-		final String[] header;
-		final Float[][] rowData;
-		final float pcc;
-		final float error;
+		// The run enters the conditions as findings; whatever happens, the network gets
+		// back the findings it had before (issue #125)
+		Findings findingsBefore = Findings.of(network);
+		Result evaluated = null;
+		Exception failure = null;
 		try {
-			// Run the long task
-			IEvaluation evaluation = request.evaluation;
-			evaluation.evaluate(network, request.targetNodeNameList, request.evidenceNodeNameList, false);
-			
-			evidenceEvaluationList = evaluation.getBestMarginalImprovement();
-			pcc = evaluation.getEvidenceSetPCC();
-			error = evaluation.getError();
-			
-			node = (ProbabilisticNode)network.getNode(request.targetNodeNameList.get(0));
-			
-			header = new String[node.getStatesSize()];
-			for (int i = 0; i < node.getStatesSize(); i++) {
-				header[i] = node.getStateAt(i);
-			}
-			
-			float[][] data = evaluation.getEvidenceSetCM();
-			rowData = new Float[data.length][data[0].length];
-			for (int i = 0; i < rowData.length; i++) {
-				for (int j = 0; j < rowData[0].length; j++) {
-					rowData[i][j] = data[i][j];
-				}
-			}
-		} catch (EvaluationCancelledException e) {
-			// Cancelled by the user: not an error, just remove the findings set above
-			network.resetEvidences();
+			evaluated = evaluate(request);
+		} catch (Exception e) {
+			failure = e;
+		} finally {
+			findingsBefore.restore(network);
+		}
+		if (failure instanceof EvaluationCancelledException) {
+			// Cancelled by the user: not an error
 			SwingThreads.runAndWait(new Runnable() {
 				public void run() {
 					finishEvaluation();
 				}
 			});
 			return;
-		} catch (Exception e) {
-			showErrorAndFinish(e);
+		} else if (failure != null) {
+			showErrorAndFinish(failure);
 			return;
 		}
+		final Result result = evaluated;
+		final List<EvidenceEvaluation> evidenceEvaluationList = result.evidenceEvaluationList;
+		final String[] header = result.header;
+		final Float[][] rowData = result.rowData;
+		final float pcc = result.pcc;
+		final float error = result.error;
 
 		final boolean[] shown = new boolean[1];
 		SwingThreads.runAndWait(new Runnable() {
@@ -191,14 +170,135 @@ public class EvaluationController {
 			return;
 		}
 		
-		// Reset evidences to all finding/conditional nodes, which means they do not have findings any more.  
-		network.resetEvidences();
-		
 		SwingThreads.runAndWait(new Runnable() {
 			public void run() {
 				finishEvaluation();
 			}
 		});
+	}
+
+	/** What {@link #evaluate(Request)} computed, to show on the pane. */
+	private static class Result {
+		List<EvidenceEvaluation> evidenceEvaluationList;
+		String[] header;
+		Float[][] rowData;
+		float pcc;
+		float error;
+	}
+
+	/**
+	 * Enters the conditions of the request as findings and runs the evaluation. Leaves the
+	 * findings on the network: the caller restores them.
+	 */
+	private Result evaluate(Request request) throws EvaluationException {
+		Map<String, String> nodeFindingMap = request.nodeFindingMap;
+		ProbabilisticNode node;
+		for (String nodeName : nodeFindingMap.keySet()) {
+			node = (ProbabilisticNode)network.getNode(nodeName);
+			if (node == null) {
+				throw new EvaluationException("Node " + nodeName + " is not in the network any more.");
+			}
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				if (nodeFindingMap.get(nodeName).equals(node.getStateAt(i))) {
+					node.initMarginalList();
+					node.addFinding(i);
+				}
+			}
+		}
+		
+		// Run the long task
+		IEvaluation evaluation = request.evaluation;
+		evaluation.evaluate(network, request.targetNodeNameList, request.evidenceNodeNameList, false);
+		
+		Result result = new Result();
+		result.evidenceEvaluationList = evaluation.getBestMarginalImprovement();
+		result.pcc = evaluation.getEvidenceSetPCC();
+		result.error = evaluation.getError();
+		
+		node = (ProbabilisticNode)network.getNode(request.targetNodeNameList.get(0));
+		
+		result.header = new String[node.getStatesSize()];
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			result.header[i] = node.getStateAt(i);
+		}
+		
+		float[][] data = evaluation.getEvidenceSetCM();
+		result.rowData = new Float[data.length][data[0].length];
+		for (int i = 0; i < result.rowData.length; i++) {
+			for (int j = 0; j < result.rowData[0].length; j++) {
+				result.rowData[i][j] = data[i][j];
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * The findings, likelihoods and marginals of the nodes of a network, to put back after
+	 * an evaluation (issue #125).
+	 */
+	static class Findings {
+		private final List<TreeVariable> nodes = new ArrayList<TreeVariable>();
+		private final List<Integer> evidences = new ArrayList<Integer>();
+		private final List<float[]> likelihoods = new ArrayList<float[]>();
+		private final List<List<INode>> likelihoodParents = new ArrayList<List<INode>>();
+		private final List<float[]> marginals = new ArrayList<float[]>();
+
+		static Findings of(ProbabilisticNetwork network) {
+			Findings findings = new Findings();
+			for (Node node : network.getNodesCopy()) {
+				if (!(node instanceof TreeVariable)) {
+					continue; // e.g. utility nodes have no findings
+				}
+				TreeVariable variable = (TreeVariable) node;
+				findings.nodes.add(variable);
+				findings.evidences.add(variable.getEvidence());
+				float[] likelihood = variable.getLikelihood();
+				findings.likelihoods.add(likelihood == null ? null : likelihood.clone());
+				List<INode> parents = variable.getLikelihoodParents();
+				findings.likelihoodParents.add(parents == null ? null : new ArrayList<INode>(parents));
+				float[] marginal = null;
+				if (variable.isMarginalList()) {
+					marginal = new float[variable.getStatesSize()];
+					for (int i = 0; i < marginal.length; i++) {
+						marginal[i] = variable.getMarginalAt(i);
+					}
+				}
+				findings.marginals.add(marginal);
+			}
+			return findings;
+		}
+
+		/**
+		 * Puts the findings back on the nodes that are still in {@code network}, and
+		 * removes the findings of the nodes that were not in it.
+		 */
+		void restore(ProbabilisticNetwork network) {
+			for (Node node : network.getNodesCopy()) {
+				if (node instanceof TreeVariable && !nodes.contains(node)) {
+					((TreeVariable) node).resetEvidence();
+				}
+			}
+			for (int n = 0; n < nodes.size(); n++) {
+				TreeVariable variable = nodes.get(n);
+				if (network.getNode(variable.getName()) != variable) {
+					continue; // removed from the network meanwhile
+				}
+				variable.resetEvidence();
+				int evidence = evidences.get(n);
+				float[] likelihood = likelihoods.get(n);
+				if (likelihood != null) {
+					variable.addLikeliHood(likelihood.clone(), likelihoodParents.get(n));
+				} else if (evidence >= 0) {
+					variable.addFinding(evidence);
+				}
+				float[] marginal = marginals.get(n);
+				if (marginal != null) {
+					for (int i = 0; i < marginal.length && i < variable.getStatesSize(); i++) {
+						variable.setMarginalAt(i, marginal[i]);
+					}
+				}
+			}
+		}
 	}
 
 	/** What {@link #startEvaluation()} read from the input pane, and the evaluation to run. */
