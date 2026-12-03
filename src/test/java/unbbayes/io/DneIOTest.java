@@ -31,7 +31,7 @@ public class DneIOTest {
 	 * with a clear message (issue #113, see DneConstructsTest).
 	 */
 	static final java.util.Set<String> UNSUPPORTED = new java.util.HashSet<String>(
-			java.util.Arrays.asList("netica-time-delay.dne"));
+			java.util.Arrays.asList("netica-time-delay.dne", "netica-param.dne"));
 
 	private static boolean debugMode;
 

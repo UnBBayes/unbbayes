@@ -201,6 +201,13 @@ public class DneIO implements BaseIO {
 				// a value (e.g. a comment or title of the network), never a declaration (issue #111)
 				continue;
 			}
+			
+			if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("param")) {
+				// fails if it is a "param <name> {" declaration (issue #113)
+				this.checkParamDeclaration(st);
+				// otherwise, the token after "param" is read again
+				continue;
+			}
 
 			// if declaration is "bnet <name> {", read the name of the network
 			this.loadNetName(st, net);
@@ -565,6 +572,30 @@ public class DneIO implements BaseIO {
 			}
 			net.setName(st.sval);
 		}
+	}
+	
+	/**
+	 * Called when the current token is a "param" outside nodes. If it starts a
+	 * "param &lt;name&gt; {" declaration, a {@link LoadException} is thrown (issue #113): a param is
+	 * a disconnected input node of a network fragment (e.g. the evidence models of the RNetica
+	 * package), declared with states but no table, so the fragment is not a Bayesian network
+	 * UnBBayes can represent (like the nodes of kind DISCONNECTED).
+	 * Otherwise, the last token read is pushed back.
+	 * @param st : tokenizer whose current token is "param"
+	 * @throws LoadException if it is a "param" declaration
+	 * @throws IOException
+	 */
+	protected void checkParamDeclaration(StreamTokenizer st) throws IOException, LoadException {
+		if (this.getNext(st) == StreamTokenizer.TT_WORD) {
+			String name = st.sval;
+			if (this.getNext(st) == '{') {
+				throw new LoadException(ERROR_NET + " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ ": param " + name + " is a disconnected input node of a network fragment (it has no table)."
+						+ " UnBBayes does not support disconnected nodes");
+			}
+		}
+		st.pushBack();
 	}
 	
 	/**
