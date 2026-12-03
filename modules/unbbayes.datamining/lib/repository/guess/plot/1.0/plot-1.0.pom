@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>guess</groupId>
+	<artifactId>plot</artifactId>
+	<version>1.0</version>
+	<description>Copy of mvn_lib/plot.jar, kept here because it is not in Maven Central (#148).</description>
+</project>
