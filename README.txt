@@ -16,6 +16,22 @@ choose "Configure > Convert to Maven Project".
 
 
 
+RUNNING FROM AN IDE (TRACKPAD PINCH ZOOM)
+------------------------------------------
+
+Trackpad pinch zoom on macOS needs a package that Java does not export by
+default. "java -jar unbbayes-<version>.jar" and the shipped unbbayes.sh and
+unbbayes.bat get it from the jar manifest (Add-Exports). When you run
+unbbayes.Main directly (an IDE run configuration, mvn exec, a plug-in
+launcher or "java -cp ..."), add this to the VM arguments:
+
+--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED
+
+Without it, UnBBayes prints one line on standard error saying so, pinch does
+nothing, and Cmd + scroll still zooms. Other platforms can ignore this.
+
+
+
 CREATING A RELEASE
 -------------------
 
