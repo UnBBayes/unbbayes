@@ -461,14 +461,14 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			Component comp = screen.getGraphPane().getGraphViewport();
 			File file = new File(chooser.getSelectedFile().getPath());
 			
-			// the canvas dot grid is for editing only: leave it out of the image
-			boolean showGrid = screen.getGraphPane().isShowGrid();
-			screen.getGraphPane().setShowGrid(false);
+			// the canvas dot grid is for editing only: leave it out of the image, without
+			// touching the canvas's own grid setting (it may follow the View menu)
+			screen.getGraphPane().setGridSuppressed(true);
 			boolean imageSaved;
 			try {
 				imageSaved = saveComponentAsImage(comp, r.width, r.height, file);
 			} finally {
-				screen.getGraphPane().setShowGrid(showGrid);
+				screen.getGraphPane().setGridSuppressed(false);
 			}
 			
 			if(imageSaved){

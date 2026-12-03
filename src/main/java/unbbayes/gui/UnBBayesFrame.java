@@ -1183,6 +1183,9 @@ public class UnBBayesFrame extends JFrame {
 
 		viewMenu.add(tbMenu);
 		viewMenu.addSeparator();
+		// dot grid of the network canvases, remembered between sessions (issue #32)
+		viewMenu.add(new ShowGridMenuItem(resource));
+		viewMenu.addSeparator();
 		viewMenu.add(lafMenu);
 
 		// toolsMenu.add(learningItem);
