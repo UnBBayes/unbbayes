@@ -1,1 +1,16 @@
+# Maven build output
 target/
+
+# Log files written by log4j (src/test/resources/log4j.xml) on every run,
+# including each test run, plus the rolled-over copies (log.txt.1, ...)
+log.txt
+log.txt.*
+
+# Files the application or tests write to the working directory
+/config.cfg
+/structure.json
+/clone.xml
+/novarede.xml
+
+# JVM crash logs
+hs_err_pid*.log
