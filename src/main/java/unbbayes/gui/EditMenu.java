@@ -33,7 +33,9 @@ import unbbayes.gui.util.Shortcuts;
  * {@link NetworkWindow} in edit mode;</li>
  * <li>otherwise nothing happens.</li>
  * </ol>
- * Undo and Redo are shown but disabled until undo/redo is implemented (issue #12).
+ * Undo and Redo act on the selected network window's canvas (issue #12): they are enabled
+ * when it has something to undo or redo, and their labels name the edit ("Undo Delete").
+ * A focused text field with its own undo binding handles them itself.
  */
 public class EditMenu extends JMenu {
 
@@ -59,11 +61,6 @@ public class EditMenu extends JMenu {
 		public KeyStroke getAccelerator() {
 			return accelerator;
 		}
-
-		/** True if the command changes or reads the canvas (all but undo/redo for now). */
-		boolean isCanvasCommand() {
-			return this != UNDO && this != REDO;
-		}
 	}
 
 	/** Where a command will go, see {@link EditMenu#resolveTarget}. */
@@ -83,6 +80,8 @@ public class EditMenu extends JMenu {
 
 	private final WindowSupplier windows;
 	private final Map<Command, JMenuItem> items = new EnumMap<Command, JMenuItem>(Command.class);
+	/** The plain labels ("Undo", "Redo"), shown when there is nothing to name. */
+	private final Map<Command, String> labels = new EnumMap<Command, String>(Command.class);
 
 	/**
 	 * Builds the menu.
@@ -136,6 +135,7 @@ public class EditMenu extends JMenu {
 			item.setAccelerator(command.getAccelerator());
 		}
 		items.put(command, item);
+		labels.put(command, label);
 		add(item);
 	}
 
@@ -173,18 +173,26 @@ public class EditMenu extends JMenu {
 	 * @return the target, never null
 	 */
 	static Target resolveTarget(Command command, Component focusOwner, JInternalFrame selectedWindow) {
-		if (!command.isCanvasCommand()) {
-			return Target.NONE; // undo/redo: not implemented yet (#12)
-		}
 		if (focusOwner instanceof JComponent && !(focusOwner instanceof GraphPane)
 				&& hasOwnHandler(command, (JComponent) focusOwner)) {
 			return Target.FOCUSED_COMPONENT;
 		}
-		if (selectedWindow instanceof NetworkWindow && !((NetworkWindow) selectedWindow).isCompiled()
-				&& ((NetworkWindow) selectedWindow).getGraphPane() != null) {
-			return Target.CANVAS;
+		GraphPane canvas = editableCanvasOf(selectedWindow);
+		if (canvas == null) {
+			return Target.NONE;
 		}
-		return Target.NONE;
+		if ((command == Command.UNDO && !canvas.canUndo()) || (command == Command.REDO && !canvas.canRedo())) {
+			return Target.NONE; // nothing to undo or redo
+		}
+		return Target.CANVAS;
+	}
+
+	/** The canvas of {@code window} if it is a network window in edit mode, else null. */
+	private static GraphPane editableCanvasOf(JInternalFrame window) {
+		if (window instanceof NetworkWindow && !((NetworkWindow) window).isCompiled()) {
+			return ((NetworkWindow) window).getGraphPane();
+		}
+		return null;
 	}
 
 	/** True if {@code component} handles {@code command} itself (text fields, tables...). */
@@ -237,24 +245,42 @@ public class EditMenu extends JMenu {
 		case SELECT_ALL:
 			canvas.selectAllNodes();
 			break;
+		case UNDO:
+			canvas.undo();
+			break;
+		case REDO:
+			canvas.redo();
+			break;
 		default:
 			break;
 		}
 	}
 
-	/** Enables each item only if its command has a target right now. */
+	/**
+	 * Enables each item only if its command has a target right now, and names the edit that
+	 * Undo and Redo would act on ("Undo Delete", "Redo Paste").
+	 */
 	void refreshEnabledState() {
 		Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
 		JInternalFrame window = windows.getSelectedWindow();
 		for (Map.Entry<Command, JMenuItem> entry : items.entrySet()) {
 			entry.getValue().setEnabled(resolveTarget(entry.getKey(), focus, window) != Target.NONE);
 		}
+		GraphPane canvas = editableCanvasOf(window);
+		items.get(Command.UNDO).setText(canvas != null && canvas.canUndo()
+				? canvas.getUndoManager().getUndoPresentationName() : labels.get(Command.UNDO));
+		items.get(Command.REDO).setText(canvas != null && canvas.canRedo()
+				? canvas.getUndoManager().getRedoPresentationName() : labels.get(Command.REDO));
 	}
 
-	/** Enables every implemented command (all but undo/redo, see #12). */
+	/**
+	 * Enables every item and restores the plain labels, so every accelerator works while the
+	 * menu is closed; a command with nothing to act on then does nothing.
+	 */
 	void enableAllAvailable() {
 		for (Map.Entry<Command, JMenuItem> entry : items.entrySet()) {
-			entry.getValue().setEnabled(entry.getKey().isCanvasCommand());
+			entry.getValue().setEnabled(true);
+			entry.getValue().setText(labels.get(entry.getKey()));
 		}
 	}
 }

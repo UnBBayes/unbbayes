@@ -68,12 +68,71 @@ public class EditMenuTest {
 		assertEquals(null, menu.getItem(Command.DELETE).getAccelerator());
 	}
 
+	/**
+	 * Undo/Redo (#12): enabled only when the canvas has something to undo or redo while the
+	 * menu is open, labelled with the edit, and they act on the canvas.
+	 */
 	@Test
-	public void undoAndRedoAreDisabledUntilImplemented() {
+	public void undoAndRedoFollowTheCanvasHistory() {
 		EditMenu menu = menu(window);
-		assertFalse(menu.getItem(Command.UNDO).isEnabled());
+		menu.refreshEnabledState();
+		assertFalse("nothing to undo yet", menu.getItem(Command.UNDO).isEnabled());
 		assertFalse(menu.getItem(Command.REDO).isEnabled());
 		assertTrue(menu.getItem(Command.PASTE).isEnabled());
+
+		int before = net.getNodeCount();
+		GraphPane pane = window.getGraphPane();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		EditMenu.performOnCanvas(Command.DELETE, pane);
+		assertEquals(before - 1, net.getNodeCount());
+
+		menu.refreshEnabledState();
+		assertTrue(menu.getItem(Command.UNDO).isEnabled());
+		assertTrue(menu.getItem(Command.UNDO).getText(),
+				menu.getItem(Command.UNDO).getText().length() > menu.getItem(Command.DELETE).getText().length());
+		assertEquals(Target.CANVAS, EditMenu.resolveTarget(Command.UNDO, null, window));
+
+		EditMenu.performOnCanvas(Command.UNDO, pane);
+		assertEquals(before, net.getNodeCount());
+		menu.refreshEnabledState();
+		assertTrue(menu.getItem(Command.REDO).isEnabled());
+		EditMenu.performOnCanvas(Command.REDO, pane);
+		assertEquals(before - 1, net.getNodeCount());
+	}
+
+	/** When the menu closes, every item is enabled again with its plain label. */
+	@Test
+	public void closingTheMenuRestoresPlainLabels() {
+		EditMenu menu = menu(window);
+		String plain = menu.getItem(Command.UNDO).getText();
+		GraphPane pane = window.getGraphPane();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		pane.deleteSelection();
+		menu.refreshEnabledState();
+		menu.enableAllAvailable();
+		assertEquals(plain, menu.getItem(Command.UNDO).getText());
+		for (Command command : Command.values()) {
+			assertTrue(command.name(), menu.getItem(command).isEnabled());
+		}
+	}
+
+	/** ⌘Z / ⇧⌘Z on the canvas undo and redo, and are consumed so the menu does not repeat them. */
+	@Test
+	public void canvasKeysUndoAndRedo() {
+		GraphPane pane = window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		pane.deleteSelection();
+		int mask = unbbayes.gui.util.Shortcuts.menuMask();
+		java.awt.event.KeyEvent undo = new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L,
+				mask, java.awt.event.KeyEvent.VK_Z, 'z');
+		pane.new CopyPasteKeyManager().keyPressed(undo);
+		assertTrue(undo.isConsumed());
+		assertEquals(before, net.getNodeCount());
+		java.awt.event.KeyEvent redo = new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L,
+				mask | java.awt.event.InputEvent.SHIFT_DOWN_MASK, java.awt.event.KeyEvent.VK_Z, 'Z');
+		pane.new CopyPasteKeyManager().keyPressed(redo);
+		assertEquals(before - 1, net.getNodeCount());
 	}
 
 	@Test

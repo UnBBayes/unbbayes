@@ -2029,7 +2029,7 @@ public class GraphPane extends UCanvas {
 	private final CopyPasteKeyManager pasteSupport = new CopyPasteKeyManager();
 
 	/**
-	 * Canvas shortcuts for select all, cut, copy and paste. They use the platform's menu
+	 * Canvas shortcuts for select all, cut, copy, paste, undo and redo. They use the platform's menu
 	 * shortcut key (⌘ on macOS, Ctrl elsewhere; see {@link Shortcuts}) and react on key
 	 * press, like menu accelerators do. The work itself is done by
 	 * {@link GraphPane#selectAllNodes()}, {@link GraphPane#copySelection()},
@@ -2062,6 +2062,14 @@ public class GraphPane extends UCanvas {
 				break;
 			case KeyEvent.VK_V:
 				pasteFromClipboard();
+				break;
+			case KeyEvent.VK_Z:
+				// ⌘Z undo, ⇧⌘Z redo (Ctrl on Windows/Linux), as in the Edit menu
+				if (e.isShiftDown()) {
+					redo();
+				} else {
+					undo();
+				}
 				break;
 			default:
 				handled = false;
