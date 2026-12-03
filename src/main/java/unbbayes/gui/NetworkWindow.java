@@ -174,6 +174,9 @@ public class NetworkWindow extends UnBBayesModule {
 		jspGraph.setVerticalScrollBar(jspGraph.createVerticalScrollBar());
 		jspGraph.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
 		jspGraph.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
+		// the wheel and two-finger scrolling move the network by 16 pixels a step, not 1 (#59)
+		jspGraph.getHorizontalScrollBar().setUnitIncrement(16);
+		jspGraph.getVerticalScrollBar().setUnitIncrement(16);
 
 		if (net instanceof SingleEntityNetwork) {
 			mode = NetworkWindow.PN_MODE;
@@ -206,8 +209,11 @@ public class NetworkWindow extends UnBBayesModule {
 		jspGraph.getHorizontalScrollBar().addAdjustmentListener(
 				new AdjustmentListener() {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
-						// Do not Update view when filter functionality is on during scrolling
-						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
+						// Do not Update view when filter functionality is on during scrolling,
+						// nor while the canvas zooms or pans itself (#59): rebuilding the
+						// shapes mid-drag would cut the pan short
+						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
+								&& !graphPane.isNavigating()) {
 							graphPane.update();
 						}
 					}
@@ -216,8 +222,11 @@ public class NetworkWindow extends UnBBayesModule {
 		jspGraph.getVerticalScrollBar().addAdjustmentListener(
 				new AdjustmentListener() {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
-						// Do not Update view when filter functionality is on during scrolling
-						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
+						// Do not Update view when filter functionality is on during scrolling,
+						// nor while the canvas zooms or pans itself (#59): rebuilding the
+						// shapes mid-drag would cut the pan short
+						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
+								&& !graphPane.isNavigating()) {
 							graphPane.update();
 						}
 					}

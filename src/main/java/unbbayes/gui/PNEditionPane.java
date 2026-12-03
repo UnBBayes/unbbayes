@@ -551,8 +551,9 @@ public class PNEditionPane extends JPanel {
 				JPanel resizePanel = new JPanel();
 				resizePanel.setLayout(new GridLayout(0, 2));
 
+				// in network (model) units, whatever the zoom (#59)
 				Dimension preferredSize = PNEditionPane.this.netWindow
-						.getGraphPane().getPreferredSize();
+						.getGraphPane().getModelPreferredSize();
 
 				resizePanel.add(new JLabel("X: "));
 				JTextField xField = new JTextField(
@@ -600,7 +601,7 @@ public class PNEditionPane extends JPanel {
 					// Update client's preferred size
 					// because the area has changed
 					PNEditionPane.this.netWindow.getGraphPane()
-							.setPreferredSize(new Dimension(width, height));
+							.setModelPreferredSize(new Dimension(width, height));
 					// Acknowledge the scroll pane
 					PNEditionPane.this.netWindow.getGraphPane().revalidate();
 					PNEditionPane.this.netWindow.getGraphPane().repaint();

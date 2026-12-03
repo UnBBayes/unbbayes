@@ -824,7 +824,7 @@ public class UShape extends JComponent implements ActionListener,
 
 		int widthGap = 20;
 		Rectangle rect = getTextRect(getName());
-		textInput = new JTextField(getName(), 10);
+		textInput = new ZoomAwareTextField(getName(), 10);
 		textInput.setBounds(widthGap, (int) rectText.getY(), (int) getWidth()
 				- widthGap * 2, (int) rectText.getHeight() + 4);
 		// let the look and feel colour the in-place editor (white was unreadable in dark mode)
@@ -1473,7 +1473,12 @@ public class UShape extends JComponent implements ActionListener,
 			createPopupMenu();
 
 			popup.setEnabled(true);
-			popup.show(arg0.getComponent(), arg0.getX(), arg0.getY());
+			// under the pointer at any zoom (#59)
+			if (getCanvas() != null) {
+				getCanvas().showPopup(popup, arg0.getComponent(), arg0.getX(), arg0.getY());
+			} else {
+				popup.show(arg0.getComponent(), arg0.getX(), arg0.getY());
+			}
 		}
 
 	}
@@ -1634,5 +1639,113 @@ public class UShape extends JComponent implements ActionListener,
 	 */
 	public void setNodeNamePattern(Pattern nodeNamePattern) {
 		this.nodeNamePattern = nodeNamePattern;
+	}
+
+	// -----------------------------------------------------------------------------------
+	// Zoom support (issue #59): the canvas paints its shapes scaled, but Swing measures
+	// mouse positions, hit tests and repaint areas as if it were not. These overrides put
+	// them back in the shape's own (model) coordinates. See UCanvas.
+	// -----------------------------------------------------------------------------------
+
+	/**
+	 * Hit test that takes the canvas zoom into account, so Swing sends the mouse events to
+	 * the shape actually drawn under the pointer.
+	 */
+	@Override
+	public boolean contains(int x, int y) {
+		Point p = UCanvas.toModelHitPoint(this, x, y);
+		return super.contains(p.x, p.y);
+	}
+
+	/** Lets the canvas pan first, then handles the event in model coordinates. */
+	@Override
+	protected void processMouseEvent(MouseEvent e) {
+		if (UCanvas.interceptNavigation(this, e)) {
+			e.consume();
+			return;
+		}
+		MouseEvent model = UCanvas.toModelEvent(this, e);
+		super.processMouseEvent(model);
+		if (model != e && model.isConsumed()) {
+			e.consume();
+		}
+	}
+
+	/** Lets the canvas pan first, then handles the event in model coordinates. */
+	@Override
+	protected void processMouseMotionEvent(MouseEvent e) {
+		if (UCanvas.interceptNavigation(this, e)) {
+			e.consume();
+			return;
+		}
+		MouseEvent model = UCanvas.toModelEvent(this, e);
+		super.processMouseMotionEvent(model);
+		if (model != e && model.isConsumed()) {
+			e.consume();
+		}
+	}
+
+	/** On a zoomed canvas, the canvas repaints the (scaled) area instead. */
+	@Override
+	public void repaint(long tm, int x, int y, int width, int height) {
+		if (!UCanvas.repaintZoomed(this, tm, x, y, width, height)) {
+			super.repaint(tm, x, y, width, height);
+		}
+	}
+
+	/**
+	 * The in-place rename field: a text field that, like the shapes, knows the canvas may
+	 * be zoomed (clicks place the caret under the pointer, the caret repaints where it is).
+	 */
+	protected static class ZoomAwareTextField extends JTextField {
+
+		private static final long serialVersionUID = 1L;
+
+		/**
+		 * @param text    initial text
+		 * @param columns preferred width in columns
+		 */
+		public ZoomAwareTextField(String text, int columns) {
+			super(text, columns);
+		}
+
+		@Override
+		public boolean contains(int x, int y) {
+			Point p = UCanvas.toModelHitPoint(this, x, y);
+			return super.contains(p.x, p.y);
+		}
+
+		@Override
+		protected void processMouseEvent(MouseEvent e) {
+			if (UCanvas.interceptNavigation(this, e)) {
+				e.consume();
+				return;
+			}
+			MouseEvent model = UCanvas.toModelEvent(this, e);
+			super.processMouseEvent(model);
+			if (model != e && model.isConsumed()) {
+				e.consume();
+			}
+		}
+
+		@Override
+		protected void processMouseMotionEvent(MouseEvent e) {
+			if (UCanvas.interceptNavigation(this, e)) {
+				e.consume();
+				return;
+			}
+			MouseEvent model = UCanvas.toModelEvent(this, e);
+			super.processMouseMotionEvent(model);
+			if (model != e && model.isConsumed()) {
+				e.consume();
+			}
+		}
+
+		@Override
+		public void repaint(long tm, int x, int y, int width, int height) {
+			if (!UCanvas.repaintZoomed(this, tm, x, y, width, height)) {
+				super.repaint(tm, x, y, width, height);
+			}
+		}
 	}
 }

@@ -59,7 +59,12 @@ public class PrintNet implements Printable, Pageable {
     g2.translate(x - rect.getX(), y - rect.getY() + 30);
     g2.setClip(rect);
     g2.scale(scaleFactor, scaleFactor);
-    net.paint(g);
+    if (net instanceof unbbayes.draw.UCanvas) {
+      // print the network at its real size, whatever the canvas zoom (#59)
+      ((unbbayes.draw.UCanvas) net).paintAtActualSize(g);
+    } else {
+      net.paint(g);
+    }
     g2.setTransform(at);
     g2.setClip(clipRect);
   }

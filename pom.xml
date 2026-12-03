@@ -250,6 +250,11 @@
 							<addClasspath>true</addClasspath>
 							<classpathPrefix>lib</classpathPrefix>
 						</manifest>
+						<manifestEntries>
+							<!-- trackpad pinch-to-zoom on macOS (unbbayes.draw.MacGestures, issue #59);
+								ignored on other platforms and Java versions without the package -->
+							<Add-Exports>java.desktop/com.apple.eawt.event</Add-Exports>
+						</manifestEntries>
 					</archive>
 				</configuration>
 			</plugin>

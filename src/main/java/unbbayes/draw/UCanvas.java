@@ -18,6 +18,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.geom.Line2D;
+import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -29,6 +30,10 @@ import java.util.stream.Collectors;
 
 import javax.swing.JComponent;
 import javax.swing.JLayeredPane;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
 
 import org.apache.commons.math3.stat.descriptive.StatisticalSummary;
 
@@ -139,6 +144,8 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		addMouseListener(this);
 		addComponentListener(this);
 		addKeyListener(this);
+		// zoom with ⌘/Ctrl + wheel and pinch, pan with Space/middle drag (issue #59)
+		navigator.install();
 
 		setFocusable(true);
 
@@ -223,13 +230,19 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		return null;
 	}
 
+	/**
+	 * Grows the canvas so every shape fits in it; it never shrinks. Sizes are in model
+	 * coordinates: at a zoom other than 100% the component is scaled accordingly (#59).
+	 */
 	public void fitCanvasSizeToAllUShapes() {
 		Dimension s;
 		Rectangle rc;
 		UShape shape;
 		int size;
 
-		s = getSize();
+		// what the canvas is meant to hold, not the extra room the viewport adds to fill
+		// the window when zoomed out (that would grow the canvas at every zoom change)
+		s = isPreferredSizeSet() ? getModelPreferredSize() : getModelSize();
 		size = this.getComponentCount();
 
 		for (int i = 0; i < size; i++) {
@@ -241,8 +254,9 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			s.height = Math.max(s.height, rc.y + rc.height);
 		}
 
-		setPreferredSize(s);
-		setSize(s);
+		setModelPreferredSize(s);
+		Dimension view = toViewSize(s);
+		setSize(Math.max(getWidth(), view.width), Math.max(getHeight(), view.height));
 	}
 	
 	// by young4
@@ -311,23 +325,27 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	public void onGestureEnded(UShape s) {
 	}
 
+	/**
+	 * Grows the canvas when a shape is moved past its right or bottom edge. Sizes are in
+	 * model coordinates (see {@link #getModelSize()}).
+	 */
 	public void onPositionChanged(UShape s) {
 		Dimension dim;
-		dim = getSize();
+		dim = getModelSize();
 
 		if (!(s instanceof UShapeLine)) {
 			if (s.getCenterX() + s.getWidth() > dim.width) {
 //				Debug.println(s.ID + "getCenterX=" + s.getCenterX());
-				setPreferredSize(new Dimension(s.getCenterX() + s.getWidth(),
-						dim.height));
-				setSize(new Dimension(s.getCenterX() + s.getWidth(), dim.height));
+				Dimension grown = new Dimension(s.getCenterX() + s.getWidth(), dim.height);
+				setModelPreferredSize(grown);
+				setSize(toViewSize(grown));
 			}
 
 			if (s.getCenterY() + s.getHeight() > dim.height) {
 //				Debug.println(s.ID + "getCenterY=" + s.getCenterY());
-				setPreferredSize(new Dimension(dim.width, s.getCenterY()
-						+ s.getHeight()));
-				setSize(new Dimension(dim.width, s.getCenterY() + s.getHeight()));
+				Dimension grown = new Dimension(dim.width, s.getCenterY() + s.getHeight());
+				setModelPreferredSize(grown);
+				setSize(toViewSize(grown));
 			}
 		}
 	}
@@ -597,10 +615,30 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	/**
 	 * Turns on anti-aliasing for the canvas and, because child graphics are created from
-	 * this one, for every node and arc painted on it.
+	 * this one, for every node and arc painted on it. At a zoom other than 100% the whole
+	 * canvas (grid, nodes, arcs, selection) is painted through a scale transform, so the
+	 * shapes keep their model coordinates (issue #59).
 	 */
 	@Override
 	public void paint(Graphics g) {
+		paintScaled(g, zoom);
+	}
+
+	/**
+	 * Paints the canvas at 100% whatever its zoom, e.g. to print it or save it as an image.
+	 * Like {@link #paint(Graphics)}, {@code g} is in model coordinates; set its clip to the
+	 * area wanted, since the component itself is sized for the current zoom.
+	 *
+	 * @param g where to paint
+	 */
+	public void paintAtActualSize(Graphics g) {
+		paintScaled(g, 1.0);
+	}
+
+	/** The scale the canvas is being painted at, see {@link #paintGrid(Graphics)}. */
+	private double paintScale = 1.0;
+
+	private void paintScaled(Graphics g, double scale) {
 		if (g instanceof Graphics2D) {
 			Graphics2D g2 = (Graphics2D) g;
 			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -612,7 +650,20 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 				g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 			}
 		}
-		super.paint(g);
+		if (scale == 1.0 || !(g instanceof Graphics2D)) {
+			paintScale = 1.0;
+			super.paint(g);
+			return;
+		}
+		Graphics2D scaled = (Graphics2D) g.create();
+		try {
+			scaled.scale(scale, scale);
+			paintScale = scale;
+			super.paint(scaled);
+		} finally {
+			paintScale = 1.0;
+			scaled.dispose();
+		}
 	}
 
 	/**
@@ -675,25 +726,66 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	/**
 	 * Paints the dot grid of the canvas (one {@link NodeStyle#GRID_DOT} square every
-	 * {@link NodeStyle#GRID_SPACING} pixels, in {@link CanvasPalette#grid()}), only inside
-	 * the clip so large canvases stay cheap. It only decorates: nothing snaps to it.
+	 * {@link NodeStyle#GRID_SPACING} model pixels, in {@link CanvasPalette#grid()}), only
+	 * inside the clip so large canvases stay cheap. It only decorates: nothing snaps to it.
+	 * <p>
+	 * When zoomed, the dots follow the model (they move with the nodes) but stay
+	 * {@link NodeStyle#GRID_DOT} screen pixels big; zoomed far out, every second (fourth...)
+	 * dot is left out so the grid never becomes a dense texture.
+	 *
+	 * @param g graphics in model coordinates, as given to {@link #paintComponent(Graphics)}
 	 */
 	protected void paintGrid(Graphics g) {
-		Rectangle clip = g.getClipBounds();
-		if (clip == null) {
-			clip = new Rectangle(0, 0, getWidth(), getHeight());
-		}
-		int step = NodeStyle.GRID_SPACING;
-		int dot = NodeStyle.GRID_DOT;
-		int offset = step / 2; // dots sit between grid lines, away from the canvas edge
-		g.setColor(CanvasPalette.current().grid());
-		int startX = Math.floorDiv(clip.x - offset, step) * step + offset;
-		int startY = Math.floorDiv(clip.y - offset, step) * step + offset;
-		for (int y = startY; y < clip.y + clip.height; y += step) {
-			for (int x = startX; x < clip.x + clip.width; x += step) {
-				g.fillRect(x, y, dot, dot);
+		double scale = paintScale;
+		Graphics2D view = (Graphics2D) g.create();
+		try {
+			if (scale != 1.0) {
+				view.scale(1 / scale, 1 / scale); // back to screen pixels
 			}
+			Rectangle clip = view.getClipBounds();
+			if (clip == null) {
+				clip = new Rectangle(0, 0, getWidth(), getHeight());
+			}
+			int modelStep = gridStep(scale);
+			int dot = NodeStyle.GRID_DOT;
+			int offset = NodeStyle.GRID_SPACING / 2; // dots sit between grid lines, away from the canvas edge
+			view.setColor(CanvasPalette.current().grid());
+			// model grid positions offset + k * modelStep, shown at (offset + k * modelStep) * scale
+			long firstX = (long) Math.floor((clip.x / scale - offset) / modelStep);
+			long firstY = (long) Math.floor((clip.y / scale - offset) / modelStep);
+			for (long j = firstY;; j++) {
+				int y = (int) Math.round((offset + j * modelStep) * scale);
+				if (y >= clip.y + clip.height) {
+					break;
+				}
+				for (long i = firstX;; i++) {
+					int x = (int) Math.round((offset + i * modelStep) * scale);
+					if (x >= clip.x + clip.width) {
+						break;
+					}
+					view.fillRect(x, y, dot, dot);
+				}
+			}
+		} finally {
+			view.dispose();
 		}
+	}
+
+	/** Dots closer than this many screen pixels are thinned out, see {@link #gridStep(double)}. */
+	static final int MIN_GRID_SCREEN_SPACING = 10;
+
+	/**
+	 * @param scale the zoom the grid is painted at
+	 * @return the model distance between painted grid dots: {@link NodeStyle#GRID_SPACING},
+	 *         doubled until the dots are at least {@link #MIN_GRID_SCREEN_SPACING} screen
+	 *         pixels apart
+	 */
+	static int gridStep(double scale) {
+		int step = NodeStyle.GRID_SPACING;
+		while (step * scale < MIN_GRID_SCREEN_SPACING && step < (1 << 20)) {
+			step *= 2;
+		}
+		return step;
 	}
 
 	public void paintComponent(Graphics g) {
@@ -1635,4 +1727,610 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		this.redistributeByBNDependency = useBNDependency;
 	}
 
+	// -----------------------------------------------------------------------------------
+	// Zoom and pan (issue #59)
+	//
+	// The shapes keep their model coordinates (the ones saved in the file) whatever the
+	// zoom: only painting is scaled (paint), and what Swing measures in unscaled
+	// coordinates is corrected where it enters the canvas: mouse events and hit tests
+	// (toModelEvent, contains in UShape), repaint areas (repaint), popup and scroll
+	// positions. The component itself is sized in view pixels, so the scroll pane scrolls
+	// over the zoomed network.
+	// -----------------------------------------------------------------------------------
+
+	/** Name of the bound property fired when the zoom changes (old and new factor). */
+	public static final String ZOOM_PROPERTY = "zoom";
+
+	/** The zoom factor: 1 is 100%, see {@link #setZoom(double)}. */
+	private double zoom = 1.0;
+
+	/** The model size last given to {@link #setModelPreferredSize(Dimension)}. */
+	private Dimension modelPreferredSize;
+
+	/** The view (preferred) size {@link #modelPreferredSize} was scaled to. */
+	private Dimension scaledPreferredSize;
+
+	/**
+	 * How far (model coordinates) the canvas reaches beyond {@link #modelPreferredSize} so
+	 * the last zoom could keep the point under the pointer still; null for no extra room.
+	 */
+	private Dimension modelReach;
+
+	/** Whether Swing's drag autoscrolling was asked for, see {@link #setAutoscrolls(boolean)}. */
+	private boolean autoscrollsWanted = false;
+
+	/** Wheel zoom, pinch, and Space/middle-button panning of this canvas. */
+	private final CanvasNavigator navigator = new CanvasNavigator(this);
+
+	/** Greater than 0 while the canvas itself scrolls its viewport, see {@link #isNavigating()}. */
+	private int navigating = 0;
+
+	/**
+	 * @return true while the canvas is zooming or being panned, i.e. while it moves its own
+	 *         scroll bars. Scroll bar listeners that rebuild the canvas must wait: a rebuild
+	 *         in the middle of a pan would remove the shape the drag started on, and Swing
+	 *         would stop sending it the drag.
+	 */
+	public boolean isNavigating() {
+		return navigating > 0 || navigator.isPanning();
+	}
+
+	/**
+	 * Runs {@code task}, which scrolls or zooms the canvas, with {@link #isNavigating()}
+	 * true.
+	 *
+	 * @param task the navigation
+	 */
+	void navigate(Runnable task) {
+		navigating++;
+		try {
+			task.run();
+		} finally {
+			navigating--;
+		}
+	}
+
+	/**
+	 * @return the zoom factor: 1 is 100%, 0.5 is 50%, 2 is 200%
+	 */
+	public double getZoom() {
+		return zoom;
+	}
+
+	/**
+	 * @return the navigator handling this canvas's wheel zoom, pinch and panning
+	 */
+	public CanvasNavigator getNavigator() {
+		return navigator;
+	}
+
+	/**
+	 * Zooms around the middle of the visible area.
+	 *
+	 * @param newZoom the zoom factor, kept within [{@link CanvasZoom#MIN_ZOOM},
+	 *                {@link CanvasZoom#MAX_ZOOM}]
+	 * @see #setZoom(double, Point)
+	 */
+	public void setZoom(double newZoom) {
+		setZoom(newZoom, null);
+	}
+
+	/**
+	 * Changes the zoom, keeping the network point under {@code anchor} where it is on the
+	 * screen: zooming with the wheel keeps the point under the mouse pointer still.
+	 * Node positions do not change. Fires {@link #ZOOM_PROPERTY}.
+	 *
+	 * @param newZoom the zoom factor, kept within [{@link CanvasZoom#MIN_ZOOM},
+	 *                {@link CanvasZoom#MAX_ZOOM}]
+	 * @param anchor  the fixed point, relative to the scroll pane's viewport (see
+	 *                {@link #toViewportPoint(Point)}); null for the middle of the viewport
+	 */
+	public void setZoom(final double newZoom, final Point anchor) {
+		navigate(new Runnable() {
+			public void run() {
+				applyZoom(newZoom, anchor);
+			}
+		});
+	}
+
+	private void applyZoom(double newZoom, Point anchor) {
+		newZoom = CanvasZoom.clamp(newZoom);
+		if (Math.abs(newZoom - 1.0) < 0.005) {
+			newZoom = 1.0; // wheel zooming passes near 100%: land on the crisp, unscaled view
+		}
+		double oldZoom = zoom;
+		if (CanvasZoom.same(oldZoom, newZoom)) {
+			return;
+		}
+		JViewport viewport = getScrollViewport();
+		Point canvasOrigin = null;
+		Point viewPosition = null;
+		if (viewport != null) {
+			canvasOrigin = canvasOriginInView(viewport);
+			Point p = viewport.getViewPosition();
+			viewPosition = new Point(p.x - canvasOrigin.x, p.y - canvasOrigin.y);
+			if (anchor == null) {
+				Dimension extent = viewport.getExtentSize();
+				anchor = new Point(extent.width / 2, extent.height / 2);
+			}
+		}
+
+		// the model area the canvas must cover does not depend on the zoom
+		Dimension model = getModelPreferredSize();
+		Rectangle content = getContentBounds();
+		if (content != null) {
+			model.width = Math.max(model.width, content.x + content.width);
+			model.height = Math.max(model.height, content.y + content.height);
+		}
+
+		// keep the point under the anchor still: the canvas must reach as far as the area
+		// shown after zooming, even if the network does not (the canvas cannot scroll left
+		// of or above its origin, so near the origin the point may still move)
+		Point wanted = null;
+		Dimension reach = new Dimension(model);
+		if (viewport != null) {
+			wanted = CanvasZoom.anchoredViewPosition(viewPosition, anchor, oldZoom, newZoom);
+			Dimension extent = viewport.getExtentSize();
+			reach.width = Math.max(reach.width,
+					(int) Math.ceil((Math.max(0, wanted.x) + extent.width) / newZoom));
+			reach.height = Math.max(reach.height,
+					(int) Math.ceil((Math.max(0, wanted.y) + extent.height) / newZoom));
+		}
+
+		zoom = newZoom;
+		super.setAutoscrolls(autoscrollsWanted && zoom == 1.0);
+		setModelPreferredSize(model, reach);
+		setSize(toViewSize(reach));
+		revalidate();
+
+		if (viewport != null) {
+			// lay the scroll pane out now, so the new position is not clamped to the old size
+			Component root = SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+			(root != null ? root : viewport).validate();
+			wanted.translate(canvasOrigin.x, canvasOrigin.y);
+			viewport.setViewPosition(
+					CanvasZoom.clampViewPosition(wanted, viewport.getViewSize(), viewport.getExtentSize()));
+		}
+		repaint();
+		firePropertyChange(ZOOM_PROPERTY, oldZoom, newZoom);
+	}
+
+	/** Zooms in one step (⌘+), around the middle of the visible area. */
+	public void zoomIn() {
+		setZoom(CanvasZoom.zoomIn(zoom));
+	}
+
+	/** Zooms out one step (⌘−), around the middle of the visible area. */
+	public void zoomOut() {
+		setZoom(CanvasZoom.zoomOut(zoom));
+	}
+
+	/** Back to 100% (⌘0), around the middle of the visible area. */
+	public void resetZoom() {
+		setZoom(1.0);
+	}
+
+	/**
+	 * Zooms so the whole network fits in the visible area (⇧⌘1), centred, never above
+	 * {@link CanvasZoom#MAX_FIT_ZOOM}. Does nothing on an empty canvas but return to 100%.
+	 */
+	public void zoomToFit() {
+		navigate(new Runnable() {
+			public void run() {
+				applyZoomToFit();
+			}
+		});
+	}
+
+	private void applyZoomToFit() {
+		Rectangle content = getContentBounds();
+		JViewport viewport = getScrollViewport();
+		if (content == null) {
+			applyZoom(1.0, null);
+			return;
+		}
+		Dimension extent = viewport != null ? viewport.getExtentSize() : getVisibleRect().getSize();
+		applyZoom(CanvasZoom.fitZoom(content, extent), null);
+		if (viewport != null) {
+			Point origin = canvasOriginInView(viewport);
+			Point wanted = new Point((int) Math.round(content.getCenterX() * zoom) - extent.width / 2 + origin.x,
+					(int) Math.round(content.getCenterY() * zoom) - extent.height / 2 + origin.y);
+			viewport.setViewPosition(CanvasZoom.clampViewPosition(wanted, viewport.getViewSize(), extent));
+		}
+	}
+
+	/**
+	 * @return the smallest model rectangle holding every visible shape (nodes and arcs), or
+	 *         null if there is none
+	 */
+	public Rectangle getContentBounds() {
+		Rectangle bounds = null;
+		for (int i = 0; i < getComponentCount(); i++) {
+			Component c = getComponent(i);
+			if (!(c instanceof UShape) || !c.isVisible() || c.getWidth() <= 0 || c.getHeight() <= 0) {
+				continue;
+			}
+			bounds = bounds == null ? c.getBounds() : bounds.union(c.getBounds());
+		}
+		return bounds;
+	}
+
+	/**
+	 * @return the viewport of the scroll pane the canvas is shown in (the outermost one
+	 *         that scrolls it), or null if it is not in one
+	 */
+	public JViewport getScrollViewport() {
+		JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+		if (scrollPane != null && scrollPane.getViewport() != null) {
+			return scrollPane.getViewport();
+		}
+		return getParent() instanceof JViewport ? (JViewport) getParent() : null;
+	}
+
+	/**
+	 * @param viewport the scroll viewport
+	 * @return where this canvas's (0,0) is in the viewport's view (usually (0,0); the
+	 *         network window nests the canvas in a second viewport)
+	 */
+	private Point canvasOriginInView(JViewport viewport) {
+		Component view = viewport.getView();
+		if (view == null || view == this) {
+			return new Point();
+		}
+		return SwingUtilities.convertPoint(this, 0, 0, view);
+	}
+
+	/**
+	 * @param canvasPoint a point relative to this component, as Swing reports it (view
+	 *                    coordinates, e.g. a wheel event's position)
+	 * @return the same point relative to the scroll viewport, for
+	 *         {@link #setZoom(double, Point)}; the point itself if there is no viewport
+	 */
+	public Point toViewportPoint(Point canvasPoint) {
+		JViewport viewport = getScrollViewport();
+		return viewport == null ? new Point(canvasPoint) : SwingUtilities.convertPoint(this, canvasPoint, viewport);
+	}
+
+	/**
+	 * @param model a point in model coordinates (where nodes are)
+	 * @return the point on the canvas component, in view pixels
+	 */
+	public Point2D toView(Point2D model) {
+		return CanvasZoom.toView(model, zoom);
+	}
+
+	/**
+	 * @param view a point on the canvas component, in view pixels
+	 * @return the point in model coordinates
+	 */
+	public Point2D toModel(Point2D view) {
+		return CanvasZoom.toModel(view, zoom);
+	}
+
+	/**
+	 * @param model a size in model coordinates
+	 * @return the size in view pixels (rounded up)
+	 */
+	public Dimension toViewSize(Dimension model) {
+		return new Dimension((int) Math.ceil(model.width * zoom - 1e-9), (int) Math.ceil(model.height * zoom - 1e-9));
+	}
+
+	/**
+	 * @return the size of the canvas in model coordinates: the component's size divided by
+	 *         the zoom
+	 */
+	public Dimension getModelSize() {
+		return new Dimension((int) Math.ceil(getWidth() / zoom - 1e-9), (int) Math.ceil(getHeight() / zoom - 1e-9));
+	}
+
+	/**
+	 * @return the preferred size of the canvas in model coordinates, i.e. the area of the
+	 *         network it must let the user scroll to
+	 */
+	public Dimension getModelPreferredSize() {
+		Dimension preferred = getPreferredSize();
+		if (modelPreferredSize != null && preferred.equals(scaledPreferredSize)) {
+			return new Dimension(modelPreferredSize); // exact, no rounding drift
+		}
+		return new Dimension((int) Math.ceil(preferred.width / zoom - 1e-9),
+				(int) Math.ceil(preferred.height / zoom - 1e-9));
+	}
+
+	/**
+	 * Sets the preferred size from a model size: use this rather than
+	 * {@link #setPreferredSize(Dimension)}, which takes view pixels.
+	 *
+	 * @param model the area of the network the canvas must cover, in model coordinates
+	 */
+	public void setModelPreferredSize(Dimension model) {
+		setModelPreferredSize(model, modelReach != null ? modelReach : model);
+	}
+
+	/**
+	 * Sets the preferred size from a model size, letting the canvas reach further (e.g. so
+	 * a zoom can keep the point under the pointer still) without counting the extra room
+	 * as part of the network area: {@link #getModelPreferredSize()} still returns
+	 * {@code model}. The extra room stays until the next zoom change.
+	 *
+	 * @param model the area of the network the canvas must cover, in model coordinates
+	 * @param reach the area it covers for now (at least {@code model} on each axis)
+	 */
+	protected void setModelPreferredSize(Dimension model, Dimension reach) {
+		modelPreferredSize = new Dimension(model);
+		modelReach = new Dimension(reach);
+		scaledPreferredSize = toViewSize(
+				new Dimension(Math.max(model.width, reach.width), Math.max(model.height, reach.height)));
+		setPreferredSize(new Dimension(scaledPreferredSize));
+	}
+
+	/**
+	 * Remembers the request and lets Swing autoscroll while dragging only at 100%: Swing
+	 * compares mouse positions with the visible area without knowing about the zoom.
+	 * Zoomed, {@link #processMouseMotionEvent(MouseEvent)} scrolls instead.
+	 */
+	@Override
+	public void setAutoscrolls(boolean autoscrolls) {
+		autoscrollsWanted = autoscrolls;
+		super.setAutoscrolls(autoscrolls && zoom == 1.0);
+	}
+
+	/**
+	 * Scrolls so that a model rectangle is visible. Children call this through
+	 * {@link JComponent#scrollRectToVisible(Rectangle)} with their own (model) bounds
+	 * added, e.g. the in-place rename field.
+	 *
+	 * @param modelRect the rectangle, in model coordinates
+	 */
+	@Override
+	public void scrollRectToVisible(Rectangle modelRect) {
+		super.scrollRectToVisible(zoom == 1.0 ? modelRect : CanvasZoom.toView(modelRect, zoom));
+	}
+
+	/** Repaints the whole canvas (its size is already in view pixels). */
+	@Override
+	public void repaint() {
+		super.repaint(0, 0, 0, getWidth(), getHeight());
+	}
+
+	/**
+	 * Repaints a model area. Swing calls this with model coordinates when a shape moves,
+	 * is removed or changes, and {@link UShape#repaint(long, int, int, int, int)} sends
+	 * shape repaints here; the area is scaled to the pixels it covers on screen.
+	 */
+	@Override
+	public void repaint(long tm, int x, int y, int width, int height) {
+		if (zoom == 1.0) {
+			super.repaint(tm, x, y, width, height);
+			return;
+		}
+		Rectangle view = CanvasZoom.toView(new Rectangle(x, y, width, height), zoom);
+		view.grow(1, 1); // anti-aliased edges
+		super.repaint(tm, view.x, view.y, view.width, view.height);
+	}
+
+	/**
+	 * Shows a context menu at a point given in the coordinates a (zoom-corrected) mouse
+	 * event reported, so the menu opens under the pointer at any zoom.
+	 *
+	 * @param popup   the menu
+	 * @param invoker this canvas or one of its shapes (the event's component)
+	 * @param x       x relative to {@code invoker}, model units
+	 * @param y       y relative to {@code invoker}, model units
+	 */
+	public void showPopup(JPopupMenu popup, Component invoker, int x, int y) {
+		if (zoom == 1.0 || invoker == null || (invoker != this && !SwingUtilities.isDescendingFrom(invoker, this))) {
+			popup.show(invoker, x, y);
+			return;
+		}
+		Point offset = invoker == this ? new Point() : offsetInCanvas(invoker, this);
+		popup.show(this, (int) Math.round((x + offset.x) * zoom), (int) Math.round((y + offset.y) * zoom));
+	}
+
+	/** Pan gestures first, then the event in model coordinates. */
+	@Override
+	protected void processMouseEvent(MouseEvent e) {
+		if (navigator.interceptMouse(e)) {
+			e.consume();
+			return;
+		}
+		MouseEvent model = toModelEvent(this, e);
+		super.processMouseEvent(model);
+		if (model != e && model.isConsumed()) {
+			e.consume();
+		}
+	}
+
+	/** Pan gestures first, then the event in model coordinates (and drag scrolling when zoomed). */
+	@Override
+	protected void processMouseMotionEvent(MouseEvent e) {
+		if (navigator.interceptMouse(e)) {
+			e.consume();
+			return;
+		}
+		MouseEvent model = toModelEvent(this, e);
+		super.processMouseMotionEvent(model);
+		if (model != e && model.isConsumed()) {
+			e.consume();
+		}
+		if (autoscrollsWanted && zoom != 1.0 && e.getID() == MouseEvent.MOUSE_DRAGGED) {
+			final Rectangle pointer = new Rectangle(e.getX(), e.getY(), 1, 1);
+			navigate(new Runnable() {
+				public void run() {
+					UCanvas.super.scrollRectToVisible(pointer);
+				}
+			});
+		}
+	}
+
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		navigator.attach();
+	}
+
+	@Override
+	public void removeNotify() {
+		navigator.detach();
+		super.removeNotify();
+	}
+
+	/**
+	 * @param c a component
+	 * @return the closest {@link UCanvas} containing {@code c} (not {@code c} itself), or
+	 *         null
+	 */
+	static UCanvas canvasOf(Component c) {
+		for (Component p = c == null ? null : c.getParent(); p != null; p = p.getParent()) {
+			if (p instanceof UCanvas) {
+				return (UCanvas) p;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * @param c a component
+	 * @return the canvas containing {@code c} if it is zoomed (not at 100%), else null
+	 */
+	public static UCanvas zoomedCanvasOf(Component c) {
+		UCanvas canvas = canvasOf(c);
+		return canvas != null && canvas.zoom != 1.0 ? canvas : null;
+	}
+
+	/**
+	 * @param c      a component inside {@code canvas}
+	 * @param canvas the canvas
+	 * @return where {@code c}'s (0,0) is in the canvas, in model coordinates: the sum of
+	 *         the locations of {@code c} and its ancestors below the canvas
+	 */
+	static Point offsetInCanvas(Component c, UCanvas canvas) {
+		Point offset = new Point();
+		for (Component p = c; p != null && p != canvas; p = p.getParent()) {
+			offset.translate(p.getX(), p.getY());
+		}
+		return offset;
+	}
+
+	/**
+	 * Lets the canvas use a mouse event for panning before the component on it gets it.
+	 *
+	 * @param c the canvas or a component on it, receiving {@code e}
+	 * @param e the event, as Swing delivers it
+	 * @return true if the event panned the canvas and must be dropped
+	 */
+	public static boolean interceptNavigation(Component c, MouseEvent e) {
+		UCanvas canvas = c instanceof UCanvas ? (UCanvas) c : canvasOf(c);
+		return canvas != null && canvas.navigator.interceptMouse(e);
+	}
+
+	/**
+	 * Corrects a mouse position Swing measured on a zoomed canvas: see
+	 * {@link CanvasZoom#unzoomLocal(double, double, double)}.
+	 *
+	 * @param c the canvas or a component on it
+	 * @param x x relative to {@code c}, as Swing reports it
+	 * @param y y relative to {@code c}, as Swing reports it
+	 * @return the point relative to {@code c} in model units, or null if {@code c} is not
+	 *         on a zoomed canvas (the point is right as it is)
+	 */
+	public static Point2D toModelLocal(Component c, double x, double y) {
+		UCanvas canvas = c instanceof UCanvas ? (UCanvas) c : zoomedCanvasOf(c);
+		if (canvas == null || canvas.zoom == 1.0) {
+			return null;
+		}
+		Point offset = c == canvas ? new Point() : offsetInCanvas(c, canvas);
+		return new Point2D.Double(CanvasZoom.unzoomLocal(x, offset.x, canvas.zoom),
+				CanvasZoom.unzoomLocal(y, offset.y, canvas.zoom));
+	}
+
+	/**
+	 * Hit test for components on a zoomed canvas: whether the point Swing asks about
+	 * (unscaled) falls inside {@code c} once the zoom is taken into account.
+	 *
+	 * @param c the component
+	 * @param x x relative to {@code c}, as Swing measures it
+	 * @param y y relative to {@code c}, as Swing measures it
+	 * @return the point to test relative to {@code c}, in model units (the given point if
+	 *         {@code c} is not on a zoomed canvas)
+	 */
+	public static Point toModelHitPoint(Component c, int x, int y) {
+		Point2D model = toModelLocal(c, x, y);
+		return model == null ? new Point(x, y)
+				: new Point((int) Math.floor(model.getX()), (int) Math.floor(model.getY()));
+	}
+
+	/**
+	 * @param c the canvas or a component on it, receiving {@code e}
+	 * @param e a mouse event as Swing delivers it
+	 * @return {@code e} itself at 100% or off a canvas, otherwise a copy with the position
+	 *         in model coordinates relative to {@code c} (screen position unchanged)
+	 */
+	public static MouseEvent toModelEvent(Component c, MouseEvent e) {
+		if (e instanceof java.awt.event.MouseWheelEvent) {
+			return e; // the wheel zooms or scrolls in view pixels
+		}
+		Point2D model = toModelLocal(c, e.getX(), e.getY());
+		if (model == null) {
+			return e;
+		}
+		return new MouseEvent(e.getComponent(), e.getID(), e.getWhen(), e.getModifiers() | e.getModifiersEx(),
+				(int) Math.floor(model.getX()), (int) Math.floor(model.getY()), e.getXOnScreen(), e.getYOnScreen(),
+				e.getClickCount(), e.isPopupTrigger(), e.getButton());
+	}
+
+	/**
+	 * Sends a repaint request of a component on a zoomed canvas to the canvas, scaled.
+	 * Swing would otherwise repaint the unscaled area, leaving stale pixels.
+	 *
+	 * @param c      the component asking for a repaint
+	 * @param tm     as in {@link JComponent#repaint(long, int, int, int, int)}
+	 * @param x      x of the area, relative to {@code c}
+	 * @param y      y of the area, relative to {@code c}
+	 * @param width  width of the area
+	 * @param height height of the area
+	 * @return true if it was redirected; false if {@code c} is not on a zoomed canvas and
+	 *         must repaint itself
+	 */
+	public static boolean repaintZoomed(Component c, long tm, int x, int y, int width, int height) {
+		UCanvas canvas = zoomedCanvasOf(c);
+		if (canvas == null) {
+			return false;
+		}
+		if (!c.isShowing()) {
+			return true; // nothing on screen to refresh
+		}
+		Point offset = offsetInCanvas(c, canvas);
+		canvas.repaint(tm, x + offset.x, y + offset.y, width, height);
+		return true;
+	}
+
+	/**
+	 * Runs {@code task} with the canvas at 100% and restores the zoom and scroll position
+	 * afterwards, e.g. to save the network as an image of its real size.
+	 *
+	 * @param task what to do at 100%
+	 */
+	public void runAtActualSize(Runnable task) {
+		if (zoom == 1.0) {
+			task.run();
+			return;
+		}
+		double before = zoom;
+		JViewport viewport = getScrollViewport();
+		Point position = viewport == null ? null : viewport.getViewPosition();
+		setZoom(1.0);
+		try {
+			task.run();
+		} finally {
+			setZoom(before);
+			if (viewport != null) {
+				navigate(new Runnable() {
+					public void run() {
+						viewport.setViewPosition(CanvasZoom.clampViewPosition(position, viewport.getViewSize(),
+								viewport.getExtentSize()));
+					}
+				});
+			}
+		}
+	}
 }
