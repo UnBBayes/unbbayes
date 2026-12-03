@@ -61,6 +61,50 @@ public final class NodeGroupSnapshot {
 		}
 	}
 
+	/**
+	 * The tables of some nodes, saved so they can be put back later; see
+	 * {@link #captureTables(Collection)}.
+	 */
+	public static final class TableState {
+		private final List<SavedTable> tables;
+
+		private TableState(List<SavedTable> tables) {
+			this.tables = tables;
+		}
+
+		/**
+		 * Writes the saved tables back, with the saved variable order, values and parent
+		 * order. A node whose table no longer has exactly the saved variables is left as it
+		 * is (see {@link NodeGroupSnapshot#restoreInto(Network)}).
+		 */
+		public void restore() {
+			for (SavedTable saved : tables) {
+				restoreTable(saved);
+			}
+		}
+	}
+
+	/**
+	 * Saves the tables of {@code owners} as they are now. Used where removing a group alone
+	 * would not give back the earlier tables exactly: undoing an added arc removes the
+	 * parent from the child's table by averaging, which is not the table the child had
+	 * before (e.g. if the user edited the bigger table meanwhile). Nodes without a table we
+	 * can copy are skipped.
+	 *
+	 * @param owners nodes whose tables to save; duplicates are saved once
+	 */
+	public static TableState captureTables(Collection<? extends Node> owners) {
+		Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		List<SavedTable> tables = new ArrayList<SavedTable>();
+		for (Node owner : owners) {
+			PotentialTable table = SelectionSnapshot.tableOf(owner);
+			if (table != null && seen.add(owner)) {
+				tables.add(new SavedTable(owner, table));
+			}
+		}
+		return new TableState(tables);
+	}
+
 	private final List<Node> nodes;
 	private final List<Edge> edges;
 	private final List<Edge> explicitEdges;

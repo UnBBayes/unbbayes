@@ -174,4 +174,74 @@ public class NodeGroupSnapshotTest {
 		}
 		assertEquals(before, signature(net));
 	}
+
+	/** A two-state root node set up the way the editor's "add node" tool makes one. */
+	private static ProbabilisticNode newRoot(String name) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.appendState("s0");
+		node.appendState("s1");
+		PotentialTable table = node.getProbabilityFunction();
+		table.addVariable(node);
+		table.setValue(0, 0.3f);
+		table.setValue(1, 0.7f);
+		return node;
+	}
+
+	/** Add node → undo → redo → undo, captured right after the add as the editor does. */
+	@Test
+	public void addedNodeRoundTrip() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		String before = signature(net);
+		ProbabilisticNode added = newRoot("Added");
+		net.addNode(added);
+		String after = signature(net);
+		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net,
+				Collections.singletonList(added), Collections.<Edge> emptyList());
+
+		snapshot.removeFrom(net); // undo the add
+		assertEquals(before, signature(net));
+		snapshot.restoreInto(net); // redo
+		assertEquals(after, signature(net));
+		assertSame(added, net.getNode("Added"));
+	}
+
+	/**
+	 * Add arc → (edit the child's bigger table) → undo → redo, for an arc into every node.
+	 * Undo must give the child's table from before the add exactly, which averaging the
+	 * new parent away does not once the bigger table has been edited; so the editor saves
+	 * the child's table first ({@link NodeGroupSnapshot#captureTables}).
+	 */
+	@Test
+	public void addedArcRoundTripRestoresTheTableFromBefore() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		ProbabilisticNode root = newRoot("Root");
+		net.addNode(root);
+		for (Node child : new ArrayList<Node>(net.getNodes())) {
+			if (child == root) {
+				continue;
+			}
+			String before = signature(net);
+			NodeGroupSnapshot.TableState tablesBefore = NodeGroupSnapshot
+					.captureTables(Collections.singletonList(child));
+			Edge edge = new Edge(root, child);
+			net.addEdge(edge);
+			// the user then edits the new column of the child's table
+			PotentialTable table = SelectionSnapshot.tableOf(child);
+			int last = table.tableSize() - 1;
+			table.setValue(last, 1 - table.getValue(last));
+			String after = signature(net);
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net,
+					Collections.<Node> emptyList(), Collections.singletonList(edge));
+
+			snapshot.removeFrom(net); // undo the add
+			tablesBefore.restore();
+			assertEquals("undo of arc into " + child, before, signature(net));
+			snapshot.restoreInto(net); // redo
+			assertEquals("redo of arc into " + child, after, signature(net));
+			snapshot.removeFrom(net); // leave the network as it was for the next child
+			tablesBefore.restore();
+			assertEquals(before, signature(net));
+		}
+	}
 }
