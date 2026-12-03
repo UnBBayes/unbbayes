@@ -622,6 +622,8 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 					cliqueTable.opTab(cliqueToJoin.getProbabilityFunction(),
 							PotentialTable.PRODUCT_OPERATOR);
 				}
+				// the temporary clone may be a static singleton: do not let it keep the nodes (and their network) alive (#53)
+				ProbabilisticTable.releaseTemporaryClone(separatorTable);
 			}
 		}
 
