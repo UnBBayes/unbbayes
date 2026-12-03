@@ -159,6 +159,48 @@ public class LikelihoodEvidenceVirtualNodesTest {
 		assertSameMarginals("likelihood and finding entered together", marginals(net, originalNames), both);
 	}
 
+	/**
+	 * {@link JunctionTreeAlgorithm#removeVirtualNodes(unbbayes.prs.INode)} retracts the likelihood
+	 * evidence of one node and keeps the other findings.
+	 */
+	@Test
+	public void removeVirtualNodesRetractsTheLikelihoodOfOneNode() throws Exception {
+		likelihoodQuery();
+		((TreeVariable) net.getNode("A")).addFinding(0);
+		algorithm.propagate();
+
+		TreeVariable x = (TreeVariable) net.getNode("X");
+		x.resetLikelihood();
+		x.resetEvidence();
+		assertEquals(1, algorithm.removeVirtualNodes(x));
+		assertEquals(0, algorithm.removeVirtualNodes(x));
+		algorithm.propagate();
+		assertOnlyOriginalNodes("after retracting X");
+		Map<String, float[]> onlyA = marginals(net, originalNames);
+
+		setUp();
+		((TreeVariable) net.getNode("A")).addFinding(0);
+		algorithm.propagate();
+		assertSameMarginals("posteriors after retracting X", marginals(net, originalNames), onlyA);
+	}
+
+	/**
+	 * The listener that clears virtual nodes after each propagation and an explicit
+	 * {@link JunctionTreeAlgorithm#clearVirtualNodes()} before a reset (the workaround of the MCP
+	 * prototype, #141) still work and give the same result.
+	 */
+	@Test
+	public void explicitClearVirtualNodesStillWorks() throws Exception {
+		Map<String, float[]> withoutCleanup = likelihoodQuery();
+		algorithm.reset();
+		likelihoodQuery();
+		algorithm.clearVirtualNodes();
+		algorithm.reset();
+		assertOnlyOriginalNodes("after clearVirtualNodes and reset");
+		assertSameMarginals("priors", priors, marginals(net, originalNames));
+		assertSameMarginals("likelihood query after the cleanup", withoutCleanup, likelihoodQuery());
+	}
+
 	/** Saving after a likelihood query writes no extra node. */
 	@Test
 	public void savingAfterLikelihoodQueryWritesNoExtraNodes() throws Exception {
