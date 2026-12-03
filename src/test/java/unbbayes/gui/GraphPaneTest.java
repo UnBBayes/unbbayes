@@ -32,6 +32,7 @@ import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import unbbayes.gui.GraphPane.SearchNodeKeyManager;
 import unbbayes.io.NetIO;
@@ -45,8 +46,13 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * {@link GraphPane}, such as drawing the BN in PNG images or programmatically
  * changing the visual configuration.
  * 
+ * <p>
+ * Each test runs on the event dispatch thread and the window is built there and let
+ * settle before the test starts (issue #64), see {@link EdtTestSupport}.
+ * 
  * @author cardialfly
  */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class GraphPaneTest {
 	
 	private NetworkWindow window;
@@ -71,16 +77,31 @@ public class GraphPaneTest {
 	 * @throws java.lang.Exception
 	 */
 	@Before
-	public void setUp() throws Exception {
-		setUpForFilterNodeFunctionality();
-	
+	public void setUp() throws Throwable {
+		// build the window on the EDT, then let the layout it starts (scroll bars that
+		// redraw the canvas, componentMoved of every shape) finish before the test (#64)
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() throws Throwable {
+				setUpForFilterNodeFunctionality();
+			}
+		});
+		EdtTestSupport.settle();
 	}
 
 	/**
 	 * @throws java.lang.Exception
 	 */
 	@After
-	public void tearDown() throws Exception {
+	public void tearDown() throws Throwable {
+		// close the window, so its events do not run during later tests (#64)
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() {
+				if (window != null) {
+					window.dispose();
+				}
+			}
+		});
+		EdtTestSupport.settle();
 	}
 
 	/**
@@ -174,8 +195,8 @@ public class GraphPaneTest {
 		// resize nodes to fit to size of description
 		// before generating PNG image
 		window.getGraphPane().resizeAllToFitText();
-		// keep time for the GUI to finish updating
-		Thread.sleep(100);
+		// let the GUI finish updating
+		EdtTestSupport.settle();
 
 		// print BN to image
 		Rectangle canvasSize = window.getController().calculateNetRectangle();
@@ -838,16 +859,13 @@ public class GraphPaneTest {
 		assertFalse(pane.canUndo());
 	}
 
-	/** Runs everything already queued on the event thread (component-moved events, etc.). */
+	/**
+	 * Runs everything already queued on the event thread (component-moved events, etc.).
+	 * The test itself runs on that thread, so this dispatches them in place
+	 * ({@link EdtTestSupport#settle()}).
+	 */
 	private static void flushEvents() {
-		try {
-			javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
-				public void run() {
-				}
-			});
-		} catch (Exception e) {
-			throw new RuntimeException(e);
-		}
+		EdtTestSupport.settle();
 	}
 
 	private static java.awt.event.MouseEvent mouse(Component source, int id) {
