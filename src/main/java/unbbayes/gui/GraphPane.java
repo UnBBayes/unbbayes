@@ -1729,7 +1729,10 @@ public class GraphPane extends UCanvas {
 	// Edit commands: shared by the canvas key listener and the Edit menu (EditMenu).
 	// ---------------------------------------------------------------------------------
 
-	/** Selects every node on the canvas. */
+	/**
+	 * Selects every node on the canvas and tells the controller, as selecting with the mouse
+	 * does, so the rest of the window (e.g. the evidence tree) follows (CORE-26).
+	 */
 	public void selectAllNodes() {
 		for (Node node : controller.getGraph().getNodes()) {
 			UShape shape = getNodeUShape(node);
@@ -1737,6 +1740,7 @@ public class GraphPane extends UCanvas {
 				shape.setState(UShape.STATE_SELECTED, null);
 			}
 		}
+		onSelectionChanged();
 	}
 
 	/**

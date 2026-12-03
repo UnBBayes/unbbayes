@@ -629,4 +629,13 @@ public class GraphPaneTest {
 		pane.pasteFromClipboard();
 		assertEquals(nodes + 1, net.getNodeCount());
 	}
+
+	/** CORE-26: Select All tells the controller, as mouse selection does. */
+	@Test
+	public void testSelectAllUpdatesController() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.getController().unselectAll();
+		pane.selectAllNodes();
+		assertNotNull(pane.getController().getSelectedNode());
+	}
 }
