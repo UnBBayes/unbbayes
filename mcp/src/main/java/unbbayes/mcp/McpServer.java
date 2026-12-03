@@ -1,0 +1,256 @@
+package unbbayes.mcp;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
+/**
+ * A minimal MCP server: JSON-RPC 2.0 over the stdio transport (one UTF-8 JSON message per line,
+ * no embedded newlines), with the methods a tools-only server needs: {@code initialize},
+ * {@code notifications/initialized}, {@code ping}, {@code tools/list} and {@code tools/call}.
+ * <br/><br/>
+ * Requests are handled one at a time, in the order they arrive.
+ */
+public class McpServer {
+
+	/** The revision this server is written against (see #138), offered when the client asks for another. */
+	public static final String PROTOCOL_VERSION = "2025-06-18";
+
+	/** Revisions whose tool messages are the same for this server; the client's choice is echoed. */
+	static final List<String> SUPPORTED_VERSIONS = Arrays.asList("2025-06-18", "2025-03-26", "2024-11-05");
+
+	public static final String SERVER_NAME = "unbbayes-mcp";
+	public static final String SERVER_VERSION = "0.1.0-SNAPSHOT";
+
+	static final int PARSE_ERROR = -32700;
+	static final int INVALID_REQUEST = -32600;
+	static final int METHOD_NOT_FOUND = -32601;
+	static final int INVALID_PARAMS = -32602;
+	static final int INTERNAL_ERROR = -32603;
+
+	/** Longest message read, in bytes; longer lines are refused (a guard against memory exhaustion). */
+	static final int MAX_LINE_BYTES = 4 * 1024 * 1024;
+
+	private static final String INSTRUCTIONS = "UnBBayes Bayesian network inference, read-only. Call open_network"
+			+ " with a .net, .dne or .xml file inside the allowed folders, list_nodes to see names and states, then"
+			+ " query with evidence and targets. Every probability comes from UnBBayes' junction tree algorithm:"
+			+ " quote the numbers the tools return and do not compute your own. " + McpTools.DATA_NOTICE;
+
+	private final McpTools tools;
+	private final ServerConfig config;
+
+	public McpServer(McpTools tools, ServerConfig config) {
+		this.tools = tools;
+		this.config = config;
+	}
+
+	/** Reads messages until the input ends, writing each response on its own line. */
+	public void serve(InputStream in, OutputStream out) throws IOException {
+		System.err.println("unbbayes-mcp " + SERVER_VERSION + ": serving on stdio; allowed folders " + config.getRoots());
+		LineReader reader = new LineReader(in);
+		String line;
+		while ((line = reader.readLine()) != null) {
+			if (line == LineReader.TOO_LONG) {
+				write(out, error(JSONObject.NULL, INVALID_REQUEST, "message longer than " + MAX_LINE_BYTES + " bytes"));
+				continue;
+			}
+			if (line.trim().isEmpty()) {
+				continue;
+			}
+			Object response = handleLine(line);
+			if (response != null) {
+				write(out, response);
+			}
+		}
+	}
+
+	private static void write(OutputStream out, Object message) throws IOException {
+		// org.json escapes control characters, so the text has no line break
+		byte[] bytes = (message.toString() + "\n").getBytes(StandardCharsets.UTF_8);
+		synchronized (out) {
+			out.write(bytes);
+			out.flush();
+		}
+	}
+
+	/** @return the response (a JSONObject, or a JSONArray for a batch), or null if there is none */
+	Object handleLine(String line) {
+		Object message;
+		try {
+			message = new JSONTokener(line).nextValue();
+		} catch (JSONException e) {
+			return error(JSONObject.NULL, PARSE_ERROR, "parse error: " + e.getMessage());
+		}
+		if (message instanceof JSONArray) {
+			// batches were dropped in 2025-06-18 but are cheap to accept for older clients
+			JSONArray batch = (JSONArray) message;
+			if (batch.length() == 0) {
+				return error(JSONObject.NULL, INVALID_REQUEST, "empty batch");
+			}
+			JSONArray responses = new JSONArray();
+			for (int i = 0; i < batch.length(); i++) {
+				JSONObject response = handle(batch.get(i));
+				if (response != null) {
+					responses.put(response);
+				}
+			}
+			return responses.length() == 0 ? null : responses;
+		}
+		return handle(message);
+	}
+
+	/** @return the response, or null for a notification or a response from the client */
+	JSONObject handle(Object message) {
+		if (!(message instanceof JSONObject)) {
+			return error(JSONObject.NULL, INVALID_REQUEST, "a JSON-RPC message must be an object");
+		}
+		JSONObject request = (JSONObject) message;
+		boolean hasId = request.has("id");
+		Object id = request.opt("id");
+		if (!"2.0".equals(request.opt("jsonrpc"))) {
+			return hasId ? error(id, INVALID_REQUEST, "jsonrpc must be \"2.0\"") : null;
+		}
+		Object method = request.opt("method");
+		if (!(method instanceof String)) {
+			if (request.has("result") || request.has("error")) {
+				return null; // a response to a request of ours: this server sends none
+			}
+			return error(hasId ? id : JSONObject.NULL, INVALID_REQUEST, "method is missing");
+		}
+		if (!hasId) {
+			// notifications/initialized, notifications/cancelled, ...: nothing to answer
+			return null;
+		}
+		JSONObject params = request.optJSONObject("params");
+		try {
+			switch ((String) method) {
+			case "initialize":
+				return result(id, initialize(params));
+			case "ping":
+				return result(id, new JSONObject());
+			case "tools/list":
+				return result(id, new JSONObject().put("tools", tools.definitions()));
+			case "tools/call":
+				return callTool(id, params);
+			default:
+				return error(id, METHOD_NOT_FOUND, "method not found: " + method);
+			}
+		} catch (RuntimeException e) {
+			e.printStackTrace();
+			return error(id, INTERNAL_ERROR, "internal error: " + e);
+		}
+	}
+
+	private JSONObject initialize(JSONObject params) {
+		String requested = params == null ? null : params.optString("protocolVersion", null);
+		String version = SUPPORTED_VERSIONS.contains(requested) ? requested : PROTOCOL_VERSION;
+		return new JSONObject()
+				.put("protocolVersion", version)
+				.put("capabilities", new JSONObject().put("tools", new JSONObject().put("listChanged", false)))
+				.put("serverInfo", new JSONObject().put("name", SERVER_NAME).put("title", "UnBBayes")
+						.put("version", SERVER_VERSION))
+				.put("instructions", INSTRUCTIONS);
+	}
+
+	private JSONObject callTool(Object id, JSONObject params) {
+		if (params == null || !(params.opt("name") instanceof String)) {
+			return error(id, INVALID_PARAMS, "tools/call needs params.name");
+		}
+		String name = params.getString("name");
+		if (!tools.has(name)) {
+			return error(id, INVALID_PARAMS, "unknown tool: " + name);
+		}
+		Object arguments = params.opt("arguments");
+		if (arguments != null && arguments != JSONObject.NULL && !(arguments instanceof JSONObject)) {
+			return error(id, INVALID_PARAMS, "params.arguments must be an object");
+		}
+		JSONObject result;
+		try {
+			JSONObject structured = tools.call(name, arguments instanceof JSONObject ? (JSONObject) arguments : null);
+			result = new JSONObject()
+					.put("content", new JSONArray().put(text(structured.toString())))
+					.put("structuredContent", structured)
+					.put("isError", false);
+		} catch (ToolException e) {
+			JSONObject failure = new JSONObject().put("error",
+					new JSONObject().put("code", e.getCode()).put("message", e.getMessage()));
+			result = new JSONObject()
+					.put("content", new JSONArray().put(text(failure.toString())))
+					.put("isError", true);
+			System.err.println("unbbayes-mcp: " + name + ": " + e.getCode() + ": " + e.getMessage());
+		}
+		return result(id, result);
+	}
+
+	private static JSONObject text(String text) {
+		return new JSONObject().put("type", "text").put("text", text);
+	}
+
+	private static JSONObject result(Object id, JSONObject result) {
+		return new JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", result);
+	}
+
+	static JSONObject error(Object id, int code, String message) {
+		return new JSONObject().put("jsonrpc", "2.0").put("id", id == null ? JSONObject.NULL : id)
+				.put("error", new JSONObject().put("code", code).put("message", message));
+	}
+
+	/** Reads UTF-8 lines of at most {@link #MAX_LINE_BYTES} bytes, without buffering past the need. */
+	static final class LineReader {
+		/** Returned (by identity) for a line that was too long and skipped. */
+		static final String TOO_LONG = new String("<too long>");
+
+		private final InputStream in;
+		private final byte[] buffer = new byte[8192];
+		private int position;
+		private int limit;
+
+		LineReader(InputStream in) {
+			this.in = in;
+		}
+
+		String readLine() throws IOException {
+			ByteArrayOutputStream line = new ByteArrayOutputStream();
+			boolean tooLong = false;
+			while (true) {
+				if (position >= limit) {
+					limit = in.read(buffer);
+					position = 0;
+					if (limit <= 0) {
+						limit = 0;
+						if (line.size() == 0 && !tooLong) {
+							return null;
+						}
+						break;
+					}
+				}
+				byte b = buffer[position++];
+				if (b == '\n') {
+					break;
+				}
+				if (tooLong) {
+					continue;
+				}
+				line.write(b);
+				if (line.size() > MAX_LINE_BYTES) {
+					tooLong = true;
+					line.reset();
+				}
+			}
+			if (tooLong) {
+				return TOO_LONG;
+			}
+			String text = new String(line.toByteArray(), StandardCharsets.UTF_8);
+			return text.endsWith("\r") ? text.substring(0, text.length() - 1) : text;
+		}
+	}
+}
