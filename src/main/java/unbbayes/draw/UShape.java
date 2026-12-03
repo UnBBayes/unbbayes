@@ -569,13 +569,79 @@ public class UShape extends JComponent implements ActionListener,
 		g.setColor(getDrawColor());
 	}
 
+	/**
+	 * The font of this shape's label. The base class keeps the historical 12 pt SansSerif
+	 * ({@link #m_pFont}) so plug-in shapes look as before; the built-in node shapes use
+	 * {@link NodeStyle#labelFont()}. Text is measured and drawn with this font.
+	 */
+	protected Font getLabelFont() {
+		return m_pFont;
+	}
+
+	/** True while the mouse is over this shape (it then draws with the legacy hover red). */
+	protected boolean isHovered() {
+		return CanvasPalette.LEGACY_HOVER.equals(drawColor);
+	}
+
+	/** True if this shape is selected ({@link #STATE_SELECTED}). */
+	protected boolean isSelectedState() {
+		return STATE_SELECTED.equals(getState());
+	}
+
+	/**
+	 * Paints this shape as a modern node of the given kind (see {@link NodeStyle}): soft
+	 * shadow, flat fill in the themed node colour, hairline border that turns to the accent
+	 * on hover or selection (with a halo when selected), a type badge on the left and the
+	 * label centred in the rest of the node, in a colour that reads on the fill.
+	 * Used by the built-in node shapes in their default (non-bar) form.
+	 */
+	protected void paintNodeCard(Graphics g, NodeStyle.Kind kind) {
+		CanvasPalette p = CanvasPalette.current();
+		Graphics2D g2 = (Graphics2D) g;
+		java.awt.geom.Rectangle2D.Double b = NodeStyle.body(getWidth(), getHeight());
+		java.awt.Shape outline = NodeStyle.outline(kind, b.x, b.y, b.width, b.height);
+		boolean selected = getUseSelection() && isSelectedState();
+		boolean hovered = isHovered();
+		Color fill = getPaintBackColor();
+		if (fill == null) {
+			fill = p.nodeFill();
+		}
+		NodeStyle.paintBody(g2, outline, p, fill,
+				NodeStyle.borderColor(p, getLineColor(), hovered, selected, false),
+				NodeStyle.borderWidth(hovered, selected, false), selected);
+		NodeStyle.paintBadge(g2, b.x + NodeStyle.BADGE_INSET, b.getCenterY(), p.badge(kind));
+		if (STATE_WAIT_EDIT.equals(getState())) {
+			return; // the in-place editor shows the name
+		}
+		String label = getLabel();
+		if (label == null || label.isEmpty()) {
+			label = getName();
+		}
+		if (label == null || label.isEmpty()) {
+			return;
+		}
+		// The label is fitted exactly (with an ellipsis) to the space right of the badge,
+		// and centred on the node when it clears the badge.
+		g.setFont(getLabelFont());
+		FontMetrics fm = g.getFontMetrics();
+		label = NodeStyle.fit(fm, label,
+				(int) b.width - NodeStyle.LABEL_INSET_LEFT - NodeStyle.LABEL_INSET_RIGHT);
+		int textWidth = fm.stringWidth(label);
+		int x = NodeStyle.labelX(b.x, b.width, textWidth);
+		int baseline = (int) Math.round(b.getCenterY() + (fm.getAscent() - fm.getDescent()) / 2.0);
+		g.setColor(p.textOn(fill));
+		g.drawString(label, x, baseline);
+		// where the in-place editor goes (see createTextBox)
+		rectText = new Rectangle(x, baseline - fm.getAscent(), textWidth, fm.getAscent());
+	}
+
 	public Rectangle getTextRect(String str) {
 		Rectangle rect;
 		int w = 30;
 		int h = 20;
 
 		if (str != null) {
-			FontMetrics fm = this.getFontMetrics(m_pFont);
+			FontMetrics fm = this.getFontMetrics(getLabelFont());
 
 			w = fm.stringWidth(str);
 			h = fm.getAscent();
@@ -596,7 +662,7 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public String checkLimitedTextSize(Graphics g, Rectangle rect, String str) {
-		return this.checkLimitedTextSize(g, rect, str, m_pFont);
+		return this.checkLimitedTextSize(g, rect, str, getLabelFont());
 	}
 	
 	public String checkLimitedTextSize(Graphics g, Rectangle rect, String str, Font font) {
@@ -605,7 +671,7 @@ public class UShape extends JComponent implements ActionListener,
 		int l;
 
 		if (font == null) {
-			font = m_pFont;
+			font = getLabelFont();
 		}
 		
 		g.setFont(font);
@@ -621,7 +687,7 @@ public class UShape extends JComponent implements ActionListener,
 
 			str = str.substring(0, l - 1);
 
-			str = checkLimitedTextSize(g, rect, str);
+			str = checkLimitedTextSize(g, rect, str, font);
 
 		}
 
@@ -629,7 +695,7 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public String getLimitedTextSize(Graphics g, Rectangle rect, String str) {
-		return this.getLimitedTextSize(g, rect, str, m_pFont);
+		return this.getLimitedTextSize(g, rect, str, getLabelFont());
 	}
 	
 	public String getLimitedTextSize(Graphics g, Rectangle rect, String str, Font font) {
@@ -664,7 +730,7 @@ public class UShape extends JComponent implements ActionListener,
 
 	public void drawText(Graphics g, Rectangle rect, String strName,
 			String strType) {
-		this.drawText(g, rect, strName, strType, m_pFont);
+		this.drawText(g, rect, strName, strType, getLabelFont());
 	}
 	
 	public void drawText(Graphics g, Rectangle rect, String strName,
@@ -700,12 +766,23 @@ public class UShape extends JComponent implements ActionListener,
 			// if this shape is using selection mode, can use selecting line.
 			if (getUseSelection() == true) {
 				if (getState() == STATE_SELECTED) {
-					g.setColor(CanvasPalette.current().accent());
-					g.drawRoundRect(GAP / 2, GAP / 2, getWidth() - GAP - 1,
-							getHeight() - GAP - 1, 5, 5);
+					paintSelectionFrame(g);
 				}
 			}
 		}
+	}
+
+	/**
+	 * Draws the frame that marks this shape as selected; called from
+	 * {@link #drawText(Graphics, Rectangle, String, String, Font)}. The default is the
+	 * historical rounded rectangle in the accent colour, which plug-in shapes still use.
+	 * Shapes that draw their own selection (the built-in nodes, see {@link NodeStyle})
+	 * override this to do nothing.
+	 */
+	protected void paintSelectionFrame(Graphics g) {
+		g.setColor(CanvasPalette.current().accent());
+		g.drawRoundRect(GAP / 2, GAP / 2, getWidth() - GAP - 1,
+				getHeight() - GAP - 1, 5, 5);
 	}
 
 	/** Space between left- or right-aligned text and the edge of its area, in pixels. */
