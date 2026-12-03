@@ -1,10 +1,9 @@
 package unbbayes.controller;
 
-import java.lang.reflect.InvocationTargetException;
-
 import javax.swing.SwingUtilities;
 
 import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.util.SwingThreads;
 
 /**
  * Compiles a network on a background thread (named "progress"), so the window stays
@@ -38,7 +37,7 @@ public class CompilationThread implements Runnable {
 			return; // nothing to compile, as in NetworkController.compileNetwork()
 		}
 		final long ini = System.currentTimeMillis();
-		onEdt(new Runnable() {
+		SwingThreads.runAndWait(new Runnable() {
 			public void run() {
 				sen.prepareCompilation();
 			}
@@ -46,14 +45,14 @@ public class CompilationThread implements Runnable {
 		try {
 			sen.runCompilation();
 		} catch (final Exception e) {
-			onEdt(new Runnable() {
+			SwingThreads.runAndWait(new Runnable() {
 				public void run() {
 					sen.compilationFailed(e);
 				}
 			});
 			return;
 		}
-		onEdt(new Runnable() {
+		SwingThreads.runAndWait(new Runnable() {
 			public void run() {
 				sen.compilationSucceeded(ini);
 				netWindow.changeToPNCompilationPane();
@@ -61,30 +60,5 @@ public class CompilationThread implements Runnable {
 		});
 	}
 
-	/**
-	 * Runs {@code step} on the EDT and waits for it; runs it directly if already there (e.g.
-	 * when {@link #run()} is called on the EDT instead of on the thread).
-	 */
-	private static void onEdt(Runnable step) {
-		if (SwingUtilities.isEventDispatchThread()) {
-			step.run();
-			return;
-		}
-		try {
-			SwingUtilities.invokeAndWait(step);
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Compilation interrupted", e);
-		} catch (InvocationTargetException e) {
-			Throwable cause = e.getCause();
-			if (cause instanceof RuntimeException) {
-				throw (RuntimeException) cause;
-			}
-			if (cause instanceof Error) {
-				throw (Error) cause;
-			}
-			throw new IllegalStateException(cause);
-		}
-	}
 
 }

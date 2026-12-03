@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -17,6 +18,7 @@ import unbbayes.evaluation.IEvaluation;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.evaluation.gui.EvaluationPane;
 import unbbayes.gui.LongTaskProgressBar;
+import unbbayes.gui.util.SwingThreads;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -83,37 +85,24 @@ public class EvaluationController {
 			
 	}
 	
+	/**
+	 * Runs the evaluation; called on the {@link EvaluationThread}. Only the evaluation
+	 * itself runs on the calling thread: reading the input pane, the progress bar, the
+	 * results and the error dialogs run on the event dispatch thread, as Swing requires
+	 * (issue #117).
+	 */
 	void runEvaluation() {
-		evaluationPane.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-		
-		try {
-			validateData();
-		} catch (EvaluationException e) {
-			JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Validation Error", JOptionPane.ERROR_MESSAGE);
-			return;
-		}
-		
-		List<String> targetNodeNameList = evaluationPane.getTargetNodeNameList();
-		List<String> evidenceNodeNameList = evaluationPane.getEvidenceNodeNameList();
-		int sampleSize = evaluationPane.getSampleSizeValue();
-		
-		evaluation = new FastLWApproximateEvaluation(sampleSize);
-		// Start progress bar
-		LongTaskProgressBar progress = new LongTaskProgressBar(false);
-		// Set up what to do once the long task is canceled
-		progress.getCancelButton().addActionListener(new ActionListener() {
-			public void actionPerformed(ActionEvent e) {
-				finishEvaluation();
+		final Thread worker = Thread.currentThread();
+		final Request request = SwingThreads.callAndWait(new Callable<Request>() {
+			public Request call() {
+				return startEvaluation(worker);
 			}
 		});
-		// Register progress bar as observer of the long task
-		evaluation.registerObserver(progress);
-		// Add thread to progress bar to allow canceling the operation
-		progress.setThread(EvaluationThread.t);
-		// Update the pane with the progress bar just created
-		evaluationPane.updateProgressBarPane(progress);
+		if (request == null) {
+			return; // invalid input, already reported
+		}
 
-		Map<String, String> nodeFindingMap = evaluationPane.getNodeConditionMap();
+		Map<String, String> nodeFindingMap = request.nodeFindingMap;
 		ProbabilisticNode node;
 		for (String nodeName : nodeFindingMap.keySet()) {
 			node = (ProbabilisticNode)network.getNode(nodeName);
@@ -125,52 +114,138 @@ public class EvaluationController {
 			}
 		}
 		
+		final List<EvidenceEvaluation> evidenceEvaluationList;
+		final String[] header;
+		final Float[][] rowData;
+		final float pcc;
+		final float error;
 		try {
 			// Run the long task
-			evaluation.evaluate(network, targetNodeNameList, evidenceNodeNameList, false);
-			// Set long task as done on the progress bar (100%)
-			progress.setProgressBar(10000);
+			evaluation.evaluate(network, request.targetNodeNameList, request.evidenceNodeNameList, false);
 			
-			List<EvidenceEvaluation> evidenceEvaluationList = evaluation.getBestMarginalImprovement();
+			evidenceEvaluationList = evaluation.getBestMarginalImprovement();
+			pcc = evaluation.getEvidenceSetPCC();
+			error = evaluation.getError();
 			
-			for (EvidenceEvaluation evidenceEvaluation : evidenceEvaluationList) {
-				evidenceEvaluation.setCost(evaluationPane.getCost(evidenceEvaluation.getName()));
-			}
+			node = (ProbabilisticNode)network.getNode(request.targetNodeNameList.get(0));
 			
-			evaluationPane.setPccValue(evaluation.getEvidenceSetPCC());
-			
-			evaluationPane.setErrorValue(evaluation.getError());
-			
-			evaluationPane.addOutputValues(evidenceEvaluationList);
-			
-			node = (ProbabilisticNode)network.getNode(targetNodeNameList.get(0));
-			
-			String[] header = new String[node.getStatesSize()];
+			header = new String[node.getStatesSize()];
 			for (int i = 0; i < node.getStatesSize(); i++) {
 				header[i] = node.getStateAt(i);
 			}
 			
 			float[][] data = evaluation.getEvidenceSetCM();
-			Float[][] rowData = new Float[data.length][data[0].length];
+			rowData = new Float[data.length][data[0].length];
 			for (int i = 0; i < rowData.length; i++) {
 				for (int j = 0; j < rowData[0].length; j++) {
 					rowData[i][j] = data[i][j];
 				}
 			}
-			
-			evaluationPane.setUpOutputCM(rowData, header);
-			
-			evaluationPane.revalidate();
-			evaluationPane.repaint();
 		} catch (Exception e) {
-			JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Evaluation Error", JOptionPane.ERROR_MESSAGE);
+			showErrorAndFinish(e);
+			return;
+		}
+
+		final boolean[] shown = new boolean[1];
+		SwingThreads.runAndWait(new Runnable() {
+			public void run() {
+				// Set long task as done on the progress bar (100%)
+				request.progress.setProgressBar(10000);
+				try {
+					for (EvidenceEvaluation evidenceEvaluation : evidenceEvaluationList) {
+						evidenceEvaluation.setCost(evaluationPane.getCost(evidenceEvaluation.getName()));
+					}
+					
+					evaluationPane.setPccValue(pcc);
+					
+					evaluationPane.setErrorValue(error);
+					
+					evaluationPane.addOutputValues(evidenceEvaluationList);
+					
+					evaluationPane.setUpOutputCM(rowData, header);
+					
+					evaluationPane.revalidate();
+					evaluationPane.repaint();
+					shown[0] = true;
+				} catch (Exception e) {
+					JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Evaluation Error", JOptionPane.ERROR_MESSAGE);
+					finishEvaluation();
+				}
+			}
+		});
+		if (!shown[0]) {
 			return;
 		}
 		
 		// Reset evidences to all finding/conditional nodes, which means they do not have findings any more.  
 		network.resetEvidences();
 		
-		finishEvaluation();
+		SwingThreads.runAndWait(new Runnable() {
+			public void run() {
+				finishEvaluation();
+			}
+		});
+	}
+
+	/** What {@link #startEvaluation(Thread)} read from the input pane. */
+	private static class Request {
+		List<String> targetNodeNameList;
+		List<String> evidenceNodeNameList;
+		Map<String, String> nodeFindingMap;
+		LongTaskProgressBar progress;
+	}
+
+	/**
+	 * On the EDT: checks and reads the input pane and sets up the progress bar, or reports
+	 * invalid input and returns null.
+	 * @param worker the thread that runs the evaluation, stopped by the progress bar's
+	 * Cancel button
+	 */
+	private Request startEvaluation(Thread worker) {
+		evaluationPane.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+		
+		try {
+			validateData();
+		} catch (EvaluationException e) {
+			JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Validation Error", JOptionPane.ERROR_MESSAGE);
+			evaluationPane.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
+			return null;
+		}
+		
+		Request request = new Request();
+		request.targetNodeNameList = evaluationPane.getTargetNodeNameList();
+		request.evidenceNodeNameList = evaluationPane.getEvidenceNodeNameList();
+		int sampleSize = evaluationPane.getSampleSizeValue();
+		
+		evaluation = new FastLWApproximateEvaluation(sampleSize);
+		// Start progress bar
+		LongTaskProgressBar progress = new LongTaskProgressBar(false);
+		// Set up what to do once the long task is canceled
+		progress.getCancelButton().addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				finishEvaluation();
+			}
+		});
+		// Register progress bar as observer of the long task (it updates itself on the EDT)
+		evaluation.registerObserver(progress);
+		// Add thread to progress bar to allow canceling the operation
+		progress.setThread(worker);
+		// Update the pane with the progress bar just created
+		evaluationPane.updateProgressBarPane(progress);
+		request.progress = progress;
+
+		request.nodeFindingMap = evaluationPane.getNodeConditionMap();
+		return request;
+	}
+
+	/** Reports an error of the evaluation and resets the pane, on the EDT. */
+	private void showErrorAndFinish(final Exception e) {
+		SwingThreads.runAndWait(new Runnable() {
+			public void run() {
+				JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Evaluation Error", JOptionPane.ERROR_MESSAGE);
+				finishEvaluation();
+			}
+		});
 	}
 	
 	private void finishEvaluation() {
