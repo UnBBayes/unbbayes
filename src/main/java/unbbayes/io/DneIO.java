@@ -288,6 +288,32 @@ public class DneIO implements BaseIO {
 
 
 	/**
+	 * Skips a block whose opening brace is the current token, with the blocks nested in it.
+	 * Quoted strings are single tokens, so a brace inside a string does not count.
+	 * @param st : tokenizer whose current token is "{"
+	 * @param nodeName : name of the node the block is in, for the error message
+	 * @throws LoadException if the file ends inside the block
+	 * @throws IOException
+	 * @return the token after the closing brace of the block (usually ";")
+	 */
+	protected int skipBlock(StreamTokenizer st, String nodeName) throws IOException, LoadException {
+		int depth = 1;
+		while (depth > 0) {
+			getNext(st);
+			if (st.ttype == StreamTokenizer.TT_EOF) {
+				throw new LoadException(ERROR_NET + " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ ": end of file in node " + nodeName);
+			} else if (st.ttype == '{') {
+				depth++;
+			} else if (st.ttype == '}') {
+				depth--;
+			}
+		}
+		return getNext(st);
+	}
+
+	/**
 	* Reads and skips all tokens before next end of line token.
 	*
 	* @param tokenizer Stream tokenizer
@@ -750,6 +776,12 @@ public class DneIO implements BaseIO {
 				getNext(st);
 				continue;
 			}
+			if (st.ttype == '{') {
+				// a block that UnBBayes does not read, e.g. the user-defined fields "user U1 { ... };" (issue #113).
+				// Its closing brace is not the end of the node.
+				this.skipBlock(st, node.getName());
+				continue;
+			}
 			if (st.sval.equals("whenchanged")) {
 				// ignore
 				while (getNext(st) != ';');
@@ -883,9 +915,20 @@ public class DneIO implements BaseIO {
 				getNext(st); // The name of the visual
 				getNext(st);
 				if (st.ttype == '{') {
-					getNext(st);
-					while (st.ttype != '}' && st.ttype != StreamTokenizer.TT_EOF) {
-						if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("center")) {
+					// read the "center" of the block, not of its inner blocks (e.g. "link 1 { ... };"),
+					// up to the closing brace of the block (issue #113)
+					int depth = 1;
+					while (depth > 0) {
+						getNext(st);
+						if (st.ttype == StreamTokenizer.TT_EOF) {
+							throw new LoadException(ERROR_NET + " l."
+									+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+									+ ": end of file in node " + node.getName());
+						} else if (st.ttype == '{') {
+							depth++;
+						} else if (st.ttype == '}') {
+							depth--;
+						} else if (depth == 1 && st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("center")) {
 							getNext(st);
 							int x = Integer.parseInt(st.sval);
 							if (x <= 0) {
@@ -898,8 +941,9 @@ public class DneIO implements BaseIO {
 							}
 							node.setPosition(x, y);
 						}
-						getNext(st);
 					}
+					// the token after the block (";"): the node goes on until its own closing brace
+					getNext(st);
 				} else {
 					throw new LoadException(
 							ERROR_NET
