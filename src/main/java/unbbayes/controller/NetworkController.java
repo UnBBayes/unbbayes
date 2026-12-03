@@ -22,6 +22,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 
 import unbbayes.evaluation.controller.EvaluationController;
 import unbbayes.gui.FileIcon;
@@ -700,7 +701,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public void previewPrintLog(final JTextArea texto, final JDialog dialog) {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
-		Thread t = new Thread(new Runnable() {
+		// a print preview only builds Swing components: build it on the EDT (#117)
+		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
 				PrintText it = new PrintText(texto, new PageFormat());
 				PrintPreviewer pp = new PrintPreviewer(it, 0);
@@ -712,8 +714,6 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				dlg.setVisible(true);
 			}
 		});
-
-		t.start();
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 	}
 
@@ -724,7 +724,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public void previewPrintTable() {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
-		Thread t = new Thread(new Runnable() {
+		// a print preview only builds Swing components: build it on the EDT (#117)
+		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
 				List<JTable> tabelas = new ArrayList<JTable>();
 				List<Object> donos = new ArrayList<Object>();
@@ -747,7 +748,6 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				dlg.setVisible(true);
 			}
 		});
-		t.start();
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 	}
 
@@ -760,7 +760,8 @@ public class NetworkController implements KeyListener, INetworkMediator {
 	 */
 	public void previewPrintNet(final JComponent rede, final Rectangle retangulo) {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
-		Thread t = new Thread(new Runnable() {
+		// a print preview only builds Swing components: build it on the EDT (#117)
+		SwingUtilities.invokeLater(new Runnable() {
 			public void run() {
 				String rotulo = JOptionPane.showInputDialog(screen,
 						resource.getString("askTitle"),
@@ -779,8 +780,6 @@ public class NetworkController implements KeyListener, INetworkMediator {
 				dlg.setVisible(true);
 			}
 		});
-
-		t.start();
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 	}
 
