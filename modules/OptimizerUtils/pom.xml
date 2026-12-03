@@ -78,8 +78,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.7</source>
-					<target>1.7</target>
+					<source>1.8</source>
+					<target>1.8</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -110,7 +110,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.bn.inference.extension.NoisyMax</artifactId>
-				<version>0.1.1</version>
+				<version>0.1.2-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- Libraries for reading csv files -->

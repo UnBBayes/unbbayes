@@ -178,8 +178,8 @@
 				<artifactId>maven-compiler-plugin</artifactId>
 				<version>3.1</version>
 				<configuration>
-					<source>1.5</source>
-					<target>1.5</target>
+					<source>1.8</source>
+					<target>1.8</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -204,18 +204,18 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-	 			<version>4.21.18</version>
+	 			<version>4.22.19-SNAPSHOT</version>
 				<!-- <version>4.1.0</version> -->
 			</dependency>
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-				<version>1.2.5</version>
+				<version>1.2.7-SNAPSHOT</version>
 			</dependency>
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.14.13</version>
+				<version>1.19.15-SNAPSHOT</version>
 			</dependency>		
 	</dependencies>
 	<reporting>

@@ -216,8 +216,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.5</source>
-					<target>1.5</target>
+					<source>1.8</source>
+					<target>1.8</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -292,9 +292,9 @@
 				available plug-ins and the functions they provide (via extension
 				points and extensions). http://jpf.sourceforge.net/index.html
 			-->
-			<groupId>guess</groupId>
+			<groupId>net.sf.jpf</groupId>
 			<artifactId>jpf</artifactId>
-			<version>1.5</version>
+			<version>1.5-SNAPSHOT</version>
 		</dependency>
 
 
