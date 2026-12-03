@@ -158,7 +158,7 @@ public class UShape extends JComponent implements ActionListener,
 	protected static Font m_biFont = new Font("Monospaced", Font.BOLD
 			| Font.ITALIC, 36);
 
-	protected static Font m_pFont = new Font("SanSerif", Font.PLAIN, 12);
+	protected static Font m_pFont = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
 
 	protected static Font m_bFont = new Font("Serif", Font.BOLD, 24);
 
