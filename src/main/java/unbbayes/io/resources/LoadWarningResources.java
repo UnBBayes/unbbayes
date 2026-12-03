@@ -2,8 +2,59 @@ package unbbayes.io.resources;
 
 import java.util.ListResourceBundle;
 
+/**
+ * Messages of the non-fatal problems found while loading a file ({@link unbbayes.io.LoadWarning},
+ * issues #116 and #120), in English. The keys are the codes of the warnings, and the values are
+ * {@link java.text.MessageFormat} patterns whose arguments are described at each code (so a quote
+ * that is part of the text is written as two quotes, ''). The Portuguese messages are in
+ * {@link LoadWarningResources_pt}, with the same keys.
+ * <br/><br/>
+ * Swing-free: part of the core.
+ */
 public class LoadWarningResources extends ListResourceBundle {
+
+	/*
+	 * (non-Javadoc)
+	 * @see java.util.ListResourceBundle#getContents()
+	 */
 	protected Object[][] getContents() {
-		return new Object[0][];
+		return contents;
 	}
+
+	static final Object[][] contents = {
+		// the line of a warning, before its message: {0} line
+		{"line", "Line {0}: "},
+
+		// .dne
+		{"dne.stateTitles.mismatch", "Node {0} has {1} states and {2} state titles: the titles were ignored"
+				+ " and the states keep their identifiers."},
+		{"dne.stateTitles.duplicate", "The state titles of node {0} are not unique ({1}): the titles were"
+				+ " ignored and the states keep their identifiers."},
+		{"dne.block.ignored", "UnBBayes does not read the {3,choice,0#\"{0}\" blocks|1#user-defined fields"
+				+ " (\"user\" blocks)} of nodes, which were ignored in {1,choice,1#1 node|1<{1} nodes}: {2}."
+				+ " Saving the file does not write them."},
+		{"dne.decisionPolicy.ignored", "The policy of decision node {0} (its \"{1}\", from a network solved"
+				+ " by Netica) was ignored: UnBBayes computes the policy when it compiles the network."},
+		{"dne.kind.readAsChance", "Node {0} has kind = {1}, which UnBBayes does not know (older versions of"
+				+ " Netica write ASSUME): it was loaded as a chance node, and saving the file writes it as one"
+				+ " (kind = NATURE)."},
+		{"dne.probs.missing", "Node {0} has no probability table in the file (no \"probs\"): its table was"
+				+ " left empty, please fill it in before compiling the network."},
+
+		// .net
+		{"net.hierarchyLabels.repaired", "The node hierarchy was written by an older version without escapes:"
+				+ " {0,choice,1#1 label was read as a folder|1<{0} labels were read as folders} and repaired ({1})."
+				+ " Saving the file writes them escaped."},
+		{"net.unescapedQuote", "The {1,choice,0#explanation description|1#explanation phrase for {2}} of node"
+				+ " {0} has a quote that is not escaped (a file written by an older version): only \"{3}\" was"
+				+ " read, and the rest of the line was ignored: {4}"},
+		{"net.huginDeclarations.ignored", "HUGIN-specific declarations ({2}) of {0,choice,1#1 node|1<{0} nodes}"
+				+ " were ignored: {1}. Saving the file does not write them."},
+		{"net.potential.empty", "The potential of node {0} is empty: its table was left empty, please fill it"
+				+ " in before compiling the network."},
+
+		// XMLBIF
+		{"xmlbif.version.fallback", "The file declares XMLBIF version {0}, but it was read as XMLBIF {1} (the"
+				+ " version whose format it has): please check the network. Saving the file writes XMLBIF 0.6."},
+	};
 }

@@ -107,11 +107,11 @@ public class LoadWarningsDialogTest {
 		List<LoadWarning> warnings = new ArrayList<LoadWarning>();
 		warnings.add(LoadWarning.create(LoadWarning.NET_POTENTIAL_EMPTY, "A", 13, "A"));
 		warnings.add(new LoadWarning("b", "Second problem.", null, 7));
-		assertEquals("• Line 13: The potential of node A is empty: its table was filled with zeros, so the network"
-				+ " does not compile until the table is filled in.\n\n• Line 7: Second problem.",
+		assertEquals("• Line 13: The potential of node A is empty: its table was left empty, please fill it in"
+				+ " before compiling the network.\n\n• Line 7: Second problem.",
 				LoadWarningsDialog.formatWarnings(warnings, java.util.Locale.ENGLISH));
-		assertEquals("• Linha 13: O potencial do nó A está vazio: sua tabela foi preenchida com zeros, e a rede"
-				+ " não compila até que a tabela seja preenchida.\n\n• Linha 7: Second problem.",
+		assertEquals("• Linha 13: O potencial do nó A está vazio: sua tabela ficou vazia, preencha-a antes de"
+				+ " compilar a rede.\n\n• Linha 7: Second problem.",
 				LoadWarningsDialog.formatWarnings(warnings, java.util.Locale.forLanguageTag("pt-BR")));
 	}
 

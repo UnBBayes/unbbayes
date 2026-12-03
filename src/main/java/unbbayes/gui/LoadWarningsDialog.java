@@ -9,6 +9,7 @@ import java.awt.event.KeyEvent;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 import javax.swing.BorderFactory;
@@ -92,19 +93,28 @@ public class LoadWarningsDialog extends JDialog {
 
 	/**
 	 * @param warnings : the warnings
-	 * @return one paragraph per warning, each starting with a bullet
+	 * @return one paragraph per warning, each starting with a bullet, in the language of the GUI
+	 * (issue #120)
+	 * @see #formatWarnings(List, Locale)
 	 */
-	public static String formatWarnings(List<LoadWarning> warnings, java.util.Locale locale) {
-		return formatWarnings(warnings);
+	public static String formatWarnings(List<LoadWarning> warnings) {
+		return formatWarnings(warnings, unbbayes.util.ResourceController.newInstance().getDefaultLocale());
 	}
 
-	public static String formatWarnings(List<LoadWarning> warnings) {
+	/**
+	 * @param warnings : the warnings
+	 * @param locale : the language of the messages (English if there are none in that language)
+	 * @return one paragraph per warning, each starting with a bullet, with the line of the warning
+	 * if it is known (issue #120)
+	 * @see LoadWarning#toString(Locale)
+	 */
+	public static String formatWarnings(List<LoadWarning> warnings, Locale locale) {
 		StringBuilder text = new StringBuilder();
 		for (LoadWarning warning : warnings) {
 			if (text.length() > 0) {
 				text.append("\n\n");
 			}
-			text.append("• ").append(warning.toString());
+			text.append("• ").append(warning.toString(locale));
 		}
 		return text.toString();
 	}
