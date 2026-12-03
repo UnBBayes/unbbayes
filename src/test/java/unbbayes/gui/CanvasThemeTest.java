@@ -117,4 +117,27 @@ public class CanvasThemeTest {
 			assertEquals(palette.accent(), new Color(img.getRGB(handle.getWidth() / 2, handle.getHeight() / 2)));
 		}
 	}
+
+	/**
+	 * The canvas paints a quiet dot grid, which can be turned off (it is left out of
+	 * exported images).
+	 */
+	@Test
+	public void canvasPaintsADotGridThatCanBeTurnedOff() throws Exception {
+		for (boolean dark : new boolean[] { false, true }) {
+			if (dark) {
+				FlatDarkLaf.setup();
+			} else {
+				FlatLightLaf.setup();
+			}
+			CanvasPalette palette = CanvasPalette.current();
+			GraphPane pane = paintCanvas();
+			// a grid dot near the empty bottom-right corner (dots every 20 px from 10 px)
+			int x = 790, y = 590;
+			assertEquals(palette.grid(), pixel(pane, x, y));
+			assertEquals(palette.canvas(), pixel(pane, x + 5, y + 5));
+			pane.setShowGrid(false);
+			assertEquals(palette.canvas(), pixel(pane, x, y));
+		}
+	}
 }
