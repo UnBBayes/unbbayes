@@ -23,6 +23,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
+import javax.swing.undo.CannotRedoException;
+import javax.swing.undo.CannotUndoException;
+import javax.swing.undo.UndoManager;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -81,7 +84,9 @@ import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
+import unbbayes.gui.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.extension.IPluginNode;
@@ -1785,7 +1790,7 @@ public class GraphPane extends UCanvas {
 			// order matters: deleting first would strip the arcs and shrink the tables
 			InternalClipboard.getInstance().putToClipboard(
 					SelectionSnapshot.capture(controller.getGraph(), group));
-			super.DeleteSelectedShape();
+			deleteSelectedRecordingUndo(resource.getString("cutItem"));
 		}
 	}
 
@@ -1823,7 +1828,9 @@ public class GraphPane extends UCanvas {
 			return;
 		}
 		try {
-			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot);
+			List<Node> pasted = new ArrayList<Node>();
+			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted);
+			recordPaste(pasted);
 			if (!warnings.isEmpty() && pasteWarningHandler != null) {
 				pasteWarningHandler.accept(warnings);
 			}
@@ -1873,8 +1880,124 @@ public class GraphPane extends UCanvas {
 		if (!isStructureEditable()) {
 			return;
 		}
-		super.DeleteSelectedShape();
+		DeleteSelectedShape();
 	}
+
+	// ---------------------------------------------------------------------------------
+	// Undo / redo (issue #12, ADR-002). Delete, cut and paste are recorded so far; other
+	// edits are not yet, see the ADR's slices.
+	// ---------------------------------------------------------------------------------
+
+	/** How many steps undo keeps (ADR-002). */
+	public static final int UNDO_LIMIT = 100;
+
+	private final UndoManager undoManager = createUndoManager();
+
+	private static UndoManager createUndoManager() {
+		UndoManager manager = new UndoManager();
+		manager.setLimit(UNDO_LIMIT);
+		return manager;
+	}
+
+	/** This canvas's undo history. */
+	public UndoManager getUndoManager() {
+		return undoManager;
+	}
+
+	/** True if there is an edit to undo and the network can be edited (not compiled). */
+	public boolean canUndo() {
+		return isStructureEditable() && undoManager.canUndo();
+	}
+
+	/** True if there is an edit to redo and the network can be edited (not compiled). */
+	public boolean canRedo() {
+		return isStructureEditable() && undoManager.canRedo();
+	}
+
+	/** Undoes the last recorded edit, if any; does nothing in compiled mode. */
+	public void undo() {
+		if (canUndo()) {
+			try {
+				undoManager.undo();
+			} catch (CannotUndoException e) {
+				Debug.println(GraphPane.class, "Cannot undo", e);
+			}
+		}
+	}
+
+	/** Redoes the last undone edit, if any; does nothing in compiled mode. */
+	public void redo() {
+		if (canRedo()) {
+			try {
+				undoManager.redo();
+			} catch (CannotRedoException e) {
+				Debug.println(GraphPane.class, "Cannot redo", e);
+			}
+		}
+	}
+
+	/**
+	 * Deletes the selected nodes and arcs, recording the deletion so it can be undone.
+	 * Every delete path (Delete key, Edit menu, toolbar) ends here.
+	 */
+	@Override
+	public void DeleteSelectedShape() {
+		deleteSelectedRecordingUndo(resource.getString("deleteItem"));
+	}
+
+	/**
+	 * Deletes the selection like {@link UCanvas#DeleteSelectedShape()}, after capturing it
+	 * in a {@link NodeGroupSnapshot} that undo puts back.
+	 *
+	 * @param editName how the edit is named in the Edit menu ("Delete", "Cut")
+	 */
+	private void deleteSelectedRecordingUndo(String editName) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		List<Node> nodes = getSelectedGroup();
+		List<Edge> arcs = getSelectedArcs();
+		if (!(graph instanceof Network) || (nodes.isEmpty() && arcs.isEmpty())) {
+			super.DeleteSelectedShape();
+			return;
+		}
+		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, nodes, arcs);
+		super.DeleteSelectedShape();
+		undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
+	}
+
+	/** Records that {@code pasted} were just added by a paste. */
+	private void recordPaste(List<Node> pasted) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (graph instanceof Network && !pasted.isEmpty()) {
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, pasted,
+					Collections.<Edge> emptyList());
+			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
+					resource.getString("pasteItem"), afterUndoOrRedo));
+		}
+	}
+
+	/** The arcs whose lines are selected on the canvas. */
+	private List<Edge> getSelectedArcs() {
+		List<Edge> arcs = new ArrayList<Edge>();
+		for (Component component : getComponents()) {
+			if (component instanceof UShapeLine
+					&& UShape.STATE_SELECTED.equals(((UShapeLine) component).getState())
+					&& ((UShapeLine) component).getEdge() != null) {
+				arcs.add(((UShapeLine) component).getEdge());
+			}
+		}
+		return arcs;
+	}
+
+	/** After undo or redo: nothing stays selected, and the canvas is redrawn from the network. */
+	private final Runnable afterUndoOrRedo = new Runnable() {
+		public void run() {
+			if (controller != null) {
+				controller.unselectAll();
+			}
+			update();
+			repaint();
+		}
+	};
 
 	/** How long after a keyboard shortcut the same command from the Edit menu is ignored. */
 	static final long DUPLICATE_WINDOW_NANOS = 250L * 1000L * 1000L;
@@ -1957,9 +2080,10 @@ public class GraphPane extends UCanvas {
 		 * Pastes {@code snapshot}: clones the nodes, recreates their arcs and copies their
 		 * tables. See {@link GraphPane#pasteFromClipboard()} for the rules.
 		 *
+		 * @param pasted receives the new nodes, in paste order
 		 * @return messages for the user (unlinked parents, skipped nodes); never null
 		 */
-		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot) {
+		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot, List<Node> pasted) {
 			List<String> warnings = new ArrayList<String>();
 			List<SelectionSnapshot.Entry> entries = snapshot.getEntries();
 
@@ -1981,6 +2105,7 @@ public class GraphPane extends UCanvas {
 							resource.getString("pasteUnsupportedNode"), entry.getNode().getName()));
 				} else {
 					originalToClone.put(entry.getNode(), clone);
+					pasted.add(clone);
 				}
 			}
 

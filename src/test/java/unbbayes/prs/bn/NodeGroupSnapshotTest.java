@@ -37,7 +37,7 @@ public class NodeGroupSnapshotTest {
 	 * Everything undo must preserve, as text: per node (by name) its states, position,
 	 * parents in list order, table variables in order and table values; and the arcs.
 	 */
-	static String signature(ProbabilisticNetwork net) {
+	public static String signature(ProbabilisticNetwork net) {
 		TreeMap<String, String> byName = new TreeMap<String, String>();
 		for (Node node : net.getNodes()) {
 			StringBuilder sb = new StringBuilder();
