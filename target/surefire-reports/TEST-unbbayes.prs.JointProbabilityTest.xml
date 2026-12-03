@@ -1,0 +1,3018 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="unbbayes.prs.JointProbabilityTest" time="0.424" tests="8" errors="0" skipped="0" failures="0" flakes="0">
+  <properties>
+    <property name="java.specification.version" value="21"/>
+    <property name="sun.jnu.encoding" value="UTF-8"/>
+    <property name="sun.awt.enableExtraMouseButtons" value="true"/>
+    <property name="java.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/test-classes:/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/classes:/Users/rommelnc/.m2/repository/com/formdev/flatlaf/3.8/flatlaf-3.8.jar:/Users/rommelnc/.m2/repository/com/formdev/flatlaf-extras/3.8/flatlaf-extras-3.8.jar:/Users/rommelnc/.m2/repository/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar:/Users/rommelnc/.m2/repository/javax/help/javahelp/2.0.02/javahelp-2.0.02.jar:/Users/rommelnc/.m2/repository/junit/junit/4.12/junit-4.12.jar:/Users/rommelnc/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2/0.5.1/jaxme2-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2-rt/0.5.1/jaxme2-rt-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmeapi/0.5.1/jaxmeapi-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmejs/0.5.1/jaxmejs-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmexs/0.5.1/jaxmexs-0.5.1.jar:/Users/rommelnc/.m2/repository/xalan/xalan/2.7.0/xalan-2.7.0.jar:/Users/rommelnc/.m2/repository/xml-apis/xml-apis/1.0.b2/xml-apis-1.0.b2.jar:/Users/rommelnc/.m2/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/jpf-1.5-SNAPSHOT.jar:/Users/rommelnc/.m2/repository/log4j/log4j/1.2.17/log4j-1.2.17.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/Users/rommelnc/.m2/repository/cc/mallet/mallet/2.0.8/mallet-2.0.8.jar:/Users/rommelnc/.m2/repository/org/beanshell/bsh/2.0b4/bsh-2.0b4.jar:/Users/rommelnc/.m2/repository/jgrapht/jgrapht/0.6.0/jgrapht-0.6.0.jar:/Users/rommelnc/.m2/repository/net/sf/jwordnet/jwnl/1.4_rc3/jwnl-1.4_rc3.jar:/Users/rommelnc/.m2/repository/commons-logging/commons-logging/1.1.1/commons-logging-1.1.1.jar:/Users/rommelnc/.m2/repository/net/sf/trove4j/trove4j/2.0.2/trove4j-2.0.2.jar:/Users/rommelnc/.m2/repository/com/googlecode/matrix-toolkits-java/mtj/0.9.14/mtj-0.9.14.jar:/Users/rommelnc/.m2/repository/com/googlecode/netlib-java/netlib-java/0.9.3/netlib-java-0.9.3.jar:/Users/rommelnc/.m2/repository/net/sourceforge/f2j/arpack_combined_all/0.1/arpack_combined_all-0.1.jar:/Users/rommelnc/.m2/repository/org/jdom/jdom/1.1/jdom-1.1.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-csv/1.5/commons-csv-1.5.jar:/Users/rommelnc/.m2/repository/org/json/json/20190722/json-20190722.jar"/>
+    <property name="java.vm.vendor" value="Eclipse Adoptium"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="java.vendor.url" value="https://adoptium.net/"/>
+    <property name="user.timezone" value="America/Los_Angeles"/>
+    <property name="os.name" value="Mac OS X"/>
+    <property name="java.vm.specification.version" value="21"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="user.country" value="US"/>
+    <property name="sun.boot.library.path" value="/Users/rommelnc/.sdkman/candidates/java/21.0.13.1+2-tem/lib"/>
+    <property name="sun.java.command" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire/surefirebooter-20261203005711788_3.jar /Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire 2026-12-03T00-57-11_752-jvmRun1 surefire-20261203005711788_1tmp surefire_0-20261203005711788_2tmp"/>
+    <property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="surefire.test.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/test-classes:/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/classes:/Users/rommelnc/.m2/repository/com/formdev/flatlaf/3.8/flatlaf-3.8.jar:/Users/rommelnc/.m2/repository/com/formdev/flatlaf-extras/3.8/flatlaf-extras-3.8.jar:/Users/rommelnc/.m2/repository/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar:/Users/rommelnc/.m2/repository/javax/help/javahelp/2.0.02/javahelp-2.0.02.jar:/Users/rommelnc/.m2/repository/junit/junit/4.12/junit-4.12.jar:/Users/rommelnc/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2/0.5.1/jaxme2-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2-rt/0.5.1/jaxme2-rt-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmeapi/0.5.1/jaxmeapi-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmejs/0.5.1/jaxmejs-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmexs/0.5.1/jaxmexs-0.5.1.jar:/Users/rommelnc/.m2/repository/xalan/xalan/2.7.0/xalan-2.7.0.jar:/Users/rommelnc/.m2/repository/xml-apis/xml-apis/1.0.b2/xml-apis-1.0.b2.jar:/Users/rommelnc/.m2/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/jpf-1.5-SNAPSHOT.jar:/Users/rommelnc/.m2/repository/log4j/log4j/1.2.17/log4j-1.2.17.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/Users/rommelnc/.m2/repository/cc/mallet/mallet/2.0.8/mallet-2.0.8.jar:/Users/rommelnc/.m2/repository/org/beanshell/bsh/2.0b4/bsh-2.0b4.jar:/Users/rommelnc/.m2/repository/jgrapht/jgrapht/0.6.0/jgrapht-0.6.0.jar:/Users/rommelnc/.m2/repository/net/sf/jwordnet/jwnl/1.4_rc3/jwnl-1.4_rc3.jar:/Users/rommelnc/.m2/repository/commons-logging/commons-logging/1.1.1/commons-logging-1.1.1.jar:/Users/rommelnc/.m2/repository/net/sf/trove4j/trove4j/2.0.2/trove4j-2.0.2.jar:/Users/rommelnc/.m2/repository/com/googlecode/matrix-toolkits-java/mtj/0.9.14/mtj-0.9.14.jar:/Users/rommelnc/.m2/repository/com/googlecode/netlib-java/netlib-java/0.9.3/netlib-java-0.9.3.jar:/Users/rommelnc/.m2/repository/net/sourceforge/f2j/arpack_combined_all/0.1/arpack_combined_all-0.1.jar:/Users/rommelnc/.m2/repository/org/jdom/jdom/1.1/jdom-1.1.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-csv/1.5/commons-csv-1.5.jar:/Users/rommelnc/.m2/repository/org/json/json/20190722/json-20190722.jar"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="/Users/rommelnc"/>
+    <property name="user.language" value="en"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2026-11-17"/>
+    <property name="java.home" value="/Users/rommelnc/.sdkman/candidates/java/21.0.13.1+2-tem"/>
+    <property name="file.separator" value="/"/>
+    <property name="basedir" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons"/>
+    <property name="java.vm.compressedOopsMode" value="Non-zero based"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="apple.awt.application.name" value="ForkedBooter"/>
+    <property name="surefire.real.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire/surefirebooter-20261203005711788_3.jar"/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="java.runtime.version" value="21.0.13.1+2-LTS"/>
+    <property name="user.name" value="rommelnc"/>
+    <property name="stdout.encoding" value="UTF-8"/>
+    <property name="path.separator" value=":"/>
+    <property name="os.version" value="27.2.1"/>
+    <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
+    <property name="java.vendor.version" value="Temurin-21.0.13.1+2"/>
+    <property name="localRepository" value="/Users/rommelnc/.m2/repository"/>
+    <property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/>
+    <property name="java.io.tmpdir" value="/var/folders/yw/4hlr2_0s7m7d434hbyvx8dcm0000gn/T/"/>
+    <property name="java.version" value="21.0.13.1"/>
+    <property name="user.dir" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons"/>
+    <property name="os.arch" value="aarch64"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="native.encoding" value="UTF-8"/>
+    <property name="java.library.path" value="/Users/rommelnc/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="UTF-8"/>
+    <property name="java.vendor" value="Eclipse Adoptium"/>
+    <property name="java.vm.version" value="21.0.13.1+2-LTS"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeBig"/>
+    <property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="java.class.version" value="65.0"/>
+  </properties>
+  <testcase name="testJointProbability" classname="unbbayes.prs.JointProbabilityTest" time="0.002">
+    <system-out><![CDATA[No evidence specified
+Joint probability for state 0 of node Node13 and state 1 of node Node15
+0.035700202
+Probability for state 0 of node Node13
+0.68746
+Probability for state 1 of node Node15
+0.31254
+
+Setting evidence for node Node10
+
+After specifying evidence for node11
+Joint probability for state 0 of node Node13 and state 1 of node Node15
+0.0017316937
+Probability for state 0 of node Node13
+0.5416312
+Probability for state 1 of node Node15
+0.45836875
+
+Evidence resetted
+Joint probability for state 0 of node Node13 and state 1 of node Node15
+0.035700202
+Probability for state 0 of node Node13
+0.68746
+Probability for state 1 of node Node15
+0.31254
+
+Setting evidence for node Node5
+
+After specifying evidence for node5. Node5 is not connected to node 11 and 13
+Joint probability for state 0 of node Node13 and state 1 of node Node15
+0.0033745093
+Probability for state 0 of node Node13
+0.68746006
+Probability for state 1 of node Node15
+0.31254002
+
+]]></system-out>
+  </testcase>
+  <testcase name="testEntropyMutualInfo" classname="unbbayes.prs.JointProbabilityTest" time="0.002"/>
+  <testcase name="testMarginalProbability" classname="unbbayes.prs.JointProbabilityTest" time="0.002">
+    <system-out><![CDATA[Setting evidence for node Node11
+
+Joint probability for state 0 of node Node13 and state 1 of node Node15
+No evidence specified
+0.035700202
+
+Setting evidence for node Node5
+
+]]></system-out>
+  </testcase>
+  <testcase name="testJointProbability2" classname="unbbayes.prs.JointProbabilityTest" time="0.023">
+    <system-out><![CDATA[P ( Investigation = True , Antivirus = True ) : 7.861783E-4
+P ( Investigation = True , Antivirus = False ) : 0.071018144
+P ( Investigation = False , Antivirus = True ) : 2.6294496E-4
+P ( Investigation = False , Antivirus = False ) : 0.92793274
+P ( Investigation = True , VPN_Activity = True ) : 0.055294573
+P ( Investigation = True , VPN_Activity = False ) : 0.016509755
+P ( Investigation = False , VPN_Activity = True ) : 2.6294496E-4
+P ( Investigation = False , VPN_Activity = False ) : 0.92793274
+P ( Investigation = True , Logins = True ) : 0.055294573
+P ( Investigation = True , Logins = False ) : 0.016509753
+P ( Investigation = False , Logins = True ) : 2.6294493E-4
+P ( Investigation = False , Logins = False ) : 0.9279326
+P ( Investigation = True , Email = True ) : 0.055294577
+P ( Investigation = True , Email = False ) : 0.016509755
+P ( Investigation = False , Email = True ) : 2.62945E-4
+P ( Investigation = False , Email = False ) : 0.9279327
+P ( Investigation = True , Website = True ) : 0.055294573
+P ( Investigation = True , Website = False ) : 0.016509753
+P ( Investigation = False , Website = True ) : 2.6294496E-4
+P ( Investigation = False , Website = False ) : 0.9279327
+P ( Investigation = True , Updates = True ) : 6.0832273E-4
+P ( Investigation = True , Updates = False ) : 0.071196005
+P ( Investigation = False , Updates = True ) : 4.414016E-4
+P ( Investigation = False , Updates = False ) : 0.9277543
+P ( Investigation = True , Connections = True ) : 0.055056732
+P ( Investigation = True , Connections = False ) : 0.016747598
+P ( Investigation = False , Connections = True ) : 0.0015533703
+P ( Investigation = False , Connections = False ) : 0.92664224
+P ( Investigation = True , ADDC = True ) : 0.05505214
+P ( Investigation = True , ADDC = False ) : 0.016752193
+P ( Investigation = False , ADDC = True ) : 0.0012950375
+P ( Investigation = False , ADDC = False ) : 0.92690057
+P ( Investigation = True , Outbound = True ) : 0.055070523
+P ( Investigation = True , Outbound = False ) : 0.016733808
+P ( Investigation = False , Outbound = True ) : 0.002328371
+P ( Investigation = False , Outbound = False ) : 0.92586726
+P ( Investigation = True , Proxy = True ) : 0.05505214
+P ( Investigation = True , Proxy = False ) : 0.016752193
+P ( Investigation = False , Proxy = True ) : 0.0012950376
+P ( Investigation = False , Proxy = False ) : 0.9269006
+P ( Investigation = True , Alert = True ) : 0.06882174
+P ( Investigation = True , Alert = False ) : 0.0029825734
+P ( Investigation = False , Alert = True ) : 1.9560372E-5
+P ( Investigation = False , Alert = False ) : 0.9281761
+P ( Antivirus = True , VPN_Activity = True ) : 6.05489E-4
+P ( Antivirus = True , VPN_Activity = False ) : 4.4363397E-4
+P ( Antivirus = False , VPN_Activity = True ) : 0.054952014
+P ( Antivirus = False , VPN_Activity = False ) : 0.9439987
+P ( Antivirus = True , Logins = True ) : 6.054892E-4
+P ( Antivirus = True , Logins = False ) : 4.4363397E-4
+P ( Antivirus = False , Logins = True ) : 0.05495203
+P ( Antivirus = False , Logins = False ) : 0.9439988
+P ( Antivirus = True , Email = True ) : 6.054889E-4
+P ( Antivirus = True , Email = False ) : 4.4363397E-4
+P ( Antivirus = False , Email = True ) : 0.05495203
+P ( Antivirus = False , Email = False ) : 0.94399875
+P ( Antivirus = True , Website = True ) : 6.0548907E-4
+P ( Antivirus = True , Website = False ) : 4.4363397E-4
+P ( Antivirus = False , Website = True ) : 0.05495202
+P ( Antivirus = False , Website = False ) : 0.9439987
+P ( Antivirus = True , Updates = True ) : 7.868424E-4
+P ( Antivirus = True , Updates = False ) : 2.622808E-4
+P ( Antivirus = False , Updates = True ) : 2.628819E-4
+P ( Antivirus = False , Updates = False ) : 0.998688
+P ( Antivirus = True , Connections = True ) : 6.0325034E-4
+P ( Antivirus = True , Connections = False ) : 4.458725E-4
+P ( Antivirus = False , Connections = True ) : 0.056006845
+P ( Antivirus = False , Connections = False ) : 0.94294393
+P ( Antivirus = True , ADDC = True ) : 6.031268E-4
+P ( Antivirus = True , ADDC = False ) : 4.4599606E-4
+P ( Antivirus = False , ADDC = True ) : 0.055744037
+P ( Antivirus = False , ADDC = False ) : 0.9432067
+P ( Antivirus = True , Outbound = True ) : 6.0362084E-4
+P ( Antivirus = True , Outbound = False ) : 4.4550205E-4
+P ( Antivirus = False , Outbound = True ) : 0.056795258
+P ( Antivirus = False , Outbound = False ) : 0.94215554
+P ( Antivirus = True , Proxy = True ) : 6.031268E-4
+P ( Antivirus = True , Proxy = False ) : 4.45996E-4
+P ( Antivirus = False , Proxy = True ) : 0.055744033
+P ( Antivirus = False , Proxy = False ) : 0.9432067
+P ( Antivirus = True , Alert = True ) : 7.7757746E-4
+P ( Antivirus = True , Alert = False ) : 2.715455E-4
+P ( Antivirus = False , Alert = True ) : 0.068063706
+P ( Antivirus = False , Alert = False ) : 0.93088704
+P ( VPN_Activity = True , Logins = True ) : 0.042580932
+P ( VPN_Activity = True , Logins = False ) : 0.012976583
+P ( VPN_Activity = False , Logins = True ) : 0.012976585
+P ( VPN_Activity = False , Logins = False ) : 0.9314658
+P ( VPN_Activity = True , Email = True ) : 0.04258093
+P ( VPN_Activity = True , Email = False ) : 0.012976584
+P ( VPN_Activity = False , Email = True ) : 0.012976585
+P ( VPN_Activity = False , Email = False ) : 0.9314658
+P ( VPN_Activity = True , Website = True ) : 0.042580925
+P ( VPN_Activity = True , Website = False ) : 0.012976582
+P ( VPN_Activity = False , Website = True ) : 0.012976586
+P ( VPN_Activity = False , Website = False ) : 0.93146574
+P ( VPN_Activity = True , Updates = True ) : 4.6857778E-4
+P ( VPN_Activity = True , Updates = False ) : 0.055088926
+P ( VPN_Activity = False , Updates = True ) : 5.8114633E-4
+P ( VPN_Activity = False , Updates = False ) : 0.94386125
+P ( VPN_Activity = True , Connections = True ) : 0.055295456
+P ( VPN_Activity = True , Connections = False ) : 2.620638E-4
+P ( VPN_Activity = False , Connections = True ) : 0.0013146469
+P ( VPN_Activity = False , Connections = False ) : 0.9431278
+P ( VPN_Activity = True , ADDC = True ) : 0.04239452
+P ( VPN_Activity = True , ADDC = False ) : 0.013162985
+P ( VPN_Activity = False , ADDC = True ) : 0.013952641
+P ( VPN_Activity = False , ADDC = False ) : 0.9304897
+P ( VPN_Activity = True , Outbound = True ) : 0.042408966
+P ( VPN_Activity = True , Outbound = False ) : 0.013148537
+P ( VPN_Activity = False , Outbound = True ) : 0.014989909
+P ( VPN_Activity = False , Outbound = False ) : 0.9294525
+P ( VPN_Activity = True , Proxy = True ) : 0.042394515
+P ( VPN_Activity = True , Proxy = False ) : 0.013162986
+P ( VPN_Activity = False , Proxy = True ) : 0.013952641
+P ( VPN_Activity = False , Proxy = False ) : 0.9304897
+P ( VPN_Activity = True , Alert = True ) : 0.054568216
+P ( VPN_Activity = True , Alert = False ) : 9.892841E-4
+P ( VPN_Activity = False , Alert = True ) : 0.014273076
+P ( VPN_Activity = False , Alert = False ) : 0.9301693
+P ( Logins = True , Email = True ) : 0.042580932
+P ( Logins = True , Email = False ) : 0.012976587
+P ( Logins = False , Email = True ) : 0.012976584
+P ( Logins = False , Email = False ) : 0.93146586
+P ( Logins = True , Website = True ) : 0.04258093
+P ( Logins = True , Website = False ) : 0.012976584
+P ( Logins = False , Website = True ) : 0.012976584
+P ( Logins = False , Website = False ) : 0.9314658
+P ( Logins = True , Updates = True ) : 4.685778E-4
+P ( Logins = True , Updates = False ) : 0.05508894
+P ( Logins = False , Updates = True ) : 5.8114633E-4
+P ( Logins = False , Updates = False ) : 0.9438613
+P ( Logins = True , Connections = True ) : 0.042398144
+P ( Logins = True , Connections = False ) : 0.013159374
+P ( Logins = False , Connections = True ) : 0.0142119555
+P ( Logins = False , Connections = False ) : 0.93023056
+P ( Logins = True , ADDC = True ) : 0.055295456
+P ( Logins = True , ADDC = False ) : 2.6206378E-4
+P ( Logins = False , ADDC = True ) : 0.0010517178
+P ( Logins = False , ADDC = False ) : 0.94339067
+P ( Logins = True , Outbound = True ) : 0.04240898
+P ( Logins = True , Outbound = False ) : 0.013148537
+P ( Logins = False , Outbound = True ) : 0.014989907
+P ( Logins = False , Outbound = False ) : 0.9294526
+P ( Logins = True , Proxy = True ) : 0.04239453
+P ( Logins = True , Proxy = False ) : 0.013162988
+P ( Logins = False , Proxy = True ) : 0.013952637
+P ( Logins = False , Proxy = False ) : 0.93048984
+P ( Logins = True , Alert = True ) : 0.0545685
+P ( Logins = True , Alert = False ) : 9.890159E-4
+P ( Logins = False , Alert = True ) : 0.014272805
+P ( Logins = False , Alert = False ) : 0.9301697
+P ( Email = True , Website = True ) : 0.04258093
+P ( Email = True , Website = False ) : 0.012976582
+P ( Email = False , Website = True ) : 0.012976586
+P ( Email = False , Website = False ) : 0.9314658
+P ( Email = True , Updates = True ) : 4.6857778E-4
+P ( Email = True , Updates = False ) : 0.05508893
+P ( Email = False , Updates = True ) : 5.8114633E-4
+P ( Email = False , Updates = False ) : 0.9438613
+P ( Email = True , Connections = True ) : 0.042398132
+P ( Email = True , Connections = False ) : 0.013159375
+P ( Email = False , Connections = True ) : 0.014211956
+P ( Email = False , Connections = False ) : 0.9302305
+P ( Email = True , ADDC = True ) : 0.04239452
+P ( Email = True , ADDC = False ) : 0.013162986
+P ( Email = False , ADDC = True ) : 0.013952641
+P ( Email = False , ADDC = False ) : 0.9304898
+P ( Email = True , Outbound = True ) : 0.05529546
+P ( Email = True , Outbound = False ) : 2.620638E-4
+P ( Email = False , Outbound = True ) : 0.0021034363
+P ( Email = False , Outbound = False ) : 0.942339
+P ( Email = True , Proxy = True ) : 0.04239452
+P ( Email = True , Proxy = False ) : 0.013162987
+P ( Email = False , Proxy = True ) : 0.013952641
+P ( Email = False , Proxy = False ) : 0.9304898
+P ( Email = True , Alert = True ) : 0.054567415
+P ( Email = True , Alert = False ) : 9.900902E-4
+P ( Email = False , Alert = True ) : 0.014273883
+P ( Email = False , Alert = False ) : 0.9301685
+P ( Website = True , Updates = True ) : 4.685778E-4
+P ( Website = True , Updates = False ) : 0.055088937
+P ( Website = False , Updates = True ) : 5.811463E-4
+P ( Website = False , Updates = False ) : 0.94386125
+P ( Website = True , Connections = True ) : 0.042398136
+P ( Website = True , Connections = False ) : 0.013159374
+P ( Website = False , Connections = True ) : 0.014211956
+P ( Website = False , Connections = False ) : 0.93023044
+P ( Website = True , ADDC = True ) : 0.042394526
+P ( Website = True , ADDC = False ) : 0.013162987
+P ( Website = False , ADDC = True ) : 0.01395264
+P ( Website = False , ADDC = False ) : 0.9304897
+P ( Website = True , Outbound = True ) : 0.042408977
+P ( Website = True , Outbound = False ) : 0.013148537
+P ( Website = False , Outbound = True ) : 0.014989907
+P ( Website = False , Outbound = False ) : 0.9294525
+P ( Website = True , Proxy = True ) : 0.055295456
+P ( Website = True , Proxy = False ) : 2.6206378E-4
+P ( Website = False , Proxy = True ) : 0.0010517179
+P ( Website = False , Proxy = False ) : 0.9433907
+P ( Website = True , Alert = True ) : 0.054568496
+P ( Website = True , Alert = False ) : 9.890158E-4
+P ( Website = False , Alert = True ) : 0.014272807
+P ( Website = False , Alert = False ) : 0.9301696
+P ( Updates = True , Connections = True ) : 4.6717664E-4
+P ( Updates = True , Connections = False ) : 5.825476E-4
+P ( Updates = False , Connections = True ) : 0.056142926
+P ( Updates = False , Connections = False ) : 0.9428073
+P ( Updates = True , ADDC = True ) : 4.6701488E-4
+P ( Updates = True , ADDC = False ) : 5.8270944E-4
+P ( Updates = False , ADDC = True ) : 0.05588016
+P ( Updates = False , ADDC = False ) : 0.9430701
+P ( Updates = True , Outbound = True ) : 4.67662E-4
+P ( Updates = True , Outbound = False ) : 5.820623E-4
+P ( Updates = False , Outbound = True ) : 0.056931235
+P ( Updates = False , Outbound = False ) : 0.942019
+P ( Updates = True , Proxy = True ) : 4.6701485E-4
+P ( Updates = True , Proxy = False ) : 5.827095E-4
+P ( Updates = False , Proxy = True ) : 0.055880163
+P ( Updates = False , Proxy = False ) : 0.94307005
+P ( Updates = True , Alert = True ) : 6.0959277E-4
+P ( Updates = True , Alert = False ) : 4.4013152E-4
+P ( Updates = False , Alert = True ) : 0.06823173
+P ( Updates = False , Alert = False ) : 0.9307185
+P ( Connections = True , ADDC = True ) : 0.042213976
+P ( Connections = True , ADDC = False ) : 0.014396124
+P ( Connections = False , ADDC = True ) : 0.014133196
+P ( Connections = False , ADDC = False ) : 0.9292567
+P ( Connections = True , Outbound = True ) : 0.0422298
+P ( Connections = True , Outbound = False ) : 0.0143802995
+P ( Connections = False , Outbound = True ) : 0.015169089
+P ( Connections = False , Outbound = False ) : 0.9282208
+P ( Connections = True , Proxy = True ) : 0.042213976
+P ( Connections = True , Proxy = False ) : 0.0143961245
+P ( Connections = False , Proxy = True ) : 0.014133197
+P ( Connections = False , Proxy = False ) : 0.9292567
+P ( Connections = True , Alert = True ) : 0.054373216
+P ( Connections = True , Alert = False ) : 0.0022368892
+P ( Connections = False , Alert = True ) : 0.014468103
+P ( Connections = False , Alert = False ) : 0.9289217
+P ( ADDC = True , Outbound = True ) : 0.042225633
+P ( ADDC = True , Outbound = False ) : 0.014121544
+P ( ADDC = False , Outbound = True ) : 0.015173261
+P ( ADDC = False , Outbound = False ) : 0.9284796
+P ( ADDC = True , Proxy = True ) : 0.042210095
+P ( ADDC = True , Proxy = False ) : 0.014137081
+P ( ADDC = False , Proxy = True ) : 0.01413708
+P ( ADDC = False , Proxy = False ) : 0.9295157
+P ( ADDC = True , Alert = True ) : 0.054367736
+P ( ADDC = True , Alert = False ) : 0.0019794386
+P ( ADDC = False , Alert = True ) : 0.01447358
+P ( ADDC = False , Alert = False ) : 0.9291792
+P ( Outbound = True , Proxy = True ) : 0.042225633
+P ( Outbound = True , Proxy = False ) : 0.015173261
+P ( Outbound = False , Proxy = True ) : 0.014121544
+P ( Outbound = False , Proxy = False ) : 0.92847955
+P ( Outbound = True , Alert = True ) : 0.054388788
+P ( Outbound = True , Alert = False ) : 0.0030101053
+P ( Outbound = False , Alert = True ) : 0.014452529
+P ( Outbound = False , Alert = False ) : 0.9281485
+P ( Proxy = True , Alert = True ) : 0.05436774
+P ( Proxy = True , Alert = False ) : 0.0019794386
+P ( Proxy = False , Alert = True ) : 0.01447358
+P ( Proxy = False , Alert = False ) : 0.9291792
+]]></system-out>
+  </testcase>
+  <testcase name="testJointProbability3" classname="unbbayes.prs.JointProbabilityTest" time="0.012">
+    <system-out><![CDATA[P ( Investigation = True , Foreign_Email = True ) : 0.016574271
+P ( Investigation = True , Foreign_Email = False ) : 2.5897307E-4
+P ( Investigation = False , Foreign_Email = True ) : 0.038916476
+P ( Investigation = False , Foreign_Email = False ) : 0.9442504
+P ( Investigation = True , VPN_Foreign = True ) : 0.0020717834
+P ( Investigation = True , VPN_Foreign = False ) : 0.01476146
+P ( Investigation = False , VPN_Foreign = True ) : 2.629492E-4
+P ( Investigation = False , VPN_Foreign = False ) : 0.9829038
+P ( Investigation = True , Foreign_Firewall = True ) : 0.016574271
+P ( Investigation = True , Foreign_Firewall = False ) : 2.58973E-4
+P ( Investigation = False , Foreign_Firewall = True ) : 0.038916472
+P ( Investigation = False , Foreign_Firewall = False ) : 0.9442503
+P ( Investigation = True , Foreign_Web = True ) : 0.01657427
+P ( Investigation = True , Foreign_Web = False ) : 2.5897304E-4
+P ( Investigation = False , Foreign_Web = True ) : 0.038916472
+P ( Investigation = False , Foreign_Web = False ) : 0.9442503
+P ( Investigation = True , Outbound_Email = True ) : 0.01602708
+P ( Investigation = True , Outbound_Email = False ) : 8.0616464E-4
+P ( Investigation = False , Outbound_Email = True ) : 0.037894372
+P ( Investigation = False , Outbound_Email = False ) : 0.94527245
+P ( Investigation = True , VPN_Login = True ) : 0.001845475
+P ( Investigation = True , VPN_Login = False ) : 0.014987768
+P ( Investigation = False , VPN_Login = True ) : 4.9273233E-4
+P ( Investigation = False , VPN_Login = False ) : 0.98267406
+P ( Investigation = True , Firewall_Log = True ) : 0.016496163
+P ( Investigation = True , Firewall_Log = False ) : 3.3708144E-4
+P ( Investigation = False , Firewall_Log = True ) : 0.03899578
+P ( Investigation = False , Firewall_Log = False ) : 0.944171
+P ( Investigation = True , Websites = True ) : 0.016496306
+P ( Investigation = True , Websites = False ) : 3.369373E-4
+P ( Investigation = False , Websites = True ) : 0.039521534
+P ( Investigation = False , Websites = False ) : 0.94364524
+P ( Investigation = True , Alert = True ) : 0.016799036
+P ( Investigation = True , Alert = False ) : 3.4208086E-5
+P ( Investigation = False , Alert = True ) : 0.0045268578
+P ( Investigation = False , Alert = False ) : 0.9786401
+P ( Foreign_Email = True , VPN_Foreign = True ) : 0.0020503176
+P ( Foreign_Email = True , VPN_Foreign = False ) : 0.053440426
+P ( Foreign_Email = False , VPN_Foreign = True ) : 2.844146E-4
+P ( Foreign_Email = False , VPN_Foreign = False ) : 0.9442251
+P ( Foreign_Email = True , Foreign_Firewall = True ) : 0.017859701
+P ( Foreign_Email = True , Foreign_Firewall = False ) : 0.03763104
+P ( Foreign_Email = False , Foreign_Firewall = True ) : 0.03763104
+P ( Foreign_Email = False , Foreign_Firewall = False ) : 0.90687835
+P ( Foreign_Email = True , Foreign_Web = True ) : 0.017859703
+P ( Foreign_Email = True , Foreign_Web = False ) : 0.03763104
+P ( Foreign_Email = False , Foreign_Web = True ) : 0.037631042
+P ( Foreign_Email = False , Foreign_Web = False ) : 0.90687835
+P ( Foreign_Email = True , Outbound_Email = True ) : 0.053658504
+P ( Foreign_Email = True , Outbound_Email = False ) : 0.0018322418
+P ( Foreign_Email = False , Outbound_Email = True ) : 2.62948E-4
+P ( Foreign_Email = False , Outbound_Email = False ) : 0.9442465
+P ( Foreign_Email = True , VPN_Login = True ) : 0.0018365865
+P ( Foreign_Email = True , VPN_Login = False ) : 0.053654153
+P ( Foreign_Email = False , VPN_Login = True ) : 5.016205E-4
+P ( Foreign_Email = False , VPN_Login = False ) : 0.9440077
+P ( Foreign_Email = True , Firewall_Log = True ) : 0.017785937
+P ( Foreign_Email = True , Firewall_Log = False ) : 0.037704803
+P ( Foreign_Email = False , Firewall_Log = True ) : 0.03770601
+P ( Foreign_Email = False , Firewall_Log = False ) : 0.90680337
+P ( Foreign_Email = True , Websites = True ) : 0.017806886
+P ( Foreign_Email = True , Websites = False ) : 0.037683856
+P ( Foreign_Email = False , Websites = True ) : 0.038210955
+P ( Foreign_Email = False , Websites = False ) : 0.9062984
+P ( Foreign_Email = True , Alert = True ) : 0.019514006
+P ( Foreign_Email = True , Alert = False ) : 0.035976734
+P ( Foreign_Email = False , Alert = True ) : 0.0018118861
+P ( Foreign_Email = False , Alert = False ) : 0.9426975
+P ( VPN_Foreign = True , Foreign_Firewall = True ) : 0.002050318
+P ( VPN_Foreign = True , Foreign_Firewall = False ) : 2.8441462E-4
+P ( VPN_Foreign = False , Foreign_Firewall = True ) : 0.053440437
+P ( VPN_Foreign = False , Foreign_Firewall = False ) : 0.9442251
+P ( VPN_Foreign = True , Foreign_Web = True ) : 0.0020503183
+P ( VPN_Foreign = True , Foreign_Web = False ) : 2.8441462E-4
+P ( VPN_Foreign = False , Foreign_Web = True ) : 0.053440433
+P ( VPN_Foreign = False , Foreign_Web = False ) : 0.9442251
+P ( VPN_Foreign = True , Outbound_Email = True ) : 0.0019826982
+P ( VPN_Foreign = True , Outbound_Email = False ) : 3.5203464E-4
+P ( VPN_Foreign = False , Outbound_Email = True ) : 0.051938757
+P ( VPN_Foreign = False , Outbound_Email = False ) : 0.94572675
+P ( VPN_Foreign = True , VPN_Login = True ) : 0.002075318
+P ( VPN_Foreign = True , VPN_Login = False ) : 2.594147E-4
+P ( VPN_Foreign = False , VPN_Login = True ) : 2.628894E-4
+P ( VPN_Foreign = False , VPN_Login = False ) : 0.99740237
+P ( VPN_Foreign = True , Firewall_Log = True ) : 0.0020407264
+P ( VPN_Foreign = True , Firewall_Log = False ) : 2.9400672E-4
+P ( VPN_Foreign = False , Firewall_Log = True ) : 0.053451225
+P ( VPN_Foreign = False , Firewall_Log = False ) : 0.9442143
+P ( VPN_Foreign = True , Websites = True ) : 0.0020408845
+P ( VPN_Foreign = True , Websites = False ) : 2.938484E-4
+P ( VPN_Foreign = False , Websites = True ) : 0.05397696
+P ( VPN_Foreign = False , Websites = False ) : 0.9436885
+P ( VPN_Foreign = True , Alert = True ) : 0.0020979538
+P ( VPN_Foreign = True , Alert = False ) : 2.3677926E-4
+P ( VPN_Foreign = False , Alert = True ) : 0.019227942
+P ( VPN_Foreign = False , Alert = False ) : 0.97843754
+P ( Foreign_Firewall = True , Foreign_Web = True ) : 0.017859705
+P ( Foreign_Firewall = True , Foreign_Web = False ) : 0.037631042
+P ( Foreign_Firewall = False , Foreign_Web = True ) : 0.037631035
+P ( Foreign_Firewall = False , Foreign_Web = False ) : 0.9068784
+P ( Foreign_Firewall = True , Outbound_Email = True ) : 0.017280472
+P ( Foreign_Firewall = True , Outbound_Email = False ) : 0.038210277
+P ( Foreign_Firewall = False , Outbound_Email = True ) : 0.036640976
+P ( Foreign_Firewall = False , Outbound_Email = False ) : 0.90786844
+P ( Foreign_Firewall = True , VPN_Login = True ) : 0.0018365866
+P ( Foreign_Firewall = True , VPN_Login = False ) : 0.05365416
+P ( Foreign_Firewall = False , VPN_Login = True ) : 5.016206E-4
+P ( Foreign_Firewall = False , VPN_Login = False ) : 0.94400775
+P ( Foreign_Firewall = True , Firewall_Log = True ) : 0.055228993
+P ( Foreign_Firewall = True , Firewall_Log = False ) : 2.617488E-4
+P ( Foreign_Firewall = False , Firewall_Log = True ) : 2.6294796E-4
+P ( Foreign_Firewall = False , Firewall_Log = False ) : 0.94424635
+P ( Foreign_Firewall = True , Websites = True ) : 0.017806891
+P ( Foreign_Firewall = True , Websites = False ) : 0.03768386
+P ( Foreign_Firewall = False , Websites = True ) : 0.038210955
+P ( Foreign_Firewall = False , Websites = False ) : 0.90629846
+P ( Foreign_Firewall = True , Alert = True ) : 0.019563597
+P ( Foreign_Firewall = True , Alert = False ) : 0.03592715
+P ( Foreign_Firewall = False , Alert = True ) : 0.0017622949
+P ( Foreign_Firewall = False , Alert = False ) : 0.9427471
+P ( Foreign_Web = True , Outbound_Email = True ) : 0.017280474
+P ( Foreign_Web = True , Outbound_Email = False ) : 0.03821027
+P ( Foreign_Web = False , Outbound_Email = True ) : 0.036640976
+P ( Foreign_Web = False , Outbound_Email = False ) : 0.90786844
+P ( Foreign_Web = True , VPN_Login = True ) : 0.0018365871
+P ( Foreign_Web = True , VPN_Login = False ) : 0.053654157
+P ( Foreign_Web = False , VPN_Login = True ) : 5.016206E-4
+P ( Foreign_Web = False , VPN_Login = False ) : 0.94400775
+P ( Foreign_Web = True , Firewall_Log = True ) : 0.017785935
+P ( Foreign_Web = True , Firewall_Log = False ) : 0.037704803
+P ( Foreign_Web = False , Firewall_Log = True ) : 0.037706006
+P ( Foreign_Web = False , Firewall_Log = False ) : 0.9068034
+P ( Foreign_Web = True , Websites = True ) : 0.055228993
+P ( Foreign_Web = True , Websites = False ) : 2.617488E-4
+P ( Foreign_Web = False , Websites = True ) : 7.888441E-4
+P ( Foreign_Web = False , Websites = False ) : 0.9437204
+P ( Foreign_Web = True , Alert = True ) : 0.019543685
+P ( Foreign_Web = True , Alert = False ) : 0.03594706
+P ( Foreign_Web = False , Alert = True ) : 0.0017822098
+P ( Foreign_Web = False , Alert = False ) : 0.94272727
+P ( Outbound_Email = True , VPN_Login = True ) : 0.0017760844
+P ( Outbound_Email = True , VPN_Login = False ) : 0.052145366
+P ( Outbound_Email = False , VPN_Login = True ) : 5.621229E-4
+P ( Outbound_Email = False , VPN_Login = False ) : 0.94551647
+P ( Outbound_Email = True , Firewall_Log = True ) : 0.017209163
+P ( Outbound_Email = True , Firewall_Log = False ) : 0.036712285
+P ( Outbound_Email = False , Firewall_Log = True ) : 0.038282778
+P ( Outbound_Email = False , Firewall_Log = False ) : 0.90779585
+P ( Outbound_Email = True , Websites = True ) : 0.017229564
+P ( Outbound_Email = True , Websites = False ) : 0.036691885
+P ( Outbound_Email = False , Websites = True ) : 0.038788278
+P ( Outbound_Email = False , Websites = False ) : 0.9072903
+P ( Outbound_Email = True , Alert = True ) : 0.019004753
+P ( Outbound_Email = True , Alert = False ) : 0.034916695
+P ( Outbound_Email = False , Alert = True ) : 0.0023211406
+P ( Outbound_Email = False , Alert = False ) : 0.9437575
+P ( VPN_Login = True , Firewall_Log = True ) : 0.0018280633
+P ( VPN_Login = True , Firewall_Log = False ) : 5.1014405E-4
+P ( VPN_Login = False , Firewall_Log = True ) : 0.05366388
+P ( VPN_Login = False , Firewall_Log = False ) : 0.9439979
+P ( VPN_Login = True , Websites = True ) : 0.0018283427
+P ( VPN_Login = True , Websites = False ) : 5.0986477E-4
+P ( VPN_Login = False , Websites = True ) : 0.0541895
+P ( VPN_Login = False , Websites = False ) : 0.9434723
+P ( VPN_Login = True , Alert = True ) : 0.0019015094
+P ( VPN_Login = True , Alert = False ) : 4.3669788E-4
+P ( VPN_Login = False , Alert = True ) : 0.019424383
+P ( VPN_Login = False , Alert = False ) : 0.97823745
+P ( Firewall_Log = True , Websites = True ) : 0.017733533
+P ( Firewall_Log = True , Websites = False ) : 0.03775841
+P ( Firewall_Log = False , Websites = True ) : 0.03828431
+P ( Firewall_Log = False , Websites = False ) : 0.9062238
+P ( Firewall_Log = True , Alert = True ) : 0.01951028
+P ( Firewall_Log = True , Alert = False ) : 0.03598166
+P ( Firewall_Log = False , Alert = True ) : 0.001815613
+P ( Firewall_Log = False , Alert = False ) : 0.9426925
+P ( Websites = True , Alert = True ) : 0.019530935
+P ( Websites = True , Alert = False ) : 0.036486905
+P ( Websites = False , Alert = True ) : 0.0017949574
+P ( Websites = False , Alert = False ) : 0.94218725
+]]></system-out>
+  </testcase>
+  <testcase name="testJointProbability4" classname="unbbayes.prs.JointProbabilityTest" time="0.345">
+    <system-out><![CDATA[
+ 	 	Fileshare	 
+ 	 	True	False
+Investigation	True	0.04919013	0.0010465981
+ 	False	0.006310721	0.9434528
+
+ 	 	Large_Email	 
+ 	 	True	False
+Investigation	True	0.049190123	0.0010465981
+ 	False	0.00631072	0.9434527
+
+ 	 	VPN_Data	 
+ 	 	True	False
+Investigation	True	0.049190123	0.0010465981
+ 	False	0.0063107205	0.94345266
+
+ 	 	Firewall	 
+ 	 	True	False
+Investigation	True	0.04945177	7.8494876E-4
+ 	False	0.0060477736	0.9437157
+
+ 	 	Website	 
+ 	 	True	False
+Investigation	True	0.049190126	0.0010465983
+ 	False	0.006310719	0.9434528
+
+ 	 	USB	 
+ 	 	True	False
+Investigation	True	0.049190126	0.0010465981
+ 	False	0.00631072	0.9434527
+
+ 	 	Flagged	 
+ 	 	True	False
+Investigation	True	5.285294E-5	0.05018387
+ 	False	9.992251E-4	0.94876415
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+Investigation	True	0.04992891	3.078054E-4
+ 	False	0.0068036932	0.94295967
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+Investigation	True	0.049928915	3.078055E-4
+ 	False	0.006803693	0.94295967
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+Investigation	True	0.049928915	3.078054E-4
+ 	False	0.006803692	0.94295967
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+Investigation	True	0.049939483	2.9723486E-4
+ 	False	0.0068036932	0.94295967
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+Investigation	True	0.04992891	3.0780543E-4
+ 	False	0.0068036937	0.94295967
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+Investigation	True	0.049928915	3.0780543E-4
+ 	False	0.006803693	0.94295967
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+Investigation	True	0.048963632	0.0012730908
+ 	False	0.011271378	0.9384921
+
+ 	 	Email_Attach	 
+ 	 	True	False
+Investigation	True	0.048959553	0.0012771701
+ 	False	0.0075942217	0.9421692
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Investigation	True	0.04897645	0.0012602707
+ 	False	0.022828154	0.92693526
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Investigation	True	0.049218725	0.0010179933
+ 	False	0.006281974	0.9434815
+
+ 	 	Proxy	 
+ 	 	True	False
+Investigation	True	0.048958387	0.0012783358
+ 	False	0.0065436056	0.9432199
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Investigation	True	0.048726358	0.0015103645
+ 	False	0.0065138387	0.9432496
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Investigation	True	0.049695026	5.416909E-4
+ 	False	0.011759415	0.93800396
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Investigation	True	0.049693823	5.428908E-4
+ 	False	0.008084183	0.94167924
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Investigation	True	0.049698796	5.379205E-4
+ 	False	0.02331015	0.92645323
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Investigation	True	0.049704	5.3271564E-4
+ 	False	0.007034117	0.9427292
+
+ 	 	Proxy1	 
+ 	 	True	False
+Investigation	True	0.04969348	5.432334E-4
+ 	False	0.007034117	0.94272923
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Investigation	True	0.04945797	7.7874726E-4
+ 	False	0.0070020235	0.94276136
+
+ 	 	Alert	 
+ 	 	True	False
+Investigation	True	0.05023681	2.965166E-9
+ 	False	0.0014856094	0.9482792
+
+ 	 	Alert1	 
+ 	 	True	False
+Investigation	True	0.050206743	3.0038793E-5
+ 	False	0.0023878023	0.94737715
+
+ 	 	Large_Email	 
+ 	 	True	False
+Fileshare	True	0.048207287	0.007293592
+ 	False	0.0072935917	0.937207
+
+ 	 	VPN_Data	 
+ 	 	True	False
+Fileshare	True	0.04820729	0.007293593
+ 	False	0.0072935917	0.937207
+
+ 	 	Firewall	 
+ 	 	True	False
+Fileshare	True	0.048461743	0.0070391404
+ 	False	0.007037844	0.9374626
+
+ 	 	Website	 
+ 	 	True	False
+Fileshare	True	0.048207287	0.007293592
+ 	False	0.007293591	0.93720675
+
+ 	 	USB	 
+ 	 	True	False
+Fileshare	True	0.04820728	0.007293593
+ 	False	0.0072935913	0.9372069
+
+ 	 	Flagged	 
+ 	 	True	False
+Fileshare	True	5.8391306E-5	0.055442493
+ 	False	9.936881E-4	0.9435067
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+Fileshare	True	0.048933968	0.006566913
+ 	False	0.0077986824	0.93670183
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+Fileshare	True	0.048933968	0.006566912
+ 	False	0.0077986815	0.9367017
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+Fileshare	True	0.04893396	0.006566913
+ 	False	0.0077986824	0.93670183
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+Fileshare	True	0.04894433	0.0065565626
+ 	False	0.007798901	0.93670154
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+Fileshare	True	0.04893395	0.006566913
+ 	False	0.00779868	0.93670183
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+Fileshare	True	0.04893396	0.006566913
+ 	False	0.007798679	0.9367017
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+Fileshare	True	0.055239055	2.617964E-4
+ 	False	0.0049959607	0.93950343
+
+ 	 	Email_Attach	 
+ 	 	True	False
+Fileshare	True	0.047990054	0.0075108344
+ 	False	0.008563763	0.9359369
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Fileshare	True	0.048107892	0.0073930635
+ 	False	0.023696844	0.9208038
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Fileshare	True	0.04823511	0.0072657764
+ 	False	0.007265631	0.93723494
+
+ 	 	Proxy	 
+ 	 	True	False
+Fileshare	True	0.047981936	0.007518956
+ 	False	0.0075201034	0.93698055
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Fileshare	True	0.04775455	0.00774635
+ 	False	0.007485699	0.93701506
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Fileshare	True	0.048737902	0.0067629977
+ 	False	0.012716607	0.9317838
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Fileshare	True	0.0487123	0.0067885933
+ 	False	0.009065767	0.93543464
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Fileshare	True	0.048818327	0.0066825566
+ 	False	0.024190685	0.9203097
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Fileshare	True	0.048715297	0.006785607
+ 	False	0.008022889	0.9364775
+
+ 	 	Proxy1	 
+ 	 	True	False
+Fileshare	True	0.048704997	0.006795906
+ 	False	0.008022669	0.9364777
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Fileshare	True	0.04847419	0.007026727
+ 	False	0.0079858815	0.9365145
+
+ 	 	Alert	 
+ 	 	True	False
+Fileshare	True	0.049513225	0.005987735
+ 	False	0.0022092115	0.94229126
+
+ 	 	Alert1	 
+ 	 	True	False
+Fileshare	True	0.049176555	0.0063242745
+ 	False	0.003417909	0.94108236
+
+ 	 	VPN_Data	 
+ 	 	True	False
+Large_Email	True	0.048207283	0.007293593
+ 	False	0.007293592	0.93720704
+
+ 	 	Firewall	 
+ 	 	True	False
+Large_Email	True	0.048461735	0.007039141
+ 	False	0.007037845	0.9374628
+
+ 	 	Website	 
+ 	 	True	False
+Large_Email	True	0.048207283	0.007293592
+ 	False	0.0072935917	0.9372069
+
+ 	 	USB	 
+ 	 	True	False
+Large_Email	True	0.048207283	0.0072935936
+ 	False	0.007293592	0.937207
+
+ 	 	Flagged	 
+ 	 	True	False
+Large_Email	True	5.8391317E-5	0.055442512
+ 	False	9.936882E-4	0.94350684
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+Large_Email	True	0.04893399	0.0065669147
+ 	False	0.0077986834	0.93670195
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+Large_Email	True	0.048933987	0.006566914
+ 	False	0.007798682	0.93670183
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+Large_Email	True	0.048933983	0.006566914
+ 	False	0.007798684	0.93670195
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+Large_Email	True	0.048944354	0.006556564
+ 	False	0.007798902	0.9367016
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+Large_Email	True	0.048933968	0.0065669147
+ 	False	0.0077986806	0.93670195
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+Large_Email	True	0.048933983	0.006566914
+ 	False	0.0077986796	0.93670183
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+Large_Email	True	0.04801842	0.007482406
+ 	False	0.012216579	0.93228424
+
+ 	 	Email_Attach	 
+ 	 	True	False
+Large_Email	True	0.055239044	2.617964E-4
+ 	False	0.0013147261	0.9431846
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Large_Email	True	0.0481079	0.0073930635
+ 	False	0.023696847	0.9208039
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Large_Email	True	0.048235115	0.0072657764
+ 	False	0.007265632	0.9372351
+
+ 	 	Proxy	 
+ 	 	True	False
+Large_Email	True	0.047981933	0.007518956
+ 	False	0.0075201043	0.93698066
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Large_Email	True	0.047754552	0.0077463496
+ 	False	0.0074857003	0.93701506
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Large_Email	True	0.048737913	0.006762999
+ 	False	0.012716608	0.9317839
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Large_Email	True	0.048712317	0.006788594
+ 	False	0.009065768	0.93543476
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Large_Email	True	0.048818346	0.0066825575
+ 	False	0.024190687	0.92030984
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Large_Email	True	0.048715312	0.0067856084
+ 	False	0.0080228895	0.9364776
+
+ 	 	Proxy1	 
+ 	 	True	False
+Large_Email	True	0.048705008	0.006795907
+ 	False	0.008022671	0.93647784
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Large_Email	True	0.048474204	0.0070267282
+ 	False	0.007985883	0.9365146
+
+ 	 	Alert	 
+ 	 	True	False
+Large_Email	True	0.049536448	0.0059644766
+ 	False	0.0021859533	0.9423148
+
+ 	 	Alert1	 
+ 	 	True	False
+Large_Email	True	0.04917657	0.006324275
+ 	False	0.00341791	0.9410825
+
+ 	 	Firewall	 
+ 	 	True	False
+VPN_Data	True	0.04846174	0.0070391414
+ 	False	0.0070378454	0.93746287
+
+ 	 	Website	 
+ 	 	True	False
+VPN_Data	True	0.048207287	0.007293592
+ 	False	0.007293593	0.9372069
+
+ 	 	USB	 
+ 	 	True	False
+VPN_Data	True	0.048207287	0.007293593
+ 	False	0.007293594	0.9372071
+
+ 	 	Flagged	 
+ 	 	True	False
+VPN_Data	True	5.8391313E-5	0.05544251
+ 	False	9.936887E-4	0.94350725
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+VPN_Data	True	0.048933987	0.0065669157
+ 	False	0.007798685	0.93670225
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+VPN_Data	True	0.048933983	0.0065669147
+ 	False	0.0077986848	0.9367022
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+VPN_Data	True	0.04893398	0.0065669147
+ 	False	0.0077986848	0.93670225
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+VPN_Data	True	0.04894435	0.006556565
+ 	False	0.007798904	0.93670195
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+VPN_Data	True	0.048933964	0.006566915
+ 	False	0.0077986834	0.93670225
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+VPN_Data	True	0.04893398	0.0065669147
+ 	False	0.0077986824	0.9367022
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+VPN_Data	True	0.048018422	0.0074824067
+ 	False	0.012216579	0.9322843
+
+ 	 	Email_Attach	 
+ 	 	True	False
+VPN_Data	True	0.04799005	0.007510835
+ 	False	0.008563765	0.93593705
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+VPN_Data	True	0.055239044	2.617964E-4
+ 	False	0.016565558	0.9279337
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+VPN_Data	True	0.04823512	0.007265777
+ 	False	0.0072656325	0.9372352
+
+ 	 	Proxy	 
+ 	 	True	False
+VPN_Data	True	0.04798194	0.0075189564
+ 	False	0.007520105	0.9369808
+
+ 	 	USB_Attach	 
+ 	 	True	False
+VPN_Data	True	0.04775455	0.0077463505
+ 	False	0.007485701	0.9370151
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+VPN_Data	True	0.04873791	0.006762999
+ 	False	0.012716614	0.9317843
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+VPN_Data	True	0.048712313	0.006788594
+ 	False	0.009065771	0.9354351
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+VPN_Data	True	0.048818342	0.0066825575
+ 	False	0.024190696	0.9203102
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+VPN_Data	True	0.048715312	0.0067856084
+ 	False	0.008022891	0.936478
+
+ 	 	Proxy1	 
+ 	 	True	False
+VPN_Data	True	0.048705004	0.006795907
+ 	False	0.0080226725	0.9364782
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+VPN_Data	True	0.0484742	0.007026728
+ 	False	0.007985886	0.936515
+
+ 	 	Alert	 
+ 	 	True	False
+VPN_Data	True	0.049438827	0.0060620275
+ 	False	0.0022835045	0.9422173
+
+ 	 	Alert1	 
+ 	 	True	False
+VPN_Data	True	0.049176566	0.0063242754
+ 	False	0.0034179117	0.94108295
+
+ 	 	Website	 
+ 	 	True	False
+Firewall	True	0.04846173	0.0070378445
+ 	False	0.00703914	0.9374626
+
+ 	 	USB	 
+ 	 	True	False
+Firewall	True	0.048461735	0.0070378445
+ 	False	0.007039141	0.9374627
+
+ 	 	Flagged	 
+ 	 	True	False
+Firewall	True	5.838991E-5	0.05544121
+ 	False	9.936896E-4	0.94350815
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+Firewall	True	0.049192134	0.0063074525
+ 	False	0.0075405207	0.93696135
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+Firewall	True	0.049192138	0.006307452
+ 	False	0.007540519	0.93696123
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+Firewall	True	0.049192127	0.0063074525
+ 	False	0.007540515	0.9369613
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+Firewall	True	0.049202543	0.006297047
+ 	False	0.0075406833	0.9369612
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+Firewall	True	0.049192112	0.0063074525
+ 	False	0.0075405184	0.9369613
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+Firewall	True	0.049192123	0.006307452
+ 	False	0.0075405166	0.9369613
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+Firewall	True	0.04827034	0.0072292113
+ 	False	0.011964681	0.93253726
+
+ 	 	Email_Attach	 
+ 	 	True	False
+Firewall	True	0.04824295	0.0072566415
+ 	False	0.00831087	0.936191
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Firewall	True	0.048356663	0.0071430006
+ 	False	0.023448084	0.92105395
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Firewall	True	0.05523775	2.617903E-4
+ 	False	2.6294557E-4	0.9442377
+
+ 	 	Proxy	 
+ 	 	True	False
+Firewall	True	0.048235115	0.007264479
+ 	False	0.0072669243	0.93723494
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Firewall	True	0.048006512	0.0074930717
+ 	False	0.0072337217	0.9372682
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Firewall	True	0.048993487	0.006506128
+ 	False	0.0124610355	0.93204075
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Firewall	True	0.04896891	0.006530712
+ 	False	0.008809184	0.9356926
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Firewall	True	0.04907074	0.0064288653
+ 	False	0.023938293	0.9205635
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Firewall	True	0.04897224	0.0065273824
+ 	False	0.007765961	0.9367358
+
+ 	 	Proxy1	 
+ 	 	True	False
+Firewall	True	0.048961885	0.0065377355
+ 	False	0.0077657974	0.936736
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Firewall	True	0.04872984	0.006769774
+ 	False	0.0077302284	0.9367716
+
+ 	 	Alert	 
+ 	 	True	False
+Firewall	True	0.049791593	0.0057080444
+ 	False	0.0019308181	0.942571
+
+ 	 	Alert1	 
+ 	 	True	False
+Firewall	True	0.049437463	0.0060621444
+ 	False	0.003157078	0.9413447
+
+ 	 	USB	 
+ 	 	True	False
+Website	True	0.048207276	0.0072935917
+ 	False	0.007293592	0.9372068
+
+ 	 	Flagged	 
+ 	 	True	False
+Website	True	5.839131E-5	0.0554425
+ 	False	9.936881E-4	0.9435067
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+Website	True	0.048933983	0.006566914
+ 	False	0.0077986824	0.9367018
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+Website	True	0.04893398	0.006566913
+ 	False	0.007798682	0.93670166
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+Website	True	0.04893397	0.006566914
+ 	False	0.007798683	0.9367018
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+Website	True	0.048944347	0.0065565635
+ 	False	0.007798901	0.9367015
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+Website	True	0.048933968	0.006566914
+ 	False	0.0077986806	0.9367018
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+Website	True	0.048933975	0.006566914
+ 	False	0.0077986796	0.93670166
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+Website	True	0.048018415	0.0074824058
+ 	False	0.012216576	0.93228406
+
+ 	 	Email_Attach	 
+ 	 	True	False
+Website	True	0.047990043	0.0075108334
+ 	False	0.008563764	0.93593687
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Website	True	0.04810788	0.007393062
+ 	False	0.023696845	0.9208038
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Website	True	0.048235103	0.0072657745
+ 	False	0.0072656306	0.93723494
+
+ 	 	Proxy	 
+ 	 	True	False
+Website	True	0.055239048	2.6179646E-4
+ 	False	2.6294513E-4	0.9442364
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Website	True	0.047754537	0.0077463486
+ 	False	0.0074856994	0.9370149
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Website	True	0.04873791	0.0067629986
+ 	False	0.012716607	0.9317838
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Website	True	0.048712306	0.0067885937
+ 	False	0.009065767	0.93543464
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Website	True	0.048818335	0.006682557
+ 	False	0.024190685	0.9203097
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Website	True	0.048715305	0.006785608
+ 	False	0.008022889	0.9364775
+
+ 	 	Proxy1	 
+ 	 	True	False
+Website	True	0.048705	0.0067959065
+ 	False	0.008022669	0.9364777
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Website	True	0.048474196	0.0070267273
+ 	False	0.0079858815	0.9365145
+
+ 	 	Alert	 
+ 	 	True	False
+Website	True	0.049543034	0.0059578638
+ 	False	0.0021793405	0.9423213
+
+ 	 	Alert1	 
+ 	 	True	False
+Website	True	0.049176566	0.0063242745
+ 	False	0.003417909	0.94108236
+
+ 	 	Flagged	 
+ 	 	True	False
+USB	True	5.8391317E-5	0.05544251
+ 	False	9.936885E-4	0.943507
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+USB	True	0.048933994	0.006566915
+ 	False	0.007798684	0.9367021
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+USB	True	0.04893399	0.0065669143
+ 	False	0.0077986834	0.93670195
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+USB	True	0.048933983	0.006566915
+ 	False	0.0077986843	0.936702
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+USB	True	0.048944354	0.006556565
+ 	False	0.0077989027	0.9367018
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+USB	True	0.048933975	0.006566915
+ 	False	0.007798682	0.936702
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+USB	True	0.048933987	0.006566915
+ 	False	0.007798681	0.93670195
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+USB	True	0.048018422	0.0074824067
+ 	False	0.012216579	0.9322841
+
+ 	 	Email_Attach	 
+ 	 	True	False
+USB	True	0.047990054	0.0075108344
+ 	False	0.008563765	0.9359369
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+USB	True	0.04810789	0.007393063
+ 	False	0.023696847	0.9208041
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+USB	True	0.04823511	0.007265775
+ 	False	0.007265632	0.9372351
+
+ 	 	Proxy	 
+ 	 	True	False
+USB	True	0.047981933	0.007518955
+ 	False	0.007520104	0.9369806
+
+ 	 	USB_Attach	 
+ 	 	True	False
+USB	True	0.054977253	5.235928E-4
+ 	False	2.6294516E-4	0.94423634
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+USB	True	0.048737913	0.0067629996
+ 	False	0.01271661	0.93178415
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+USB	True	0.048712313	0.0067885946
+ 	False	0.009065769	0.9354349
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+USB	True	0.048818342	0.006682558
+ 	False	0.02419069	0.92031
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+USB	True	0.04871531	0.006785609
+ 	False	0.0080228895	0.9364778
+
+ 	 	Proxy1	 
+ 	 	True	False
+USB	True	0.048705008	0.0067959074
+ 	False	0.008022671	0.936478
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+USB	True	0.0484742	0.0070267282
+ 	False	0.007985884	0.9365148
+
+ 	 	Alert	 
+ 	 	True	False
+USB	True	0.049541596	0.005959315
+ 	False	0.0021807917	0.9423199
+
+ 	 	Alert1	 
+ 	 	True	False
+USB	True	0.049176574	0.0063242754
+ 	False	0.0034179105	0.9410828
+
+ 	 	U_Fileshare	 
+ 	 	True	False
+Flagged	True	5.101831E-4	5.418949E-4
+ 	False	0.05622242	0.94272554
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+Flagged	True	5.1018305E-4	5.418948E-4
+ 	False	0.056222424	0.9427256
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+Flagged	True	5.101831E-4	5.418949E-4
+ 	False	0.056222424	0.9427256
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+Flagged	True	5.2075373E-4	5.313243E-4
+ 	False	0.056222424	0.9427256
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+Flagged	True	5.1018316E-4	5.418949E-4
+ 	False	0.056222424	0.94272554
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+Flagged	True	5.101831E-4	5.418949E-4
+ 	False	0.056222424	0.94272554
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+Flagged	True	6.337204E-5	9.887079E-4
+ 	False	0.060171705	0.93877804
+
+ 	 	Email_Attach	 
+ 	 	True	False
+Flagged	True	5.9499085E-5	9.925807E-4
+ 	False	0.056494355	0.94245535
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Flagged	True	7.554418E-5	9.765359E-4
+ 	False	0.07172915	0.9272206
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Flagged	True	5.8391164E-5	9.936886E-4
+ 	False	0.05544237	0.9435073
+
+ 	 	Proxy	 
+ 	 	True	False
+Flagged	True	5.839252E-5	9.936872E-4
+ 	False	0.055443693	0.94350606
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Flagged	True	5.8117093E-5	9.939626E-4
+ 	False	0.055182166	0.9437674
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Flagged	True	5.106429E-4	5.41435E-4
+ 	False	0.060943797	0.9380042
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Flagged	True	5.085308E-4	5.435471E-4
+ 	False	0.057269484	0.9416786
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Flagged	True	5.1728083E-4	5.347971E-4
+ 	False	0.07249166	0.92645633
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Flagged	True	5.184452E-4	5.336327E-4
+ 	False	0.056219675	0.94272834
+
+ 	 	Proxy1	 
+ 	 	True	False
+Flagged	True	5.079274E-4	5.441505E-4
+ 	False	0.056219675	0.94272834
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Flagged	True	5.055209E-4	5.46557E-4
+ 	False	0.05595447	0.9429935
+
+ 	 	Alert	 
+ 	 	True	False
+Flagged	True	5.441603E-5	9.976636E-4
+ 	False	0.051668007	0.94728154
+
+ 	 	Alert1	 
+ 	 	True	False
+Flagged	True	9.1213424E-4	1.3994526E-4
+ 	False	0.051682428	0.94726723
+
+ 	 	U_Fileshare1	 
+ 	 	True	False
+U_Fileshare	True	0.049948078	0.006784584
+ 	False	0.006784586	0.9364845
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+U_Fileshare	True	0.049948107	0.0067845862
+ 	False	0.0067845793	0.93648463
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+U_Fileshare	True	0.049950216	0.0067824707
+ 	False	0.0067930417	0.93647605
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+U_Fileshare	True	0.049948085	0.0067845853
+ 	False	0.006784586	0.9364846
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+U_Fileshare	True	0.0499481	0.0067845853
+ 	False	0.006784584	0.93648446
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+U_Fileshare	True	0.04874444	0.0079882555
+ 	False	0.01149066	0.93177855
+
+ 	 	Email_Attach	 
+ 	 	True	False
+U_Fileshare	True	0.048714057	0.008018652
+ 	False	0.007839813	0.9354294
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+U_Fileshare	True	0.04883993	0.007892725
+ 	False	0.02296475	0.9203044
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+U_Fileshare	True	0.048962217	0.007770462
+ 	False	0.006538551	0.93673056
+
+ 	 	Proxy	 
+ 	 	True	False
+U_Fileshare	True	0.04870535	0.008027337
+ 	False	0.0067967153	0.9364724
+
+ 	 	USB_Attach	 
+ 	 	True	False
+U_Fileshare	True	0.04847453	0.008258156
+ 	False	0.006765739	0.93650335
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+U_Fileshare	True	0.056465	2.676066E-4
+ 	False	0.0049894433	0.938278
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+U_Fileshare	True	0.049721953	0.007010747
+ 	False	0.008056153	0.935213
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+U_Fileshare	True	0.04983151	0.006901197
+ 	False	0.023177562	0.9200916
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+U_Fileshare	True	0.049716517	0.0070161996
+ 	False	0.007021711	0.9362474
+
+ 	 	Proxy1	 
+ 	 	True	False
+U_Fileshare	True	0.04971441	0.0070183035
+ 	False	0.007013297	0.9362559
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+U_Fileshare	True	0.049478814	0.0072539044
+ 	False	0.006981294	0.9362878
+
+ 	 	Alert	 
+ 	 	True	False
+U_Fileshare	True	0.04993958	0.006793066
+ 	False	0.0017827735	0.9414863
+
+ 	 	Alert1	 
+ 	 	True	False
+U_Fileshare	True	0.050734185	0.005998491
+ 	False	0.0018603554	0.94140875
+
+ 	 	U_Fileshare2	 
+ 	 	True	False
+U_Fileshare1	True	0.04994808	0.006784585
+ 	False	0.0067845806	0.9364845
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+U_Fileshare1	True	0.049950212	0.00678247
+ 	False	0.0067930394	0.93647593
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+U_Fileshare1	True	0.04994808	0.006784585
+ 	False	0.0067845834	0.9364845
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+U_Fileshare1	True	0.04994808	0.0067845844
+ 	False	0.0067845816	0.93648434
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+U_Fileshare1	True	0.048744425	0.0079882555
+ 	False	0.011490659	0.93177843
+
+ 	 	Email_Attach	 
+ 	 	True	False
+U_Fileshare1	True	0.04871403	0.008018653
+ 	False	0.007839813	0.9354293
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+U_Fileshare1	True	0.04883991	0.007892725
+ 	False	0.022964746	0.9203043
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+U_Fileshare1	True	0.0489622	0.0077704615
+ 	False	0.006538551	0.93673044
+
+ 	 	Proxy	 
+ 	 	True	False
+U_Fileshare1	True	0.04870533	0.008027336
+ 	False	0.0067967144	0.9364723
+
+ 	 	USB_Attach	 
+ 	 	True	False
+U_Fileshare1	True	0.048474517	0.008258155
+ 	False	0.0067657386	0.93650323
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+U_Fileshare1	True	0.0497484	0.006984303
+ 	False	0.0117061455	0.9315629
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+U_Fileshare1	True	0.056465	2.6760667E-4
+ 	False	0.0013130113	0.94195443
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+U_Fileshare1	True	0.0498315	0.006901195
+ 	False	0.023177559	0.92009145
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+U_Fileshare1	True	0.04971651	0.0070161973
+ 	False	0.0070217103	0.9362473
+
+ 	 	Proxy1	 
+ 	 	True	False
+U_Fileshare1	True	0.04971441	0.0070183007
+ 	False	0.0070132967	0.93625575
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+U_Fileshare1	True	0.04947879	0.0072539058
+ 	False	0.006981293	0.9362877
+
+ 	 	Alert	 
+ 	 	True	False
+U_Fileshare1	True	0.04993956	0.006793064
+ 	False	0.0017827731	0.94148606
+
+ 	 	Alert1	 
+ 	 	True	False
+U_Fileshare1	True	0.05075746	0.00597519
+ 	False	0.0018370561	0.94143194
+
+ 	 	U_Fileshare3	 
+ 	 	True	False
+U_Fileshare2	True	0.04995021	0.0067824656
+ 	False	0.0067930412	0.93647605
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+U_Fileshare2	True	0.049948066	0.006784583
+ 	False	0.006784586	0.9364845
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+U_Fileshare2	True	0.04994809	0.0067845844
+ 	False	0.006784583	0.93648446
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+U_Fileshare2	True	0.048744414	0.007988254
+ 	False	0.01149066	0.93177855
+
+ 	 	Email_Attach	 
+ 	 	True	False
+U_Fileshare2	True	0.048714045	0.00801865
+ 	False	0.007839813	0.93542933
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+U_Fileshare2	True	0.048839923	0.007892724
+ 	False	0.022964748	0.9203044
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+U_Fileshare2	True	0.04896222	0.0077704606
+ 	False	0.006538551	0.93673056
+
+ 	 	Proxy	 
+ 	 	True	False
+U_Fileshare2	True	0.04870533	0.008027333
+ 	False	0.0067967153	0.9364724
+
+ 	 	USB_Attach	 
+ 	 	True	False
+U_Fileshare2	True	0.04847451	0.008258152
+ 	False	0.0067657386	0.93650335
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+U_Fileshare2	True	0.049748406	0.0069843014
+ 	False	0.011706147	0.93156296
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+U_Fileshare2	True	0.049721967	0.0070107463
+ 	False	0.008056153	0.93521297
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+U_Fileshare2	True	0.056465	2.676066E-4
+ 	False	0.016543945	0.92672354
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+U_Fileshare2	True	0.04971651	0.0070161973
+ 	False	0.0070217107	0.9362474
+
+ 	 	Proxy1	 
+ 	 	True	False
+U_Fileshare2	True	0.04971441	0.0070183007
+ 	False	0.0070132967	0.9362558
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+U_Fileshare2	True	0.0494788	0.007253905
+ 	False	0.0069812937	0.9362878
+
+ 	 	Alert	 
+ 	 	True	False
+U_Fileshare2	True	0.04993958	0.006793064
+ 	False	0.0017827728	0.9414862
+
+ 	 	Alert1	 
+ 	 	True	False
+U_Fileshare2	True	0.050659794	0.0060729133
+ 	False	0.0019347795	0.94133437
+
+ 	 	U_Fileshare4	 
+ 	 	True	False
+U_Fileshare3	True	0.049950197	0.0067930412
+ 	False	0.0067824703	0.93647605
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+U_Fileshare3	True	0.04995021	0.00679304
+ 	False	0.0067824693	0.93647605
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+U_Fileshare3	True	0.048754737	0.007988522
+ 	False	0.011480356	0.9317782
+
+ 	 	Email_Attach	 
+ 	 	True	False
+U_Fileshare3	True	0.04872435	0.008018918
+ 	False	0.007829511	0.935429
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+U_Fileshare3	True	0.04885023	0.00789299
+ 	False	0.022954443	0.9203041
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+U_Fileshare3	True	0.048972577	0.007770675
+ 	False	0.006528194	0.93673027
+
+ 	 	Proxy	 
+ 	 	True	False
+U_Fileshare3	True	0.048715662	0.008027604
+ 	False	0.0067864135	0.93647206
+
+ 	 	USB_Attach	 
+ 	 	True	False
+U_Fileshare3	True	0.048484784	0.00825847
+ 	False	0.006755486	0.93650293
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+U_Fileshare3	True	0.049750566	0.0069927233
+ 	False	0.011703998	0.9315545
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+U_Fileshare3	True	0.049724087	0.0070192004
+ 	False	0.008054036	0.93520445
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+U_Fileshare3	True	0.04983376	0.0069095124
+ 	False	0.023175308	0.92008317
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+U_Fileshare3	True	0.05647552	2.676565E-4
+ 	False	2.6259932E-4	0.9429943
+
+ 	 	Proxy1	 
+ 	 	True	False
+U_Fileshare3	True	0.049716525	0.0070267646
+ 	False	0.00701119	0.9362473
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+U_Fileshare3	True	0.049480896	0.007262379
+ 	False	0.006979197	0.9362793
+
+ 	 	Alert	 
+ 	 	True	False
+U_Fileshare3	True	0.049950115	0.006793064
+ 	False	0.0017722023	0.9414862
+
+ 	 	Alert1	 
+ 	 	True	False
+U_Fileshare3	True	0.05077039	0.005972835
+ 	False	0.0018241297	0.94143426
+
+ 	 	U_Fileshare5	 
+ 	 	True	False
+U_Fileshare4	True	0.049948078	0.006784584
+ 	False	0.006784584	0.93648446
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+U_Fileshare4	True	0.048744414	0.007988254
+ 	False	0.01149066	0.93177855
+
+ 	 	Email_Attach	 
+ 	 	True	False
+U_Fileshare4	True	0.048714027	0.008018649
+ 	False	0.007839813	0.93542933
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+U_Fileshare4	True	0.048839923	0.007892724
+ 	False	0.022964748	0.9203044
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+U_Fileshare4	True	0.048962194	0.00777046
+ 	False	0.0065385513	0.93673056
+
+ 	 	Proxy	 
+ 	 	True	False
+U_Fileshare4	True	0.048705332	0.008027333
+ 	False	0.006796716	0.9364724
+
+ 	 	USB_Attach	 
+ 	 	True	False
+U_Fileshare4	True	0.048474513	0.008258153
+ 	False	0.0067657395	0.93650335
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+U_Fileshare4	True	0.04974839	0.006984303
+ 	False	0.011706146	0.93156296
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+U_Fileshare4	True	0.049721953	0.007010746
+ 	False	0.008056153	0.93521297
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+U_Fileshare4	True	0.049831495	0.0069011957
+ 	False	0.02317756	0.92009157
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+U_Fileshare4	True	0.049716502	0.0070161973
+ 	False	0.007021711	0.9362474
+
+ 	 	Proxy1	 
+ 	 	True	False
+U_Fileshare4	True	0.056465	2.676066E-4
+ 	False	2.626023E-4	0.9430049
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+U_Fileshare4	True	0.049478773	0.0072539044
+ 	False	0.006981294	0.9362878
+
+ 	 	Alert	 
+ 	 	True	False
+U_Fileshare4	True	0.049939543	0.0067930636
+ 	False	0.0017827731	0.9414862
+
+ 	 	Alert1	 
+ 	 	True	False
+U_Fileshare4	True	0.050764102	0.005968567
+ 	False	0.0018304317	0.9414386
+
+ 	 	Proxy_Transfer	 
+ 	 	True	False
+U_Fileshare5	True	0.048744466	0.007988254
+ 	False	0.011490659	0.93177855
+
+ 	 	Email_Attach	 
+ 	 	True	False
+U_Fileshare5	True	0.04871399	0.008018648
+ 	False	0.007839813	0.93542933
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+U_Fileshare5	True	0.048839968	0.007892724
+ 	False	0.022964746	0.9203044
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+U_Fileshare5	True	0.048962217	0.0077704582
+ 	False	0.006538551	0.93673056
+
+ 	 	Proxy	 
+ 	 	True	False
+U_Fileshare5	True	0.048705313	0.008027332
+ 	False	0.0067967153	0.9364723
+
+ 	 	USB_Attach	 
+ 	 	True	False
+U_Fileshare5	True	0.048474498	0.008258155
+ 	False	0.0067657395	0.93650335
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+U_Fileshare5	True	0.04974838	0.006984302
+ 	False	0.0117061455	0.9315629
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+U_Fileshare5	True	0.049721938	0.0070107454
+ 	False	0.008056153	0.9352129
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+U_Fileshare5	True	0.049831487	0.0069011943
+ 	False	0.02317756	0.9200915
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+U_Fileshare5	True	0.04971648	0.0070161973
+ 	False	0.0070217103	0.93624735
+
+ 	 	Proxy1	 
+ 	 	True	False
+U_Fileshare5	True	0.049714375	0.0070183007
+ 	False	0.0070132967	0.9362558
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+U_Fileshare5	True	0.056197397	5.352133E-4
+ 	False	2.6260223E-4	0.9430049
+
+ 	 	Alert	 
+ 	 	True	False
+U_Fileshare5	True	0.049939536	0.006793064
+ 	False	0.0017827728	0.9414862
+
+ 	 	Alert1	 
+ 	 	True	False
+U_Fileshare5	True	0.05076231	0.005970333
+ 	False	0.0018321994	0.9414368
+
+ 	 	Email_Attach	 
+ 	 	True	False
+Proxy_Transfer	True	0.047808953	0.012426058
+ 	False	0.008744822	0.9310203
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Proxy_Transfer	True	0.04800621	0.012228796
+ 	False	0.023798391	0.91596675
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Proxy_Transfer	True	0.04804599	0.012189021
+ 	False	0.0074547147	0.9323104
+
+ 	 	Proxy	 
+ 	 	True	False
+Proxy_Transfer	True	0.047795348	0.012439662
+ 	False	0.007706645	0.9320585
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Proxy_Transfer	True	0.047568843	0.012666164
+ 	False	0.0076713506	0.9320938
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Proxy_Transfer	True	0.048575297	0.011659805
+ 	False	0.012879245	0.92688745
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Proxy_Transfer	True	0.04853051	0.01170459
+ 	False	0.009247592	0.9305191
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Proxy_Transfer	True	0.048716053	0.01151905
+ 	False	0.024293013	0.9154737
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Proxy_Transfer	True	0.04852796	0.011707134
+ 	False	0.008210244	0.93155646
+
+ 	 	Proxy1	 
+ 	 	True	False
+Proxy_Transfer	True	0.04851772	0.011717386
+ 	False	0.008209978	0.9315567
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Proxy_Transfer	True	0.0482878	0.011947312
+ 	False	0.008172296	0.93159443
+
+ 	 	Alert	 
+ 	 	True	False
+Proxy_Transfer	True	0.049543202	0.010691806
+ 	False	0.0021791223	0.937586
+
+ 	 	Alert1	 
+ 	 	True	False
+Proxy_Transfer	True	0.048962723	0.011272335
+ 	False	0.0036317979	0.9361348
+
+ 	 	VPN_Data2	 
+ 	 	True	False
+Email_Attach	True	0.047913853	0.0086399205
+ 	False	0.02389075	0.91955566
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+Email_Attach	True	0.048017666	0.008536105
+ 	False	0.0074830325	0.9359633
+
+ 	 	Proxy	 
+ 	 	True	False
+Email_Attach	True	0.04776604	0.008787736
+ 	False	0.0077359546	0.9357104
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Email_Attach	True	0.047539666	0.0090141045
+ 	False	0.007700527	0.9357459
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Email_Attach	True	0.048525725	0.008028126
+ 	False	0.012928809	0.93051916
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Email_Attach	True	0.04849518	0.008058683
+ 	False	0.009282927	0.934165
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Email_Attach	True	0.048621763	0.007932094
+ 	False	0.024387298	0.91906065
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Email_Attach	True	0.048496693	0.008057162
+ 	False	0.008241513	0.9352064
+
+ 	 	Proxy1	 
+ 	 	True	False
+Email_Attach	True	0.048486445	0.008067413
+ 	False	0.008241246	0.9352067
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Email_Attach	True	0.04825666	0.008297197
+ 	False	0.008203423	0.9352445
+
+ 	 	Alert	 
+ 	 	True	False
+Email_Attach	True	0.04937816	0.007175613
+ 	False	0.0023441655	0.9411022
+
+ 	 	Alert1	 
+ 	 	True	False
+Email_Attach	True	0.04894942	0.0076044155
+ 	False	0.00364512	0.93980277
+
+ 	 	Firewall_Data	 
+ 	 	True	False
+VPN_Data2	True	0.048134986	0.023669615
+ 	False	0.007365715	0.92082983
+
+ 	 	Proxy	 
+ 	 	True	False
+VPN_Data2	True	0.047887463	0.02391714
+ 	False	0.007614528	0.920581
+
+ 	 	USB_Attach	 
+ 	 	True	False
+VPN_Data2	True	0.047660537	0.024144063
+ 	False	0.0075796554	0.9206159
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+VPN_Data2	True	0.04873107	0.02307365
+ 	False	0.012723474	0.91547364
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+VPN_Data2	True	0.04864156	0.023163158
+ 	False	0.009136542	0.9190606
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+VPN_Data2	True	0.049012367	0.022792347
+ 	False	0.023996692	0.90420043
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+VPN_Data2	True	0.048626244	0.023178477
+ 	False	0.008111968	0.92008513
+
+ 	 	Proxy1	 
+ 	 	True	False
+VPN_Data2	True	0.04861599	0.02318873
+ 	False	0.008111705	0.92008543
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+VPN_Data2	True	0.04838561	0.023419106
+ 	False	0.0080744745	0.9201226
+
+ 	 	Alert	 
+ 	 	True	False
+VPN_Data2	True	0.04988029	0.021924311
+ 	False	0.0018420343	0.9263535
+
+ 	 	Alert1	 
+ 	 	True	False
+VPN_Data2	True	0.04900461	0.022800086
+ 	False	0.0035899295	0.9246071
+
+ 	 	Proxy	 
+ 	 	True	False
+Firewall_Data	True	0.04800958	0.007491124
+ 	False	0.007492414	0.93700707
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Firewall_Data	True	0.047782052	0.007718648
+ 	False	0.007458142	0.93704134
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Firewall_Data	True	0.048765864	0.0067349183
+ 	False	0.012688672	0.9318123
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Firewall_Data	True	0.048740372	0.006760403
+ 	False	0.009037719	0.93546325
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Firewall_Data	True	0.048845943	0.006654825
+ 	False	0.0241631	0.9203379
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Firewall_Data	True	0.0487434	0.0067573795
+ 	False	0.007994803	0.9365062
+
+ 	 	Proxy1	 
+ 	 	True	False
+Firewall_Data	True	0.048733104	0.006767684
+ 	False	0.00799459	0.9365064
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Firewall_Data	True	0.048502136	0.006998639
+ 	False	0.007957937	0.93654305
+
+ 	 	Alert	 
+ 	 	True	False
+Firewall_Data	True	0.049573258	0.005927443
+ 	False	0.002149067	0.9423504
+
+ 	 	Alert1	 
+ 	 	True	False
+Firewall_Data	True	0.04920512	0.006295619
+ 	False	0.0033893962	0.94111156
+
+ 	 	USB_Attach	 
+ 	 	True	False
+Proxy	True	0.047531333	0.007970659
+ 	False	0.0077088624	0.9367893
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+Proxy	True	0.048511583	0.0069905054
+ 	False	0.012942969	0.93155676
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Proxy	True	0.048485104	0.0070169964
+ 	False	0.009293022	0.9352067
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Proxy	True	0.048594847	0.0069072493
+ 	False	0.024414234	0.9200855
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Proxy	True	0.048487782	0.007014315
+ 	False	0.008250447	0.9362493
+
+ 	 	Proxy1	 
+ 	 	True	False
+Proxy	True	0.04847753	0.007024565
+ 	False	0.00825018	0.9362495
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Proxy	True	0.0482478	0.007254308
+ 	False	0.008212315	0.9362874
+
+ 	 	Alert	 
+ 	 	True	False
+Proxy	True	0.04932597	0.0061760223
+ 	False	0.0023963563	0.94210184
+
+ 	 	Alert1	 
+ 	 	True	False
+Proxy	True	0.0489456	0.0065564397
+ 	False	0.0036489258	0.9408507
+
+ 	 	Proxy_Transfer1	 
+ 	 	True	False
+USB_Attach	True	0.048281677	0.0069586043
+ 	False	0.013172864	0.93158853
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+USB_Attach	True	0.048255328	0.0069849747
+ 	False	0.009522797	0.93523854
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+USB_Attach	True	0.048364565	0.0068757283
+ 	False	0.024644509	0.9201169
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+USB_Attach	True	0.048257988	0.006982307
+ 	False	0.008480237	0.93628114
+
+ 	 	Proxy1	 
+ 	 	True	False
+USB_Attach	True	0.048247777	0.0069925087
+ 	False	0.008479922	0.93628144
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+USB_Attach	True	0.048019145	0.007221163
+ 	False	0.008440967	0.9363204
+
+ 	 	Alert	 
+ 	 	True	False
+USB_Attach	True	0.04909246	0.0061477334
+ 	False	0.002629863	0.9421301
+
+ 	 	Alert1	 
+ 	 	True	False
+USB_Attach	True	0.048713624	0.006526608
+ 	False	0.0038808924	0.9408804
+
+ 	 	Email_Attach1	 
+ 	 	True	False
+Proxy_Transfer1	True	0.049529944	0.011924494
+ 	False	0.008248063	0.9302976
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Proxy_Transfer1	True	0.049718965	0.011735476
+ 	False	0.023289979	0.91525567
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Proxy_Transfer1	True	0.04951905	0.011935391
+ 	False	0.0072190687	0.93132657
+
+ 	 	Proxy1	 
+ 	 	True	False
+Proxy_Transfer1	True	0.049516913	0.01193753
+ 	False	0.0072106887	0.931335
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Proxy_Transfer1	True	0.04928225	0.012172192
+ 	False	0.007177744	0.93136793
+
+ 	 	Alert	 
+ 	 	True	False
+Proxy_Transfer1	True	0.04971352	0.011741042
+ 	False	0.0020089073	0.93653816
+
+ 	 	Alert1	 
+ 	 	True	False
+Proxy_Transfer1	True	0.050758485	0.010695957
+ 	False	0.0018359933	0.9367096
+
+ 	 	VPN_Data3	 
+ 	 	True	False
+Email_Attach1	True	0.04962863	0.008149379
+ 	False	0.023380317	0.9188417
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+Email_Attach1	True	0.04949168	0.008286327
+ 	False	0.0072464356	0.9349756
+
+ 	 	Proxy1	 
+ 	 	True	False
+Email_Attach1	True	0.049489576	0.008288433
+ 	False	0.007238024	0.934984
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Email_Attach1	True	0.049255036	0.008522971
+ 	False	0.0072049536	0.9350171
+
+ 	 	Alert	 
+ 	 	True	False
+Email_Attach1	True	0.049706575	0.008071554
+ 	False	0.0020158559	0.94020766
+
+ 	 	Alert1	 
+ 	 	True	False
+Email_Attach1	True	0.05059374	0.007184268
+ 	False	0.0020007363	0.94022125
+
+ 	 	Firewall_Data1	 
+ 	 	True	False
+VPN_Data3	True	0.049605064	0.023403885
+ 	False	0.007133057	0.9198581
+
+ 	 	Proxy1	 
+ 	 	True	False
+VPN_Data3	True	0.04960282	0.023406126
+ 	False	0.0071247797	0.9198664
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+VPN_Data3	True	0.049367767	0.023641178
+ 	False	0.007092227	0.9198989
+
+ 	 	Alert	 
+ 	 	True	False
+VPN_Data3	True	0.049735356	0.023273723
+ 	False	0.0019870691	0.9250055
+
+ 	 	Alert1	 
+ 	 	True	False
+VPN_Data3	True	0.051094864	0.021914082
+ 	False	0.0014996154	0.92549145
+
+ 	 	Proxy1	 
+ 	 	True	False
+Firewall_Data1	True	0.049483865	0.007254255
+ 	False	0.0072437385	0.9360182
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Firewall_Data1	True	0.049249355	0.0074887667
+ 	False	0.0072106426	0.93605137
+
+ 	 	Alert	 
+ 	 	True	False
+Firewall_Data1	True	0.049715113	0.007023128
+ 	False	0.0020073233	0.9412561
+
+ 	 	Alert1	 
+ 	 	True	False
+Firewall_Data1	True	0.05054793	0.0061901854
+ 	False	0.002046545	0.94121534
+
+ 	 	USB_Attach1	 
+ 	 	True	False
+Proxy1	True	0.049247265	0.007480335
+ 	False	0.0072127283	0.9360598
+
+ 	 	Alert	 
+ 	 	True	False
+Proxy1	True	0.04970459	0.007023128
+ 	False	0.002017841	0.9412561
+
+ 	 	Alert1	 
+ 	 	True	False
+Proxy1	True	0.05054164	0.0061859577
+ 	False	0.0020528347	0.94121957
+
+ 	 	Alert	 
+ 	 	True	False
+USB_Attach1	True	0.049469035	0.0069910847
+ 	False	0.0022534055	0.9412881
+
+ 	 	Alert1	 
+ 	 	True	False
+USB_Attach1	True	0.05030245	0.006157544
+ 	False	0.0022920282	0.941248
+
+ 	 	Alert1	 
+ 	 	True	False
+Alert	True	0.05021054	0.0015119131
+ 	False	0.0023840703	0.945895
+]]></system-out>
+  </testcase>
+  <testcase name="testJointProbability5" classname="unbbayes.prs.JointProbabilityTest" time="0.023">
+    <system-out><![CDATA[
+ 	 	Antivirus	 
+ 	 	True	False
+Investigation	True	5.200003E-4	0.13986
+ 	False	1.200002E-4	0.8595
+
+ 	 	VPN_Activity	 
+ 	 	True	False
+Investigation	True	0.045119997	0.09526001
+ 	False	0.0098199975	0.84979993
+
+ 	 	Logins	 
+ 	 	True	False
+Investigation	True	0.045200005	0.09517999
+ 	False	0.01014	0.84948
+
+ 	 	Email	 
+ 	 	True	False
+Investigation	True	0.045259994	0.09512
+ 	False	0.010200002	0.84941995
+
+ 	 	Website	 
+ 	 	True	False
+Investigation	True	0.043099996	0.09728
+ 	False	0.011959995	0.84765995
+
+ 	 	Updates	 
+ 	 	True	False
+Investigation	True	5.0654914E-4	0.13987346
+ 	False	1.3345134E-4	0.8594865
+
+ 	 	Connections	 
+ 	 	True	False
+Investigation	True	0.043729406	0.09665059
+ 	False	0.01271059	0.84690934
+
+ 	 	ADDC	 
+ 	 	True	False
+Investigation	True	0.043252535	0.09712747
+ 	False	0.013367471	0.8462525
+
+ 	 	Outbound	 
+ 	 	True	False
+Investigation	True	0.04324415	0.09713585
+ 	False	0.013935847	0.8456841
+
+ 	 	Proxy	 
+ 	 	True	False
+Investigation	True	0.041441128	0.098938875
+ 	False	0.014938864	0.8446811
+
+ 	 	Alert	 
+ 	 	True	False
+Investigation	True	0.05032462	0.090055354
+ 	False	0.0012919627	0.8583278
+
+ 	 	VPN_Activity	 
+ 	 	True	False
+Antivirus	True	1.6850575E-4	4.7149436E-4
+ 	False	0.054771483	0.9445883
+
+ 	 	Logins	 
+ 	 	True	False
+Antivirus	True	1.6884682E-4	4.711534E-4
+ 	False	0.05517116	0.9441887
+
+ 	 	Email	 
+ 	 	True	False
+Antivirus	True	1.6907744E-4	4.7092285E-4
+ 	False	0.05529092	0.944069
+
+ 	 	Website	 
+ 	 	True	False
+Antivirus	True	1.6132198E-4	4.786783E-4
+ 	False	0.054898664	0.9444611
+
+ 	 	Updates	 
+ 	 	True	False
+Antivirus	True	6.200003E-4	2.00002E-5
+ 	False	2.0000203E-5	0.99933994
+
+ 	 	Connections	 
+ 	 	True	False
+Antivirus	True	1.6375823E-4	4.7624204E-4
+ 	False	0.05627623	0.9430836
+
+ 	 	ADDC	 
+ 	 	True	False
+Antivirus	True	1.6208348E-4	4.779167E-4
+ 	False	0.05645791	0.9429019
+
+ 	 	Outbound	 
+ 	 	True	False
+Antivirus	True	1.6213178E-4	4.7786848E-4
+ 	False	0.057017863	0.942342
+
+ 	 	Proxy	 
+ 	 	True	False
+Antivirus	True	1.5559298E-4	4.844073E-4
+ 	False	0.056224395	0.94313544
+
+ 	 	Alert	 
+ 	 	True	False
+Antivirus	True	2.0281906E-4	4.3718127E-4
+ 	False	0.05141376	0.94794595
+
+ 	 	Logins	 
+ 	 	True	False
+VPN_Activity	True	0.014643716	0.04029627
+ 	False	0.040696282	0.9043635
+
+ 	 	Email	 
+ 	 	True	False
+VPN_Activity	True	0.014663689	0.0402763
+ 	False	0.040796306	0.90426356
+
+ 	 	Website	 
+ 	 	True	False
+VPN_Activity	True	0.013989539	0.040950455
+ 	False	0.04107045	0.90398943
+
+ 	 	Updates	 
+ 	 	True	False
+VPN_Activity	True	1.6433609E-4	0.05477565
+ 	False	4.756642E-4	0.94458413
+
+ 	 	Connections	 
+ 	 	True	False
+VPN_Activity	True	0.052799996	0.0021400005
+ 	False	0.0036400005	0.94141996
+
+ 	 	ADDC	 
+ 	 	True	False
+VPN_Activity	True	0.014054643	0.040885344
+ 	False	0.042565357	0.90249443
+
+ 	 	Outbound	 
+ 	 	True	False
+VPN_Activity	True	0.014058443	0.040881544
+ 	False	0.04312155	0.90193826
+
+ 	 	Proxy	 
+ 	 	True	False
+VPN_Activity	True	0.0134903835	0.041449603
+ 	False	0.0428896	0.9021702
+
+ 	 	Alert	 
+ 	 	True	False
+VPN_Activity	True	0.0295515	0.025388483
+ 	False	0.022065075	0.92299473
+
+ 	 	Email	 
+ 	 	True	False
+Logins	True	0.014693274	0.040646724
+ 	False	0.040766716	0.9038931
+
+ 	 	Website	 
+ 	 	True	False
+Logins	True	0.014018556	0.04132144
+ 	False	0.04104144	0.9036185
+
+ 	 	Updates	 
+ 	 	True	False
+Logins	True	1.646745E-4	0.055175323
+ 	False	4.7532588E-4	0.9441845
+
+ 	 	Connections	 
+ 	 	True	False
+Logins	True	0.014230067	0.041109934
+ 	False	0.042209923	0.90244997
+
+ 	 	ADDC	 
+ 	 	True	False
+Logins	True	0.052440006	0.0029000002
+ 	False	0.0041800006	0.94047993
+
+ 	 	Outbound	 
+ 	 	True	False
+Logins	True	0.014088279	0.04125172
+ 	False	0.04309172	0.9015681
+
+ 	 	Proxy	 
+ 	 	True	False
+Logins	True	0.013519565	0.041820433
+ 	False	0.042860426	0.90179944
+
+ 	 	Alert	 
+ 	 	True	False
+Logins	True	0.029410448	0.025929555
+ 	False	0.022206139	0.9224537
+
+ 	 	Website	 
+ 	 	True	False
+Email	True	0.014037807	0.041422192
+ 	False	0.04102218	0.9035177
+
+ 	 	Updates	 
+ 	 	True	False
+Email	True	1.6490027E-4	0.0552951
+ 	False	4.7510007E-4	0.94406474
+
+ 	 	Connections	 
+ 	 	True	False
+Email	True	0.01424964	0.04121036
+ 	False	0.04219035	0.90234953
+
+ 	 	ADDC	 
+ 	 	True	False
+Email	True	0.014103689	0.04135631
+ 	False	0.04251631	0.90202355
+
+ 	 	Outbound	 
+ 	 	True	False
+Email	True	0.052399997	0.0030600005
+ 	False	0.0047800005	0.93975997
+
+ 	 	Proxy	 
+ 	 	True	False
+Email	True	0.013538318	0.041921683
+ 	False	0.042841673	0.9016981
+
+ 	 	Alert	 
+ 	 	True	False
+Email	True	0.029390052	0.026069945
+ 	False	0.02222653	0.9223133
+
+ 	 	Updates	 
+ 	 	True	False
+Website	True	1.5737933E-4	0.054902617
+ 	False	4.8262108E-4	0.9444573
+
+ 	 	Connections	 
+ 	 	True	False
+Website	True	0.013602811	0.04145718
+ 	False	0.04283718	0.9021027
+
+ 	 	ADDC	 
+ 	 	True	False
+Website	True	0.01346554	0.041594453
+ 	False	0.043154467	0.9017854
+
+ 	 	Outbound	 
+ 	 	True	False
+Website	True	0.013470873	0.041589122
+ 	False	0.04370913	0.90123075
+
+ 	 	Proxy	 
+ 	 	True	False
+Website	True	0.05241999	0.0026400003
+ 	False	0.0039600004	0.94097996
+
+ 	 	Alert	 
+ 	 	True	False
+Website	True	0.02847733	0.02658266
+ 	False	0.023139255	0.9218006
+
+ 	 	Connections	 
+ 	 	True	False
+Updates	True	1.5976703E-4	4.802334E-4
+ 	False	0.05628023	0.9430797
+
+ 	 	ADDC	 
+ 	 	True	False
+Updates	True	1.5814825E-4	4.8185218E-4
+ 	False	0.056461856	0.9428981
+
+ 	 	Outbound	 
+ 	 	True	False
+Updates	True	1.5820625E-4	4.8179418E-4
+ 	False	0.057021793	0.9423381
+
+ 	 	Proxy	 
+ 	 	True	False
+Updates	True	1.5185591E-4	4.8814452E-4
+ 	False	0.056228135	0.9431318
+
+ 	 	Alert	 
+ 	 	True	False
+Updates	True	1.9860067E-4	4.4139975E-4
+ 	False	0.051417984	0.94794196
+
+ 	 	ADDC	 
+ 	 	True	False
+Connections	True	0.013671139	0.04276886
+ 	False	0.042948864	0.9006111
+
+ 	 	Outbound	 
+ 	 	True	False
+Connections	True	0.013676933	0.04276306
+ 	False	0.043503065	0.9000569
+
+ 	 	Proxy	 
+ 	 	True	False
+Connections	True	0.013130108	0.04330989
+ 	False	0.043249883	0.90031004
+
+ 	 	Alert	 
+ 	 	True	False
+Connections	True	0.02956384	0.026876159
+ 	False	0.022052748	0.9215072
+
+ 	 	Outbound	 
+ 	 	True	False
+ADDC	True	0.01354068	0.043079328
+ 	False	0.04363932	0.89974064
+
+ 	 	Proxy	 
+ 	 	True	False
+ADDC	True	0.013000747	0.043619256
+ 	False	0.043379247	0.9000007
+
+ 	 	Alert	 
+ 	 	True	False
+ADDC	True	0.029341476	0.02727853
+ 	False	0.022275113	0.92110485
+
+ 	 	Proxy	 
+ 	 	True	False
+Outbound	True	0.013008149	0.04417185
+ 	False	0.04337184	0.8994481
+
+ 	 	Alert	 
+ 	 	True	False
+Outbound	True	0.029355338	0.02782466
+ 	False	0.022261249	0.9205587
+
+ 	 	Alert	 
+ 	 	True	False
+Proxy	True	0.028441628	0.027938366
+ 	False	0.023174958	0.920445
+]]></system-out>
+  </testcase>
+  <testcase name="testJointProbability6" classname="unbbayes.prs.JointProbabilityTest" time="0.013">
+    <system-out><![CDATA[
+ 	 	Foreign_Email	 
+ 	 	True	False
+Investigation	True	0.00116	2.800001E-4
+ 	False	0.053659998	0.9449001
+
+ 	 	VPN_Foreign	 
+ 	 	True	False
+Investigation	True	2.2000016E-4	0.0012199999
+ 	False	0.0018200005	0.99674004
+
+ 	 	Foreign_Firewall	 
+ 	 	True	False
+Investigation	True	6.4000004E-4	8.000001E-4
+ 	False	0.054260008	0.9443
+
+ 	 	Foreign_Web	 
+ 	 	True	False
+Investigation	True	0.00118	2.600001E-4
+ 	False	0.055640005	0.94291997
+
+ 	 	Outbound_Email	 
+ 	 	True	False
+Investigation	True	0.0011136787	3.263214E-4
+ 	False	0.05228632	0.94627374
+
+ 	 	VPN_Login	 
+ 	 	True	False
+Investigation	True	2.0936254E-4	0.0012306375
+ 	False	0.0018506381	0.9967094
+
+ 	 	Firewall_Log	 
+ 	 	True	False
+Investigation	True	6.1055855E-4	8.294416E-4
+ 	False	0.05526945	0.9432906
+
+ 	 	Websites	 
+ 	 	True	False
+Investigation	True	0.0011118628	3.281372E-4
+ 	False	0.055328142	0.9432319
+
+ 	 	Alert	 
+ 	 	True	False
+Investigation	True	0.0011112134	3.2878702E-4
+ 	False	0.00875416	0.9898061
+
+ 	 	VPN_Foreign	 
+ 	 	True	False
+Foreign_Email	True	2.7502442E-4	0.054544974
+ 	False	0.0017649767	0.9434151
+
+ 	 	Foreign_Firewall	 
+ 	 	True	False
+Foreign_Email	True	0.0034313465	0.051388655
+ 	False	0.051468674	0.89371157
+
+ 	 	Foreign_Web	 
+ 	 	True	False
+Foreign_Email	True	0.0039405036	0.050879493
+ 	False	0.052879505	0.89230067
+
+ 	 	Outbound_Email	 
+ 	 	True	False
+Foreign_Email	True	0.052619997	0.0022000002
+ 	False	7.800003E-4	0.94440013
+
+ 	 	VPN_Login	 
+ 	 	True	False
+Foreign_Email	True	2.6810158E-4	0.054551896
+ 	False	0.0017918996	0.9433883
+
+ 	 	Firewall_Log	 
+ 	 	True	False
+Foreign_Email	True	0.0034618746	0.051358126
+ 	False	0.052418143	0.892762
+
+ 	 	Websites	 
+ 	 	True	False
+Foreign_Email	True	0.003868856	0.050951146
+ 	False	0.052571155	0.892609
+
+ 	 	Alert	 
+ 	 	True	False
+Foreign_Email	True	0.0066448655	0.048175134
+ 	False	0.0032205097	0.94195956
+
+ 	 	Foreign_Firewall	 
+ 	 	True	False
+VPN_Foreign	True	1.9667351E-4	0.0018433277
+ 	False	0.054703355	0.94325703
+
+ 	 	Foreign_Web	 
+ 	 	True	False
+VPN_Foreign	True	2.816889E-4	0.0017583126
+ 	False	0.05653833	0.94142205
+
+ 	 	Outbound_Email	 
+ 	 	True	False
+VPN_Foreign	True	2.6544387E-4	0.0017745573
+ 	False	0.05313456	0.94482577
+
+ 	 	VPN_Login	 
+ 	 	True	False
+VPN_Foreign	True	0.0019400003	1.0000023E-4
+ 	False	1.2000019E-4	0.99784005
+
+ 	 	Firewall_Log	 
+ 	 	True	False
+VPN_Foreign	True	1.9401539E-4	0.0018459859
+ 	False	0.055686012	0.94227433
+
+ 	 	Websites	 
+ 	 	True	False
+VPN_Foreign	True	2.7071056E-4	0.0017692907
+ 	False	0.056169312	0.941791
+
+ 	 	Alert	 
+ 	 	True	False
+VPN_Foreign	True	4.236156E-4	0.0016163855
+ 	False	0.0094417585	0.9885186
+
+ 	 	Foreign_Web	 
+ 	 	True	False
+Foreign_Firewall	True	0.003547826	0.051352203
+ 	False	0.053272195	0.8918281
+
+ 	 	Outbound_Email	 
+ 	 	True	False
+Foreign_Firewall	True	0.0033361162	0.05156391
+ 	False	0.05006389	0.8950364
+
+ 	 	VPN_Login	 
+ 	 	True	False
+Foreign_Firewall	True	1.9361051E-4	0.054706413
+ 	False	0.0018663909	0.9432339
+
+ 	 	Firewall_Log	 
+ 	 	True	False
+Foreign_Firewall	True	0.05210001	0.0028000008
+ 	False	0.0037800001	0.94132
+
+ 	 	Websites	 
+ 	 	True	False
+Foreign_Firewall	True	0.0035005964	0.05139943
+ 	False	0.052939422	0.8921609
+
+ 	 	Alert	 
+ 	 	True	False
+Foreign_Firewall	True	0.006040419	0.048859604
+ 	False	0.0038249553	0.94127536
+
+ 	 	Outbound_Email	 
+ 	 	True	False
+Foreign_Web	True	0.003826004	0.052994017
+ 	False	0.049574003	0.89360636
+
+ 	 	VPN_Login	 
+ 	 	True	False
+Foreign_Web	True	2.7467904E-4	0.056545343
+ 	False	0.0017853226	0.94139504
+
+ 	 	Firewall_Log	 
+ 	 	True	False
+Foreign_Web	True	0.0035799462	0.053240076
+ 	False	0.05230008	0.8908803
+
+ 	 	Websites	 
+ 	 	True	False
+Foreign_Web	True	0.053500004	0.00332
+ 	False	0.002940001	0.94023997
+
+ 	 	Alert	 
+ 	 	True	False
+Foreign_Web	True	0.0065921852	0.050227843
+ 	False	0.00327319	0.9399071
+
+ 	 	VPN_Login	 
+ 	 	True	False
+Outbound_Email	True	2.5882106E-4	0.053141177
+ 	False	0.0018011796	0.9447989
+
+ 	 	Firewall_Log	 
+ 	 	True	False
+Outbound_Email	True	0.003366202	0.050033797
+ 	False	0.052513808	0.89408624
+
+ 	 	Websites	 
+ 	 	True	False
+Outbound_Email	True	0.0037569776	0.049643017
+ 	False	0.05268303	0.893917
+
+ 	 	Alert	 
+ 	 	True	False
+Outbound_Email	True	0.006705952	0.046694048
+ 	False	0.003159421	0.9434406
+
+ 	 	Firewall_Log	 
+ 	 	True	False
+VPN_Login	True	1.9120076E-4	0.0018688
+ 	False	0.05568881	0.94225127
+
+ 	 	Websites	 
+ 	 	True	False
+VPN_Login	True	2.641945E-4	0.0017958062
+ 	False	0.056175813	0.94176424
+
+ 	 	Alert	 
+ 	 	True	False
+VPN_Login	True	4.303063E-4	0.0016296945
+ 	False	0.009435067	0.98850495
+
+ 	 	Websites	 
+ 	 	True	False
+Firewall_Log	True	0.0035337943	0.05234622
+ 	False	0.05290621	0.89121383
+
+ 	 	Alert	 
+ 	 	True	False
+Firewall_Log	True	0.0064127296	0.049467284
+ 	False	0.0034526433	0.9406674
+
+ 	 	Alert	 
+ 	 	True	False
+Websites	True	0.006868261	0.049571745
+ 	False	0.0029971118	0.9405629
+]]></system-out>
+  </testcase>
+</testsuite>

@@ -1,0 +1,1015 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="unbbayes.gui.GraphPaneTest" time="0.282" tests="6" errors="0" skipped="0" failures="0" flakes="0">
+  <properties>
+    <property name="java.specification.version" value="21"/>
+    <property name="sun.jnu.encoding" value="UTF-8"/>
+    <property name="sun.awt.enableExtraMouseButtons" value="true"/>
+    <property name="java.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/test-classes:/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/classes:/Users/rommelnc/.m2/repository/com/formdev/flatlaf/3.8/flatlaf-3.8.jar:/Users/rommelnc/.m2/repository/com/formdev/flatlaf-extras/3.8/flatlaf-extras-3.8.jar:/Users/rommelnc/.m2/repository/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar:/Users/rommelnc/.m2/repository/javax/help/javahelp/2.0.02/javahelp-2.0.02.jar:/Users/rommelnc/.m2/repository/junit/junit/4.12/junit-4.12.jar:/Users/rommelnc/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2/0.5.1/jaxme2-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2-rt/0.5.1/jaxme2-rt-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmeapi/0.5.1/jaxmeapi-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmejs/0.5.1/jaxmejs-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmexs/0.5.1/jaxmexs-0.5.1.jar:/Users/rommelnc/.m2/repository/xalan/xalan/2.7.0/xalan-2.7.0.jar:/Users/rommelnc/.m2/repository/xml-apis/xml-apis/1.0.b2/xml-apis-1.0.b2.jar:/Users/rommelnc/.m2/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/jpf-1.5-SNAPSHOT.jar:/Users/rommelnc/.m2/repository/log4j/log4j/1.2.17/log4j-1.2.17.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/Users/rommelnc/.m2/repository/cc/mallet/mallet/2.0.8/mallet-2.0.8.jar:/Users/rommelnc/.m2/repository/org/beanshell/bsh/2.0b4/bsh-2.0b4.jar:/Users/rommelnc/.m2/repository/jgrapht/jgrapht/0.6.0/jgrapht-0.6.0.jar:/Users/rommelnc/.m2/repository/net/sf/jwordnet/jwnl/1.4_rc3/jwnl-1.4_rc3.jar:/Users/rommelnc/.m2/repository/commons-logging/commons-logging/1.1.1/commons-logging-1.1.1.jar:/Users/rommelnc/.m2/repository/net/sf/trove4j/trove4j/2.0.2/trove4j-2.0.2.jar:/Users/rommelnc/.m2/repository/com/googlecode/matrix-toolkits-java/mtj/0.9.14/mtj-0.9.14.jar:/Users/rommelnc/.m2/repository/com/googlecode/netlib-java/netlib-java/0.9.3/netlib-java-0.9.3.jar:/Users/rommelnc/.m2/repository/net/sourceforge/f2j/arpack_combined_all/0.1/arpack_combined_all-0.1.jar:/Users/rommelnc/.m2/repository/org/jdom/jdom/1.1/jdom-1.1.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-csv/1.5/commons-csv-1.5.jar:/Users/rommelnc/.m2/repository/org/json/json/20190722/json-20190722.jar"/>
+    <property name="java.vm.vendor" value="Eclipse Adoptium"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="java.vendor.url" value="https://adoptium.net/"/>
+    <property name="user.timezone" value="America/Los_Angeles"/>
+    <property name="os.name" value="Mac OS X"/>
+    <property name="java.vm.specification.version" value="21"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="user.country" value="US"/>
+    <property name="sun.boot.library.path" value="/Users/rommelnc/.sdkman/candidates/java/21.0.13.1+2-tem/lib"/>
+    <property name="sun.java.command" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire/surefirebooter-20261203005711788_3.jar /Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire 2026-12-03T00-57-11_752-jvmRun1 surefire-20261203005711788_1tmp surefire_0-20261203005711788_2tmp"/>
+    <property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="surefire.test.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/test-classes:/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/classes:/Users/rommelnc/.m2/repository/com/formdev/flatlaf/3.8/flatlaf-3.8.jar:/Users/rommelnc/.m2/repository/com/formdev/flatlaf-extras/3.8/flatlaf-extras-3.8.jar:/Users/rommelnc/.m2/repository/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar:/Users/rommelnc/.m2/repository/javax/help/javahelp/2.0.02/javahelp-2.0.02.jar:/Users/rommelnc/.m2/repository/junit/junit/4.12/junit-4.12.jar:/Users/rommelnc/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2/0.5.1/jaxme2-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2-rt/0.5.1/jaxme2-rt-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmeapi/0.5.1/jaxmeapi-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmejs/0.5.1/jaxmejs-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmexs/0.5.1/jaxmexs-0.5.1.jar:/Users/rommelnc/.m2/repository/xalan/xalan/2.7.0/xalan-2.7.0.jar:/Users/rommelnc/.m2/repository/xml-apis/xml-apis/1.0.b2/xml-apis-1.0.b2.jar:/Users/rommelnc/.m2/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/jpf-1.5-SNAPSHOT.jar:/Users/rommelnc/.m2/repository/log4j/log4j/1.2.17/log4j-1.2.17.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/Users/rommelnc/.m2/repository/cc/mallet/mallet/2.0.8/mallet-2.0.8.jar:/Users/rommelnc/.m2/repository/org/beanshell/bsh/2.0b4/bsh-2.0b4.jar:/Users/rommelnc/.m2/repository/jgrapht/jgrapht/0.6.0/jgrapht-0.6.0.jar:/Users/rommelnc/.m2/repository/net/sf/jwordnet/jwnl/1.4_rc3/jwnl-1.4_rc3.jar:/Users/rommelnc/.m2/repository/commons-logging/commons-logging/1.1.1/commons-logging-1.1.1.jar:/Users/rommelnc/.m2/repository/net/sf/trove4j/trove4j/2.0.2/trove4j-2.0.2.jar:/Users/rommelnc/.m2/repository/com/googlecode/matrix-toolkits-java/mtj/0.9.14/mtj-0.9.14.jar:/Users/rommelnc/.m2/repository/com/googlecode/netlib-java/netlib-java/0.9.3/netlib-java-0.9.3.jar:/Users/rommelnc/.m2/repository/net/sourceforge/f2j/arpack_combined_all/0.1/arpack_combined_all-0.1.jar:/Users/rommelnc/.m2/repository/org/jdom/jdom/1.1/jdom-1.1.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-csv/1.5/commons-csv-1.5.jar:/Users/rommelnc/.m2/repository/org/json/json/20190722/json-20190722.jar"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="/Users/rommelnc"/>
+    <property name="user.language" value="en"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2026-11-17"/>
+    <property name="java.home" value="/Users/rommelnc/.sdkman/candidates/java/21.0.13.1+2-tem"/>
+    <property name="file.separator" value="/"/>
+    <property name="basedir" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons"/>
+    <property name="java.vm.compressedOopsMode" value="Non-zero based"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="apple.awt.application.name" value="ForkedBooter"/>
+    <property name="surefire.real.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire/surefirebooter-20261203005711788_3.jar"/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="java.runtime.version" value="21.0.13.1+2-LTS"/>
+    <property name="user.name" value="rommelnc"/>
+    <property name="stdout.encoding" value="UTF-8"/>
+    <property name="path.separator" value=":"/>
+    <property name="os.version" value="27.2.1"/>
+    <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
+    <property name="java.vendor.version" value="Temurin-21.0.13.1+2"/>
+    <property name="localRepository" value="/Users/rommelnc/.m2/repository"/>
+    <property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/>
+    <property name="java.io.tmpdir" value="/var/folders/yw/4hlr2_0s7m7d434hbyvx8dcm0000gn/T/"/>
+    <property name="java.version" value="21.0.13.1"/>
+    <property name="user.dir" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons"/>
+    <property name="os.arch" value="aarch64"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="native.encoding" value="UTF-8"/>
+    <property name="java.library.path" value="/Users/rommelnc/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="UTF-8"/>
+    <property name="java.vendor" value="Eclipse Adoptium"/>
+    <property name="java.vm.version" value="21.0.13.1+2-LTS"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeBig"/>
+    <property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="java.class.version" value="65.0"/>
+  </properties>
+  <testcase name="testFilterNode_Filter2DirectlyConnectedNode_1DisconnectedNode" classname="unbbayes.gui.GraphPaneTest" time="0.083">
+    <system-out><![CDATA[2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2462 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): class not found, name=unbbayes.controller.resources.ControllerResources_en_US, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1179792105; {PluginDescriptor: uid=unbbayes.io.DneIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=2038522556; {PluginDescriptor: uid=unbbayes.io.NetIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=502848122; {PluginDescriptor: uid=unbbayes.io.XMLBIFIO@1.0.1}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=596910004; {PluginDescriptor: uid=unbbayes.io.GZIPNetIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2463 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=1954985045; {PluginDescriptor: uid=unbbayes.io.LibDAIFactorGraphIO@1.0.0}}
+2464 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2464 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - findResource(...): resource not found, name=unbbayes/controller/resources/ControllerResources_en_US.properties, this={PluginClassLoader: uid=1041109062; {PluginDescriptor: uid=unbbayes.util.extension.core@4.22.19}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2489 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2489 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2490 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUpForFilterNodeFunctionality(GraphPaneTest.java:285); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUp(GraphPaneTest.java:74); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:24); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You have dyspnoea! (Dyspnoea)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Positive X-ray? (states = size of visible shadow) (Xray)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Positive X-ray? (states = size of visible shadow) (Xray)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+]]></system-out>
+  </testcase>
+  <testcase name="testFilterNode_FilterDisconnected2Nodes" classname="unbbayes.gui.GraphPaneTest" time="0.018">
+    <system-out><![CDATA[2525 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2526 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2526 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUpForFilterNodeFunctionality(GraphPaneTest.java:285); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUp(GraphPaneTest.java:74); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:24); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Positive X-ray? (states = size of visible shadow) (Xray)
+]]></system-out>
+  </testcase>
+  <testcase name="testFilterNode_FilterAllNodes" classname="unbbayes.gui.GraphPaneTest" time="0.015">
+    <system-out><![CDATA[2544 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2544 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2544 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUpForFilterNodeFunctionality(GraphPaneTest.java:285); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUp(GraphPaneTest.java:74); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:24); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You have dyspnoea! (Dyspnoea)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = tuberculosis (Tuberculosis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to OR(Tuberculosis,Lung_Cancer) (TuberculosisOrCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Positive X-ray? (states = size of visible shadow) (Xray)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = tuberculosis (Tuberculosis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to OR(Tuberculosis,Lung_Cancer) (TuberculosisOrCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Positive X-ray? (states = size of visible shadow) (Xray)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = tuberculosis (Tuberculosis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to OR(Tuberculosis,Lung_Cancer) (TuberculosisOrCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = tuberculosis (Tuberculosis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = tuberculosis (Tuberculosis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = tuberculosis (Tuberculosis)
+]]></system-out>
+  </testcase>
+  <testcase name="testLabelUpdaterChain" classname="unbbayes.gui.GraphPaneTest" time="0.015">
+    <system-out><![CDATA[2559 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2559 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2559 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUpForFilterNodeFunctionality(GraphPaneTest.java:285); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUp(GraphPaneTest.java:74); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:24); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+2567 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2567 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2567 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.testLabelUpdaterChain(GraphPaneTest.java:102); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+]]></system-out>
+  </testcase>
+  <testcase name="testFilterNode_FilterNodes" classname="unbbayes.gui.GraphPaneTest" time="0.02">
+    <system-out><![CDATA[2574 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2574 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2574 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUpForFilterNodeFunctionality(GraphPaneTest.java:285); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUp(GraphPaneTest.java:74); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:24); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You have dyspnoea! (Dyspnoea)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Positive X-ray? (states = size of visible shadow) (Xray)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Positive X-ray? (states = size of visible shadow) (Xray)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.gui.GraphPane: Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null
+[DEBUG] 	 java.lang.NullPointerException
+[DEBUG] 	 Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null: 
+[DEBUG] 	 	unbbayes.draw.UShape.paintComponent(UShape.java:542); 
+[DEBUG] 	 	unbbayes.draw.UShapeLine.paintComponent(UShapeLine.java:171); 
+[DEBUG] 	 	unbbayes.draw.UCanvas.addUShapeDashedLineBetweenFilteredNode(UCanvas.java:1340); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.checkOtherPath(GraphPane.java:2401); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.keyAndMouseEventsForFilterNodes(GraphPane.java:2242); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.testFilterNode_FilterNodes(GraphPaneTest.java:263); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.gui.GraphPane: Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null
+[DEBUG] 	 java.lang.NullPointerException
+[DEBUG] 	 Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null: 
+[DEBUG] 	 	unbbayes.draw.UShape.paintComponent(UShape.java:542); 
+[DEBUG] 	 	unbbayes.draw.UShapeLine.paintComponent(UShapeLine.java:171); 
+[DEBUG] 	 	unbbayes.draw.UCanvas.addUShapeDashedLineBetweenFilteredNode(UCanvas.java:1340); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.checkOtherPath(GraphPane.java:2401); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.keyAndMouseEventsForFilterNodes(GraphPane.java:2242); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.testFilterNode_FilterNodes(GraphPaneTest.java:263); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Disease = cancer (lung) (LungCancer)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.gui.GraphPane: Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null
+[DEBUG] 	 java.lang.NullPointerException
+[DEBUG] 	 Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null: 
+[DEBUG] 	 	unbbayes.draw.UShape.paintComponent(UShape.java:542); 
+[DEBUG] 	 	unbbayes.draw.UShapeLine.paintComponent(UShapeLine.java:171); 
+[DEBUG] 	 	unbbayes.draw.UCanvas.addUShapeDashedLineBetweenFilteredNode(UCanvas.java:1340); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.checkOtherPath(GraphPane.java:2401); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.keyAndMouseEventsForFilterNodes(GraphPane.java:2242); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.testFilterNode_FilterNodes(GraphPaneTest.java:263); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Has bronchitis? (Bronchitis)
+[DEBUG] class unbbayes.gui.GraphPane: Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null
+[DEBUG] 	 java.lang.NullPointerException
+[DEBUG] 	 Cannot invoke "java.awt.Graphics.setColor(java.awt.Color)" because "g" is null: 
+[DEBUG] 	 	unbbayes.draw.UShape.paintComponent(UShape.java:542); 
+[DEBUG] 	 	unbbayes.draw.UShapeLine.paintComponent(UShapeLine.java:171); 
+[DEBUG] 	 	unbbayes.draw.UCanvas.addUShapeDashedLineBetweenFilteredNode(UCanvas.java:1340); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.checkOtherPath(GraphPane.java:2401); 
+[DEBUG] 	 	unbbayes.gui.GraphPane$SearchNodeKeyManager.keyAndMouseEventsForFilterNodes(GraphPane.java:2242); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.testFilterNode_FilterNodes(GraphPaneTest.java:263); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to Visited Asia? (Asia)
+[DEBUG] class unbbayes.util.dseparation.impl.MSeparationUtility: No path was found to You are a smoker... (Smoker)
+]]></system-out>
+  </testcase>
+  <testcase name="testLabelUpdaterChainPNGImage" classname="unbbayes.gui.GraphPaneTest" time="0.13">
+    <system-out><![CDATA[2594 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2594 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2594 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUpForFilterNodeFunctionality(GraphPaneTest.java:285); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.setUp(GraphPaneTest.java:74); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:24); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+2601 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.prs.extension.impl.ProbabilisticNodePluginStub, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2601 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.draw.extension.impl.DefaultPluginUShape, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+2601 [main] DEBUG org.java.plugin.standard.StandardPluginClassLoader  - loadClass(...): found loaded class, class=class unbbayes.gui.table.extension.StubPanelBuilder, this={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}, requestor={PluginClassLoader: uid=106999035; {PluginDescriptor: uid=unbbayes.prs.extension.impl.ProbabilisticNodePluginStub@1.0.0}}
+[DEBUG] class unbbayes.util.extension.manager.CorePluginNodeManager: Error loading plugin
+[DEBUG] 	 java.lang.NumberFormatException
+[DEBUG] 	 For input string: "": 
+[DEBUG] 	 	java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:672); 
+[DEBUG] 	 	java.base/java.lang.Integer.parseInt(Integer.java:778); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.createButton(StubPanelBuilder.java:140); 
+[DEBUG] 	 	unbbayes.gui.table.extension.StubPanelBuilder.<init>(StubPanelBuilder.java:68); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectConstructorHandleAccessor.newInstance(DirectConstructorHandleAccessor.java:62); 
+[DEBUG] 	 	java.base/java.lang.reflect.Constructor.newInstanceWithCaller(Constructor.java:502); 
+[DEBUG] 	 	java.base/java.lang.reflect.ReflectAccess.newInstance(ReflectAccess.java:128); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.ReflectionFactory.newInstance(ReflectionFactory.java:304); 
+[DEBUG] 	 	java.base/java.lang.Class.newInstance(Class.java:727); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.reloadPlugin(CorePluginNodeManager.java:275); 
+[DEBUG] 	 	unbbayes.util.extension.manager.CorePluginNodeManager.getAllLoadedPluginNodes(CorePluginNodeManager.java:341); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.buildAddPluginSplitButtonMenu(PNEditionPane.java:1437); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane$ToolBarEdition.<init>(PNEditionPane.java:1263); 
+[DEBUG] 	 	unbbayes.gui.PNEditionPane.<init>(PNEditionPane.java:238); 
+[DEBUG] 	 	unbbayes.gui.NetworkWindow.<init>(NetworkWindow.java:180); 
+[DEBUG] 	 	unbbayes.gui.GraphPaneTest.testLabelUpdaterChainPNGImage(GraphPaneTest.java:155); 
+[DEBUG] 	 	java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103); 
+[DEBUG] 	 	java.base/java.lang.reflect.Method.invoke(Method.java:580); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:50); 
+[DEBUG] 	 	org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12); 
+[DEBUG] 	 	org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:47); 
+[DEBUG] 	 	org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:325); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:78); 
+[DEBUG] 	 	org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:57); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$3.run(ParentRunner.java:290); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:71); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.runChildren(ParentRunner.java:288); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.access$000(ParentRunner.java:58); 
+[DEBUG] 	 	org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:268); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunBefores.evaluate(RunBefores.java:26); 
+[DEBUG] 	 	org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27); 
+[DEBUG] 	 	org.junit.runners.ParentRunner.run(ParentRunner.java:363); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:137); 
+[DEBUG] 	 	org.junit.runner.JUnitCore.run(JUnitCore.java:115); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.RunnerExecutor.execute(RunnerExecutor.java:42); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeClassesAndMethodsSequentially(VintageExecutor.java:93); 
+[DEBUG] 	 	org.junit.vintage.engine.execution.VintageExecutor.executeAllChildren(VintageExecutor.java:73); 
+[DEBUG] 	 	org.junit.vintage.engine.VintageTestEngine.execute(VintageTestEngine.java:70); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:230); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:204); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:172); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:101); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:64); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:150); 
+[DEBUG] 	 	org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:63); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:109); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:91); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39); 
+[DEBUG] 	 	org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25); 
+[DEBUG] 	 	org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38); 
+[DEBUG] 	 	org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.lambda$execute$1(JUnitPlatformProvider.java:338); 
+[DEBUG] 	 	java.base/java.util.Iterator.forEachRemaining(Iterator.java:133); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:336); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:304); 
+[DEBUG] 	 	org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:251); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:409); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:190); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:547); 
+[DEBUG] 	 	org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:535); 
+]]></system-out>
+  </testcase>
+</testsuite>

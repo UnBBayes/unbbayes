@@ -355,6 +355,12 @@
 			<artifactId>flatlaf</artifactId>
 			<version>3.8</version>
 		</dependency>
+		<!-- SVG icons (FlatSVGIcon, backed by jsvg) for the toolbars (issue #8). -->
+		<dependency>
+			<groupId>com.formdev</groupId>
+			<artifactId>flatlaf-extras</artifactId>
+			<version>3.8</version>
+		</dependency>
 
 
 		<!-- JAVAHELP -->
