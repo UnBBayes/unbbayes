@@ -292,6 +292,25 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	}
 
+	/**
+	 * Called when the user presses the mouse on a shape or a resize handle, i.e. a drag
+	 * (move or resize) may start. Does nothing here; the network editor overrides it to
+	 * remember where every node is, so the whole drag becomes one undo step.
+	 *
+	 * @param s the shape pressed
+	 */
+	public void onGestureStarted(UShape s) {
+	}
+
+	/**
+	 * Called when the mouse is released after {@link #onGestureStarted(UShape)}. Does
+	 * nothing here; see the network editor's override.
+	 *
+	 * @param s the shape released
+	 */
+	public void onGestureEnded(UShape s) {
+	}
+
 	public void onPositionChanged(UShape s) {
 		Dimension dim;
 		dim = getSize();
