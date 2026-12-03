@@ -19,6 +19,27 @@ import unbbayes.util.SerializablePoint2D;
 
 /**
  * A class representing a generic node containing graphical/visual information.
+ * <p>
+ * <b>Equality and hashing (issue #37).</b> Two nodes are {@link #equals(Object) equal} when
+ * they have the same {@linkplain #getName() name}, and {@link #hashCode()} is the hash of the
+ * name. The name is mutable ({@link #setName(String)}), so:
+ * <ul>
+ * <li>do not rename a node while it is a key of a {@link java.util.HashMap}, an element of a
+ * {@link java.util.HashSet} or of any other hash-based collection: after the rename it sits
+ * in the bucket of its old name, and lookups, {@code contains} and {@code remove} miss it;</li>
+ * <li>two different node objects with the same name (a deleted node and the node that took
+ * its name, a node and its clone in another network) are equal, so a hash map keyed by
+ * nodes keeps only one of them;</li>
+ * <li>for a map or set that means "this very node object" (shapes, undo snapshots, paste
+ * bookkeeping), use {@link java.util.IdentityHashMap} or
+ * {@code Collections.newSetFromMap(new IdentityHashMap<>())}, or compare with {@code ==};</li>
+ * <li>use name equality only where matching by name is the point (e.g. finding the node
+ * with the same name in a cloned network).</li>
+ * </ul>
+ * {@link Network} keeps its own name index up to date through
+ * {@link NodeNameChangedListener}; other caches keyed by nodes must either be rebuilt
+ * after a rename or be keyed by identity.
+ * 
  * @author Michael 
  * @author Rommel Carvalho (rommel.caralho@gmail.com)
  * 
@@ -182,6 +203,10 @@ public abstract class Node implements Serializable,
 
 	/**
 	 * Set the node's name. It also causes the nodeNameChanged event to be fired.
+	 * <p>
+	 * The name is what {@link #equals(Object)} and {@link #hashCode()} use, so renaming a
+	 * node changes its hash code: do not call this while the node is a key of a hash-based
+	 * map or an element of a hash-based set (see the class comment, issue #37).
 	 * 
 	 * @param name
 	 *            Node's name.
@@ -575,6 +600,13 @@ public abstract class Node implements Serializable,
 	
 
 	/**
+	 * Two nodes are equal if they are the same object or if both are nodes with the same
+	 * {@linkplain #getName() name} (the node type, states and network are not compared).
+	 * <p>
+	 * Because the name can change ({@link #setName(String)}), this equality is not stable
+	 * over a node's life. Use identity ({@code ==}, {@link java.util.IdentityHashMap}) where
+	 * "this very node object" is meant; see the class comment (issue #37).
+	 * 
 	 * @see java.lang.Object#equals(java.lang.Object)
 	 */
 	public boolean equals(Object obj) {
@@ -980,6 +1012,10 @@ public abstract class Node implements Serializable,
 
 	/**
 	 * This is a hash of {@link Node#name}, which is changed in {@link Node#setName(String)}.
+	 * <p>
+	 * So the hash code changes when the node is renamed: a node renamed while it is in a
+	 * hash-based collection can no longer be found there. See the class comment (issue #37).
+	 * 
 	 * @see java.lang.Object#hashCode()
 	 */
 	public int hashCode() {
