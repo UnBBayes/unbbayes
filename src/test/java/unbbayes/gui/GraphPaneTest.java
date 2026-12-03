@@ -415,6 +415,26 @@ public class GraphPaneTest {
 		assertEquals(2 * before, net.getNodeCount());
 	}
 
+	/**
+	 * Scrolling the canvas redraws it (the scroll bars call update()); the selection must
+	 * survive that. It used to shrink to one node, so Select All, scroll, Copy copied one
+	 * node (#64).
+	 */
+	@Test
+	public void testScrollingKeepsSelection() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.selectAllNodes();
+		JScrollPane scrollPane = (JScrollPane) javax.swing.SwingUtilities.getAncestorOfClass(JScrollPane.class, pane);
+		scrollPane.getVerticalScrollBar().setValue(scrollPane.getVerticalScrollBar().getValue() + 1);
+		scrollPane.getHorizontalScrollBar().setValue(scrollPane.getHorizontalScrollBar().getValue() + 1);
+		EdtTestSupport.settle();
+		assertEquals(before, pane.getSelectedGroup().size());
+		pane.copySelection();
+		pane.pasteFromClipboard();
+		assertEquals(2 * before, net.getNodeCount());
+	}
+
 	/** Cut removes the selected node; paste brings back a copy. */
 	@Test
 	public void testCutThenPaste() {

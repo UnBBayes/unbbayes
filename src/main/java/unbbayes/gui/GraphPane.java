@@ -1175,6 +1175,31 @@ public class GraphPane extends UCanvas {
 	static public int iUpdate = 0;
 
 	/**
+	 * Redraws the canvas like {@link #update()}, but the nodes that were selected stay
+	 * selected. {@code update()} keeps only the controller's last selected node, so when
+	 * the canvas redrew itself on every scroll, scrolling after Select All left a single
+	 * node selected and a following Copy copied only that node (issue #64).
+	 */
+	public void updateKeepingSelection() {
+		List<Node> selected = new ArrayList<Node>();
+		for (Component component : getComponents()) {
+			if (component instanceof UShape) {
+				UShape shape = (UShape) component;
+				if (UShape.STATE_SELECTED.equals(shape.getState()) && shape.getNode() != null) {
+					selected.add(shape.getNode());
+				}
+			}
+		}
+		update();
+		for (Node node : selected) {
+			UShape shape = getNodeUShape(node);
+			if (shape != null) {
+				shape.setState(UShape.STATE_SELECTED, null);
+			}
+		}
+	}
+
+	/**
 	 * @see #getLabelUpdaterChain()
 	 */
 	@Override
