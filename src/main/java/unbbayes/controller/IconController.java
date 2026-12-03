@@ -5,6 +5,8 @@ import java.io.Serializable;
 
 import javax.swing.ImageIcon;
 
+import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.NodeStyle;
 import unbbayes.gui.SvgIcons;
 
 /**
@@ -316,8 +318,8 @@ public class IconController implements Serializable {
 	
 	protected ImageIcon filterNode;
 	
-	protected ImageIcon tableIcon = new ImageIcon(getClass().getResource(
-		"/icons/tableIcon.png"));
+	/** Lazily created by {@link #getTableIcon()}. */
+	protected ImageIcon tableIcon;
 
 	private ImageIcon tileHorizontallyIcon;
 
@@ -720,18 +722,19 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon of a group of nodes (a folder), e.g. in the hierarchy tree.
+	 * <p>
+	 * SVG icon (issue #33): {@code icons/svg/lucide/folder.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/folder-small.gif}.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getFolderSmallIcon() {
-		if (folderSmallIcon != null) {
-			return folderSmallIcon;
-		} else {
-			try {
-				folderSmallIcon = new ImageIcon(getClass().getResource(
-						"/icons/folder-small.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return folderSmallIcon;
+		if (folderSmallIcon == null) {
+			folderSmallIcon = svgOrBitmap(SvgIcons.lucide("folder"), "/icons/folder-small.gif");
 		}
+		return folderSmallIcon;
 	}
 
 	/**
@@ -927,47 +930,56 @@ public class IconController implements Serializable {
 		return saveNetIcon;
 	}
 
+	/**
+	 * Icon of a group of nodes that takes no evidence: the folder of {@link #getFolderSmallIcon()} in the
+	 * muted text colour.
+	 * <p>
+	 * SVG icon (issue #33): {@code icons/svg/lucide/folder.svg} from Lucide, tinted.
+	 * Falls back to the old bitmap {@code /icons/folder-small-disabled.gif}.
+	 *
+	 * @return a 16 px icon whose colour follows the light/dark theme
+	 */
 	public ImageIcon getFolderSmallDisabledIcon() {
-		if (folderSmallDisabledIcon != null) {
-			return folderSmallDisabledIcon;
-		} else {
-			try {
-				folderSmallDisabledIcon = new ImageIcon(getClass().getResource(
-						"/icons/folder-small-disabled.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return folderSmallDisabledIcon;
+		if (folderSmallDisabledIcon == null) {
+			folderSmallDisabledIcon = svgOrBitmap(SvgIcons.tinted(SvgIcons.LUCIDE_DIR + "folder.svg", SvgIcons.TOOLBAR_SIZE,
+					() -> CanvasPalette.current().mutedText()), "/icons/folder-small-disabled.gif");
 		}
+		return folderSmallDisabledIcon;
 	}
 
+	/**
+	 * Icon of a state of an explanation node, e.g. in the hierarchy tree and the likelihood dialogs:
+	 * a small ring in the canvas evidence colour (verde).
+	 * <p>
+	 * SVG icon (issue #33): {@code icons/svg/unbbayes/bn-state.svg}, tinted.
+	 * Falls back to the old bitmap {@code /icons/green-ball.gif}.
+	 *
+	 * @return a 16 px icon whose colour follows the light/dark theme
+	 */
 	public ImageIcon getGreenBallIcon() {
-		if (greenBallIcon != null) {
-			return greenBallIcon;
-		} else {
-			try {
-				greenBallIcon = new ImageIcon(getClass().getResource(
-						"/icons/green-ball.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return greenBallIcon;
+		if (greenBallIcon == null) {
+			greenBallIcon = svgOrBitmap(SvgIcons.tinted(SvgIcons.UNBBAYES_DIR + "bn-state.svg", SvgIcons.TOOLBAR_SIZE,
+					() -> CanvasPalette.current().evidence()), "/icons/green-ball.gif");
 		}
+		return greenBallIcon;
 	}
 	
 
+	/**
+	 * Icon of a state of a node, e.g. in the hierarchy tree and the likelihood dialogs: a small ring
+	 * in the canvas colour of chance nodes (amber, as the old yellow ball).
+	 * <p>
+	 * SVG icon (issue #33): {@code icons/svg/unbbayes/bn-state.svg}, tinted.
+	 * Falls back to the old bitmap {@code /icons/yellow-ball.gif}.
+	 *
+	 * @return a 16 px icon whose colour follows the light/dark theme
+	 */
 	public ImageIcon getYellowBallIcon() {
-		if (yellowBallIcon != null) {
-			return yellowBallIcon;
-		} else {
-			try {
-				yellowBallIcon = new ImageIcon(getClass().getResource(
-						"/icons/yellow-ball.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return yellowBallIcon;
+		if (yellowBallIcon == null) {
+			yellowBallIcon = svgOrBitmap(SvgIcons.tinted(SvgIcons.UNBBAYES_DIR + "bn-state.svg", SvgIcons.TOOLBAR_SIZE,
+					() -> CanvasPalette.current().badge(NodeStyle.Kind.CHANCE)), "/icons/yellow-ball.gif");
 		}
+		return yellowBallIcon;
 	}
 
 	public ImageIcon getNetFileIcon() {
@@ -2329,7 +2341,18 @@ public class IconController implements Serializable {
 	/**
 	 * @return the tableIcon
 	 */
+	/**
+	 * Icon of the "Table" tab of the node editor.
+	 * <p>
+	 * SVG icon (issue #33): {@code icons/svg/lucide/table.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/tableIcon.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getTableIcon() {
+		if (tableIcon == null) {
+			tableIcon = svgOrBitmap(SvgIcons.lucide("table"), "/icons/tableIcon.png");
+		}
 		return tableIcon;
 	}
 

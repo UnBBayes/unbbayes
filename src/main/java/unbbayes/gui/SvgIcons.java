@@ -1,6 +1,8 @@
 package unbbayes.gui;
 
+import java.awt.Color;
 import java.net.URL;
+import java.util.function.Supplier;
 
 import javax.swing.ImageIcon;
 
@@ -79,6 +81,36 @@ public final class SvgIcons {
 		// Use this class's loader explicitly: plug-ins run under their own class loaders,
 		// but the SVGs live in the core jar next to this class.
 		return new FlatSVGIcon(resourcePath, size, size, SvgIcons.class.getClassLoader());
+	}
+
+	/**
+	 * Loads an SVG from the class path and paints it in one colour, asked for each time the
+	 * icon paints, instead of the foreground of the component it is on.
+	 * <p>
+	 * Used where the colour carries meaning, e.g. the node-type glyphs of the evidence tree
+	 * take the canvas badge colours (issue #33). Because {@code color} is called at paint
+	 * time, an icon tinted from {@code CanvasPalette.current()} follows a live theme switch.
+	 *
+	 * @param resourcePath class-path location without a leading slash
+	 * @param size         logical width and height in pixels
+	 * @param color        the colour to paint every stroke and fill with; if it returns
+	 *                     {@code null}, the icon keeps its normal colours
+	 * @return the icon, or {@code null} if the resource does not exist
+	 */
+	public static ImageIcon tinted(String resourcePath, int size, final Supplier<Color> color) {
+		ImageIcon icon = load(resourcePath, size);
+		if (icon instanceof FlatSVGIcon) {
+			// The filter maps every colour the SVG paints with, currentColor included, so
+			// the icon is drawn in exactly one colour whatever component it is on.
+			((FlatSVGIcon) icon).setColorFilter(new FlatSVGIcon.ColorFilter(c -> {
+				Color tint = color.get();
+				// keep the source alpha so anti-aliased edges stay smooth
+				return tint == null ? c
+						: new Color(tint.getRed(), tint.getGreen(), tint.getBlue(),
+								c.getAlpha() * tint.getAlpha() / 255);
+			}));
+		}
+		return icon;
 	}
 
 	/**

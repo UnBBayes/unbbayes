@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
-import java.awt.Component;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import unbbayes.gui.util.Shortcuts;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
@@ -12,12 +13,10 @@ import java.util.Enumeration;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
-import javax.swing.ImageIcon;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JTree;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 
@@ -50,6 +49,13 @@ public class EvidenceTree extends JTree {
     private final NetworkWindow netWindow; 
     
 	private ResourceBundle resource = ResourceController.RS_GUI; 
+
+	/** Cache of {@link #getStateNameColumnWidth(FontMetrics)}: the model it was measured on. */
+	private transient Object nameColumnModel;
+	/** Cache of {@link #getStateNameColumnWidth(FontMetrics)}: the font it was measured with. */
+	private transient Font nameColumnFont;
+	/** Cache of {@link #getStateNameColumnWidth(FontMetrics)}; negative when not measured. */
+	private transient int nameColumnWidth = -1;
 	
 	/**
 	 * by young
@@ -85,7 +91,8 @@ public class EvidenceTree extends JTree {
 		nf = NumberFormat.getInstance(Locale.US);
 		nf.setMaximumFractionDigits(2);
 
-		// Set up node icons
+		// Rows styled like the canvas cards: type glyph and name, then one row per state
+		// with its value and a probability bar (issue #33)
 		setCellRenderer(new EvidenceTreeCellRenderer());
 
 		// Mouse events for the evidence tree
@@ -151,70 +158,51 @@ public class EvidenceTree extends JTree {
 
 	}
 
-	private class EvidenceTreeCellRenderer extends DefaultTreeCellRenderer {
-
-		/** Serialization runtime version number */
-		private static final long serialVersionUID = 0;	
-		
-		private ImageIcon folderSmallIcon = iconController.getFolderSmallIcon();
-		private ImageIcon folderSmallDisabledIcon = iconController.getFolderSmallDisabledIcon();
-		private ImageIcon yellowBallIcon = iconController.getYellowBallIcon();
-		private ImageIcon greenBallIcon = iconController.getGreenBallIcon();
-
-		public Component getTreeCellRendererComponent(
-			JTree tree,
-			Object value,
-			boolean sel,
-			boolean expanded,
-			boolean leaf,
-			int row,
-			boolean hasFocus) {
-			super.getTreeCellRendererComponent(
-				tree,
-				value,
-				sel,
-				expanded,
-				leaf,
-				row,
-				hasFocus);
-			if (leaf) {
-				DefaultMutableTreeNode parent =
-					(DefaultMutableTreeNode) (((DefaultMutableTreeNode) value)
-						.getParent());
-				Object obj = objectsMap.get((DefaultMutableTreeNode) parent);
-				if (obj != null) {
-					Node node = (Node) obj;
-					if (node.getInformationType() == Node.DESCRIPTION_TYPE) {
-						setIcon(yellowBallIcon);
-					} else {
-						setIcon(greenBallIcon);
-					}
-				} else {
-					setIcon(yellowBallIcon);
-				}
-			} else {
-				Object obj = objectsMap.get((DefaultMutableTreeNode) value);
-				if (obj != null) {
-					Node node = (Node) obj;
-					if (node.getInformationType() == Node.DESCRIPTION_TYPE) {
-						setOpenIcon(folderSmallIcon);
-						setClosedIcon(folderSmallIcon);
-						setIcon(folderSmallIcon);
-					} else {
-						setOpenIcon(folderSmallDisabledIcon);
-						setClosedIcon(folderSmallDisabledIcon);
-						setIcon(folderSmallDisabledIcon);
-					}
-				} else {
-					setOpenIcon(folderSmallIcon);
-					setClosedIcon(folderSmallIcon);
-					setIcon(folderSmallIcon);
+	/**
+	 * Width of the state-name column of {@link EvidenceTreeCellRenderer}: the widest state
+	 * name in the tree, capped at {@link EvidenceTreeCellRenderer#MAX_NAME_COLUMN}, so the
+	 * values and bars of every state row line up.
+	 * <p>
+	 * Cached per tree model and font, since the renderer asks for it on every row; the model
+	 * is replaced by {@link #updateTree(boolean)} whenever the names can change.
+	 *
+	 * @param fm metrics of the font the state names are drawn with
+	 * @return the column width in pixels
+	 */
+	public int getStateNameColumnWidth(FontMetrics fm) {
+		Object model = getModel();
+		if (model == nameColumnModel && fm.getFont().equals(nameColumnFont) && nameColumnWidth >= 0) {
+			return nameColumnWidth;
+		}
+		int width = 0;
+		Object root = model == null ? null : getModel().getRoot();
+		if (root instanceof DefaultMutableTreeNode) {
+			Enumeration<?> e = ((DefaultMutableTreeNode) root).depthFirstEnumeration();
+			while (e.hasMoreElements()) {
+				DefaultMutableTreeNode n = (DefaultMutableTreeNode) e.nextElement();
+				if (n.isLeaf() && n.getParent() != null && n.getParent() != root) {
+					String name = EvidenceTreeCellRenderer.StateLabel.parse(String.valueOf(n.getUserObject())).name;
+					width = Math.max(width, fm.stringWidth(name));
 				}
 			}
-			return this;
 		}
+		nameColumnModel = model;
+		nameColumnFont = fm.getFont();
+		nameColumnWidth = Math.min(EvidenceTreeCellRenderer.MAX_NAME_COLUMN, width);
+		return nameColumnWidth;
 	}
-	
+
+	/**
+	 * Lets the renderer decide each row's height: node rows are taller than state rows
+	 * (see {@link EvidenceTreeCellRenderer}). Look and feels set a fixed row height, and a
+	 * theme switch installs it again, so this is done on every UI update.
+	 */
+	@Override
+	public void updateUI() {
+		super.updateUI();
+		setRowHeight(0);
+	}
+
 	/**
 	 * @deprecated use
 	 *             {@link unbbayes.gui.GraphPane#setLabelUpdaterChain(java.util.List)}
@@ -375,6 +363,8 @@ public class EvidenceTree extends JTree {
 			}
 
 		}
+		// the model was filled after setModel: measure the state names again
+		nameColumnWidth = -1;
 		restoreTree();
 		((DefaultTreeModel) getModel()).reload(root);
 		restoreTree();
