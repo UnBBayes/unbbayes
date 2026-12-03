@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.Rectangle;
 import unbbayes.gui.util.Shortcuts;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
@@ -10,12 +11,17 @@ import java.awt.event.MouseEvent;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.Set;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JTree;
+import javax.swing.event.TreeExpansionEvent;
+import javax.swing.event.TreeExpansionListener;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
@@ -39,7 +45,24 @@ public class EvidenceTree extends JTree {
 	
 	private SingleEntityNetwork net;
 	private NumberFormat nf;
-	private boolean[] expandedNodes;
+
+	/**
+	 * The nodes whose rows the user collapsed; every other node row is expanded. Kept by
+	 * node rather than by row index, so it survives a new order of the rows (issue #57).
+	 */
+	private final Set<Node> collapsedNodes = new HashSet<Node>();
+
+	/**
+	 * True while the tree expands or collapses rows itself (after it is rebuilt or sorted),
+	 * so the expansion listener does not take that for a choice of the user.
+	 */
+	private transient boolean restoringExpansion;
+
+	/**
+	 * The order of the node rows; null to follow the user's choice,
+	 * {@link EvidenceTreeOrder#getPreferred()} (issue #57).
+	 */
+	private EvidenceTreeOrder order;
 	
 	//Link DefaultMutableTreeNode <-> Node
 	private ArrayMap<Object, Node> objectsMap = new ArrayMap<Object, Node>();
@@ -95,6 +118,23 @@ public class EvidenceTree extends JTree {
 		// with its value and a probability bar (issue #33)
 		setCellRenderer(new EvidenceTreeCellRenderer());
 
+		// Remember which node rows the user expands or collapses (by double-click, the
+		// toggle handle, or the CPT pane), so a rebuild or a new order keeps them
+		addTreeExpansionListener(new TreeExpansionListener() {
+			public void treeExpanded(TreeExpansionEvent event) {
+				Node node = nodeOfPath(event.getPath());
+				if (node != null && !restoringExpansion) {
+					collapsedNodes.remove(node);
+				}
+			}
+			public void treeCollapsed(TreeExpansionEvent event) {
+				Node node = nodeOfPath(event.getPath());
+				if (node != null && !restoringExpansion) {
+					collapsedNodes.add(node);
+				}
+			}
+		});
+
 		// Mouse events for the evidence tree
 		addMouseListener(new MouseAdapter() {
 			public void mousePressed(MouseEvent e) {
@@ -138,19 +178,9 @@ public class EvidenceTree extends JTree {
 							//by young
 							netWindow.getGraphPane().compiled(false, newNode);
 						}
-					} else if (e.getClickCount() == 2) {
-						DefaultMutableTreeNode root = (DefaultMutableTreeNode)getModel().getRoot();
-						int index = root.getIndex(node);
-						expandedNodes[index] = ! expandedNodes[index];
-						/*
-						Node newNode = getNodeMap(node);
-						if (newNode != null) {
-						  index = net.getNodeIndex(newNode.getName());
-						  Debug.println(newNode+" "+index);
-						  expandedNodes[index] = ! expandedNodes[index];
-						}
-						*/
 					}
+					// a double-click toggles the row (JTree's toggle click count); the
+					// expansion listener records it in collapsedNodes
 				}
 			}
 		});
@@ -240,10 +270,7 @@ public class EvidenceTree extends JTree {
 		for (int i = 0; i < getRowCount(); i++) {
 			collapseRow(i);
 		}
-
-		for (int i = 0; i < expandedNodes.length; i++) {
-			expandedNodes[i] = false;
-		}
+		collapsedNodes.addAll(objectsMap.values());
 	}
 
 	/**
@@ -254,27 +281,165 @@ public class EvidenceTree extends JTree {
 		for (int i = 0; i < getRowCount(); i++) {
 			expandRow(i);
 		}
-
-		for (int i = 0; i < expandedNodes.length; i++) {
-			expandedNodes[i] = true;
-		}
+		collapsedNodes.clear();
 	}
 
+	/**
+	 * Expands or collapses every node row as the user left it ({@link #collapsedNodes}).
+	 * Works on tree paths, not row numbers, so it does not depend on the order of the rows.
+	 */
 	private void restoreTree() {
-		for (int i = expandedNodes.length-1; i >= 0; i--) {
-			if (expandedNodes[i]) {
-				expandRow(i);
-			} else {
-				collapseRow(i);
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) getModel().getRoot();
+		boolean wasRestoring = restoringExpansion;
+		restoringExpansion = true;
+		try {
+			for (int i = 0; i < root.getChildCount(); i++) {
+				DefaultMutableTreeNode child = (DefaultMutableTreeNode) root.getChildAt(i);
+				TreePath path = new TreePath(child.getPath());
+				if (collapsedNodes.contains(getNodeMap(child))) {
+					collapsePath(path);
+				} else {
+					expandPath(path);
+				}
 			}
+		} finally {
+			restoringExpansion = wasRestoring;
 		}
 	}
 	
 	/**
-	 * Reset the evidence tree to its default.
+	 * Reset the evidence tree to its default: every node row expanded. Called before the
+	 * network is compiled again, since its nodes may have changed.
 	 */
 	public void resetTree() {
-		expandedNodes = null;
+		collapsedNodes.clear();
+	}
+
+	/**
+	 * @return the order of the node rows: the one set with {@link #setOrder}, else the
+	 *         user's choice ({@link EvidenceTreeOrder#getPreferred()}, by graph position
+	 *         unless changed)
+	 */
+	public EvidenceTreeOrder getOrder() {
+		return order != null ? order : EvidenceTreeOrder.getPreferred();
+	}
+
+	/**
+	 * Orders the node rows of this tree only, whatever the user chose, and sorts the rows
+	 * at once.
+	 *
+	 * @param order the order; null to follow the user's choice again (the default)
+	 */
+	public void setOrder(EvidenceTreeOrder order) {
+		this.order = order;
+		applyOrder();
+	}
+
+	/**
+	 * Sorts the node rows again in {@link #getOrder()}, in place: the rows keep their text
+	 * (including a finding entered but not yet propagated), their expanded or collapsed
+	 * state and the selection, and the selected row is scrolled into view. Called when the
+	 * order changes, and after evidence is entered when the order depends on it.
+	 * <p>
+	 * Rows are tied to their network nodes by object ({@link #getNodeMap}), never by
+	 * position, so evidence entry, likelihood dialogs and the selection on the canvas keep
+	 * working whatever the order.
+	 */
+	public void applyOrder() {
+		Object rootObject = getModel() == null ? null : getModel().getRoot();
+		if (!(rootObject instanceof DefaultMutableTreeNode)) {
+			return;
+		}
+		DefaultMutableTreeNode root = (DefaultMutableTreeNode) rootObject;
+
+		// current rows, by network node (in file order, the order every sort expects)
+		List<DefaultMutableTreeNode> rows = new ArrayList<DefaultMutableTreeNode>();
+		List<Node> nodes = new ArrayList<Node>();
+		List<Node> fileOrder = net.getNodesCopy();
+		for (Node node : fileOrder) {
+			DefaultMutableTreeNode row = rowOf(root, node);
+			if (row != null && !rows.contains(row)) {
+				rows.add(row);
+				nodes.add(node);
+			}
+		}
+		// rows without a network node (none in practice) stay at the end, as they are
+		List<DefaultMutableTreeNode> sorted = new ArrayList<DefaultMutableTreeNode>();
+		for (Node node : getOrder().sort(nodes)) {
+			sorted.add(rows.get(nodes.indexOf(node)));
+		}
+		for (int i = 0; i < root.getChildCount(); i++) {
+			if (!sorted.contains(root.getChildAt(i))) {
+				sorted.add((DefaultMutableTreeNode) root.getChildAt(i));
+			}
+		}
+
+		boolean unchanged = sorted.size() == root.getChildCount();
+		for (int i = 0; unchanged && i < sorted.size(); i++) {
+			unchanged = sorted.get(i) == root.getChildAt(i);
+		}
+		if (unchanged) {
+			return;
+		}
+
+		TreePath[] selection = getSelectionPaths();
+		TreePath lead = getLeadSelectionPath();
+		root.removeAllChildren();
+		for (DefaultMutableTreeNode row : sorted) {
+			root.add(row);
+		}
+		// reload collapses every row and clears the selection: put both back
+		((DefaultTreeModel) getModel()).reload(root);
+		restoreTree();
+		if (selection != null) {
+			setSelectionPaths(selection);
+		}
+		keepInView(lead);
+	}
+
+	/** The row of a network node among the children of root, or null. */
+	private DefaultMutableTreeNode rowOf(DefaultMutableTreeNode root, Node node) {
+		for (int i = 0; i < root.getChildCount(); i++) {
+			DefaultMutableTreeNode child = (DefaultMutableTreeNode) root.getChildAt(i);
+			if (getNodeMap(child) == node) {
+				return child;
+			}
+		}
+		return null;
+	}
+
+	/** The network node of a node row, or of the node row a state row belongs to; else null. */
+	private Node nodeOfPath(TreePath path) {
+		for (TreePath p = path; p != null; p = p.getParentPath()) {
+			Object last = p.getLastPathComponent();
+			if (last instanceof DefaultMutableTreeNode) {
+				Node node = getNodeMap((DefaultMutableTreeNode) last);
+				if (node != null) {
+					return node;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Scrolls so the node row of the given path is visible. Only its node row is brought
+	 * into view, not all its states, so the tree does not jump more than it must.
+	 *
+	 * @param path a selected path; nothing happens for null
+	 */
+	private void keepInView(TreePath path) {
+		if (path == null) {
+			return;
+		}
+		TreePath nodePath = path;
+		while (nodePath.getParentPath() != null && nodePath.getPathCount() > 2) {
+			nodePath = nodePath.getParentPath();
+		}
+		Rectangle bounds = getPathBounds(nodePath);
+		if (bounds != null) {
+			scrollRectToVisible(bounds);
+		}
 	}
 
 	/**
@@ -282,10 +447,15 @@ public class EvidenceTree extends JTree {
 	 */
 	public void updateTree(boolean reset) {
 
-		if (expandedNodes == null) {
-			expandedNodes = new boolean[net.getNodesCopy().size()];
-			for (int i = 0; i < expandedNodes.length; i++) {
-				expandedNodes[i] = true;
+		// the network nodes selected now, to select them again in the new rows
+		List<Node> selectedNodes = new ArrayList<Node>();
+		TreePath[] oldSelection = getSelectionPaths();
+		if (oldSelection != null) {
+			for (TreePath path : oldSelection) {
+				Node node = nodeOfPath(path);
+				if (node != null && !selectedNodes.contains(node)) {
+					selectedNodes.add(node);
+				}
 			}
 		}
 
@@ -308,7 +478,8 @@ public class EvidenceTree extends JTree {
 		//by young
 		root.removeAllChildren();
 		
-		ArrayList<Node> nodes = net.getNodesCopy();
+		// node rows in the order chosen by the user (issue #57); file order before that
+		List<Node> nodes = getOrder().sort(net.getNodesCopy());
 		int size = nodes.size();
 		for (int i = 0; i < size; i++) {
 			Node node = (Node) nodes.get(i);
@@ -368,7 +539,19 @@ public class EvidenceTree extends JTree {
 		restoreTree();
 		((DefaultTreeModel) getModel()).reload(root);
 		restoreTree();
-		
+
+		// select the same nodes again and keep the first in view
+		List<TreePath> newSelection = new ArrayList<TreePath>();
+		for (Node node : selectedNodes) {
+			DefaultMutableTreeNode row = rowOf(root, node);
+			if (row != null) {
+				newSelection.add(new TreePath(row.getPath()));
+			}
+		}
+		if (!newSelection.isEmpty()) {
+			setSelectionPaths(newSelection.toArray(new TreePath[newSelection.size()]));
+			keepInView(newSelection.get(0));
+		}
 		
 		//by young
 		netWindow.getGraphPane().compiled(reset, null);
@@ -493,6 +676,8 @@ public class EvidenceTree extends JTree {
 				}
 				node.addFinding(parent.getIndex(treeNode), isNegativeEvidence);
 				((DefaultTreeModel) getModel()).reload(parent);
+				// "evidence first" moves the node up now, not only after propagation
+				applyOrderIfEvidenceMatters();
 				
 				//by young
 				netWindow.getGraphPane().selectNode(node);
@@ -546,6 +731,7 @@ public class EvidenceTree extends JTree {
 							}
 							
 							((DefaultTreeModel) getModel()).reload(node);
+							applyOrderIfEvidenceMatters();
 						}
 					}
 				});
@@ -631,6 +817,21 @@ public class EvidenceTree extends JTree {
 		
 	}
 
+	/**
+	 * Sorts the rows again if the order depends on evidence ({@link EvidenceTreeOrder#EVIDENCE_FIRST}),
+	 * after evidence was entered without rebuilding the tree.
+	 */
+	private void applyOrderIfEvidenceMatters() {
+		if (getOrder().dependsOnEvidence()) {
+			applyOrder();
+		}
+	}
+
+	/**
+	 * @param node a row of this tree
+	 * @return the network node shown by a node row; null for state rows and unknown rows.
+	 *         Rows map to nodes by object, so this works whatever the order of the rows.
+	 */
 	public Node getNodeMap(DefaultMutableTreeNode node) {
 		Object obj = objectsMap.get(node);
 		if (obj != null) {
