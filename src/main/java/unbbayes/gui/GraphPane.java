@@ -66,6 +66,7 @@ import unbbayes.draw.UShapeProbabilisticNode;
 import unbbayes.draw.UShapeState;
 import unbbayes.draw.UShapeUtilityNode;
 import unbbayes.draw.extension.IPluginUShape;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
@@ -1708,28 +1709,36 @@ public class GraphPane extends UCanvas {
 		}
 	}
 	
+	/**
+	 * Canvas shortcuts for select all, cut, copy and paste. They use the platform's menu
+	 * shortcut key (⌘ on macOS, Ctrl elsewhere; see {@link Shortcuts}) and react on key
+	 * press, like menu accelerators do.
+	 */
 	public class CopyPasteKeyManager implements KeyListener {
 
 		public void keyTyped(KeyEvent e) {
 		}
 
 		public void keyReleased(KeyEvent e) {
-			//Capture Ctrt+A = Select All
-			if(e.isControlDown() && e.getKeyCode() == KeyEvent.VK_A){
+		}
+
+		public void keyPressed(KeyEvent e) {
+			// ⌘A / Ctrl+A = Select All
+			if(Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_A){
 				List<Node> nodeList = controller.getGraph().getNodes();
 				for(Node node: nodeList){
 					getNodeUShape(node).setState(UShape.STATE_SELECTED, null);
 				}
 			}
-			// Capture Ctr+X = Copy & Delete
-			if(e.isControlDown() && e.getKeyCode() == KeyEvent.VK_X){
+			// ⌘X / Ctrl+X = Cut (copy, then delete)
+			if(Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_X){
 				Debug.println("Copy Delete");
 				
 				List<Node> group = getSelectedGroup();
 				InternalClipboard.getInstance().putToClipboard(group);
 				GraphPane.super.DeleteSelectedShape();
 			}
-			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_C) {
+			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_C) {
 				Debug.println("Copy");
 
 				// Get selected network
@@ -1738,8 +1747,8 @@ public class GraphPane extends UCanvas {
 				// Add network to clipboard
 				InternalClipboard.getInstance().putToClipboard(group);
 			}
-			// Capture Ctr+V = Paste
-			else if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_V) {
+			// ⌘V / Ctrl+V = Paste
+			else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_V) {
 				Debug.println("Paste");
 
 				// Load network from clipboard
@@ -1868,8 +1877,6 @@ public class GraphPane extends UCanvas {
 
 		}
 
-		public void keyPressed(KeyEvent e) {
-		}
 	}
 	
 
@@ -1894,15 +1901,15 @@ public class GraphPane extends UCanvas {
 		}
 
 		@Override
-		public void keyPressed(KeyEvent e) {
+		public void keyReleased(KeyEvent e) {
 		}
 
 		@Override
-		public void keyReleased(KeyEvent e) {
-			// Capture Ctrl + F = Search nodes, Ctrl + L = Filter nodes
-			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_F) {
+		public void keyPressed(KeyEvent e) {
+			// Capture ⌘F / Ctrl+F = Search nodes, ⌘L / Ctrl+L = Filter nodes
+			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_F) {
 				showSearchPopup();
-			} else if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_L) {
+			} else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_L) {
 				setFilterNodeButtonOn();
 				showFilterNodePopup();
 			}

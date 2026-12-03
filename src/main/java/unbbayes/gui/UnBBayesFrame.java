@@ -1,6 +1,9 @@
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
+import java.awt.event.KeyEvent;
+import java.awt.event.InputEvent;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Event;
@@ -1027,21 +1030,14 @@ public class UnBBayesFrame extends JFrame {
 		helpItem.setMnemonic(resource.getString("helpItemMn").charAt(0));
 		aboutItem.setMnemonic(resource.getString("aboutItemMn").charAt(0));
 
-		newBN.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("newItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		openItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("openItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveAsItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveAsItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		helpItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("helpItemMn").charAt(0), Event.CTRL_MASK,
-				false));
+		// Fixed keys with the platform's menu shortcut key (⌘ on macOS, Ctrl elsewhere).
+		// They used to come from the translated mnemonics, so they changed with the
+		// language (Portuguese "Abrir" made Open Ctrl+A, the usual Select All).
+		newBN.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_N));
+		openItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_O));
+		saveItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S));
+		saveAsItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK));
+		helpItem.setAccelerator(Shortcuts.helpKey());
 
 		// Learning menu itens
 		// JMenuItem learningItem = new
