@@ -16,6 +16,9 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyVetoException;
+import java.beans.VetoableChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.util.ResourceBundle;
@@ -28,6 +31,7 @@ import javax.swing.JLayeredPane;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -48,6 +52,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.util.Debug;
 import unbbayes.util.extension.UnBBayesModule;
 
 /**
@@ -535,6 +540,14 @@ public class NetworkWindow extends UnBBayesModule {
 			return;
 		}
 		this.compiling = compiling;
+		if (compiling && !vetoesCloseWhileCompiling) {
+			addVetoableChangeListener(new VetoableChangeListener() {
+				public void vetoableChange(PropertyChangeEvent evt) throws PropertyVetoException {
+					vetoCloseWhileCompiling(evt);
+				}
+			});
+			vetoesCloseWhileCompiling = true;
+		}
 		if (pnEditionPane != null) {
 			pnEditionPane.setEditingEnabled(!compiling);
 		}
@@ -556,6 +569,40 @@ public class NetworkWindow extends UnBBayesModule {
 			}
 			focusBeforeCompiling = null;
 		}
+	}
+
+	/** True once {@link #setCompiling(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
+	private boolean vetoesCloseWhileCompiling = false;
+
+	/**
+	 * Refuses to close this window while it compiles (issue #125): the compilation cannot
+	 * be stopped half way, and would go on and then update the closed window. Covers the
+	 * close button and {@link #setClosed(boolean)}; tells the user why, once the veto is done.
+	 */
+	private void vetoCloseWhileCompiling(PropertyChangeEvent evt) throws PropertyVetoException {
+		if (!compiling || !IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
+				|| !Boolean.TRUE.equals(evt.getNewValue())) {
+			return;
+		}
+		Debug.println(getClass(), "Refused to close " + getTitle() + " while it compiles");
+		SwingUtilities.invokeLater(new Runnable() {
+			public void run() {
+				showCloseWhileCompilingMessage(NetworkWindow.this,
+						resource.getString("closeWhileCompilingMessage"));
+			}
+		});
+		throw new PropertyVetoException(resource.getString("closeWhileCompilingMessage"), evt);
+	}
+
+	/**
+	 * Tells the user that a window cannot be closed while a network compiles. Call on the
+	 * event dispatch thread.
+	 * @param parent where to show the message
+	 * @param message what to say
+	 */
+	public static void showCloseWhileCompilingMessage(Component parent, String message) {
+		JOptionPane.showMessageDialog(parent, message,
+				resource.getString("closeWhileCompilingTitle"), JOptionPane.WARNING_MESSAGE);
 	}
 
 	/** A transparent component that swallows mouse and key events and follows the size of {@code layers}. */

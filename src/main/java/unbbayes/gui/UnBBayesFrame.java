@@ -585,6 +585,9 @@ public class UnBBayesFrame extends JFrame {
 		// create an ActionListener for exiting
 		alExit = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				if (refuseToCloseWhileCompiling()) {
+					return;
+				}
 				try {
 					controller.saveConfigurations();
 				} catch (IOException e) {
@@ -1907,6 +1910,27 @@ public class UnBBayesFrame extends JFrame {
 
 	}
 
+	/**
+	 * Refuses to close UnBBayes while a network window compiles (issue #125): the
+	 * compilation cannot be stopped half way. Tells the user why, once the caller is done.
+	 * @return true if a network window compiles, so the caller must not close UnBBayes
+	 */
+	private boolean refuseToCloseWhileCompiling() {
+		for (JInternalFrame frame : desktop.getAllFrames()) {
+			if (frame instanceof NetworkWindow && ((NetworkWindow) frame).isCompiling()) {
+				Debug.println(getClass(), "Refused to close UnBBayes while " + frame.getTitle() + " compiles");
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						NetworkWindow.showCloseWhileCompilingMessage(UnBBayesFrame.this,
+								resource.getString("closeMainWhileCompilingMessage"));
+					}
+				});
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static UnBBayesFrame getIUnBBayes() {
 		return UnBBayesFrame.singleton;
 	}
@@ -1924,6 +1948,18 @@ public class UnBBayesFrame extends JFrame {
 		 * system menu.
 		 */
 		public void windowClosing(WindowEvent e) {
+			if (refuseToCloseWhileCompiling()) {
+				// keep the window: the close operation runs after this listener, so do
+				// nothing this time and restore it afterwards
+				final int closeOperation = getDefaultCloseOperation();
+				setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						setDefaultCloseOperation(closeOperation);
+					}
+				});
+				return;
+			}
 			try {
 				controller.saveConfigurations();
 			} catch (IOException e1) {

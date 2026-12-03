@@ -206,6 +206,9 @@ public class GuiResources extends ListResourceBundle {
 		{"inputOf","Input of:"},	
 		{"arguments", "Args: "}, 
 		{"statusReadyLabel","Ready"},
+		{"closeWhileCompilingTitle","Compilation running"},
+		{"closeWhileCompilingMessage","The network is being compiled. Wait for the compilation to finish before closing this window."},
+		{"closeMainWhileCompilingMessage","A network is being compiled. Wait for the compilation to finish before closing UnBBayes."},
 		
 		{"andToolTip", "'and' operator"}, 
 		{"orToolTip", "'or' operator"},

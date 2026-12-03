@@ -205,6 +205,9 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"inputOf","Input de:"},	
 		{"arguments", "Args: "}, 	
 		{"statusReadyLabel","Pronto"},
+		{"closeWhileCompilingTitle","Compilação em andamento"},
+		{"closeWhileCompilingMessage","A rede está sendo compilada. Aguarde o fim da compilação antes de fechar esta janela."},
+		{"closeMainWhileCompilingMessage","Uma rede está sendo compilada. Aguarde o fim da compilação antes de fechar o UnBBayes."},
 		
 		{"andToolTip", "Operador 'E'"}, 
 		{"orToolTip", "Operador 'OU'"},
