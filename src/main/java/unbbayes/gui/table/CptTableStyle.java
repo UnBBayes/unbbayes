@@ -178,6 +178,88 @@ public final class CptTableStyle {
 		}
 	}
 
+	/** Narrowest a column of a state list may be, in pixels. */
+	public static final int STATE_LIST_MIN_WIDTH = 120;
+
+	/**
+	 * Styles a list of state names, such as a decision node's states (issue #79), like the
+	 * cells of a CPT: the card surface (the names are what is edited here, so they do not
+	 * take the header tint), left-aligned names with the cell padding, hairline dividers, a
+	 * firm edge on the right, the accent for hover, selection, focus and editing. Each column is made
+	 * wide enough for its longest name, and widens again when a name is edited.
+	 * <p>
+	 * Only looks change: the model, its listeners and the cell editors are left as they are.
+	 *
+	 * @param table a table whose cells are state names
+	 */
+	public static void installStateList(final JTable table) {
+		if (table == null || table.getClientProperty(STATE_KEY) != null) {
+			return;
+		}
+		StateListRenderer renderer = new StateListRenderer();
+		for (int i = 0; i < table.getColumnModel().getColumnCount(); i++) {
+			table.getColumnModel().getColumn(i).setCellRenderer(renderer);
+		}
+		install(table, null);
+		fitColumns(table, STATE_LIST_MIN_WIDTH);
+		table.getModel().addTableModelListener(e -> fitColumns(table, STATE_LIST_MIN_WIDTH));
+		// a theme switch may change the font, and so the widths
+		table.addPropertyChangeListener("UI", e -> fitColumns(table, STATE_LIST_MIN_WIDTH));
+	}
+
+	/**
+	 * Makes each column as wide as its widest rendered cell, and at least {@code min}.
+	 *
+	 * @param table the table
+	 * @param min   the narrowest a column may be, in pixels
+	 */
+	static void fitColumns(JTable table, int min) {
+		for (int c = 0; c < table.getColumnCount(); c++) {
+			int width = min;
+			for (int r = 0; r < table.getRowCount(); r++) {
+				Component cell = table.prepareRenderer(table.getCellRenderer(r, c), r, c);
+				width = Math.max(width, cell.getPreferredSize().width + 2);
+			}
+			javax.swing.table.TableColumn column = table.getColumnModel().getColumn(c);
+			column.setPreferredWidth(width);
+			column.setWidth(width);
+		}
+	}
+
+	/** Draws a cell of a state list ({@link #installStateList}). */
+	static final class StateListRenderer extends javax.swing.table.DefaultTableCellRenderer {
+		private static final long serialVersionUID = 1L;
+		private Color divider;
+		private Color edge;
+		private Color accent;
+		private boolean focused;
+
+		@Override
+		public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+				boolean hasFocus, int row, int column) {
+			super.getTableCellRendererComponent(table, value, selected, hasFocus, row, column);
+			CanvasPalette p = CanvasPalette.current();
+			setBackground(cellBackground(p, false, false, selected, isHoveredCell(table, row, column), false));
+			setForeground(p.text());
+			setHorizontalAlignment(SwingConstants.LEFT);
+			setBorder(cellPadding());
+			divider = p.divider();
+			edge = p.nodeBorder();
+			accent = p.accent();
+			focused = selected && hasFocus;
+			return this;
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			super.paintComponent(g);
+			paintDividers(g, getWidth(), getHeight(), edge, divider);
+			if (focused) {
+				paintFocusRing(g, getWidth(), getHeight(), accent);
+			}
+		}
+	}
+
 	/** Sets the table's, header's and viewport's colours from the current palette. */
 	static void applyColours(JTable table) {
 		CanvasPalette p = CanvasPalette.current();

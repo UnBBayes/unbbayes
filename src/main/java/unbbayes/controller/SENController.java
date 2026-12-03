@@ -17,6 +17,7 @@ import javax.swing.event.TableModelListener;
 import unbbayes.gui.ExplanationProperties;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.continuous.ContinuousNormalDistributionPane;
+import unbbayes.gui.table.CptTableStyle;
 import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.IGUIPotentialTable;
@@ -644,6 +645,9 @@ public class SENController {
 
 			// Shows the caret while editing cell.
 			table.setSurrendersFocusOnKeystroke(true);
+
+			// drawn like the state names of the CPT editor (issue #79)
+			CptTableStyle.installStateList(table);
 
 			// listener to change state name or reset to its previous value.
 			table.getModel().addTableModelListener(new TableModelListener() {
