@@ -1739,6 +1739,16 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/**
+	 * True if the network can be edited here: false while its window is in compiled
+	 * (inference) mode, where cut, paste and delete must not change the structure (CORE-10).
+	 * Copy and Select All only read, so they work in both modes.
+	 */
+	public boolean isStructureEditable() {
+		NetworkWindow window = controller == null ? null : controller.getScreen();
+		return window == null || !window.isCompiled();
+	}
+
 	/** True if at least one node is selected. */
 	public boolean hasSelectedNodes() {
 		return !getSelectedGroup().isEmpty();
@@ -1763,6 +1773,9 @@ public class GraphPane extends UCanvas {
 	 * nodes had (issue #9).
 	 */
 	public void cutSelection() {
+		if (!isStructureEditable()) {
+			return;
+		}
 		List<Node> group = getSelectedGroup();
 		if (!group.isEmpty()) {
 			// order matters: deleting first would strip the arcs and shrink the tables
@@ -1789,6 +1802,9 @@ public class GraphPane extends UCanvas {
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
+		if (!isStructureEditable()) {
+			return;
+		}
 		Object fromClipboard = InternalClipboard.getInstance().getFromClipboard();
 		SelectionSnapshot snapshot;
 		if (fromClipboard instanceof SelectionSnapshot) {
@@ -1848,8 +1864,11 @@ public class GraphPane extends UCanvas {
 		return text.toString();
 	}
 
-	/** Deletes the selected nodes and arcs. */
+	/** Deletes the selected nodes and arcs; does nothing in compiled mode. */
 	public void deleteSelection() {
+		if (!isStructureEditable()) {
+			return;
+		}
 		super.DeleteSelectedShape();
 	}
 

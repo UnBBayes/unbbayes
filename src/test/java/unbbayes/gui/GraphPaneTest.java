@@ -599,4 +599,34 @@ public class GraphPaneTest {
 		assertEquals(1f, sum, 1e-5f);
 		assertEquals(1, warnings.size());
 	}
+
+	/**
+	 * CORE-10: in compiled (inference) mode, cut, paste and delete must not change the
+	 * network; copy still works so nodes can be pasted into a network being edited.
+	 */
+	@Test
+	public void testCompiledModeBlocksStructuralEdits() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.setPasteWarningHandler(null);
+		select(pane, "Xray");
+		pane.copySelection(); // allowed: reads only
+		Object clipboard = unbbayes.util.clipboard.InternalClipboard.getInstance().getFromClipboard();
+		assertTrue(clipboard instanceof unbbayes.prs.bn.SelectionSnapshot);
+
+		int nodes = net.getNodeCount();
+		this.window.setBCompiled(true);
+		try {
+			assertFalse(pane.isStructureEditable());
+			pane.cutSelection();
+			pane.deleteSelection();
+			pane.pasteFromClipboard();
+			assertEquals(nodes, net.getNodeCount());
+			assertNotNull(net.getNode("Xray"));
+		} finally {
+			this.window.setBCompiled(false);
+		}
+		assertTrue(pane.isStructureEditable());
+		pane.pasteFromClipboard();
+		assertEquals(nodes + 1, net.getNodeCount());
+	}
 }
