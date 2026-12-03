@@ -2,7 +2,7 @@
 <project>
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
-	<artifactId>unbbayes.plugin.module.stub</artifactId>
+	<artifactId>unbbayes.sample.helloworld</artifactId>
 	<name>Stub</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
@@ -166,8 +166,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.5</source>
-					<target>1.5</target>
+					<source>1.8</source>
+					<target>1.8</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -192,7 +192,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.13.5</version>
+				<version>4.22.19-SNAPSHOT</version>
 			</dependency>
 			<dependency>
 				<!--
@@ -202,9 +202,9 @@
 					available plug-ins and the functions they provide (via extension
 					points and extensions). http://jpf.sourceforge.net/index.html
 				-->
-				<groupId>guess</groupId>
+				<groupId>net.sf.jpf</groupId>
 				<artifactId>jpf</artifactId>
-				<version>1.5</version>
+				<version>1.5-SNAPSHOT</version>
 			</dependency>
 			<!-- COMMONS-LOGGING -->
 			<!--
@@ -295,28 +295,4 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
-</project><project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-  <modelVersion>4.0.0</modelVersion>
-
-  <groupId>stub</groupId>
-  <artifactId>stub</artifactId>
-  <version>0.0.1-SNAPSHOT</version>
-  <packaging>jar</packaging>
-
-  <name>stub</name>
-  <url>http://maven.apache.org</url>
-
-  <properties>
-    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-  </properties>
-
-  <dependencies>
-    <dependency>
-      <groupId>junit</groupId>
-      <artifactId>junit</artifactId>
-      <version>3.8.1</version>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
 </project>
