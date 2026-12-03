@@ -84,4 +84,33 @@ public class ThemeTest {
 			System.clearProperty(key);
 		}
 	}
+
+	/** Light keeps FlatLaf's defaults; dark overrides the internal-frame title bars. */
+	@Test
+	public void uiOverridesOnlyChangeDarkTitleBars() {
+		assertTrue(Theme.uiOverrides(false).isEmpty());
+		assertTrue(Theme.uiOverrides(true).containsKey("InternalFrame.activeTitleBackground"));
+	}
+
+	/**
+	 * Installed dark theme: an active internal-frame title bar is not darker than the window
+	 * background (it used to be near black, see the visual review). Works headless: installing
+	 * a look and feel does not need a display.
+	 */
+	@Test
+	public void darkTitleBarIsNotDarkerThanBackground() {
+		try {
+			Theme.setup(true);
+			java.awt.Color title = javax.swing.UIManager.getColor("InternalFrame.activeTitleBackground");
+			java.awt.Color background = javax.swing.UIManager.getColor("Panel.background");
+			assertTrue("title " + title + " vs background " + background,
+					luminance(title) >= luminance(background));
+		} finally {
+			Theme.setup(false);
+		}
+	}
+
+	private static double luminance(java.awt.Color c) {
+		return 0.2126 * c.getRed() + 0.7152 * c.getGreen() + 0.0722 * c.getBlue();
+	}
 }
