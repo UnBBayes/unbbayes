@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This is a prototype code for interpreting a unbbayes.prs.bn.ProbabilisticNetwork as a markov net (undirected net) -->
+<plugin id="unbbayes.prs.markov" version="0.0.1">
+    <requires>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm" plugin-version="2.0.0"/>
+    </requires>
+    
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="UniformMarkovNetJunctionTree">
+        <parameter id="class" value="unbbayes.gui.option.extension.UniformMarkovNetJunctionTreeOptionPanel" />
+    </extension>
+</plugin>

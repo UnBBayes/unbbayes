@@ -1,0 +1,665 @@
+package unbbayes.learning.virtualevidence;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Map.Entry;
+
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
+
+import unbbayes.io.BaseIO;
+import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.exception.LoadException;
+import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
+import unbbayes.prs.Graph;
+import unbbayes.prs.INode;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.LikelihoodExtractor;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.ProbabilisticTable;
+import unbbayes.prs.bn.cpt.ITableFunction;
+import unbbayes.prs.bn.cpt.impl.NormalizeTableFunction;
+import unbbayes.util.Debug;
+import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
+
+/**
+ * <p>
+ * Default implementation of {@link VirtualEvidenceParameterLearning} that will
+ * read CSV data in the following format (but without the tabs):
+ * </p>
+ * 
+ * <pre>
+ * 
+ * ClassVar,	Var_1,	Var_2,	Var_3,	...
+ * state_1,	0.91,	0.2,	0.85,	...
+ * state_2,	0.93,	0.12,	0.8,	...
+ * state_1,	0.71,	0.25,	0.87,	...
+ * state_4,	0.85,	0.01,	0.7,	...
+ * ...
+ * </pre>
+ * 
+ * <p>
+ * It is assumed that Var_N are Boolean variables.
+ * </p>
+ * 
+ * <p>
+ * The parameter learning will be performed by adding likelihood evidence to
+ * Var_N given ClassVar.
+ * </p>
+ * <p>
+ * The number in the input data will be interpreted as the likelihood of
+ * Var_N=true, while the likelihood of Var_N=false will be interpreted as
+ * 1-number.
+ * </p>
+ * <p>
+ * The overall parameter learning will implicitly assume a Naive-Bayes model
+ * (because all variables other than the class variable are assumed to be
+ * independent -- conditionally independent given the class variable).
+ * </p>
+ * 
+ * @author Shou Matsumoto
+ */
+public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidenceParameterLearning, BaseIO {
+
+	/**
+	 * Default csv format used to store evidence. It's a comma separated value
+	 * stream with a header in the 1st row
+	 */
+	public static final CSVFormat DEFAULT_CSV_FILE_FORMAT = CSVFormat.DEFAULT
+			// force 1st row to be headers
+			.withFirstRecordAsHeader()
+			// ignore case on headers
+			.withIgnoreHeaderCase()
+			// trim whitespaces
+			.withIgnoreSurroundingSpaces().withTrim()
+			// use comma as delimiter
+			.withDelimiter(',')
+			// do not allow missing column names
+			.withAllowMissingColumnNames(false)
+			// parse empty cells as null
+			.withNullString("");
+
+	private CSVFormat csvFormat = DEFAULT_CSV_FILE_FORMAT;
+
+	private IInferenceAlgorithm virtualEvidencePropagationAlgorithm = null;
+
+	private InputStream trainingData = null;
+
+	private ProbabilisticNetwork probNet;
+
+	private ITableFunction likelihoodTableNormalizer = new NormalizeTableFunction();
+
+	private float dirichletDefaultPrior = 1f;
+
+	private BaseIO ioDelegator = PluginAwareFileExtensionIODelegator.newInstance();
+
+	private String name = "Likelihood evidence learning kit";
+
+	private boolean isUpdateClassVarCPT = true;
+
+	/**
+	 * Default constructor is protected to restrict direct access. Use
+	 * {@link #getInstance(ProbabilisticNetwork, InputStream, IInferenceAlgorithm)}
+	 * for public access.
+	 */
+	protected CSVLikelihoodEvidenceParameterLearning() {
+		// empty constructor
+	}
+
+	/**
+	 * Default constructor method with no parameters
+	 * 
+	 * @return a new instance of {@link CSVLikelihoodEvidenceParameterLearning}
+	 */
+	public static VirtualEvidenceParameterLearning getInstance() {
+		return new CSVLikelihoodEvidenceParameterLearning();
+	}
+
+	/**
+	 * Default constructor method specifying fields.
+	 * 
+	 * @param net       : the network to train
+	 * @param csvStream : the training data
+	 * @return a new instance of {@link CSVLikelihoodEvidenceParameterLearning}
+	 */
+	public static VirtualEvidenceParameterLearning getInstance(ProbabilisticNetwork net, InputStream csvStream) {
+		VirtualEvidenceParameterLearning ret = getInstance();
+		ret.setNet(net);
+		ret.setData(csvStream);
+		return ret;
+	}
+
+	@Override
+	public void setNet(Graph graph) {
+		probNet = (ProbabilisticNetwork) graph;
+	}
+
+	@Override
+	public ProbabilisticNetwork getNet() {
+		return probNet;
+	}
+
+	/**
+	 * @param trainingData : the training data (CSV) in the following format (but
+	 *                     without the tabs):
+	 * 
+	 *                     <pre>
+	 * ClassVar,	Var_1,	Var_2,	Var_3,	...
+	 * state_1,	0.91,	0.2,	0.85,	...
+	 * state_2,	0.93,	0.12,	0.8,	...
+	 * state_1,	0.71,	0.25,	0.87,	...
+	 * state_4,	0.85,	0.01,	0.7,	...
+	 * ...
+	 *                     </pre>
+	 * 
+	 *                     It is assumed that Var_N are Boolean variables. The
+	 *                     parameter learning will be performed by adding likelihood
+	 *                     evidence to Var_N given ClassVar. The number in the input
+	 *                     data will be interpreted as the likelihood of Var_N=true,
+	 *                     while the likelihood of Var_N=false will be interpreted
+	 *                     as 1-number.
+	 */
+	@Override
+	public void setData(InputStream trainingData) {
+		this.trainingData = trainingData;
+	}
+
+	/**
+	 * @return the training data (CSV) in the following format (but without the
+	 *         tabs):
+	 * 
+	 *         <pre>
+	 * ClassVar,	Var_1,	Var_2,	Var_3,	...
+	 * state_1,	0.91,	0.2,	0.85,	...
+	 * state_2,	0.93,	0.12,	0.8,	...
+	 * state_1,	0.71,	0.25,	0.87,	...
+	 * state_4,	0.85,	0.01,	0.7,	...
+	 * ...
+	 *         </pre>
+	 * 
+	 *         It is assumed that Var_N are Boolean variables. The parameter
+	 *         learning will be performed by adding likelihood evidence to Var_N
+	 *         given ClassVar. The number in the input data will be interpreted as
+	 *         the likelihood of Var_N=true, while the likelihood of Var_N=false
+	 *         will be interpreted as 1-number.
+	 */
+	public InputStream getData() {
+		return trainingData;
+	}
+
+	@Override
+	public void run() {
+
+		// extract the Bayes net to train
+		ProbabilisticNetwork net = getNet();
+
+		// extract the algorithm to propagate likelihood evidence
+		IInferenceAlgorithm algorithm = getAlgorithm();
+		// make sure the algorithm refers to the same network
+		if (algorithm.getNetwork() != net) {
+			algorithm.setNetwork(net);
+		}
+
+		// compile the network
+		// (initialize the prior probability distribution)
+		algorithm.run();
+
+		// open the data stream and parse as CSV
+		try (CSVParser csvParser = new CSVParser(new BufferedReader(new InputStreamReader(getData())),
+				// use this CSV format configuration
+				// (by default, ordinary comma-separated values with headers)
+				getCSVFormat())) {
+
+			// Map: the names in the header -> column number.
+			Map<String, Integer> headerMap = csvParser.getHeaderMap();
+
+			// Create an array of nodes whose indexes match with the header.
+			// headerMap supposedly iterates in column order,
+			// but future versions may not behave the same...
+			// ...So preallocate space in the list by adding a null value
+			// and insert variable to that index.
+			ProbabilisticNode[] headerNodes = new ProbabilisticNode[headerMap.size()];
+			// Object[] in java are supposedly initialized with null
+
+			// find a node associated to each header column
+			for (Entry<String, Integer> entry : headerMap.entrySet()) {
+
+				// extract the node with this name
+				Node node = net.getNode(entry.getKey());
+				if (node == null) {
+					// search node again (case insensitive)
+					node = net.getNodes().stream()
+							// case insensitive
+							.filter(n -> n.getName().equalsIgnoreCase(entry.getKey()))
+							// names are supposedly unique in net, so get any match
+							.findAny()
+							// throw exception if not found
+							.orElseThrow(() -> new IllegalArgumentException(
+									"Network " + net + " did not contain the node " + entry.getKey()));
+				}
+
+				// only probabilistic node supported
+				if (node instanceof ProbabilisticNode) {
+
+					// extract the position of this header entry
+					int positionToInsert = entry.getValue().intValue();
+
+					// insert to that position
+					headerNodes[positionToInsert] = (ProbabilisticNode) node;
+
+				} else {
+					throw new IOException(entry + " was not a probabilistic node in " + net);
+				}
+			}
+
+			// count the frequency of class variable to update its CPT after loop
+			int[] classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
+
+			// iterate on the records and add likelihood evidence
+			for (CSVRecord record : csvParser) {
+				// Process this row.
+				processRecord(algorithm, record, headerNodes, classVarAbsoluteFrequency);
+			}
+
+			if (isUpdateClassVarCPT()) {
+				// The structure is expected to be a naive bayes.
+				// The class variable (1st header) supposedly has no parent,
+				// so we can just update its CPT directly.
+				// Otherwise, we should use soft evidence.
+				PotentialTable classVarTable = headerNodes[0].getProbabilityFunction();
+				for (int state = 0; state < classVarAbsoluteFrequency.length; state++) {
+					classVarTable.setValue(state, classVarAbsoluteFrequency[state]
+							// In Dirichlet-based parameter learning, the prior probability
+							// should be considered (added) to get the average posterior.
+							// This is usually "1" by default.
+							+ getDirichletDefaultPrior());
+				}
+				// normalize table to get relative frequencies (probabilities)
+				new NormalizeTableFunction().applyFunction(classVarTable);
+			}
+
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	/**
+	 * Process a single row in the input CSV data.
+	 * 
+	 * @param algorithm                 : {@link IInferenceAlgorithm#propagate()}
+	 *                                  will be called to propagate the virtual
+	 *                                  evidence. We assume that
+	 *                                  {@link IInferenceAlgorithm#run()} was
+	 *                                  already called, and
+	 *                                  {@link IInferenceAlgorithm#getNetwork()} is
+	 *                                  already pointing to {@link #getNet()}.
+	 * @param record                    : the row to process
+	 * @param headerNodes               : array representing the header
+	 * @param classVarAbsoluteFrequency : this array will be filled with absolute
+	 *                                  frequency (counts) of how many occurrences
+	 *                                  of each of the states in the class variable
+	 *                                  (i.e., the 1st header) were found in the
+	 *                                  data.
+	 * 
+	 * @see #run()
+	 */
+	protected void processRecord(IInferenceAlgorithm algorithm, CSVRecord record, ProbabilisticNode[] headerNodes,
+			int[] classVarAbsoluteFrequency) {
+
+		// basic assertions
+		if (algorithm == null || record == null || headerNodes == null) {
+			throw new NullPointerException("All arguments of 'processRecord' should be non-null");
+		}
+		if (headerNodes.length != record.size()) {
+			throw new IllegalArgumentException("Header had " + headerNodes.length + " columns, but record "
+					+ record.getRecordNumber() + " had " + record.size() + " columns.");
+		}
+		if (classVarAbsoluteFrequency == null) {
+			classVarAbsoluteFrequency = new int[headerNodes[0].getStatesSize()];
+		} else if (classVarAbsoluteFrequency.length != headerNodes[0].getStatesSize()) {
+			throw new IllegalArgumentException(
+					"Class variable " + headerNodes[0] + " had " + headerNodes[0].getStatesSize()
+							+ " states, but the frequency counter only supports " + classVarAbsoluteFrequency.length);
+		}
+
+		Debug.println(getClass(), "Processing record " + record.getRecordNumber());
+
+		// extract the state (a.k.a. value) of the class variable
+		String classVarValue = record.get(headerNodes[0].getName());
+
+		// find index of this state in the class variable
+		int classVarValueIndex = headerNodes[0].getStateIndex(classVarValue);
+		if (classVarValueIndex < 0) {
+			throw new IllegalArgumentException(
+					"The state " + classVarValue + " was not found in the class variable " + headerNodes[0]);
+		}
+		// increment the counter of this class var's value
+		classVarAbsoluteFrequency[classVarValueIndex]++;
+
+		// iterate on other columns
+		// (assuming that the class variable was in the column 0)
+		for (int column = 1; column < record.size(); column++) {
+			try {
+				// extract the node and likelihood
+				ProbabilisticNode node = headerNodes[column];
+				// this will throw NumberFormatException if not a number
+				float likelihood = Float.parseFloat(record.get(column));
+
+				// add likelihood evidence P(node|ClassVar)
+				addVirtualEvidence(node, likelihood, headerNodes[0], classVarValue);
+			} catch (Exception e) {
+				Debug.println(getClass(), "Failed to handle column " + column + " of row " + record.getRecordNumber()
+						+ ", but the system will try the other columns.");
+			}
+		}
+
+		// we can propagate all likelihood evidence of this record at once
+		algorithm.propagate();
+
+	}
+
+	/**
+	 * Inserts a likelihood evidence to the specified node given its condition.
+	 * 
+	 * @param node           : node to add likelihood evidence
+	 * @param likelihood     : the value of likelihood.
+	 * @param condition      : condition node in conditional likelihood evidence
+	 * @param conditionState : value/state of the condition node in conditional
+	 *                       likelihood evidence
+	 * 
+	 * @see #getAlgorithm()
+	 */
+	protected void addVirtualEvidence(ProbabilisticNode node, float likelihood, ProbabilisticNode condition,
+			String conditionState) {
+
+		// basic assertions
+		basicAssertionAddVirtualEvidence(node, likelihood, condition, conditionState);
+
+		// extract the index of the state
+		int conditionStateIndex = -1;
+		if (condition != null) {
+			conditionStateIndex = condition.getStateIndex(conditionState);
+			if (conditionStateIndex < 0) {
+				throw new IllegalArgumentException("State " + conditionState + " was not found in node " + condition);
+			}
+		}
+
+		// extract the state that represent the "true" state
+		int trueState = getTrueState(node);
+
+		// set up array of likelihood by populating a table
+		ProbabilisticTable table = new ProbabilisticTable();
+
+		// add node and condition so that table represents
+		// the likelihood of P(node|condition)
+		table.addVariable(node);
+		if (condition != null) {
+			table.addVariable(condition);
+		}
+
+		// iterate on the table: base will point to the 1st cell in the column.
+		for (int base = 0; base < table.tableSize();
+				// increment the number of states so that we always point to
+				// the beginning of next column
+				base += node.getStatesSize()) {
+			// check what's the state of the condition in current cell.
+			// the condition is the node in index 1
+			if (condition == null || table.getMultidimensionalCoord(base)[1] == conditionStateIndex) {
+				// This is a cell related to the condition.
+
+				// distribute (1f - likelihood) uniformly across non-true states
+				table.fillTable((1f - likelihood) / (node.getStatesSize() - 1f),
+						// fill from current base to next base (exclusive)
+						base, base + node.getStatesSize());
+
+				// Make sure to fill the true state with likelihood
+				table.setValue(base + trueState, likelihood);
+			} else {
+				// all cells not related to condition will have
+				// uniform distribution by default
+				table.fillTable(1f / node.getStatesSize(),
+						// fill from current base to next base (exclusive)
+						base, base + node.getStatesSize());
+			}
+		}
+
+		// we need to normalize the table before setting it as likelihood evidence
+		getLikelihoodTableNormalizer().applyFunction(table);
+
+		// insert the conditional likelihood finding
+		node.addLikeliHood(table.getValues(),
+				// If there is a condition, generate a singleton list and pass it.
+				// Otherwise (if condition is null), just use null.
+				((condition != null) ? Collections.singletonList(condition) : null));
+	}
+
+	private void basicAssertionAddVirtualEvidence(ProbabilisticNode node, float likelihood, ProbabilisticNode condition,
+			String conditionState) {
+		Debug.println(getClass(), "Adding likelihood evidence '" + likelihood + "' to " + node + "; given " + condition
+				+ " = " + conditionState);
+
+		if (likelihood < 0f || likelihood > 1f) {
+			throw new IllegalArgumentException("Invalid likelihood: " + likelihood);
+		}
+		if (node == null) {
+			throw new NullPointerException("Cannot add likelihood evidence to null node.");
+		}
+//		if (condition == null || conditionState == null) {
+//			throw new NullPointerException("Invalid condition: " + condition + " = " + conditionState);
+//		}
+	}
+
+	/**
+	 * @param node
+	 * @return the index of the state that represents values like "true", "T",
+	 *         "yes", etc. The last state will be returned if not found.
+	 * 
+	 * @see #addVirtualEvidence(ProbabilisticNode, float, ProbabilisticNode, String)
+	 */
+	protected int getTrueState(ProbabilisticNode node) {
+		int trueState = 0;
+		for (; trueState < node.getStatesSize(); trueState++) {
+			if (node.getStateAt(trueState).toLowerCase().contains("true")
+					|| node.getStateAt(trueState).equalsIgnoreCase("T")
+					|| node.getStateAt(trueState).equalsIgnoreCase("yes")) {
+				break;
+			}
+		}
+		if (trueState >= node.getStatesSize()) {
+			// use the last state as the true state by default
+			// (e.g., assume that false = 0 and true = 1)
+			trueState = node.getStatesSize() - 1;
+		}
+		return trueState;
+	}
+
+	/**
+	 * @return the algorithm to generate and propagate the virtual evidence. If
+	 *         null, a {@link JunctionTreeAlgorithm} will be instantiated.
+	 * 
+	 * @see #run()
+	 * @see #addVirtualEvidence(INode, float, INode, String)
+	 */
+	public synchronized IInferenceAlgorithm getAlgorithm() {
+		if (virtualEvidencePropagationAlgorithm == null) {
+			JunctionTreeAlgorithm alg = new JunctionTreeAlgorithm();
+			// use likelihood evidence as the default method of virtual evidence
+			alg.setLikelihoodExtractor(LikelihoodExtractor.newInstance(
+			// conditional likelihood evidence won't change parent's marginal probability
+//					true
+			));
+			// clear listeners
+			alg.removeInferencceAlgorithmListener(null);
+			// make sure virtual evidence are absorbed
+			alg.addInferencceAlgorithmListener(
+					JunctionTreeAlgorithm.AUTOMATIC_POSITIVE_HARD_EVIDENCE_ABSORTION_LISTENER);
+			virtualEvidencePropagationAlgorithm = alg;
+		}
+		return virtualEvidencePropagationAlgorithm;
+	}
+
+	/**
+	 * @param algorithm : the algorithm to generate and propagate the virtual
+	 *                  evidence. If null, a {@link JunctionTreeAlgorithm} will be
+	 *                  instantiated.
+	 * 
+	 * @see #run()
+	 * @see #addVirtualEvidence(INode, float, INode, String)
+	 */
+	public synchronized void setAlgorithm(IInferenceAlgorithm algorithm) {
+		this.virtualEvidencePropagationAlgorithm = algorithm;
+	}
+
+	/**
+	 * @return the CSV format assumed by {@link #run()} when parsing the
+	 *         {@link #getData()}. Set this to a different instance to customize the
+	 *         input stream format (e.g., use tabs instead of comma, do not trim
+	 *         whitespaces, etc.).
+	 * 
+	 * @see #DEFAULT_CSV_FILE_FORMAT
+	 */
+	public CSVFormat getCSVFormat() {
+		return csvFormat;
+	}
+
+	/**
+	 * @param csvFormat : the CSV format assumed by {@link #run()} when parsing the
+	 *                  {@link #getData()}. Set this to a different instance to
+	 *                  customize the input stream format (e.g., use tabs instead
+	 * 
+	 *                  of comma, do not trim whitespaces, etc.).
+	 * @see #DEFAULT_CSV_FILE_FORMAT
+	 */
+	public void setCSVFormat(CSVFormat csvFormat) {
+		this.csvFormat = csvFormat;
+	}
+
+	/**
+	 * @return the likelihoodTableNormalizer : object to normalize the table of
+	 *         likelihood evidence at
+	 *         {@link #addVirtualEvidence(ProbabilisticNode, float, ProbabilisticNode, String)}.
+	 */
+	public ITableFunction getLikelihoodTableNormalizer() {
+		return likelihoodTableNormalizer;
+	}
+
+	/**
+	 * @param likelihoodTableNormalizer : object to normalize the table of
+	 *                                  likelihood evidence at
+	 *                                  {@link #addVirtualEvidence(ProbabilisticNode, float, ProbabilisticNode, String)}.
+	 */
+	public void setLikelihoodTableNormalizer(ITableFunction likelihoodTableNormalizer) {
+		this.likelihoodTableNormalizer = likelihoodTableNormalizer;
+	}
+
+	/**
+	 * @return the dirichletDefaultPrior : this value is added to the alpha
+	 *         parameters of a Dirichlet distribution to learn the parameters of a
+	 *         discrete node (so that states with 0 frequency in data won't be
+	 *         considered as impossible). This value is 1 by default.
+	 */
+	public float getDirichletDefaultPrior() {
+		return dirichletDefaultPrior;
+	}
+
+	/**
+	 * @param dirichletDefaultPrior : this value is added to the alpha parameters of
+	 *                              a Dirichlet distribution to learn the parameters
+	 *                              of a discrete node (so that states with 0
+	 *                              frequency in data won't be considered as
+	 *                              impossible). This value is 1 by default.
+	 */
+	public void setDirichletDefaultPrior(float dirichletDefaultPrior) {
+		this.dirichletDefaultPrior = dirichletDefaultPrior;
+	}
+
+	@Override
+	public Graph load(File input) throws LoadException, IOException {
+
+		Graph graph = getIoDelegator().load(input);
+
+		this.setNet(graph);
+
+		this.run();
+
+		return getNet();
+	}
+
+	@Override
+	public void save(File output, Graph net) throws IOException {
+		getIoDelegator().save(output, net);
+	}
+
+	@Override
+	public boolean supports(File file, boolean isLoadOnly) {
+		return getIoDelegator().supports(file, isLoadOnly);
+	}
+
+	@Override
+	public String[] getSupportedFileExtensions(boolean isLoadOnly) {
+		return getIoDelegator().getSupportedFileExtensions(isLoadOnly);
+	}
+
+	@Override
+	public String getSupportedFilesDescription(boolean isLoadOnly) {
+		return getIoDelegator().getSupportedFilesDescription(isLoadOnly);
+	}
+
+	@Override
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	@Override
+	public String getName() {
+		return this.name;
+	}
+
+	/**
+	 * @return the ioDelegator
+	 * @see FileExtensionIODelegator
+	 */
+	public BaseIO getIoDelegator() {
+		return ioDelegator;
+	}
+
+	/**
+	 * @param ioDelegator the ioDelegator to set
+	 */
+	public void setIoDelegator(BaseIO ioDelegator) {
+		this.ioDelegator = ioDelegator;
+	}
+
+	@Override
+	public BaseIO getNetworkIO() {
+		return this;
+	}
+
+	/**
+	 * @return if true, {@link #run()} will update the CPT of the class variable at
+	 *         the end of the process. Default is true.
+	 */
+	public boolean isUpdateClassVarCPT() {
+		return isUpdateClassVarCPT;
+	}
+
+	/**
+	 * @param isUpdateClassVarCPT : if true, {@link #run()} will update the CPT of
+	 *                            the class variable at the end of the process.
+	 *                            Default is true.
+	 */
+	public void setUpdateClassVarCPT(boolean isUpdateClassVarCPT) {
+		this.isUpdateClassVarCPT = isUpdateClassVarCPT;
+	}
+
+}

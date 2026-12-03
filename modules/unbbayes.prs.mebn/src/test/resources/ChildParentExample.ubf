@@ -1,0 +1,201 @@
+% UBF file header
+Version=0.04
+PrOwl="ChildParentExample.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=6
+NextResident=11
+NextInput=2
+NextContext=4
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=ReferenceFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=isMySubSubEntityOK
+Type=DomainResidentNode
+Position=47.0,224.0
+Size=188,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=isMySubEntityOK
+Type=DomainResidentNode
+Position=46.0,171.0
+Size=166,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=isAnotherEntityOK
+Type=DomainResidentNode
+Position=45.0,279.0
+Size=172,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=my
+Type=OrdinalVar
+Position=55.0,97.0
+Size=144,60
+Color=-5178237
+
+% MFrag
+MFrag=AnotherEntityMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=AnotherEntityMFrag.Parent
+Type=DomainResidentNode
+Position=75.0,193.0
+Size=244,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=AnotherEntityNode
+Type=DomainResidentNode
+Position=46.0,89.0
+Size=201,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Context nodes
+
+
+Node=CX3
+Type=ContextNode
+Position=268.0,15.0
+Size=198,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=another
+Type=OrdinalVar
+Position=72.0,13.0
+Size=191,60
+Color=-5178237
+
+% MFrag
+MFrag=SubSubEntityFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=SubSubEntityFrag.Parent
+Type=DomainResidentNode
+Position=65.0,215.0
+Size=237,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=SubSubEntityNode
+Type=DomainResidentNode
+Position=64.0,99.0
+Size=203,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Context nodes
+
+
+Node=CX2
+Type=ContextNode
+Position=267.0,45.0
+Size=214,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=subsub
+Type=OrdinalVar
+Position=49.0,44.0
+Size=207,60
+Color=-5178237
+
+% MFrag
+MFrag=SubEntityFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=Parent
+Type=DomainResidentNode
+Position=100.0,217.0
+Size=122,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+Node=SubEntityNode
+Type=DomainResidentNode
+Position=90.0,103.0
+Size=160,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Context nodes
+
+
+Node=CX1
+Type=ContextNode
+Position=240.0,35.0
+Size=171,60
+Color=-5178237
+
+% Ordinary Variables
+
+
+Node=sub
+Type=OrdinalVar
+Position=55.0,34.0
+Size=166,60
+Color=-5178237
+
+% MFrag
+MFrag=MainMFrag
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=Child
+Type=DomainResidentNode
+Position=95.0,254.0
+Size=103,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Input nodes
+
+
+Node=IX1
+Type=GenerativeInputNode
+Position=9.0,111.0
+Size=117,60
+Color=-2302756
+
+% Ordinary Variables
+
+
+Node=my
+Type=OrdinalVar
+Position=0.0,0.0
+Size=137,60
+Color=-5178237
+
+% Object Entity Instances

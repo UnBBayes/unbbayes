@@ -1,0 +1,51 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node D
+{
+     label = "D";
+     position = (500 44);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("state0" "state1" "state2");
+}
+
+node E
+{
+     label = "E";
+     position = (246 206);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node F
+{
+     label = "F";
+     position = (762 201);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("T" "F");
+}
+
+potential (D)
+{
+ data = ( 0.33333334 0.33333334 0.33333334 );
+}
+
+potential (E | D)
+{
+ data = (( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 ));
+}
+
+potential (F | D)
+{
+ data = (( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 ));
+}
+

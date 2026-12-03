@@ -1,0 +1,319 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This adds support for PR-OWL 2.  -->
+<plugin id="unbbayes.prs.mebn.ontology.prowl2.textmode" version="1.0.0">
+    <requires>
+        <import plugin-id="unbbayes.prs.mebn" plugin-version="1.19.15" />
+    </requires>
+    <runtime>
+        <library type="resources" path="icons/" id="icons">
+        	<export prefix="*"/>
+        </library>
+        <library type="resources" path="resources/" id="resources">
+        	<export prefix="*"/>
+        </library>
+        <!-- It seems that loaders does not work as expected on jar files -->
+        <!-- If you change/add the libraries, change/add these library declaration too -->
+        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-0.0.1-SNAPSHOT.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+        <library id="animal-sniffer-annotations-1.14.jar" path="lib/animal-sniffer-annotations-1.14.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="apache-mime4j-core-0.7.2.jar"
+			path="lib/apache-mime4j-core-0.7.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="automaton-1.11-8.jar" path="lib/automaton-1.11-8.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="axiom-api-1.2.14.jar" path="lib/axiom-api-1.2.14.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="axiom-c14n-1.2.14.jar"
+			path="lib/axiom-c14n-1.2.14.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="axiom-dom-1.2.14.jar" path="lib/axiom-dom-1.2.14.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="axiom-impl-1.2.14.jar"
+			path="lib/axiom-impl-1.2.14.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="caffeine-2.6.1.jar" path="lib/caffeine-2.6.1.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="commons-beanutils-1.9.4.jar"
+			path="lib/commons-beanutils-1.9.4.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="commons-cli-1.4.jar" path="lib/commons-cli-1.4.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="commons-codec-1.10.jar"
+			path="lib/commons-codec-1.10.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="commons-collections-3.2.2.jar"
+			path="lib/commons-collections-3.2.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="commons-io-2.5.jar" path="lib/commons-io-2.5.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="commons-logging-1.1.3.jar"
+			path="lib/commons-logging-1.1.3.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="commons-rdf-api-0.5.0.jar"
+			path="lib/commons-rdf-api-0.5.0.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="error_prone_annotations-2.0.18.jar"
+			path="lib/error_prone_annotations-2.0.18.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="fluent-hc-4.5.5.jar" path="lib/fluent-hc-4.5.5.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="geronimo-activation_1.1_spec-1.1.jar"
+			path="lib/geronimo-activation_1.1_spec-1.1.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="geronimo-javamail_1.4_spec-1.7.1.jar"
+			path="lib/geronimo-javamail_1.4_spec-1.7.1.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="geronimo-stax-api_1.0_spec-1.0.1.jar"
+			path="lib/geronimo-stax-api_1.0_spec-1.0.1.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="guava-22.0.jar" path="lib/guava-22.0.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="hppcrt-0.7.5.jar" path="lib/hppcrt-0.7.5.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="httpclient-4.5.2.jar" path="lib/httpclient-4.5.2.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="httpclient-cache-4.5.2.jar"
+			path="lib/httpclient-cache-4.5.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="httpclient-osgi-4.5.5.jar"
+			path="lib/httpclient-osgi-4.5.5.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="httpcore-4.4.4.jar" path="lib/httpcore-4.4.4.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="httpcore-nio-4.4.9.jar"
+			path="lib/httpcore-nio-4.4.9.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="httpcore-osgi-4.4.9.jar"
+			path="lib/httpcore-osgi-4.4.9.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="httpmime-4.5.5.jar" path="lib/httpmime-4.5.5.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="j2objc-annotations-1.1.jar"
+			path="lib/j2objc-annotations-1.1.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="jackson-annotations-2.9.9.jar"
+			path="lib/jackson-annotations-2.9.9.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="jackson-core-2.9.9.jar"
+			path="lib/jackson-core-2.9.9.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="jackson-databind-2.9.9.jar"
+			path="lib/jackson-databind-2.9.9.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="java-getopt-1.0.13.jar"
+			path="lib/java-getopt-1.0.13.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="javax.inject-1.jar" path="lib/javax.inject-1.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="jaxen-1.1.4.jar" path="lib/jaxen-1.1.4.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="jcl-over-slf4j-1.7.22.jar"
+			path="lib/jcl-over-slf4j-1.7.22.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="jsonld-java-0.12.0.jar"
+			path="lib/jsonld-java-0.12.0.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="jsr305-3.0.2.jar" path="lib/jsr305-3.0.2.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="org.semanticweb.hermit-1.4.3.517.jar"
+			path="lib/org.semanticweb.hermit-1.4.3.517.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-api-5.1.11.jar"
+			path="lib/owlapi-api-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-apibinding-5.1.11.jar"
+			path="lib/owlapi-apibinding-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-compatibility-5.1.11.jar"
+			path="lib/owlapi-compatibility-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-distribution-5.1.11.jar"
+			path="lib/owlapi-distribution-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-impl-5.1.11.jar"
+			path="lib/owlapi-impl-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-oboformat-5.1.11.jar"
+			path="lib/owlapi-oboformat-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-parsers-5.1.11.jar"
+			path="lib/owlapi-parsers-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-rio-5.1.11.jar"
+			path="lib/owlapi-rio-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="owlapi-tools-5.1.11.jar"
+			path="lib/owlapi-tools-5.1.11.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-model-2.3.2.jar"
+			path="lib/rdf4j-model-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-api-2.3.2.jar"
+			path="lib/rdf4j-rio-api-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-binary-2.3.2.jar"
+			path="lib/rdf4j-rio-binary-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-datatypes-2.3.2.jar"
+			path="lib/rdf4j-rio-datatypes-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-jsonld-2.3.2.jar"
+			path="lib/rdf4j-rio-jsonld-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-languages-2.3.2.jar"
+			path="lib/rdf4j-rio-languages-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-n3-2.3.2.jar"
+			path="lib/rdf4j-rio-n3-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-nquads-2.3.2.jar"
+			path="lib/rdf4j-rio-nquads-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-ntriples-2.3.2.jar"
+			path="lib/rdf4j-rio-ntriples-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-rdfjson-2.3.2.jar"
+			path="lib/rdf4j-rio-rdfjson-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-rdfxml-2.3.2.jar"
+			path="lib/rdf4j-rio-rdfxml-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-trig-2.3.2.jar"
+			path="lib/rdf4j-rio-trig-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-trix-2.3.2.jar"
+			path="lib/rdf4j-rio-trix-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-rio-turtle-2.3.2.jar"
+			path="lib/rdf4j-rio-turtle-2.3.2.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="rdf4j-util-2.3.2.jar" path="lib/rdf4j-util-2.3.2.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="slf4j-api-1.7.10.jar" path="lib/slf4j-api-1.7.10.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="stax2-api-3.1.1.jar" path="lib/stax2-api-3.1.1.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="trove4j-3.0.3.jar" path="lib/trove4j-3.0.3.jar"
+			type="code">
+			<export prefix="*" />
+		</library>
+		<library id="woodstox-core-asl-4.1.4.jar"
+			path="lib/woodstox-core-asl-4.1.4.jar" type="code">
+			<export prefix="*" />
+		</library>
+		<library id="xz-1.6.jar" path="lib/xz-1.6.jar" type="code">
+			<export prefix="*" />
+		</library>
+	</runtime>
+	
+    <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNIO" id="UbfIO2Simple">
+        <parameter id="class" value="unbbayes.io.mebn.prowl2.UbfIO2Simple" />
+        <parameter id="name" value="UnBBayes File with PR-OWL 2 and structural reasoner" />
+    </extension>
+    <extension plugin-id="unbbayes.prs.mebn" point-id="KnowledgeBase" id="PROWL2Reasoner">
+        <parameter id="class" value="unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder"/>
+        <parameter id="name" value="PR-OWL 2 adaptive reasoner"/>
+        <parameter id="optionPanel" value="unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseOptionPanelBuilder"/>
+    </extension>
+    
+    <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNEditorPanel" id="OWL2Properties2Node">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.OWLPropertyImportPanelBuilder" />
+        <parameter id="name" value="Property2Node" />
+        <parameter id="icon" value="properties2node.png" />
+        <parameter id="description" value="Convert OWL2 properties to MEBN resident nodes" />
+    </extension>
+    
+    <extension plugin-id="unbbayes.prs.mebn" point-id="MEBNEditorPanel" id="OWLImportTree">
+        <parameter id="class" value="unbbayes.gui.mebn.extension.OWLImportTreePanelBuilder" />
+        <parameter id="name" value="Imports" />
+        <parameter id="icon" value="tango-symbolic-link.png" />
+        <parameter id="description" value="Ontologies imported to this project." />
+    </extension>
+    
+</plugin>

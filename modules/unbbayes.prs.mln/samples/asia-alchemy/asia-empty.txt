@@ -1,0 +1,9 @@
+//Predicates
+VisitToAsia(Person)
+Tuberculosis(Person)
+Smoking(Person)
+LungCancer(Person)
+Bronchitis(Person)
+TuberculosisOrCancer(Person)
+XRayResult(Person)
+Dyspnea(Person)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?><catalog xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog" prefer="public">
+<uri id="User Entered Import Resolution" name="http://www.pr-owl.org/pr-owl2.owl" uri="../pr-owl2.owl"/>
+<group id="Folder Repository, directory=file:/C:/workspace/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/VehicleIdentification/, recursive=true, Auto-Update=true, version=2" prefer="public" xml:base="">
+<uri id="Automatically generated entry, Timestamp=1566323187232" name="http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentification2.owl" uri="VehicleIdentification.owl"/>
+</group>
+</catalog>

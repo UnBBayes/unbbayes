@@ -1,0 +1,366 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     tree = "(UAV reaches destination,Send commands to UAV ,Radio waves 2.4 or 5.8  GHz ,Supervise flight path ,Send fused tracks  ,Internet,Fused tracks ,Flight path supervision ,Generate tracks fusion ,Radar detection ,Remote ID receiving ,UTM,Radar,Radio Waves 24 GHz ,Send RID information ,RID information ,Broadcast data to RID receivers ,RID receiver ,Generate flight data ,Flight data generation ,UAV,GNSS,Radio Waves 1.5 1.6 GHz ,GC)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+     UnBBayes_Count_Tables = "Goal,SendCommandsUAV,RadioWaves_24_58GHz,SuperviseFlightPath,SendFusedTracks,Internet,FusedTracks,FlightPathSupervision,GenerateTracksFusion,RadarDetection,RemoteIDReceiving,UTM,Radar,RadioWaves_24GHz,SendRIDInformation,RIDInformation,BroadcastDataRIDReceivers,RIDReceiver,GenerateFlightData,FlightDataGeneration,UAV,GNSS,RadioWaves_15_16GHz,GC";
+}
+
+node Goal
+{
+     label = "UAV reaches destination";
+     position = (1582 450);
+     UNBBAYES_NODE_COLOR = "-16724788";
+     states = ("fail" "success");
+}
+
+node SendCommandsUAV
+{
+     label = "Send commands to UAV ";
+     position = (1320 293);
+     UNBBAYES_NODE_COLOR = "-26113";
+     states = ("fail" "success");
+}
+
+node RadioWaves_24_58GHz
+{
+     label = "Radio waves 2.4 or 5.8  GHz ";
+     position = (1329 597);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+node SuperviseFlightPath
+{
+     label = "Supervise flight path ";
+     position = (1043 284);
+     UNBBAYES_NODE_COLOR = "-26266";
+     states = ("fail" "success");
+}
+
+node SendFusedTracks
+{
+     label = "Send fused tracks  ";
+     position = (1040 437);
+     UNBBAYES_NODE_COLOR = "-26113";
+     states = ("fail" "success");
+}
+
+node Internet
+{
+     label = "Internet";
+     position = (240 422);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+node FusedTracks
+{
+     label = "Fused tracks ";
+     position = (991 1281);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("fail" "success");
+}
+
+node FlightPathSupervision
+{
+     label = "Flight path supervision ";
+     position = (628 242);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("fail" "success");
+}
+
+node GenerateTracksFusion
+{
+     label = "Generate tracks fusion ";
+     position = (613 1275);
+     UNBBAYES_NODE_COLOR = "-26266";
+     states = ("fail" "success");
+}
+
+node RadarDetection
+{
+     label = "Radar detection ";
+     position = (329 1177);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("fail" "success");
+}
+
+node RemoteIDReceiving
+{
+     label = "Remote ID receiving ";
+     position = (319 1303);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("fail" "success");
+}
+
+node UTM
+{
+     label = "UTM";
+     position = (39 1277);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+node Radar
+{
+     label = "Radar";
+     position = (32 1158);
+     UNBBAYES_NODE_COLOR = "-10053121";
+     states = ("fail" "success");
+}
+
+node RadioWaves_24GHz
+{
+     label = "Radio Waves 24 GHz ";
+     position = (40 1008);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+node SendRIDInformation
+{
+     label = "Send RID information ";
+     position = (610 375);
+     UNBBAYES_NODE_COLOR = "-26113";
+     states = ("fail" "success");
+}
+
+node RIDInformation
+{
+     label = "RID information ";
+     position = (563 584);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("fail" "success");
+}
+
+node BroadcastDataRIDReceivers
+{
+     label = "Broadcast data to RID receivers ";
+     position = (758 744);
+     UNBBAYES_NODE_COLOR = "-39169";
+     states = ("fail" "success");
+}
+
+node RIDReceiver
+{
+     label = "RID receiver ";
+     position = (455 708);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+node GenerateFlightData
+{
+     label = "Generate flight data ";
+     position = (774 930);
+     UNBBAYES_NODE_COLOR = "-26266";
+     states = ("fail" "success");
+}
+
+node FlightDataGeneration
+{
+     label = "Flight data generation ";
+     position = (422 920);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("fail" "success");
+}
+
+node UAV
+{
+     label = "UAV";
+     position = (52 838);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+node GNSS
+{
+     label = "GNSS";
+     position = (55 704);
+     UNBBAYES_NODE_COLOR = "-10066177";
+     states = ("fail" "success");
+}
+
+node RadioWaves_15_16GHz
+{
+     label = "Radio Waves 1.5 1.6 GHz ";
+     position = (56 559);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+node GC
+{
+     label = "GC";
+     position = (158 205);
+     UNBBAYES_NODE_COLOR = "-6710887";
+     states = ("fail" "success");
+}
+
+potential (Goal | SendCommandsUAV)
+{
+ data = (( 9.0 1.0 )
+( 0.0 10.0 ));
+}
+
+potential (SendCommandsUAV | SuperviseFlightPath RadioWaves_24_58GHz)
+{
+ data = ((( 9.0 1.0 )
+( 4.0 6.0 ))
+(( 3.0 7.0 )
+( 0.0 10.0 )));
+}
+
+potential (RadioWaves_24_58GHz)
+{
+ data = ( 1.0 3.0 );
+}
+
+potential (SuperviseFlightPath | SendRIDInformation FlightPathSupervision SendFusedTracks)
+{
+ data = (((( 9.0 1.0 )
+( 5.0 5.0 ))
+(( 5.0 5.0 )
+( 2.0 8.0 )))
+((( 5.0 5.0 )
+( 2.0 8.0 ))
+(( 2.0 8.0 )
+( 0.0 10.0 ))));
+}
+
+potential (SendFusedTracks | FusedTracks Internet)
+{
+ data = ((( 9.0 1.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )));
+}
+
+potential (Internet)
+{
+ data = ( 1.0 99.0 );
+}
+
+potential (FusedTracks | GenerateTracksFusion)
+{
+ data = (( 9.0 1.0 )
+( 3.0 7.0 ));
+}
+
+potential (FlightPathSupervision | GC)
+{
+ data = (( 9.0 1.0 )
+( 3.0 7.0 ));
+}
+
+potential (GenerateTracksFusion | RemoteIDReceiving RadarDetection)
+{
+ data = ((( 9.0 1.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )));
+}
+
+potential (RadarDetection | Radar UTM)
+{
+ data = ((( 9.0 1.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )));
+}
+
+potential (RemoteIDReceiving | UTM Internet)
+{
+ data = ((( 9.0 1.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )));
+}
+
+potential (UTM)
+{
+ data = ( 1.0 3.0 );
+}
+
+potential (Radar | RadioWaves_24GHz)
+{
+ data = (( 9.0 1.0 )
+( 3.0 7.0 ));
+}
+
+potential (RadioWaves_24GHz)
+{
+ data = ( 3.0 7.0 );
+}
+
+potential (SendRIDInformation | BroadcastDataRIDReceivers RIDInformation Internet)
+{
+ data = (((( 10.0 0.0 )
+( 5.0 5.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )))
+((( 5.0 5.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 0.0 10.0 ))));
+}
+
+potential (RIDInformation | BroadcastDataRIDReceivers RIDReceiver)
+{
+ data = ((( 9.0 1.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )));
+}
+
+potential (BroadcastDataRIDReceivers | GenerateFlightData RadioWaves_24_58GHz)
+{
+ data = ((( 9.0 1.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )));
+}
+
+potential (RIDReceiver)
+{
+ data = ( 3.0 7.0 );
+}
+
+potential (GenerateFlightData | FlightDataGeneration)
+{
+ data = (( 9.0 1.0 )
+( 3.0 7.0 ));
+}
+
+potential (FlightDataGeneration | GNSS UAV)
+{
+ data = ((( 9.0 1.0 )
+( 3.0 7.0 ))
+(( 8.0 2.0 )
+( 2.0 8.0 )));
+}
+
+potential (UAV)
+{
+ data = ( 1.0 2.0 );
+}
+
+potential (GNSS | RadioWaves_15_16GHz)
+{
+ data = (( 9.0 1.0 )
+( 3.0 7.0 ));
+}
+
+potential (RadioWaves_15_16GHz)
+{
+ data = ( 2.0 8.0 );
+}
+
+potential (GC)
+{
+ data = ( 2.0 8.0 );
+}
+

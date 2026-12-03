@@ -1,0 +1,62 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This is a plugin descriptor for general learning module -->
+<plugin id="unbbayes.prs.sbn" version="0.0.1">
+	<requires>
+		<import plugin-id="unbbayes.util.extension.core"
+			plugin-version="4.22.19" />
+		<import plugin-id="unbbayes.learning" plugin-version="1.3.2" />
+		<import plugin-id="unbbayes.io.CountCompatibleNetIO"
+			plugin-version="1.0.1" />
+	</requires>
+	<runtime>
+		<library type="resources" path="icons/" id="sbnIcons">
+			<export prefix="*" />
+		</library>
+		<!-- It seems that loaders does not work as expected on jar files -->
+		<!-- If you change/add the libraries, change/add these library declaration 
+			too -->
+		<library id="unbbayes.prs.sbn.plugin"
+			path="unbbayes.prs.sbn.plugin-0.0.1-SNAPSHOT.jar" type="code">
+			<export prefix="*" />
+		</library>
+		
+		<library id="log4j" path="lib/log4j-1.2.17.jar" type="code">
+        	<export prefix="*"/>
+        </library>
+		<library id="log4j-api" path="lib/log4j-api-2.17.2.jar" type="code">
+        	<export prefix="*"/>
+        </library>
+		<library id="log4j-core" path="lib/log4j-core-2.17.2.jar" type="code">
+        	<export prefix="*"/>
+        </library>
+		<library id="log4j-slf4j-impl" path="lib/log4j-slf4j-impl-2.17.2.jar" type="code">
+        	<export prefix="*"/>
+        </library>
+		<library id="slf4j-api" path="lib/slf4j-api-1.7.25.jar" type="code">
+        	<export prefix="*"/>
+        </library>
+	</runtime>
+
+	<!-- GUI table to edit conditional opinions -->
+	<extension plugin-id="unbbayes.util.extension.core"
+		point-id="ProbabilityFunctionPanel" id="OpinionTable">
+		<parameter id="class"
+			value="unbbayes.prs.bn.ProbabilisticNode" />
+		<parameter id="name" value="Opinion Table" />
+		<parameter id="panelBuilder"
+			value="unbbayes.gui.sbn.table.extension.OpinionTablePanelBuilder" />
+		<parameter id="description"
+			value="Panel to edit opinions (Subjective Logic)." />
+		<parameter id="icon" value="opinions.png" />
+	</extension>
+
+
+	<!-- GUI of algorithm to calculate/retrieve posterior opinions -->
+	<extension plugin-id="unbbayes.util.extension.core"
+		point-id="InferenceAlgorithm" id="Monte-Carlo SBN">
+		<parameter id="class"
+			value="unbbayes.gui.sbn.option.IterativeJunctionTreeSBNAlgorithmOptionPanel" />
+	</extension>
+
+</plugin>
