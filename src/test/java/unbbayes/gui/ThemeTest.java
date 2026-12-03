@@ -61,4 +61,27 @@ public class ThemeTest {
 		assertTrue(Theme.SYSTEM.isDark(true));
 		assertFalse(Theme.SYSTEM.isDark(false));
 	}
+
+	@Test
+	public void setIfAbsentKeepsAnExistingValue() {
+		String key = "unbbayes.test.themeProperty";
+		try {
+			System.setProperty(key, "from-command-line");
+			Theme.setIfAbsent(key, "default");
+			assertEquals("from-command-line", System.getProperty(key));
+		} finally {
+			System.clearProperty(key);
+		}
+	}
+
+	@Test
+	public void setIfAbsentSetsAMissingValue() {
+		String key = "unbbayes.test.themeProperty2";
+		try {
+			Theme.setIfAbsent(key, "default");
+			assertEquals("default", System.getProperty(key));
+		} finally {
+			System.clearProperty(key);
+		}
+	}
 }
