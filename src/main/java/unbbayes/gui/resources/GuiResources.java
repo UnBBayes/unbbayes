@@ -545,5 +545,13 @@ public class GuiResources extends ListResourceBundle {
 		{"resizeCanvasToolTip","Expand canvas size"},
 		
 		{"filterNodeToolTip", "Filter Node (Ctrl + L)"},
+		
+		// non-fatal problems found when opening a file (issue #116)
+		{"loadWarningsTitle", "Opened with warnings: {0}"},
+		{"loadWarningsMessage", "{0} was opened, but {1,choice,1#1 problem was|1<{1} problems were} found. Please check the network:"},
+		{"loadWarningsStatus", "Opened with {0,choice,1#1 warning|1<{0} warnings}"},
+		{"loadWarningsClose", "Close"},
+		{"loadWarningsCopy", "Copy"},
+		{"loadWarningsCopyToolTip", "Copy the warnings to the clipboard"},
 	};
 }

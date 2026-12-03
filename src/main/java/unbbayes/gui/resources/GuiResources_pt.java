@@ -546,5 +546,13 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"resizeCanvasToolTip","Aumentar tamanho da tela de pintura"},
 		
 		{"filterNodeToolTip", "Filtrar nó (Ctrl + L)"},
+		
+		// non-fatal problems found when opening a file (issue #116)
+		{"loadWarningsTitle", "Aberto com avisos: {0}"},
+		{"loadWarningsMessage", "{0} foi aberto, mas {1,choice,1#1 problema foi encontrado|1<{1} problemas foram encontrados}. Verifique a rede:"},
+		{"loadWarningsStatus", "Aberto com {0,choice,1#1 aviso|1<{0} avisos}"},
+		{"loadWarningsClose", "Fechar"},
+		{"loadWarningsCopy", "Copiar"},
+		{"loadWarningsCopyToolTip", "Copiar os avisos para a área de transferência"},
 	};
 }
