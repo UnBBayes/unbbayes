@@ -10,7 +10,10 @@ import java.io.File;
 import javax.swing.JDesktopPane;
 import javax.swing.JFrame;
 import javax.swing.JSplitPane;
+import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
 
 import org.junit.After;
 import org.junit.Before;
@@ -34,6 +37,8 @@ public class EditPaneSplitAfterCompileTest {
 
 	private JFrame frame;
 	private NetworkWindow window;
+	/** The look and feel before the test, put back afterwards for the other tests. */
+	private LookAndFeel originalLaf;
 
 	@Before
 	public void setUp() throws Exception {
@@ -41,6 +46,7 @@ public class EditPaneSplitAfterCompileTest {
 		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO()
 				.load(new File(getClass().getResource("/ChestClinic2.net").toURI()));
 		onEdt(() -> {
+			originalLaf = UIManager.getLookAndFeel();
 			FlatLightLaf.setup();
 			window = new NetworkWindow(net);
 			JDesktopPane desktop = new JDesktopPane();
@@ -62,9 +68,18 @@ public class EditPaneSplitAfterCompileTest {
 	public void tearDown() throws Exception {
 		if (frame != null) {
 			onEdt(() -> {
+				window.dispose();
 				frame.dispose();
-				FlatLightLaf.setup();
-				FlatLaf.updateUI();
+				try {
+					UIManager.setLookAndFeel(originalLaf);
+				} catch (UnsupportedLookAndFeelException e) {
+					throw new RuntimeException(e);
+				}
+			});
+			// let repaints and layout requested by the mode switches finish, so they do
+			// not run during the next test class (some GUI tests call Swing off the EDT)
+			Thread.sleep(300);
+			onEdt(() -> {
 			});
 		}
 	}
