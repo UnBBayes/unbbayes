@@ -169,6 +169,14 @@ public class PluginAwareFileExtensionIODelegator extends
 			Debug.println(getClass(), "Could not load plugins: " + e.getMessage());
 		} 
 		
+		if (ret.isEmpty()) {
+			// all network formats (NET, XMLBIF, DNE...) are plugins: without them, open/save cannot work (issue #34)
+			System.err.println("[WARNING] " + getClass().getName() + ": no " + this.getExtensionPointID() 
+					+ " (network file format) plug-in was loaded from " 
+					+ this.getUnbbayesPluginContextHolder().getPluginsDirectory().getAbsolutePath() 
+					+ ". UnBBayes will not be able to open or save networks.");
+		}
+		
 		return ret;
 	}
 

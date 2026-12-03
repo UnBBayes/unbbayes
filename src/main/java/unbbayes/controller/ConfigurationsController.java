@@ -3,6 +3,7 @@ package unbbayes.controller;
 import java.io.File;
 
 import unbbayes.gui.Configurations;
+import unbbayes.util.ApplicationDirectory;
 
 /**
  * Manages recently opened files.
@@ -31,8 +32,16 @@ public class ConfigurationsController {
 		return singleton; 
 	}
 	
+	/**
+	 * Obtains the path of the configuration file (by default "config.cfg"),
+	 * resolved with {@link ApplicationDirectory#resolve(String)}: the file is looked up
+	 * next to the UnBBayes jar before the working directory, so the same file is
+	 * used wherever UnBBayes is started from (issue #34).
+	 * If the file does not exist yet, this is where it will be created.
+	 * @return path of the configuration file.
+	 */
 	public String getFileConfigurationsPath(){
-		return fileConfigurations; 
+		return ApplicationDirectory.resolve(fileConfigurations).getPath(); 
 	}
 	
 	public boolean isAltered() {
