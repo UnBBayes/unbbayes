@@ -963,4 +963,126 @@ public class GraphPaneTest {
 		}
 		assertFalse(pane.canUndo());
 	}
+
+	// ---------------------------------------------------------------------------------
+	// Issue #95: reading the selection does not change the controller's selection; the
+	// controller is told where the selection actually changes.
+	// ---------------------------------------------------------------------------------
+
+	/**
+	 * Highlights the shapes of {@code nodes} without telling the controller, so a test can
+	 * see whether a later read of the selection tells it.
+	 */
+	private static void highlightOnly(GraphPane pane, Node... nodes) {
+		pane.setShapeStateAll(unbbayes.draw.UShape.STATE_NONE, null);
+		for (Node node : nodes) {
+			pane.getNodeUShape(node).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		}
+	}
+
+	/**
+	 * getSelectedGroup() and hasSelectedNodes() only read: the controller keeps its node, and
+	 * a redraw (which re-selects the controller's node) still shows that node (#95).
+	 */
+	@Test
+	public void testGetSelectedGroupDoesNotChangeControllerSelection() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		pane.getController().selectNode(asia);
+		highlightOnly(pane, net.getNode("Smoker"), net.getNode("LungCancer"));
+
+		assertEquals(2, pane.getSelectedGroup().size());
+		assertEquals("reading twice gives the same answer", 2, pane.getSelectedGroup().size());
+		assertTrue(pane.hasSelectedNodes());
+		assertTrue("reading must not change the controller's selection",
+				asia == pane.getController().getSelectedNode());
+
+		pane.update();
+		assertEquals(Collections.singletonList(asia), pane.getSelectedGroup());
+	}
+
+	/** Copy reads the selection; it must not change the controller's selection either (#95). */
+	@Test
+	public void testCopyDoesNotChangeControllerSelection() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		pane.getController().selectNode(asia);
+		highlightOnly(pane, net.getNode("Smoker"));
+		pane.copySelection();
+		assertTrue(asia == pane.getController().getSelectedNode());
+	}
+
+	/** A rubber-band selection tells the controller when the mouse is released (#95). */
+	@Test
+	public void testRubberBandSelectionUpdatesController() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		pane.getController().unselectAll();
+		Rectangle band = pane.getNodeUShape(asia).getBounds();
+		band.grow(5, 5);
+		pane.mousePressed(band.x, band.y);
+		pane.mouseDragged(band.x + band.width, band.y + band.height);
+		pane.selectRect.setBounds(band); // normally computed when the band is painted
+		pane.mouseReleased(band.x + band.width, band.y + band.height);
+
+		// controller first: reading the group used to tell it (#95)
+		assertTrue(asia == pane.getController().getSelectedNode());
+		assertEquals(Collections.singletonList(asia), pane.getSelectedGroup());
+	}
+
+	/** Selecting a node from code (evidence tree, search, duplicate) tells the controller (#95). */
+	@Test
+	public void testSelectNodeUpdatesController() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.getController().unselectAll();
+		Node cancer = net.getNode("LungCancer");
+		pane.selectNode(cancer);
+		assertTrue(cancer == pane.getController().getSelectedNode());
+	}
+
+	/** A node added with the "add node" tool is selected, and the controller is told (#95). */
+	@Test
+	public void testAddedNodeUpdatesController() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.getController().selectNode(net.getNode("Asia"));
+		List<Node> before = new ArrayList<Node>(net.getNodes());
+		pane.setAction(GraphAction.CREATE_PROBABILISTIC_NODE);
+		pane.mouseClicked(new java.awt.event.MouseEvent(pane, java.awt.event.MouseEvent.MOUSE_CLICKED,
+				0L, java.awt.event.InputEvent.BUTTON1_DOWN_MASK, 600, 600, 1, false,
+				java.awt.event.MouseEvent.BUTTON1));
+		pane.setAction(GraphAction.NONE);
+
+		List<Node> added = new ArrayList<Node>(net.getNodes());
+		added.removeAll(before);
+		assertEquals(1, added.size());
+		assertTrue(added.get(0) == pane.getController().getSelectedNode());
+	}
+
+	/**
+	 * Deleting or cutting the selection clears the controller's selection, so it does not
+	 * keep a node that is no longer in the network; undo leaves nothing selected (#95).
+	 */
+	@Test
+	public void testDeleteAndCutClearControllerSelection() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		highlightOnly(pane, asia);
+		pane.onSelectionChanged();
+		assertTrue(asia == pane.getController().getSelectedNode());
+
+		pane.deleteSelection();
+		assertFalse(net.getNodes().contains(asia));
+		assertNull(pane.getController().getSelectedNode());
+
+		pane.undo();
+		assertNull(pane.getController().getSelectedNode());
+		assertTrue(pane.getSelectedGroup().isEmpty());
+
+		Node smoker = net.getNode("Smoker");
+		highlightOnly(pane, smoker);
+		pane.onSelectionChanged();
+		pane.cutSelection();
+		assertFalse(net.getNodes().contains(smoker));
+		assertNull(pane.getController().getSelectedNode());
+	}
 }

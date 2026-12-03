@@ -561,13 +561,14 @@ public class GraphPane extends UCanvas {
 	}
 
 	/**
-	 * Retorna uma lista de selecionados (<code>List</code>), que podem ser um
-	 * <code>Node</code> e/ou <code>Edge</code>
+	 * The nodes whose shapes are selected on the canvas, in canvas order.
+	 * <p>
+	 * Only reads: it does not change the controller's selection (#95). The controller is
+	 * told where the selection changes, through {@link #onSelectionChanged()} or
+	 * {@link #selectNode(Node)}.
 	 * 
-	 * @return O valor do <code>List</code> selectedGroup
-	 * @see List
+	 * @return a new list of the selected nodes; empty if none
 	 * @see Node
-	 * @see Edge
 	 */
 	public List<Node> getSelectedGroup() {
 		List<Node> selectedGroup = new ArrayList<Node>();
@@ -578,8 +579,6 @@ public class GraphPane extends UCanvas {
 
 			if (shape.getState() == UShape.STATE_SELECTED
 					&& shape.getNode() != null) {
-				controller.selectNode(shape.getNode());
-
 				selectedGroup.add(shape.getNode());
 			}
 		}
@@ -799,6 +798,8 @@ public class GraphPane extends UCanvas {
 				break;
 			}
 			if (newNode != null) {
+				// the new node's shape is selected: tell the controller (#95)
+				onSelectionChanged();
 				recordAddedNode(newNode);
 			}
 		}
@@ -827,11 +828,17 @@ public class GraphPane extends UCanvas {
 		}
 	}
 
+	/**
+	 * Selects {@code n}'s shape (other selected shapes stay selected) and makes it the
+	 * controller's selected node (#95).
+	 */
 	public void selectNode(Node n) {
 		UShape shape = null;
 		shape = getNodeUShape(n);
 		shape.setState(UShape.STATE_SELECTED, null);
-
+		if (controller != null) {
+			controller.selectNode(n);
+		}
 	}
 
 	public boolean insertEdge(Edge edge) {
@@ -2016,10 +2023,13 @@ public class GraphPane extends UCanvas {
 		List<Edge> arcs = getSelectedArcs();
 		if (!(graph instanceof Network) || (nodes.isEmpty() && arcs.isEmpty())) {
 			super.DeleteSelectedShape();
+			onSelectionChanged();
 			return;
 		}
 		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, nodes, arcs);
 		super.DeleteSelectedShape();
+		// the deleted shapes are gone: the controller must not keep one of their nodes (#95)
+		onSelectionChanged();
 		// the table panel may show a node just deleted (or a child that lost a parent)
 		refreshTablePanel();
 		undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
