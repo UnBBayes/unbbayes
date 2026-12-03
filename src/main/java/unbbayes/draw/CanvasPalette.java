@@ -43,7 +43,8 @@ public final class CanvasPalette {
 			new Color(0x00, 0x7A, 0x2F, 40), // rubber band fill
 			rgb(0x1F5FD1), rgb(0x00B847), // probability bar low → high
 			rgb(0xE3E7F0), // dividers, bar track
-			new Color(0xE5, 0x48, 0x4D, 170)); // confidence interval
+			new Color(0xE5, 0x48, 0x4D, 170), // confidence interval
+			rgb(0x1A3670), rgb(0xFFFFFF)); // table header background, text
 
 	/** Dark palette: near-black canvas, amber-on-dark nodes, light text. */
 	public static final CanvasPalette DARK = new CanvasPalette(true,
@@ -57,7 +58,8 @@ public final class CanvasPalette {
 			new Color(0x4A, 0xDE, 0x80, 40),
 			rgb(0x3B82F6), rgb(0x22C55E),
 			rgb(0x2A3142),
-			new Color(0xF8, 0x71, 0x71, 170));
+			new Color(0xF8, 0x71, 0x71, 170),
+			rgb(0x24304A), rgb(0xE8ECF7));
 
 	private final boolean dark;
 	private final Color canvas;
@@ -73,10 +75,13 @@ public final class CanvasPalette {
 	private final Color barHigh;
 	private final Color divider;
 	private final Color interval;
+	private final Color tableHeader;
+	private final Color tableHeaderText;
 
 	private CanvasPalette(boolean dark, Color canvas, Color nodeFill, Color nodeFillTop,
 			Color explanationFill, Color nodeBorder, Color text, Color arc, Color accent,
-			Color selectionFill, Color barLow, Color barHigh, Color divider, Color interval) {
+			Color selectionFill, Color barLow, Color barHigh, Color divider, Color interval,
+			Color tableHeader, Color tableHeaderText) {
 		this.dark = dark;
 		this.canvas = canvas;
 		this.nodeFill = nodeFill;
@@ -91,6 +96,8 @@ public final class CanvasPalette {
 		this.barHigh = barHigh;
 		this.divider = divider;
 		this.interval = interval;
+		this.tableHeader = tableHeader;
+		this.tableHeaderText = tableHeaderText;
 	}
 
 	private static Color rgb(int value) {
@@ -184,6 +191,10 @@ public final class CanvasPalette {
 	public Color divider() { return divider; }
 	/** Confidence-interval band around a marginal. */
 	public Color interval() { return interval; }
+	/** Background of CPT parent-state header rows (legacy: blue). */
+	public Color tableHeader() { return tableHeader; }
+	/** Text of CPT header rows (legacy: white). */
+	public Color tableHeaderText() { return tableHeaderText; }
 
 	/**
 	 * The colour of a bar for probability {@code p}, interpolated between
