@@ -380,4 +380,63 @@ public class GraphPaneTest {
 
 		assertEquals(before, net.getNodeCount());
 	}
+
+	/** selectAllNodes selects every node; copy + paste then duplicates all of them. */
+	@Test
+	public void testSelectAllCopyPasteDuplicatesEveryNode() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.selectAllNodes();
+		assertEquals(before, pane.getSelectedGroup().size());
+		pane.copySelection();
+		pane.pasteFromClipboard();
+		assertEquals(2 * before, net.getNodeCount());
+	}
+
+	/** Cut removes the selected node; paste brings back a copy. */
+	@Test
+	public void testCutThenPaste() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		assertTrue(pane.hasSelectedNodes());
+		pane.cutSelection();
+		assertEquals(before - 1, net.getNodeCount());
+		pane.pasteFromClipboard();
+		assertEquals(before, net.getNodeCount());
+	}
+
+	/** Edit commands with nothing selected are harmless no-ops. */
+	@Test
+	public void testEditCommandsWithoutSelectionDoNothing() {
+		GraphPane pane = this.window.getGraphPane();
+		unbbayes.util.clipboard.InternalClipboard.getInstance().putToClipboard(null);
+		int before = net.getNodeCount();
+		assertFalse(pane.hasSelectedNodes());
+		pane.copySelection();
+		pane.cutSelection();
+		pane.deleteSelection();
+		pane.pasteFromClipboard();
+		assertEquals(before, net.getNodeCount());
+	}
+
+	/** deleteSelection removes only the selected node. */
+	@Test
+	public void testDeleteSelection() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		pane.deleteSelection();
+		assertEquals(before - 1, net.getNodeCount());
+	}
+
+	/** The canvas key listener consumes ⌘V/Ctrl+V so the Edit menu does not paste again. */
+	@Test
+	public void testShortcutIsConsumedByCanvas() {
+		GraphPane pane = this.window.getGraphPane();
+		java.awt.event.KeyEvent paste = new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L,
+				unbbayes.gui.util.Shortcuts.menuMask(), java.awt.event.KeyEvent.VK_V, java.awt.event.KeyEvent.CHAR_UNDEFINED);
+		pane.new CopyPasteKeyManager().keyPressed(paste);
+		assertTrue(paste.isConsumed());
+	}
 }
