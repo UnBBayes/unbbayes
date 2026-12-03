@@ -225,4 +225,51 @@ public class EditMenuTest {
 		canvas.new CopyPasteKeyManager().keyPressed(paste);
 		assertTrue(canvas.wasJustHandledByKeyboard(java.awt.event.KeyEvent.VK_V, System.nanoTime()));
 	}
+
+	/**
+	 * Selects every node after clearing the controller's selection, through
+	 * {@code selectAll}, then checks that every node is highlighted on the canvas and that
+	 * the controller was told, as mouse selection does (#92, CORE-26).
+	 */
+	private void assertSelectAllReachesController(Runnable selectAll) {
+		GraphPane pane = window.getGraphPane();
+		pane.getController().unselectAll();
+		assertEquals(null, pane.getController().getSelectedNode());
+
+		selectAll.run();
+
+		for (unbbayes.prs.Node node : net.getNodes()) {
+			assertEquals(node.getName(), unbbayes.draw.UShape.STATE_SELECTED,
+					pane.getNodeUShape(node).getState());
+		}
+		unbbayes.prs.Node selected = pane.getController().getSelectedNode();
+		assertNotNull("Select All must update the controller's selection", selected);
+		assertTrue(net.getNodes().contains(selected));
+		assertEquals(net.getNodeCount(), pane.getSelectedGroup().size());
+	}
+
+	/** Edit > Select All updates the controller, not only the canvas (#92). */
+	@Test
+	public void selectAllFromMenuUpdatesController() {
+		assertSelectAllReachesController(new Runnable() {
+			public void run() {
+				EditMenu.performOnCanvas(Command.SELECT_ALL, window.getGraphPane());
+			}
+		});
+	}
+
+	/** ⌘A / Ctrl+A on the canvas updates the controller, not only the canvas (#92). */
+	@Test
+	public void selectAllKeyOnCanvasUpdatesController() {
+		assertSelectAllReachesController(new Runnable() {
+			public void run() {
+				GraphPane pane = window.getGraphPane();
+				java.awt.event.KeyEvent selectAll = new java.awt.event.KeyEvent(pane,
+						java.awt.event.KeyEvent.KEY_PRESSED, 0L, unbbayes.gui.util.Shortcuts.menuMask(),
+						java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.CHAR_UNDEFINED);
+				pane.new CopyPasteKeyManager().keyPressed(selectAll);
+				assertTrue(selectAll.isConsumed());
+			}
+		});
+	}
 }
