@@ -64,6 +64,20 @@ public class DneRoundTripTest {
 		return (ProbabilisticNetwork) new NetIO().load(resource(name));
 	}
 
+	/**
+	 * @return asia.net, with its node X, which has no position in the file (so it is at (0, 0)),
+	 * placed where a loader puts it. Like NetIO, DneIO loads a coordinate &lt;= 0 as the default
+	 * node width or height, so X would move in any round trip (not specific to .dne).
+	 */
+	static ProbabilisticNetwork loadAsia() throws Exception {
+		ProbabilisticNetwork net = loadNet(ASIA);
+		Node x = net.getNode("X");
+		assertEquals(0, (int) x.getPosition().getX());
+		assertEquals(0, (int) x.getPosition().getY());
+		x.setPosition(Node.getDefaultWidth(), Node.getDefaultHeight());
+		return net;
+	}
+
 	static ProbabilisticNetwork loadDne(String name) throws Exception {
 		return new DneIO().load(resource(name));
 	}
@@ -175,7 +189,7 @@ public class DneRoundTripTest {
 	/** asia: states, CPTs (parent order included), positions and titles survive a .dne round trip. */
 	@Test
 	public void testAsiaRoundTrip() throws Exception {
-		ProbabilisticNetwork net = loadNet(ASIA);
+		ProbabilisticNetwork net = loadAsia();
 		List<String> expectedValues = propagate(loadNet(ASIA));
 		assertEquals(8, expectedValues.size());
 		ProbabilisticNetwork reloaded = dneRoundTrip(net);
@@ -190,7 +204,7 @@ public class DneRoundTripTest {
 	 */
 	@Test
 	public void testNetToDneToNet() throws Exception {
-		ProbabilisticNetwork net = loadNet(ASIA);
+		ProbabilisticNetwork net = loadAsia();
 		List<String> expectedValues = propagate(loadNet(ASIA));
 		ProbabilisticNetwork viaDne = dneRoundTrip(net);
 		assertEquals("Chest_clinic", viaDne.getName());
