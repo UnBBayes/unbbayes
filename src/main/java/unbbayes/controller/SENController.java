@@ -260,6 +260,23 @@ public class SENController {
 	 */
 	public boolean compileNetwork() {
 		long ini = System.currentTimeMillis();
+		prepareCompilation();
+		try {
+			runCompilation();
+		} catch (Exception e) {
+			compilationFailed(e);
+			return false;
+		}
+		compilationSucceeded(ini);
+		return true;
+	}
+
+	/**
+	 * First step of {@link #compileNetwork()}: shows the wait cursor and resets the node
+	 * copies and the evidence tree to the current network. Touches Swing, so it must run
+	 * on the event dispatch thread (issue #117).
+	 */
+	public void prepareCompilation() {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		
 		// Make sure the copy of the nodes is updated due to changes in the network. (only possible in the edition mode).
@@ -267,28 +284,44 @@ public class SENController {
 		// Also used to make sure the tree is updated with the network changes, if there is any. The expanded nodes are also 
 		// gone to its default (all expanded).
 		screen.getEvidenceTree().resetTree();
-		
-		
-		try {
-			singleEntityNetwork.resetEvidences();
-			this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
-			this.getInferenceAlgorithm().run();
-		} catch (Exception e) {
-			Debug.println(getClass(), "Error compiling network", e);
-			JOptionPane.showMessageDialog(null, e.getMessage(), resource
-					.getString("statusError"), JOptionPane.ERROR_MESSAGE);
-			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-			return false;
-		}
+	}
 
+	/**
+	 * Second step of {@link #compileNetwork()}: runs the inference algorithm on the
+	 * network. Does not touch Swing, so it may run on a background thread, after
+	 * {@link #prepareCompilation()} has returned (issue #117).
+	 * @throws Exception whatever the inference algorithm throws
+	 */
+	public void runCompilation() throws Exception {
+		singleEntityNetwork.resetEvidences();
+		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
+		this.getInferenceAlgorithm().run();
+	}
+
+	/**
+	 * Last step of {@link #compileNetwork()} when {@link #runCompilation()} threw: reports
+	 * the error and restores the cursor. Must run on the event dispatch thread.
+	 */
+	public void compilationFailed(Exception e) {
+		Debug.println(getClass(), "Error compiling network", e);
+		JOptionPane.showMessageDialog(null, e.getMessage(), resource
+				.getString("statusError"), JOptionPane.ERROR_MESSAGE);
+		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+	}
+
+	/**
+	 * Last step of {@link #compileNetwork()} when it worked: restores the cursor and shows
+	 * the time since {@code startMillis} in the status bar. Must run on the event dispatch
+	 * thread.
+	 */
+	public void compilationSucceeded(long startMillis) {
 		//screen.getEvidenceTree().updateTree();
 
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 
 		screen.setStatus(resource.getString("statusTotalTime")
-				+ df.format(((System.currentTimeMillis() - ini)) / 1000.0)
+				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
 				+ resource.getString("statusSeconds"));
-		return true;
 	}
 	
 	/**
