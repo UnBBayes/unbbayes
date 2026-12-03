@@ -1,6 +1,7 @@
 package unbbayes.prs.bn;
 
 import java.awt.Color;
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -15,6 +16,7 @@ import java.util.ResourceBundle;
 import java.util.Set;
 
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
@@ -1484,25 +1486,16 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 			// TODO migrate these GUI code to the plugin infrastructure, instead
 			// of leaving them here
-			if (this.getMediator() != null) {
-				JPanel component = this.getMediator().getScreen()
-						.getNetWindowCompilation();
-				if (component == null) {
-					throw new NullPointerException("No compilation pane for "
-							+ this.getName() + " could be obtained.");
-				}
-				// make sure the compiled net window is present in the content
-				// pane
-				if (this.getMediator().getScreen().getContentPane()
-						.getComponentZOrder(component) < 0) {
-					// add to the content pane if not present
-					this.getMediator().getScreen().getContentPane()
-							.add(component, this.getMediator()
-									.getScreen().PN_PANE_PN_COMPILATION_PANE);
-					this.getMediator().getScreen().getCardLayout()
-							.addLayoutComponent(component, this.getMediator()
-									.getScreen().PN_PANE_PN_COMPILATION_PANE);
-				}
+			final INetworkMediator mediator = this.getMediator();
+			if (mediator != null) {
+				// run() may be called on a background thread (e.g.
+				// CompilationThread), but Swing must only be used on the event
+				// dispatch thread (issue #135)
+				runOnEventDispatchThread(new Runnable() {
+					public void run() {
+						ensureCompilationPaneInContentPane(mediator);
+					}
+				});
 			}
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
@@ -1511,6 +1504,67 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		for (IInferenceAlgorithmListener listener : this
 				.getInferenceAlgorithmListeners()) {
 			listener.onAfterRun(this);
+		}
+	}
+
+	/**
+	 * Makes sure the compilation pane of the mediator's window is in the
+	 * window's content pane (and card layout), adding it if it is missing.
+	 * Called by {@link #run()} on the event dispatch thread.
+	 * 
+	 * @param mediator
+	 *            the mediator whose window to update
+	 * @throws NullPointerException
+	 *             if the window has no compilation pane
+	 */
+	protected void ensureCompilationPaneInContentPane(INetworkMediator mediator) {
+		JPanel component = mediator.getScreen().getNetWindowCompilation();
+		if (component == null) {
+			throw new NullPointerException("No compilation pane for "
+					+ this.getName() + " could be obtained.");
+		}
+		// make sure the compiled net window is present in the content
+		// pane
+		if (mediator.getScreen().getContentPane()
+				.getComponentZOrder(component) < 0) {
+			// add to the content pane if not present
+			mediator.getScreen().getContentPane()
+					.add(component, mediator
+							.getScreen().PN_PANE_PN_COMPILATION_PANE);
+			mediator.getScreen().getCardLayout()
+					.addLayoutComponent(component, mediator
+							.getScreen().PN_PANE_PN_COMPILATION_PANE);
+		}
+	}
+
+	/**
+	 * Runs {@code step} on the event dispatch thread and waits for it; runs it
+	 * directly when already there. A runtime exception or error thrown by
+	 * {@code step} is rethrown unchanged.
+	 * 
+	 * @throws IllegalStateException
+	 *             if the calling thread is interrupted while waiting
+	 */
+	private static void runOnEventDispatchThread(Runnable step) {
+		if (SwingUtilities.isEventDispatchThread()) {
+			step.run();
+			return;
+		}
+		try {
+			SwingUtilities.invokeAndWait(step);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException(
+					"Interrupted while waiting for the event dispatch thread", e);
+		} catch (InvocationTargetException e) {
+			Throwable cause = e.getCause();
+			if (cause instanceof RuntimeException) {
+				throw (RuntimeException) cause;
+			}
+			if (cause instanceof Error) {
+				throw (Error) cause;
+			}
+			throw new IllegalStateException(cause);
 		}
 	}
 	

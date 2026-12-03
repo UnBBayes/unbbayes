@@ -320,8 +320,10 @@ public class SENController {
 
 	/**
 	 * Second step of {@link #compileNetwork()}: runs the inference algorithm on the
-	 * network. Does not touch Swing, so it may run on a background thread, after
-	 * {@link #prepareCompilation()} has returned (issue #117).
+	 * network. Does not touch Swing itself, so it may run on a background thread, after
+	 * {@link #prepareCompilation()} has returned (issue #117). The junction tree algorithm
+	 * moves its own Swing step (making sure the compilation pane is in the window) to the
+	 * event dispatch thread (issue #135).
 	 * @throws Exception whatever the inference algorithm throws
 	 */
 	public void runCompilation() throws Exception {
