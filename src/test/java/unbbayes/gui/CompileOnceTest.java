@@ -29,6 +29,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.controller.CompilationThread;
+import unbbayes.controller.SENController;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -140,20 +141,26 @@ public class CompileOnceTest {
 
 	@Test
 	public void editingIsEnabledAgainAfterFailure() throws Throwable {
+		// report the error without the modal dialog, which would block the test
+		final List<String> reported = Collections.synchronizedList(new ArrayList<String>());
+		window.getNetworkController().getSENController().setErrorReporter(
+				new SENController.ErrorReporter() {
+					public void showError(String title, String message) {
+						reported.add(message + (SwingUtilities.isEventDispatchThread() ? "" : " (off the EDT)"));
+					}
+				});
 		final List<Component> enabledBefore = enabledEditingControls();
 		assertTrue("found the editing controls", enabledBefore.size() > 10);
 		Thread compilation = startCompilationAndCheckItBlocksEditing();
 
 		algorithm.fail = true;
 		algorithm.release.countDown();
-		long deadline = System.currentTimeMillis() + 60000;
-		while (compilation.isAlive() && System.currentTimeMillis() < deadline) {
-			closeDialogs(); // the error dialog is modal: the compilation waits for it
-			compilation.join(100);
-		}
+		compilation.join(60000);
 		assertTrue("compilation finished", !compilation.isAlive());
 		EdtTestSupport.settle();
 
+		assertEquals("error reported once, on the EDT", "[compilation failed on purpose]",
+				reported.toString());
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() {
 				assertTrue("window stays in edit mode", !window.isCompiled());

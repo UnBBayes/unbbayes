@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -356,6 +357,9 @@ public class PNEditionPane extends JPanel {
 		// Compile the network when this button is pressed
 		btnCompile.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				if (netWindow.isCompiling()) {
+					return; // one compilation at a time (issue #121)
+				}
 				checkIfFilterIsOn();
 				new CompilationThread(controller, netWindow);
 
@@ -1167,6 +1171,38 @@ public class PNEditionPane extends JPanel {
 
 	public JButton getBtnCompile() {
 		return this.btnCompile;
+	}
+
+	/** The controls {@link #setEditingEnabled(boolean)} disabled. */
+	private final List<Component> disabledForEditing = new ArrayList<Component>();
+
+	/**
+	 * Disables ({@code false}) or enables again ({@code true}) everything in the tool bars:
+	 * compile, evaluate, the node and edge tools, name, description, states... Used while
+	 * the network compiles on a background thread (issue #121). Enabling again only enables
+	 * the controls that disabling found enabled.
+	 */
+	public void setEditingEnabled(boolean enabled) {
+		if (enabled) {
+			for (Component control : disabledForEditing) {
+				control.setEnabled(true);
+			}
+			disabledForEditing.clear();
+		} else if (disabledForEditing.isEmpty()) {
+			disableTree(topPanel);
+		}
+	}
+
+	private void disableTree(Container root) {
+		for (Component child : root.getComponents()) {
+			if (child.isEnabled()) {
+				child.setEnabled(false);
+				disabledForEditing.add(child);
+			}
+			if (child instanceof Container) {
+				disableTree((Container) child);
+			}
+		}
 	}
 
 	public JLabel getLblDescription() {

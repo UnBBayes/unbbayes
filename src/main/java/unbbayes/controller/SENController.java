@@ -72,6 +72,38 @@ public class SENController {
 		this.inferenceAlgorithm = inferenceAlgorithm;
 	}
 
+	/** Shows an error message to the user. */
+	public interface ErrorReporter {
+		/**
+		 * @param title title of the message
+		 * @param message the message
+		 */
+		void showError(String title, String message);
+	}
+
+	/** Shows the error in a modal {@link JOptionPane}. */
+	public static final ErrorReporter DIALOG_ERROR_REPORTER = new ErrorReporter() {
+		public void showError(String title, String message) {
+			JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE);
+		}
+	};
+
+	private ErrorReporter errorReporter = DIALOG_ERROR_REPORTER;
+
+	/** @return how {@link #compilationFailed(Exception)} reports the error */
+	public ErrorReporter getErrorReporter() {
+		return errorReporter;
+	}
+
+	/**
+	 * @param errorReporter how {@link #compilationFailed(Exception)} reports the error;
+	 * {@link #DIALOG_ERROR_REPORTER} by default. Tests set one that does not block on a
+	 * modal dialog (issue #121).
+	 */
+	public void setErrorReporter(ErrorReporter errorReporter) {
+		this.errorReporter = errorReporter;
+	}
+
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.controller.resources.ControllerResources.class.getName());
@@ -300,12 +332,11 @@ public class SENController {
 
 	/**
 	 * Last step of {@link #compileNetwork()} when {@link #runCompilation()} threw: reports
-	 * the error and restores the cursor. Must run on the event dispatch thread.
+	 * the error (with {@link #getErrorReporter()}) and restores the cursor. Must run on the event dispatch thread.
 	 */
 	public void compilationFailed(Exception e) {
 		Debug.println(getClass(), "Error compiling network", e);
-		JOptionPane.showMessageDialog(null, e.getMessage(), resource
-				.getString("statusError"), JOptionPane.ERROR_MESSAGE);
+		getErrorReporter().showError(resource.getString("statusError"), e.getMessage());
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 	}
 

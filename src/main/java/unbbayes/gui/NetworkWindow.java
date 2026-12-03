@@ -2,19 +2,29 @@ package unbbayes.gui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
 import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.AdjustmentEvent;
 import java.awt.event.AdjustmentListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
 import java.io.File;
 import java.io.IOException;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -494,6 +504,93 @@ public class NetworkWindow extends UnBBayesModule {
 	 * 
 	 * @return true se estiver em modo de compila__o, e false caso contr_rio.
 	 */
+	/** True while a compilation started by the compile button runs (issue #121). */
+	private boolean compiling = false;
+
+	/** Transparent layer over the window that takes its input while it compiles. */
+	private JComponent inputBlocker = null;
+
+	/** What had the focus in this window when the compilation started. */
+	private Component focusBeforeCompiling = null;
+
+	/**
+	 * @return true while a compilation on a background thread runs
+	 * @see #setCompiling(boolean)
+	 */
+	public boolean isCompiling() {
+		return compiling;
+	}
+
+	/**
+	 * Marks the start ({@code true}) and the end ({@code false}, whether it worked or not)
+	 * of a compilation on a background thread. Call on the event dispatch thread.
+	 * <p>
+	 * While it runs the network can be neither compiled again nor edited (issue #121): the
+	 * edit pane's tool bars are disabled ({@link PNEditionPane#setEditingEnabled(boolean)})
+	 * and a transparent layer over the window takes the mouse and the keyboard, so the
+	 * canvas, its shapes and the table get no input.
+	 */
+	public void setCompiling(boolean compiling) {
+		if (this.compiling == compiling) {
+			return;
+		}
+		this.compiling = compiling;
+		if (pnEditionPane != null) {
+			pnEditionPane.setEditingEnabled(!compiling);
+		}
+		JLayeredPane layers = getLayeredPane();
+		if (compiling) {
+			if (inputBlocker == null) {
+				inputBlocker = createInputBlocker(layers);
+			}
+			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			focusBeforeCompiling = focused != null && isAncestorOf(focused) ? focused : null;
+			inputBlocker.setBounds(0, 0, layers.getWidth(), layers.getHeight());
+			layers.add(inputBlocker, JLayeredPane.MODAL_LAYER);
+			inputBlocker.requestFocusInWindow();
+		} else {
+			layers.remove(inputBlocker);
+			layers.repaint();
+			if (focusBeforeCompiling != null && focusBeforeCompiling.isShowing()) {
+				focusBeforeCompiling.requestFocusInWindow();
+			}
+			focusBeforeCompiling = null;
+		}
+	}
+
+	/** A transparent component that swallows mouse and key events and follows the size of {@code layers}. */
+	private static JComponent createInputBlocker(final JLayeredPane layers) {
+		final JPanel blocker = new JPanel();
+		blocker.setOpaque(false);
+		blocker.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+		MouseAdapter swallowMouse = new MouseAdapter() {
+		};
+		blocker.addMouseListener(swallowMouse);
+		blocker.addMouseMotionListener(swallowMouse);
+		blocker.addMouseWheelListener(swallowMouse);
+		blocker.setFocusable(true);
+		blocker.setFocusTraversalKeysEnabled(false);
+		blocker.addKeyListener(new KeyAdapter() {
+			public void keyPressed(KeyEvent e) {
+				e.consume();
+			}
+
+			public void keyReleased(KeyEvent e) {
+				e.consume();
+			}
+
+			public void keyTyped(KeyEvent e) {
+				e.consume();
+			}
+		});
+		layers.addComponentListener(new ComponentAdapter() {
+			public void componentResized(ComponentEvent e) {
+				blocker.setBounds(0, 0, layers.getWidth(), layers.getHeight());
+			}
+		});
+		return blocker;
+	}
+
 	public boolean isCompiled() {
 		return this.bCompiled;
 	}
