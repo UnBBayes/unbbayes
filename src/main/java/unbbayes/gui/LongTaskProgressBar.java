@@ -29,6 +29,12 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 		return progressBar;
 	}
 
+	/**
+	 * The bar's own window, created only when the bar is shown in it
+	 * ({@link #showProgressBar()}). A caller that puts the bar and its Cancel button in its
+	 * own pane, as the evaluation pane does, gets no frame: each run used to leave a hidden,
+	 * undisposed JFrame behind (issue #121).
+	 */
 	private JFrame frm;
 
 	private Container content;
@@ -40,11 +46,7 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 	}
 	
 	public LongTaskProgressBar(String title, boolean showProgressBar) {
-		frm = new JFrame();
-		frm.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		cancelButton = new JButton("Cancel");
-		content = frm.getContentPane();
-		content.add(cancelButton);
 		cancelButton.setBounds(100, 35, 100, 25);
 		cancelButton.addActionListener(new CancelActionListener()); // Add the button's action
 		progressBar = new JProgressBar(0, 10000);
@@ -52,9 +54,9 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 		progressBar.setStringPainted(true);
 		Border border = BorderFactory.createTitledBorder(title);
 		progressBar.setBorder(border);
-		content.add(progressBar, BorderLayout.NORTH);
-		frm.setSize(300, 100);
-		frm.setVisible(showProgressBar);
+		if (showProgressBar) {
+			showProgressBar();
+		}
 	}
 
 	/**
@@ -70,10 +72,21 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 	}
 
 	public void hideProgressBar() {
-		frm.setVisible(false);
+		if (frm != null) {
+			frm.setVisible(false);
+		}
 	}
 	
+	/** Shows the bar and its Cancel button in a frame of their own, created on first use. */
 	public void showProgressBar() {
+		if (frm == null) {
+			frm = new JFrame();
+			frm.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			content = frm.getContentPane();
+			content.add(cancelButton);
+			content.add(progressBar, BorderLayout.NORTH);
+			frm.setSize(300, 100);
+		}
 		frm.setVisible(true);
 	}
 	
@@ -100,15 +113,17 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 	}
 
 	/**
-	 * Cancels the task: closes the frame and interrupts the thread set with
+	 * Cancels the task: closes the frame (if shown) and interrupts the thread set with
 	 * {@link #setThread(Thread)}, if any. It used to call {@code Thread.stop()}, which
 	 * throws {@code UnsupportedOperationException} since Java 20 (issue #121).
 	 */
 	protected class CancelActionListener implements ActionListener {
 
 		public void actionPerformed(ActionEvent e) {
-			frm.setVisible(false);
-			frm.dispose();
+			if (frm != null) {
+				frm.setVisible(false);
+				frm.dispose();
+			}
 			if (t != null) {
 				t.interrupt();
 			}
