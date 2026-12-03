@@ -1,9 +1,14 @@
 package unbbayes.gui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.CardLayout;
+import java.awt.Container;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerListener;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,6 +21,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import unbbayes.controller.CompilationThread;
+import unbbayes.gui.option.JunctionTreeOptionPanel;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
@@ -23,6 +29,14 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * Compiling from the edit pane's compile button (issue #117): the compilation runs on a
  * background thread, and every Swing change it makes (evidence tree, status bar, switch to
  * the compiled pane) must run on the event dispatch thread (EDT).
+ * <p>
+ * The {@link EdtCheckingRepaintManager} only sees changes that repaint. The window also
+ * records off-EDT calls to its content pane, compilation pane and card layout, and a
+ * listener on the content pane records components added off the EDT (issue #135):
+ * {@code JunctionTreeAlgorithm.run()} looks the compilation pane up in the content pane and
+ * adds it there when it is missing. It does so only when it has a mediator, that is, once
+ * the algorithm was chosen in the global options dialog, so the test sets the algorithm up
+ * the same way.
  * <p>
  * Not run on the EDT as a whole: the test must wait for the compilation thread, which in
  * turn waits for the EDT. Swing work in the test goes through
@@ -68,6 +82,39 @@ public class CompileOnEdtTest {
 			record("getEvidenceTree");
 			return super.getEvidenceTree();
 		}
+
+		@Override
+		public Container getContentPane() {
+			record("getContentPane");
+			return super.getContentPane();
+		}
+
+		@Override
+		public PNCompilationPane getNetWindowCompilation() {
+			record("getNetWindowCompilation");
+			return super.getNetWindowCompilation();
+		}
+
+		@Override
+		public CardLayout getCardLayout() {
+			record("getCardLayout");
+			return super.getCardLayout();
+		}
+	}
+
+	/** Records the components added to a container off the EDT. */
+	private static class OffEdtAddRecorder implements ContainerListener {
+		final List<String> offEdtAdds = Collections.synchronizedList(new ArrayList<String>());
+
+		public void componentAdded(ContainerEvent e) {
+			if (!SwingUtilities.isEventDispatchThread()) {
+				offEdtAdds.add(e.getChild().getClass().getSimpleName() + " on "
+						+ Thread.currentThread().getName());
+			}
+		}
+
+		public void componentRemoved(ContainerEvent e) {
+		}
 	}
 
 	private RecordingWindow window;
@@ -79,6 +126,12 @@ public class CompileOnEdtTest {
 			public void run() throws Throwable {
 				File input = new File(getClass().getResource("/testCases/asia.net").toURI());
 				window = new RecordingWindow((ProbabilisticNetwork) new NetIO().load(input));
+				// as GlobalOptionsDialog does: the algorithm reaches the window through its panel
+				JunctionTreeOptionPanel panel = new JunctionTreeOptionPanel();
+				panel.setMediator(window.getController());
+				window.getController().setInferenceAlgorithm(panel.getInferenceAlgorithm());
+				assertNotNull("the algorithm has a mediator",
+						window.getController().getInferenceAlgorithm().getMediator());
 			}
 		});
 		EdtTestSupport.settle();
@@ -96,6 +149,45 @@ public class CompileOnEdtTest {
 	@Test
 	public void compileButtonTouchesSwingOnlyOnTheEdt() throws Throwable {
 		checker = EdtCheckingRepaintManager.install();
+		compileWithButton();
+		assertTrue(checker.describeViolations(), checker.getViolations().isEmpty());
+		assertEquals("window methods called off the EDT", "[]", window.offEdtCalls.toString());
+	}
+
+	/**
+	 * When the compilation pane is not in the content pane, the junction tree algorithm adds
+	 * it back. Adding a component does not repaint, so only the container listener sees the
+	 * thread (issue #135).
+	 */
+	@Test
+	public void missingCompilationPaneIsAddedOnTheEdt() throws Throwable {
+		final OffEdtAddRecorder recorder = new OffEdtAddRecorder();
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() {
+				Container contentPane = window.getContentPane();
+				contentPane.remove(window.getNetWindowCompilation());
+				assertTrue("compilation pane removed",
+						contentPane.getComponentZOrder(window.getNetWindowCompilation()) < 0);
+				contentPane.addContainerListener(recorder);
+			}
+		});
+		window.offEdtCalls.clear();
+
+		compileWithButton();
+
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() {
+				assertFalse("compilation pane added back",
+						window.getContentPane().getComponentZOrder(window.getNetWindowCompilation()) < 0);
+			}
+		});
+		assertEquals("components added to the content pane off the EDT", "[]",
+				recorder.offEdtAdds.toString());
+		assertEquals("window methods called off the EDT", "[]", window.offEdtCalls.toString());
+	}
+
+	/** Clicks the compile button and waits until the compiled pane shows. */
+	private void compileWithButton() throws Throwable {
 		final Thread[] compilation = new Thread[1];
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() {
@@ -114,7 +206,5 @@ public class CompileOnEdtTest {
 				assertTrue("window switched to the compiled pane", window.isCompiled());
 			}
 		});
-		assertTrue(checker.describeViolations(), checker.getViolations().isEmpty());
-		assertEquals("window methods called off the EDT", "[]", window.offEdtCalls.toString());
 	}
 }
