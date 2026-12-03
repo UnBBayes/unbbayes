@@ -42,6 +42,9 @@ public class IconControllerSvgTest {
 			"getDecisionNodeIcon", "getUtilityNodeIcon", "getEdgeIcon", "getEditDelete",
 			"getCompileIcon", "getEvaluateIcon", "getGlobalOptionIcon", "getHierarchyIcon",
 			"getEditFind", "getFiterNodeIcon", "getFillIcon", "getMoreIcon", "getLessIcon",
+			// compiled-view toolbar (print, preview and filter are shared with the edit toolbar)
+			"getColapseIcon", "getExpandIcon", "getPropagateIcon", "getEditIcon",
+			"getInformationIcon", "getInitializeIcon", "getRemoveEvidenceIcon",
 	};
 
 	private LookAndFeel previousLaf;

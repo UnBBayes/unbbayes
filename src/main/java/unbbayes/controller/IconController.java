@@ -777,18 +777,19 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for "collapse the evidence tree".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/list-chevrons-down-up.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/contract-nodes.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getColapseIcon() {
-		if (colapseIcon != null) {
-			return colapseIcon;
-		} else {
-			try {
-				colapseIcon = new ImageIcon(getClass().getResource(
-						"/icons/contract-nodes.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return colapseIcon;
+		if (colapseIcon == null) {
+			colapseIcon = svgOrBitmap(SvgIcons.lucide("list-chevrons-down-up"), "/icons/contract-nodes.gif");
 		}
+		return colapseIcon;
 	}
 	
 	/**
@@ -806,32 +807,34 @@ public class IconController implements Serializable {
 		return homeIcon;
 	}
 
+	/**
+	 * Icon for "expand the evidence tree".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/list-chevrons-up-down.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/expand-nodes.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getExpandIcon() {
-		if (expandIcon != null) {
-			return expandIcon;
-		} else {
-			try {
-				expandIcon = new ImageIcon(getClass().getResource(
-						"/icons/expand-nodes.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return expandIcon;
+		if (expandIcon == null) {
+			expandIcon = svgOrBitmap(SvgIcons.lucide("list-chevrons-up-down"), "/icons/expand-nodes.gif");
 		}
+		return expandIcon;
 	}
 
+	/**
+	 * Icon for "propagate evidence".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-propagate.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/propagate.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getPropagateIcon() {
-		if (propagateIcon != null) {
-			return propagateIcon;
-		} else {
-			try {
-				propagateIcon = new ImageIcon(getClass().getResource(
-						"/icons/propagate.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return propagateIcon;
+		if (propagateIcon == null) {
+			propagateIcon = svgOrBitmap(SvgIcons.unbbayes("bn-propagate"), "/icons/propagate.gif");
 		}
+		return propagateIcon;
 	}
 
 	/**
@@ -1007,17 +1010,19 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for "return to edit mode".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/square-pen.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/edit-paste.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getEditIcon() {
-		if (editIcon != null) {
-			return editIcon;
-		} else {
-			try {
-				editIcon = new ImageIcon(getClass().getResource("/icons/edit-paste.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return editIcon;
+		if (editIcon == null) {
+			editIcon = svgOrBitmap(SvgIcons.lucide("square-pen"), "/icons/edit-paste.png");
 		}
+		return editIcon;
 	}
 
 	public ImageIcon getRenameFolderIcon() {
@@ -1098,46 +1103,49 @@ public class IconController implements Serializable {
 //		}
 //	}
 
+	/**
+	 * Icon for "compilation information (log)".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/info.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/information.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getInformationIcon() {
-		if (informationIcon != null) {
-			return informationIcon;
-		} else {
-			try {
-				informationIcon = new ImageIcon(getClass().getResource(
-						"/icons/information.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return informationIcon;
+		if (informationIcon == null) {
+			informationIcon = svgOrBitmap(SvgIcons.lucide("info"), "/icons/information.gif");
 		}
+		return informationIcon;
 	}
 
+	/**
+	 * Icon for "reset beliefs" (remove all evidence).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-reset-evidence.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/initialize.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getInitializeIcon() {
-		if (initializeIcon != null) {
-			return initializeIcon;
-		} else {
-			try {
-				initializeIcon = new ImageIcon(getClass().getResource(
-						"/icons/initialize.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return initializeIcon;
+		if (initializeIcon == null) {
+			initializeIcon = svgOrBitmap(SvgIcons.unbbayes("bn-reset-evidence"), "/icons/initialize.gif");
 		}
+		return initializeIcon;
 	}
 	
+	/**
+	 * Icon for "remove the evidence of the selected node".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-remove-evidence.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/removeEvidence.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getRemoveEvidenceIcon() {
-		if (removeEvidenceIcon != null) {
-			return removeEvidenceIcon;
-		} else {
-			try {
-				removeEvidenceIcon = new ImageIcon(getClass().getResource(
-						"/icons/removeEvidence.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return removeEvidenceIcon;
+		if (removeEvidenceIcon == null) {
+			removeEvidenceIcon = svgOrBitmap(SvgIcons.unbbayes("bn-remove-evidence"), "/icons/removeEvidence.gif");
 		}
+		return removeEvidenceIcon;
 	}
 
 	//by young2

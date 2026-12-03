@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: unbbayes.prs.bn.ProbabilisticTableProxyTest
 -------------------------------------------------------------------------------
-Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.442 s -- in unbbayes.prs.bn.ProbabilisticTableProxyTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.420 s -- in unbbayes.prs.bn.ProbabilisticTableProxyTest
