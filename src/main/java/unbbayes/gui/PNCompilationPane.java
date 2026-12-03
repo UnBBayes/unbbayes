@@ -310,7 +310,12 @@ public class PNCompilationPane extends JPanel {
         //setar o tamanho do divisor entre o jspGraph(vem do NetWindow) e jspTree
         centerPanel.setDividerSize(7);
 
-        bottomPanel.add(status);
+        if (netWindow.getGraphPane() != null) {
+        	// status on the left, zoom level on the right (#59)
+        	ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
+        } else {
+        	bottomPanel.add(status);
+        }
 
         //adiciona containers para o contentPane
         this.add(topPanel, BorderLayout.NORTH);

@@ -290,7 +290,12 @@ public class PNEditionPane extends JPanel {
 		// PreferredSizes
 		centerPanel.resetToPreferredSizes();
 
-		bottomPanel.add(status);
+		if (netWindow.getGraphPane() != null) {
+			// status on the left, zoom level on the right (#59)
+			ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
+		} else {
+			bottomPanel.add(status);
+		}
 
 		// adiciona containers para o contentPane
 		this.add(topPanel, BorderLayout.NORTH);

@@ -1186,6 +1186,15 @@ public class UnBBayesFrame extends JFrame {
 		// dot grid of the network canvases, remembered between sessions (issue #32)
 		viewMenu.add(new ShowGridMenuItem(resource));
 		viewMenu.addSeparator();
+		// zoom of the selected network canvas: ⌘+ ⌘− ⌘0 ⇧⌘1 (issue #59)
+		EditMenu.WindowSupplier selectedWindow = new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		};
+		ZoomMenuItems.addTo(viewMenu, resource, selectedWindow);
+		ZoomMenuItems.installAlternativeKeys(getRootPane(), selectedWindow);
+		viewMenu.addSeparator();
 		viewMenu.add(lafMenu);
 
 		// toolsMenu.add(learningItem);
