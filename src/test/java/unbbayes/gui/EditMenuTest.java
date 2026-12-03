@@ -128,4 +128,28 @@ public class EditMenuTest {
 		assertEquals("Editar", pt.getString("editMenu"));
 		assertEquals("Colar", pt.getString("pasteItem"));
 	}
+
+	@Test
+	public void menuSkipsACommandTheCanvasJustRanFromTheKeyboard() {
+		GraphPane canvas = window.getGraphPane();
+		long t = 1000000000L;
+		canvas.recordKeyboardCommand(java.awt.event.KeyEvent.VK_V, t);
+		// same key press arriving through the menu 10 ms later: skip
+		assertTrue(EditMenu.isDuplicateOfKeyboardShortcut(Command.PASTE, canvas, t + 10000000L));
+		// a different command is not a duplicate
+		assertFalse(EditMenu.isDuplicateOfKeyboardShortcut(Command.COPY, canvas, t + 10000000L));
+		// a menu click a second later is a new command
+		assertFalse(EditMenu.isDuplicateOfKeyboardShortcut(Command.PASTE, canvas, t + 1000000000L));
+		// Delete has no shortcut, so it is never a duplicate
+		assertFalse(EditMenu.isDuplicateOfKeyboardShortcut(Command.DELETE, canvas, t));
+	}
+
+	@Test
+	public void canvasShortcutIsRecorded() {
+		GraphPane canvas = window.getGraphPane();
+		java.awt.event.KeyEvent paste = new java.awt.event.KeyEvent(canvas, java.awt.event.KeyEvent.KEY_PRESSED, 0L,
+				unbbayes.gui.util.Shortcuts.menuMask(), java.awt.event.KeyEvent.VK_V, java.awt.event.KeyEvent.CHAR_UNDEFINED);
+		canvas.new CopyPasteKeyManager().keyPressed(paste);
+		assertTrue(canvas.wasJustHandledByKeyboard(java.awt.event.KeyEvent.VK_V, System.nanoTime()));
+	}
 }

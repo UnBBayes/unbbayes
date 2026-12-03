@@ -1767,6 +1767,32 @@ public class GraphPane extends UCanvas {
 		super.DeleteSelectedShape();
 	}
 
+	/** How long after a keyboard shortcut the same command from the Edit menu is ignored. */
+	static final long DUPLICATE_WINDOW_NANOS = 250L * 1000L * 1000L;
+
+	private int lastKeyboardCommandKey = -1;
+	private long lastKeyboardCommandNanos;
+
+	/** Notes that the canvas ran the shortcut for {@code keyCode} at time {@code nanos}. */
+	void recordKeyboardCommand(int keyCode, long nanos) {
+		lastKeyboardCommandKey = keyCode;
+		lastKeyboardCommandNanos = nanos;
+	}
+
+	/**
+	 * True if the canvas itself ran the shortcut for {@code keyCode} within the last
+	 * {@link #DUPLICATE_WINDOW_NANOS}. The Edit menu uses it to skip a duplicate run of the
+	 * same key press (see {@link CopyPasteKeyManager}).
+	 *
+	 * @param keyCode   the shortcut's key, e.g. {@link KeyEvent#VK_V}
+	 * @param nowNanos  the current {@link System#nanoTime()}
+	 */
+	public boolean wasJustHandledByKeyboard(int keyCode, long nowNanos) {
+		return keyCode == lastKeyboardCommandKey
+				&& nowNanos - lastKeyboardCommandNanos >= 0
+				&& nowNanos - lastKeyboardCommandNanos < DUPLICATE_WINDOW_NANOS;
+	}
+
 	/** Holds the paste logic, which lives in {@link CopyPasteKeyManager} for historical reasons. */
 	private final CopyPasteKeyManager pasteSupport = new CopyPasteKeyManager();
 
@@ -1810,8 +1836,11 @@ public class GraphPane extends UCanvas {
 			}
 			if (handled) {
 				// consume it so the Edit menu's accelerator for the same key does not
-				// run the command a second time (e.g. paste twice)
+				// run the command a second time (e.g. paste twice)...
 				e.consume();
+				// ...and remember it, because with the macOS screen menu bar the native
+				// menu may fire its key equivalent even for a consumed Java key event
+				recordKeyboardCommand(e.getKeyCode(), System.nanoTime());
 			}
 		}
 

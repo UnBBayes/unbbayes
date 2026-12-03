@@ -153,7 +153,11 @@ public class EditMenu extends JMenu {
 			performOnFocusedComponent(command, (JComponent) focus);
 			break;
 		case CANVAS:
-			performOnCanvas(command, ((NetworkWindow) window).getGraphPane());
+			GraphPane canvas = ((NetworkWindow) window).getGraphPane();
+			if (isDuplicateOfKeyboardShortcut(command, canvas, System.nanoTime())) {
+				break; // the canvas already ran this key press itself
+			}
+			performOnCanvas(command, canvas);
 			break;
 		default:
 			break; // nothing to act on
@@ -204,6 +208,15 @@ public class EditMenu extends JMenu {
 		if (action != null) {
 			action.actionPerformed(new ActionEvent(component, ActionEvent.ACTION_PERFORMED, null));
 		}
+	}
+
+	/**
+	 * True if the canvas's own key listener has just run the same shortcut, so running it
+	 * again from the menu would, for example, paste twice.
+	 */
+	static boolean isDuplicateOfKeyboardShortcut(Command command, GraphPane canvas, long nowNanos) {
+		KeyStroke key = command.getAccelerator();
+		return key != null && canvas.wasJustHandledByKeyboard(key.getKeyCode(), nowNanos);
 	}
 
 	/** Runs a command on a canvas; package-private for tests. */
