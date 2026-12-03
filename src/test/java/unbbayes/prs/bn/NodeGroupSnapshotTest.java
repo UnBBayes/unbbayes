@@ -1,0 +1,156 @@
+package unbbayes.prs.bn;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertSame;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.TreeMap;
+
+import org.junit.Test;
+
+import unbbayes.io.NetIO;
+import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+
+/**
+ * Round-trip tests for {@link NodeGroupSnapshot}, the model side of undo/redo for delete,
+ * cut and paste (issue #12, ADR-002): remove → restore must give back exactly the network
+ * there was before, and restore → remove exactly the one after.
+ */
+public class NodeGroupSnapshotTest {
+
+	private static ProbabilisticNetwork load(String path) throws Exception {
+		return (ProbabilisticNetwork) new NetIO().load(new File(path));
+	}
+
+	private static ProbabilisticNetwork chestClinic() throws Exception {
+		return (ProbabilisticNetwork) new NetIO().load(
+				new File(NodeGroupSnapshotTest.class.getResource("/ChestClinic2.net").toURI()));
+	}
+
+	/**
+	 * Everything undo must preserve, as text: per node (by name) its states, position,
+	 * parents in list order, table variables in order and table values; and the arcs.
+	 */
+	static String signature(ProbabilisticNetwork net) {
+		TreeMap<String, String> byName = new TreeMap<String, String>();
+		for (Node node : net.getNodes()) {
+			StringBuilder sb = new StringBuilder();
+			List<String> states = new ArrayList<String>();
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				states.add(node.getStateAt(i));
+			}
+			sb.append("states=").append(states);
+			sb.append(" pos=").append(node.getPosition());
+			List<String> parents = new ArrayList<String>();
+			for (Node parent : node.getParents()) {
+				parents.add(parent.getName());
+			}
+			sb.append(" parents=").append(parents);
+			PotentialTable table = SelectionSnapshot.tableOf(node);
+			if (table != null) {
+				List<String> vars = new ArrayList<String>();
+				for (int i = 0; i < table.variableCount(); i++) {
+					vars.add(table.getVariableAt(i).getName());
+				}
+				float[] values = new float[table.tableSize()];
+				for (int i = 0; i < values.length; i++) {
+					values[i] = table.getValue(i);
+				}
+				sb.append(" table=").append(vars).append(Arrays.toString(values));
+			}
+			byName.put(node.getName(), sb.toString());
+		}
+		List<String> arcs = new ArrayList<String>();
+		for (Edge edge : net.getEdges()) {
+			arcs.add(edge.getOriginNode().getName() + "->" + edge.getDestinationNode().getName());
+		}
+		Collections.sort(arcs);
+		return byName + " arcs=" + arcs;
+	}
+
+	/** Delete → undo → redo for one group of nodes and arcs. */
+	private static void roundTrip(ProbabilisticNetwork net, List<Node> nodes, List<Edge> arcs) {
+		String before = signature(net);
+		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, nodes, arcs);
+		snapshot.removeFrom(net); // delete
+		String after = signature(net);
+		assertNotEquals("removing must change the network", before, after);
+
+		snapshot.restoreInto(net); // undo
+		assertEquals("undo must restore " + nodes + " " + arcs, before, signature(net));
+		if (!nodes.isEmpty()) {
+			assertSame("undo brings back the same node objects", nodes.get(0), net.getNode(nodes.get(0).getName()));
+		}
+
+		snapshot.removeFrom(net); // redo
+		assertEquals("redo must delete again", after, signature(net));
+		snapshot.restoreInto(net); // undo again
+		assertEquals(before, signature(net));
+	}
+
+	/** Every single node of ChestClinic2 and of the shipped asia.net. */
+	@Test
+	public void deleteAndRestoreEachNode() throws Exception {
+		for (ProbabilisticNetwork net : Arrays.asList(chestClinic(), load("examples/bn/net/asia.net"))) {
+			for (Node node : new ArrayList<Node>(net.getNodes())) {
+				roundTrip(net, Collections.singletonList(node), Collections.<Edge> emptyList());
+			}
+		}
+	}
+
+	/** A group with an arc inside it and arcs to parents and children outside it. */
+	@Test
+	public void deleteAndRestoreGroup() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		roundTrip(net, Arrays.asList(net.getNode("Tuberculosis"), net.getNode("TuberculosisOrCancer")),
+				Collections.<Edge> emptyList());
+		roundTrip(net, new ArrayList<Node>(net.getNodes()), Collections.<Edge> emptyList());
+	}
+
+	/** Arcs deleted on their own: the child's table must come back exactly. */
+	@Test
+	public void deleteAndRestoreArcs() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		for (Edge edge : new ArrayList<Edge>(net.getEdges())) {
+			roundTrip(net, Collections.<Node> emptyList(), Collections.singletonList(edge));
+		}
+		roundTrip(net, Collections.<Node> emptyList(), new ArrayList<Edge>(net.getEdges()));
+	}
+
+	/** Restoring a node whose name has been taken since is refused, not silently merged. */
+	@Test(expected = IllegalStateException.class)
+	public void restoreRefusesTakenName() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		Node asia = net.getNode("Asia");
+		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(asia),
+				Collections.<Edge> emptyList());
+		snapshot.removeFrom(net);
+		ProbabilisticNode other = new ProbabilisticNode();
+		other.setName("Asia");
+		net.addNode(other);
+		snapshot.restoreInto(net);
+	}
+
+	/** An arc whose other end was removed later is skipped on restore, not left dangling. */
+	@Test
+	public void restoreSkipsArcsToNodesThatAreGone() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		Node xray = net.getNode("Xray");
+		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(xray),
+				Collections.<Edge> emptyList());
+		snapshot.removeFrom(net);
+		net.removeNode(net.getNode("TuberculosisOrCancer")); // Xray's parent
+		snapshot.restoreInto(net);
+		assertSame(xray, net.getNode("Xray"));
+		assertEquals(0, xray.getParents().size());
+		for (Edge edge : net.getEdges()) {
+			assertNotEquals("TuberculosisOrCancer", edge.getOriginNode().getName());
+		}
+	}
+}

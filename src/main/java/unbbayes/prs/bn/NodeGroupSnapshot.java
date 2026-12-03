@@ -1,0 +1,229 @@
+package unbbayes.prs.bn;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import unbbayes.prs.Edge;
+import unbbayes.prs.INode;
+import unbbayes.prs.Network;
+import unbbayes.prs.Node;
+import unbbayes.prs.exception.InvalidParentException;
+
+/**
+ * Everything needed to take a group of nodes (and/or arcs) out of a network and put them
+ * back exactly as they were: the basis of undo and redo for delete, cut and paste (issue
+ * #12, ADR-002).
+ * <p>
+ * Removing a node from a {@link Network} does more than drop it from the node list: every
+ * arc touching it goes, each child's table loses the node as a variable (its values are
+ * averaged away), and the node's own table loses its parents. So the snapshot keeps, taken
+ * <em>before</em> the removal:
+ * <ul>
+ * <li>the node objects themselves (so selections and other references stay valid after
+ * undo; positions, names, states and descriptions live on them and are untouched by
+ * removal);</li>
+ * <li>every arc that touches the group, in network order;</li>
+ * <li>the table (variable order and values) of every node in the group and of every node
+ * outside it whose table includes a group node, i.e. its children.</li>
+ * </ul>
+ * {@link #restoreInto(Network)} adds the nodes and arcs back, then writes each saved table
+ * into the node's current table, mapping values by variable (arcs come back in a different
+ * order than they were first drawn, so the variable order can differ).
+ * <p>
+ * Plain model code: no Swing, so it is tested without a display.
+ */
+public final class NodeGroupSnapshot {
+
+	/** A table as it was: its variables in order, and its values. */
+	private static final class SavedTable {
+		final Node owner;
+		final List<INode> variables;
+		final float[] values;
+		/** owner.getParents() as it was; not always in table order (e.g. after loading NET) */
+		final List<Node> parents;
+
+		SavedTable(Node owner, PotentialTable table) {
+			this.owner = owner;
+			this.parents = new ArrayList<Node>(owner.getParents());
+			this.variables = new ArrayList<INode>(table.variableCount());
+			for (int i = 0; i < table.variableCount(); i++) {
+				variables.add(table.getVariableAt(i));
+			}
+			this.values = new float[table.tableSize()];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = table.getValue(i);
+			}
+		}
+	}
+
+	private final List<Node> nodes;
+	private final List<Edge> edges;
+	private final List<Edge> explicitEdges;
+	private final List<SavedTable> tables;
+
+	private NodeGroupSnapshot(List<Node> nodes, List<Edge> edges, List<Edge> explicitEdges,
+			List<SavedTable> tables) {
+		this.nodes = nodes;
+		this.edges = edges;
+		this.explicitEdges = explicitEdges;
+		this.tables = tables;
+	}
+
+	/**
+	 * Captures {@code nodes} and {@code arcs} of {@code network} as they are now.
+	 *
+	 * @param network the network they belong to
+	 * @param nodes   nodes to capture (with every arc touching them); may be empty
+	 * @param arcs    arcs to capture on their own, e.g. arcs selected for deletion whose ends
+	 *                stay; arcs already touching {@code nodes} are fine too; may be empty
+	 */
+	public static NodeGroupSnapshot capture(Network network, Collection<? extends Node> nodes,
+			Collection<Edge> arcs) {
+		Set<Node> group = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		group.addAll(nodes);
+		Set<Edge> explicit = Collections.newSetFromMap(new IdentityHashMap<Edge, Boolean>());
+		explicit.addAll(arcs);
+
+		// every arc touching the group, plus the explicit ones, in network order
+		List<Edge> touching = new ArrayList<Edge>();
+		for (Edge edge : network.getEdges()) {
+			if (group.contains(edge.getOriginNode()) || group.contains(edge.getDestinationNode())
+					|| explicit.contains(edge)) {
+				touching.add(edge);
+			}
+		}
+
+		// tables that removal changes: the group's own, and the destinations of those arcs
+		Map<Node, SavedTable> saved = new IdentityHashMap<Node, SavedTable>();
+		List<SavedTable> tables = new ArrayList<SavedTable>();
+		List<Node> owners = new ArrayList<Node>(nodes);
+		for (Edge edge : touching) {
+			owners.add(edge.getDestinationNode());
+		}
+		for (Node owner : owners) {
+			PotentialTable table = SelectionSnapshot.tableOf(owner);
+			if (table != null && !saved.containsKey(owner)) {
+				SavedTable entry = new SavedTable(owner, table);
+				saved.put(owner, entry);
+				tables.add(entry);
+			}
+		}
+		return new NodeGroupSnapshot(new ArrayList<Node>(nodes), touching,
+				new ArrayList<Edge>(arcs), tables);
+	}
+
+	/** The captured nodes, in the order given to {@link #capture}. */
+	public List<Node> getNodes() {
+		return Collections.unmodifiableList(nodes);
+	}
+
+	/** Every captured arc, in network order. */
+	public List<Edge> getEdges() {
+		return Collections.unmodifiableList(edges);
+	}
+
+	/**
+	 * Removes the captured nodes and arcs from {@code network}, as deleting them in the
+	 * editor would. Used to redo a delete and to undo a paste.
+	 */
+	public void removeFrom(Network network) {
+		for (Edge edge : explicitEdges) {
+			if (network.getEdges().contains(edge)) {
+				network.removeEdge(edge);
+			}
+		}
+		for (Node node : nodes) {
+			network.removeNode(node);
+		}
+	}
+
+	/**
+	 * Puts the captured nodes, arcs and tables back into {@code network}. Used to undo a
+	 * delete and to redo a paste.
+	 *
+	 * @throws IllegalStateException if a node's name is now taken by another node, or an arc
+	 *                               can no longer be added; the network may then be partly
+	 *                               restored
+	 */
+	public void restoreInto(Network network) {
+		for (Node node : nodes) {
+			// Network.removeNode leaves the removed node's own parent and child lists as they
+			// were; clear them, or re-adding the arcs below would list each one twice
+			for (Node parent : new ArrayList<Node>(node.getParents())) {
+				node.removeParent(parent);
+			}
+			for (Node child : new ArrayList<Node>(node.getChildren())) {
+				node.removeChild(child);
+			}
+			if (network.getNode(node.getName()) != null) {
+				throw new IllegalStateException("name already used: " + node.getName());
+			}
+			network.addNode(node);
+		}
+		Set<Node> present = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		present.addAll(network.getNodes());
+		for (Edge edge : edges) {
+			if (!present.contains(edge.getOriginNode()) || !present.contains(edge.getDestinationNode())) {
+				continue; // the other end has gone since (e.g. deleted later): skip this arc
+			}
+			try {
+				network.addEdge(edge);
+			} catch (InvalidParentException e) {
+				throw new IllegalStateException("cannot restore arc " + edge, e);
+			}
+		}
+		for (SavedTable saved : tables) {
+			restoreTable(saved);
+		}
+	}
+
+	/**
+	 * Puts a saved table back: the same variables in the same order (arcs re-added above
+	 * appended their parent at the end, so the order can differ), the same values, and the
+	 * owner's parent list in its saved order. Skipped if the table no longer has exactly the
+	 * saved variables (e.g. an arc could not be restored): better a default table than
+	 * values in the wrong cells.
+	 */
+	private static void restoreTable(SavedTable saved) {
+		PotentialTable table = SelectionSnapshot.tableOf(saved.owner);
+		if (table == null || table.variableCount() != saved.variables.size()) {
+			return;
+		}
+		Set<INode> now = Collections.newSetFromMap(new IdentityHashMap<INode, Boolean>());
+		for (int i = 0; i < table.variableCount(); i++) {
+			now.add(table.getVariableAt(i));
+		}
+		for (INode variable : saved.variables) {
+			if (!now.contains(variable)) {
+				return;
+			}
+		}
+		// Same variables, so the same table size: relabel the columns in the saved order
+		// (setVariableAt does not move data) and write the saved values over all of them.
+		for (int i = 0; i < saved.variables.size(); i++) {
+			table.setVariableAt(i, saved.variables.get(i));
+		}
+		for (int i = 0; i < saved.values.length; i++) {
+			table.setValue(i, saved.values[i]);
+		}
+		// Node.getParents() in its saved order too (re-adding arcs appended them)
+		Set<Node> parentsNow = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		parentsNow.addAll(saved.owner.getParents());
+		if (!parentsNow.containsAll(saved.parents) || parentsNow.size() != saved.parents.size()) {
+			return; // a parent could not be restored; leave the order as it is
+		}
+		for (Node parent : saved.parents) {
+			saved.owner.removeParent(parent);
+			try {
+				saved.owner.addParent(parent);
+			} catch (InvalidParentException e) {
+				throw new IllegalStateException("cannot restore parent " + parent, e);
+			}
+		}
+	}
+}
