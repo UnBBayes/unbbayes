@@ -3,6 +3,7 @@ package unbbayes.simulation.montecarlo.sampling;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -139,6 +140,35 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	protected Map<Integer,Integer> sampledStatesMap;
 	
 	private long elapsedTimeMillis = Long.MAX_VALUE;
+
+	/**
+	 * Source of the uniform numbers used to pick sampled states in {@link #getState(double[])}.
+	 * It is unseeded by default, so each run differs; use {@link #setRandom(Random)} with a
+	 * seeded generator to make the sample reproducible (e.g. in tests, see #43).
+	 */
+	private Random random = new Random();
+
+	/**
+	 * @return the source of the uniform numbers used to pick sampled states.
+	 * @see #setRandom(Random)
+	 */
+	public Random getRandom() {
+		return random;
+	}
+
+	/**
+	 * Sets the source of the uniform numbers used to pick sampled states. Passing a
+	 * {@link Random} built with a fixed seed makes the generated sample reproducible,
+	 * as long as the network and the number of trials are the same.
+	 * @param random the generator to use; must not be null.
+	 * @throws IllegalArgumentException if random is null.
+	 */
+	public void setRandom(Random random) {
+		if (random == null) {
+			throw new IllegalArgumentException("random must not be null");
+		}
+		this.random = random;
+	}
 
 	/**
 	 * Return the order the nodes are in the sampled matrix.
@@ -289,7 +319,8 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	protected byte getState(double[] pmf) {
 		// Cumulative distribution function
 		double[][] cdf;
-		double numero = Math.random();		
+		// Draw from the configurable generator (not Math.random()) so samples can be seeded (#43).
+		double numero = random.nextDouble();
 		cdf = getCumulativeDistributionFunction(pmf);
 		for(byte i = 0; i < cdf.length; i++) {
 			if(i == 0) {				

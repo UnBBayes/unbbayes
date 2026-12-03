@@ -39,8 +39,31 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		return (float) (1/Math.sqrt(this.sampleSize));
 	}
 	
+	/**
+	 * Seed for the Monte Carlo sampler, or null to sample from an unseeded generator.
+	 * @see #FastMCApproximateEvaluation(int, long)
+	 */
+	protected Long seed;
+	
+	/**
+	 * Creates an evaluation whose sample is drawn from an unseeded generator, so
+	 * results vary slightly from run to run.
+	 * @param sampleSize number of Monte Carlo trials.
+	 */
 	public FastMCApproximateEvaluation(int sampleSize) {
 		this.sampleSize = sampleSize;
+	}
+	
+	/**
+	 * Creates an evaluation whose sample is drawn from a generator seeded with the given
+	 * value, so the same network, sample size and seed always give the same results.
+	 * This is meant for tests and reproducible experiments (#43).
+	 * @param sampleSize number of Monte Carlo trials.
+	 * @param seed seed for the sampler's random number generator.
+	 */
+	public FastMCApproximateEvaluation(int sampleSize, long seed) {
+		this(sampleSize);
+		this.seed = seed;
 	}
 	
 	protected void evaluate(List<String> targetNodeNameList,
@@ -52,7 +75,12 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		// 002 2 0 1
 		// ...
 		// i x y z
-		mc = new MatrixMonteCarloSampling();
+		MatrixMonteCarloSampling sampling = new MatrixMonteCarloSampling();
+		if (seed != null) {
+			// Fixed seed: make the sample, and hence every metric below, reproducible.
+			sampling.setRandom(new Random(seed));
+		}
+		mc = sampling;
 		long init = System.currentTimeMillis();
 		mc.start(net, sampleSize);
 		long end = System.currentTimeMillis();
