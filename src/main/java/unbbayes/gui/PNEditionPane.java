@@ -1094,6 +1094,27 @@ public class PNEditionPane extends JPanel {
 		return tableOwner;
 	}
 
+	/**
+	 * Shows an empty table and empties the name and description fields, as when no node
+	 * has been selected yet. Used after undo or redo removed the node shown here, so the
+	 * panel does not keep showing (and editing) a node that is no longer in the network
+	 * (issue #12).
+	 */
+	public void clearTable() {
+		JTable empty = new JTable();
+		empty.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		this.table = new GUIPotentialTableImpl(empty);
+		this.table.getTopComponent().setPreferredSize(new Dimension(150, 50));
+		this.tableOwner = null;
+		this.cpfPane = null;
+		// keep the divider where the user left it
+		int divider = centerPanel.getDividerLocation();
+		centerPanel.setTopComponent(this.table.getTopComponent());
+		centerPanel.setDividerLocation(divider);
+		txtName.setText("");
+		txtDescription.setText("");
+	}
+
 	public void setTableOwner(Node node) {
 		this.tableOwner = node;
 	}

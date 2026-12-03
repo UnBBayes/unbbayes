@@ -1520,6 +1520,11 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentMoved(ComponentEvent arg0) {
+		if (getParent() == null) {
+			// a shape already taken off the canvas (e.g. update() after undo redrew every
+			// shape): its late event must not move the node back to where it was drawn
+			return;
+		}
 		if (node != null) {
 			node.setPosition(getX(), getY());
 		}
@@ -1528,6 +1533,9 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentResized(ComponentEvent arg0) {
+		if (getParent() == null) {
+			return; // as in componentMoved: a removed shape no longer speaks for the node
+		}
 		if (node != null) {
 			node.setSize(getWidth(), getHeight());
 		}

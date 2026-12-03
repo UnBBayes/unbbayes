@@ -1991,6 +1991,8 @@ public class GraphPane extends UCanvas {
 		}
 		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, nodes, arcs);
 		super.DeleteSelectedShape();
+		// the table panel may show a node just deleted (or a child that lost a parent)
+		refreshTablePanel();
 		undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
 	}
 
@@ -2094,16 +2096,55 @@ public class GraphPane extends UCanvas {
 		return arcs;
 	}
 
-	/** After undo or redo: nothing stays selected, and the canvas is redrawn from the network. */
+	/**
+	 * After undo or redo: nothing stays selected, the canvas is redrawn from the network,
+	 * and the table panel above it is brought up to date (see {@link #refreshTablePanel()}).
+	 */
 	private final Runnable afterUndoOrRedo = new Runnable() {
 		public void run() {
 			if (controller != null) {
 				controller.unselectAll();
 			}
 			update();
+			refreshTablePanel();
 			repaint();
 		}
 	};
+
+	/**
+	 * Brings the table panel (the CPT, name and description above the canvas) up to date
+	 * after undo or redo. If the node it shows is no longer in the network (e.g. "Add Node"
+	 * was undone), the panel is cleared, so it does not keep showing a node that is gone;
+	 * otherwise it is rebuilt, since the node's table may have changed (e.g. an arc into it
+	 * was removed).
+	 */
+	void refreshTablePanel() {
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (screen == null || graph == null) {
+			return;
+		}
+		Node owner = screen.getTableOwner();
+		if (owner == null) {
+			return;
+		}
+		UShape shape = containsSameNode(graph.getNodes(), owner) ? getNodeUShape(owner) : null;
+		if (shape == null) {
+			screen.clearTable();
+		} else {
+			onShapeChanged(shape); // rebuilds the panel the way selecting the node does
+		}
+	}
+
+	/** True if {@code nodes} holds this very node object ({@link Node#equals} compares names). */
+	private static boolean containsSameNode(List<? extends Node> nodes, Node node) {
+		for (Node candidate : nodes) {
+			if (candidate == node) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	/** How long after a keyboard shortcut the same command from the Edit menu is ignored. */
 	static final long DUPLICATE_WINDOW_NANOS = 250L * 1000L * 1000L;
