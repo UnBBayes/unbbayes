@@ -89,4 +89,31 @@ public class ProbabilisticNodeColorTest {
 
 		assertEquals(Color.PINK, a.getColor());
 	}
+
+	/** Colours of a node of its own (e.g. read from a file) stay with that node and its clones. */
+	@Test
+	public void testNodeColoursOfItsOwn() {
+		Color description = new Color(0x112233);
+		Color explanation = new Color(0x445566);
+		ProbabilisticNode a = node("A");
+		a.setNodeDescriptionColor(description);
+		a.setNodeExplanationColor(explanation);
+		assertEquals(description, a.getColor());
+		assertEquals(Color.YELLOW, ProbabilisticNode.getDescriptionColor());
+		assertEquals(Color.YELLOW, node("other").getColor());
+
+		ProbabilisticNode cloned = (ProbabilisticNode) a.clone();
+		assertEquals(description, cloned.getColor());
+		ProbabilisticNode copied = a.clone(10);
+		assertEquals(description, copied.getColor());
+
+		a.setInformationType(Node.EXPLANATION_TYPE);
+		assertEquals(explanation, a.getColor());
+		cloned = (ProbabilisticNode) a.clone();
+		assertEquals(explanation, cloned.getColor());
+
+		// back to the class-wide colour
+		a.setNodeExplanationColor(null);
+		assertEquals(Color.GREEN, a.getColor());
+	}
 }
