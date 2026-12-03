@@ -2,6 +2,7 @@ unbbayes/prs/bn/TestNodeWithNoStates.class
 unbbayes/gui/SvgIconFilesTest.class
 unbbayes/io/CountCompatibleNetIOTest.class
 unbbayes/MainDebug.class
+unbbayes/controller/IconControllerSvgTest.class
 unbbayes/gui/ThemeTest.class
 unbbayes/evaluation/AirIDExactEvaluationTest.class
 unbbayes/prs/bn/JeffreyRuleLikelihoodExtractorTest.class

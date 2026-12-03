@@ -9,6 +9,7 @@
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/util/dseparation/impl/MSeparationUtilityTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/gui/GraphPaneTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/prs/bn/cpt/impl/InCliqueConditionalProbabilityExtractorTest.java
+/Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/gui/SvgIconFilesTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/io/CountCompatibleNetIOTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/prs/bn/TestProbabilisticNetwork.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/util/PositionAdjustmentUtilsTest.java
@@ -30,6 +31,7 @@
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/util/distributions/GeneratorTests.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/prs/bn/cpt/impl/AddStateToParentRegressionTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/util/dseparation/impl/MSeparationUtilityIncludingSeparatorsTest.java
+/Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/controller/IconControllerSvgTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/prs/bn/JunctionTreeAlgorithmIDTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/io/structure/JSONStructureIOTest.java
 /Users/rommelnc/Developer/unbbayes/git/wt-icons/src/test/java/unbbayes/io/DneIOTest.java
