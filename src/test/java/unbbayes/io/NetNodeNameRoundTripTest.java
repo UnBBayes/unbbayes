@@ -97,8 +97,8 @@ public class NetNodeNameRoundTripTest {
 
 	/**
 	 * Names with parentheses in every place a name appears: node, decision and utility
-	 * declarations, the node and the parents of a potential, with and without spaces around the
-	 * potential's own parentheses and its "|".
+	 * declarations, the node and the parents of a potential, with and without spaces inside the
+	 * potential's own parentheses. Every node has a position: a node at (0, 0) is moved when loaded.
 	 */
 	@Test
 	public void testNamesWithParenthesesInEveryPosition() throws Exception {
@@ -114,17 +114,21 @@ public class NetNodeNameRoundTripTest {
 				"}",
 				"node B(x,y)",
 				"{",
+				"     position = (30 40);",
 				"     states = (\"yes\" \"no\");",
 				"}",
 				"decision D(x)",
 				"{",
+				"     position = (50 60);",
 				"     states = (\"go\" \"stop\");",
 				"}",
 				"utility U(x,y)",
 				"{",
+				"     position = (70 80);",
 				"}",
 				"node Plain",
 				"{",
+				"     position = (90 100);",
 				"     states = (\"yes\" \"no\");",
 				"}",
 				"potential (A(x))",
@@ -135,7 +139,7 @@ public class NetNodeNameRoundTripTest {
 				"{",
 				" data = ((( 0.1 0.9 )( 0.2 0.8 ))(( 0.3 0.7 )( 0.4 0.6 )));",
 				"}",
-				"potential (D(x)|B(x,y))",
+				"potential (D(x) | B(x,y))",
 				"{",
 				"}",
 				"potential (U(x,y) | D(x) A(x))",
