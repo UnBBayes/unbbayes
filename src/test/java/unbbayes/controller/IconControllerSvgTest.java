@@ -36,6 +36,12 @@ public class IconControllerSvgTest {
 			"getNewBNIcon", "getOpenIcon", "getSaveIcon", "getMetalIcon", "getMotifIcon",
 			"getHomeIcon", "getCascadeIcon", "getTileIcon", "getTileHorizontallyIcon",
 			"getHelpIcon",
+			// edit toolbar and the node-state toolbar under it
+			"getPrintNetIcon", "getPrintPreviewNetIcon", "getSaveNetIcon", "getPrintTableIcon",
+			"getPrintPreviewTableIcon", "getSaveTableIcon", "getArrowIcon", "getEllipsisIcon",
+			"getDecisionNodeIcon", "getUtilityNodeIcon", "getEdgeIcon", "getEditDelete",
+			"getCompileIcon", "getEvaluateIcon", "getGlobalOptionIcon", "getHierarchyIcon",
+			"getEditFind", "getFiterNodeIcon", "getFillIcon", "getMoreIcon", "getLessIcon",
 	};
 
 	private LookAndFeel previousLaf;
