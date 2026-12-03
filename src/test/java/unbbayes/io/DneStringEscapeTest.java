@@ -97,8 +97,8 @@ public class DneStringEscapeTest {
 	}
 
 	/**
-	 * State names that are not Netica identifiers are kept in "statetitles", escaped. UnBBayes reads
-	 * "statetitles" only when there is no "states" line, so the "states" lines before them are removed to read them.
+	 * State names that are not Netica identifiers are kept in "statetitles", escaped, and read back as
+	 * the names of the states, with or without the "states" lines before them (#113).
 	 */
 	@Test
 	public void testStateTitles() throws Exception {
@@ -110,7 +110,12 @@ public class DneStringEscapeTest {
 		String text = new String(Files.readAllBytes(saved.toPath()), StandardCharsets.UTF_8);
 		assertTrue(text, text.contains("statetitles = (\"say \\\"hi\\\" to C:\\\\temp\\nnext line\\nlast\", \"\\E9t\\E9 \\92\");"));
 		File titlesOnly = write(text.replaceAll("\tstates = \\([^)]*\\);\\R(?=\tstatetitles)", "").getBytes(StandardCharsets.UTF_8));
-		ProbabilisticNetwork reloaded = load(titlesOnly);
+		for (ProbabilisticNetwork reloaded : new ProbabilisticNetwork[] {load(saved), load(titlesOnly)}) {
+			assertStateTitles(reloaded);
+		}
+	}
+
+	static void assertStateTitles(ProbabilisticNetwork reloaded) {
 		Node x = reloaded.getNode("X");
 		assertEquals(2, x.getStatesSize());
 		assertEquals(SPECIAL_READ, x.getStateAt(0));
@@ -141,7 +146,7 @@ public class DneStringEscapeTest {
 		Node a = net.getNode("A");
 		assertEquals("First line\n  indented second line, continued on the next line", a.getDescription());
 		assertEquals(2, a.getStatesSize());
-		assertEquals("yes", a.getStateAt(0));
+		assertEquals("Yes, \"really\"", a.getStateAt(0));
 		assertEquals(100, (int) a.getPosition().getX());
 		Node b = net.getNode("B");
 		assertEquals("Caf\u00e9 \u201cquoted\u201d C:\\x \"y\"", b.getDescription());

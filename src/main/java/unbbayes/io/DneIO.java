@@ -765,6 +765,10 @@ public class DneIO implements BaseIO {
 		// If null/empty, no state was read yet.
 		Optional<Boolean> isStateHandled = Optional.empty();	
 		
+		// the entries of "states" and "statetitles" (null for an empty entry), if read (issue #113)
+		List<String> stateIds = null;
+		List<String> stateTitles = null;
+		
 		while (st.ttype != '}') {
 			if (st.ttype == StreamTokenizer.TT_EOF) {
 				throw new LoadException(ERROR_NET + " l."
@@ -800,6 +804,12 @@ public class DneIO implements BaseIO {
 
 				// set this to false if node shall not be updated
 				boolean isToUpdateNode = true;
+				List<String> entries = new ArrayList<String>();
+				if (st.sval.equals("states")) {
+					stateIds = entries;
+				} else {
+					stateTitles = entries;
+				}
 
 				if (st.sval.equals("states")) {
 					if (isStateHandled.isPresent()
@@ -830,6 +840,7 @@ public class DneIO implements BaseIO {
 						if (lastStateBeforeSplitter == null && isToUpdateNode) {
 							node.appendState("unknownState" + numStates);
 						}
+						entries.add(lastStateBeforeSplitter);
 						lastStateBeforeSplitter = null;
 					} else {
 						if (isToUpdateNode) {
@@ -842,6 +853,7 @@ public class DneIO implements BaseIO {
 				if (numStates <= 0) {
 					throw new IOException("Found node with 0 states: " + node);
 				}
+				entries.add(lastStateBeforeSplitter);
 				if (numStates == 1) {
 					// nodes with only 1 state is actually a constant
 					isConstantNode = true;
@@ -993,11 +1005,51 @@ public class DneIO implements BaseIO {
 				getNext(st);
 			}
 		}
+		if (stateIds != null && stateTitles != null) {
+			// after the whole node, because a "functable" names the states by their identifiers
+			this.applyStateTitles(node, stateIds, stateTitles);
+		}
 		if (isConstantNode) {
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		}
 		net.addNode(node);
+	}
+	
+	/**
+	 * Names the states of a node that has both "states" and "statetitles" (issue #113): a state is
+	 * named by its title, as when there is no "states" line (so the names UnBBayes writes in
+	 * "statetitles", see {@link #saveStates(PrintStream, Node)}, come back), or by its identifier if
+	 * its title is empty. If the names would not be unique, or the lists have different sizes, the
+	 * states are not renamed.
+	 * @param node : node whose first states are named by ids (or titles, if "statetitles" came first)
+	 * @param ids : the entries of "states", null for an empty entry
+	 * @param titles : the entries of "statetitles", null for an empty entry
+	 */
+	protected void applyStateTitles(Node node, List<String> ids, List<String> titles) {
+		if (ids.size() != titles.size() || node.getStatesSize() < ids.size()) {
+			Debug.println(getClass(), "Node " + node.getName() + " has " + ids.size() + " states and "
+					+ titles.size() + " state titles: the titles are ignored");
+			return;
+		}
+		List<String> names = new ArrayList<String>();
+		for (int i = 0; i < ids.size(); i++) {
+			String title = titles.get(i);
+			String id = ids.get(i);
+			names.add((title != null && !title.isEmpty()) ? title : ((id != null) ? id : node.getStateAt(i)));
+		}
+		Set<String> unique = new HashSet<String>(names);
+		for (int i = ids.size(); i < node.getStatesSize(); i++) {
+			unique.add(node.getStateAt(i));	// e.g. the "absurd" state
+		}
+		if (unique.size() != node.getStatesSize()) {
+			Debug.println(getClass(), "The state titles of node " + node.getName()
+					+ " are not unique: the states keep their identifiers");
+			return;
+		}
+		for (int i = 0; i < names.size(); i++) {
+			node.setStateAt(names.get(i), i);
+		}
 	}
 	
 	/**
