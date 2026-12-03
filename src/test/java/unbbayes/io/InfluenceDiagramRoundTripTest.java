@@ -197,7 +197,10 @@ public class InfluenceDiagramRoundTripTest {
 		assertCompilesWithKnownUtilities(reloaded);
 	}
 
-	/** XMLBIF 0.6 (what {@link XMLBIFIO} saves). */
+	/**
+	 * XMLBIF 0.6 (what {@link XMLBIFIO} saves). Before #76 the reader loaded a "complementary"
+	 * explanation phrase as "N/A" (the same in 0.5).
+	 */
 	@Test
 	public void testXmlbif06RoundTrip() throws Exception {
 		ProbabilisticNetwork net = loadFixture();
