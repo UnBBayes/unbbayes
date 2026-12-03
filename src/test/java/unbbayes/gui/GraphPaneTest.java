@@ -94,14 +94,7 @@ public class GraphPaneTest {
 	@After
 	public void tearDown() throws Throwable {
 		// close the window, so its events do not run during later tests (#64)
-		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
-			public void run() {
-				if (window != null) {
-					window.dispose();
-				}
-			}
-		});
-		EdtTestSupport.settle();
+		EdtTestSupport.disposeAndSettle(window);
 	}
 
 	/**

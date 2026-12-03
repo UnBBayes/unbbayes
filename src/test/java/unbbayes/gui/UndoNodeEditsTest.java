@@ -13,8 +13,10 @@ import java.io.File;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
@@ -30,6 +32,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * Driven through the same listeners the user's keys and clicks reach. The panel itself
  * after undo/redo is tested in {@link UndoTablePanelTest}.
  */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class UndoNodeEditsTest {
 
 	private ProbabilisticNetwork net;
@@ -37,12 +40,23 @@ public class UndoNodeEditsTest {
 	private GraphPane pane;
 
 	@Before
-	public void setUp() throws Exception {
-		net = (ProbabilisticNetwork) new NetIO().load(
-				new File(getClass().getResource("/ChestClinic2.net").toURI()));
-		window = new NetworkWindow(net);
-		pane = window.getGraphPane();
-		pane.update();
+	public void setUp() throws Throwable {
+		// build the window on the EDT and let its layout finish before the test (#64)
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() throws Throwable {
+				net = (ProbabilisticNetwork) new NetIO().load(
+						new File(getClass().getResource("/ChestClinic2.net").toURI()));
+				window = new NetworkWindow(net);
+				pane = window.getGraphPane();
+				pane.update();
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	@After
+	public void closeWindow() throws Throwable {
+		EdtTestSupport.disposeAndSettle(window);
 	}
 
 	private String signature() {

@@ -8,6 +8,8 @@ import java.awt.SecondaryLoop;
 import java.awt.Toolkit;
 import java.lang.reflect.InvocationTargetException;
 
+import javax.swing.JInternalFrame;
+
 import org.junit.runners.BlockJUnit4ClassRunner;
 import org.junit.runners.model.FrameworkMethod;
 import org.junit.runners.model.InitializationError;
@@ -27,7 +29,8 @@ import org.junit.runners.model.Statement;
  * <p>
  * Usage: annotate the test class with {@code @RunWith(EdtTestSupport.OnEdt.class)}, build
  * windows in {@code @Before} with {@link #runOnEdt(EdtTask)} followed by {@link #settle()},
- * and call {@link #settle()} wherever the test relies on queued events.
+ * dispose them in {@code @After} with {@link #disposeAndSettle(JInternalFrame)}, and call
+ * {@link #settle()} wherever the test relies on queued events.
  */
 public final class EdtTestSupport {
 
@@ -114,6 +117,21 @@ public final class EdtTestSupport {
 				return;
 			}
 		}
+	}
+
+	/**
+	 * Disposes {@code frame} on the EDT (if not null) and settles, so a test's window and
+	 * the events it still has queued do not run during the next test. For {@code @After}.
+	 */
+	public static void disposeAndSettle(final JInternalFrame frame) throws Throwable {
+		runOnEdt(new EdtTask() {
+			public void run() {
+				if (frame != null) {
+					frame.dispose();
+				}
+			}
+		});
+		settle();
 	}
 
 	/** Dispatches what is queued on the EDT, from the EDT, until the queue is empty. */

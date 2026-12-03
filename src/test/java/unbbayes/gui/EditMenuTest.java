@@ -12,9 +12,11 @@ import javax.swing.JInternalFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
@@ -29,6 +31,7 @@ import unbbayes.util.clipboard.InternalClipboard;
  * Real key presses and the macOS menu bar are checked separately (screenshots and an
  * end-to-end run, see the pull request).
  */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class EditMenuTest {
 
 	private NetworkWindow window;
@@ -41,12 +44,23 @@ public class EditMenuTest {
 	}
 
 	@Before
-	public void loadNetwork() throws Exception {
-		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
-		net = (ProbabilisticNetwork) new NetIO().load(input);
-		window = new NetworkWindow(net);
-		window.getGraphPane().update();
-		InternalClipboard.getInstance().putToClipboard(null);
+	public void loadNetwork() throws Throwable {
+		// build the window on the EDT and let its layout finish before the test (#64)
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() throws Throwable {
+				File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+				net = (ProbabilisticNetwork) new NetIO().load(input);
+				window = new NetworkWindow(net);
+				window.getGraphPane().update();
+				InternalClipboard.getInstance().putToClipboard(null);
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	@After
+	public void closeWindow() throws Throwable {
+		EdtTestSupport.disposeAndSettle(window);
 	}
 
 	private EditMenu menu(final JInternalFrame selected) {

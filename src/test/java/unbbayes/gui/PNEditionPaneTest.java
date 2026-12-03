@@ -6,12 +6,17 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
-/** Tests for the edit-mode toolbar of {@link PNEditionPane}. */
+/**
+ * Tests for the edit-mode toolbar of {@link PNEditionPane}. Runs on the event dispatch
+ * thread, so the window's own layout cannot run in the middle of a test (issue #64).
+ */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class PNEditionPaneTest {
 
 	/**
