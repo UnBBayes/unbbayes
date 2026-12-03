@@ -84,3 +84,17 @@ Used by `src/test/java/unbbayes/io/DneRoundTripTest.java`.
   copied here (their license was not established).
 - Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
 - License: written for this repository, under its license (LGPL).
+
+## netica-time-delay.dne (issue #113)
+
+- Hand-written for UnBBayes (not created by Netica): a dynamic ("time delay") network, in which
+  each node is its own parent through a link delayed by one time step (`delays = ((1), ...);`, one
+  entry per parent), and a delayed parent is declared after its child.
+- Syntax check (#113): compared, outside this repository, with the "Bouncing" example of Netica
+  (saved by Netica 3.25 and 5.04, published on GitHub in `i-Gamma/BN_Mapping`), whose node `x` has
+  `parents = (x, v);` and `delays = ((1), (1));`, `v` being declared after `x`. Those files are
+  not copied here (their license was not established).
+- UnBBayes has no dynamic networks: the test checks that the load fails with a message naming
+  the construct.
+- Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
+- License: written for this repository, under its license (LGPL).

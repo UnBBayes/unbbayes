@@ -1,16 +1,22 @@
 package unbbayes.io;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static unbbayes.io.InfluenceDiagramRoundTripTest.names;
 import static unbbayes.io.InfluenceDiagramRoundTripTest.resource;
 import static unbbayes.io.InfluenceDiagramRoundTripTest.tempFile;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Test;
 
+import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -26,6 +32,8 @@ public class DneConstructsTest {
 	static final String USER_BLOCK = "/testCases/dne/netica-user-block.dne";
 
 	static final String STATE_TITLES = "/testCases/dne/netica-statetitles.dne";
+
+	static final String TIME_DELAY = "/testCases/dne/netica-time-delay.dne";
 
 	/** Loads a fixture as it is (LF) and with CRLF line breaks. */
 	static ProbabilisticNetwork[] loadBoth(String fixture) throws Exception {
@@ -89,5 +97,71 @@ public class DneConstructsTest {
 			assertEquals("[low, high]", c.getStatesCopy().toString());
 			assertEquals("0.0 1.0 1.0 0.0", values(c));
 		}
+	}
+
+	/** Loads a fixture as it is (LF) and with CRLF line breaks, expecting the load to fail. */
+	static List<String> loadErrors(File lf) throws Exception {
+		String text = new String(Files.readAllBytes(lf.toPath()), StandardCharsets.ISO_8859_1)
+				.replace("\r\n", "\n").replace("\n", "\r\n");
+		File crlf = tempFile(".dne");
+		Files.write(crlf.toPath(), text.getBytes(StandardCharsets.ISO_8859_1));
+		List<String> messages = new ArrayList<String>();
+		for (File file : new File[] {lf, crlf}) {
+			try {
+				new DneIO().load(file);
+				fail("loaded " + file);
+			} catch (LoadException e) {
+				messages.add(e.getMessage());
+			}
+		}
+		return messages;
+	}
+
+	/**
+	 * A dynamic network (a node that is its own parent through a time-delay link) cannot be
+	 * represented: the load fails with a message that names the construct and the node.
+	 */
+	@Test
+	public void testTimeDelaySelfParent() throws Exception {
+		for (String message : loadErrors(resource(TIME_DELAY))) {
+			assertTrue(message, message.contains("time-delay"));
+			assertTrue(message, message.contains("node pos"));
+		}
+	}
+
+	/**
+	 * A time-delay link from a node declared before is not loaded as an ordinary link: the load
+	 * fails with a message that names the construct and the node.
+	 */
+	@Test
+	public void testTimeDelayLinkFromEarlierNode() throws Exception {
+		String text = "bnet Delayed {\n"
+				+ "node A {\n\tkind = NATURE;\n\tdiscrete = TRUE;\n\tstates = (yes, no);\n\tparents = ();\n"
+				+ "\tprobs = (0.5, 0.5);\n\t};\n"
+				+ "node B {\n\tkind = NATURE;\n\tdiscrete = TRUE;\n\tstates = (yes, no);\n\tparents = (A);\n"
+				+ "\tprobs = ((0.9, 0.1), (0.2, 0.8));\n\tdelays = (\n\t\t(1));\n\t};\n"
+				+ "};\n";
+		File file = tempFile(".dne");
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.US_ASCII));
+		for (String message : loadErrors(file)) {
+			assertTrue(message, message.contains("time-delay"));
+			assertTrue(message, message.contains("node B"));
+		}
+	}
+
+	/** A "delays" with no delay (all 0) is an ordinary network. */
+	@Test
+	public void testZeroDelays() throws Exception {
+		String text = "bnet Delayed {\n"
+				+ "node A {\n\tkind = NATURE;\n\tdiscrete = TRUE;\n\tstates = (yes, no);\n\tparents = ();\n"
+				+ "\tprobs = (0.5, 0.5);\n\t};\n"
+				+ "node B {\n\tkind = NATURE;\n\tdiscrete = TRUE;\n\tstates = (yes, no);\n\tparents = (A);\n"
+				+ "\tprobs = ((0.9, 0.1), (0.2, 0.8));\n\tdelays = (\n\t\t(0));\n\t};\n"
+				+ "};\n";
+		File file = tempFile(".dne");
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.US_ASCII));
+		ProbabilisticNetwork net = new DneIO().load(file);
+		assertEquals("[A]", names(net.getNode("B").getParents()).toString());
+		assertEquals("0.9 0.1 0.2 0.8", values(net.getNode("B")));
 	}
 }
