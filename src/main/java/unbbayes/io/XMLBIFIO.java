@@ -39,15 +39,24 @@ public class XMLBIFIO implements BaseIO{
 	/**
 	 * Loads a new Probabilistic network from the input file.
 	 * 
+	 * <p>The network is named after the file without its extension; a file name with
+	 * no dot (or only a leading one) is used whole, so names like "asia" load too.</p>
+	 * 
 	 * @param input the input file for the network
 	 * @return The loaded network
 	 * @throws LoadException If the file doesn't describes a network.
 	 * @throws IOException	If an IO error occurs
 	 */
 	public ProbabilisticNetwork load(File input) throws LoadException, IOException{
-		
-		int index = input.getName().lastIndexOf('.');
-		String id = input.getName().substring(0, index);
+
+		// The network id is the file name without its extension. A name with no dot
+		// (or only a leading dot, as in ".xml") has no extension to strip, so the whole
+		// name is used; this is the same guard NetIO applies (#38).
+		String id = input.getName();
+		int index = id.lastIndexOf('.');
+		if (index > 0) {
+			id = id.substring(0, index);
+		}
 		ProbabilisticNetwork pn = new ProbabilisticNetwork(id);	
 		try { 
 			unbbayes.io.xmlbif.version6.XMLBIFIO.loadXML(input, pn);
