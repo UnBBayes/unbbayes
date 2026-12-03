@@ -3,6 +3,7 @@ package unbbayes.evaluation;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.xml.bind.JAXBException;
@@ -62,6 +63,29 @@ public abstract class AEvaluation implements IEvaluation {
 	 * before any evaluation.
 	 */
 	protected double evidenceSetPCCStandardError = Double.NaN;
+
+	/**
+	 * Indexes of the target states that were never sampled when the last confusion matrix was
+	 * computed by {@link #computeCM(List, List)}. Sampling evaluations set it in computeCM;
+	 * exact ones leave it empty (#69).
+	 */
+	protected List<Integer> lastUnsampledTargetStates = Collections.emptyList();
+
+	/** Names of the target states never sampled in the last evaluation (#69). */
+	protected List<String> unsampledTargetStates = Collections.emptyList();
+
+	/**
+	 * Returns the target states that were never sampled in the last evaluation. Their columns of
+	 * the confusion matrices are zeros instead of estimates, the PCC is too low by their share,
+	 * and {@link #getError()} is NaN: the sample size should be raised. Every confusion matrix
+	 * of an evaluation comes from the same sample, so this holds for all of them.
+	 * @return the names of the never sampled target states, empty if there are none or if the
+	 * evaluation is exact.
+	 */
+	@Override
+	public List<String> getUnsampledTargetStates() {
+		return unsampledTargetStates;
+	}
 	
 	public List<EvidenceEvaluation> getEvidenceEvaluationList() {
 		return this.evidenceEvaluationList;
@@ -162,6 +186,11 @@ public abstract class AEvaluation implements IEvaluation {
 		
 		evidenceSetCM = computeCM(targetNodeNameList, evidenceNodeNameList);
 		evidenceSetPCCStandardError = lastPCCStandardError;
+		List<String> unsampled = new ArrayList<String>();
+		for (int state : lastUnsampledTargetStates) {
+			unsampled.add(targetNodeList[0].getStateAt(state));
+		}
+		unsampledTargetStates = Collections.unmodifiableList(unsampled);
 		// As the set LCM was computed, its PCC is now unset (lazy computing)
 		evidenceSetPCC = AEvaluation.UNSET_VALUE;
 		

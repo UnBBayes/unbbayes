@@ -1,6 +1,7 @@
 package unbbayes.evaluation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -131,6 +132,75 @@ public class SamplingEvaluationTest {
 		assertEquals("PCC", 0.68, approximate.getEvidenceSetPCC(), STANDARD_ERRORS * 0.24 / Math.sqrt(n));
 		double expected = 0.24 / Math.sqrt(n);
 		assertEquals("standard error", expected, approximate.getError(), 0.05 * expected);
+		assertTrue(approximate.getUnsampledTargetStates().isEmpty());
+	}
+
+	/**
+	 * #69: a network with more configurations than fit in an int. A chain D0 -> ... -> D39 of
+	 * binary nodes, each independent of its parent and uniform, then T, uniform and independent
+	 * of D39, and E = T. T and E are sampled last, at positions 40 and 41, where the int index of
+	 * the configuration used by {@link MemoryEfficientApproximateEvaluation} had overflowed to a
+	 * factor of 0 (decoding it divided by 0). The posterior of T given E is certain, so the
+	 * exact matrix is the identity and its PCC is 1, whatever the sample.
+	 */
+	@Test
+	public void testConfigurationSpaceLargerThanInt() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("large");
+		ProbabilisticNode previous = null;
+		for (int i = 0; i < 40; i++) {
+			ProbabilisticNode node = newNode(net, "D" + i, 2);
+			if (previous != null) {
+				net.addEdge(new Edge(previous, node));
+			}
+			fillUniform(node.getProbabilityFunction());
+			previous = node;
+		}
+		ProbabilisticNode target = newNode(net, "T", 2);
+		net.addEdge(new Edge(previous, target));
+		fillUniform(target.getProbabilityFunction());
+		ProbabilisticNode evidence = newNode(net, "E", 2);
+		net.addEdge(new Edge(target, evidence));
+		PotentialTable table = evidence.getProbabilityFunction();
+		int[] coord = new int[2];
+		for (int t = 0; t < 2; t++) {
+			for (int e = 0; e < 2; e++) {
+				coord[table.indexOfVariable(evidence)] = e;
+				coord[table.indexOfVariable(target)] = t;
+				table.setValue(coord, e == t ? 1f : 0f);
+			}
+		}
+
+		AEvaluation approximate = factory.create(1000, SEED);
+		quietly(() -> approximate.evaluate(net, list("T"), list("E"), true));
+		assertCMEquals("evidence set", new float[][] { { 1, 0 }, { 0, 1 } },
+				approximate.getEvidenceSetCM(), 1e-6);
+		assertEquals(1, approximate.getEvidenceSetPCC(), 1e-6);
+		assertTrue(approximate.getUnsampledTargetStates().isEmpty());
+	}
+
+	/**
+	 * #69: a target state that is never sampled is reported. T is in its second state with
+	 * probability 1e-6, so 50 trials miss it with probability 0.99995 (and with this seed). Its
+	 * column of the matrix is then zeros and the standard error cannot be estimated (NaN), so
+	 * the evaluation must say which state was missed, for the user to raise the sample size.
+	 */
+	@Test
+	public void testNeverSampledTargetStateIsReported() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("rare");
+		ProbabilisticNode target = newNode(net, "T", 2);
+		ProbabilisticNode evidence = newNode(net, "E", 2);
+		net.addEdge(new Edge(target, evidence));
+		target.getProbabilityFunction().setValue(0, 1 - 1e-6f);
+		target.getProbabilityFunction().setValue(1, 1e-6f);
+		fillUniform(evidence.getProbabilityFunction());
+
+		AEvaluation approximate = factory.create(50, SEED);
+		quietly(() -> approximate.evaluate(net, list("T"), list("E"), false));
+		assertEquals(list("T1"), approximate.getUnsampledTargetStates());
+		float[][] cm = approximate.getEvidenceSetCM();
+		assertEquals(0, cm[0][1], 0);
+		assertEquals(0, cm[1][1], 0);
+		assertTrue(Float.isNaN(approximate.getError()));
 	}
 
 	/**

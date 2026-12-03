@@ -1,6 +1,8 @@
 package unbbayes.evaluation;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import unbbayes.evaluation.exception.EvaluationException;
@@ -175,8 +177,23 @@ final class SampledConfusionMatrix {
 	}
 
 	/**
+	 * @return the indexes of the target states with no trial of positive weight, in increasing
+	 * order: their columns of {@link #getCM()} are zeros, not estimates, and the standard error
+	 * is NaN (#69). Empty if every state was sampled.
+	 */
+	List<Integer> getUnsampledStates() {
+		List<Integer> unsampled = new ArrayList<Integer>();
+		for (int j = 0; j < states; j++) {
+			if (trials[j] == 0) {
+				unsampled.add(j);
+			}
+		}
+		return unsampled;
+	}
+
+	/**
 	 * @return the estimated confusion matrix, CM[i][j] = P(classified as i | true state j).
-	 * A target state that was never sampled has a column of zeros.
+	 * A target state that was never sampled has a column of zeros (see {@link #getUnsampledStates()}).
 	 */
 	float[][] getCM() {
 		float[][] cm = new float[states][states];
