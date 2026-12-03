@@ -3,6 +3,7 @@ rem Starts UnBBayes (Windows launcher; the POSIX equivalent is unbbayes.sh).
 rem It can be started from any folder: %%~dp0 is the folder of this script, where the jar,
 rem the plug-ins and config.cfg are (#34, #41). The working directory is not changed,
 rem so relative file names given as arguments still refer to the folder the user is in.
+rem That config.cfg is only read as defaults; settings are saved to %USERPROFILE%\.unbbayes\config.cfg (#45).
 setlocal
 rem Find the jar: unbbayes-<version>.jar (Maven) or unbbayes.jar (releases, see README.txt)
 set "UNBBAYES_JAR="

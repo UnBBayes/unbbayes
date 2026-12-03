@@ -4,6 +4,7 @@
 # It can be run from any folder, directly or through a symbolic link: it finds the
 # UnBBayes jar in its own folder and passes that folder to UnBBayes as unbbayes.home,
 # so the plug-ins (e.g. the NET and XMLBIF formats) and config.cfg are found there (#34, #41).
+# That config.cfg is only read as defaults; settings are saved to ~/.unbbayes/config.cfg (#45).
 # The working directory is not changed, so relative file names given as arguments
 # (e.g. "unbbayes.sh -n mynet.net") still refer to the folder the user is in.
 #
