@@ -36,6 +36,24 @@ public class LoadWarning implements Serializable {
 	/** {@link #getCode()}: a quoted string of an older .net file had an unescaped quote and was cut there. */
 	public static final String NET_UNESCAPED_QUOTE = "net.unescapedQuote";
 
+	/** {@link #getCode()}: a .dne node of a kind UnBBayes does not know (e.g. ASSUME) was loaded as a chance node (#120). */
+	public static final String DNE_KIND_READ_AS_CHANCE = "dne.kind.readAsChance";
+
+	/** {@link #getCode()}: a chance node of a .dne file has no "probs", its table is all zeros (#120). */
+	public static final String DNE_PROBS_MISSING = "dne.probs.missing";
+
+	/** {@link #getCode()}: HUGIN-specific declarations (HR_...) of .net nodes were ignored (#120). */
+	public static final String NET_HUGIN_DECLARATIONS_IGNORED = "net.huginDeclarations.ignored";
+
+	/** {@link #getCode()}: the potential of a chance node of a .net file is empty, its table is all zeros (#120). */
+	public static final String NET_POTENTIAL_EMPTY = "net.potential.empty";
+
+	/** {@link #getCode()}: an XMLBIF file was read by the reader of another version than the one it declares (#120). */
+	public static final String XMLBIF_VERSION_FALLBACK = "xmlbif.version.fallback";
+
+	/** Base name of the resource bundle with the messages of the codes (#120). */
+	public static final String MESSAGES_BUNDLE = "unbbayes.io.resources.LoadWarningResources";
+
 	private final String code;
 
 	private final String message;
@@ -43,6 +61,8 @@ public class LoadWarning implements Serializable {
 	private final String nodeName;
 
 	private final int line;
+
+	private final Object[] arguments;
 
 	/**
 	 * @param code : identifies the kind of warning (e.g. {@link #DNE_BLOCK_IGNORED}), so that a client
@@ -59,6 +79,23 @@ public class LoadWarning implements Serializable {
 		this.message = message;
 		this.nodeName = nodeName;
 		this.line = line > 0 ? line : 0;
+		this.arguments = new Object[0];
+	}
+
+	public static LoadWarning create(String code, String nodeName, int line, Object... arguments) {
+		return new LoadWarning(code, code, nodeName, line);
+	}
+
+	public Object[] getArguments() {
+		return arguments.clone();
+	}
+
+	public String getMessage(java.util.Locale locale) {
+		return message;
+	}
+
+	public String toString(java.util.Locale locale) {
+		return toString();
 	}
 
 	/**

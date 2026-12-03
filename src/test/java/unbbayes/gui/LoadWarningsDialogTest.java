@@ -98,6 +98,23 @@ public class LoadWarningsDialogTest {
 		assertTrue(none.isEmpty());
 	}
 
+	/**
+	 * The warnings are listed in the given language (#120): messages of the core are translated
+	 * by their codes, other messages (e.g. of plug-ins) are kept, and the line is written in full.
+	 */
+	@Test
+	public void testFormatWarningsTranslated() throws Exception {
+		List<LoadWarning> warnings = new ArrayList<LoadWarning>();
+		warnings.add(LoadWarning.create(LoadWarning.NET_POTENTIAL_EMPTY, "A", 13, "A"));
+		warnings.add(new LoadWarning("b", "Second problem.", null, 7));
+		assertEquals("• Line 13: The potential of node A is empty: its table was filled with zeros, so the network"
+				+ " does not compile until the table is filled in.\n\n• Line 7: Second problem.",
+				LoadWarningsDialog.formatWarnings(warnings, java.util.Locale.ENGLISH));
+		assertEquals("• Linha 13: O potencial do nó A está vazio: sua tabela foi preenchida com zeros, e a rede"
+				+ " não compila até que a tabela seja preenchida.\n\n• Linha 7: Second problem.",
+				LoadWarningsDialog.formatWarnings(warnings, java.util.Locale.forLanguageTag("pt-BR")));
+	}
+
 	/** The dialog is not modal, lists each warning and closes with its button. */
 	@Test
 	public void testDialog() throws Exception {
@@ -115,7 +132,10 @@ public class LoadWarningsDialogTest {
 		onEdt(() -> {
 			assertEquals(ModalityType.MODELESS, dialog.getModalityType());
 			assertTrue(dialog.getTitle(), dialog.getTitle().endsWith("network.dne"));
-			assertEquals("• First problem.\n\n• l.7: Second problem.", dialog.getTextArea().getText());
+			// in the language of the GUI (#120)
+			assertEquals(LoadWarningsDialog.formatWarnings(warnings,
+					unbbayes.util.ResourceController.newInstance().getDefaultLocale()),
+					dialog.getTextArea().getText());
 			assertFalse(dialog.getTextArea().isEditable());
 			assertTrue(dialog.isVisible());
 			dialog.getCloseButton().doClick();

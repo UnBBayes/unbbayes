@@ -94,6 +94,10 @@ public class LoadWarningsDialog extends JDialog {
 	 * @param warnings : the warnings
 	 * @return one paragraph per warning, each starting with a bullet
 	 */
+	public static String formatWarnings(List<LoadWarning> warnings, java.util.Locale locale) {
+		return formatWarnings(warnings);
+	}
+
 	public static String formatWarnings(List<LoadWarning> warnings) {
 		StringBuilder text = new StringBuilder();
 		for (LoadWarning warning : warnings) {
