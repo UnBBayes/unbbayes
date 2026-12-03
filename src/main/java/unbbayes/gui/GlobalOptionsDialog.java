@@ -59,6 +59,14 @@ public class GlobalOptionsDialog extends JDialog {
 
 	private NetworkController controller;
 
+	/**
+	 * Reloads algorithm plugins when plugins are reloaded. Registered with
+	 * {@link UnBBayesPluginContextHolder#addWeakListener(UnBBayesPluginContextHolder.OnReloadActionListener)},
+	 * so this field is what keeps it alive while this dialog is alive (and the
+	 * singleton holder does not keep closed dialogs alive).
+	 */
+	private UnBBayesPluginContextHolder.OnReloadActionListener pluginReloadListener;
+
 	private JTabbedPane jtp;
 
 	private JPanel confirmationPanel;
@@ -374,13 +382,17 @@ public class GlobalOptionsDialog extends JDialog {
 		// registers the "reload action" to the UnBBayesPluginContextHolder, so
 		// that when we press the
 		// "reload plugin" button, inference algorithm's plugins are reloaded as
-		// well
-		UnBBayesPluginContextHolder.newInstance().addListener(
-				new UnBBayesPluginContextHolder.OnReloadActionListener() {
-					public void onReload(EventObject eventObject) {
-						reloadPlugins();
-					}
-				});
+		// well.
+		// A new dialog is created each time the options are opened, so the
+		// listener is kept in a field and added weakly: a strong listener in
+		// the singleton holder would leak every dialog ever opened (issue #35).
+		pluginReloadListener = new UnBBayesPluginContextHolder.OnReloadActionListener() {
+			public void onReload(EventObject eventObject) {
+				reloadPlugins();
+			}
+		};
+		UnBBayesPluginContextHolder.newInstance()
+				.addWeakListener(pluginReloadListener);
 
 		jtp.addTab(resource.getString("algorithmTab"), algorithmMainPanel);
 		jtp.addTab(resource.getString("miscellaneousTab"),
