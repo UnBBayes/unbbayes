@@ -251,6 +251,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"viewMenu","Exibir"},
         {"tbMenu","Barras de Ferramentas"},
         {"showGridItem","Mostrar Grade"},
+        {"cptColumnSumWarning","Esta coluna soma {0}, n\u00e3o 1."},
         {"toolsMenu","Ferramentas"},
         {"samplingMenu","Amostragem"},
         {"windowMenu","Janela"},

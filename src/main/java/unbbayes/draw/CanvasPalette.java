@@ -50,7 +50,8 @@ public final class CanvasPalette {
 			.bars(0x1F5FD1, 0x00A03E).divider(0xE6E9EE)
 			.interval(new Color(0xE5, 0x48, 0x4D, 170))
 			.badges(0xD97706, 0x7C3AED, 0xDB2777).evidence(0x16A34A)
-			.tableHeader(0x1A3670, 0xFFFFFF)
+			.tableHeader(0xF3F4F7, 0x111827)
+			.warning(0xC2410C, 0xFFF1E6)
 			.build();
 
 	/**
@@ -68,7 +69,8 @@ public final class CanvasPalette {
 			.bars(0x3B82F6, 0x22C55E).divider(0x2C313B)
 			.interval(new Color(0xF8, 0x71, 0x71, 170))
 			.badges(0xFBBF24, 0xA78BFA, 0xF472B6).evidence(0x4ADE80)
-			.tableHeader(0x24304A, 0xE8ECF7)
+			.tableHeader(0x262A33, 0xE7E9EE)
+			.warning(0xFB923C, 0x3A2A20)
 			.build();
 
 	private final boolean dark;
@@ -95,6 +97,8 @@ public final class CanvasPalette {
 	private final Color evidence;
 	private final Color tableHeader;
 	private final Color tableHeaderText;
+	private final Color warning;
+	private final Color warningFill;
 
 	private CanvasPalette(Builder b) {
 		this.dark = b.dark;
@@ -121,6 +125,8 @@ public final class CanvasPalette {
 		this.evidence = b.evidence;
 		this.tableHeader = b.tableHeader;
 		this.tableHeaderText = b.tableHeaderText;
+		this.warning = b.warning;
+		this.warningFill = b.warningFill;
 	}
 
 	/**
@@ -270,10 +276,22 @@ public final class CanvasPalette {
 	public Color interval() { return interval; }
 	/** Colour that marks evidence (a finding) on a compiled node. */
 	public Color evidence() { return evidence; }
-	/** Background of CPT parent-state header rows (legacy: blue). */
+	/**
+	 * Background of the CPT editor's headers: the parent-state rows above the values and
+	 * the state-name column on their left. A faint tint of the card surface (legacy: a
+	 * solid navy for headers and yellow for state names).
+	 */
 	public Color tableHeader() { return tableHeader; }
-	/** Text of CPT header rows (legacy: white). */
+	/** Text of the CPT editor's parent-state labels and state names (legacy: white). */
 	public Color tableHeaderText() { return tableHeaderText; }
+	/**
+	 * Colour that marks a problem the user should fix, e.g. a CPT column that does not
+	 * sum to 1: its outline, icon and sum text. Orange, so it is not read as the amber
+	 * chance badge or as an error dialog's red.
+	 */
+	public Color warning() { return warning; }
+	/** Background of cells that {@link #warning()} marks: a pale tint of it. */
+	public Color warningFill() { return warningFill; }
 
 	/** The colour of the small type badge drawn on a node of the given kind. */
 	public Color badge(NodeStyle.Kind kind) {
@@ -304,7 +322,7 @@ public final class CanvasPalette {
 		private final boolean dark;
 		private Color canvas, grid, surface, explanationFill, decisionFill, utilityFill, nodeBorder, text, mutedText, arc,
 				accent, selectionFill, shadow, barLow, barHigh, divider, interval, chanceBadge,
-				decisionBadge, utilityBadge, evidence, tableHeader, tableHeaderText;
+				decisionBadge, utilityBadge, evidence, tableHeader, tableHeaderText, warning, warningFill;
 
 		Builder(boolean dark) { this.dark = dark; }
 
@@ -335,6 +353,7 @@ public final class CanvasPalette {
 		}
 		Builder evidence(int rgb) { evidence = new Color(rgb); return this; }
 		Builder tableHeader(int bg, int fg) { tableHeader = new Color(bg); tableHeaderText = new Color(fg); return this; }
+		Builder warning(int fg, int fill) { warning = new Color(fg); warningFill = new Color(fill); return this; }
 
 		CanvasPalette build() { return new CanvasPalette(this); }
 	}

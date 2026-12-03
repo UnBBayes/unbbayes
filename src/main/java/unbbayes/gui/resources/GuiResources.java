@@ -252,6 +252,7 @@ public class GuiResources extends ListResourceBundle {
         {"recentFilesMenu","Recent Files"},
         {"tbMenu","Toolbars"},
         {"showGridItem","Show Grid"},
+        {"cptColumnSumWarning","This column sums to {0}, not 1."},
         {"toolsMenu","Tools"},
         {"samplingMenu","Sampling"},
         {"windowMenu","Window"},

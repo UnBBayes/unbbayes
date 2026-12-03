@@ -401,6 +401,8 @@ public class PagedGUIPotentialTableFactoryImpl
 					new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW));
 			// values: right-aligned and padded (column 0 keeps the state-name renderer above)
 			table.setDefaultRenderer(Object.class, new CptValueRenderer());
+			// the CPT editor's look (issue #50); columns of a CPT should sum to 1
+			CptTableStyle.install(table, columnValues(potentialTable, currentPageCell));
 
 			// whether this is the first node in the iteration
 			boolean isFirstNode = true;
