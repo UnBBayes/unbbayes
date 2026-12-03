@@ -1,4 +1,5 @@
 unbbayes/prs/bn/TestNodeWithNoStates.class
+unbbayes/gui/SvgIconFilesTest.class
 unbbayes/io/CountCompatibleNetIOTest.class
 unbbayes/MainDebug.class
 unbbayes/gui/ThemeTest.class
