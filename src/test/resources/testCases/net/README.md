@@ -17,3 +17,13 @@
 - Why: saving it as `.net` threw `ArrayIndexOutOfBoundsException` and left a partly written file
   (#102). NetIO now refuses continuous nodes before writing anything.
 - Used by `src/test/java/unbbayes/io/NetContinuousNodeTest.java`.
+
+## asia-saved-before-109.net and HumanIdentification_eng-saved-before-109.net (issue #109)
+
+- Source: `src/test/resources/testCases/asia.net` and
+  `src/test/resources/testCases/hierarchy/HumanIdentification_eng.net`, loaded and saved by `NetIO`
+  as of #103 (PR #108), before #109 escaped the other quoted strings, with the default header
+  colors.
+- Why: files whose strings have no quote, backslash or line break must be written byte for byte
+  as before (HumanIdentification_eng.net has explanation descriptions and phrases).
+- Used by `src/test/java/unbbayes/io/NetStringEscapeTest.java`.
