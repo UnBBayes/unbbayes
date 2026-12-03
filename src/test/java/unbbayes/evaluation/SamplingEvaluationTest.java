@@ -2,6 +2,7 @@ package unbbayes.evaluation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.OutputStream;
 import java.io.PrintStream;
@@ -16,6 +17,7 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameter;
 import org.junit.runners.Parameterized.Parameters;
 
+import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.PotentialTable;
@@ -176,6 +178,63 @@ public class SamplingEvaluationTest {
 				approximate.getEvidenceSetCM(), 1e-6);
 		assertEquals(1, approximate.getEvidenceSetPCC(), 1e-6);
 		assertTrue(approximate.getUnsampledTargetStates().isEmpty());
+	}
+
+	/**
+	 * #73: an evidence node with more than 127 states. E has 200 states and reports T exactly,
+	 * as state 150 when T = 0 and as state 199 when T = 1. The samplers stored states in a byte
+	 * and drew them with a byte counter, so drawing state 150 read cdf[-128] and failed. The
+	 * exact matrix is the identity.
+	 */
+	@Test
+	public void testEvidenceWithMoreThan127States() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("many states");
+		ProbabilisticNode target = newNode(net, "T", 2);
+		ProbabilisticNode evidence = newNode(net, "E", 200);
+		net.addEdge(new Edge(target, evidence));
+		fillUniform(target.getProbabilityFunction());
+		PotentialTable table = evidence.getProbabilityFunction();
+		int[] coord = new int[2];
+		for (int t = 0; t < 2; t++) {
+			for (int e = 0; e < 200; e++) {
+				coord[table.indexOfVariable(evidence)] = e;
+				coord[table.indexOfVariable(target)] = t;
+				table.setValue(coord, e == (t == 0 ? 150 : 199) ? 1f : 0f);
+			}
+		}
+
+		ExactEvaluation exact = new ExactEvaluation();
+		quietly(() -> exact.evaluate(net, list("T"), list("E"), true));
+		float[][] identity = { { 1, 0 }, { 0, 1 } };
+		assertCMEquals("exact", identity, exact.getEvidenceSetCM(), 1e-6);
+
+		AEvaluation approximate = factory.create(500, SEED);
+		quietly(() -> approximate.evaluate(net, list("T"), list("E"), true));
+		assertCMEquals("evidence set", identity, approximate.getEvidenceSetCM(), 1e-6);
+		assertEquals(1, approximate.getEvidenceSetPCC(), 1e-6);
+		assertTrue(approximate.getUnsampledTargetStates().isEmpty());
+	}
+
+	/**
+	 * #73: a node with more states than a sampled byte holds (256) cannot be sampled; the
+	 * evaluation fails at once with an EvaluationException that names it, which the dialog shows.
+	 */
+	@Test
+	public void testNodeWithMoreThan256StatesIsRejected() throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("too many states");
+		ProbabilisticNode target = newNode(net, "T", 2);
+		ProbabilisticNode evidence = newNode(net, "Wide", 300);
+		net.addEdge(new Edge(target, evidence));
+		fillUniform(target.getProbabilityFunction());
+		fillUniform(evidence.getProbabilityFunction());
+
+		AEvaluation approximate = factory.create(100, SEED);
+		try {
+			quietly(() -> approximate.evaluate(net, list("T"), list("Wide"), true));
+			fail("expected an EvaluationException");
+		} catch (EvaluationException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("\"Wide\" has 300 states"));
+		}
 	}
 
 	/**

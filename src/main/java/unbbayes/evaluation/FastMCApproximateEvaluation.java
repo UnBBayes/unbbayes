@@ -93,7 +93,12 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		}
 		mc = sampling;
 		long init = System.currentTimeMillis();
-		mc.start(net, sampleSize);
+		try {
+			mc.start(net, sampleSize);
+		} catch (IllegalArgumentException e) {
+			// e.g. a node with more states than a sampled byte holds (#73)
+			throw new EvaluationException(e.getMessage());
+		}
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 		init = System.currentTimeMillis();

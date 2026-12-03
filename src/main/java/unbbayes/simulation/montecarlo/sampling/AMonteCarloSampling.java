@@ -243,6 +243,25 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	}
 
 	/**
+	 * Checks that every node of the network fits in a sampled byte, i.e. has at most
+	 * {@link IMonteCarloSampling#MAX_STATES} states. Call it before sampling, so that a network
+	 * that cannot be sampled is rejected at once with a message naming the node, rather than
+	 * failing (or wrapping states around) part way through (#73).
+	 * @param pn the network to sample.
+	 * @throws IllegalArgumentException if a node has more than {@link IMonteCarloSampling#MAX_STATES} states.
+	 */
+	protected void checkStatesFitInByte(ProbabilisticNetwork pn) {
+		for (int i = 0; i < pn.getNodeCount(); i++) {
+			Node node = pn.getNodeAt(i);
+			if (node.getStatesSize() > MAX_STATES) {
+				throw new IllegalArgumentException("Node \"" + node.getName() + "\" has "
+						+ node.getStatesSize() + " states, but the Monte Carlo samplers support at most "
+						+ MAX_STATES + " states per node.");
+			}
+		}
+	}
+
+	/**
 	 * Initializes the queue with the nodes that are root. In other words. 
 	 * It will put in the queue the nodes that do not have parents.
 	 * @param nodeAddedList Keeps track of the nodes that have already been 
@@ -314,15 +333,17 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	/**
 	 * Uses the pmf to retrieve the cdf to choose a state from a random generated number (between 0 and 1).
 	 * @param pmf The probability mass function for the node RV that we want to sample the state for.
-	 * @return The sampled state for a given RV (based on its pmf).
+	 * @return The sampled state for a given RV (based on its pmf). It is an int, as states past
+	 * 127 do not fit in a signed byte (#73); store it with <code>(byte)</code> and read it back
+	 * with {@link IMonteCarloSampling#stateIndex(byte)}.
 	 */
-	protected byte getState(double[] pmf) {
+	protected int getState(double[] pmf) {
 		// Cumulative distribution function
 		double[][] cdf;
 		// Draw from the configurable generator (not Math.random()) so samples can be seeded (#43).
 		double numero = random.nextDouble();
 		cdf = getCumulativeDistributionFunction(pmf);
-		for(byte i = 0; i < cdf.length; i++) {
+		for(int i = 0; i < cdf.length; i++) {
 			if(i == 0) {				
 				if (numero <= cdf[i][1]) {
 					return i;							
@@ -453,6 +474,7 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 		int i = size - 1;
 		while (linearCoord != 0) {
 			factorI = factors[i];
+			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 			multidimensionalCoord[i--] = (byte)(linearCoord / factorI);
 			linearCoord %= factorI;
 		}

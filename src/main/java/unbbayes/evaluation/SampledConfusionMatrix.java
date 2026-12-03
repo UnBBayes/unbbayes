@@ -8,6 +8,7 @@ import java.util.Map;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
 
 /**
  * Estimates the confusion matrix of {@link ExactEvaluation} from a sample of the network,
@@ -122,7 +123,8 @@ final class SampledConfusionMatrix {
 
 	/**
 	 * Adds trials with the same sampled states and weight to the estimate.
-	 * @param trial the sampled state of every node, in the sampler's order.
+	 * @param trial the sampled state of every node, in the sampler's order, as unsigned bytes
+	 * (see {@link IMonteCarloSampling#stateIndex(byte)}, #73).
 	 * @param weight the weight of each trial; trials of weight 0 are ignored.
 	 * @param count the number of such trials (1, or the times a configuration was sampled).
 	 */
@@ -132,14 +134,14 @@ final class SampledConfusionMatrix {
 		}
 		long key = 0;
 		for (int k = 0; k < evidencePositions.length; k++) {
-			key = key * evidence[k].getStatesSize() + trial[evidencePositions[k]];
+			key = key * evidence[k].getStatesSize() + IMonteCarloSampling.stateIndex(trial[evidencePositions[k]]);
 		}
 		double[] posterior = posteriorByEvidence.get(key);
 		if (posterior == null) {
 			posterior = computePosterior(trial);
 			posteriorByEvidence.put(key, posterior);
 		}
-		int j = trial[targetPosition];
+		int j = IMonteCarloSampling.stateIndex(trial[targetPosition]);
 		trials[j] += count;
 		double totalWeight = weight * count;
 		double totalWeight2 = weight * weight * count;
@@ -161,7 +163,7 @@ final class SampledConfusionMatrix {
 				condition.getKey().addFinding(condition.getValue());
 			}
 			for (int k = 0; k < evidence.length; k++) {
-				evidence[k].addFinding(trial[evidencePositions[k]]);
+				evidence[k].addFinding(IMonteCarloSampling.stateIndex(trial[evidencePositions[k]]));
 			}
 			net.updateEvidences();
 			double[] posterior = new double[states];
