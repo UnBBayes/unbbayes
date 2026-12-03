@@ -71,3 +71,16 @@ Used by `src/test/java/unbbayes/io/DneRoundTripTest.java`.
   here (their license was not established).
 - Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
 - License: written for this repository, under its license (LGPL).
+
+## netica-statetitles.dne (issue #113)
+
+- Hand-written for UnBBayes (not created by Netica): nodes with both `states` and `statetitles`,
+  as Netica writes them (`statetitles` right after `states`, an empty entry for a state without a
+  title), and a deterministic node whose `functable` names states by their identifiers.
+- Syntax check (#113): compared, outside this repository, with files saved by Netica 2.17 to 6.09
+  and published on GitHub (e.g. networks of `minhvoio/baymin` and `bsrthyle/RepositoryForBBNPaper`
+  and sample nets of RNetica), which write e.g. `statetitles = ("visited", "not visited");` and
+  `statetitles = (, , , , "UseIrrigationAndFertilizerApplication", , );`. Those files are not
+  copied here (their license was not established).
+- Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
+- License: written for this repository, under its license (LGPL).

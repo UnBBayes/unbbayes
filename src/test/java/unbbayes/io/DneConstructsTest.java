@@ -25,6 +25,8 @@ public class DneConstructsTest {
 
 	static final String USER_BLOCK = "/testCases/dne/netica-user-block.dne";
 
+	static final String STATE_TITLES = "/testCases/dne/netica-statetitles.dne";
+
 	/** Loads a fixture as it is (LF) and with CRLF line breaks. */
 	static ProbabilisticNetwork[] loadBoth(String fixture) throws Exception {
 		File lf = resource(fixture);
@@ -65,6 +67,27 @@ public class DneConstructsTest {
 			assertEquals("0.2 0.3 0.5 0.6 0.3 0.1", values(b));
 			assertEquals(200, (int) b.getPosition().getX());
 			assertEquals(240, (int) b.getPosition().getY());
+		}
+	}
+
+	/**
+	 * With both "states" and "statetitles", the titles are the names of the states, as when there
+	 * is no "states" line (the names UnBBayes writes in "statetitles" come back). A state without a
+	 * title keeps its identifier, and so do all the states of a node whose titles are not unique.
+	 * A "functable" refers to the identifiers.
+	 */
+	@Test
+	public void testStatesAndStateTitles() throws Exception {
+		for (ProbabilisticNetwork net : loadBoth(STATE_TITLES)) {
+			Node a = net.getNode("A");
+			assertEquals("[Visited, not visited]", a.getStatesCopy().toString());
+			assertEquals("0.4 0.6", values(a));
+			Node b = net.getNode("B");
+			assertEquals("[None, Irrigation and fertilizer application, Other]", b.getStatesCopy().toString());
+			assertEquals("0.2 0.3 0.5 0.6 0.3 0.1", values(b));
+			Node c = net.getNode("C");
+			assertEquals("[low, high]", c.getStatesCopy().toString());
+			assertEquals("0.0 1.0 1.0 0.0", values(c));
 		}
 	}
 }
