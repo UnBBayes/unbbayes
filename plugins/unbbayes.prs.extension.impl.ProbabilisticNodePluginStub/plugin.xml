@@ -19,7 +19,7 @@
         <parameter id="name" value="Boolean Node For Plugin Test" />
         <parameter id="panelBuilder" value= "unbbayes.gui.table.extension.StubPanelBuilder" />
         <parameter id="description" value="This is a stub in order to test plugins" />
-		<parameter id="icon" value="icon_stub.gif" />
+		<parameter id="icon" value="icon_stub.svg" />
 		<parameter id="cursor" value="cursor_stub.gif" />
     </extension>
 </plugin>

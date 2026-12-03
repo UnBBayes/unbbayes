@@ -211,7 +211,8 @@ public class CoreCPFPluginManager  {
 				if (iconParam != null) {
 					// cursor was provided. Let's use it
 					URL url = this.getUnbbayesPluginContextHolder().getPluginManager().getPluginClassLoader(ext.getDeclaringPluginDescriptor()).getResource(iconParam.valueAsString());
-					icon = (url != null) ? new ImageIcon(url) : null;
+					// an .svg icon is drawn like the toolbar's (issue #50); others as bitmaps
+					icon = unbbayes.gui.SvgIcons.fromUrl(url);
 				}
 				
 				// filling the DTO of plugin 

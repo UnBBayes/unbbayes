@@ -2330,7 +2330,8 @@ public class IconController implements Serializable {
 			return changeNodeTypeIcon;
 		} else {
 			try {
-				changeNodeTypeIcon = new ImageIcon(getClass().getResource("/icons/change-node-type.gif"));
+				// a plug-in node type without its own icon (issue #50)
+				changeNodeTypeIcon = svgOrBitmap(SvgIcons.lucide("puzzle"), "/icons/change-node-type.gif");
 			} catch (NullPointerException e) {
 				return getEmptyIcon();
 			}

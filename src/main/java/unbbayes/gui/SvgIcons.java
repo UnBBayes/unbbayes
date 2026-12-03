@@ -114,6 +114,23 @@ public final class SvgIcons {
 	}
 
 	/**
+	 * Loads an icon a plug-in names by URL: an {@code .svg} file at toolbar size, drawn in
+	 * {@code currentColor} like the toolbar's own icons, or any other file as a bitmap.
+	 *
+	 * @param url where the icon is, e.g. from a plug-in's class loader; may be null
+	 * @return the icon, or {@code null} if {@code url} is null
+	 */
+	public static ImageIcon fromUrl(URL url) {
+		if (url == null) {
+			return null;
+		}
+		if (url.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".svg")) {
+			return new FlatSVGIcon(url).derive(TOOLBAR_SIZE, TOOLBAR_SIZE);
+		}
+		return new ImageIcon(url);
+	}
+
+	/**
 	 * Returns the URL of a class-path resource, or {@code null} if it does not exist.
 	 *
 	 * @param resourcePath class-path location without a leading slash
