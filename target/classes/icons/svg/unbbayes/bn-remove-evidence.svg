@@ -1,6 +1,0 @@
-<!-- UnBBayes icon: remove evidence from the selected node: a node with a cross. Drawn in Lucide's style (24x24, 2px round stroke, currentColor, no fill). -->
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <ellipse cx="10" cy="9" rx="8" ry="5.5" />
-  <path d="m16 16 5 5" />
-  <path d="m21 16-5 5" />
-</svg>
