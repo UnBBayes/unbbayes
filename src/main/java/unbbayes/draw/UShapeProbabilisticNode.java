@@ -353,8 +353,8 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		
 		if( STYPE_NONE == getShapeType() )
 		{  
-			g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getBackColor(), 
-											getWidth()/2, 0,Color.white, false));
+			g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getPaintBackColor(), 
+											getWidth()/2, 0, getPaintFillTop(), false));
  
 			g2.fill(ellipse);
 			g2.setColor(getDrawColor());
@@ -364,8 +364,8 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		else
 		if( STYPE_BAR == getShapeType() )
 		{
-			g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getBackColor(), 
-					getWidth()/2, 0,Color.white, false));
+			g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getPaintBackColor(), 
+					getWidth()/2, 0, getPaintFillTop(), false));
 
  		    g2.fillRect(GAP ,GAP,getWidth()-GAP*2-1,getHeight()-GAP*2-1 );
 		    g2.setColor(getDrawColor());

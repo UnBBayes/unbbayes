@@ -455,8 +455,12 @@ public class UShape extends JComponent implements ActionListener,
 		}
 	}
 
+	/**
+	 * The outline colour, with the legacy blue mapped to the current theme
+	 * (see {@link CanvasPalette}).
+	 */
 	public Color getLineColor() {
-		return lineColor;
+		return themeLine(lineColor);
 	}
 
 	public void setLineColor(Color c) {
@@ -475,12 +479,35 @@ public class UShape extends JComponent implements ActionListener,
 		backColor = c;
 	}
 
+	/**
+	 * Maps a raw line colour to the current theme. Subclasses can change the mapping
+	 * (arcs use the palette's arc colour instead of the node border).
+	 */
+	protected Color themeLine(Color raw) {
+		return CanvasPalette.current().themed(raw, CanvasPalette.Role.LINE);
+	}
+
+	/**
+	 * The fill colour to paint with: {@link #getBackColor()} mapped to the current theme.
+	 * {@link #getBackColor()} itself stays the raw colour, because it is also the model
+	 * node's colour and must not change with the theme.
+	 */
+	protected Color getPaintBackColor() {
+		return CanvasPalette.current().themed(getBackColor(), CanvasPalette.Role.FILL);
+	}
+
+	/** The light end of a node's vertical gradient fill, for the current theme. */
+	protected Color getPaintFillTop() {
+		return CanvasPalette.current().nodeFillTop();
+	}
+
 	public void setBackColorWithoutNode(Color c) {
 		backColor = c;
 	}
 
+	/** The colour outlines and labels are drawn with now, mapped to the current theme. */
 	public Color getDrawColor() {
-		return drawColor;
+		return themeLine(drawColor);
 	}
 
 	public void setDrawColor(Color c) {
@@ -643,6 +670,11 @@ public class UShape extends JComponent implements ActionListener,
 	public void drawText(Graphics g, Rectangle rect, String strName,
 			String strType, Font font) {
 		if (!strName.equals("") && getState() != STATE_WAIT_EDIT) {
+			// Labels drawn in the default outline colour use the theme's text colour instead,
+			// which reads better on the node fill (in dark mode the outline is amarelo).
+			if (CanvasPalette.current().nodeBorder().equals(g.getColor())) {
+				g.setColor(CanvasPalette.current().text());
+			}
 			String str;
 			str = getLimitedTextSize(g, rect, strName, font);
 			Rectangle rectStatic = getTextRect(str);
@@ -680,7 +712,7 @@ public class UShape extends JComponent implements ActionListener,
 			// if this shape is using selection mode, can use selecting line.
 			if (getUseSelection() == true) {
 				if (getState() == STATE_SELECTED) {
-					g.setColor(Color.blue);
+					g.setColor(CanvasPalette.current().accent());
 					g.drawRoundRect(GAP / 2, GAP / 2, getWidth() - GAP - 1,
 							getHeight() - GAP - 1, 5, 5);
 				}
@@ -697,7 +729,7 @@ public class UShape extends JComponent implements ActionListener,
 		textInput = new JTextField(getName(), 10);
 		textInput.setBounds(widthGap, (int) rectText.getY(), (int) getWidth()
 				- widthGap * 2, (int) rectText.getHeight() + 4);
-		textInput.setBackground(Color.white);
+		// let the look and feel colour the in-place editor (white was unreadable in dark mode)
 		textInput.addActionListener(this);
 		textInput.addFocusListener(this);
 		add(textInput);
@@ -1314,10 +1346,10 @@ public class UShape extends JComponent implements ActionListener,
 
 		// by young 1/23/2010
 		if (contain(p.x, p.y)) {
-			setDrawColor(Color.red);
+			setDrawColor(Color.red); // legacy hover colour, mapped to the accent when painted
 			repaint();
 		} else {
-			setDrawColor(getLineColor());
+			setDrawColor(lineColor); // raw, so a later theme switch still applies
 			repaint();
 		}
 	}
@@ -1354,7 +1386,7 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void mouseExited(MouseEvent arg0) {
-		setDrawColor(getLineColor());
+		setDrawColor(lineColor); // raw, so a later theme switch still applies
 		repaint();
 	}
 

@@ -167,6 +167,18 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		}
 	}
 
+	/**
+	 * Arcs use the palette's arc colour for the legacy blue, which is quieter than the
+	 * node border so the nodes stand out (see {@link CanvasPalette}).
+	 */
+	@Override
+	protected Color themeLine(Color raw) {
+		if (CanvasPalette.LEGACY_LINE.equals(raw)) {
+			return CanvasPalette.current().arc();
+		}
+		return super.themeLine(raw);
+	}
+
 	public void paintComponent(Graphics g) {
 		super.paintComponent(g);
 
@@ -190,7 +202,7 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		if (isDisplayLabel()) {
 			Color colorBackup = g2.getColor();
 			try {
-				g2.setColor(Color.BLACK);
+				g2.setColor(CanvasPalette.current().text());
 				this.drawText(g2,
 						new Rectangle(-10, -10, this.getBounds().width + 10,
 								this.getBounds().height),
