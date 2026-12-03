@@ -8,3 +8,12 @@
 - Why: its node names contain parentheses and commas (`AreRelated(member3,person3)`), which
   NetIO wrote but could not read back (#101).
 - Used by `src/test/java/unbbayes/io/NetNodeNameRoundTripTest.java`.
+
+## CN.xml (issue #102)
+
+- Source: a copy (same bytes) of `examples/bn/xml-bif/CN.xml` (also in `release-examples`), an
+  example of this repository: 3 continuous nodes (C2 has the continuous parents C0 and C1 and the
+  discrete parent C3) and 1 discrete node, in XMLBIF.
+- Why: saving it as `.net` threw `ArrayIndexOutOfBoundsException` and left a partly written file
+  (#102). NetIO now refuses continuous nodes before writing anything.
+- Used by `src/test/java/unbbayes/io/NetContinuousNodeTest.java`.
