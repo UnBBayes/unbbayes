@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Aggregator for the modules imported from SVN trunk (issue #148).
+
+  It only lists modules; it is not their parent, so each module keeps its own pom
+  and can still be built alone. The core (the pom at the repository root) is not
+  part of this reactor: install it first.
+
+    mvn -B -DskipTests install                      # core, at the repository root
+    mvn -B -DskipTests install -f modules/pom.xml   # every module listed below
+
+  Maven orders the modules by their dependencies. Modules left out, and why, are
+  listed in modules/README.md.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>br.unb.cic</groupId>
+	<artifactId>unbbayes.modules</artifactId>
+	<version>4.22.19-SNAPSHOT</version>
+	<packaging>pom</packaging>
+	<name>UnBBayes modules (aggregator)</name>
+	<description>Builds the modules imported from SVN trunk against the current core.</description>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- Nothing to deploy from the aggregator itself. -->
+		<maven.deploy.skip>true</maven.deploy.skip>
+	</properties>
+
+	<modules>
+		<!-- Depend on the core only -->
+		<module>unbbayes.learning</module>
+		<module>unbbayes.metaphor</module>
+		<module>unbbayes.metaphor.afin</module>
+		<module>unbbayes.prs.bn.incrementalJT</module>
+		<module>unbbayes.prs.bn.inference.extension.NoisyMax</module>
+		<module>unbbayes.prs.msbn</module>
+		<module>unbbayes.prs.mebn</module>
+		<module>unbbayes.prs.prm</module>
+		<module>unbbayes.prs.mln</module>
+		<module>unbbayes.simulation.montecarlo.sampling</module>
+		<module>unbbayes.plugins.examples.helloworld</module>
+		<module>unbbayes.sample.helloworld</module>
+		<module>unbbayes.server.springframework.boot</module>
+
+		<!-- Depend on other modules too -->
+		<module>unbbayes.learning.incrementalLearning</module>
+		<module>unbbayes.datamining</module>
+		<module>unbbayes.prs.sbn</module>
+		<!-- unbbayes.prs.sbn is their parent but does not list them as modules -->
+		<module>unbbayes.prs.sbn/plugin</module>
+		<module>unbbayes.prs.sbn/cli</module>
+		<module>unbbayes.prs.sbn/server</module>
+		<module>unbbayes.prs.oobn</module>
+		<module>unbbayes.oobn.resources.ja</module>
+		<module>unbbayes.simulation.likelihoodweighting.inference</module>
+		<module>unbbayes.simulation.sampling.GibbsSampling</module>
+		<module>unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm</module>
+		<module>MarkovEngine</module>
+		<module>OptimizerUtils</module>
+		<module>unbbayes.prs.mebn.ssbn.noisymax</module>
+		<module>unbbayes.prs.mebn.ssbn.ssmsbn</module>
+		<module>unbbayes.prs.mebn.ontology.prowl2.textmode</module>
+		<module>unbbayes.prs.mebn.simulation.sampling.GibbsSampling</module>
+	</modules>
+</project>
