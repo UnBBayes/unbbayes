@@ -58,3 +58,16 @@ Used by `src/test/java/unbbayes/io/DneRoundTripTest.java`.
 - Used by `src/test/java/unbbayes/io/DneStringEscapeTest.java`, also with CRLF line breaks and
   with raw UTF-8 and Windows-1252 bytes.
 - License: written for this repository, under its license (LGPL).
+
+## netica-user-block.dne (issue #113)
+
+- Hand-written for UnBBayes (not created by Netica): nodes with a `user U1 { ... };` block of
+  user-defined fields, one before the `title` and `visual` of the node (where Netica 6 writes it),
+  one before the `parents`. A field value has a quoted `}` and a continued line.
+- Syntax check (#113): compared, outside this repository, with two files saved by Netica 6.05
+  and 6.06 and published on GitHub ("Derm" networks of `minhvoio/baymin` and
+  `voracity/x-cat-summer`), which have
+  `user U1 { X_CBN_info = "..."; };` after `belief` and before `visual`. Those files are not copied
+  here (their license was not established).
+- Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
+- License: written for this repository, under its license (LGPL).
