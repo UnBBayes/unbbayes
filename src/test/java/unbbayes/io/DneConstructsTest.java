@@ -35,6 +35,8 @@ public class DneConstructsTest {
 
 	static final String TIME_DELAY = "/testCases/dne/netica-time-delay.dne";
 
+	static final String PARAM = "/testCases/dne/netica-param.dne";
+
 	/** Loads a fixture as it is (LF) and with CRLF line breaks. */
 	static ProbabilisticNetwork[] loadBoth(String fixture) throws Exception {
 		File lf = resource(fixture);
@@ -163,5 +165,47 @@ public class DneConstructsTest {
 		ProbabilisticNetwork net = new DneIO().load(file);
 		assertEquals("[A]", names(net.getNode("B").getParents()).toString());
 		assertEquals("0.9 0.1 0.2 0.8", values(net.getNode("B")));
+	}
+
+	/**
+	 * A "param" block (a disconnected input node of a network fragment, e.g. an evidence model of
+	 * RNetica) has no table, so the fragment is not a Bayesian network: the load fails with a
+	 * message that names the construct and the param.
+	 */
+	@Test
+	public void testParamBlock() throws Exception {
+		for (String message : loadErrors(resource(PARAM))) {
+			assertTrue(message, message.contains("param X_Skill_1"));
+			assertTrue(message, message.contains("disconnected"));
+		}
+	}
+
+	/** The same in the older syntax (files of RNetica saved in 2006): a "param" block with states only. */
+	@Test
+	public void testOldParamBlock() throws Exception {
+		String text = "bnet Easy {\n"
+				+ "param Param1 {\n\tdiscrete = TRUE;\n\tstates = (High, Medium, Low);\n\t};\n"
+				+ "node X {\n\tkind = NATURE;\n\tdiscrete = TRUE;\n\tchance = CHANCE;\n\tstates = (True, False);\n"
+				+ "\tinputs = (theta);\n\tparents = (Param1);\n"
+				+ "\tprobs = ((0.9, 0.1), (0.7, 0.3), (0.5, 0.5));\n\t};\n"
+				+ "};\n";
+		File file = tempFile(".dne");
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.US_ASCII));
+		for (String message : loadErrors(file)) {
+			assertTrue(message, message.contains("param Param1"));
+		}
+	}
+
+	/** A word "param" that does not start a "param" block (e.g. a state) is not one. */
+	@Test
+	public void testParamAsName() throws Exception {
+		String text = "bnet param {\n"
+				+ "node param {\n\tkind = NATURE;\n\tdiscrete = TRUE;\n\tstates = (param, other);\n\tparents = ();\n"
+				+ "\tprobs = (0.5, 0.5);\n\t};\n"
+				+ "};\n";
+		File file = tempFile(".dne");
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.US_ASCII));
+		ProbabilisticNetwork net = new DneIO().load(file);
+		assertEquals("[param, other]", net.getNode("param").getStatesCopy().toString());
 	}
 }

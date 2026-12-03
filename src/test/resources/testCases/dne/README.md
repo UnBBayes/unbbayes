@@ -98,3 +98,19 @@ Used by `src/test/java/unbbayes/io/DneRoundTripTest.java`.
   the construct.
 - Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
 - License: written for this repository, under its license (LGPL).
+
+## netica-param.dne (issue #113)
+
+- Hand-written for UnBBayes (not created by Netica): a network fragment whose only parent is a
+  `param` block (a disconnected input node: states, `kind = DISCONNECTED`, no table), referenced
+  in `parents` and named in `inputs`.
+- Syntax check (#113): compared, outside this repository, with the sample nets of RNetica
+  (`ralmond/RNetica`, `inst/sampleNets`): "ReadingTask", "SpeakingTask" and "WritingTask" (Netica
+  6.09) have this syntax; "Easy3EM", "Medium3EM" and "Hard3EM" (saved by Netica in 2006, version
+  not stated, with CR line breaks) have
+  `param Param1 { discrete = TRUE; states = (High, Medium, Low); };` (tested inline). Those
+  files are not copied here (their license was not established).
+- UnBBayes cannot represent a node without a table: the test checks that the load fails with a
+  message naming the construct.
+- Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
+- License: written for this repository, under its license (LGPL).
