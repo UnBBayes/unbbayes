@@ -58,6 +58,11 @@ public class SvgIconFilesTest {
 		checkFolder(SvgIcons.LUCIDE_DIR);
 	}
 
+	@Test
+	public void unbbayesIconsLoadPaintAndUseCurrentColor() throws Exception {
+		checkFolder(SvgIcons.UNBBAYES_DIR);
+	}
+
 	private static void checkFolder(String dir) throws IOException, URISyntaxException {
 		List<File> svgs = listSvgs(dir);
 		for (File svg : svgs) {
