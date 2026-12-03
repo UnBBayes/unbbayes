@@ -1,2 +1,16 @@
-java -jar -Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer unbbayes-4.22.19-SNAPSHOT.jar
+@echo off
+rem Starts UnBBayes (Windows launcher; the POSIX equivalent is unbbayes.sh).
+rem It can be started from any folder: %%~dp0 is the folder of this script, where the jar,
+rem the plug-ins and config.cfg are (#34, #41). The working directory is not changed,
+rem so relative file names given as arguments still refer to the folder the user is in.
+setlocal
+rem Find the jar: unbbayes-<version>.jar (Maven) or unbbayes.jar (releases, see README.txt)
+set "UNBBAYES_JAR="
+for %%J in ("%~dp0unbbayes-*.jar" "%~dp0unbbayes.jar") do set "UNBBAYES_JAR=%%~fJ"
+if not defined UNBBAYES_JAR (
+  echo unbbayes.bat: no unbbayes.jar or unbbayes-^<version^>.jar found in %~dp0 1>&2
+  exit /b 1
+)
+rem "%~dp0." avoids a trailing backslash right before the closing quote
+java -jar -Xms128M -Xmx1024M -Djavax.xml.transform.TransformerFactory=unbbayes.util.XalanIndentNumberBugFixer "-Dunbbayes.home=%~dp0." "%UNBBAYES_JAR%" %*
 
