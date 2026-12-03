@@ -19,6 +19,21 @@ public class AirIDEvaluationTest {
 	
 	private final float DELTA = .01f;
 	
+	/**
+	 * Fixed seed for the Monte Carlo sample, as in WetGrassEvaluationTest (#43, #47). It was
+	 * chosen (the issue number) before looking at any results. With it every run sees the
+	 * same sample instead of a new random one.
+	 * <p>
+	 * The expected values below are what this estimator gives with 500,000 trials, not the
+	 * exact confusion matrix: FastMCApproximateEvaluation estimates the posterior of the target
+	 * from the same sample, which makes it optimistic at this sample size. Measured for #47:
+	 * over 20 other seeds at 500,000 trials every entry stayed within 0.0046 of its expected
+	 * value (PCC 0.7596 to 0.7615 against 0.7599), well inside DELTA. The exact values
+	 * (ExactEvaluation, about 9 minutes) are lower on the diagonal, e.g. PCC 0.7095,
+	 * cm[0][0] 0.7655, cm[5][5] 0.5818; a 10,000,000-trial run gives PCC 0.7123.
+	 */
+	private static final long SEED = 47L;
+	
 	@BeforeClass
 	public static void oneTimeSetUp() throws Exception {
 		boolean computeTime = true;
@@ -38,7 +53,7 @@ public class AirIDEvaluationTest {
 
 		int sampleSize = 500000;
 
-		evaluationApproximate = new FastMCApproximateEvaluation(sampleSize);
+		evaluationApproximate = new FastMCApproximateEvaluation(sampleSize, SEED);
 		if (computeTime) {
 			time = System.currentTimeMillis();
 		}
