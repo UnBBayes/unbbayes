@@ -15,6 +15,7 @@ import javax.swing.JPanel;
 import unbbayes.evaluation.EvidenceEvaluation;
 import unbbayes.evaluation.FastLWApproximateEvaluation;
 import unbbayes.evaluation.IEvaluation;
+import unbbayes.evaluation.exception.EvaluationCancelledException;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.evaluation.gui.EvaluationPane;
 import unbbayes.gui.LongTaskProgressBar;
@@ -90,12 +91,15 @@ public class EvaluationController {
 	 * itself runs on the calling thread: reading the input pane, the progress bar, the
 	 * results and the error dialogs run on the event dispatch thread, as Swing requires
 	 * (issue #117).
+	 * <p>
+	 * The Cancel button asks the evaluation to stop ({@link IEvaluation#cancel()}); the
+	 * evaluation then throws {@link EvaluationCancelledException}, and the pane goes back
+	 * to the ready state once this thread is done with the network (issue #121).
 	 */
 	void runEvaluation() {
-		final Thread worker = Thread.currentThread();
 		final Request request = SwingThreads.callAndWait(new Callable<Request>() {
 			public Request call() {
-				return startEvaluation(worker);
+				return startEvaluation();
 			}
 		});
 		if (request == null) {
@@ -121,6 +125,7 @@ public class EvaluationController {
 		final float error;
 		try {
 			// Run the long task
+			IEvaluation evaluation = request.evaluation;
 			evaluation.evaluate(network, request.targetNodeNameList, request.evidenceNodeNameList, false);
 			
 			evidenceEvaluationList = evaluation.getBestMarginalImprovement();
@@ -141,6 +146,15 @@ public class EvaluationController {
 					rowData[i][j] = data[i][j];
 				}
 			}
+		} catch (EvaluationCancelledException e) {
+			// Cancelled by the user: not an error, just remove the findings set above
+			network.resetEvidences();
+			SwingThreads.runAndWait(new Runnable() {
+				public void run() {
+					finishEvaluation();
+				}
+			});
+			return;
 		} catch (Exception e) {
 			showErrorAndFinish(e);
 			return;
@@ -187,8 +201,9 @@ public class EvaluationController {
 		});
 	}
 
-	/** What {@link #startEvaluation(Thread)} read from the input pane. */
+	/** What {@link #startEvaluation()} read from the input pane, and the evaluation to run. */
 	private static class Request {
+		IEvaluation evaluation;
 		List<String> targetNodeNameList;
 		List<String> evidenceNodeNameList;
 		Map<String, String> nodeFindingMap;
@@ -198,10 +213,8 @@ public class EvaluationController {
 	/**
 	 * On the EDT: checks and reads the input pane and sets up the progress bar, or reports
 	 * invalid input and returns null.
-	 * @param worker the thread that runs the evaluation, stopped by the progress bar's
-	 * Cancel button
 	 */
-	private Request startEvaluation(Thread worker) {
+	private Request startEvaluation() {
 		evaluationPane.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 		
 		try {
@@ -217,19 +230,21 @@ public class EvaluationController {
 		request.evidenceNodeNameList = evaluationPane.getEvidenceNodeNameList();
 		int sampleSize = evaluationPane.getSampleSizeValue();
 		
-		evaluation = new FastLWApproximateEvaluation(sampleSize);
+		final IEvaluation evaluation = new FastLWApproximateEvaluation(sampleSize);
+		this.evaluation = evaluation;
+		request.evaluation = evaluation;
 		// Start progress bar
-		LongTaskProgressBar progress = new LongTaskProgressBar(false);
-		// Set up what to do once the long task is canceled
+		final LongTaskProgressBar progress = new LongTaskProgressBar(false);
+		// Cancel asks the evaluation to stop; runEvaluation() resets the pane once it has
+		// stopped, so a new run cannot start while this one still uses the network
 		progress.getCancelButton().addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
-				finishEvaluation();
+				progress.getCancelButton().setEnabled(false);
+				evaluation.cancel();
 			}
 		});
 		// Register progress bar as observer of the long task (it updates itself on the EDT)
 		evaluation.registerObserver(progress);
-		// Add thread to progress bar to allow canceling the operation
-		progress.setThread(worker);
 		// Update the pane with the progress bar just created
 		evaluationPane.updateProgressBarPane(progress);
 		request.progress = progress;

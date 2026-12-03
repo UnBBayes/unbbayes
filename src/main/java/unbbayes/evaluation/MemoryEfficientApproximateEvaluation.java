@@ -7,7 +7,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.Map.Entry;
+import java.util.concurrent.CancellationException;
 
+import unbbayes.evaluation.exception.EvaluationCancelledException;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
@@ -57,9 +59,23 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		// 002 2 0 1 35
 		// ...
 		// i x y z nTimes
-		mc = new MapMonteCarloSampling();
+		// This sampler takes no listener: it is stopped from its per-sample step once this
+		// evaluation is cancelled (issue #121)
+		mc = new MapMonteCarloSampling() {
+			@Override
+			protected int[] simulate() {
+				if (MemoryEfficientApproximateEvaluation.this.isCancelled()) {
+					throw new CancellationException();
+				}
+				return super.simulate();
+			}
+		};
 		long init = System.currentTimeMillis();
-		mc.start(net, sampleSize);
+		try {
+			mc.start(net, sampleSize);
+		} catch (CancellationException e) {
+			throw new EvaluationCancelledException();
+		}
 		long end = System.currentTimeMillis();
 		Debug.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 		sampledSet = mc.getSampledStatesMap().entrySet();
@@ -105,6 +121,7 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		Map<Integer, Integer> frequencyTargetMap = new HashMap<Integer, Integer>();
 		
 		for (Entry<Integer, Integer> entry : sampledSet) {
+			checkCancelled();
 			int value = entry.getValue(); 
 			int[] dim = getMultidimensionalCoord(mc.getMultidimensionalCoord(entry.getKey()));
 			Integer previousValue = frequencyTargetMap.get(dim[0]);

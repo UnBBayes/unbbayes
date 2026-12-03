@@ -60,11 +60,15 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		// 002 2 0 1
 		// ...
 		// i x y z
-		lw = new LikelihoodWeightingSampling();
+		LikelihoodWeightingSampling sampling = new LikelihoodWeightingSampling();
+		// Stop sampling once this evaluation is cancelled (issue #121)
+		sampling.addSampleGenerationListener(stopSamplingWhenCancelled());
+		lw = sampling;
 		// Register this long task as observer of the sampling task to get a better approximation of the total progress
 		lw.registerObserver(this);
 //		long init = System.currentTimeMillis();
 		lw.start(net, sampleSize);
+		checkCancelled();
 //		long end = System.currentTimeMillis();
 //		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 //		init = System.currentTimeMillis();
@@ -113,6 +117,7 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 
 		// Iterate over all cases in the LW sample
 		for (int i = 0; i < sampleMatrix.length; i++) {
+			checkCancelled();
 			updateProgress(currentProgress + 1);
 			// Row to compute the weight
 			int row = 0;

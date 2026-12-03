@@ -32,5 +32,13 @@ public interface IEvaluation extends ILongTaskProgressObservable {
 	public void evaluate(ProbabilisticNetwork net,
 			List<String> targetNodeNameList, List<String> evidenceNodeNameList, boolean onlyGCM)  throws EvaluationException;
 
+	/**
+	 * Asks a running evaluation to stop, from any thread. The evaluation checks the request
+	 * in its loops and then throws {@link unbbayes.evaluation.exception.EvaluationCancelledException}
+	 * from {@code evaluate}. Interrupting the thread that runs the evaluation has the same
+	 * effect. Replaces stopping the thread with {@code Thread.stop()} (issue #121).
+	 */
+	public void cancel();
+
 
 }

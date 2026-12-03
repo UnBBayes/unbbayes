@@ -40,6 +40,7 @@ public class ExactEvaluation extends AEvaluation {
 		float [][] postTGivenE = new float[targetNode.getStatesSize()][evidenceStatesProduct];
 		float [][] postEGivenT = new float[evidenceStatesProduct][targetNode.getStatesSize()];
 		for (int row = 0; row < statesProduct; row++) {
+			checkCancelled();
 			// It has the state of target/evidence node at index i (first nodes are target then evidence)
 			int [] states = getMultidimensionalCoord(row);
 			int indexTarget = states[0];
@@ -105,6 +106,7 @@ public class ExactEvaluation extends AEvaluation {
 		byte[][] stateCombinationMatrix = new byte[statesProduct][1 + evidenceNodeList.length];
 		int state = 0;
 		for (int row = 0; row < statesProduct; row++) {
+			checkCancelled();
 			stateCombinationMatrix[row][0] = (byte) (row / (statesProduct / sProd));
 			for (int j = 0; j < evidenceNodeList.length; j++) {
 				sProd *= evidenceNodeList[j].getStatesSize();
@@ -197,6 +199,7 @@ public class ExactEvaluation extends AEvaluation {
 		int stateCurrentNode = 0;
 		int statePreviousNode = 0;
 		for (int row = 0; row < evidenceStatesProduct; row++) {
+			checkCancelled();
 			jointProbability[row] = 1;
 			for (int j = 0; j < evidenceNodeList.length; j++) {
 				sProd *= evidenceNodeList[j].getStatesSize();

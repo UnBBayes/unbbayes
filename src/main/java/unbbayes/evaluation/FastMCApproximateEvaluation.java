@@ -52,9 +52,13 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		// 002 2 0 1
 		// ...
 		// i x y z
-		mc = new MatrixMonteCarloSampling();
+		MatrixMonteCarloSampling sampling = new MatrixMonteCarloSampling();
+		// Stop sampling once this evaluation is cancelled (issue #121)
+		sampling.addSampleGenerationListener(stopSamplingWhenCancelled());
+		mc = sampling;
 		long init = System.currentTimeMillis();
 		mc.start(net, sampleSize);
+		checkCancelled();
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 		init = System.currentTimeMillis();
@@ -102,6 +106,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 
 		// Iterate over all cases in the MC sample
 		for (int i = 0; i < sampleMatrix.length; i++) {
+			checkCancelled();
 			// Row to compute the frequency
 			int row = 0;
 			int currentStatesProduct = evidenceStatesProduct;

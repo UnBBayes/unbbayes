@@ -57,6 +57,10 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 		frm.setVisible(showProgressBar);
 	}
 
+	/**
+	 * @param t thread to interrupt when Cancel is clicked. The task it runs must check
+	 * for the interrupt and stop by itself (issue #121).
+	 */
 	public void setThread(Thread t) {
 		this.t = t;
 	}
@@ -95,14 +99,19 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 		update(); 
 	}
 
-	// The action
+	/**
+	 * Cancels the task: closes the frame and interrupts the thread set with
+	 * {@link #setThread(Thread)}, if any. It used to call {@code Thread.stop()}, which
+	 * throws {@code UnsupportedOperationException} since Java 20 (issue #121).
+	 */
 	protected class CancelActionListener implements ActionListener {
 
-		@SuppressWarnings("deprecation")
 		public void actionPerformed(ActionEvent e) {
 			frm.setVisible(false);
 			frm.dispose();
-			t.stop();
+			if (t != null) {
+				t.interrupt();
+			}
 		}
 	}
 

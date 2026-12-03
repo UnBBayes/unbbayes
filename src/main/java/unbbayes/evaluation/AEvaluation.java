@@ -7,6 +7,7 @@ import java.util.List;
 
 import javax.xml.bind.JAXBException;
 
+import unbbayes.evaluation.exception.EvaluationCancelledException;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.io.BaseIO;
 import unbbayes.io.NetIO;
@@ -15,6 +16,8 @@ import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
+import unbbayes.simulation.montecarlo.sampling.SampleGenerationListener;
 import unbbayes.util.longtask.ILongTaskProgressObserver;
 import unbbayes.util.longtask.LongTaskProgressChangedEvent;
 
@@ -146,6 +149,7 @@ public abstract class AEvaluation implements IEvaluation {
 	protected void evaluate(List<String> targetNodeNameList,
 			List<String> evidenceNodeNameList, boolean onlyGCM) throws EvaluationException {
 		
+		checkCancelled();
 		evidenceSetCM = computeCM(targetNodeNameList, evidenceNodeNameList);
 		// As the set LCM was computed, its PCC is now unset (lazy computing)
 		evidenceSetPCC = AEvaluation.UNSET_VALUE;
@@ -153,6 +157,7 @@ public abstract class AEvaluation implements IEvaluation {
 		if (!onlyGCM) {
 			evidenceEvaluationList = new ArrayList<EvidenceEvaluation>();
 			for (String evidenceName : evidenceNodeNameList) {
+				checkCancelled();
 				EvidenceEvaluation evidenceEvaluation = new EvidenceEvaluation(evidenceName, getEvidenceSetPCC());
 				
 				// Compute individual LCM
@@ -331,6 +336,47 @@ public abstract class AEvaluation implements IEvaluation {
         System.out.println();
     }
 	
+	/* CANCELLATION BEGIN (issue #121) */
+
+	private volatile boolean cancelled = false;
+
+	public void cancel() {
+		cancelled = true;
+	}
+
+	/**
+	 * @return true if {@link #cancel()} was called or the current thread was interrupted
+	 */
+	public boolean isCancelled() {
+		return cancelled || Thread.currentThread().isInterrupted();
+	}
+
+	/**
+	 * Called in the evaluation's loops: stops the evaluation if it was cancelled. Leaves
+	 * the thread's interrupted status as it is.
+	 * @throws EvaluationCancelledException if {@link #isCancelled()}
+	 */
+	protected void checkCancelled() throws EvaluationCancelledException {
+		if (isCancelled()) {
+			throw new EvaluationCancelledException();
+		}
+	}
+
+	/**
+	 * A listener for a Monte Carlo sampler that stops the sampling once this evaluation
+	 * is cancelled. The sampler then just returns, so call {@link #checkCancelled()}
+	 * after it.
+	 */
+	protected SampleGenerationListener stopSamplingWhenCancelled() {
+		return new SampleGenerationListener() {
+			public boolean onSampleGenerated(IMonteCarloSampling sampler, long sampleNumber) {
+				return !isCancelled();
+			}
+		};
+	}
+
+	/* CANCELLATION END */
+
 	/* LONG TASK BEGIN */
 
 	private List<ILongTaskProgressObserver> observers = new ArrayList<ILongTaskProgressObserver>();

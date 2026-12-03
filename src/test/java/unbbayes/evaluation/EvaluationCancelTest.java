@@ -10,7 +10,7 @@ import java.util.List;
 
 import org.junit.Test;
 
-import unbbayes.evaluation.exception.EvaluationException;
+import unbbayes.evaluation.exception.EvaluationCancelledException;
 import unbbayes.io.NetIO;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -19,9 +19,10 @@ import unbbayes.util.longtask.LongTaskProgressChangedEvent;
 
 /**
  * Cooperative cancellation of the evaluations (issue #121): an evaluation stops with an
- * {@link EvaluationException} when the thread that runs it is interrupted, instead of
- * running to the end. (The GUI used to call {@code Thread.stop()}, which throws
- * {@code UnsupportedOperationException} since Java 20.)
+ * {@link EvaluationCancelledException} when the thread that runs it is interrupted or
+ * {@link IEvaluation#cancel()} is called, instead of running to the end. (The GUI used to
+ * call {@code Thread.stop()}, which throws {@code UnsupportedOperationException} since
+ * Java 20.)
  */
 public class EvaluationCancelTest {
 
@@ -75,7 +76,7 @@ public class EvaluationCancelTest {
 			fail(what + " ran to the end although its thread was interrupted");
 		}
 		assertNotNull(what + " neither returned nor threw", outcome.thrown);
-		if (!(outcome.thrown instanceof EvaluationException)) {
+		if (!(outcome.thrown instanceof EvaluationCancelledException)) {
 			throw new AssertionError(what + " threw " + outcome.thrown, outcome.thrown);
 		}
 	}
@@ -123,5 +124,38 @@ public class EvaluationCancelTest {
 		assertCancelled("FastLWApproximateEvaluation", evaluateOnNewThread(evaluation, false));
 		assertTrue("stopped soon after the interrupt, but reported progress "
 				+ reportsAfterInterrupt[0] + " more times", reportsAfterInterrupt[0] < 5);
+	}
+
+	@Test
+	public void everyEvaluationStopsWhenCancelledBeforeStart() throws Exception {
+		IEvaluation[] evaluations = { new FastLWApproximateEvaluation(20000),
+				new FastMCApproximateEvaluation(20000),
+				new MemoryEfficientApproximateEvaluation(20000), new ExactEvaluation() };
+		for (IEvaluation evaluation : evaluations) {
+			evaluation.cancel();
+			assertCancelled(evaluation.getClass().getSimpleName(),
+					evaluateOnNewThread(evaluation, false));
+		}
+	}
+
+	/** {@link IEvaluation#cancel()} from another thread (here: the progress observer's). */
+	@Test
+	public void likelihoodWeightingStopsWhenCancelledWhileRunning() throws Exception {
+		final FastLWApproximateEvaluation evaluation = new FastLWApproximateEvaluation(200000);
+		final int[] reportsAfterCancel = new int[1];
+		final boolean[] cancelled = new boolean[1];
+		evaluation.registerObserver(new ILongTaskProgressObserver() {
+			public void update(LongTaskProgressChangedEvent status) {
+				if (cancelled[0]) {
+					reportsAfterCancel[0]++;
+				} else if (status.getPercentageDone() >= 2500) {
+					cancelled[0] = true;
+					evaluation.cancel();
+				}
+			}
+		});
+		assertCancelled("FastLWApproximateEvaluation", evaluateOnNewThread(evaluation, false));
+		assertTrue("stopped soon after cancel(), but reported progress "
+				+ reportsAfterCancel[0] + " more times", reportsAfterCancel[0] < 5);
 	}
 }
