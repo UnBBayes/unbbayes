@@ -183,6 +183,9 @@ public class DneIO implements BaseIO {
 		// start treating body
 		while (getNext(st) != StreamTokenizer.TT_EOF) {
 			
+			// if declaration is "bnet <name> {", read the name of the network
+			this.loadNetName(st, net);
+			
 			// if declaration is "visual" type, treat it
 			this.loadVisualDeclaration(st, net, networkBuilder);
 			
@@ -370,6 +373,26 @@ public class DneIO implements BaseIO {
             ProbabilisticNode.setExplanationColor(Integer.parseInt(st.sval));
         }
 		
+	}
+	
+	/**
+	 * If the current token is the "bnet" of the "bnet &lt;name&gt; {" declaration, reads the name
+	 * of the network (a Netica identifier) into net. Otherwise, it does not move the token index.
+	 * @param st : tokenizer responsible for reading the DNE file
+	 * @param net :  the network to be filled
+	 * @throws IOException
+	 */
+	protected void loadNetName(StreamTokenizer st, SingleEntityNetwork net) throws IOException {
+		if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("bnet")) {
+			if (this.getNext(st) != StreamTokenizer.TT_WORD) {
+				throw new LoadException(
+						ERROR_NET
+						+ " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ resource.getString("LoadException3"));
+			}
+			net.setName(st.sval);
+		}
 	}
 	
 	/**
