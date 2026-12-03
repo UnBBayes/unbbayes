@@ -689,6 +689,19 @@ public class DneIO implements BaseIO {
 			Edge edge;
 			while (getNext(st) != ';') {
 				parent = net.getNode(st.sval);
+				if (parent == null) {
+					// Netica declares the parents of a node before it, except the parents through
+					// time-delay links of a dynamic network (issue #113), which UnBBayes does not support
+					String line = ERROR_NET + " l." + ((st.lineno() < this.lineno)?this.lineno:st.lineno()) + ": ";
+					if (st.sval.equals(node.getName())) {
+						throw new LoadException(line + "node " + node.getName()
+								+ " is its own parent, through a time-delay link (\"delays\" of a dynamic network)."
+								+ " UnBBayes does not support dynamic networks");
+					}
+					throw new LoadException(line + "parent " + st.sval + " of node " + node.getName()
+							+ " is not declared before it. Netica writes it so only for a time-delay link"
+							+ " (\"delays\" of a dynamic network), which UnBBayes does not support");
+				}
 				edge = new Edge(parent, node);
 				try {
 					net.addEdge(edge);
@@ -896,6 +909,17 @@ public class DneIO implements BaseIO {
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
 				isParentsDeclared = true;
+			} else if (st.sval.equals("delays")) {
+				// the time delay of each link from a parent (dynamic networks, issue #113): all must be 0
+				while (getNext(st) != ';') {
+					if (st.ttype == StreamTokenizer.TT_WORD && !st.sval.matches("0+")) {
+						throw new LoadException(ERROR_NET + " l."
+								+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+								+ ": node " + node.getName() + " has a time-delay link (\"delays\" of a dynamic network)."
+								+ " UnBBayes does not support dynamic networks");
+					}
+				}
+				getNext(st);
 			} else if ((st.sval.equals("probs") || st.sval.equals("functable") || st.sval.equals("belief"))
 					&& node.getType() == Node.DECISION_NODE_TYPE) {
 				// the policy (functable) and the expected utilities (belief) Netica computed.
