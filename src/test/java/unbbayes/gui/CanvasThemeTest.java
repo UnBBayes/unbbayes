@@ -1,0 +1,87 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+
+import javax.swing.UIManager;
+
+import org.junit.AfterClass;
+import org.junit.Test;
+
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+
+import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.UShape;
+import unbbayes.io.NetIO;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/**
+ * Paints a real network canvas off-screen in the light and dark look and feel and checks
+ * that it uses {@link CanvasPalette} (issue #6).
+ */
+public class CanvasThemeTest {
+
+	@AfterClass
+	public static void restoreLightLaf() {
+		FlatLightLaf.setup();
+	}
+
+	private GraphPane paintCanvas() throws Exception {
+		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
+		NetworkWindow window = new NetworkWindow(net);
+		GraphPane pane = window.getGraphPane();
+		pane.setSize(800, 600);
+		pane.update();
+		return pane;
+	}
+
+	private static Color pixel(GraphPane pane, int x, int y) {
+		BufferedImage img = new BufferedImage(pane.getWidth(), pane.getHeight(), BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = img.createGraphics();
+		pane.paint(g);
+		g.dispose();
+		return new Color(img.getRGB(x, y));
+	}
+
+	private void checkTheme(CanvasPalette expected) throws Exception {
+		assertEquals(expected, CanvasPalette.current());
+		GraphPane pane = paintCanvas();
+		// bottom-right corner is empty canvas in ChestClinic2
+		assertEquals(expected.canvas(), pixel(pane, pane.getWidth() - 3, pane.getHeight() - 3));
+		assertEquals(expected.canvas(), pane.getBackground());
+		Node first = pane.getController().getNetwork().getNodes().get(0);
+		UShape shape = pane.getNodeUShape(first);
+		assertEquals(expected.nodeBorder(), shape.getLineColor());
+		// the model's colour must not change with the theme
+		assertEquals(Color.yellow, first.getColor());
+	}
+
+	@Test
+	public void lightLookAndFeelPaintsLightCanvas() throws Exception {
+		FlatLightLaf.setup();
+		checkTheme(CanvasPalette.LIGHT);
+	}
+
+	@Test
+	public void darkLookAndFeelPaintsDarkCanvas() throws Exception {
+		FlatDarkLaf.setup();
+		checkTheme(CanvasPalette.DARK);
+	}
+
+	@Test
+	public void canvasFollowsALiveThemeSwitch() throws Exception {
+		FlatLightLaf.setup();
+		GraphPane pane = paintCanvas();
+		assertEquals(CanvasPalette.LIGHT.canvas(), pane.getBackground());
+		FlatDarkLaf.setup();
+		assertEquals(UIManager.getLookAndFeel().getName(), "FlatLaf Dark");
+		assertEquals(CanvasPalette.DARK.canvas(), pane.getBackground());
+	}
+}
