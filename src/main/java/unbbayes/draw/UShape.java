@@ -775,8 +775,15 @@ public class UShape extends JComponent implements ActionListener,
 					}
 					// if name was OK, then update node name
 					if (controller != null) {
+						final NetworkController renamer = controller;
+						final String newName = textInput.getText();
 						try {
-							controller.setNodeName(node, textInput.getText());
+							// one "Rename" undo step, as with the name field (issue #12)
+							((GraphPane) getCanvas()).recordingNodeEdit(node, "renameEdit", new Runnable() {
+								public void run() {
+									renamer.setNodeName(node, newName);
+								}
+							});
 						} catch (RuntimeException e) {
 							e.printStackTrace();
 							duplicateName = true;

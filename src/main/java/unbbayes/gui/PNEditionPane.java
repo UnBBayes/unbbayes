@@ -379,21 +379,26 @@ public class PNEditionPane extends JPanel {
 
 				// if the selected object is a node.
 				if (selected instanceof Node) {
-					Node nodeAux = (Node) selected;
+					final Node nodeAux = (Node) selected;
 
 					// Event is the key ENTER.
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtName.getText().length() > 0)) {
 						try {
-							String name = txtName.getText(0, txtName.getText()
+							final String name = txtName.getText(0, txtName.getText()
 									.length());
 							matcher = wordPattern.matcher(name);
 							if (matcher.matches()) {
-								if (controller != null) {
-									controller.setNodeName(nodeAux, name);
-								} else {
-									nodeAux.setName(name);
-								}
+								// one "Rename" undo step (issue #12)
+								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
+									public void run() {
+										if (controller != null) {
+											controller.setNodeName(nodeAux, name);
+										} else {
+											nodeAux.setName(name);
+										}
+									}
+								});
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
@@ -419,15 +424,21 @@ public class PNEditionPane extends JPanel {
 				checkIfFilterIsOn();
 				Object selected = netWindow.getGraphPane().getSelected();
 				if (selected instanceof Node) {
-					Node nodeAux = (Node) selected;
+					final Node nodeAux = (Node) selected;
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtDescription.getText().length() > 0)) {
 						try {
-							String name = txtDescription.getText(0,
+							final String name = txtDescription.getText(0,
 									txtDescription.getText().length());
 							matcher = descriptionPattern.matcher(name);
 							if (matcher.matches()) {
-								nodeAux.setDescription(name);
+								// one "Edit Description" undo step (issue #12)
+								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "editDescriptionEdit",
+										new Runnable() {
+											public void run() {
+												nodeAux.setDescription(name);
+											}
+										});
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
@@ -454,8 +465,13 @@ public class PNEditionPane extends JPanel {
 			public void actionPerformed(ActionEvent ae) {
 				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
-					controller.removeState((Node) netWindow.getGraphPane()
-							.getSelected());
+					final Node node = (Node) netWindow.getGraphPane().getSelected();
+					// one "Remove State" undo step, tables included (issue #12)
+					netWindow.getGraphPane().recordingNodeEdit(node, "removeStateEdit", new Runnable() {
+						public void run() {
+							controller.removeState(node);
+						}
+					});
 				}
 			}
 		});
@@ -467,8 +483,13 @@ public class PNEditionPane extends JPanel {
 			public void actionPerformed(ActionEvent ae) {
 				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
-					controller.insertState((Node) netWindow.getGraphPane()
-							.getSelected());
+					final Node node = (Node) netWindow.getGraphPane().getSelected();
+					// one "Add State" undo step, tables included (issue #12)
+					netWindow.getGraphPane().recordingNodeEdit(node, "addStateEdit", new Runnable() {
+						public void run() {
+							controller.insertState(node);
+						}
+					});
 				}
 			}
 		});
@@ -723,6 +744,11 @@ public class PNEditionPane extends JPanel {
 
 		// the below line is for backward compatibility
 		this.setTableOwner(tableOwner);
+
+		// cell and state-name edits in this table can be undone (issue #12, slice 5)
+		if (netWindow.getGraphPane() != null && table != null && table.getTable() != null) {
+			netWindow.getGraphPane().recordTableEdits(table.getTable().getModel(), tableOwner);
+		}
 
 		// the below code was moved into
 		// unbbayes.cps.gui.extension.CPSPanelBuilder
