@@ -1,0 +1,130 @@
+// ~->[DNET-1]->~
+
+// File created by an unlicensed user using Netica 6.05 on Nov 17, 2020 at 20:21:18 UTC.
+
+bnet test {
+AutoCompile = TRUE;
+autoupdate = TRUE;
+whenchanged = 1605644474;
+
+visual V1 {
+	defdispform = BELIEFBARS;
+	nodelabeling = TITLE;
+	NodeMaxNumEntries = 50;
+	nodefont = font {shape= "Arial"; size= 9;};
+	linkfont = font {shape= "Arial"; size= 9;};
+	ShowLinkStrengths = 1;
+	windowposn = (26, 26, 854, 362);
+	resolution = 72;
+	drawingbounds = (1080, 720);
+	showpagebreaks = FALSE;
+	usegrid = TRUE;
+	gridspace = (6, 6);
+	NodeSet Node {BuiltIn = 1; Color = 0x00e1e1e1;};
+	NodeSet Nature {BuiltIn = 1; Color = 0x00f8eed2;};
+	NodeSet Deterministic {BuiltIn = 1; Color = 0x00d3caa6;};
+	NodeSet Finding {BuiltIn = 1; Color = 0x00c8c8c8;};
+	NodeSet Constant {BuiltIn = 1; Color = 0x00ffffff;};
+	NodeSet ConstantValue {BuiltIn = 1; Color = 0x00ffffb4;};
+	NodeSet Utility {BuiltIn = 1; Color = 0x00ffbdbd;};
+	NodeSet Decision {BuiltIn = 1; Color = 0x00dee8ff;};
+	NodeSet Documentation {BuiltIn = 1; Color = 0x00f0fafa;};
+	NodeSet Title {BuiltIn = 1; Color = 0x00ffffff;};
+	PrinterSetting A {
+		margins = (1270, 1270, 1270, 1270);
+		};
+	};
+
+node A {
+	discrete = TRUE;
+	statetitles = (, "state1");
+	kind = NATURE;
+	chance = CHANCE;
+	parents = ();
+	probs = 
+		// state0       state1       
+		  (0.1,         0.9);
+	whenchanged = 1605644474;
+	belief = (0.1, 0.9);
+	visual V1 {
+		center = (192, 168);
+		height = 1;
+		};
+	};
+
+node A1 {
+	discrete = TRUE;
+	statetitles = (, "state1");
+	kind = NATURE;
+	parents = ();
+	whenchanged = 1605642653;
+	belief = (0.5, 0.5);
+	visual V1 {
+		center = (348, 138);
+		height = 2;
+		};
+	};
+
+node A2 {
+	discrete = TRUE;
+	statetitles = (, "state1");
+	kind = NATURE;
+	parents = ();
+	whenchanged = 1605642653;
+	belief = (0.5, 0.5);
+	visual V1 {
+		center = (468, 162);
+		height = 3;
+		};
+	};
+
+node A3 {
+	discrete = TRUE;
+	statetitles = (, "state1");
+	kind = NATURE;
+	parents = ();
+	whenchanged = 1605642654;
+	belief = (0.5, 0.5);
+	visual V1 {
+		center = (612, 174);
+		height = 4;
+		};
+	};
+
+node A4 {
+	discrete = TRUE;
+	statetitles = (, "state1");
+	kind = NATURE;
+	chance = CHANCE;
+	parents = (A, A1, A2, A3);
+	probs = 
+		// state0       state1        // A      A1     A2     A3     
+		  (0.25,         0.75,          // state0 state0 state0 state0 
+		   0.25,         0.75,          // state0 state0 state0 state1 
+		   0.25,         0.75,          // state0 state0 state1 state0 
+		   0.25,         0.75,          // state0 state0 state1 state1 
+		   0.25,         0.75,          // state0 state1 state0 state0 
+		   0.25,         0.75,          // state0 state1 state0 state1 
+		   0.25,         0.75,          // state0 state1 state1 state0 
+		   0.25,         0.75,          // state0 state1 state1 state1 
+		   0.25,         0.75,          // state1 state0 state0 state0 
+		   0.25,         0.75,          // state1 state0 state0 state1 
+		   0.25,         0.75,          // state1 state0 state1 state0 
+		   0.25,         0.75,          // state1 state0 state1 state1 
+		   0.25,         0.75,          // state1 state1 state0 state0 
+		   0.25,         0.75,          // state1 state1 state0 state1 
+		   0.25,         0.75,          // state1 state1 state1 state0 
+		   0.25,         0.75);         // state1 state1 state1 state1 ;
+	numcases = 1;
+	whenchanged = 1605642716;
+	belief = (0.5, 0.5);
+	visual V1 {
+		center = (396, 330);
+		height = 5;
+		link 1 {
+			path = ((224, 195), (363, 304));
+			};
+		};
+	};
+ElimOrder = (A, A1, A2, A3, A4);
+};

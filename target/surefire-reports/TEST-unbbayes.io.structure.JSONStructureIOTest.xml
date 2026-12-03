@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report.xsd" version="3.0.2" name="unbbayes.io.structure.JSONStructureIOTest" time="0.028" tests="1" errors="0" skipped="0" failures="0" flakes="0">
+  <properties>
+    <property name="java.specification.version" value="21"/>
+    <property name="sun.jnu.encoding" value="UTF-8"/>
+    <property name="sun.awt.enableExtraMouseButtons" value="true"/>
+    <property name="java.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/test-classes:/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/classes:/Users/rommelnc/.m2/repository/com/formdev/flatlaf/3.8/flatlaf-3.8.jar:/Users/rommelnc/.m2/repository/com/formdev/flatlaf-extras/3.8/flatlaf-extras-3.8.jar:/Users/rommelnc/.m2/repository/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar:/Users/rommelnc/.m2/repository/javax/help/javahelp/2.0.02/javahelp-2.0.02.jar:/Users/rommelnc/.m2/repository/junit/junit/4.12/junit-4.12.jar:/Users/rommelnc/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2/0.5.1/jaxme2-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2-rt/0.5.1/jaxme2-rt-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmeapi/0.5.1/jaxmeapi-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmejs/0.5.1/jaxmejs-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmexs/0.5.1/jaxmexs-0.5.1.jar:/Users/rommelnc/.m2/repository/xalan/xalan/2.7.0/xalan-2.7.0.jar:/Users/rommelnc/.m2/repository/xml-apis/xml-apis/1.0.b2/xml-apis-1.0.b2.jar:/Users/rommelnc/.m2/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/jpf-1.5-SNAPSHOT.jar:/Users/rommelnc/.m2/repository/log4j/log4j/1.2.17/log4j-1.2.17.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/Users/rommelnc/.m2/repository/cc/mallet/mallet/2.0.8/mallet-2.0.8.jar:/Users/rommelnc/.m2/repository/org/beanshell/bsh/2.0b4/bsh-2.0b4.jar:/Users/rommelnc/.m2/repository/jgrapht/jgrapht/0.6.0/jgrapht-0.6.0.jar:/Users/rommelnc/.m2/repository/net/sf/jwordnet/jwnl/1.4_rc3/jwnl-1.4_rc3.jar:/Users/rommelnc/.m2/repository/commons-logging/commons-logging/1.1.1/commons-logging-1.1.1.jar:/Users/rommelnc/.m2/repository/net/sf/trove4j/trove4j/2.0.2/trove4j-2.0.2.jar:/Users/rommelnc/.m2/repository/com/googlecode/matrix-toolkits-java/mtj/0.9.14/mtj-0.9.14.jar:/Users/rommelnc/.m2/repository/com/googlecode/netlib-java/netlib-java/0.9.3/netlib-java-0.9.3.jar:/Users/rommelnc/.m2/repository/net/sourceforge/f2j/arpack_combined_all/0.1/arpack_combined_all-0.1.jar:/Users/rommelnc/.m2/repository/org/jdom/jdom/1.1/jdom-1.1.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-csv/1.5/commons-csv-1.5.jar:/Users/rommelnc/.m2/repository/org/json/json/20190722/json-20190722.jar"/>
+    <property name="java.vm.vendor" value="Eclipse Adoptium"/>
+    <property name="sun.arch.data.model" value="64"/>
+    <property name="java.vendor.url" value="https://adoptium.net/"/>
+    <property name="user.timezone" value="America/Los_Angeles"/>
+    <property name="os.name" value="Mac OS X"/>
+    <property name="java.vm.specification.version" value="21"/>
+    <property name="sun.java.launcher" value="SUN_STANDARD"/>
+    <property name="user.country" value="US"/>
+    <property name="sun.boot.library.path" value="/Users/rommelnc/.sdkman/candidates/java/21.0.13.1+2-tem/lib"/>
+    <property name="sun.java.command" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire/surefirebooter-20261203010226016_3.jar /Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire 2026-12-03T01-02-25_980-jvmRun1 surefire-20261203010226016_1tmp surefire_0-20261203010226016_2tmp"/>
+    <property name="http.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="jdk.debug" value="release"/>
+    <property name="surefire.test.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/test-classes:/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/classes:/Users/rommelnc/.m2/repository/com/formdev/flatlaf/3.8/flatlaf-3.8.jar:/Users/rommelnc/.m2/repository/com/formdev/flatlaf-extras/3.8/flatlaf-extras-3.8.jar:/Users/rommelnc/.m2/repository/com/github/weisj/jsvg/2.2.0/jsvg-2.2.0.jar:/Users/rommelnc/.m2/repository/javax/help/javahelp/2.0.02/javahelp-2.0.02.jar:/Users/rommelnc/.m2/repository/junit/junit/4.12/junit-4.12.jar:/Users/rommelnc/.m2/repository/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2/0.5.1/jaxme2-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxme2-rt/0.5.1/jaxme2-rt-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmeapi/0.5.1/jaxmeapi-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmejs/0.5.1/jaxmejs-0.5.1.jar:/Users/rommelnc/.m2/repository/jaxme/jaxmexs/0.5.1/jaxmexs-0.5.1.jar:/Users/rommelnc/.m2/repository/xalan/xalan/2.7.0/xalan-2.7.0.jar:/Users/rommelnc/.m2/repository/xml-apis/xml-apis/1.0.b2/xml-apis-1.0.b2.jar:/Users/rommelnc/.m2/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/jpf-1.5-SNAPSHOT.jar:/Users/rommelnc/.m2/repository/log4j/log4j/1.2.17/log4j-1.2.17.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-math3/3.6.1/commons-math3-3.6.1.jar:/Users/rommelnc/.m2/repository/cc/mallet/mallet/2.0.8/mallet-2.0.8.jar:/Users/rommelnc/.m2/repository/org/beanshell/bsh/2.0b4/bsh-2.0b4.jar:/Users/rommelnc/.m2/repository/jgrapht/jgrapht/0.6.0/jgrapht-0.6.0.jar:/Users/rommelnc/.m2/repository/net/sf/jwordnet/jwnl/1.4_rc3/jwnl-1.4_rc3.jar:/Users/rommelnc/.m2/repository/commons-logging/commons-logging/1.1.1/commons-logging-1.1.1.jar:/Users/rommelnc/.m2/repository/net/sf/trove4j/trove4j/2.0.2/trove4j-2.0.2.jar:/Users/rommelnc/.m2/repository/com/googlecode/matrix-toolkits-java/mtj/0.9.14/mtj-0.9.14.jar:/Users/rommelnc/.m2/repository/com/googlecode/netlib-java/netlib-java/0.9.3/netlib-java-0.9.3.jar:/Users/rommelnc/.m2/repository/net/sourceforge/f2j/arpack_combined_all/0.1/arpack_combined_all-0.1.jar:/Users/rommelnc/.m2/repository/org/jdom/jdom/1.1/jdom-1.1.jar:/Users/rommelnc/.m2/repository/org/apache/commons/commons-csv/1.5/commons-csv-1.5.jar:/Users/rommelnc/.m2/repository/org/json/json/20190722/json-20190722.jar"/>
+    <property name="sun.cpu.endian" value="little"/>
+    <property name="user.home" value="/Users/rommelnc"/>
+    <property name="user.language" value="en"/>
+    <property name="java.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.version.date" value="2026-11-17"/>
+    <property name="java.home" value="/Users/rommelnc/.sdkman/candidates/java/21.0.13.1+2-tem"/>
+    <property name="file.separator" value="/"/>
+    <property name="basedir" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons"/>
+    <property name="java.vm.compressedOopsMode" value="Non-zero based"/>
+    <property name="line.separator" value="&#10;"/>
+    <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
+    <property name="java.specification.name" value="Java Platform API Specification"/>
+    <property name="apple.awt.application.name" value="ForkedBooter"/>
+    <property name="surefire.real.class.path" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons/target/surefire/surefirebooter-20261203010226016_3.jar"/>
+    <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
+    <property name="ftp.nonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="java.runtime.version" value="21.0.13.1+2-LTS"/>
+    <property name="user.name" value="rommelnc"/>
+    <property name="stdout.encoding" value="UTF-8"/>
+    <property name="path.separator" value=":"/>
+    <property name="os.version" value="27.2.1"/>
+    <property name="java.runtime.name" value="OpenJDK Runtime Environment"/>
+    <property name="file.encoding" value="UTF-8"/>
+    <property name="java.vm.name" value="OpenJDK 64-Bit Server VM"/>
+    <property name="java.vendor.version" value="Temurin-21.0.13.1+2"/>
+    <property name="localRepository" value="/Users/rommelnc/.m2/repository"/>
+    <property name="java.vendor.url.bug" value="https://github.com/adoptium/adoptium-support/issues"/>
+    <property name="java.io.tmpdir" value="/var/folders/yw/4hlr2_0s7m7d434hbyvx8dcm0000gn/T/"/>
+    <property name="java.version" value="21.0.13.1"/>
+    <property name="user.dir" value="/Users/rommelnc/Developer/unbbayes/git/wt-icons"/>
+    <property name="os.arch" value="aarch64"/>
+    <property name="java.vm.specification.name" value="Java Virtual Machine Specification"/>
+    <property name="native.encoding" value="UTF-8"/>
+    <property name="java.library.path" value="/Users/rommelnc/Library/Java/Extensions:/Library/Java/Extensions:/Network/Library/Java/Extensions:/System/Library/Java/Extensions:/usr/lib/java:."/>
+    <property name="java.vm.info" value="mixed mode, sharing"/>
+    <property name="stderr.encoding" value="UTF-8"/>
+    <property name="java.vendor" value="Eclipse Adoptium"/>
+    <property name="java.vm.version" value="21.0.13.1+2-LTS"/>
+    <property name="sun.io.unicode.encoding" value="UnicodeBig"/>
+    <property name="socksNonProxyHosts" value="local|*.local|169.254/16|*.169.254/16"/>
+    <property name="java.class.version" value="65.0"/>
+  </properties>
+  <testcase name="test" classname="unbbayes.io.structure.JSONStructureIOTest" time="0.028">
+    <system-out><![CDATA[[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes: 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of arcs: 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of parents per node: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 F : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 E : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 D : Num parents = 0 ; CPT size = 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of parents per node: 1
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max CPT size: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes per clique: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{ (F)  (D) }] : number of nodes = 2 ; estimated table size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{ (E)  (D) }] : number of nodes = 2 ; estimated table size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of nodes: 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max table size: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+{"nodes":["F","E","D"],"cliques":[{"nodes":["D","F"],"id":"C0","type":"clique"},{"nodes":["D","E"],"id":"C1","type":"clique"},{"nodes":["D"],"id":"C0_C1","type":"separator"}],"arcs":["D -> F","D -> E"],"states":[2,2,2]}
+{"nodes":["F","E","D"],"cliques":[],"arcs":["D -> F","D -> E"],"states":[2,2,2]}
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes: 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of arcs: 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of parents per node: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 X : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 B : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 D : Num parents = 2 ; CPT size = 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 A : Num parents = 0 ; CPT size = 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 S : Num parents = 0 ; CPT size = 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 L : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 T : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 E : Num parents = 2 ; CPT size = 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of parents per node: 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max CPT size: 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes per clique: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Smoker? (S) Has lung cancer (L) Has bronchitis (B) }] : number of nodes = 3 ; estimated table size = 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Has lung cancer (L) Tuberculosis or cancer (E) Has bronchitis (B) }] : number of nodes = 3 ; estimated table size = 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Has tuberculosis (T) Has lung cancer (L) Tuberculosis or cancer (E) }] : number of nodes = 3 ; estimated table size = 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Positive X-ray? (X) Tuberculosis or cancer (E) }] : number of nodes = 2 ; estimated table size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Tuberculosis or cancer (E) Dyspnoea? (D) Has bronchitis (B) }] : number of nodes = 3 ; estimated table size = 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Has tuberculosis (T) Visit to Asia? (A) }] : number of nodes = 2 ; estimated table size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of nodes: 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max table size: 8
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+{"nodes":["X","B","D","A","S","L","T","E"],"cliques":[{"nodes":["B","L","S"],"id":"C0","type":"clique"},{"nodes":["B","E","L"],"id":"C1","type":"clique"},{"nodes":["E","L","T"],"id":"C2","type":"clique"},{"nodes":["E","X"],"id":"C3","type":"clique"},{"nodes":["B","D","E"],"id":"C4","type":"clique"},{"nodes":["A","T"],"id":"C5","type":"clique"},{"nodes":["B","L"],"id":"C0_C1","type":"separator"},{"nodes":["E","L"],"id":"C1_C2","type":"separator"},{"nodes":["E"],"id":"C1_C3","type":"separator"},{"nodes":["B","E"],"id":"C1_C4","type":"separator"},{"nodes":["T"],"id":"C2_C5","type":"separator"}],"arcs":["E -> X","S -> B","B -> D","E -> D","S -> L","A -> T","T -> E","L -> E"],"states":[2,2,2,2,2,2,2,2]}
+{"nodes":["X","B","D","A","S","L","T","E"],"cliques":[],"arcs":["E -> X","S -> B","B -> D","E -> D","S -> L","A -> T","T -> E","L -> E"],"states":[2,2,2,2,2,2,2,2]}
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of arcs: 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of parents per node: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 F : Num parents = 2 ; CPT size = 27
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 E : Num parents = 1 ; CPT size = 9
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 D : Num parents = 0 ; CPT size = 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 G : Num parents = 0 ; CPT size = 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of parents per node: 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max CPT size: 27
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes per clique: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{G (G)  (F)  (D) }] : number of nodes = 3 ; estimated table size = 27
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{ (E)  (D) }] : number of nodes = 2 ; estimated table size = 9
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of nodes: 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max table size: 27
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+{"nodes":["F","E","D","G"],"cliques":[{"nodes":["D","F","G"],"id":"C0","type":"clique"},{"nodes":["D","E"],"id":"C1","type":"clique"},{"nodes":["D"],"id":"C0_C1","type":"separator"}],"arcs":["G -> F","D -> F","D -> E"],"states":[3,3,3,3]}
+{"nodes":["F","E","D","G"],"cliques":[],"arcs":["G -> F","D -> F","D -> E"],"states":[3,3,3,3]}
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes: 15
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of arcs: 14
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of parents per node: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node1 : Num parents = 0 ; CPT size = 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node2 : Num parents = 2 ; CPT size = 18
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node3 : Num parents = 1 ; CPT size = 9
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node4 : Num parents = 0 ; CPT size = 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node5 : Num parents = 2 ; CPT size = 18
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node6 : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node7 : Num parents = 1 ; CPT size = 6
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node8 : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node9 : Num parents = 1 ; CPT size = 6
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node10 : Num parents = 4 ; CPT size = 72
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node11 : Num parents = 0 ; CPT size = 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node12 : Num parents = 0 ; CPT size = 3
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node13 : Num parents = 0 ; CPT size = 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node14 : Num parents = 0 ; CPT size = 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Node15 : Num parents = 1 ; CPT size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of parents per node: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max CPT size: 72
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes per clique: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node7 (Node7) Node5 (Node5) }] : number of nodes = 2 ; estimated table size = 6
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node9 (Node9) Node11 (Node11) }] : number of nodes = 2 ; estimated table size = 6
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node1 (Node1) }] : number of nodes = 1 ; estimated table size = 2
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node5 (Node5) Node3 (Node3) Node2 (Node2) }] : number of nodes = 3 ; estimated table size = 18
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node4 (Node4) Node3 (Node3) Node2 (Node2) }] : number of nodes = 3 ; estimated table size = 18
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node7 (Node7) Node6 (Node6) }] : number of nodes = 2 ; estimated table size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node9 (Node9) Node8 (Node8) }] : number of nodes = 2 ; estimated table size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node14 (Node14) Node13 (Node13) Node12 (Node12) Node11 (Node11) Node10 (Node10) }] : number of nodes = 5 ; estimated table size = 72
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{Node15 (Node15) Node14 (Node14) }] : number of nodes = 2 ; estimated table size = 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of nodes: 5
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max table size: 72
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+{"nodes":["Node1","Node2","Node3","Node4","Node5","Node6","Node7","Node8","Node9","Node10","Node11","Node12","Node13","Node14","Node15"],"cliques":[{"nodes":["Node5","Node7"],"id":"C0","type":"clique"},{"nodes":["Node11","Node9"],"id":"C1","type":"clique"},{"nodes":["Node1"],"id":"C2","type":"clique"},{"nodes":["Node2","Node3","Node5"],"id":"C3","type":"clique"},{"nodes":["Node2","Node3","Node4"],"id":"C4","type":"clique"},{"nodes":["Node6","Node7"],"id":"C5","type":"clique"},{"nodes":["Node8","Node9"],"id":"C6","type":"clique"},{"nodes":["Node10","Node11","Node12","Node13","Node14"],"id":"C7","type":"clique"},{"nodes":["Node14","Node15"],"id":"C8","type":"clique"},{"nodes":[],"id":"C0_C1","type":"separator"},{"nodes":[],"id":"C0_C2","type":"separator"},{"nodes":["Node5"],"id":"C0_C3","type":"separator"},{"nodes":["Node2","Node3"],"id":"C3_C4","type":"separator"},{"nodes":["Node7"],"id":"C0_C5","type":"separator"},{"nodes":["Node9"],"id":"C1_C6","type":"separator"},{"nodes":["Node11"],"id":"C1_C7","type":"separator"},{"nodes":["Node14"],"id":"C7_C8","type":"separator"}],"arcs":["Node3 -> Node2","Node4 -> Node2","Node4 -> Node3","Node2 -> Node5","Node3 -> Node5","Node7 -> Node6","Node5 -> Node7","Node9 -> Node8","Node11 -> Node9","Node11 -> Node10","Node12 -> Node10","Node13 -> Node10","Node14 -> Node10","Node14 -> Node15"],"states":[2,2,3,3,3,2,2,2,2,2,3,3,2,2,2]}
+{"nodes":["Node1","Node2","Node3","Node4","Node5","Node6","Node7","Node8","Node9","Node10","Node11","Node12","Node13","Node14","Node15"],"cliques":[],"arcs":["Node3 -> Node2","Node4 -> Node2","Node4 -> Node3","Node2 -> Node5","Node3 -> Node5","Node7 -> Node6","Node5 -> Node7","Node9 -> Node8","Node11 -> Node9","Node11 -> Node10","Node12 -> Node10","Node13 -> Node10","Node14 -> Node10","Node14 -> Node15"],"states":[2,2,3,3,3,2,2,2,2,2,3,3,2,2,2]}
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes: 5
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of arcs: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of parents per node: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_1 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_2 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_3 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_4 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Child : Num parents = 4 ; CPT size = 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of parents per node: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max CPT size: 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes per clique: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{C5 (Parent_4) C4 (Parent_3) C3 (Parent_2) C2 (Parent_1) Child (Child) }] : number of nodes = 5 ; estimated table size = 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of nodes: 5
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max table size: 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+{"nodes":["Parent_1","Parent_2","Parent_3","Parent_4","Child"],"cliques":[{"nodes":["Child","Parent_1","Parent_2","Parent_3","Parent_4"],"id":"C0","type":"clique"}],"arcs":["Parent_4 -> Child","Parent_3 -> Child","Parent_2 -> Child","Parent_1 -> Child"],"states":[10,10,10,10,7]}
+{"nodes":["Parent_1","Parent_2","Parent_3","Parent_4","Child"],"cliques":[],"arcs":["Parent_4 -> Child","Parent_3 -> Child","Parent_2 -> Child","Parent_1 -> Child"],"states":[10,10,10,10,7]}
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes: 5
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of arcs: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of parents per node: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_1 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_2 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_3 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Parent_4 : Num parents = 0 ; CPT size = 10
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 Child : Num parents = 4 ; CPT size = 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of parents per node: 4
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max CPT size: 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ============== JunctionTreeAlgorithm ==============
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Number of nodes per clique: 
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: 	 [C{C5 (Parent_4) C4 (Parent_3) C3 (Parent_2) C2 (Parent_1) C8 (Child) }] : number of nodes = 5 ; estimated table size = 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max number of nodes: 5
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: Max table size: 70000
+[DEBUG] class unbbayes.prs.bn.JunctionTreeAlgorithm: ====================================
+{"nodes":["Parent_1","Parent_2","Parent_3","Parent_4","Child"],"cliques":[{"nodes":["Child","Parent_1","Parent_2","Parent_3","Parent_4"],"id":"C0","type":"clique"}],"arcs":["Parent_4 -> Child","Parent_3 -> Child","Parent_2 -> Child","Parent_1 -> Child"],"states":[10,10,10,10,7]}
+{"nodes":["Parent_1","Parent_2","Parent_3","Parent_4","Child"],"cliques":[],"arcs":["Parent_4 -> Child","Parent_3 -> Child","Parent_2 -> Child","Parent_1 -> Child"],"states":[10,10,10,10,7]}
+]]></system-out>
+  </testcase>
+</testsuite>
