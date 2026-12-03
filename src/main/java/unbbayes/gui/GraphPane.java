@@ -28,6 +28,7 @@ import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.UndoManager;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -2388,7 +2389,10 @@ public class GraphPane extends UCanvas {
 			unselectAllNodes();
 
 			// 1. Clone the nodes (attributes and states).
-			Map<Node, Node> originalToClone = new HashMap<Node, Node>();
+			// Keyed by the node object, not by name (Node.equals compares names): after a
+			// delete and a rename between copy and paste, two copied nodes can share a name,
+			// and a HashMap would map both to one copy (issue #37).
+			Map<Node, Node> originalToClone = new IdentityHashMap<Node, Node>();
 			for (SelectionSnapshot.Entry entry : entries) {
 				Node clone = addClonedNode(entry.getNode(), xPixelsToCopy, yPixelsToCopy);
 				if (clone == null) {
