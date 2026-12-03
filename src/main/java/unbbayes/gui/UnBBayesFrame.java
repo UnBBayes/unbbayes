@@ -44,8 +44,6 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
-import javax.swing.plaf.metal.MetalLookAndFeel;
-import javax.swing.plaf.metal.OceanTheme;
 
 import org.java.plugin.PluginManager;
 import org.java.plugin.registry.Extension;
@@ -340,30 +338,6 @@ public class UnBBayesFrame extends JFrame {
 		}
 
 		this.repaint();
-	}
-
-	private void setLnF(String lnfName) {
-		try {
-			if (lnfName.equals("system")) {
-				UIManager.setLookAndFeel(UIManager
-						.getSystemLookAndFeelClassName());
-			} else {
-				UIManager.setLookAndFeel(lnfName);
-			}
-			SwingUtilities.updateComponentTreeUI(this);
-		} catch (UnsupportedLookAndFeelException ex1) {
-			System.err.println(resource
-					.getString("LookAndFeelUnsupportedException") + lnfName);
-		} catch (ClassNotFoundException ex2) {
-			System.err.println(resource
-					.getString("LookAndFeelClassNotFoundException") + lnfName);
-		} catch (InstantiationException ex3) {
-			System.err.println(resource
-					.getString("LookAndFeelInstantiationException") + lnfName);
-		} catch (IllegalAccessException ex4) {
-			System.err.println(resource
-					.getString("LookAndFeelIllegalAccessException") + lnfName);
-		}
 	}
 
 	/**
@@ -774,33 +748,31 @@ public class UnBBayesFrame extends JFrame {
 
 		};
 
-		// create an ActionListener for choosing Metal Look and Feel
+		// create an ActionListener for choosing the light theme
 		alMetal = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("javax.swing.plaf.metal.MetalLookAndFeel");
-				MetalLookAndFeel.setCurrentTheme(new OceanTheme());
-				// MetalLookAndFeel.setCurrentTheme(new DefaultMetalTheme());
+				Theme.LIGHT.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing Motif Look and Feel
+		// create an ActionListener for choosing the dark theme
 		alMotif = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
+				Theme.DARK.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing the Home System Look and Feel
+		// create an ActionListener for following the operating system's light/dark setting
 		alHomeSystem = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("system");
+				Theme.SYSTEM.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
@@ -1025,11 +997,11 @@ public class UnBBayesFrame extends JFrame {
 		JMenuItem tbPlugin = new JCheckBoxMenuItem(
 				resource.getString("tbPlugin"), true);
 
-		JMenuItem metalItem = new JMenuItem(resource.getString("metalItem"),
+		JMenuItem metalItem = new JMenuItem(resource.getString("lightThemeItem"),
 				iconController.getMetalIcon());
-		JMenuItem motifItem = new JMenuItem(resource.getString("motifItem"),
+		JMenuItem motifItem = new JMenuItem(resource.getString("darkThemeItem"),
 				iconController.getMotifIcon());
-		JMenuItem homeItem = new JMenuItem(resource.getString("windowsItem"),
+		JMenuItem homeItem = new JMenuItem(resource.getString("systemThemeItem"),
 				iconController.getHomeIcon());
 		JMenuItem cascadeItem = new JMenuItem(
 				resource.getString("cascadeItem"),
@@ -1901,8 +1873,8 @@ public class UnBBayesFrame extends JFrame {
 		openNet.setToolTipText(resource.getString("openToolTip"));
 		saveNet.setToolTipText(resource.getString("saveToolTip"));
 		// learn.setToolTipText(resource.getString("learningToolTip"));
-		metal.setToolTipText(resource.getString("metalToolTip"));
-		motif.setToolTipText(resource.getString("motifToolTip"));
+		metal.setToolTipText(resource.getString("lightThemeToolTip"));
+		motif.setToolTipText(resource.getString("darkThemeToolTip"));
 		homeSystem.setToolTipText(resource.getString("homeSystemToolTip"));
 		tile.setToolTipText(resource.getString("tileToolTip"));
 		cascade.setToolTipText(resource.getString("cascadeToolTip"));

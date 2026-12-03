@@ -349,6 +349,13 @@
 	</repositories>
 
 	<dependencies>
+		<!-- Modern look and feel: light/dark themes, HiDPI, macOS menu bar (issue #2). -->
+		<dependency>
+			<groupId>com.formdev</groupId>
+			<artifactId>flatlaf</artifactId>
+			<version>3.8</version>
+		</dependency>
+
 
 		<!-- JAVAHELP -->
 		<dependency>

@@ -4,6 +4,7 @@ import java.io.IOException;
 
 import unbbayes.controller.MainController;
 import unbbayes.example.TextModeRunner;
+import unbbayes.gui.Theme;
 import unbbayes.util.Debug;
 
 /**
@@ -64,6 +65,12 @@ public class Main {
     		TextModeRunner.main(args);
     	} else {
     		// graphical mode
+    		try {
+    			Theme.installAtStartup();
+    		} catch (Throwable t) {
+    			// keep the platform default look and feel
+    			System.err.println("Could not install the UnBBayes theme: " + t);
+    		}
     		MainController controller = new MainController();
     		controller.handleCommandLineArguments(args);
     	}

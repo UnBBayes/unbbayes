@@ -1,0 +1,171 @@
+package unbbayes.gui;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.concurrent.TimeUnit;
+import java.util.prefs.Preferences;
+
+import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.FlatLightLaf;
+import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.formdev.flatlaf.themes.FlatMacLightLaf;
+
+/**
+ * The application's look and feel: FlatLaf in a light or dark variant, or whichever
+ * of the two the operating system currently uses.
+ * <p>
+ * The choice is read, in order, from the {@code unbbayes.theme} system property
+ * ({@code light}, {@code dark} or {@code system}), from the user's saved preference,
+ * and finally defaults to {@link #SYSTEM}.
+ */
+public enum Theme {
+	LIGHT, DARK, SYSTEM;
+
+	/** System property that overrides the saved preference, e.g. {@code -Dunbbayes.theme=dark}. */
+	public static final String PROPERTY = "unbbayes.theme";
+
+	private static final String PREF_KEY = "theme";
+
+	/** Returns the theme to use: system property, then saved preference, then {@link #SYSTEM}. */
+	public static Theme current() {
+		return resolve(System.getProperty(PROPERTY), prefs().get(PREF_KEY, null));
+	}
+
+	/**
+	 * Picks the theme from raw settings, without reading them: a valid property value wins,
+	 * then a valid saved value, then {@link #SYSTEM}. Invalid values are ignored rather than
+	 * rejected, so a typo in {@code -Dunbbayes.theme} never stops the application starting.
+	 *
+	 * @param propertyValue value of the {@link #PROPERTY} system property, may be null
+	 * @param savedValue    value saved by {@link #apply()}, may be null
+	 * @return the theme to use, never null
+	 */
+	static Theme resolve(String propertyValue, String savedValue) {
+		Theme fromProperty = parse(propertyValue);
+		if (fromProperty != null) {
+			return fromProperty;
+		}
+		Theme saved = parse(savedValue);
+		return saved != null ? saved : SYSTEM;
+	}
+
+	/** Parses {@code light}, {@code dark} or {@code system}, ignoring case; returns null otherwise. */
+	public static Theme parse(String value) {
+		if (value == null) {
+			return null;
+		}
+		for (Theme theme : values()) {
+			if (theme.name().equalsIgnoreCase(value.trim())) {
+				return theme;
+			}
+		}
+		return null;
+	}
+
+	/** True if this theme renders dark; for {@link #SYSTEM}, asks the operating system. */
+	public boolean isDark() {
+		// only SYSTEM needs to ask the OS, which starts a process, so ask lazily
+		return this == DARK || (this == SYSTEM && osPrefersDark());
+	}
+
+	/**
+	 * Same as {@link #isDark()}, with the operating system's answer passed in (for tests).
+	 *
+	 * @param osDark whether the operating system is in dark mode
+	 */
+	boolean isDark(boolean osDark) {
+		return this == DARK || (this == SYSTEM && osDark);
+	}
+
+	/**
+	 * Installs the current theme. Call once, before any Swing component is created:
+	 * the macOS properties set here are read only when AWT starts.
+	 */
+	public static void installAtStartup() {
+		boolean dark = current().isDark();
+		if (isMac()) {
+			System.setProperty("apple.laf.useScreenMenuBar", "true");
+			System.setProperty("apple.awt.application.name", "UnBBayes");
+			System.setProperty("apple.awt.application.appearance",
+					dark ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua");
+		}
+		setup(dark);
+	}
+
+	/**
+	 * Switches every open window to this theme and remembers the choice.
+	 * On macOS the window title bars keep the appearance chosen at startup until restart.
+	 */
+	public void apply() {
+		prefs().put(PREF_KEY, name());
+		setup(isDark());
+		FlatLaf.updateUI();
+	}
+
+	private static void setup(boolean dark) {
+		if (isMac()) {
+			if (dark) {
+				FlatMacDarkLaf.setup();
+			} else {
+				FlatMacLightLaf.setup();
+			}
+		} else if (dark) {
+			FlatDarkLaf.setup();
+		} else {
+			FlatLightLaf.setup();
+		}
+	}
+
+	private static Preferences prefs() {
+		return Preferences.userNodeForPackage(Theme.class);
+	}
+
+	private static boolean isMac() {
+		return System.getProperty("os.name", "").toLowerCase().startsWith("mac");
+	}
+
+	private static boolean isWindows() {
+		return System.getProperty("os.name", "").toLowerCase().startsWith("windows");
+	}
+
+	/** Best effort: false whenever the answer is unknown. */
+	static boolean osPrefersDark() {
+		if (isMac()) {
+			// Prints "Dark" in dark mode; fails (no such key) in light mode.
+			String out = run("defaults", "read", "-g", "AppleInterfaceStyle");
+			return out != null && out.trim().equalsIgnoreCase("dark");
+		}
+		if (isWindows()) {
+			String out = run("reg", "query",
+					"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+					"/v", "AppsUseLightTheme");
+			return out != null && out.contains("0x0");
+		}
+		return false;
+	}
+
+	/** Runs a short command and returns its output, or null if it fails or takes over 2 seconds. */
+	private static String run(String... command) {
+		try {
+			Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
+			StringBuilder out = new StringBuilder();
+			BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
+			try {
+				String line;
+				while ((line = reader.readLine()) != null) {
+					out.append(line).append('\n');
+				}
+			} finally {
+				reader.close();
+			}
+			if (!process.waitFor(2, TimeUnit.SECONDS)) {
+				process.destroy();
+				return null;
+			}
+			return process.exitValue() == 0 ? out.toString() : null;
+		} catch (Exception e) {
+			return null;
+		}
+	}
+}
