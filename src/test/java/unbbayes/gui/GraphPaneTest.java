@@ -439,4 +439,164 @@ public class GraphPaneTest {
 		pane.new CopyPasteKeyManager().keyPressed(paste);
 		assertTrue(paste.isConsumed());
 	}
+
+	// ---------------------------------------------------------------------------------
+	// Issue #9 / #10: cut and paste keep arcs and tables.
+	// ---------------------------------------------------------------------------------
+
+	/** The values of a node's table, in table order. */
+	private static float[] tableValues(Node node) {
+		unbbayes.prs.bn.PotentialTable table = (unbbayes.prs.bn.PotentialTable)
+				((unbbayes.prs.bn.IRandomVariable) node).getProbabilityFunction();
+		float[] values = new float[table.tableSize()];
+		for (int i = 0; i < values.length; i++) {
+			values[i] = table.getValue(i);
+		}
+		return values;
+	}
+
+	/** Names of a node's parents, in the order its table lists them. */
+	private static List<String> tableParentNames(Node node) {
+		unbbayes.prs.bn.PotentialTable table = (unbbayes.prs.bn.PotentialTable)
+				((unbbayes.prs.bn.IRandomVariable) node).getProbabilityFunction();
+		List<String> names = new ArrayList<String>();
+		for (int i = 1; i < table.variableCount(); i++) {
+			names.add(table.getVariableAt(i).getName());
+		}
+		return names;
+	}
+
+	private void select(GraphPane pane, String... names) {
+		for (Node node : net.getNodes()) {
+			pane.getNodeUShape(node).setState(unbbayes.draw.UShape.STATE_NONE, null);
+		}
+		for (String name : names) {
+			pane.getNodeUShape(net.getNode(name)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		}
+	}
+
+	/**
+	 * Issue #9: cutting Tuberculosis and TuberculosisOrCancer and pasting them back must
+	 * restore the arc between them, the arcs from parents that stayed (Asia, LungCancer),
+	 * the original names (now free again) and the exact tables.
+	 */
+	@Test
+	public void testCutPasteKeepsArcsTablesAndNames() {
+		GraphPane pane = this.window.getGraphPane();
+		List<String> warnings = new ArrayList<String>();
+		pane.setPasteWarningHandler(w -> warnings.addAll(w));
+		float[] tb = tableValues(net.getNode("Tuberculosis"));
+		float[] toc = tableValues(net.getNode("TuberculosisOrCancer"));
+		List<String> tocParents = tableParentNames(net.getNode("TuberculosisOrCancer"));
+		int nodes = net.getNodeCount();
+
+		select(pane, "Tuberculosis", "TuberculosisOrCancer");
+		pane.cutSelection();
+		assertEquals(nodes - 2, net.getNodeCount());
+		pane.pasteFromClipboard();
+
+		assertEquals(nodes, net.getNodeCount());
+		Node pastedTb = net.getNode("Tuberculosis");
+		Node pastedToc = net.getNode("TuberculosisOrCancer");
+		assertNotNull("cut + paste keeps the name", pastedTb);
+		assertNotNull("cut + paste keeps the name", pastedToc);
+		assertEquals(java.util.Collections.singletonList("Asia"), tableParentNames(pastedTb));
+		assertEquals(tocParents, tableParentNames(pastedToc));
+		assertTrue(pastedToc.getParents().contains(pastedTb));
+		org.junit.Assert.assertArrayEquals(tb, tableValues(pastedTb), 1e-6f);
+		org.junit.Assert.assertArrayEquals(toc, tableValues(pastedToc), 1e-6f);
+		assertTrue("nothing to warn about: " + warnings, warnings.isEmpty());
+	}
+
+	/**
+	 * Issue #10, same network: a copy of Dyspnoea keeps its links to the original parents
+	 * (which were not copied), so its table is copied exactly.
+	 */
+	@Test
+	public void testCopyPasteInSameNetworkLinksOriginalParents() {
+		GraphPane pane = this.window.getGraphPane();
+		List<String> warnings = new ArrayList<String>();
+		pane.setPasteWarningHandler(w -> warnings.addAll(w));
+		Node dyspnoea = net.getNode("Dyspnoea");
+		select(pane, "Dyspnoea");
+		pane.copySelection();
+		pane.pasteFromClipboard();
+
+		Node copy = net.getNode("Dyspnoea_1");
+		assertNotNull(copy);
+		assertEquals(tableParentNames(dyspnoea), tableParentNames(copy));
+		assertTrue(copy.getParents().contains(net.getNode("Bronchitis")));
+		org.junit.Assert.assertArrayEquals(tableValues(dyspnoea), tableValues(copy), 1e-6f);
+		assertTrue(warnings.isEmpty());
+	}
+
+	/**
+	 * Issue #10, other network: the parent is not there, so the copy has no parent, its
+	 * table is the original averaged over the parent's states, and the user is warned.
+	 */
+	@Test
+	public void testPasteIntoAnotherNetworkAveragesMissingParent() throws Exception {
+		GraphPane pane = this.window.getGraphPane();
+		Node xray = net.getNode("Xray");
+		float[] original = tableValues(xray);
+		float[] weights = unbbayes.prs.bn.SelectionSnapshot.parentWeights(net.getNode("TuberculosisOrCancer"));
+		select(pane, "Xray");
+		pane.copySelection();
+
+		ProbabilisticNetwork other = (ProbabilisticNetwork) new NetIO().load(
+				new File(getClass().getResource("/ChestClinic2.net").toURI()));
+		NetworkWindow otherWindow = new NetworkWindow(other);
+		List<String> warnings = new ArrayList<String>();
+		otherWindow.getGraphPane().setPasteWarningHandler(w -> warnings.addAll(w));
+		otherWindow.getGraphPane().pasteFromClipboard();
+
+		Node copy = other.getNode("Xray_1"); // other has its own Xray
+		assertNotNull(copy);
+		// other's TuberculosisOrCancer has the same name but is a different node: not linked
+		assertTrue(copy.getParents().isEmpty());
+		float[] values = tableValues(copy);
+		int states = xray.getStatesSize();
+		assertEquals(states, values.length);
+		// Xray's table: Xray varies fastest, then TuberculosisOrCancer
+		float sum = 0;
+		for (int x = 0; x < states; x++) {
+			float expected = 0;
+			for (int p = 0; p < weights.length; p++) {
+				expected += weights[p] * original[p * states + x];
+			}
+			assertEquals(expected, values[x], 1e-6f);
+			sum += values[x];
+		}
+		assertEquals(1f, sum, 1e-5f);
+		assertEquals(warnings.toString(), 1, warnings.size());
+		assertTrue(warnings.get(0).contains("TuberculosisOrCancer"));
+	}
+
+	/**
+	 * The clipboard is a snapshot: deleting the copied node's parent before pasting must
+	 * not break the paste (the old code copied a table of the wrong size).
+	 */
+	@Test
+	public void testPasteAfterParentWasDeleted() {
+		GraphPane pane = this.window.getGraphPane();
+		List<String> warnings = new ArrayList<String>();
+		pane.setPasteWarningHandler(w -> warnings.addAll(w));
+		select(pane, "Xray");
+		pane.copySelection();
+		select(pane, "TuberculosisOrCancer");
+		pane.deleteSelection();
+		pane.pasteFromClipboard();
+
+		Node copy = net.getNode("Xray_1");
+		assertNotNull(copy);
+		assertTrue(copy.getParents().isEmpty());
+		float[] values = tableValues(copy);
+		assertEquals(copy.getStatesSize(), values.length);
+		float sum = 0;
+		for (float value : values) {
+			sum += value;
+		}
+		assertEquals(1f, sum, 1e-5f);
+		assertEquals(1, warnings.size());
+	}
 }

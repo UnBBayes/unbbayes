@@ -21,6 +21,7 @@ import java.awt.event.WindowListener;
 import java.awt.geom.Point2D;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -78,7 +79,9 @@ import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.extension.IPluginNode;
@@ -394,8 +397,11 @@ public class GraphPane extends UCanvas {
 		// Set general attributes
 		
 		// Name
-		String newName = originalNode.getName() + "_1";
-		newName = getUniqueName(newName);
+		// keep the original name if it is free (e.g. after a cut), otherwise Name_1, Name_2...
+		String newName = originalNode.getName();
+		if (isNodeNameTaken(newName)) {
+			newName = getUniqueName(newName + "_1");
+		}
 		clonedNode.setName(newName);
 		Debug.println("Cloned: " + newName);
 		
@@ -436,6 +442,16 @@ public class GraphPane extends UCanvas {
 		
 		return clonedNode; 
 
+	}
+
+	/** True if a node in this network already has {@code name}. */
+	private boolean isNodeNameTaken(String name) {
+		for (Node node : controller.getGraph().getNodes()) {
+			if (name.equals(node.getName())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1728,19 +1744,30 @@ public class GraphPane extends UCanvas {
 		return !getSelectedGroup().isEmpty();
 	}
 
-	/** Copies the selected nodes to UnBBayes's internal clipboard. Does nothing if none is selected. */
+	/**
+	 * Copies the selected nodes to UnBBayes's internal clipboard, as a
+	 * {@link SelectionSnapshot}: each node's parents and table are frozen now, so later edits
+	 * (or a cut) cannot change what gets pasted. Does nothing if no node is selected.
+	 */
 	public void copySelection() {
 		List<Node> group = getSelectedGroup();
 		if (!group.isEmpty()) {
-			InternalClipboard.getInstance().putToClipboard(group);
+			InternalClipboard.getInstance().putToClipboard(
+					SelectionSnapshot.capture(controller.getGraph(), group));
 		}
 	}
 
-	/** Copies the selected nodes to the internal clipboard, then deletes them from the network. */
+	/**
+	 * Copies the selected nodes to the internal clipboard, then deletes them from the network.
+	 * The snapshot is taken before deleting, so pasting brings back the arcs and tables the
+	 * nodes had (issue #9).
+	 */
 	public void cutSelection() {
 		List<Node> group = getSelectedGroup();
 		if (!group.isEmpty()) {
-			InternalClipboard.getInstance().putToClipboard(group);
+			// order matters: deleting first would strip the arcs and shrink the tables
+			InternalClipboard.getInstance().putToClipboard(
+					SelectionSnapshot.capture(controller.getGraph(), group));
 			super.DeleteSelectedShape();
 		}
 	}
@@ -1748,18 +1775,77 @@ public class GraphPane extends UCanvas {
 	/**
 	 * Pastes the nodes on the internal clipboard, near the last mouse position, and selects
 	 * the pasted copies. Does nothing if the clipboard holds no nodes.
+	 * <p>
+	 * What the copies are linked to:
+	 * <ul>
+	 * <li>arcs between copied nodes are recreated between the copies;</li>
+	 * <li>an arc from a parent that was not copied is kept if that parent is in this network
+	 * (copy-paste or cut-paste in the same network), so the table is copied exactly;</li>
+	 * <li>otherwise (pasting into another network, or the parent was deleted) the copy has no
+	 * such parent, its table is averaged over that parent's states, weighted by its marginal
+	 * when one is known, and the user is told (see {@link #setPasteWarningHandler}).</li>
+	 * </ul>
+	 * Node types that cannot be copied yet are skipped, with a warning.
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
 		Object fromClipboard = InternalClipboard.getInstance().getFromClipboard();
-		if (!(fromClipboard instanceof List) || ((List<?>) fromClipboard).isEmpty()) {
+		SelectionSnapshot snapshot;
+		if (fromClipboard instanceof SelectionSnapshot) {
+			snapshot = (SelectionSnapshot) fromClipboard;
+		} else if (fromClipboard instanceof List) {
+			// older callers (and plug-ins) may still put a plain list of nodes on the clipboard
+			snapshot = SelectionSnapshot.capture(null, (List<Node>) fromClipboard);
+		} else {
+			return;
+		}
+		if (snapshot.isEmpty()) {
 			return;
 		}
 		try {
-			pasteSupport.pasteAndDrawNodes((List<Node>) fromClipboard);
+			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot);
+			if (!warnings.isEmpty() && pasteWarningHandler != null) {
+				pasteWarningHandler.accept(warnings);
+			}
 		} catch (Exception ex) {
 			Debug.println(GraphPane.class, "Error pasting", ex);
 		}
+	}
+
+	/**
+	 * Receives the messages a paste produced (parents that could not be linked, nodes that
+	 * could not be copied). By default they are shown in a dialog; tests and embedding
+	 * applications can replace that. Null means ignore them.
+	 */
+	private java.util.function.Consumer<List<String>> pasteWarningHandler = new java.util.function.Consumer<List<String>>() {
+		public void accept(final List<String> warnings) {
+			if (GraphicsEnvironment.isHeadless()) {
+				return;
+			}
+			// later, so the paste finishes and repaints before the dialog appears
+			SwingUtilities.invokeLater(new Runnable() {
+				public void run() {
+					JOptionPane.showMessageDialog(GraphPane.this, joinLines(warnings),
+							resource.getString("pasteWarningTitle"), JOptionPane.INFORMATION_MESSAGE);
+				}
+			});
+		}
+	};
+
+	/** Replaces what happens with paste warnings; see {@link #pasteFromClipboard()}. Null ignores them. */
+	public void setPasteWarningHandler(java.util.function.Consumer<List<String>> handler) {
+		this.pasteWarningHandler = handler;
+	}
+
+	private static String joinLines(List<String> lines) {
+		StringBuilder text = new StringBuilder();
+		for (String line : lines) {
+			if (text.length() > 0) {
+				text.append('\n');
+			}
+			text.append(line);
+		}
+		return text.toString();
 	}
 
 	/** Deletes the selected nodes and arcs. */
@@ -1844,116 +1930,129 @@ public class GraphPane extends UCanvas {
 			}
 		}
 
-		private void pasteAndDrawNodes(List<Node> group) {
+		/**
+		 * Pastes {@code snapshot}: clones the nodes, recreates their arcs and copies their
+		 * tables. See {@link GraphPane#pasteFromClipboard()} for the rules.
+		 *
+		 * @return messages for the user (unlinked parents, skipped nodes); never null
+		 */
+		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot) {
+			List<String> warnings = new ArrayList<String>();
+			List<SelectionSnapshot.Entry> entries = snapshot.getEntries();
 
-			int yPixelsToCopy = 100; 
-			int xPixelsToCopy = 100;
+			// Place the copies relative to the mouse: the first node's centre goes there.
+			Node firstNode = entries.get(0).getNode();
+			int xPixelsToCopy = (int) (mouseX - firstNode.getPosition().getX()
+					- firstNode.getSize().getX() / 2);
+			int yPixelsToCopy = (int) (mouseY - firstNode.getPosition().getY()
+					- firstNode.getSize().getY() / 2);
 
-			// Relative node position based on the mouse position.
-			if (!group.isEmpty()) {
-				Node firstNode = group.get(0);
-				xPixelsToCopy = (int) (mouseX - firstNode.getPosition().getX()
-						- firstNode.getSize().getX() / 2);
-				yPixelsToCopy = (int) (mouseY - firstNode.getPosition().getY()
-						- firstNode.getSize().getY() / 2);
-			}
-
-			HashMap<Node, Node> originalClonedHash = new HashMap<Node, Node>();
 			unselectAllNodes();
-			// copy nodes
-			for (Node node : group) {
 
-				// No root identified.
-				if (node == null) {
-					Debug.println("Root node not identified");
-					return;
+			// 1. Clone the nodes (attributes and states).
+			Map<Node, Node> originalToClone = new HashMap<Node, Node>();
+			for (SelectionSnapshot.Entry entry : entries) {
+				Node clone = addClonedNode(entry.getNode(), xPixelsToCopy, yPixelsToCopy);
+				if (clone == null) {
+					warnings.add(java.text.MessageFormat.format(
+							resource.getString("pasteUnsupportedNode"), entry.getNode().getName()));
+				} else {
+					originalToClone.put(entry.getNode(), clone);
 				}
-
-				// Clone the root and their children recursively
-				Node clonedNode = addClonedNode(node, xPixelsToCopy,
-						yPixelsToCopy);
-				originalClonedHash.put(node, clonedNode);
 			}
 
-			// re-iterate to draw the edges
-			for (Entry<Node, Node> entry : originalClonedHash.entrySet()) {
-				Node childOriginal = entry.getKey();
-				Node childCloned = entry.getValue();
-
-				// edges must be added in the same order that they appear in CPT
-				List<INode> sortedOriginalParentNodes;
-				if (childOriginal instanceof IRandomVariable) {
-					// use the same order they appear in the CPT
-					sortedOriginalParentNodes = new ArrayList<>(
-							childOriginal.getParents().size());
-					IProbabilityFunction cpt = ((IRandomVariable) childOriginal)
-							.getProbabilityFunction();
-					// do not use index 0
-					// because index 0 is the cpt owner
-					// (we only need the parents)
-					for (int varIndex = 1; varIndex < cpt
-							.variableCount(); varIndex++) {
-						sortedOriginalParentNodes
-								.add(cpt.getVariableAt(varIndex));
-					}
-				} else {
-					// just use the order of inclusion
-					sortedOriginalParentNodes = childOriginal.getParentNodes();
+			// 2. Arcs, in the order the original table lists the parents, so each copy's
+			// table gets the same variable order and the values can be copied as they are.
+			List<Node> networkNodes = controller.getGraph().getNodes();
+			for (SelectionSnapshot.Entry entry : entries) {
+				Node clone = originalToClone.get(entry.getNode());
+				if (clone == null) {
+					continue;
 				}
-				for (INode nodeInterface : sortedOriginalParentNodes) {
-					if (nodeInterface instanceof Node) {
-						Node originalParentNode = (Node) nodeInterface;
-						Node parentCloned = originalClonedHash
-								.get(originalParentNode);
-						if (parentCloned != null) {
-							UShapeLine line = new UShapeLine(GraphPane.this,
-									getNodeUShape(parentCloned),
-									getNodeUShape(childCloned));
-							
-							Edge edge = new Edge(parentCloned, childCloned);
-							line.setEdge(edge);
-							
-							line.setLearningLineSelection(false);
-							addShape(line);
-							insertEdge(edge);
-							onDrawConnectLineReleased(line, 0, 0);
-							
-						}
-					} // else parent is not a Node
-				} // end of iteration on parents
-			} // end of iteration on cloned nodes
+				List<Integer> missingParents = new ArrayList<Integer>();
+				List<Node> parents = entry.getParents();
+				for (int i = 0; i < parents.size(); i++) {
+					Node originalParent = parents.get(i);
+					Node parent = originalToClone.get(originalParent);
+					if (parent == null && containsSameObject(networkNodes, originalParent)) {
+						parent = originalParent; // not copied, but still here: keep the link
+					}
+					if (parent == null) {
+						missingParents.add(i);
+						warnings.add(java.text.MessageFormat.format(resource.getString("pasteMissingParents"),
+								clone.getName(), originalParent.getName()));
+					} else {
+						addPastedArc(parent, clone);
+					}
+				}
+				// 3. The table, averaged over parents that could not be linked.
+				copyTable(entry, clone, missingParents);
+			}
 
 			onSelectionChanged();
+			return warnings;
+		}
 
-			// note: at this point, values at sharedNodes stores all nodes that
-			// were cloned copy cpt for each node
-			for (Entry<Node, Node> entry : originalClonedHash.entrySet()) {
-				Node original = entry.getKey();
-				Node cloned = entry.getValue();
-
-				if (cloned instanceof IProbabilityFunctionAdapter
-						&& original instanceof IRandomVariable) {
-					// adapt and clone the probability function (which stores
-					// probability for probabilistic nodes, and utility for
-					// utility nodes)
-					((IProbabilityFunctionAdapter) cloned)
-							.loadProbabilityFunction(
-									((IRandomVariable) original)
-											.getProbabilityFunction());
-					/*
-					 * Note: ProbabilisticNode#loadProbabilityFunction will
-					 * *NOT* be able to automatically detect the difference in
-					 * parents because the nodes that belongs to CPT of original
-					 * node are different from those in the cloned node (i.e.,
-					 * the parents of the cloned node are also clones, not the
-					 * original parents), so this method will not be able to
-					 * detect which parents are missing in the CPT and thus it
-					 * will simply copy the CPT as-is (instead of automatically
-					 * selecting the cells to copy).
-					 */
+		/**
+		 * True if {@code nodes} holds this very node object. Not {@link List#contains}:
+		 * {@link Node#equals} compares names, so a node with the same name in another
+		 * network would match and the copy would be linked to a node that is not on this
+		 * canvas.
+		 */
+		private boolean containsSameObject(List<Node> nodes, Node node) {
+			for (Node candidate : nodes) {
+				if (candidate == node) {
+					return true;
 				}
 			}
+			return false;
+		}
 
+		/** Adds an arc parent → child to the network and the canvas, as drawing one would. */
+		private void addPastedArc(Node parent, Node child) {
+			UShapeLine line = new UShapeLine(GraphPane.this, getNodeUShape(parent), getNodeUShape(child));
+			Edge edge = new Edge(parent, child);
+			line.setEdge(edge);
+			line.setLearningLineSelection(false);
+			addShape(line);
+			insertEdge(edge);
+			onDrawConnectLineReleased(line, 0, 0);
+		}
+
+		/**
+		 * Copies the snapshot's table into the pasted node. Parents listed in
+		 * {@code missingParents} (indexes into the entry's parents) were not linked, so they
+		 * are averaged out first. If the result still does not fit the node's new table (which
+		 * should not happen), the new node keeps its default table rather than getting values
+		 * in the wrong cells.
+		 */
+		private void copyTable(SelectionSnapshot.Entry entry, Node clone, List<Integer> missingParents) {
+			float[] values = entry.getTableValues();
+			int[] sizes = entry.getTableSizes();
+			if (values == null || !(clone instanceof IRandomVariable)) {
+				return;
+			}
+			// remove from the highest index down, so the lower indexes stay valid
+			for (int k = missingParents.size() - 1; k >= 0; k--) {
+				int parentIndex = missingParents.get(k);
+				int variable = parentIndex + 1; // table variable 0 is the node itself
+				float[] weights = SelectionSnapshot.parentWeights(entry.getParents().get(parentIndex));
+				values = SelectionSnapshot.marginalizeOut(sizes, values, variable, weights);
+				sizes = SelectionSnapshot.without(sizes, variable);
+			}
+			IProbabilityFunction function = ((IRandomVariable) clone).getProbabilityFunction();
+			if (!(function instanceof PotentialTable)) {
+				return;
+			}
+			PotentialTable table = (PotentialTable) function;
+			if (table.tableSize() != values.length) {
+				Debug.println(GraphPane.class, "Pasted table size mismatch for " + clone.getName()
+						+ ": " + table.tableSize() + " != " + values.length);
+				return;
+			}
+			for (int i = 0; i < values.length; i++) {
+				table.setValue(i, values[i]);
+			}
 		}
 
 	}
