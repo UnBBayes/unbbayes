@@ -77,6 +77,13 @@ public class NetworkWindow extends UnBBayesModule {
 
 	private boolean bCompiled = false;
 
+	/**
+	 * Divider location of the edit pane's split pane (CPT editor above, canvas below)
+	 * when the canvas was last moved out of it, or -1. Restored when the canvas comes
+	 * back, see {@link #rememberEditDividerLocation()}.
+	 */
+	private int editDividerLocation = -1;
+
 	private CardLayout card;
 
 	private PNEditionPane pnEditionPane = null;
@@ -379,6 +386,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.setAction(GraphAction.NONE);
 			graphPane.removeKeyListener(controller);
 
+			rememberEditDividerLocation();
 			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
 			pnCompilationPane.setStatus(status.getText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
@@ -404,6 +412,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.setAction(GraphAction.NONE);
 			graphPane.removeKeyListener(controller);
 			
+			rememberEditDividerLocation();
 			
 			// FIXME THINK MORE IN WHERE TO PUT THIS... DOES NOT LOOK GOOD...
 			JPanel leftPane = new JPanel(new BorderLayout());
@@ -448,6 +457,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.addKeyListener(controller);
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
 
 			bCompiled = false;
@@ -460,6 +470,33 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.resizeAllToFitText();
 			
 			card.show(getContentPane(), "pnEditionPane");
+		}
+	}
+
+	/**
+	 * Remembers where the edit pane's divider is, before the canvas is moved to the
+	 * compiled or evaluation pane. While the canvas is away the edit split pane has no
+	 * bottom component, so its look and feel moves the divider to the bottom; a theme
+	 * switch in that state (which installs a new split pane UI) even makes that bottom
+	 * position stick. Restoring the remembered location when the canvas comes back keeps
+	 * the CPT editor and the canvas as the user left them (issue #100).
+	 */
+	private void rememberEditDividerLocation() {
+		JSplitPane split = pnEditionPane.getCenterPanel();
+		if (split.getBottomComponent() == jspGraph) {
+			editDividerLocation = split.getDividerLocation();
+		}
+	}
+
+	/**
+	 * Puts the edit pane's divider back where {@link #rememberEditDividerLocation()} found
+	 * it. Call after the canvas is back in the edit split pane.
+	 */
+	private void restoreEditDividerLocation() {
+		if (editDividerLocation >= 0) {
+			JSplitPane split = pnEditionPane.getCenterPanel();
+			split.setDividerLocation(editDividerLocation);
+			split.setLastDividerLocation(editDividerLocation);
 		}
 	}
 
