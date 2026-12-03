@@ -1610,13 +1610,26 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentResized(ComponentEvent arg0) {
-		if (node != null) {
+		if (node != null && isSizeStoredInNode()) {
 			node.setSize(getWidth(), getHeight());
 		}
 
 		if (this.getCanvas() != null) {
 			getCanvas().onResized(this);
 		}
+	}
+
+	/**
+	 * Whether a change of this shape's size is copied to its node
+	 * ({@link Node#setSize(double, double)}), which is the size used to draw the node in
+	 * edit mode and the size some formats save (XMLBIF). Shapes that draw a node with a
+	 * size of their own, such as the compiled-mode belief cards, return false so that
+	 * size does not leak into edit mode or into saved files (issue #104).
+	 * 
+	 * @return true by default
+	 */
+	protected boolean isSizeStoredInNode() {
+		return true;
 	}
 
 	public void componentShown(ComponentEvent arg0) {
