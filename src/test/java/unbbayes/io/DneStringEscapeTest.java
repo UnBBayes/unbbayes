@@ -98,7 +98,7 @@ public class DneStringEscapeTest {
 
 	/**
 	 * State names that are not Netica identifiers are kept in "statetitles", escaped. UnBBayes reads
-	 * "statetitles" only when there is no "states" line, so the "states" lines are removed to read them.
+	 * "statetitles" only when there is no "states" line, so the "states" lines before them are removed to read them.
 	 */
 	@Test
 	public void testStateTitles() throws Exception {
@@ -109,7 +109,7 @@ public class DneStringEscapeTest {
 		File saved = save(net);
 		String text = new String(Files.readAllBytes(saved.toPath()), StandardCharsets.UTF_8);
 		assertTrue(text, text.contains("statetitles = (\"say \\\"hi\\\" to C:\\\\temp\\nnext line\\nlast\", \"\\E9t\\E9 \\92\");"));
-		File titlesOnly = write(text.replaceAll("\tstates = \\([^)]*\\);\\R", "").getBytes(StandardCharsets.UTF_8));
+		File titlesOnly = write(text.replaceAll("\tstates = \\([^)]*\\);\\R(?=\tstatetitles)", "").getBytes(StandardCharsets.UTF_8));
 		ProbabilisticNetwork reloaded = load(titlesOnly);
 		Node x = reloaded.getNode("X");
 		assertEquals(2, x.getStatesSize());

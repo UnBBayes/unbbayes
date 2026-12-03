@@ -32,3 +32,29 @@ Used by `src/test/java/unbbayes/io/DneRoundTripTest.java`.
   Netica itself (www.norsys.com and its documentation could not be reached). Those files are not
   copied here (their license was not established).
 - License: written for this repository, under its license (LGPL).
+
+## asia-saved-before-111.dne, oil-wildcatter-saved-before-111.dne, Threat_Assessment-saved-before-111.dne (issue #111)
+
+- Source: `../asia.net`, `oil-wildcatter.dne` and `Threat_Assessment.dne`, loaded and saved as `.dne`
+  by `DneIO` as of #85 (PR #90), before #111 changed the escapes and the charset of strings.
+- Why: files whose strings have no quote, backslash, line break or non-ASCII character must be
+  written byte for byte as before.
+- License: generated from fixtures of this repository, under its license (LGPL).
+
+## netica-strings.dne (issue #111)
+
+- Hand-written for UnBBayes (not created by Netica), following the string syntax of files saved by
+  Netica: `\"`, `\\`, `\n`, a backslash at the end of a line to continue a string on the next line
+  (whose indentation is not part of the string), `\|` to end that indentation, and `\XX` (two
+  uppercase hexadecimal digits) for the Windows-1252 code of a non-ASCII character. It also has
+  quoted strings equal to keywords (`"node"`, `"}"`) and a network-level `title` and `comment`.
+- Syntax check (#111): compared, outside this repository, with about 90 `.dne` files saved by
+  Netica 1.06 to 7.01 and published on GitHub (fetched from raw.githubusercontent.com, e.g. the
+  Netica 5.12 example nets in `i-Gamma/BN_Mapping` and the sample nets of RNetica). They continue
+  long `comment` and `title` strings with a backslash at the end of the line, use `\|`, and one
+  (Netica 3.25, "Bouncing.dne") writes `\A0` and `\92` for a no-break space and a right single
+  quotation mark. None has a raw non-ASCII byte or a `\\`. Those files are not copied here (their
+  license was not established).
+- Used by `src/test/java/unbbayes/io/DneStringEscapeTest.java`, also with CRLF line breaks and
+  with raw UTF-8 and Windows-1252 bytes.
+- License: written for this repository, under its license (LGPL).
