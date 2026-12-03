@@ -34,4 +34,15 @@ public class ExcelAdapterTest {
 		assertNotNull(table.getActionForKeyStroke(
 				KeyStroke.getKeyStroke(KeyEvent.VK_V, Shortcuts.menuMask(), false)));
 	}
+
+	/** Copy and paste with nothing selected do nothing (they used to throw, CORE-15). */
+	@Test
+	public void copyAndPasteWithoutSelectionDoNothing() {
+		JTable table = new JTable(2, 2);
+		ExcelAdapter adapter = new ExcelAdapter(table);
+		table.clearSelection();
+		adapter.actionPerformed(new java.awt.event.ActionEvent(table, 0, "Copy"));
+		adapter.actionPerformed(new java.awt.event.ActionEvent(table, 0, "Paste"));
+		org.junit.Assert.assertNull(table.getValueAt(0, 0));
+	}
 }

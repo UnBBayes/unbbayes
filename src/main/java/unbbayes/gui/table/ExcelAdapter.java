@@ -75,6 +75,9 @@ public class ExcelAdapter implements ActionListener {
 			int numrows = jTable1.getSelectedRowCount();
 			int[] rowsselected = jTable1.getSelectedRows();
 			int[] colsselected = jTable1.getSelectedColumns();
+			if (rowsselected.length == 0 || colsselected.length == 0) {
+				return; // nothing selected: nothing to copy (used to throw, CORE-15)
+			}
 			if (!((numrows - 1 == rowsselected[rowsselected.length - 1]
 					- rowsselected[0] && numrows == rowsselected.length) && (numcols - 1 == colsselected[colsselected.length - 1]
 					- colsselected[0] && numcols == colsselected.length))) {
@@ -97,8 +100,13 @@ public class ExcelAdapter implements ActionListener {
 		}
 		if (e.getActionCommand().compareTo("Paste") == 0) {
 			Debug.println("Trying to Paste");
-			int startRow = (jTable1.getSelectedRows())[0];
-			int startCol = (jTable1.getSelectedColumns())[0];
+			int[] rows = jTable1.getSelectedRows();
+			int[] cols = jTable1.getSelectedColumns();
+			if (rows.length == 0 || cols.length == 0) {
+				return; // no target cell: nothing to paste into (used to throw, CORE-15)
+			}
+			int startRow = rows[0];
+			int startCol = cols[0];
 			try {
 				system = Toolkit.getDefaultToolkit().getSystemClipboard();
 				String trstring = (String) (system.getContents(this)
