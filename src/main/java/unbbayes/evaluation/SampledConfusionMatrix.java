@@ -1,0 +1,181 @@
+package unbbayes.evaluation;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import unbbayes.evaluation.exception.EvaluationException;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TreeVariable;
+
+/**
+ * Estimates the confusion matrix of {@link ExactEvaluation} from a sample of the network,
+ * for the sampling evaluations ({@link FastMCApproximateEvaluation},
+ * {@link FastLWApproximateEvaluation} and {@link MemoryEfficientApproximateEvaluation}).
+ * <p>
+ * The exact matrix is CM[i][j] = SUM_e P(T=i | e, c) P(e | T=j, c): the chance of classifying the
+ * target T as i, by its posterior given the evidence e, when its true state is j. Here c are the
+ * conditions (findings) the network had when it was sampled, if any (the GUI's "condition"
+ * column, sampled with likelihood weighting); with no conditions this is the matrix of
+ * {@link ExactEvaluation}. Column j is estimated as the weighted mean of the exact posterior
+ * P(T=i | e, c) over the trials whose sampled target state is j:
+ * <pre>
+ *   CM[i][j] = SUM_{k: T_k=j} w_k P(T=i | e_k, c) / SUM_{k: T_k=j} w_k
+ * </pre>
+ * where w_k is the weight of trial k (1 for forward sampling, P(c | parents) for likelihood
+ * weighting).
+ * <p>
+ * The posterior is computed exactly with the junction tree, once per distinct evidence
+ * configuration, and is NOT estimated from the frequencies of the same sample. Estimating it
+ * from the sample that is then scored is a resubstitution estimate: each trial is classified
+ * with a posterior that already counts that trial, so the matrix is optimistic, badly so when
+ * there are many evidence configurations for the number of trials (#56, #61). With the exact
+ * posterior and unit weights each column is an unbiased mean of values in [0, 1] (given that
+ * state j was sampled), so the standard error of an entry is at most 0.5/sqrt(N_j). With
+ * likelihood weights it is a ratio (self-normalised importance sampling) estimate, whose bias
+ * is of order 1/N_j.
+ * <p>
+ * Usage: create it for one CM, {@link #add(byte[], double, int)} every trial, then read
+ * {@link #getCM()}. The constructor compiles the network,
+ * which removes its findings: read the conditions with {@link #getConditions(ProbabilisticNetwork)}
+ * before sampling. The network is left compiled and without findings by every call.
+ */
+final class SampledConfusionMatrix {
+
+	private final ProbabilisticNetwork net;
+	private final TreeVariable target;
+	private final TreeVariable[] evidence;
+	private final Map<TreeVariable, Integer> conditions;
+	private final int targetPosition;
+	private final int[] evidencePositions;
+	private final int states;
+
+	/** posterior of the target by evidence key: one junction tree propagation per key */
+	private final Map<Long, double[]> posteriorByEvidence = new HashMap<Long, double[]>();
+
+	/** sumPosterior[i][j] = SUM_{k: T_k=j} w_k P(T=i | e_k, c) */
+	private final double[][] sumPosterior;
+	/** SUM_{k: T_k=j} w_k */
+	private final double[] sumWeight;
+
+	/**
+	 * Compiles the network, so its findings are removed.
+	 * @param net the sampled network.
+	 * @param target the target node T.
+	 * @param evidence the evidence nodes, whose states form e.
+	 * @param conditions the findings c the network had when sampled (node to state), or an empty map.
+	 * @param targetPosition the column of the target in a trial.
+	 * @param evidencePositions the column of each evidence node in a trial.
+	 */
+	SampledConfusionMatrix(ProbabilisticNetwork net, TreeVariable target, TreeVariable[] evidence,
+			Map<TreeVariable, Integer> conditions, int targetPosition, int[] evidencePositions)
+			throws EvaluationException {
+		this.net = net;
+		this.target = target;
+		this.evidence = evidence;
+		this.conditions = conditions;
+		this.targetPosition = targetPosition;
+		this.evidencePositions = evidencePositions;
+		this.states = target.getStatesSize();
+		long keys = 1;
+		for (TreeVariable node : evidence) {
+			try {
+				keys = Math.multiplyExact(keys, node.getStatesSize());
+			} catch (ArithmeticException e) {
+				throw new EvaluationException("Too many evidence state combinations: more than " + Long.MAX_VALUE);
+			}
+		}
+		sumPosterior = new double[states][states];
+		sumWeight = new double[states];
+		try {
+			net.compile();
+		} catch (Exception e) {
+			throw new EvaluationException(e.getMessage());
+		}
+	}
+
+	/**
+	 * Reads the hard findings of the network, which a sampler conditions the sample on.
+	 * Call it before sampling, since compiling the network removes them.
+	 * @return the state of each node that has a finding (empty if none).
+	 */
+	static Map<TreeVariable, Integer> getConditions(ProbabilisticNetwork net) {
+		Map<TreeVariable, Integer> conditions = new HashMap<TreeVariable, Integer>();
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			if (net.getNodeAt(i) instanceof TreeVariable) {
+				TreeVariable node = (TreeVariable) net.getNodeAt(i);
+				if (node.hasEvidence() && !node.hasLikelihood()) {
+					conditions.put(node, node.getEvidence());
+				}
+			}
+		}
+		return conditions;
+	}
+
+	/**
+	 * Adds trials with the same sampled states and weight to the estimate.
+	 * @param trial the sampled state of every node, in the sampler's order.
+	 * @param weight the weight of each trial; trials of weight 0 are ignored.
+	 * @param count the number of such trials (1, or the times a configuration was sampled).
+	 */
+	void add(byte[] trial, double weight, int count) throws EvaluationException {
+		if (weight <= 0 || count <= 0) {
+			return;
+		}
+		long key = 0;
+		for (int k = 0; k < evidencePositions.length; k++) {
+			key = key * evidence[k].getStatesSize() + trial[evidencePositions[k]];
+		}
+		double[] posterior = posteriorByEvidence.get(key);
+		if (posterior == null) {
+			posterior = computePosterior(trial);
+			posteriorByEvidence.put(key, posterior);
+		}
+		int j = trial[targetPosition];
+		double totalWeight = weight * count;
+		sumWeight[j] += totalWeight;
+		for (int i = 0; i < states; i++) {
+			sumPosterior[i][j] += totalWeight * posterior[i];
+		}
+	}
+
+	/** P(T | e, c) by junction tree propagation, for the evidence states of the trial. */
+	private double[] computePosterior(byte[] trial) throws EvaluationException {
+		try {
+			// Removes the findings of the previous configuration and restores the prior beliefs.
+			net.initialize();
+			for (Map.Entry<TreeVariable, Integer> condition : conditions.entrySet()) {
+				condition.getKey().addFinding(condition.getValue());
+			}
+			for (int k = 0; k < evidence.length; k++) {
+				evidence[k].addFinding(trial[evidencePositions[k]]);
+			}
+			net.updateEvidences();
+			double[] posterior = new double[states];
+			for (int i = 0; i < states; i++) {
+				posterior[i] = target.getMarginalAt(i);
+			}
+			// Leave the network without findings, as it was before the evaluation.
+			net.initialize();
+			return posterior;
+		} catch (Exception e) {
+			throw new EvaluationException(e.getMessage());
+		}
+	}
+
+	/**
+	 * @return the estimated confusion matrix, CM[i][j] = P(classified as i | true state j).
+	 * A target state that was never sampled has a column of zeros.
+	 */
+	float[][] getCM() {
+		float[][] cm = new float[states][states];
+		for (int j = 0; j < states; j++) {
+			if (sumWeight[j] == 0) {
+				continue;
+			}
+			for (int i = 0; i < states; i++) {
+				cm[i][j] = (float) (sumPosterior[i][j] / sumWeight[j]);
+			}
+		}
+		return cm;
+	}
+}

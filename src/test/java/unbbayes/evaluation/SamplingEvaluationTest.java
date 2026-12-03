@@ -6,9 +6,14 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.Parameter;
+import org.junit.runners.Parameterized.Parameters;
 
 import unbbayes.io.NetIO;
 import unbbayes.prs.Edge;
@@ -18,32 +23,55 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
 
 /**
- * Checks that {@link FastMCApproximateEvaluation} estimates the confusion matrices of
- * {@link ExactEvaluation} without bias (#56).
+ * Checks that the sampling evaluations ({@link FastMCApproximateEvaluation},
+ * {@link FastLWApproximateEvaluation} and {@link MemoryEfficientApproximateEvaluation})
+ * estimate the confusion matrices of {@link ExactEvaluation} without bias (#56, #61).
  * <p>
- * Each entry CM[i][j] of the Monte Carlo estimate is a mean, over the trials whose sampled
- * target state is j, of the exact posterior P(T=i | evidence of that trial). The values
- * averaged lie in [0, 1], so the standard error of an entry is at most 0.5 / sqrt(N_j), where
- * N_j is about sampleSize * P(T=j). The comparisons below allow {@link #STANDARD_ERRORS} of
- * that bound for the rarest target state, so the tolerance follows from the sample size
- * instead of being picked to make a run pass.
+ * Each entry CM[i][j] of an estimate is a mean, over the trials whose sampled target state is
+ * j, of the exact posterior P(T=i | evidence of that trial). The values averaged lie in [0, 1],
+ * so the standard error of an entry is at most 0.5 / sqrt(N_j), where N_j is about
+ * sampleSize * P(T=j). The comparisons below allow {@link #STANDARD_ERRORS} of that bound for
+ * the rarest target state, so the tolerance follows from the sample size instead of being
+ * picked to make a run pass. (With no findings in the network the likelihood weighting
+ * sample is a forward sample with unit weights.)
  */
-public class FastMCApproximateEvaluationTest {
+@RunWith(Parameterized.class)
+public class SamplingEvaluationTest {
 
 	/** Seed for every sample in this class: the issue number, chosen before any run. */
 	private static final long SEED = 56L;
 
 	/** Number of worst-case standard errors allowed between an estimate and the exact value. */
-	private static final double STANDARD_ERRORS = 4;
+	static final double STANDARD_ERRORS = 4;
+
+	/** Creates the evaluation under test. */
+	interface Factory {
+		AEvaluation create(int sampleSize, long seed);
+	}
+
+	@Parameters(name = "{0}")
+	public static Collection<Object[]> evaluations() {
+		return Arrays.asList(new Object[][] {
+			{ "FastMC", (Factory) FastMCApproximateEvaluation::new },
+			{ "FastLW", (Factory) FastLWApproximateEvaluation::new },
+			{ "MemoryEfficient", (Factory) MemoryEfficientApproximateEvaluation::new },
+		});
+	}
+
+	@Parameter(0)
+	public String name;
+
+	@Parameter(1)
+	public Factory factory;
 
 	/**
-	 * Minimal reproduction of #56. The evidence E has 100 equally likely states and does not
-	 * depend on the target T, so every posterior P(T | e) is the prior (1/2, 1/2) and the exact
-	 * confusion matrix has 0.5 in every entry (PCC 0.5). With 50 trials nearly every sampled
-	 * evidence state is seen once, and the old estimator, which took P(T | e) from the same
-	 * trials it then classified, put most of them in their own class: with this seed it gave
-	 * cm[0][0] = 0.87 instead of 0.5. Since the posterior is now exact, every trial adds exactly 0.5 and the estimate
-	 * equals the exact value whatever the sample.
+	 * Minimal reproduction of #56 and #61. The evidence E has 100 equally likely states and does
+	 * not depend on the target T, so every posterior P(T | e) is the prior (1/2, 1/2) and the
+	 * exact confusion matrix has 0.5 in every entry (PCC 0.5). With 50 trials nearly every
+	 * sampled evidence state is seen once, and the old estimators, which took P(T | e) from the
+	 * same trials they then classified, put most of them in their own class: with this seed
+	 * they gave cm[0][0] = 0.87 instead of 0.5. Since the posterior is now exact, every trial
+	 * adds exactly 0.5 and the estimate equals the exact value whatever the sample.
 	 */
 	@Test
 	public void testUninformativeEvidenceIsNotOptimistic() throws Exception {
@@ -58,7 +86,7 @@ public class FastMCApproximateEvaluationTest {
 		quietly(() -> exact.evaluate(net, list("T"), list("E"), true));
 		assertEquals(0.5, exact.getEvidenceSetPCC(), 1e-6);
 
-		FastMCApproximateEvaluation approximate = new FastMCApproximateEvaluation(50, SEED);
+		AEvaluation approximate = factory.create(50, SEED);
 		quietly(() -> approximate.evaluate(net, list("T"), list("E"), true));
 		float[][] cm = approximate.getEvidenceSetCM();
 		for (int i = 0; i < 2; i++) {
@@ -97,17 +125,10 @@ public class FastMCApproximateEvaluationTest {
 		quietly(() -> exact.evaluate(load(netFile), targetNames, evidenceNames, false));
 
 		ProbabilisticNetwork net = load(netFile);
-		FastMCApproximateEvaluation approximate = new FastMCApproximateEvaluation(sampleSize, SEED);
+		AEvaluation approximate = factory.create(sampleSize, SEED);
 		quietly(() -> approximate.evaluate(net, targetNames, evidenceNames, false));
 
-		// Tolerance from the rarest target state (prior marginal of the compiled network).
-		net.compile();
-		TreeVariable target = (TreeVariable) net.getNode(targetName);
-		double minPrior = 1;
-		for (int i = 0; i < target.getStatesSize(); i++) {
-			minPrior = Math.min(minPrior, target.getMarginalAt(i));
-		}
-		double delta = STANDARD_ERRORS * 0.5 / Math.sqrt(sampleSize * minPrior);
+		double delta = STANDARD_ERRORS * 0.5 / Math.sqrt(sampleSize * minPrior(net, targetName));
 
 		assertCMEquals("evidence set", exact.getEvidenceSetCM(), approximate.getEvidenceSetCM(), delta);
 		assertEquals("PCC", exact.getEvidenceSetPCC(), approximate.getEvidenceSetPCC(), delta);
@@ -122,7 +143,18 @@ public class FastMCApproximateEvaluationTest {
 		}
 	}
 
-	private static void assertCMEquals(String what, float[][] expected, float[][] actual, double delta) {
+	/** @return the smallest prior marginal of the node, in the compiled network without findings. */
+	static double minPrior(ProbabilisticNetwork net, String nodeName) throws Exception {
+		net.compile();
+		TreeVariable node = (TreeVariable) net.getNode(nodeName);
+		double min = 1;
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			min = Math.min(min, node.getMarginalAt(i));
+		}
+		return min;
+	}
+
+	static void assertCMEquals(String what, float[][] expected, float[][] actual, double delta) {
 		assertEquals(what + " size", expected.length, actual.length);
 		for (int i = 0; i < expected.length; i++) {
 			for (int j = 0; j < expected.length; j++) {
@@ -149,23 +181,23 @@ public class FastMCApproximateEvaluationTest {
 		}
 	}
 
-	private static ProbabilisticNetwork load(String file) throws Exception {
+	static ProbabilisticNetwork load(String file) throws Exception {
 		if (file.endsWith(".net")) {
 			return (ProbabilisticNetwork) new NetIO().load(new java.io.File(file));
 		}
 		return (ProbabilisticNetwork) new unbbayes.io.XMLBIFIO().load(new java.io.File(file));
 	}
 
-	private static List<String> list(String... names) {
+	static List<String> list(String... names) {
 		return new ArrayList<String>(Arrays.asList(names));
 	}
 
-	private interface Action {
+	interface Action {
 		void run() throws Exception;
 	}
 
 	/** Runs the action without the evaluations' timing output on System.out. */
-	private static void quietly(Action action) throws Exception {
+	static void quietly(Action action) throws Exception {
 		PrintStream out = System.out;
 		System.setOut(new PrintStream(OutputStream.nullOutputStream()));
 		try {

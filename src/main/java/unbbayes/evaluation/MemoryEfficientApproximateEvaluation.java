@@ -1,7 +1,7 @@
 package unbbayes.evaluation;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -15,6 +15,13 @@ import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
 import unbbayes.simulation.montecarlo.sampling.MapMonteCarloSampling;
 import unbbayes.util.Debug;
 
+/**
+ * Estimates the confusion matrices of {@link ExactEvaluation} from a forward (Monte Carlo)
+ * sample of the network kept as a map from each distinct sampled configuration to the number
+ * of times it was sampled. The evidence configurations are sampled, while the posterior of the
+ * target given each sampled configuration is computed exactly with the junction tree (#61).
+ * See {@link SampledConfusionMatrix}.
+ */
 public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 	
 	private static Random random = new Random();
@@ -44,8 +51,31 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		return (float) (1/Math.sqrt(this.sampleSize));
 	}
 	
+	/**
+	 * Seed for the sampler, or null to sample from an unseeded generator.
+	 * @see #MemoryEfficientApproximateEvaluation(int, long)
+	 */
+	private Long seed;
+	
+	/**
+	 * Creates an evaluation whose sample is drawn from an unseeded generator, so
+	 * results vary slightly from run to run.
+	 * @param sampleSize number of Monte Carlo trials.
+	 */
 	public MemoryEfficientApproximateEvaluation(int sampleSize) {
 		this.sampleSize = sampleSize;
+	}
+	
+	/**
+	 * Creates an evaluation whose sample is drawn from a generator seeded with the given
+	 * value, so the same network, sample size and seed always give the same results.
+	 * This is meant for tests and reproducible experiments.
+	 * @param sampleSize number of Monte Carlo trials.
+	 * @param seed seed for the sampler's random number generator.
+	 */
+	public MemoryEfficientApproximateEvaluation(int sampleSize, long seed) {
+		this(sampleSize);
+		this.seed = seed;
 	}
 	
 	protected void evaluate(List<String> targetNodeNameList,
@@ -57,7 +87,11 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		// 002 2 0 1 35
 		// ...
 		// i x y z nTimes
-		mc = new MapMonteCarloSampling();
+		MapMonteCarloSampling sampling = new MapMonteCarloSampling();
+		if (seed != null) {
+			sampling.setRandom(new Random(seed));
+		}
+		mc = sampling;
 		long init = System.currentTimeMillis();
 		mc.start(net, sampleSize);
 		long end = System.currentTimeMillis();
@@ -100,95 +134,19 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 			positionEvidenceNodeList[i] = positionNodeList.indexOf((Node)evidenceNodeList[i]);
 		}
 		
-		// 2. Count # of occurrences of evidence nodes given target nodes
-		Map<Integer, Integer> frequencyEvidenceGivenTargetMap = new HashMap<Integer, Integer>();
-		Map<Integer, Integer> frequencyTargetMap = new HashMap<Integer, Integer>();
-		
+		// 2. Estimate CM[i][j] = SUM_e P(T=i|e) P(e|T=j) as the mean, over the trials whose sampled
+		// target state is j, of the exact posterior P(T=i|e) of the trial's evidence e. Each
+		// distinct sampled configuration counts as many times as it was sampled. The posterior
+		// is NOT estimated from the sample's own frequencies, which made the CM optimistic
+		// (#56, #61): see SampledConfusionMatrix. The sample ignores findings, so there are no
+		// conditions.
+		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
+				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
+				positionTargetNodeList[0], positionEvidenceNodeList);
 		for (Entry<Integer, Integer> entry : sampledSet) {
-			int value = entry.getValue(); 
-			int[] dim = getMultidimensionalCoord(mc.getMultidimensionalCoord(entry.getKey()));
-			Integer previousValue = frequencyTargetMap.get(dim[0]);
-			if (previousValue != null) {
-				frequencyTargetMap.put(dim[0], previousValue + value);
-			} else {
-				frequencyTargetMap.put(dim[0], value);
-			}
-			int key = getLinearCoord(dim);
-			previousValue = frequencyEvidenceGivenTargetMap.get(key);
-			if (previousValue != null) {
-				frequencyEvidenceGivenTargetMap.put(key, previousValue + value);
-			} else {
-				frequencyEvidenceGivenTargetMap.put(key, value);
-			}
-			
+			estimate.add(mc.getMultidimensionalCoord(entry.getKey()), 1, entry.getValue());
 		}
-
-		// 3. Compute probabilities for evidence nodes given target nodes
-		Map<Integer, Float> postProbEvidenceGivenTargetMap = new HashMap<Integer, Float>();
-		Set<Map.Entry<Integer, Integer>> frequencyEvidenceGivenTargetSet = frequencyEvidenceGivenTargetMap.entrySet();
-		float[][] postProbEvidenceGivenTarget = new float[evidenceStatesProduct][targetNode.getStatesSize()];
-		for (Entry<Integer, Integer> entry : frequencyEvidenceGivenTargetSet) {
-			float value = entry.getValue(); 
-			int key = entry.getKey();
-			int[] dim = getMultidimensionalCoord(key);
-			float prob = value/frequencyTargetMap.get(dim[0]);
-			postProbEvidenceGivenTargetMap.put(key, prob);
-			postProbEvidenceGivenTarget[getEvidenceLinearCoord(dim)][dim[0]] = prob;
-		}
-//		show(postProbEvidenceGivenTarget);
-		
-		// 4. Compute probabilities for target given evidence using evidence
-		// given target
-		// P(T|E) = P(E|T)P(T)
-		Map<Integer, Float> postProbTargetGivenEvidenceMap = new HashMap<Integer, Float>();
-		Map<Integer, Float> normalizationMap = new HashMap<Integer, Float>();
-		Set<Map.Entry<Integer, Float>> postProbEvidenceGivenTargetSet = postProbEvidenceGivenTargetMap.entrySet();
-		try {
-			net.compile();
-		} catch (Exception e) {
-			throw new EvaluationException(e.getMessage());
-		}
-		for (Entry<Integer, Float> entry : postProbEvidenceGivenTargetSet) {
-			int key = entry.getKey();
-			int[] dim = getMultidimensionalCoord(key);
-			float prob = entry.getValue() * targetNode.getMarginalAt(dim[0]);
-			postProbTargetGivenEvidenceMap.put(getLinearCoord(dim), prob);
-			Float previousProb = normalizationMap.get(getEvidenceLinearCoord(dim));
-			if (previousProb != null) {
-				normalizationMap.put(getEvidenceLinearCoord(dim), previousProb + prob);
-			} else {
-				normalizationMap.put(getEvidenceLinearCoord(dim), prob);
-			}
-		}
-		
-		Set<Map.Entry<Integer, Float>> postProbTargetGivenEvidenceSet = postProbTargetGivenEvidenceMap.entrySet();
-		float[][] postProbTargetGivenEvidence = new float[targetNode.getStatesSize()][evidenceStatesProduct];
-		for (Entry<Integer, Float> entry : postProbTargetGivenEvidenceSet) {
-			int key = entry.getKey();
-			int[] dim = getMultidimensionalCoord(key);
-			float prob = entry.getValue() / normalizationMap.get(getEvidenceLinearCoord(dim));
-			entry.setValue(prob);
-			postProbTargetGivenEvidence[dim[0]][getEvidenceLinearCoord(dim)] = prob;
-		}
-//		show(postProbTargetGivenEvidence);
-		
-		// 5. Compute probabilities for target given target and set as CM
-		// P(T|T) = P(T|E)P(E|T)
-		int N = targetNode.getStatesSize();
-		float[][] CM = new float[N][N];
-		// ikj pure row
-        //long start = System.currentTimeMillis(); 
-        for (int i = 0; i < N; i++) {
-            float[] arowi = postProbTargetGivenEvidence[i];
-            float[] crowi = CM[i];
-            for (int k = 0; k < evidenceStatesProduct; k++) {
-                float[] browk = postProbEvidenceGivenTarget[k];
-                float aik = arowi[k];
-                for (int j = 0; j < N; j++) {
-                    crowi[j] += aik * browk[j];
-                }
-            }
-        }
+		float[][] CM = estimate.getCM();
 
         long end = System.currentTimeMillis();
         Debug.println("Time elapsed for computing CM: " + (float)(end-init)/1000);
