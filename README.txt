@@ -72,6 +72,26 @@ using a log4j.properties file containing the following configuration:
 
 	log4j.rootLogger = OFF
 
+SWING-FREE CORE GUARD RAILS
+---------------------------
+The model and I/O code (unbbayes.prs, unbbayes.io, unbbayes.util) is being made usable
+without Swing (see GitHub issue #54). Two tests in src/test/java/unbbayes/architecture
+keep it from getting worse:
+
+1. CoreGuiDependencyAllowListTest compares the references from the core to
+javax.swing, java.awt, unbbayes.gui, unbbayes.draw and unbbayes.controller with the
+allow-list src/test/resources/unbbayes/architecture/core-gui-dependencies.txt.
+A new reference fails the build, and so does a listed reference that no longer exists.
+After removing a GUI dependency (or, with a good reason, adding one), regenerate the
+list and commit the diff:
+
+	mvn test -Dtest=CoreGuiDependencyAllowListTest -Dunbbayes.updateGuiAllowList=true
+
+2. HeadlessSwingClassCountTest loads, compiles, propagates and saves asia.net in a
+headless JVM and counts the javax.swing and UnBBayes GUI classes it loaded. The counts
+may only go down: when the test prints that they went down, lower MAX_SWING_CLASSES and
+MAX_UNBBAYES_GUI_CLASSES in that test to the printed values.
+
 CANDIDATES FOR NEXT RELEASE
 ---------------------------
 
