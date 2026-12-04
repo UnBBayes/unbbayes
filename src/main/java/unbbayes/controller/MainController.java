@@ -352,6 +352,8 @@ public class MainController {
 					mod.setFile(currentFile);
 					Thread.sleep(1);
 					this.getScreen().addWindow(mod);
+					final UnBBayesModule opened = mod;
+					javax.swing.SwingUtilities.invokeLater(() -> getScreen().showLoadWarnings(opened, currentFile));
 				}
 			}
 		} catch (Exception e) {
