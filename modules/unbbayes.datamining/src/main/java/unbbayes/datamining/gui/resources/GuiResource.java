@@ -75,5 +75,7 @@ public class GuiResource extends ListResourceBundle {
 	{"attributes","Attributes = "},
 	// AttributesTree
 	{"clickToChange", "Click here to enter a value"},
+	// Bayesian learning outside UnBBayes (issue #381)
+	{"bayesianLearningNeedsUnBBayes", "Bayesian learning runs in UnBBayes: open UnBMiner from the UnBBayes Tools menu to use it."},
 	};
 }
