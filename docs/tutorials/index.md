@@ -21,7 +21,7 @@ the plug-in installed from its ZIP, as you install it.
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
 | Incremental learning | Update a network with new data | Planned ([#415](https://github.com/UnBBayes/unbbayes/issues/415)) |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | Approximate inference | Planned ([#416](https://github.com/UnBBayes/unbbayes/issues/416)) |
-| OOBN | Object-oriented networks | Planned ([#417](https://github.com/UnBBayes/unbbayes/issues/417)) |
+| OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
 | MSBN | Multiply-sectioned networks | Planned ([#418](https://github.com/UnBBayes/unbbayes/issues/418)) |
 | Most and least probable explanation (JunctionTreeLPEAlgorithm) | Find the most probable explanation | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
 | Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
