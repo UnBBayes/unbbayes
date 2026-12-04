@@ -14,8 +14,14 @@ Before you start, [install and run UnBBayes](install.md).
     screenshots will be added once the new look is merged. The probabilities below do not depend on the
     look: they were computed with UnBBayes itself (see [the last section](#check-it-from-the-command-line)).
 
-<!-- The probabilities on this page (sections 3 and 4 and the command-line output) are checked by
-     src/test/java/unbbayes/docs/FirstNetworkPageTest.java. Change them there too (#152). -->
+<!-- tutorial-test: unbbayes.docs.FirstNetworkPageTest -->
+<!-- The test reads the tables of sections 3 and 4 and the command-line output from this page and from
+     docs/pt/primeira-rede.md, and checks every number against UnBBayes (#152, #410). -->
+
+!!! success "Checked by a test"
+    Every probability on this page is recomputed from `examples/bn/net/asia.net` on each build by
+    [`FirstNetworkPageTest`](../../src/test/java/unbbayes/docs/FirstNetworkPageTest.java), so the numbers
+    you see are the numbers UnBBayes gives. See [Tutorials](../tutorials/index.md) for the others.
 
 ## The story
 
