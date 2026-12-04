@@ -38,6 +38,7 @@ import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 public class SENController {
@@ -272,6 +273,9 @@ public class SENController {
 		try {
 			singleEntityNetwork.resetEvidences();
 			this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
+			// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
+			// (compilation pane, status label) are performed (issue #40). Idempotent.
+			JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
 			this.getInferenceAlgorithm().run();
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error compiling network", e);

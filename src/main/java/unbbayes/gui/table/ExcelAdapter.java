@@ -32,11 +32,11 @@ public class ExcelAdapter implements ActionListener {
 	public ExcelAdapter(JTable myJTable) {
 		jTable1 = myJTable;
 		KeyStroke copy = KeyStroke.getKeyStroke(KeyEvent.VK_C,
-				Toolkit.getDefaultToolkit().getMenuShortcutKeyMask(), false);
+				Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx(), false);
 		// Identifying the copy KeyStroke user can modify this
 		// to copy on some other Key combination.
 		KeyStroke paste = KeyStroke.getKeyStroke(KeyEvent.VK_V,
-				Toolkit.getDefaultToolkit().getMenuShortcutKeyMask(), false);
+				Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx(), false);
 		// Identifying the Paste KeyStroke user can modify this
 		// to copy on some other Key combination.
 		jTable1.registerKeyboardAction(this, "Copy", copy,

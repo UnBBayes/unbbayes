@@ -1,0 +1,237 @@
+# UnBBayes wiki
+
+These pages are a copy of the [UnBBayes wiki on SourceForge](https://sourceforge.net/p/unbbayes/wiki/browse_pages/),
+converted to GitHub Markdown (issue #145). Start with [Home](home.md).
+
+The pages were converted to GitHub Markdown in #145, then updated by hand for GitHub, git, Maven and the code
+on `main` in [#150](https://github.com/UnBBayes/unbbayes/issues/150). They are now **frozen**: the files here are
+the source of truth and the importer no longer overwrites them (see [Updating the pages](#updating-the-pages)).
+What changed is listed in [Changes made here](#changes-made-here); what is still open, in
+[Review notes](#review-notes).
+
+<!-- BEGIN GENERATED INDEX (tools/wiki-import/import_wiki.py) -->
+16 pages, imported from <https://sourceforge.net/p/unbbayes/wiki/browse_pages/>.
+
+| Page | Last edited on SourceForge | Copied | Attachments |
+|---|---|---|---|
+| [Home](home.md) | 2022-03-30 | 2026-12-03 |  |
+| [A tutorial on how to create Monte Carlo samples](a-tutorial-on-how-to-create-monte-carlo-samples.md) | 2015-12-15 | 2026-12-03 |  |
+| [Batch insertion of findings in MEBN](batch-insertion-of-findings-in-mebn.md) | 2025-05-15 | 2026-12-03 |  |
+| [Building a plug-in with Eclipse](building-a-plug-in-with-eclipse.md) | 2025-05-27 | 2026-12-03 |  |
+| [Compatibility issue of OpenJDK and JPF](compatibility-issue-of-openjdk-and-jpf.md) | 2021-04-09 | 2026-12-03 |  |
+| [Dependency to JUnit in old protege jars](dependency-to-junit-in-old-protege-jars.md) | 2021-04-25 | 2026-12-03 |  |
+| [Dynamic recursive models in UnBBayes-MEBN](dynamic-recursive-models-in-unbbayes-mebn.md) | 2024-01-22 | 2026-12-03 | 18 |
+| [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) | 2025-05-27 | 2026-12-03 |  |
+| [License](license.md) | 2021-06-12 | 2026-12-03 |  |
+| [My First Plug-In](my-first-plug-in.md) | 2022-10-13 | 2026-12-03 |  |
+| [Running UnBBayes in debug mode](running-unbbayes-in-debug-mode.md) | 2021-05-24 | 2026-12-03 |  |
+| [The "unbbayes.prs.mebn.ontology.prowl2.textmode" plug-in](the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md) | 2023-01-27 | 2026-12-03 | 4 |
+| [Typed entities in UnBBayes-MEBN](typed-entities-in-unbbayes-mebn.md) | 2025-05-27 | 2026-12-03 |  |
+| [UnBBayes-Learning](unbbayes-learning.md) | 2020-11-19 | 2026-12-03 | 5 |
+| [UnBBayes-MEBN LPD script](unbbayes-mebn-lpd-script.md) | 2024-12-12 | 2026-12-03 | 2 |
+| [Using UnBBayes as API](using-unbbayes-as-api.md) | 2025-05-15 | 2026-12-03 |  |
+<!-- END GENERATED INDEX -->
+
+## Licence
+
+The wiki does not state a licence for its own text. Its [License](license.md) page says that
+UnBBayes is distributed under the [GNU Lesser General Public License](https://www.gnu.org/licenses/lgpl-3.0.html),
+and this repository's [LICENSE.txt](../../LICENSE.txt) is the LGPL v3. The pages and their screenshots
+are the project's own documentation, written by its developers on the project wiki. They are
+included here under the same licence as the rest of UnBBayes (LGPL v3).
+
+Not copied: images that [Home](home.md) loads from other sites (the HML-UnBBayes and
+EM-MEBN-training projects). They are still linked from their original addresses.
+
+## Updating the pages
+
+**Edit the pages in `docs/wiki/` directly**, like any other page of the site. They were frozen in
+[#150](https://github.com/UnBBayes/unbbayes/issues/150): each file starts with a `<!-- frozen: edited by hand ... -->`
+comment, and the importer, [`tools/wiki-import/import_wiki.py`](../../tools/wiki-import/import_wiki.py), never
+rewrites a file that has it, nor its attachments.
+
+The importer is kept only to notice edits made on SourceForge while the SourceForge wiki is still open:
+
+```sh
+python3 tools/wiki-import/import_wiki.py --dry-run
+```
+
+It needs Python 3.8 or later (standard library only) and access to sourceforge.net. For each frozen page, it
+compares the SourceForge "last edited" date with the **Last edited on SourceForge** date in the page's header and
+warns when SourceForge is newer. Merge such a change by hand, then update that date in the header. Without
+`--dry-run` it also refreshes the index above; it would convert only pages that are not frozen (a page added on
+SourceForge). [`tools/wiki-import/fixes.json`](../../tools/wiki-import/fixes.json) no longer applies to frozen pages;
+its two corrections are in the pages and listed below. Once the maintainers freeze the SourceForge wiki (with a
+banner pointing here), the importer and `fixes.json` can be removed.
+
+The file names and the site navigation were kept, so links to these pages keep working. The page
+"Building a plug-in with Eclipse" is now about Maven, but keeps its file name, `building-a-plug-in-with-eclipse.md`.
+
+### What the conversion did (#145)
+
+- `[TOC]` becomes a generated list of contents with GitHub anchors.
+- `[[img src=...]]` becomes a Markdown image of the attachment, copied to `docs/wiki/<page>/`. Other
+  attachments are copied as well and listed at the end of their page. The `[[project_screenshots]]`,
+  `[[members]]`, `[[project_admins]]` and `[[download_button]]` macros on Home become links to the
+  SourceForge project.
+- Links to other wiki pages (full URLs or `[Page Name]`) become links to the local `.md` files. The
+  Allura anchors are mapped to GitHub's (for example `#the-cardinality-function`). "Browse Pages"
+  links to this index.
+- Links into SVN trunk point to this repository when the file exists here.
+  `trunk/UnBBayes/<path>` becomes `<path>` at the repository root, with the line anchor (`#l71` becomes
+  `#L71`). `trunk/<plug-in>/<path>` becomes `modules/<plug-in>/<path>`. On `main` the plug-ins are not
+  there yet (PR #144), so the importer left those links pointing to SourceForge; #150 replaced them by
+  `modules/...` paths (as text). Once #144 is merged, turn those paths into relative links by hand.
+- Formatting that Allura accepts but GitHub does not: `#Heading` without a space and
+  `##Heading##`; indented code blocks that start with `::java`, `:::prolog` or `::turtle` (now fenced
+  blocks with that language); a multi-line `<code>` block (My First Plug-In); `< https://... >`
+  autolinks with spaces; `<[url](url)>`; a link reference definition directly under a paragraph; one
+  `http://https://` link; `./#footnote1` links. Line endings are now LF.
+- Comment threads under pages were not copied. Home has 2 comments and My First Plug-In has 1. Each
+  of those pages links to its original.
+
+## Changes made here
+
+### #150: updated for GitHub, git and Maven
+
+Commands and claims were checked against `main` (the core) and against the modules tree of
+[PR #144](https://github.com/UnBBayes/unbbayes/pull/144) / [PR #161](https://github.com/UnBBayes/unbbayes/pull/161)
+(branch `build/148-modules-aggregator`). Links into SourceForge SVN were replaced: core files are links into this
+repository; plug-in files are `modules/...` paths, given as text until PR #144 is merged. Downloads, tutorials (PDF,
+DOC) and the release binaries are still on SourceForge, so those links were kept (they answered on 2026-12-04).
+
+| Page | What changed |
+|---|---|
+| [Home](home.md) | Feature list: what is in the core (BN, ID) and what comes from plug-ins (`modules/`, PR #144); HBN only as a deprecated core algorithm and third-party plug-ins. SourceForge macros replaced by links to the docs, GitHub and the install page. HML image over https. |
+| [License](license.md) | Link to `LICENSE.txt`; contributions through GitHub issues and pull requests (SourceForge discussion kept as the old forum). |
+| [Using UnBBayes as API](using-unbbayes-as-api.md) | Building from source with git and Maven (`assembly:single`, `install`) instead of SVN. Release versions labelled as such. Plug-in code as `modules/` paths, test methods by name instead of line anchors. "JUnit4" tests are JUnit 3 style. DneIO links to the file-format reference. Java 11 Javadoc and Eclipse links replaced by an IDE-neutral sentence. Typo "Al". |
+| [Running UnBBayes in debug mode](running-unbbayes-in-debug-mode.md) | `unbbayes-<version>.jar` instead of 4.22.18; the launchers' flags; Log4j section (from `README.txt`); help through GitHub issues. |
+| [Building a plug-in with Eclipse](building-a-plug-in-with-eclipse.md) | Rewritten for git and Maven: clone, `mvn install` of the core, `lib/repository` instead of `install:install-file` (old commands kept in a collapsed note), `package assembly:single` instead of `assembly:assembly`, running `UnBBayesMainDelegator` with `mvn exec:java`, an IDE-neutral section. Eclipse screenshot removed. |
+| [My First Plug-In](my-first-plug-in.md) | Maven and any IDE instead of Eclipse; the example plug-ins in `modules/`; the core's current `plugins/` folder; the example's `plugin.xml`; stub without `AclFormatException` and with `Locale.forLanguageTag`; how to install the zip. |
+| [Compatibility issue of OpenJDK and JPF](compatibility-issue-of-openjdk-and-jpf.md) | "Needs review" note; the JPF jar's file name in `lib/` and where a source build takes it from. |
+| [Dependency to JUnit in old protege jars](dependency-to-junit-in-old-protege-jars.md) | `unbbayes-<version>.jar`; classpath separator for Linux/macOS and Windows; LGPL v3; direct Maven Central link to JUnit 4.12 (the version in `pom.xml`). |
+| [UnBBayes-Learning](unbbayes-learning.md) | Source in `modules/unbbayes.learning` and how to build it; versions labelled; typos. |
+| [A tutorial on how to create Monte Carlo samples](a-tutorial-on-how-to-create-monte-carlo-samples.md) | Where the plug-in's binary and source are; link to the algorithms reference. |
+| [Installation Instruction of UnBBayes-MEBN plug-in](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) | Mechanical: pointer to building from source, https links, the `plugins/` folder of a current build. |
+| [Dynamic recursive models in UnBBayes-MEBN](dynamic-recursive-models-in-unbbayes-mebn.md) | Mechanical: UnBBayes link to GitHub, source path. |
+| [Batch insertion of findings in MEBN](batch-insertion-of-findings-in-mebn.md) | Mechanical: SVN links to `modules/` paths. "Needs review" note on the Turtle prefixes and the KIF comment. |
+| [The "unbbayes.prs.mebn.ontology.prowl2.textmode" plug-in](the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md) | Mechanical: SVN links to `modules/` paths, build status (#156), typos. |
+| [UnBBayes-MEBN LPD script](unbbayes-mebn-lpd-script.md) | "Needs review" note: the page describes 1.14.13; parser differences listed, grammar not changed. |
+| [Typed entities in UnBBayes-MEBN](typed-entities-in-unbbayes-mebn.md) | Not changed (nothing outdated found). |
+
+### #145: one-line corrections
+
+Applied by the importer from `tools/wiki-import/fixes.json` before the pages were frozen:
+
+| Page | Was | Now | Why |
+|---|---|---|---|
+| [Batch insertion of findings in MEBN](batch-insertion-of-findings-in-mebn.md) | "batch-inserts findings as text files in KIF" (PR-OWL 2 section) | "batch-inserts findings as OWL text files (Turtle syntax)" | `ManualFindingsTest` writes Turtle; the sentence was copied from the PR-OWL 1 section |
+| [Using UnBBayes as API](using-unbbayes-as-api.md) | `TextModeRunnerTest.java#setup()` | `TextModeRunnerTest.java#setUp()` | the method is `setUp()` (a JUnit 3 `TestCase`); there is no `setup()` |
+
+## Review notes
+
+In #145 each page was read against `main` (the core) and the plug-ins of PR #144 (under `modules/`). These are the
+notes from that review, with their status after [#150](https://github.com/UnBBayes/unbbayes/issues/150).
+**Done** means fixed on the page; **Open** means it still needs a decision or a check by a maintainer. Pages about
+MEBN and PR-OWL only got mechanical fixes (links, SVN, versions); what is substantive there is left for the
+MEBN maintainers.
+
+Common to most pages:
+
+- **Done.** Building from source used Subversion and Eclipse Subversive. The pages now use `git clone` of this
+  repository and Maven; the plug-ins are under `modules/` (#144) and build with `modules/pom.xml` (#148, PR #161).
+- **Done.** Version numbers. Commands use `<version>` instead of a fixed version; the versions that remain name
+  the published releases (core 4.22.18, UnBBayes-MEBN 1.18.14, PR-OWL 2 1.2.7, Learning 1.2.2) or the version a
+  page was written for. The sources are now core 4.22.19-SNAPSHOT (`pom.xml`), MEBN 1.19.15-SNAPSHOT, PR-OWL 2
+  (Protégé) 1.2.7-SNAPSHOT, textmode 0.0.1-SNAPSHOT and Learning 1.3.2-SNAPSHOT (`modules/*/pom.xml` in #144).
+- **Open.** Downloads, tutorials (PDF, DOC) and release binaries are on SourceForge. Update those links once
+  releases move to GitHub (the repository has no GitHub releases yet).
+- **Open.** Links to plug-in source files are `modules/...` paths as text. Turn them into relative links once
+  PR #144 is merged (`mkdocs build --strict` fails on a link to a file that does not exist yet).
+
+Per page:
+
+- **[Home](home.md)**
+  - **Done.** "It supports BN, ID, MSBN, OOBN, HBN, MEBN/PR-OWL, PRM, ...": the page now says which are in the core
+    and which are plug-ins. HBN: the core has only the deprecated `GaussianMixture`; the maintainer's reply in the
+    page's comment thread says hybrid networks are handled by third-party plug-ins (the PROGNOS project).
+- **[License](license.md)**
+  - **Done.** Matches `LICENSE.txt` (LGPL v3); contributions go through GitHub.
+  - **Open.** The commercial-licensing contact is still a SourceForge profile link. A maintainer should say
+    whether it is still the right contact.
+- **[Using UnBBayes as API](using-unbbayes-as-api.md)**
+  - **Done.** SVN checkout replaced by git and Maven. `BaseIO#L26/#L34` and `TestProbabilisticNetwork#L71` still
+    match on `main`. `TextModeRunnerTest` methods are named instead of line anchors (`setUp` is line 55,
+    `testCallLaskeyAlgorithm*` lines 194/226 in #144). "JUnit4" corrected to JUnit 3 style. Javadoc and Eclipse
+    links replaced. Typo "Al the jars".
+  - **Open.** DneIO is described as import-only, which is right on `main` (`getSupportedFileExtensions(false)`
+    returns `null`; see [Netica DNE](../reference/file-formats.md#netica-dne)). PRs #89 and #85 rework `.dne`
+    saving; update this line when they are merged.
+  - `LibDAIFactorGraphIO.load` still throws "not implemented", so the page is right about that.
+  - **Open (MEBN maintainers).** In item 3 of the introduction, "required to access the API functionalities of
+    UnBBayes-MEBN" probably means UnBBayes-PR-OWL2. Not changed.
+- **[Running UnBBayes in debug mode](running-unbbayes-in-debug-mode.md)**
+  - **Done.** Jar name with `<version>`; the launchers' flags (`src/assembly/unbbayes.sh`/`.bat`); Log4j (from
+    `README.txt`). `-d` is still handled in `src/main/java/unbbayes/Main.java`.
+- **[Building a plug-in with Eclipse](building-a-plug-in-with-eclipse.md)**
+  - **Done.** Rewritten for git and Maven, with an IDE-neutral section. The `mvn_lib` / `install:install-file`
+    commands are kept in a collapsed note for older versions; the core and `modules/unbbayes.prs.mebn` declare
+    an in-project repository, `lib/repository`. `assembly:assembly` replaced by `assembly:single` (it works with
+    the pinned maven-assembly-plugin 2.5.5 and with 3.x). `mvn -DskipTests package assembly:single` and running
+    `UnBBayesMainDelegator` with `mvn exec:java` were run on `modules/unbbayes.prs.mebn`.
+  - **Open.** The file name still says "eclipse". Renaming it would break links from outside the site; leave it
+    or rename it with a redirect when the pages move into their sections.
+  - **Open.** `README.txt` of the core and of the plug-ins still say `assembly:assembly` and describe Eclipse and
+    a SourceForge site deploy.
+- **[My First Plug-In](my-first-plug-in.md)** (2012)
+  - **Done.** Maven instead of Eclipse; the example plug-ins (`modules/unbbayes.plugins.examples.helloworld`,
+    `modules/unbbayes.sample.helloworld`, both build with PR #161); the core's `plugins/` folder; the example's
+    `plugin.xml`; stub without `new Locale("pt")` and `AclFormatException`.
+  - **Open.** JPF extension points are only pointed to (the comments in `plugins/unbbayes.core/plugin.xml`).
+    A full plug-in guide is planned in #151.
+- **[Compatibility issue of OpenJDK and JPF](compatibility-issue-of-openjdk-and-jpf.md)**
+  - **Open.** The fix is a patched `jpf-1.5.jar` downloaded from SourceForge. The core depends on
+    `net.sf.jpf:jpf:1.5-SNAPSHOT` from `lib/repository/` (a 2021-11-06 snapshot). Not checked: whether that jar
+    already contains the fix, and whether the problem still occurs on current JDKs (the SourceForge download
+    could not be fetched here to compare). The page has a "Needs review" note.
+- **[Dependency to JUnit in old protege jars](dependency-to-junit-in-old-protege-jars.md)**
+  - **Done.** Jar name, classpath separator, licence (LGPL v3). JUnit 4.12 kept because the core's `pom.xml`
+    uses it (4.13.2 is the latest 4.x).
+- **[UnBBayes-Learning](unbbayes-learning.md)**
+  - **Done.** Source in `modules/unbbayes.learning` (#144, builds). The GUI labels quoted on the page
+    ("Ponctuation", "Ordenation") still match the code (`PonctuationToolkit`, `OrdenationInterationController`).
+  - **Open.** The screenshots show the old look (re-capture with #166).
+- **[A tutorial on how to create Monte Carlo samples](a-tutorial-on-how-to-create-monte-carlo-samples.md)**
+  - **Done.** Points to `modules/unbbayes.simulation.montecarlo.sampling` (#144, builds) and the algorithms reference.
+- **[Installation Instruction of UnBBayes-MEBN plug-in](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md)**
+  - **Done.** Pointer to building from source. The #145 note said the core also ships `unbbayes.io.LibDAIFactorGraphIO`
+    and `ProbabilisticNodePluginStub`: they are in the repository's `plugins/`, but `src/assembly/dist.xml` packages
+    only `unbbayes.core`, `NetIO`, `XMLBIFIO`, `DneIO` and `GZIPNetIO`. The page now says that.
+  - **Open (MEBN maintainers).** Download steps follow the SourceForge file tree, and PR-OWL 2 comes from
+    "unofficial_versions". The MEBN tutorial PDF is from the 1.14.X folder.
+- **[Dynamic recursive models in UnBBayes-MEBN](dynamic-recursive-models-in-unbbayes-mebn.md)**
+  - **Done.** GUI walk-through with 2024 screenshots. The "Is Ordenable" option still exists (`isOrdenable` in
+    `EntityEditionPane`, #144). Only links changed.
+- **[Batch insertion of findings in MEBN](batch-insertion-of-findings-in-mebn.md)**
+  - **Done.** The API calls were checked against #144 and exist: `PowerLoomKB.getNewInstanceKB`,
+    `createGenerativeKnowledgeBase`, `insertEntityInstance`, `insertRandomVariableFinding`, `saveFindings`;
+    `unbbayes.io.mebn.prowl2.UbfIO2Simple`; `PROWL2KnowledgeBaseBuilder#buildKB`. SVN links replaced.
+  - **Open (MEBN maintainers).** The Turtle samples use `owl:` and `xsd:` without declaring those prefixes, as
+    `ManualFindingsTest` does. Whether the OWL API accepts it was not checked. The Java snippet's first comment
+    ("Save the findings as a text file in KIF syntax") is copied from `ManualFindingsTest.java` line 105; fix it
+    there too. The page has a "Needs review" note.
+- **[The "unbbayes.prs.mebn.ontology.prowl2.textmode" plug-in](the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md)**
+  - **Done.** The two plug-ins are `modules/unbbayes.gui.mebn.ontology.protege` and
+    `modules/unbbayes.prs.mebn.ontology.prowl2.textmode` (#144). With PR #161 the text-mode plug-in builds; the
+    Protégé one does not (#156, which also confirms the Protégé 4.1 beta dependency). Typos fixed.
+  - **Open.** The screenshots were not re-checked against the current GUI.
+- **[Typed entities in UnBBayes-MEBN](typed-entities-in-unbbayes-mebn.md)**
+  - Conceptual; nothing outdated found.
+- **[UnBBayes-MEBN LPD script](unbbayes-mebn-lpd-script.md)**
+  - **Open (MEBN maintainers).** Describes version 1.14.13. The parser
+    (`modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/compiler/Compiler.java`, #144) also accepts
+    `UNIFORM()` and user-defined functions contributed by plug-ins (`IUserDefinedFunctionBuilder`). Its Javadoc
+    grammar also lists `,` as a MIN/MAX separator, an optional CARDINALITY argument, quoted strings and parent
+    arguments in `b_factor` (some marked TODO). The grammar on the page should be compared with the parser. The
+    page has a "Needs review" note.
+  - **Open.** The soft/likelihood evidence guide is a `.doc` on SourceForge files.
