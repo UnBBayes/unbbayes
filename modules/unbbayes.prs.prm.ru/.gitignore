@@ -1,0 +1,4 @@
+# Derby creates these lock files while a database is open (issue #333)
+*.lck
+# Derby log written by the tests and the plug-in
+derby.log
