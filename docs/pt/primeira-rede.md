@@ -225,7 +225,7 @@ B=0.50632614,0.4936738
 
 Cada linha dá as probabilidades dos estados `yes` e `no`: P(T = yes | X = yes) = 0,0924,
 P(L = yes | X = yes) = 0,4887, P(B = yes | X = yes) = 0,5063, os números do passo 4. Essa saída foi gerada
-pela versão 4.37.57; a versão anterior, 4.22.18, dá os mesmos números.
+pelo código atual, conferido a cada compilação, e a 4.22.18 (2020) dá os mesmos números.
 
 ## Próximos passos
 

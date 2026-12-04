@@ -6,7 +6,7 @@ separately, add Multi-Entity Bayesian Networks (MEBN/PR-OWL), object-oriented an
 learning and sampling. It was started at the University of Brasília (UnB) and is distributed under the
 [GNU LGPL v3](../LICENSE.txt).
 
-!!! tip "UnBBayes 4.37.57 is out"
+!!! tip "A new release is out"
     The first release since 2020, with a new editor and every plug-in rebuilt. Read
     [the news post](news/2026-12-new-editor.md), [what's new](project/whats-new.md), or go straight to
     [Install and run](get-started/install.md).

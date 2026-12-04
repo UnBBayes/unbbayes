@@ -20,14 +20,14 @@ If the command is not found, install a JDK or JRE and open a new terminal.
 
 ### Option A: the release zip
 
-The latest release is **4.37.57** (December 2026). It is published on GitHub:
+Releases are published on GitHub. Below, `<version>` stands for the number on the release page.
 
-1. Download `unbbayes-4.37.57.zip` from the
-   [UnBBayes 4.37.57 release](https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57).
+1. Download `unbbayes-<version>.zip` from the
+   [latest release](https://github.com/UnBBayes/unbbayes/releases/latest).
    The same page has the plug-in ZIPs and `SHA256SUMS.txt`, to check the downloads
-   (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new in 4.37.57](../project/whats-new.md)
-   lists the changes.
-2. Unzip it anywhere. You get a folder `unbbayes-4.37.57/` with:
+   (`shasum -a 256 -c SHA256SUMS.txt` on macOS and Linux). [What's new](../project/whats-new.md) lists
+   the changes.
+2. Unzip it anywhere. You get a folder `unbbayes-<version>/` with:
 
     | File or folder | What it is |
     |---|---|
@@ -70,21 +70,21 @@ In the unzipped folder, run the launcher:
     Double-click `unbbayes.bat`, or in a command prompt:
 
     ```bat
-    cd unbbayes-4.37.57
+    cd unbbayes-<version>
     unbbayes.bat
     ```
 
 === "Linux and macOS"
 
     ```sh
-    cd unbbayes-4.37.57
+    cd unbbayes-<version>
     ./unbbayes.sh
     ```
 
 === "Any system"
 
     ```sh
-    cd unbbayes-4.37.57
+    cd unbbayes-<version>
     java -jar unbbayes.jar
     ```
 

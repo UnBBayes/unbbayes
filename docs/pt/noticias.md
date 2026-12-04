@@ -4,4 +4,4 @@ Notícias sobre as versões do UnBBayes e o projeto. *In English: [News](../news
 
 | Data | Notícia |
 |---|---|
-| Dezembro de 2026 | [UnBBayes 4.37.57: um editor novo](noticia-2026-12-editor-novo.md) |
+| Dezembro de 2026 | [Um editor novo e a primeira versão no GitHub](noticia-2026-12-editor-novo.md) |

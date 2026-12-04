@@ -103,13 +103,13 @@ nav:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
-          - Novidades da versão 4.37.57: pt/novidades.md
+          - Novidades: pt/novidades.md
           - Notícias:
               - pt/noticias.md
-              - "UnBBayes 4.37.57: um editor novo": pt/noticia-2026-12-editor-novo.md
+              - "Um editor novo (dezembro de 2026)": pt/noticia-2026-12-editor-novo.md
   - News:
       - news/index.md
-      - "UnBBayes 4.37.57: a new editor": news/2026-12-new-editor.md
+      - "A new editor (December 2026)": news/2026-12-new-editor.md
   - Tutorials:
       - tutorials/index.md
   - User guide:
@@ -141,7 +141,7 @@ nav:
       - Inference and learning algorithms: reference/algorithms.md
   - Project:
       - project/index.md
-      - What's new in 4.37.57: project/whats-new.md
+      - What's new: project/whats-new.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md
       - About the wiki copy: wiki/README.md

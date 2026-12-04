@@ -1,26 +1,45 @@
-# Announcing 4.37.57 (#406)
+# Announcing the release (#406)
 
-Drafts for the final 4.37.57 release. Nothing here is published until Rommel says so.
+Drafts for the first GitHub release. Nothing here is published until Rommel says so.
 
-| File | What it is | Used how |
+## The files
+
+The release notes, the what's-new pages and the news post are **rendered from templates**. Every number in
+them (the core version, the feature and bug counts, plug-in versions, the plug-in table) comes from
+`tools/release/versions.txt`, so they stay right when a release candidate's fixes raise the version.
+
+| Template (`templates/`) | Rendered file | Used how |
 |---|---|---|
-| `release-notes.md` | GitHub release notes | `gh release create v4.37.57 --notes-file tools/release/announce/release-notes.md ...` |
-| `announcement-en.md`, `announcement-pt.md` | mailing list and social posts | copied by hand; not sent by any script |
+| `release-notes.md` | `tools/release/announce/release-notes.md` | `gh release create v<core> --notes-file tools/release/announce/release-notes.md ...` |
+| `announcement-en.md`, `announcement-pt.md` | `tools/release/announce/announcement-*.md` | mailing list and social posts, copied by hand; no script sends them |
+| `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new.md`, `docs/pt/novidades.md` | the site's what's-new pages |
+| `news-en.md`, `news-pt.md` | `docs/news/2026-12-new-editor.md`, `docs/pt/noticia-2026-12-editor-novo.md` | the news post |
 
-The docs pages that go with them are in the same PR: `docs/news/2026-12-new-editor.md` and
-`docs/pt/noticia-2026-12-editor-novo.md` (the news post, #406), `docs/project/whats-new.md` and
-`docs/pt/novidades.md`, and the install pages, which now point to the GitHub release and
-`unbbayes.jar`. Merge the PR when the release is published, so the site and the release go live together.
+**Edit the template, then render.** A rendered file starts with a comment that names its template.
+
+```sh
+python3 tools/release/announce/render.py           # write the rendered files
+python3 tools/release/announce/render.py --check   # exit 1 if one is out of date
+python3 -m unittest discover tools/release/announce
+```
+
+The Docs workflow runs `--check` and the tests, so a version bump in `versions.txt` without a render fails
+CI. Placeholders are listed at the top of `render.py`: `{{core}}`, `{{plugin:<artifactId>}}`,
+`{{features}}`/`{{feature_first}}`/`{{feature_last}}`, the same for `bugs`, `{{previous}}` and
+`{{plugin_table}}`, whose rows (tier, plug-ins it also needs) are in `plugins.tsv`. An unknown placeholder or
+plug-in fails the render.
+
+Pages outside this list (install, first network, home page, banner, nav) carry no version number on purpose:
+they link to the [latest release](https://github.com/UnBBayes/unbbayes/releases/latest). Page and image file
+names carry no version either, so links stay the same.
+
+Merge the PR when the release is published, so the site and the release go live together.
 
 ## Before publishing
 
-- [ ] **Version number.** These drafts say 4.37.57, the core version on `main` when they were written
-      (`tools/release/versions.txt`). Each fix that lands before the release adds a bug line to
-      `RELEASE.txt` and raises the number. Then replace it everywhere
-      (`git grep -l 4.37.57 -- docs tools/release/announce tools/mkdocs`), update the counts
-      ("39 bug fixes (19–57)") in the release notes and both what's-new pages, and the plug-in versions in
-      the tables. File names and image folders carry no version, so links stay the same.
-- [ ] **Known issues.** The notes say none are known; add anything found in the last candidate.
+- [ ] **Render** after the last version bump (`render.py`), and commit the result.
+- [ ] **Text that is not a number.** Fixes found in the last candidate may need a line in the templates
+      ("What's new" lists, plug-in "main changes" tables). Known issues: the notes say none are known.
 - [ ] **Tutorials.** The notes say every supported plug-in has a tested tutorial (#408). Check
       `docs/tutorials/index.md` says so before publishing; if not, change that sentence.
 - [ ] **Screenshots.** Make the "after" images again from the release commit (below) and look at each one.
