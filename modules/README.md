@@ -48,7 +48,7 @@ machine. Before: 9 of the 36 poms built; now 28 folders (31 Maven projects) buil
 | unbbayes.prs.msbn | yes | yes | 3 / 0 / 0 / 0 | |
 | unbbayes.prs.mebn | yes | yes | 158 / 0 / 0 / 0 | tests rewrite `src/test/resources/mebn/StarTrek_result.owl` |
 | unbbayes.prs.prm | no | yes | 6 / 0 / 0 / 0 | Java 1.5 -> 1.8 |
-| unbbayes.prs.prm.ru | no | yes | 17 / 0 / 13 / 0 | `GUIPotentialTable` -> `GUIPotentialTableFactoryImpl`; xercesImpl 2.0.2 excluded; editor images packaged (#154); the 13 errors need a MySQL server on `localhost:3306` |
+| unbbayes.prs.prm.ru | no | yes | 17 / 0 / 13 / 0 | `GUIPotentialTable` -> `GUIPotentialTableFactoryImpl`; xercesImpl 2.0.2 excluded; editor images packaged (#154); plug-in id `unbbayes.prs.prm.ru`, so it can be installed next to `unbbayes.prs.prm` (#176); the 13 errors need a MySQL server on `localhost:3306` |
 | unbbayes.prs.mln | no | yes | no tests | tuffy.jar from `lib/repository` |
 | unbbayes.simulation.montecarlo.sampling | yes | yes | 8 / 0 / 0 / 0 | tests write CSV files into the module folder |
 | unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current |
