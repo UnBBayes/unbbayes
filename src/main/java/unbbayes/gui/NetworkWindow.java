@@ -222,7 +222,7 @@ public class NetworkWindow extends UnBBayesModule {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
 						// Do not Update view when filter functionality is on during scrolling
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
-							graphPane.update();
+							graphPane.updateKeepingSelection(); // #64
 						}
 					}
 				});
@@ -232,7 +232,7 @@ public class NetworkWindow extends UnBBayesModule {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
 						// Do not Update view when filter functionality is on during scrolling
 						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
-							graphPane.update();
+							graphPane.updateKeepingSelection(); // #64
 						}
 					}
 				});
