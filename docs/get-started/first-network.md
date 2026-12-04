@@ -49,7 +49,7 @@ An arc (arrow) goes from each parent to its child: `A → T`, `S → L`, `S → 
 1. Choose **File > Open...**.
 2. Go to the `examples/bn/net/` folder of your UnBBayes folder and open `asia.net`.
 
-Or start UnBBayes with the file: `java -jar unbbayes-4.22.18.jar -gui -n examples/bn/net/asia.net`.
+Or start UnBBayes with the file: `java -jar unbbayes.jar -gui -n examples/bn/net/asia.net`.
 
 The same network is in [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) in the
 source code, and in XMLBIF format in `examples/bn/xml-bif/asia.xml`.
@@ -208,7 +208,7 @@ X: yes
 Then run, in the UnBBayes folder (see [command-line options](install.md#command-line-options)):
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L -q B
+java -jar unbbayes.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L -q B
 ```
 
 ```text
@@ -219,7 +219,7 @@ B=0.50632614,0.4936738
 
 Each line gives the probabilities of the states `yes` and `no`: P(T = yes | X = yes) = 0.0924,
 P(L = yes | X = yes) = 0.4887, P(B = yes | X = yes) = 0.5063, the numbers of step 4. This output was
-produced by release 4.22.18 and by the current `main` branch.
+produced by 4.37.57; the earlier release, 4.22.18, gives the same numbers.
 
 ## Next steps
 
