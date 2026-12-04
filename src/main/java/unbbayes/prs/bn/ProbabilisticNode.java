@@ -7,6 +7,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.ResourceBundle;
 
+import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionFactory;
@@ -31,6 +32,14 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	private static Color descriptionColor = Color.yellow;
 
 	private static Color explanationColor = Color.green;
+
+	/**
+	 * Colours of this node as a description and as an explanation node, when they differ from the
+	 * class-wide ones (e.g. colours read from the file of the network, issue #130); null otherwise.
+	 */
+	private Color nodeDescriptionColor;
+
+	private Color nodeExplanationColor;
 
 	/** Load resource file from this package */
 	private static ResourceBundle resource = unbbayes.util.ResourceController
@@ -79,10 +88,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 		for (int i = 0; i < getStatesSize(); i++) {
 			no.appendState(getStateAt(i));
 		}
-		ProbabilisticNode.setDescriptionColor(ProbabilisticNode
-				.getDescriptionColor().getRGB());
-		ProbabilisticNode.setExplanationColor(ProbabilisticNode
-				.getExplanationColor().getRGB());
+		// the class-wide colours are not touched (issue #130)
+		copyNodeColorsTo(no);
 		no.setPosition(this.getPosition().getX() + 1.3 * radius, this
 				.getPosition().getY() + 1.3 * radius);
 		no.setName(resource.getString("copyName") + this.getName());
@@ -95,6 +102,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	@Override
 	public ProbabilisticNode getClone(){
 		ProbabilisticNode clone = new ProbabilisticNode();
+		copyNodeColorsTo(clone);
 		super.clone(clone);
 		clone.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
 		return clone;
@@ -103,10 +111,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	public Object clone() {
 		ProbabilisticNode cloned = new ProbabilisticNode();
 		cloned.tabelaPot = (ProbabilisticTable) this.tabelaPot.clone();
-		ProbabilisticNode.setDescriptionColor(ProbabilisticNode
-				.getDescriptionColor().getRGB());
-		ProbabilisticNode.setExplanationColor(ProbabilisticNode
-				.getExplanationColor().getRGB());
+		// the class-wide colours are not touched (issue #130)
+		copyNodeColorsTo(cloned);
 		cloned.setDescription(this.getDescription());
 		cloned.setName(this.getName());
 		cloned.setPosition(this.getPosition().getX(), this.getPosition().getY());
@@ -197,6 +203,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 
 		int tableSize = auxTab.tableSize();
 		if (marginalList.length <= 0 && tableSize > 0) {
+			ProbabilisticTable.releaseTemporaryClone(auxTab);
 			// TODO use resource files instead
 			throw new IllegalStateException(
 					"Inconsistent quantity of marginal states. This may be caused by a node which cannot be handled by the selected algorithm.");
@@ -205,6 +212,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				marginalList[i] = auxTab.getValue(i);
 			}
 		}
+		// the temporary clone may be a static singleton: do not let it keep the nodes (and their network) alive (#53)
+		ProbabilisticTable.releaseTemporaryClone(auxTab);
 	}
 
 	/**
@@ -502,6 +511,121 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 	}
 
 	/**
+	 * @return colour of this node as a description node: the one set by
+	 * {@link #setNodeDescriptionColor(Color)}, or else the class-wide {@link #getDescriptionColor()}.
+	 */
+	@Override
+	public Color getNodeDescriptionColor() {
+		return nodeDescriptionColor == null ? descriptionColor : nodeDescriptionColor;
+	}
+
+	/**
+	 * @return colour of this node as an explanation node: the one set by
+	 * {@link #setNodeExplanationColor(Color)}, or else the class-wide {@link #getExplanationColor()}.
+	 */
+	@Override
+	public Color getNodeExplanationColor() {
+		return nodeExplanationColor == null ? explanationColor : nodeExplanationColor;
+	}
+
+	/**
+	 * Sets the colour of this node as a description node, without changing the class-wide
+	 * colour or other nodes (issue #130). A description node still in its previous description
+	 * colour is repainted.
+	 * 
+	 * @param color : the colour; null for the class-wide {@link #getDescriptionColor()}
+	 */
+	public void setNodeDescriptionColor(Color color) {
+		Color old = getNodeDescriptionColor();
+		nodeDescriptionColor = color;
+		if (getInformationType() != EXPLANATION_TYPE && old.equals(getColor())) {
+			setColor(getNodeDescriptionColor());
+		}
+	}
+
+	/**
+	 * Sets the colour of this node as an explanation node, without changing the class-wide
+	 * colour or other nodes (issue #130). An explanation node still in its previous explanation
+	 * colour is repainted.
+	 * 
+	 * @param color : the colour; null for the class-wide {@link #getExplanationColor()}
+	 */
+	public void setNodeExplanationColor(Color color) {
+		Color old = getNodeExplanationColor();
+		nodeExplanationColor = color;
+		if (getInformationType() == EXPLANATION_TYPE && old.equals(getColor())) {
+			setColor(getNodeExplanationColor());
+		}
+	}
+
+	/**
+	 * Gives another node the description and explanation colours this node has of its own (see
+	 * {@link #setNodeDescriptionColor(Color)}), e.g. when cloning.
+	 * 
+	 * @param other : node to change
+	 */
+	protected void copyNodeColorsTo(ProbabilisticNode other) {
+		other.setNodeDescriptionColor(nodeDescriptionColor);
+		other.setNodeExplanationColor(nodeExplanationColor);
+	}
+
+	/**
+	 * Gives the probabilistic nodes of a loaded network the colours that its file keeps for the
+	 * whole network (the UnBBayes_Color_* properties of .dne files, STATICPROPERTY of XMLBIF 0.4).
+	 * They apply to the nodes of that network only, never to the class-wide colours shared by
+	 * every network in the JVM (issue #130). Nodes still in their previous colour are repainted.
+	 * 
+	 * @param net : the loaded network
+	 * @param descriptionRGB : RGB of description nodes; null to keep the class-wide colour
+	 * @param explanationRGB : RGB of explanation nodes; null to keep the class-wide colour
+	 * @see #setNodeDescriptionColor(Color)
+	 * @see #setNodeExplanationColor(Color)
+	 */
+	public static void setNetworkColors(Graph net, Integer descriptionRGB, Integer explanationRGB) {
+		for (Node node : net.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				ProbabilisticNode probabilisticNode = (ProbabilisticNode) node;
+				if (descriptionRGB != null) {
+					probabilisticNode.setNodeDescriptionColor(new Color(descriptionRGB));
+				}
+				if (explanationRGB != null) {
+					probabilisticNode.setNodeExplanationColor(new Color(explanationRGB));
+				}
+			}
+		}
+	}
+
+	/**
+	 * @param net : network to be saved
+	 * @return RGB of description nodes to save for the whole network: the colour of its first
+	 * probabilistic node (e.g. read from the file the network was loaded from), or else the
+	 * class-wide {@link #getDescriptionColor()}
+	 */
+	public static int getNetworkDescriptionRGB(Graph net) {
+		ProbabilisticNode node = firstProbabilisticNode(net);
+		return (node == null ? descriptionColor : node.getNodeDescriptionColor()).getRGB();
+	}
+
+	/**
+	 * @param net : network to be saved
+	 * @return RGB of explanation nodes to save for the whole network: the colour of its first
+	 * probabilistic node, or else the class-wide {@link #getExplanationColor()}
+	 */
+	public static int getNetworkExplanationRGB(Graph net) {
+		ProbabilisticNode node = firstProbabilisticNode(net);
+		return (node == null ? explanationColor : node.getNodeExplanationColor()).getRGB();
+	}
+
+	private static ProbabilisticNode firstProbabilisticNode(Graph net) {
+		for (Node node : net.getNodes()) {
+			if (node instanceof ProbabilisticNode) {
+				return (ProbabilisticNode) node;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Gets the explanationColor.
 	 * 
 	 * @return Returns a Color
@@ -603,7 +727,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				// truncate the values of the argument (so that it fits to myCPT.tableSize())
 				myCPT.setValues(cpt.getValues());
 			}
-			
+			// the temporary clone may be a static singleton: do not let it keep the nodes (and their network) alive (#53)
+			ProbabilisticTable.releaseTemporaryClone(cpt);
 		}
 	}
 

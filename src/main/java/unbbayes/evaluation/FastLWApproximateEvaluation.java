@@ -2,6 +2,7 @@ package unbbayes.evaluation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import unbbayes.evaluation.exception.EvaluationException;
@@ -12,6 +13,14 @@ import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampl
 import unbbayes.util.longtask.ILongTaskProgressObserver;
 import unbbayes.util.longtask.LongTaskProgressChangedEvent;
 
+/**
+ * Estimates the confusion matrices of {@link ExactEvaluation} from a likelihood weighting
+ * sample of the network. This is the evaluation of the GUI ({@code EvaluationController}). The
+ * findings the network has when evaluated are conditions: the sample is drawn given them, and
+ * each matrix is the one of the network given them. The evidence configurations are sampled,
+ * while the posterior of the target given each sampled configuration (and the conditions) is
+ * computed exactly with the junction tree (#61). See {@link SampledConfusionMatrix}.
+ */
 public class FastLWApproximateEvaluation extends AEvaluation implements ILongTaskProgressObserver {
 	
 	private static Random random = new Random();
@@ -32,18 +41,52 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 	
 	protected List<Node> positionNodeList;
 
+	/**
+	 * The findings the network had when it was sampled (node to state), which the sample, and
+	 * hence every estimated matrix, is conditioned on. Read before sampling, since computing a
+	 * matrix compiles the network and so removes them.
+	 */
+	protected Map<TreeVariable, Integer> conditions;
+
 	protected int[] positionTargetNodeList;
 
 	protected int[] positionEvidenceNodeList;
 	
 	// -------- OUTPUT VALUES - EVALUATION --------//
 
+	/**
+	 * @return the estimated standard error of {@link #getEvidenceSetPCC()}, from the spread of
+	 * the posteriors averaged in each column (see {@link IEvaluation#getError()}).
+	 */
 	public float getError() {
-		return (float) (1/Math.sqrt(this.sampleSize));
+		return (float) evidenceSetPCCStandardError;
 	}
 	
+	/**
+	 * Seed for the sampler, or null to sample from an unseeded generator.
+	 * @see #FastLWApproximateEvaluation(int, long)
+	 */
+	protected Long seed;
+	
+	/**
+	 * Creates an evaluation whose sample is drawn from an unseeded generator, so
+	 * results vary slightly from run to run.
+	 * @param sampleSize number of trials.
+	 */
 	public FastLWApproximateEvaluation(int sampleSize) {
 		this.sampleSize = sampleSize;
+	}
+	
+	/**
+	 * Creates an evaluation whose sample is drawn from a generator seeded with the given
+	 * value, so the same network, sample size and seed always give the same results.
+	 * This is meant for tests and reproducible experiments.
+	 * @param sampleSize number of trials.
+	 * @param seed seed for the sampler's random number generator.
+	 */
+	public FastLWApproximateEvaluation(int sampleSize, long seed) {
+		this(sampleSize);
+		this.seed = seed;
 	}
 	
 	protected void evaluate(List<String> targetNodeNameList,
@@ -60,11 +103,22 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		// 002 2 0 1
 		// ...
 		// i x y z
-		lw = new LikelihoodWeightingSampling();
+		// The findings the network has now are the conditions the sample is drawn with.
+		conditions = SampledConfusionMatrix.getConditions(net);
+		LikelihoodWeightingSampling sampling = new LikelihoodWeightingSampling();
+		if (seed != null) {
+			sampling.setRandom(new Random(seed));
+		}
+		lw = sampling;
 		// Register this long task as observer of the sampling task to get a better approximation of the total progress
 		lw.registerObserver(this);
 //		long init = System.currentTimeMillis();
-		lw.start(net, sampleSize);
+		try {
+			lw.start(net, sampleSize);
+		} catch (IllegalArgumentException e) {
+			// e.g. a node with more states than a sampled byte holds (#73)
+			throw new EvaluationException(e.getMessage());
+		}
 //		long end = System.currentTimeMillis();
 //		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 //		init = System.currentTimeMillis();
@@ -107,100 +161,21 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 			positionEvidenceNodeList[i] = positionNodeList.indexOf((Node)evidenceNodeList[i]);
 		}
 
-		// 2. Count weight of evidence nodes given target nodes
-		float[] weightEvidenceGivenTargetList = new float[statesProduct];
-		float[] weightEvidenceList = new float[targetStatesProduct];
-
-		// Iterate over all cases in the LW sample
+		// 2. Estimate CM[i][j] = SUM_e P(T=i|e,c) P(e|T=j,c), where c are the conditions the sample
+		// was drawn with, as the weighted mean, over the trials whose sampled target state is j, of
+		// the exact posterior P(T=i|e,c) of the trial's evidence e. This used to estimate the
+		// posterior from the sample's own weights, which made the CM optimistic (the
+		// resubstitution bias of #56), and used the prior P(T) instead of P(T|c) and float sums of
+		// the weights, which biased it when there were conditions (#61). See SampledConfusionMatrix.
+		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
+				evidenceNodeList, conditions, positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int i = 0; i < sampleMatrix.length; i++) {
 			updateProgress(currentProgress + 1);
-			// Row to compute the weight
-			int row = 0;
-			int currentStatesProduct = evidenceStatesProduct;
-			for (int j = positionTargetNodeList.length - 1; j >= 0; j--) {
-				byte state = sampleMatrix[i][positionTargetNodeList[j]];
-				row += state * currentStatesProduct;
-				currentStatesProduct *= positionNodeList.get(positionTargetNodeList[j]).getStatesSize();
-			}
-
-			// Add to total weight for evidence nodes independent of state
-			weightEvidenceList[(int) (row / evidenceStatesProduct)] += sampleWeight[i];
-
-			currentStatesProduct = evidenceStatesProduct;
-			for (int j = 0; j < positionEvidenceNodeList.length; j++) {
-				currentStatesProduct /= positionNodeList.get(
-						positionEvidenceNodeList[j]).getStatesSize();
-				byte state = sampleMatrix[i][positionEvidenceNodeList[j]];
-				row += state * currentStatesProduct;
-			}
-
-			// Add to total weight for specific evidences
-			weightEvidenceGivenTargetList[row] += sampleWeight[i];
+			estimate.add(sampleMatrix[i], sampleWeight[i], 1);
 		}
-
-		// 3. Compute probabilities for evidence nodes given target nodes
-		float[] postProbEvidenceGivenTarget = new float[statesProduct];
-		for (int i = 0; i < postProbEvidenceGivenTarget.length; i++) {
-			float n = weightEvidenceList[(int) (i / evidenceStatesProduct)];
-			if (n != 0) {
-				postProbEvidenceGivenTarget[i] = (float) weightEvidenceGivenTargetList[i]
-						/ n;
-			}
-		}
-
-		// 4. Compute probabilities for target given evidence using evidence
-		// given target
-		// P(T|E) = P(E|T)P(T)
-		float[] postProbTargetGivenEvidence = new float[statesProduct];
-		int row = 0;
-		float prob = 0.0f;
-		float[] normalizationList = new float[evidenceStatesProduct];
-		try {
-			net.compile();
-		} catch (Exception e) {
-			throw new EvaluationException(e.getMessage());
-		}
-		for (int i = 0; i < targetNode.getStatesSize(); i++) {
-			for (int j = 0; j < evidenceStatesProduct; j++) {
-				row = j + i * evidenceStatesProduct;
-				prob = postProbEvidenceGivenTarget[row]
-						* targetNode.getMarginalAt(i);
-				postProbTargetGivenEvidence[row] = prob;
-				normalizationList[j] += prob;
-			}
-		}
-
-		float norm = 0;
-		for (int i = 0; i < postProbTargetGivenEvidence.length; i++) {
-			norm = normalizationList[i % evidenceStatesProduct];
-			if (norm != 0) {
-				postProbTargetGivenEvidence[i] /= norm;
-			}
-		}
-
-		// 5. Compute probabilities for target given target
-		// P(T|T) = P(T|E)P(E|T)
-		float[] postProbTargetGivenTarget = new float[(int) Math.pow(targetNode
-				.getStatesSize(), 2)];
-		int statesSize = targetNode.getStatesSize();
-		row = 0;
-		int index = 0;
-		for (int i = 0; i < statesProduct; i++) {
-			for (int j = 0; j < statesSize; j++) {
-				row = ((int) (i / evidenceStatesProduct)) * statesSize + j;
-				index = (i % evidenceStatesProduct) + j * evidenceStatesProduct;
-				postProbTargetGivenTarget[row] += postProbTargetGivenEvidence[i]
-						* postProbEvidenceGivenTarget[index];
-			}
-		}
-
-		// 6. Set CM
-		float[][] CM = new float[statesSize][statesSize];
-		for (int i = 0; i < statesSize; i++) {
-			for (int j = 0; j < statesSize; j++) {
-				CM[i][j] = postProbTargetGivenTarget[i * statesSize + j];
-			}
-		}
+		float[][] CM = estimate.getCM();
+		lastPCCStandardError = estimate.getPCCStandardError();
+		lastUnsampledTargetStates = estimate.getUnsampledStates();
 		
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for computing CM: " + (float)(end-init)/1000);

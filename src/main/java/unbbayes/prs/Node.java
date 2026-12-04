@@ -170,12 +170,31 @@ public abstract class Node implements Serializable,
 	public void setInformationType(int informationType) /* throws Exception */{
 		if ((informationType > 2) && (informationType < 5)) {
 			this.informationType = informationType;
-			// TODO - Rommel think of a better way of doing this!
-			if (getColor() == ProbabilisticNode.getDescriptionColor() && informationType == Node.EXPLANATION_TYPE) {
-				this.setColor(ProbabilisticNode.getExplanationColor());
+			// a node still in the description colour takes the explanation colour. Compared by value:
+			// the colour objects are not shared by every node (issue #130)
+			if (informationType == Node.EXPLANATION_TYPE && getNodeDescriptionColor().equals(getColor())) {
+				this.setColor(getNodeExplanationColor());
 			}
 		}
-			
+
+	}
+
+	/**
+	 * @return colour of this node as a description node: the class-wide
+	 * {@link ProbabilisticNode#getDescriptionColor()}, unless a subclass keeps one per node.
+	 * @see #setInformationType(int)
+	 */
+	protected Color getNodeDescriptionColor() {
+		return ProbabilisticNode.getDescriptionColor();
+	}
+
+	/**
+	 * @return colour of this node as an explanation node: the class-wide
+	 * {@link ProbabilisticNode#getExplanationColor()}, unless a subclass keeps one per node.
+	 * @see #setInformationType(int)
+	 */
+	protected Color getNodeExplanationColor() {
+		return ProbabilisticNode.getExplanationColor();
 	}
 
 	public void addExplanationPhrase(ExplanationPhrase explanationPhrase) {
