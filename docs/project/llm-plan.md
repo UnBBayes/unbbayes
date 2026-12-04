@@ -262,6 +262,7 @@ regressions show up.
 | 1 | Who is the first user? | **Two first users, one per direction.** Inside UnBBayes: **learners** (students and self-learners). Inside LLMs: **LLM users** in chat and coding tools (ChatGPT, Claude, Claude Code) who may never open the GUI. Modelers and agent builders come later. | 2026-12-04 |
 | 2 | What first? | **Straight to an LLM tutor** inside UnBBayes; no LLM-free stage of guided tutorials first. How users get a model with the least friction is open (question 3, section 9.1). | 2026-12-04 |
 | 3 | Which providers, and how does a learner set one up? | A setup screen: Ollama if running, else a free Gemini key, else GitHub Models or a paid key. The MCP route stays in direction B and isn't offered here. | 2026-12-04 |
+| 4 | A fine-tuned "UnBBayes model"? | **Ship a general model + UnBBayes docs first** if the evaluation shows it is good enough. Fine-tuning comes afterwards, as a learning project (Rommel wants hands-on fine-tuning experience) and to fill any measured gap, using approved tool traces and the tutorials as data. | 2026-12-04 |
 
 What follows from decision 1:
 
@@ -307,9 +308,7 @@ product for a different user. The setup screen does not offer it.
 1. ~~**Who is the first user?**~~ Decided (section 9).
 2. ~~**Which direction first?**~~ Decided: straight to an LLM tutor (section 9).
 3. ~~**Providers**~~ Decided (section 9.1).
-4. **"Trained LLM":** are you happy with "general model + tools + docs first,
-   fine-tune only if measured", or is a fine-tuned model a goal in itself (for
-   example, as a portfolio piece)?
+4. ~~**"Trained LLM"**~~ Decided (section 9).
 5. **Help:** OK to point Help → User guide to the online docs in 4.23.0 and mark
    JavaHelp deprecated?
 6. **Scope of building from text:** small textbook-size networks only, or also MEBN
