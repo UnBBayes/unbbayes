@@ -105,7 +105,9 @@ On a release branch the versions lose `-SNAPSHOT`, and the core alone gets
 `-rcN` while it is a candidate
 (`set_versions.py tools/release/versions.txt --core-suffix=-rc1`). A fix found
 in a candidate goes to `main` first, with its `RELEASE.txt` line and number,
-and is then cherry-picked, so the final number counts it.
+and is then cherry-picked, so the final number counts it. The next candidate
+therefore carries the new number and starts again at rc1 (after four fixes,
+`v4.37.52-rc1` is followed by `v4.37.56-rc1`).
 
 **Branches and pull requests.** Branches are named `<kind>/<issue>-<words>`,
 with kind `feat`, `fix`, `docs`, `test`, `build` or `ci`
