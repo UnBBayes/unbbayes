@@ -226,7 +226,7 @@ public class XMLBIFIO {
 		bif.getNETWORK().add(network); 
 		
 		
-		JAXBContext context = JAXBContext.newInstance("unbbayes.io.xmlclasses");    	
+		JAXBContext context = JAXBContext.newInstance("unbbayes.io.xmlbif.version4.xmlclasses");    	
 		Marshaller marshaller = context.createMarshaller();
 		marshaller.setProperty(Marshaller.JAXB_ENCODING, "US-ASCII");
 		marshaller.marshal(bif , arq); 	
