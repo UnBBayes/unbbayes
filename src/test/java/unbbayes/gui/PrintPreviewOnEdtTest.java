@@ -2,6 +2,7 @@ package unbbayes.gui;
 
 import static org.junit.Assert.assertTrue;
 
+import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.io.File;
 
@@ -9,6 +10,7 @@ import javax.swing.JDialog;
 import javax.swing.JTextArea;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -27,6 +29,8 @@ public class PrintPreviewOnEdtTest {
 
 	@Before
 	public void openNetwork() throws Throwable {
+		// a real window needs a screen; headless runs skip this test (#403)
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() throws Throwable {
 				File input = new File(getClass().getResource("/testCases/asia.net").toURI());

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.awt.event.WindowEvent;
 import java.beans.PropertyVetoException;
@@ -19,6 +20,7 @@ import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -70,6 +72,8 @@ public class CloseWhileCompilingTest {
 	@Before
 	public void openAsia() throws Throwable {
 		previousHandler = Thread.getDefaultUncaughtExceptionHandler();
+		// a real window needs a screen; headless runs skip this test (#403)
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
 		Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
 			public void uncaughtException(Thread t, Throwable e) {
 				uncaught.add(e);

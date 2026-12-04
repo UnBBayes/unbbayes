@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.GraphicsEnvironment;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
@@ -20,6 +21,7 @@ import javax.swing.JTable;
 import javax.swing.table.TableModel;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -91,6 +93,8 @@ public class EvaluationFindingsTest {
 
 	@Test
 	public void failedRunRestoresTheFindings() throws Throwable {
+		// the error dialog it checks needs a screen; headless runs skip this test (#403)
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
 		String before = findings();
 		selectTargetEvidenceAndCondition();
 		// the target node disappears from the network (e.g. edited meanwhile): the
