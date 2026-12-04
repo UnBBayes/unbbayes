@@ -104,17 +104,18 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
+          - Inferência aproximada: pt/inferencia-aproximada.md
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
           - Redes multisseccionadas: pt/redes-multisseccionadas.md
-          - Inferência aproximada: pt/inferencia-aproximada.md
+          - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
-          - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
           - Experimentar modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
           - Experimentar os plug-ins de metáfora: pt/metafora.md
+          - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
           - O Assistente UnBBayes: pt/assistente.md
-          - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
@@ -140,6 +141,8 @@ nav:
           - Write the requirements of a model with the API: tutorials/umpst-api.md
           - Try the metaphor plug-ins: tutorials/metaphor.md
           - Diagnose with the metaphor API: tutorials/metaphor-api.md
+          - Learn a decision tree with UnBMiner: tutorials/data-mining.md
+          - Learn a decision tree with the API: tutorials/data-mining-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
