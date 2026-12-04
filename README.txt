@@ -38,6 +38,9 @@ CREATING A RELEASE
 
 -> NEW RELEASE - ZIP FILE
 1. Change the pom file so that it defines the right version (majorVersion.NumberOfFeatures.NumberOfFixedBugs).
+   The versions of the core and of every plug-in are listed in tools/release/versions.txt; run
+   python3 tools/release/set_versions.py tools/release/versions.txt (add --core-suffix=-rc1 for a
+   release candidate) to write them everywhere. See "Names and versions" in CONTRIBUTING.md.
 2. Define the features implemented and bugs fixed in the RELEASE.txt file and in src/changes/changes.xml 
 and the candidates features and bugs for the next version in README.txt. 
 3. Change the unbbayes.properties file to the correct version
@@ -114,6 +117,9 @@ MAX_UNBBAYES_GUI_CLASSES in that test to the printed values.
 
 CANDIDATES FOR NEXT RELEASE
 ---------------------------
+
+Since 4.37.52 the candidates are the open GitHub issues: https://github.com/UnBBayes/unbbayes/issues
+The list below is the SourceForge tracker of 2010; it is kept for history (#187).
 
 --add--
  2955219	plugin dependency resolution	 Open	 2010-02-19	 nobody	 nobody	 5

@@ -67,3 +67,49 @@ The conventions used in this repository:
    commit.
 6. Code is contributed under the project's license, the GNU LGPL v3
    (`LICENSE.txt`).
+
+## Names and versions
+
+**Version numbers.** Every component (the core and each plug-in) is numbered
+`major.features.bugs`, as `README.txt` ("CREATING A RELEASE") describes:
+`features` and `bugs` count every feature added and every bug fixed since the
+component's first release, so the number says how much changed. The items
+behind each number are in the component's `RELEASE.txt` (the core's in the
+root, a plug-in's in its module); the core's are also in
+`src/changes/changes.xml`. Changes that only touch tests, the build, CI or the
+docs are not counted.
+
+- On `main`, versions end in `-SNAPSHOT` and carry the number of the next
+  release.
+- `tools/release/versions.txt` lists the next version of every component, and
+  `tools/release/set_versions.py` writes them into the poms, the plug-in
+  manifests (`plugin.xml` jar paths) and `application.properties`
+  (`python3 tools/release/set_versions.py tools/release/versions.txt --suffix=-SNAPSHOT`).
+  After a change that counts as a feature or a bug fix, add it to the
+  component's `RELEASE.txt` and raise its number in `versions.txt`.
+- A plug-in that did not change keeps its number. Its ZIP is still rebuilt
+  against the current core.
+
+**Releases and tags.** A release ships the core and the plug-in ZIPs together.
+
+| What | Name | Example |
+|---|---|---|
+| Release tag (core version) | `vX.Y.Z` | `v4.37.52` |
+| Release candidate | `vX.Y.Z-rcN`, a GitHub pre-release | `v4.37.52-rc1` |
+| Release branch | `release/X.Y.Z` | `release/4.37.52` |
+| Core download | `unbbayes-X.Y.Z.zip`, with `unbbayes.jar` inside | `unbbayes-4.37.52.zip` |
+| Plug-in download | `<artifactId>-<version>-dist.zip` | `unbbayes.prs.mebn-1.20.18-dist.zip` |
+| Old SourceForge files (#190, #194) | `core-`, `plugin-<name>-`, `framework-` prefixes, "(legacy)" in the title | `core-4.22.18` |
+
+On a release branch the versions lose `-SNAPSHOT`, and the core alone gets
+`-rcN` while it is a candidate
+(`set_versions.py tools/release/versions.txt --core-suffix=-rc1`). A fix found
+in a candidate goes to `main` first, with its `RELEASE.txt` line and number,
+and is then cherry-picked, so the final number counts it.
+
+**Branches and pull requests.** Branches are named `<kind>/<issue>-<words>`,
+with kind `feat`, `fix`, `docs`, `test`, `build` or `ci`
+(`fix/438-evidence-decimal-separator`). PR titles say what changes, in the
+imperative, and end with the issue: `Help opens the docs site (#449)`. An
+item of the imported backlog keeps its id in front
+(`LEARN-05: EM for missing data converges on every state (#363)`).
