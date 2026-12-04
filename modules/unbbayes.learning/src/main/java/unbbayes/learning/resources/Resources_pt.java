@@ -29,7 +29,10 @@ public class Resources_pt extends ListResourceBundle {
 	{	
 		{"supportedFileDescription","Dados para aprendizagem (.txt)"},
 		{"outputNotSupported","Operações de saída não são oferecidos por este componente."},
-
+		{"dataSetLoadError","Não foi possível ler o conjunto de dados {0}:\n{1}"},
+		{"dataSetLoadErrorTitle","Aprendizagem: erro no conjunto de dados"},
+		{"dataSetNoVariables","A primeira linha não tem nomes de variáveis."},
+		{"dataSetLineError","Linha {0}: {1}"},
 	};
 
 }

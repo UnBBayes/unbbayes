@@ -1,0 +1,55 @@
+# Builds and tests UnBBayes on every push and pull request (issue #129).
+name: Build
+
+on:
+  # All branches, so stacked PRs (whose base is another feature branch) get
+  # checked too.
+  push:
+  pull_request:
+
+# Read-only token: this workflow never writes to the repository.
+permissions:
+  contents: read
+
+# One run per branch / PR; a newer push cancels the superseded run.
+# Runs on main are never cancelled, so every commit there keeps a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    # A PR from a branch of this repository is already built by its push
+    # event (whose check shows up on the PR), so only PRs from forks need
+    # the pull_request run. This avoids building the same commit twice.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build
+        run: mvn -B -DskipTests package
+
+      # Some tests touch Swing/AWT, so run them under a virtual display.
+      - name: Test
+        run: xvfb-run -a mvn -B test
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports
+          path: target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14

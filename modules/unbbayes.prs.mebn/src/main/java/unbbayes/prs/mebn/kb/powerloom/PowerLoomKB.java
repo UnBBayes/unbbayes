@@ -46,6 +46,7 @@ import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.entity.exception.EntityInstanceAlreadyExistsException;
 import unbbayes.prs.mebn.entity.exception.TypeException;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.kb.KnowledgeBaseQueryException;
 import unbbayes.prs.mebn.kb.SearchResult;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
@@ -481,21 +482,12 @@ public class PowerLoomKB implements KnowledgeBase {
 			String residentStateListName = resident.getName()
 					+ POSSIBLE_STATE_SUFIX;
 			Stella_Object result = null;
-			for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-				try {
-					result=	PLI.sEvaluate("(defconcept " + residentStateListName
-							+ "(?z) :<=> (member-of ?z ( setof " + setofList + ")))",
-							moduleGenerativeName, environment);
-					break;
-				} catch (Exception e) {
-					Debug.println(this.getClass(), "Failed to query powerloom. Attempt " + i, e);
-					try {
-						Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-					} catch (Throwable t) {
-						Debug.println(this.getClass(), "Failed to sleep thread until next powerloom query attemtp.", t);
-					}
-					continue;
-				}
+			try {
+				final String command = "(defconcept " + residentStateListName
+						+ "(?z) :<=> (member-of ?z ( setof " + setofList + ")))";
+				result = query(command, () -> PLI.sEvaluate(command, moduleGenerativeName, environment));
+			} catch (KnowledgeBaseQueryException e) {
+				result = null; // logged below, as before
 			}
 
 			if(result == null){
@@ -537,21 +529,11 @@ public class PowerLoomKB implements KnowledgeBase {
 		if (resident.getTypeOfStates() == IResidentNode.BOOLEAN_RV_STATES
 				&& !arguments.isEmpty()) {
 			Stella_Object result = null;
-			for (int j = 0; j < this.getMaximumQueryAttemptCount(); j++) {
-				try {
-					result = PLI.sEvaluate("(defrelation "
-							+ resident.getName() + " (" + arguments + "))",
-							moduleGenerativeName, null);
-					break;
-				} catch (Exception e) {
-					Debug.println(this.getClass(), "Failed to query powerloom. Attempt " + i, e);
-					try {
-						Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-					} catch (Throwable t) {
-						Debug.println(this.getClass(), "Failed to sleep thread until next powerloom query attemtp.", t);
-					}
-					continue;
-				}
+			try {
+				final String command = "(defrelation " + resident.getName() + " (" + arguments + "))";
+				result = query(command, () -> PLI.sEvaluate(command, moduleGenerativeName, null));
+			} catch (KnowledgeBaseQueryException e) {
+				result = null; // logged below, as before
 			}
 			if (result != null) {
 				Debug.println(result.toString());
@@ -560,21 +542,11 @@ public class PowerLoomKB implements KnowledgeBase {
 			}
 		} else {
 			Stella_Object result = null;
-			for (int j = 0; j < this.getMaximumQueryAttemptCount(); j++) {
-				try {
-					result = PLI.sEvaluate("(deffunction "
-							+ resident.getName() + " (" + arguments + range + "))",
-							moduleGenerativeName, null);
-					break;
-				} catch (Exception e) {
-					Debug.println(this.getClass(), "Failed to query powerloom. Attempt " + i, e);
-					try {
-						Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-					} catch (Throwable t) {
-						Debug.println(this.getClass(), "Failed to sleep thread until next powerloom query attemtp.", t);
-					}
-					continue;
-				}
+			try {
+				final String command = "(deffunction " + resident.getName() + " (" + arguments + range + "))";
+				result = query(command, () -> PLI.sEvaluate(command, moduleGenerativeName, null));
+			} catch (KnowledgeBaseQueryException e) {
+				result = null; // logged below, as before
 			}
 			if(result != null){
 				Debug.println(result.toString());
@@ -805,28 +777,15 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		Debug.println("PowerLoom Formula: " + formula); 
 		
-		for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-			try {
-				PlIterator iterator = PLI.sRetrieve(formula, moduleFindingName, null);
-				List result = new ArrayList<String>(); 
-				
-				while(iterator.nextP()){
-					result.add(PLI.getNameInModule(iterator.value, moduleFinding, environment)); 
-				}
-				
-				return result;
-				
-			} catch (Exception e) {
-				Debug.println(this.getClass(), "Could not retrieve from powerloom. Attempting again... Attempt " + i, e);
-				try {
-					Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-				continue;
+		final String plQuery = formula;
+		return query(plQuery, () -> {
+			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
+			List<String> result = new ArrayList<String>();
+			while (iterator.nextP()) {
+				result.add(PLI.getNameInModule(iterator.value, moduleFinding, environment));
 			}
-		}
-		return new ArrayList<String>();
+			return result;
+		});
 	}
 
 	/**
@@ -871,20 +830,8 @@ public class PowerLoomKB implements KnowledgeBase {
 		
 		PlIterator iterator = null;
 		
-		for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-			try {
-				iterator = PLI.sRetrieve(formula, moduleFindingName, null);
-				break;
-			} catch (Exception e) {
-				Debug.println(this.getClass(), "Could not retrieve from powerloom. Attempting again... Attempt " + i, e);
-				try {
-					Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-				continue;
-			}
-		}
+		final String plQuery = formula;
+		iterator = query(plQuery, () -> PLI.sRetrieve(plQuery, moduleFindingName, null));
 		
 		SearchResult searchResult; 
 		try {
@@ -989,32 +936,17 @@ public class PowerLoomKB implements KnowledgeBase {
 
 		Debug.println("PowerLoom Formula: " + formula); 
 		
-		for (int j = 0; j < this.getMaximumQueryAttemptCount(); j++) {
-			try {
-				PlIterator iterator = PLI.sRetrieve(formula, moduleFindingName, null);
-				
-				iterator.length();	// what is this?
-				
-				while(iterator.nextP()){
-					for(int i = 0; i < ovFaultList.size(); i++){	
-						values.get(ovFaultList.get(0)).add(PLI.getNthString(iterator, i, moduleFinding, environment)); 
-					}
+		final String plQuery = formula;
+		return query(plQuery, () -> {
+			PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, null);
+			while (iterator.nextP()) {
+				for (int i = 0; i < ovFaultList.size(); i++) {
+					values.get(ovFaultList.get(0)).add(PLI.getNthString(iterator, i, moduleFinding, environment));
 				}
-				
-				return values;
-				
-			} catch (Exception e) {
-				Debug.println(this.getClass(), "Could not retrieve from powerloom. Attempting again... Attempt " + j, e);
-				try {
-					Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-				continue;
 			}
-		}
+			return values;
+		});
         
-		return values;
 	}
     
     
@@ -1081,29 +1013,18 @@ public class PowerLoomKB implements KnowledgeBase {
 			finding += " ?x"; 
 			finding+= ")";
 			
-			for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-				try {
-					PlIterator iterator = PLI.sRetrieve(finding, moduleFindingName, environment); 
-					
-					//TODO throw a exception when the search return more than one result...
-					if(iterator.nextP()){
-						String state = PLI.getNthString(iterator, 0, moduleFinding, environment);
-						return randomVariable.getPossibleValueByName(state); 
-					}	
-					return null; 
-				} catch (Exception e) {
-					Debug.println(this.getClass(), "Could not retrieve from powerloom. Attempting again... Attempt " + i, e);
-					try {
-						Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-					} catch (Throwable t) {
-						t.printStackTrace();
-					}
-					continue;
+			final String plQuery = finding;
+			return query(plQuery, () -> {
+				PlIterator iterator = PLI.sRetrieve(plQuery, moduleFindingName, environment);
+				//TODO throw a exception when the search return more than one result...
+				if (iterator.nextP()) {
+					String state = PLI.getNthString(iterator, 0, moduleFinding, environment);
+					return randomVariable.getPossibleValueByName(state);
 				}
-			}
+				return null;
+			});
 		}
 		
-		return null;
 	}
 	
 	/**
@@ -1463,20 +1384,7 @@ public class PowerLoomKB implements KnowledgeBase {
 	 * @return the result of execution (console text of PowerLoom)
 	 */
 	public String executeCommand(String command){
-		for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-			try {
-				return PLI.sEvaluate(command, moduleFindingName, null).toString();
-			} catch (Exception e) {
-				Debug.println(this.getClass(), "Failed to query powerloom. Attempt " + i, e);
-				try {
-					Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-				} catch (Throwable t) {
-					Debug.println(this.getClass(), "Failed to sleep thread until next powerloom query attemtp.", t);
-				}
-				continue;
-			}
-		}
-		return "";
+		return query(command, () -> PLI.sEvaluate(command, moduleFindingName, null).toString());
 	}
 	
 	
@@ -1522,20 +1430,8 @@ public class PowerLoomKB implements KnowledgeBase {
 			Debug.println(this.getClass(), "Quering to PLI: " + queryString);
 			
 			Stella_Object sobj = null;
-			for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-				try {
-					sobj = PLI.sEvaluate(queryString, moduleFindingName, environment); 
-					break;
-				} catch (Exception e) {
-					Debug.println(this.getClass(), "Failed to query powerloom. Attempt " + i, e);
-					try {
-						Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-					} catch (Throwable t) {
-						Debug.println(this.getClass(), "Failed to sleep thread until next powerloom query attemtp.", t);
-					}
-					continue;
-				}
-			}
+			final String plQuery = queryString;
+			sobj = query(plQuery, () -> PLI.sEvaluate(plQuery, moduleFindingName, environment));
 			
 			String result = PLI.getNthString(sobj, 0, this.moduleFinding, this.environment);
 			Debug.println(this.getClass(), "result..." + result + "...count = " + argcount);
@@ -1558,23 +1454,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			String result = null;
 			
 			try{
-				for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-					try {
-						sobj = PLI.sEvaluate(queryString, moduleFindingName, environment); 
-						break;
-					} catch (Exception e) {
-						Debug.println(this.getClass(), "Failed to query powerloom. Attempt " + i, e);
-						try {
-							Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-						} catch (Throwable t) {
-							Debug.println(this.getClass(), "Failed to sleep thread until next powerloom query attemtp.", t);
-						}
-						continue;
-					}
-				}
+				final String plQuery = queryString;
+				sobj = query(plQuery, () -> PLI.sEvaluate(plQuery, moduleFindingName, environment));
 				if (!sobj.deletedP()) {
 					result = PLI.getNthString(sobj, 0, this.moduleFinding, this.environment);
 				}
+			} catch (KnowledgeBaseQueryException e) {
+				throw e; // the query failed: do not report "no findings" (#340)
 			} catch ( Exception e) {
 //				e.printStackTrace();
 				Debug.println(this.getClass(), "", e);
@@ -1597,23 +1483,13 @@ public class PowerLoomKB implements KnowledgeBase {
 			queryString += " ) ) ";
 
 			try{
-				for (int i = 0; i < this.getMaximumQueryAttemptCount(); i++) {
-					try {
-						sobj = PLI.sEvaluate(queryString, moduleFindingName, environment); 
-						break;
-					} catch (Exception e) {
-						Debug.println(this.getClass(), "Failed to query powerloom. Attempt " + i, e);
-						try {
-							Thread.sleep(this.getMaximumQueryAttemptWaitTime());
-						} catch (Throwable t) {
-							Debug.println(this.getClass(), "Failed to sleep thread until next powerloom query attemtp.", t);
-						}
-						continue;
-					}
-				}
+				final String plQuery = queryString;
+				sobj = query(plQuery, () -> PLI.sEvaluate(plQuery, moduleFindingName, environment));
 				if (!sobj.deletedP()) {
 					result = PLI.getNthString(sobj, 0, this.moduleFinding, this.environment);
 				}
+			} catch (KnowledgeBaseQueryException e) {
+				throw e; // the query failed: do not report "no findings" (#340)
 			} catch ( Exception e) {
 //				e.printStackTrace();
 				Debug.println(this.getClass(), "", e);
@@ -1818,11 +1694,50 @@ public class PowerLoomKB implements KnowledgeBase {
 	}
 
 	/**
+	 * A PowerLoom call that may fail. 
+	 */
+	protected interface PowerLoomCall<T> {
+		T call() throws Exception;
+	}
+
+	/**
+	 * Runs a PowerLoom call, retrying it up to {@link #getMaximumQueryAttemptCount()} times in
+	 * total and waiting {@link #getMaximumQueryAttemptWaitTime()} ms between attempts. If the last
+	 * attempt fails, throws {@link KnowledgeBaseQueryException} instead of letting the caller
+	 * return an empty result, which looked exactly like "no entity satisfies this" (#340).
+	 * @param query the PowerLoom statement, for the log and the exception
+	 * @param call the call to run
+	 * @return what the call returns
+	 * @throws KnowledgeBaseQueryException when every attempt failed
+	 */
+	protected <T> T query(String query, PowerLoomCall<T> call) throws KnowledgeBaseQueryException {
+		int attempts = Math.max(1, getMaximumQueryAttemptCount());
+		Exception lastFailure = null;
+		for (int attempt = 1; attempt <= attempts; attempt++) {
+			try {
+				return call.call();
+			} catch (Exception e) {
+				lastFailure = e;
+				Debug.println(this.getClass(), "PowerLoom query failed, attempt " + attempt + " of " + attempts + ": " + query, e);
+				if (attempt < attempts && getMaximumQueryAttemptWaitTime() > 0) {
+					try {
+						Thread.sleep(getMaximumQueryAttemptWaitTime());
+					} catch (InterruptedException interrupted) {
+						Thread.currentThread().interrupt();
+						break;
+					}
+				}
+			}
+		}
+		throw new KnowledgeBaseQueryException(query, lastFailure);
+	}
+
+	/**
 	 * This is the amount of times a query to powerloom will be attempted.
 	 * If this is set to a value greater than 1, then queries will be repeated
-	 * in case of an exception is thrown.
-	 * Do not set this value to 0 or lower, because such values mean no query
-	 * will be performed at all.
+	 * in case of an exception is thrown. A value of 1 or lower (0 included) means
+	 * one attempt and no retries (useful in tests). When the last attempt fails, the query
+	 * throws a {@link KnowledgeBaseQueryException} (#340).
 	 * @return the maximumQueryAttemptCount
 	 */
 	public int getMaximumQueryAttemptCount() {
@@ -1832,9 +1747,9 @@ public class PowerLoomKB implements KnowledgeBase {
 	/**
 	 * This is the amount of times a query to powerloom will be attempted.
 	 * If this is set to a value greater than 1, then queries will be repeated
-	 * in case of an exception is thrown.
-	 * Do not set this value to 0 or lower, because such values mean no query
-	 * will be performed at all.
+	 * in case of an exception is thrown. A value of 1 or lower (0 included) means
+	 * one attempt and no retries (useful in tests). When the last attempt fails, the query
+	 * throws a {@link KnowledgeBaseQueryException} (#340).
 	 * @param maximumQueryAttemptCount the maximumQueryAttemptCount to set
 	 */
 	public void setMaximumQueryAttemptCount(int maximumQueryAttemptCount) {

@@ -71,6 +71,13 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	private float virtualCountMultiplier = 1f;
 
 	/**
+	 * True while {@link #propagate(boolean)} runs. {@link #run()} and
+	 * {@link #reset()} check it so that they do not start a nested second order
+	 * propagation (#178).
+	 */
+	private transient boolean isInSecondOrderPropagation = false;
+
+	/**
 	 * This listener can be used if you want the algorithm to remove entries in
 	 * the summary statistics (see {@link Network#getProperty(String)}
 	 * {@link #STATE_SUMMARY_STATISTICS_PROPERTY_NAME}) related to nodes that
@@ -218,12 +225,8 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 */
 	public void run() throws IllegalStateException {
 		super.run();
-		if (isToPropagateOnFirstRun) {
-			// temporary disable listeners
-			List<IInferenceAlgorithmListener> backup = getInferenceAlgorithmListeners();
-			setInferenceAlgorithmListeners((List) Collections.emptyList());
-			this.propagate();
-			setInferenceAlgorithmListeners(backup);
+		if (isToPropagateOnFirstRun && !isInSecondOrderPropagation) {
+			propagateWithoutListeners();
 		}
 	}
 
@@ -234,11 +237,28 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 */
 	public void reset() {
 		super.reset();
-		if (isToPropagateOnFirstRun) {
-			// temporary disable listeners
-			List<IInferenceAlgorithmListener> backup = getInferenceAlgorithmListeners();
-			setInferenceAlgorithmListeners((List) Collections.emptyList());
+		// The default listener calls reset() before each propagation with
+		// evidence, including the ones done by propagate(boolean) itself. Do
+		// not start a nested second order propagation then: it would back up
+		// a sampled CPT as the original one (#178).
+		if (isToPropagateOnFirstRun && !isInSecondOrderPropagation) {
+			propagateWithoutListeners();
+		}
+	}
+
+	/**
+	 * Calls {@link #propagate()} with the listeners temporarily disabled.
+	 * 
+	 * @see #run()
+	 * @see #reset()
+	 */
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	private void propagateWithoutListeners() {
+		List<IInferenceAlgorithmListener> backup = getInferenceAlgorithmListeners();
+		setInferenceAlgorithmListeners((List) Collections.emptyList());
+		try {
 			this.propagate();
+		} finally {
 			setInferenceAlgorithmListeners(backup);
 		}
 	}
@@ -276,6 +296,22 @@ public class IterativeSecondOrderJunctionTreeAlgorithm
 	 * @see #STATE_SUMMARY_STATISTICS_PROPERTY_NAME
 	 */
 	public void propagate(boolean resampleCPT) {
+		boolean wasInSecondOrderPropagation = isInSecondOrderPropagation;
+		isInSecondOrderPropagation = true;
+		try {
+			doPropagate(resampleCPT);
+		} finally {
+			isInSecondOrderPropagation = wasInSecondOrderPropagation;
+		}
+	}
+
+	/**
+	 * The body of {@link #propagate(boolean)}, which runs with
+	 * {@link #isInSecondOrderPropagation} set.
+	 * 
+	 * @see #propagate(boolean)
+	 */
+	private void doPropagate(boolean resampleCPT) {
 
 		// initialize maps of objects that calculate statistics associated with
 		// each node

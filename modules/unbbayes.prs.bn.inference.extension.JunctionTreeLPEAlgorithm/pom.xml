@@ -211,6 +211,12 @@
  	</properties>
 	<build>
 		<plugins>
+			<!-- Pinned so the build does not depend on the Maven version's default (#338) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+			</plugin>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
@@ -259,6 +265,13 @@
 			<version>1.2.0-SNAPSHOT</version>
 			<scope>test</scope>
 			<optional>true</optional>
+		</dependency>
+		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.13.2</version>
+			<scope>test</scope>
 		</dependency>
 	</dependencies>
 	

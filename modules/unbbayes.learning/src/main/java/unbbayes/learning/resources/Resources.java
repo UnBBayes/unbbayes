@@ -29,7 +29,10 @@ public class Resources extends ListResourceBundle {
 	{	
 		{"supportedFileDescription","Learning data set (.txt)"},
 		{"outputNotSupported","Output operation is not supported by this component."},
-
+		{"dataSetLoadError","Could not read the data set {0}:\n{1}"},
+		{"dataSetLoadErrorTitle","Learning: data set error"},
+		{"dataSetNoVariables","The first line has no variable names."},
+		{"dataSetLineError","Line {0}: {1}"},
 	};
 
 }

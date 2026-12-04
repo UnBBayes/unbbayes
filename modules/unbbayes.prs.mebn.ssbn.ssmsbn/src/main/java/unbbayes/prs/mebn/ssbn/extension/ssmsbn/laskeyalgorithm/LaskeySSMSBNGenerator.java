@@ -137,6 +137,10 @@ public class LaskeySSMSBNGenerator extends LaskeySSBNGenerator {
 			ssbn = initialization(queryList, knowledgeBase); 
 			ssbn.setParameters(parameters); 
 		}
+		if (ssbn == null) {
+			// every later step needs the SSBN that initialization creates (#341)
+			throw new IllegalArgumentException(LaskeySSBNGenerator.NO_INITIALIZATION_MESSAGE);
+		}
 		
 		//Step 2: 
 		if(Boolean.valueOf(parameters.getParameterValue(LaskeyAlgorithmParameters.DO_BUILDER))){

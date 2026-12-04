@@ -84,7 +84,9 @@ public class WarningPanel extends JPanel{
 		builder.append("----------\n"); 
 		for(SSBNWarning w: listSSBNWarning){
 			builder.append("[" + countWarning + "]\n"); 
-			builder.append(resource.getString("nodeCause") + ":" + w.getNodeCause().getName() + "\n"); 
+			if (w.getNodeCause() != null) { // context-node warnings have no node (#339)
+				builder.append(resource.getString("nodeCause") + ":" + w.getNodeCause().getName() + "\n"); 
+			}
 			builder.append(w.getExplanation() + "\n");
 			builder.append(w.getDetalhedExplanation() + "\n");
 			builder.append("----------\n"); 

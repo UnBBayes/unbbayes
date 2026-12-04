@@ -33,6 +33,7 @@ import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.prowl2.UbfIO2Simple;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.LocalPROWLIRIMapper;
 import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.IPROWL2SSBNIO;
 import unbbayes.prs.Edge;
@@ -186,6 +187,8 @@ public class SaveBNInPROWLSSBNTest {
 
 		// load as an ontology to check its content
 		OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+		// the saved file imports pr-owl-ssbn.owl: read it from the local copy, as the I/O class does (#164)
+		manager.getIRIMappers().add(new LocalPROWLIRIMapper());
 		OWLOntology ontology = manager.loadOntologyFromOntologyDocument(output);
 		assertNotNull(ontology);
 
@@ -439,6 +442,7 @@ public class SaveBNInPROWLSSBNTest {
 	 * @see #testSaveLoadMEBNwithSSBNPROWLTable()
 	 */
 	public void testSaveLoadMEBNwithSSBN(OWLAPICompatiblePROWL2IO io) throws Exception {
+
 
 		// the MTheory to use
 		File mtheoryFile = new File(getClass().getResource("/explanationTest.ubf").toURI());

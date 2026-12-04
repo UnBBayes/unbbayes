@@ -63,7 +63,10 @@ public class ILBridge {
         file = ilio.chooseFile(new String[] { "txt" }, "Choose the training set.");
         ConstructionController constructionController= new ConstructionController(file,pn);        
         esperar(2000);        
-        ILController ilc = new ILController(pn,ssList,constructionController.getVariables());
+        ILController ilc = new ILController(pn,ssList,constructionController.getVariables(),
+        		constructionController.getMatrix(), constructionController.getVector(),
+        		constructionController.getCaseNumber(), constructionController.isCompacted());
+        ssList = ilc.getFrontierSet();
         esperar(2000);
         /*Gives the probability of each node*/        
         new ProbabilisticController(ilc.getListaVariaveis(),constructionController.getMatrix(),

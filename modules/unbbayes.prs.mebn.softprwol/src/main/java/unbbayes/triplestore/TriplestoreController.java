@@ -26,10 +26,10 @@ public class TriplestoreController implements DatabaseStatusObservable {
 		
 		this.params = params; 
 		
-		// Special handling for JAXP XML parser that limits entity expansion
-		// see
-		// http://java.sun.com/j2se/1.5.0/docs/guide/xml/jaxp/JAXP-Compatibility_150.html#JAXP_security
-		System.setProperty("entityExpansionLimit", "1000000");
+		// Do not raise the JAXP entity expansion limit here (issue #343): it is a JVM-wide system
+		// property, so raising it weakened every XML parser in UnBBayes. Query results come back
+		// from the remote repository as SPARQL results (binary or XML), which declare no entities,
+		// so the JDK default limit does not apply to them.
 
 		long initializationStart = System.currentTimeMillis();
 
