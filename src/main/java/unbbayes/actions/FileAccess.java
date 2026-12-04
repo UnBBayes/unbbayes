@@ -68,6 +68,9 @@ public final class FileAccess {
 			given = roots.get(0).resolve(given);
 		}
 		Path absolute = given.toAbsolutePath().normalize();
+		// refuse paths outside the folders before looking at the file system, so the answer
+		// does not tell whether a file exists outside them
+		checkInside(path, absolute, false);
 		Path real;
 		try {
 			// resolve symbolic links: of the file if it exists, else of its folder
@@ -83,17 +86,41 @@ public final class FileAccess {
 		} catch (IOException e) {
 			throw new ActionException(ActionException.IO_ERROR, "cannot resolve " + path + ": " + e.getMessage());
 		}
-		if (roots != null) {
-			boolean inside = false;
-			for (Path root : roots) {
-				inside |= real.startsWith(root);
+		// and again after resolving symbolic links, which may point outside
+		checkInside(path, real, true);
+		return real.toFile();
+	}
+
+	/**
+	 * Fails if {@code candidate} is outside every root. Before links are resolved, a root is
+	 * also matched by its unresolved form's parent chain: {@code /tmp/x} and its real path
+	 * {@code /private/tmp/x} on macOS both count.
+	 */
+	private void checkInside(String path, Path candidate, boolean resolved) throws ActionException {
+		if (roots == null) {
+			return;
+		}
+		for (Path root : roots) {
+			if (candidate.startsWith(root)) {
+				return;
 			}
-			if (!inside) {
-				throw new ActionException(ActionException.PATH_NOT_ALLOWED,
-						path + " is outside the folders this session may use",
-						"Use a path inside " + roots + ".");
+			if (!resolved) {
+				// the candidate is not resolved yet: compare with the real path of its longest
+				// existing ancestor, so a root given through a link still matches
+				Path existing = candidate;
+				while (existing != null && !Files.exists(existing)) {
+					existing = existing.getParent();
+				}
+				try {
+					if (existing != null && existing.toRealPath().resolve(existing.relativize(candidate)).startsWith(root)) {
+						return;
+					}
+				} catch (IOException e) {
+					// treated as outside
+				}
 			}
 		}
-		return real.toFile();
+		throw new ActionException(ActionException.PATH_NOT_ALLOWED, path + " is outside the folders this session may use",
+				"Use a path inside " + roots + ".");
 	}
 }

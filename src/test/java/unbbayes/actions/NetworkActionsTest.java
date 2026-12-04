@@ -94,6 +94,9 @@ public class NetworkActionsTest extends ActionTestSupport {
 		fails(ActionException.PATH_NOT_ALLOWED, "save_network",
 				"{'path': '" + new File(outside, "d.net").getPath() + "'}");
 		fails(ActionException.PATH_NOT_ALLOWED, "save_network", "{'path': '../outside/d.net'}");
+		// a missing file outside the folders is "not allowed", not "no such file"
+		fails(ActionException.PATH_NOT_ALLOWED, "open_network",
+				"{'path': '" + new File(outside, "missing.net").getPath() + "'}");
 		ok("save_network", "{'path': 'd.net'}");
 		assertTrue(new File(allowed, "d.net").exists());
 		ok("open_network", "{'path': 'd.net'}");
