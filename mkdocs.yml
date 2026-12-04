@@ -142,3 +142,4 @@ nav:
       - About the wiki copy: wiki/README.md
       - SVN history: project/svn-history.md
       - Contributing to the docs: project/contributing-docs.md
+      - "Design: web version": project/web-platform.md
