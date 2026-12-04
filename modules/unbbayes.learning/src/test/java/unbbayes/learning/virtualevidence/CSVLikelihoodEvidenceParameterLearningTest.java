@@ -306,4 +306,33 @@ public class CSVLikelihoodEvidenceParameterLearningTest {
 			}
 		}
 	}
+
+	/**
+	 * Cells that are not a likelihood are reported with their row and column, and the rest of
+	 * their row is still used (issue #374).
+	 */
+	@Test
+	public final void testReportsSkippedCells() throws Exception {
+		ProbabilisticNetwork net = buildTestNet();
+		String data = "D,E,F\n" //
+				+ "state1,0.4445,0.55\n" //
+				+ "state0,abc,0.2\n" // row 2, column 2 (E): not a number
+				+ "state2,0.15,1.5\n" // row 3, column 3 (F): not in [0,1]
+				+ "state0,0.85,0.1\n";
+		CSVLikelihoodEvidenceParameterLearning learner = (CSVLikelihoodEvidenceParameterLearning) CSVLikelihoodEvidenceParameterLearning
+				.getInstance(net, new ByteArrayInputStream(data.getBytes("UTF-8")));
+		learner.run();
+
+		assertEquals(learner.getSkippedCells().toString(), 2, learner.getSkippedCells().size());
+		String first = learner.getSkippedCells().get(0);
+		assertTrue(first, first.startsWith("row 2, column 2 (E): \"abc\""));
+		String second = learner.getSkippedCells().get(1);
+		assertTrue(second, second.startsWith("row 3, column 3 (F): \"1.5\""));
+
+		// a clean run clears the report
+		learner.setNet(buildTestNet());
+		learner.setData(buildTrainingDataStream());
+		learner.run();
+		assertTrue(learner.getSkippedCells().toString(), learner.getSkippedCells().isEmpty());
+	}
 }
