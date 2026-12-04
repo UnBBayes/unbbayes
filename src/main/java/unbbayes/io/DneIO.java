@@ -69,6 +69,9 @@ public class DneIO implements BaseIO {
 
 	private boolean isToAppendLevelsToState = false;
 	
+	/** The nodes that got the "absurd" state while loading (see {@link #isToUseAbsurdState()}) */
+	private Set<Node> nodesWithAbsurdState = new HashSet<Node>();
+	
 	/**
 	 *  Loads a NET format file using default node/network builder.
 	 *  In other words, this method returns exactly instances of ProbabilisticNetwork filled
@@ -135,8 +138,8 @@ public class DneIO implements BaseIO {
 	}
 
 	/**
-	 * Saves a network in the Netica DNE format. Only discrete chance nodes are supported
-	 * (decision and utility nodes: issue #85). Names that are not Netica identifiers
+	 * Saves a network in the Netica DNE format: discrete chance nodes, decision nodes and utility
+	 * nodes (issue #85); continuous nodes are not supported. Names that are not Netica identifiers
 	 * (see {@link #toNeticaId(String, Set)}) are saved changed, and the original names of states
 	 * are kept in "statetitles". Explanation nodes have no DNE equivalent and are saved as ordinary nodes.
 	 *
@@ -174,6 +177,7 @@ public class DneIO implements BaseIO {
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
 		
+		this.nodesWithAbsurdState.clear();
 		BufferedReader r = new BufferedReader(new FileReader(input));
 		StreamTokenizer st = new StreamTokenizer(r);
 		this.setUpStreamTokenizer(st);
@@ -466,10 +470,11 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
-	 * If the current declaration is of type "node" (or "decision" or "utility"), loads
-	 * that node (creating new instances using networkBuilder) and adds it to net.
-	 * If declaration is not "node" (or "decision" or "utility"), it will not move the
-	 * token index from st.
+	 * If the current declaration is of type "node", loads that node (creating new instances
+	 * using networkBuilder) and adds it to net. The node is built as a chance node, and
+	 * rebuilt as a decision or utility node when its "kind" says so (see
+	 * {@link #loadNodeDeclarationBody(StreamTokenizer, Node, SingleEntityNetwork, IProbabilisticNetworkBuilder)}).
+	 * If declaration is not "node", it will not move the token index from st.
 	 * @param st
 	 * @param net
 	 * @param networkBuilder
@@ -488,8 +493,8 @@ public class DneIO implements BaseIO {
 //					boolean discrete = true;
 					getNext(st);
 					isDiscreteNode = true;
-					this.loadNodeDeclarationBody(st, auxNode, net);
-					
+					this.loadNodeDeclarationBody(st, auxNode, net, networkBuilder);
+
 				} else {
 					throw new LoadException(
 						ERROR_NET
@@ -564,6 +569,36 @@ public class DneIO implements BaseIO {
 	 * @throws IOException
 	 */
 	protected void loadNodeDeclarationBody(StreamTokenizer st , Node node, SingleEntityNetwork net) throws IOException, LoadException {
+		this.loadNodeDeclarationBody(st, node, net, DefaultProbabilisticNetworkBuilder.newInstance());
+	}
+
+	/**
+	 * Reads inside the node declaration and add node to net when necessary.
+	 * 			node {[READS THIS CONTENT]}
+	 * <br/>
+	 * The "kind" of the node (issue #85):
+	 * <ul>
+	 * <li>NATURE: a chance node (node itself);</li>
+	 * <li>DECISION: a decision node, built by networkBuilder. Its parents are information arcs.
+	 * Its "functable" (the policy Netica writes after solving the network) and "belief" are ignored:
+	 * UnBBayes computes the policy when it compiles the network;</li>
+	 * <li>UTILITY: a utility node, built by networkBuilder, whose table is read from "functable"
+	 * (numbers, the last parent varying fastest, as in "probs");</li>
+	 * <li>CONSTANT: a chance node with one state and a table of 1 (as before #85);</li>
+	 * <li>ASSUME (old Netica files): a chance node;</li>
+	 * <li>DISCONNECTED, ADVERSARY: not supported, a {@link LoadException} is thrown.</li>
+	 * </ul>
+	 * Netica writes "kind" first in a node. A DECISION or UTILITY kind after the "parents" of the
+	 * node cannot be applied, so a {@link LoadException} is thrown then.
+	 * @param st
+	 * @param node: node to be filled. It is replaced by a node built by networkBuilder if its kind is DECISION or UTILITY.
+	 * @param net : network where node will be inserted.
+	 * @param networkBuilder : builds the decision and utility nodes
+	 * @throws IOException
+	 */
+	protected void loadNodeDeclarationBody(StreamTokenizer st , Node node, SingleEntityNetwork net,
+			IProbabilisticNetworkBuilder networkBuilder) throws IOException, LoadException {
+		boolean isParentsDeclared = false;	// if true, the "parents" were read (so the node cannot be replaced anymore)
 		boolean isConstantNode = false;	// if true, this node is a constant (i.e. do not represent random variable)
 		boolean isProbDeclared = false;	// if true, then there is a "probs" block and we should fill CPT from it. If false, then we need to fill CPT from belief block.
 		
@@ -637,7 +672,9 @@ public class DneIO implements BaseIO {
 					// nodes with only 1 state is actually a constant
 					isConstantNode = true;
 				}
-				if (numStates > 1 && isToUseAbsurdState()) {
+				if (numStates > 1 && isToUseAbsurdState() && isToUpdateNode
+						&& node.getType() != Node.DECISION_NODE_TYPE) {
+					// decision nodes do not get the absurd state: it would be a decision option
 					// all nodes should have the absurd state
 					String absurdState = "absurd";
 					// guarantee uniqueness of the name of the state
@@ -652,6 +689,7 @@ public class DneIO implements BaseIO {
 						}
 					}
 					node.appendState(absurdState);
+					this.nodesWithAbsurdState.add(node);
 				}
 				// If continuous, but in a discrete way
 			} else if (st.sval.equals("levels")) {
@@ -671,6 +709,21 @@ public class DneIO implements BaseIO {
 				}
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
+				isParentsDeclared = true;
+			} else if ((st.sval.equals("probs") || st.sval.equals("functable") || st.sval.equals("belief"))
+					&& node.getType() == Node.DECISION_NODE_TYPE) {
+				// the policy (functable) and the expected utilities (belief) Netica computed.
+				// UnBBayes computes them when it compiles the network: ignore.
+				while (getNext(st) != ';');
+				getNext(st);
+			} else if ((st.sval.equals("probs") || st.sval.equals("functable"))
+					&& node.getType() == Node.UTILITY_NODE_TYPE) {
+				loadUtilityTable(st, node);
+				isProbDeclared = true;
+			} else if (st.sval.equals("belief") && node.getType() == Node.UTILITY_NODE_TYPE) {
+				// the expected utility Netica computed: ignore
+				while (getNext(st) != ';');
+				getNext(st);
 			} else if (st.sval.equals("probs") ) {
 				loadPotentialDataOrdinal(st, node);
 				isProbDeclared = true;
@@ -714,7 +767,39 @@ public class DneIO implements BaseIO {
 				}
 			} else if (st.sval.equals("kind")) {
 				this.getNext(st);// read "=" and then the kind of node (e.g. CONSTANT, NATURE, etc.)
-				isConstantNode = isConstantNode || st.sval.equalsIgnoreCase("CONSTANT");
+				String kind = st.sval;
+				isConstantNode = isConstantNode || kind.equalsIgnoreCase("CONSTANT");
+				if (kind.equalsIgnoreCase("DECISION") || kind.equalsIgnoreCase("UTILITY")) {
+					boolean isDecision = kind.equalsIgnoreCase("DECISION");
+					int type = isDecision ? Node.DECISION_NODE_TYPE : Node.UTILITY_NODE_TYPE;
+					if (node.getType() != type) {
+						if (isParentsDeclared) {
+							throw new LoadException(ERROR_NET + " l."
+									+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+									+ ": the kind " + kind + " of node " + node.getName()
+									+ " must be declared before its parents");
+						}
+						Node built = (isDecision ? networkBuilder.getDecisionNodeBuilder()
+								: networkBuilder.getUtilityNodeBuilder()).buildNode();
+						built.setName(node.getName());
+						built.setDescription(node.getDescription());
+						built.setPosition(node.getPosition().getX(), node.getPosition().getY());
+						if (isDecision) {
+							for (int i = 0; i < node.getStatesSize(); i++) {
+								built.appendState(node.getStateAt(i));
+							}
+						}
+						node = built;
+					}
+				} else if (kind.equalsIgnoreCase("DISCONNECTED") || kind.equalsIgnoreCase("ADVERSARY")) {
+					throw new LoadException(ERROR_NET + " l."
+							+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+							+ ": node " + node.getName() + " has kind = " + kind
+							+ ", which UnBBayes does not support (only NATURE, DECISION, UTILITY, CONSTANT and ASSUME)");
+				} else if (!kind.equalsIgnoreCase("NATURE") && !kind.equalsIgnoreCase("CONSTANT")) {
+					// e.g. ASSUME in old Netica files: load as a chance node
+					Debug.println(getClass(), "Loading node " + node.getName() + " of kind " + kind + " as a chance node");
+				}
 				this.getNext(st);
 			} else {
 				// Ignore for now...
@@ -905,6 +990,46 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
+	 * Loads the table of a utility node from a "functable" (or "probs") declaration: numbers,
+	 * nested in parentheses by parent, the last parent varying fastest (issue #85).
+	 * The cells in which a parent is in the absurd state (see {@link #isToUseAbsurdState()}) are 0.
+	 * @param st
+	 * @param node : the utility node
+	 * @throws LoadException if a value is not a number, or the number of values is not the size of the table
+	 * @throws IOException
+	 */
+	protected void loadUtilityTable(StreamTokenizer st, Node node) throws LoadException, IOException {
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		table.fillTable(0);
+		int index = 0;
+		while (getNext(st) != ';') {
+			while (index < table.tableSize() && isAbsurdStateLinearCoord(table, index, true)) {
+				table.setValue(index++, 0);
+			}
+			if (index >= table.tableSize()) {
+				throw new LoadException(ERROR_NET + " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ ": utility node " + node.getName() + " has more than " + table.tableSize() + " values");
+			}
+			try {
+				table.setValue(index++, Float.parseFloat(st.sval));
+			} catch (NumberFormatException e) {
+				throw new LoadException(ERROR_NET + " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ ": utility node " + node.getName() + " has the value " + st.sval + ", which is not a number");
+			}
+		}
+		while (index < table.tableSize() && isAbsurdStateLinearCoord(table, index, true)) {
+			table.setValue(index++, 0);
+		}
+		if (index != table.tableSize()) {
+			throw new LoadException(ERROR_NET + " l."
+					+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+					+ ": utility node " + node.getName() + " has " + index + " values instead of " + table.tableSize());
+		}
+	}
+	
+	/**
 	 * This method is used in {@link #loadPotentialDataOrdinal(StreamTokenizer, Node)}
 	 * in order to verify if the current cell of the CPT is representing the probability for the
 	 * "absurd" state of some variable in the CPT.
@@ -913,7 +1038,8 @@ public class DneIO implements BaseIO {
 	 * @param linearCoord : the linear coordinate of the values in table
 	 * @param isToIgnoreMainNode : if true, the node {@link PotentialTable#getVariableAt(0)} of the argument "table" will be ignored.
 	 * @return true if linearCoord is pointing to any absurd state. The absurd state is always
-	 * the last state of a node if {@link #isToUseAbsurdState()} is true.
+	 * the last state of a node if {@link #isToUseAbsurdState()} is true. Nodes without the absurd
+	 * state (e.g. decision nodes, utility nodes and nodes with one state) are never in the absurd state.
 	 */
 	protected boolean isAbsurdStateLinearCoord(PotentialTable table, int linearCoord, boolean isToIgnoreMainNode) {
 		// initial assertions
@@ -932,7 +1058,8 @@ public class DneIO implements BaseIO {
 		// if isToIgnoreMainNode == true, start from variable 1 instead of variable 0 (i.e. do not consider the index 0, which is the main node).
 		for (int i = (isToIgnoreMainNode?1:0); i < table.getVariablesSize(); i++) {
 			// check that multidimensionalCoord of the current variable is pointing to the last state (i.e. absurd state)
-			if (multidimensionalCoord[i] == table.getVariableAt(i).getStatesSize()-1) {
+			if (this.nodesWithAbsurdState.contains(table.getVariableAt(i))
+					&& multidimensionalCoord[i] == table.getVariableAt(i).getStatesSize()-1) {
 				// if at least 1 node is in the absurd state (last state of that node), then return true
 				return true;
 			}
@@ -976,7 +1103,7 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
-	 * Checks that a node can be saved in a DNE file: only discrete chance nodes can (issue #85).
+	 * Checks that a node can be saved in a DNE file: discrete chance nodes, decision nodes and utility nodes can (issue #85).
 	 * @param node : node to check
 	 * @throws IllegalArgumentException if the node cannot be saved
 	 */
@@ -985,15 +1112,19 @@ public class DneIO implements BaseIO {
 		if (node instanceof ContinuousNode) {
 			kind = "continuous";
 		} else if (node.getType() == Node.DECISION_NODE_TYPE) {
-			kind = "decision";
+			if (node.getStatesSize() <= 0) {
+				kind = "decision (without states)";
+			}
 		} else if (node.getType() == Node.UTILITY_NODE_TYPE) {
-			kind = "utility";
+			if (!(node instanceof IRandomVariable)) {
+				kind = "utility (without table)";
+			}
 		} else if (!(node instanceof IRandomVariable) || node.getStatesSize() <= 0) {
 			kind = "non-discrete";
 		}
 		if (kind != null) {
 			throw new IllegalArgumentException("Cannot save the " + kind + " node " + node.getName()
-					+ " in the Netica .dne format: only discrete chance nodes are supported");
+					+ " in the Netica .dne format: only discrete chance, decision and utility nodes are supported");
 		}
 	}
 	
@@ -1068,10 +1199,70 @@ public class DneIO implements BaseIO {
 	 */
 	protected void saveNodeDeclaration(PrintStream stream, Node node, Map<Node, String> ids) {
 		stream.println("node " + ids.get(node) + " {");
-		stream.println("\tkind = NATURE;");
-		stream.println("\tdiscrete = TRUE;");
-		stream.println("\tchance = CHANCE;");
+		boolean isDecision = node.getType() == Node.DECISION_NODE_TYPE;
+		boolean isUtility = node.getType() == Node.UTILITY_NODE_TYPE;
+		if (isUtility) {
+			// a utility node has no states: its table has one value per configuration of its parents
+			stream.println("\tkind = UTILITY;");
+			stream.println("\tdiscrete = FALSE;");
+			stream.println("\tmeasure = RATIO;");
+			stream.println("\tchance = DETERMIN;");
+		} else if (isDecision) {
+			stream.println("\tkind = DECISION;");
+			stream.println("\tdiscrete = TRUE;");
+			stream.println("\tchance = DETERMIN;");
+		} else {
+			stream.println("\tkind = NATURE;");
+			stream.println("\tdiscrete = TRUE;");
+			stream.println("\tchance = CHANCE;");
+		}
+		if (!isUtility) {
+			this.saveStates(stream, node);
+		}
 		
+		if (isDecision) {
+			// the information arcs. A decision has no table: UnBBayes computes the policy when it compiles.
+			StringBuilder parents = new StringBuilder();
+			for (Node parent : node.getParents()) {
+				parents.append(parents.length() > 0 ? ", " : "").append(ids.get(parent));
+			}
+			stream.println("\tparents = (" + parents + ");");
+		} else {
+			// the parents, in the order of the table: the first parent varies slowest
+			PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+			StringBuilder parents = new StringBuilder();
+			for (int i = table.variableCount() - 1; i > 0; i--) {
+				parents.append(parents.length() > 0 ? ", " : "").append(ids.get(table.getVariableAt(i)));
+			}
+			stream.println("\tparents = (" + parents + ");");
+			if (isUtility) {
+				// the utility node itself is the variable 0 of its table, with 1 state: the parents vary fastest from variable 1
+				stream.println("\tfunctable = ");
+				stream.println("\t\t" + this.probs(table, table.variableCount() - 1, 0, "\t\t", Math.min(1, table.variableCount() - 1)) + ";");
+			} else {
+				stream.println("\tprobs = ");
+				stream.println("\t\t" + this.probs(table, table.variableCount() - 1, 0, "\t\t") + ";");
+			}
+		}
+		
+		if (node.getDescription() != null) {
+			stream.println("\ttitle = " + this.quote(node.getDescription()) + ";");
+		}
+		// the loader expects the "visual" block at the end of the node
+		stream.println("\tvisual V1 {");
+		stream.println("\t\tcenter = (" + (int) node.getPosition().getX() + ", " + (int) node.getPosition().getY() + ");");
+		stream.println("\t\t};");
+		stream.println("\t};");
+		stream.println();
+	}
+	
+	/**
+	 * Writes the "states" of a node, and their original names in "statetitles" if they are not Netica identifiers.
+	 * @param stream
+	 * @param node
+	 */
+	protected void saveStates(PrintStream stream, Node node) {
+
 		// states, and their original names if they are not Netica identifiers
 		Set<String> usedStateIds = new HashSet<String>();
 		StringBuilder states = new StringBuilder();
@@ -1088,26 +1279,6 @@ public class DneIO implements BaseIO {
 		if (isStateChanged) {
 			stream.println("\tstatetitles = (" + titles + ");");
 		}
-		
-		// the parents, in the order of the table: the first parent varies slowest
-		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
-		StringBuilder parents = new StringBuilder();
-		for (int i = table.variableCount() - 1; i > 0; i--) {
-			parents.append(parents.length() > 0 ? ", " : "").append(ids.get(table.getVariableAt(i)));
-		}
-		stream.println("\tparents = (" + parents + ");");
-		stream.println("\tprobs = ");
-		stream.println("\t\t" + this.probs(table, table.variableCount() - 1, 0, "\t\t") + ";");
-		
-		if (node.getDescription() != null) {
-			stream.println("\ttitle = " + this.quote(node.getDescription()) + ";");
-		}
-		// the loader expects the "visual" block at the end of the node
-		stream.println("\tvisual V1 {");
-		stream.println("\t\tcenter = (" + (int) node.getPosition().getX() + ", " + (int) node.getPosition().getY() + ");");
-		stream.println("\t\t};");
-		stream.println("\t};");
-		stream.println();
 	}
 	
 	/**
@@ -1119,10 +1290,28 @@ public class DneIO implements BaseIO {
 	 * @return the cells of the table in the nested parentheses of the "probs" declaration
 	 */
 	protected String probs(PotentialTable table, int variable, int offset, String indent) {
+		return this.probs(table, variable, offset, indent, 0);
+	}
+	
+	/**
+	 * @param table : the table to write
+	 * @param variable : index of the variable of the table that the parentheses being written enclose
+	 * @param offset : linear index of the first cell enclosed
+	 * @param indent : what precedes the opening parenthesis on its line (tabs and spaces)
+	 * @param innermost : index of the variable whose values are listed in the innermost parentheses.
+	 * 0 for "probs" (a probability per state of the node); 1 for the "functable" of a utility node, whose variable 0
+	 * (the utility node itself, with 1 state) is not written. The variables below innermost must have 1 state.
+	 * @return the cells of the table in nested parentheses
+	 */
+	protected String probs(PotentialTable table, int variable, int offset, String indent, int innermost) {
 		StringBuilder ret = new StringBuilder("(");
-		if (variable == 0) {
-			for (int i = 0; i < table.getVariableAt(0).getStatesSize(); i++) {
-				ret.append(i > 0 ? ", " : "").append(table.getValue(offset + i));
+		if (variable == innermost) {
+			int stride = 1;
+			for (int i = 0; i < variable; i++) {
+				stride *= table.getVariableAt(i).getStatesSize();
+			}
+			for (int i = 0; i < table.getVariableAt(variable).getStatesSize(); i++) {
+				ret.append(i > 0 ? ", " : "").append(table.getValue(offset + i * stride));
 			}
 		} else {
 			int stride = 1;
@@ -1130,7 +1319,7 @@ public class DneIO implements BaseIO {
 				stride *= table.getVariableAt(i).getStatesSize();
 			}
 			for (int i = 0; i < table.getVariableAt(variable).getStatesSize(); i++) {
-				ret.append(i > 0 ? ",\n" + indent + " " : "").append(this.probs(table, variable - 1, offset + i * stride, indent + " "));
+				ret.append(i > 0 ? ",\n" + indent + " " : "").append(this.probs(table, variable - 1, offset + i * stride, indent + " ", innermost));
 			}
 		}
 		return ret.append(")").toString();
@@ -1138,8 +1327,8 @@ public class DneIO implements BaseIO {
 	
 	/**
 	 * @return SUPPORTED_EXTENSIONS_LOAD[0].equalsIgnoreCase(extension) && isLoadOnly;
-	 * {@link #save(File, Graph)} writes the Netica syntax since issue #83, but this still returns false for saving
-	 * (so the GUI does not offer it) until the saved files are checked in Netica and influence diagrams are supported (issue #85).
+	 * {@link #save(File, Graph)} writes the Netica syntax since issue #83 (influence diagrams since issue #85), but this still
+	 * returns false for saving (so the GUI does not offer it) until the saved files are checked in Netica.
 	 */
 	public boolean supports(String extension, boolean isLoadOnly) {
 		return SUPPORTED_EXTENSIONS[0].equalsIgnoreCase(extension) && isLoadOnly;

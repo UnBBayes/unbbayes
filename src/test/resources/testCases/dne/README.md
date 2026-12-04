@@ -20,6 +20,15 @@ Used by `src/test/java/unbbayes/io/DneRoundTripTest.java`.
 
 - Hand-written for UnBBayes (not created by Netica), following the Netica `.dne` syntax: the oil
   wildcatter influence diagram of `../id/oil-wildcatter.net`, without its explanation.
-- Repro of issue #85 (UnBBayes cannot load or save influence diagrams in `.dne`). The Netica
-  syntax for decision and utility nodes in it is not verified against a file saved by Netica.
+- Repro of issue #85 (UnBBayes could not load or save influence diagrams in `.dne`).
+- Syntax check (#85): compared, outside this repository, with three influence diagrams saved by
+  Netica and published on GitHub (the Netica 5.12 tutorial examples "03 - Umbrella.dne" and
+  "04 - Car Buyer Neapolitan.dne", written by Netica 5.02, and `inst/sampleNets/CostOfTesting.dne`
+  of the RNetica package). They write decision nodes as `kind = DECISION; discrete = TRUE;`
+  (newer files add `chance = DETERMIN;`, and a solved network a `functable` of state names: the
+  policy), and utility nodes as `kind = UTILITY; discrete = FALSE; [measure = RATIO;] chance =
+  DETERMIN; parents = (...); functable = ...;` with one number per configuration of the parents,
+  the last parent varying fastest, nested or not. This file uses that syntax; it was not opened in
+  Netica itself (www.norsys.com and its documentation could not be reached). Those files are not
+  copied here (their license was not established).
 - License: written for this repository, under its license (LGPL).

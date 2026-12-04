@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 import unbbayes.prs.Node;
@@ -43,7 +42,7 @@ import unbbayes.prs.id.UtilityNode;
  * <li>testCases/dne/Threat_Assessment.dne, written by Netica 3.25 (13 nodes, a node with 3
  * parents), whose "belief" lines are the marginals Netica computed;</li>
  * <li>testCases/dne/oil-wildcatter.dne, an influence diagram written by hand in the Netica
- * syntax (UnBBayes cannot load or save influence diagrams in .dne: issue #85).</li>
+ * syntax (influence diagrams in .dne: issue #85).</li>
  * </ul>
  * Format limitations (not bugs):
  * <ul>
@@ -269,22 +268,87 @@ public class DneRoundTripTest {
 	}
 
 	/**
-	 * Until #85, the writer refuses influence diagrams instead of writing a file that would load
-	 * back as a different network.
+	 * Decision and utility nodes are saved in the Netica syntax (#85): "kind", the information
+	 * arcs of a decision, and the utility table as "functable" (the last parent varies fastest).
 	 */
 	@Test
-	public void testInfluenceDiagramIsRefused() throws Exception {
+	public void testInfluenceDiagramIsSavedInNeticaSyntax() throws Exception {
 		File dne = tempFile(".dne");
+		new DneIO().save(dne, loadNet(ID_NET));
+		String text = new String(Files.readAllBytes(dne.toPath()), StandardCharsets.ISO_8859_1).replace("\r", "");
+		assertTrue(text, text.contains("node Drill {\n\tkind = DECISION;\n\tdiscrete = TRUE;\n\tchance = DETERMIN;\n"
+				+ "\tstates = (yes, no);\n\tparents = (Seismic, Test);\n\ttitle = \"Drill?\";"));
+		assertTrue(text, text.contains("node Payoff {\n\tkind = UTILITY;\n\tdiscrete = FALSE;\n\tmeasure = RATIO;\n"
+				+ "\tchance = DETERMIN;\n\tparents = (Drill, Oil);\n\tfunctable = \n\t\t((-70.0, 50.0, 200.0),\n"
+				+ "\t\t (0.0, 0.0, 0.0));\n"));
+		assertTrue(text, text.contains("\tparents = (Test);\n\tfunctable = \n\t\t(-10.0, 0.0);\n"));
+	}
+
+	/**
+	 * Netica .dne files of influence diagrams have node kinds UnBBayes does not have: they are
+	 * refused with a message naming the node and the kind, not loaded as a different network.
+	 */
+	@Test
+	public void testUnsupportedKindIsRefused() throws Exception {
+		File dne = tempFile(".dne");
+		String text = new String(Files.readAllBytes(resource(ID_DNE).toPath()), StandardCharsets.ISO_8859_1);
+		Files.write(dne.toPath(), text.replace("node Drill {\n\tkind = DECISION;", "node Drill {\n\tkind = DISCONNECTED;")
+				.getBytes(StandardCharsets.ISO_8859_1));
 		try {
-			new DneIO().save(dne, loadNet(ID_NET));
-			fail("an influence diagram was saved as .dne");
-		} catch (IllegalArgumentException expected) {
-			assertTrue(expected.getMessage(), expected.getMessage().contains("Test"));
+			new DneIO().load(dne);
+			fail("a node of kind DISCONNECTED was loaded");
+		} catch (java.io.IOException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("Drill"));
+			assertTrue(expected.getMessage(), expected.getMessage().contains("DISCONNECTED"));
 		}
 	}
 
+	/**
+	 * Netica writes, after solving a network, the policy of a decision node as a "functable" of
+	 * state names and expected utilities as "belief": they are ignored (UnBBayes computes them),
+	 * and a utility table may be written without nesting, a utility node without "measure" and a
+	 * decision node without "chance" (as in example files saved by Netica 5.02).
+	 */
+	@Test
+	public void testSolvedNeticaDecisionPolicyIsIgnored() throws Exception {
+		File dne = tempFile(".dne");
+		String text = new String(Files.readAllBytes(resource(ID_DNE).toPath()), StandardCharsets.ISO_8859_1);
+		text = text.replace("\tparents = ();\n\ttitle = \"Seismic test?\";",
+				"\tparents = ();\n\tfunctable = \n\t\t  (yes);\n\ttitle = \"Seismic test?\";\n\tbelief = (22.5, 20);");
+		text = text.replace("((-70,             // yes   dry     \n\t\t   50,", "(-70,             // yes   dry     \n\t\t   50,")
+				.replace("200),            // yes   soaking \n\t\t  (0,", "200,            // yes   soaking \n\t\t  0,")
+				.replace("\t\t   0));             // no    soaking", "\t\t   0);             // no    soaking");
+		text = text.replace("\tmeasure = RATIO;\n", "")
+				.replace("kind = DECISION;\n\tdiscrete = TRUE;\n\tchance = DETERMIN;\n", "kind = DECISION;\n\tdiscrete = TRUE;\n");
+		assertFalse(text, text.contains("measure"));
+		assertFalse(text, text.contains("DECISION;\n\tdiscrete = TRUE;\n\tchance"));
+		assertTrue(text, text.contains("functable = \n\t\t  (yes);"));
+		assertTrue(text, text.contains("\t\t   0);             // no    soaking"));
+		Files.write(dne.toPath(), text.getBytes(StandardCharsets.ISO_8859_1));
+		ProbabilisticNetwork net = new DneIO().load(dne);
+		assertSameDiagram(loadDne(ID_DNE), net);
+		assertCompilesWithKnownUtilities(net);
+	}
+
+	/** Continuous nodes cannot be saved in .dne: the writer refuses them and writes nothing. */
+	@Test
+	public void testContinuousNodeIsRefused() throws Exception {
+		ProbabilisticNetwork net = loadNet(ASIA);
+		unbbayes.prs.hybridbn.ContinuousNode continuous = new unbbayes.prs.hybridbn.ContinuousNode();
+		continuous.setName("Temperature");
+		net.addNode(continuous);
+		File dne = tempFile(".dne");
+		dne.delete();
+		try {
+			new DneIO().save(dne, net);
+			fail("a continuous node was saved as .dne");
+		} catch (IllegalArgumentException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("Temperature"));
+		}
+		assertFalse(dne.exists());
+	}
+
 	/** The hand-written Netica influence diagram loads as the oil wildcatter diagram. */
-	@Ignore("#85: DneIO does not load decision and utility nodes")
 	@Test
 	public void testHandWrittenInfluenceDiagram() throws Exception {
 		ProbabilisticNetwork net = loadDne(ID_DNE);
@@ -299,7 +363,6 @@ public class DneRoundTripTest {
 	}
 
 	/** The oil wildcatter diagram survives a .dne round trip (without its explanation). */
-	@Ignore("#85: DneIO does not load or save decision and utility nodes")
 	@Test
 	public void testInfluenceDiagramRoundTrip() throws Exception {
 		ProbabilisticNetwork net = loadNet(ID_NET);
