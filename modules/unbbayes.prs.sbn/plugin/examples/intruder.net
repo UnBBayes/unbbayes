@@ -1,0 +1,45 @@
+net
+{
+     node_size = (0 0);
+     name = "Intruder";
+     tree = "(Intruder,Alarm,Dog)";
+     UnBBayes_Count_Tables = "Intruder,Alarm,Dog";
+}
+
+node Intruder
+{
+     label = "Intruder";
+     position = (300 60);
+     states = ("absent" "present");
+}
+
+node Alarm
+{
+     label = "Alarm";
+     position = (150 240);
+     states = ("off" "on");
+}
+
+node Dog
+{
+     label = "Dog";
+     position = (450 240);
+     states = ("quiet" "barks");
+}
+
+potential (Intruder)
+{
+ data = ( 7.0 3.0 );
+}
+
+potential (Alarm | Intruder)
+{
+ data = (( 6.0 1.0 )
+( 1.0 2.0 ));
+}
+
+potential (Dog | Intruder)
+{
+ data = (( 5.0 2.0 )
+( 0.0 3.0 ));
+}

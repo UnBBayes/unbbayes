@@ -55,6 +55,8 @@
 				<include>mebn/StarTrek/StarTrek.owl</include>
 				<include>mebn/StarTrek/StarTrek.ubf</include>
 				<include>mebn/StarTrek/KnowledgeBase_Simple_HP_ST4_T1.plm</include>
+				<!-- the situation the MEBN tutorial loads (#569) -->
+				<include>mebn/StarTrek/KnowledgeBase_Situation1.plm</include>
 				<include>mebn/VehicleIdentification/VehicleIdentification.owl</include>
 				<include>mebn/VehicleIdentification/VehicleIdentification.ubf</include>
 				<include>mebn/VehicleIdentification/VehicleIdentification.plm</include>
