@@ -43,7 +43,7 @@ site as an artifact (`docs-site`) you can download and open.
 | Developer | `docs/developer/` | API, plug-ins, building and debugging. |
 | Reference | `docs/reference/` | File formats, algorithms, command-line options. |
 | Project | `docs/project/` | History, licence, this page. |
-| Wiki copy | `docs/wiki/` | Generated from the SourceForge wiki; see [below](#the-wiki-importer). |
+| Wiki copy | `docs/wiki/` | The pages copied from the SourceForge wiki, now edited here; see [below](#the-wiki-pages). |
 
 - A new page is added to `nav` in [`mkdocs.yml`](../../mkdocs.yml) and to its section's `index.md`.
 - Write plain Markdown that also reads well on github.com. Link to other pages with relative `.md` paths
@@ -81,25 +81,23 @@ pull requests are merged. Screenshots will then be produced by a scripted captur
 change refreshes them in one run, rather than taken by hand
 ([#166](https://github.com/UnBBayes/unbbayes/issues/166)).
 
-## The wiki importer
+## The wiki pages
 
 The pages in `docs/wiki/` are a copy of the
-[SourceForge wiki](https://sourceforge.net/p/unbbayes/wiki/browse_pages/), made by
-[`tools/wiki-import/import_wiki.py`](../../tools/wiki-import/import_wiki.py). While the SourceForge wiki may
-still be edited, keep them in sync by re-running it:
+[SourceForge wiki](https://sourceforge.net/p/unbbayes/wiki/browse_pages/), made in #145 by
+[`tools/wiki-import/import_wiki.py`](../../tools/wiki-import/import_wiki.py) and updated by hand for `main` in
+[#150](https://github.com/UnBBayes/unbbayes/issues/150). Since #150 they are **frozen**: the files in the
+repository are the source of truth.
 
-```sh
-python3 tools/wiki-import/import_wiki.py --dry-run   # report what would change
-python3 tools/wiki-import/import_wiki.py             # rewrite docs/wiki/
-```
+- **Edit them directly**, like any other page. The `<!-- frozen: edited by hand ... -->` comment at the top of
+  each file tells the importer never to overwrite it; keep it.
+- While the SourceForge wiki is still open, `python3 tools/wiki-import/import_wiki.py --dry-run` reports pages
+  edited on SourceForge after they were copied. Merge such changes by hand and update the page's
+  **Last edited on SourceForge** date.
+- They stay in `docs/wiki/`, with their file names, so links to them keep working. New pages go into the
+  sections above, not into `docs/wiki/`.
+- Details, the list of changes and the open review notes are in [About the wiki copy](../wiki/README.md).
 
-- **Do not edit the generated pages by hand**: the next run overwrites them. Put lasting corrections in
-  [`tools/wiki-import/fixes.json`](../../tools/wiki-import/fixes.json) (page, exact text, replacement,
-  reason). The "Edit this page" link on those pages opens the generated file all the same.
-- Details of the conversion are in [About the wiki copy](../wiki/README.md).
-
-**When it is retired.** Once the maintainers freeze the SourceForge wiki (with a banner pointing here) and
-the pages are rewritten for `main` ([#150](https://github.com/UnBBayes/unbbayes/issues/150)), the files in
-the repository become the source of truth. The PR that does that moves the pages out of `docs/wiki/` into
-their sections, removes the importer and `fixes.json`, and updates this section. From then on, edit the
-pages directly like any other.
+**When the importer is removed.** Once the maintainers freeze the SourceForge wiki (with a banner pointing
+here), remove the importer and `tools/wiki-import/fixes.json`. Moving the pages into their sections can be done
+then too, with redirects for the old addresses.

@@ -1,9 +1,10 @@
-<!-- Imported from the UnBBayes SourceForge wiki by tools/wiki-import/import_wiki.py (issue #145).
-     Re-running the importer overwrites this file: record lasting corrections in
-     tools/wiki-import/fixes.json. -->
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
 > **Source:** [UnBBayes-Learning](https://sourceforge.net/p/unbbayes/wiki/UnBBayes-Learning/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2020-11-19  
 > **Copied:** 2026-12-03  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 
@@ -25,13 +26,13 @@ The UnBBayes-Learning plug-in provides support for the following Bayesian networ
     * Algorithms which explores causal independence (CBL-A and CBL-B).
 2. General parameter learning on discrete nodes, based on Dirichlet distribution. This is triggered automatically after structure learning.
 3. Tree-Augmented Naive-Bayes (TAN) learning, combined with the structure/parameter learning algorithms shown above.
-3. Bayes net Augmented Naive-Bayes (BAN) learning, also combined with the structure/parameter learning algorithms shown above.
+4. Bayes net Augmented Naive-Bayes (BAN) learning, also combined with the structure/parameter learning algorithms shown above.
 
-The binary distribution is generally available at <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Learning/>.  Please, find the newest version there (this wiki considers version 1.2.2 of the Learning plug-in, and version 4.22.18 of the UnBBayes core).
+The binary distribution is generally available at <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Learning/>.  Please, find the newest version there (this page was written for version 1.2.2 of the Learning plug-in and version 4.22.18 of the UnBBayes core; the screenshots show that version).
 
-General instructions on how to install a plug-in of UnBBayes can be found in the[ Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials wiki page](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) (this one is for installing the MEBN plug-in, but the same instructions should hold for the Learning plug-in).
+General instructions on how to install a plug-in of UnBBayes can be found in the [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials wiki page](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md) (this one is for installing the MEBN plug-in, but the same instructions should hold for the Learning plug-in).
 
-The source-code can be found at <https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.learning/>.
+The source code is imported under `modules/unbbayes.learning` by [PR #144](https://github.com/UnBBayes/unbbayes/pull/144). To build it from source (a newer version than the published binary; see the `<version>` in its `pom.xml`), follow [Building a plug-in](building-a-plug-in-with-eclipse.md) with `modules/unbbayes.learning` in place of `modules/unbbayes.prs.mebn`.
 
 Please, note that this plug-in was originally developed in Brazilian Portuguese, and the English translation may not be complete/consistent yet.
 
@@ -67,7 +68,7 @@ Data (1st set)      | ?     | ? | ...
 ...      | ...       | ...  | ...
 
 After choosing a text file, the plug-in will show a checklist of random variables to consider.
-All unnmarked variables will not be included in the resulting Bayes net.
+All unmarked variables will not be included in the resulting Bayes net.
 
 ![VariablesToConsider.PNG](unbbayes-learning/VariablesToConsider.PNG)
 

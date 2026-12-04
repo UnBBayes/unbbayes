@@ -26,8 +26,12 @@ What it does:
 
 Re-running it is safe: a page whose text and SourceForge date did not change keeps its
 "Copied" date, so only real changes show up in `git diff`. Hand edits to the generated pages are
-overwritten; record lasting corrections in fixes.json instead (or stop re-running the importer
-once the SourceForge wiki is frozen and the files in docs/wiki/ become the source of truth).
+overwritten; record lasting corrections in fixes.json instead.
+
+Frozen pages (issue #150): a page whose file contains FROZEN_MARK was updated by hand for `main`
+and is the source of truth. The importer never rewrites it (nor its attachments). It only reports
+when the SourceForge page was edited after the date recorded in the file, so the change can be
+merged by hand. All 16 pages were frozen in #150.
 """
 
 import argparse
@@ -47,6 +51,8 @@ USER_AGENT = "unbbayes-wiki-import/1.0 (+https://github.com/UnBBayes/unbbayes)"
 HEADER_END = "<!-- end of import header -->"
 INDEX_BEGIN = "<!-- BEGIN GENERATED INDEX (tools/wiki-import/import_wiki.py) -->"
 INDEX_END = "<!-- END GENERATED INDEX -->"
+# A page whose file contains this marker is edited by hand and never overwritten (issue #150).
+FROZEN_MARK = "<!-- frozen: edited by hand"
 
 # Allura macros that only make sense on SourceForge: replaced by a pointer to the project page.
 SF_MACROS = {
@@ -534,15 +540,24 @@ def main(argv=None):
     if not args.dry_run:
         out_dir.mkdir(parents=True, exist_ok=True)
     copied_dates, applied = {}, []
+    frozen = []
     for t, d in pages.items():
         slug = page_slug(t)
+        path = out_dir / f"{slug}.md"
+        if path.exists() and FROZEN_MARK in path.read_text(encoding="utf-8"):
+            (old_copied, old_mod), _ = existing_state(path)
+            copied_dates[t] = old_copied or args.date
+            if old_mod != d["mod_date"][:10]:
+                report.warn(t, f"frozen page was edited on SourceForge on {d['mod_date'][:10]} "
+                               f"(recorded: {old_mod}); merge the change into {path.name} by hand")
+            frozen.append(t)
+            continue
         body, downloads = conv.convert(t)
         before = len(applied)
         body = apply_fixes(body, t, fixes, report, applied)
         nfixes = len(applied) - before
         referenced = {urllib.parse.unquote(x) for x in re.findall(r"\]\(%s/([^)\s#]+)" % re.escape(slug), body)}
         body += footer(args.project, t, d, referenced)
-        path = out_dir / f"{slug}.md"
         (old_copied, old_mod), old_body = existing_state(path)
         copied = args.date
         if old_body == body and old_mod == d["mod_date"][:10] and old_copied:
@@ -565,7 +580,8 @@ def main(argv=None):
 
     write_index(out_dir, args.project, pages, copied_dates, args.dry_run)
 
-    print(f"\n{len(pages)} pages converted; {len(applied)} fixes from {args.fixes.name} applied.")
+    print(f"\n{len(pages) - len(frozen)} pages converted; {len(applied)} fixes from {args.fixes.name} applied; "
+          f"{len(frozen)} frozen pages left as they are.")
     if report.sf_links:
         print("\nLinks left pointing to SourceForge SVN (no matching file in this repository):")
         for t in sorted(report.sf_links):

@@ -1,9 +1,10 @@
-<!-- Imported from the UnBBayes SourceForge wiki by tools/wiki-import/import_wiki.py (issue #145).
-     Re-running the importer overwrites this file: record lasting corrections in
-     tools/wiki-import/fixes.json. -->
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
 > **Source:** [Dynamic recursive models in UnBBayes-MEBN](https://sourceforge.net/p/unbbayes/wiki/Dynamic%20recursive%20models%20in%20UnBBayes-MEBN/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2024-01-22  
 > **Copied:** 2026-12-03  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 
@@ -21,7 +22,7 @@
 
 This document describes how to create [Multi-Entity Bayesian Network (MEBN)](https://www.pr-owl.org/mebn/) models that relate variables over adjacent time steps (or “stages”), in a way that is similar to how [Dynamic Bayesian Networks](https://en.wikipedia.org/wiki/Dynamic_Bayesian_network) represent repetition of nodes over time (a.k.a., temporal recursion).  
 
-The [UnBBayes-MEBN plug-in](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/) adds the MEBN functionalities to [UnBBayes](https://sourceforge.net/projects/unbbayes/). Additional information about how to download and install the UnBBayes-MEBN plug-in can be found in the Wiki page: [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md).
+The [UnBBayes-MEBN plug-in](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/) adds the MEBN functionalities to [UnBBayes](https://github.com/UnBBayes/unbbayes). Its source code is imported under `modules/unbbayes.prs.mebn` by [PR #144](https://github.com/UnBBayes/unbbayes/pull/144). Additional information about how to download and install the UnBBayes-MEBN plug-in can be found in the Wiki page: [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md).
 
 ## Employing the arguments of resident nodes
 
