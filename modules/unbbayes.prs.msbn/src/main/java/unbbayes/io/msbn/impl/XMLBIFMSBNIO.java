@@ -5,6 +5,7 @@ package unbbayes.io.msbn.impl;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ResourceBundle;
 
@@ -67,7 +68,8 @@ public class XMLBIFMSBNIO implements IMSBNIO {
 				String fileName = files[i].getName();
 				int index = fileName.lastIndexOf('.');
 				if (index < 0) {
-					throw new RuntimeException();
+					// no extension (e.g. README, Makefile): not a sub-network file, skip it (#324)
+					continue;
 				}
 				if (fileName.substring(index+1).equalsIgnoreCase("xml")) {
 					SubNetwork net = new SubNetwork(fileName.substring(0, index));
@@ -109,7 +111,11 @@ public class XMLBIFMSBNIO implements IMSBNIO {
 		for (int i = msbn.getNetCount()-1; i>=0; i--) {
 			SingleEntityNetwork net = msbn.getNetAt(i);
 			File out = new File(output, net.getId() + ".xml");
-			save(out, net);
+			// each sub-network is a plain XMLBIF file. save(File, Graph) is for a whole MSBN (a folder), so
+			// calling it here failed with a ClassCastException on the first sub-network (#324)
+			try (FileWriter writer = new FileWriter(out)) {
+				unbbayes.io.xmlbif.version6.XMLBIFIO.saveXML(writer, net);
+			}
 		}    
 	}
 

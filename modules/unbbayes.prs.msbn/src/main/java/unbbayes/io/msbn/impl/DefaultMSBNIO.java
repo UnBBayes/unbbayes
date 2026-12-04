@@ -94,7 +94,8 @@ public class DefaultMSBNIO extends NetIO implements IMSBNIO {
 				String fileName = files[i].getName();
 				int index = fileName.lastIndexOf('.');
 				if (index < 0) {
-					throw new RuntimeException();
+					// no extension (e.g. README, Makefile): not a sub-network file, skip it (#324)
+					continue;
 				}
 				if (fileName.substring(index+1).equalsIgnoreCase("net")) {
 					SubNetwork net = new SubNetwork(fileName.substring(0, index));
