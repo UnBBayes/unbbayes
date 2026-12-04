@@ -721,8 +721,12 @@ public class PNEditionPane extends JPanel {
 				location = (netWindow.getHeight() / 3);
 			}
 		}
-		// do not make it smaller than it was
-		if (origLocation > location) {
+		// do not make it smaller than it was, unless that hides the canvas below it
+		// (issue #100: a divider stuck at the bottom must not be kept on every click)
+		Component canvas = centerPanel.getBottomComponent();
+		boolean canvasHidden = canvas != null && centerPanel.getHeight() > 0
+				&& canvas.getHeight() <= 0;
+		if (origLocation > location && !canvasHidden) {
 			location = origLocation;
 		}
 		centerPanel.setDividerLocation(location);
@@ -1254,6 +1258,15 @@ public class PNEditionPane extends JPanel {
 
 		private SplitToggleButton btnAddPluginButton;
 
+		/**
+		 * Refreshes {@link #getBtnAddPluginButton()} when plugins are
+		 * reloaded. This field is the only strong reference to the listener,
+		 * because it is registered with
+		 * {@link UnBBayesPluginContextHolder#addWeakListener(UnBBayesPluginContextHolder.OnReloadActionListener)}
+		 * (so that closed windows are not kept alive by the singleton holder).
+		 */
+		private UnBBayesPluginContextHolder.OnReloadActionListener pluginReloadListener;
+
 		public ToolBarEdition() {
 
 			super();
@@ -1313,14 +1326,19 @@ public class PNEditionPane extends JPanel {
 			this.ajustPluginButtonSize();
 
 			// adding a listener to be called when a "reload plugin" event is
-			// dispatched (in order to refresh split button)
-			UnBBayesPluginContextHolder.newInstance().addListener(
-					new UnBBayesPluginContextHolder.OnReloadActionListener() {
-						public void onReload(EventObject eventObject) {
-							getBtnAddPluginButton().setMenu(
-									buildAddPluginSplitButtonMenu());
-						}
-					});
+			// dispatched (in order to refresh split button).
+			// The listener is kept in a field and added weakly: the holder is a
+			// singleton, so a strongly referenced listener would keep this
+			// pane (and its whole window) alive after the window is closed
+			// (issue #35).
+			pluginReloadListener = new UnBBayesPluginContextHolder.OnReloadActionListener() {
+				public void onReload(EventObject eventObject) {
+					getBtnAddPluginButton().setMenu(
+							buildAddPluginSplitButtonMenu());
+				}
+			};
+			UnBBayesPluginContextHolder.newInstance()
+					.addWeakListener(pluginReloadListener);
 
 			// show plugin node's button only if there are 1 or more node types.
 			this.getBtnAddPluginButton()

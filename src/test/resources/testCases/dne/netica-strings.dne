@@ -1,0 +1,54 @@
+// ~->[DNET-1]->~
+
+// Written by hand for UnBBayes (issue #111), in the string syntax of files saved by Netica.
+
+bnet Strings {
+autoupdate = TRUE;
+comment = "\n\
+	A comment in the \"Netica\" style: long lines are continued with a backslash at the end\n\
+	of the line, and the indentation of the next line is not part of the text.\n\
+	\|   > a line that starts with spaces\n\
+	The words node and visual in a comment, then a lone brace:\n\
+	}";
+title = "node";
+
+node A {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	statetitles = ("Yes, \"really\"", "No");
+	parents = ();
+	probs = 
+		// yes          no           
+		  (0.3,         0.7);
+	title = "First line\n\
+		\|  indented second line, continued \
+		on the next line";
+	comment = "}";
+	whenchanged = 1;
+	visual V1 {
+		center = (100, 100);
+		height = 1;
+		};
+	};
+
+node B {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	statetitles = ("Don\92t \"know\"", "C:\\temp\nnext", "caf\E9\A0\80");
+	parents = (A);
+	probs = 
+		// Don't know   C:\temp      cafe         // A    
+		  (0.2,         0.3,         0.5,         // yes  
+		   0.6,         0.3,         0.1);        // no   ;
+	title = "Caf\E9 \93quoted\94 C:\\x \"y\"";
+	comment = "node";
+	visual V1 {
+		center = (200, 200);
+		height = 2;
+		};
+	};
+ElimOrder = (A, B);
+};
