@@ -1,9 +1,10 @@
-<!-- Imported from the UnBBayes SourceForge wiki by tools/wiki-import/import_wiki.py (issue #145).
-     Re-running the importer overwrites this file: record lasting corrections in
-     tools/wiki-import/fixes.json. -->
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
 > **Source:** [Typed entities in UnBBayes-MEBN](https://sourceforge.net/p/unbbayes/wiki/Typed%20entities%20in%20UnBBayes-MEBN/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-27  
 > **Copied:** 2026-12-03  
+> **Updated here:** not changed; reviewed for [#150](https://github.com/UnBBayes/unbbayes/issues/150), nothing outdated found.  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 

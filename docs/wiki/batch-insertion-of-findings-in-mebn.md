@@ -1,14 +1,19 @@
-<!-- Imported from the UnBBayes SourceForge wiki by tools/wiki-import/import_wiki.py (issue #145).
-     Re-running the importer overwrites this file: record lasting corrections in
-     tools/wiki-import/fixes.json. -->
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
 > **Source:** [Batch insertion of findings in MEBN](https://sourceforge.net/p/unbbayes/wiki/Batch%20insertion%20of%20findings%20in%20MEBN/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-15  
 > **Copied:** 2026-12-03  
-> **Changed here:** 1 correction(s) from tools/wiki-import/fixes.json, listed in [the review notes](README.md#review-notes).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 
 # Batch insertion of findings in MEBN/PR-OWL
+
+!!! note "Source code paths"
+    The code mentioned on this page is in the UnBBayes-MEBN plug-in and in the PR-OWL 2 text-mode plug-in, which
+    [PR #144](https://github.com/UnBBayes/unbbayes/pull/144) imports into this repository under `modules/`. The paths below
+    (for example `modules/unbbayes.prs.mebn/...`) are in that tree; they will become links once PR #144 is merged.
 
 **Contents**
 
@@ -87,7 +92,7 @@ For more examples of how to declare the assertions, you may simply open a PR-OWL
 
 #### Java example
 
-An example of a program (unit test) that batch-inserts findings as text files in KIF can be found in [PowerLoomKBInsertFindingsTest#testKIF](https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/kb/powerloom/PowerLoomKBInsertFindingsTest.java#l146).
+An example of a program (unit test) that batch-inserts findings as text files in KIF can be found in `PowerLoomKBInsertFindingsTest#testKIF` (`modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/kb/powerloom/PowerLoomKBInsertFindingsTest.java`).
 
 
 ```java
@@ -148,13 +153,13 @@ The basic idea is to run the following procedure:
 
 #### Java example
 
-An example of a program (unit test) that uses the UnBBayes-MEBN API can be found in [PowerLoomKBInsertFindingsTest#testMEBNAPI](https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/kb/powerloom/PowerLoomKBInsertFindingsTest.java#l40).
+An example of a program (unit test) that uses the UnBBayes-MEBN API can be found in `PowerLoomKBInsertFindingsTest#testMEBNAPI` (`modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/kb/powerloom/PowerLoomKBInsertFindingsTest.java`).
 
 
-Please, also refer to a similar/equivalent example that uses a facade called [unbbayes.TextModeRunner](https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/src/main/java/unbbayes/TextModeRunner.java) (available as an API in the [UnBBayes-MEBN plug-in project](https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/)), which is available in a JUnit test method called [unbbayes.TextModeRunnerTest#testManualFindings()](https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/src/test/java/unbbayes/TextModeRunnerTest.java#l502).
+Please, also refer to a similar/equivalent example that uses a facade called `unbbayes.TextModeRunner` (`modules/unbbayes.prs.mebn/src/main/java/unbbayes/TextModeRunner.java`) (available as an API in the UnBBayes-MEBN plug-in project, `modules/unbbayes.prs.mebn/`), which is available in a JUnit test method called `unbbayes.TextModeRunnerTest#testManualFindings()` (`modules/unbbayes.prs.mebn/src/test/java/unbbayes/TextModeRunnerTest.java`).
 
 
-The following sample code was adapted from [PowerLoomKBInsertFindingsTest#testMEBNAPI](https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/kb/powerloom/PowerLoomKBInsertFindingsTest.java#l40):
+The following sample code was adapted from `PowerLoomKBInsertFindingsTest#testMEBNAPI` (`modules/unbbayes.prs.mebn/src/test/java/unbbayes/prs/mebn/kb/powerloom/PowerLoomKBInsertFindingsTest.java`):
 
 ```java
 // We shall use UnBBayes-MEBN API to batch-insert and store the findings.
@@ -264,6 +269,12 @@ Please, note that PR-OWL 2 can also be used with PowerLoom (.plm and KIF). In th
 
 #### Sample OWL (Turtle syntax)
 
+!!! warning "Needs review"
+    The Turtle samples below and in `ManualFindingsTest` use the `owl:` and `xsd:` prefixes without declaring them
+    (`@prefix`). Strict Turtle parsers reject this; whether the OWL API used by UnBBayes accepts it was not checked.
+    Also, the first comment of the Java example below ("Save the findings as a text file in KIF syntax") is copied
+    from `ManualFindingsTest.java`, but the test writes Turtle, not KIF.
+
 
 ```turtle
 @prefix : <http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest-abox.owl#> .
@@ -283,7 +294,7 @@ Please, note that PR-OWL 2 can also be used with PowerLoom (.plm and KIF). In th
 
 #### Java example
 
-An example of a program (unit test) that batch-inserts findings as OWL text files (Turtle syntax) can be found in [ManualFindingsTest#test](https://sourceforge.net/p/unbbayes/code/HEAD/tree/trunk/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/kb/prowl2/ManualFindingsTest.java#l103).
+An example of a program (unit test) that batch-inserts findings as OWL text files (Turtle syntax) can be found in `ManualFindingsTest#test` (`modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/prs/mebn/kb/prowl2/ManualFindingsTest.java`).
 
 
 ```java

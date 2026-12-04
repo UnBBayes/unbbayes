@@ -1,9 +1,10 @@
-<!-- Imported from the UnBBayes SourceForge wiki by tools/wiki-import/import_wiki.py (issue #145).
-     Re-running the importer overwrites this file: record lasting corrections in
-     tools/wiki-import/fixes.json. -->
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
 > **Source:** [UnBBayes-MEBN LPD script](https://sourceforge.net/p/unbbayes/wiki/UnBBayes-MEBN%20LPD%20script/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2024-12-12  
 > **Copied:** 2026-12-03  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 
@@ -21,6 +22,14 @@
 This document briefly describes the Local Probability Distribution (LPD) script of UnBBayes-MEBN version 1.14.13.
 
 Please, notice that LPDs of versions different from 1.14.13 may have different syntaxes or semantics.
+
+!!! warning "Needs review"
+    This page describes version 1.14.13; the source imported by [PR #144](https://github.com/UnBBayes/unbbayes/pull/144) is
+    version 1.19.15-SNAPSHOT (`modules/unbbayes.prs.mebn/pom.xml`). Its parser,
+    `modules/unbbayes.prs.mebn/src/main/java/unbbayes/prs/mebn/compiler/Compiler.java`, also accepts `UNIFORM()` and
+    user-defined functions contributed by plug-ins (`IUserDefinedFunctionBuilder`). Its Javadoc grammar also lists `,` as a
+    MIN/MAX separator, an optional CARDINALITY argument, quoted strings and parent arguments in `b_factor` (some marked TODO).
+    The grammar below has not been compared with the parser yet.
 
 The LPD script can be stored in a PR-OWL ontology by using the OWL data property http://www.pr-owl.org/pr-owl.owl#hasDeclaration; or http://www.pr-owl.org/pr-owl2.owl#hasDeclaration, whose domains are respectively the OWL classes http://www.pr-owl.org/pr-owl.owl#DeclarativeDist and http://www.pr-owl.org/pr-owl2.owl#DeclarativeDistribution. 
 Consequently, if you open a PR-OWL ontology document, you will often find LPD scripts as ranges (values) of these data properties.
