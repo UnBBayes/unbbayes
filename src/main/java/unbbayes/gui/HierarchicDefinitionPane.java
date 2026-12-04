@@ -77,7 +77,9 @@ public class HierarchicDefinitionPane extends JPanel
     centerPanel    = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT);
     bottomPanel    = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 1));
     statusBar      = new JLabel("Definicao da hierarquia");
-    hierarchicTree = net.getHierarchicTree();
+    // this pane's own view of the network's node hierarchy (#66): edits are written back to
+    // the network, and the network keeps no reference to this view
+    hierarchicTree = HierarchicTree.createView(net.getNodeHierarchy());
 
     //cria botoes que serao usados nodeList toolbars
     deleteButton        = new JButton(iconController.getDeleteFolderIcon());
@@ -243,9 +245,18 @@ public class HierarchicDefinitionPane extends JPanel
     updateExplanationTree();
   }
 
+  /**
+   * Shows the network's node hierarchy (and its explanation nodes) again: links the hierarchy to
+   * the description nodes, adding the missing ones at its top level, and rebuilds both trees.
+   * Called each time the pane is shown, and after a folder is deleted.
+   */
   public void updateExplanationTree()
   {
-    this.hierarchicTree = net.getHierarchicTree();
+    if (hierarchicTree.getNodeHierarchy() != net.getNodeHierarchy())
+    {
+      // the network's hierarchy was replaced (e.g. by SingleEntityNetwork#setNodeHierarchy)
+      hierarchicTree.bindTo(net.getNodeHierarchy());
+    }
 
     hierarchicTree.setProbabilisticNetwork(net,HierarchicTree.DESCRIPTION_TYPE);
     model = (DefaultTreeModel)hierarchicTree.getModel();
@@ -258,6 +269,20 @@ public class HierarchicDefinitionPane extends JPanel
     explanationScrollPane.getViewport().add(explanationTree, null);
 
     centerPanel.setDividerLocation(0.5);
+  }
+
+  /**
+   * Does nothing since #66.
+   * <br/>
+   * Before #66 the network owned the Swing tree shown by this pane, so this method detached the
+   * pane from it when the window was disposed, otherwise the network kept the closed window in
+   * memory (#53). The pane now shows its own view of the network's
+   * {@link unbbayes.prs.NodeHierarchy}, and the network keeps no reference to it.
+   * @deprecated not needed any more; kept for plug-ins that call it.
+   */
+  @Deprecated
+  public void release()
+  {
   }
 
   private void deleteButton_actionPerformed(ActionEvent e)

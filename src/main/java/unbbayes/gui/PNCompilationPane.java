@@ -15,6 +15,7 @@ import java.util.ResourceBundle;
 
 import javax.swing.AbstractAction;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -45,6 +46,8 @@ public class PNCompilationPane extends JPanel {
 	private final NetworkWindow netWindow;
 
     private EvidenceTree evidenceTree;
+    /** Drop-down choosing the order of the evidence tree's nodes (issue #57). */
+    private JComboBox<EvidenceTreeOrder> evidenceTreeOrderBox;
     private final NetworkController controller;
     private final JScrollPane jspTree;
     private final JSplitPane centerPanel;
@@ -113,6 +116,7 @@ public class PNCompilationPane extends JPanel {
         previewNet        = new JButton(iconController.getPrintPreviewNetIcon());
         saveNetImage      = new JButton(iconController.getSaveNetIcon());
         btnFilterNodes    = new JToggleButton(iconController.getFiterNodeIcon());
+        evidenceTreeOrderBox = EvidenceTreeOrderControls.createComboBox(resource);
 
         //setar tooltip para esses bot_es
         propagate.setToolTipText(resource.getString("propagateToolTip") + " (Ctrl + P)");
@@ -121,7 +125,7 @@ public class PNCompilationPane extends JPanel {
         editMode.setToolTipText(resource.getString("editToolTip"));
         log.setToolTipText(resource.getString("logToolTip"));
         reset.setToolTipText(resource.getString("resetBeliefsToolTip") + " (Ctrl + R)");
-        removeEvidence.setToolTipText(resource.getString("resetBeliefsToolTip") + " (Ctrl + Shift + R)");
+        removeEvidence.setToolTipText(resource.getString("removeEvidenceToolTip") + " (Ctrl + Shift + R)");
         printNet.setToolTipText(resource.getString("printNetToolTip"));
         previewNet.setToolTipText(resource.getString("previewNetToolTip"));
         saveNetImage.setToolTipText(resource.getString("saveNetImageToolTip"));
@@ -289,6 +293,8 @@ public class PNCompilationPane extends JPanel {
 
         jtbCompilation.add(collapse);
         jtbCompilation.add(expand);
+        // next to the tree's other buttons: the order of its nodes (issue #57)
+        jtbCompilation.add(evidenceTreeOrderBox);
         jtbCompilation.add(propagate);
 
         jtbCompilation.addSeparator();
@@ -310,7 +316,12 @@ public class PNCompilationPane extends JPanel {
         //setar o tamanho do divisor entre o jspGraph(vem do NetWindow) e jspTree
         centerPanel.setDividerSize(7);
 
-        bottomPanel.add(status);
+        if (netWindow.getGraphPane() != null) {
+        	// status on the left, zoom level on the right (#59)
+        	ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
+        } else {
+        	bottomPanel.add(status);
+        }
 
         //adiciona containers para o contentPane
         this.add(topPanel, BorderLayout.NORTH);
@@ -356,6 +367,15 @@ public class PNCompilationPane extends JPanel {
     public EvidenceTree getEvidenceTree()
     {
         return evidenceTree;
+    }
+
+    /**
+     * @return the toolbar's drop-down that chooses the order of the evidence tree's nodes
+     *         (issue #57); it shows, and saves, the user's choice for every window
+     */
+    public JComboBox<EvidenceTreeOrder> getEvidenceTreeOrderBox()
+    {
+        return evidenceTreeOrderBox;
     }
 
     /**

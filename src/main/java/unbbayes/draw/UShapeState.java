@@ -2,14 +2,18 @@ package unbbayes.draw;
 
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.Shape;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
 import java.text.NumberFormat;
 
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
@@ -39,6 +43,9 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	private float stdevConfidenceIntervalMultiplier = 1.96f;
 	
 	private Color labelColor = Color.BLUE;
+
+	/** True for the observed state of a node with evidence, see {@link #setObserved(boolean)}. */
+	private boolean observed = false;
 	
 	public UShapeState(UCanvas s, Node pNode, int x, int y, int w, int h) 
 	{
@@ -65,6 +72,15 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 		rect = new Rectangle2D.Double(0, 0,getWidth()-1,getHeight()-1);
 	} 
 	
+	/**
+	 * Paints one state row of a compiled-view card (see {@link NodeStyle}): the state name
+	 * on the left, the probability right-aligned before the bar column, and a rounded
+	 * probability bar on a track. The bar colour follows the azul→verde ramp of
+	 * {@link CanvasPalette#barColor(double)}; a state colour set by a plug-in (anything but
+	 * the legacy blue) is kept. A confidence interval, when there are statistics, is a
+	 * translucent band fading in from the marginal towards each bound, as before. The
+	 * observed state of a node with evidence gets a tinted row and a bold name.
+	 */
 	public void paintComponent(Graphics g) 
 	{
 		InitShape();
@@ -72,22 +88,34 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
         Graphics2D g2 = (Graphics2D)g;
   
 	    CanvasPalette palette = CanvasPalette.current();
-	    int barX = (int) rectTextArea.getWidth();
-	    int barWidth = getWidth() - barX;
-	    int marginalWidth = (int)(barWidth * marginal);
+	    int pad = NodeStyle.CARD_PADDING_X - 1; // the row starts inside the card's border
+	    int barX = (int) Math.round(getWidth() * NodeStyle.BAR_COLUMN);
+	    int barWidth = Math.max(0, getWidth() - pad - barX);
+	    int barY = (getHeight() - NodeStyle.BAR_HEIGHT) / 2;
+	    // the text column, kept in rectTextArea for subclasses
+	    rectTextArea = new Rectangle(0, 0, Math.max(0, barX - NodeStyle.BAR_TEXT_GAP), getHeight());
 
-	    // Marginal bar: the azul -> verde gradient spans the whole bar area, so the colour
-	    // at the bar's end tells the probability at a glance (as on unbbayes.github.io).
-	    // A state colour set by a plug-in (anything but the legacy blue) is kept.
+	    if (isObserved()) {
+	    	g2.setColor(NodeStyle.withAlpha(palette.evidence(), palette.isDarkPalette() ? 40 : 30));
+	    	g2.fill(new RoundRectangle2D.Double(3, 1, getWidth() - 6, getHeight() - 2, 8, 8));
+	    }
+
+	    // track, then the filled part, both rounded; the bands below are clipped to the track
+	    Shape track = new RoundRectangle2D.Double(barX, barY, barWidth, NodeStyle.BAR_HEIGHT,
+	    		NodeStyle.BAR_HEIGHT, NodeStyle.BAR_HEIGHT);
+	    g2.setColor(palette.divider());
+	    g2.fill(track);
+	    int marginalWidth = NodeStyle.barFill(marginal, barWidth);
 	    Color stateColor = getBackColor();
 	    if (stateColor == null || CanvasPalette.LEGACY_LINE.equals(stateColor)) {
-	    	g2.setPaint(new GradientPaint(barX, 0, palette.barLow(), barX + barWidth, 0, palette.barHigh(), false));
+	    	g2.setColor(palette.barColor(marginal));
 	    } else {
-	    	g2.setPaint(stateColor);
+	    	g2.setColor(stateColor);
 	    }
-	    
-	    g2.fillRect( (int)rectTextArea.getWidth(), 0,marginalWidth, getHeight());
-	     
+	    if (marginalWidth > 0) {
+	    	g2.fill(new RoundRectangle2D.Double(barX, barY, marginalWidth, NodeStyle.BAR_HEIGHT,
+	    			NodeStyle.BAR_HEIGHT, NodeStyle.BAR_HEIGHT));
+	    }
 	    
 	    // half of the confidence interval, assuming that marginals are normally distributed 
 	    // interval is +- this value
@@ -118,47 +146,27 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	    }
 	    
 	    // calculate width of the intervals before&after marginal (pixels in canvas)
-		int upperIntervalWidth = (int)((getWidth() -rectTextArea.getWidth()) * upperBoundDiff );
-	    int lowerIntervalWidth = (int)((getWidth() -rectTextArea.getWidth()) * lowerBoundDiff );
+		int upperIntervalWidth = (int)(barWidth * upperBoundDiff );
+	    int lowerIntervalWidth = (int)(barWidth * lowerBoundDiff );
 	    if (lowerIntervalWidth > marginalWidth) {
 	    	lowerIntervalWidth = marginalWidth;
 	    }
 	    
-	    // print the upper interval
+	    Shape oldClip = g2.getClip();
+	    g2.clip(track);
 	    // confidence interval: fades in from the marginal towards the bound
-	    Color intervalFaded = new Color(palette.interval().getRed(), palette.interval().getGreen(), palette.interval().getBlue(), 0);
-	    g2.setPaint( new GradientPaint( (int)(rectTextArea.getWidth()) + marginalWidth, 
-	    		(int)(getHeight()/2), 
-	    		intervalFaded, 
-	    		(int)(rectTextArea.getWidth()) + marginalWidth + upperIntervalWidth,  // (int)((getWidth())) - upperIntervalWidth,
-	    		(int)(getHeight()/2), 
-	    		palette.interval(), 
-	    		false));
-		g2.fillRect( (int)rectTextArea.getWidth() + marginalWidth, 
-	    			 0,
-	    			 upperIntervalWidth, 
-	    			 getHeight());
-		
-		// print the lower interval
-		g2.setPaint( new GradientPaint( (int)(rectTextArea.getWidth()) + marginalWidth - lowerIntervalWidth, 
-				(int)(getHeight()/2), 
-				palette.interval(), 
-				(int)(rectTextArea.getWidth()) + marginalWidth, // (int)((getWidth())) - lowerIntervalWidth,
-				(int)(getHeight()/2), 
-				intervalFaded, 
-				false));
-		g2.fillRect( (int)rectTextArea.getWidth() + (marginalWidth - lowerIntervalWidth), 
-				0,
-				lowerIntervalWidth, 
-				getHeight());
-	    
-	    g2.setPaint( palette.divider() );
-	    	
-	    g2.drawLine( (int)rectTextArea.getWidth(), (int)0, (int)rectTextArea.getWidth(), (int)getHeight());
-	    g2.drawLine( (int)0, (int)0, (int)rect.getWidth(), (int)0);
-  	 
-	    g2.setPaint( getDrawColor() );
-  	  	drawText(g, rectTextArea, getName(), TTYPE_LEFT);
+	    Color intervalFaded = NodeStyle.withAlpha(palette.interval(), 0);
+	    if (upperIntervalWidth > 0) {
+	    	g2.setPaint(new GradientPaint(barX + marginalWidth, 0, intervalFaded,
+	    			barX + marginalWidth + upperIntervalWidth, 0, palette.interval(), false));
+	    	g2.fillRect(barX + marginalWidth, barY, upperIntervalWidth, NodeStyle.BAR_HEIGHT);
+	    }
+	    if (lowerIntervalWidth > 0) {
+	    	g2.setPaint(new GradientPaint(barX + marginalWidth - lowerIntervalWidth, 0, palette.interval(),
+	    			barX + marginalWidth, 0, intervalFaded, false));
+	    	g2.fillRect(barX + marginalWidth - lowerIntervalWidth, barY, lowerIntervalWidth, NodeStyle.BAR_HEIGHT);
+	    }
+	    g2.setClip(oldClip);
 	 
   	  	// the label which shows the probability value
   	  	String probValueLabel = nf.format(marginal * 100.0);
@@ -178,10 +186,53 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
   	  					+ " )";
   	  		}
 		}
-  	  	
-  	  	// print the label
-		drawText(g, rectTextArea, probValueLabel  + "%", TTYPE_RIGHT);
+  	  	probValueLabel += "%";
+
+  	  	// texts: probability right-aligned against the bar, name in the space left of it
+  	  	Font font = NodeStyle.stateFont();
+  	  	Font nameFont = isObserved() ? font.deriveFont(Font.BOLD) : font;
+  	  	g2.setFont(font);
+  	  	FontMetrics fm = g2.getFontMetrics();
+  	  	int baseline = (int) Math.round(getHeight() / 2.0 + (fm.getAscent() - fm.getDescent()) / 2.0);
+  	  	Color text = getLabelColor();
+  	  	Color muted = CanvasPalette.LEGACY_LINE.equals(labelColor) ? getMutedLabelColor(palette) : text;
+  	  	int probWidth = fm.stringWidth(probValueLabel);
+  	  	int probX = rectTextArea.width - probWidth;
+  	  	g2.setColor(muted);
+  	  	g2.drawString(probValueLabel, probX, baseline);
+
+  	  	String name = getName();
+  	  	if (name != null && !name.isEmpty()) {
+  	  		int nameWidth = Math.max(0, probX - 8 - pad);
+  	  		g2.setFont(nameFont);
+  	  		name = NodeStyle.fit(g2.getFontMetrics(), name, nameWidth);
+  	  		g2.setColor(text);
+  	  		g2.drawString(name, pad, baseline);
+  	  	}
   	}
+
+	/**
+	 * The colour of the probability text: the palette's muted text colour when it reads on
+	 * the card behind this row, else the full label colour.
+	 */
+	private Color getMutedLabelColor(CanvasPalette palette) {
+		Color card = cardFill(palette);
+		if (CanvasPalette.contrast(palette.mutedText(), card) >= 4.5) {
+			return palette.mutedText();
+		}
+		return getLabelColor();
+	}
+
+	/** The fill of the node card this row is painted on (the surface if unknown). */
+	private Color cardFill(CanvasPalette palette) {
+		if (getParent() instanceof UShape) {
+			Color c = ((UShape) getParent()).getPaintBackColor();
+			if (c != null) {
+				return c;
+			}
+		}
+		return palette.nodeFill();
+	}
 	
 
 	public void drawText(Graphics g, Rectangle rect, String strName,
@@ -389,10 +440,30 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	}
 
 	/**
-	 * @return the labelColor, with the legacy blue mapped to the theme's text colour
+	 * @return the labelColor, with the legacy blue mapped to a text colour that reads on
+	 * the node card behind this row (the theme's text colour on the default card)
 	 */
 	public Color getLabelColor() {
+		if (CanvasPalette.LEGACY_LINE.equals(labelColor)) {
+			CanvasPalette palette = CanvasPalette.current();
+			return palette.textOn(cardFill(palette));
+		}
 		return CanvasPalette.current().themed(labelColor, CanvasPalette.Role.TEXT);
+	}
+
+	/**
+	 * @return true if this row is the observed state of a node with evidence; it is then
+	 * painted tinted with {@link CanvasPalette#evidence()} and its name in bold
+	 */
+	public boolean isObserved() {
+		return observed;
+	}
+
+	/**
+	 * @param observed whether this row is the observed state of a node with evidence
+	 */
+	public void setObserved(boolean observed) {
+		this.observed = observed;
 	}
 
 	/**
