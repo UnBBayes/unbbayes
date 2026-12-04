@@ -78,7 +78,7 @@ public class NetworkSession {
 
 	/** A session with no network yet and its own undo history. */
 	public NetworkSession() {
-		this(null, new UndoManager(), null);
+		this(null, new SessionUndoManager(), null);
 	}
 
 	/**
@@ -114,6 +114,25 @@ public class NetworkSession {
 	/** Where edits are recorded. */
 	public UndoManager getUndoManager() {
 		return undoManager;
+	}
+
+	/**
+	 * The name of the edit undo would take back ("Add Node"), or null. In the editor's undo
+	 * manager this is its presentation name ("Undo Add Node").
+	 */
+	public String getUndoName() {
+		if (undoManager instanceof SessionUndoManager) {
+			return ((SessionUndoManager) undoManager).getUndoName();
+		}
+		return undoManager.canUndo() ? undoManager.getUndoPresentationName() : null;
+	}
+
+	/** The name of the edit redo would do again, or null; see {@link #getUndoName()}. */
+	public String getRedoName() {
+		if (undoManager instanceof SessionUndoManager) {
+			return ((SessionUndoManager) undoManager).getRedoName();
+		}
+		return undoManager.canRedo() ? undoManager.getRedoPresentationName() : null;
 	}
 
 	/** Which files open_network and save_network may use; unrestricted by default. */

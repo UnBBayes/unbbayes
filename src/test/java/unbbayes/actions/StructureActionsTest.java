@@ -38,7 +38,7 @@ public class StructureActionsTest extends ActionTestSupport {
 		JSONObject d = ok("describe_network", null);
 		assertEquals("The A", d.getJSONArray("nodes").getJSONObject(0).getString("description"));
 		assertEquals(2, d.getJSONArray("defaultTables").length());
-		assertEquals("Add Node", d.getString("undo").replaceFirst("^\\S+ ", ""));
+		assertEquals("Add Node", d.getString("undo"));
 	}
 
 	/** Names and states are checked. */

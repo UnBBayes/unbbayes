@@ -89,7 +89,7 @@ public class ActionRegistryTest extends ActionTestSupport {
 	public void failedBatchChangesNothing() {
 		buildDiseaseTest();
 		ok("set_evidence", "{'evidence': {'Test': 'positive'}}");
-		String undoBefore = session.getUndoManager().getUndoPresentationName();
+		String undoBefore = session.getUndoName();
 		ActionException e = fails(ActionException.WOULD_CREATE_CYCLE, "batch", "{'actions': ["
 				+ "{'action': 'add_node', 'args': {'name': 'Age', 'states': ['young', 'old']}},"
 				+ "{'action': 'clear_evidence'},"
@@ -97,7 +97,7 @@ public class ActionRegistryTest extends ActionTestSupport {
 		assertTrue(e.getMessage(), e.getMessage().startsWith("actions[2] (add_edge) failed"));
 		assertNull(session.getNetwork().getNode("Age"));
 		assertEquals("positive", session.getEvidence().get("Test").getState());
-		assertEquals(undoBefore, session.getUndoManager().getUndoPresentationName());
+		assertEquals(undoBefore, session.getUndoName());
 		fails(ActionException.INVALID_ARGUMENTS, "batch", "{'actions': [{'action': 'new_network', 'args': {'name': 'X'}}]}");
 		fails(ActionException.INVALID_ARGUMENTS, "batch", "{'actions': [{'action': 'batch'}]}");
 		fails(ActionException.INVALID_ARGUMENTS, "batch", "{'actions': []}");
