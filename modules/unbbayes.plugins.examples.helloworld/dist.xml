@@ -1,11 +1,12 @@
 <assembly>
+  <!-- The plug-in ZIP: one folder, <artifactId>-<version>, to unzip into UnBBayes' plugins folder -->
   <id>dist</id>
   <formats>
     <format>zip</format>
   </formats>
   <includeBaseDirectory>true</includeBaseDirectory>
   <fileSets>
-  	<fileSet>
+    <fileSet>
       <directory>plugins/unbbayes.plugin.module.stub/icons</directory>
       <outputDirectory>icons</outputDirectory>
       <includes>
@@ -20,12 +21,20 @@
       </includes>
     </fileSet>
     <fileSet>
+      <directory>./</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>README.txt</include>
+      </includes>
+    </fileSet>
+    <fileSet>
       <directory>target/</directory>
       <outputDirectory></outputDirectory>
       <includes>
-        <include>*.jar</include>
+        <include>${project.artifactId}-${project.version}.jar</include>
       </includes>
     </fileSet>
   </fileSets>
+  <!-- A plug-in that needs libraries the core does not have adds them here (a dependencySet into lib/),
+       and lists each jar as a <library> in plugin.xml. -->
 </assembly>
-
