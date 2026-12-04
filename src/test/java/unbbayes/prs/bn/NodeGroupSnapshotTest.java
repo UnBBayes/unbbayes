@@ -1,8 +1,10 @@
 package unbbayes.prs.bn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -243,5 +245,34 @@ public class NodeGroupSnapshotTest {
 			tablesBefore.restore();
 			assertEquals(before, signature(net));
 		}
+	}
+
+	/** sameAs tells apart tables that differ in one value, and matches an unchanged copy. */
+	@Test
+	public void tableStateSameAs() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		List<Node> owners = Arrays.asList(net.getNode("Smoker"), net.getNode("Bronchitis"));
+		NodeGroupSnapshot.TableState first = NodeGroupSnapshot.captureTables(owners);
+		assertTrue(first.sameAs(NodeGroupSnapshot.captureTables(owners)));
+		PotentialTable table = SelectionSnapshot.tableOf(net.getNode("Bronchitis"));
+		table.setValue(0, table.getValue(0) + 0.5f);
+		assertFalse(first.sameAs(NodeGroupSnapshot.captureTables(owners)));
+		assertFalse(first.sameAs(null));
+	}
+
+	/**
+	 * A saved table is not written back over a table of another size (a state was added
+	 * since): the values would land in the wrong cells, so the table is left alone.
+	 */
+	@Test
+	public void restoreSkipsATableOfAnotherSize() throws Exception {
+		ProbabilisticNetwork net = chestClinic();
+		Node smoker = net.getNode("Smoker");
+		NodeGroupSnapshot.TableState saved = NodeGroupSnapshot.captureTables(
+				Collections.singletonList(smoker));
+		smoker.appendState("sometimes");
+		String grown = signature(net);
+		saved.restore();
+		assertEquals(grown, signature(net));
 	}
 }

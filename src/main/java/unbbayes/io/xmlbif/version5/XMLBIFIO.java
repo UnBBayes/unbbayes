@@ -8,12 +8,10 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
-import javax.swing.tree.TreeModel;
-import javax.swing.tree.TreeNode;
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
 import javax.xml.bind.Marshaller;
@@ -21,13 +19,13 @@ import javax.xml.bind.Unmarshaller;
 
 import org.xml.sax.InputSource;
 
-import unbbayes.gui.HierarchicTree;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.xmlbif.version5.xmlclasses.ObjectFactory;
 import unbbayes.io.xmlbif.version5.xmlclasses.XMLBIF;
 import unbbayes.io.xmlbif.version5.xmlclasses.XMLBIFType;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -84,15 +82,10 @@ public class XMLBIFIO {
 			
 			if((hierarchy.getRoot()).size() > 0){ 
 				try {
-					DefaultMutableTreeNode root; 
-					root = loadHierarchicTree( hierarchy );
-					
-					// construct tree
-					DefaultTreeModel model = new DefaultTreeModel(root);
-					HierarchicTree hierarchicTree =
-							new HierarchicTree(model);
-					
-					pn.setHierarchicTree(hierarchicTree);
+					// the hierarchy is a NodeHierarchy, not a Swing tree, since #66
+					NodeHierarchy nodeHierarchy = new NodeHierarchy();
+					nodeHierarchy.setRoot(loadHierarchicTree( hierarchy ));
+					pn.setNodeHierarchy(nodeHierarchy);
 				} catch (Exception e) {
 					Debug.println(XMLBIFIO.class, "Failed to set hierarchic tree. Ignoring", e);
 				}
@@ -169,6 +162,13 @@ public class XMLBIFIO {
 						table.setVariableAt(table.variableCount() - k,(Node) temp);
 					}
 					
+					// The table order (reversed <edge> order) decides how the values below are
+					// read, but getParents() was set from <parents> above, and in some 0.5 files
+					// the two differ. Make getParents() follow the table, so that
+					// getParents().get(i) is table variable i + 1 and saving as 0.6 keeps the
+					// same parent order (#21).
+					alignParentsWithTable(childNode, table);
+					
 					for (int dpiIndex = 0; dpiIndex < dpiList.size(); dpiIndex++) {
 						
 						XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.CPTType.DependentParentIndexType dpi = (XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.CPTType.DependentParentIndexType)dpiList.get(dpiIndex);			
@@ -203,6 +203,70 @@ public class XMLBIFIO {
 					}
 				}
 			}	
+	}
+	
+	/**
+	 * Reorders {@code childNode.getParents()} in place to follow the variables of its table,
+	 * so that {@code getParents().get(i)} is {@code table.getVariableAt(i + 1)} (variable 0 is
+	 * the node itself).
+	 * <p>
+	 * XMLBIF 0.5 files do not use {@code <parents>} consistently: {@link #loadXML} reads the
+	 * table values in reversed {@code <edge>} order, which matches {@code <parents>} in some
+	 * files (such as {@code asia_XMLBIF5.xml}) and is its reverse in others (such as
+	 * {@code WetGrass_XMLBIF5.xml}). The table order is the one that gives the values their
+	 * meaning, so the parent list is aligned with it. The table and the inference results
+	 * are not changed. The XMLBIF 0.6 saver writes {@code <parents>} in table order, so after
+	 * this a 0.5 file saved as 0.6 and reloaded keeps its parent order
+	 * (UnBBayes/unbbayes#21).
+	 * <p>
+	 * The list is changed only if the table's variables after the first are exactly the
+	 * node's parents, each once. Otherwise the list is left unchanged and a debug message is
+	 * logged; the load is not aborted.
+	 *
+	 * @param childNode the node that owns {@code table}; its parents must already be set
+	 * @param table the node's probability (or utility) table, with its final variable order
+	 * @return {@code true} if the parent list now follows the table, {@code false} if the
+	 * table's variables did not match the parents and the list was left unchanged
+	 */
+	static boolean alignParentsWithTable(Node childNode, PotentialTable table) {
+		List<Node> currentParents = childNode.getParents();
+		if (currentParents == null || table.variableCount() - 1 != currentParents.size()) {
+			return logTableMismatch(childNode, table);
+		}
+		Node[] ordered = new Node[currentParents.size()];
+		Set<Node> seen = new HashSet<Node>();
+		for (int i = 0; i < ordered.length; i++) {
+			Object variable = table.getVariableAt(i + 1);
+			// Every table variable must be a current parent, and none may repeat. Sizes are
+			// equal, so this also means every current parent is in the table.
+			if (!(variable instanceof Node) || !currentParents.contains(variable) || !seen.add((Node) variable)) {
+				return logTableMismatch(childNode, table);
+			}
+			ordered[i] = (Node) variable;
+		}
+		// Change the list in place (not setParents) to keep its concrete type, such as SetList.
+		for (int i = 0; i < ordered.length; i++) {
+			currentParents.set(i, ordered[i]);
+		}
+		return true;
+	}
+	
+	/**
+	 * Logs that a table's variables do not match the node's parents. Helper of
+	 * {@link #alignParentsWithTable(Node, PotentialTable)}.
+	 *
+	 * @param childNode the node that owns the table
+	 * @param table the table that did not match
+	 * @return always {@code false}, so callers can {@code return logTableMismatch(...)}
+	 */
+	private static boolean logTableMismatch(Node childNode, PotentialTable table) {
+		List<String> variables = new ArrayList<String>();
+		for (int i = 0; i < table.variableCount(); i++) {
+			variables.add(table.getVariableAt(i).getName());
+		}
+		Debug.println(XMLBIFIO.class, "Table variables of node " + childNode.getName() + " " + variables
+				+ " do not match its parents " + childNode.getParents() + "; keeping the <parents> order.");
+		return false;
 	}
 	
 	/* Saves the net in XML file
@@ -248,14 +312,11 @@ public class XMLBIFIO {
 		xmlBif.setStaticProperty(staticProperty);
 		
 		/*------------------HIERARCHY---------------------------------------*/
-		HierarchicTree ht = net.getHierarchicTree();
+		NodeHierarchy nodeHierarchy = net.getNodeHierarchy();
 		
 		XMLBIFType.HierarchyType hierarchy = of.createXMLBIFTypeHierarchyType();  	
 		
-		TreeModel model = ht.getModel();	    	
-		TreeNode root = (TreeNode)model.getRoot();
-		
-		processTreeNode(root, model, hierarchy); 
+		processTreeNode(nodeHierarchy.getRoot(), hierarchy); 
 		
 		xmlBif.setHierarchy(hierarchy);
 		
@@ -569,7 +630,7 @@ public class XMLBIFIO {
 					} else if (evidenceType == EvidenceType.NECESSARY) {
 						explanationPhrase.setEvidenceType(ExplanationPhrase.NECESSARY_EVIDENCE_TYPE);
 					} else if (evidenceType == EvidenceType.COMPLEMENTARY) {
-						explanationPhrase.setEvidenceType(ExplanationPhrase.NA_EVIDENCE_TYPE);
+						explanationPhrase.setEvidenceType(ExplanationPhrase.COMPLEMENTARY_EVIDENCE_TYPE);
 					} else if (evidenceType == EvidenceType.NA) {
 						
 					}
@@ -592,27 +653,23 @@ public class XMLBIFIO {
 	 * it does the same for all its children. 
 	 */
 	private static void processTreeNode (
-			TreeNode node,
-			TreeModel model, 
+			NodeHierarchy.Entry node,
 			XMLBIFType.HierarchyType hierarchy) throws JAXBException{
 		
 		ObjectFactory of = new ObjectFactory(); 
-		List<TreeNode> childList = new ArrayList<TreeNode>(); //armazena os filhos do nodo 
 		
 		XMLBIFType.HierarchyType.RootType root = of.createXMLBIFTypeHierarchyTypeRootType(); 
 		
-		root.setName(node.toString());
+		root.setName(node.getLabel());
 		
 		//insert children as level and save'em to be searched after
-		int childCount = model.getChildCount(node);
+		int childCount = node.getChildCount();
 		if (!node.isLeaf()) {
 			for (int i = 0; i < childCount; i++) {
 				//Insercao
 				XMLBIFType.HierarchyType.RootType.LevelType level = of.createXMLBIFTypeHierarchyTypeRootTypeLevelType(); 
-				level.setName(((TreeNode)model.getChild(node,i)).toString()); 					
+				level.setName(node.getChildAt(i).getLabel()); 					
 				
-				//Armazenar para percorre-lo depois
-				childList.add((TreeNode)model.getChild(node,i)); 
 				root.getLevel().add(level); 
 				
 			}
@@ -622,25 +679,25 @@ public class XMLBIFIO {
 			//percorrer filhos
 			for (int i = 0; i < childCount; i++){
 				//Verificar as hierarchias dos filhos
-				processTreeNode((TreeNode) model.getChild(node, i), model, hierarchy);	
+				processTreeNode(node.getChildAt(i), hierarchy);	
 			}
 		}
 		
 	}
 	
 	
-	private static DefaultMutableTreeNode loadHierarchicTree(XMLBIFType.HierarchyType hierarchy){
+	private static NodeHierarchy.Entry loadHierarchicTree(XMLBIFType.HierarchyType hierarchy){
 		
 		boolean out = false; 
 		
 		ArrayList rootList = (ArrayList)hierarchy.getRoot(); 
 		XMLBIFType.HierarchyType.RootType rootXML = (XMLBIFType.HierarchyType.RootType) rootList.get(0); 
 		
-		DefaultMutableTreeNode root = new DefaultMutableTreeNode(rootXML.getName());
+		NodeHierarchy.Entry root = new NodeHierarchy.Entry(rootXML.getName());
 		
-		DefaultMutableTreeNode actualNode = root;
+		NodeHierarchy.Entry actualNode = root;
 		
-		ArrayList<DefaultMutableTreeNode> rootsTree = new ArrayList<DefaultMutableTreeNode>(); 
+		ArrayList<NodeHierarchy.Entry> rootsTree = new ArrayList<NodeHierarchy.Entry>(); 
 		
 		rootsTree.add(actualNode); 
 		
@@ -655,7 +712,7 @@ public class XMLBIFIO {
 			// add children
 			for(int j = 0; j < childList.size(); j++){
 				XMLBIFType.HierarchyType.RootType.LevelType child = (XMLBIFType.HierarchyType.RootType.LevelType)childList.get(j); 
-				DefaultMutableTreeNode childNode = new DefaultMutableTreeNode(child.getName()); 
+				NodeHierarchy.Entry childNode = new NodeHierarchy.Entry(child.getName()); 
 
 				actualNode.add(childNode); 
 				rootsTree.add(childNode); 
@@ -665,11 +722,11 @@ public class XMLBIFIO {
 	}
 	
 	/* returns a node with specified name and removes it from the list*/
-	private static DefaultMutableTreeNode getActualNode(ArrayList<DefaultMutableTreeNode> rootsTree, String name){
+	private static NodeHierarchy.Entry getActualNode(ArrayList<NodeHierarchy.Entry> rootsTree, String name){
 	    boolean found = false;  
 		int index = 0; 
 	    
-		DefaultMutableTreeNode node = null; 
+		NodeHierarchy.Entry node = null; 
 		while (found == false){
 			if (name.compareTo(rootsTree.get(index).toString()) != 0){
 				index++; 

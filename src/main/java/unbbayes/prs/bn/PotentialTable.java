@@ -1361,6 +1361,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 				sum += marginal * Math.log(marginal);		// P(x)*log(P(x))
 			}
 		}
+		// the temporary clone may be a static singleton: do not let it keep the nodes (and their network) alive (#53)
+		ProbabilisticTable.releaseTemporaryClone(marginalTable);
 		
 		// entropy is -SUM[P(x)*log(P(x))]
 		return -sum;
