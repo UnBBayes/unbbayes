@@ -12,7 +12,7 @@ definitions live in
 
 | Role | Runs as | Does | Hands off to |
 |---|---|---|---|
-| **Coordinator** | The scheduled "review and merge" and "digest" tasks, plus the long-running cloud session for planning | Merges what the gates allow, writes the daily digest on #590, plans the next work | everyone |
+| **Coordinator** | The scheduled "review and merge" and "digest" tasks, plus the Claude Code Project coordinator for planning | Merges what the gates allow, writes the daily digest on #590, plans the next work | everyone |
 | **Hunter** | A scheduled cloud task, nightly | Looks for bugs in one area and proves each with a failing test | triager |
 | **Triager** | Runs right after the hunter | Reruns the tests, drops false positives and duplicates, files the best findings (at most 3) as `bot-found` issues | implementers |
 | **Implementer** | The "implement" task, up to 3 in parallel per run, each on its own branch | Fixes one issue in one small PR | reviewer |
