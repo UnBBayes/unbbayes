@@ -1,6 +1,6 @@
 net
 {
-     node_size = (50 50);
+     node_size = (179 50);
      name = "Chest-clinic";
      tree = "(Positive X-ray?,Has bronchitis,Dyspnoea?,Visit to Asia?,Smoker?,Has lung cancer,Has tuberculosis,Tuberculosis or cancer)";
      UnBBayes_Color_Probabilistic_Description = "-256";

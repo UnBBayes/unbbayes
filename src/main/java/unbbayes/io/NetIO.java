@@ -718,7 +718,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			getNext(st);
 			net.setName(st.sval);
 		} else if (st.sval.equals("node_size")) {
+			// node_size = (width height): keep both numbers (#159)
 			getNext(st);
+			net.setNodeSizeWidth(Double.parseDouble(st.sval));
 			getNext(st);
 			net.setRadius(Double.parseDouble(st.sval) / 2);
 		} else if (st.sval.equals("tree")) {
@@ -1235,7 +1237,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void saveNetHeaderBody(PrintStream stream, SingleEntityNetwork net) {
 		stream.println(
 				"     node_size = ("
-					+ (int) (net.getRadius() * 2)
+					+ (int) net.getNodeSizeWidth()
 					+ " "
 					+ (int) (net.getRadius() * 2)
 					+ ");");

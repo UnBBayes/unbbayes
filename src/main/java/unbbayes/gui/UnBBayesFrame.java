@@ -892,6 +892,7 @@ public class UnBBayesFrame extends JFrame {
 		try {
 			if (controller.saveNet(file, currentWindow)) {
 				// successful
+				showSavedFileName(currentWindow, file);
 				JOptionPane.showMessageDialog(UnBBayesFrame.this,
 						resource.getString("saveSucess"),
 						resource.getString("sucess"),
@@ -930,6 +931,7 @@ public class UnBBayesFrame extends JFrame {
 					if (controller.saveNet(file, io,
 							currentWindow.getPersistingGraph())) {
 						// save successful
+						showSavedFileName(currentWindow, file);
 						JOptionPane.showMessageDialog(UnBBayesFrame.this,
 								resource.getString("saveSucess"),
 								resource.getString("sucess"),
@@ -947,6 +949,19 @@ public class UnBBayesFrame extends JFrame {
 			Debug.println(getClass(), "Could not save Bayesian Network", e);
 			JOptionPane.showMessageDialog(UnBBayesFrame.this, e.getMessage(),
 					resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	/**
+	 * Shows the name of the file a network was just saved to in the title of its window,
+	 * as opening a file does (see {@link NetworkWindow#openFile(File)}). Without this, the
+	 * title kept the old file name after Save as (#159).
+	 * @param savedWindow : the window whose network was saved
+	 * @param file : the file it was saved to
+	 */
+	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
+		if (savedWindow instanceof NetworkWindow && file != null) {
+			((NetworkWindow) savedWindow).setFileName(file.getName().toLowerCase());
 		}
 	}
 
@@ -1037,7 +1052,7 @@ public class UnBBayesFrame extends JFrame {
 				iconController.getCascadeIcon());
 		JMenuItem tileItem = new JMenuItem(resource.getString("tileItem"),
 				iconController.getTileIcon());
-		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileItem"),
+		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileHorizontallyItem"),
 				iconController.getTileHorizontallyIcon());
 		JMenuItem helpItem = new JMenuItem(resource.getString("helpItem"),
 				iconController.getHelpIcon());
@@ -1052,7 +1067,7 @@ public class UnBBayesFrame extends JFrame {
 		homeItem.setMnemonic(resource.getString("windowsItemMn").charAt(0));
 		cascadeItem.setMnemonic(resource.getString("cascadeItemMn").charAt(0));
 		tileItem.setMnemonic(resource.getString("tileItemMn").charAt(0));
-		tileHorizontallyItem.setMnemonic('h');
+		tileHorizontallyItem.setMnemonic(resource.getString("tileHorizontallyItemMn").charAt(0));
 		helpItem.setMnemonic(resource.getString("helpItemMn").charAt(0));
 		aboutItem.setMnemonic(resource.getString("aboutItemMn").charAt(0));
 
@@ -1921,7 +1936,7 @@ public class UnBBayesFrame extends JFrame {
 		tile.setToolTipText(resource.getString("tileToolTip"));
 		cascade.setToolTipText(resource.getString("cascadeToolTip"));
 		
-		tileHorizontally.setToolTipText(resource.getString("tileToolTip"));
+		tileHorizontally.setToolTipText(resource.getString("tileHorizontallyToolTip"));
 	}
 
 	/**
