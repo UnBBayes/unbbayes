@@ -9,10 +9,12 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -33,10 +35,13 @@ import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
+import unbbayes.util.dseparation.impl.MSeparationUtility;
 
 /**
  * The query facade of #138: holds open networks, applies evidence and returns plain values.
@@ -88,6 +93,27 @@ public class NetworkFacade {
 	/** Result of {@link NetworkFacade#query(String, Map, List)}. */
 	public record QueryResult(String id, String sha256, String algorithm, Map<String, Finding> evidence,
 			double probabilityOfEvidence, Map<String, Map<String, Double>> posteriors) {}
+
+	/** The expected utilities of one decision node, for {@link NetworkFacade#expectedUtilities(String, Map)}. */
+	public record DecisionInfo(String name, Map<String, Double> expectedUtilities, String best, boolean fixedByEvidence) {}
+
+	/** Result of {@link NetworkFacade#expectedUtilities(String, Map)}. */
+	public record ExpectedUtilityResult(String id, String sha256, String algorithm, Map<String, Finding> evidence,
+			List<DecisionInfo> decisions) {}
+
+	/** Result of {@link NetworkFacade#dSeparated(String, List, List, List)}. */
+	public record DSeparationResult(String id, List<String> x, List<String> y, List<String> z, Boolean dSeparated,
+			List<String> dSeparatedFromX) {}
+
+	/** One row of a table: a configuration of the parents and one value per state of the node. */
+	public record CptRow(Map<String, String> parents, List<Double> values) {}
+
+	/**
+	 * Result of {@link NetworkFacade#getCpt(String, String)}. For a chance node the values of a row are
+	 * P(node = state | parents), one per state; for a utility node a row holds one value, the utility.
+	 */
+	public record CptInfo(String id, String sha256, String node, String type, List<String> states,
+			List<String> parents, Map<String, List<String>> parentStates, List<CptRow> rows) {}
 
 	/** An open, compiled network. Accessed by one worker thread at a time. */
 	private static final class OpenNetwork {
@@ -349,53 +375,294 @@ public class NetworkFacade {
 				nodes.add((TreeVariable) node);
 			}
 		}
-		try {
-			return runLimited("query", () -> {
-				try {
-					open.algorithm.reset();
-					for (Runnable finding : apply) {
-						finding.run();
-					}
-					try {
-						open.algorithm.propagate();
-					} catch (RuntimeException e) {
-						throw impossible(e);
-					}
-					double pEvidence = decimal(open.net.PET());
-					if (!findings.isEmpty() && !(pEvidence > 0)) {
+		return withEvidence(open, "query", apply, () -> {
+			double pEvidence = decimal(open.net.PET());
+			if (!findings.isEmpty() && !(pEvidence > 0)) {
+				throw impossible(null);
+			}
+			Map<String, Map<String, Double>> posteriors = new LinkedHashMap<String, Map<String, Double>>();
+			for (TreeVariable node : nodes) {
+				Map<String, Double> states = new LinkedHashMap<String, Double>();
+				for (int i = 0; i < node.getStatesSize(); i++) {
+					float value = node.getMarginalAt(i);
+					if (Float.isNaN(value)) {
 						throw impossible(null);
 					}
-					Map<String, Map<String, Double>> posteriors = new LinkedHashMap<String, Map<String, Double>>();
-					for (TreeVariable node : nodes) {
-						Map<String, Double> states = new LinkedHashMap<String, Double>();
-						for (int i = 0; i < node.getStatesSize(); i++) {
-							float value = node.getMarginalAt(i);
-							if (Float.isNaN(value)) {
-								throw impossible(null);
-							}
-							states.put(node.getStateAt(i), decimal(value));
-						}
-						posteriors.put(node.getName(), states);
-					}
-					return new QueryResult(open.id, open.sha256, ALGORITHM, findings, pEvidence, posteriors);
-				} finally {
-					try {
-						// the default listener of the JTA keeps the virtual nodes of likelihood evidence
-						// (the GUI clears them when it goes back to edit mode): remove them
-						open.algorithm.clearVirtualNodes();
-						open.algorithm.reset();
-					} catch (RuntimeException e) {
-						System.err.println("unbbayes-mcp: could not reset " + open.id + ": " + e);
-					}
+					states.put(node.getStateAt(i), decimal(value));
 				}
-			});
+				posteriors.put(node.getName(), states);
+			}
+			return new QueryResult(open.id, open.sha256, ALGORITHM, findings, pEvidence, posteriors);
+		});
+	}
+
+	/**
+	 * Resets the network, applies the findings, propagates, reads the result and resets again,
+	 * all on the worker thread within the time limit.
+	 */
+	private <T> T withEvidence(OpenNetwork open, String what, List<Runnable> apply, Work<T> read) throws ToolException {
+		return runOn(open, what, () -> {
+			try {
+				open.algorithm.reset();
+				for (Runnable finding : apply) {
+					finding.run();
+				}
+				try {
+					open.algorithm.propagate();
+				} catch (RuntimeException e) {
+					throw impossible(e);
+				}
+				return read.call();
+			} finally {
+				try {
+					// the default listener of the JTA keeps the virtual nodes of likelihood evidence
+					// (the GUI clears them when it goes back to edit mode): remove them
+					open.algorithm.clearVirtualNodes();
+					open.algorithm.reset();
+				} catch (RuntimeException e) {
+					System.err.println("unbbayes-mcp: could not reset " + open.id + ": " + e);
+				}
+			}
+		});
+	}
+
+	/**
+	 * {@link #runLimited(String, Work)} on one open network. If the work times out it may still be
+	 * using the network on the abandoned thread, so the network is closed.
+	 */
+	private <T> T runOn(OpenNetwork open, String what, Work<T> work) throws ToolException {
+		try {
+			return runLimited(what, work);
 		} catch (ToolException e) {
 			if (ToolException.TIMEOUT.equals(e.getCode())) {
-				// the propagation may still be running on the abandoned thread: drop the network
 				networks.remove(open.id);
 			}
 			throw e;
 		}
+	}
+
+	// ------------------------------------------------------------------------------------------
+	// expected_utilities
+
+	/**
+	 * Stateless expected utilities of an influence diagram: resets, applies the evidence, propagates
+	 * and reads the marginals that the junction tree algorithm computes for each {@link DecisionNode},
+	 * which are the expected utilities the GUI shows next to its states. Evidence on a decision node
+	 * fixes that decision; the GUI then shows 0 for its other states, and so does this result.
+	 * @param evidence node name to finding (chance nodes, or a state of a decision node); may be empty
+	 */
+	public synchronized ExpectedUtilityResult expectedUtilities(String id, Map<String, Finding> evidence)
+			throws ToolException {
+		OpenNetwork open = get(id);
+		List<DecisionNode> decisions = new ArrayList<DecisionNode>();
+		for (Node node : open.nodes) {
+			if (node instanceof DecisionNode) {
+				decisions.add((DecisionNode) node);
+			}
+		}
+		if (decisions.isEmpty()) {
+			throw new ToolException(ToolException.NOT_AN_INFLUENCE_DIAGRAM, id
+					+ " has no decision node: expected utilities need an influence diagram (use query for posteriors)");
+		}
+		Map<String, Finding> findings = evidence == null ? Collections.<String, Finding>emptyMap() : evidence;
+		List<Runnable> apply = new ArrayList<Runnable>();
+		for (Map.Entry<String, Finding> entry : findings.entrySet()) {
+			Node node = node(open, entry.getKey());
+			if (node instanceof DecisionNode && (entry.getValue() == null || entry.getValue().kind() != Finding.Kind.STATE)) {
+				throw new ToolException(ToolException.INVALID_EVIDENCE, "a decision (" + entry.getKey()
+						+ ") can only be fixed to one of its states " + states(node));
+			}
+			apply.add(prepare(open, entry.getKey(), entry.getValue()));
+		}
+		return withEvidence(open, "expected_utilities", apply, () -> {
+			// PET() is not P(evidence) in an influence diagram (it is 0 for possible findings), so
+			// impossible evidence is recognised by chance nodes whose marginals are all 0
+			for (Node node : open.nodes) {
+				if (node instanceof TreeVariable && "chance".equals(typeOf(node))) {
+					float sum = 0;
+					for (int i = 0; i < node.getStatesSize(); i++) {
+						sum += ((TreeVariable) node).getMarginalAt(i);
+					}
+					if (!(sum > 0)) {
+						throw impossible(null);
+					}
+				}
+			}
+			List<DecisionInfo> ret = new ArrayList<DecisionInfo>();
+			for (DecisionNode decision : decisions) {
+				Map<String, Double> utilities = new LinkedHashMap<String, Double>();
+				String best = null;
+				float bestValue = Float.NEGATIVE_INFINITY;
+				for (int i = 0; i < decision.getStatesSize(); i++) {
+					float value = decision.getMarginalAt(i);
+					if (Float.isNaN(value) || Float.isInfinite(value)) {
+						throw impossible(null);
+					}
+					utilities.put(decision.getStateAt(i), decimal(value));
+					if (value > bestValue) {
+						bestValue = value;
+						best = decision.getStateAt(i);
+					}
+				}
+				Finding fixed = findings.get(decision.getName());
+				if (fixed != null) {
+					best = fixed.state();
+				}
+				ret.add(new DecisionInfo(decision.getName(), utilities, best, fixed != null));
+			}
+			return new ExpectedUtilityResult(open.id, open.sha256, ALGORITHM, findings, ret);
+		});
+	}
+
+	// ------------------------------------------------------------------------------------------
+	// d_separated
+
+	/**
+	 * Whether X and Y are d-separated given Z, and every node d-separated from X given Z, from the
+	 * structure of the network (no inference). Both use
+	 * {@link MSeparationUtility#isDSeparated(Set, Set, Set, Set)}, which tests the moral graph of the
+	 * ancestors of X, Y and Z. The set is computed one node at a time:
+	 * {@link MSeparationUtility#getAllDSeparatedNodes(Set, Set, Set)} moralises the ancestors of every
+	 * node it is given, which marries the parents of unobserved colliders and misses nodes (on asia.net
+	 * it returns no node d-separated from A without evidence, although S, L and B are).
+	 * @param y may be empty: then only the set is computed
+	 */
+	public synchronized DSeparationResult dSeparated(String id, List<String> x, List<String> y, List<String> z)
+			throws ToolException {
+		OpenNetwork open = get(id);
+		if (x == null || x.isEmpty()) {
+			throw new ToolException(ToolException.INVALID_ARGUMENTS, "X needs at least one node");
+		}
+		Set<INode> from = nodeSet(open, x);
+		Set<INode> to = nodeSet(open, y);
+		Set<INode> given = nodeSet(open, z);
+		overlap("X", from, "Z", given);
+		overlap("Y", to, "Z", given);
+		overlap("X", from, "Y", to);
+		Set<INode> all = new HashSet<INode>(open.nodes);
+		return runOn(open, "d_separated", () -> {
+			MSeparationUtility separation = MSeparationUtility.newInstance();
+			Boolean separated = to.isEmpty() ? null : separation.isDSeparated(all, from, to, given);
+			List<String> separatedFromX = new ArrayList<String>();
+			for (Node node : open.nodes) {
+				if (!from.contains(node) && !given.contains(node)
+						&& separation.isDSeparated(all, from, Collections.<INode>singleton(node), given)) {
+					separatedFromX.add(node.getName());
+				}
+			}
+			return new DSeparationResult(open.id, namesOf(open, from), namesOf(open, to), namesOf(open, given),
+					separated, separatedFromX);
+		});
+	}
+
+	private static Set<INode> nodeSet(OpenNetwork open, List<String> names) throws ToolException {
+		Set<INode> ret = new HashSet<INode>();
+		if (names != null) {
+			for (String name : names) {
+				ret.add(node(open, name));
+			}
+		}
+		return ret;
+	}
+
+	private static void overlap(String nameA, Set<INode> a, String nameB, Set<INode> b) throws ToolException {
+		for (INode node : a) {
+			if (b.contains(node)) {
+				throw new ToolException(ToolException.INVALID_ARGUMENTS, node.getName() + " is in both " + nameA
+						+ " and " + nameB + "; X, Y and Z must not share nodes");
+			}
+		}
+	}
+
+	/** The names of the nodes, in the order of the network. */
+	private static List<String> namesOf(OpenNetwork open, Set<INode> nodes) {
+		List<String> ret = new ArrayList<String>();
+		for (Node node : open.nodes) {
+			if (nodes.contains(node)) {
+				ret.add(node.getName());
+			}
+		}
+		return ret;
+	}
+
+	// ------------------------------------------------------------------------------------------
+	// get_cpt
+
+	/**
+	 * The table of a chance node (P(node | parents)) or of a utility node (utility per configuration
+	 * of its parents), as the junction tree algorithm uses it. The parents are listed in the order of
+	 * the file, and there is one row per configuration of the parents, the last parent varying fastest
+	 * (as in .net and .dne files). Compiling renormalises rows whose float sum is not exactly 1, so a
+	 * value can differ from the file in the last float digit (0.010000001 for 0.01).
+	 */
+	public synchronized CptInfo getCpt(String id, String name) throws ToolException {
+		OpenNetwork open = get(id);
+		Node node = node(open, name);
+		PotentialTable table;
+		if (node instanceof ProbabilisticNode) {
+			table = ((ProbabilisticNode) node).getProbabilityFunction();
+		} else if (node instanceof UtilityNode) {
+			table = ((UtilityNode) node).getProbabilityFunction();
+		} else {
+			throw new ToolException(ToolException.UNSUPPORTED_NODE, name + " is a " + typeOf(node)
+					+ " node and has no table (see expected_utilities for decisions)");
+		}
+		return runOn(open, "get_cpt", () -> {
+			if (table == null || table.getVariablesSize() == 0 || table.getVariableAt(0) != node) {
+				throw new ToolException(ToolException.INTERNAL, "the table of " + name + " is not in the expected form");
+			}
+			// The table holds the node first and its parents in the reverse of the file's order, with
+			// the first variable varying fastest. Listed in reverse, the parents are in the file's order
+			// and the rows in the table's (and the file's) order: the last listed parent varies fastest.
+			int variables = table.getVariablesSize();
+			List<String> parents = new ArrayList<String>();
+			Map<String, List<String>> parentStates = new LinkedHashMap<String, List<String>>();
+			for (int v = variables - 1; v >= 1; v--) {
+				INode parent = table.getVariableAt(v);
+				parents.add(parent.getName());
+				parentStates.put(parent.getName(), states((Node) parent));
+			}
+			int ownStates = table.getVariableAt(0).getStatesSize();
+			List<CptRow> rows = new ArrayList<CptRow>();
+			int[] coord = new int[variables];
+			while (true) {
+				Map<String, String> configuration = new LinkedHashMap<String, String>();
+				for (int v = variables - 1; v >= 1; v--) {
+					configuration.put(table.getVariableAt(v).getName(), table.getVariableAt(v).getStateAt(coord[v]));
+				}
+				List<Double> values = new ArrayList<Double>();
+				for (int i = 0; i < ownStates; i++) {
+					coord[0] = i;
+					values.add(decimal(table.getValue(coord)));
+				}
+				coord[0] = 0;
+				rows.add(new CptRow(configuration, values));
+				// next configuration: table variable 1 (the last listed parent) fastest
+				int v = 1;
+				while (v < variables && ++coord[v] >= table.getVariableAt(v).getStatesSize()) {
+					coord[v] = 0;
+					v++;
+				}
+				if (v >= variables) {
+					break;
+				}
+			}
+			List<String> states = node instanceof UtilityNode ? Collections.<String>emptyList() : states(node);
+			return new CptInfo(open.id, open.sha256, node.getName(), typeOf(node), states, parents, parentStates, rows);
+		});
+	}
+
+	// ------------------------------------------------------------------------------------------
+	// network:// resources
+
+	/** The ids of the open networks, oldest first, without changing which one was used last. */
+	public synchronized List<String> openIds() {
+		return new ArrayList<String>(networks.keySet());
+	}
+
+	/** What {@link #open(String)} returned for an open network. */
+	public synchronized OpenedNetwork describe(String id) throws ToolException {
+		return describe(get(id), true);
 	}
 
 	private static ToolException impossible(Throwable cause) {

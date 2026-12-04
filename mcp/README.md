@@ -2,11 +2,13 @@
 
 A read-only [Model Context Protocol](https://modelcontextprotocol.io) server for UnBBayes. MCP clients
 (desktop assistants, IDEs, agents) start it as a child process and talk to it over stdin/stdout. It
-lets them open a Bayesian network and ask UnBBayes for posterior probabilities. Every number comes
-from UnBBayes' junction tree algorithm. The server makes no network calls and calls no LLM.
+lets them open a Bayesian network or influence diagram and ask UnBBayes for posterior probabilities,
+expected utilities, d-separation and tables. Every number comes from UnBBayes (the junction tree
+algorithm for inference). The server makes no network calls and calls no LLM.
 
-This is a **prototype** of step 1 of the design proposal in issue #138 (tracked in #139). The
-proposal has not been approved by the maintainers yet; names, options and output shapes may change.
+This is a **prototype** of phases 1 and 2 of the design proposal in issue #138 (tracked in #139 and
+#186). The proposal has not been approved by the maintainers yet; names, options and output shapes
+may change.
 
 ## Tools
 
@@ -15,6 +17,9 @@ proposal has not been approved by the maintainers yet; names, options and output
 | `open_network` | `path`: a `.net` (Hugin), `.dne` (Netica) or `.xml` (XMLBIF) file inside an allowed folder; absolute, or relative to the first `--root` | `id`, `format`, `nodeCount`, `edgeCount`, `cliqueTableEntries`, `sha256` of the file, `warnings` (`code`, `node`, `line`, `message`), `alreadyOpen` |
 | `list_nodes` | `id` | for each node: `name`, `type` (`chance`, `decision`, `utility`), `states`, `parents`, `children` |
 | `query` | `id`, `evidence`, `targets` | `posteriors` (node → state → probability), `probabilityOfEvidence`, the `evidence` used, `algorithm`, `sha256` |
+| `expected_utilities` | `id`, `evidence` | for each decision node: `node`, `expectedUtilities` (option → expected utility), `best`, `fixedByEvidence`; the `evidence` used, `algorithm`, `sha256` |
+| `d_separated` | `id`, `x`, `y` (optional), `z` (optional); each a node name or an array of names | `dSeparated` (when `y` is given), `dSeparatedFromX` (every node d-separated from `x` given `z`), `x`, `y`, `z` |
+| `get_cpt` | `id`, `node` | `type`, `states`, `parents` (in the file's order), `parentStates`, `rows` (`parents`: parent → state, `values`: one probability per state, or one utility) |
 
 `evidence` maps node names to findings:
 
@@ -39,8 +44,33 @@ Text that comes from the file (the network name, node descriptions, warning mess
 under `untrusted` or flagged in `dataNotice`: it can contain prompt-injection text, so clients
 should treat it as data.
 
-Expected utilities, d-separation, CPTs and the other tools of #138 are later steps. Decision and
-utility nodes are listed, but `query` returns posteriors of chance nodes only.
+Decision and utility nodes are listed, but `query` returns posteriors of chance nodes only.
+
+`expected_utilities` works on influence diagrams (networks with decision nodes; any other network is
+the error `not_an_influence_diagram`). It returns the values the junction tree algorithm computes for
+each decision node, which are the values the UnBBayes GUI shows next to the options. It is stateless
+like `query`. Evidence on a chance node is as in `query`; a decision can be fixed to one of its
+options with a state name, and then its other options show 0, as in the GUI. On `car_buyer.net`
+without evidence, test 1 has the expected utilities 28 (no test), 32.6 (steering), 32.87
+(fuel/elect) and 42.8 (transmission).
+
+`d_separated` looks at the graph only. `x`, `y` and `z` must not share nodes (`invalid_arguments`).
+On `asia.net`, `{"x": "A", "y": "S"}` gives `dSeparated: true` and `dSeparatedFromX: ["B", "S", "L"]`
+(in the file's order); with `"z": "E"` A and S become dependent. It uses the core's
+`MSeparationUtility.isDSeparated`, once for X and Y and once per node for the list.
+
+`get_cpt` returns the table as the junction tree algorithm uses it. Compiling renormalises rows whose
+float sum is not exactly 1, so a value can differ from the file in the last digit (0.010000001 for
+0.01). Rows list the configurations of the parents with the last parent varying fastest, as in .net
+and .dne files. Decision nodes have no table (`unsupported_node`).
+
+## Resources
+
+Each open network is also a read-only resource, `network://{id}` (`application/json`): the result of
+`open_network` (file, format, `sha256`, counts, warnings) plus the nodes of `list_nodes`.
+`resources/list` lists the open networks, `resources/templates/list` gives the template and
+`resources/read` returns the summary. An unknown URI is the JSON-RPC error -32002 (resource not
+found). The server does not send `notifications/resources/list_changed`.
 
 ## Build
 
@@ -72,7 +102,7 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | `--max-nodes N` | 5000 | most nodes in a network |
 | `--max-clique-entries N` | 20000000 | most entries in all clique tables after compiling |
 | `--max-networks N` | 8 | networks kept open; the least recently used one is closed |
-| `--timeout-seconds N` | 30 | time limit of `open_network` and `query` |
+| `--timeout-seconds N` | 30 | time limit of each tool call |
 | `--debug` | off | turns on the core's debug output (on stderr) |
 
 stdout carries only JSON-RPC messages, one per line. Logs, the core's console output and `--debug`
@@ -104,7 +134,8 @@ absolute paths for the jar and the folders:
 
 Where this goes depends on the client (a settings file of the desktop app or the IDE, or a project
 file such as `.mcp.json`); see the client's documentation. Then ask, for example: "Open
-asia.net and tell me the probability of tuberculosis given a visit to Asia" (0.05).
+asia.net and tell me the probability of tuberculosis given a visit to Asia" (0.05), or "In
+car_buyer.net, which test should I do first?" (transmission, 42.8).
 
 ## Protocol notes
 
@@ -113,8 +144,9 @@ asia.net and tell me the probability of tuberculosis given a visit to Asia" (0.0
   answered with that revision; any other request gets 2025-06-18.
 - JSON-RPC 2.0 is handled by a small hand-written loop on `org.json` (already a dependency of the
   core), so the module adds no dependency.
-- Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`; notifications are accepted
-  and ignored. Requests are handled one at a time.
+- Supported methods: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
+  `resources/templates/list`, `resources/read`; notifications are accepted and ignored. Requests
+  are handled one at a time.
 
 ## Licence
 

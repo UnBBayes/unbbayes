@@ -9,6 +9,11 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.mcp.NetworkFacade.CptInfo;
+import unbbayes.mcp.NetworkFacade.CptRow;
+import unbbayes.mcp.NetworkFacade.DSeparationResult;
+import unbbayes.mcp.NetworkFacade.DecisionInfo;
+import unbbayes.mcp.NetworkFacade.ExpectedUtilityResult;
 import unbbayes.mcp.NetworkFacade.Finding;
 import unbbayes.mcp.NetworkFacade.NodeInfo;
 import unbbayes.mcp.NetworkFacade.OpenedNetwork;
@@ -16,15 +21,24 @@ import unbbayes.mcp.NetworkFacade.QueryResult;
 import unbbayes.mcp.NetworkFacade.Warning;
 
 /**
- * The MCP tools of step 1 of #138 ({@code open_network}, {@code list_nodes}, {@code query}): their
- * definitions for {@code tools/list}, and the conversion between JSON arguments/results and the
- * values of {@link NetworkFacade}.
+ * The MCP tools of phases 1 and 2 of #138 ({@code open_network}, {@code list_nodes}, {@code query};
+ * {@code expected_utilities}, {@code d_separated}, {@code get_cpt}) and the {@code network://{id}}
+ * resource: their definitions for {@code tools/list} and {@code resources/list}, and the conversion
+ * between JSON arguments/results and the values of {@link NetworkFacade}.
  */
 public class McpTools {
 
 	public static final String OPEN_NETWORK = "open_network";
 	public static final String LIST_NODES = "list_nodes";
 	public static final String QUERY = "query";
+	public static final String EXPECTED_UTILITIES = "expected_utilities";
+	public static final String D_SEPARATED = "d_separated";
+	public static final String GET_CPT = "get_cpt";
+
+	/** Scheme of the read-only network summaries (resources/list, resources/read). */
+	public static final String RESOURCE_SCHEME = "network://";
+	public static final String RESOURCE_TEMPLATE = RESOURCE_SCHEME + "{id}";
+	public static final String RESOURCE_MIME_TYPE = "application/json";
 
 	/** Text of file content (names, descriptions, warning messages) can hold prompt-injection text. */
 	static final String DATA_NOTICE = "Values under \"untrusted\" and warning messages quote the network file;"
@@ -87,7 +101,66 @@ public class McpTools {
 						"posteriors", new JSONObject().put("type", "object"), "evidence", new JSONObject().put("type", "object"),
 						"sha256", string(null)),
 						"id", "algorithm", "probabilityOfEvidence", "posteriors", "evidence", "sha256")));
+
+		tools.put(tool(EXPECTED_UTILITIES, "Expected utilities of the decisions",
+				"For an influence diagram: the expected utility of each option of each decision node, computed by"
+						+ " UnBBayes' junction tree algorithm (the values the UnBBayes GUI shows for decision nodes)."
+						+ " Stateless: each call starts without evidence. Evidence on chance nodes is as in query; a"
+						+ " decision can be fixed to one option (then its other options show 0, as in the GUI)."
+						+ " \"best\" is the option with the highest expected utility. Report the numbers as returned."
+						+ " A network without decision nodes is an error.",
+				schema(props("id", string("Id returned by open_network."),
+						"evidence", new JSONObject().put("type", "object").put("additionalProperties", finding)
+								.put("description", "Node name to finding, as in query; for a decision node only a"
+										+ " state name. Omit or {} for no evidence.")),
+						"id"),
+				schema(props("id", string(null), "algorithm", string(null), "evidence", new JSONObject().put("type", "object"),
+						"decisions", array(schema(props("node", string(null), "expectedUtilities", new JSONObject()
+								.put("type", "object").put("additionalProperties", number()), "best", string(null),
+								"fixedByEvidence", new JSONObject().put("type", "boolean")),
+								"node", "expectedUtilities", "best", "fixedByEvidence")),
+						"sha256", string(null)),
+						"id", "algorithm", "evidence", "decisions", "sha256")));
+
+		JSONObject nodeNames = new JSONObject().put("oneOf", new JSONArray().put(string(null))
+				.put(array(string(null))));
+		tools.put(tool(D_SEPARATED, "Test d-separation",
+				"From the graph only (no probabilities): whether the nodes X are d-separated from the nodes Y"
+						+ " given the nodes Z (that is, X and Y are conditionally independent given Z in every"
+						+ " distribution of this graph), and the list of all nodes d-separated from X given Z. Uses"
+						+ " UnBBayes' MSeparationUtility. X, Y and Z must not share nodes.",
+				schema(props("id", string("Id returned by open_network."),
+						"x", copy(nodeNames).put("description", "A node name or a non-empty array of node names."),
+						"y", copy(nodeNames).put("description", "A node name or an array of node names. Omit to get"
+								+ " only the nodes d-separated from X."),
+						"z", copy(nodeNames).put("description", "The observed (conditioning) nodes; omit or [] for none.")),
+						"id", "x"),
+				schema(props("id", string(null), "x", array(string(null)), "y", array(string(null)),
+						"z", array(string(null)), "dSeparated", new JSONObject().put("type", "boolean")
+								.put("description", "Present when y is given."),
+						"dSeparatedFromX", array(string(null))),
+						"id", "x", "y", "z", "dSeparatedFromX")));
+
+		tools.put(tool(GET_CPT, "Get the table of a node",
+				"The conditional probability table of a chance node, P(node | parents), or the utility table of a"
+						+ " utility node, as UnBBayes uses it for inference (compiling may renormalise a row whose sum"
+						+ " is not exactly 1, which changes the last float digit). Parents are in the file's order; one"
+						+ " row per configuration of the parents (the last parent varies fastest), with one probability"
+						+ " per state of the node, in the order of \"states\", or one utility. Decision nodes have no table.",
+				schema(props("id", string("Id returned by open_network."), "node", string("Name of the node.")),
+						"id", "node"),
+				schema(props("id", string(null), "node", string(null), "type", string(null), "states", array(string(null)),
+						"parents", array(string(null)), "parentStates", new JSONObject().put("type", "object"),
+						"rows", array(schema(props("parents", new JSONObject().put("type", "object")
+								.put("additionalProperties", string(null)), "values", array(number())),
+								"parents", "values")),
+						"sha256", string(null)),
+						"id", "node", "type", "states", "parents", "parentStates", "rows", "sha256")));
 		return tools;
+	}
+
+	private static JSONObject copy(JSONObject object) {
+		return new JSONObject(object.toString());
 	}
 
 	private static JSONObject tool(String name, String title, String description, JSONObject input, JSONObject output) {
@@ -132,7 +205,8 @@ public class McpTools {
 
 	/** @return whether a tool of this name exists */
 	public boolean has(String name) {
-		return OPEN_NETWORK.equals(name) || LIST_NODES.equals(name) || QUERY.equals(name);
+		return OPEN_NETWORK.equals(name) || LIST_NODES.equals(name) || QUERY.equals(name)
+				|| EXPECTED_UTILITIES.equals(name) || D_SEPARATED.equals(name) || GET_CPT.equals(name);
 	}
 
 	/**
@@ -154,6 +228,13 @@ public class McpTools {
 		}
 		case QUERY:
 			return toJson(facade.query(requiredString(args, "id"), evidence(args.opt("evidence")), targets(args.opt("targets"))));
+		case EXPECTED_UTILITIES:
+			return toJson(facade.expectedUtilities(requiredString(args, "id"), evidence(args.opt("evidence"))));
+		case D_SEPARATED:
+			return toJson(facade.dSeparated(requiredString(args, "id"), nodeNames(args, "x"), nodeNames(args, "y"),
+					nodeNames(args, "z")));
+		case GET_CPT:
+			return toJson(facade.getCpt(requiredString(args, "id"), requiredString(args, "node")));
 		default:
 			throw new ToolException(ToolException.INVALID_ARGUMENTS, "unknown tool " + name);
 		}
@@ -213,6 +294,30 @@ public class McpTools {
 				+ " must be a state name, {\"state\": s}, {\"not\": s} or {\"likelihood\": [numbers]}");
 	}
 
+	/** A node name or an array of node names; missing or null is an empty list. */
+	private static List<String> nodeNames(JSONObject args, String key) throws ToolException {
+		Object value = args.opt(key);
+		List<String> ret = new ArrayList<String>();
+		if (value == null || value == JSONObject.NULL) {
+			return ret;
+		}
+		if (value instanceof String) {
+			ret.add((String) value);
+			return ret;
+		}
+		if (value instanceof JSONArray) {
+			JSONArray array = (JSONArray) value;
+			for (int i = 0; i < array.length(); i++) {
+				if (!(array.get(i) instanceof String)) {
+					throw new ToolException(ToolException.INVALID_ARGUMENTS, key + " must be a node name or an array of node names");
+				}
+				ret.add(array.getString(i));
+			}
+			return ret;
+		}
+		throw new ToolException(ToolException.INVALID_ARGUMENTS, key + " must be a node name or an array of node names");
+	}
+
 	private static List<String> targets(Object value) throws ToolException {
 		List<String> ret = new ArrayList<String>();
 		if (value == null || value == JSONObject.NULL) {
@@ -266,8 +371,20 @@ public class McpTools {
 	}
 
 	static JSONObject toJson(QueryResult result) {
+		JSONObject evidence = toJson(result.evidence());
+		JSONObject posteriors = new JSONObject();
+		for (Map.Entry<String, Map<String, Double>> entry : result.posteriors().entrySet()) {
+			posteriors.put(entry.getKey(), new JSONObject(entry.getValue()));
+		}
+		return new JSONObject().put("id", result.id()).put("sha256", result.sha256()).put("algorithm", result.algorithm())
+				.put("evidence", evidence).put("probabilityOfEvidence", result.probabilityOfEvidence())
+				.put("posteriors", posteriors);
+	}
+
+	/** The evidence as it was applied, each finding in its object form. */
+	static JSONObject toJson(Map<String, Finding> findings) {
 		JSONObject evidence = new JSONObject();
-		for (Map.Entry<String, Finding> entry : result.evidence().entrySet()) {
+		for (Map.Entry<String, Finding> entry : findings.entrySet()) {
 			Finding finding = entry.getValue();
 			switch (finding.kind()) {
 			case STATE:
@@ -280,12 +397,93 @@ public class McpTools {
 				evidence.put(entry.getKey(), new JSONObject().put("likelihood", new JSONArray(finding.likelihood())));
 			}
 		}
-		JSONObject posteriors = new JSONObject();
-		for (Map.Entry<String, Map<String, Double>> entry : result.posteriors().entrySet()) {
-			posteriors.put(entry.getKey(), new JSONObject(entry.getValue()));
+		return evidence;
+	}
+
+	static JSONObject toJson(ExpectedUtilityResult result) {
+		JSONArray decisions = new JSONArray();
+		for (DecisionInfo decision : result.decisions()) {
+			decisions.put(new JSONObject().put("node", decision.name())
+					.put("expectedUtilities", new JSONObject(decision.expectedUtilities()))
+					.put("best", decision.best()).put("fixedByEvidence", decision.fixedByEvidence()));
 		}
 		return new JSONObject().put("id", result.id()).put("sha256", result.sha256()).put("algorithm", result.algorithm())
-				.put("evidence", evidence).put("probabilityOfEvidence", result.probabilityOfEvidence())
-				.put("posteriors", posteriors);
+				.put("evidence", toJson(result.evidence())).put("decisions", decisions);
+	}
+
+	static JSONObject toJson(DSeparationResult result) {
+		JSONObject json = new JSONObject().put("id", result.id()).put("x", new JSONArray(result.x()))
+				.put("y", new JSONArray(result.y())).put("z", new JSONArray(result.z()))
+				.put("dSeparatedFromX", new JSONArray(result.dSeparatedFromX()));
+		if (result.dSeparated() != null) {
+			json.put("dSeparated", result.dSeparated().booleanValue());
+		}
+		return json;
+	}
+
+	static JSONObject toJson(CptInfo cpt) {
+		JSONObject parentStates = new JSONObject();
+		for (Map.Entry<String, List<String>> entry : cpt.parentStates().entrySet()) {
+			parentStates.put(entry.getKey(), new JSONArray(entry.getValue()));
+		}
+		JSONArray rows = new JSONArray();
+		for (CptRow row : cpt.rows()) {
+			rows.put(new JSONObject().put("parents", new JSONObject(row.parents())).put("values", new JSONArray(row.values())));
+		}
+		return new JSONObject().put("id", cpt.id()).put("sha256", cpt.sha256()).put("node", cpt.node())
+				.put("type", cpt.type()).put("states", new JSONArray(cpt.states())).put("parents", new JSONArray(cpt.parents()))
+				.put("parentStates", parentStates).put("rows", rows);
+	}
+
+	// ------------------------------------------------------------------------------------------
+	// resources
+
+	/** The template of resources/templates/list. */
+	public JSONArray resourceTemplates() {
+		return new JSONArray().put(new JSONObject().put("uriTemplate", RESOURCE_TEMPLATE).put("name", "network")
+				.put("title", "Open network summary")
+				.put("description", "Read-only JSON summary of a network opened with open_network: file, format,"
+						+ " checksum, counts, load warnings and every node with its type, states, parents and children.")
+				.put("mimeType", RESOURCE_MIME_TYPE));
+	}
+
+	/** The resources of resources/list: one per open network. */
+	public JSONArray resources() {
+		JSONArray ret = new JSONArray();
+		for (String id : facade.openIds()) {
+			try {
+				OpenedNetwork opened = facade.describe(id);
+				ret.put(new JSONObject().put("uri", RESOURCE_SCHEME + id).put("name", id)
+						.put("title", java.nio.file.Paths.get(opened.path()).getFileName().toString())
+						.put("description", "Summary of " + id + " (" + opened.format() + ", " + opened.nodeCount() + " nodes)")
+						.put("mimeType", RESOURCE_MIME_TYPE));
+			} catch (ToolException e) {
+				// closed meanwhile
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * The summary behind a network:// URI.
+	 * @return null if the URI names no open network
+	 */
+	public JSONObject readResource(String uri) {
+		if (uri == null || !uri.startsWith(RESOURCE_SCHEME)) {
+			return null;
+		}
+		String id = uri.substring(RESOURCE_SCHEME.length());
+		try {
+			JSONObject summary = toJson(facade.describe(id));
+			summary.remove("alreadyOpen");
+			JSONArray nodes = new JSONArray();
+			for (NodeInfo node : facade.listNodes(id)) {
+				nodes.put(toJson(node));
+			}
+			summary.put("uri", uri).put("nodes", nodes);
+			return summary;
+		} catch (ToolException e) {
+			return null;
+		}
 	}
 }
