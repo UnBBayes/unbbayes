@@ -14,7 +14,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mln" path="unbbayes.prs.mln-1.0.1-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mln" path="unbbayes.prs.mln-1.0.1.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="tuffy" path="lib/tuffy-0.3.jar" type="code">

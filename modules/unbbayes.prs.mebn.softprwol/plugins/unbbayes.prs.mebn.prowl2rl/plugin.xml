@@ -11,7 +11,7 @@
     
     <runtime>
        	<!-- Because dist.xml creates the resources folder, we must include it -->
-        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.2-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.2.jar" type="code" >
         	<export prefix="*"/>
         </library>        
         <library type="code" path="lib/" id="lib">

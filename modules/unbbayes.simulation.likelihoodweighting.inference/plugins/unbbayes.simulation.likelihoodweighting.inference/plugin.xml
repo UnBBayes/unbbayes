@@ -12,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.simulation.likelihoodweighting.inference" path="unbbayes.simulation.likelihoodweighting.inference-1.2.0-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.simulation.likelihoodweighting.inference" path="unbbayes.simulation.likelihoodweighting.inference-1.2.0.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>

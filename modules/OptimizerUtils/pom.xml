@@ -111,12 +111,12 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.52-SNAPSHOT</version>
+				<version>4.37.52-rc1</version>
 			</dependency>
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.bn.inference.extension.NoisyMax</artifactId>
-				<version>0.1.2-SNAPSHOT</version>
+				<version>0.1.2</version>
 			</dependency>
 			
 			<!-- Libraries for reading csv files -->
