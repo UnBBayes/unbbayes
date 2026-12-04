@@ -1,3 +1,64 @@
+UNBBAYES VERSION 4.37.52
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).
+Changes that only touch tests, the build, CI or the documentation are not counted.
+
+FEATURE LIST
+Number	Request ID	Summary
+23	PR 15, 7	New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme.
+24	50, 79		Modern node style; the probability table, decision, utility and continuous node editors restyled like the canvas.
+25	4		Shortcuts use Command on macOS and Ctrl elsewhere.
+26	5, 9, 10	Edit menu (Undo, Redo, Cut, Copy, Paste, Delete, Select All); cut, copy and paste keep arcs and tables.
+27	12		Undo and redo for every edit: add, delete, move and resize nodes; arcs; names, descriptions, states and table cells.
+28	33		Evidence tree in the style of the canvas.
+29	32		View > Show Grid.
+30	57		Evidence tree order: graph position, alphabetical, evidence first or file order.
+31	59		Zoom and pan the network canvas.
+32	85		Load and save influence diagrams in the Netica .dne format.
+33	116, 120	Problems that do not stop a file from loading are listed after opening it, translated, with their lines.
+34	117, 121	Compiling and evaluating run in the background and can be cancelled.
+35	45		Settings (config.cfg) are saved per user; the copy in the installation folder is read as defaults.
+36	74		Evaluation dialog in English and Portuguese.
+37	449		Help > User guide opens the documentation site (in Portuguese when the interface is); the old JavaHelp help is removed.
+
+BUG LIST
+Number	Request ID	Summary
+19	3		Node labels used a misspelled font name ("SanSerif").
+20	11		Copy and paste in compiled mode, with an empty table selection, and Select All.
+21	21		XMLBIF parents were not ordered like the table on load.
+22	34		Swing was started outside the event dispatch thread.
+23	36		Plug-ins were not found when UnBBayes was started from another folder.
+24	41		unbbayes.sh did not start UnBBayes.
+25	38		Files without an extension failed to load.
+26	39		XMLBIF load errors hid their cause.
+27	35		Reloading plug-ins leaked listeners.
+28	47		XMLBIF files of different versions were loaded into the same network.
+29	56		Monte Carlo evaluation did not use the exact posterior of each sampled evidence.
+30	53		Closed network windows were never garbage collected.
+31	61		Fast likelihood weighting and memory-efficient evaluations: exact posterior and a real error estimate.
+32	69		Integer overflow of the number of sampled configurations; warning for target states never sampled.
+33	71		The XMLBIF 0.4 writer wrote invalid files.
+34	73		Too-large exact evaluations are refused; nodes with up to 256 states can be sampled.
+35	37		Paste matched nodes by name instead of identity.
+36	64		Scrolling the canvas lost the selection.
+37	80		A missing pinch-zoom export was reported on every gesture.
+38	83		.dne files were saved with syntax Netica does not read.
+39	101		.net node names with parentheses failed to load.
+40	100		The edit pane's divider moved when coming back from compiled mode.
+41	102		Saving continuous nodes as .net crashed; they are now refused with a message.
+42	103		Line breaks and separators in .net labels and hierarchies were not escaped.
+43	109		Quoted strings in .net files were not escaped.
+44	111		.dne strings were not escaped as Netica does, and the charset was wrong.
+45	113		.dne user blocks and state titles failed to load; time delays and parameters now fail clearly.
+46	104		The compiled card size was stored in the node.
+47	125		Findings were lost after an evaluation; windows could be closed while compiling.
+48	130		Loading a file or cloning a network replaced the colours of every node.
+49	135		The compilation pane was added outside the event dispatch thread.
+50	142		Likelihood virtual nodes stayed after reset or removing evidence.
+51	159		Editor and text-mode fixes from the user guide review.
+52	178		Re-entrant propagate in IterativeSecondOrderJunctionTreeAlgorithm.
+
+
 UNBBAYES VERSION 4.22.18
 -----------------------------
 FEATURE LIST
