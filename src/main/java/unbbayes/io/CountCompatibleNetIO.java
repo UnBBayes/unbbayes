@@ -240,7 +240,7 @@ public class CountCompatibleNetIO extends NetIO {
 			}
 		}
 		if (commaSeparatedNodeList.length() > 0) {
-			stream.println("     " + UNBBAYES_COUNT_TABLE_NET_PROPERTY +" = \"" + commaSeparatedNodeList.toString() + "\";");
+			stream.println("     " + UNBBAYES_COUNT_TABLE_NET_PROPERTY +" = \"" + escapeString(commaSeparatedNodeList.toString()) + "\";");
 		}
 	}
 	
