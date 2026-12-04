@@ -219,6 +219,9 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<properties>
+		<!-- Tests run in alphabetical class order everywhere, locally and in CI, so a failure that
+			depends on order shows up the same way (issue #424, #400). Override with -Dsurefire.runOrder=... -->
+		<surefire.runOrder>alphabetical</surefire.runOrder>
    		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
  	</properties>
 	<build>
