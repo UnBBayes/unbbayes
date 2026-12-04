@@ -551,6 +551,15 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	}
 
 	/**
+	 * The belief card ({@link #STYPE_BAR}, compiled mode) is a view of its own: its size
+	 * is not the node's size, so it is not stored in the node (issue #104).
+	 */
+	@Override
+	protected boolean isSizeStoredInNode() {
+		return !STYPE_BAR.equals(getShapeType());
+	}
+
+	/**
 	 * @return if true, {@link #update()} will attempt to fit the component's width
 	 * to show long state names when showing probability bars
 	 * (i.e. when {@link #getShapeType()} is {@link #STYPE_BAR})
