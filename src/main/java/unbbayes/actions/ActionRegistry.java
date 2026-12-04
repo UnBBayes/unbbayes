@@ -1,0 +1,200 @@
+package unbbayes.actions;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * The actions a client can call, by name, and the one way to run them (issue #486).
+ * <p>
+ * {@link #standard()} has every core action. Plug-ins and clients can {@link #register} more
+ * (the plan's section 3: plug-ins bring their own actions). {@link #run} never throws: it
+ * returns a failed {@link ActionResult} instead, so a client (the MCP server, the assistant)
+ * can hand any outcome straight back to a model.
+ * <p>
+ * Example:
+ * <pre>
+ * ActionRegistry actions = ActionRegistry.standard();
+ * NetworkSession session = new NetworkSession();
+ * actions.run(session, "new_network", new JSONObject().put("name", "Flu"));
+ * actions.run(session, "add_node", new JSONObject().put("name", "Flu").put("states", new JSONArray().put("yes").put("no")));
+ * ActionResult r = actions.run(session, "query", null);
+ * </pre>
+ */
+public class ActionRegistry {
+
+	private final Map<String, Action> actions = new LinkedHashMap<String, Action>();
+
+	/** An empty registry. */
+	public ActionRegistry() {
+	}
+
+	/** A registry with every core action, and {@code batch}. */
+	public static ActionRegistry standard() {
+		ActionRegistry ret = new ActionRegistry();
+		for (Action action : NetworkActions.all()) {
+			ret.register(action);
+		}
+		for (Action action : StructureActions.all()) {
+			ret.register(action);
+		}
+		for (Action action : TableActions.all()) {
+			ret.register(action);
+		}
+		for (Action action : InferenceActions.all()) {
+			ret.register(action);
+		}
+		for (Action action : HistoryActions.all()) {
+			ret.register(action);
+		}
+		ret.register(new Batch(ret));
+		return ret;
+	}
+
+	/**
+	 * Adds an action.
+	 *
+	 * @throws IllegalArgumentException if an action with the same name is already registered
+	 */
+	public void register(Action action) {
+		if (actions.containsKey(action.getName())) {
+			throw new IllegalArgumentException("already registered: " + action.getName());
+		}
+		actions.put(action.getName(), action);
+	}
+
+	/** The action named {@code name}, or null. */
+	public Action get(String name) {
+		return actions.get(name);
+	}
+
+	/** Every action, in registration order. */
+	public Collection<Action> getActions() {
+		return Collections.unmodifiableCollection(actions.values());
+	}
+
+	/**
+	 * Tool definitions for every action, as MCP's {@code tools/list} lists them:
+	 * {@code [{"name", "description", "inputSchema"}, ...]}.
+	 */
+	public JSONArray toolDefinitions() {
+		JSONArray ret = new JSONArray();
+		for (Action action : actions.values()) {
+			ret.put(new JSONObject().put("name", action.getName()).put("description", action.getDescription())
+					.put("inputSchema", action.getInputSchema()));
+		}
+		return ret;
+	}
+
+	/**
+	 * Runs an action on a session. Never throws: invalid arguments, failures and bugs come
+	 * back as a failed result ({@link ActionException#INTERNAL} for unexpected exceptions).
+	 *
+	 * @param session the session; the call synchronises on it
+	 * @param name    the action's name
+	 * @param args    the arguments; null for none
+	 */
+	public ActionResult run(NetworkSession session, String name, JSONObject args) {
+		Action action = actions.get(name);
+		if (action == null) {
+			return ActionResult.failed(name, new ActionException(ActionException.UNKNOWN_ACTION,
+					"no action named " + name, "The actions are " + actions.keySet() + "."));
+		}
+		synchronized (session) {
+			try {
+				return action.execute(session, new Args(name, args));
+			} catch (ActionException e) {
+				return ActionResult.failed(name, e);
+			} catch (RuntimeException e) {
+				// a bug, or a core method that failed in a way the checks did not foresee
+				return ActionResult.failed(name, new ActionException(ActionException.INTERNAL,
+						e.getClass().getSimpleName() + ": " + NetworkSession.describe(e), null, e));
+			}
+		}
+	}
+
+	/**
+	 * {@code batch}: several actions as one undo step, all or nothing. The assistant applies a
+	 * group of accepted proposals this way (section 4.4 of the plan).
+	 */
+	static final class Batch extends AbstractAction {
+		private final ActionRegistry registry;
+
+		Batch(ActionRegistry registry) {
+			super("batch",
+					"Runs several actions in order as one step: if one fails, the edits made by the "
+							+ "earlier ones are taken back and nothing changes; if all succeed, one undo "
+							+ "takes them all back. Use it to build a small network in one call. Evidence "
+							+ "set inside a batch is kept only if the batch succeeds.",
+					Schema.object()
+							.required("actions", Schema.list("The calls, in order",
+									new JSONObject().put("type", "object")
+											.put("properties", new JSONObject()
+													.put("action", Schema.string("An action's name"))
+													.put("args", Schema.anyObject("Its arguments")))
+											.put("required", new JSONArray().put("action"))))
+							.optional("name", Schema.string("The undo step's name, e.g. \"Build the flu model\"")),
+					false);
+			this.registry = registry;
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			JSONArray calls = args.optArray("actions");
+			if (calls == null || calls.length() == 0) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "batch needs a non-empty 'actions' list");
+			}
+			if (session.isGroupOpen()) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "a batch cannot run inside another batch");
+			}
+			// check the shape of every call before running any
+			List<String> names = new ArrayList<String>();
+			List<JSONObject> callArgs = new ArrayList<JSONObject>();
+			for (int i = 0; i < calls.length(); i++) {
+				JSONObject call = calls.optJSONObject(i);
+				String name = call == null ? null : call.optString("action", null);
+				if (name == null || registry.get(name) == null || "batch".equals(name)) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS,
+							"actions[" + i + "] must name an action other than batch",
+							"The actions are " + registry.actions.keySet() + ".");
+				}
+				if ("new_network".equals(name) || "open_network".equals(name) || "undo".equals(name)
+						|| "redo".equals(name)) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS,
+							name + " cannot run inside a batch", "Call it on its own, before the batch.");
+				}
+				names.add(name);
+				callArgs.add(call.optJSONObject("args"));
+			}
+			String stepName = args.optString("name");
+			Map<String, Finding> evidenceBefore = new LinkedHashMap<String, Finding>(session.getEvidence());
+			session.beginGroup(stepName == null ? StructureActions.RESOURCES.getString("batchEdit") : stepName);
+			JSONArray results = new JSONArray();
+			boolean undoable = false;
+			for (int i = 0; i < names.size(); i++) {
+				ActionResult result = registry.run(session, names.get(i), callArgs.get(i));
+				if (!result.isOk()) {
+					session.cancelGroup();
+					session.clearEvidence();
+					for (Map.Entry<String, Finding> entry : evidenceBefore.entrySet()) {
+						session.putEvidence(entry.getKey(), entry.getValue());
+					}
+					ActionException cause = result.getError();
+					throw new ActionException(cause.getCode(), "actions[" + i + "] (" + names.get(i)
+							+ ") failed, so nothing was changed: " + cause.getMessage(), cause.getHint(), cause);
+				}
+				undoable |= result.isUndoable();
+				results.put(result.toJSON());
+			}
+			session.endGroup();
+			return ok("Ran " + names.size() + " actions as one step.", new JSONObject().put("results", results),
+					undoable);
+		}
+	}
+}
