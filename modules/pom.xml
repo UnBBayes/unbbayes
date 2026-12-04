@@ -45,6 +45,7 @@
 		<module>unbbayes.plugins.examples.helloworld</module>
 		<module>unbbayes.sample.helloworld</module>
 		<module>unbbayes.server.springframework.boot</module>
+		<module>unbbayes.pomc/pomcPlugin</module>
 
 		<!-- Depend on other modules too -->
 		<module>unbbayes.learning.incrementalLearning</module>

@@ -18,7 +18,7 @@ alone with `-f modules/<name>/pom.xml`. The core is not part of it; install the 
 
 ```sh
 mvn -B -DskipTests install                       # the core, at the repository root
-mvn -B -DskipTests install -f modules/pom.xml    # the 30 modules below
+mvn -B -DskipTests install -f modules/pom.xml    # the 31 modules below
 ```
 
 Tests (some open windows, so use a display or `xvfb-run` on Linux):
@@ -36,7 +36,7 @@ served from a module-local repository, `<module>/lib/repository`, as the core an
 Checked on Linux with OpenJDK 21.0.13 and Maven 3.9.11, with an empty local Maven repository: core
 4.22.19-SNAPSHOT installed, then `mvn -B -DskipTests install -f modules/pom.xml`. "Before" is each
 module built alone (`mvn -DskipTests package -f modules/<name>/pom.xml`) on the #140 import, same
-machine. Before: 9 of the 36 poms built; now 27 folders (30 Maven projects) build.
+machine. Before: 9 of the 36 poms built; now 28 folders (31 Maven projects) build.
 
 | Module | Before | Now | Tests (run / failed / errors / skipped) | Notes |
 |---|---|---|---|---|
@@ -53,6 +53,7 @@ machine. Before: 9 of the 36 poms built; now 27 folders (30 Maven projects) buil
 | unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current |
 | unbbayes.sample.helloworld | no | yes | no tests | pom repaired; artifactId now `unbbayes.sample.helloworld` |
 | unbbayes.server.springframework.boot | yes | yes | 3 / 3 / 0 / 0 | `testIndex` expects a literal `<html>`; two tests are "Not implemented yet" |
+| unbbayes.pomc/pomcPlugin | no | yes | no tests | `UMPSTProject` implements `Graph.getLabel`/`setLabel`; `Resources_pt.java` converted to UTF-8 (#155) |
 | unbbayes.learning.incrementalLearning | no | yes | 1 / 0 / 0 / 0 | |
 | unbbayes.datamining | no | yes | 11 / 1 / 0 / 0 | plot and miglayout jars from `lib/repository`; BOM removed from one source; `DiscretizationTest...Batch3aSampleNA` fails; tests write files into the module folder |
 | unbbayes.prs.sbn (+ plugin, cli, server) | yes (parent only) | yes | 29 / 0 / 0 / 0 | the sub-projects are listed in the aggregator, their parent does not list them |
@@ -68,8 +69,7 @@ machine. Before: 9 of the 36 poms built; now 27 folders (30 Maven projects) buil
 | unbbayes.prs.mebn.ontology.prowl2.textmode | no | yes | 43 / 0 / 4 / 0 | `SaveBNInPROWLSSBNTest` loads `http://www.pr-owl.org/pr-owl-ssbn.owl` from the network |
 | unbbayes.prs.mebn.simulation.sampling.GibbsSampling | no | yes | 1 / 0 / 1 / 0 | `2Groups.ubf` test resource rejected as "invalid pr-owl format" |
 | unbbayes.prs.prm.ru | no | no | | does not compile: `GUIPotentialTable` was removed from the core (#154) |
-| unbbayes.pomc/pomcPlugin | no | no | | does not compile: `Graph.setLabel` not implemented, ISO-8859-1 source (#155) |
-| unbbayes.pomc/generationOfPOPlugin | no | no | | needs the Protege module (#156) and the fixes of #155 |
+| unbbayes.pomc/generationOfPOPlugin | no | no | | needs the Protege module (#156) and the fixes of #155; same `groupId:artifactId` as pomcPlugin |
 | unbbayes.gui.mebn.ontology.protege | no | no | | Protege 4.1 beta artifacts are missing (#156) |
 | unbbayes.prs.medg | no | no | | depends on unbbayes.gui.mebn.ontology.protege (#156) |
 | unbbayes.prs.mebn.softprwol | no | no | | depends on unbbayes.gui.mebn.ontology.protege (#156) |
