@@ -35,12 +35,12 @@ Short "try it" pages, labelled experimental, tested like the others ([#422](http
 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
-| PRM | Try probabilistic relational models | Planned ([#502](https://github.com/UnBBayes/unbbayes/issues/502)) |
-| MLN | Try Markov logic networks | Planned ([#503](https://github.com/UnBBayes/unbbayes/issues/503)) |
+| PRM | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) | Verified |
+| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) | Verified (partial: inference needs PostgreSQL, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
 | SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
-| Metaphor | Try the metaphor plug-ins | Planned ([#505](https://github.com/UnBBayes/unbbayes/issues/505)) |
-| UMP-ST / POMC | Write the requirements of a model with UMP-ST | Planned ([#506](https://github.com/UnBBayes/unbbayes/issues/506)) |
-| Data mining | Learn a decision tree with UnBMiner | Planned ([#507](https://github.com/UnBBayes/unbbayes/issues/507)) |
+| Metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) | Verified |
+| UMP-ST / POMC | [Write the requirements of a model with UMP-ST](umpst.md) ([português](../pt/umpst.md)); [with the API](umpst-api.md) | Verified |
+| Data mining | [Learn a decision tree with UnBMiner](data-mining.md) ([português](../pt/mineracao-de-dados.md)); [with the API](data-mining-api.md) | Verified |
 
 ## Writing a verified tutorial
 
