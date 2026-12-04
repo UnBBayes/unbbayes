@@ -16,7 +16,6 @@ import java.util.ResourceBundle;
 import java.util.Stack;
 
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreeNode;
 
@@ -25,6 +24,7 @@ import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
@@ -260,14 +260,70 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		return st.ttype;
 	}
 
+	/**
+	 * Parses a {@code tree} declaration into Swing tree nodes added to the given root.
+	 * @deprecated NetIO reads the hierarchy with {@link #loadNodeHierarchy(String)} since #66, and
+	 * no longer calls this method (overriding it has no effect). Kept for one release for plug-ins.
+	 */
+	@Deprecated
 	protected void loadHierarchicTree(
 		StringBuffer sb,
 		DefaultMutableTreeNode root) {
-		int size = sb.length();
-		DefaultMutableTreeNode nextRoot = null;
-		Stack<DefaultMutableTreeNode> stack = new Stack<DefaultMutableTreeNode>();
+		// the Swing code is in the GUI layer, so that loading NetIO does not load Swing (#66)
+		HierarchicTree.addTreeNodes(root, loadNodeHierarchy(sb.toString()).getRoot());
+	}
+
+	/**
+	 * Writes a Swing tree as a {@code tree} declaration.
+	 * @deprecated NetIO writes the hierarchy with {@link #saveNodeHierarchy(NodeHierarchy)} since #66,
+	 * and no longer calls this method (overriding it has no effect). Kept for one release for plug-ins.
+	 */
+	@Deprecated
+	protected String saveHierarchicTree(HierarchicTree hierarchicTree) {
+		if (hierarchicTree == null) {
+			return null;
+		}
+		return saveNodeHierarchy(HierarchicTree.toNodeHierarchy(hierarchicTree));
+	}
+
+	/**
+	 * Appends a Swing tree node and its descendants to a {@code tree} declaration.
+	 * @deprecated see {@link #saveHierarchicTree(HierarchicTree)}.
+	 */
+	@Deprecated
+	protected void processTreeNode(
+		TreeNode node,
+		StringBuffer sb,
+		TreeModel model) {
+		// the Swing code is in the GUI layer, so that loading NetIO does not load Swing (#66)
+		sb.append(HierarchicTree.toEntry(model, node).toTreeString());
+	}
+
+	/**
+	 * Label of the root of a hierarchy read from a .net file. The root is not stored in the file.
+	 */
+	public static final String NET_HIERARCHY_ROOT_LABEL = "Information Variable";
+
+	/**
+	 * Parses the value of a {@code tree = "...";} declaration (#66), e.g.
+	 * {@code (Folder(Node A,Node B),Node C)}. Each label becomes an entry; a label followed by
+	 * {@code (} is a folder containing the entries up to the matching {@code )}.
+	 * <br/>
+	 * The format has no escaping, so labels containing {@code (}, {@code )} or {@code ,} are
+	 * split; this is how .net files have always been read.
+	 * @param declaration : the value of the declaration, without the quotes
+	 * @return the hierarchy, with a root labelled {@link #NET_HIERARCHY_ROOT_LABEL}
+	 * @throws RuntimeException if the declaration is malformed (e.g. it ends inside a label)
+	 */
+	protected NodeHierarchy loadNodeHierarchy(String declaration) {
+		NodeHierarchy hierarchy = new NodeHierarchy(NET_HIERARCHY_ROOT_LABEL);
+		NodeHierarchy.Entry root = hierarchy.getRoot();
+		// same algorithm as the parser used before #66 (loadHierarchicTree), so that files are read the same way
+		NodeHierarchy.Entry nextRoot = null;
+		Stack<NodeHierarchy.Entry> stack = new Stack<NodeHierarchy.Entry>();
+		int size = declaration.length();
 		for (int i = 0; i < size; i++) {
-			char c = sb.charAt(i);
+			char c = declaration.charAt(i);
 			if (c == '(') {
 				if (nextRoot != null) {
 					stack.push(root);
@@ -275,64 +331,38 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 			} else if (c == ')') {
 				if (stack.size() > 0) {
-					root = (DefaultMutableTreeNode) stack.pop();
+					root = stack.pop();
 				}
 			} else if (c == ',') {
 			} else {
-				StringBuffer newWord = new StringBuffer();
-				while ((c != '(') && (c != ')') && (c != ',') && (i < sb.length())) {
+				StringBuilder newWord = new StringBuilder();
+				while ((c != '(') && (c != ')') && (c != ',') && (i < size)) {
 					newWord.append(c);
 					i++;
-					c = sb.charAt(i);
+					// throws StringIndexOutOfBoundsException at the end of an unterminated declaration
+					c = declaration.charAt(i);
 				}
 				i--;
-				DefaultMutableTreeNode newNode =
-					new DefaultMutableTreeNode(newWord);
-				nextRoot = newNode;
-				root.add(newNode);
+				nextRoot = root.add(newWord.toString());
 			}
 		}
+		return hierarchy;
 	}
 
-	protected String saveHierarchicTree(HierarchicTree hierarchicTree) {
-		if (hierarchicTree == null) {
+	/**
+	 * Writes a hierarchy as the value of a {@code tree = "...";} declaration (#66): the children of
+	 * the root, as {@code (label,folder(label,label),...)}. The root itself is not written.
+	 * @param hierarchy : the hierarchy, may be null
+	 * @return the declaration, or null if the hierarchy is null or empty (nothing is written then)
+	 * @see #loadNodeHierarchy(String)
+	 */
+	protected String saveNodeHierarchy(NodeHierarchy hierarchy) {
+		if (hierarchy == null || hierarchy.isEmpty()) {
 			return null;
 		}
-		TreeModel model = hierarchicTree.getModel();
-		StringBuffer sb = new StringBuffer();
-		TreeNode root = (TreeNode) model.getRoot();
-		int childCount = model.getChildCount(root);
-		if (childCount == 0) {
-			return null;
-		} else {
-			sb.append('(');
-			for (int i = 0; i < childCount; i++) {
-				processTreeNode((TreeNode) model.getChild(root, i), sb, model);
-				if (i != (childCount - 1)) {
-					sb.append(',');
-				}
-			}
-			sb.append(')');
-			return sb.toString();
-		}
-	}
-
-	protected void processTreeNode(
-		TreeNode node,
-		StringBuffer sb,
-		TreeModel model) {
-		sb.append(node.toString());
-		if (!node.isLeaf()) {
-			sb.append('(');
-			int childCount = model.getChildCount(node);
-			for (int i = 0; i < childCount; i++) {
-				processTreeNode((TreeNode) model.getChild(node, i), sb, model);
-				if (i != (childCount - 1)) {
-					sb.append(',');
-				}
-			}
-			sb.append(')');
-		}
+		String tree = hierarchy.getRoot().toTreeString();
+		// toTreeString() is "root(children)": drop the root label
+		return tree.substring(hierarchy.getRoot().getLabel().length());
 	}
 
 	/**
@@ -427,18 +457,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			net.setRadius(Double.parseDouble(st.sval) / 2);
 		} else if (st.sval.equals("tree")) {
 			getNext(st);
-			StringBuffer sb = new StringBuffer(st.sval);
 			try {
-				DefaultMutableTreeNode root =
-						new DefaultMutableTreeNode("Information Variable");
-				loadHierarchicTree(sb, root);
-				
-				// construct tree
-				DefaultTreeModel model = new DefaultTreeModel(root);
-				HierarchicTree hierarchicTree =
-						new HierarchicTree(model);
-				
-				net.setHierarchicTree(hierarchicTree);
+				net.setNodeHierarchy(loadNodeHierarchy(st.sval));
 			} catch (Exception e) {
 				Debug.println(getClass(), "Failed while loading hierarchic tree. Ignoring. Tree = " + st.toString(), e);
 			}
@@ -672,10 +692,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @param net
 	 */
 	protected void setUpHierarchicTree(SingleEntityNetwork net) {
-		HierarchicTree tree = net.getHierarchicTree();
-		if (tree != null) {
-			tree.setProbabilisticNetwork(net,HierarchicTree.DESCRIPTION_TYPE);
-		}
+		// links the hierarchy to the description nodes, and adds the missing ones at its top level (#66)
+		net.updateNodeHierarchy();
 	}
 	
 	
@@ -888,7 +906,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 					+ (int) (net.getRadius() * 2)
 					+ ");");
 		stream.println("     name = \"" + net.getName() + "\";");
-		String tree = saveHierarchicTree(net.getHierarchicTree());
+		String tree = saveNodeHierarchy(net.getNodeHierarchy());
 		if (tree != null)
 			stream.println("     tree = \"" + tree + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Description = \"" + ProbabilisticNode.getDescriptionColor().getRGB() + "\";");

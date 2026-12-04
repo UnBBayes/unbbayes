@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import org.junit.Test;
 
 import unbbayes.io.NetIO;
+import unbbayes.io.XMLBIFIO;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
@@ -28,8 +29,8 @@ import unbbayes.prs.bn.TreeVariable;
  * <br/><br/>
  * A separate JVM is started with {@code -Djava.awt.headless=true}, without DISPLAY and with
  * {@code -verbose:class}. It runs {@link HeadlessMain}: load {@code asia.net} with {@link NetIO},
- * compile it with {@link JunctionTreeAlgorithm}, add a finding, propagate, and save it again
- * as .net. This is what a REST server or a script does. The classes it loaded are counted from
+ * compile it with {@link JunctionTreeAlgorithm}, add a finding, propagate, save it again
+ * as .net, and save and load it as XMLBIF. This is what a REST server or a script does. The classes it loaded are counted from
  * the class-loading log.
  * <br/><br/>
  * The counts are a <b>ratchet</b>: they may only go down. When a change lowers a count, the
@@ -44,17 +45,27 @@ public class HeadlessSwingClassCountTest {
 
 	/**
 	 * Maximum number of {@code javax.swing.*} classes loaded by {@link HeadlessMain}.
-	 * Measured 228 on OpenJDK 21 at the start of #65 (the network's HierarchicTree, a JTree).
+	 * <ul>
+	 * <li>228 on OpenJDK 21 at the start of #65: the network's HierarchicTree, a JTree.</li>
+	 * <li>1 after #66 (the hierarchy is a NodeHierarchy): {@code javax.swing.SwingContainer}, an
+	 * annotation that {@code java.beans.Introspector} (JDK) looks up when log4j configures
+	 * itself from the test classpath. UnBBayes code loads no Swing class.</li>
+	 * </ul>
 	 */
-	static final int MAX_SWING_CLASSES = 228;
+	static final int MAX_SWING_CLASSES = 1;
 
 	/**
 	 * Maximum number of UnBBayes GUI classes ({@code unbbayes.gui}, {@code unbbayes.draw},
 	 * {@code unbbayes.controller}) loaded by {@link HeadlessMain}.
-	 * Measured 5 at the start of #65: HierarchicTree (and its cell renderer), GuiResources,
-	 * IconController and ControllerResources.
+	 * <ul>
+	 * <li>5 at the start of #65: HierarchicTree (and its cell renderer), GuiResources,
+	 * IconController and ControllerResources.</li>
+	 * <li>2 after #66: the resource bundles GuiResources (static field of
+	 * unbbayes.util.ResourceController) and ControllerResources (JunctionTreeAlgorithm, see
+	 * stage 2 of #54). Neither loads Swing.</li>
+	 * </ul>
 	 */
-	static final int MAX_UNBBAYES_GUI_CLASSES = 5;
+	static final int MAX_UNBBAYES_GUI_CLASSES = 2;
 
 	/** Line printed by {@link HeadlessMain} when the scenario completed. */
 	private static final String SUCCESS_MARKER = "HEADLESS-SWING-COUNT-OK";
@@ -86,6 +97,13 @@ public class HeadlessSwingClassCountTest {
 				throw new IllegalStateException("Unexpected P(T=yes|A=yes)=" + posterior);
 			}
 			io.save(new File(args[1]), net);
+			// XMLBIF reads and writes the node hierarchy too (#66)
+			File xml = new File(args[1] + ".xml");
+			new XMLBIFIO().save(xml, net);
+			if (new XMLBIFIO().load(xml).getNodeCount() != net.getNodeCount()) {
+				throw new IllegalStateException("XMLBIF round trip lost nodes");
+			}
+			xml.delete();
 			System.out.println(SUCCESS_MARKER);
 		}
 	}
