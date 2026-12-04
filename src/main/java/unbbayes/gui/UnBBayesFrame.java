@@ -1256,6 +1256,8 @@ public class UnBBayesFrame extends JFrame {
 		windowMenu.add(tileItem);
 		windowMenu.add(tileHorizontallyItem);
 		helpMenu.add(helpItem);
+		// the UnBBayes Assistant (issue #489)
+		helpMenu.add(unbbayes.gui.assistant.AssistantWindow.menuItem(this));
 		helpMenu.add(aboutItem);
 
 		menu.add(fileMenu);
