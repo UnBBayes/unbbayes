@@ -67,10 +67,11 @@ public class XMLBIFIO {
 			pn.setRadius(Double.parseDouble((staticProperty.getNODESIZE()))/2); 		    
 			//-----> setNODEFONTNAME();
 			//-----> setNODEFONTSIZE();
-			UtilityNode.setStaticColor(staticProperty.getCOLORUTILITY());
-			DecisionNode.setStaticColor(staticProperty.getCOLORDECISION());
-			ProbabilisticNode.setDescriptionColor(staticProperty.getCOLORPROBDESCRIPTION());
-			ProbabilisticNode.setExplanationColor(staticProperty.getCOLORPROBEXPLANATION()); 
+			// the colours apply to the nodes of this network only, after they are loaded; the
+			// class-wide colours are not changed (issue #130). COLORUTILITY and COLORDECISION are
+			// not used: new utility and decision nodes are cyan and orange anyway
+			int descriptionRGB = staticProperty.getCOLORPROBDESCRIPTION();
+			int explanationRGB = staticProperty.getCOLORPROBEXPLANATION();
 			
 			// ------------------- Hierarchy -------------------------------------------------------
 			
@@ -111,6 +112,8 @@ public class XMLBIFIO {
 			for(i = 0; i < decision.size(); i++){
 				pn.addNode(makeNodeDecision((BIFType.NETWORKType.VARIABLESType.DECISIONType)decision.get(i)));
 			}			
+			
+			ProbabilisticNode.setNetworkColors(pn, descriptionRGB, explanationRGB);
 			
 			BIFType.NETWORKType.POTENTIALType potential = (BIFType.NETWORKType.POTENTIALType)network.getPOTENTIAL().get(0); 
 			
@@ -202,8 +205,9 @@ public class XMLBIFIO {
 		//-----> setNODEFONTSIZE();
 		staticProperty.setCOLORUTILITY(UtilityNode.getStaticColor().getRGB());
 		staticProperty.setCOLORDECISION(DecisionNode.getStaticColor().getRGB());
-		staticProperty.setCOLORPROBDESCRIPTION(ProbabilisticNode.getDescriptionColor().getRGB()); 
-		staticProperty.setCOLORPROBEXPLANATION(ProbabilisticNode.getExplanationColor().getRGB()); 
+		// the colours of the network, e.g. read from its file (issue #130)
+		staticProperty.setCOLORPROBDESCRIPTION(ProbabilisticNode.getNetworkDescriptionRGB(net)); 
+		staticProperty.setCOLORPROBEXPLANATION(ProbabilisticNode.getNetworkExplanationRGB(net)); 
 		
 		
 		bif.getSTATICPROPERTY().add(staticProperty);

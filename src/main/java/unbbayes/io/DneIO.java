@@ -63,6 +63,15 @@ public class DneIO implements BaseIO {
 	// let's count it by ourselves
 	protected long lineno = 1;
 	
+	/**
+	 * RGB colours of probabilistic description/explanation nodes read by
+	 * {@link #loadNetHeaderBody(StreamTokenizer, SingleEntityNetwork)} during the current load;
+	 * null if the file has none. They apply to the loaded network only (issue #130).
+	 */
+	private Integer fileDescriptionRGB;
+	
+	private Integer fileExplanationRGB;
+	
 	// If the current node being loaded is discrete
 	protected boolean isDiscreteNode;
 	
@@ -204,6 +213,8 @@ public class DneIO implements BaseIO {
 		
 		this.nodesWithAbsurdState.clear();
 		this.loadWarnings = new ArrayList<LoadWarning>();
+		this.fileDescriptionRGB = null;
+		this.fileExplanationRGB = null;
 		this.nodesWithIgnoredBlocks.clear();
 		this.ignoredBlockLines.clear();
 		// the lines of a load start from 1, also when this instance loaded files before (#120)
@@ -258,6 +269,9 @@ public class DneIO implements BaseIO {
 		}
 		
 		r.close();
+		
+		// colours of the UnBBayes_Color_* properties, if any, apply to this network only (issue #130)
+		ProbabilisticNode.setNetworkColors(net, this.fileDescriptionRGB, this.fileExplanationRGB);
 		
 		this.reportIgnoredBlocks();
 	}	
@@ -613,16 +627,19 @@ public class DneIO implements BaseIO {
 			net.setRadius(Double.parseDouble(st.sval) / 2);
 		} else if (st.sval.equals("UnBBayes_Color_Utility")) {
 			getNext(st);
-			UtilityNode.setStaticColor(Integer.parseInt(st.sval));
+			// the class-wide colours are not changed (issue #130); new utility nodes are cyan anyway
+			Integer.parseInt(st.sval);
 		} else if (st.sval.equals("UnBBayes_Color_Decision")) {
 			getNext(st);
-			DecisionNode.setStaticColor(Integer.parseInt(st.sval));
+			// the class-wide colours are not changed (issue #130); new decision nodes are orange anyway
+			Integer.parseInt(st.sval);
 		} else if (st.sval.equals("UnBBayes_Color_Probabilistic_Description")) {
             getNext(st);
-            ProbabilisticNode.setDescriptionColor(Integer.parseInt(st.sval));
+            // applied to the nodes of this network at the end of the load (issue #130)
+            this.fileDescriptionRGB = Integer.parseInt(st.sval);
         } else if (st.sval.equals("UnBBayes_Color_Probabilistic_Explanation")) {
             getNext(st);
-            ProbabilisticNode.setExplanationColor(Integer.parseInt(st.sval));
+            this.fileExplanationRGB = Integer.parseInt(st.sval);
         }
 		
 	}
