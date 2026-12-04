@@ -6,7 +6,7 @@
 	<name>Noisy-Max feature</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>0.1.2-SNAPSHOT</version>
+	<version>0.1.2</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -177,7 +177,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.56-SNAPSHOT</version>
+			<version>4.37.56-rc1</version>
 			<scope>compile</scope>
 		</dependency>
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->

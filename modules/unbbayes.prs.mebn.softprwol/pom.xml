@@ -3,7 +3,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes.gui.mebn.prowl2rl</artifactId>
-	<version>1.0.2-SNAPSHOT</version>
+	<version>1.0.2</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -63,13 +63,13 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			<version>1.2.8-SNAPSHOT</version>
+			<version>1.2.8</version>
 		</dependency>
 		<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.56-SNAPSHOT</version>
+			<version>4.37.56-rc1</version>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>
