@@ -1,0 +1,203 @@
+# Your first Bayesian network
+
+This tutorial uses *Asia*, the classic chest-clinic network of Lauritzen and Spiegelhalter (1988). You open
+it from the examples, look at its nodes, states and probability tables, compile it, enter evidence and read
+the updated probabilities. It takes about ten minutes. The last part shows how to build a network like it
+from scratch.
+
+*Em português: [Sua primeira rede bayesiana](../pt/primeira-rede.md).*
+
+Before you start, [install and run UnBBayes](install.md).
+
+!!! note "Screenshots pending (new look)"
+    The editor's look is being renewed in open pull requests. This page describes the editor on `main`;
+    screenshots will be added once the new look is merged. The probabilities below do not depend on the
+    look: they were computed with UnBBayes itself (see [the last section](#check-it-from-the-command-line)).
+
+## The story
+
+> A patient comes to a chest clinic with shortness of breath (*dyspnoea*). Dyspnoea can be caused by
+> tuberculosis, lung cancer or bronchitis, or by none of them. A recent visit to Asia raises the chance of
+> tuberculosis; smoking raises the chance of lung cancer and of bronchitis. A chest X-ray does not tell
+> tuberculosis from lung cancer.
+
+The network has eight nodes, each with the states `yes` and `no`:
+
+| Node | Description | Parents |
+|---|---|---|
+| A | Visit to Asia? | |
+| S | Smoker? | |
+| T | Has tuberculosis | A |
+| L | Has lung cancer | S |
+| B | Has bronchitis | S |
+| E | Tuberculosis or cancer | T, L |
+| X | Positive X-ray? | E |
+| D | Dyspnoea? | B, E |
+
+An arc (arrow) goes from each parent to its child: `A → T`, `S → L`, `S → B`, `T → E`, `L → E`,
+`E → X`, `B → D` and `E → D`.
+
+## 1. Open the example
+
+1. Choose **File > Open...**.
+2. Go to the `examples/bn/net/` folder of your UnBBayes folder and open `asia.net`.
+
+Or start UnBBayes with the file: `java -jar unbbayes-4.22.18.jar -gui -n examples/bn/net/asia.net`.
+
+The same network is in [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) in the
+source code, and in XMLBIF format in `examples/bn/xml-bif/asia.xml`.
+
+A window titled **Chest-clinic [asia.net]** opens in *edit mode*: the nodes are drawn as ovals with their
+names and the arcs as arrows.
+
+## 2. Nodes, states and probability tables
+
+Click a node to select it. Its name and description appear in the **Name** and **Description** fields, and
+its *conditional probability table* (CPT) appears in the table area above the drawing.
+
+- A node without parents has a single row: its *prior* probabilities. `A` (Visit to Asia?) is `yes` with
+  probability 0.01; `S` (Smoker?) is `yes` with 0.5.
+- A node with parents has one column for each combination of its parents' states. Each column adds up to 1.
+  The table of `D` (Dyspnoea?), whose parents are `B` and `E`:
+
+    | D | B = yes, E = yes | B = yes, E = no | B = no, E = yes | B = no, E = no |
+    |---|---|---|---|---|
+    | yes | 0.9 | 0.8 | 0.7 | 0.1 |
+    | no | 0.1 | 0.2 | 0.3 | 0.9 |
+
+  Read the first column as: *if the patient has bronchitis and tuberculosis or cancer, the probability of
+  dyspnoea is 0.9*.
+- `E` (Tuberculosis or cancer) is a logical OR: it is `yes` with probability 1 when `T` or `L` is `yes`,
+  and 0 otherwise.
+
+The other tables:
+
+| Node | Probability of `yes` |
+|---|---|
+| T | 0.05 if A = yes, 0.01 if A = no |
+| L | 0.1 if S = yes, 0.01 if S = no |
+| B | 0.6 if S = yes, 0.3 if S = no |
+| X | 0.98 if E = yes, 0.05 if E = no |
+
+To change a probability, click its cell in the table and type the new value. The **+** (Add state) and
+**−** (Remove state) buttons next to the Name field add and remove states of the selected node.
+
+## 3. Compile
+
+Click the **Compile Bayesian Network** button in the window's toolbar (hover over the buttons to see their
+names). UnBBayes builds a *junction tree*, the structure it uses to compute probabilities, and switches to
+*compiled mode*:
+
+- on the left, the *evidence tree* lists every node with the probability of each state, in percent;
+- on the right, the network.
+
+Before any evidence, these are the prior probabilities of `yes`:
+
+| Node | P(yes) |
+|---|---|
+| A Visit to Asia? | 1.00 % |
+| S Smoker? | 50.00 % |
+| T Has tuberculosis | 1.04 % |
+| L Has lung cancer | 5.50 % |
+| B Has bronchitis | 45.00 % |
+| E Tuberculosis or cancer | 6.48 % |
+| X Positive X-ray? | 11.03 % |
+| D Dyspnoea? | 43.60 % |
+
+To go back and edit the network, click **Return to edit mode**.
+
+## 4. Enter evidence and read the posteriors
+
+The patient's X-ray is positive.
+
+1. In the evidence tree, expand **X** (Positive X-ray?) and double-click its state **yes**. The node is
+   marked as having evidence (a *finding*).
+2. Click **Propagate evidence**.
+
+Every probability is updated given the evidence: these are the *posterior* probabilities.
+
+| Node | P(yes) before | P(yes \| X = yes) |
+|---|---|---|
+| T Has tuberculosis | 1.04 % | **9.24 %** |
+| L Has lung cancer | 5.50 % | **48.87 %** |
+| B Has bronchitis | 45.00 % | **50.63 %** |
+| E Tuberculosis or cancer | 6.48 % | 57.60 % |
+| S Smoker? | 50.00 % | 68.78 % |
+| D Dyspnoea? | 43.60 % | 64.08 % |
+| A Visit to Asia? | 1.00 % | 1.32 % |
+
+A positive X-ray makes lung cancer about nine times more likely, and also raises tuberculosis. Bronchitis
+changes less: the X-ray does not depend on it, only on smoking, which the X-ray makes more likely.
+
+Add more evidence the same way. The patient also has dyspnoea (`D = yes`), and then says they recently
+visited Asia (`A = yes`):
+
+| Node | X = yes | X = yes, D = yes | X = yes, D = yes, A = yes |
+|---|---|---|---|
+| T Has tuberculosis | 9.24 % | 11.39 % | **39.17 %** |
+| L Has lung cancer | 48.87 % | 62.13 % | **44.43 %** |
+| B Has bronchitis | 50.63 % | 68.19 % | 62.88 % |
+| E Tuberculosis or cancer | 57.60 % | 72.87 % | 81.38 % |
+| S Smoker? | 68.78 % | 78.56 % | 70.20 % |
+
+The visit to Asia makes tuberculosis much more likely, and lung cancer *less* likely, although nothing was
+said about smoking: tuberculosis now *explains away* the X-ray. This reasoning in both directions, from
+causes to effects and back, is what a Bayesian network does.
+
+To start over, click **Reset beliefs**, which removes all evidence. **Remove evidence of selected node**
+removes the evidence of one node.
+
+## 5. Build it yourself
+
+To create the network from scratch:
+
+1. **File > New... > BN** opens an empty network in edit mode.
+2. Click **Insert probabilistic variable** in the toolbar, then click the drawing area to place a node.
+   A new node is named `C` followed by a number and has the states `false` and `true`.
+3. With the node selected, type its name (for example `A`) in **Name** and its description (`Visit to
+   Asia?`) in **Description**. Rename the states in the table (`yes`, `no`); use **+** and **−** for more or
+   fewer states.
+4. Click **Insert edge**, then drag from a parent to its child (for example from `A` to `T`). The child's
+   table gets a column for each state of the new parent.
+5. Fill in each table with the numbers above. Each column must add up to 1.
+6. Compile, and compare your probabilities with the ones on this page.
+7. Save with **File > Save as...**. The `.net` format (Hugin) keeps nodes, states, tables and positions;
+   XMLBIF (`.xml`) is also available.
+
+## Check it from the command line
+
+UnBBayes also runs without the editor. Write the evidence in a text file, one `NODE: STATE` per line:
+
+```text title="evidence.txt"
+# the X-ray is positive
+X: yes
+```
+
+Then run, in the UnBBayes folder (see [command-line options](install.md#command-line-options)):
+
+```sh
+java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -i evidence.txt -q T -q L -q B
+```
+
+```text
+T=0.092410885,0.9075891
+L=0.48871133,0.51128864
+B=0.50632614,0.4936738
+```
+
+Each line gives the probabilities of the states `yes` and `no`: P(T = yes | X = yes) = 0.0924,
+P(L = yes | X = yes) = 0.4887, P(B = yes | X = yes) = 0.5063, the numbers of step 4. This output was
+produced by release 4.22.18 and by the current `main` branch.
+
+## Next steps
+
+- Open the other examples in `examples/bn/`, for example `alarm.net` in `net/` or `WetGrass.xml` in `xml-bif/`.
+- [Modelling](../modelling/index.md): MEBN/PR-OWL, learning and sampling.
+- [Developer](../developer/index.md): do the same from Java code with
+  [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md).
+
+## Reference
+
+S. L. Lauritzen and D. J. Spiegelhalter (1988). Local computations with probabilities on graphical
+structures and their application to expert systems. *Journal of the Royal Statistical Society, Series B*,
+50(2), 157–224.
