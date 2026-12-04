@@ -630,7 +630,7 @@ public class XMLBIFIO {
 					} else if (evidenceType == EvidenceType.NECESSARY) {
 						explanationPhrase.setEvidenceType(ExplanationPhrase.NECESSARY_EVIDENCE_TYPE);
 					} else if (evidenceType == EvidenceType.COMPLEMENTARY) {
-						explanationPhrase.setEvidenceType(ExplanationPhrase.NA_EVIDENCE_TYPE);
+						explanationPhrase.setEvidenceType(ExplanationPhrase.COMPLEMENTARY_EVIDENCE_TYPE);
 					} else if (evidenceType == EvidenceType.NA) {
 						
 					}
