@@ -36,11 +36,20 @@ public class ExactEvaluation extends AEvaluation {
 		if (targetNodeList.length != 1) {
 			throw new EvaluationException("For now, just one target node is accepted!");
 		}
+		if (statesProduct == PRODUCT_OVERFLOW) {
+			// The int count and index of the combinations would wrap around: to 0 for 2^32
+			// combinations, so that nothing was enumerated and an all-zero matrix came out (#73).
+			// Enumerating that many combinations, one propagation each, is infeasible anyway.
+			throw new EvaluationException("Exact evaluation must enumerate "
+					+ getStatesProductExact() + " combinations of the target and evidence states, "
+					+ "more than the " + Integer.MAX_VALUE + " it can index. Select fewer evidence "
+					+ "nodes, or use an approximate (sampling) evaluation.");
+		}
 
 		float [][] postTGivenE = new float[targetNode.getStatesSize()][evidenceStatesProduct];
 		float [][] postEGivenT = new float[evidenceStatesProduct][targetNode.getStatesSize()];
 		for (int row = 0; row < statesProduct; row++) {
-			checkCancelled();
+			checkCancelled(); // stop once this evaluation is cancelled (#121)
 			// It has the state of target/evidence node at index i (first nodes are target then evidence)
 			int [] states = getMultidimensionalCoord(row);
 			int indexTarget = states[0];
@@ -103,17 +112,17 @@ public class ExactEvaluation extends AEvaluation {
 
 		int sProd = targetNode.getStatesSize();
 
-		byte[][] stateCombinationMatrix = new byte[statesProduct][1 + evidenceNodeList.length];
+		int[][] stateCombinationMatrix = new int[statesProduct][1 + evidenceNodeList.length];
 		int state = 0;
 		for (int row = 0; row < statesProduct; row++) {
-			checkCancelled();
-			stateCombinationMatrix[row][0] = (byte) (row / (statesProduct / sProd));
+			checkCancelled(); // stop once this evaluation is cancelled (#121)
+			stateCombinationMatrix[row][0] = row / (statesProduct / sProd);
 			for (int j = 0; j < evidenceNodeList.length; j++) {
 				sProd *= evidenceNodeList[j].getStatesSize();
 				state = (row / (statesProduct / sProd))
 						% evidenceNodeList[j].getStatesSize();
 				evidenceNodeList[j].addFinding(state);
-				stateCombinationMatrix[row][j + 1] = (byte) state;
+				stateCombinationMatrix[row][j + 1] = state;
 			}
 			sProd = targetNode.getStatesSize();
 			try {
@@ -199,7 +208,7 @@ public class ExactEvaluation extends AEvaluation {
 		int stateCurrentNode = 0;
 		int statePreviousNode = 0;
 		for (int row = 0; row < evidenceStatesProduct; row++) {
-			checkCancelled();
+			checkCancelled(); // stop once this evaluation is cancelled (#121)
 			jointProbability[row] = 1;
 			for (int j = 0; j < evidenceNodeList.length; j++) {
 				sProd *= evidenceNodeList[j].getStatesSize();

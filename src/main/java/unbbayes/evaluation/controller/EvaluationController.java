@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.ResourceBundle;
 
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -31,10 +32,24 @@ public class EvaluationController {
 	private EvaluationPane evaluationPane;
 	private ProbabilisticNetwork network;
 	private IEvaluation evaluation;
+	/** the texts of the dialog and its messages (#74) */
+	private final ResourceBundle resource;
 	
+	/** Creates the dialog in the language of {@link unbbayes.util.ResourceController}. */
 	public EvaluationController(ProbabilisticNetwork network) {
+		this(network, unbbayes.util.ResourceController.newInstance().getBundle(
+				unbbayes.gui.resources.GuiResources.class.getName()));
+	}
+	
+	/**
+	 * Creates the dialog with the given texts.
+	 * @param network the network to evaluate.
+	 * @param resource a {@link unbbayes.gui.resources.GuiResources} bundle, which sets the language.
+	 */
+	public EvaluationController(ProbabilisticNetwork network, ResourceBundle resource) {
 		this.network = network;
-		this.evaluationPane = new EvaluationPane();
+		this.resource = resource;
+		this.evaluationPane = new EvaluationPane(resource);
 		setUpEvaluation();
 	}
 	
@@ -62,24 +77,29 @@ public class EvaluationController {
 		});
 	}
 	
-	private void validateData() throws EvaluationException {
+	/**
+	 * Checks the input of the dialog.
+	 * @throws EvaluationException with one line per problem, in the language of the dialog.
+	 */
+	void validateData() throws EvaluationException {
 		StringBuffer errorMsg = new StringBuffer();
 		
 		try {
 			Integer sampleSize = evaluationPane.getSampleSizeValue();
 			if (sampleSize <= 0) {
-				errorMsg.append("Sample size has to be greater than 0. \n");
+				errorMsg.append(resource.getString("evaluationSampleSizeNotPositive")).append(" \n");
 			}
-		} catch (NumberFormatException e) {
-			errorMsg.append("Sample size has to be greater than 0. \n");
+		} catch (NumberFormatException | NullPointerException e) {
+			// NullPointerException: the sample size field is empty.
+			errorMsg.append(resource.getString("evaluationSampleSizeNotPositive")).append(" \n");
 		}
 		
 		if (evaluationPane.getTargetNodeNameList().size() == 0) {
-			errorMsg.append("There must be at least one target node selected. \n");
+			errorMsg.append(resource.getString("evaluationNoTargetNode")).append(" \n");
 		}
 		
 		if (evaluationPane.getEvidenceNodeNameList().size() == 0) {
-			errorMsg.append("There must be at least one evidence node selected. \n");
+			errorMsg.append(resource.getString("evaluationNoEvidenceNode")).append(" \n");
 		}
 		
 		if (errorMsg.toString().length() > 0) {
@@ -138,6 +158,7 @@ public class EvaluationController {
 		final Float[][] rowData = result.rowData;
 		final float pcc = result.pcc;
 		final float error = result.error;
+		final List<String> unsampledTargetStates = result.unsampledTargetStates;
 
 		final boolean[] shown = new boolean[1];
 		SwingThreads.runAndWait(new Runnable() {
@@ -153,6 +174,8 @@ public class EvaluationController {
 					
 					evaluationPane.setErrorValue(error);
 					
+					evaluationPane.setUnsampledTargetStates(unsampledTargetStates);
+					
 					evaluationPane.addOutputValues(evidenceEvaluationList);
 					
 					evaluationPane.setUpOutputCM(rowData, header);
@@ -161,7 +184,8 @@ public class EvaluationController {
 					evaluationPane.repaint();
 					shown[0] = true;
 				} catch (Exception e) {
-					JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Evaluation Error", JOptionPane.ERROR_MESSAGE);
+					JOptionPane.showMessageDialog(evaluationPane, e.getMessage(),
+						resource.getString("evaluationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 					finishEvaluation();
 				}
 			}
@@ -184,6 +208,7 @@ public class EvaluationController {
 		Float[][] rowData;
 		float pcc;
 		float error;
+		List<String> unsampledTargetStates;
 	}
 
 	/**
@@ -214,6 +239,7 @@ public class EvaluationController {
 		result.evidenceEvaluationList = evaluation.getBestMarginalImprovement();
 		result.pcc = evaluation.getEvidenceSetPCC();
 		result.error = evaluation.getError();
+		result.unsampledTargetStates = evaluation.getUnsampledTargetStates();
 		
 		node = (ProbabilisticNode)network.getNode(request.targetNodeNameList.get(0));
 		
@@ -320,7 +346,8 @@ public class EvaluationController {
 		try {
 			validateData();
 		} catch (EvaluationException e) {
-			JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Validation Error", JOptionPane.ERROR_MESSAGE);
+			JOptionPane.showMessageDialog(evaluationPane, e.getMessage(),
+					resource.getString("evaluationValidationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 			evaluationPane.setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
 			return null;
 		}
@@ -357,7 +384,8 @@ public class EvaluationController {
 	private void showErrorAndFinish(final Exception e) {
 		SwingThreads.runAndWait(new Runnable() {
 			public void run() {
-				JOptionPane.showMessageDialog(evaluationPane, e.getMessage(), "Evaluation Error", JOptionPane.ERROR_MESSAGE);
+				JOptionPane.showMessageDialog(evaluationPane, e.getMessage(),
+						resource.getString("evaluationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 				finishEvaluation();
 			}
 		});

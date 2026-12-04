@@ -1,0 +1,54 @@
+// ~->[DNET-1]->~
+
+// Written by hand for UnBBayes (issue #113): a "user" block of user-defined fields inside nodes,
+// as Netica 6 writes when fields are added in the node dialog.
+
+bnet UserFields {
+autoupdate = TRUE;
+
+node A {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = ();
+	probs = 
+		// yes          no           
+		  (0.3,         0.7);
+	whenchanged = 1;
+	belief = (0.3, 0.7);
+	user U1 {
+		X_info = "A user field with a \"quoted\" brace }, continued \
+			on the next line.";
+		X_other = "second";
+		};
+	title = "Node A";
+	visual V1 {
+		center = (100, 120);
+		height = 1;
+		link 1 {
+			path = ((10, 10), (20, 20));
+			};
+		};
+	};
+
+node B {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (low, mid, high);
+	user U1 {
+		X_info = "a user block before the parents";
+		};
+	parents = (A);
+	probs = 
+		// low          mid          high         // A    
+		  (0.2,         0.3,         0.5,         // yes  
+		   0.6,         0.3,         0.1);        // no   ;
+	title = "Node B";
+	visual V1 {
+		center = (200, 240);
+		height = 2;
+		};
+	};
+};

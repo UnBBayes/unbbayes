@@ -28,6 +28,7 @@ import javax.swing.undo.CannotUndoException;
 import javax.swing.undo.UndoManager;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -823,7 +824,7 @@ public class GraphPane extends UCanvas {
 			if (getPaneMode() == PANEMODE_COMPILE) {
 				resetPopup();
 				popup.setEnabled(true);
-				popup.show(e.getComponent(), e.getX(), e.getY());
+				showPopup(popup, e.getComponent(), e.getX(), e.getY()); // under the pointer at any zoom (#59)
 			}
 		}
 	}
@@ -2423,7 +2424,10 @@ public class GraphPane extends UCanvas {
 			unselectAllNodes();
 
 			// 1. Clone the nodes (attributes and states).
-			Map<Node, Node> originalToClone = new HashMap<Node, Node>();
+			// Keyed by the node object, not by name (Node.equals compares names): after a
+			// delete and a rename between copy and paste, two copied nodes can share a name,
+			// and a HashMap would map both to one copy (issue #37).
+			Map<Node, Node> originalToClone = new IdentityHashMap<Node, Node>();
 			for (SelectionSnapshot.Entry entry : entries) {
 				Node clone = addClonedNode(entry.getNode(), xPixelsToCopy, yPixelsToCopy);
 				if (clone == null) {
@@ -2724,13 +2728,15 @@ public class GraphPane extends UCanvas {
 				JScrollPane view = getController().getScreen().getJspGraph();
 
 				// make sure the internal window is viewing the node
-				view.getViewport()
-						.setViewPosition(new Point(shape.getX(), shape.getY()));
+				// (the shape's position is in model coordinates: scale it to the zoom, #59)
+				Point2D nodeInView = toView(new Point2D.Double(shape.getX(), shape.getY()));
+				Point nodePosition = new Point((int) nodeInView.getX(), (int) nodeInView.getY());
+				view.getViewport().setViewPosition(nodePosition);
 
 				// also make sure the external frame is viewing the node
 				Rectangle visible = view.getVisibleRect();
-				double scrollX = (shape.getX() - visible.getX());
-				double scrollY = (shape.getY() - visible.getY());
+				double scrollX = (nodePosition.x - visible.getX());
+				double scrollY = (nodePosition.y - visible.getY());
 				visible.setRect(scrollX, scrollY, visible.getWidth(),
 						visible.getHeight());
 				view.scrollRectToVisible(visible);
