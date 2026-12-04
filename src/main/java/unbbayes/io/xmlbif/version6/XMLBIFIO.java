@@ -8,7 +8,9 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
@@ -129,9 +131,14 @@ public class XMLBIFIO {
 				Node childNode = pn.getNode(distribution.getOwner().getName());
 				
 				XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType parents = distribution.getParents();
-				
 
-				
+				// getParents() was filled in <edge> order above; make it follow <parents>,
+				// which is the order of the CPT variables (#21). Done for every node type,
+				// as the XMLBIF 0.5 loader does.
+				if (parents != null) {
+					reorderParents(childNode, parents.getParent(), pn);
+				}
+
 				XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.CPTType cpt = distribution.getCPT();
 				XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.NormalType normal = distribution.getNormal();
 				
@@ -184,9 +191,81 @@ public class XMLBIFIO {
 						}
 					}
 				}
-			}	
+			}
 	}
-	
+
+	/**
+	 * Reorders {@code childNode.getParents()} in place to follow the {@code <parents>} element
+	 * of its {@code <conditionalDistribution>}, so that {@code getParents().get(i)} is the parent
+	 * with {@code <parent index="i">}. That is also the order of the CPT variables after
+	 * loading ({@code table.getVariableAt(i + 1)}), so the parent list and the CPT agree.
+	 * <p>
+	 * Without this, the parent list keeps the order of the {@code <edge>} elements, which can
+	 * differ from {@code <parents>}: for example, an XMLBIF 0.5 file whose edges are listed in
+	 * another order, saved again as 0.6 (UnBBayes/unbbayes#21).
+	 * <p>
+	 * The list is changed only if {@code <parents>} names exactly the node's current parents,
+	 * each once, with indexes {@code 0..n-1}. Otherwise (a malformed or inconsistent file) the
+	 * edge order is kept and a debug message is logged; the load is not aborted, so files that
+	 * loaded before this change still load.
+	 *
+	 * @param childNode the node that owns the distribution; its parents must already be set
+	 * from the {@code <edge>} elements
+	 * @param parentList the {@code <parent>} elements of the distribution, in any order
+	 * @param pn the network, used to look up parents by name
+	 * @return {@code true} if the parent list now follows {@code parentList}, {@code false} if
+	 * {@code parentList} did not match the current parents and the list was left unchanged
+	 */
+	static boolean reorderParents(Node childNode,
+			List<XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType> parentList,
+			SingleEntityNetwork pn) {
+		List<Node> currentParents = childNode.getParents();
+		if (currentParents == null || parentList.size() != currentParents.size()) {
+			return logParentMismatch(childNode, parentList);
+		}
+		// Place each parent at its declared index; reject out-of-range or repeated indexes.
+		Node[] ordered = new Node[parentList.size()];
+		for (XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType parent : parentList) {
+			int index = parent.getIndex();
+			if (index < 0 || index >= ordered.length || ordered[index] != null) {
+				return logParentMismatch(childNode, parentList);
+			}
+			ordered[index] = pn.getNode(parent.getName());
+		}
+		// Every declared parent must be a current parent, and none may repeat. Sizes are equal,
+		// so this also means every current parent is declared.
+		Set<Node> seen = new HashSet<Node>();
+		for (Node parent : ordered) {
+			if (parent == null || !currentParents.contains(parent) || !seen.add(parent)) {
+				return logParentMismatch(childNode, parentList);
+			}
+		}
+		// Change the list in place (not setParents) to keep its concrete type, such as SetList.
+		for (int i = 0; i < ordered.length; i++) {
+			currentParents.set(i, ordered[i]);
+		}
+		return true;
+	}
+
+	/**
+	 * Logs that a {@code <parents>} element does not match the parents built from the
+	 * {@code <edge>} elements. Helper of {@link #reorderParents(Node, List, SingleEntityNetwork)}.
+	 *
+	 * @param childNode the node that owns the distribution
+	 * @param parentList the {@code <parent>} elements that did not match
+	 * @return always {@code false}, so callers can {@code return logParentMismatch(...)}
+	 */
+	private static boolean logParentMismatch(Node childNode,
+			List<XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType> parentList) {
+		StringBuilder declared = new StringBuilder();
+		for (XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType parent : parentList) {
+			declared.append(' ').append(parent.getIndex()).append('=').append(parent.getName());
+		}
+		Debug.println(XMLBIFIO.class, "<parents> of node " + childNode.getName() + " (" + declared.toString().trim()
+				+ ") does not match its <edge> parents " + childNode.getParents() + "; keeping the <edge> order.");
+		return false;
+	}
+
 	/* Saves the net in XML file
 	 * net: net to be saved
 	 */
