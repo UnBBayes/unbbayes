@@ -2058,9 +2058,26 @@ public class GraphPane extends UCanvas {
 	public void onGestureStarted(UShape s) {
 		super.onGestureStarted(s);
 		Graph graph = controller == null ? null : controller.getGraph();
-		boundsAtGestureStart = graph instanceof Network && isStructureEditable()
-				? NodeBoundsEdit.capture(graph.getNodes())
-				: null;
+		if (graph instanceof Network && isStructureEditable()) {
+			copyShapeBoundsToNodes();
+			boundsAtGestureStart = NodeBoundsEdit.capture(graph.getNodes());
+		} else {
+			boundsAtGestureStart = null;
+		}
+	}
+
+	/**
+	 * Writes every node shape's location and size into its node. The shapes do this
+	 * themselves when their (queued) component events arrive, which can be after the mouse
+	 * is released; reading the nodes before that would miss the end of a drag, so a move
+	 * or resize was recorded late, merged with the next one, or not at all (#482, #483).
+	 */
+	private void copyShapeBoundsToNodes() {
+		for (Component component : getComponents()) {
+			if (component instanceof UShape) {
+				((UShape) component).copyBoundsToNode();
+			}
+		}
 	}
 
 	/**
@@ -2076,6 +2093,7 @@ public class GraphPane extends UCanvas {
 		if (before == null || !(graph instanceof Network)) {
 			return;
 		}
+		copyShapeBoundsToNodes();
 		NodeBoundsEdit edit = NodeBoundsEdit.between(before, graph.getNodes(),
 				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
 		if (edit != null) {

@@ -193,14 +193,9 @@
 		</contributor>
 	</contributors>
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.datamining
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.oobn.resources.ja</url>
 	</scm>
 	<organization>
 		<name>Universidade de Brasilia - UnB</name>
@@ -243,7 +238,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.52-SNAPSHOT</version>
+				<version>4.37.57-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- This plugin has a dependency to, unbbayes.prs.oobn plugin -->

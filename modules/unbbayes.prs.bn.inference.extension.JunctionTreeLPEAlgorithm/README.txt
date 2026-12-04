@@ -25,8 +25,8 @@ mvn install:install-file -DgroupId=br.unb.cic -DartifactId=unbbayes -Dversion=4.
 
 
 
-Go to \mvn_lib\opencsv>
-mvn install:install-file -DpomFile=pom.xml -Dpackaging=jar -Dfile=opencsv-2.3.jar
+This plug-in needs no other hand-installed library: its dependencies come from Maven Central
+or from the modules aggregator (modules/pom.xml).
 
 CREATING A RELEASE
 -------------------
@@ -48,13 +48,14 @@ RUNNING AS A LIBRARY
 1. Generate a distribution by following the step 3 in Section "CREATING A RELEASE", 
 2. Extract the content of the generated ZIP file, 
 3. Include all jar files in the "lib" folder and in the root folder 
-(you will supposedly find only the "unbbayes.prs.bn.inference.extension.MinProductJunctionTree-<version>.jar" file in the root)
+(you will supposedly find only the "unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-<version>.jar" file in the root)
 in your classpath.
 
 Note: some useful classes/interfaces in this plug-in (when used as library) are:
 
-Class - edu.gmu.ace.scicast.MarkovEngineImpl (main class of the Markov Engine backend in DAGGRE project <http://daggre.org/>)
-Interface - edu.gmu.ace.scicast.MarkovEngineInterface (interface of MarkovEngineImpl)
+The Markov Engine backend of the DAGGRE/SciCast projects (class edu.gmu.ace.scicast.MarkovEngineImpl and
+interface edu.gmu.ace.scicast.MarkovEngineInterface) is not in this plug-in: it is the separate module
+modules/MarkovEngine, which uses AssetAwareInferenceAlgorithm below.
 
 Class - unbbayes.prs.bn.inference.extension.JunctionTreeMAPAlgorithm (UnBBayes' inference algorithm class for most probable explanation algorithm)
 Class - unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm (UnBBayes' inference algorithm class for "least" probable explanation algorithm)
