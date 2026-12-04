@@ -10,7 +10,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
@@ -18,6 +17,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.JToolBar;
+import javax.swing.UIManager;
 
 import org.apache.ddlutils.model.Column;
 import org.apache.ddlutils.model.Database;
@@ -124,10 +124,8 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 		btnLoadPM = new JButton("");
 		btnLoadPM.setEnabled(false);
 		btnLoadPM.setToolTipText("Load Probabilistic Model");
-		btnLoadPM
-				.setIcon(new ImageIcon(
-						PRMProcessPanel.class
-								.getResource("/com/sun/java/swing/plaf/windows/icons/UpFolder.gif")));
+		// The Windows look-and-feel icons are not readable as resources since Java 9 (#154)
+		btnLoadPM.setIcon(UIManager.getIcon("FileChooser.upFolderIcon"));
 		btnLoadPM.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent arg0) {
 				String wd = System.getProperty("user.dir");
@@ -162,10 +160,7 @@ public class PRMProcessPanel extends JPanel implements IGraphicTableListener,
 
 		});
 		btnSavePM.setToolTipText("Save probabilistic model");
-		btnSavePM
-				.setIcon(new ImageIcon(
-						PRMProcessPanel.class
-								.getResource("/com/sun/java/swing/plaf/windows/icons/FloppyDrive.gif")));
+		btnSavePM.setIcon(UIManager.getIcon("FileView.floppyDriveIcon"));
 		toolBar.add(btnSavePM);
 		rg = new RelationalGraphicator(relSchema, this);
 

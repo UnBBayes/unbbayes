@@ -8,10 +8,6 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
-import javax.swing.tree.TreeModel;
-import javax.swing.tree.TreeNode;
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
 import javax.xml.bind.Marshaller;
@@ -19,13 +15,13 @@ import javax.xml.bind.Unmarshaller;
 
 import org.xml.sax.InputSource;
 
-import unbbayes.gui.HierarchicTree;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.xmlbif.version4.xmlclasses.BIF;
 import unbbayes.io.xmlbif.version4.xmlclasses.BIFType;
 import unbbayes.io.xmlbif.version4.xmlclasses.ObjectFactory;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -71,10 +67,11 @@ public class XMLBIFIO {
 			pn.setRadius(Double.parseDouble((staticProperty.getNODESIZE()))/2); 		    
 			//-----> setNODEFONTNAME();
 			//-----> setNODEFONTSIZE();
-			UtilityNode.setStaticColor(staticProperty.getCOLORUTILITY());
-			DecisionNode.setStaticColor(staticProperty.getCOLORDECISION());
-			ProbabilisticNode.setDescriptionColor(staticProperty.getCOLORPROBDESCRIPTION());
-			ProbabilisticNode.setExplanationColor(staticProperty.getCOLORPROBEXPLANATION()); 
+			// the colours apply to the nodes of this network only, after they are loaded; the
+			// class-wide colours are not changed (issue #130). COLORUTILITY and COLORDECISION are
+			// not used: new utility and decision nodes are cyan and orange anyway
+			int descriptionRGB = staticProperty.getCOLORPROBDESCRIPTION();
+			int explanationRGB = staticProperty.getCOLORPROBEXPLANATION();
 			
 			// ------------------- Hierarchy -------------------------------------------------------
 			
@@ -82,15 +79,10 @@ public class XMLBIFIO {
 			
 			if(((ArrayList)hierarchy.getROOT()).size() > 0){ 
 				try {
-					DefaultMutableTreeNode root; 
-					root = loadHierarchicTree( hierarchy );
-
-					// construct tree
-					DefaultTreeModel model = new DefaultTreeModel(root);
-					HierarchicTree hierarchicTree =
-						new HierarchicTree(model);
-
-					pn.setHierarchicTree(hierarchicTree);
+					// the hierarchy is a NodeHierarchy, not a Swing tree, since #66
+					NodeHierarchy nodeHierarchy = new NodeHierarchy();
+					nodeHierarchy.setRoot(loadHierarchicTree( hierarchy ));
+					pn.setNodeHierarchy(nodeHierarchy);
 				} catch (Exception e) {
 					Debug.println(XMLBIFIO.class, "Failed to set hierarchic tree. Ignoring", e);
 				}
@@ -120,6 +112,8 @@ public class XMLBIFIO {
 			for(i = 0; i < decision.size(); i++){
 				pn.addNode(makeNodeDecision((BIFType.NETWORKType.VARIABLESType.DECISIONType)decision.get(i)));
 			}			
+			
+			ProbabilisticNode.setNetworkColors(pn, descriptionRGB, explanationRGB);
 			
 			BIFType.NETWORKType.POTENTIALType potential = (BIFType.NETWORKType.POTENTIALType)network.getPOTENTIAL().get(0); 
 			
@@ -211,21 +205,19 @@ public class XMLBIFIO {
 		//-----> setNODEFONTSIZE();
 		staticProperty.setCOLORUTILITY(UtilityNode.getStaticColor().getRGB());
 		staticProperty.setCOLORDECISION(DecisionNode.getStaticColor().getRGB());
-		staticProperty.setCOLORPROBDESCRIPTION(ProbabilisticNode.getDescriptionColor().getRGB()); 
-		staticProperty.setCOLORPROBEXPLANATION(ProbabilisticNode.getExplanationColor().getRGB()); 
+		// the colours of the network, e.g. read from its file (issue #130)
+		staticProperty.setCOLORPROBDESCRIPTION(ProbabilisticNode.getNetworkDescriptionRGB(net)); 
+		staticProperty.setCOLORPROBEXPLANATION(ProbabilisticNode.getNetworkExplanationRGB(net)); 
 		
 		
 		bif.getSTATICPROPERTY().add(staticProperty);
 		
 		/*------------------HIERARCHY---------------------------------------*/
-		HierarchicTree ht = net.getHierarchicTree();
+		NodeHierarchy nodeHierarchy = net.getNodeHierarchy();
 		
 		BIFType.HIERARCHYType hierarchy = of.createBIFTypeHIERARCHYType();  	
 		
-		TreeModel model = ht.getModel();	    	
-		TreeNode root = (TreeNode)model.getRoot();
-		
-		processTreeNode(root, model, hierarchy); 
+		processTreeNode(nodeHierarchy.getRoot(), hierarchy); 
 		
 		bif.getHIERARCHY().add(hierarchy);
 		
@@ -238,7 +230,7 @@ public class XMLBIFIO {
 		bif.getNETWORK().add(network); 
 		
 		
-		JAXBContext context = JAXBContext.newInstance("unbbayes.io.xmlclasses");    	
+		JAXBContext context = JAXBContext.newInstance("unbbayes.io.xmlbif.version4.xmlclasses");    	
 		Marshaller marshaller = context.createMarshaller();
 		marshaller.setProperty(Marshaller.JAXB_ENCODING, "US-ASCII");
 		marshaller.marshal(bif , arq); 	
@@ -615,27 +607,23 @@ public class XMLBIFIO {
 	 * it does the same for all its children. 
 	 */
 	private static void processTreeNode (
-			TreeNode node,
-			TreeModel model, 
+			NodeHierarchy.Entry node,
 			BIFType.HIERARCHYType hierarchy) throws JAXBException{
 		
 		ObjectFactory of = new ObjectFactory(); 
-		ArrayList<TreeNode> children = new ArrayList<TreeNode>(); //armazena os filhos do nodo 
 		
 		BIFType.HIERARCHYType.ROOTType root = of.createBIFTypeHIERARCHYTypeROOTType(); 
 		
-		root.setNAME(node.toString());
+		root.setNAME(node.getLabel());
 		
 		//insert children as level and save'em to be searched after
-		int childCount = model.getChildCount(node);
+		int childCount = node.getChildCount();
 		if (!node.isLeaf()) {
 			for (int i = 0; i < childCount; i++) {
 				//Insercao
 				BIFType.HIERARCHYType.ROOTType.LEVELType level = of.createBIFTypeHIERARCHYTypeROOTTypeLEVELType(); 
-				level.setNAME(((TreeNode)model.getChild(node,i)).toString()); 					
+				level.setNAME(node.getChildAt(i).getLabel()); 					
 				
-				//Armazenar para percorre-lo depois
-				children.add((TreeNode)model.getChild(node,i)); 
 				root.getLEVEL().add(level); 
 				
 			}
@@ -645,27 +633,27 @@ public class XMLBIFIO {
 			//percorrer filhos
 			for (int i = 0; i < childCount; i++){
 				//Verificar as hierarchias dos filhos
-				processTreeNode((TreeNode) model.getChild(node, i), model, hierarchy);	
+				processTreeNode(node.getChildAt(i), hierarchy);	
 			}
 		}
 		
 	}
 	
 	
-	private static DefaultMutableTreeNode loadHierarchicTree(BIFType.HIERARCHYType hierarchy){
+	private static NodeHierarchy.Entry loadHierarchicTree(BIFType.HIERARCHYType hierarchy){
 		
 		boolean out = false; 
 		
 		ArrayList lroot = (ArrayList)hierarchy.getROOT(); 
 		BIFType.HIERARCHYType.ROOTType rootXML = (BIFType.HIERARCHYType.ROOTType) lroot.get(0); 
 		
-		DefaultMutableTreeNode root = new DefaultMutableTreeNode(rootXML.getNAME()); //rootXML.getNAME()
+		NodeHierarchy.Entry root = new NodeHierarchy.Entry(rootXML.getNAME()); //rootXML.getNAME()
 		
 		Debug.println("rootXML.getNAME()" + rootXML.getNAME()); 
 		
-		DefaultMutableTreeNode atualNode = root;
+		NodeHierarchy.Entry atualNode = root;
 		
-		ArrayList<DefaultMutableTreeNode> rootsTree = new ArrayList<DefaultMutableTreeNode>(); 
+		ArrayList<NodeHierarchy.Entry> rootsTree = new ArrayList<NodeHierarchy.Entry>(); 
 		
 		rootsTree.add(atualNode); 
 		
@@ -681,7 +669,7 @@ public class XMLBIFIO {
 			//preencher filhos
 			for(int j = 0; j < lchildrens.size(); j++){
 				BIFType.HIERARCHYType.ROOTType.LEVELType children = (BIFType.HIERARCHYType.ROOTType.LEVELType)lchildrens.get(j); 
-				DefaultMutableTreeNode newNode = new DefaultMutableTreeNode(children.getNAME()); 
+				NodeHierarchy.Entry newNode = new NodeHierarchy.Entry(children.getNAME()); 
 
 				atualNode.add(newNode); 
 				rootsTree.add(newNode); 
@@ -691,11 +679,11 @@ public class XMLBIFIO {
 	}
 	
 	/* returns a node with specified name and removes it from the list*/
-	private static DefaultMutableTreeNode getAtualNode(ArrayList<DefaultMutableTreeNode> rootsTree, String name){
+	private static NodeHierarchy.Entry getAtualNode(ArrayList<NodeHierarchy.Entry> rootsTree, String name){
 	    boolean achou = false;  
 		int index = 0; 
 	    
-		DefaultMutableTreeNode node = null; 
+		NodeHierarchy.Entry node = null; 
 		while (achou == false){
 			if (name.compareTo(rootsTree.get(index).toString()) != 0){
 				index++; 

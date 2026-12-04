@@ -51,6 +51,8 @@ public class UMPSTProject extends ObjectModel implements Graph, Serializable  {
 
 	private String fileName;
 	private String modelName; // it is equal of filename
+
+	private String label = null;
 	
 	public UMPSTProject() {
 
@@ -308,6 +310,25 @@ public class UMPSTProject extends ObjectModel implements Graph, Serializable  {
 	 */
 	public void setMtheory(MTheoryModel mtheory) {
 		this.mtheory = mtheory;
+	}
+
+	/**
+	 * Same as {@link unbbayes.prs.Network#getLabel()}: the label set by
+	 * {@link #setLabel(String)}, or {@link #getName()} if none was set.
+	 * @see unbbayes.prs.Graph#getLabel()
+	 */
+	public String getLabel() {
+		if (this.label == null) {
+			this.label = getName();
+		}
+		return this.label;
+	}
+
+	/**
+	 * @see unbbayes.prs.Graph#setLabel(java.lang.String)
+	 */
+	public void setLabel(String label) {
+		this.label = label;
 	}
 
 }

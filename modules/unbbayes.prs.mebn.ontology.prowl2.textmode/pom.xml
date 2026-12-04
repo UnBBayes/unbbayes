@@ -135,6 +135,21 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<build>
+		<testResources>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
+			<!-- Files saved in PR-OWL2-SSBN format import http://www.pr-owl.org/pr-owl-ssbn.owl, which imports
+				http://www.pr-owl.org/pr-owl2-base.owl. Put the local copies on the test classpath so that
+				SaveBNInPROWLSSBNTest resolves them without the network (#160). -->
+			<testResource>
+				<directory>pr-owl</directory>
+				<includes>
+					<include>pr-owl-ssbn.owl</include>
+					<include>pr-owl2-base.owl</include>
+				</includes>
+			</testResource>
+		</testResources>
 		<plugins>
 			<plugin>
 <!-- 				<groupId>org.apache.maven.plugins</groupId> -->
