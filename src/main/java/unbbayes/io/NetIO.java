@@ -452,11 +452,14 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
-	 * Escapes the content of a quoted string of a .net file (#103): {@code \} and {@code "}
+	 * Escapes the content of a quoted string of a .net file (#103, #109): {@code \} and {@code "}
 	 * get a backslash, and line breaks are written {@code \n} and {@code \r}, so that the
 	 * string stays on one line. These are the escapes of Java's {@link StreamTokenizer}, which
 	 * reads the files (in this and in older versions of UnBBayes), and of C strings. Strings
 	 * without these characters are written as before.
+	 * <br/>
+	 * Every quoted string that is not a number goes through it: the network name, the
+	 * {@code tree}, node labels, state names, and the explanation description and phrases (#109).
 	 * @param string : the content of the string, without the quotes
 	 * @return the escaped content
 	 */
@@ -1121,7 +1124,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 					+ " "
 					+ (int) (net.getRadius() * 2)
 					+ ");");
-		stream.println("     name = \"" + net.getName() + "\";");
+		stream.println("     name = \"" + escapeString(net.getName()) + "\";");
 		String tree = saveNodeHierarchy(net.getNodeHierarchy());
 		if (tree != null)
 			stream.println("     tree = \"" + escapeString(tree) + "\";");
@@ -1210,11 +1213,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 					} else {
 						/* The node represents a nominal attribute */
 						StringBuffer auxString =
-							new StringBuffer("\"" + node.getStateAt(0) + "\"");
+							new StringBuffer("\"" + escapeString(node.getStateAt(0)) + "\"");
 
 						int sizeEstados = node.getStatesSize();
 						for (int c2 = 1; c2 < sizeEstados; c2++) {
-							auxString.append(" \"" + node.getStateAt(c2) + "\"");
+							auxString.append(" \"" + escapeString(node.getStateAt(c2)) + "\"");
 						}
 						stream.println(
 							"     states = (" + auxString.toString() + ");");
@@ -1223,7 +1226,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				
 				if (node.getInformationType() == Node.EXPLANATION_TYPE)
 		                        {
-		                          String explanationDescription = formatString(node.getExplanationDescription());
+		                          // line breaks are written '#' (as before #109), then the string is escaped
+		                          String explanationDescription = escapeString(formatString(node.getExplanationDescription()));
 		                          stream.println("     %descricao \"" + explanationDescription + "\"");
 		                          ArrayMap arrayMap = node.getPhrasesMap();
 		                          int size = arrayMap.size();
@@ -1232,9 +1236,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		                          {
 		                            Object key = keys.get(i);
 		                            ExplanationPhrase explanationPhrase = (ExplanationPhrase) arrayMap.get(key);
-		                            stream.println("     %frase \""+ explanationPhrase.getNode()+ "\" "+ "\""
+		                            stream.println("     %frase \""+ escapeString(explanationPhrase.getNode())+ "\" "+ "\""
 		                                + explanationPhrase.getEvidenceType()+ "\" "+ "\""
-		                                + formatString(explanationPhrase.getPhrase())+ "\"");
+		                                + escapeString(formatString(explanationPhrase.getPhrase()))+ "\"");
 		                          }
 				}
 			}
