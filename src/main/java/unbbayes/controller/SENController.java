@@ -181,6 +181,10 @@ public class SENController {
 					TreeVariable n = (TreeVariable)node;
 	        		n.resetLikelihood();
 	        		n.resetEvidence();
+	        		// likelihood evidence lives in a virtual node once propagated: remove it too (issue #142)
+	        		if (this.getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
+	        			((JunctionTreeAlgorithm) this.getInferenceAlgorithm()).removeVirtualNodes(node);
+	        		}
 	        		propagate();
 	        	}
 				screen.getEvidenceTree().updateTree(true);

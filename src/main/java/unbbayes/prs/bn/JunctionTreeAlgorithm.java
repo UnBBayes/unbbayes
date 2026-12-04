@@ -106,6 +106,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 
 	private Map<INode, Collection<IRandomVariable>> virtualNodesToCliquesAndSeparatorsMap = new HashMap<INode, Collection<IRandomVariable>>();
 
+	/**
+	 * Greater than zero while the listeners' {@link IInferenceAlgorithmListener#onBeforePropagate(IInferenceAlgorithm)}
+	 * run in {@link #propagate(Clique, boolean)}. {@link #DEFAULT_INFERENCE_ALGORITHM_LISTENER} creates the
+	 * virtual nodes of likelihood evidence and then calls {@link #reset()} to re-enter the findings, so
+	 * {@link #reset()} must keep the virtual nodes in that case (issue #142).
+	 */
+	private int beforePropagateDepth = 0;
+
 	private float virtualNodePositionRandomness = 400;
 
 	/** Default value of {@link #getLikelihoodExtractor()} */
@@ -2723,10 +2731,23 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * 
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#reset()
 	 */
+	/**
+	 * Retracts all evidence and restores the prior probabilities.<br/>
+	 * This also removes, by {@link #clearVirtualNodes()}, the virtual nodes that likelihood (soft)
+	 * evidence added to the network (issue #142): retracting all evidence retracts likelihood
+	 * evidence too, so the network is left with its original nodes only. The only exception is the
+	 * reset that {@link #DEFAULT_INFERENCE_ALGORITHM_LISTENER} itself does right before a propagation
+	 * (in {@link IInferenceAlgorithmListener#onBeforePropagate(IInferenceAlgorithm)}), which re-enters
+	 * the findings of the virtual nodes it has just created.
+	 * @see #removeVirtualNodes(INode)
+	 */
 	public void reset() {
 		for (IInferenceAlgorithmListener listener : this
 				.getInferenceAlgorithmListeners()) {
 			listener.onBeforeReset(this);
+		}
+		if (beforePropagateDepth <= 0) {
+			this.clearVirtualNodes();
 		}
 		try {
 			this.getNet().initialize();
@@ -2774,9 +2795,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 *            several times unnecessarily).
 	 */
 	public void propagate(Clique rootOfSubtree, boolean isToUpdateMarginals) {
-		for (IInferenceAlgorithmListener listener : this
-				.getInferenceAlgorithmListeners()) {
-			listener.onBeforePropagate(this);
+		beforePropagateDepth++;
+		try {
+			for (IInferenceAlgorithmListener listener : this
+					.getInferenceAlgorithmListeners()) {
+				listener.onBeforePropagate(this);
+			}
+		} finally {
+			beforePropagateDepth--;
 		}
 		try {
 			if (rootOfSubtree != null) {
@@ -3121,62 +3147,94 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 	 * This method just removes all virtual nodes created in
 	 * {@link #addVirtualNode(List)} from {@link #getNetwork()} by accessing
 	 * #getVirtualNodes(). #getVirtualNodes() will be cleared after execution of
-	 * this method.
+	 * this method.<br/>
+	 * {@link #reset()} calls this method, so retracting all evidence also removes the virtual nodes
+	 * of likelihood evidence (issue #142).
+	 * @see #removeVirtualNodes(INode)
 	 */
 	public void clearVirtualNodes() {
 		for (INode virtualNode : getVirtualNodesToCliquesAndSeparatorsMap()
 				.keySet()) {
+			removeVirtualNodeFromNetwork(virtualNode);
+		}
+		getVirtualNodesToCliquesAndSeparatorsMap().clear();
+	}
 
-			// remove the node but does not update cliques
-			getNet().removeNode((Node) virtualNode, false);
+	/**
+	 * Removes the virtual nodes that carry the likelihood (soft) evidence of the given node, i.e.
+	 * the virtual nodes created by {@link #addVirtualNode(Graph, List)} with the given node as
+	 * the main (first) parent, or the given node itself if it is a virtual node. Use this to retract
+	 * the likelihood evidence of one node (e.g. "remove evidence" of the selected node in the GUI):
+	 * once the virtual node is created, the likelihood is no longer stored in the node itself
+	 * ({@link TreeVariable#resetLikelihood()} is called on it), so
+	 * {@link TreeVariable#resetEvidence()} alone does not retract it (issue #142).<br/>
+	 * The clique potentials are not recomputed: call {@link #propagate()} (with
+	 * {@link #DEFAULT_INFERENCE_ALGORITHM_LISTENER}, which resets the potentials before propagating)
+	 * or {@link #reset()} afterwards.
+	 * @param node : the node whose likelihood evidence is retracted, or a virtual node.
+	 * @return the number of virtual nodes removed.
+	 * @see #clearVirtualNodes()
+	 */
+	public int removeVirtualNodes(INode node) {
+		if (node == null) {
+			return 0;
+		}
+		List<INode> toRemove = new ArrayList<INode>();
+		for (INode virtualNode : getVirtualNodesToCliquesAndSeparatorsMap()
+				.keySet()) {
+			if (virtualNode == node) {
+				toRemove.add(virtualNode);
+				continue;
+			}
+			List<INode> parents = virtualNode.getParentNodes();
+			if (parents != null && !parents.isEmpty()
+					&& parents.get(0) == node) {
+				toRemove.add(virtualNode);
+			}
+		}
+		for (INode virtualNode : toRemove) {
+			removeVirtualNodeFromNetwork(virtualNode);
+			getVirtualNodesToCliquesAndSeparatorsMap().remove(virtualNode);
+		}
+		return toRemove.size();
+	}
 
-			// remove clique/separator from junction tree
-			if (this.getNet().getJunctionTree() != null) {
-				// store the separators to be deleted, and delete them later
-				List<Separator> separatorsToRemove = new ArrayList<Separator>(
-						getVirtualNodesToCliquesAndSeparatorsMap().size() / 2);
-				for (IRandomVariable cliqueOrSep : getVirtualNodesToCliquesAndSeparatorsMap()
-						.get(virtualNode)) {
-					if (cliqueOrSep instanceof Clique) {
-						// remove this clique from parent
-						Clique clique = (Clique) cliqueOrSep;
-						// this.getNet().getJunctionTree().removeSeparator((Separator)cliqueOrSep);
-						// may have done this already, so check if there is a
-						// reference to parent
-						if (clique.getParent() != null) {
-							// do not use List#remove() because it uses equals
-							// internally
-							int indexToRemove = -1;
-							List<Clique> childrenOfParent = clique.getParent()
-									.getChildren();
-							for (int i = 0; i < childrenOfParent.size(); i++) {
-								Clique child = childrenOfParent.get(i);
-								// use this comparison, because it's faster than
-								// equals()
-								if (child.getInternalIdentificator() == clique
-										.getInternalIdentificator()) {
-									indexToRemove = i;
-									break;
-								}
-							}
-							// remove the clique containing the virtual node, if
-							// found
-							if (indexToRemove >= 0) {
-								childrenOfParent.remove(indexToRemove);
-							}
-						}
+	/**
+	 * Removes a virtual node created by {@link #addVirtualNode(Graph, List)}, and its clique and
+	 * separator, from {@link #getNet()} and its junction tree. It does not unregister it from
+	 * {@link #getVirtualNodesToCliquesAndSeparatorsMap()}.
+	 * @param virtualNode : a key of {@link #getVirtualNodesToCliquesAndSeparatorsMap()}
+	 */
+	protected void removeVirtualNodeFromNetwork(INode virtualNode) {
 
-						// remove the clique containing the virtual node
-						List<Clique> cliques = this.getNet().getJunctionTree()
-								.getCliques();
+		// remove the node but does not update cliques
+		getNet().removeNode((Node) virtualNode, false);
+
+		// remove clique/separator from junction tree
+		if (this.getNet().getJunctionTree() != null) {
+			// store the separators to be deleted, and delete them later
+			List<Separator> separatorsToRemove = new ArrayList<Separator>(
+					getVirtualNodesToCliquesAndSeparatorsMap().size() / 2);
+			for (IRandomVariable cliqueOrSep : getVirtualNodesToCliquesAndSeparatorsMap()
+					.get(virtualNode)) {
+				if (cliqueOrSep instanceof Clique) {
+					// remove this clique from parent
+					Clique clique = (Clique) cliqueOrSep;
+					// this.getNet().getJunctionTree().removeSeparator((Separator)cliqueOrSep);
+					// may have done this already, so check if there is a
+					// reference to parent
+					if (clique.getParent() != null) {
+						// do not use List#remove() because it uses equals
+						// internally
 						int indexToRemove = -1;
-						for (int i = 0; i < cliques.size(); i++) {
-							Clique cliqueToCompare = cliques.get(i);
-							// do this comparison instead of equals, which is a
-							// name comparison
-							if (cliqueToCompare
-									.getInternalIdentificator() == cliqueOrSep
-											.getInternalIdentificator()) {
+						List<Clique> childrenOfParent = clique.getParent()
+								.getChildren();
+						for (int i = 0; i < childrenOfParent.size(); i++) {
+							Clique child = childrenOfParent.get(i);
+							// use this comparison, because it's faster than
+							// equals()
+							if (child.getInternalIdentificator() == clique
+									.getInternalIdentificator()) {
 								indexToRemove = i;
 								break;
 							}
@@ -3184,26 +3242,45 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// remove the clique containing the virtual node, if
 						// found
 						if (indexToRemove >= 0) {
-							cliques.remove(indexToRemove);
+							childrenOfParent.remove(indexToRemove);
 						}
-					} else {
-						// keep track of separators, so that we can remove them
-						// later.
-						// don't remove now, because extensions of
-						// JunctionTree#removeSeparator may disconnect cliques
-						// by using comparisons with Object#equals, which is not
-						// always precise
-						separatorsToRemove.add((Separator) cliqueOrSep);
 					}
-				}
-				// remove the separators at once, after the cliques
-				for (Separator separator : separatorsToRemove) {
-					this.getNet().getJunctionTree().removeSeparator(separator);
+
+					// remove the clique containing the virtual node
+					List<Clique> cliques = this.getNet().getJunctionTree()
+							.getCliques();
+					int indexToRemove = -1;
+					for (int i = 0; i < cliques.size(); i++) {
+						Clique cliqueToCompare = cliques.get(i);
+						// do this comparison instead of equals, which is a
+						// name comparison
+						if (cliqueToCompare
+								.getInternalIdentificator() == cliqueOrSep
+										.getInternalIdentificator()) {
+							indexToRemove = i;
+							break;
+						}
+					}
+					// remove the clique containing the virtual node, if
+					// found
+					if (indexToRemove >= 0) {
+						cliques.remove(indexToRemove);
+					}
+				} else {
+					// keep track of separators, so that we can remove them
+					// later.
+					// don't remove now, because extensions of
+					// JunctionTree#removeSeparator may disconnect cliques
+					// by using comparisons with Object#equals, which is not
+					// always precise
+					separatorsToRemove.add((Separator) cliqueOrSep);
 				}
 			}
-
+			// remove the separators at once, after the cliques
+			for (Separator separator : separatorsToRemove) {
+				this.getNet().getJunctionTree().removeSeparator(separator);
+			}
 		}
-		getVirtualNodesToCliquesAndSeparatorsMap().clear();
 	}
 
 	/**
