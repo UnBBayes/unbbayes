@@ -9,8 +9,15 @@ import javax.swing.UIManager;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 
+import unbbayes.draw.CanvasPalette;
+
 /**
- * Cell renderer changing foreground and background colors.
+ * Cell renderer changing foreground and background colors. Used for the CPT editor's
+ * parent-state headers (white on blue) and its state-name column (black on yellow).
+ * <p>
+ * Those legacy colour pairs are mapped to the current theme's {@link CanvasPalette} when
+ * rendering, so the table matches the canvas in light and dark mode. Any other colours
+ * passed to the constructor are used as given.
  */
 public class GroupableTableCellRenderer extends DefaultTableCellRenderer {
 	
@@ -47,13 +54,11 @@ public class GroupableTableCellRenderer extends DefaultTableCellRenderer {
 			boolean selected, boolean focused, int row, int column) {
 		JTableHeader header = table.getTableHeader();
 		if (header != null) {
-			if (selected) {
-				setForeground(selectionForegroundColor);
-				setBackground(selectionBackgroundColor);
-			} else {
-				setForeground(foregroundColor);
-				setBackground(backgroundColor);
-			}
+			Color[] colors = selected
+					? themedSelectionColors(selectionForegroundColor, selectionBackgroundColor)
+					: themedColors(foregroundColor, backgroundColor, CanvasPalette.current());
+			setForeground(colors[0]);
+			setBackground(colors[1]);
 			
 			
 		}
@@ -61,5 +66,34 @@ public class GroupableTableCellRenderer extends DefaultTableCellRenderer {
 		setText(value != null ? value.toString() : " ");
 		setBorder(UIManager.getBorder("TableHeader.cellBorder"));
 		return this;
+	}
+
+	/**
+	 * Maps the legacy colour pairs to the palette: white-on-blue headers become the
+	 * palette's header colours, black-on-yellow state cells the node fill with theme text.
+	 * Other pairs are returned unchanged.
+	 *
+	 * @return {foreground, background}
+	 */
+	static Color[] themedColors(Color foreground, Color background, CanvasPalette palette) {
+		if (Color.WHITE.equals(foreground) && Color.BLUE.equals(background)) {
+			return new Color[] {palette.tableHeaderText(), palette.tableHeader()};
+		}
+		if (Color.BLACK.equals(foreground) && Color.YELLOW.equals(background)) {
+			return new Color[] {palette.text(), palette.nodeFill()};
+		}
+		return new Color[] {foreground, background};
+	}
+
+	/** The legacy white-on-blue selection becomes the look and feel's table selection. */
+	static Color[] themedSelectionColors(Color foreground, Color background) {
+		if (Color.WHITE.equals(foreground) && Color.BLUE.equals(background)) {
+			Color fg = UIManager.getColor("Table.selectionForeground");
+			Color bg = UIManager.getColor("Table.selectionBackground");
+			if (fg != null && bg != null) {
+				return new Color[] {fg, bg};
+			}
+		}
+		return new Color[] {foreground, background};
 	}
 }
