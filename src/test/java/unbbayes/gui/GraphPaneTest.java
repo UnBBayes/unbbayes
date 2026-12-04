@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -637,5 +638,114 @@ public class GraphPaneTest {
 		pane.getController().unselectAll();
 		pane.selectAllNodes();
 		assertNotNull(pane.getController().getSelectedNode());
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Issue #12: undo / redo of delete, cut and paste.
+	// ---------------------------------------------------------------------------------
+
+	private String signature() {
+		return unbbayes.prs.bn.NodeGroupSnapshotTest.signature(net);
+	}
+
+	/** Delete a node, undo: the network and the canvas are back; redo deletes again. */
+	@Test
+	public void testUndoRedoDelete() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		Node bronchitis = net.getNode("Bronchitis");
+		select(pane, "Bronchitis");
+		pane.deleteSelection();
+		String after = signature();
+		assertTrue(pane.canUndo());
+		assertTrue(pane.getUndoManager().getUndoPresentationName().endsWith("Delete")
+				|| pane.getUndoManager().getUndoPresentationName().endsWith("Excluir"));
+
+		pane.undo();
+		assertEquals(before, signature());
+		assertNotNull("the node is drawn again", pane.getNodeUShape(bronchitis));
+		assertTrue(pane.canRedo());
+
+		pane.redo();
+		assertEquals(after, signature());
+		pane.undo();
+		assertEquals(before, signature());
+	}
+
+	/** Cut two nodes, paste them; undo twice gets back the original; redo twice the result. */
+	@Test
+	public void testUndoRedoCutAndPaste() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.setPasteWarningHandler(null);
+		String original = signature();
+		select(pane, "Tuberculosis", "TuberculosisOrCancer");
+		pane.cutSelection();
+		String afterCut = signature();
+		pane.pasteFromClipboard();
+		String afterPaste = signature();
+
+		pane.undo(); // paste
+		assertEquals(afterCut, signature());
+		pane.undo(); // cut
+		assertEquals(original, signature());
+		assertFalse(pane.canUndo());
+
+		pane.redo(); // cut
+		assertEquals(afterCut, signature());
+		pane.redo(); // paste
+		assertEquals(afterPaste, signature());
+	}
+
+	/** Copy + paste in the same network (links to original parents) undoes cleanly too. */
+	@Test
+	public void testUndoPasteOfCopy() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.setPasteWarningHandler(null);
+		String original = signature();
+		select(pane, "Dyspnoea");
+		pane.copySelection();
+		pane.pasteFromClipboard();
+		assertNotNull(net.getNode("Dyspnoea_1"));
+		pane.undo();
+		assertEquals(original, signature());
+		pane.redo();
+		assertNotNull(net.getNode("Dyspnoea_1"));
+	}
+
+	/** No undo or redo while the network is compiled. */
+	@Test
+	public void testNoUndoInCompiledMode() {
+		GraphPane pane = this.window.getGraphPane();
+		select(pane, "Asia");
+		pane.deleteSelection();
+		this.window.setBCompiled(true);
+		try {
+			assertFalse(pane.canUndo());
+			pane.undo();
+			assertNull(net.getNode("Asia"));
+		} finally {
+			this.window.setBCompiled(false);
+		}
+		assertTrue(pane.canUndo());
+	}
+
+	/**
+	 * If undo cannot be done (here: a node not tracked by undo now has the deleted node's
+	 * name), nothing throws, the history is cleared and the network is left as it was.
+	 */
+	@Test
+	public void testFailedUndoClearsHistory() {
+		GraphPane pane = this.window.getGraphPane();
+		select(pane, "Asia");
+		pane.deleteSelection();
+		unbbayes.prs.bn.ProbabilisticNode other = new unbbayes.prs.bn.ProbabilisticNode();
+		other.setName("Asia");
+		net.addNode(other); // not recorded by undo
+		int nodes = net.getNodeCount();
+		pane.undo();
+		assertFalse(pane.canUndo());
+		assertFalse(pane.canRedo());
+		assertEquals(nodes, net.getNodeCount());
+		assertTrue(net.getNode("Asia") == other);
 	}
 }

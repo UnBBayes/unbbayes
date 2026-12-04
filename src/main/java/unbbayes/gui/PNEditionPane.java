@@ -1396,7 +1396,8 @@ public class PNEditionPane extends JPanel {
 			btnDeleteSelectedItem.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
 					checkIfFilterIsOn();
-					controller.getSENController().deleteSelectedItem();
+					// same path as the Delete key and Edit > Delete, so it can be undone (#12)
+					netWindow.getGraphPane().deleteSelection();
 				}
 			});
 		}
