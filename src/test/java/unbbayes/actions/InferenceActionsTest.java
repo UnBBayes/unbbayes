@@ -1,0 +1,179 @@
+package unbbayes.actions;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+
+import org.json.JSONObject;
+import org.junit.Test;
+
+/**
+ * Tests of compile, set_evidence, clear_evidence and query (issue #486). The numbers are
+ * checked against hand-computed Bayes' rule and against the asia network's known values.
+ */
+public class InferenceActionsTest extends ActionTestSupport {
+
+	private static final double EPS = 1e-5;
+
+	/** Without evidence, the prior of Test is 0.01*0.9 + 0.99*0.05 = 0.0585. */
+	@Test
+	public void queryWithoutEvidenceGivesPriors() {
+		buildDiseaseTest();
+		JSONObject q = ok("query", null);
+		assertEquals(0.01, posterior(q, "Disease")[0], EPS);
+		assertEquals(0.0585, posterior(q, "Test")[0], EPS);
+		assertEquals(1.0, q.getDouble("probabilityOfEvidence"), EPS);
+		assertTrue("the first query compiles", q.getBoolean("compiledNow"));
+		assertEquals("junction tree", q.getString("algorithm"));
+	}
+
+	/** The base-rate example: a positive test raises P(Disease) to 0.1538, not 0.9. */
+	@Test
+	public void evidenceGivesBayesRule() {
+		buildDiseaseTest();
+		JSONObject e = ok("set_evidence", "{'evidence': {'Test': 'positive'}}");
+		assertEquals(0.0585, e.getDouble("probabilityOfEvidence"), EPS);
+		JSONObject q = ok("query", "{'targets': ['Disease']}");
+		assertEquals(0.009 / 0.0585, posterior(q, "Disease")[0], EPS);
+		assertEquals(1, q.getJSONArray("posteriors").length());
+		assertEquals("positive", q.getJSONObject("evidence").getString("Test"));
+		assertFalse("the second query reuses the tree", ok("query", null).getBoolean("compiledNow"));
+	}
+
+	/** Evidence set in the session stays for later queries; what-if evidence does not. */
+	@Test
+	public void whatIfEvidenceIsNotKept() {
+		buildDiseaseTest();
+		JSONObject q = ok("query", "{'evidence': {'Test': 'negative'}}");
+		assertEquals(0.001 / 0.9415, posterior(q, "Disease")[0], EPS);
+		assertEquals(0, session.getEvidence().size());
+		assertEquals(0.01, posterior(ok("query", null), "Disease")[0], EPS);
+	}
+
+	/** {"not": state} and likelihood findings. */
+	@Test
+	public void negativeAndLikelihoodEvidence() {
+		buildDiseaseTest();
+		// not negative = positive, for a two-state node
+		JSONObject q = ok("query", "{'evidence': {'Test': {'not': 'negative'}}}");
+		assertEquals(0.009 / 0.0585, posterior(q, "Disease")[0], EPS);
+		// a likelihood of [1, 0] is hard evidence too
+		q = ok("query", "{'evidence': {'Test': {'likelihood': [1, 0]}}}");
+		assertEquals(0.009 / 0.0585, posterior(q, "Disease")[0], EPS);
+		// and the virtual node of the likelihood is gone afterwards
+		assertEquals(0.01, posterior(ok("query", null), "Disease")[0], EPS);
+		assertEquals(2, session.getNetwork().getNodeCount());
+	}
+
+	/** Impossible evidence is refused and not kept. */
+	@Test
+	public void impossibleEvidenceIsRefused() {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0, 1]}");
+		ok("set_cpt", "{'node': 'Test', 'probabilities': [[1, 0], [0, 1]]}");
+		fails(ActionException.IMPOSSIBLE_EVIDENCE, "set_evidence", "{'evidence': {'Test': 'positive'}}");
+		assertTrue(session.getEvidence().isEmpty());
+		fails(ActionException.IMPOSSIBLE_EVIDENCE, "query", "{'evidence': {'Disease': 'yes'}}");
+	}
+
+	/** Bad findings are reported with the node's states in the hint. */
+	@Test
+	public void badFindings() {
+		buildDiseaseTest();
+		ActionException e = fails(ActionException.UNKNOWN_STATE, "set_evidence", "{'evidence': {'Test': 'maybe'}}");
+		assertTrue(e.getHint(), e.getHint().contains("positive"));
+		fails(ActionException.UNKNOWN_NODE, "set_evidence", "{'evidence': {'Nope': 'yes'}}");
+		fails(ActionException.INVALID_EVIDENCE, "set_evidence", "{'evidence': {'Test': {'likelihood': [1]}}}");
+		fails(ActionException.INVALID_EVIDENCE, "set_evidence", "{'evidence': {'Test': {'likelihood': [0, 0]}}}");
+		fails(ActionException.INVALID_EVIDENCE, "set_evidence", "{'evidence': {'Test': 3}}");
+		fails(ActionException.INVALID_ARGUMENTS, "set_evidence", "{'evidence': {}}");
+	}
+
+	/** clear_evidence removes listed nodes, or all. */
+	@Test
+	public void clearEvidence() {
+		buildDiseaseTest();
+		ok("set_evidence", "{'evidence': {'Test': 'positive', 'Disease': 'yes'}}");
+		JSONObject c = ok("clear_evidence", "{'nodes': ['Test']}");
+		assertEquals(1, c.getJSONArray("cleared").length());
+		assertEquals(1, session.getEvidence().size());
+		ok("clear_evidence", null);
+		assertTrue(session.getEvidence().isEmpty());
+		fails(ActionException.UNKNOWN_NODE, "clear_evidence", "{'nodes': ['Nope']}");
+	}
+
+	/** Editing after a query recompiles; evidence on a removed node is dropped. */
+	@Test
+	public void editsInvalidateTheTreeAndPruneEvidence() {
+		buildDiseaseTest();
+		ok("set_evidence", "{'evidence': {'Test': 'positive'}}");
+		ok("query", null);
+		assertTrue(session.isCompiled());
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.5, 0.5]}");
+		assertFalse(session.isCompiled());
+		JSONObject q = ok("query", null);
+		assertTrue(q.getBoolean("compiledNow"));
+		assertEquals(0.45 / (0.45 + 0.025), posterior(q, "Disease")[0], EPS);
+		JSONObject removed = ok("remove_node", "{'name': 'Test'}");
+		assertEquals(1, removed.getJSONArray("notes").length());
+		assertTrue(session.getEvidence().isEmpty());
+	}
+
+	/** compile reports problems before inference: default tables, bad tables, empty networks. */
+	@Test
+	public void compileChecks() {
+		ok("new_network", "{'name': 'N'}");
+		fails(ActionException.COMPILE_FAILED, "compile", null);
+		ok("add_node", "{'name': 'A', 'states': ['a1', 'a2']}");
+		JSONObject c = ok("compile", null);
+		assertEquals(1, c.getJSONArray("defaultTables").length());
+		assertTrue(ok("query", null).getJSONArray("defaultTables").length() == 1);
+		// a table written directly, bypassing set_cpt, that is not a distribution
+		new CptLayoutAccess(session, "A").set(0, 0, 0.7f);
+		fails(ActionException.INVALID_TABLE, "compile", null);
+	}
+
+	/** A disconnected network compiles and queries: each part on its own. */
+	@Test
+	public void disconnectedNetwork() {
+		buildDiseaseTest();
+		ok("add_node", "{'name': 'Coin', 'states': ['heads', 'tails']}");
+		ok("set_cpt", "{'node': 'Coin', 'probabilities': [0.5, 0.5]}");
+		JSONObject q = ok("query", "{'evidence': {'Test': 'positive'}}");
+		assertEquals(0.5, posterior(q, "Coin")[0], EPS);
+		assertEquals(0.009 / 0.0585, posterior(q, "Disease")[0], EPS);
+	}
+
+	/** The asia network from the examples: the known prior P(Tuberculosis = yes) = 0.0104. */
+	@Test
+	public void asiaFromFile() {
+		File asia = new File("examples/bn/net/asia.net");
+		JSONObject open = ok("open_network", "{'path': '" + asia.getAbsolutePath() + "'}");
+		assertEquals(8, open.getJSONArray("nodes").length());
+		JSONObject q = ok("query", null);
+		assertEquals(8, q.getJSONArray("posteriors").length());
+		assertEquals(0.0104, posterior(q, "T")[0], 1e-4);
+		assertEquals(0.055, posterior(q, "L")[0], 1e-4);
+		JSONObject compiled = ok("compile", null);
+		assertTrue(compiled.getInt("cliques") > 1);
+	}
+
+	/** Reaches into a table to break it on purpose. */
+	private static final class CptLayoutAccess {
+		private final CptLayout layout;
+
+		CptLayoutAccess(NetworkSession session, String node) {
+			try {
+				layout = new CptLayout(session.node(node));
+			} catch (ActionException e) {
+				throw new AssertionError(e);
+			}
+		}
+
+		void set(int row, int state, float value) {
+			layout.set(row, state, value);
+		}
+	}
+}

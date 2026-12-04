@@ -195,8 +195,8 @@ public class CSVLikelihoodEvidenceTesting extends CSVLikelihoodEvidenceParameter
 						// marginal has no conditions
 						null, null);
 			} catch (Exception e) {
-				Debug.println(getClass(), "Failed to handle column " + column + " of row " + record.getRecordNumber()
-						+ ", but the system will try the other columns.");
+				// the other columns are still used
+				skipCell(record, column, headerNodes[column], e);
 			}
 		}
 
