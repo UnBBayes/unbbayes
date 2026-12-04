@@ -550,5 +550,43 @@ public class GuiResources extends ListResourceBundle {
 		{"resizeCanvasToolTip","Expand canvas size"},
 		
 		{"filterNodeToolTip", "Filter Node (Ctrl + L)"},
+		
+		{"evaluationUnsampledTargetStates", "Never sampled: {0}. Raise the sample size."},
+		{"evaluationUnsampledTargetStatesToolTip", "These target states did not occur in any trial: their confusion matrix columns are zeros instead of estimates, the PCC is too low and the error cannot be estimated."},
+		
+		// Evaluation dialog, unbbayes.evaluation.gui.EvaluationPane and its controller (#74)
+		{"evaluationTitle", "Evaluation"},
+		{"evaluationSampleSize", "Sample Size:"},
+		{"evaluationError", "Error:"},
+		{"evaluationRun", "Run"},
+		{"evaluationCancel", "Cancel"},
+		{"evaluationPCC", "Probability of Correct Classification:"},
+		{"evaluationNodeColumn", "Node"},
+		{"evaluationTargetColumn", "Target"},
+		{"evaluationEvidenceColumn", "Evidence"},
+		{"evaluationCostColumn", "Cost"},
+		{"evaluationConditionColumn", "Condition"},
+		{"evaluationMPCCColumn", "MPCC (%)"},
+		{"evaluationMPCCColumnToolTip", "Marginal PCC (%)"},
+		{"evaluationMIColumn", "MI (%)"},
+		{"evaluationMIColumnToolTip", "Marginal Improvement (%)"},
+		{"evaluationIPCCColumn", "IPCC (%)"},
+		{"evaluationIPCCColumnToolTip", "Individual PCC (%)"},
+		{"evaluationMarginalCostColumn", "Marginal Cost"},
+		{"evaluationMarginalCostColumnToolTip", "Individual Marginal Cost"},
+		{"evaluationSampleSizeNotPositive", "Sample size has to be greater than 0."},
+		{"evaluationNoTargetNode", "There must be at least one target node selected."},
+		{"evaluationNoEvidenceNode", "There must be at least one evidence node selected."},
+		{"evaluationValidationErrorTitle", "Validation Error"},
+		{"evaluationErrorTitle", "Evaluation Error"},
+		{"evaluationNotProbabilisticNetwork", "Evaluation can only be done in probabilistic networks."},
+		
+		// non-fatal problems found when opening a file (issue #116)
+		{"loadWarningsTitle", "Opened with warnings: {0}"},
+		{"loadWarningsMessage", "{0} was opened, but {1,choice,1#1 problem was|1<{1} problems were} found. Please check the network:"},
+		{"loadWarningsStatus", "Opened with {0,choice,1#1 warning|1<{0} warnings}"},
+		{"loadWarningsClose", "Close"},
+		{"loadWarningsCopy", "Copy"},
+		{"loadWarningsCopyToolTip", "Copy the warnings to the clipboard"},
 	};
 }

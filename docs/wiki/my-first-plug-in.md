@@ -1,0 +1,112 @@
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
+> **Source:** [My First Plug-In](https://sourceforge.net/p/unbbayes/wiki/My%20First%20Plug-In/) on the UnBBayes SourceForge wiki  
+> **Last edited on SourceForge:** 2022-10-13  
+> **Copied:** 2026-12-03  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Licence:** see [the wiki index](README.md#licence).
+<!-- end of import header -->
+
+<b>by Estevão Aguiar, 2012</b>
+
+The Plug-in structure provides a way to run a new project inside the run environment of UnBBayes. The bind between the new plug-in and the core from UnBBayes happens in a way that no changes are needed in the core.
+UnBBayes loads plug-ins with the [Java Plugin Framework (JPF)](http://jpf.sourceforge.net/).
+
+First, to start building a new plug-in for UnBBayes it will be necessary to install [Apache Maven](https://maven.apache.org/). Maven is a tool for management of a software project. Maven can manage the building and documentation of a project. Then create a new Maven project, from the command line or with any IDE that supports Maven. The plug-in depends on the UnBBayes core, so install the core in your local Maven repository first, as described in [Building a plug-in](building-a-plug-in-with-eclipse.md#installing-the-unbbayes-core-in-your-local-maven-repository).
+
+!!! tip "Start from an example"
+    The simplest way to start is to copy an existing plug-in. Two small examples, each adding a "Stub" window
+    (a module of category `tool`), are imported by [PR #144](https://github.com/UnBBayes/unbbayes/pull/144):
+    `modules/unbbayes.plugins.examples.helloworld` and `modules/unbbayes.sample.helloworld`. Both build with
+    `modules/pom.xml` ([PR #161](https://github.com/UnBBayes/unbbayes/pull/161)). The code and file names below
+    come from `modules/unbbayes.plugins.examples.helloworld`.
+
+A plug-in for UnBBayes must contain the following elements:
+
+- Descriptor file of the plug-in: An XML file (`plugin.xml`) which contains metadata about the new plug-in.
+- Classes: Java code files.
+- Resources: Images, icons, message files and text.
+
+The new Maven project must contain, essentially, the following structure:
+
+- `src/main/java`: Default directory from Maven. The Java code of the plug-in must be inside it.
+- `src/test/java`: Default directory from Maven. The code of the test stub `UnBBayesMainDelegator` must be inside it. The stub is used in order to test the new plug-in running inside UnBBayes.
+- `plugins`: Essential directory for UnBBayes plug-in structure. All the plug-ins used in UnBBayes must be inside it. Essentially it must contain `unbbayes.core` (which declares the extension points) and the plug-ins your plug-in needs, for example `unbbayes.io.NetIO` to open `.net` files. They can be copied from the directory with the same name in the UnBBayes core (which today also has `unbbayes.io.DneIO`, `unbbayes.io.GZIPNetIO`, `unbbayes.io.LibDAIFactorGraphIO`, `unbbayes.io.XMLBIFIO` and `unbbayes.prs.extension.impl.ProbabilisticNodePluginStub`). The new plug-in must be here too, as well:
+    - new plug-in name (e.g. `unbbayes.plugin.module.stub`): Subdirectory of `plugins`. Plug-in directory. Must contain the items below:
+        - `icons`: The new plug-in icon that will appear on the interface could be here.
+        - `plugin.xml`: It contains information about the plug-in (e.g. necessary plug-ins and resources, information about the extension point that binds UnBBayes to the plug-in).
+- `pom.xml`: Configuration file of a Maven project. It contains most of the information needed to build the plug-in: its identification, its dependencies (at least the UnBBayes core, `br.unb.cic:unbbayes`, with scope `provided`), and, optionally, licence, mailing lists and developers. It is a complex file and it is not necessary to understand all it does, just to know how to use it effectively.
+
+The example's `plugins/unbbayes.plugin.module.stub/plugin.xml` declares a plug-in that requires the core plug-in,
+puts its jar and its icons on the plug-in's class path, and extends the core's `Module` extension point with the
+class `unbbayes.plugin.module.stub.StubModule` (a subclass of `unbbayes.util.extension.UnBBayesModule`):
+
+```xml
+<plugin id="unbbayes.plugin.module.stub" version="1.0.0">
+    <requires>
+        <import plugin-id="unbbayes.util.extension.core"/>
+    </requires>
+    <runtime>
+        <library type="resources" path="icons/" id="icons">
+            <export prefix="*"/>
+        </library>
+        <library id="unbbayes.plugin.module.stub" path="unbbayes.plugin.module.stub-1.0.0.jar" type="code">
+            <export prefix="*"/>
+        </library>
+    </runtime>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="stub">
+        <parameter id="class" value="unbbayes.plugin.module.stub.StubModule" />
+        <parameter id="name" value="stub" />
+        <parameter id="description" value="Stub" />
+        <parameter id="icon" value="plugin-icon.png" />
+        <parameter id="category" value="tool" />
+    </extension>
+</plugin>
+```
+
+The extension points, and the parameters each one takes, are described in the comments of
+[`plugins/unbbayes.core/plugin.xml`](../../plugins/unbbayes.core/plugin.xml) in the core.
+
+To test the plug-in, run the program from the stub test class called `UnBBayesMainDelegator`, with the plug-in project's folder as working directory, so that UnBBayes finds its `plugins` folder (see [Running the plug-in from its source code](building-a-plug-in-with-eclipse.md#running-the-plug-in-from-its-source-code)). See its code below:
+
+```java
+import java.util.Locale;
+
+import unbbayes.util.Debug;
+
+/**
+ * This is just a stub in order to test this plugin
+ * on UnBBayes
+ * @author Shou Matsumoto
+ *
+ */
+public class UnBBayesMainDelegator {
+
+	/**
+	 * Default empty constructor
+	 */
+	protected UnBBayesMainDelegator() {
+	}
+
+	/**
+	 * It just delegates to UnBBayes' main
+	 * @param args
+	 */
+	public static void main(String[] args) {
+		// change default locale
+		Locale.setDefault(Locale.forLanguageTag("pt"));
+		// enable debug mode
+		Debug.setDebug(true);
+		// delegate to UnBBayes
+		unbbayes.Main.main(args);
+	}
+}
+```
+
+To install the plug-in in UnBBayes, build its zip with `mvn -DskipTests package assembly:single` (the zip's content is
+described by the project's `dist.xml`) and unzip it into the `plugins` folder of an UnBBayes installation.
+
+---
+
+*This page has 1 comment(s) on SourceForge; they were not copied. See [the original page](https://sourceforge.net/p/unbbayes/wiki/My%20First%20Plug-In/).*

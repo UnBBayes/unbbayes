@@ -10,13 +10,16 @@ import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -26,7 +29,18 @@ import unbbayes.util.Debug;
 
 public class DneIOTest {
 
+	/**
+	 * Fixtures of constructs UnBBayes does not support, whose load must fail
+	 * with a clear message (issue #113, see DneConstructsTest).
+	 */
+	static final java.util.Set<String> UNSUPPORTED = new java.util.HashSet<String>(
+			java.util.Arrays.asList("netica-time-delay.dne", "netica-param.dne"));
+
 	private static boolean debugMode;
+
+	/** Holds copies of test files renamed without an extension. */
+	@Rule
+	public TemporaryFolder tempFolder = new TemporaryFolder();
 
 	@BeforeClass
 	public static void setUpBeforeClass() throws Exception {
@@ -61,7 +75,9 @@ public class DneIOTest {
 			@Override
 			public FileVisitResult visitFile(Path file,
 					BasicFileAttributes attrs) throws IOException {
-				if (file.getFileName().toString().endsWith(".dne")) {
+				// all .dne files, the influence diagram oil-wildcatter.dne included (issue #85)
+				if (file.getFileName().toString().endsWith(".dne")
+						&& !UNSUPPORTED.contains(file.getFileName().toString())) {
 
 					Debug.println(getClass(), "Loading " + file);
 
@@ -131,6 +147,42 @@ public class DneIOTest {
 				assertEquals(.75f, table.getValue(cell), 0.00005f);
 			}
 		}
+	}
+
+	/**
+	 * A file whose name has no dot used to make {@link DneIO#load(File)} throw
+	 * StringIndexOutOfBoundsException while deriving the network name (#38).
+	 * The whole file name must now be used as the network name.
+	 */
+	@Test
+	public void testLoadFileNameWithoutExtension() throws Exception {
+		File original = new File(
+				getClass().getResource("/emptyStateTitle.dne").toURI());
+		File noExtension = new File(tempFolder.getRoot(), "emptyStateTitle");
+		Files.copy(original.toPath(), noExtension.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+		ProbabilisticNetwork net = new DneIO().load(noExtension);
+
+		assertNotNull(net);
+		assertEquals("emptyStateTitle", net.getId());
+		assertEquals(5, net.getNodeCount());
+	}
+
+	/**
+	 * A name whose only dot is the leading one (a "hidden" file such as ".dne") has no
+	 * extension to strip, so it is kept whole, as NetIO does (#38).
+	 */
+	@Test
+	public void testLoadFileNameWithOnlyLeadingDot() throws Exception {
+		File original = new File(
+				getClass().getResource("/emptyStateTitle.dne").toURI());
+		File hidden = new File(tempFolder.getRoot(), ".dne");
+		Files.copy(original.toPath(), hidden.toPath(), StandardCopyOption.REPLACE_EXISTING);
+
+		ProbabilisticNetwork net = new DneIO().load(hidden);
+
+		assertNotNull(net);
+		assertEquals(".dne", net.getId());
 	}
 
 }
