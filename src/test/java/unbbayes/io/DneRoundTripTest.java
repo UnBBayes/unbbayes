@@ -48,8 +48,8 @@ import unbbayes.prs.id.UtilityNode;
  * <ul>
  * <li>.dne has no explanation nodes (the "%descricao"/"%frase" of .net), so they are not saved;</li>
  * <li>Netica names (network, nodes, states) are identifiers (letters, digits and "_", starting
- * with a letter, at most 30 characters): other names are saved changed, and the original state
- * names are kept in "statetitles", which UnBBayes reads only when there is no "states" line.</li>
+ * with a letter, at most 30 characters): other names are saved changed; the original state
+ * names are kept in "statetitles", which UnBBayes reads back as the names of the states (#113).</li>
  * </ul>
  */
 public class DneRoundTripTest {
@@ -252,7 +252,7 @@ public class DneRoundTripTest {
 		ProbabilisticNetwork reloaded = new DneIO().load(dne);
 		Node other = reloaded.getNode("N1_dyspnoea");
 		assertNotNull(other);
-		assertEquals("very_yes", other.getStateAt(0));
+		assertEquals("very yes", other.getStateAt(0));
 		assertEquals("Has \"dyspnoea\"\\no?", other.getDescription());
 		assertEquals("[B, E]", names(other.getParents()).toString());
 		assertEquals(marginals(loadNet(ASIA), "D"), marginals(reloaded, "N1_dyspnoea"));

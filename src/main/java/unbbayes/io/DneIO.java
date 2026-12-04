@@ -209,6 +209,13 @@ public class DneIO implements BaseIO {
 				// a value (e.g. a comment or title of the network), never a declaration (issue #111)
 				continue;
 			}
+			
+			if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("param")) {
+				// fails if it is a "param <name> {" declaration (issue #113)
+				this.checkParamDeclaration(st);
+				// otherwise, the token after "param" is read again
+				continue;
+			}
 
 			// if declaration is "bnet <name> {", read the name of the network
 			this.loadNetName(st, net);
@@ -294,6 +301,32 @@ public class DneIO implements BaseIO {
 		return st.ttype;
 	}
 
+
+	/**
+	 * Skips a block whose opening brace is the current token, with the blocks nested in it.
+	 * Quoted strings are single tokens, so a brace inside a string does not count.
+	 * @param st : tokenizer whose current token is "{"
+	 * @param nodeName : name of the node the block is in, for the error message
+	 * @throws LoadException if the file ends inside the block
+	 * @throws IOException
+	 * @return the token after the closing brace of the block (usually ";")
+	 */
+	protected int skipBlock(StreamTokenizer st, String nodeName) throws IOException, LoadException {
+		int depth = 1;
+		while (depth > 0) {
+			getNext(st);
+			if (st.ttype == StreamTokenizer.TT_EOF) {
+				throw new LoadException(ERROR_NET + " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ ": end of file in node " + nodeName);
+			} else if (st.ttype == '{') {
+				depth++;
+			} else if (st.ttype == '}') {
+				depth--;
+			}
+		}
+		return getNext(st);
+	}
 
 	/**
 	* Reads and skips all tokens before next end of line token.
@@ -550,6 +583,30 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
+	 * Called when the current token is a "param" outside nodes. If it starts a
+	 * "param &lt;name&gt; {" declaration, a {@link LoadException} is thrown (issue #113): a param is
+	 * a disconnected input node of a network fragment (e.g. the evidence models of the RNetica
+	 * package), declared with states but no table, so the fragment is not a Bayesian network
+	 * UnBBayes can represent (like the nodes of kind DISCONNECTED).
+	 * Otherwise, the last token read is pushed back.
+	 * @param st : tokenizer whose current token is "param"
+	 * @throws LoadException if it is a "param" declaration
+	 * @throws IOException
+	 */
+	protected void checkParamDeclaration(StreamTokenizer st) throws IOException, LoadException {
+		if (this.getNext(st) == StreamTokenizer.TT_WORD) {
+			String name = st.sval;
+			if (this.getNext(st) == '{') {
+				throw new LoadException(ERROR_NET + " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ ": param " + name + " is a disconnected input node of a network fragment (it has no table)."
+						+ " UnBBayes does not support disconnected nodes");
+			}
+		}
+		st.pushBack();
+	}
+	
+	/**
 	 * This method handles the "VISUAL" declaration of a DNE file.
 	 * @param st : tokenizer responsible for reading the DNE file
 	 * @param net :  the network to be filled
@@ -671,6 +728,19 @@ public class DneIO implements BaseIO {
 			Edge edge;
 			while (getNext(st) != ';') {
 				parent = net.getNode(st.sval);
+				if (parent == null) {
+					// Netica declares the parents of a node before it, except the parents through
+					// time-delay links of a dynamic network (issue #113), which UnBBayes does not support
+					String line = ERROR_NET + " l." + ((st.lineno() < this.lineno)?this.lineno:st.lineno()) + ": ";
+					if (st.sval.equals(node.getName())) {
+						throw new LoadException(line + "node " + node.getName()
+								+ " is its own parent, through a time-delay link (\"delays\" of a dynamic network)."
+								+ " UnBBayes does not support dynamic networks");
+					}
+					throw new LoadException(line + "parent " + st.sval + " of node " + node.getName()
+							+ " is not declared before it. Netica writes it so only for a time-delay link"
+							+ " (\"delays\" of a dynamic network), which UnBBayes does not support");
+				}
 				edge = new Edge(parent, node);
 				try {
 					net.addEdge(edge);
@@ -747,6 +817,10 @@ public class DneIO implements BaseIO {
 		// If null/empty, no state was read yet.
 		Optional<Boolean> isStateHandled = Optional.empty();	
 		
+		// the entries of "states" and "statetitles" (null for an empty entry), if read (issue #113)
+		List<String> stateIds = null;
+		List<String> stateTitles = null;
+		
 		while (st.ttype != '}') {
 			if (st.ttype == StreamTokenizer.TT_EOF) {
 				throw new LoadException(ERROR_NET + " l."
@@ -756,6 +830,12 @@ public class DneIO implements BaseIO {
 			if (st.ttype == '"') {
 				// a value (e.g. of a "comment" or a user field), never an attribute (issue #111)
 				getNext(st);
+				continue;
+			}
+			if (st.ttype == '{') {
+				// a block that UnBBayes does not read, e.g. the user-defined fields "user U1 { ... };" (issue #113).
+				// Its closing brace is not the end of the node.
+				this.skipBlock(st, node.getName());
 				continue;
 			}
 			if (st.sval.equals("whenchanged")) {
@@ -776,6 +856,12 @@ public class DneIO implements BaseIO {
 
 				// set this to false if node shall not be updated
 				boolean isToUpdateNode = true;
+				List<String> entries = new ArrayList<String>();
+				if (st.sval.equals("states")) {
+					stateIds = entries;
+				} else {
+					stateTitles = entries;
+				}
 
 				if (st.sval.equals("states")) {
 					if (isStateHandled.isPresent()
@@ -806,6 +892,7 @@ public class DneIO implements BaseIO {
 						if (lastStateBeforeSplitter == null && isToUpdateNode) {
 							node.appendState("unknownState" + numStates);
 						}
+						entries.add(lastStateBeforeSplitter);
 						lastStateBeforeSplitter = null;
 					} else {
 						if (isToUpdateNode) {
@@ -818,6 +905,7 @@ public class DneIO implements BaseIO {
 				if (numStates <= 0) {
 					throw new IOException("Found node with 0 states: " + node);
 				}
+				entries.add(lastStateBeforeSplitter);
 				if (numStates == 1) {
 					// nodes with only 1 state is actually a constant
 					isConstantNode = true;
@@ -860,6 +948,17 @@ public class DneIO implements BaseIO {
 			} else if (st.sval.equals("parents")) {
 				loadParents(st, node, net);
 				isParentsDeclared = true;
+			} else if (st.sval.equals("delays")) {
+				// the time delay of each link from a parent (dynamic networks, issue #113): all must be 0
+				while (getNext(st) != ';') {
+					if (st.ttype == StreamTokenizer.TT_WORD && !st.sval.matches("0+")) {
+						throw new LoadException(ERROR_NET + " l."
+								+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+								+ ": node " + node.getName() + " has a time-delay link (\"delays\" of a dynamic network)."
+								+ " UnBBayes does not support dynamic networks");
+					}
+				}
+				getNext(st);
 			} else if ((st.sval.equals("probs") || st.sval.equals("functable") || st.sval.equals("belief"))
 					&& node.getType() == Node.DECISION_NODE_TYPE) {
 				// the policy (functable) and the expected utilities (belief) Netica computed.
@@ -891,9 +990,20 @@ public class DneIO implements BaseIO {
 				getNext(st); // The name of the visual
 				getNext(st);
 				if (st.ttype == '{') {
-					getNext(st);
-					while (st.ttype != '}' && st.ttype != StreamTokenizer.TT_EOF) {
-						if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("center")) {
+					// read the "center" of the block, not of its inner blocks (e.g. "link 1 { ... };"),
+					// up to the closing brace of the block (issue #113)
+					int depth = 1;
+					while (depth > 0) {
+						getNext(st);
+						if (st.ttype == StreamTokenizer.TT_EOF) {
+							throw new LoadException(ERROR_NET + " l."
+									+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+									+ ": end of file in node " + node.getName());
+						} else if (st.ttype == '{') {
+							depth++;
+						} else if (st.ttype == '}') {
+							depth--;
+						} else if (depth == 1 && st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("center")) {
 							getNext(st);
 							int x = Integer.parseInt(st.sval);
 							if (x <= 0) {
@@ -906,8 +1016,9 @@ public class DneIO implements BaseIO {
 							}
 							node.setPosition(x, y);
 						}
-						getNext(st);
 					}
+					// the token after the block (";"): the node goes on until its own closing brace
+					getNext(st);
 				} else {
 					throw new LoadException(
 							ERROR_NET
@@ -957,11 +1068,51 @@ public class DneIO implements BaseIO {
 				getNext(st);
 			}
 		}
+		if (stateIds != null && stateTitles != null) {
+			// after the whole node, because a "functable" names the states by their identifiers
+			this.applyStateTitles(node, stateIds, stateTitles);
+		}
 		if (isConstantNode) {
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		}
 		net.addNode(node);
+	}
+	
+	/**
+	 * Names the states of a node that has both "states" and "statetitles" (issue #113): a state is
+	 * named by its title, as when there is no "states" line (so the names UnBBayes writes in
+	 * "statetitles", see {@link #saveStates(PrintStream, Node)}, come back), or by its identifier if
+	 * its title is empty. If the names would not be unique, or the lists have different sizes, the
+	 * states are not renamed.
+	 * @param node : node whose first states are named by ids (or titles, if "statetitles" came first)
+	 * @param ids : the entries of "states", null for an empty entry
+	 * @param titles : the entries of "statetitles", null for an empty entry
+	 */
+	protected void applyStateTitles(Node node, List<String> ids, List<String> titles) {
+		if (ids.size() != titles.size() || node.getStatesSize() < ids.size()) {
+			Debug.println(getClass(), "Node " + node.getName() + " has " + ids.size() + " states and "
+					+ titles.size() + " state titles: the titles are ignored");
+			return;
+		}
+		List<String> names = new ArrayList<String>();
+		for (int i = 0; i < ids.size(); i++) {
+			String title = titles.get(i);
+			String id = ids.get(i);
+			names.add((title != null && !title.isEmpty()) ? title : ((id != null) ? id : node.getStateAt(i)));
+		}
+		Set<String> unique = new HashSet<String>(names);
+		for (int i = ids.size(); i < node.getStatesSize(); i++) {
+			unique.add(node.getStateAt(i));	// e.g. the "absurd" state
+		}
+		if (unique.size() != node.getStatesSize()) {
+			Debug.println(getClass(), "The state titles of node " + node.getName()
+					+ " are not unique: the states keep their identifiers");
+			return;
+		}
+		for (int i = 0; i < names.size(); i++) {
+			node.setStateAt(names.get(i), i);
+		}
 	}
 	
 	/**
