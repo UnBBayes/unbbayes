@@ -10,6 +10,7 @@ import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
 
 import unbbayes.io.BaseIO;
+import unbbayes.io.umpst.UmpIO;
 import unbbayes.model.umpst.project.UMPSTProject;
 import unbbayes.prs.Graph;
 import unbbayes.util.extension.UnBBayesModule;
@@ -23,6 +24,8 @@ public class UmpstModule extends UnBBayesModule {
 	private JTabbedPane topTabbedPane;
 	
 	private MainPanel menuPanel;
+
+	private BaseIO io;
 	
 	public MainPanel getMenuPanel(){
 		if(menuPanel == null){
@@ -71,26 +74,31 @@ public class UmpstModule extends UnBBayesModule {
 	 */
 	@Override
 	public UnBBayesModule openFile(File file) throws IOException {
-		// TODO Auto-generated method stub
-		return null;
+		UMPSTProject project = (UMPSTProject) getIO().load(file);
+		getMenuPanel().openProject(project);
+		setFile(file);
+		setTitle(getName() + " - " + file.getName());
+		return this;
 	}
 
-	/* (non-Javadoc)
+	/**
+	 * The I/O for UMP-ST projects (.ump), so that the UnBBayes File menu can open and save them
+	 * (issue #372).
 	 * @see unbbayes.gui.IPersistenceAwareWindow#getIO()
 	 */
 	public BaseIO getIO() {
-		// TODO Auto-generated method stub
-		return null;
+		if (io == null) {
+			io = new UmpIO();
+		}
+		return io;
 	}
 
-	/* (non-Javadoc)
+	/**
+	 * @return the project being edited, or null if no project was created or opened yet.
 	 * @see unbbayes.gui.IPersistenceAwareWindow#getPersistingGraph()
 	 */
 	public Graph getPersistingGraph() {
-		// TODO Auto-generated method stub
-		
-		//retornar ProjetoPOMC
-		return null;
+		return getMenuPanel().getUmpstProject();
 	}
 	
 	
