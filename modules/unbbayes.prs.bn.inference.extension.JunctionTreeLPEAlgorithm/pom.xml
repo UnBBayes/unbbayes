@@ -261,7 +261,6 @@
 			<scope>test</scope>
 			<optional>true</optional>
 		</dependency>
-		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 		<!-- TutorialPage, to check the numbers of docs/tutorials/most-probable-explanation.md (#419, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
@@ -270,6 +269,7 @@
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
+		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
