@@ -107,6 +107,7 @@ nav:
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
           - Redes multisseccionadas: pt/redes-multisseccionadas.md
           - Inferência aproximada: pt/inferencia-aproximada.md
+          - Experimentar as redes bayesianas subjetivas: pt/sbn.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
@@ -118,6 +119,9 @@ nav:
       - Multiply-sectioned networks with the API: tutorials/msbn-api.md
       - Approximate inference: tutorials/approximate-inference.md
       - Approximate inference with the API: tutorials/approximate-inference-api.md
+      - Experimental:
+          - Try subjective Bayesian networks: tutorials/sbn.md
+          - Try subjective Bayesian networks with the API: tutorials/sbn-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
