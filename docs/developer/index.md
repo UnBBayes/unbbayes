@@ -2,10 +2,11 @@
 
 Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
-!!! warning "Pages copied from the old wiki"
-    Most pages in this section come from the SourceForge wiki and still describe SVN and Eclipse. Their
-    known problems are listed in the [review notes](../wiki/README.md#review-notes); the update is tracked
-    in [issue #150](https://github.com/UnBBayes/unbbayes/issues/150).
+!!! note "Pages copied from the old wiki"
+    Most pages in this section come from the SourceForge wiki. They were updated for git and Maven in
+    [issue #150](https://github.com/UnBBayes/unbbayes/issues/150); the plug-in sources they mention are under
+    `modules/` once [PR #144](https://github.com/UnBBayes/unbbayes/pull/144) is merged. What is still open is
+    listed in the [review notes](../wiki/README.md#review-notes).
 
 ## Using UnBBayes as a library
 
@@ -14,7 +15,7 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 ## Plug-ins
 
 - [My first plug-in](../wiki/my-first-plug-in.md)
-- [Building a plug-in with Eclipse](../wiki/building-a-plug-in-with-eclipse.md)
+- [Building a plug-in with Maven](../wiki/building-a-plug-in-with-eclipse.md)
 
 ## Building and debugging
 

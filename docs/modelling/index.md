@@ -3,11 +3,11 @@
 Probabilistic models beyond a single Bayesian network: Multi-Entity Bayesian Networks (MEBN) and the
 PR-OWL ontology language, learning networks from data, and sampling.
 
-!!! warning "Pages copied from the old wiki"
-    The pages in this section come from the SourceForge wiki and have not been updated yet. Some refer
-    to SVN, Eclipse or old versions. Their known problems are listed in the
-    [review notes](../wiki/README.md#review-notes); the update is tracked in
-    [issue #150](https://github.com/UnBBayes/unbbayes/issues/150).
+!!! note "Pages copied from the old wiki"
+    The pages in this section come from the SourceForge wiki. Links, SVN and version references were updated
+    in [issue #150](https://github.com/UnBBayes/unbbayes/issues/150); the MEBN/PR-OWL content itself was not
+    rewritten and some of it awaits review by the MEBN maintainers (see the
+    [review notes](../wiki/README.md#review-notes)).
 
 ## MEBN and PR-OWL
 
