@@ -112,7 +112,7 @@ public class ControllerResources extends ListResourceBundle {
 		{"saveSucess", "File saved."},
 		{"bnDontExists", "Failed: no active Bayesian Network."},
 		{"msbnDontExists", "Failed: No active MSBN."},
-		{"sucess", "Sucess"}, 
+		{"sucess", "Success"}, 
 		{"error", "Error"},
 		{"loadHasError", "The file has been loaded with some errors"},
 		{"withoutPosfixe", "The type of the file wasn't provided"},

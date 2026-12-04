@@ -1,9 +1,7 @@
 package unbbayes.draw;
 
-import java.awt.Color;
-import java.awt.GradientPaint;
+import java.awt.Font;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
 
 import unbbayes.prs.Node;
@@ -40,29 +38,35 @@ public class UShapeDecisionNode extends UShape   implements INodeHolderShape
 		 rect = new Rectangle2D.Double(GAP ,GAP,getWidth()-GAP*2-1,getHeight()-GAP*2-1 );
 	}
 	
+	/**
+	 * Paints a rectangle with small corners, the classic decision-node shape in the modern
+	 * card style (see {@link NodeStyle} and {@link UShape#paintNodeCard}).
+	 */
 	public void paintComponent(Graphics g) 
 	{
 		super.paintComponent(g); 
 		
 		InitShape();
 		
-		Graphics2D g2 = (Graphics2D) g;
-	 	    
-		g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getPaintBackColor(), 
-				getWidth()/2, 0, getPaintFillTop(), false));
-
-		
-		g2.fillRect(GAP ,GAP,getWidth()-GAP*2-1,getHeight()-GAP*2-1 );
-		g2.setColor(getLineColor());
-  	    g2.draw (rect);
-  	    
-  	    drawText(g);
-	    
+		paintNodeCard(g, NodeStyle.Kind.DECISION);
 	}	    
 	
+	/** Hit-testing (and where arcs meet the node) follows the painted outline. */
 	public boolean contain(double x, double y) 
 	{
-		return rect.contains((double)(x-getGlobalX()), (double)(y-getGlobalY()));
+		return NodeStyle.outline(NodeStyle.Kind.DECISION, rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight())
+				.contains((double)(x-getGlobalX()), (double)(y-getGlobalY()));
+	}
+
+	/** Labels use the modern UI font. */
+	@Override
+	protected Font getLabelFont() {
+		return NodeStyle.labelFont();
+	}
+
+	/** Selection is drawn by {@link UShape#paintNodeCard} (accent border and halo). */
+	@Override
+	protected void paintSelectionFrame(Graphics g) {
 	}
 }
 

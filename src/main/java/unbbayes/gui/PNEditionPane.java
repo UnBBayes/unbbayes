@@ -291,7 +291,12 @@ public class PNEditionPane extends JPanel {
 		// PreferredSizes
 		centerPanel.resetToPreferredSizes();
 
-		bottomPanel.add(status);
+		if (netWindow.getGraphPane() != null) {
+			// status on the left, zoom level on the right (#59)
+			ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
+		} else {
+			bottomPanel.add(status);
+		}
 
 		// adiciona containers para o contentPane
 		this.add(topPanel, BorderLayout.NORTH);
@@ -576,8 +581,9 @@ public class PNEditionPane extends JPanel {
 				JPanel resizePanel = new JPanel();
 				resizePanel.setLayout(new GridLayout(0, 2));
 
+				// in network (model) units, whatever the zoom (#59)
 				Dimension preferredSize = PNEditionPane.this.netWindow
-						.getGraphPane().getPreferredSize();
+						.getGraphPane().getModelPreferredSize();
 
 				resizePanel.add(new JLabel("X: "));
 				JTextField xField = new JTextField(
@@ -625,7 +631,7 @@ public class PNEditionPane extends JPanel {
 					// Update client's preferred size
 					// because the area has changed
 					PNEditionPane.this.netWindow.getGraphPane()
-							.setPreferredSize(new Dimension(width, height));
+							.setModelPreferredSize(new Dimension(width, height));
 					// Acknowledge the scroll pane
 					PNEditionPane.this.netWindow.getGraphPane().revalidate();
 					PNEditionPane.this.netWindow.getGraphPane().repaint();
@@ -725,8 +731,12 @@ public class PNEditionPane extends JPanel {
 				location = (netWindow.getHeight() / 3);
 			}
 		}
-		// do not make it smaller than it was
-		if (origLocation > location) {
+		// do not make it smaller than it was, unless that hides the canvas below it
+		// (issue #100: a divider stuck at the bottom must not be kept on every click)
+		Component canvas = centerPanel.getBottomComponent();
+		boolean canvasHidden = canvas != null && centerPanel.getHeight() > 0
+				&& canvas.getHeight() <= 0;
+		if (origLocation > location && !canvasHidden) {
 			location = origLocation;
 		}
 		centerPanel.setDividerLocation(location);
@@ -1290,6 +1300,15 @@ public class PNEditionPane extends JPanel {
 
 		private SplitToggleButton btnAddPluginButton;
 
+		/**
+		 * Refreshes {@link #getBtnAddPluginButton()} when plugins are
+		 * reloaded. This field is the only strong reference to the listener,
+		 * because it is registered with
+		 * {@link UnBBayesPluginContextHolder#addWeakListener(UnBBayesPluginContextHolder.OnReloadActionListener)}
+		 * (so that closed windows are not kept alive by the singleton holder).
+		 */
+		private UnBBayesPluginContextHolder.OnReloadActionListener pluginReloadListener;
+
 		public ToolBarEdition() {
 
 			super();
@@ -1349,14 +1368,19 @@ public class PNEditionPane extends JPanel {
 			this.ajustPluginButtonSize();
 
 			// adding a listener to be called when a "reload plugin" event is
-			// dispatched (in order to refresh split button)
-			UnBBayesPluginContextHolder.newInstance().addListener(
-					new UnBBayesPluginContextHolder.OnReloadActionListener() {
-						public void onReload(EventObject eventObject) {
-							getBtnAddPluginButton().setMenu(
-									buildAddPluginSplitButtonMenu());
-						}
-					});
+			// dispatched (in order to refresh split button).
+			// The listener is kept in a field and added weakly: the holder is a
+			// singleton, so a strongly referenced listener would keep this
+			// pane (and its whole window) alive after the window is closed
+			// (issue #35).
+			pluginReloadListener = new UnBBayesPluginContextHolder.OnReloadActionListener() {
+				public void onReload(EventObject eventObject) {
+					getBtnAddPluginButton().setMenu(
+							buildAddPluginSplitButtonMenu());
+				}
+			};
+			UnBBayesPluginContextHolder.newInstance()
+					.addWeakListener(pluginReloadListener);
 
 			// show plugin node's button only if there are 1 or more node types.
 			this.getBtnAddPluginButton()

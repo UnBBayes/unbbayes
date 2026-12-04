@@ -1,0 +1,130 @@
+// ~->[DNET-1]->~
+
+// File created by UnBBayes.
+
+bnet Chest_clinic {
+autoupdate = TRUE;
+
+node A {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = ();
+	probs = 
+		(0.01, 0.99);
+	title = "Visit to Asia?";
+	visual V1 {
+		center = (80, 301);
+		};
+	};
+
+node T {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = (A);
+	probs = 
+		((0.05, 0.95),
+		 (0.01, 0.99));
+	title = "Has tuberculosis";
+	visual V1 {
+		center = (80, 200);
+		};
+	};
+
+node S {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = ();
+	probs = 
+		(0.5, 0.5);
+	title = "Smoker?";
+	visual V1 {
+		center = (299, 301);
+		};
+	};
+
+node L {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = (S);
+	probs = 
+		((0.1, 0.9),
+		 (0.01, 0.99));
+	title = "Has lung cancer";
+	visual V1 {
+		center = (200, 200);
+		};
+	};
+
+node E {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = (T, L);
+	probs = 
+		(((1.0, 0.0),
+		  (1.0, 0.0)),
+		 ((1.0, 0.0),
+		  (0.0, 1.0)));
+	title = "Tuberculosis or cancer";
+	visual V1 {
+		center = (99, 101);
+		};
+	};
+
+node X {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = (E);
+	probs = 
+		((0.98, 0.02),
+		 (0.05, 0.95));
+	title = "Positive X-ray?";
+	visual V1 {
+		center = (0, 0);
+		};
+	};
+
+node B {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = (S);
+	probs = 
+		((0.6, 0.4),
+		 (0.3, 0.7));
+	title = "Has bronchitis";
+	visual V1 {
+		center = (400, 200);
+		};
+	};
+
+node D {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = (B, E);
+	probs = 
+		(((0.9, 0.1),
+		  (0.8, 0.2)),
+		 ((0.7, 0.3),
+		  (0.1, 0.9)));
+	title = "Dyspnoea?";
+	visual V1 {
+		center = (250, 60);
+		};
+	};
+
+};
