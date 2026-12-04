@@ -33,6 +33,7 @@ import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.mebn.ssbn.LiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.OVInstance;
 import unbbayes.prs.mebn.ssbn.Query;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.exception.ImplementationRestrictionException;
 import unbbayes.prs.mebn.ssbn.exception.OVInstanceFaultException;
@@ -164,7 +165,8 @@ public class TextModeRunner {
 		
 		getSSBNgenerator().setLogEnabled(this.isLogEnabled());
 		
-		SSBN ssbn = getSSBNgenerator().generateSSBN(listQueries, knowledgeBase); 
+		// GUI-free query execution shared with MEBNController (#346)
+		SSBN ssbn = new MEBNQueryService().generateSSBN(listQueries, knowledgeBase, getSSBNgenerator());
 		setLastGeneratedSSBN(ssbn);
 		
 		// the following is done in getSSBNgenerator().generateSSBN(listQueries, knowledgeBase); 
