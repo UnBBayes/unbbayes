@@ -14,9 +14,6 @@
         <library id="unbbayes.simulation.montecarlo.sampling" path="unbbayes.simulation.montecarlo.sampling-1.1.1-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="yamlbeans" path="lib/yamlbeans-1.08.jar" type="code" >
-        	<export prefix="*"/>
-        </library>
     </runtime>
     <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="montecarlo">
         <parameter id="class" value="unbbayes.simulation.montecarlo.gui.extension.MonteCarloModule" />
