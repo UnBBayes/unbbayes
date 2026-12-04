@@ -15,6 +15,10 @@
         <library id="unbbayes.metaphor.afin" path="unbbayes.metaphor.afin-1.2.1-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
+        <!-- The medical metaphor's tree and report, which this plug-in extends (#382) -->
+        <library id="unbbayes.metaphor" path="lib/unbbayes.metaphor.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
     </runtime>
     <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="afinModule">
         <parameter id="class" value="unbbayes.metaphor.afin.extension.jpf.Afin" />

@@ -5,6 +5,7 @@ import java.awt.event.MouseAdapter;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -104,7 +105,8 @@ public class MetaphorTree extends JTree
 	
 	private ProbabilisticNetwork net = null;
 	private boolean showProbability = false;
-	private ArrayMap<DefaultMutableTreeNode, Object> objectsMap = new ArrayMap<DefaultMutableTreeNode, Object>();
+	/** Tree node to the {@link Node} or {@link StateObject} it shows. */
+	protected final ArrayMap<DefaultMutableTreeNode, Object> objectsMap = new ArrayMap<DefaultMutableTreeNode, Object>();
 	private NumberFormat nf;
 	protected IconController iconController = IconController.getInstance();
 	
@@ -143,7 +145,7 @@ public class MetaphorTree extends JTree
 	DefaultTreeModel model = new DefaultTreeModel((DefaultMutableTreeNode)net.getHierarchicTree().getModel().getRoot());
 	this.setModel(model);
 	root = (DefaultMutableTreeNode) getModel().getRoot();
-	ArrayList<Node> nos = net.getDescriptionNodes();
+	List<Node> nos = getNodesToShow(net);
 	int size = nos.size();
 	for (int i = 0; i < size; i++)
 	{   Node node = (Node) nos.get(i);
@@ -157,7 +159,7 @@ public class MetaphorTree extends JTree
 	objectsMap.put(stateNode,new StateObject((ProbabilisticNode)node, j, CHECK_EMPTY));
 	}
 	}
-	else
+	else if (showsNodesOutsideTheHierarchy())
 	{   DefaultMutableTreeNode newNode = new DefaultMutableTreeNode(node.getDescription());
 	objectsMap.put(newNode, node);
 	root.add(newNode);
@@ -172,6 +174,25 @@ public class MetaphorTree extends JTree
 	}
 	}
 	
+	/**
+	 * The variables this tree lets the user check, found in the network's hierarchic tree by
+	 * description. The medical metaphor shows the description nodes; subclasses can choose others
+	 * (issue #382).
+	 * @param net the network being shown
+	 * @return the variables to show
+	 */
+	protected List<Node> getNodesToShow(ProbabilisticNetwork net) {
+		return net.getDescriptionNodes();
+	}
+
+	/**
+	 * @return whether a variable that is not in the network's hierarchic tree is added at the top
+	 * level (true here); if false it is left out.
+	 */
+	protected boolean showsNodesOutsideTheHierarchy() {
+		return true;
+	}
+
 	private DefaultMutableTreeNode findUserObject(String treeNode,DefaultMutableTreeNode root)
 	{   Enumeration e = root.breadthFirstEnumeration();
 	while (e.hasMoreElements())
