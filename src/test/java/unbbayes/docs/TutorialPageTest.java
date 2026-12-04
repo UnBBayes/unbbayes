@@ -3,6 +3,7 @@ package unbbayes.docs;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
@@ -70,5 +71,14 @@ public class TutorialPageTest {
 	@Test
 	public void aPageWithoutMarkerHasNoTestClass() throws Exception {
 		assertNull(TutorialPage.read("docs/get-started/install.md").testClassName());
+	}
+
+	/** A plug-in module's test finds the repository folder, where the docs are, above its own folder (#443). */
+	@Test
+	public void theRepositoryFolderIsFoundFromAModule() throws Exception {
+		File repository = TutorialPage.projectFile(".").getCanonicalFile();
+		File module = new File(repository, "modules/unbbayes.learning");
+		assertEquals(repository, TutorialPage.repositoryFolder(module).getCanonicalFile());
+		assertEquals(repository, TutorialPage.repositoryFolder(repository).getCanonicalFile());
 	}
 }
