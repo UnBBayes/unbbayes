@@ -15,6 +15,10 @@
 # The program is compiled and run against that plug-in's installed download, with the download's jar, its
 # lib/ folder and every plug-in jar in its plugins/ folder on the class path, the way the page tells readers
 # to run it. Arguments are paths from the repository root, where the program runs.
+# A page that uses several plug-ins names them all, separated by commas (no spaces), e.g.
+#   plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference
+# The program then runs on the first one's installed download, with the plug-in jars of the others' installed
+# downloads added to the class path: the same as unzipping every ZIP into one plugins/ folder (#416).
 # Prints OK or FAIL (with a diff) per page; exits 1 if any page fails.
 set -eo pipefail
 
@@ -38,8 +42,14 @@ for page in docs/tutorials/*-api.md; do
 	if [ -z "$plugin" ] || [ -z "$main" ]; then
 		echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1)); continue
 	fi
-	# the installed download of that plug-in's ZIP: <plugin>-<version>-dist
-	home="$(ls -d "$CHECK/$plugin"-[0-9]*-dist 2>/dev/null | head -1)"
+	# the installed download of each plug-in's ZIP: <plugin>-<version>-dist; the first one is the base
+	home=""; homes=""
+	for p in ${plugin//,/ }; do
+		h="$(ls -d "$CHECK/$p"-[0-9]*-dist 2>/dev/null | head -1)"
+		if [ -z "$h" ]; then home=""; break; fi
+		[ -z "$home" ] && home="$h"
+		homes="$homes $h"
+	done
 	if [ -z "$home" ]; then
 		echo "FAIL $page: no installed download for $plugin in $CHECK"; failed=$((failed + 1)); continue
 	fi
@@ -52,7 +62,9 @@ for page in docs/tutorials/*-api.md; do
 		echo "FAIL $page: needs a ${FENCE}java title=\"$main.java\" block and a ${FENCE}text title=\"Output\" block"
 		failed=$((failed + 1)); continue
 	fi
-	cp="$(ls "$home"/unbbayes-*.jar | head -1):$home/lib/*:$(find "$home/plugins" -name '*.jar' | sort | tr '\n' ':')"
+	# shellcheck disable=SC2086 # homes are paths without spaces
+	cp="$(ls "$home"/unbbayes-*.jar | head -1):$home/lib/*:$(for h in $homes; do find "$h/plugins" -name '*.jar'; done \
+		| sort -u | tr '\n' ':')"
 	if ! javac -nowarn -encoding UTF-8 -d "$dir/classes" -cp "$cp" "$dir/src/$main.java" 2> "$dir/javac.err"; then
 		echo "FAIL $page: does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20; failed=$((failed + 1)); continue
 	fi
