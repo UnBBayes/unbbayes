@@ -1,4 +1,4 @@
-﻿package unbbayes.datamining.gui;
+package unbbayes.datamining.gui;
 
 import java.awt.BorderLayout;
 import java.awt.Cursor;

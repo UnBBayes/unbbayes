@@ -164,8 +164,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.5</source>
-					<target>1.5</target>
+					<source>1.8</source>
+					<target>1.8</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -202,7 +202,7 @@
 				-->
 				<groupId>net.sf.jpf</groupId>
 				<artifactId>jpf</artifactId>
-				<version>1.5</version>
+				<version>1.5-SNAPSHOT</version>
 			</dependency>
 			<!-- COMMONS-LOGGING -->
 			<!--
@@ -318,4 +318,12 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
+	<!-- Dependencies that are not in Maven Central are here (#148) -->
+	<repositories>
+		<repository>
+			<id>unbbayes.prs.mln-repo</id>
+			<name>Jars kept in this module</name>
+			<url>file://${project.basedir}/lib/repository</url>
+		</repository>
+	</repositories>
 </project>

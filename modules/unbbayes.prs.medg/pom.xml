@@ -144,8 +144,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.7</source>
-					<target>1.7</target>
+					<source>1.8</source>
+					<target>1.8</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -169,7 +169,7 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>br.unb.cic</groupId> -->
 <!-- 				<artifactId>unbbayes.prs.mebn</artifactId> -->
-<!-- 				<version>1.18.15</version> -->
+<!-- 				<version>1.19.15-SNAPSHOT</version> -->
 <!-- 				<optional>false</optional> -->
 <!-- 			</dependency> -->
 			<dependency>

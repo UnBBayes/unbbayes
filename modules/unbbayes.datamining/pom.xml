@@ -211,8 +211,8 @@
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
-					<source>1.6</source>
-					<target>1.6</target>
+					<source>1.8</source>
+					<target>1.8</target>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -237,7 +237,7 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>br.unb.cic</groupId> -->
 <!-- 				<artifactId>unbbayes</artifactId> -->
-<!-- 				<version>4.21.18</version> -->
+<!-- 				<version>4.22.19-SNAPSHOT</version> -->
 <!-- 			</dependency> -->
 			
 			<!-- This plugin has a dependency to, unbbayes.learning plugin -->
@@ -349,4 +349,12 @@
    			<url>scp://shell.sourceforge.net/home/groups/u/un/unbbayes/htdocs</url>
   		</site>
 	</distributionManagement>
+	<!-- Dependencies that are not in Maven Central are here (#148) -->
+	<repositories>
+		<repository>
+			<id>unbbayes.datamining-repo</id>
+			<name>Jars kept in this module</name>
+			<url>file://${project.basedir}/lib/repository</url>
+		</repository>
+	</repositories>
 </project>
