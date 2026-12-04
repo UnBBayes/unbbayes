@@ -6,7 +6,7 @@
   <includeBaseDirectory>true</includeBaseDirectory>
   <fileSets>
   	<fileSet>
-      <directory>plugins/unbbayes.plugin.module.stub</directory>
+      <directory>plugins/unbbayes.plugin.module.stub/icons</directory>
       <outputDirectory>icons</outputDirectory>
       <includes>
         <include>**/*</include>

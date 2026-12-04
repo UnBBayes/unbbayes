@@ -271,7 +271,7 @@
 			type="code">
 			<export prefix="*" />
 		</library>
-		<library id="slf4j-api-1.7.10.jar" path="lib/slf4j-api-1.7.10.jar"
+		<library id="slf4j-api-1.7.25.jar" path="lib/slf4j-api-1.7.25.jar"
 			type="code">
 			<export prefix="*" />
 		</library>
