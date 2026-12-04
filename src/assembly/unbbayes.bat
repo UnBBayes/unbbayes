@@ -4,6 +4,10 @@ rem It can be started from any folder: %%~dp0 is the folder of this script, wher
 rem the plug-ins and config.cfg are (#34, #41). The working directory is not changed,
 rem so relative file names given as arguments still refer to the folder the user is in.
 rem That config.cfg is only read as defaults; settings are saved to %USERPROFILE%\.unbbayes\config.cfg (#45).
+rem It starts the jar with java -jar, so the manifest's Add-Exports opens
+rem java.desktop/com.apple.eawt.event (trackpad pinch zoom on macOS, #80).
+rem If you start the main class with -cp instead, add
+rem   --add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED
 setlocal
 rem Find the jar: unbbayes-<version>.jar (Maven) or unbbayes.jar (releases, see README.txt)
 set "UNBBAYES_JAR="

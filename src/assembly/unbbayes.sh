@@ -12,6 +12,11 @@
 #   JAVA_HOME  if set, $JAVA_HOME/bin/java is used instead of the java on the PATH.
 #   JAVA_OPTS  extra JVM options, e.g. JAVA_OPTS="-Xmx4G". They come after the
 #              defaults below, so they can override them.
+#
+# It starts the jar with java -jar, so the manifest's Add-Exports opens
+# java.desktop/com.apple.eawt.event, which trackpad pinch zoom needs on macOS (#80).
+# If you start the main class with -cp instead, add
+#   --add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED
 
 # Resolve the folder of this script, following symbolic links (readlink without -f is POSIX enough)
 script="$0"
