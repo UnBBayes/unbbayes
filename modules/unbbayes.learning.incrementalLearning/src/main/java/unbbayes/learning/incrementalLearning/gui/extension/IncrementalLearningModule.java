@@ -23,8 +23,8 @@ import unbbayes.util.extension.UnBBayesModuleBuilder;
 
 /**
  * This class converts the Incremental Learning tool to a UnBBayes module
- * plugin. This code is very similar to
- * unbbayes.learning.incrementalLearning.gui.ILBridge
+ * plugin. It replaced unbbayes.learning.incrementalLearning.gui.ILBridge, which was
+ * removed (issue #376).
  * 
  * @author Shou Matsumoto
  * 
