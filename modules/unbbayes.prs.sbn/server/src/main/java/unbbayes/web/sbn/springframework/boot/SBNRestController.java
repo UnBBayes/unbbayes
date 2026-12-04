@@ -216,7 +216,12 @@ public class SBNRestController {
 			// use reflection to load the specified inference algorithm
 			logger.debug("Loading algorithm '{}'", algorithmClass);
 			try {
-				Class<?> clz = getClass().getClassLoader().loadClass(algorithmClass);
+				// do not initialize the class before checking that it is an inference algorithm
+				Class<?> clz = Class.forName(algorithmClass, false, getClass().getClassLoader());
+				if (!IInferenceAlgorithm.class.isAssignableFrom(clz)) {
+					throw new IllegalArgumentException("Class '" + algorithmClass + "' is not an implementation of "
+							+ IInferenceAlgorithm.class);
+				}
 				IInferenceAlgorithm alg = (IInferenceAlgorithm) clz.getDeclaredConstructor().newInstance();
 				algorithmEntry = generateAlgorithmEntry(alg, false);
 				algorithmEntry.getKey().setNetwork(graph);
