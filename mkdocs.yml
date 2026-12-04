@@ -112,6 +112,7 @@ nav:
           - Experimentar modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
+          - Experimentar os plug-ins de metáfora: pt/metafora.md
           - O Assistente UnBBayes: pt/assistente.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
   - Tutorials:
@@ -137,6 +138,8 @@ nav:
           - Read a Markov logic network with the API: tutorials/mln-api.md
           - Write the requirements of a model with UMP-ST: tutorials/umpst.md
           - Write the requirements of a model with the API: tutorials/umpst-api.md
+          - Try the metaphor plug-ins: tutorials/metaphor.md
+          - Diagnose with the metaphor API: tutorials/metaphor-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
