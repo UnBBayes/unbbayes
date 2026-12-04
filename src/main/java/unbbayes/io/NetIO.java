@@ -347,8 +347,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * {@code (Folder(Node A,Node B),Node C)}. Each label becomes an entry; a label followed by
 	 * {@code (} is a folder containing the entries up to the matching {@code )}.
 	 * <br/>
-	 * The format has no escaping, so labels containing {@code (}, {@code )} or {@code ,} are
-	 * split; this is how .net files have always been read.
+	 * A backslash makes the next character part of the label (#103), so that labels may contain
+	 * {@code (}, {@code )}, {@code ,} and {@code \}: see {@link #escapeHierarchyLabel(String)}.
+	 * Files written before #103 have no escapes, and their labels containing these characters are
+	 * split; {@link #setUpHierarchicTree(SingleEntityNetwork)} repairs the common case.
 	 * @param declaration : the value of the declaration, without the quotes
 	 * @return the hierarchy, with a root labelled {@link #NET_HIERARCHY_ROOT_LABEL}
 	 * @throws RuntimeException if the declaration is malformed (e.g. it ends inside a label)
@@ -375,6 +377,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			} else {
 				StringBuilder newWord = new StringBuilder();
 				while ((c != '(') && (c != ')') && (c != ',') && (i < size)) {
+					if (c == '\\' && i + 1 < size) {
+						// escaped character (#103)
+						i++;
+						c = declaration.charAt(i);
+					}
 					newWord.append(c);
 					i++;
 					// throws StringIndexOutOfBoundsException at the end of an unterminated declaration
@@ -398,9 +405,79 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		if (hierarchy == null || hierarchy.isEmpty()) {
 			return null;
 		}
-		String tree = hierarchy.getRoot().toTreeString();
-		// toTreeString() is "root(children)": drop the root label
-		return tree.substring(hierarchy.getRoot().getLabel().length());
+		StringBuilder tree = new StringBuilder();
+		appendHierarchyChildren(hierarchy.getRoot(), tree);
+		return tree.toString();
+	}
+
+	/**
+	 * Appends {@code (child,child(grandchild))} for the children of the entry, labels escaped
+	 * with {@link #escapeHierarchyLabel(String)}; nothing if it has no children.
+	 */
+	private void appendHierarchyChildren(NodeHierarchy.Entry entry, StringBuilder tree) {
+		if (entry.isLeaf()) {
+			return;
+		}
+		tree.append('(');
+		for (int i = 0; i < entry.getChildCount(); i++) {
+			if (i > 0) {
+				tree.append(',');
+			}
+			NodeHierarchy.Entry child = entry.getChildAt(i);
+			tree.append(escapeHierarchyLabel(child.getLabel()));
+			appendHierarchyChildren(child, tree);
+		}
+		tree.append(')');
+	}
+
+	/**
+	 * Escapes a label of the hierarchy for the {@code tree} declaration (#103): a backslash is
+	 * put before {@code (}, {@code )}, {@code ,} and {@code \}, the separators of the declaration.
+	 * Labels without these characters are written as before. The declaration is then written as a
+	 * string with {@link #escapeString(String)}, which also takes care of line breaks and quotes.
+	 * @param label : a label
+	 * @return the escaped label
+	 * @see #loadNodeHierarchy(String)
+	 */
+	protected String escapeHierarchyLabel(String label) {
+		StringBuilder escaped = new StringBuilder(label.length());
+		for (int i = 0; i < label.length(); i++) {
+			char c = label.charAt(i);
+			if (c == '(' || c == ')' || c == ',' || c == '\\') {
+				escaped.append('\\');
+			}
+			escaped.append(c);
+		}
+		return escaped.toString();
+	}
+
+	/**
+	 * Escapes the content of a quoted string of a .net file (#103): {@code \} and {@code "}
+	 * get a backslash, and line breaks are written {@code \n} and {@code \r}, so that the
+	 * string stays on one line. These are the escapes of Java's {@link StreamTokenizer}, which
+	 * reads the files (in this and in older versions of UnBBayes), and of C strings. Strings
+	 * without these characters are written as before.
+	 * @param string : the content of the string, without the quotes
+	 * @return the escaped content
+	 */
+	protected String escapeString(String string) {
+		if (string == null) {
+			return null;
+		}
+		StringBuilder escaped = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\\' || c == '"') {
+				escaped.append('\\').append(c);
+			} else if (c == '\n') {
+				escaped.append("\\n");
+			} else if (c == '\r') {
+				escaped.append("\\r");
+			} else {
+				escaped.append(c);
+			}
+		}
+		return escaped.toString();
 	}
 
 	/**
@@ -781,8 +858,58 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @param net
 	 */
 	protected void setUpHierarchicTree(SingleEntityNetwork net) {
+		// files written before #103 did not escape the labels of the hierarchy
+		repairUnescapedHierarchyLabels(net);
 		// links the hierarchy to the description nodes, and adds the missing ones at its top level (#66)
 		net.updateNodeHierarchy();
+	}
+
+	/**
+	 * Repairs the labels that files written before #103 split into folders (#103).
+	 * <br/>
+	 * Those files did not escape the labels of the {@code tree} declaration, so the description
+	 * {@code AreRelated(member3,person3)} of a node of a MEBN situation-specific network was read
+	 * as a folder {@code AreRelated} holding {@code member3} and {@code person3}, and the node was
+	 * then added again at the top level. A folder whose children are all leaves is turned back into
+	 * one entry when its label and children, written {@code label(child,child)}, are the
+	 * description of a node, and that description is not an entry already.
+	 * @param net : the network just loaded, before its hierarchy is linked to its nodes
+	 */
+	protected void repairUnescapedHierarchyLabels(SingleEntityNetwork net) {
+		NodeHierarchy hierarchy = net.getNodeHierarchy();
+		if (hierarchy == null || hierarchy.isEmpty()) {
+			return;
+		}
+		java.util.Set<String> descriptions = new java.util.HashSet<String>();
+		for (Node node : net.getDescriptionNodes()) {
+			descriptions.add(node.getDescription());
+		}
+		java.util.Set<String> labels = new java.util.HashSet<String>();
+		for (NodeHierarchy.Entry entry : hierarchy.getRoot().breadthFirst()) {
+			if (entry.isLeaf()) {
+				labels.add(entry.getLabel());
+			}
+		}
+		boolean changed = false;
+		for (NodeHierarchy.Entry entry : hierarchy.getRoot().breadthFirst()) {
+			if (entry == hierarchy.getRoot() || entry.isLeaf()) {
+				continue;
+			}
+			boolean childrenAreLeaves = true;
+			for (NodeHierarchy.Entry child : entry.getChildren()) {
+				childrenAreLeaves &= child.isLeaf();
+			}
+			String joined = entry.toTreeString();
+			if (childrenAreLeaves && descriptions.contains(joined) && !labels.contains(joined)) {
+				entry.removeAllChildren();
+				entry.setLabel(joined);
+				labels.add(joined);
+				changed = true;
+			}
+		}
+		if (changed) {
+			hierarchy.fireChanged();
+		}
 	}
 	
 	
@@ -997,7 +1124,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		stream.println("     name = \"" + net.getName() + "\";");
 		String tree = saveNodeHierarchy(net.getNodeHierarchy());
 		if (tree != null)
-			stream.println("     tree = \"" + tree + "\";");
+			stream.println("     tree = \"" + escapeString(tree) + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Description = \"" + ProbabilisticNode.getDescriptionColor().getRGB() + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Explanation = \"" + ProbabilisticNode.getExplanationColor().getRGB() + "\";");
 		
@@ -1292,7 +1419,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	protected void saveNodeLabelAndPosition(PrintStream stream, Node node) {
 		stream.println(
-				"     label = \"" + node.getDescription() + "\";");
+				"     label = \"" + escapeString(node.getDescription()) + "\";");
 		stream.println(
 			"     position = ("
 				+ (int) node.getPosition().getX()
