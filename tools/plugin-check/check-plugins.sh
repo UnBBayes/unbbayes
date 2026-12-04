@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Installs every module's plug-in ZIP into a fresh unpacked UnBBayes download, the way the install
+# instructions tell users to, and checks that each plug-in loads (issue #409, release bar #408).
+#
+# Usage, from the repository root:
+#   tools/plugin-check/check-plugins.sh            # build everything, then check
+#   tools/plugin-check/check-plugins.sh --no-build # check the ZIPs already in */target
+#
+# For each ZIP it prints OK, FAIL (with the reasons) or SKIP (the ZIP has no plugin.xml: a stand-alone
+# program, not a plug-in), then a summary. Exits 1 if any plug-in fails.
+# The check itself is unbbayes.tools.PluginLoadCheck (src/test/java).
+set -eo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+WORK="$ROOT/target/plugin-check"
+cd "$ROOT"
+
+if [ "$1" != "--no-build" ]; then
+	echo "== Building the core download and the modules"
+	# install compiles the test classes too (-DskipTests skips only running them): the check lives there
+	mvn -B -q -DskipTests install assembly:single
+	# -fae: a module that does not build is reported below (its ZIP is missing), the others still get checked
+	mvn -B -q -T 1C -fae -DskipTests -f modules/pom.xml install > "$ROOT/target/modules-build.log" 2>&1 \
+		|| { echo "  some modules do not build:"; grep -E 'Failed to execute goal' "$ROOT/target/modules-build.log" \
+			| sed -E 's/.*on project ([^:]+):.*/    \1/' | sort -u; }
+	echo "== Packaging each module's ZIP"
+	# assembly:single is not bound to a phase, and the aggregator has no descriptor of its own
+	find modules -name dist.xml -not -path '*/target/*' -not -path '*/src/*' | while read -r d; do
+		dirname "$d"
+	done | sort -u | xargs -P 8 -n 1 sh -c 'mkdir -p "$1/target"; mvn -B -q -o -f "$1/pom.xml" assembly:single >"$1/target/assembly.log" 2>&1 \
+		|| echo "  packaging failed: $1 (see $1/target/assembly.log)"' _
+fi
+
+CORE_ZIP="$(ls target/unbbayes-*-dist.zip | head -1)"
+[ -f "$CORE_ZIP" ] || { echo "No core download in target/; run without --no-build"; exit 2; }
+
+rm -rf "$WORK"; mkdir -p "$WORK/base"
+unzip -q "$CORE_ZIP" -d "$WORK/base"
+BASE="$(ls -d "$WORK"/base/*/ | head -1)"; BASE="${BASE%/}"
+
+# Extract every ZIP once, and note which plug-in ids each one provides and which ones it imports
+ZIPS="$WORK/zips"; mkdir -p "$ZIPS"
+: > "$WORK/provides.txt"; : > "$WORK/imports.txt"
+for zip in $(find modules -path '*/target/*.zip' -not -path '*/target/plugin-check/*' | sort); do
+	name="$(basename "$zip" .zip)"
+	mkdir -p "$ZIPS/$name"; unzip -q "$zip" -d "$ZIPS/$name"
+	find "$ZIPS/$name" -name plugin.xml | while read -r descriptor; do
+		id="$(grep -oE '<plugin[[:space:]][^>]*id="[^"]+"' "$descriptor" | sed -E 's/.*id="([^"]+)".*/\1/' | head -1)"
+		[ -n "$id" ] && echo "$id $name" >> "$WORK/provides.txt"
+		grep -oE '<import[^>]*plugin-id="[^"]+"' "$descriptor" | sed -E 's/.*plugin-id="([^"]+)".*/\1/' \
+			| while read -r imported; do echo "$name $imported" >> "$WORK/imports.txt"; done
+	done
+done
+
+# The ZIPs a ZIP needs: those providing its imports, transitively (the core's own plug-ins are already there)
+requires() {
+	local name="$1" seen="$2"
+	for imported in $(awk -v n="$name" '$1 == n { print $2 }' "$WORK/imports.txt"); do
+		for provider in $(awk -v i="$imported" '$1 == i { print $2 }' "$WORK/provides.txt"); do
+			case " $seen " in *" $provider "*) continue ;; esac
+			seen="$seen $provider"
+			seen="$(requires "$provider" "$seen")"
+		done
+	done
+	echo "$seen"
+}
+
+ok=0; failed=0; skipped=0; summary=()
+for zipdir in "$ZIPS"/*/; do
+	name="$(basename "$zipdir")"
+	if ! find "$zipdir" -name plugin.xml | grep -q .; then
+		skipped=$((skipped + 1)); summary+=("SKIP $name (no plugin.xml: not a plug-in)")
+		continue
+	fi
+	home="$WORK/check/$name"; mkdir -p "$WORK/check"
+	cp -R "$BASE" "$home"
+	folders=()
+	for entry in "$zipdir"*; do
+		cp -R "$entry" "$home/plugins/"
+		folders+=("$home/plugins/$(basename "$entry")")
+	done
+	# prerequisites: installed too, but only this ZIP's own plug-ins are checked
+	extra=""
+	for dependency in $(requires "$name" "$name"); do
+		[ "$dependency" = "$name" ] && continue
+		cp -R "$ZIPS/$dependency"/* "$home/plugins/"
+		extra="$extra $dependency"
+	done
+	jar="$(ls "$home"/unbbayes-*.jar | head -1)"
+	set +e
+	out="$(java -Djava.awt.headless=true -Dunbbayes.home="$home" -Dlog4j.configuration=file:/dev/null \
+		-cp "$jar:$home/lib/*:$ROOT/target/test-classes" unbbayes.tools.PluginLoadCheck "${folders[@]}" 2>"$home/check.err")"
+	rc=$?
+	set -e
+	with="${extra:+ (with$extra)}"
+	if [ $rc -eq 0 ]; then
+		ok=$((ok + 1)); summary+=("OK   $name$with")
+	else
+		failed=$((failed + 1)); summary+=("FAIL $name$with")
+		echo "-- FAIL $name$with"
+		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /'
+		echo "$out" | grep -qE '^(OK|FAILED) ' || tail -3 "$home/check.err" | sed 's/^/   stderr: /'
+	fi
+done
+
+echo "== Summary"
+printf '%s\n' "${summary[@]}"
+echo "ok=$ok failed=$failed skipped=$skipped"
+[ $failed -eq 0 ]
