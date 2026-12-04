@@ -105,6 +105,7 @@ nav:
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
+          - Redes multisseccionadas: pt/redes-multisseccionadas.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
@@ -112,6 +113,8 @@ nav:
       - Learn a network from data with the API: tutorials/learning-api.md
       - Object-oriented networks: tutorials/oobn.md
       - Object-oriented networks with the API: tutorials/oobn-api.md
+      - Multiply-sectioned networks: tutorials/msbn.md
+      - Multiply-sectioned networks with the API: tutorials/msbn-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md

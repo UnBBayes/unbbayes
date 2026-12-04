@@ -190,5 +190,5 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
 
 - [Object-oriented networks with the API](../tutorials/oobn-api.md) (em inglês): os mesmos passos em código
   Java.
-- Redes multisseccionadas ([#418](https://github.com/UnBBayes/unbbayes/issues/418)): seções, a hiperárvore e a
+- [Redes multisseccionadas](redes-multisseccionadas.md): seções, a hiperárvore e a
   mudança de atenção, na MSBN em que este modelo se compila.

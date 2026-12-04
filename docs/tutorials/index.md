@@ -22,7 +22,7 @@ the plug-in installed from its ZIP, as you install it.
 | Incremental learning | Update a network with new data | Planned ([#415](https://github.com/UnBBayes/unbbayes/issues/415)) |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | Approximate inference | Planned ([#416](https://github.com/UnBBayes/unbbayes/issues/416)) |
 | OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
-| MSBN | Multiply-sectioned networks | Planned ([#418](https://github.com/UnBBayes/unbbayes/issues/418)) |
+| MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
 | LPE, Noisy-MAX, incremental junction tree | Most probable explanation and more | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
 | MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
