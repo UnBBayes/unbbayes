@@ -151,7 +151,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * a file, then change {@link #setPrintStreamBuilder(IPrintStreamBuilder)}
 	 * @param  output file where the net should be saved.
 	 * @param graph network to be saved.
+	 * @throws IllegalArgumentException if the network has a node that cannot be saved (a continuous
+	 * node, #102). Nothing is written then.
 	 * @see #getPrintStreamBuilder()
+	 * @see #checkNetworkCanBeSaved(SingleEntityNetwork)
 	 */
 	public void save(File output, Graph graph) throws FileNotFoundException {
 		if (output.getName().lastIndexOf(".") < 0) {
@@ -159,9 +162,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			output = new File(name);
 		}
 		
-		PrintStream stream = getPrintStreamBuilder().getPrintStreamFromFile(output);
-		
 		SingleEntityNetwork net = (SingleEntityNetwork) graph;
+		
+		// check all nodes before writing anything (#102)
+		this.checkNetworkCanBeSaved(net);
+		
+		PrintStream stream = getPrintStreamBuilder().getPrintStreamFromFile(output);
 		
 		this.saveNetHeader(stream, net);
 
@@ -188,6 +194,38 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		stream.close();
 	}
 	
+	/**
+	 * Checks, before anything is written, that every node of the network can be saved in a .net file.
+	 * @param net : the network to be saved
+	 * @throws IllegalArgumentException if a node cannot be saved
+	 * @see #checkNodeCanBeSaved(Node)
+	 */
+	protected void checkNetworkCanBeSaved(SingleEntityNetwork net) {
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			this.checkNodeCanBeSaved(net.getNodeAt(i));
+		}
+	}
+
+	/**
+	 * Checks that a node can be saved in a .net file (#102).
+	 * <br/>
+	 * Continuous nodes cannot. Hugin's .net grammar has conditional Gaussian nodes, but NetIO cannot
+	 * read their distributions back ({@link #loadPotentialDataContinuous(StreamTokenizer, Node)}
+	 * skips them), and it wrote them in a form that does not match UnBBayes' model (one coefficient
+	 * per parent, discrete parents included, and a single distribution whatever the states of the
+	 * discrete parents). Continuous nodes are deprecated in UnBBayes core; XMLBIF saves them.
+	 * Subclasses may override this method to accept more nodes.
+	 * @param node : node to check
+	 * @throws IllegalArgumentException if the node cannot be saved
+	 */
+	protected void checkNodeCanBeSaved(Node node) {
+		if (node instanceof ContinuousNode) {
+			throw new IllegalArgumentException("Cannot save the continuous node " + node.getName()
+					+ " in the .net format: UnBBayes cannot read the distribution of a continuous node back from a .net file."
+					+ " Save the network as XMLBIF (.xml) instead.");
+		}
+	}
+
 	/**
 	 * Loads a network from file, specifying what instance of {@link SingleEntityNetwork} to fill,
 	 * and what instance of {@link IProbabilisticNetworkBuilder} to use in order
@@ -1124,6 +1162,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	protected void savePotentialDeclarationBody(PrintStream stream, Node node, SingleEntityNetwork net) {
 		if (node instanceof ContinuousNode) {
+			// not reached from save(File, Graph), which refuses continuous nodes (#102)
 			// TODO stub!!
 			// TODO implement continuous node's potential treatment
 			Debug.println(this.getClass(), "TODO implement continuous node's potential treatment: " + node);
