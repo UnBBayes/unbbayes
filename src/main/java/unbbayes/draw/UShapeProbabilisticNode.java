@@ -545,7 +545,8 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 			
 	     	
 	       	popup.setEnabled(true);
-			popup.show(arg0.getComponent(),arg0.getX(),arg0.getY());
+			// under the pointer at any zoom (#59)
+			getCanvas().showPopup(popup, arg0.getComponent(), arg0.getX(), arg0.getY());
 	    }
 	}
 
