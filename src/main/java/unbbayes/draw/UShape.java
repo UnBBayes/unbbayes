@@ -1412,6 +1412,10 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void mousePressed(MouseEvent arg0) {
+		// a move may start here: let the canvas note where everything is (undo, #12)
+		if (getCanvas() != null) {
+			getCanvas().onGestureStarted(this);
+		}
 		// set mouse pressed point
 		pressedPoint.x = arg0.getX();
 		pressedPoint.y = arg0.getY();
@@ -1488,6 +1492,11 @@ public class UShape extends JComponent implements ActionListener,
 		if (getUseSelection() == false) {
 			getCanvas().mouseReleased(arg0.getX() + getGlobalX(),
 					arg0.getY() + getGlobalY());
+		}
+
+		// the drag (if any) is over: one undo step for the whole move (#12)
+		if (getCanvas() != null) {
+			getCanvas().onGestureEnded(this);
 		}
 	}
 

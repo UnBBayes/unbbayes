@@ -135,7 +135,10 @@ public class UShapeSizeBtn extends UShape implements MouseMotionListener, MouseL
 
 
 	public void mousePressed(MouseEvent arg0) {
-
+		// a resize starts: let the canvas note every node's size (undo, #12)
+		if (getCanvas() != null) {
+			getCanvas().onGestureStarted(this);
+		}
 	}
 
 
@@ -147,6 +150,8 @@ public class UShapeSizeBtn extends UShape implements MouseMotionListener, MouseL
 		Rectangle rc = getDraggedRect( arg0.getX(), arg0.getY() );
 		
 		getCanvas().drawResizeRectReleased(rc); 
+		// one undo step for the whole resize (#12)
+		getCanvas().onGestureEnded(this);
 	}
 }
 

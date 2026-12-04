@@ -86,6 +86,7 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
+import unbbayes.gui.undo.NodeBoundsEdit;
 import unbbayes.gui.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
@@ -2001,6 +2002,42 @@ public class GraphPane extends UCanvas {
 					Collections.<Edge> emptyList());
 			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
 					resource.getString("pasteItem"), afterUndoOrRedo));
+		}
+	}
+
+	/** Where every node was when the current drag started; null when no drag is under way. */
+	private Map<Node, java.awt.geom.Rectangle2D.Double> boundsAtGestureStart;
+
+	/**
+	 * Remembers where every node is, because a move or resize may start (undo slice 4,
+	 * ADR-002). Skipped in compiled mode, where nothing is recorded.
+	 */
+	@Override
+	public void onGestureStarted(UShape s) {
+		super.onGestureStarted(s);
+		Graph graph = controller == null ? null : controller.getGraph();
+		boundsAtGestureStart = graph instanceof Network && isStructureEditable()
+				? NodeBoundsEdit.capture(graph.getNodes())
+				: null;
+	}
+
+	/**
+	 * Records the drag that just ended as one "Move" or "Resize" step, however many pixels
+	 * the shapes went through. A press and release that moved nothing records nothing.
+	 */
+	@Override
+	public void onGestureEnded(UShape s) {
+		super.onGestureEnded(s);
+		Map<Node, java.awt.geom.Rectangle2D.Double> before = boundsAtGestureStart;
+		boundsAtGestureStart = null;
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (before == null || !(graph instanceof Network)) {
+			return;
+		}
+		NodeBoundsEdit edit = NodeBoundsEdit.between(before, graph.getNodes(),
+				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
+		if (edit != null) {
+			undoManager.addEdit(edit);
 		}
 	}
 

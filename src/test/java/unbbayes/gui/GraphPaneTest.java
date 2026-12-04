@@ -837,4 +837,99 @@ public class GraphPaneTest {
 		assertEquals(before, signature());
 		assertFalse(pane.canUndo());
 	}
+
+	/** Runs everything already queued on the event thread (component-moved events, etc.). */
+	private static void flushEvents() {
+		try {
+			javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
+				public void run() {
+				}
+			});
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static java.awt.event.MouseEvent mouse(Component source, int id) {
+		return new java.awt.event.MouseEvent(source, id, 0L, 0, 5, 5, 1, false,
+				java.awt.event.MouseEvent.BUTTON1);
+	}
+
+	/**
+	 * Press on a node, move it in 20 small steps, release: one "Move" step. Undo puts the
+	 * node and its shape back; redo moves them again.
+	 */
+	@Test
+	public void testUndoRedoMoveIsOneStep() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		unbbayes.draw.UShape shape = pane.getNodeUShape(asia);
+		double x0 = asia.getPosition().x, y0 = asia.getPosition().y;
+		int sx = shape.getX(), sy = shape.getY();
+
+		shape.mousePressed(mouse(shape, java.awt.event.MouseEvent.MOUSE_PRESSED));
+		for (int step = 1; step <= 20; step++) {
+			shape.setLocation(sx + 3 * step, sy + 2 * step);
+		}
+		flushEvents(); // componentMoved writes the position into the node
+		shape.mouseReleased(mouse(shape, java.awt.event.MouseEvent.MOUSE_RELEASED));
+		assertEquals(x0 + 60, asia.getPosition().x, 0.5);
+
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Move") || name.endsWith("Mover"));
+		pane.undo();
+		assertFalse("the whole drag was one step", pane.canUndo());
+		assertEquals(x0, asia.getPosition().x, 0.5);
+		assertEquals(y0, asia.getPosition().y, 0.5);
+		assertEquals("the shape is drawn where the node is", (int) x0, pane.getNodeUShape(asia).getX());
+		pane.redo();
+		assertEquals(x0 + 60, asia.getPosition().x, 0.5);
+		assertEquals(y0 + 40, asia.getPosition().y, 0.5);
+	}
+
+	/** Pressing and releasing on a node without moving it records nothing. */
+	@Test
+	public void testClickWithoutMovingRecordsNothing() {
+		GraphPane pane = this.window.getGraphPane();
+		unbbayes.draw.UShape shape = pane.getNodeUShape(net.getNode("Asia"));
+		shape.mousePressed(mouse(shape, java.awt.event.MouseEvent.MOUSE_PRESSED));
+		flushEvents();
+		shape.mouseReleased(mouse(shape, java.awt.event.MouseEvent.MOUSE_RELEASED));
+		assertFalse(pane.canUndo());
+	}
+
+	/** A gesture that changes a node's size is named "Resize" and undone in one step. */
+	@Test
+	public void testUndoResize() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		unbbayes.draw.UShape shape = pane.getNodeUShape(asia);
+		int w0 = asia.getWidth();
+		pane.onGestureStarted(shape);
+		shape.setSize(shape.getWidth() + 40, shape.getHeight());
+		flushEvents(); // componentResized writes the size into the node
+		pane.onGestureEnded(shape);
+		assertEquals(w0 + 40, asia.getWidth());
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Resize") || name.endsWith("Redimensionar"));
+		pane.undo();
+		assertEquals(w0, asia.getWidth());
+	}
+
+	/** No move is recorded in compiled mode. */
+	@Test
+	public void testNoMoveRecordedWhenCompiled() {
+		GraphPane pane = this.window.getGraphPane();
+		unbbayes.draw.UShape shape = pane.getNodeUShape(net.getNode("Asia"));
+		this.window.setBCompiled(true);
+		try {
+			pane.onGestureStarted(shape);
+			shape.setLocation(shape.getX() + 30, shape.getY());
+			flushEvents();
+			pane.onGestureEnded(shape);
+		} finally {
+			this.window.setBCompiled(false);
+		}
+		assertFalse(pane.canUndo());
+	}
 }
