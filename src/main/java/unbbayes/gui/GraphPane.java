@@ -2122,6 +2122,13 @@ public class GraphPane extends UCanvas {
 		public void run() {
 			if (controller != null) {
 				controller.unselectAll();
+				// Nothing is selected now, so the Name and Description fields would show a
+				// node's old values (e.g. the name a rename just undid): clear them.
+				NetworkWindow screen = controller.getScreen();
+				if (screen != null) {
+					screen.getTxtName().setText("");
+					screen.getTxtDescription().setText("");
+				}
 			}
 			update();
 			repaint();

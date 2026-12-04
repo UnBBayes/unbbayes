@@ -985,4 +985,15 @@ public class GraphPaneTest {
 		pane.redo();
 		assertEquals("Visited Asia recently", asia.getDescription());
 	}
+
+	/** After undo the Name field does not keep showing the name that was undone. */
+	@Test
+	public void testUndoClearsTheNameField() {
+		GraphPane pane = this.window.getGraphPane();
+		select(pane, "Asia");
+		typeAndEnter(this.window.getTxtName(), "Travel");
+		pane.undo();
+		assertEquals("", this.window.getTxtName().getText());
+		assertEquals("", this.window.getTxtDescription().getText());
+	}
 }
