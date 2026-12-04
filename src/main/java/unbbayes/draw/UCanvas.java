@@ -615,22 +615,61 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		super.paint(g);
 	}
 
-	/** Whether {@link #paintComponent(Graphics)} draws the dot grid, see {@link #setShowGrid(boolean)}. */
-	private boolean showGrid = true;
+	/**
+	 * Whether {@link #paintComponent(Graphics)} draws the dot grid on this canvas, see
+	 * {@link #setShowGrid(boolean)}; null to follow the user's choice in
+	 * {@link GridPreference} (issue #32).
+	 */
+	private Boolean showGrid = null;
+
+	/** True while the grid is left out temporarily, see {@link #setGridSuppressed(boolean)}. */
+	private boolean gridSuppressed = false;
 
 	/**
-	 * @return true if the canvas paints a subtle dot grid behind the network (the default)
+	 * @return true if the canvas paints a subtle dot grid behind the network: the value set
+	 * with {@link #setShowGrid(boolean)}, else the user's choice from the View menu
+	 * ({@link GridPreference}, on by default)
 	 */
 	public boolean isShowGrid() {
-		return showGrid;
+		return showGrid != null ? showGrid.booleanValue() : GridPreference.isShowGrid();
 	}
 
 	/**
-	 * @param showGrid whether the canvas paints a subtle dot grid behind the network. It is
-	 * never painted when printing; turn it off to export the network as an image.
+	 * Shows or hides the grid on this canvas only, whatever the user chose in the View menu,
+	 * until {@link #useGridPreference()} is called. It is never painted when printing.
+	 *
+	 * @param showGrid whether the canvas paints a subtle dot grid behind the network
 	 */
 	public void setShowGrid(boolean showGrid) {
-		this.showGrid = showGrid;
+		this.showGrid = Boolean.valueOf(showGrid);
+		repaint();
+	}
+
+	/**
+	 * Makes this canvas follow the user's choice in the View menu again (the default), after
+	 * {@link #setShowGrid(boolean)}.
+	 */
+	public void useGridPreference() {
+		this.showGrid = null;
+		repaint();
+	}
+
+	/**
+	 * @return true while the grid is left out temporarily, e.g. while the network is saved
+	 * as an image
+	 */
+	public boolean isGridSuppressed() {
+		return gridSuppressed;
+	}
+
+	/**
+	 * Leaves the grid out temporarily without changing {@link #isShowGrid()}, e.g. while the
+	 * network is saved as an image; set it back to false afterwards.
+	 *
+	 * @param suppressed true to leave the grid out
+	 */
+	public void setGridSuppressed(boolean suppressed) {
+		this.gridSuppressed = suppressed;
 		repaint();
 	}
 
@@ -661,7 +700,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		super.paintComponent(g);
 		Graphics2D g2 = (Graphics2D) g;
 
-		if (isShowGrid() && !isPaintingForPrint()) {
+		if (isShowGrid() && !isGridSuppressed() && !isPaintingForPrint()) {
 			paintGrid(g);
 		}
 

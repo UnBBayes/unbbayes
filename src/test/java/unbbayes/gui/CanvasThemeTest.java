@@ -17,6 +17,7 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.draw.CanvasPalette;
+import unbbayes.draw.GridPreferenceTestSupport;
 import unbbayes.draw.UShape;
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
@@ -129,6 +130,17 @@ public class CanvasThemeTest {
 	 */
 	@Test
 	public void canvasPaintsADotGridThatCanBeTurnedOff() throws Exception {
+		// the grid follows the user's View menu choice: test against the default, not
+		// whatever the person running the tests picked (issue #32)
+		GridPreferenceTestSupport.useScratchNode();
+		try {
+			checkDotGrid();
+		} finally {
+			GridPreferenceTestSupport.restore();
+		}
+	}
+
+	private void checkDotGrid() throws Exception {
 		for (boolean dark : new boolean[] { false, true }) {
 			if (dark) {
 				FlatDarkLaf.setup();
