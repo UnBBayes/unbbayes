@@ -26,6 +26,7 @@ import org.java.plugin.registry.PluginPrerequisite;
 import org.java.plugin.standard.StandardPluginLocation;
 
 import unbbayes.io.exception.UBIOException;
+import unbbayes.util.ApplicationDirectory;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 
@@ -105,19 +106,28 @@ public class UnBBayesPluginContextHolder {
 	}
 	
 	/**
-	 * Loads plugins situated at {@link #getPluginsDirectoryName()} folder
+	 * Loads plugins situated at {@link #getPluginsDirectory()} folder
 	 * and publish them (make them usable).
+	 * If that folder does not exist, a warning is printed to the standard error
+	 * and no plugin is published.
 	 * @throws IOException
 	 */
 	public synchronized void publishPlugins() throws IOException {
-		// search for files inside plugin directory
-		File pluginsDir = new File(getPluginsDirectoryName());
+		// search for files inside plugin directory.
+		// The directory is resolved against the installation folder rather than only the working directory (issue #34)
+		File pluginsDir = getPluginsDirectory();
 		File[] plugins = null;
 		if (pluginsDir.isDirectory()) {
 			plugins = pluginsDir.listFiles();
 		} else if (pluginsDir.isFile()) {
 			plugins = new File[1];
 			plugins[0] = pluginsDir;
+		} else {
+			// without plug-ins UnBBayes has no file formats (NET, XMLBIF, DNE...), so tell the user even when not debugging
+			System.err.println("[WARNING] " + getClass().getName() + ": plug-in folder not found at " 
+					+ pluginsDir.getAbsolutePath() 
+					+ ". No plug-in will be loaded. Start UnBBayes from its installation folder or set -D" 
+					+ ApplicationDirectory.HOME_PROPERTY + "=<installation folder>.");
 		}
 
 		// publish (load) plugins
@@ -178,6 +188,18 @@ public class UnBBayesPluginContextHolder {
 	 */
 	public void setPluginsDirectoryName(String pluginsDirectoryName) {
 		this.pluginsDirectoryName = pluginsDirectoryName;
+	}
+	
+	/**
+	 * Obtains the folder (or file) from where {@link #publishPlugins()} loads plugins.
+	 * {@link #getPluginsDirectoryName()} is resolved with {@link ApplicationDirectory#resolve(String)},
+	 * so a relative name (by default "plugins") is looked up next to the UnBBayes jar
+	 * before the working directory, and launching UnBBayes from another folder still finds
+	 * its plugins (issue #34).
+	 * @return the resolved plugins folder. It may not exist.
+	 */
+	public File getPluginsDirectory() {
+		return ApplicationDirectory.resolve(getPluginsDirectoryName());
 	}
 	
 	/**

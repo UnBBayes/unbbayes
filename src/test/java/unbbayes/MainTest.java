@@ -4,6 +4,12 @@ import static org.junit.Assert.*;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+import javax.swing.SwingUtilities;
 
 import org.junit.After;
 import org.junit.AfterClass;
@@ -138,6 +144,34 @@ public class MainTest {
 		
 		Files.delete(output.toPath());
 		
+	}
+
+	/**
+	 * Test method for {@link unbbayes.Main#startGraphicalMode(String[], unbbayes.Main.GuiStarter)}:
+	 * the GUI start-up routine must run on the Swing event dispatch thread
+	 * and receive the command line arguments (issue #36).
+	 */
+	@Test
+	public final void testStartGraphicalModeRunsOnEventDispatchThread() throws Exception {
+		// this test runs on the JUnit thread, not on the EDT
+		assertFalse(SwingUtilities.isEventDispatchThread());
+		
+		final CountDownLatch started = new CountDownLatch(1);
+		final AtomicBoolean ranOnEdt = new AtomicBoolean(false);
+		final AtomicReference<String[]> receivedArgs = new AtomicReference<String[]>();
+		String[] args = {"-gui", "-n", "some.net"};
+		
+		Main.startGraphicalMode(args, new Main.GuiStarter() {
+			public void start(String[] arguments) {
+				ranOnEdt.set(SwingUtilities.isEventDispatchThread());
+				receivedArgs.set(arguments);
+				started.countDown();
+			}
+		});
+		
+		assertTrue("GUI starter was not called", started.await(10, TimeUnit.SECONDS));
+		assertTrue("GUI must be started on the event dispatch thread", ranOnEdt.get());
+		assertArrayEquals(args, receivedArgs.get());
 	}
 
 }
