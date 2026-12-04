@@ -162,6 +162,8 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<build>
+		<!-- Keep the jar name that plugins/unbbayes.plugin.module.stub/plugin.xml expects (#148) -->
+		<finalName>unbbayes.plugin.module.stub-${project.version}</finalName>
 		<plugins>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
