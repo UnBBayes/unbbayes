@@ -47,9 +47,9 @@
       <unpack>false</unpack>
       <scope>runtime</scope>
       <includes>
-      <!-- Only include UnBMiner-specific libs - do not include UnBBayes' dependency -->
-        <include>plot*.jar</include>
-        <include>miglayout15-swing*.jar</include>
+      <!-- Only include UnBMiner-specific libs - do not include UnBBayes' dependency. Patterns are groupId:artifactId, not file names (#316) -->
+        <include>guess:plot</include>
+        <include>guess:miglayout15-swing</include>
       </includes>
     </dependencySet>
   </dependencySets>

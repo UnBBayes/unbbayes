@@ -106,7 +106,10 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 			Debug.println(this.getClass(), "Pre WAIT interrupted", e);
 		}
 		ILController ilc = new ILController(pn, ssList, constructionController
-				.getVariables());
+				.getVariables(), constructionController.getMatrix(),
+				constructionController.getVector(), constructionController
+						.getCaseNumber(), constructionController.isCompacted());
+		ssList = ilc.getFrontierSet();
 		try {
 			Thread.sleep(2000);
 		} catch (Throwable e) {

@@ -375,6 +375,7 @@ public class TextModeLearningToolkit extends LearningToolkit {
 		for(int i = 0; i < length ; i++) {
         	LearningNode variable  = (LearningNode)getVariables().get(i); 
         	float[][] pre_arrayNijk =  dataBaseForEachRV.get(variable);
+        	List<String> preParents = parentsForEachRV.get(variable);
         	
 //        	if (variable.getName().equalsIgnoreCase("asia")){
 //        		System.out.println();
@@ -401,7 +402,11 @@ for2:       for (int j = 0; j < parentsLength; j++) {
                 table.addVariable(pai);											// <- Updated table for new parents
             }
            
-            if (pre_arrayNijk != null) {										// <- Add previous data to new data
+            if (pre_arrayNijk != null && !isSameFamily(variable, preParents, pre_arrayNijk, arrayNijk)) {
+            	// the stored counts are for another parent set: their cells do not match the new table (LEARN-06, #364)
+            	System.err.println("Parameter learning of " + variable.getName() + ": parents changed from " + preParents
+            			+ " to " + parentsForEachRV.get(variable) + "; counts from earlier data sets are not added");
+            } else if (pre_arrayNijk != null) {										// <- Add previous data to new data
             	
             	Debug.println(java.util.Arrays.toString(pre_arrayNijk[0]) + " " + java.util.Arrays.toString(arrayNijk[0]));
             	addArrays(variable, arrayNijk, pre_arrayNijk);
@@ -412,6 +417,26 @@ for2:       for (int j = 0; j < parentsLength; j++) {
         }      
 		
 		this.normalizeCPTs(getLearnedNet()); // normalize the CPT of all nodes in the network 
+	}
+
+	/**
+	 * Whether counts stored for {@code previousParents} can be added cell by cell to the counts just
+	 * made for the current parents of {@code variable}: same parents in the same order, same shape.
+	 */
+	protected boolean isSameFamily(LearningNode variable, List<String> previousParents, float[][] previous,
+			float[][] current) {
+		if (previousParents == null || !previousParents.equals(parentsForEachRV.get(variable))) {
+			return false;
+		}
+		if (previous.length != current.length) {
+			return false;
+		}
+		for (int j = 0; j < previous.length; j++) {
+			if (previous[j].length != current[j].length) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public void addArrays(LearningNode variable, float[][] first, float[][] second) { 

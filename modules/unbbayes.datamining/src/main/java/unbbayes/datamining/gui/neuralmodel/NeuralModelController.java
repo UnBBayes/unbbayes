@@ -1,5 +1,6 @@
 package unbbayes.datamining.gui.neuralmodel;
 
+import unbbayes.datamining.utils.ModelObjectInput;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.print.PageFormat;
@@ -166,7 +167,7 @@ public class NeuralModelController {
     int returnVal = fileChooser.showOpenDialog(mainScreen);
     if (returnVal == JFileChooser.APPROVE_OPTION){
       File selectedFile = fileChooser.getSelectedFile();
-      ObjectInputStream in = new ObjectInputStream(new FileInputStream(selectedFile));
+      ObjectInputStream in = ModelObjectInput.open(selectedFile);
       cnm = null;
       cnm = (CombinatorialNeuralModel)in.readObject();
       mainScreen.tabbedPaneRules.removeAll();

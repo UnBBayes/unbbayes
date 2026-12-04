@@ -89,6 +89,7 @@ import unbbayes.io.mebn.SaverPrOwlIO;
 import unbbayes.io.mebn.exceptions.IOMebnException;
 import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapperFactory;
 import unbbayes.io.mebn.prowl2.owlapi.mapper.IRIMapperFactory;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.LocalPROWLIRIMapper;
 import unbbayes.io.mebn.prowl2.owlapi.mapper.PROWLFileDocumentSourceFactory;
 import unbbayes.io.mebn.prowl2.owlapi.mapper.PROWLOntologyDocumentSourceFactory;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.IPROWL2SSBNIO;
@@ -310,6 +311,9 @@ public class OWLAPICompatiblePROWL2IO
 
 	private IRIMapperFactory ontologyIRIMapperFactory = new AutoVersionIRIMapperFactory();
 
+	/** Resolves the imported PR-OWL 2 ontologies (e.g. pr-owl-ssbn.owl) to local copies (#164). */
+	private OWLOntologyIRIMapper localPROWLIRIMapper = new LocalPROWLIRIMapper();
+
 	private PROWLOntologyDocumentSourceFactory documentSourceFactory = new PROWLFileDocumentSourceFactory();
 
 	private String[] knownDLReasonerNames = {
@@ -503,6 +507,8 @@ public class OWLAPICompatiblePROWL2IO
 			if (this.getProwl2DefinitionIRIMapper() != null) {
 				ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
 			}
+			// resolve the other PR-OWL 2 ontologies (e.g. pr-owl-ssbn.owl) to local copies too (#164)
+			this.addLocalPROWLIRIMapper(ontology.getOWLOntologyManager());
 
 			// update last owl reasoner
 			if (reasoner != null) {
@@ -3886,6 +3892,8 @@ public class OWLAPICompatiblePROWL2IO
 		if (this.getProwl2DefinitionIRIMapper() != null) {
 			ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
 		}
+		// resolve the other PR-OWL 2 ontologies (e.g. pr-owl-ssbn.owl) to local copies too (#164)
+		this.addLocalPROWLIRIMapper(ontology.getOWLOntologyManager());
 
 		// Check if PR-OWL 2 definition is imported.
 		IRI prowl2SchemaIRI = IRI.create(IPROWL2ModelUser.PROWL2_NAMESPACEURI);
@@ -6718,6 +6726,42 @@ public class OWLAPICompatiblePROWL2IO
 	}
 
 	/**
+	 * Adds {@link #getLocalPROWLIRIMapper()} (if not null) to the IRI mappers of the manager, once.
+	 * 
+	 * @param manager : manager that will resolve the owl:imports of PR-OWL 2 ontologies.
+	 * @see LocalPROWLIRIMapper
+	 */
+	protected void addLocalPROWLIRIMapper(OWLOntologyManager manager) {
+		OWLOntologyIRIMapper mapper = this.getLocalPROWLIRIMapper();
+		if (manager == null || mapper == null) {
+			return;
+		}
+		// just to avoid duplicate mapper
+		manager.getIRIMappers().remove(mapper);
+		manager.getIRIMappers().add(mapper);
+	}
+
+	/**
+	 * This mapper resolves the PR-OWL 2 ontologies that PR-OWL 2 files import, other than the PR-OWL2 definition
+	 * (see {@link #getProwl2DefinitionIRIMapper()}), to local copies. For example, files saved in PR-OWL2-SSBN
+	 * format import {@link IPROWL2SSBNIO#PROWL2_SSBN_NAMESPACEURI}, which imports pr-owl2-base.owl. The saved
+	 * imports declarations are not changed. If set to null, or if no local copy is found, these ontologies are read
+	 * from their IRIs (i.e. from the Web).
+	 * 
+	 * @return the mapper. By default, a {@link LocalPROWLIRIMapper}.
+	 */
+	public OWLOntologyIRIMapper getLocalPROWLIRIMapper() {
+		return localPROWLIRIMapper;
+	}
+
+	/**
+	 * @param localPROWLIRIMapper : see {@link #getLocalPROWLIRIMapper()}. Null disables it.
+	 */
+	public void setLocalPROWLIRIMapper(OWLOntologyIRIMapper localPROWLIRIMapper) {
+		this.localPROWLIRIMapper = localPROWLIRIMapper;
+	}
+
+	/**
 	 * This is a path to an OWL file containing PR-OWL2 definitions. This path will
 	 * be used in {@link #initialize()} so that
 	 * {@link #getProwl2DefinitionIRIMapper()} will be pointing to a file in this
@@ -7826,6 +7870,8 @@ public class OWLAPICompatiblePROWL2IO
 		if (this.getProwl2DefinitionIRIMapper() != null) {
 			ontology.getOWLOntologyManager().getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
 		}
+		// resolve the other PR-OWL 2 ontologies (e.g. pr-owl-ssbn.owl) to local copies too (#164)
+		this.addLocalPROWLIRIMapper(ontology.getOWLOntologyManager());
 
 		// Check if PR-OWL2-SSBN definition is imported.
 		IRI prowl2SSBNSchemaIRI = IRI.create(IPROWL2SSBNIO.PROWL2_SSBN_NAMESPACEURI);
@@ -9311,6 +9357,13 @@ public class OWLAPICompatiblePROWL2IO
 		// AutoVersionIRIMapper(file.getParentFile(), false)
 		// this should force owl:Imports to be resolved locally in same folder
 		manager.getIRIMappers().add(getOntologyIRIMapperFactory().createMapper(documentSource));
+		// imports of the PR-OWL 2 ontologies that are not in the same folder are read from local copies (#164):
+		// pr-owl2.owl from the PR-OWL2 definition file, before going to the network and retrying
+		// with setUpLocalPROWLSchema below, and the others (e.g. pr-owl-ssbn.owl) from the local copies
+		if (this.getProwl2DefinitionIRIMapper() != null) {
+			manager.getIRIMappers().add(this.getProwl2DefinitionIRIMapper());
+		}
+		this.addLocalPROWLIRIMapper(manager);
 
 		// load ontology from file and set as active
 		OWLOntology loadedOntology = null;

@@ -43,12 +43,62 @@ public class ILController extends ILToolkit {
 
     //ConstructionController constructionController;
 
-    public ILController(ProbabilisticNetwork pn,List<Object> ssList, ArrayList<Node> variables) {
+    /**
+     * Revises the structure of {@code pn} with a new data set.
+     * <p>
+     * The data set is the one read by {@code ConstructionController}: one row per case, one
+     * column per variable (column = {@link LearningNode#getPos()}), with {@code -1} for a
+     * missing value. The frontier statistics in {@code ssList} are updated in place with the
+     * counts of the new data, so they can be saved for the next update.
+     *
+     * @param pn the network to revise (changed in place)
+     * @param ssList the frontier set of sufficient statistics from the previous update
+     *        (an empty list for the first update)
+     * @param variables the {@link LearningNode}s of the data set, one per node of {@code pn}
+     * @param dataBase the new cases, {@code dataBase[case][variable position]} = state index
+     * @param vector repetition count of each row when {@code compacted}, else ignored
+     * @param caseNumber number of rows of {@code dataBase} to use
+     * @param compacted whether each row of {@code dataBase} stands for {@code vector[row]} cases
+     */
+    public ILController(ProbabilisticNetwork pn, List<Object> ssList, ArrayList<Node> variables,
+    		int[][] dataBase, int[] vector, long caseNumber, boolean compacted) {
+    	if (dataBase == null) {
+    		throw new IllegalArgumentException("The new data set is required for incremental learning");
+    	}
+    	if (compacted && vector == null) {
+    		throw new IllegalArgumentException("A compacted data set needs the repetition vector");
+    	}
+    	if (caseNumber > dataBase.length) {
+    		throw new IllegalArgumentException("caseNumber (" + caseNumber
+    				+ ") is larger than the number of rows (" + dataBase.length + ")");
+    	}
     	this.pn = pn;
-    	this.ssList = ssList;
-    	this.variables = variables;    	
+    	this.ssList = (ssList == null) ? new ArrayList<Object>() : ssList;
+    	this.variables = variables;
+    	// fields inherited from LearningToolkit, read by getFrequencies and g
+    	this.dataBase = dataBase;
+    	this.vector = vector;
+    	this.caseNumber = caseNumber;
+    	this.compacted = compacted;
         chooseBetterNet();
-       
+    }
+
+    /**
+     * @deprecated this constructor does not receive the new data set, so every count is zero
+     * and the structure never changes (LEARN-01, issue #359). Use
+     * {@link #ILController(ProbabilisticNetwork, List, ArrayList, int[][], int[], long, boolean)}.
+     */
+    @Deprecated
+    public ILController(ProbabilisticNetwork pn,List<Object> ssList, ArrayList<Node> variables) {
+    	this(pn, ssList, variables, new int[0][0], null, 0, false);
+    }
+
+    /**
+     * @return the frontier set of sufficient statistics, updated with the new data. This is the
+     * list to save for the next update.
+     */
+    public List<Object> getFrontierSet() {
+    	return ssList;
     }
     
     /**

@@ -1,36 +1,59 @@
-CONFIGURING MAVEN
-------------------
+UNBBAYES PLUG-IN TEMPLATE (HELLO WORLD)
+=======================================
 
-The first thing needed is to install the maven project in your computer.
+This is the template for a new UnBBayes plug-in. It adds a "stub" window under the Tools menu.
+UnBBayes loads plug-ins with the Java Plug-in Framework (JPF). A step-by-step guide is the
+"My first plug-in" page of the UnBBayes documentation (docs/wiki/my-first-plug-in.md).
 
-After that, it is necessary to install the maven plugin for your IDE, in this case, the Eclipse IDE.
-The update site for this plugin is: http://q4e.googlecode.com/svn/trunk/updatesite/.
-
-Before using this new Maven project, it is necessary to install the following libraries in
-the local repository. These jars were not found in common remote repositories.
-
-In the near future, these files shall be in unbbayes's remote project.
+License: GNU LGPL v3, like the UnBBayes core.
 
 
-<If you do not have UnBBayes in your local mvn repository or in your eclipse workspace, then execute the below command>
+WHAT IS IN HERE
+---------------
+pom.xml                    the Maven build. The UnBBayes core is a "provided" dependency.
+dist.xml                   what goes into the plug-in ZIP.
+src/main/java              the plug-in's code (StubModule extends unbbayes.util.extension.UnBBayesModule).
+src/test/java              UnBBayesMainDelegator: starts UnBBayes with this folder's plug-ins (for the IDE).
+plugins/unbbayes.plugin.module.stub/plugin.xml
+                           the plug-in descriptor: id, version, jar, and the extension it adds
+                           (here the core's "Module" extension point).
+plugins/unbbayes.core, plugins/unbbayes.io.NetIO
+                           copies of core descriptors, only used by UnBBayesMainDelegator.
 
-Go to /mvn_lib/unbbayes/>
-mvn install:install-file -DpomFile=pom.xml -Dpackaging=jar -Dfile=unbbayes-4.17.8.jar
+
+MAKING YOUR OWN PLUG-IN
+-----------------------
+1. Copy this folder.
+2. In pom.xml, change groupId, artifactId, version, name and description.
+3. Rename plugins/unbbayes.plugin.module.stub and, in its plugin.xml, change the plug-in id (it must be
+   unique among all installed plug-ins), the version, and the jar name: <artifactId>-<version>.jar.
+   Update the folder names in dist.xml.
+4. Write your classes. The extension points, and the parameters each one takes, are described in the
+   comments of plugins/unbbayes.core/plugin.xml in the UnBBayes core.
 
 
+BUILDING
+--------
+Install the UnBBayes core in your local Maven repository first (in the core's folder):
 
-CREATING A RELEASE
--------------------
+    mvn -DskipTests install
 
--> NEW RELEASE - ZIP FILE
-1. Change the pom file so that it defines the right version (majorVersion.NumberOfFeatures.NumberOfFixedBugs).
-2. Create dist file. Go to the projects root folder command line and run*:
-mvn assembly:assembly -Dmaven.test.skip=true
+Then, in this folder:
 
-RUNNING ON UNBBAYES
--------------------
-Just place the generated ZIP file into "plugins" folder.
+    mvn package
 
-RUNNING ON YOUR IDE (e.g. Eclipse)
--------------------
-Just run the "main" method at src/test/java/UnBBayesMainDelegator.java.
+This makes target/unbbayes.plugin.module.stub-1.0.0.jar and the plug-in ZIP,
+target/unbbayes.plugin.module.stub-1.0.0-dist.zip.
+
+
+INSTALLING IN UNBBAYES
+----------------------
+Unzip the ZIP into the "plugins" folder of an UnBBayes installation. This creates
+plugins/unbbayes.plugin.module.stub-1.0.0/. Restart UnBBayes (or use Plugins > Reload
+Plugins): "stub" appears under Tools.
+
+
+RUNNING FROM YOUR IDE
+---------------------
+Run the main method of src/test/java/UnBBayesMainDelegator.java with this folder as the working
+directory, so that UnBBayes finds this folder's "plugins" folder.

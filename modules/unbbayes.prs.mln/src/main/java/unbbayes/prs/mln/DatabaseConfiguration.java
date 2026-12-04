@@ -1,76 +1,128 @@
 package unbbayes.prs.mln;
 
 import java.io.File;
-import java.io.FileReader;
+import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.Reader;
+import java.io.InputStream;
 import java.net.URISyntaxException;
+import java.net.URL;
+import java.security.CodeSource;
+import java.util.Arrays;
 import java.util.Properties;
 
-import javax.swing.JOptionPane;
+import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
+/**
+ * Database settings of the MLN plug-in, read from {@value #CONFIGURATION_FILE_NAME} in the plug-in's folder.
+ * <p>
+ * The folder is found (issue #320) as:
+ * <ol>
+ * <li>the folder of the jar this class was loaded from, when it has {@value #CONFIGURATION_FILE_NAME}
+ * (the plug-in installed from its ZIP);</li>
+ * <li>otherwise, the first folder (by name) whose name contains {@value #PLUGIN_FOLDER_PREFIX} and that has
+ * {@value #CONFIGURATION_FILE_NAME}, in UnBBayes' configured plug-ins folder
+ * ({@link UnBBayesPluginContextHolder#getPluginsDirectory()}, which does not depend on the working
+ * directory). Files such as a plug-in ZIP left there are skipped.</li>
+ * </ol>
+ */
 public class DatabaseConfiguration {
 
-	private static String applicationPropertyPath = "configuration.properties";
+	/** Name of the settings file in the plug-in folder */
+	public static final String CONFIGURATION_FILE_NAME = "configuration.properties";
 
-	private String jdbc; 
-	private String user; 
+	/** Part of the name of the plug-in folder (e.g. unbbayes.prs.mln-1.1.0) */
+	public static final String PLUGIN_FOLDER_PREFIX = "unbbayes.prs.mln";
 
-	private String password; 
-	
-	private String configFileName = ""; 
-	
-	public DatabaseConfiguration () throws IOException{
-		
-        
-		Properties property = new Properties();
-		
-		String directory = getPluginDirectory();
-		
-		configFileName= directory + applicationPropertyPath; 
-		
-		
-		System.out.println("Config File Name = " + configFileName);
-		
-		File file = new File(configFileName); 
-				
-		Reader is = new FileReader(file); 
-		
-		property.load(is);
-		
-		this.jdbc     = property.getProperty("jdbc"); 
-		this.user     = property.getProperty("user"); 
-		this.password = property.getProperty("password"); 
-		
-		System.out.println("JDBC: " + property.getProperty("jdbc"));
-		System.out.println("User: " + property.getProperty("user"));
-		
+	private String jdbc;
+	private String user;
+	private String password;
+
+	private String configFileName = "";
+
+	/**
+	 * Reads the settings from the plug-in folder (see the class description).
+	 * @throws IOException if the plug-in folder or its settings file cannot be found or read
+	 */
+	public DatabaseConfiguration() throws IOException {
+		this(findConfigurationFile());
 	}
 
-	private String getPluginDirectory() throws IOException {
-		String directory = ""; 
-		
-		File pluginDirectory = new File ("plugins"); 
-		
-		boolean directoryOK = false; 
-		
-		if (pluginDirectory.isDirectory()){
-			directory+= pluginDirectory + "/"; 
-			for (String names: pluginDirectory.list()){
-				if (names.contains("unbbayes.prs.mln")){
-					directory+=names + "/"; 
-					directoryOK = true;
-				}
+	/**
+	 * Reads the settings from the given file.
+	 * @throws IOException if the file cannot be read
+	 */
+	public DatabaseConfiguration(File configurationFile) throws IOException {
+		Properties property = new Properties();
+		configFileName = configurationFile.getPath();
+		try (InputStream is = new FileInputStream(configurationFile)) {
+			property.load(is);
+		}
+		this.jdbc = property.getProperty("jdbc");
+		this.user = property.getProperty("user");
+		this.password = property.getProperty("password");
+	}
+
+	/**
+	 * @return the settings file of the installed plug-in (see the class description)
+	 * @throws IOException if it cannot be found
+	 */
+	static File findConfigurationFile() throws IOException {
+		File jarFolder = codeSourceFolder();
+		if (jarFolder != null && new File(jarFolder, CONFIGURATION_FILE_NAME).isFile()) {
+			return new File(jarFolder, CONFIGURATION_FILE_NAME);
+		}
+		File pluginsDirectory = UnBBayesPluginContextHolder.newInstance().getPluginsDirectory();
+		File pluginDirectory = findPluginDirectory(pluginsDirectory);
+		if (pluginDirectory == null) {
+			throw new IOException("MLN plug-in folder not found in " + pluginsDirectory
+					+ ": can't find " + CONFIGURATION_FILE_NAME);
+		}
+		return new File(pluginDirectory, CONFIGURATION_FILE_NAME);
+	}
+
+	/**
+	 * @param pluginsDirectory UnBBayes' plug-ins folder
+	 * @return the first sub-folder, by name, whose name contains {@value #PLUGIN_FOLDER_PREFIX} and that
+	 *         has {@value #CONFIGURATION_FILE_NAME}; null if there is none. Files (e.g. a ZIP) are skipped.
+	 */
+	static File findPluginDirectory(File pluginsDirectory) {
+		if (pluginsDirectory == null) {
+			return null;
+		}
+		File[] entries = pluginsDirectory.listFiles();
+		if (entries == null) {
+			return null;
+		}
+		Arrays.sort(entries);
+		for (File entry : entries) {
+			if (entry.isDirectory() && entry.getName().contains(PLUGIN_FOLDER_PREFIX)
+					&& new File(entry, CONFIGURATION_FILE_NAME).isFile()) {
+				return entry;
 			}
 		}
-		
-		if (!directoryOK){
-			throw new IOException("MLN Plugin Directory not found! Can't find configuration.properties file. ");
-		}
-		
-		return directory;
+		return null;
 	}
-	
+
+	/** @return the folder of the jar (or class folder's parent) this class was loaded from, or null */
+	private static File codeSourceFolder() {
+		try {
+			CodeSource source = DatabaseConfiguration.class.getProtectionDomain().getCodeSource();
+			URL location = (source == null) ? null : source.getLocation();
+			if (location == null || !"file".equals(location.getProtocol())) {
+				return null;
+			}
+			File file = new File(location.toURI());
+			return file.isFile() ? file.getParentFile() : null;
+		} catch (URISyntaxException | SecurityException e) {
+			return null;
+		}
+	}
+
+	/** @return the path of the settings file that was read */
+	public String getConfigFileName() {
+		return configFileName;
+	}
+
 	public String getJdbc() {
 		return jdbc;
 	}
@@ -78,7 +130,7 @@ public class DatabaseConfiguration {
 	public String getUser() {
 		return user;
 	}
-	
+
 	public String getPassword() {
 		return password;
 	}

@@ -17,11 +17,14 @@
 		<!-- If you change/add the libraries, change/add these library declaration 
 			too -->
 		<library id="unbbayes.prs.sbn.plugin"
-			path="unbbayes.prs.sbn.plugin-0.0.1-SNAPSHOT.jar" type="code">
+			path="unbbayes.prs.sbn.plugin-0.1.1-SNAPSHOT.jar" type="code">
 			<export prefix="*" />
 		</library>
 		
-		<library id="log4j" path="lib/log4j-1.2.17.jar" type="code">
+		<!-- log4j 1.x comes from the core (UnBBayes' lib folder): IterativeJunctionTreeSBNAlgorithm overrides
+		     the core's getLogger()/setLogger(org.apache.log4j.Logger), so both must see the same class (#319) -->
+		<!-- exp4j: what-if sensitivity analysis (WhatIfSBNSensitivityAnalysis) -->
+		<library id="exp4j" path="lib/exp4j-0.4.8.jar" type="code">
         	<export prefix="*"/>
         </library>
 		<library id="log4j-api" path="lib/log4j-api-2.17.2.jar" type="code">

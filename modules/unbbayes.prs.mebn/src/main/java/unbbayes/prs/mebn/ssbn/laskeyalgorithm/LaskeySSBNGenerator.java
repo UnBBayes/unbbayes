@@ -90,6 +90,13 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 	
 	}
 	
+	/**
+	 * Message of the {@link IllegalArgumentException} that {@link #generateSSBN(List, KnowledgeBase)}
+	 * throws when {@link LaskeyAlgorithmParameters#DO_INITIALIZATION} is off (#341).
+	 */
+	public static final String NO_INITIALIZATION_MESSAGE = "generateSSBN needs the initialization step: "
+			+ LaskeyAlgorithmParameters.DO_INITIALIZATION + " is off, so there is no SSBN to build on.";
+
 	public SSBN generateSSBN(List<Query> queryList, KnowledgeBase knowledgeBase)
 			throws SSBNNodeGeneralException,
 			ImplementationRestrictionException, MEBNException,
@@ -108,6 +115,10 @@ public class LaskeySSBNGenerator implements ISSBNGenerator{
 				throw new MEBNException(e);
 			} 
 			ssbn.setParameters(getParameters()); 
+		}
+		if (ssbn == null) {
+			// every later step needs the SSBN that initialization creates (#341)
+			throw new IllegalArgumentException(NO_INITIALIZATION_MESSAGE);
 		}
 		
 		long inicializationTime = System.currentTimeMillis(); 

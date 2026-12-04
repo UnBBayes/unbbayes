@@ -85,10 +85,6 @@ public class TripleStoreConnectionTest {
 	}
 
 	private static void testSampleRepository(String[] args){
-		// Special handling for JAXP XML parser that limits entity expansion
-		// see
-		// http://java.sun.com/j2se/1.5.0/docs/guide/xml/jaxp/JAXP-Compatibility_150.html#JAXP_security
-		System.setProperty("entityExpansionLimit", "1000000");
 
 		// Parse all the parameters
 		Parameters params = new Parameters(args);
@@ -149,10 +145,6 @@ public class TripleStoreConnectionTest {
 	}
 	
 	private static void testLUBMRepository(String[] args){
-		// Special handling for JAXP XML parser that limits entity expansion
-		// see
-		// http://java.sun.com/j2se/1.5.0/docs/guide/xml/jaxp/JAXP-Compatibility_150.html#JAXP_security
-		System.setProperty("entityExpansionLimit", "1000000");
 
 		// Parse all the parameters
 		Parameters params = new Parameters(args);
@@ -233,10 +225,6 @@ public class TripleStoreConnectionTest {
 	 * @param args
 	 */
 	private static void testLUBMWebRepository(String[] args){
-		// Special handling for JAXP XML parser that limits entity expansion
-		// see
-		// http://java.sun.com/j2se/1.5.0/docs/guide/xml/jaxp/JAXP-Compatibility_150.html#JAXP_security
-		System.setProperty("entityExpansionLimit", "1000000");
 
 		// Parse all the parameters
 		Parameters params = new Parameters(args);

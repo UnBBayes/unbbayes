@@ -11,7 +11,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.metaphor" path="unbbayes.metaphor-1.1.0.jar" type="code" >
+        <library id="unbbayes.metaphor" path="unbbayes.metaphor-1.1.0-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
