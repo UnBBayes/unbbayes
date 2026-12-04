@@ -178,6 +178,8 @@ warbird, and the chance that it may harm you rises from 8.12 % to 57.45 %.
   node's type (it is a right click), and the status bar says *editting*.
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): four texts of the Japanese translation are missing.
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): the order of the sections changes between runs.
+- [#538](https://github.com/UnBBayes/unbbayes/issues/538): in the dark theme, the names of the nodes in the OOBN
+  drawings are not readable.
 
 ## Next steps
 

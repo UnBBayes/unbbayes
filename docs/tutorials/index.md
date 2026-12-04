@@ -21,7 +21,7 @@ the plug-in installed from its ZIP, as you install it.
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
 | Incremental learning | Update a network with new data | Planned ([#415](https://github.com/UnBBayes/unbbayes/issues/415)) |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | Approximate inference | Planned ([#416](https://github.com/UnBBayes/unbbayes/issues/416)) |
-| OOBN | Object-oriented networks | Planned ([#417](https://github.com/UnBBayes/unbbayes/issues/417)) |
+| OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
 | MSBN | Multiply-sectioned networks | Planned ([#418](https://github.com/UnBBayes/unbbayes/issues/418)) |
 | LPE, Noisy-MAX, incremental junction tree | Most probable explanation and more | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
 | MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |

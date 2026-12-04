@@ -72,7 +72,7 @@ O quarto arquivo, `HarmPotentialST4T3.oobn`, é a classe que junta as outras.
 
 1. Escolha **Arquivo > Abrir...** (*File > Open...*) e abra `HarmPotentialST4T3.oobn`. O UnBBayes também lê,
    da mesma pasta, as classes que ela usa.
-2. A janela da OOBN abre. À esquerda, a **Lista de Classes** (*Classes List*) tem as quatro classes; a
+2. A janela da OOBN abre. À esquerda, a **Lista de classes** (*Classes List*) tem as quatro classes; a
    primeira, *StarShip*, está aberta para edição. A barra de status, embaixo, diz qual é.
 
 ![A janela da OOBN: a lista de classes com StarShip, Zone, DistanceTimeslice e HarmPotentialST4T3; a classe StarShip desenhada à direita](../assets/tutorials/oobn-pt/light/01-open.png#only-light)
@@ -117,7 +117,7 @@ para ver as duas.
 
 ## 3. Compile
 
-1. Com **HarmPotentialST4T3** aberta, clique no último botão acima da lista de classes, **Compilar OOBN usando
+1. Com **HarmPotentialST4T3** aberta, clique no último botão acima da lista de classes, **Compilar a OOBN usando
    a classe selecionada** (*Compile OOBN using selected class*).
 
     O UnBBayes transforma a classe numa *rede bayesiana multisseccionada* (MSBN), com uma **seção** por
@@ -146,7 +146,7 @@ Seus sensores contam duas naves inimigas na zona. É uma evidência para a seç�
     ![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/light/05-shift.png#only-light)
     ![A pergunta "Shift Attention?" com os botões Cancelar, Não e Sim](../assets/tutorials/oobn-pt/dark/05-shift.png#only-dark)
 
-2. Na árvore de evidências, em **Zone8_ZoneEShips**, clique duas vezes em **C2** e depois em **Propagar
+2. Na árvore de evidências, em **Zone8_ZoneEShips**, clique duas vezes em **C2** e depois em **Propagar as
    evidências** (*Propagate evidence*). Agora a zona é provavelmente um sistema planetário.
 
     ![Zone8 depois de Zone8_ZoneEShips = C2: ZoneNature é PlanetarySystem com 74,69%](../assets/tutorials/oobn-pt/light/06-evidence.png#only-light)
@@ -183,6 +183,8 @@ ou romulana, muitas vezes uma *warbird*, e a chance de ela atacar você sobe de 
   *editting*).
 - [#520](https://github.com/UnBBayes/unbbayes/issues/520): faltam quatro textos na tradução para o japonês.
 - [#522](https://github.com/UnBBayes/unbbayes/issues/522): a ordem das seções muda entre execuções.
+- [#538](https://github.com/UnBBayes/unbbayes/issues/538): no tema escuro, os nomes dos nós nos desenhos da OOBN
+  não são legíveis.
 
 ## Próximos passos
 
