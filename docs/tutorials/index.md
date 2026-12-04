@@ -26,6 +26,8 @@ the plug-in installed from its ZIP, as you install it.
 | LPE, Noisy-MAX, incremental junction tree | Most probable explanation and more | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
 | MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
+| **Experimental** ([#422](https://github.com/UnBBayes/unbbayes/issues/422)) | | |
+| Metaphor (medical, AFIN) | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) | Verified, experimental |
 
 Experimental plug-ins (PRM, MLN, SBN, metaphor, UMP-ST/POMC, data mining) get a short "try it" page each
 ([#422](https://github.com/UnBBayes/unbbayes/issues/422)).

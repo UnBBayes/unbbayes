@@ -38,6 +38,10 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
   a dialog with a title bar over the main window (`shootWithDialog`), since a dialog is a window of its own.
   A scenario that uses only these and the core's classes needs no plug-in classes to compile.
 - `LearningTutorial.java`: the scenario for "Learn a network from data".
+- `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
+  plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder
+  `plugins/unbbayes.metaphor.afin-*` of the AFIN download to its `plugins/`. Pass that download's
+  `examples/bn/net/Cardio7Final4.net`; the scenario takes `asia.net` from the same folder.
 
 On Linux without a display, run it under `xvfb-run -a`. To add a tutorial, copy `FirstNetworkTutorial.java`,
 change the steps, and check each image against the page before committing.
