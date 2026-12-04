@@ -1,12 +1,15 @@
-<!-- Imported from the UnBBayes SourceForge wiki by tools/wiki-import/import_wiki.py (issue #145).
-     Re-running the importer overwrites this file: record lasting corrections in
-     tools/wiki-import/fixes.json. -->
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
 > **Source:** [License](https://sourceforge.net/p/unbbayes/wiki/License/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2021-06-12  
 > **Copied:** 2026-12-03  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 
 Our software distributions are open source, **licensed under the [GNU Lesser General Public License](https://www.gnu.org/licenses/lgpl-3.0.html)**. However, we also offer **commercial licensing**; please [contact us](https://sourceforge.net/u/mladeira/profile/send_message) if you are interested. 
 
-Bug fixes and code contributions are very welcome. Please, visit the [discussion page on our sourceforge site](https://sourceforge.net/p/unbbayes/discussion/). 
+The full licence text is in [`LICENSE.txt`](../../LICENSE.txt) (GNU LGPL v3).
+
+Bug fixes and code contributions are very welcome. Please open an issue or a pull request on [GitHub](https://github.com/UnBBayes/unbbayes/issues). The old [discussion page on SourceForge](https://sourceforge.net/p/unbbayes/discussion/) is still online. 
