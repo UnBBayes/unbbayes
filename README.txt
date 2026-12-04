@@ -1,3 +1,6 @@
+See README.md for an overview, build and run instructions, and CONTRIBUTING.md
+for how to contribute. The notes below are older and are kept for reference.
+
 CONFIGURING MAVEN
 ------------------
 
@@ -30,7 +33,10 @@ mvn assembly:assembly -Dmaven.test.skip=true
 
 5. Make a few changes in the generated dist file. 
 a) Unzip the distribution file somewhere. Remove unnecessary example files (until examples folder is cleaned up).
-b) Rename the jar file to unbbayes.jar.
+b) Rename the jar file to unbbayes.jar. The launchers unbbayes.sh and unbbayes.bat find the jar under
+either name and can be started from any folder (the plug-ins and config.cfg are looked up next to the jar).
+A config.cfg next to the jar is only read, as defaults: each user's settings are saved to ~/.unbbayes/config.cfg
+(or the folder given with -Dunbbayes.config.dir), so the installation folder can be read-only.
 c) Zip the remain files again (without the '-dist' part).
 
 -> NEW WEBSITE**

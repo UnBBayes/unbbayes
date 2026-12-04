@@ -123,6 +123,8 @@ public class DneIO implements BaseIO {
 	 * is useful if you want to reuse NetIO for networks/nodes which extends ProbabilisticNetwork,
 	 * ProbabilisticNode, DecisionNode and UtilityNode (or else NetIO will be bound to those 
 	 * superclasses only).
+	 * <p>The network is named after the file without its extension; a file name with
+	 * no dot (or only a leading one) is used whole, so names like "asia" load too.</p>
 	 * @return loaded net.
 	 * @throws LoadException when there were errors loading the network
 	 * @throws IOException in case there were errors when manipulating files.
@@ -130,8 +132,14 @@ public class DneIO implements BaseIO {
 	public ProbabilisticNetwork load(File input, IProbabilisticNetworkBuilder networkBuilder)
 		throws LoadException, IOException {
 		
-		int index = input.getName().lastIndexOf('.');
-		String id = input.getName().substring(0, index);
+		// The network id is the file name without its extension. A name with no dot
+		// (or only a leading dot, as in ".dne") has no extension to strip, so the whole
+		// name is used; this is the same guard NetIO applies (#38).
+		String id = input.getName();
+		int index = id.lastIndexOf('.');
+		if (index > 0) {
+			id = id.substring(0, index);
+		}
 		ProbabilisticNetwork net = networkBuilder.buildNetwork(id);
 		
 		try {
