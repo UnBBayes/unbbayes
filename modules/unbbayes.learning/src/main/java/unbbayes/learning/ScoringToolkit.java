@@ -10,8 +10,17 @@ public abstract class ScoringToolkit extends LearningToolkit{
     private final int GH  = 0;
     private final int MDL = 1;
     private final int GHS = 2;    
+    private final int BDEU = 3;
+
+    /** Equivalent sample size used by {@link AlgorithmController.METRICS#BDEU} when the metric names none (#377). */
+    public static final double DEFAULT_EQUIVALENT_SAMPLE_SIZE = 1.0;
+
+    /** Separates the metric name from its equivalent sample size, as in {@code "BDEU:10"}. */
+    public static final String METRIC_PARAMETER_SEPARATOR = ":";
 
     private int metric;    
+
+    private double equivalentSampleSize = DEFAULT_EQUIVALENT_SAMPLE_SIZE;
     
     
     protected double gMDL(LearningNode variable, ArrayList<Node> parents){
@@ -104,16 +113,113 @@ public abstract class ScoringToolkit extends LearningToolkit{
        return qiSum;
    }	
    
+   /**
+    * BDeu score of a family (Heckerman, Geiger and Chickering 1995): the Bayesian Dirichlet score with
+    * a uniform prior whose total weight is the equivalent sample size, spread evenly over the
+    * {@code qi * ri} cells of the family's table. Score-equivalent, so Markov-equivalent networks
+    * score the same. In base-10 logarithms, like the other metrics (see {@link #log(double)}).
+    *
+    * @see #getEquivalentSampleSize()
+    */
+   protected double gBDeu(LearningNode variable, ArrayList<Node> parents){
+       int ri = variable.getEstadoTamanho();
+       int qi = 1;
+       float arrayNijk[][] = getFrequencies(variable, parents);
+       if (parents != null && parents.size() > 0){
+           qi = getQ(parents);
+       }
+       double alphaIj = equivalentSampleSize / qi;
+       double alphaIjk = alphaIj / ri;
+       double lnGammaAlphaIj = lnGamma(alphaIj);
+       double lnGammaAlphaIjk = lnGamma(alphaIjk);
+       double score = 0;
+       for (int j = 0; j < qi; j++){
+           double nij = 0;
+           for (int k = 0; k < ri; k++){
+               double nijk = arrayNijk[k][j];
+               nij += nijk;
+               if (nijk > 0){
+                   score += lnGamma(alphaIjk + nijk) - lnGammaAlphaIjk;
+               }
+           }
+           if (nij > 0){
+               score += lnGammaAlphaIj - lnGamma(alphaIj + nij);
+           }
+       }
+       return score / Math.log(10);
+   }
+
+   /**
+    * Natural logarithm of the gamma function, for x &gt; 0 (Lanczos approximation, g = 7, n = 9;
+    * relative error below 1e-13).
+    */
+   static double lnGamma(double x){
+       if (x < 0.5){
+           // reflection formula
+           return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - lnGamma(1 - x);
+       }
+       x -= 1;
+       double a = LANCZOS[0];
+       double t = x + 7.5;
+       for (int i = 1; i < LANCZOS.length; i++){
+           a += LANCZOS[i] / (x + i);
+       }
+       return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+   }
+
+   private static final double[] LANCZOS = {
+       0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+       771.32342877765313, -176.61502916214059, 12.507343278686905,
+       -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7 };
+
    protected double getG(LearningNode variable , ArrayList<Node> parents){
        switch(metric){       
            case 0 : return gGH(variable, parents);
            case 1 : return gMDL(variable, parents);
            case 2 : return gGHS(variable, parents);                  	
+           case 3 : return gBDeu(variable, parents);
        }
        return 0;	   	
    }
-   
+
+   /**
+    * @return the equivalent sample size of the BDeu metric (default {@value #DEFAULT_EQUIVALENT_SAMPLE_SIZE}).
+    */
+   public double getEquivalentSampleSize(){
+       return equivalentSampleSize;
+   }
+
+   /**
+    * @param equivalentSampleSize the BDeu prior's total weight; must be positive.
+    * @throws IllegalArgumentException if it is not positive.
+    */
+   public void setEquivalentSampleSize(double equivalentSampleSize){
+       if (!(equivalentSampleSize > 0)){
+           throw new IllegalArgumentException("the equivalent sample size must be positive: " + equivalentSampleSize);
+       }
+       this.equivalentSampleSize = equivalentSampleSize;
+   }
+
+   /**
+    * Chooses the metric by its {@link AlgorithmController.METRICS} name, ignoring case. BDeu may
+    * carry its equivalent sample size after {@value #METRIC_PARAMETER_SEPARATOR}, as in
+    * {@code "BDEU:10"}; without it, {@link #DEFAULT_EQUIVALENT_SAMPLE_SIZE} is used.
+    */
    protected void setMetric(String metric){
+       if (metric != null){
+           int separator = metric.indexOf(METRIC_PARAMETER_SEPARATOR);
+           if (separator >= 0
+                   && metric.substring(0, separator).trim().equalsIgnoreCase(AlgorithmController.METRICS.BDEU.name())){
+               setEquivalentSampleSize(Double.parseDouble(metric.substring(separator + 1).trim()));
+               this.metric = BDEU;
+               return;
+           }
+       }
+       if(metric != null && metric.trim().equalsIgnoreCase(AlgorithmController.METRICS.BDEU.name())){
+           this.equivalentSampleSize = DEFAULT_EQUIVALENT_SAMPLE_SIZE;
+           this.metric = BDEU;
+           return;
+       }
        if(metric.equalsIgnoreCase(AlgorithmController.METRICS.GH.name())){
            this.metric = 0;       	
            return;
