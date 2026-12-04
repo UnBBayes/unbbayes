@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.GraphicsEnvironment;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -25,6 +26,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
 import org.junit.After;
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -74,6 +76,8 @@ public class CompileOnceTest {
 
 	@Before
 	public void openAsia() throws Throwable {
+		// a real window needs a screen; headless runs skip this test (#403)
+		Assume.assumeFalse("Needs a display", GraphicsEnvironment.isHeadless());
 		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
 			public void run() throws Throwable {
 				File input = new File(getClass().getResource("/testCases/asia.net").toURI());
