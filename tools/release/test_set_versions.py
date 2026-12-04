@@ -1,0 +1,135 @@
+"""Tests of set_versions.py (#475). Run: python3 -m unittest discover tools/release"""
+
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import set_versions as sv  # noqa: E402
+
+CORE_POM = """<project>\r
+\t<artifactId>unbbayes</artifactId>\r
+\t<version>4.22.19-SNAPSHOT</version>\r
+\t<build><plugins><plugin><artifactId>maven-jar-plugin</artifactId>\r
+\t<version>3.3.0</version></plugin></plugins></build>\r
+</project>\r
+"""
+
+PLUGIN_POM = """<project>
+\t<parent><artifactId>unbbayes.modules</artifactId><version>4.22.19-SNAPSHOT</version></parent>
+\t<artifactId>unbbayes.prs.mebn</artifactId>
+\t<version>1.19.15-SNAPSHOT</version>
+\t<dependencies>
+\t\t<dependency><artifactId>unbbayes</artifactId><version>4.22.19-SNAPSHOT</version></dependency>
+\t\t<dependency><artifactId>junit</artifactId><version>4.13.2</version></dependency>
+\t</dependencies>
+</project>
+"""
+
+PLUGIN_XML = """<plugin id="unbbayes.prs.mebn" version="1.19.15">
+  <library id="unbbayes.prs.mebn" path="unbbayes.prs.mebn-1.19.15-SNAPSHOT.jar" type="code"/>
+  <library id="jena" path="lib/jena-2.4.jar" type="code"/>
+</plugin>
+"""
+
+CORE_XML = '<plugin id="unbbayes.util.extension.core" version="4.22.19"\r\n class="x">\r\n'
+
+
+class SetVersionsTest(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        files = {
+            "pom.xml": CORE_POM,
+            "plugins/unbbayes.core/plugin.xml": CORE_XML,
+            "src/main/resources/application.properties": "name=UnBBayes\r\nversion=4.22.19-SNAPSHOT\r\n",
+            "modules/pom.xml": "<project><artifactId>unbbayes.modules</artifactId>"
+                               "<version>4.22.19-SNAPSHOT</version></project>",
+            "modules/mebn/pom.xml": PLUGIN_POM,
+            "modules/mebn/plugins/unbbayes.prs.mebn/plugin.xml": PLUGIN_XML,
+            # a stand-in copy of the core manifest in a module keeps its version
+            "modules/mebn/plugins/unbbayes.core/plugin.xml": CORE_XML,
+            # vendored repository poms keep their versions
+            "modules/mebn/mvn_lib/unbbayes/pom.xml": CORE_POM,
+        }
+        for name, text in files.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(text.encode("latin-1"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def read(self, name):
+        return (self.root / name).read_bytes().decode("latin-1")
+
+    def run_apply(self, versions, check=False):
+        return sv.apply(self.root, versions, check=check, out=io.StringIO())
+
+    def test_updates_every_place_and_keeps_line_endings(self):
+        versions = sv.resolve({"unbbayes": "4.37.52", "unbbayes.modules": "@core",
+                               "unbbayes.prs.mebn": "1.20.18"}, suffix="-SNAPSHOT")
+        self.run_apply(versions)
+
+        core = self.read("pom.xml")
+        self.assertIn("<version>4.37.52-SNAPSHOT</version>\r\n", core)
+        self.assertIn("<version>3.3.0</version>", core, "build plug-in versions stay")
+
+        plugin = self.read("modules/mebn/pom.xml")
+        self.assertIn("<artifactId>unbbayes.modules</artifactId><version>4.37.52-SNAPSHOT", plugin)
+        self.assertIn("<artifactId>unbbayes</artifactId><version>4.37.52-SNAPSHOT", plugin)
+        self.assertIn("<version>1.20.18-SNAPSHOT</version>", plugin)
+        self.assertIn("<artifactId>junit</artifactId><version>4.13.2", plugin)
+
+        xml = self.read("modules/mebn/plugins/unbbayes.prs.mebn/plugin.xml")
+        self.assertIn('path="unbbayes.prs.mebn-1.20.18-SNAPSHOT.jar"', xml)
+        self.assertIn('path="lib/jena-2.4.jar"', xml)
+        self.assertIn('version="1.19.15"', xml, "JPF manifest versions are not changed")
+
+        self.assertIn('version="4.37.52"\r\n', self.read("plugins/unbbayes.core/plugin.xml"))
+        self.assertIn('version="4.22.19"', self.read("modules/mebn/plugins/unbbayes.core/plugin.xml"))
+        self.assertEqual(CORE_POM, self.read("modules/mebn/mvn_lib/unbbayes/pom.xml"))
+        self.assertEqual("name=UnBBayes\r\nversion=4.37.52-SNAPSHOT\r\n",
+                         self.read("src/main/resources/application.properties"))
+
+    def test_release_branch_suffixes(self):
+        versions = sv.resolve({"unbbayes": "4.37.52", "unbbayes.modules": "@core",
+                               "unbbayes.prs.mebn": "1.20.18"}, suffix="", core_suffix="-rc1")
+        self.assertEqual({"unbbayes": "4.37.52-rc1", "unbbayes.modules": "4.37.52-rc1",
+                          "unbbayes.prs.mebn": "1.20.18"}, versions)
+        self.run_apply(versions)
+        self.assertIn('path="unbbayes.prs.mebn-1.20.18.jar"',
+                      self.read("modules/mebn/plugins/unbbayes.prs.mebn/plugin.xml"))
+        self.assertIn('version="4.37.52"', self.read("plugins/unbbayes.core/plugin.xml"))
+
+    def test_check_changes_nothing_and_second_run_is_a_no_op(self):
+        versions = {"unbbayes.prs.mebn": "1.20.18"}
+        before = self.read("modules/mebn/pom.xml")
+        self.assertTrue(self.run_apply(versions, check=True))
+        self.assertEqual(before, self.read("modules/mebn/pom.xml"))
+        self.run_apply(versions)
+        self.assertEqual([], self.run_apply(versions))
+
+    def test_read_versions_rejects_bad_lines_and_core_alias_needs_core(self):
+        path = self.root / "v.txt"
+        path.write_text("# comment\nunbbayes 4.37.52  # trailing\n\n")
+        self.assertEqual({"unbbayes": "4.37.52"}, sv.read_versions(path))
+        path.write_text("unbbayes\n")
+        with self.assertRaises(ValueError):
+            sv.read_versions(path)
+        with self.assertRaises(ValueError):
+            sv.resolve({"unbbayes.modules": "@core"})
+
+    def test_repository_versions_file_names_only_existing_artifacts(self):
+        repo = Path(__file__).resolve().parents[2]
+        out = io.StringIO()
+        versions = sv.read_versions(Path(__file__).parent / "versions.txt")
+        sv.apply(repo, sv.resolve(versions), check=True, out=out)
+        self.assertNotIn("warning", out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

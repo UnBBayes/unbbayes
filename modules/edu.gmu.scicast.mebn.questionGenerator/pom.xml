@@ -166,13 +166,13 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.19.15-SNAPSHOT</version>
+				<version>1.20.18-SNAPSHOT</version>
 			</dependency>
 			<!-- The PROWL2 plug-in -->
 			 <dependency>
 			    <groupId>br.unb.cic</groupId>
 			    <artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			    <version>1.2.7-SNAPSHOT</version>
+			    <version>1.2.8-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- Protege 4.1 (it handles OWL2) -->

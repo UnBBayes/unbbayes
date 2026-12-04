@@ -12,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.prm.ru" path="unbbayes.prs.prm2-0.2.jar" type="code" >
+        <library id="unbbayes.prs.prm.ru" path="unbbayes.prs.prm2-0.2.4-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <!-- Libraries in lib/ (dist.xml copies them; keep both lists in step, #432) -->
