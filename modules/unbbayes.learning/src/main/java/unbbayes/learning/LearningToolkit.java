@@ -398,6 +398,8 @@ public abstract class LearningToolkit{
 			}
 			for (int i = 0; i < missingRows.size(); i++) {
 				int line = ((Integer) missingRows.get(i)).intValue();
+				// a compacted row stands for vector[line] cases, as for complete rows above (LEARN-04, #362)
+				float weight = compacted ? vector[line] : 1f;
 				// array containing the states of the parents
 				int[] missingVector = getMissingVector(positionVector, line);
 				List<Integer> stateMissingVector = getStateMissingVector(stateVector, line, missingVector);
@@ -415,16 +417,16 @@ public abstract class LearningToolkit{
 					int posJ = getJ(stateVector, completeVector);
 					if (dataBase[line][getPosInData(variable)] == -1) {
 						for (int k = 0; k < getStateSize(variable); k++) {							
-							arrayNijkMissing[k][posJ] += (float) 1 / (getStateSize(variable) * instances.size());
+							arrayNijkMissing[k][posJ] += weight / (getStateSize(variable) * instances.size());
 						}
 					} else {
-						arrayNijkMissing[dataBase[line][getPosInData(variable)]][posJ] += (float) 1 / instances.size();						
+						arrayNijkMissing[dataBase[line][getPosInData(variable)]][posJ] += weight / instances.size();						
 					}
 
 				}
 				if (instances.isEmpty()) {
 					for (int k = 0; k < getStateSize(variable); k++) {						
-						arrayNijkMissing[k][0] += (float) 1 / getStateSize(variable);
+						arrayNijkMissing[k][0] += weight / getStateSize(variable);
 					}
 				}
 			}
