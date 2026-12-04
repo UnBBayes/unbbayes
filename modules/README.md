@@ -50,6 +50,12 @@ ships, and their nested libraries in `mvn_lib/Protege_4.1_beta/lib`). Its sub-pr
 the poms use, so they are not copied a second time. The aggregator builds it first; to build the
 plug-in alone, install `unbbayes.gui.mebn.ontology.protege/protege-libs/pom.xml` before it.
 
+## Checking that plug-ins load from their ZIPs
+
+`tools/plugin-check/check-plugins.sh` installs each module's plug-in ZIP into a fresh unpacked download and
+checks that it loads, the way users install it (#409). See `tools/plugin-check/README.md`. CI runs it on
+every push.
+
 ## Build status (r4715 + #148)
 
 Checked on Linux with OpenJDK 21.0.13 and Maven 3.9.11, with an empty local Maven repository: core
