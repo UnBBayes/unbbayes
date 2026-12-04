@@ -56,7 +56,8 @@ nomes, e os arcos como setas.
 ## 2. Nós, estados e tabelas de probabilidade
 
 Clique num nó para selecioná-lo. O nome e a descrição aparecem nos campos **Nome** e **Descrição**, e a
-*tabela de probabilidades condicionais* (TPC, ou CPT em inglês) aparece na área de tabela acima do desenho.
+*tabela de probabilidades condicionais* (TPC, ou CPT em inglês) aparece na aba **Tabela** acima do desenho.
+Se um nó não estiver visível (`X` e `D` ficam embaixo), role a área de desenho ou maximize a janela.
 
 - Um nó sem pais tem uma única linha: suas probabilidades *a priori*. `A` (visitou a Ásia?) é `yes` com
   probabilidade 0,01; `S` (fumante?) é `yes` com 0,5.
@@ -82,8 +83,9 @@ As demais tabelas:
 | B | 0,6 se S = yes; 0,3 se S = no |
 | X | 0,98 se E = yes; 0,05 se E = no |
 
-Para mudar uma probabilidade, clique na célula e digite o novo valor. Os botões **+** (Adicionar estado) e **−** (Remover estado), ao lado do campo
-Nome, acrescentam e removem estados do nó selecionado.
+Para mudar uma probabilidade, dê um duplo clique na célula, digite o novo valor e tecle **Enter**. Os
+botões **+** (Adicionar estado) e **−** (Remover estado), ao lado do campo Nome, acrescentam e removem
+estados do nó selecionado.
 
 ## 3. Compile
 
@@ -91,8 +93,9 @@ Clique no botão **Compilar árvore de junção** (*Compile Bayesian Network*) d
 (passe o mouse sobre os botões para ver seus nomes). O UnBBayes monta uma *árvore de junção*, a estrutura que
 usa para calcular as probabilidades, e passa ao *modo compilado*:
 
-- à esquerda, a *árvore de evidências* lista cada nó com a probabilidade de cada estado, em porcentagem;
-- à direita, a rede.
+- à esquerda, a *árvore de evidências* lista cada nó pelo nome (`X`, `B`, ...), já expandido, com a
+  probabilidade de cada estado em porcentagem (`yes: 11.03`);
+- à direita, a rede, com cada nó desenhado como uma caixa com seus estados e probabilidades.
 
 Antes de qualquer evidência, estas são as probabilidades a priori de `yes`:
 
@@ -113,9 +116,9 @@ Para voltar a editar a rede, clique em **Retornar ao modo de edição** (*Return
 
 O raio X do paciente deu positivo.
 
-1. Na árvore de evidências, expanda **X** (Positive X-ray?) e dê um duplo clique no estado **yes**. O nó
-   fica marcado com uma evidência (um *achado*, *finding*).
-2. Clique em **Propagar as evidências** (*Propagate evidence*).
+1. Na árvore de evidências, sob **X**, dê um duplo clique no estado **yes**. Ele passa a `yes: 100` e o nó
+   `X` fica cinza no desenho: tem uma evidência (um *achado*, *finding*). Os outros nós ainda não mudam.
+2. Clique em **Propagar as evidências** (*Propagate evidence*), ou tecle Ctrl + P.
 
 Todas as probabilidades são atualizadas dada a evidência: são as probabilidades *a posteriori*.
 
@@ -148,8 +151,11 @@ A viagem à Ásia torna a tuberculose muito mais provável e o câncer de pulmã
 tenha sido dito sobre o fumo: a tuberculose agora *explica* o raio X (em inglês, *explaining away*). Esse
 raciocínio nos dois sentidos, das causas aos efeitos e de volta, é o que uma rede bayesiana faz.
 
-Para recomeçar, clique em **Reiniciar as crenças** (*Reset beliefs*), que remove todas as evidências.
-**Remove evidência do nó selecionado** (*Remove evidence of selected node*) remove a evidência de um nó.
+Para recomeçar, clique em **Reiniciar as crenças** (*Reset beliefs*, Ctrl + R), que remove todas as
+evidências. Para remover a evidência de um só nó, clique no nome dele na árvore de evidências e depois no
+*segundo* botão chamado **Reiniciar as crenças**, o que mostra Ctrl + Shift + R na dica; as probabilidades
+são atualizadas na hora. (No `main` os dois botões têm o mesmo nome, ver
+[#159](https://github.com/UnBBayes/unbbayes/issues/159).)
 
 !!! note "Números no editor"
     A árvore de evidências mostra as porcentagens com ponto decimal (por exemplo `9.24`), em qualquer
@@ -163,15 +169,19 @@ Para criar a rede do zero:
 2. Clique em **Inserir variável de probabilidade** (*Insert probabilistic variable*) na barra de
    ferramentas e depois na área de desenho para colocar um nó. Um nó novo recebe o nome `C` seguido de um
    número e os estados `false` e `true`.
-3. Com o nó selecionado, digite o nome (por exemplo `A`) em **Nome** e a descrição (`Visit to Asia?`) em
-   **Descrição**. Renomeie os estados na tabela (`yes`, `no`); use **+** e **−** para ter mais ou menos
-   estados.
+3. Com o nó selecionado, digite o nome (por exemplo `A`) em **Nome** e tecle **Enter**; depois a
+   descrição (`Visit to Asia?`) em **Descrição** e tecle **Enter**. Para renomear um estado, dê um duplo
+   clique nele na primeira coluna da tabela, digite `yes` (ou `no`) e tecle **Enter**; use **+** e **−**
+   para ter mais ou menos estados.
 4. Clique em **Inserir Arco** (*Insert edge*) e arraste de um pai até o filho (por exemplo de `A` até `T`).
    A tabela do filho ganha uma coluna para cada estado do novo pai.
-5. Preencha cada tabela com os números acima. Cada coluna deve somar 1.
+5. Preencha cada tabela com os números acima. Cada coluna deve somar 1. A tabela de um nó novo começa
+   com `false` = 1 e `true` = 0.
 6. Compile e compare suas probabilidades com as desta página.
-7. Salve com **Arquivo > Salvar como...** (*File > Save as...*). O formato `.net` (Hugin) guarda nós,
-   estados, tabelas e posições; o XMLBIF (`.xml`) também está disponível.
+7. Salve com **Arquivo > Salvar como...** (*File > Save as...*) e um nome de arquivo terminado em `.net`.
+   O formato `.net` (Hugin) guarda nós, estados, tabelas e posições; o XMLBIF (`.xml`) e o `.net.gz` também
+   estão disponíveis. O que cada formato guarda está em [File formats](../reference/file-formats.md) (em
+   inglês).
 
 ## Confira pela linha de comando
 
@@ -203,6 +213,7 @@ pela versão 4.22.18 e pelo `main` atual.
 
 - Abra os outros exemplos em `examples/bn/`, por exemplo `alarm.net` em `net/` ou `WetGrass.xml` em
   `xml-bif/`.
+- [The Bayesian network editor](../user-guide/editor.md) (em inglês): todos os menus, botões e atalhos.
 - [Modelling](../modelling/index.md) (em inglês): MEBN/PR-OWL, aprendizagem e amostragem.
 - [Developer](../developer/index.md) (em inglês): fazer o mesmo em Java com
   [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md).
