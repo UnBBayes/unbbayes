@@ -53,8 +53,8 @@ public class UShapeUtilityNode extends UShape   implements INodeHolderShape
 		
 		Graphics2D g2 = (Graphics2D) g;
 		 
-		g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getBackColor(), 
-				getWidth()/2, 0,Color.white, false));
+		g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getPaintBackColor(), 
+				getWidth()/2, 0, getPaintFillTop(), false));
  
 		g2.fill(parallelogram);
 		g2.setColor(getLineColor());
