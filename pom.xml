@@ -251,6 +251,22 @@
 						</manifestEntries>
 					</archive>
 				</configuration>
+				<executions>
+					<!-- unbbayes-<version>-tests.jar: the helpers plug-in modules use to test their tutorial
+						pages (#443). Only TutorialPage goes in, not the core's own tests. -->
+					<execution>
+						<id>tutorial-test-helpers</id>
+						<goals>
+							<goal>test-jar</goal>
+						</goals>
+						<configuration>
+							<includes>
+								<include>unbbayes/docs/TutorialPage.class</include>
+								<include>unbbayes/docs/TutorialPage$*.class</include>
+							</includes>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<!-- Same version Maven 3.9 picks by default; pinned so that the listener and

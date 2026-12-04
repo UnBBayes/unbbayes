@@ -76,6 +76,16 @@ jobs:
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh
 
+      # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
+      # each API tutorial's program runs on its installed ZIP and must print what its page shows.
+      - name: Check the plug-in tutorial pages
+        run: >-
+          xvfb-run -a mvn -B -q -f modules/pom.xml surefire:test -Dtest='*PageTest'
+          -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Run the API tutorials on the installed plug-ins
+        run: tools/plugin-check/run-api-tutorials.sh
+
       - name: Upload the check's folders
         if: failure()
         uses: actions/upload-artifact@v7
@@ -84,5 +94,7 @@ jobs:
           path: |
             target/plugin-check/check/*/check.err
             target/modules-build.log
+            target/api-tutorials
+            modules/*/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
