@@ -88,6 +88,7 @@ import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
 import unbbayes.gui.undo.NodeGroupEdit;
+import unbbayes.gui.undo.NodePropertyEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.extension.IPluginNode;
@@ -2039,6 +2040,28 @@ public class GraphPane extends UCanvas {
 		if (edit != null) {
 			undoManager.addEdit(edit);
 		}
+	}
+
+	/**
+	 * Records that the user just changed a node's name or description (in the fields above
+	 * the canvas, or by editing the name on the canvas), so Edit → Undo changes it back.
+	 * Nothing is recorded if the value did not change or the network is compiled.
+	 *
+	 * @param node     the node changed
+	 * @param property which property
+	 * @param before   the value before the change
+	 * @param after    the value now
+	 */
+	public void recordPropertyChange(Node node, NodePropertyEdit.Property property, String before,
+			String after) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (node == null || !NodePropertyEdit.isChange(before, after) || !isStructureEditable()) {
+			return;
+		}
+		String name = resource.getString(property == NodePropertyEdit.Property.NAME
+				? "renameEdit" : "descriptionEdit");
+		undoManager.addEdit(new NodePropertyEdit(node, graph instanceof Network ? (Network) graph : null,
+				property, before, after, name, afterUndoOrRedo));
 	}
 
 	/**

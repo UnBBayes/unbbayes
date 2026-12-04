@@ -61,6 +61,7 @@ import unbbayes.controller.NetworkController;
 import unbbayes.gui.table.ColumnGroup;
 import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.GroupableTableCellRenderer;
+import unbbayes.gui.undo.NodePropertyEdit;
 import unbbayes.gui.table.GroupableTableColumnModel;
 import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.ReplaceTextCellEditor;
@@ -389,11 +390,15 @@ public class PNEditionPane extends JPanel {
 									.length());
 							matcher = wordPattern.matcher(name);
 							if (matcher.matches()) {
+								String oldName = nodeAux.getName();
 								if (controller != null) {
 									controller.setNodeName(nodeAux, name);
 								} else {
 									nodeAux.setName(name);
 								}
+								// one undo step per committed rename (#12)
+								netWindow.getGraphPane().recordPropertyChange(nodeAux,
+										NodePropertyEdit.Property.NAME, oldName, name);
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
@@ -427,7 +432,11 @@ public class PNEditionPane extends JPanel {
 									txtDescription.getText().length());
 							matcher = descriptionPattern.matcher(name);
 							if (matcher.matches()) {
+								String oldDescription = nodeAux.getDescription();
 								nodeAux.setDescription(name);
+								// one undo step per committed description (#12)
+								netWindow.getGraphPane().recordPropertyChange(nodeAux,
+										NodePropertyEdit.Property.DESCRIPTION, oldDescription, name);
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();

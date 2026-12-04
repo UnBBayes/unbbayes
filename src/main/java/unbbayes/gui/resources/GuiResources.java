@@ -281,6 +281,8 @@ public class GuiResources extends ListResourceBundle {
         {"addArcEdit","Add Arc"},
         {"moveEdit","Move"},
         {"resizeEdit","Resize"},
+        {"renameEdit","Rename"},
+        {"descriptionEdit","Edit Description"},
         {"selectAllItem","Select All"},
         {"pasteWarningTitle","Paste"},
         {"pasteMissingParents","{0} is not linked to {1}, which is not in this network. Its table now averages over {1}."},

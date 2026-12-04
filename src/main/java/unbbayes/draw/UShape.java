@@ -776,7 +776,12 @@ public class UShape extends JComponent implements ActionListener,
 					// if name was OK, then update node name
 					if (controller != null) {
 						try {
+							String oldName = node.getName();
 							controller.setNodeName(node, textInput.getText());
+							// one undo step per committed rename on the canvas (#12)
+							((GraphPane) getCanvas()).recordPropertyChange(node,
+									unbbayes.gui.undo.NodePropertyEdit.Property.NAME, oldName,
+									node.getName());
 						} catch (RuntimeException e) {
 							e.printStackTrace();
 							duplicateName = true;

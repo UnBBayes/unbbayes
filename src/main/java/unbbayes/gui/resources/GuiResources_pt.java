@@ -280,6 +280,8 @@ public class GuiResources_pt extends ListResourceBundle {
         {"addArcEdit","Adicionar Arco"},
         {"moveEdit","Mover"},
         {"resizeEdit","Redimensionar"},
+        {"renameEdit","Renomear"},
+        {"descriptionEdit","Editar Descri\u00e7\u00e3o"},
         {"selectAllItem","Selecionar tudo"},
         {"pasteWarningTitle","Colar"},
         {"pasteMissingParents","{0} não está ligado a {1}, que não está nesta rede. Sua tabela agora é a média sobre {1}."},

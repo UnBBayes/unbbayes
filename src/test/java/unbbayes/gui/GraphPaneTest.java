@@ -932,4 +932,57 @@ public class GraphPaneTest {
 		}
 		assertFalse(pane.canUndo());
 	}
+
+	/** Types {@code text} into a field and presses Enter, through its real key listeners. */
+	private static void typeAndEnter(javax.swing.JTextField field, String text) {
+		field.setText(text);
+		java.awt.event.KeyEvent enter = new java.awt.event.KeyEvent(field,
+				java.awt.event.KeyEvent.KEY_PRESSED, 0L, 0, java.awt.event.KeyEvent.VK_ENTER, '\n');
+		for (java.awt.event.KeyListener listener : field.getKeyListeners()) {
+			listener.keyPressed(enter);
+		}
+	}
+
+	/** Rename in the Name field + Enter is one step; undo restores the name and the lookup. */
+	@Test
+	public void testUndoRedoRenameInNameField() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		select(pane, "Asia");
+		typeAndEnter(this.window.getTxtName(), "Travel");
+		assertEquals("Travel", asia.getName());
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Rename") || name.endsWith("Renomear"));
+
+		pane.undo();
+		assertEquals("Asia", asia.getName());
+		assertTrue(net.getNode("Asia") == asia);
+		assertNull(net.getNode("Travel"));
+		pane.redo();
+		assertTrue(net.getNode("Travel") == asia);
+	}
+
+	/** Pressing Enter without changing the name records nothing. */
+	@Test
+	public void testEnterWithoutChangeRecordsNothing() {
+		GraphPane pane = this.window.getGraphPane();
+		select(pane, "Asia");
+		typeAndEnter(this.window.getTxtName(), "Asia");
+		assertFalse(pane.canUndo());
+	}
+
+	/** Description edit + Enter is one step, undone and redone. */
+	@Test
+	public void testUndoRedoDescription() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		String old = asia.getDescription();
+		select(pane, "Asia");
+		typeAndEnter(this.window.getTxtDescription(), "Visited Asia recently");
+		assertEquals("Visited Asia recently", asia.getDescription());
+		pane.undo();
+		assertEquals(old, asia.getDescription());
+		pane.redo();
+		assertEquals("Visited Asia recently", asia.getDescription());
+	}
 }
