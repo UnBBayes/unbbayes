@@ -3,7 +3,7 @@
 !!! warning "Draft for discussion (#444)"
     This is a plan, not a commitment. Nothing here gets built until Rommel and
     the maintainers agree on it, and the 4.23.0 release gate (#408) comes first.
-    Statements about other products and model capabilities are marked
+    Section 9 records decisions as we make them. Statements about other products and model capabilities are marked
     *(unverified)* where I have not checked current docs.
 
 There are two directions, and they share most of the machinery:
@@ -255,10 +255,29 @@ regressions show up.
 - **Cost and keys.** No provider key ships with UnBBayes; the user brings their own.
 - **Java start-up time** for MCP clients. Measure early (phase 2).
 
-## 9. Questions for the deep dive
+## 9. Decisions so far
 
-1. **Who is the first user?** Students learning Bayesian networks, analysts building
-   models, or LLM users who never open the GUI? The answer orders phases 2 to 4.
+| # | Question | Decision | Date |
+|---|---|---|---|
+| 1 | Who is the first user? | **Two first users, one per direction.** Inside UnBBayes: **learners** (students and self-learners). Inside LLMs: **LLM users** in chat and coding tools (ChatGPT, Claude, Claude Code) who may never open the GUI. Modelers and agent builders come later. | 2026-12-04 |
+
+What follows from decision 1:
+
+- **The assistant panel starts as a tutor.** Teach and Explain modes and the guided
+  tutorials come first; Build mode waits. A tutor gives hints before answers and
+  targets known misconceptions: the base-rate fallacy, explaining away,
+  d-separation, and confusing P(A | B) with P(B | A).
+- **Learner evaluation** measures understanding, not only finishing a tutorial: short
+  check questions before and after a lesson.
+- **ChatGPT probably needs a hosted (HTTP) MCP server**, while Claude Desktop and
+  Claude Code can start a local one *(unverified; check each client's current
+  docs)*. That pulls question 7 earlier.
+- **The two directions meet** in an "Open in UnBBayes" link: a network built in a
+  chat opens in the GUI, where the tutor panel explains it.
+
+## 10. Questions for the deep dive
+
+1. ~~**Who is the first user?**~~ Decided (section 9).
 2. **Which direction first?** I recommend B (MCP tools), because it is cheaper, has a
    clear test and builds the action layer. A is the more visible feature.
 3. **Providers:** local-only at first (Ollama), or Claude and OpenAI keys from the
