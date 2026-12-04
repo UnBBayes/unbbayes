@@ -1,0 +1,52 @@
+# External link check of the built documentation site (issue #152).
+# Used by the "links" job of .github/workflows/docs.yml, which runs weekly and on
+# manual dispatch only, so a flaky external site never blocks a pull request.
+# Links inside the site and to repository files are checked by
+# `mkdocs build --strict` and tools/mkdocs/repo_links.py instead.
+#
+# Run it locally on a built site (https://lychee.cli.rs/installation/):
+#   mkdocs build --strict --site-dir site
+#   lychee --config .github/lychee.toml 'site/**/*.html'
+
+# Only external links; local files are mkdocs's job.
+scheme = ["https", "http"]
+
+# Be gentle: a weekly run has time, and fewer parallel requests means fewer 429s.
+max_concurrency = 8
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+
+# 429 (Too Many Requests) means the page is there but the host throttled us.
+accept = ["200..=299", "429"]
+
+no_progress = true
+
+# Files of the built site not checked. 404.html uses root-relative links
+# (/unbbayes/...) that only resolve on the published site; its other links are
+# the same nav and footer as every other page.
+exclude_path = ['(^|/)404\.html$']
+
+# Hosts and URLs not checked. Each one has the reason; remove an entry when the
+# reason no longer applies. These are regular expressions matched against the URL.
+exclude = [
+  # SourceForge (project pages, wiki, files, SVN, jpf.sourceforge.net) rate-limits
+  # and answers 403 to automated clients. The wiki pages link to it on purpose,
+  # as their original source, and the SourceForge project may be frozen later.
+  '^https?://([a-z0-9-]+\.)*sourceforge\.net',
+  '^https?://([a-z0-9-]+\.)*sf\.net',
+  # The site itself (canonical links, the "latest" banner). It is checked by
+  # mkdocs --strict at build time, and it is not published until GitHub Pages
+  # is enabled for the repository.
+  '^https://unbbayes\.github\.io/unbbayes',
+  # Material's preconnect hints to Google Fonts: the bare hosts answer 404 by
+  # design; they are not links a reader follows.
+  '^https://fonts\.googleapis\.com/?$',
+  '^https://fonts\.gstatic\.com/?$',
+  # "Edit this page" links: GitHub answers them with a sign-in redirect or 404
+  # for anonymous clients. The file each one opens is the page being built.
+  '^https://github\.com/UnBBayes/unbbayes/edit/',
+  # ACM Digital Library sits behind Cloudflare and answers 403 to automated
+  # clients.
+  '^https://dl\.acm\.org/',
+]

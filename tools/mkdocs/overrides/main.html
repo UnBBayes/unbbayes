@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{#- Version banner (issue #149): these pages follow the main branch, not a release. -#}
+{% block announce %}
+  These docs follow the <strong>main</strong> branch of
+  <a href="{{ config.repo_url }}">UnBBayes on GitHub</a>.
+  The latest release, 4.22.18 (2020), may differ:
+  see <a href="{{ 'get-started/install/' | url }}">Install and run</a>.
+{% endblock %}

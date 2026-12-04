@@ -852,8 +852,15 @@ public class UShape extends JComponent implements ActionListener,
 					}
 					// if name was OK, then update node name
 					if (controller != null) {
+						final NetworkController renamer = controller;
+						final String newName = textInput.getText();
 						try {
-							controller.setNodeName(node, textInput.getText());
+							// one "Rename" undo step, as with the name field (issue #12)
+							((GraphPane) getCanvas()).recordingNodeEdit(node, "renameEdit", new Runnable() {
+								public void run() {
+									renamer.setNodeName(node, newName);
+								}
+							});
 						} catch (RuntimeException e) {
 							e.printStackTrace();
 							duplicateName = true;
@@ -1597,6 +1604,11 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentMoved(ComponentEvent arg0) {
+		if (getParent() == null) {
+			// a shape already taken off the canvas (e.g. update() after undo redrew every
+			// shape): its late event must not move the node back to where it was drawn
+			return;
+		}
 		if (node != null) {
 			node.setPosition(getX(), getY());
 		}
@@ -1605,6 +1617,9 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentResized(ComponentEvent arg0) {
+		if (getParent() == null) {
+			return; // as in componentMoved: a removed shape no longer speaks for the node
+		}
 		if (node != null) {
 			node.setSize(getWidth(), getHeight());
 		}

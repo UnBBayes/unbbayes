@@ -38,6 +38,7 @@ import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 public class SENController {
@@ -180,6 +181,10 @@ public class SENController {
 					TreeVariable n = (TreeVariable)node;
 	        		n.resetLikelihood();
 	        		n.resetEvidence();
+	        		// likelihood evidence lives in a virtual node once propagated: remove it too (issue #142)
+	        		if (this.getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
+	        			((JunctionTreeAlgorithm) this.getInferenceAlgorithm()).removeVirtualNodes(node);
+	        		}
 	        		propagate();
 	        	}
 				screen.getEvidenceTree().updateTree(true);
@@ -272,6 +277,9 @@ public class SENController {
 		try {
 			singleEntityNetwork.resetEvidences();
 			this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
+			// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
+			// (compilation pane, status label) are performed (issue #40). Idempotent.
+			JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
 			this.getInferenceAlgorithm().run();
 		} catch (Exception e) {
 			Debug.println(getClass(), "Error compiling network", e);
