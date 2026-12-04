@@ -1,13 +1,20 @@
 package unbbayes.io;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
-import java.io.FileReader;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.Reader;
 import java.io.StreamTokenizer;
+import java.io.StringReader;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -161,7 +168,8 @@ public class DneIO implements BaseIO {
 			ids.put(node, this.toNeticaId(node.getName(), usedIds));
 		}
 		
-		PrintStream stream = new PrintStream(new FileOutputStream(output));
+		// strings are ASCII, with the escapes of escapeString(String); UTF-8 only for characters outside Windows-1252
+		PrintStream stream = new PrintStream(new FileOutputStream(output), false, StandardCharsets.UTF_8);
 		try {
 			this.saveNetHeader(stream, net);
 			for (Node node : nodes) {
@@ -178,7 +186,7 @@ public class DneIO implements BaseIO {
 				throws IOException, LoadException {
 		
 		this.nodesWithAbsurdState.clear();
-		BufferedReader r = new BufferedReader(new FileReader(input));
+		Reader r = new StringReader(this.normalizeStrings(this.readText(input)));
 		StreamTokenizer st = new StreamTokenizer(r);
 		this.setUpStreamTokenizer(st);
 
@@ -197,6 +205,11 @@ public class DneIO implements BaseIO {
 		// start treating body
 		while (getNext(st) != StreamTokenizer.TT_EOF) {
 			
+			if (st.ttype == '"') {
+				// a value (e.g. a comment or title of the network), never a declaration (issue #111)
+				continue;
+			}
+
 			// if declaration is "bnet <name> {", read the name of the network
 			this.loadNetName(st, net);
 			
@@ -301,6 +314,133 @@ public class DneIO implements BaseIO {
 	protected String unformatString(String string) {
 		return string.replace('#', '\n');
 	}
+
+	/** Netica's 8-bit character set: the code of a non-ASCII character in a \XX escape (issue #111). */
+	public static final Charset NETICA_CHARSET = Charset.forName("windows-1252");
+
+	/**
+	 * Reads the text of a DNE file (issue #111). Netica writes ASCII files (non-ASCII characters of
+	 * strings as \XX escapes, see {@link #escapeString(String)}). Other bytes are read as UTF-8 if the
+	 * file is valid UTF-8 (e.g. written by this class, or by UnBBayes with a UTF-8 default charset),
+	 * or else as Windows-1252 (e.g. written by UnBBayes with a Windows-1252 default charset).
+	 * @param input : the file
+	 * @return the text of the file, without a byte order mark
+	 * @throws IOException
+	 */
+	protected String readText(File input) throws IOException {
+		byte[] bytes = Files.readAllBytes(input.toPath());
+		String text;
+		try {
+			text = StandardCharsets.UTF_8.newDecoder()
+					.onMalformedInput(CodingErrorAction.REPORT)
+					.onUnmappableCharacter(CodingErrorAction.REPORT)
+					.decode(ByteBuffer.wrap(bytes)).toString();
+		} catch (CharacterCodingException e) {
+			text = new String(bytes, NETICA_CHARSET);
+		}
+		if (!text.isEmpty() && text.charAt(0) == (char) 0xFEFF) {
+			text = text.substring(1);
+		}
+		return text;
+	}
+
+	/**
+	 * Rewrites the quoted strings of a DNE text into the escapes that {@link StreamTokenizer} decodes
+	 * (issue #111). Netica writes:
+	 * <ul>
+	 * <li>a backslash at the end of a line to continue a long string on the next line: the line break and
+	 * the spaces and tabs that indent the next line are not part of the string (they are removed, and the
+	 * line breaks are moved after the string, so that line numbers do not change);</li>
+	 * <li>\| to end that indentation (so that a line of the string can start with spaces): removed;</li>
+	 * <li>\XX, a backslash and two hexadecimal digits (uppercase), for the Windows-1252 code of a non-ASCII
+	 * character: replaced by that character;</li>
+	 * <li>\" for a quote, \\ for a backslash and \n for a line break: kept (StreamTokenizer decodes them).</li>
+	 * </ul>
+	 * Text outside strings, and "//" comments, are kept.
+	 * @param text : the text of a DNE file
+	 * @return the text with the strings rewritten
+	 */
+	protected String normalizeStrings(String text) {
+		StringBuilder ret = new StringBuilder(text.length());
+		int length = text.length();
+		int i = 0;
+		while (i < length) {
+			char c = text.charAt(i);
+			if (c == '/' && i + 1 < length && text.charAt(i + 1) == '/') {
+				// comment until the end of the line
+				int end = i;
+				while (end < length && text.charAt(end) != '\n' && text.charAt(end) != '\r') {
+					end++;
+				}
+				ret.append(text, i, end);
+				i = end;
+			} else if (c == '"') {
+				ret.append(c);
+				i++;
+				int lineBreaks = 0;	// removed from the string, written after it
+				while (i < length) {
+					c = text.charAt(i);
+					if (c == '"' || c == '\n' || c == '\r') {
+						// end of the string (StreamTokenizer also ends a string at a line break)
+						break;
+					}
+					if (c != '\\' || i + 1 >= length) {
+						ret.append(c);
+						i++;
+						continue;
+					}
+					char next = text.charAt(i + 1);
+					if (next == '\n' || next == '\r') {
+						// line continuation: skip the line break and the indentation of the next line
+						i += 2;
+						if (next == '\r' && i < length && text.charAt(i) == '\n') {
+							i++;
+						}
+						lineBreaks++;
+						while (i < length && (text.charAt(i) == ' ' || text.charAt(i) == '\t')) {
+							i++;
+						}
+					} else if (next == '|') {
+						// end of the indentation
+						i += 2;
+					} else if (i + 2 < length && isUpperHexDigit(next) && isUpperHexDigit(text.charAt(i + 2))) {
+						// \XX: a character of Netica's character set
+						byte code = (byte) Integer.parseInt(text.substring(i + 1, i + 3), 16);
+						char decoded = new String(new byte[] {code}, NETICA_CHARSET).charAt(0);
+						if (decoded == '"' || decoded == '\\') {
+							ret.append('\\').append(decoded);
+						} else if (decoded == '\n') {
+							ret.append("\\n");
+						} else if (decoded == '\r') {
+							ret.append("\\r");
+						} else {
+							ret.append(decoded);
+						}
+						i += 3;
+					} else {
+						// other escapes (e.g. \" \\ \n): StreamTokenizer decodes them
+						ret.append(c).append(next);
+						i += 2;
+					}
+				}
+				if (i < length && text.charAt(i) == '"') {
+					ret.append('"');
+					i++;
+				}
+				for (int j = 0; j < lineBreaks; j++) {
+					ret.append('\n');
+				}
+			} else {
+				ret.append(c);
+				i++;
+			}
+		}
+		return ret.toString();
+	}
+
+	private static boolean isUpperHexDigit(char c) {
+		return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F');
+	}
 	
 	/**
 	 * Configures valid/invalid character ranges of stream tokenizer.
@@ -344,9 +484,9 @@ public class DneIO implements BaseIO {
 								throws IOException {
 		
 		getNext(st);
-		if (st.sval.equals("{")) {
+		if (st.ttype == '{') {
 			getNext(st);
-			while (!st.sval.equals("}")) {
+			while (st.ttype != '}') {
 				this.loadNetHeaderBody(st, net);
 				getNext(st);
 			}			
@@ -429,7 +569,7 @@ public class DneIO implements BaseIO {
 			}
 			// read block initiator "{"
 			this.getNext(st);
-			if (!st.sval.equals("{")) {
+			if (st.ttype != '{') {
 				throw new LoadException(
 						ERROR_NET
 						+ " l."
@@ -439,7 +579,7 @@ public class DneIO implements BaseIO {
 			// start reading visual content
 			while (this.getNext(st) != st.TT_EOF) {
 				// TODO actually reflect it into UnBBayes config, like node colors, etc
-				if (st.sval.equals("}")) {
+				if (st.ttype == '}') {
 					// end of visual content
 					// expect end of declaration ";"
 					if (this.getNext(st) == ';') {
@@ -452,12 +592,12 @@ public class DneIO implements BaseIO {
 								+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
 								+ resource.getString("LoadException3"));
 					}
-				} else if (st.sval.equals("{")) {
+				} else if (st.ttype == '{') {
 					// This is beginning of an inner block. Read content until we find end of inner block, but ignore contents
 					// TODO do not ignore content of inner "visual" block
 					while(this.getNext(st) != st.TT_EOF) {
 						// caution: this if-clause assumes the second term of AND expression is only evaluated if the first is true (this is the default in java)
-						if (st.sval.equals("}") && this.getNext(st) == ';') {	
+						if (st.ttype == '}' && this.getNext(st) == ';') {	
 							// end of inner block: "}" followed by ";"
 							break;
 						}
@@ -489,7 +629,7 @@ public class DneIO implements BaseIO {
 				getNext(st);
 				auxNode.setName(st.sval);
 				getNext(st);
-				if (st.sval.equals("{")) {
+				if (st.ttype == '{') {
 //					boolean discrete = true;
 					getNext(st);
 					isDiscreteNode = true;
@@ -607,7 +747,17 @@ public class DneIO implements BaseIO {
 		// If null/empty, no state was read yet.
 		Optional<Boolean> isStateHandled = Optional.empty();	
 		
-		while (!st.sval.equals("}")) {
+		while (st.ttype != '}') {
+			if (st.ttype == StreamTokenizer.TT_EOF) {
+				throw new LoadException(ERROR_NET + " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ ": end of file in node " + node.getName());
+			}
+			if (st.ttype == '"') {
+				// a value (e.g. of a "comment" or a user field), never an attribute (issue #111)
+				getNext(st);
+				continue;
+			}
 			if (st.sval.equals("whenchanged")) {
 				// ignore
 				while (getNext(st) != ';');
@@ -740,10 +890,10 @@ public class DneIO implements BaseIO {
 			} else if (st.sval.equals("visual")) {
 				getNext(st); // The name of the visual
 				getNext(st);
-				if (st.sval.equals("{")) {
+				if (st.ttype == '{') {
 					getNext(st);
-					while (!st.sval.equals("}")) {
-						if (st.sval.equals("center")) {
+					while (st.ttype != '}' && st.ttype != StreamTokenizer.TT_EOF) {
+						if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("center")) {
 							getNext(st);
 							int x = Integer.parseInt(st.sval);
 							if (x <= 0) {
@@ -1160,13 +1310,47 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
-	 * @return the string between double quotes, with backslash, double quote and new line escaped.
+	 * @return the string between double quotes, escaped by {@link #escapeString(String)}.
 	 */
 	protected String quote(String string) {
+		return "\"" + escapeString(string) + "\"";
+	}
+
+	/**
+	 * Escapes a string as Netica does in quoted strings (issue #111): a backslash as \\, a double quote
+	 * as \", a line break (LF, CRLF or CR) as \n, and a non-ASCII character of Windows-1252
+	 * ({@link #NETICA_CHARSET}) as a backslash and the two hexadecimal digits of its code (e.g. \E9 for
+	 * an e with acute accent). Characters outside Windows-1252 are kept (the file is written in UTF-8).
+	 * Other characters, including tabs, are kept.
+	 * @param string : string to escape. Null is the empty string.
+	 * @return the escaped string, without the quotes
+	 */
+	public static String escapeString(String string) {
 		if (string == null) {
-			string = "";
+			return "";
 		}
-		return "\"" + string.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "") + "\"";
+		CharsetEncoder encoder = NETICA_CHARSET.newEncoder();
+		StringBuilder ret = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\\') {
+				ret.append("\\\\");
+			} else if (c == '"') {
+				ret.append("\\\"");
+			} else if (c == '\n') {
+				ret.append("\\n");
+			} else if (c == '\r') {
+				if (i + 1 < string.length() && string.charAt(i + 1) == '\n') {
+					i++;	// CRLF
+				}
+				ret.append("\\n");
+			} else if (c < 0x80 || !encoder.canEncode(c)) {
+				ret.append(c);
+			} else {
+				ret.append('\\').append(String.format("%02X", NETICA_CHARSET.encode(String.valueOf(c)).get() & 0xFF));
+			}
+		}
+		return ret.toString();
 	}
 	
 	/**
