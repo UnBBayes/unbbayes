@@ -18,7 +18,7 @@ alone with `-f modules/<name>/pom.xml`. The core is not part of it; install the 
 
 ```sh
 mvn -B -DskipTests install                       # the core, at the repository root
-mvn -B -DskipTests install -f modules/pom.xml    # the 30 modules below
+mvn -B -DskipTests install -f modules/pom.xml    # the 34 Maven projects below
 ```
 
 Tests (some open windows, so use a display or `xvfb-run` on Linux):
@@ -31,12 +31,22 @@ Jars that are not in Maven Central and that the modules already kept (in `mvn_li
 served from a module-local repository, `<module>/lib/repository`, as the core and
 `unbbayes.prs.mebn` already did.
 
+Protege 4.1 (its editor, OWL API 3.1 and HermiT 1.3.1) is not in Maven Central either: Central starts
+at Protege 4.2 and OWL API 3.3 (#156). `unbbayes.gui.mebn.ontology.protege` already keeps the jars it
+runs with (the Protege 4.1.0 build 213 bundles in `src/test/resources/protege`, which `dist.xml`
+ships, and their nested libraries in `mvn_lib/Protege_4.1_beta/lib`). Its sub-project
+`protege-libs` installs those files into the local Maven repository under the `guess:*` coordinates
+the poms use, so they are not copied a second time. The aggregator builds it first; to build the
+plug-in alone, install `unbbayes.gui.mebn.ontology.protege/protege-libs/pom.xml` before it.
+
 ## Build status (r4715 + #148)
 
 Checked on Linux with OpenJDK 21.0.13 and Maven 3.9.11, with an empty local Maven repository: core
 4.22.19-SNAPSHOT installed, then `mvn -B -DskipTests install -f modules/pom.xml`. "Before" is each
 module built alone (`mvn -DskipTests package -f modules/<name>/pom.xml`) on the #140 import, same
-machine. Before: 9 of the 36 poms built; now 27 folders (30 Maven projects) build.
+machine. Before: 9 of the 36 poms built; now 30 folders (34 Maven projects) build. The three
+Protege 4.1 rows were added by #156 (checked with `clean install` after removing the Protege and
+module artifacts from the local repository; the other artifacts were already there).
 
 | Module | Before | Now | Tests (run / failed / errors / skipped) | Notes |
 |---|---|---|---|---|
@@ -67,13 +77,13 @@ machine. Before: 9 of the 36 poms built; now 27 folders (30 Maven projects) buil
 | unbbayes.prs.mebn.ssbn.ssmsbn | no | yes | no tests | |
 | unbbayes.prs.mebn.ontology.prowl2.textmode | no | yes | 43 / 0 / 4 / 0 | `SaveBNInPROWLSSBNTest` loads `http://www.pr-owl.org/pr-owl-ssbn.owl` from the network |
 | unbbayes.prs.mebn.simulation.sampling.GibbsSampling | no | yes | 1 / 0 / 1 / 0 | `2Groups.ubf` test resource rejected as "invalid pr-owl format" |
+| unbbayes.gui.mebn.ontology.protege (+ protege-libs) | no | yes | 8 / 0 / 6 / 0 | Protege 4.1 jars installed by `protege-libs` (#156); the 6 errors are tests whose ontologies import `http://www.pr-owl.org/pr-owl2.owl` from the network (blocked in the sandbox used); tests write `felix-cache/` into the module folder |
+| unbbayes.prs.medg | no | yes | 4 / 0 / 1 / 0 | core added as `provided` (not inherited from the Protege module); the error imports `http://www.pr-owl.org/pr-owl-decision.owl` from the network; tests write `logs/` into the module folder |
+| unbbayes.prs.mebn.softprwol | no | yes | no tests | core added as `provided`; Protege versions aligned with the Protege module; its `central` redefinition now uses https; the test sources are `main` programs (`TripleStoreConnectionTest` has an ISO-8859-1 character) |
 | unbbayes.prs.prm.ru | no | no | | does not compile: `GUIPotentialTable` was removed from the core (#154) |
 | unbbayes.pomc/pomcPlugin | no | no | | does not compile: `Graph.setLabel` not implemented, ISO-8859-1 source (#155) |
-| unbbayes.pomc/generationOfPOPlugin | no | no | | needs the Protege module (#156) and the fixes of #155 |
-| unbbayes.gui.mebn.ontology.protege | no | no | | Protege 4.1 beta artifacts are missing (#156) |
-| unbbayes.prs.medg | no | no | | depends on unbbayes.gui.mebn.ontology.protege (#156) |
-| unbbayes.prs.mebn.softprwol | no | no | | depends on unbbayes.gui.mebn.ontology.protege (#156) |
-| edu.gmu.scicast.mebn.questionGenerator | no | no | | depends on unbbayes.gui.mebn.ontology.protege (#156) |
+| unbbayes.pomc/generationOfPOPlugin | no | no | | its dependencies resolve now (#156); does not compile: the fixes of #155 (`Graph.setLabel`, ISO-8859-1 source) and `java.security.acl`, removed in Java 14 |
+| edu.gmu.scicast.mebn.questionGenerator | no | no | | its Protege dependencies resolve now (#156); needs the Tuuyi ontology client jars kept in `mvn_lib/tuuyi` (not in its pom, licence unknown) and the servlet API; with them, `FullSSBNGenerator` still calls `getMediator()`, which the current `unbbayes.prs.mebn` no longer has |
 | unbbayes.io.xmlbif.version7 | no | no | | needs the PROGNOS `gmmNode` plug-in, not in the repository (#157) |
 | unbbayesplugin.hmlp | no | no | | needs `prognos.unbbayesplugin.continuous`, not in the repository (#157) |
 | UnBBayes Server, UnBBayesServerEJBProject, unbbayes.prs.mln.old | no | no | | no pom.xml (2003 / 2012 projects) |

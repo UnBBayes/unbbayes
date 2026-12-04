@@ -65,5 +65,11 @@
 		<module>unbbayes.prs.mebn.ssbn.ssmsbn</module>
 		<module>unbbayes.prs.mebn.ontology.prowl2.textmode</module>
 		<module>unbbayes.prs.mebn.simulation.sampling.GibbsSampling</module>
+
+		<!-- Protege 4.1 based (#156): protege-libs installs the Protege 4.1 jars the plug-in keeps -->
+		<module>unbbayes.gui.mebn.ontology.protege/protege-libs</module>
+		<module>unbbayes.gui.mebn.ontology.protege</module>
+		<module>unbbayes.prs.medg</module>
+		<module>unbbayes.prs.mebn.softprwol</module>
 	</modules>
 </project>
