@@ -216,7 +216,16 @@ public class AFINMetaphorMainPanel extends JPanel
   void diagnosticButton_actionPerformed(ActionEvent e)
   {   //jTabbedPane1.setSelectedIndex(1);
   	  jTabbedPane1.setSelectedComponent(aFINMetaphorResult);
-      aFINMetaphorTree.propagate();
+      try {
+          aFINMetaphorTree.propagate();
+      } catch (Exception ex) {
+          // report instead of showing results computed without the evidence (#370)
+          java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "Propagation failed", ex);
+          javax.swing.JOptionPane.showMessageDialog(this,
+                  java.text.MessageFormat.format(resource.getString("propagationError"), String.valueOf(ex.getMessage())),
+                  resource.getString("UnBBayesMetaphor"), javax.swing.JOptionPane.ERROR_MESSAGE);
+          return;
+      }
       aFINMetaphorResult.updateResults();
   }
 
