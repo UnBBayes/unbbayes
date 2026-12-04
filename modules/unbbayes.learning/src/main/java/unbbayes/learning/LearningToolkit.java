@@ -445,12 +445,21 @@ public abstract class LearningToolkit{
 		return Arrays.copyOf(missingVector, missingVector.length);
 	}
 
+	/** Stop the EM iterations of {@link #getProbability(float[][], float[][], LearningNode)} when no probability moves more than this. */
+	protected static final double EM_CONVERGENCE_DELTA = 1e-3;
+
+	/** Upper bound on the EM iterations of {@link #getProbability(float[][], float[][], LearningNode)} for one parent configuration. */
+	protected static final int EM_MAX_ITERATIONS = 10000;
+
+	/**
+	 * Expected counts with missing data, by EM: for each parent configuration, the cases with a
+	 * missing value are spread over the states in proportion to the current estimate of their
+	 * probability, until no state's probability changes by more than {@link #EM_CONVERGENCE_DELTA}
+	 * (LEARN-05, issue #363).
+	 */
 	protected float[][] getProbability(float[][] arrayNijkMissing, float[][] arrayNijk, LearningNode variable) {
-		double delta = Math.pow(10, -3);
 		float nij;
 		int ri = getStateSize(variable);
-		float probability = 1 / ri;
-		float initialProbability = 1 / ri;
 		int nijLength = arrayNijk[0].length;
 		float[][] arraySoma = new float[ri][nijLength];
 		float somaMissing = 0;
@@ -459,21 +468,27 @@ public abstract class LearningToolkit{
 				arraySoma[i][j] = arrayNijkMissing[i][j] + arrayNijk[i][j];
 			}
 		}
+		float[] probability = new float[ri];
 		for (int i = 0; i < nijLength; i++) {
-			probability = initialProbability = (float) 1 / ri;
+			Arrays.fill(probability, 1f / ri);
 			nij = 0;
 			somaMissing = 0;
 			for (int j = 0; j < ri; j++) {
 				nij += arraySoma[j][i];
 				somaMissing += arrayNijkMissing[j][i];
 			}
+			double change;
+			int iteration = 0;
 			do {
-				initialProbability = probability;
+				// converged only when every state's probability is stable, not just the last one
+				change = 0;
 				for (int j = 0; j < ri; j++) {
-					probability = (float) (1 + arraySoma[j][i]) / (ri + nij);
-					arraySoma[j][i] = arrayNijk[j][i] + (somaMissing * probability);
+					float newProbability = (1 + arraySoma[j][i]) / (ri + nij);
+					change = Math.max(change, Math.abs(newProbability - probability[j]));
+					probability[j] = newProbability;
+					arraySoma[j][i] = arrayNijk[j][i] + (somaMissing * newProbability);
 				}
-			} while (Math.abs(probability - initialProbability) > delta);
+			} while (change > EM_CONVERGENCE_DELTA && ++iteration < EM_MAX_ITERATIONS);
 
 		}
 		return arraySoma;
