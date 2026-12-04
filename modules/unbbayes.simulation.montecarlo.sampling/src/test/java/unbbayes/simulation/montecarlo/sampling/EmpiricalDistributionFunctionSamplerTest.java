@@ -14,12 +14,22 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.io.CSVMultiEvidenceIO;
 import unbbayes.simulation.montecarlo.io.NumberMonteCarloIO;
 
 public class EmpiricalDistributionFunctionSamplerTest {
+
+	/** Folder for the files the tests write, so that a test run leaves the source tree clean (#160). */
+	private static final File OUTPUT_DIR = new File("target", "sampler-test-output");
+
+	@BeforeClass
+	public static void createOutputDir() {
+		OUTPUT_DIR.mkdirs();
+		assertTrue(OUTPUT_DIR.getAbsolutePath(), OUTPUT_DIR.isDirectory());
+	}
 
 	public EmpiricalDistributionFunctionSamplerTest() {}
 
@@ -32,7 +42,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertNotNull(dataURL);
 			
 			String outFileName = "samples_3a_VarKernel_GausSmooth_" + System.currentTimeMillis() + ".txt";
-			File outFile = new File(outFileName );
+			File outFile = new File(OUTPUT_DIR, outFileName);
 			outFile.delete();
 			
 			// create a stub network
@@ -59,7 +69,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertTrue(evidenceFile.isFile());
 			
 			// generate csv file
-			File appendedOutput = new File(outFileName.replace(".txt", ".csv"));
+			File appendedOutput = new File(OUTPUT_DIR, outFileName.replace(".txt", ".csv"));
 			appendedOutput.delete();
 			CSVMultiEvidenceIO.mergeEvidenceDataByColumn(evidenceFile, outFile, appendedOutput, ',');
 			outFile.delete();
@@ -70,7 +80,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertNotNull(dataURL);
 			
 			outFileName = "samples_VarKernel_GausSmooth_True" + System.currentTimeMillis() + ".txt";
-			outFile = new File(outFileName );
+			outFile = new File(OUTPUT_DIR, outFileName);
 			outFile.delete();
 			
 			// create a stub network
@@ -96,7 +106,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertTrue(evidenceFile.isFile());
 			
 			// generate csv file
-			File appendedOutput2 = new File("true.csv");
+			File appendedOutput2 = new File(OUTPUT_DIR, "true.csv");
 			appendedOutput2.delete();
 			CSVMultiEvidenceIO.mergeEvidenceDataByColumn(evidenceFile, outFile, appendedOutput2, ',');
 			outFile.delete();
@@ -121,7 +131,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertNotNull(dataURL);
 			
 			String outFileName = "samples_3b_VarKernel_GausSmooth_" + System.currentTimeMillis() + ".txt";
-			File outFile = new File(outFileName );
+			File outFile = new File(OUTPUT_DIR, outFileName);
 			outFile.delete();
 			
 			// create a stub network
@@ -148,7 +158,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertTrue(evidenceFile.isFile());
 			
 			// generate csv file
-			File appendedOutput = new File(outFileName.replace(".txt", ".csv"));
+			File appendedOutput = new File(OUTPUT_DIR, outFileName.replace(".txt", ".csv"));
 			appendedOutput.delete();
 			CSVMultiEvidenceIO.mergeEvidenceDataByColumn(evidenceFile, outFile, appendedOutput, ',');
 			outFile.delete();
@@ -159,7 +169,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertNotNull(dataURL);
 			
 			outFileName = "samples_VarKernel_GausSmooth_True" + System.currentTimeMillis() + ".txt";
-			outFile = new File(outFileName );
+			outFile = new File(OUTPUT_DIR, outFileName);
 			outFile.delete();
 			
 			// create a stub network
@@ -185,7 +195,7 @@ public class EmpiricalDistributionFunctionSamplerTest {
 			assertTrue(evidenceFile.isFile());
 			
 			// generate csv file
-			File appendedOutput2 = new File("true.csv");
+			File appendedOutput2 = new File(OUTPUT_DIR, "true.csv");
 			appendedOutput2.delete();
 			CSVMultiEvidenceIO.mergeEvidenceDataByColumn(evidenceFile, outFile, appendedOutput2, ',');
 			outFile.delete();
