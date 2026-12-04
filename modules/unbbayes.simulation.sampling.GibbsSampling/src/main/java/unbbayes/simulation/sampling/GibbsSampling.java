@@ -12,7 +12,6 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
-import unbbayes.simulation.likelihoodweighting.ILikelihoodWeightingSampling;
 import unbbayes.simulation.likelihoodweighting.sampling.LikelihoodWeightingSampling;
 import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
 import unbbayes.util.Debug;
@@ -42,6 +41,15 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.util.resources.UtilResources.class.getName());
 	private INetworkMediator mediator;
+
+	/** Listeners notified by {@link #run()}, {@link #reset()} and {@link #propagate()} (issue #326). */
+	private final List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
+
+	/**
+	 * Number of initial trials whose probabilities are not counted in the marginals (issue #336).
+	 * Each trial resamples one node, in sampling order. 0 (the default) counts every trial, as before.
+	 */
+	private int burnIn = 0;
 	
 	public GibbsSampling() {
 		this.sampleSize = 100000;
@@ -137,9 +145,13 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		
 		// Define sampledStates
 		int[] sampledStates = new int[pn.getNodeCount()];
+		// trials in the burn-in still move the chain, but do not count toward the marginals (#336)
+		boolean counted = nTrial >= burnIn;
 		// Use Likelihood Weighting for the first trial (guess)
 		if (nTrial == 0) {
-			ILikelihoodWeightingSampling lw = new LikelihoodWeightingSampling();
+			LikelihoodWeightingSampling lw = new LikelihoodWeightingSampling();
+			// share the generator, so a seeded Gibbs run is reproducible (#336)
+			lw.setRandom(getRandom());
 			lw.start(pn, 1);
 			for (int i = 0; i < sampledStates.length; i++) {
 				sampledStates[i] = lw.getSampledStatesMatrix()[0][i];
@@ -156,7 +168,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 				
 				sampledStates[nodeIndex] = getState(pmf);
 				
-				for (int j = 0; j < pmf.length; j++) {
+				for (int j = 0; counted && j < pmf.length; j++) {
 					marginalMap.get(node)[j] += (float)pmf[j];
 				}
 			// If it is an evidence node, then we do not need to sample it.
@@ -170,7 +182,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 			// For every other non-evidence node, compute and 
 			// store its pmf (to compute expectation) based on the new sampledStates
 			node = (ProbabilisticNode)samplingNodeOrderQueue.get(i);
-			if (nTrial == 0 || (i != nodeIndex && !node.hasEvidence())) {							
+			if (counted && (nTrial == 0 || (i != nodeIndex && !node.hasEvidence()))) {							
 				pmf = getProbabilityMassFunction(sampledStates, getParentsIndexesInQueue(node), getChildrenIndexesInQueue(node), node);
 				
 				for (int j = 0; j < pmf.length; j++) {
@@ -255,6 +267,22 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
 	 */
 	public void run() {
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onBeforeRun(this);
+		}
+		sample();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onAfterRun(this);
+		}
+	}
+
+	/**
+	 * Runs the sampling, without notifying the listeners.
+	 * @see #run()
+	 * @see #reset()
+	 * @see #propagate()
+	 */
+	protected void sample() {
 		start(pn, sampleSize, getElapsedTimeMillis());
 	}
 
@@ -304,20 +332,56 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 		this.sampleSize = sampleSize;
 	}
 
+	/**
+	 * @return the number of initial trials not counted in the marginals (0 by default).
+	 * @see #setBurnIn(int)
+	 */
+	public int getBurnIn() {
+		return burnIn;
+	}
+
+	/**
+	 * Sets how many initial trials are discarded (burn-in) before the sampled probabilities count
+	 * toward the marginals. Burn-in trials are part of {@link #getSampleSize()}: with a sample size
+	 * of 1000 and a burn-in of 200, the marginals come from the last 800 trials. Each trial resamples
+	 * a single node, so a burn-in of {@code k * nodeCount} discards {@code k} full sweeps.
+	 * If the burn-in is not smaller than the sample size, no trial counts and the marginals are uniform.
+	 * @param burnIn number of trials to discard; 0 (the default) keeps every trial.
+	 * @throws IllegalArgumentException if burnIn is negative.
+	 */
+	public void setBurnIn(int burnIn) {
+		if (burnIn < 0) {
+			throw new IllegalArgumentException("burn-in must not be negative: " + burnIn);
+		}
+		this.burnIn = burnIn;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#reset()
 	 */
 	public void reset() {
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onBeforeReset(this);
+		}
 		this.pn.resetEvidences();
-		this.run();
+		this.sample();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onAfterReset(this);
+		}
 	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
 	public void propagate() {
-		this.run();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onBeforePropagate(this);
+		}
+		this.sample();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onAfterPropagate(this);
+		}
 	}
 
 	/*
@@ -326,12 +390,26 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 */
 	public void addInferencceAlgorithmListener(
 			IInferenceAlgorithmListener listener) {
-		// TODO Auto-generated method stub
+		if (listener != null && !inferenceAlgorithmListeners.contains(listener)) {
+			inferenceAlgorithmListeners.add(listener);
+		}
 	}
 
+	/*
+	 * (non-Javadoc)
+	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#removeInferencceAlgorithmListener(unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener)
+	 */
 	public void removeInferencceAlgorithmListener(
 			IInferenceAlgorithmListener listener) {
-		// TODO Auto-generated method stub
+		inferenceAlgorithmListeners.remove(listener);
+	}
+
+	/**
+	 * @return the listeners notified before and after {@link #run()}, {@link #reset()} and
+	 * {@link #propagate()}, in the order they were added. A copy: changing it changes nothing.
+	 */
+	public List<IInferenceAlgorithmListener> getInferenceAlgorithmListeners() {
+		return new ArrayList<IInferenceAlgorithmListener>(inferenceAlgorithmListeners);
 	}
 
 	/*
