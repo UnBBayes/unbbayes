@@ -99,6 +99,25 @@ public class ILIO {
       }
    }
 
+   /**
+    * Saves a network, and says so when it fails, unlike {@link #makeNetFile(File, BaseIO, ProbabilisticNetwork)},
+    * which only prints the error (#544).
+    *
+    * @param file where to save it
+    * @param io the writer, e.g. a {@link unbbayes.io.NetIO}
+    * @param pn the network
+    * @throws IOException if the file cannot be written, or the writer fails
+    */
+   public void saveNet(File file, BaseIO io, ProbabilisticNetwork pn) throws IOException {
+      try {
+         io.save(file, pn);
+      } catch (IOException e) {
+         throw e;
+      } catch (Exception e) {
+         throw new IOException(file + ": " + e, e);
+      }
+   }
+
    public void makeContFile(List ssList, File file) {
       try {
          FileOutputStream fos = new FileOutputStream(file);
@@ -128,15 +147,32 @@ public class ILIO {
        return null;
    }
 	
+   /**
+    * Asks for a file to read with an Open dialog.
+    *
+    * @param types the extensions of the expected type, e.g. {@code net}
+    * @param title the dialog's title
+    * @return the file, or null if the user cancelled
+    */
    public File chooseFile(String[] types, String title) {
+       return showChooser(types, title, false);
+   }
+
+   /**
+    * Asks for a file to write with a Save dialog (#545).
+    *
+    * @param types the extensions of the expected type, e.g. {@code obj}
+    * @param title the dialog's title
+    * @return the file, or null if the user cancelled
+    */
+   public File chooseFileToSave(String[] types, String title) {
+       return showChooser(types, title, true);
+   }
+
+   private File showChooser(String[] types, String title, boolean save) {
        try {
-           FileHistoryController fileHistoryController = FileHistoryController.getInstance();            
-           JFileChooser chooser = new JFileChooser(fileHistoryController
-                   .getCurrentDirectory());
-           chooser.setMultiSelectionEnabled(false);
-           chooser.addChoosableFileFilter(new SimpleFileFilter(types, this.generateDescriptionFromTypes(title, types)));
-           chooser.setDialogTitle(title);
-           int option = chooser.showOpenDialog(null);
+           JFileChooser chooser = newChooser(types, title, save);
+           int option = save ? chooser.showSaveDialog(null) : chooser.showOpenDialog(null);
            if (option == JFileChooser.APPROVE_OPTION) {
                /* Seta o arquivo escolhido */
                return chooser.getSelectedFile();
@@ -146,6 +182,27 @@ public class ILIO {
            return null;
        }
        return null;
+   }
+
+   /**
+    * Makes the file chooser of {@link #chooseFile} and {@link #chooseFileToSave}: in the last folder used,
+    * with the filter of the expected type selected, not "All Files" (#545).
+    *
+    * @param types the extensions of the expected type
+    * @param title the dialog's title
+    * @param save true for a Save dialog, false for an Open dialog
+    * @return the chooser, not shown yet
+    */
+   JFileChooser newChooser(String[] types, String title, boolean save) {
+       FileHistoryController fileHistoryController = FileHistoryController.getInstance();
+       JFileChooser chooser = new JFileChooser(fileHistoryController.getCurrentDirectory());
+       chooser.setMultiSelectionEnabled(false);
+       SimpleFileFilter filter = new SimpleFileFilter(types, this.generateDescriptionFromTypes(title, types));
+       chooser.addChoosableFileFilter(filter);
+       chooser.setFileFilter(filter);
+       chooser.setDialogTitle(title);
+       chooser.setDialogType(save ? JFileChooser.SAVE_DIALOG : JFileChooser.OPEN_DIALOG);
+       return chooser;
    }
 
    /**

@@ -38,6 +38,19 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
   a dialog with a title bar over the main window (`shootWithDialog`), since a dialog is a window of its own.
   A scenario that uses only these and the core's classes needs no plug-in classes to compile.
 - `LearningTutorial.java`: the scenario for "Learn a network from data".
+- `MebnTutorial.java` and `MebnNoisyMaxTutorial.java`: the scenarios for "A first MEBN model and query" (#420).
+  The MEBN buttons have icons only, so they find buttons by their place (the tool bar of a named pane) and
+  read a few private fields by reflection; the MTheory tree needs a real double-click event. Run them with
+  `UNBBAYES_HOME` set to the MEBN (or Noisy-MAX) download, and the `.ubf` from the module's `examples/`:
+
+    ```sh
+    UNBBAYES_HOME=target/plugin-check/check/unbbayes.prs.mebn-1.20.18-SNAPSHOT-dist \
+      tools/docs-screenshots/capture.sh MebnTutorial \
+      modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf docs/assets/tutorials/mebn
+    UNBBAYES_HOME=target/plugin-check/check/unbbayes.prs.mebn.ssbn.noisymax-0.0.2-SNAPSHOT-dist \
+      tools/docs-screenshots/capture.sh MebnNoisyMaxTutorial \
+      modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf docs/assets/tutorials/mebn-noisy-max
+    ```
 - `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
   plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder
   `plugins/unbbayes.metaphor.afin-*` of the AFIN download to its `plugins/`. Pass that download's

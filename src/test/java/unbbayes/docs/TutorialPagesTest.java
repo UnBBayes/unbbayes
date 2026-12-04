@@ -61,7 +61,7 @@ public class TutorialPagesTest {
 			} else {
 				File source = moduleTestSource(className);
 				assertNotNull(path + " names " + className + " in its tutorial-test marker, but there is no such"
-						+ " class in the core nor a modules/*/src/test/java/" + className.replace('.', '/') + ".java",
+						+ " class in the core nor a modules/*/[*/]src/test/java/" + className.replace('.', '/') + ".java",
 						source);
 				assertTrue(path + ": " + source + " has no @Test method",
 						new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8).contains("@Test"));
@@ -108,7 +108,8 @@ public class TutorialPagesTest {
 	 * Finds the source of a test class in a plug-in module, for tutorials of plug-ins (#443).
 	 *
 	 * @param className the fully qualified class name
-	 * @return {@code modules/<module>/src/test/java/<package path>/<Name>.java}, or null if no module has it
+	 * @return {@code modules/<module>/src/test/java/<package path>/<Name>.java}, or the same under a
+	 *         sub-module such as {@code modules/unbbayes.prs.sbn/plugin/} (#504), or null if no module has it
 	 */
 	static File moduleTestSource(String className) {
 		File modules = TutorialPage.projectFile("modules");
@@ -121,6 +122,14 @@ public class TutorialPagesTest {
 			File source = new File(module, relative);
 			if (source.isFile()) {
 				return source;
+			}
+			// some modules keep the plug-in one level down, next to a CLI or a server (SBN: plugin/, cli/)
+			File[] subModules = module.listFiles(File::isDirectory);
+			for (File subModule : subModules == null ? new File[0] : subModules) {
+				File nested = new File(subModule, relative);
+				if (nested.isFile()) {
+					return nested;
+				}
 			}
 		}
 		return null;

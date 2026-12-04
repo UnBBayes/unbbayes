@@ -104,14 +104,42 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
-          - 'Experimental: Experimentar os plug-ins de metáfora': pt/metafora.md
+          - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
+          - Redes multisseccionadas: pt/redes-multisseccionadas.md
+          - Inferência aproximada: pt/inferencia-aproximada.md
+          - Experimentar as redes bayesianas subjetivas: pt/sbn.md
+          - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
+          - Experimentar modelos relacionais probabilísticos: pt/prm.md
+          - Experimentar redes lógicas de Markov: pt/mln.md
+          - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
+          - Experimentar os plug-ins de metáfora: pt/metafora.md
           - O Assistente UnBBayes: pt/assistente.md
+          - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
-      - 'Experimental: Try the metaphor plug-ins': tutorials/metaphor.md
-      - 'Experimental: Diagnose with the metaphor API': tutorials/metaphor-api.md
+      - Object-oriented networks: tutorials/oobn.md
+      - Object-oriented networks with the API: tutorials/oobn-api.md
+      - Multiply-sectioned networks: tutorials/msbn.md
+      - Multiply-sectioned networks with the API: tutorials/msbn-api.md
+      - Approximate inference: tutorials/approximate-inference.md
+      - Approximate inference with the API: tutorials/approximate-inference-api.md
+      - Update a network with new data: tutorials/incremental-learning.md
+      - Update a network with new data with the API: tutorials/incremental-learning-api.md
+      - A first MEBN model and query: tutorials/mebn.md
+      - A first MEBN query with the API: tutorials/mebn-api.md
+      - Experimental:
+          - Try subjective Bayesian networks: tutorials/sbn.md
+          - Try subjective Bayesian networks with the API: tutorials/sbn-api.md
+          - Try probabilistic relational models: tutorials/prm.md
+          - Try PRM with the API: tutorials/prm-api.md
+          - Try Markov logic networks: tutorials/mln.md
+          - Read a Markov logic network with the API: tutorials/mln-api.md
+          - Write the requirements of a model with UMP-ST: tutorials/umpst.md
+          - Write the requirements of a model with the API: tutorials/umpst-api.md
+          - Try the metaphor plug-ins: tutorials/metaphor.md
+          - Diagnose with the metaphor API: tutorials/metaphor-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
