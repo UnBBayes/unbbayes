@@ -198,6 +198,14 @@
 				<artifactId>unbbayes</artifactId>
 				<version>4.37.57-SNAPSHOT</version>
 			</dependency>
+			<!-- TutorialPage, to check the numbers of docs/tutorials/mln.md (#503, #443) -->
+			<dependency>
+				<groupId>br.unb.cic</groupId>
+				<artifactId>unbbayes</artifactId>
+				<version>4.37.57-SNAPSHOT</version>
+				<type>test-jar</type>
+				<scope>test</scope>
+			</dependency>
 			<dependency>
 				<!--
 					JPF provides a runtime engine that dynamically discovers and loads
