@@ -1,0 +1,105 @@
+// ~->[DNET-1]->~
+
+// Hand-written for UnBBayes (not created by Netica), following the Netica .dne syntax.
+// The oil wildcatter influence diagram of src/test/resources/testCases/id/oil-wildcatter.net
+// (Jensen, "Bayesian Networks and Decision Graphs"), without its explanation, which .dne cannot hold.
+
+bnet Oil_wildcatter {
+autoupdate = TRUE;
+title = "Oil wildcatter";
+
+node Oil {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (dry, wet, soaking);
+	parents = ();
+	probs = 
+		// dry          wet          soaking      
+		  (0.5,         0.3,         0.2);
+	title = "Amount of oil";
+	visual V1 {
+		center = (100, 50);
+		};
+	};
+
+node Test {
+	kind = DECISION;
+	discrete = TRUE;
+	chance = DETERMIN;
+	states = (yes, no);
+	parents = ();
+	title = "Seismic test?";
+	visual V1 {
+		center = (300, 50);
+		};
+	};
+
+node Seismic {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (closed, open, diffuse);
+	parents = (Oil, Test);
+	probs = 
+		// closed       open         diffuse        // Oil     Test 
+		(((0.1,         0.3,         0.6),          // dry     yes  
+		  (0.33333334,  0.33333334,  0.33333334)),  // dry     no   
+		 ((0.3,         0.4,         0.3),          // wet     yes  
+		  (0.33333334,  0.33333334,  0.33333334)),  // wet     no   
+		 ((0.5,         0.4,         0.1),          // soaking yes  
+		  (0.33333334,  0.33333334,  0.33333334))); // soaking no   
+	title = "Seismic structure";
+	visual V1 {
+		center = (300, 200);
+		};
+	};
+
+node Drill {
+	kind = DECISION;
+	discrete = TRUE;
+	chance = DETERMIN;
+	states = (yes, no);
+	parents = (Seismic, Test);
+	title = "Drill?";
+	visual V1 {
+		center = (500, 200);
+		};
+	};
+
+node Cost {
+	kind = UTILITY;
+	discrete = FALSE;
+	measure = RATIO;
+	chance = DETERMIN;
+	parents = (Test);
+	functable = 
+		                    // Test 
+		  (-10,             // yes  
+		   0);              // no   
+	title = "Cost of the test";
+	visual V1 {
+		center = (500, 50);
+		};
+	};
+
+node Payoff {
+	kind = UTILITY;
+	discrete = FALSE;
+	measure = RATIO;
+	chance = DETERMIN;
+	parents = (Drill, Oil);
+	functable = 
+		                    // Drill Oil     
+		 ((-70,             // yes   dry     
+		   50,              // yes   wet     
+		   200),            // yes   soaking 
+		  (0,               // no    dry     
+		   0,               // no    wet     
+		   0));             // no    soaking 
+	title = "Payoff of drilling";
+	visual V1 {
+		center = (300, 350);
+		};
+	};
+};
