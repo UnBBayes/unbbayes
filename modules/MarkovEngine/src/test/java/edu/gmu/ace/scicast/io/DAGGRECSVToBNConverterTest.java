@@ -151,7 +151,7 @@ public class DAGGRECSVToBNConverterTest extends TestCase {
 		
 		
 		assertNotNull(this.netSaver);
-		File csvFile = new File(getClass().getResource("DAGGRE.csv").toURI());
+		File csvFile = new File(getClass().getResource("/DAGGRE.csv").toURI());
 		assertNotNull(csvFile);
 		assertTrue(csvFile.exists());
 		Graph net = null;
@@ -201,7 +201,7 @@ public class DAGGRECSVToBNConverterTest extends TestCase {
 	public void testDisconnectedNetCreation() throws URISyntaxException {
 		assertNotNull(this.converter);
 		assertNotNull(this.netSaver);
-		File csvFile = new File(getClass().getResource("DAGGRE.csv").toURI());
+		File csvFile = new File(getClass().getResource("/DAGGRE.csv").toURI());
 		assertNotNull(csvFile);
 		assertTrue(csvFile.exists());
 		Graph net = null;

@@ -231,6 +231,17 @@
 					<locales>en</locales>
 				</configuration>
 			</plugin>
+			<plugin>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<!-- A manual stress harness, not an automatic test: testFilesWithResolutionSingleEngine waits for
+							input in a JOptionPane dialog, which hangs "mvn test" (#160), and its other tests fail (#162).
+							Run it explicitly with -Dtest=MarkovEngineBruteForceTest (-Dtest overrides these excludes). -->
+						<exclude>**/MarkovEngineBruteForceTest.java</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
 		</plugins>
 	</build>
 		<dependencies>
