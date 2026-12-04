@@ -48,6 +48,13 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 	
 	protected double radius;
 
+	/**
+	 * Width of the nodes, the first number of node_size in .net files; negative when unknown.
+	 * {@link #radius} is half the second number, the height (#159).
+	 * @see #getNodeSizeWidth()
+	 */
+	protected double nodeSizeWidth = -1;
+
     /**
      * Processes compilation log
 	 */
@@ -1127,6 +1134,29 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 
 	public double getRadius() {
 		return radius;
+	}
+
+	/**
+	 * @return the width of the nodes, the first number of node_size in .net files (the second
+	 * number, the height, is twice {@link #getRadius()}). If no width was set, returns
+	 * twice {@link #getRadius()}, so that the nodes are square (#159).
+	 * @see #setNodeSizeWidth(double)
+	 */
+	public double getNodeSizeWidth() {
+		if (nodeSizeWidth < 0) {
+			return radius * 2;
+		}
+		return nodeSizeWidth;
+	}
+
+	/**
+	 * @param nodeSizeWidth : the width of the nodes, the first number of node_size in .net
+	 * files. A negative number means unknown: {@link #getNodeSizeWidth()} then returns twice
+	 * {@link #getRadius()}.
+	 * @see #getNodeSizeWidth()
+	 */
+	public void setNodeSizeWidth(double nodeSizeWidth) {
+		this.nodeSizeWidth = nodeSizeWidth;
 	}
 
 	/**
