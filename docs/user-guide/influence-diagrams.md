@@ -4,13 +4,16 @@ An influence diagram adds decisions and utilities to a Bayesian network. UnBBaye
 in the same window as Bayesian networks, and shows the *expected utility* of each option of each decision.
 This page walks through the car-buyer example shipped with UnBBayes, then shows how to build a diagram.
 
+*Em português: [Diagramas de influência](../pt/diagramas-de-influencia.md).*
+
 !!! note "Screenshots pending (new look)"
     This page describes the editor on `main`. Screenshots will be added once the new look is merged; the
     colours and shapes of the decision and utility nodes may change with it
     ([#79](https://github.com/UnBBayes/unbbayes/issues/79)).
 
 <!-- The numbers on this page (expected utilities, probabilities, text-mode output) are checked by
-     src/test/java/unbbayes/docs/InfluenceDiagramPageTest.java. If you change them, change the test too. -->
+     src/test/java/unbbayes/docs/InfluenceDiagramPageTest.java. If you change them, change the test and
+     docs/pt/diagramas-de-influencia.md too. -->
 
 ## The three kinds of node
 

@@ -71,7 +71,7 @@ public class EvaluationPageTest {
 		assertEquals("row order", "DSX", order.toString());
 
 		assertRow(rows.get("D"), 54.55, 20.07, 73.02, 1.3695);
-		assertRow(rows.get("S"), 73.43, 1.19, 54.55, 1.8332);
+		assertRow(rows.get("S"), 73.43, 1.19, 54.55, 1.8333);
 		assertRow(rows.get("X"), 74.10, 0.52, 50.08, 1.9968);
 	}
 

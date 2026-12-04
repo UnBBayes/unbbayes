@@ -73,7 +73,7 @@ Exact values for the example:
 | Node | MPCC (%) | MI (%) | IPCC (%) | Cost | Marginal Cost |
 |---|---|---|---|---|---|
 | D | 54.55 | 20.07 | 73.02 | 100.00 | 1.3695 |
-| S | 73.43 | 1.19 | 54.55 | 100.00 | 1.8332 |
+| S | 73.43 | 1.19 | 54.55 | 100.00 | 1.8333 |
 | X | 74.10 | 0.52 | 50.08 | 100.00 | 1.9968 |
 
 Dyspnoea carries almost all the information about bronchitis: without it the PCC falls from 74.62% to
