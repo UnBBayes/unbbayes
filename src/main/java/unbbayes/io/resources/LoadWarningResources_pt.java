@@ -1,0 +1,57 @@
+package unbbayes.io.resources;
+
+import java.util.ListResourceBundle;
+
+/**
+ * Mensagens dos problemas não fatais encontrados ao carregar um arquivo
+ * ({@link unbbayes.io.LoadWarning}, issues #116 e #120), em português. Mesmas chaves e argumentos
+ * de {@link LoadWarningResources}.
+ * <br/><br/>
+ * Sem Swing: parte do núcleo.
+ */
+public class LoadWarningResources_pt extends ListResourceBundle {
+
+	/*
+	 * (non-Javadoc)
+	 * @see java.util.ListResourceBundle#getContents()
+	 */
+	protected Object[][] getContents() {
+		return contents;
+	}
+
+	static final Object[][] contents = {
+		{"line", "Linha {0}: "},
+
+		// .dne
+		{"dne.stateTitles.mismatch", "O nó {0} tem {1} estados e {2} títulos de estados: os títulos foram"
+				+ " ignorados e os estados mantêm seus identificadores."},
+		{"dne.stateTitles.duplicate", "Os títulos dos estados do nó {0} não são únicos ({1}): os títulos"
+				+ " foram ignorados e os estados mantêm seus identificadores."},
+		{"dne.block.ignored", "O UnBBayes não lê os {3,choice,0#blocos \"{0}\"|1#campos definidos pelo usuário"
+				+ " (blocos \"user\")} dos nós, que foram ignorados em {1,choice,1#1 nó|1<{1} nós}: {2}."
+				+ " Salvar o arquivo não os grava."},
+		{"dne.decisionPolicy.ignored", "A política do nó de decisão {0} (seu \"{1}\", de uma rede resolvida"
+				+ " pelo Netica) foi ignorada: o UnBBayes calcula a política ao compilar a rede."},
+		{"dne.kind.readAsChance", "O nó {0} tem kind = {1}, que o UnBBayes não conhece (versões antigas do"
+				+ " Netica gravam ASSUME): foi carregado como nó de probabilidade, e salvar o arquivo o grava"
+				+ " assim (kind = NATURE)."},
+		{"dne.probs.missing", "O nó {0} não tem tabela de probabilidades no arquivo (sem \"probs\"): sua"
+				+ " tabela ficou vazia, preencha-a antes de compilar a rede."},
+
+		// .net
+		{"net.hierarchyLabels.repaired", "A hierarquia de nós foi gravada por uma versão antiga sem escapes:"
+				+ " {0,choice,1#1 rótulo foi lido como pasta e corrigido|1<{0} rótulos foram lidos como pastas"
+				+ " e corrigidos} ({1}). Salvar o arquivo os grava com escapes."},
+		{"net.unescapedQuote", "{1,choice,0#A descrição de explanação|1#A frase de explanação para {2}} do nó"
+				+ " {0} tem aspas sem escape (arquivo gravado por uma versão antiga): só \"{3}\" foi lido, e o"
+				+ " resto da linha foi ignorado: {4}"},
+		{"net.huginDeclarations.ignored", "Declarações específicas do HUGIN ({2}) de {0,choice,1#1 nó|1<{0} nós}"
+				+ " foram ignoradas: {1}. Salvar o arquivo não as grava."},
+		{"net.potential.empty", "O potencial do nó {0} está vazio: sua tabela ficou vazia, preencha-a antes de"
+				+ " compilar a rede."},
+
+		// XMLBIF
+		{"xmlbif.version.fallback", "O arquivo declara a versão {0} do XMLBIF, mas foi lido como XMLBIF {1}"
+				+ " (a versão cujo formato ele tem): verifique a rede. Salvar o arquivo grava XMLBIF 0.6."},
+	};
+}
