@@ -199,7 +199,7 @@ node and the evidence nodes, type a **Sample Size:**, and click **Run**. The pan
 **Probability of Correct Classification:** and, for each evidence node, **MPCC (%)**, **MI (%)**, **IPCC
 (%)**, **Cost** and **Marginal Cost**. **Return to edit mode** goes back. The evaluation samples the network
 with likelihood weighting, see [Inference and learning algorithms](../reference/algorithms.md#evaluation).
-A page on the evaluation is planned in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151).
+How to read the results is in [Evaluating a network](evaluation.md).
 
 ## Open and save
 

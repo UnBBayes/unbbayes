@@ -28,5 +28,6 @@ PR-OWL ontology language, learning networks from data, and sampling.
 Tracked in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151) and
 [issue #153](https://github.com/UnBBayes/unbbayes/issues/153):
 
-- Bayesian networks and influence diagrams: concepts, with the examples shipped with UnBBayes.
+- Bayesian networks and influence diagrams: concepts, with the examples shipped with UnBBayes. Using
+  influence diagrams in the editor is in [Influence diagrams](../user-guide/influence-diagrams.md).
 - Object-oriented Bayesian networks (OOBN) and multiply sectioned Bayesian networks (MSBN).

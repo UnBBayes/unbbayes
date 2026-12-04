@@ -69,8 +69,19 @@ The Docs workflow ([`.github/workflows/docs.yml`](../../.github/workflows/docs.y
 - **Executable examples** in the Java tests. Numbers a page quotes from UnBBayes are recomputed by a test
   that names the page, so a change in the numbers fails `mvn test` and says which page to update:
   [`FirstNetworkPageTest`](../../src/test/java/unbbayes/docs/FirstNetworkPageTest.java) checks every
-  probability on [Your first Bayesian network](../get-started/first-network.md) and its Portuguese version.
-  When you quote new numbers, add them to a test like it.
+  probability on [Your first Bayesian network](../get-started/first-network.md) and its Portuguese version;
+  [`InfluenceDiagramPageTest`](../../src/test/java/unbbayes/docs/InfluenceDiagramPageTest.java),
+  [`EvaluationPageTest`](../../src/test/java/unbbayes/docs/EvaluationPageTest.java) and
+  [`JavaApiPageTest`](../../src/test/java/unbbayes/docs/JavaApiPageTest.java) do the same for
+  [Influence diagrams](../user-guide/influence-diagrams.md), [Evaluating a network](../user-guide/evaluation.md)
+  and [Using UnBBayes as a library](../developer/library.md). When you quote new numbers, add them to a test
+  like these.
+- **Code included from a test.** A page can show code that a test runs, so that the code cannot go stale:
+  mark the lines in the test with `// --8<-- [start:name]` and `// --8<-- [end:name]`, and include them in
+  the page with `--8<-- "path/to/Test.java:name"` inside a code block
+  ([pymdownx.snippets](https://facelessuser.github.io/pymdown-extensions/extensions/snippets/)). The Java
+  example on [Using UnBBayes as a library](../developer/library.md) is included this way. On github.com the
+  page shows the include line, not the code.
 
 On `main`, the same workflow publishes the site to GitHub Pages.
 

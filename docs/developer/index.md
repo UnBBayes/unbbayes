@@ -10,10 +10,15 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
 ## Using UnBBayes as a library
 
-- [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md): load a network, compile it, enter evidence.
+- [Using UnBBayes as a library](library.md): a tested Java example (load, compile, evidence, query,
+  save), Python with JPype or text mode, and the MCP prototype in review.
+- [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md) (wiki): more examples, including MEBN.
+- [Architecture](architecture.md): the core's packages and how they fit together.
 
 ## Plug-ins
 
+- [Plug-ins: overview](plugins.md): JPF, `plugin.xml`, the extension points, the modules and how to
+  build them.
 - [My first plug-in](../wiki/my-first-plug-in.md)
 - [Building a plug-in with Maven](../wiki/building-a-plug-in-with-eclipse.md)
 
@@ -28,9 +33,5 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 
 Tracked in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151):
 
-- Using UnBBayes from Java around a minimal, tested example; from Python (REST or MCP); from LLM tools
-  (MCP server, issues [#138](https://github.com/UnBBayes/unbbayes/issues/138) and
-  [#139](https://github.com/UnBBayes/unbbayes/issues/139)).
-- Architecture overview: core and plug-ins, the Java Plugin Framework (JPF), the Swing-free core.
 - Writing and testing a plug-in with Maven, without Eclipse.
 - Contributing: the workflow, running the GUI tests headless, the screenshot capture harness.

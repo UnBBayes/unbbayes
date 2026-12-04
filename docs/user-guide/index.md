@@ -6,6 +6,11 @@ How to use the UnBBayes editor, task by task. For a first tour, see
 - [The Bayesian network editor](editor.md): the window, menus and toolbars; building a network (nodes,
   arcs, states, probability tables); compiling, entering and removing evidence; opening and saving;
   keyboard shortcuts.
+- [Influence diagrams](influence-diagrams.md): decision and utility nodes, reading the expected
+  utilities, with the car-buyer example; building a diagram. Also in
+  [Portuguese](../pt/diagramas-de-influencia.md).
+- [Evaluating a network](evaluation.md): what the evaluation dialog computes (PCC, MPCC, IPCC, MI, the
+  confusion matrix), how to read it, sample size and error, conditions.
 
 ## Planned
 
@@ -15,6 +20,4 @@ screenshots once the new editor look is merged:
 - **Editing in the new look**: undo and redo, the Edit menu, zoom, pan and fit, grid, light and dark theme
   (in open pull requests, not on `main` yet).
 - **Compiled mode in depth**: likelihood and soft evidence, ordering the evidence tree.
-- **Influence diagrams**: decision and utility nodes, expected utilities (the oil wildcatter example).
-- **Evaluation dialog**: exact and Monte Carlo evaluation, PCC, conditions, what the error means.
 - **Load warnings** shown after opening a file.

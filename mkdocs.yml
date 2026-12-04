@@ -85,6 +85,13 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
+  # Code included from a file, so a page shows code that a test runs (docs/developer/library.md):
+  #   --8<-- "src/test/java/unbbayes/docs/JavaApiPageTest.java:example"
+  # A missing file or section fails the build.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+      dedent_subsections: true
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true
@@ -103,9 +110,12 @@ nav:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
+          - Diagramas de influência: pt/diagramas-de-influencia.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
+      - Influence diagrams: user-guide/influence-diagrams.md
+      - Evaluating a network: user-guide/evaluation.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:
@@ -119,8 +129,11 @@ nav:
       - Monte Carlo samples: wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md
   - Developer:
       - developer/index.md
-      - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
+      - Using UnBBayes as a library: developer/library.md
+      - Using UnBBayes as API (wiki): wiki/using-unbbayes-as-api.md
+      - Architecture: developer/architecture.md
       - Plug-ins:
+          - "Plug-ins: overview": developer/plugins.md
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
       - Running in debug mode: wiki/running-unbbayes-in-debug-mode.md
@@ -132,6 +145,7 @@ nav:
       - Inference and learning algorithms: reference/algorithms.md
   - Project:
       - project/index.md
+      - History: project/history.md
       - Wiki home page: wiki/home.md
       - License: wiki/license.md
       - About the wiki copy: wiki/README.md
