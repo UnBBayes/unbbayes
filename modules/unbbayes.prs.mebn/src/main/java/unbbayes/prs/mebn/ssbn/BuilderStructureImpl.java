@@ -327,11 +327,13 @@ public class BuilderStructureImpl implements IBuilderStructure{
 //		} catch (OVInstanceFaultException e) {
 //			throw new ImplementationRestrictionException(e.getMessage()); 
 			mFragInstance.setUseDefaultDistribution(true); 
+			addContextFailureWarning(ssbn, mFragInstance, e); // #339
 			
 		} catch (MFragContextFailException e) {
 			//TODO warning... the evaluation continue, using the default distribution
 //			throw new SSBNNodeGeneralException(e.getMessage()); 
 			mFragInstance.setUseDefaultDistribution(true); 
+			addContextFailureWarning(ssbn, mFragInstance, e); // #339
 		
 		} 
 		
@@ -344,6 +346,26 @@ public class BuilderStructureImpl implements IBuilderStructure{
 //		evaluateNodeInMFragInstance(mFragInstance, ssbnNode);	
 		
 	}	
+	
+	/**
+	 * Records that the context nodes of an MFrag instance could not be evaluated and that it
+	 * uses the default distribution: an {@link SSBNWarning#CONTEXT_NODE_FAILURE} warning in
+	 * {@link SSBN#getWarningList()} (shown by the GUI's warning dialog) and a line in the SSBN log (#339).
+	 */
+	public static void addContextFailureWarning(SSBN ssbn, MFragInstance mFragInstance, Exception e) {
+		if (ssbn == null) {
+			return;
+		}
+		if (ssbn.getWarningList() == null) {
+			ssbn.setWarningList(new ArrayList<SSBNWarning>());
+		}
+		ssbn.getWarningList().add(SSBNWarning.contextNodeFailure(mFragInstance, e));
+		ISSBNLogManager logManager = ssbn.getLogManager();
+		if (logManager != null) {
+			logManager.printText(null, true, "Context nodes of " + mFragInstance
+					+ " could not be evaluated (" + e.getMessage() + "): using the default distribution");
+		}
+	}
 	
 	/**
 	 * Evaluate a node in this MFrag. 

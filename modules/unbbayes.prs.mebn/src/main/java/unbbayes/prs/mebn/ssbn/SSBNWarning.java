@@ -46,6 +46,22 @@ public class SSBNWarning {
  	 * - ResidentNode 
  	 */
       public final static int OV_FAULT_RESIDENT_CHILD = 0x0003; 
+
+	/**
+	 * The context nodes of an MFrag instance could not be evaluated, so the instance uses the
+	 * default distribution (#339). Arguments:
+	 * - MFragInstance
+	 */
+	public final static int CONTEXT_NODE_FAILURE = 0x0004; 
+
+	/**
+	 * @param mFragInstance the MFrag instance whose context nodes could not be evaluated
+	 * @param e the cause
+	 * @return a {@link #CONTEXT_NODE_FAILURE} warning
+	 */
+	public static SSBNWarning contextNodeFailure(MFragInstance mFragInstance, Exception e) {
+		return new SSBNWarning(CONTEXT_NODE_FAILURE, e, null, mFragInstance);
+	}
 	
 	public SSBNWarning(int code, Exception e, SSBNNode nodeCause, Object... args){
 		this.code = code; 
@@ -56,6 +72,21 @@ public class SSBNWarning {
 	
 	public SSBNNode getNodeCause() {
 		return nodeCause;
+	}
+
+	/** @return the warning code, like {@link #CONTEXT_NODE_FAILURE} */
+	public int getCode() {
+		return code;
+	}
+
+	/** @return the exception behind the warning, or null */
+	public Exception getException() {
+		return exception;
+	}
+
+	/** @return the arguments of the warning (see each code) */
+	public Object[] getArguments() {
+		return arguments;
 	}
 	
 	public String getExplanation(){
@@ -71,6 +102,8 @@ public class SSBNWarning {
 		case OV_FAULT_RESIDENT_CHILD:
 			return resource.getString("contextInputNodeProblem");
 			
+		case CONTEXT_NODE_FAILURE:
+			return resource.getString("contextNodeFailure");
 		default: 
 				return ""; 
 		
@@ -102,6 +135,16 @@ public class SSBNWarning {
 			}
 			break; 		
 			
+		case CONTEXT_NODE_FAILURE:
+			if(arguments.length > 0 && arguments[0] instanceof MFragInstance){
+				MFragInstance mFragInstance = (MFragInstance)arguments[0];
+				explanation.append("MFrag: " + mFragInstance.getMFragOrigin().getName() + "\n");
+				explanation.append("Ordinary variables: " + mFragInstance.getOVInstanceList() + "\n");
+			}
+			if (exception != null) {
+				explanation.append("Cause: " + exception.getMessage());
+			}
+			break; 
 		default: 
 			break; 
 		}
