@@ -45,12 +45,25 @@ import unbbayes.gui.table.RadioButtonCellEditor;
 import unbbayes.gui.table.RadioButtonCellRenderer;
 import unbbayes.gui.table.RowHeaderRenderer;
 
+/**
+ * The evaluation dialog: choose the target, evidence and condition nodes, run the evaluation
+ * and read its confusion matrices. All of its text comes from
+ * {@link unbbayes.gui.resources.GuiResources} (keys starting with "evaluation"), in English and
+ * Portuguese (#74).
+ */
 public class EvaluationPane extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 	
-	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
-			unbbayes.gui.resources.GuiResources.class.getName());
+	/** Column of the input table where a node is chosen as the target. */
+	private static final int INPUT_TARGET_COLUMN = 1;
+	/** Column of the input table with the condition (finding) of a node. */
+	private static final int INPUT_CONDITION_COLUMN = 4;
+	/** Columns of the output table with the cost and the marginal cost. */
+	private static final int OUTPUT_COST_COLUMN = 4, OUTPUT_MARGINAL_COST_COLUMN = 5;
+	
+	/** the texts of the dialog, in the language it was created in */
+	private final ResourceBundle resource;
 	
 	public JPanel mainPane;
 	
@@ -72,8 +85,19 @@ public class EvaluationPane extends JPanel {
 	private JPanel sampleSizePane;
 	private JPanel progressBarPane;
 
+	/** Creates the pane in the language of {@link unbbayes.util.ResourceController}. */
 	public EvaluationPane() {
+		this(unbbayes.util.ResourceController.newInstance().getBundle(
+				unbbayes.gui.resources.GuiResources.class.getName()));
+	}
+	
+	/**
+	 * Creates the pane with the given texts.
+	 * @param resource a {@link unbbayes.gui.resources.GuiResources} bundle, which sets the language.
+	 */
+	public EvaluationPane(ResourceBundle resource) {
 		super(new GridLayout(1,1));
+		this.resource = resource;
 		
 		mainPane = new JPanel();
 		mainPane.setLayout(new BoxLayout(mainPane, BoxLayout.Y_AXIS));
@@ -103,9 +127,10 @@ public class EvaluationPane extends JPanel {
 		// Create the scroll pane and add the table to it.
 		JScrollPane scrollPane = new JScrollPane(inputTable);
 
-		inputTable.getColumn("Target").setCellRenderer(
+		// By index, not by the (translated) column name.
+		inputTable.getColumnModel().getColumn(INPUT_TARGET_COLUMN).setCellRenderer(
 				new RadioButtonCellRenderer());
-		inputTable.getColumn("Target").setCellEditor(
+		inputTable.getColumnModel().getColumn(INPUT_TARGET_COLUMN).setCellEditor(
 				new RadioButtonCellEditor());
 
 		inputTable.setDefaultEditor(Float.class, new NumberEditor());
@@ -117,11 +142,11 @@ public class EvaluationPane extends JPanel {
 	private void setUpSampleSizePane() {
 		sampleSizePane = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		
-		sampleSizeLabel = new JLabel("Sample Size:");
+		sampleSizeLabel = new JLabel(resource.getString("evaluationSampleSize"));
 		sampleSizeTextField = new JFormattedTextField(NumberFormat.getIntegerInstance());
 		sampleSizeTextField.setColumns(10);
 		
-		errorLabel = new JLabel("Error:");
+		errorLabel = new JLabel(resource.getString("evaluationError"));
 //		NumberFormat numberFormat = DecimalFormat.getInstance();
 //		numberFormat.setMaximumFractionDigits(3);
 		NumberFormat numberFormat = new DecimalFormat("0.###E0");
@@ -146,9 +171,9 @@ public class EvaluationPane extends JPanel {
 	private void setUpProgressBarPane() {
 		progressBarPane = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		
-		runButton = new JButton("Run");
+		runButton = new JButton(resource.getString("evaluationRun"));
 		
-		cancelButton = new JButton("Cancel");
+		cancelButton = new JButton(resource.getString("evaluationCancel"));
 		cancelButton.setEnabled(false);
 		
 		progressBar = new JProgressBar();
@@ -167,6 +192,8 @@ public class EvaluationPane extends JPanel {
 		
 		progressBarPane.remove(cancelButton);
 		cancelButton = ltProgressBar.getCancelButton();
+		// The progress bar's own button says "Cancel" in English whatever the language.
+		cancelButton.setText(resource.getString("evaluationCancel"));
 		progressBarPane.add(cancelButton);
 		cancelButton.setEnabled(true);
 		
@@ -193,7 +220,7 @@ public class EvaluationPane extends JPanel {
 	private void setUpPccPane() {
 		JPanel pccPane = new JPanel(new FlowLayout(FlowLayout.LEFT));
 		
-		pccLabel = new JLabel("Probability of Correct Classification:");
+		pccLabel = new JLabel(resource.getString("evaluationPCC"));
 		NumberFormat numberFormat = NumberFormat.getPercentInstance();
 		numberFormat.setMinimumIntegerDigits(1);
 		numberFormat.setMinimumFractionDigits(2);
@@ -236,9 +263,9 @@ public class EvaluationPane extends JPanel {
 		JScrollPane scrollPane = new JScrollPane(outputTable);
 		
 		outputTable.setDefaultRenderer(Float.class, new PercentRenderer());
-		outputTable.getColumn("Cost").setCellRenderer(
+		outputTable.getColumnModel().getColumn(OUTPUT_COST_COLUMN).setCellRenderer(
 				new NumberRenderer());
-		outputTable.getColumn("Marginal Cost").setCellRenderer(
+		outputTable.getColumnModel().getColumn(OUTPUT_MARGINAL_COST_COLUMN).setCellRenderer(
 				new NumberRenderer(2, 6));
 		
 		mainPane.add(scrollPane);
@@ -431,13 +458,19 @@ public class EvaluationPane extends JPanel {
 
 		private static final long serialVersionUID = 1L;
 
-		private String[] columnToolTips = { "Node", "Marginal PCC (%)",
-				"Marginal Improvement (%)", "Individual PCC (%)", "Cost",
-				"Individual Marginal Cost" };
+		private String[] columnToolTips = { resource.getString("evaluationNodeColumn"),
+				resource.getString("evaluationMPCCColumnToolTip"),
+				resource.getString("evaluationMIColumnToolTip"),
+				resource.getString("evaluationIPCCColumnToolTip"),
+				resource.getString("evaluationCostColumn"),
+				resource.getString("evaluationMarginalCostColumnToolTip") };
 		
-		private String[] columnNames = { "Node", "MPCC (%)",
-				"MI (%)", "IPCC (%)", "Cost",
-				"Marginal Cost" };
+		private String[] columnNames = { resource.getString("evaluationNodeColumn"),
+				resource.getString("evaluationMPCCColumn"),
+				resource.getString("evaluationMIColumn"),
+				resource.getString("evaluationIPCCColumn"),
+				resource.getString("evaluationCostColumn"),
+				resource.getString("evaluationMarginalCostColumn") };
 		
 		private Object[][] data  = new Object[0][6];
 		
@@ -507,7 +540,7 @@ public class EvaluationPane extends JPanel {
 		int i = 0;
 		JComboBox comboBox;
 		EachRowEditor rowEditor = new EachRowEditor(inputTable);
-		inputTable.getColumn("Condition").setCellEditor(rowEditor);
+		inputTable.getColumnModel().getColumn(INPUT_CONDITION_COLUMN).setCellEditor(rowEditor);
 		for (String node : nodeNameList) {
 			comboBox = getComboBox(nodeConditionMap.get(node));
 			rowEditor.setEditorAt(i++, new DefaultCellEditor(comboBox));
@@ -528,7 +561,11 @@ public class EvaluationPane extends JPanel {
 
 		private static final long serialVersionUID = 1L;
 
-		private String[] columnNames = { "Node", "Target", "Evidence", "Cost", "Condition" };
+		private String[] columnNames = { resource.getString("evaluationNodeColumn"),
+				resource.getString("evaluationTargetColumn"),
+				resource.getString("evaluationEvidenceColumn"),
+				resource.getString("evaluationCostColumn"),
+				resource.getString("evaluationConditionColumn") };
 
 		private Object[][] data = new Object[0][5];
 		
@@ -627,12 +664,13 @@ public class EvaluationPane extends JPanel {
 	 * invoked from the event-dispatching thread.
 	 */
 	private static void createAndShowGUI() {
-		// Create and set up the window.
-		JFrame frame = new JFrame("TableRenderDemo");
-		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
 		// Create and set up the content pane.
 		EvaluationPane newContentPane = new EvaluationPane();
+
+		// Create and set up the window.
+		JFrame frame = new JFrame(newContentPane.resource.getString("evaluationTitle"));
+		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
 		newContentPane.setOpaque(true); // content panes must be opaque
 		frame.setContentPane(newContentPane);
 
