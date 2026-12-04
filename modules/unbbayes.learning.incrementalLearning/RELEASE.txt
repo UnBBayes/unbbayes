@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - INCREMENTAL LEARNING VERSION 1.2.2
+UNBBAYES PLUGIN - INCREMENTAL LEARNING VERSION 1.2.5
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
@@ -6,6 +6,9 @@ BUG LIST
 Number	Request ID	Summary
 1	359		The new data set was not used in the structure search.
 2	369		Saved model files are read with a class allow-list.
+3	543		An update could give two nodes each other as parents, a directed cycle.
+4	544		The old network was saved, not the updated one; after a structure change the file was cut off.
+5	545		Save dialogs said Open, file types were not selected, the menu item was not translated, debug lines went to standard output.
 
 
 UNBBAYES PLUGIN - INCREMENTAL LEARNING VERSION 1.2.0

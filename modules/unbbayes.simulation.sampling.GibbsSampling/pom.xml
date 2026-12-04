@@ -263,6 +263,21 @@
 			 -->
 			<!-- JUNIT -->
 
+		<!-- The approximate-inference tutorial's page test (#416) also runs likelihood weighting -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes.simulation.likelihoodweighting.inference</artifactId>
+			<version>1.2.0-SNAPSHOT</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- TutorialPage, which reads the tutorial pages' tables (#443) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.57-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 		<dependency>
 			<groupId>junit</groupId>

@@ -40,6 +40,8 @@ public class Resources_pt extends ListResourceBundle {
 		{"chooseTrainingSet","Selecione o conjunto de treinamento."},
 		{"saveNetworkFile","Armazenar arquivo de rede"},
 		{"saveFrontierSet","Armazenar conjunto de fronteira"},
+		// #544
+		{"saveError","N\u00e3o foi poss\u00edvel salvar {0}: {1}"},
 
 	};
 
