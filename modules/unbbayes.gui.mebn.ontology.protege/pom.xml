@@ -175,7 +175,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.52-SNAPSHOT</version>
+				<version>4.37.57-SNAPSHOT</version>
 				<scope>provided</scope>
 			</dependency>
 			
