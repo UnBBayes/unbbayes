@@ -246,6 +246,12 @@
 				<artifactId>unbbayes</artifactId>
 				<version>4.37.57-SNAPSHOT</version>
 			</dependency>
+			<!-- The tree and report are the medical metaphor's (#382); dist.xml puts its jar in lib/ -->
+			<dependency>
+				<groupId>br.unb.cic</groupId>
+				<artifactId>unbbayes.metaphor</artifactId>
+				<version>1.1.0-SNAPSHOT</version>
+			</dependency>
 			
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 		<dependency>

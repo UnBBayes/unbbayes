@@ -89,8 +89,8 @@ public class MetaphorResult extends JPanel {
 		gridLayout1.setRows(2);
 		jPanel3.setLayout(borderLayout1);
 		jPanel4.setLayout(borderLayout3);
-		jLabel1.setText("Prováveis Diagnósticos:");
-		jLabel2.setText("Diagnósticos Não Prováveis:");
+		jLabel1.setText(getLikelyListTitle());
+		jLabel2.setText(getUnlikelyListTitle());
 		jTextArea3.setBackground(new Color(255, 255, 210));
 		jTextArea3.setEditable(false);
 		jTextArea4.setBackground(new Color(255, 255, 210));
@@ -123,10 +123,51 @@ public class MetaphorResult extends JPanel {
 		jScrollPane2.getViewport().add(jList2, null);
 		this.add(jPanel2, null);
 		jPanel2.add(jTabbedPane1, BorderLayout.CENTER);
-		jTabbedPane1.add(jScrollPane3, "Descrição do Diagnóstico:");
-		jTabbedPane1.add(jScrollPane4, "Laudo");
+		jTabbedPane1.add(jScrollPane3, getDescriptionTabTitle());
+		jTabbedPane1.add(jScrollPane4, getReportTabTitle(true));
 		jScrollPane4.getViewport().add(jTextArea4, null);
 		jScrollPane3.getViewport().add(jTextArea3, null);
+	}
+
+	// Texts and report layout. The medical metaphor keeps its Portuguese texts; the AFIN metaphor
+	// overrides these to use its resource bundle (issue #382).
+
+	/** @return the title above the list of likely states (marginal of at least 50%). */
+	protected String getLikelyListTitle() {
+		return "Prováveis Diagnósticos:";
+	}
+
+	/** @return the title above the list of unlikely states. */
+	protected String getUnlikelyListTitle() {
+		return "Diagnósticos Não Prováveis:";
+	}
+
+	/** @return the title of the tab with the variable's description. */
+	protected String getDescriptionTabTitle() {
+		return "Descrição do Diagnóstico:";
+	}
+
+	/**
+	 * @param likely whether the selected state is in the likely list
+	 * @return the title of the tab with the report (the explanation phrases)
+	 */
+	protected String getReportTabTitle(boolean likely) {
+		return likely ? "Laudo" : "Por que não?";
+	}
+
+	/**
+	 * @param header the default header of a group of explanation phrases, e.g. "(Frase Trigger)"
+	 * @return the header to write before the group in the report, or null to write none
+	 */
+	protected String getPhraseGroupHeader(String header) {
+		return header;
+	}
+
+	private void appendHeader(StringBuffer sb, String header) {
+		String text = getPhraseGroupHeader(header);
+		if (text != null) {
+			sb.append(text).append("\n\n");
+		}
 	}
 
 	public void setExplanationNodes(ArrayList<Node> explanationNodes) {
@@ -221,11 +262,11 @@ public class MetaphorResult extends JPanel {
 				}
 			}
 			StringBuffer sb = new StringBuffer();
-			sb.append("(Frase Trigger)\n\n");
+			appendHeader(sb, "(Frase Trigger)");
 			addPhrases(sb, trigger);
-			sb.append("(Frase Essencial)\n\n");
+			appendHeader(sb, "(Frase Essencial)");
 			addPhrases(sb, necessary);
-			sb.append("(Frase Complementar)\n\n");
+			appendHeader(sb, "(Frase Complementar)");
 			addPhrases(sb, complementary);
 			diagnostic = sb.toString();
 		}
@@ -253,9 +294,18 @@ public class MetaphorResult extends JPanel {
 				}
 			}
 			StringBuffer sb = new StringBuffer();
-			sb.append("(Frase Excludente)\n\n");
+			appendHeader(sb, "(Frase Excludente)");
 			addPhrases(sb, exclusive);
 			diagnostic = sb.toString();
+		}
+
+		/** @return the report of this state, or null for a variable's own entry. */
+		public String getDiagnostic() {
+			return diagnostic;
+		}
+
+		public void setDiagnostic(String diagnostic) {
+			this.diagnostic = diagnostic;
 		}
 
 		public String toString() {
@@ -267,16 +317,14 @@ public class MetaphorResult extends JPanel {
 		if (flag) {
 			JList source = (JList) e.getSource();
 			ListObject list = (ListObject) source.getSelectedValue();
-
-			if (source.equals(jList1)) {
-				jTabbedPane1.setTitleAt(1, "Laudo");
-			} else {
-				jTabbedPane1.setTitleAt(1, "Por que não?");
+			if (list == null) {
+				return;
 			}
-			if (list.diagnostic != null) {
+			jTabbedPane1.setTitleAt(1, getReportTabTitle(source.equals(jList1)));
+			if (list.getDiagnostic() != null) {
 				jTabbedPane1.setSelectedIndex(1);
 				jTextArea3.setText(list.description);
-				jTextArea4.setText(list.diagnostic);
+				jTextArea4.setText(list.getDiagnostic());
 			} else {
 				jTabbedPane1.setSelectedIndex(0);
 				jTextArea3.setText(list.description);
