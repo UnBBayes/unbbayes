@@ -260,6 +260,7 @@ regressions show up.
 | # | Question | Decision | Date |
 |---|---|---|---|
 | 1 | Who is the first user? | **Two first users, one per direction.** Inside UnBBayes: **learners** (students and self-learners). Inside LLMs: **LLM users** in chat and coding tools (ChatGPT, Claude, Claude Code) who may never open the GUI. Modelers and agent builders come later. | 2026-12-04 |
+| 2 | What first? | **Straight to an LLM tutor** inside UnBBayes; no LLM-free stage of guided tutorials first. How users get a model with the least friction is open (question 3, section 9.1). | 2026-12-04 |
 
 What follows from decision 1:
 
@@ -274,6 +275,29 @@ What follows from decision 1:
   docs)*. That pulls question 7 earlier.
 - **The two directions meet** in an "Open in UnBBayes" link: a network built in a
   chat opens in the GUI, where the tutor panel explains it.
+
+### 9.1 Getting a model with the least friction (draft answer to question 3)
+
+Most options cost us little to build, because Gemini, GitHub Models, OpenRouter,
+Groq and Ollama all offer an OpenAI-compatible chat API *(check each before
+relying on it)*. One small HTTP client covers them all. The real cost is the
+user's setup time, which varies:
+
+| Option | What the learner does | Cost to us | Limits |
+|---|---|---|---|
+| **Ollama, if running** | nothing (UnBBayes finds `localhost:11434`) | low | install and a ~2 GB model download; small models tutor less well |
+| **Free Gemini API key** | sign in with Google, copy a key (~2 min) | low | free-tier caps are set per project and shown only in AI Studio; free-tier data terms to check |
+| **GitHub Models** | use a GitHub token | low | free but rate-limited; meant for prototyping |
+| **OpenRouter free models** | create an account, copy a key | low | 50 requests a day without a purchase, which is too few for a tutor |
+| **Any paid key** (Claude, OpenAI, …) | paste a key | low | paid by the user |
+| **The user's own LLM app drives UnBBayes** (MCP) | add UnBBayes to Claude Desktop, Claude Code or VS Code | the MCP server we need anyway | needs an MCP client; ChatGPT needs a paid plan and a remote server |
+| **Model inside the JVM** (Jlama, llama.cpp bindings) | nothing but a first-run download | high | slow on older laptops; weak small models |
+| **A free proxy run by the project** | nothing | ongoing bills, abuse control, privacy duties | only if demand justifies it |
+
+Draft recommendation: a first-run wizard in the panel, in this order: use Ollama if it
+is running; otherwise suggest a free Gemini key; list GitHub Models and paid keys as
+alternatives. The MCP route is offered for people who already use an MCP client.
+Keys are kept in the OS keychain, never in project files.
 
 ## 10. Questions for the deep dive
 
