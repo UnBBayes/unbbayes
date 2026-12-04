@@ -10,6 +10,9 @@ import java.awt.event.AdjustmentEvent;
 import java.awt.event.AdjustmentListener;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
@@ -32,6 +35,7 @@ import unbbayes.gui.table.IGUIPotentialTable;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LoadWarning;
 import unbbayes.io.extension.jpf.PluginAwareFileExtensionIODelegator;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Network;
@@ -70,12 +74,22 @@ public class NetworkWindow extends UnBBayesModule {
 	private  Network net = null; 
 	
 	private String fileName = null; 
+
+	/** Non-fatal problems found while loading the file of this window (issue #116). */
+	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
 	
 	private JScrollPane jspGraph = null;
 
 	private JLabel status = null;
 
 	private boolean bCompiled = false;
+
+	/**
+	 * Divider location of the edit pane's split pane (CPT editor above, canvas below)
+	 * when the canvas was last moved out of it, or -1. Restored when the canvas comes
+	 * back, see {@link #rememberEditDividerLocation()}.
+	 */
+	private int editDividerLocation = -1;
 
 	private CardLayout card;
 
@@ -389,6 +403,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.setAction(GraphAction.NONE);
 			graphPane.removeKeyListener(controller);
 
+			rememberEditDividerLocation();
 			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
 			pnCompilationPane.setStatus(status.getText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
@@ -414,6 +429,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.setAction(GraphAction.NONE);
 			graphPane.removeKeyListener(controller);
 			
+			rememberEditDividerLocation();
 			
 			// FIXME THINK MORE IN WHERE TO PUT THIS... DOES NOT LOOK GOOD...
 			JPanel leftPane = new JPanel(new BorderLayout());
@@ -458,6 +474,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.addKeyListener(controller);
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
 
 			bCompiled = false;
@@ -470,6 +487,33 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.resizeAllToFitText();
 			
 			card.show(getContentPane(), "pnEditionPane");
+		}
+	}
+
+	/**
+	 * Remembers where the edit pane's divider is, before the canvas is moved to the
+	 * compiled or evaluation pane. While the canvas is away the edit split pane has no
+	 * bottom component, so its look and feel moves the divider to the bottom; a theme
+	 * switch in that state (which installs a new split pane UI) even makes that bottom
+	 * position stick. Restoring the remembered location when the canvas comes back keeps
+	 * the CPT editor and the canvas as the user left them (issue #100).
+	 */
+	private void rememberEditDividerLocation() {
+		JSplitPane split = pnEditionPane.getCenterPanel();
+		if (split.getBottomComponent() == jspGraph) {
+			editDividerLocation = split.getDividerLocation();
+		}
+	}
+
+	/**
+	 * Puts the edit pane's divider back where {@link #rememberEditDividerLocation()} found
+	 * it. Call after the canvas is back in the edit split pane.
+	 */
+	private void restoreEditDividerLocation() {
+		if (editDividerLocation >= 0) {
+			JSplitPane split = pnEditionPane.getCenterPanel();
+			split.setDividerLocation(editDividerLocation);
+			split.setLastDividerLocation(editDividerLocation);
 		}
 	}
 
@@ -636,12 +680,15 @@ public class NetworkWindow extends UnBBayesModule {
 		
 		
 		Graph g = null;
+		// the reader whose warnings are shown after opening the file (issue #116)
+		BaseIO usedIO = null;
 		
 		// a IO that delegates to correct I/O depending on the file extension (NET, DNE and XMLBIF by default)
 		FileExtensionIODelegator ioDelegator = PluginAwareFileExtensionIODelegator.newInstance();
 //		ioDelegator.getDelegators().add(UbfIO.getInstance());	// adding UBF compatibility into delegator
 		
 		try {
+			usedIO = ioDelegator;
 			g = ioDelegator.load(file);
 		} catch (FileExtensionIODelegator.MoreThanOneCompatibleIOException e) {
 			// OBS. FileExtensionIODelegator.MoreThanOneCompatibleIOException is managed
@@ -662,7 +709,8 @@ public class NetworkWindow extends UnBBayesModule {
 	    			possibleValues, 
 	    			possibleValues[0]);
 	    	if (selectedValue != null) {
-	    		g = FileExtensionIODelegator.findIOByName(e.getIOs(), selectedValue).load(file);
+	    		usedIO = FileExtensionIODelegator.findIOByName(e.getIOs(), selectedValue);
+	    		g = usedIO.load(file);
 	    	} else {
 	    		// user appears to have cancelled
 	    		this.dispose();
@@ -679,6 +727,7 @@ public class NetworkWindow extends UnBBayesModule {
 		} catch (Exception e) {
 			throw new RuntimeException(this.resource.getString("unsupportedGraphFormat"),e);
 		}
+		window.loadWarnings = new ArrayList<LoadWarning>(usedIO.getLoadWarnings());
 		
 		this.dispose();
 		
@@ -708,6 +757,15 @@ public class NetworkWindow extends UnBBayesModule {
 		// update the name/description text fields at tool box
 		this.getTxtDescription().setText(builder.getProbabilityFunctionOwner().getDescription());
 		this.getTxtName().setText(builder.getProbabilityFunctionOwner().getName());
+	}
+
+	/**
+	 * @return the non-fatal problems found while loading the file of this window (issue #116);
+	 * empty if the window was not opened from a file.
+	 */
+	@Override
+	public List<LoadWarning> getLoadWarnings() {
+		return Collections.unmodifiableList(this.loadWarnings);
 	}
 
 	/**
