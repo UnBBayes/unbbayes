@@ -2,6 +2,16 @@
 # request that touches it, and publishes it to GitHub Pages from main.
 # --strict makes broken links and anchors fail the build (issue #152).
 #
+# Guard rails (issue #152):
+# - The build also runs when Java sources, resource bundles or the examples
+#   change, and once a week, because the pages link to those files
+#   (tools/mkdocs/repo_links.py): renaming one breaks a link that --strict
+#   reports even though no page changed.
+# - The "links" job checks external links on the built site with lychee
+#   (.github/lychee.toml), only on the weekly schedule and on manual dispatch,
+#   so a flaky external site never blocks a pull request. A failed scheduled
+#   check opens an issue, or comments on the one already open.
+#
 # Publishing needs GitHub Pages enabled in the repository settings, with
 # "Source: GitHub Actions". Until then the deploy job fails on main, and the
 # build job still checks every change.
@@ -14,15 +24,29 @@ on:
       - 'mkdocs.yml'
       - 'tools/mkdocs/**'
       - '.github/workflows/docs.yml'
+      - '.github/lychee.toml'
+      # Files the pages link to; see the note at the top.
+      - '**.java'
+      - '**.properties'
+      - 'examples/**'
   pull_request:
     paths:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'tools/mkdocs/**'
       - '.github/workflows/docs.yml'
+      - '.github/lychee.toml'
+      # Files the pages link to.
+      - '**.java'
+      - '**.properties'
+      - 'examples/**'
+  schedule:
+    # Mondays 05:17 UTC (off the hour, when GitHub's scheduler is less busy).
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 
-# Read-only by default; only the deploy job gets the Pages permissions.
+# Read-only by default. Only the deploy job gets the Pages permissions, and only
+# the links job may write issues.
 permissions:
   contents: read
 
@@ -59,22 +83,28 @@ jobs:
         run: mkdocs build --strict --site-dir site
 
       # Lets reviewers download and open the built site from the run page.
+      # The links job checks this copy.
       - name: Upload the site for review
-        if: github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           name: docs-site
           path: site
           retention-days: 7
 
+      # Deploy only on a push to main or a manual run on main. Scheduled runs
+      # only check (the weekly run would republish the same site).
       - name: Upload the site for GitHub Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -91,3 +121,73 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  # External links (issue #152). Not on push or pull_request: an external site
+  # being down must not block a change. On failure the job fails; a scheduled
+  # run in this repository also opens an issue titled $ISSUE_TITLE, or comments
+  # on the open one, so the failure is seen even if nobody reads the Actions tab.
+  links:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+    env:
+      ISSUE_TITLE: 'Docs: broken external links'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/lychee.toml
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: docs-site
+          path: site
+
+      # lycheeverse/lychee-action v2.9.0. The token (read-only here) lifts the
+      # github.com rate limit for anonymous requests.
+      - name: Check external links
+        id: lychee
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8
+        with:
+          args: --config .github/lychee.toml 'site/**/*.html'
+          output: lychee/out.md
+          fail: false
+
+      - name: Open or update the issue
+        if: >-
+          steps.lychee.outputs.exit_code != '0' &&
+          github.event_name == 'schedule' &&
+          github.repository == 'UnBBayes/unbbayes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The weekly external link check of the documentation site failed: $RUN_URL"
+            echo
+            echo "Fix the link in the page, or, if the site only blocks automated clients,"
+            echo "add it to \`.github/lychee.toml\` with a comment. See docs/project/contributing-docs.md."
+            echo
+            head -c 60000 lychee/out.md
+          } > issue-body.md
+          number=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq ".[] | select(.pull_request == null and .title == \"$ISSUE_TITLE\") | .number" | head -n 1)
+          if [ -n "$number" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -F body=@issue-body.md --silent
+            echo "Commented on #$number"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$ISSUE_TITLE" -F body=@issue-body.md --jq '"Opened #\(.number)"'
+          fi
+
+      - name: Fail on broken links
+        if: steps.lychee.outputs.exit_code != '0'
+        env:
+          EXIT_CODE: ${{ steps.lychee.outputs.exit_code }}
+        run: |
+          echo "::error::lychee exited with $EXIT_CODE; see the job summary for the broken links."
+          exit 1

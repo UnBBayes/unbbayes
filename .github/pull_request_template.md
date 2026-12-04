@@ -11,4 +11,6 @@
 - [ ] Linked to an issue that describes the bug or feature
 - [ ] Tests added or updated (or not needed)
 - [ ] Docs updated (or not needed): if this PR changes something a page under `docs/` describes, the page
-      is updated in this PR. Preview with `pip install -r docs/requirements.txt && mkdocs serve`.
+      is updated in this PR, including numbers checked by tests in `unbbayes.docs`. See
+      [Contributing to the docs](https://github.com/UnBBayes/unbbayes/blob/main/docs/project/contributing-docs.md)
+      (`docs/project/contributing-docs.md`). Preview with `pip install -r docs/requirements.txt && mkdocs serve`.
