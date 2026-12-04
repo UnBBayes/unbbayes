@@ -91,6 +91,7 @@ import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
 import unbbayes.prs.mebn.ssbn.IMediatorAwareSSBNGenerator;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
+import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
@@ -2170,62 +2171,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 
 	}
 
-	/**
-	 * Insert the MEBN Generative into KB. (Object Entities and Domain Resident
-	 * Nodes)
-	 */
-	private void loadGenerativeMEBNIntoKB() {
-
-//		KnowledgeBase knowledgeBase = getKnowledgeBase();
-//
-//		for(ObjectEntity entity: multiEntityBayesianNetwork.getObjectEntityContainer().getListEntity()){
-//			knowledgeBase.createEntityDefinition(entity);
-//		}
-//
-//		for(MFrag mfrag: multiEntityBayesianNetwork.getDomainMFragList()){
-//			for(ResidentNode resident: mfrag.getResidentNodeList()){
-//				knowledgeBase.createRandomVariableDefinition(resident);
-//			}
-//		}
-
-		// the above code was substituted by the following
-
-		getKnowledgeBase().createGenerativeKnowledgeBase(multiEntityBayesianNetwork);
-
-		if (saveDebugFiles) {
-			this.saveGenerativeMTheory(new File(MEBNController.NAME_GENERATIVE_FILE));
-		}
-	}
-
-	/**
-	 * Insert the findings into KB.
-	 */
-	private void loadFindingsIntoKB() {
-
-		KnowledgeBase knowledgeBase = getKnowledgeBase();
-
-		for (ObjectEntityInstance instance : multiEntityBayesianNetwork.getObjectEntityContainer()
-				.getListEntityInstances()) {
-			knowledgeBase.insertEntityInstance(instance);
-		}
-		// TODO use a map instead of cubic search
-		for (MFrag mfrag : multiEntityBayesianNetwork.getDomainMFragList()) {
-			for (IResidentNode residentNode : mfrag.getResidentNodeList()) {
-				for (RandomVariableFinding finding : residentNode.getRandomVariableFindingList()) {
-					if (isToUseSimpleSoftEvidenceInKB() || !(finding.getState() instanceof SoftEvidenceEntity)) {
-						// if this is hard evidence, add to KB. If we can add soft evidence in KB, then
-						// just add it.
-						knowledgeBase.insertRandomVariableFinding(finding);
-					}
-				}
-			}
-		}
-
-		if (saveDebugFiles) {
-			this.saveDefaultTemporaryFindingsFile();
-		}
-	}
-
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -2347,11 +2292,25 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 	}
 
 	private void createKnowledgeBase() {
-		// Must remove unwanted findings entered previously
-		clearKnowledgeBase();
-		loadGenerativeMEBNIntoKB();
-		loadFindingsIntoKB();
-//		baseCreated = true; 
+		// clears the KB (removing findings entered previously), then loads the generative MTheory
+		// and the findings (#346: the GUI-free part is in MEBNQueryService)
+		newQueryService().fillKnowledgeBase(multiEntityBayesianNetwork, getKnowledgeBase());
+
+		if (saveDebugFiles) {
+			this.saveGenerativeMTheory(new File(MEBNController.NAME_GENERATIVE_FILE));
+			this.saveDefaultTemporaryFindingsFile();
+		}
+	}
+
+	/**
+	 * @return a {@link MEBNQueryService} configured with this controller's polymorphism and soft
+	 *         evidence settings. It runs the GUI-free part of {@link #executeQuery(List)}.
+	 */
+	protected MEBNQueryService newQueryService() {
+		MEBNQueryService service = new MEBNQueryService();
+		service.setPolymorphismEnabled(this.isPolymorphismEnabled());
+		service.setUseSimpleSoftEvidenceInKB(this.isToUseSimpleSoftEvidenceInKB());
+		return service;
 	}
 
 //	/**
@@ -2477,14 +2436,61 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 
 		mebnEditionPane.setStatus(resource.getString("statusGeneratingSSBN"));
 		this.getScreen().setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		try {
 
-		// use the public method instead
-		this.resetKnowledgeBase();
+			// use the public method instead
+			this.resetKnowledgeBase();
 
-		if (this.getSSBNGenerator() instanceof IMediatorAwareSSBNGenerator) {
-			((IMediatorAwareSSBNGenerator) this.getSSBNGenerator()).setMediator(this);
+			if (this.getSSBNGenerator() instanceof IMediatorAwareSSBNGenerator) {
+				((IMediatorAwareSSBNGenerator) this.getSSBNGenerator()).setMediator(this);
+			}
+
+			logUsedMemory();
+			try {
+				// GUI-free part (#346): polymorphism switch and SSBN generation
+				ssbn = newQueryService().generateSSBN(listQueries, getKnowledgeBase(), this.getSSBNGenerator());
+			} catch (Exception e) {
+				throw new MEBNException(e);
+			}
+			logUsedMemory();
+
+			// show on display
+			showSSBN(ssbn);
+
+			if (ssbn != null) {
+				ret = ssbn.getNetwork();
+				if (ret != null && (ret instanceof ProbabilisticNetwork)) {
+					// TODO remove the need to use the same panel for edition and compilation -> use
+					// different JInternalFrames for compiled network
+					setSpecificSituationBayesianNetwork((ProbabilisticNetwork) ret);
+				}
+
+				try {
+
+					if (ssbn.getWarningList().size() > 0) {
+						openWarningDialog();
+					}
+
+					// logging probabilities of the nodes
+					this.logNodesAndItsProbabilities(ssbn);
+
+				} catch (Exception e) {
+					e.printStackTrace();
+					this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+					JOptionPane.showMessageDialog(getScreen(), e.getMessage());
+				}
+			}
+		} finally {
+			// also when the generation fails, so the status and the cursor do not stay "busy"
+			mebnEditionPane.setStatus(resource.getString("statusReady"));
+			this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 		}
 
+		return ret;
+	}
+
+	/** Prints the used heap before and after a garbage collection, in debug mode only. */
+	private void logUsedMemory() {
 		if (Debug.isDebugMode()) {
 			Runtime runtime = Runtime.getRuntime();
 			long memory = runtime.totalMemory() - runtime.freeMemory();
@@ -2493,84 +2499,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 			memory = runtime.totalMemory() - runtime.freeMemory();
 			System.out.println("Used memory in bytes: " + memory);
 		}
-
-		IBuilderStructure backup = null;
-		try {
-
-			if (this.isPolymorphismEnabled()) {
-				// customize default MEBN reasoner
-				ISSBNGenerator generator = getSSBNGenerator();
-				if (generator != null && (generator instanceof LaskeySSBNGenerator)) {
-					backup = ((LaskeySSBNGenerator) generator).getBuilderStructure();
-					((LaskeySSBNGenerator) generator).setBuilderStructure(AliasNodeBuilderStructure.newInstance());
-					Debug.println(getClass(), "Enabled simple polymorfism in builder structure.");
-				}
-			}
-
-			ssbn = this.getSSBNGenerator().generateSSBN(listQueries, getKnowledgeBase());
-
-			if (Debug.isDebugMode()) {
-				Runtime runtime = Runtime.getRuntime();
-				long memory = runtime.totalMemory() - runtime.freeMemory();
-				System.out.println("Used memory in bytes: " + memory);
-				runtime.gc();
-				memory = runtime.totalMemory() - runtime.freeMemory();
-				System.out.println("Used memory in bytes: " + memory);
-			}
-
-		} catch (Exception e) {
-
-			throw new MEBNException(e);
-
-		} finally {
-
-			// restore backup
-			if (backup != null) {
-				ISSBNGenerator generator = getSSBNGenerator();
-				if (generator != null && (generator instanceof LaskeySSBNGenerator)) {
-					((LaskeySSBNGenerator) generator).setBuilderStructure(backup);
-					Debug.println(getClass(), "Enabled simple polymorfism in builder structure.");
-				}
-			}
-
-		}
-
-		// show on display
-		showSSBN(ssbn);
-
-//	    System.out.println("Used memory in bytes: " + memory);
-
-		if (ssbn != null) {
-			ret = ssbn.getNetwork();
-			if (ret != null && (ret instanceof ProbabilisticNetwork)) {
-				// TODO remove the need to use the same panel for edition and compilation -> use
-				// different JInternalFrames for compiled network
-				setSpecificSituationBayesianNetwork((ProbabilisticNetwork) ret);
-			}
-
-			try {
-
-				if (ssbn.getWarningList().size() > 0) {
-					openWarningDialog();
-				}
-
-				// logging probabilities of the nodes
-				this.logNodesAndItsProbabilities(ssbn);
-
-			} catch (Exception e) {
-				e.printStackTrace();
-				this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-				JOptionPane.showMessageDialog(getScreen(), e.getMessage());
-			}
-		}
-
-		mebnEditionPane.setStatus(resource.getString("statusReady"));
-		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-
-		mebnEditionPane.setStatus(resource.getString("statusReady"));
-		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-
-		return ret;
 	}
 
 	/**
@@ -2678,9 +2606,6 @@ public class MEBNController extends NetworkController implements IMEBNMediator {
 		// TODO - SHOU and ROMMEL - Find a better way to show MSBN instead of BN -
 		// plugin of plugin?
 //		openMsbnNetwork();
-
-		mebnEditionPane.setStatus(resource.getString("statusReady"));
-		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 
 		mebnEditionPane.setStatus(resource.getString("statusReady"));
 		this.getScreen().setCursor(new Cursor(Cursor.DEFAULT_CURSOR));

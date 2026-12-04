@@ -14,7 +14,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-0.0.1-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mebn.ontology.prowl2.textmode" path="unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.2-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="animal-sniffer-annotations-1.14.jar" path="lib/animal-sniffer-annotations-1.14.jar" type="code">
@@ -271,7 +271,7 @@
 			type="code">
 			<export prefix="*" />
 		</library>
-		<library id="slf4j-api-1.7.10.jar" path="lib/slf4j-api-1.7.10.jar"
+		<library id="slf4j-api-1.7.25.jar" path="lib/slf4j-api-1.7.25.jar"
 			type="code">
 			<export prefix="*" />
 		</library>

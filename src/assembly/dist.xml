@@ -36,14 +36,28 @@
 			<includes>
 				<include>*.jar</include>
 			</includes>
+			<excludes>
+				<!-- the tutorial-test helpers for plug-in modules (#443) are not part of the program -->
+				<exclude>*-tests.jar</exclude>
+			</excludes>
 		</fileSet>
+		<!-- launchers (#41). Both find the jar and the plug-ins in their own folder, wherever they are started from (#34) -->
 		<fileSet>
 			<directory>src/assembly</directory>
 			<outputDirectory></outputDirectory>
 			<includes>
 				<include>unbbayes.bat</include>
+			</includes>
+		</fileSet>
+		<fileSet>
+			<directory>src/assembly</directory>
+			<outputDirectory></outputDirectory>
+			<includes>
 				<include>unbbayes.sh</include>
 			</includes>
+			<!-- executable, with LF line endings even when the zip is built on Windows -->
+			<fileMode>0755</fileMode>
+			<lineEnding>unix</lineEnding>
 		</fileSet>
 		<fileSet>
 			<directory>plugins</directory>
@@ -55,6 +69,7 @@
 				<include>unbbayes.io.XMLBIFIO/*.*</include>
 				<include>unbbayes.io.DneIO/*.*</include>
 				<include>unbbayes.io.GZIPNetIO/*.*</include>
+				<include>unbbayes.io.LibDAIFactorGraphIO/*.*</include>
 			</includes>
 		</fileSet>
 	</fileSets>

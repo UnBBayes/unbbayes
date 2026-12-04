@@ -1,0 +1,46 @@
+# Versions of the next UnBBayes release (#475), applied by tools/release/set_versions.py.
+#
+# Scheme (README.txt, "CREATING A RELEASE"): major.features.bugs, where features and bugs
+# count every feature added and bug fixed since the component's first release. The items
+# behind each number are in the component's RELEASE.txt.
+#
+# Base of a plug-in: the higher of the version in its RELEASE.txt and the version its pom
+# had at the SVN import (a pom's -SNAPSHOT number already covers SVN work that RELEASE.txt
+# does not list). Plug-ins with nothing counted since the import keep that base.
+# Changes that only touch tests, the build or the docs are not counted.
+
+# core: 4.22.18 + features 23-37 + bugs 19-57
+unbbayes                                                  4.37.57
+unbbayes.modules                                          @core
+
+# plug-ins with changes since the SVN import
+unbbayes.learning                                         1.3.9   # 1.3.2 + 7 bugs
+unbbayes.learning.incrementalLearning                     1.2.2   # 1.2.0 + 2 bugs
+unbbayes.datamining                                       1.1.5   # 1.1.3 + 2 bugs
+unbbayes.metaphor                                         1.1.2   # 1.1.0 + 2 bugs
+unbbayes.metaphor.afin                                    1.2.1   # 1.2.0 + 1 bug
+unbbayes.prs.mebn                                         1.20.18 # 1.19.15 + 1 feature, 3 bugs
+unbbayes.gui.mebn.prowl2rl                                1.0.2   # 1.0.0 + 2 bugs
+unbbayes.prs.mebn.ontology.prowl2.textmode                1.0.2   # 1.0.0 (RELEASE.txt) + 2 bugs
+unbbayes.gui.mebn.ontology.protege                        1.2.8   # 1.2.7 + 1 bug
+unbbayes.prs.prm2                                         0.2.4   # 0.2 + 4 bugs
+unbbayes.model.umpst                                      1.1.4   # 1.1.1 + 3 bugs
+unbbayes.prs.sbn.plugin                                   0.1.3   # 0.1.1 + 2 bugs
+unbbayes.prs.sbn                                          0.1.3   # parent of the SBN plug-in, CLI and server
+unbbayes.prs.sbn.cli                                      0.1.3   # inherits it; the SBN server names it
+unbbayes.prs.mln                                          1.0.1   # 1.0.0 + 1 bug
+unbbayes.prs.msbn                                         1.1.3   # 1.1.2 + 1 bug
+unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.0.2   # 0.0.1 + 1 bug
+unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.2 # 2.0.0 + 2 bugs
+unbbayes.simulation.montecarlo.sampling                   1.1.2   # 1.1.1 + 1 bug
+
+# plug-ins without counted changes: their base
+unbbayes.oobn.resources.ja                                1.1.0
+unbbayes.prs.bn.incrementalJT                             1.0.3
+unbbayes.prs.bn.inference.extension.NoisyMax              0.1.2
+unbbayes.prs.mebn.ssbn.noisymax                           0.0.2
+unbbayes.prs.oobn                                         1.3.3
+unbbayes.simulation.likelihoodweighting.inference         1.2.0
+unbbayes.simulation.sampling.GibbsSampling                1.1.0
+unbbayes.prs.medg                                         0.0.1
+unbbayes.prs.prm                                          0.1.1

@@ -68,7 +68,7 @@ public class Resources_pt extends GuiResources_pt {
 	{	
 
 
-//		{"AddHyphotesis" , "Adicionar nova Hipótese"},
+//		{"AddHyphotesis" , "Adicionar nova HipÃ³tese"},
 		
 	};
 }

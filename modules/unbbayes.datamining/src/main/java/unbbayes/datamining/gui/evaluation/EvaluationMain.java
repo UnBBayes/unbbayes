@@ -1,5 +1,6 @@
 package unbbayes.datamining.gui.evaluation;
 
+import unbbayes.datamining.utils.ModelObjectInput;
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -321,7 +322,7 @@ public class EvaluationMain extends JInternalFrame
 			String fileName = f.getName();
 			fileName.toLowerCase();
 			if (fileName.regionMatches(true,fileName.length() - 4,".id3",0,4)) {
-				ObjectInputStream in = new ObjectInputStream(new FileInputStream(f));
+				ObjectInputStream in = ModelObjectInput.open(f);
 				classifier = (DecisionTreeLearning)in.readObject();
 			} else if (fileName.regionMatches(true,fileName.length() - 4,".net",0,4)) {
 				// the following code is wrong, so it was commented (the net file is NOT a serialized object)
@@ -330,10 +331,10 @@ public class EvaluationMain extends JInternalFrame
 				NetIO io = new NetIO();
 				net = (ProbabilisticNetwork)io.load(f);
 			} else if (fileName.regionMatches(true,fileName.length() - 4,".cnm",0,4)) {
-				ObjectInputStream in = new ObjectInputStream(new FileInputStream(f));
+				ObjectInputStream in = ModelObjectInput.open(f);
 				classifier = (CombinatorialNeuralModel)in.readObject();
 			} else if(fileName.regionMatches(true,fileName.length() - 4,".bpn",0,4)) {
-				ObjectInputStream in = new ObjectInputStream(new FileInputStream(f));
+				ObjectInputStream in = ModelObjectInput.open(f);
 				classifier = (NeuralNetwork)in.readObject();
 			} else {
 				throw new IOException(resource.getString("fileExtensionNotKnown"));

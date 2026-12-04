@@ -67,7 +67,8 @@ public class IterativeSecondOrderJunctionTreeSamplerTest {
 		sampler.getAlgorithm().setInitialVirtualCounts(initialCount);
 		sampler.getAlgorithm().setVirtualCountMultiplier(virtualCountMultiplier);
 		
-		File outFile = new File(getClass().getName() + ".txt");
+		// under target/, so that a test run leaves the source tree clean (#160)
+		File outFile = new File("target", getClass().getName() + ".txt");
 		outFile.delete();
 		
 		

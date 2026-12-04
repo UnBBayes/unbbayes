@@ -47,5 +47,6 @@ public class AFINMetaphorResources extends ListResourceBundle {
 		{"ExitItem", "Exit"},
 		{"AboutItem", "About"},
 		{"UnBBayesMetaphor","UnBBayes Metaphor"},
+		{"propagationError","Could not propagate the findings: {0}"},
 	};
 }

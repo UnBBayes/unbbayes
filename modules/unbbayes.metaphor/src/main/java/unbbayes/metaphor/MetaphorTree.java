@@ -5,7 +5,9 @@ import java.awt.event.MouseAdapter;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 import javax.swing.ImageIcon;
 import javax.swing.JTree;
@@ -197,31 +199,111 @@ public class MetaphorTree extends JTree
 	{	return showProbability;
 	}
 	
-	public void propagate()
-	{   try
-	{   net.initialize();
-	int count = getRowCount();
-	for (int i = 0; i < count; i++)
-	{   TreePath path = getPathForRow(i);
-	DefaultMutableTreeNode treeNode = (DefaultMutableTreeNode)path.getLastPathComponent();
-	Object obj = objectsMap.get(treeNode);
-	if (obj instanceof StateObject)
-	{   StateObject stateObject = (StateObject)obj;
-	if (stateObject.getCheck() == CHECK_YES)
-	{   ProbabilisticNode node = stateObject.getProbabilisticNode();
-	node.addFinding(stateObject.getStateIndex());
+	/**
+	 * Enters the checks as evidence and propagates (#370). Every state of every node counts,
+	 * whether or not its branch of the tree is expanded. A YES check is a finding for that state;
+	 * NO checks on a node without a YES are a negative finding: 0 for the NO states and 1
+	 * for the others.
+	 * @throws Exception if the network cannot be initialized or the evidence cannot be propagated
+	 * (for example, evidence with zero probability). The caller reports it.
+	 */
+	public void propagate() throws Exception
+	{	if (net == null)
+		{	return;
+		}
+		net.initialize();
+		for (Map.Entry<ProbabilisticNode, int[]> entry : getChecks().entrySet())
+		{	ProbabilisticNode node = entry.getKey();
+			int[] checks = entry.getValue();
+			int yes = -1;
+			int firstNo = -1;
+			for (int i = 0; i < checks.length; i++)
+			{	if (checks[i] == CHECK_YES)
+				{	yes = i;
+				}
+				else if (checks[i] == CHECK_NO && firstNo < 0)
+				{	firstNo = i;
+				}
+			}
+			if (yes >= 0)
+			{	node.addFinding(yes);
+			}
+			else if (firstNo >= 0)
+			{	boolean allNo = true;
+				for (int i = 0; i < checks.length; i++)
+				{	allNo &= (checks[i] == CHECK_NO);
+				}
+				if (allNo)
+				{	throw new IllegalArgumentException("Every state of " + node.getName() + " is marked NO.");
+				}
+				// negative finding: 0 for the NO states, 1 for the others (the evidence vector that
+				// SingleEntityNetwork.updateEvidences multiplies into the clique)
+				node.addFinding(firstNo, true);
+				for (int i = firstNo + 1; i < checks.length; i++)
+				{	if (checks[i] == CHECK_NO)
+					{	node.setMarginalAt(i, 0f);
+					}
+				}
+			}
+		}
+		net.updateEvidences();
+		// the legacy propagation does not fail on evidence with probability zero: it leaves
+		// marginals that are not numbers or do not add up to 1
+		for (Node node : net.getNodes())
+		{	if (node instanceof TreeVariable && node.getType() == Node.PROBABILISTIC_NODE_TYPE)
+			{	TreeVariable variable = (TreeVariable) node;
+				float sum = 0;
+				for (int i = 0; i < variable.getStatesSize(); i++)
+				{	sum += variable.getMarginalAt(i);
+				}
+				if (Float.isNaN(sum) || Math.abs(sum - 1f) > 0.001f)
+				{	throw new IllegalStateException("The findings have probability zero (" + node.getName() + ").");
+				}
+			}
+		}
 	}
+	
+	/**
+	 * @return for each node shown with its states, the check of each state ({@link #CHECK_YES},
+	 * {@link #CHECK_NO} or {@link #CHECK_EMPTY}), indexed by state. Collapsed branches included.
+	 */
+	public Map<ProbabilisticNode, int[]> getChecks()
+	{	Map<ProbabilisticNode, int[]> checks = new LinkedHashMap<ProbabilisticNode, int[]>();
+		for (Object obj : objectsMap.values())
+		{	if (obj instanceof StateObject)
+			{	StateObject stateObject = (StateObject) obj;
+				ProbabilisticNode node = stateObject.getProbabilisticNode();
+				int[] nodeChecks = checks.get(node);
+				if (nodeChecks == null)
+				{	nodeChecks = new int[node.getStatesSize()];
+					checks.put(node, nodeChecks);
+				}
+				nodeChecks[stateObject.getStateIndex()] = stateObject.getCheck();
+			}
+		}
+		return checks;
 	}
-	}
-	net.updateEvidences();
-	}
-	catch (Exception e)
-	{}
-	/*if (showProbability)
-	 {	ProbabilisticNetwork temp = net;
-	 setProbabilisticNetwork(null);
-	 setProbabilisticNetwork(temp);
-	 }*/
+	
+	/**
+	 * Sets the check of one state, as a click would, but without changing the other states of
+	 * the node.
+	 * @param node a node of the network
+	 * @param stateIndex index of the state
+	 * @param check {@link #CHECK_YES}, {@link #CHECK_NO} or {@link #CHECK_EMPTY}
+	 * @return false if the tree does not show that state
+	 */
+	public boolean setCheck(Node node, int stateIndex, int check)
+	{	for (Object obj : objectsMap.values())
+		{	if (obj instanceof StateObject)
+			{	StateObject stateObject = (StateObject) obj;
+				if (stateObject.getProbabilisticNode() == node && stateObject.getStateIndex() == stateIndex)
+				{	stateObject.setCheck(check);
+					repaint();
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 	
 	private void methaphorTreeMouseClicked(java.awt.event.MouseEvent evt) {

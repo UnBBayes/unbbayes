@@ -32,5 +32,6 @@ public class Resources extends ListResourceBundle {
 		{"saveFile","Save Medical Metaphor Project"},
 		{"supportedFileDescription","Medical Metaphor (.net, .xml)"},
 		{"moduleName","Medical Metaphor"},
+		{"propagationError","Could not propagate the findings: {0}"},
 	};
 }

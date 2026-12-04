@@ -3,10 +3,10 @@
  */
 package io;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -18,6 +18,7 @@ import org.apache.commons.cli.Options;
 import org.apache.commons.cli.ParseException;
 
 import unbbayes.util.Debug;
+import utils.ProcessRunner;
 
 /**
  * Converts a {@link ModelCenterWrapperIO} property file to command-line arguments.
@@ -45,7 +46,11 @@ public class FileToCommandLineArgumentWrapper extends ModelCenterWrapperIO {
 			throw new IOException("Invalid program: " + program);
 		}
 		
-		// build command-line arguments
+		// one string per argument, so paths with spaces work; the output is read before waiting (#367)
+		List<String> command = ProcessRunner.splitCommandLine(program);
+		command.addAll(buildArgList());
+		
+		// the command as text, for the log and the return value
 		String args = buildArgs();
 		if (!args.startsWith(" ")) {
 			// make sure there's whitespace between program and command line arg
@@ -53,22 +58,8 @@ public class FileToCommandLineArgumentWrapper extends ModelCenterWrapperIO {
 		}
 		program += args;
 		
-		Debug.println(getClass(), "Executing: " + program);
-		Runtime rt = Runtime.getRuntime();
-		Process pr = rt.exec(program);
-		
-		int exitVal = pr.waitFor();
-		
-		BufferedReader input = new BufferedReader(new InputStreamReader(pr.getInputStream()));
-		for (String line = input.readLine(); line != null; line = input.readLine()) {
-			System.out.println(line);
-		}
-		input.close();
-		input = new BufferedReader(new InputStreamReader(pr.getErrorStream()));
-		for (String line = input.readLine(); line != null; line = input.readLine()) {
-			System.out.println(line);
-		}
-		input.close();
+		Debug.println(getClass(), "Executing: " + command);
+		int exitVal = ProcessRunner.run(command, System.out);
 
         if (exitVal != 0) {
         	throw new IOException("Exited program with exit code " + exitVal);
@@ -144,7 +135,26 @@ public class FileToCommandLineArgumentWrapper extends ModelCenterWrapperIO {
 	}
 
 	/**
-	 * @return command line arguments for {@link #runProgram()}
+	 * @return the command line arguments {@link #runProgram()} passes, one string each:
+	 * "-key" followed by the value (without quotes) when there is one.
+	 */
+	public List<String> buildArgList() {
+		List<String> ret = new ArrayList<String>();
+		Map<String, String> properties = getProperties();
+		if (properties != null) {
+			for (Entry<String, String> argValue : properties.entrySet()) {
+				ret.add("-" + argValue.getKey());
+				if (argValue.getValue() != null) {
+					ret.add(argValue.getValue());
+				}
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * @return command line arguments for {@link #runProgram()}, as one string with quoted values
+	 * (for display; {@link #runProgram()} passes {@link #buildArgList()})
 	 */
 	public String buildArgs() {
 		String ret = "";

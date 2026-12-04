@@ -4,10 +4,14 @@ import java.awt.Cursor;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.StreamTokenizer;
+import java.text.MessageFormat;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.ResourceBundle;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.swing.JOptionPane;
 
@@ -17,7 +21,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.exception.InvalidParentException;
-import unbbayes.util.Debug;
+import unbbayes.util.ResourceController;
 
 /**
  * @author Danilo
@@ -39,6 +43,11 @@ public class ConstructionController {
 	/** Default symbol to be used to represent a missing value in the data. */
 	public static final String DEFAULT_MISSING_VALUE_TOKEN = "?";
 	private String missingValueToken = DEFAULT_MISSING_VALUE_TOKEN;
+
+	private static final Logger LOGGER = Logger.getLogger(ConstructionController.class.getName());
+
+	/** True when the data set was read; false when reading it failed (the error was already reported). */
+	private boolean loaded = false;
 
 	/**
 	 * Starts the process of read the file, construct and fill the structres
@@ -89,10 +98,10 @@ public class ConstructionController {
 			br.close();
 			isr.close();
 		} catch (Exception e) {
-			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
-			JOptionPane.showMessageDialog(null, msg, "ERROR",
-					JOptionPane.ERROR_MESSAGE);
+			reportLoadError(file, e);
+			return;
 		}
+		loaded = true;
 	}
 
 	@Deprecated
@@ -114,20 +123,17 @@ public class ConstructionController {
 			filterVariablesVector(rows);
 			matrix = new int[rows][variables.size()];
 
-			UnBBayesFrame.getIUnBBayes().setCursor(
-					new Cursor(Cursor.WAIT_CURSOR));
+			setFrameCursor(Cursor.WAIT_CURSOR);
 			// ordenatevector();
 			makeMatrix(cols, rows);
-			UnBBayesFrame.getIUnBBayes().setCursor(
-					new Cursor(Cursor.DEFAULT_CURSOR));
+			setFrameCursor(Cursor.DEFAULT_CURSOR);
 			br.close();
 			isr.close();
 		} catch (Exception e) {
-			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
-			JOptionPane.showMessageDialog(null, msg, "ERROR",
-					JOptionPane.ERROR_MESSAGE);
+			reportLoadError(file, e);
+			return;
 		}
-		;
+		loaded = true;
 	}
 
 	private void verificarConsistencia(ProbabilisticNetwork pn) {
@@ -165,19 +171,16 @@ public class ConstructionController {
 			new CompactFileWindow(variablesVector);
 			filterVariablesVector(rows);
 			matrix = new int[rows][variables.size()];
-			UnBBayesFrame.getIUnBBayes().setCursor(
-					new Cursor(Cursor.WAIT_CURSOR));
+			setFrameCursor(Cursor.WAIT_CURSOR);
 			makeMatrix(cols, rows);
-			UnBBayesFrame.getIUnBBayes().setCursor(
-					new Cursor(Cursor.DEFAULT_CURSOR));
+			setFrameCursor(Cursor.DEFAULT_CURSOR);
 			br.close();
 			isr.close();
 		} catch (Exception e) {
-			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
-			JOptionPane.showMessageDialog(null, msg, "ERROR",
-					JOptionPane.ERROR_MESSAGE);
+			reportLoadError(file, e);
+			return;
 		}
-		;
+		loaded = true;
 		OrdenationWindow ordenationWindow = new OrdenationWindow(variables);
 		OrdenationInterationController ordenationController = ordenationWindow
 				.getController();
@@ -186,11 +189,10 @@ public class ConstructionController {
 		/* Constructs the topology of the net */
 //		Date d = new Date();
 //		long time = d.getTime();
-		UnBBayesFrame.getIUnBBayes().setCursor(new Cursor(Cursor.WAIT_CURSOR));
+		setFrameCursor(Cursor.WAIT_CURSOR);
 		AlgorithmController algorithmController = new AlgorithmController(
 				variables, matrix, vector, caseNumber, pamp, compacted);
-		UnBBayesFrame.getIUnBBayes().setCursor(
-				new Cursor(Cursor.DEFAULT_CURSOR));
+		setFrameCursor(Cursor.DEFAULT_CURSOR);
 //		Date d2 = new Date();
 //		long time1 = d2.getTime();
 //		long resul = time1 - time;
@@ -238,11 +240,10 @@ public class ConstructionController {
 			br.close();
 			isr.close();
 		} catch (Exception e) {
-			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
-			JOptionPane.showMessageDialog(null, msg, "ERROR",
-					JOptionPane.ERROR_MESSAGE);
+			reportLoadError(file, e);
+			return;
 		}
-		;
+		loaded = true;
 		OrdenationWindow ordenationWindow = new OrdenationWindow(variables);
 		OrdenationInterationController ordenationController = ordenationWindow
 				.getController();
@@ -323,11 +324,10 @@ public class ConstructionController {
 			br.close();
 			isr.close();
 		} catch (Exception e) {
-			String msg = "Não foi possível abrir o arquivo solicitado. Verifique o formato do arquivo.";
-			JOptionPane.showMessageDialog(null, msg, "ERROR",
-					JOptionPane.ERROR_MESSAGE);
+			reportLoadError(file, e);
+			return;
 		}
-		;
+		loaded = true;
 		
 		
 //		new B(variables, matrix, vector, caseNumber, "MDL", "", compacted);
@@ -399,10 +399,11 @@ public class ConstructionController {
 	 * @param cols -
 	 *            A streamTokenizer object.
 	 */
-	private void makeVariablesVector(StreamTokenizer cols) {
+	private void makeVariablesVector(StreamTokenizer cols) throws IOException {
 		int position = 0;
 		try {
-			while (cols.nextToken() != StreamTokenizer.TT_EOL) {
+			while (cols.nextToken() != StreamTokenizer.TT_EOL
+					&& cols.ttype != StreamTokenizer.TT_EOF) {
 				if (cols.sval != null) {
 					variablesVector.add(new LearningNode(cols.sval, position));
 					((LearningNode) variablesVector
@@ -423,10 +424,14 @@ public class ConstructionController {
 				}
 				position++;
 			}
+		} catch (IOException e) {
+			throw e;
 		} catch (Exception e) {
-			String msg = "The tokenizer process could not be completed";
-			JOptionPane.showMessageDialog(null, msg, "ERROR",
-					JOptionPane.ERROR_MESSAGE);
+			throw new IOException(MessageFormat.format(getResource().getString("dataSetLineError"),
+					cols.lineno(), String.valueOf(e.getMessage())), e);
+		}
+		if (variablesVector.isEmpty()) {
+			throw new IOException(getResource().getString("dataSetNoVariables"));
 		}
 	}
 
@@ -440,16 +445,12 @@ public class ConstructionController {
 	 * 
 	 * @return int - The numbers of rows in the file
 	 */
-	private int getRowCount(BufferedReader br) {
+	private int getRowCount(BufferedReader br) throws IOException {
 		int rows = 0;
-		try {
-			String line = br.readLine();
-			while (line != null) {
-				line = br.readLine();
-				rows++;
-				;
-			}
-		} catch (Exception e) {
+		String line = br.readLine();
+		while (line != null) {
+			line = br.readLine();
+			rows++;
 		}
 		return rows;
 	}
@@ -489,7 +490,7 @@ public class ConstructionController {
 	 * @param rows -
 	 *            The number of rows in the file that constains the database.
 	 */
-	private void makeMatrix(StreamTokenizer cols, int rows) {
+	private void makeMatrix(StreamTokenizer cols, int rows) throws IOException {
 		boolean missing = false;
 		int position = 0;
 		String stateName = "";
@@ -548,14 +549,63 @@ public class ConstructionController {
 				position = 0;
 				cols.nextToken();
 			}
+		} catch (IOException e) {
+			throw e;
 		} catch (Exception e) {
-			String msg = "There are errors on the matrix construction";
-			JOptionPane.showMessageDialog(null, msg, "ERROR",
-					JOptionPane.ERROR_MESSAGE);
+			throw new IOException(MessageFormat.format(getResource().getString("dataSetLineError"),
+					cols.lineno(), String.valueOf(e.getMessage())), e);
 		}
-		;
 		/* Tirar isso. So pra debug */
 //		System.out.println("NumeroCasos " + caseNumber);
+	}
+
+	/**
+	 * @return true if the data set was read. False if reading it failed: the error was then
+	 * reported with {@link #reportLoadError(File, Exception)} and no learning was started, so
+	 * {@link #getMatrix()}, {@link #getVariables()} and {@link #getVector()} must not be used.
+	 */
+	public boolean isLoaded() {
+		return loaded;
+	}
+
+	/**
+	 * Reports that the data set could not be read: logs the stack trace and shows the cause to the
+	 * user, in the UI language. Called instead of starting the learning algorithm.
+	 * Subclasses (and tests) may override it to report the error elsewhere.
+	 * @param file the data set file
+	 * @param e the cause
+	 */
+	protected void reportLoadError(File file, Exception e) {
+		LOGGER.log(Level.WARNING, "Could not read the learning data set " + file, e);
+		setFrameCursor(Cursor.DEFAULT_CURSOR);
+		ResourceBundle resource = getResource();
+		JOptionPane.showMessageDialog(null, getLoadErrorMessage(file, e),
+				resource.getString("dataSetLoadErrorTitle"), JOptionPane.ERROR_MESSAGE);
+	}
+
+	/**
+	 * @return the message {@link #reportLoadError(File, Exception)} shows: the file name and the
+	 * cause, in the UI language.
+	 */
+	protected String getLoadErrorMessage(File file, Exception e) {
+		String cause = e.getMessage();
+		if (cause == null || cause.trim().isEmpty()) {
+			cause = e.getClass().getSimpleName();
+		}
+		return MessageFormat.format(getResource().getString("dataSetLoadError"),
+				(file == null) ? "" : file.getName(), cause);
+	}
+
+	/** Sets the cursor of the main window, if there is one (there is none in tests and batch use). */
+	private static void setFrameCursor(int cursorType) {
+		if (UnBBayesFrame.getIUnBBayes() != null) {
+			UnBBayesFrame.getIUnBBayes().setCursor(new Cursor(cursorType));
+		}
+	}
+
+	private static ResourceBundle getResource() {
+		return ResourceController.newInstance().getBundle(
+				unbbayes.learning.resources.Resources.class.getName());
 	}
 
 	public int[][] getMatrix() {

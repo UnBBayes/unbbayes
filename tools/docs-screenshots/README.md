@@ -1,0 +1,43 @@
+# Documentation screenshots
+
+Screenshots in the docs are made from the code, not by hand, so they can be redone whenever the GUI
+changes (issue #411). A *scenario* is a small Java program that starts UnBBayes, does a tutorial's steps
+through the same GUI paths a reader uses (buttons, the evidence tree), and paints the main window into a
+PNG after each step. The window paints itself, so no screen capture is involved: nothing else on the
+desktop shows up, and it works while you use the computer.
+
+```sh
+tools/docs-screenshots/capture.sh FirstNetworkTutorial examples/bn/net/asia.net docs/assets/tutorials/first-network
+tools/docs-screenshots/capture.sh FirstNetworkTutorial examples/bn/net/asia.net docs/assets/tutorials/first-network-pt pt
+```
+
+Each run writes `light/` and `dark/` folders. Pages show the one that matches the reader's theme:
+
+```markdown
+![Alt text](../assets/tutorials/first-network/light/01-open.png#only-light)
+![Alt text](../assets/tutorials/first-network/dark/01-open.png#only-dark)
+```
+
+- `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
+- `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `capture.sh`: builds the core, runs a scenario in both themes (English or Portuguese interface), and
+  compresses the PNGs with `pngquant` if it is installed (`brew install pngquant`).
+
+Plug-in tutorials (#443) run UnBBayes as users install it: point `UNBBAYES_HOME` at an unpacked download
+with the plug-in's ZIP in its `plugins/` folder, such as the ones `tools/plugin-check/check-plugins.sh`
+leaves in `target/plugin-check/check/`. The scenario then runs on that download's jar:
+
+```sh
+UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
+  tools/docs-screenshots/capture.sh LearningTutorial modules/unbbayes.learning/examples/Chest_Clinic.txt \
+  docs/assets/tutorials/learning
+```
+
+- `Dialogs.java`: for plug-ins, whose steps go through menus, file choosers and modal dialogs. It clicks a
+  menu item by its text, chooses a file, waits for a dialog and clicks its buttons without blocking, and paints
+  a dialog with a title bar over the main window (`shootWithDialog`), since a dialog is a window of its own.
+  A scenario that uses only these and the core's classes needs no plug-in classes to compile.
+- `LearningTutorial.java`: the scenario for "Learn a network from data".
+
+On Linux without a display, run it under `xvfb-run -a`. To add a tutorial, copy `FirstNetworkTutorial.java`,
+change the steps, and check each image against the page before committing.

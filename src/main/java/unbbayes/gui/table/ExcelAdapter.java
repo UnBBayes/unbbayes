@@ -32,18 +32,19 @@ public class ExcelAdapter implements ActionListener {
 	public ExcelAdapter(JTable myJTable) {
 		jTable1 = myJTable;
 		KeyStroke copy = KeyStroke.getKeyStroke(KeyEvent.VK_C,
-				Toolkit.getDefaultToolkit().getMenuShortcutKeyMask(), false);
+				unbbayes.gui.util.Shortcuts.menuMask(), false); // headless-safe
 		// Identifying the copy KeyStroke user can modify this
 		// to copy on some other Key combination.
 		KeyStroke paste = KeyStroke.getKeyStroke(KeyEvent.VK_V,
-				Toolkit.getDefaultToolkit().getMenuShortcutKeyMask(), false);
+				unbbayes.gui.util.Shortcuts.menuMask(), false); // headless-safe
 		// Identifying the Paste KeyStroke user can modify this
 		// to copy on some other Key combination.
 		jTable1.registerKeyboardAction(this, "Copy", copy,
 				JComponent.WHEN_FOCUSED);
 		jTable1.registerKeyboardAction(this, "Paste", paste,
 				JComponent.WHEN_FOCUSED);
-		system = Toolkit.getDefaultToolkit().getSystemClipboard();
+		// the system clipboard is fetched when copying or pasting, not here: asking for it
+		// throws without a display, which made the CPT table fail to build headless
 	}
 
 	/**
@@ -74,6 +75,9 @@ public class ExcelAdapter implements ActionListener {
 			int numrows = jTable1.getSelectedRowCount();
 			int[] rowsselected = jTable1.getSelectedRows();
 			int[] colsselected = jTable1.getSelectedColumns();
+			if (rowsselected.length == 0 || colsselected.length == 0) {
+				return; // nothing selected: nothing to copy (used to throw, CORE-15)
+			}
 			if (!((numrows - 1 == rowsselected[rowsselected.length - 1]
 					- rowsselected[0] && numrows == rowsselected.length) && (numcols - 1 == colsselected[colsselected.length - 1]
 					- colsselected[0] && numcols == colsselected.length))) {
@@ -96,9 +100,15 @@ public class ExcelAdapter implements ActionListener {
 		}
 		if (e.getActionCommand().compareTo("Paste") == 0) {
 			Debug.println("Trying to Paste");
-			int startRow = (jTable1.getSelectedRows())[0];
-			int startCol = (jTable1.getSelectedColumns())[0];
+			int[] rows = jTable1.getSelectedRows();
+			int[] cols = jTable1.getSelectedColumns();
+			if (rows.length == 0 || cols.length == 0) {
+				return; // no target cell: nothing to paste into (used to throw, CORE-15)
+			}
+			int startRow = rows[0];
+			int startCol = cols[0];
 			try {
+				system = Toolkit.getDefaultToolkit().getSystemClipboard();
 				String trstring = (String) (system.getContents(this)
 						.getTransferData(DataFlavor.stringFlavor));
 				Debug.println("String is:" + trstring);

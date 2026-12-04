@@ -23,6 +23,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 
 import unbbayes.controller.IconController;
 import unbbayes.controller.PrintMonitor;
@@ -275,7 +276,8 @@ public class TextAreaDialog extends JDialog {
      */
     protected void previewPrintText(final JTextArea texto, final JDialog dialog) {
         this.setCursor(new Cursor(Cursor.WAIT_CURSOR));
-        Thread t = new Thread(new Runnable() {
+        // a print preview only builds Swing components: build it on the EDT (#117)
+        SwingUtilities.invokeLater(new Runnable() {
           public void run() {
             PrintText it = new PrintText(texto,
                 new PageFormat());
@@ -289,8 +291,6 @@ public class TextAreaDialog extends JDialog {
             dlg.setVisible(true);
           }
         });
-
-        t.start();
         this.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
     }
     

@@ -1,5 +1,6 @@
 package unbbayes.datamining.gui.id3;
 
+import unbbayes.datamining.utils.ModelObjectInput;
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
@@ -383,7 +384,7 @@ public class DecisionTreeMain extends JInternalFrame
       if (returnVal == JFileChooser.APPROVE_OPTION)
       {   File selectedFile = fileChooser.getSelectedFile();
           try
-          {   ObjectInputStream in = new ObjectInputStream(new FileInputStream(selectedFile));
+          {   ObjectInputStream in = ModelObjectInput.open(selectedFile);
               id3 = (DecisionTreeLearning)in.readObject();
               id3tree = id3.getTree();
               jTabbedPane.setEnabledAt(1,true);

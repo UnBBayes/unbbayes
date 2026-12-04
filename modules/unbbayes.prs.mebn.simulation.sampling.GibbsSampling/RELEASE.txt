@@ -1,0 +1,9 @@
+UNBBAYES PLUGIN - MEBN GIBBS SAMPLING VERSION 0.0.2
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+2	431		The plug-in had no ZIP.
+
+

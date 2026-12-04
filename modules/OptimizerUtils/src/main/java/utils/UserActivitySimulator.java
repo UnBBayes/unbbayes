@@ -457,22 +457,13 @@ public class UserActivitySimulator {
 			throw new IOException("File does not exist: " + getRawDataOutput());
 		}
 		
-		Runtime rt = Runtime.getRuntime();
-		
-		Process pr = rt.exec(getRscriptProgramName() + " " + getRScriptName() + " " + getRawDataOutput() + " " + getTransformedDataOutput());
-		
-		int exitVal = pr.waitFor();
-		
-		BufferedReader input = new BufferedReader(new InputStreamReader(pr.getInputStream()));
-		for (String line = input.readLine(); line != null; line = input.readLine()) {
-			System.out.println(line);
-		}
-		input.close();
-		input = new BufferedReader(new InputStreamReader(pr.getErrorStream()));
-		for (String line = input.readLine(); line != null; line = input.readLine()) {
-			System.out.println(line);
-		}
-		input.close();
+		// one string per argument, so paths with spaces work; the output is read before waiting (#367)
+		List<String> command = new ArrayList<String>();
+		command.add(ProcessRunner.unquote(getRscriptProgramName()));
+		command.add(getRScriptName());
+		command.add(getRawDataOutput());
+		command.add(getTransformedDataOutput());
+		int exitVal = ProcessRunner.run(command, System.out);
 
         if (exitVal != 0) {
         	throw new IOException("Exited R script with exit code " + exitVal);
