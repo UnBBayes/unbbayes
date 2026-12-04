@@ -9,6 +9,8 @@ George Mason University (see [`paper.md`](../../paper.md)). It is free software 
 - [License](../wiki/license.md)
 - [About the wiki copy](../wiki/README.md): how the SourceForge wiki was copied here, and what is out of
   date.
+- [Contributing to the docs](contributing-docs.md): how to build the site, where pages live, and the
+  rule that a PR updates the pages it affects.
 - Source code and issues: [github.com/UnBBayes/unbbayes](https://github.com/UnBBayes/unbbayes).
 - Paper describing UnBBayes: [`paper.md`](../../paper.md).
 
