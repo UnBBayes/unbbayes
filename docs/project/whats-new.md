@@ -1,0 +1,93 @@
+# What's new in 4.37.57
+
+UnBBayes 4.37.57 (December 2026) is the first release since 4.22.18 (March 2020) and the first published on
+GitHub. Download it from the [4.37.57 release page](https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57)
+and follow [Install and run](../get-started/install.md). The story behind it, with before and after pictures,
+is in the news post [UnBBayes 4.37.57: a new editor](../news/2026-12-new-editor.md).
+
+*Em português: [Novidades da versão 4.37.57](../pt/novidades.md).*
+
+## Version numbers
+
+Every component of UnBBayes is numbered `major.features.bugs`, counting features and bug fixes since its first
+release. From 4.22.18 to 4.37.57 the core gained **15 features** (numbers 23 to 37) and **39 bug fixes**
+(19 to 57). The full list, with the GitHub issue of each item, is in [`RELEASE.txt`](../../RELEASE.txt). Each
+plug-in has its own number and `RELEASE.txt` in its module. "Names and versions" in
+[CONTRIBUTING.md](../../CONTRIBUTING.md) explains the scheme.
+
+## Requirements
+
+- **Java 21.** UnBBayes is built and tested with Java 21.
+- The download is `unbbayes-4.37.57.zip`; the program inside is `unbbayes.jar`. Plug-ins are separate ZIPs
+  on the same release page.
+
+## The editor
+
+| What | Where to read more |
+|---|---|
+| A new look (FlatLaf) with **light, dark and system themes**: the sun, moon and screen buttons in the toolbar. The canvas and the probability table editor follow the theme. | [The Bayesian network editor](../user-guide/editor.md) |
+| **Modern node shapes** and SVG icons. The table, decision, utility and continuous node editors are restyled like the canvas. | |
+| An **Edit menu** with Undo, Redo, Cut, Copy, Paste, Delete and Select All. Cut, copy and paste keep the arcs between the copied nodes and their tables. | |
+| **Undo and redo for every edit**: adding, deleting, moving and resizing nodes; arcs; names, descriptions, states and table cells. | |
+| **Zoom and pan** the canvas (also pinch zoom on a Mac trackpad), and **View → Show Grid**. | |
+| **⌘ shortcuts on macOS**, Ctrl elsewhere. | |
+| The **evidence tree** drawn like the canvas, in the order you choose: graph position, alphabetical, evidence first or file order. Its numbers use the decimal separator of the interface language. | [Your first Bayesian network](../get-started/first-network.md) |
+| **Help → User guide** opens this site, in Portuguese when the interface is in Portuguese. The old built-in help is gone. | |
+| Settings are saved per user, in `~/.unbbayes/config.cfg`. | |
+
+## Files
+
+- Influence diagrams load and save in Netica's **`.dne`** format.
+- Many fixes to `.dne`, `.net` and XMLBIF: escaping of strings and labels, node names with parentheses,
+  files without an extension, parents in the order of the table, the XMLBIF 0.4 writer. Every format now has
+  round-trip tests.
+- Problems that do not stop a file from loading are **listed after opening it**, translated, with their line
+  numbers, instead of being printed on the console.
+
+See [File formats](../reference/file-formats.md).
+
+## Inference and evaluation
+
+- Compiling and evaluating **run in the background and can be cancelled**: the window no longer freezes on a
+  large network.
+- The evaluation dialog is in English and Portuguese. The Monte Carlo and likelihood-weighting evaluations
+  use the exact posterior of each sampled evidence and give a real error estimate; exact evaluations that are
+  too large are refused instead of running out of memory.
+- Fixes to likelihood evidence (virtual nodes that stayed after a reset) and to findings lost after an
+  evaluation.
+
+See [Inference and learning algorithms](../reference/algorithms.md).
+
+## Plug-ins
+
+Every plug-in is now built from this repository against the current core, and CI installs each plug-in ZIP
+into a fresh download and checks that it loads. The **supported** plug-ins each have a tested
+[tutorial](../tutorials/index.md); the **experimental** ones have a short try-it page.
+
+| Plug-in | Version | Main changes |
+|---|---|---|
+| MEBN / PR-OWL (`unbbayes.prs.mebn`) | 1.20.18 | A query service that runs without the GUI; clearer SSBN errors and warnings. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.8 | The ZIP loads again. |
+| PR-OWL 2 text mode | 1.0.2 | Imported ontologies are resolved from local copies. |
+| Learning (`unbbayes.learning`) | 1.3.9 | Fixes to TAN, EM with missing data, weighted rows and parameter learning; data-loading errors are reported. |
+| Incremental learning | 1.2.2 | The new data set is used in the structure search. |
+| MSBN | 1.1.3 | Folders with extension-less files load; saving as XMLBIF works. |
+| MEBN Gibbs sampling | 0.0.2 | Has a ZIP for the first time. |
+| LPE junction tree | 2.0.2 | Stable Bayes-factor edge strength; permanent evidence fixed. |
+| Monte Carlo sampling | 1.1.2 | Cancelling the network file chooser no longer throws an exception (also for likelihood weighting and Gibbs sampling). |
+| MLN, SBN, PRM, metaphor, data mining, UMP-ST (experimental) | see the release notes | Their ZIPs load; fixes listed in each `RELEASE.txt`. |
+
+The complete table of plug-in ZIPs, with the plug-ins each one needs, is in the
+[release notes](https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57).
+
+## For developers
+
+- Java 21 and Maven; one command builds the core (`mvn package`) and an aggregator builds every module.
+- GitHub Actions CI with about 850 tests that run headless, plus the plug-in ZIP check and the tutorial tests.
+- The tutorials on this site are tested: CI repeats each tutorial's steps through the API and checks every
+  number the page shows.
+- Documentation moved from the SourceForge wiki to this site; see [About the wiki copy](../wiki/README.md).
+
+## Reporting problems
+
+Report problems in the [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).

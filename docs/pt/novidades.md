@@ -1,0 +1,96 @@
+# Novidades da versão 4.37.57
+
+O UnBBayes 4.37.57 (dezembro de 2026) é a primeira versão desde a 4.22.18 (março de 2020) e a primeira
+publicada no GitHub. Baixe-a na [página da versão 4.37.57](https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57)
+e siga [Instalar e executar](instalar.md). A história por trás dela, com imagens de antes e depois, está na
+notícia [UnBBayes 4.37.57: um editor novo](noticia-2026-12-editor-novo.md).
+
+*In English: [What's new in 4.37.57](../project/whats-new.md).*
+
+## Números de versão
+
+Cada componente do UnBBayes é numerado `maior.funcionalidades.correções`, contando as funcionalidades e as
+correções de erros desde a primeira versão dele. Da 4.22.18 à 4.37.57 o núcleo ganhou **15 funcionalidades**
+(números 23 a 37) e **39 correções** (19 a 57). A lista completa, com a issue do GitHub de cada item, está no
+[`RELEASE.txt`](../../RELEASE.txt) (em inglês). Cada plug-in tem seu próprio número e seu `RELEASE.txt`. A seção
+"Names and versions" do [CONTRIBUTING.md](../../CONTRIBUTING.md) explica o esquema.
+
+## Requisitos
+
+- **Java 21.** O UnBBayes é compilado e testado com o Java 21.
+- O arquivo para baixar é `unbbayes-4.37.57.zip`; o programa dentro dele é `unbbayes.jar`. Os plug-ins são
+  ZIPs separados, na mesma página.
+
+## O editor
+
+- Um visual novo (FlatLaf) com **temas claro, escuro e do sistema**: os botões de sol, lua e tela na barra de
+  ferramentas. A área de desenho e o editor de tabelas de probabilidade seguem o tema.
+- **Nós com formas modernas** e ícones SVG. Os editores de tabela, de nós de decisão, de utilidade e contínuos
+  seguem o estilo da área de desenho.
+- Um **menu Editar** com Desfazer, Refazer, Recortar, Copiar, Colar, Excluir e Selecionar tudo. Recortar,
+  copiar e colar mantêm os arcos entre os nós copiados e as tabelas deles.
+- **Desfazer e refazer para toda edição**: criar, excluir, mover e redimensionar nós; arcos; nomes, descrições,
+  estados e células da tabela.
+- **Zoom e deslocamento** da área de desenho (também com o gesto de pinça no trackpad do Mac) e
+  **Exibir → Mostrar Grade**.
+- **Atalhos com ⌘ no macOS** e Ctrl nos outros sistemas.
+- A **árvore de evidências** desenhada como a área de desenho, na ordem que você escolher: posição no grafo,
+  alfabética, evidências primeiro ou ordem do arquivo. Os números usam vírgula decimal quando a interface está
+  em português.
+- **Ajuda → Guia do usuário** abre este site, em português quando a interface está em português. A antiga
+  ajuda embutida foi removida.
+- As configurações são salvas por usuário, em `~/.unbbayes/config.cfg`.
+
+## Arquivos
+
+- Diagramas de influência são lidos e salvos no formato **`.dne`** do Netica.
+- Muitas correções em `.dne`, `.net` e XMLBIF: escape de textos e rótulos, nomes de nós com parênteses,
+  arquivos sem extensão, pais na ordem da tabela, o gravador de XMLBIF 0.4. Todos os formatos agora têm testes
+  de ida e volta (salvar e abrir de novo).
+- Problemas que não impedem um arquivo de abrir são **listados depois de abri-lo**, traduzidos e com o número da
+  linha, em vez de irem para o console.
+
+## Inferência e avaliação
+
+- Compilar e avaliar **rodam em segundo plano e podem ser cancelados**: a janela não trava mais com redes
+  grandes.
+- A janela de avaliação está em português e em inglês. As avaliações por Monte Carlo e por ponderação de
+  verossimilhança usam a probabilidade a posteriori exata de cada evidência amostrada e dão uma estimativa de
+  erro real; avaliações exatas grandes demais são recusadas em vez de esgotar a memória.
+- Correções em evidências de verossimilhança e em achados que se perdiam depois de uma avaliação.
+
+## Plug-ins
+
+Todos os plug-ins agora são compilados neste repositório com o núcleo atual, e a integração contínua instala o
+ZIP de cada plug-in numa cópia nova do UnBBayes e confere que ele carrega. Os plug-ins **suportados** têm cada
+um um [tutorial testado](../tutorials/index.md) (em inglês); os **experimentais** têm uma página curta para
+experimentar.
+
+| Plug-in | Versão | Principais mudanças |
+|---|---|---|
+| MEBN / PR-OWL (`unbbayes.prs.mebn`) | 1.20.18 | Um serviço de consultas que roda sem a interface; erros e avisos de SSBN mais claros. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.8 | O ZIP volta a carregar. |
+| PR-OWL 2 em modo texto | 1.0.2 | Ontologias importadas são lidas de cópias locais. |
+| Aprendizagem (`unbbayes.learning`) | 1.3.9 | Correções no TAN, no EM com dados faltantes, nas linhas com peso e na aprendizagem de parâmetros; erros ao ler os dados são informados. |
+| Aprendizagem incremental | 1.2.2 | O novo conjunto de dados é usado na busca da estrutura. |
+| MSBN | 1.1.3 | Pastas com arquivos sem extensão abrem; salvar como XMLBIF funciona. |
+| Amostragem de Gibbs para MEBN | 0.0.2 | Tem um ZIP pela primeira vez. |
+| Árvore de junção LPE | 2.0.2 | Força das arestas por fator de Bayes estável; evidência permanente corrigida. |
+| Amostragem Monte Carlo | 1.1.2 | Cancelar a escolha do arquivo da rede não gera mais uma exceção (vale também para ponderação de verossimilhança e Gibbs). |
+| MLN, SBN, PRM, metáfora, mineração de dados, UMP-ST (experimentais) | veja as notas da versão | Os ZIPs carregam; as correções estão no `RELEASE.txt` de cada um. |
+
+A tabela completa dos ZIPs, com os plug-ins de que cada um precisa, está nas
+[notas da versão](https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.57) (em inglês).
+
+## Para desenvolvedores
+
+- Java 21 e Maven; um comando compila o núcleo (`mvn package`) e um agregador compila todos os módulos.
+- Integração contínua no GitHub Actions com cerca de 850 testes que rodam sem tela, mais a verificação dos ZIPs
+  dos plug-ins e os testes dos tutoriais.
+- Os tutoriais deste site são testados: a integração contínua repete os passos de cada tutorial pela API e
+  confere cada número que a página mostra.
+- A documentação saiu da wiki do SourceForge e veio para este site.
+
+## Como informar problemas
+
+Informe problemas nas [issues do GitHub](https://github.com/UnBBayes/unbbayes/issues).
