@@ -352,6 +352,16 @@ public class NetworkWindow extends UnBBayesModule {
 		return pnEditionPane.getTableOwner();
 	}
 
+	/**
+	 * Empties the table panel and the name and description fields, e.g. after undo removed
+	 * the node they showed (issue #12). Delegates to {@link PNEditionPane#clearTable()}.
+	 */
+	public void clearTable() {
+		if (pnEditionPane != null) {
+			pnEditionPane.clearTable();
+		}
+	}
+
 	public void setTableOwner(Node node) {
 		pnEditionPane.setTableOwner(node);
 	}

@@ -52,6 +52,9 @@ import javax.swing.RowFilter;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.TableModelEvent;
+import javax.swing.event.TableModelListener;
+import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
@@ -87,6 +90,7 @@ import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.SelectionSnapshot;
 import unbbayes.gui.undo.NodeBoundsEdit;
+import unbbayes.gui.undo.NodeEdit;
 import unbbayes.gui.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
@@ -1910,8 +1914,8 @@ public class GraphPane extends UCanvas {
 	}
 
 	// ---------------------------------------------------------------------------------
-	// Undo / redo (issue #12, ADR-002). Delete, cut and paste are recorded so far; other
-	// edits are not yet, see the ADR's slices.
+	// Undo / redo (issue #12, ADR-002). Recorded: delete, cut, paste, add node, add arc,
+	// move, resize, and edits to a node's name, description, states and table.
 	// ---------------------------------------------------------------------------------
 
 	/** How many steps undo keeps (ADR-002). */
@@ -1991,6 +1995,8 @@ public class GraphPane extends UCanvas {
 		}
 		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, nodes, arcs);
 		super.DeleteSelectedShape();
+		// the table panel may show a node just deleted (or a child that lost a parent)
+		refreshTablePanel();
 		undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
 	}
 
@@ -2094,16 +2100,187 @@ public class GraphPane extends UCanvas {
 		return arcs;
 	}
 
-	/** After undo or redo: nothing stays selected, and the canvas is redrawn from the network. */
+	/**
+	 * After undo or redo: nothing stays selected, the canvas is redrawn from the network,
+	 * and the table panel above it is brought up to date (see {@link #refreshTablePanel()}).
+	 */
 	private final Runnable afterUndoOrRedo = new Runnable() {
 		public void run() {
 			if (controller != null) {
 				controller.unselectAll();
 			}
 			update();
+			refreshTablePanel();
 			repaint();
 		}
 	};
+
+	/**
+	 * Brings the table panel (the CPT, name and description above the canvas) up to date
+	 * after undo or redo. If the node it shows is no longer in the network (e.g. "Add Node"
+	 * was undone), the panel is cleared, so it does not keep showing a node that is gone;
+	 * otherwise it is rebuilt, since the node's table may have changed (e.g. an arc into it
+	 * was removed).
+	 */
+	void refreshTablePanel() {
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (screen == null || graph == null) {
+			return;
+		}
+		Node owner = screen.getTableOwner();
+		if (owner == null) {
+			return;
+		}
+		UShape shape = containsSameNode(graph.getNodes(), owner) ? getNodeUShape(owner) : null;
+		if (shape == null) {
+			screen.clearTable();
+		} else {
+			onShapeChanged(shape); // rebuilds the panel the way selecting the node does
+		}
+	}
+
+	/** True if {@code nodes} holds this very node object ({@link Node#equals} compares names). */
+	private static boolean containsSameNode(List<? extends Node> nodes, Node node) {
+		for (Node candidate : nodes) {
+			if (candidate == node) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Undo slice 5 (issue #12, ADR-002): edits to one node's name, description, states
+	// and table. Each is one NodeEdit; cell edits to a shown table coalesce.
+	// ---------------------------------------------------------------------------------
+
+	/**
+	 * The node's properties now, to pass to {@link #recordNodeEdit} after changing it; null
+	 * if nothing would be recorded (no network, compiled mode, no node, or a node that is
+	 * not in the network).
+	 */
+	public NodeEdit.State captureNodeForUndo(Node node) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (node == null || !(graph instanceof Network) || !isStructureEditable()
+				|| !containsSameNode(graph.getNodes(), node)) {
+			return null; // e.g. a table still shown for a node no longer in the network
+		}
+		return NodeEdit.capture((Network) graph, node);
+	}
+
+	/**
+	 * Records the change made to a node since {@code before} as one undo step, unless
+	 * nothing changed.
+	 *
+	 * @param before      {@link #captureNodeForUndo} from just before the change; null
+	 *                    records nothing
+	 * @param resourceKey key of the step's name in the GUI resources, e.g. "renameEdit"
+	 * @param burstKey    consecutive edits with the same non-null key become one step (see
+	 *                    {@link NodeEdit#addEdit}); null for a step of its own
+	 */
+	public void recordNodeEdit(NodeEdit.State before, String resourceKey, Object burstKey) {
+		if (before == null) {
+			return;
+		}
+		final Node node = before.getNode();
+		NodeEdit edit = NodeEdit.between(before, resource.getString(resourceKey), burstKey,
+				new Runnable() {
+					public void run() {
+						afterNodeEditUndoneOrRedone(node);
+					}
+				});
+		if (edit != null) {
+			undoManager.addEdit(edit);
+		}
+	}
+
+	/**
+	 * Runs {@code change} on {@code node} and records what it changed as one undo step
+	 * named by {@code resourceKey}. The step is recorded even if {@code change} throws
+	 * (part of it may have been done), and the exception then goes on to the caller.
+	 */
+	public void recordingNodeEdit(Node node, String resourceKey, Runnable change) {
+		NodeEdit.State before = captureNodeForUndo(node);
+		try {
+			change.run();
+		} finally {
+			recordNodeEdit(before, resourceKey, null);
+		}
+	}
+
+	/**
+	 * After a node edit is undone or redone: the canvas is redrawn (the name may have
+	 * changed) and the node is selected and shown in the table panel, so the user sees
+	 * what undo changed. Falls back to the plain refresh if the node is not on the canvas.
+	 */
+	private void afterNodeEditUndoneOrRedone(Node node) {
+		if (controller != null) {
+			controller.unselectAll();
+		}
+		update();
+		UShape shape = getNodeUShape(node);
+		if (shape != null) {
+			shape.setState(UShape.STATE_SELECTED, null);
+			onSelectionChanged();
+			onShapeChanged(shape); // shows its table, name and description
+		} else {
+			refreshTablePanel();
+		}
+		repaint();
+	}
+
+	/** How deep we are in {@link #recordTableEdits} listeners; only the outermost records. */
+	private int tableEditDepth;
+
+	/**
+	 * Records edits the user makes in a node's table panel: a new value in a cell ("Edit
+	 * Table") or a new state name in the first column ("Rename State").
+	 * <p>
+	 * The values are written into the node's table by listeners that the table factory put
+	 * on {@code model}. To see the node just before and just after they run, whatever their
+	 * order, those listeners are taken off the model and run from one listener that
+	 * captures the node around them (the {@link JTable} itself stays registered as it was,
+	 * so it repaints as before). Cell edits made while this model is shown coalesce into one
+	 * "Edit Table" step: showing the table again (selecting a node) starts a new step.
+	 *
+	 * @param model the table model shown in the panel
+	 * @param owner the node whose table it is
+	 */
+	public void recordTableEdits(TableModel model, final Node owner) {
+		if (!(model instanceof AbstractTableModel) || owner == null) {
+			return;
+		}
+		final AbstractTableModel tableModel = (AbstractTableModel) model;
+		TableModelListener[] registered = tableModel.getTableModelListeners();
+		final List<TableModelListener> wrapped = new ArrayList<TableModelListener>();
+		// the model notifies the last listener added first; keep that order
+		for (int i = registered.length - 1; i >= 0; i--) {
+			if (!(registered[i] instanceof JTable)) {
+				wrapped.add(registered[i]);
+				tableModel.removeTableModelListener(registered[i]);
+			}
+		}
+		tableModel.addTableModelListener(new TableModelListener() {
+			public void tableChanged(TableModelEvent e) {
+				// listeners may set a cell back (invalid number), firing again: record once
+				NodeEdit.State before = tableEditDepth == 0 ? captureNodeForUndo(owner) : null;
+				tableEditDepth++;
+				try {
+					for (TableModelListener listener : wrapped) {
+						listener.tableChanged(e);
+					}
+				} finally {
+					tableEditDepth--;
+				}
+				if (before != null) {
+					boolean renamedStates = !before.getStates().equals(captureNodeForUndo(owner).getStates());
+					recordNodeEdit(before, renamedStates ? "renameStateEdit" : "editTableEdit",
+							renamedStates ? null : tableModel);
+				}
+			}
+		});
+	}
 
 	/** How long after a keyboard shortcut the same command from the Edit menu is ignored. */
 	static final long DUPLICATE_WINDOW_NANOS = 250L * 1000L * 1000L;
