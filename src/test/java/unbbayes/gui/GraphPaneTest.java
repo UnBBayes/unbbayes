@@ -343,4 +343,41 @@ public class GraphPaneTest {
 		tempFile.delete();
 		assertFalse(tempFile.exists());
 	}
+
+	/**
+	 * Copy and paste on the canvas must use the platform's menu shortcut key
+	 * (⌘ on macOS, Ctrl elsewhere): issue #4. Copies one node and pastes it.
+	 */
+	@Test
+	public void testCopyPasteWithMenuShortcutKey() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		Node original = net.getNodes().get(0);
+		pane.getNodeUShape(original).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+
+		GraphPane.CopyPasteKeyManager keys = pane.new CopyPasteKeyManager();
+		int mask = unbbayes.gui.util.Shortcuts.menuMask();
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, mask,
+				java.awt.event.KeyEvent.VK_C, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, mask,
+				java.awt.event.KeyEvent.VK_V, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+
+		assertEquals("one node should have been pasted", before + 1, net.getNodeCount());
+	}
+
+	/** Without the menu shortcut key, C and V are plain typing and must not paste. */
+	@Test
+	public void testPlainKeysDoNotPaste() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+
+		GraphPane.CopyPasteKeyManager keys = pane.new CopyPasteKeyManager();
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, 0,
+				java.awt.event.KeyEvent.VK_C, 'c'));
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, 0,
+				java.awt.event.KeyEvent.VK_V, 'v'));
+
+		assertEquals(before, net.getNodeCount());
+	}
 }
