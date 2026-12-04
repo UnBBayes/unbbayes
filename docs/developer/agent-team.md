@@ -12,12 +12,12 @@ definitions live in
 
 | Role | Runs as | Does | Hands off to |
 |---|---|---|---|
-| **Coordinator** | The long-running Claude Code cloud session | Starts the other roles, merges what the gates allow, writes the daily digest | everyone |
+| **Coordinator** | The scheduled "review and merge" and "digest" tasks, plus the long-running cloud session for planning | Merges what the gates allow, writes the daily digest on #590, plans the next work | everyone |
 | **Hunter** | A scheduled cloud task, nightly | Looks for bugs in one area and proves each with a failing test | triager |
 | **Triager** | Runs right after the hunter | Reruns the tests, drops false positives and duplicates, files the best findings (at most 3) as `bot-found` issues | implementers |
-| **Implementer** | A cloud session per issue, on its own branch | Fixes one issue in one small PR | reviewer |
-| **Reviewer** | A scheduled cloud task, hourly when there are new PRs | Reviews every PR and sets its gate | coordinator or Uber TL |
-| **Uber TL** | Runs for PRs labelled `gate:tl` | Reviews big or risky changes and designs: approve, request changes, or escalate | coordinator or Rommel |
+| **Implementer** | The "implement" task, twice a day, one issue per run, on its own branch | Fixes one issue in one small PR | reviewer |
+| **Reviewer** | The hourly "review and merge" task | Reviews every PR and sets its gate | coordinator or Uber TL |
+| **Uber TL** | The hourly task, for PRs labelled `gate:tl` | Reviews big or risky changes and designs: approve, request changes, or escalate | coordinator or Rommel |
 | **Mac session** | Claude Code on Rommel's computer, with him | Work that needs the desktop GUI or his machine | — |
 
 Each run starts fresh from the role file and the repository. No agent carries memory between
@@ -25,6 +25,22 @@ runs: what matters is written in GitHub (issues, PRs, labels) and in the docs.
 
 An agent never reviews its own work. The reviewer and the Uber TL are always separate runs from
 the PR's author.
+
+## Schedule
+
+The roles run as scheduled tasks in Claude Code on the web. Each run is a fresh cloud session
+with no personal credentials.
+
+| Task | When (UTC) | Does |
+|---|---|---|
+| Hunt | Daily, 05:17 | The hunter takes the next area in rotation, and the triager checks its findings |
+| Implement | Daily, 01:23 and 12:23 | An implementer takes the oldest open `agent-ready` issue that is not claimed or owned by `claude-mac`, and opens one PR |
+| Review and merge | Hourly | The reviewer reviews new or updated PRs, and the Uber TL reviews `gate:tl` PRs. Then it merges what the gates allow, except PRs owned by `claude-mac`, which the Mac merges |
+| Digest | Daily, 10:47 | The coordinator posts the day's summary on #590, with the weekly metrics on Mondays |
+
+The hunt rotates through these areas, one per night: inference (junction tree), file I/O
+(`.net` and `.xmlbif`), then evidence and propagation edge cases. Plug-in modules join after
+phase 1.
 
 ## Gates
 
