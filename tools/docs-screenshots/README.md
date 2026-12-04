@@ -23,5 +23,38 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 - `capture.sh`: builds the core, runs a scenario in both themes (English or Portuguese interface), and
   compresses the PNGs with `pngquant` if it is installed (`brew install pngquant`).
 
+Plug-in tutorials (#443) run UnBBayes as users install it: point `UNBBAYES_HOME` at an unpacked download
+with the plug-in's ZIP in its `plugins/` folder, such as the ones `tools/plugin-check/check-plugins.sh`
+leaves in `target/plugin-check/check/`. The scenario then runs on that download's jar:
+
+```sh
+UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
+  tools/docs-screenshots/capture.sh LearningTutorial modules/unbbayes.learning/examples/Chest_Clinic.txt \
+  docs/assets/tutorials/learning
+```
+
+- `Dialogs.java`: for plug-ins, whose steps go through menus, file choosers and modal dialogs. It clicks a
+  menu item by its text, chooses a file, waits for a dialog and clicks its buttons without blocking, and paints
+  a dialog with a title bar over the main window (`shootWithDialog`), since a dialog is a window of its own.
+  A scenario that uses only these and the core's classes needs no plug-in classes to compile.
+- `LearningTutorial.java`: the scenario for "Learn a network from data".
+- `MebnTutorial.java` and `MebnNoisyMaxTutorial.java`: the scenarios for "A first MEBN model and query" (#420).
+  The MEBN buttons have icons only, so they find buttons by their place (the tool bar of a named pane) and
+  read a few private fields by reflection; the MTheory tree needs a real double-click event. Run them with
+  `UNBBAYES_HOME` set to the MEBN (or Noisy-MAX) download, and the `.ubf` from the module's `examples/`:
+
+    ```sh
+    UNBBAYES_HOME=target/plugin-check/check/unbbayes.prs.mebn-1.20.18-SNAPSHOT-dist \
+      tools/docs-screenshots/capture.sh MebnTutorial \
+      modules/unbbayes.prs.mebn/examples/mebn/StarTrek/StarTrek.ubf docs/assets/tutorials/mebn
+    UNBBAYES_HOME=target/plugin-check/check/unbbayes.prs.mebn.ssbn.noisymax-0.0.2-SNAPSHOT-dist \
+      tools/docs-screenshots/capture.sh MebnNoisyMaxTutorial \
+      modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf docs/assets/tutorials/mebn-noisy-max
+    ```
+- `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
+  plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder
+  `plugins/unbbayes.metaphor.afin-*` of the AFIN download to its `plugins/`. Pass that download's
+  `examples/bn/net/Cardio7Final4.net`; the scenario takes `asia.net` from the same folder.
+
 On Linux without a display, run it under `xvfb-run -a`. To add a tutorial, copy `FirstNetworkTutorial.java`,
 change the steps, and check each image against the page before committing.

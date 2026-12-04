@@ -3,12 +3,14 @@ package unbbayes.docs;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -47,16 +49,25 @@ public class TutorialPagesTest {
 				continue;
 			}
 			marked.add(path);
-			Class<?> testClass;
+			String simpleName = className.substring(className.lastIndexOf('.') + 1);
+			Class<?> testClass = null;
 			try {
 				testClass = Class.forName(className);
 			} catch (ClassNotFoundException e) {
-				fail(path + " names " + className + " in its tutorial-test marker, but there is no such class");
-				return;
+				// a plug-in tutorial's test lives in its module (#443), which the core can't load
 			}
-			assertTrue(path + ": " + className + " has no @Test method", hasTestMethod(testClass));
-			assertTrue(path + " must show a '!!! success' box that names " + testClass.getSimpleName(),
-					hasSuccessBoxNaming(page, testClass.getSimpleName()));
+			if (testClass != null) {
+				assertTrue(path + ": " + className + " has no @Test method", hasTestMethod(testClass));
+			} else {
+				File source = moduleTestSource(className);
+				assertNotNull(path + " names " + className + " in its tutorial-test marker, but there is no such"
+						+ " class in the core nor a modules/*/[*/]src/test/java/" + className.replace('.', '/') + ".java",
+						source);
+				assertTrue(path + ": " + source + " has no @Test method",
+						new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8).contains("@Test"));
+			}
+			assertTrue(path + " must show a '!!! success' box that names " + simpleName,
+					hasSuccessBoxNaming(page, simpleName));
 		}
 		assertFalse("No page carries a tutorial-test marker", marked.isEmpty());
 	}
@@ -91,6 +102,68 @@ public class TutorialPagesTest {
 					.map(p -> base.relativize(p).toString().replace(File.separatorChar, '/'))
 					.sorted().collect(Collectors.toList());
 		}
+	}
+
+	/**
+	 * Finds the source of a test class in a plug-in module, for tutorials of plug-ins (#443).
+	 *
+	 * @param className the fully qualified class name
+	 * @return {@code modules/<module>/src/test/java/<package path>/<Name>.java}, or the same under a
+	 *         sub-module such as {@code modules/unbbayes.prs.sbn/plugin/} (#504), or null if no module has it
+	 */
+	static File moduleTestSource(String className) {
+		File modules = TutorialPage.projectFile("modules");
+		File[] folders = modules.listFiles(File::isDirectory);
+		if (folders == null) {
+			return null;
+		}
+		String relative = "src/test/java/" + className.replace('.', '/') + ".java";
+		for (File module : folders) {
+			File source = new File(module, relative);
+			if (source.isFile()) {
+				return source;
+			}
+			// some modules keep the plug-in one level down, next to a CLI or a server (SBN: plugin/, cli/)
+			File[] subModules = module.listFiles(File::isDirectory);
+			for (File subModule : subModules == null ? new File[0] : subModules) {
+				File nested = new File(subModule, relative);
+				if (nested.isFile()) {
+					return nested;
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Every API tutorial ({@code docs/tutorials/*-api.md}, #443) names the plug-in whose ZIP its program runs
+	 * on, in an {@code api-tutorial} marker that {@code tools/plugin-check/run-api-tutorials.sh} reads, and
+	 * shows the reader a {@code !!! success} box that names the script.
+	 */
+	@Test
+	public void everyApiTutorialIsRunByTheScript() throws IOException {
+		for (String path : docsPages()) {
+			if (!path.startsWith("docs/tutorials/") || !path.endsWith("-api.md")) {
+				continue;
+			}
+			TutorialPage page = TutorialPage.read(path);
+			boolean marked = false;
+			for (String line : page.lines()) {
+				marked |= API_MARKER.matcher(line).find();
+			}
+			assertTrue(path + " must carry <!-- api-tutorial: plugin=<module> main=<Class> -->", marked);
+			assertTrue(path + " must show a '!!! success' box that names run-api-tutorials.sh",
+					hasSuccessBoxNaming(page, "run-api-tutorials.sh"));
+		}
+	}
+
+	/** The marker of an API tutorial: {@code <!-- api-tutorial: plugin=unbbayes.learning main=LearnFromData -->}. */
+	static final Pattern API_MARKER = Pattern.compile("<!--\\s*api-tutorial:\\s*plugin=\\S+\\s+main=\\w+.*-->");
+
+	/** A plug-in test is found by its source file in its module. */
+	@Test
+	public void findsATestClassInAModule() {
+		assertNull(moduleTestSource("unbbayes.docs.NoSuchTest"));
 	}
 
 	private static boolean hasTestMethod(Class<?> testClass) {

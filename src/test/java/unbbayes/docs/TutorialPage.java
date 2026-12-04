@@ -54,13 +54,31 @@ public final class TutorialPage {
 	}
 
 	/**
-	 * A file of the project, resolved against Maven's {@code basedir} so the test works from any folder.
+	 * A file of the repository, so the test works from any folder: from the core, whose folder is the
+	 * repository's, and from a plug-in module under {@code modules/}, whose tutorial pages are still in the
+	 * repository's {@code docs/} (#443).
 	 *
-	 * @param relativePath path from the project folder
+	 * @param relativePath path from the repository folder, e.g. {@code docs/tutorials/learning.md}
 	 * @return the file (it may not exist)
 	 */
 	public static File projectFile(String relativePath) {
-		return new File(System.getProperty("basedir", "."), relativePath);
+		return new File(repositoryFolder(new File(System.getProperty("basedir", "."))), relativePath);
+	}
+
+	/**
+	 * The repository folder: the nearest folder, from {@code start} upwards, that holds {@code mkdocs.yml}
+	 * (the docs site's configuration, at the repository's top level).
+	 *
+	 * @param start Maven's {@code basedir}: the core's or a module's folder
+	 * @return that folder, or {@code start} itself if no folder above it has {@code mkdocs.yml}
+	 */
+	static File repositoryFolder(File start) {
+		for (File dir = start.getAbsoluteFile(); dir != null; dir = dir.getParentFile()) {
+			if (new File(dir, "mkdocs.yml").isFile()) {
+				return dir;
+			}
+		}
+		return start;
 	}
 
 	/** @return the page's path relative to the project folder, for assertion messages */

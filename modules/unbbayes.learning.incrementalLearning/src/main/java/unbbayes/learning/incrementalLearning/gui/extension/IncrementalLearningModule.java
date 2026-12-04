@@ -5,9 +5,12 @@ package unbbayes.learning.incrementalLearning.gui.extension;
 
 import java.io.File;
 import java.io.IOException;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ResourceBundle;
+
+import javax.swing.JOptionPane;
 
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
@@ -24,8 +27,8 @@ import unbbayes.util.extension.UnBBayesModuleBuilder;
 
 /**
  * This class converts the Incremental Learning tool to a UnBBayes module
- * plugin. This code is very similar to
- * unbbayes.learning.incrementalLearning.gui.ILBridge
+ * plugin. It replaced unbbayes.learning.incrementalLearning.gui.ILBridge, which was
+ * removed (issue #376).
  * 
  * @author Shou Matsumoto
  * 
@@ -53,7 +56,8 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 	 */
 	public IncrementalLearningModule() {
 		super();
-		this.setName("Incremental Learning");
+		// the Tools menu shows this name: take it from the resources, in the interface language (#545)
+		this.setName(resource.getString("title"));
 
 		// setting up the i/o classes used by UnBBayesFrame in order to load a
 		// file from the main pane
@@ -100,40 +104,43 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 		ConstructionController constructionController = new ConstructionController(
 				netFile, pn);
 
-		try {
-			Thread.sleep(2000);
-		} catch (Throwable e) {
-			Debug.println(this.getClass(), "Pre WAIT interrupted", e);
-		}
 		ILController ilc = new ILController(pn, ssList, constructionController
 				.getVariables(), constructionController.getMatrix(),
 				constructionController.getVector(), constructionController
 						.getCaseNumber(), constructionController.isCompacted());
 		ssList = ilc.getFrontierSet();
-		try {
-			Thread.sleep(2000);
-		} catch (Throwable e) {
-			Debug.println(this.getClass(), "Post WAIT interrupted", e);
-		}
 
-		/* Gives the probability of each node */
-		new ProbabilisticController(ilc.getListaVariaveis(),
+		/* Gives the probability of each node, and shows the updated network */
+		ProbabilisticController learned = new ProbabilisticController(ilc.getListaVariaveis(),
 				constructionController.getMatrix(), constructionController
 						.getVector(), constructionController.getCaseNumber(),
 				this.getUnbbayesFrame().getController(), constructionController
 						.isCompacted());
+		// save the network shown, with the revised structure and the tables learned from the new data, not
+		// the network read at the start: after a structure change its tables no longer fit (#544)
+		if (learned.getLearnedNet() != null) {
+			this.pn = learned.getLearnedNet();
+		}
 
-		// paramRecalc();
-		// netFile = this.incrementalLearningIO.getFile();
-		netFile = this.incrementalLearningIO.chooseFile(this.getIO()
-				.getSupportedFileExtensions(true), this.resource
+		netFile = this.incrementalLearningIO.chooseFileToSave(this.getIO()
+				.getSupportedFileExtensions(false), this.resource
 				.getString("saveNetworkFile"));
-		this.incrementalLearningIO.makeNetFile(netFile, this.getIO(), this.pn);
+		if (netFile != null) {
+			try {
+				this.incrementalLearningIO.saveNet(netFile, this.getIO(), this.pn);
+			} catch (IOException e) {
+				Debug.println(this.getClass(), "Could not save " + netFile, e);
+				JOptionPane.showMessageDialog(this.getUnbbayesFrame(),
+						MessageFormat.format(this.resource.getString("saveError"), netFile, e.getMessage()),
+						this.resource.getString("title"), JOptionPane.ERROR_MESSAGE);
+			}
+		}
 
-//		File objFile = this.incrementalLearningIO.getFile();
-		File objFile = this.incrementalLearningIO.chooseFile(new String[] { "obj" },
+		File objFile = this.incrementalLearningIO.chooseFileToSave(new String[] { "obj" },
 				this.resource.getString("saveFrontierSet"));
-		this.incrementalLearningIO.makeContFile(ssList, objFile);
+		if (objFile != null) {
+			this.incrementalLearningIO.makeContFile(ssList, objFile);
+		}
 
 		return netFile;
 	}
@@ -227,6 +234,21 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 	public void setVisible(boolean flag) {
 		// this is allways invisible
 		super.setVisible(false);
+	}
+
+	/**
+	 * @return the I/O used to choose, read and write the network, frontier set and training files.
+	 */
+	public ILIO getIncrementalLearningIO() {
+		return incrementalLearningIO;
+	}
+
+	/**
+	 * @param incrementalLearningIO the I/O used to choose, read and write the network, frontier
+	 *            set and training files (e.g. one that does not show file choosers, in tests).
+	 */
+	public void setIncrementalLearningIO(ILIO incrementalLearningIO) {
+		this.incrementalLearningIO = incrementalLearningIO;
 	}
 
 	/**
