@@ -23,5 +23,21 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 - `capture.sh`: builds the core, runs a scenario in both themes (English or Portuguese interface), and
   compresses the PNGs with `pngquant` if it is installed (`brew install pngquant`).
 
+Plug-in tutorials (#443) run UnBBayes as users install it: point `UNBBAYES_HOME` at an unpacked download
+with the plug-in's ZIP in its `plugins/` folder, such as the ones `tools/plugin-check/check-plugins.sh`
+leaves in `target/plugin-check/check/`. The scenario then runs on that download's jar:
+
+```sh
+UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
+  tools/docs-screenshots/capture.sh LearningTutorial modules/unbbayes.learning/examples/Chest_Clinic.txt \
+  docs/assets/tutorials/learning
+```
+
+- `Dialogs.java`: for plug-ins, whose steps go through menus, file choosers and modal dialogs. It clicks a
+  menu item by its text, chooses a file, waits for a dialog and clicks its buttons without blocking, and paints
+  a dialog with a title bar over the main window (`shootWithDialog`), since a dialog is a window of its own.
+  A scenario that uses only these and the core's classes needs no plug-in classes to compile.
+- `LearningTutorial.java`: the scenario for "Learn a network from data".
+
 On Linux without a display, run it under `xvfb-run -a`. To add a tutorial, copy `FirstNetworkTutorial.java`,
 change the steps, and check each image against the page before committing.

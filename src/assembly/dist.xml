@@ -36,6 +36,10 @@
 			<includes>
 				<include>*.jar</include>
 			</includes>
+			<excludes>
+				<!-- the tutorial-test helpers for plug-in modules (#443) are not part of the program -->
+				<exclude>*-tests.jar</exclude>
+			</excludes>
 		</fileSet>
 		<!-- launchers (#41). Both find the jar and the plug-ins in their own folder, wherever they are started from (#34) -->
 		<fileSet>

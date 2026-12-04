@@ -658,7 +658,9 @@ public class UShape extends JComponent implements ActionListener,
 
 		Rectangle rect = getTextRect(strName);
 
-		setNewSize(getX(), getY(), (int) (rect.getWidth() + 50), Node.DEFAULT_SIZE.y);
+		// as wide as the node card needs to draw the whole label (#481)
+		setNewSize(getX(), getY(), NodeStyle.widthToFitLabel((int) rect.getWidth()),
+				Node.DEFAULT_SIZE.y);
 	}
 
 	public String checkLimitedTextSize(Graphics g, Rectangle rect, String str) {
@@ -1645,6 +1647,23 @@ public class UShape extends JComponent implements ActionListener,
 	 */
 	protected boolean isSizeStoredInNode() {
 		return true;
+	}
+
+	/**
+	 * Copies this shape's location (and size, if {@link #isSizeStoredInNode()}) into its
+	 * node now, as {@link #componentMoved} and {@link #componentResized} do when their
+	 * events arrive. Those events are queued, so at the end of a drag they may not have
+	 * run yet; undo calls this to read where the node really is (#482, #483). Does
+	 * nothing for a shape without a node or already taken off the canvas.
+	 */
+	public void copyBoundsToNode() {
+		if (node == null || getParent() == null) {
+			return;
+		}
+		node.setPosition(getX(), getY());
+		if (isSizeStoredInNode()) {
+			node.setSize(getWidth(), getHeight());
+		}
 	}
 
 	public void componentShown(ComponentEvent arg0) {

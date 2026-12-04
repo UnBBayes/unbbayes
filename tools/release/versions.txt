@@ -9,8 +9,8 @@
 # does not list). Plug-ins with nothing counted since the import keep that base.
 # Changes that only touch tests, the build or the docs are not counted.
 
-# core: 4.22.18 + features 23-37 + bugs 19-52
-unbbayes                                                  4.37.52
+# core: 4.22.18 + features 23-37 + bugs 19-57
+unbbayes                                                  4.37.57
 unbbayes.modules                                          @core
 
 # plug-ins with changes since the SVN import
@@ -32,6 +32,7 @@ unbbayes.prs.mln                                          1.0.1   # 1.0.0 + 1 bu
 unbbayes.prs.msbn                                         1.1.3   # 1.1.2 + 1 bug
 unbbayes.prs.mebn.simulation.sampling.GibbsSampling       0.0.2   # 0.0.1 + 1 bug
 unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm 2.0.2 # 2.0.0 + 2 bugs
+unbbayes.simulation.montecarlo.sampling                   1.1.2   # 1.1.1 + 1 bug
 
 # plug-ins without counted changes: their base
 unbbayes.oobn.resources.ja                                1.1.0
@@ -40,7 +41,6 @@ unbbayes.prs.bn.inference.extension.NoisyMax              0.1.2
 unbbayes.prs.mebn.ssbn.noisymax                           0.0.2
 unbbayes.prs.oobn                                         1.3.3
 unbbayes.simulation.likelihoodweighting.inference         1.2.0
-unbbayes.simulation.montecarlo.sampling                   1.1.1
 unbbayes.simulation.sampling.GibbsSampling                1.1.0
 unbbayes.prs.medg                                         0.0.1
 unbbayes.prs.prm                                          0.1.1
