@@ -25,6 +25,8 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 	private PotentialTable potentialTable;
 
 	private boolean isToGroupHeaders = true;
+
+	private boolean checkColumnSums = true;
 	
 	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
 			unbbayes.controller.resources.ControllerResources.class.getName(), Locale.getDefault(), GUIPotentialTableFactoryImpl.class.getClassLoader());
@@ -265,6 +267,8 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		cModel.getColumn(0).setCellRenderer(new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW));
 		// values: right-aligned and padded (column 0 keeps the state-name renderer above)
 		table.setDefaultRenderer(Object.class, new CptValueRenderer());
+		// the CPT editor's look (issue #50); columns of a CPT should sum to 1
+		CptTableStyle.install(table, columnValues(potentialTable, 0));
 		// Fill all other headers, but the first (that has already been 
 		// set). It ignores k = 0 (the node itself) and k = 1 (the first 
 		// parent).
@@ -415,6 +419,49 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 			}
 		});
 	}
+	/**
+	 * Where {@link CptTableStyle} reads the values of a column, to warn when they do not
+	 * sum to 1: the cells of {@code table} under the column, read when asked, so the check
+	 * follows edits. Returns {@code null} (no check) unless {@link #isToCheckColumnSums()}
+	 * and the table holds probabilities.
+	 *
+	 * @param table     the table shown
+	 * @param firstCell the index in {@code table} of the first value of model column 1
+	 *                  (0, or the first cell of the page shown)
+	 */
+	protected CptTableStyle.ColumnValues columnValues(final PotentialTable table, final int firstCell) {
+		if (!isToCheckColumnSums() || !(table instanceof ProbabilisticTable)) {
+			return null;
+		}
+		return new CptTableStyle.ColumnValues() {
+			public float[] valuesOf(int modelColumn) {
+				int rows = table.getVariableAt(0).getStatesSize();
+				float[] values = new float[rows];
+				int base = firstCell + (modelColumn - 1) * rows;
+				for (int r = 0; r < rows; r++) {
+					values[r] = table.getValue(base + r);
+				}
+				return values;
+			}
+		};
+	}
+
+	/**
+	 * @return whether {@link #makeTable()} marks the columns that do not sum to 1 (true by
+	 * default). Only tables of probabilities are checked.
+	 */
+	public boolean isToCheckColumnSums() {
+		return checkColumnSums;
+	}
+
+	/**
+	 * @param check whether {@link #makeTable()} marks the columns that do not sum to 1; set
+	 * it to false for tables that need not, such as likelihoods
+	 */
+	public void setToCheckColumnSums(boolean check) {
+		this.checkColumnSums = check;
+	}
+
 	/**
 	 * @return the resource
 	 */
