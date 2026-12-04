@@ -73,6 +73,15 @@
 			</includes>
 		</fileSet>
 
+		<!-- The Identity node (IdentityNode and its shape and panel builder are in the MEBN jar) -->
+		<fileSet>
+			<directory>plugins/unbbayes.prs.mebn.identity/</directory>
+			<outputDirectory>unbbayes.prs.mebn.identity/</outputDirectory>
+			<includes>
+				<include>**/*</include>
+			</includes>
+		</fileSet>
+
 	</fileSets>
 	
 	<dependencySets>
