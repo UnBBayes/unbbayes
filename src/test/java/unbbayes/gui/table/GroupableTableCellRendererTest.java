@@ -7,7 +7,9 @@ import static org.junit.Assert.assertTrue;
 import java.awt.Color;
 import java.awt.Component;
 
+import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.SwingConstants;
 
 import org.junit.AfterClass;
 import org.junit.Test;
@@ -17,7 +19,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 import unbbayes.draw.CanvasPalette;
 
-/** Unit tests for the CPT header and state-column colours (issue #7). */
+/** Unit tests for the CPT parent-name and state-name cells (issues #7 and #50). */
 public class GroupableTableCellRendererTest {
 
 	@AfterClass
@@ -28,9 +30,9 @@ public class GroupableTableCellRendererTest {
 	@Test
 	public void legacyHeaderColoursFollowThePalette() {
 		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
-			assertArrayEquals(new Color[] {p.tableHeaderText(), p.tableHeader()},
+			assertArrayEquals(new Color[] {p.mutedText(), p.tableHeader()},
 					GroupableTableCellRenderer.themedColors(Color.WHITE, Color.BLUE, p));
-			assertArrayEquals(new Color[] {p.text(), p.nodeFill()},
+			assertArrayEquals(new Color[] {p.tableHeaderText(), p.tableHeader()},
 					GroupableTableCellRenderer.themedColors(Color.BLACK, Color.YELLOW, p));
 		}
 	}
@@ -46,6 +48,8 @@ public class GroupableTableCellRendererTest {
 	public void headerTextIsReadableInBothThemes() {
 		for (CanvasPalette p : new CanvasPalette[] {CanvasPalette.LIGHT, CanvasPalette.DARK}) {
 			assertTrue(contrast(p.tableHeaderText(), p.tableHeader()) >= 7);
+			// parent names are muted, but still body-text readable
+			assertTrue(contrast(p.mutedText(), p.tableHeader()) >= 4.5);
 		}
 	}
 
@@ -53,13 +57,38 @@ public class GroupableTableCellRendererTest {
 	public void rendererUsesDarkColoursUnderDarkLaf() {
 		FlatDarkLaf.setup();
 		JTable table = new JTable(1, 1);
-		Component c = new GroupableTableCellRenderer()
-				.getTableCellRendererComponent(table, "yes", false, false, 0, 0);
+		JLabel c = (JLabel) new GroupableTableCellRenderer()
+				.getTableCellRendererComponent(table, "T", false, false, -1, 0);
 		assertEquals(CanvasPalette.DARK.tableHeader(), c.getBackground());
-		assertEquals(CanvasPalette.DARK.tableHeaderText(), c.getForeground());
-		Component state = new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW)
+		assertEquals(CanvasPalette.DARK.mutedText(), c.getForeground());
+		assertEquals("parent names sit next to their states", SwingConstants.RIGHT, c.getHorizontalAlignment());
+		assertTrue(c.getFont().isBold());
+		JLabel state = (JLabel) new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW)
 				.getTableCellRendererComponent(table, "no", false, false, 0, 0);
-		assertEquals(CanvasPalette.DARK.nodeFill(), state.getBackground());
+		assertEquals(CanvasPalette.DARK.tableHeader(), state.getBackground());
+		assertEquals(CanvasPalette.DARK.tableHeaderText(), state.getForeground());
+		assertEquals(SwingConstants.LEFT, state.getHorizontalAlignment());
+	}
+
+	@Test
+	public void selectedStateNameIsTintedWithTheAccent() {
+		FlatLightLaf.setup();
+		JTable table = new JTable(1, 1);
+		Component state = new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW)
+				.getTableCellRendererComponent(table, "no", true, true, 0, 0);
+		assertEquals(CptTableStyle.cellBackground(CanvasPalette.LIGHT, true, false, true, false, false),
+				state.getBackground());
+	}
+
+	@Test
+	public void customColoursKeepTheOldLook() {
+		JTable table = new JTable(1, 1);
+		Color fg = new Color(10, 20, 30), bg = new Color(200, 210, 220);
+		JLabel c = (JLabel) new GroupableTableCellRenderer(fg, bg)
+				.getTableCellRendererComponent(table, "x", false, false, 0, 0);
+		assertEquals(fg, c.getForeground());
+		assertEquals(bg, c.getBackground());
+		assertEquals(SwingConstants.CENTER, c.getHorizontalAlignment());
 	}
 
 	private static double lum(Color c) {

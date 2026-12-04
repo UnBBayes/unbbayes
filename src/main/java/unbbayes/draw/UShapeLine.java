@@ -22,7 +22,6 @@ import unbbayes.controller.NetworkController;
 import unbbayes.prs.Edge;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.util.Debug;
-import unbbayes.util.GeometricUtil;
 
 public class UShapeLine extends UShape implements IEdgeHolderShape {
 	/**
@@ -179,23 +178,37 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		return super.themeLine(raw);
 	}
 
+	/**
+	 * Paints the arc: a slightly heavier line with round ends (for the default 1 px
+	 * stroke; other widths and dashes chosen in the arc's menu are kept) and a notched
+	 * arrowhead whose tip touches the target's border (see {@link NodeStyle#arrowHead}).
+	 */
 	public void paintComponent(Graphics g) {
 		super.paintComponent(g);
 
 		Graphics2D g2 = (Graphics2D) g;
 
-		line.setLine(pSource.x, pSource.y, pTarget.x, pTarget.y);
+		boolean arrow = getUseSelection() == false || this.getDirection() != 0;
+		BasicStroke stroke = getStroke() == stroke1 ? NodeStyle.ARC_STROKE : getStroke();
+
+		// with an arrowhead, stop the line inside the head so it does not show through the tip
+		double endX = pTarget.x, endY = pTarget.y;
+		double length = Math.hypot(pTarget.x - pSource.x, pTarget.y - pSource.y);
+		if (arrow && length > 0) {
+			double back = Math.min(length, NodeStyle.ARROW_LENGTH * Math.max(1, stroke.getLineWidth() / 1.5) * 0.7);
+			endX -= (pTarget.x - pSource.x) / length * back;
+			endY -= (pTarget.y - pSource.y) / length * back;
+		}
+		line.setLine(pSource.x, pSource.y, endX, endY);
 
 		// g2.draw(parallelogram);
 
-		g2.setStroke(getStroke());
+		g2.setStroke(stroke);
 		g2.draw(line);
+		// the line itself keeps the end point, for code that reads it
+		line.setLine(pSource.x, pSource.y, pTarget.x, pTarget.y);
 
-		if (getUseSelection() == true) {
-			if (this.getDirection() != 0) {
-				drawArrow(g2);
-			}
-		} else if (getUseSelection() == false) {
+		if (arrow) {
 			drawArrow(g2);
 		}
 
@@ -218,80 +231,21 @@ public class UShapeLine extends UShape implements IEdgeHolderShape {
 		
 	}
 
+	/**
+	 * Draws the arrowhead at the target end of the arc, in the current colour: a notched
+	 * triangle from {@link NodeStyle#arrowHead}, scaled with the stroke width.
+	 */
 	public void drawArrow(Graphics2D g) {
-		GeneralPath arrow = new GeneralPath();
-		Point2D.Double point1;
-//		Point2D.Double point2;
-		double x1 = pSource.x;
-		double y1 = pSource.y;
-		double x2 = pTarget.x;
-		double y2 = pTarget.y;
-		double x3;
-		double y3;
-		double x4;
-		double y4;
-//		Point2D.Double size = new Point2D.Double(2, 2);
-		
 		float width = 1f;
 		try {
-			width = getStroke().getLineWidth() / 2f;
-			if (width < 1f) {
-				width = 1f;
-			}
+			width = getStroke().getLineWidth();
 		} catch (Exception e) {
 			Debug.println(getClass(), "Could not extract width from stroke. UShapeLine = " + this, e);
 		}
-
-		/*
-		 * if (!isNew()) { point1 =
-		 * GeometricUtil.getCircunferenceTangentPoint(pTarget, pSource, (size.x
-		 * + size.y)/4 + 10); point2 =
-		 * GeometricUtil.getCircunferenceTangentPoint(pTarget, pSource, (size.x
-		 * + size.y)/4); x2 = point2.x; y2 = point2.y;
-		 * 
-		 * } else
-		 */
-		{
-			float radius = 10 * width/2f;
-			if (radius < 10f) {
-				radius = 10f;
-			}
-			point1 = GeometricUtil.getCircunferenceTangentPoint(pTarget,
-					pSource, radius);
+		if (pSource.x == pTarget.x && pSource.y == pTarget.y) {
+			return; // no direction to point at
 		}
-
-		// Use this first 4 equations if we are in the 2o or 4o quadrant
-		if (((x1 > x2) && (y1 > y2)) || ((x1 < x2) && (y1 < y2))) {
-			x3 = point1.x + 4 * width
-					* Math.abs(Math.cos(Math.atan((x2 - x1) / (y1 - y2))));
-			y3 = point1.y - 4 * width
-					* Math.abs(Math.sin(Math.atan((x2 - x1) / (y1 - y2))));
-			x4 = point1.x - 4 * width
-					* Math.abs(Math.cos(Math.atan((x2 - x1) / (y1 - y2))));
-			y4 = point1.y + 4 * width
-					* Math.abs(Math.sin(Math.atan((x2 - x1) / (y1 - y2))));
-		}
-		// Use this last 4 equations if we are in the 1o or 3o quadrant
-		else {
-			x3 = point1.x + 4 * width * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
-			y3 = point1.y - 4 * width * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
-			x4 = point1.x - 4 * width * (Math.cos(Math.atan((x1 - x2) / (y1 - y2))));
-			y4 = point1.y + 4 * width * (Math.sin(Math.atan((x1 - x2) / (y1 - y2))));
-		}
-
-		// Draw the arrow path with the points obtained above.
-		arrow.moveTo((float) (x3), (float) (y3));
-		arrow.lineTo((float) (x2), (float) (y2));
-		arrow.lineTo((float) (x4), (float) (y4));
-		arrow.lineTo((float) (x3), (float) (y3));
-
-		/*
-		 * if (isSelected()) { graphics.setColor(getSelectionColor());
-		 * graphics.setStroke(new BasicStroke(2)); } else {
-		 * graphics.setColor(getFillColor()); }
-		 */
-
-		g.fill(arrow);
+		g.fill(NodeStyle.arrowHead(pSource.x, pSource.y, pTarget.x, pTarget.y, width));
 		g.setStroke(new BasicStroke(1));
 	}
 

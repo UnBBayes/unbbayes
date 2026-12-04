@@ -63,6 +63,7 @@ import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LoadWarning;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.PluginCore;
 import unbbayes.util.extension.UnBBayesModule;
@@ -371,6 +372,31 @@ public class UnBBayesFrame extends JFrame {
 	public void addWindow(UnBBayesModule newModule) {
 		desktop.add(newModule);
 		newModule.setUnbbayesFrame(this);
+	}
+
+	/**
+	 * Shows the non-fatal problems found while opening a file (issue #116), if there are any:
+	 * a non-modal dialog that lists them, and a message in the status bar of a network window.
+	 * Call it on the event dispatch thread, after the module is added.
+	 * @param module : the module that opened the file, see {@link UnBBayesModule#getLoadWarnings()}
+	 * @param file : the file that was opened
+	 * @return the dialog, already visible, or null if there were no warnings
+	 */
+	public LoadWarningsDialog showLoadWarnings(UnBBayesModule module, File file) {
+		List<LoadWarning> warnings = (module == null) ? null : module.getLoadWarnings();
+		if (warnings == null || warnings.isEmpty()) {
+			return null;
+		}
+		for (LoadWarning warning : warnings) {
+			Debug.println(getClass(), "Warning loading " + file + ": " + warning);
+		}
+		if (module instanceof NetworkWindow) {
+			((NetworkWindow) module).setStatus(java.text.MessageFormat.format(
+					resource.getString("loadWarningsStatus"), warnings.size()));
+		}
+		LoadWarningsDialog dialog = new LoadWarningsDialog(this, file, warnings);
+		dialog.setVisible(true);
+		return dialog;
 	}
 
 	/**
@@ -1182,6 +1208,20 @@ public class UnBBayesFrame extends JFrame {
 		tbMenu.add(tbPlugin);
 
 		viewMenu.add(tbMenu);
+		viewMenu.addSeparator();
+		// dot grid of the network canvases, remembered between sessions (issue #32)
+		viewMenu.add(new ShowGridMenuItem(resource));
+		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
+		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
+		viewMenu.addSeparator();
+		// zoom of the selected network canvas: ⌘+ ⌘− ⌘0 ⇧⌘1 (issue #59)
+		EditMenu.WindowSupplier selectedWindow = new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		};
+		ZoomMenuItems.addTo(viewMenu, resource, selectedWindow);
+		ZoomMenuItems.installAlternativeKeys(getRootPane(), selectedWindow);
 		viewMenu.addSeparator();
 		viewMenu.add(lafMenu);
 
@@ -2352,6 +2392,7 @@ public class UnBBayesFrame extends JFrame {
 					if (mod != null) {
 						mod.setFile(currentFile);
 						addWindow(mod);
+						showLoadWarnings(mod, currentFile);
 					}
 				} catch (Throwable e) {
 					e.printStackTrace();

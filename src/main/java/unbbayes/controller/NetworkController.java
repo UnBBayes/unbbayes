@@ -266,9 +266,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 					(ProbabilisticNetwork) singleEntityNetwork);
 			screen.changeToPNEvaluationPane(evaluationController.getView());
 		} else {
+			// The texts of the evaluation dialog are in GuiResources (#74).
+			ResourceBundle guiResource = unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.gui.resources.GuiResources.class.getName());
 			JOptionPane.showMessageDialog(screen,
-					"Evaluation can only be done in probabilistic networks.",
-					"Evaluation Error", JOptionPane.ERROR_MESSAGE);
+					guiResource.getString("evaluationNotProbabilisticNetwork"),
+					guiResource.getString("evaluationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 		}
 	}
 
@@ -462,9 +465,19 @@ public class NetworkController implements KeyListener, INetworkMediator {
 			Component comp = screen.getGraphPane().getGraphViewport();
 			File file = new File(chooser.getSelectedFile().getPath());
 			
-			boolean imageSaved = saveComponentAsImage(comp, r.width, r.height, file);
+			// the canvas dot grid is for editing only: leave it out of the image, without
+			// touching the canvas's own grid setting (it may follow the View menu)
+			screen.getGraphPane().setGridSuppressed(true);
+			final boolean[] imageSaved = new boolean[1];
+			try {
+				// the image shows the network at its real size, whatever the zoom (#59)
+				screen.getGraphPane().runAtActualSize(
+						() -> imageSaved[0] = saveComponentAsImage(comp, r.width, r.height, file));
+			} finally {
+				screen.getGraphPane().setGridSuppressed(false);
+			}
 			
-			if(imageSaved){
+			if(imageSaved[0]){
 				FileHistoryController.getInstance().setCurrentDirectory(
 						chooser.getCurrentDirectory());
 

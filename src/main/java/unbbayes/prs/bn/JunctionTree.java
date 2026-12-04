@@ -45,7 +45,10 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	/** If true, {@link #absorb(Clique, Clique)} will use singleton temporary lists in order to reduce garbage */
 	private static boolean isToUseSingletonListsInAbsorb = true;
 	
-	/** This is the singleton temporary list used by {@link #absorb(Clique, Clique)} when {@link #isToUseSingletonListsInAbsorb()} == true */
+	/** 
+	 * This is the singleton temporary list used by {@link #absorb(Clique, Clique)} when {@link #isToUseSingletonListsInAbsorb()} == true.
+	 * It is cleared at the end of {@link #absorb(Clique, Clique)}, so that it does not keep nodes (and their network) alive (#53).
+	 */
 	private static List<Node> singletonListForAbsorb = new ArrayList<Node>(7);
 
 //	/**
@@ -381,6 +384,15 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 			PotentialTable.DIVISION_OPERATOR);
 
 		clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+		
+		// The static singleton list and the singleton temporary clones would otherwise keep
+		// the nodes of the last absorbed cliques, hence their network (and the GUI objects
+		// the network references, such as a closed NetworkWindow), reachable forever (#53).
+		if (isToUseSingletonListsInAbsorb) {
+			singletonListForAbsorb.clear();
+		}
+		ProbabilisticTable.releaseTemporaryClone(dummyTable);
+		ProbabilisticTable.releaseTemporaryClone(originalSeparatorTable);
     }
 	
 	/**
