@@ -1,0 +1,59 @@
+// ~->[DNET-1]->~
+
+// Written by hand for UnBBayes (issue #113): nodes with both "states" (Netica identifiers) and
+// "statetitles" (any text, empty for a state without a title), as Netica writes them.
+
+bnet StateTitles {
+autoupdate = TRUE;
+
+node A {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (visited, not_visited);
+	statetitles = ("Visited", "not visited");
+	parents = ();
+	probs = 
+		// visited      not visited  
+		  (0.4,         0.6);
+	whenchanged = 1;
+	visual V1 {
+		center = (100, 100);
+		height = 1;
+		};
+	};
+
+node B {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (None, IrrigationAndFertilizerAppl, Other);
+	statetitles = (, "Irrigation and fertilizer application", );
+	parents = (A);
+	probs = 
+		// None         IrrigationAn Other        // A          
+		  (0.2,         0.3,         0.5,         // visited    
+		   0.6,         0.3,         0.1);        // not visited ;
+	visual V1 {
+		center = (200, 100);
+		height = 2;
+		};
+	};
+
+node C {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = DETERMIN;
+	states = (low, high);
+	statetitles = ("Same", "Same");
+	parents = (A);
+	functable = 
+		                    // A          
+		  (high,            // visited    
+		   low);            // not visited ;
+	visual V1 {
+		center = (300, 100);
+		height = 3;
+		};
+	};
+};

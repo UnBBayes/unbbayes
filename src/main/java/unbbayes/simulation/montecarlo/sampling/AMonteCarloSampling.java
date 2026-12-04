@@ -3,6 +3,7 @@ package unbbayes.simulation.montecarlo.sampling;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.PotentialTable;
@@ -141,6 +142,35 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	private long elapsedTimeMillis = Long.MAX_VALUE;
 
 	/**
+	 * Source of the uniform numbers used to pick sampled states in {@link #getState(double[])}.
+	 * It is unseeded by default, so each run differs; use {@link #setRandom(Random)} with a
+	 * seeded generator to make the sample reproducible (e.g. in tests, see #43).
+	 */
+	private Random random = new Random();
+
+	/**
+	 * @return the source of the uniform numbers used to pick sampled states.
+	 * @see #setRandom(Random)
+	 */
+	public Random getRandom() {
+		return random;
+	}
+
+	/**
+	 * Sets the source of the uniform numbers used to pick sampled states. Passing a
+	 * {@link Random} built with a fixed seed makes the generated sample reproducible,
+	 * as long as the network and the number of trials are the same.
+	 * @param random the generator to use; must not be null.
+	 * @throws IllegalArgumentException if random is null.
+	 */
+	public void setRandom(Random random) {
+		if (random == null) {
+			throw new IllegalArgumentException("random must not be null");
+		}
+		this.random = random;
+	}
+
+	/**
 	 * Return the order the nodes are in the sampled matrix.
 	 * @return The order the nodes are in the sampled matrix.
 	 */
@@ -210,6 +240,25 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 			} //for
 		}
 		
+	}
+
+	/**
+	 * Checks that every node of the network fits in a sampled byte, i.e. has at most
+	 * {@link IMonteCarloSampling#MAX_STATES} states. Call it before sampling, so that a network
+	 * that cannot be sampled is rejected at once with a message naming the node, rather than
+	 * failing (or wrapping states around) part way through (#73).
+	 * @param pn the network to sample.
+	 * @throws IllegalArgumentException if a node has more than {@link IMonteCarloSampling#MAX_STATES} states.
+	 */
+	protected void checkStatesFitInByte(ProbabilisticNetwork pn) {
+		for (int i = 0; i < pn.getNodeCount(); i++) {
+			Node node = pn.getNodeAt(i);
+			if (node.getStatesSize() > MAX_STATES) {
+				throw new IllegalArgumentException("Node \"" + node.getName() + "\" has "
+						+ node.getStatesSize() + " states, but the Monte Carlo samplers support at most "
+						+ MAX_STATES + " states per node.");
+			}
+		}
 	}
 
 	/**
@@ -284,14 +333,17 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	/**
 	 * Uses the pmf to retrieve the cdf to choose a state from a random generated number (between 0 and 1).
 	 * @param pmf The probability mass function for the node RV that we want to sample the state for.
-	 * @return The sampled state for a given RV (based on its pmf).
+	 * @return The sampled state for a given RV (based on its pmf). It is an int, as states past
+	 * 127 do not fit in a signed byte (#73); store it with <code>(byte)</code> and read it back
+	 * with {@link IMonteCarloSampling#stateIndex(byte)}.
 	 */
-	protected byte getState(double[] pmf) {
+	protected int getState(double[] pmf) {
 		// Cumulative distribution function
 		double[][] cdf;
-		double numero = Math.random();		
+		// Draw from the configurable generator (not Math.random()) so samples can be seeded (#43).
+		double numero = random.nextDouble();
 		cdf = getCumulativeDistributionFunction(pmf);
-		for(byte i = 0; i < cdf.length; i++) {
+		for(int i = 0; i < cdf.length; i++) {
 			if(i == 0) {				
 				if (numero <= cdf[i][1]) {
 					return i;							
@@ -369,19 +421,24 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	 * Calculate the factors necessary to transform the linear coordinate into a multidimensional 
 	 * one (which is the the state for each possible node - target and evidence).
 	 * FactorForNode[i + 1] = ProductOf(NumberOfStates[i]), for all previous nodes (i).
+	 * @throws IllegalStateException if the number of configurations of the sampled nodes (the
+	 * product of their numbers of states) exceeds Integer.MAX_VALUE, so that the int linear
+	 * coordinate would overflow and different configurations would share it (#69).
 	 */
 	protected void computeFactors() {
 		int size = samplingNodeOrderQueue.size();
-		if (factors == null || factors.length != size) {
-		   factors = new int[size];
+		int[] newFactors = new int[size];
+		int product = 1;
+		for (int i = 0; i < size; i++) {
+			newFactors[i] = product;
+			try {
+				product = Math.multiplyExact(product, samplingNodeOrderQueue.get(i).getStatesSize());
+			} catch (ArithmeticException e) {
+				throw new IllegalStateException("The sampled network has more state configurations than "
+						+ "Integer.MAX_VALUE, so they cannot be indexed by an int linear coordinate.", e);
+			}
 		}
-		
-		factors[0] = 1;
-		Node node;
-		for (int i = 1; i < size; i++) {
-			node = samplingNodeOrderQueue.get(i-1);
-			factors[i] = factors[i-1] * node.getStatesSize();
-		}
+		factors = newFactors;
 	}
 
 	/**
@@ -417,6 +474,7 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 		int i = size - 1;
 		while (linearCoord != 0) {
 			factorI = factors[i];
+			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 			multidimensionalCoord[i--] = (byte)(linearCoord / factorI);
 			linearCoord %= factorI;
 		}
