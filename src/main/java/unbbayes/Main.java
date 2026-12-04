@@ -6,6 +6,7 @@ import javax.swing.SwingUtilities;
 
 import unbbayes.controller.MainController;
 import unbbayes.example.TextModeRunner;
+import unbbayes.gui.Theme;
 import unbbayes.util.Debug;
 
 /**
@@ -92,6 +93,13 @@ public class Main {
     public static void startGraphicalMode(final String[] args) {
     	startGraphicalMode(args, new GuiStarter() {
 			public void start(String[] arguments) {
+				// install the UnBBayes look and feel (issue #2) before any window is built
+				try {
+					Theme.installAtStartup();
+				} catch (Throwable t) {
+					// keep the platform default look and feel
+					System.err.println("Could not install the UnBBayes theme: " + t);
+				}
 				MainController controller = new MainController();
 				controller.handleCommandLineArguments(arguments);
 			}
