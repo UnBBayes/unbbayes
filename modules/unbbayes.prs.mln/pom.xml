@@ -332,5 +332,12 @@
 			<name>Jars kept in this module</name>
 			<url>file://${project.basedir}/lib/repository</url>
 		</repository>
+		<!-- The core's own jars (JPF 1.5-SNAPSHOT). Maven 3.10 reuses a cached jar only if this project
+		     lists the repository it came from, so the core's repository is listed here too (#395). -->
+		<repository>
+			<id>UnBBayes-repo</id>
+			<name>Jars kept in the core</name>
+			<url>file://${project.basedir}/../../lib/repository</url>
+		</repository>
 	</repositories>
 </project>
