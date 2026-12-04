@@ -48,6 +48,20 @@ public abstract class AEvaluation implements IEvaluation {
 	protected float evidenceSetPCC = AEvaluation.UNSET_VALUE;
 
 	protected List<EvidenceEvaluation> evidenceEvaluationList;
+
+	/**
+	 * Estimated standard error of the PCC of the last confusion matrix returned by
+	 * {@link #computeCM(List, List)}. Evaluations that estimate the matrix from a sample set it
+	 * in computeCM; exact ones leave it at 0.
+	 */
+	protected double lastPCCStandardError = 0;
+
+	/**
+	 * Estimated standard error of {@link #getEvidenceSetPCC()}: the value of
+	 * {@link #lastPCCStandardError} right after the evidence set CM was computed, or NaN
+	 * before any evaluation.
+	 */
+	protected double evidenceSetPCCStandardError = Double.NaN;
 	
 	public List<EvidenceEvaluation> getEvidenceEvaluationList() {
 		return this.evidenceEvaluationList;
@@ -147,6 +161,7 @@ public abstract class AEvaluation implements IEvaluation {
 			List<String> evidenceNodeNameList, boolean onlyGCM) throws EvaluationException {
 		
 		evidenceSetCM = computeCM(targetNodeNameList, evidenceNodeNameList);
+		evidenceSetPCCStandardError = lastPCCStandardError;
 		// As the set LCM was computed, its PCC is now unset (lazy computing)
 		evidenceSetPCC = AEvaluation.UNSET_VALUE;
 		

@@ -1,9 +1,8 @@
 package unbbayes.evaluation;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 
 import unbbayes.evaluation.exception.EvaluationException;
@@ -16,6 +15,7 @@ import unbbayes.simulation.montecarlo.sampling.MatrixMonteCarloSampling;
  * Estimates the confusion matrices of {@link ExactEvaluation} from a forward (Monte Carlo)
  * sample of the network: the evidence configurations are sampled, while the posterior of the
  * target given each sampled configuration is computed exactly with the junction tree (#56).
+ * See {@link SampledConfusionMatrix}.
  */
 public class FastMCApproximateEvaluation extends AEvaluation {
 	
@@ -42,8 +42,12 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 
 	// -------- OUTPUT VALUES - EVALUATION --------//
 
+	/**
+	 * @return the estimated standard error of {@link #getEvidenceSetPCC()}, from the spread of
+	 * the posteriors averaged in each column (see {@link IEvaluation#getError()}).
+	 */
 	public float getError() {
-		return (float) (1/Math.sqrt(this.sampleSize));
+		return (float) evidenceSetPCCStandardError;
 	}
 	
 	/**
@@ -131,63 +135,19 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 			positionEvidenceNodeList[i] = positionNodeList.indexOf((Node)evidenceNodeList[i]);
 		}
 
-		// 2. Estimate CM[i][j] = SUM_e P(T=i|e) P(e|T=j), the chance of classifying the target as i
-		// when its true state is j. It is estimated as the mean of P(T=i|e) over the evidence e of
-		// the trials whose sampled target state is j.
-		//
-		// The posterior of each sampled evidence configuration is computed exactly, by propagating
-		// it in the junction tree (once per distinct configuration), and is NOT estimated from the
-		// sample's own frequencies. Estimating it from the same sample that is then scored (as this
-		// class used to do) is a resubstitution estimate: each trial is classified with a posterior
-		// that already counts that trial, so the CM is optimistic. The bias is large when there are
-		// many evidence configurations for the number of trials (AirID: 54,000 configurations, PCC
-		// 0.7599 instead of 0.7095 with 500,000 trials, 0.96 with 10,000 trials) and shrinks only
-		// like 1/n (#56). With the exact posterior each trial with T=j adds an unbiased term, so
-		// each CM entry is an unbiased mean (given that T=j was sampled at all) whose standard
-		// error is at most 0.5/sqrt(number of trials with T=j).
-		int statesSize = targetNode.getStatesSize();
-		int targetPosition = positionTargetNodeList[0];
-		double[][] sumPosterior = new double[statesSize][statesSize];
-		int[] targetFrequency = new int[statesSize];
-		Map<Long, float[]> posteriorByEvidence = new HashMap<Long, float[]>();
-		try {
-			net.compile();
-			for (int i = 0; i < sampleMatrix.length; i++) {
-				byte[] trial = sampleMatrix[i];
-				long evidenceKey = 0;
-				for (int k = 0; k < positionEvidenceNodeList.length; k++) {
-					evidenceKey = evidenceKey * evidenceNodeList[k].getStatesSize()
-							+ trial[positionEvidenceNodeList[k]];
-				}
-				float[] posterior = posteriorByEvidence.get(evidenceKey);
-				if (posterior == null) {
-					posterior = getPosteriorTargetGivenEvidence(trial);
-					posteriorByEvidence.put(evidenceKey, posterior);
-				}
-				int j = trial[targetPosition];
-				targetFrequency[j]++;
-				for (int t = 0; t < statesSize; t++) {
-					sumPosterior[t][j] += posterior[t];
-				}
-			}
-			// Leave the network without findings, as it was before the evaluation.
-			net.initialize();
-		} catch (EvaluationException e) {
-			throw e;
-		} catch (Exception e) {
-			throw new EvaluationException(e.getMessage());
+		// 2. Estimate CM[i][j] = SUM_e P(T=i|e) P(e|T=j) as the mean, over the trials whose sampled
+		// target state is j, of the exact posterior P(T=i|e) of the trial's evidence e. The
+		// posterior is NOT estimated from the sample's own frequencies, which made the CM
+		// optimistic (#56): see SampledConfusionMatrix. The forward sample ignores findings, so
+		// there are no conditions.
+		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
+				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
+				positionTargetNodeList[0], positionEvidenceNodeList);
+		for (int i = 0; i < sampleMatrix.length; i++) {
+			estimate.add(sampleMatrix[i], 1, 1);
 		}
-
-		// 3. Set CM. A target state that was never sampled keeps a column of zeros.
-		float[][] CM = new float[statesSize][statesSize];
-		for (int j = 0; j < statesSize; j++) {
-			if (targetFrequency[j] == 0) {
-				continue;
-			}
-			for (int i = 0; i < statesSize; i++) {
-				CM[i][j] = (float) (sumPosterior[i][j] / targetFrequency[j]);
-			}
-		}
+		float[][] CM = estimate.getCM();
+		lastPCCStandardError = estimate.getPCCStandardError();
 		
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for computing CM: " + (float)(end-init)/1000);
@@ -195,30 +155,6 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		return CM;
 	}
 
-
-	/**
-	 * Computes P(T | e) exactly for the evidence states of the given trial, by entering them
-	 * as findings in the compiled network and propagating.
-	 * @param trial a row of the sample matrix.
-	 * @return the posterior of the target node, indexed by its state.
-	 */
-	protected float[] getPosteriorTargetGivenEvidence(byte[] trial) throws EvaluationException {
-		try {
-			// Removes the findings of the previous configuration and restores the prior beliefs.
-			net.initialize();
-			for (int k = 0; k < evidenceNodeList.length; k++) {
-				evidenceNodeList[k].addFinding(trial[positionEvidenceNodeList[k]]);
-			}
-			net.updateEvidences();
-		} catch (Exception e) {
-			throw new EvaluationException(e.getMessage());
-		}
-		float[] posterior = new float[targetNode.getStatesSize()];
-		for (int t = 0; t < posterior.length; t++) {
-			posterior[t] = targetNode.getMarginalAt(t);
-		}
-		return posterior;
-	}
 
 	public static void main(String[] args) throws Exception {
 		
