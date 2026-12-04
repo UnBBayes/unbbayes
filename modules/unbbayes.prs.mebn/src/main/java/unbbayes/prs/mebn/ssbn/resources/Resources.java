@@ -60,6 +60,7 @@ public class Resources extends ListResourceBundle {
 		{"OVProblem", "Entities for variables ordinaries don't should be determinated"}, 
 		{"contextInputNodeProblem", "Evaluation of context nodes fail because don't found all entities that match the ordinary variables."}, 
 		{"OVProblemResidentChild", "Entity instance fault for evaluation the resident node child"}, 
+		{"contextNodeFailure", "The context nodes of an MFrag instance could not be evaluated, so it uses the default distribution."}, 
 		
 		//MFragContextFailException
 		{"EmptyTree", "The new values for context node ordinary variables are inconsistent with previous. Empty evaluation tree."},
