@@ -189,6 +189,155 @@ inverse as an action, not only as a Swing `UndoableEdit` (phase 0).
 - **Server state:** TanStack Query for REST. The editing session's state is applied
   from the op stream into a small client store.
 
+### 5.6.1 The graph editor in detail
+
+**Components**
+
+```
+EditorPage
+├── Toolbar            add node · layout · compile status · undo/redo (own ops)
+├── Canvas             <ReactFlow> with custom node and edge types
+│   ├── ChanceNode     name, states with belief bars, evidence marker
+│   ├── DecisionNode / UtilityNode   (phase 5)
+│   ├── GhostNode / GhostEdge        suggestion layer (section 5.9)
+│   └── PresenceLayer  other people's and agents' cursors and selections
+├── SidePanel          tabs: Node (states, description) · CPT grid · Evidence
+├── AssistantPanel     chat; proposals appear on the canvas as ghosts
+└── HistoryPanel       the op log: who, what, when; restore a version
+```
+
+**Client state and data flow**
+
+The client keeps one store per open network (Zustand or a similar small store), holding:
+- `version`: the last op the server confirmed;
+- `nodes`, `edges`, `cpts`: the network as confirmed by the server;
+- `pending`: this client's ops the server hasn't confirmed yet;
+- `beliefs`: posteriors, tagged with the network version and evidence they were
+  computed for;
+- `presence`: everyone else's cursor and selection.
+
+React Flow does not own the data. Its `nodes` and `edges` props are derived from the
+store, so only the op stream changes the network.
+
+```
+user gesture ──► op {action, args, clientOpId} ──► pending (applied optimistically)
+                         │ WebSocket
+                         ▼
+                 server validates and applies
+     ┌───────────────────┴──────────────────────┐
+  accepted: broadcast {version, op, author}   rejected: {clientOpId, code, message, hint}
+     │                                              │
+  every client applies it;                      the sender drops it from pending,
+  the sender removes it from pending            rolls back and shows the hint
+     │
+  server recomputes posteriors (debounced) ──► beliefs {version, evidenceId, values}
+```
+
+A beliefs message for an older version is ignored, so bars never show numbers for a
+network that has since changed.
+
+**Gestures and the ops they send**
+
+| Gesture | Op | Client check before sending (the server still decides) |
+|---|---|---|
+| Double-click on empty canvas | `add_node` with `x`, `y` | unique default name |
+| Drag a node | none while dragging (positions go out as presence); `move_node` on drop | — |
+| Drag from a handle to a node | `add_edge` | cycle check on the local graph, so a bad arc is refused instantly |
+| Select and press Delete | `remove_node` / `remove_edge` (several at once go in one `batch`) | — |
+| Rename in place | `rename_node` | name not already used |
+| Edit states in the side panel | `set_states` | at least one state, no duplicates |
+| Edit cells in the CPT grid | `set_cpt` for the whole table on commit | each column sums to 1, or the grid offers to normalize |
+| Click a state's bar | `set_evidence`, or `clear_evidence` when clicked again | — |
+| Ctrl/Cmd+Z | the inverse of this author's latest op (section 5.4) | — |
+
+The action layer has no `move_node` yet: phase 0 adds it, as an action that changes
+layout only and leaves the model alone.
+
+**The node component**
+
+```tsx
+function ChanceNode({ id, data, selected }: NodeProps<ChanceData>) {
+  const beliefs = useBeliefs(id);          // undefined while recomputing
+  const evidence = useEvidence(id);
+  const send = useSendOp();
+  return (
+    <div className={cx("node", selected && "selected", data.flagged && "flagged")}>
+      <Handle type="target" position={Position.Top} />
+      <header>{data.name}</header>
+      {data.states.map((s, i) => (
+        <button key={s} className={cx("state", evidence === s && "observed")}
+                onClick={() => send(evidence === s
+                  ? { action: "clear_evidence", args: { nodes: [id] } }
+                  : { action: "set_evidence", args: { node: id, state: s } })}>
+          <span className="label">{s}</span>
+          <span className="bar" style={{ width: pct(beliefs?.[i]) }} />
+          <span className="value">{fmt(beliefs?.[i])}</span>
+        </button>
+      ))}
+      <Handle type="source" position={Position.Bottom} />
+    </div>
+  );
+}
+```
+
+Node components are memoized, and each one subscribes only to its own slice of the store.
+A new set of beliefs therefore re-renders only the bars, which animate their width with
+CSS. For large networks, React Flow's `onlyRenderVisibleElements` skips off-screen nodes.
+
+The node in this sketch names the state it sets evidence on (`args: { node, state }`).
+The real argument names follow the action layer's schema.
+
+**Evidence: personal or shared**
+
+The structure and the CPTs are shared. **Evidence is per person by default**, because each
+viewer explores their own what-if scenario without moving the bars on everyone else's
+screen. A person can **share a scenario**: a named set of findings that anyone can apply.
+The server computes beliefs per evidence set and caches them by network version and
+evidence set. At the expected sizes, that cost is small.
+
+This differs from the action layer, which keeps evidence in its `NetworkSession`. The
+service keeps one evidence set per person and passes it to `query` as what-if evidence,
+which the action layer already supports.
+
+**Presence**
+
+- Presence messages carry `{author, color, cursor, selection, dragging}`. They are
+  ephemeral (section 5.3) and throttled to about 20 per second. The cursor is in
+  network coordinates, so each client places it correctly at its own zoom and pan.
+- **People** appear as named cursors, and the nodes they have selected get a ring in
+  their colour.
+- **Agents** have no mouse. Their badge sits on the node their latest op touched, and
+  the node briefly flashes when an op lands, so the people watching can see what the agent
+  is doing.
+
+**Suggestions on the canvas**
+
+The assistant's proposed ops (section 5.9) are drawn as ghost nodes and edges, with dashed
+outlines and the agent's colour. Each ghost has Accept and Reject buttons, and a proposal
+made of several ops has Accept all. Accepting sends the ops as the person's own edits,
+with the agent recorded as the source.
+
+**Layout**
+
+ELK's layered layout runs in a web worker, so the canvas stays responsive. The result is
+sent as one `batch` of `move_node` ops, so it is a single undo step and everyone sees the
+same layout.
+
+**Language and accessibility**
+
+- UI strings come from EN and PT message files, as in the desktop application.
+- Nodes and states can be reached by keyboard, and the bars have text values for screen
+  readers.
+
+**Testing**
+
+Playwright end-to-end tests open two browser contexts and one MCP client on the same
+network. They check three things:
+- every client converges to the same version;
+- a conflicting edit, such as a concurrent arc that would close a cycle, is rejected for
+  exactly one of the two clients;
+- the bars show the same posteriors as the desktop application.
+
 ### 5.7 Persistence
 
 **PostgreSQL**, with:
@@ -303,7 +452,7 @@ Each phase ends with a check that can be tested.
 
 | Phase | Builds | Done when |
 |---|---|---|
-| 0. Core prerequisites | Concurrency test with the static buffers off; headless I/O test; inverse actions; canonical JSON form | A parallel propagation test matches sequential results; a `.net` file loads and saves with `java.awt.headless=true` |
+| 0. Core prerequisites | Concurrency test with the static buffers off; headless I/O test; inverse actions; a `move_node` action; canonical JSON form | A parallel propagation test matches sequential results; a `.net` file loads and saves with `java.awt.headless=true` |
 | 1. Service, single user | `NetworkService`, WebSocket and REST, Postgres op log and snapshots, MCP over HTTP | A network built through the API gives the same posteriors as the desktop application (the Asia network, for example); restarting the service loses nothing |
 | 2. Web editor, single user | Canvas, CPT grid, evidence, belief bars, import/export, ELK layout | A learner builds and queries a textbook network in the browser |
 | 3. Collaboration | Presence, broadcast, per-author undo, roles, version history | Two browsers and one MCP agent edit one network concurrently, with no invalid state and full attribution |
