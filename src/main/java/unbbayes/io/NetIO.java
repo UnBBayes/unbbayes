@@ -366,6 +366,57 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
+	 * Reads a node name, starting at the current token (a word), in a node, decision, utility or
+	 * potential declaration (#101).
+	 * <br/>
+	 * Hugin names are identifiers, but UnBBayes also writes the names of the nodes of MEBN
+	 * situation-specific networks, such as {@code AreRelated(member3,person3)}, as they are. So a
+	 * word immediately followed by {@code (} (no space in between) continues up to the matching
+	 * {@code )}, which is kept in the name with everything in between. A {@code (} after a space,
+	 * as in {@code potential (A | B)}, is not part of a name, so identifiers are read as before.
+	 * @param st : the tokenizer, whose current token is the first word of the name
+	 * @return the name, as written in the file (default node name prefix included)
+	 * @throws LoadException if a parenthesis is not closed before the end of the line
+	 * @see #setUpStreamTokenizer(StreamTokenizer)
+	 */
+	protected String readNodeName(StreamTokenizer st) throws IOException, LoadException {
+		StringBuilder name = new StringBuilder(st.sval);
+		if (st.nextToken() != '(') {
+			st.pushBack();
+			return name.toString();
+		}
+		int depth = 0;
+		while (true) {
+			if (st.ttype == StreamTokenizer.TT_WORD) {
+				name.append(st.sval);
+			} else if (st.ttype == StreamTokenizer.TT_EOF || st.ttype == StreamTokenizer.TT_EOL
+					|| st.ttype == '\n' || st.ttype == '\r' || st.ttype == '"') {
+				throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
+						+ ": unbalanced parentheses in the name " + name);
+			} else {
+				if (st.ttype == '(') {
+					depth++;
+				} else if (st.ttype == ')') {
+					depth--;
+				}
+				name.append((char) st.ttype);
+				if (depth == 0) {
+					return name.toString();
+				}
+			}
+			st.nextToken();
+		}
+	}
+
+	/**
+	 * @param name : a node name read from the file
+	 * @return the name without {@link #getDefaultNodeNamePrefix()}, if it starts with it
+	 */
+	protected String removeDefaultNodeNamePrefix(String name) {
+		return name.startsWith(getDefaultNodeNamePrefix()) ? name.substring(getDefaultNodeNamePrefix().length()) : name;
+	}
+
+	/**
 	* Reads and skips all tokens before next end of line token.
 	*
 	* @param tokenizer Stream tokenizer
@@ -519,7 +570,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 
 				getNext(st);
-				auxNode.setName(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+				auxNode.setName(removeDefaultNodeNamePrefix(readNodeName(st)));
 				getNext(st);
 				if (st.sval.equals("{")) {
 					getNext(st);
@@ -559,7 +610,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				Node continuousNode = networkBuilder.getContinuousNodeBuilder().buildNode();;
 				
 				getNext(st);
-				continuousNode.setName(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+				continuousNode.setName(removeDefaultNodeNamePrefix(readNodeName(st)));
 				getNext(st);
 				if (st.sval.equals("{")) {
 					getNext(st);
@@ -598,7 +649,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			PotentialTable auxPotentialTable = null;
 			
 			getNext(st);	// node name
-			Node auxNode1 = net.getNode(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+			Node auxNode1 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
 
 			if (auxNode1 instanceof IRandomVariable) {
 				auxTableVar = (IRandomVariable) auxNode1;
@@ -615,7 +666,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			Node auxNo2;
 			Edge auxArco;
 			while (!st.sval.startsWith("{")) {
-				auxNo2 = net.getNode(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+				auxNo2 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
 				auxArco = new Edge(auxNo2, auxNode1);
 				try {
 					net.addEdge(auxArco);
