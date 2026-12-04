@@ -247,12 +247,58 @@ final class Dialogs {
 	 * @throws Exception if the image cannot be written
 	 */
 	static void shootWithDialog(JFrame frame, JDialog dialog, File dir, String name) throws Exception {
+		shootWithWindow(frame, dialog.getRootPane(), dialog.getTitle(), dir, name);
+	}
+
+	/**
+	 * Paints the main window, then a second top-level window (a {@link JFrame} some plug-ins use instead of
+	 * a dialog) centred on it, as {@link #shootWithDialog} does for dialogs.
+	 *
+	 * @param frame the main window
+	 * @param window the other window showing over it
+	 * @param dir the folder of the images
+	 * @param name the file name
+	 * @throws Exception if the image cannot be written
+	 */
+	static void shootWithFrame(JFrame frame, JFrame window, File dir, String name) throws Exception {
+		shootWithWindow(frame, window.getRootPane(), window.getTitle(), dir, name);
+	}
+
+	/**
+	 * Waits until a top-level window (not a dialog) of the given class is showing.
+	 *
+	 * @param simpleName the window's class name without its package, e.g. {@code MCParametersPane}
+	 * @return the window
+	 * @throws Exception if none appears within a minute
+	 */
+	static JFrame waitForFrameOfClass(String simpleName) throws Exception {
+		long end = System.currentTimeMillis() + TIMEOUT;
+		while (System.currentTimeMillis() < end) {
+			JFrame[] found = new JFrame[1];
+			Shots.onEdt(() -> {
+				for (Window w : Window.getWindows()) {
+					if (w instanceof JFrame && w.isShowing() && w.getClass().getSimpleName().equals(simpleName)) {
+						found[0] = (JFrame) w;
+					}
+				}
+			});
+			if (found[0] != null) {
+				Shots.settle();
+				return found[0];
+			}
+			Thread.sleep(200);
+		}
+		throw new IllegalStateException("no window " + simpleName + " appeared");
+	}
+
+	/** Paints the main window and, centred on it, the root pane of another window with a title bar. */
+	private static void shootWithWindow(JFrame frame, JRootPane inner, String windowTitle, File dir, String name)
+			throws Exception {
 		Shots.settle();
 		Shots.onEdt(() -> {
 			try {
 				double s = Shots.SCALE;
 				JRootPane root = frame.getRootPane();
-				JRootPane inner = dialog.getRootPane();
 				BufferedImage image = new BufferedImage((int) (root.getWidth() * s), (int) (root.getHeight() * s),
 						BufferedImage.TYPE_INT_RGB);
 				Graphics2D g = image.createGraphics();
@@ -273,7 +319,7 @@ final class Dialogs {
 				g.fillRect(x, y, w, TITLE_BAR);
 				g.setColor(dark ? new Color(0xdddddd) : new Color(0x333333));
 				g.setFont(g.getFont().deriveFont(Font.BOLD, 13f));
-				String title = dialog.getTitle() == null ? "" : dialog.getTitle();
+				String title = windowTitle == null ? "" : windowTitle;
 				int tw = g.getFontMetrics().stringWidth(title);
 				g.drawString(title, x + (w - tw) / 2, y + 18);
 				Graphics2D content = (Graphics2D) g.create(x, y + TITLE_BAR, w, h);

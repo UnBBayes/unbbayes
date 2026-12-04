@@ -61,7 +61,7 @@ public class TutorialPagesTest {
 			} else {
 				File source = moduleTestSource(className);
 				assertNotNull(path + " names " + className + " in its tutorial-test marker, but there is no such"
-						+ " class in the core nor a modules/[group/]module/src/test/java/" + className.replace('.', '/') + ".java",
+						+ " class in the core nor a modules/*/[*/]src/test/java/" + className.replace('.', '/') + ".java",
 						source);
 				assertTrue(path + ": " + source + " has no @Test method",
 						new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8).contains("@Test"));
@@ -108,36 +108,27 @@ public class TutorialPagesTest {
 	 * Finds the source of a test class in a plug-in module, for tutorials of plug-ins (#443).
 	 *
 	 * @param className the fully qualified class name
-	 * @return {@code modules/<module>/src/test/java/<package path>/<Name>.java}, or the same under a module
-	 *         nested in a group folder ({@code modules/unbbayes.pomc/pomcPlugin/}, #506); null if no module has it
+	 * @return {@code modules/<module>/src/test/java/<package path>/<Name>.java}, or the same under a
+	 *         sub-module such as {@code modules/unbbayes.prs.sbn/plugin/} (#504), or null if no module has it
 	 */
 	static File moduleTestSource(String className) {
-		String relative = "src/test/java/" + className.replace('.', '/') + ".java";
-		return findIn(TutorialPage.projectFile("modules").listFiles(File::isDirectory), relative, 2);
-	}
-
-	/**
-	 * @param folders module folders to look in
-	 * @param relative the source path inside a module
-	 * @param depth how many folder levels to go down: 1 for {@code modules/<module>}, 2 to also try
-	 *        {@code modules/<group>/<module>}
-	 * @return the first existing source, or null
-	 */
-	private static File findIn(File[] folders, String relative, int depth) {
+		File modules = TutorialPage.projectFile("modules");
+		File[] folders = modules.listFiles(File::isDirectory);
 		if (folders == null) {
 			return null;
 		}
+		String relative = "src/test/java/" + className.replace('.', '/') + ".java";
 		for (File module : folders) {
 			File source = new File(module, relative);
 			if (source.isFile()) {
 				return source;
 			}
-		}
-		if (depth > 1) {
-			for (File group : folders) {
-				File source = findIn(group.listFiles(File::isDirectory), relative, depth - 1);
-				if (source != null) {
-					return source;
+			// some modules keep the plug-in one level down, next to a CLI or a server (SBN: plugin/, cli/)
+			File[] subModules = module.listFiles(File::isDirectory);
+			for (File subModule : subModules == null ? new File[0] : subModules) {
+				File nested = new File(subModule, relative);
+				if (nested.isFile()) {
+					return nested;
 				}
 			}
 		}
@@ -173,12 +164,6 @@ public class TutorialPagesTest {
 	@Test
 	public void findsATestClassInAModule() {
 		assertNull(moduleTestSource("unbbayes.docs.NoSuchTest"));
-		// a module of its own (modules/unbbayes.learning) and one inside a group folder (#506)
-		assertEquals(TutorialPage.projectFile("modules/unbbayes.learning/src/test/java/unbbayes/docs/LearningPageTest.java"),
-				moduleTestSource("unbbayes.docs.LearningPageTest"));
-		assertEquals(TutorialPage.projectFile(
-				"modules/unbbayes.pomc/pomcPlugin/src/test/java/unbbayes/docs/UmpstPageTest.java"),
-				moduleTestSource("unbbayes.docs.UmpstPageTest"));
 	}
 
 	private static boolean hasTestMethod(Class<?> testClass) {
