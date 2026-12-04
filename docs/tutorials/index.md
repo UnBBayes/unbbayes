@@ -34,7 +34,7 @@ Short "try it" pages, labelled experimental, tested like the others ([#422](http
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
 | PRM | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) | Verified |
-| MLN | Try Markov logic networks | Planned ([#503](https://github.com/UnBBayes/unbbayes/issues/503)) |
+| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) | Verified (partial: inference needs PostgreSQL, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
 | SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
 | Metaphor | Try the metaphor plug-ins | Planned ([#505](https://github.com/UnBBayes/unbbayes/issues/505)) |
 | UMP-ST / POMC | Write the requirements of a model with UMP-ST | Planned ([#506](https://github.com/UnBBayes/unbbayes/issues/506)) |
