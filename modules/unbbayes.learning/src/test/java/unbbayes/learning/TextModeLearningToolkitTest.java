@@ -77,7 +77,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException
 	 */
 	@Test
-	@Ignore
+	@Ignore("Slow (about 70 s): K2 on data_freq50.txt. Passes; run it by hand after changing the learning code (issue #375).")
 	public final void testLearnNetAddArc() throws URISyntaxException, IOException, InvalidParentException {
 
 		URL url = getClass().getResource("data_freq50.txt");
@@ -294,7 +294,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException
 	 */
 	@Test
-	@Ignore
+	@Ignore("Runs out of memory (OutOfMemoryError with a 3.4 GB heap) on data_freq50_2.txt. Run it by hand with a larger -Xmx (issue #375).")
 	public final void testLearnNetAddArc2Greedy() throws URISyntaxException, IOException, InvalidParentException {
 
 		URL url = getClass().getResource("data_freq50_2.txt");
@@ -447,7 +447,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException
 	 */
 	@Test
-	@Ignore
+	@Ignore("Runs out of memory (OutOfMemoryError with a 3.4 GB heap) on data_freq50_3a.txt. Run it by hand with a larger -Xmx (issue #375).")
 	public final void testLearnNetAddArc3AGreedy() throws Exception {
 
 		URL url = getClass().getResource("data_freq50_3a.txt");
@@ -716,7 +716,7 @@ public class TextModeLearningToolkitTest {
 	 * @throws InvalidParentException
 	 */
 	@Test
-	@Ignore
+	@Ignore("Slow (about 8 minutes) on data_freq50_3b.txt. Passes; run it by hand after changing the learning code (issue #375).")
 	public final void testLearnNetAddArc3BGreedy() throws Exception {
 
 		URL url = getClass().getResource("data_freq50_3b.txt");

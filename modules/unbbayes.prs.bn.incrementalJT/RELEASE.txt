@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.1.0
+UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE (unbbayes.prs.bn.incrementalJT)
 ----------------------------
 FEATURE LIST		
 Number	Request ID	Summary

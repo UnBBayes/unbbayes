@@ -1,0 +1,241 @@
+package unbbayes.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Set;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
+
+/**
+ * Tests the {@link Assistant} loop (issue #488) with a scripted model and a real network: the
+ * disease-test example, P(Disease = yes | Test = positive) = 0.009 / 0.0585 = 0.153846.
+ */
+public class AssistantTest {
+
+	private final ActionRegistry registry = ActionRegistry.standard();
+	private final NetworkSession session = new NetworkSession();
+	private final FakeTransport model = new FakeTransport();
+	private Assistant assistant;
+
+	@Before
+	public void setUp() {
+		run("new_network", "{'name': 'DiseaseTest'}");
+		run("add_node", "{'name': 'Disease', 'states': ['yes', 'no']}");
+		run("add_node", "{'name': 'Test', 'states': ['positive', 'negative']}");
+		run("add_edge", "{'from': 'Disease', 'to': 'Test'}");
+		run("set_cpt", "{'node': 'Disease', 'probabilities': [0.01, 0.99]}");
+		run("set_cpt", "{'node': 'Test', 'rows': [{'given': {'Disease': 'yes'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Disease': 'no'}, 'probabilities': [0.05, 0.95]}]}");
+		session.getUndoManager().discardAllEdits();
+		assistant = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry, null, Locale.ENGLISH);
+	}
+
+	private void run(String action, String args) {
+		ActionResult result = registry.run(session, action, new JSONObject(args.replace('\'', '"')));
+		assertTrue(result.toString(), result.isOk());
+	}
+
+	/** The tool message answering {@code id} in the last request. */
+	private JSONObject toolMessage(String id) {
+		JSONArray messages = model.lastMessages();
+		for (int i = 0; i < messages.length(); i++) {
+			JSONObject m = messages.getJSONObject(i);
+			if ("tool".equals(m.getString("role")) && id.equals(m.getString("tool_call_id"))) {
+				return m;
+			}
+		}
+		throw new AssertionError("no tool result for " + id + " in " + messages);
+	}
+
+	@Test
+	public void offersReadAndEditToolsButNotFileOrHistoryOnes() {
+		Set<String> names = Assistant.names(assistant.tools());
+		assertTrue(names.containsAll(Assistant.READ_TOOLS));
+		assertTrue(names.containsAll(Assistant.EDIT_TOOLS));
+		for (String hidden : new String[] { "new_network", "open_network", "save_network", "undo", "redo", "batch",
+				"set_evidence", "clear_evidence", "compile", Assistant.SEARCH_DOCS }) {
+			assertFalse(hidden, names.contains(hidden));
+		}
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs", model), Locale.ENGLISH);
+		assertTrue(Assistant.names(withDocs.tools()).contains(Assistant.SEARCH_DOCS));
+	}
+
+	@Test
+	public void answersFromAQueryResult() throws Exception {
+		model.calls(null, "query", "{'targets': ['Disease'], 'evidence': {'Test': 'positive'}}")
+				.text("P(Disease = yes | Test = positive) is about 0.1538 (15.4%).");
+		Assistant.Turn turn = assistant.ask("If the test is positive, how likely is the disease?");
+
+		assertEquals("P(Disease = yes | Test = positive) is about 0.1538 (15.4%).", turn.getText());
+		assertNull(turn.getProposal());
+		assertEquals(Collections.emptyList(), turn.getUnsupportedNumbers());
+		assertEquals(1, turn.getSteps().size());
+		assertEquals("query", turn.getSteps().get(0).getTool());
+		assertTrue(turn.getSteps().get(0).isOk());
+		// the model saw the real posterior
+		JSONObject result = new JSONObject(toolMessage("call_0_1").getString("content"));
+		double yes = result.getJSONObject("data").getJSONArray("posteriors").getJSONObject(0)
+				.getJSONArray("probabilities").getDouble(0);
+		assertEquals(0.009 / 0.0585, yes, 1e-6); // tables are floats
+		// a what-if query leaves no evidence behind
+		assertTrue(session.getEvidence().isEmpty());
+		// the first request had the system prompt and the tools
+		JSONObject first = model.requests.get(0).json();
+		assertEquals("system", first.getJSONArray("messages").getJSONObject(0).getString("role"));
+		assertTrue(first.getJSONArray("tools").length() > 5);
+	}
+
+	@Test
+	public void flagsANumberNoToolProduced() throws Exception {
+		model.text("It is about 0.9, since the test is 90% accurate.");
+		Assistant.Turn turn = assistant.ask("If the test is positive, how likely is the disease?");
+		// 90% is not in any tool result or user message yet: both are flagged
+		assertEquals(java.util.Arrays.asList("0.9", "90%"), turn.getUnsupportedNumbers());
+	}
+
+	@Test
+	public void editsWaitForTheUserAndApplyAsOneUndoStep() throws Exception {
+		model.calls("I'll add a Fever node caused by Disease.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}",
+				"add_edge", "{'from': 'Disease', 'to': 'Fever'}");
+		Assistant.Turn turn = assistant.ask("Add a fever symptom.");
+
+		assertNotNull(turn.getProposal());
+		assertEquals(2, turn.getProposal().getCalls().size());
+		assertTrue(turn.getProposal().describe().get(1).startsWith("add_edge "));
+		assertEquals("I'll add a Fever node caused by Disease.", turn.getText());
+		assertNull("nothing changes before the user applies", session.getNetwork().getNode("Fever"));
+		assertFalse(session.getUndoManager().canUndo());
+		try {
+			assistant.ask("and another thing");
+			fail("a waiting proposal must be answered first");
+		} catch (IllegalStateException expected) {
+		}
+
+		model.text("Done: Fever now depends on Disease. Its table is uniform; give me P(Fever | Disease).");
+		Assistant.Turn after = assistant.apply();
+		assertNotNull(session.getNetwork().getNode("Fever"));
+		assertEquals("Disease", session.getNetwork().getNode("Fever").getParentNodes().get(0).getName());
+		assertNull(assistant.getPending());
+		assertEquals("batch", after.getSteps().get(0).getTool());
+		assertTrue(after.getSteps().get(0).isOk());
+		// one undo step takes both edits back
+		assertTrue(session.getUndoManager().canUndo());
+		session.getUndoManager().undo();
+		assertNull(session.getNetwork().getNode("Fever"));
+		assertFalse(session.getUndoManager().canUndo());
+		// both calls got a result saying they were applied
+		assertTrue(toolMessage("call_0_1").getString("content").startsWith("Applied by the user"));
+		assertTrue(toolMessage("call_0_2").getString("content").startsWith("Applied by the user"));
+	}
+
+	@Test
+	public void rejectedEditsChangeNothing() throws Exception {
+		model.calls(null, "remove_node", "{'name': 'Test'}").text("OK, I left the network as it is.");
+		assistant.ask("Simplify the network.");
+		Assistant.Turn turn = assistant.reject("keep the test");
+
+		assertEquals("OK, I left the network as it is.", turn.getText());
+		assertNotNull(session.getNetwork().getNode("Test"));
+		String content = toolMessage("call_0_1").getString("content");
+		assertTrue(content, content.contains("rejected") && content.contains("keep the test"));
+		try {
+			assistant.reject(null);
+			fail();
+		} catch (IllegalStateException expected) {
+		}
+	}
+
+	@Test
+	public void aFailedApplyChangesNothingAndTheModelIsTold() throws Exception {
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}", "add_edge",
+				"{'from': 'Cough', 'to': 'Fever'}").text("That failed: there is no Cough node.");
+		assistant.ask("Add fever, caused by cough.");
+		Assistant.Turn turn = assistant.apply();
+
+		assertFalse(turn.getSteps().get(0).isOk());
+		assertNull("all or nothing", session.getNetwork().getNode("Fever"));
+		assertTrue(toolMessage("call_0_2").getString("content").contains("failed, so nothing changed"));
+	}
+
+	@Test
+	public void readsInTheSameReplyAsEditsAreAnsweredInOrder() throws Exception {
+		model.calls(null, "describe_network", "{}", "set_cpt", "{'node': 'Disease', 'probabilities': [0.02, 0.98]}")
+				.text("Prior updated.");
+		Assistant.Turn turn = assistant.ask("Make the prior 2%.");
+		assertEquals(1, turn.getSteps().size()); // describe ran, set_cpt waits
+		assistant.apply();
+
+		JSONArray messages = model.lastMessages();
+		// ... assistant(tool_calls), tool(call_0_1 describe), tool(call_0_2 set_cpt)
+		int n = messages.length();
+		assertEquals("call_0_1", messages.getJSONObject(n - 2).getString("tool_call_id"));
+		assertEquals("call_0_2", messages.getJSONObject(n - 1).getString("tool_call_id"));
+		assertEquals(0.02, ((unbbayes.prs.bn.ProbabilisticNode) session.getNetwork().getNode("Disease"))
+				.getProbabilityFunction().getValue(0), 1e-6);
+	}
+
+	@Test
+	public void unknownToolsAndFailuresGoBackToTheModel() throws Exception {
+		model.calls(null, "save_network", "{'path': '/tmp/x.net'}", "get_cpt", "{'node': 'Nope'}").text("Sorry.");
+		Assistant.Turn turn = assistant.ask("Save it.");
+		assertEquals(2, turn.getSteps().size());
+		assertFalse(turn.getSteps().get(0).isOk());
+		assertFalse(turn.getSteps().get(1).isOk());
+		assertTrue(toolMessage("call_0_1").getString("content").contains("unknown_tool"));
+		assertTrue(toolMessage("call_0_2").getString("content").contains("unknown_node"));
+	}
+
+	@Test
+	public void stopsAfterMaxRounds() throws Exception {
+		for (int i = 0; i < Assistant.MAX_ROUNDS; i++) {
+			model.calls(null, "describe_network", "{}");
+		}
+		model.text("Here is what I found.");
+		Assistant.Turn turn = assistant.ask("Tell me everything.");
+		assertEquals("Here is what I found.", turn.getText());
+		assertEquals(Assistant.MAX_ROUNDS, turn.getSteps().size());
+		assertEquals(Assistant.MAX_ROUNDS + 1, model.requests.size());
+		assertFalse("the last call has no tools", model.requests.get(Assistant.MAX_ROUNDS).json().has("tools"));
+	}
+
+	@Test
+	public void docsSearchResultsAreSourcesOfTheTurn() throws Exception {
+		model.calls(null, "search_docs", "{'query': 'learning plug-in'}");
+		model.reply(200, DocsSearchTest.INDEX);
+		model.text("See the learning page.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("How do I learn a network from data?");
+		assertEquals(Collections.singletonList("https://example.org/docs/plugins/learning/"),
+				turn.getSources().subList(0, 1));
+		assertTrue(turn.getSteps().get(0).isOk());
+	}
+
+	@Test
+	public void resetForgetsTheConversationAndSystemPromptFollowsTheLanguage() throws Exception {
+		model.calls(null, "remove_node", "{'name': 'Test'}");
+		assistant.ask("Remove the test.");
+		assistant.reset();
+		assertNull(assistant.getPending());
+		assertEquals(1, assistant.getMessages().size());
+		assertTrue(Assistant.systemPrompt(new Locale("pt", "BR")).contains("Portuguese"));
+	}
+}

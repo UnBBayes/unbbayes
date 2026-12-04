@@ -104,6 +104,7 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
@@ -111,6 +112,7 @@ nav:
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
+      - The UnBBayes Assistant: user-guide/assistant.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:
@@ -125,6 +127,7 @@ nav:
   - Developer:
       - developer/index.md
       - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
+      - Action layer: developer/action-layer.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
@@ -141,4 +144,5 @@ nav:
       - License: wiki/license.md
       - About the wiki copy: wiki/README.md
       - SVN history: project/svn-history.md
+      - "Plan: LLMs and UnBBayes": project/llm-plan.md
       - Contributing to the docs: project/contributing-docs.md
