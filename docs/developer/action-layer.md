@@ -95,6 +95,8 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
 | `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence; `evidence` here is a what-if for this query only. | read-only |
+| `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
+| `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
 
@@ -118,7 +120,8 @@ out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weigh
 
 ## Not yet
 
-- Decision and utility nodes (influence diagrams) as editing targets; expected utilities.
+- Decision and utility nodes as editing targets (opened influence diagrams can be queried and
+  `expected_utilities` works on them).
 - Learning from data, sensitivity, value of information, most probable explanation (plan
   section 5.2) — as plug-in actions registered with `ActionRegistry.register`.
 - MEBN (decision 6: later).
