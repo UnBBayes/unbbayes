@@ -263,6 +263,7 @@ regressions show up.
 | 3 | Which providers, and how does a learner set one up? | A setup screen: Ollama if running, else a free Gemini key, else GitHub Models or a paid key. The MCP route stays in direction B and isn't offered here. | 2026-12-04 |
 | 4 | A fine-tuned "UnBBayes model"? | **Ship a general model + UnBBayes docs first** if the evaluation shows it is good enough. Fine-tuning comes afterwards, as a learning project (Rommel wants hands-on fine-tuning experience) and to fill any measured gap, using approved tool traces and the tutorials as data. | 2026-12-04 |
 | 5 | The old built-in help | **Remove it in 4.23.0.** Help opens the docs site in the user's language; JavaHelp, its 57 pages and the library go. Topics only the old help covered get docs issues first. | 2026-12-04 |
+| 6 | What can Build mode build? | **Small Bayesian networks first** (textbook size: a handful of nodes, a few states each). MEBN models come later, once the build-from-text evaluation passes on small networks. | 2026-12-04 |
 
 What follows from decision 1:
 
@@ -310,8 +311,7 @@ product for a different user. The setup screen does not offer it.
 3. ~~**Providers**~~ Decided (section 9.1).
 4. ~~**"Trained LLM"**~~ Decided (section 9).
 5. ~~**Help**~~ Decided (section 9): remove the old help in 4.23.0.
-6. **Scope of building from text:** small textbook-size networks only, or also MEBN
-   models?
+6. ~~**Scope of building from text**~~ Decided (section 9): small networks first.
 7. **Hosted MCP:** worth running a public endpoint later, or local only?
 8. **Relation to UnBBayes AI** in the 24-week plan: is direction B the same project
    (one repo), or does UnBBayes AI stay a separate service?
