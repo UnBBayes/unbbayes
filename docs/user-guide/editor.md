@@ -24,7 +24,10 @@ window. Several networks can be open at the same time.
 | **View** | **Toolbars** (check boxes: **New Project Toolbar**, **File Toolbar**, **View Toolbar**, **Tools Toolbar**, **Window Toolbar**, **Help Toolbar**, **Plugin Toolbar**), **Look and Feel** (**Metal**, **Motif**, **Home**) |
 | **Window** | **Cascade**, **Tile**, **Tile** (the second one tiles the windows the other way; both have the same label, see [#159](https://github.com/UnBBayes/unbbayes/issues/159)) |
 | **Plugins** | **Reload Plugins** |
-| **Help** | **User guide** (F1; ⌘? on macOS) opens this site in your browser, in Portuguese when the UI is in Portuguese; **About UnBBayes** |
+| **Help** | **User guide** (F1; ⇧⌘/ on macOS) opens this site in your browser, in Portuguese when the UI is in Portuguese; **About UnBBayes** |
+
+![The Help menu with User guide and About UnBBayes](../assets/user-guide/help-menu-light.png#only-light)
+![The Help menu with User guide and About UnBBayes](../assets/user-guide/help-menu-dark.png#only-dark)
 
 The program also builds a **Tools** and a **Sampling** menu, but on `main` no core feature fills them, so
 they are not shown. Plug-ins can add items to them, and to **New...**.
@@ -221,7 +224,7 @@ opened from the command line: `java -jar unbbayes-<version>.jar -gui -n FILE` (s
 | Keys | Where | Action |
 |---|---|---|
 | Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+I | anywhere | New BN, Open, Save, Save as |
-| F1 (⌘? on macOS) | anywhere | User guide (this site) |
+| F1 (⇧⌘/ on macOS) | anywhere | User guide (this site) |
 | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A | canvas, edit mode | Copy, cut, paste, select all nodes |
 | Delete | canvas, edit mode | Delete the selection |
 | Ctrl+F, Ctrl+L | network window | Search for a node, filter nodes |
