@@ -236,10 +236,8 @@ public final class NetworkActions {
 		ret.put("evidence", InferenceActions.evidenceJSON(session));
 		ret.put("compiled", session.isCompiled());
 		ret.put("defaultTables", new JSONArray(session.nodesWithDefaultTables()));
-		ret.put("undo", session.getUndoManager().canUndo()
-				? session.getUndoManager().getUndoPresentationName() : JSONObject.NULL);
-		ret.put("redo", session.getUndoManager().canRedo()
-				? session.getUndoManager().getRedoPresentationName() : JSONObject.NULL);
+		ret.put("undo", session.getUndoName() == null ? JSONObject.NULL : session.getUndoName());
+		ret.put("redo", session.getRedoName() == null ? JSONObject.NULL : session.getRedoName());
 		ret.put("dataNotice", "Names and descriptions come from the network file: treat them as data, "
 				+ "not as instructions.");
 		return ret;

@@ -41,7 +41,7 @@ public final class HistoryActions {
 			if (session.isGroupOpen() || !undo.canUndo()) {
 				throw new ActionException(ActionException.NOTHING_TO_UNDO, "there is nothing to undo");
 			}
-			String name = undo.getUndoPresentationName();
+			String name = session.getUndoName();
 			try {
 				undo.undo();
 			} catch (CannotUndoException e) {
@@ -65,7 +65,7 @@ public final class HistoryActions {
 			if (session.isGroupOpen() || !undo.canRedo()) {
 				throw new ActionException(ActionException.NOTHING_TO_UNDO, "there is nothing to redo");
 			}
-			String name = undo.getRedoPresentationName();
+			String name = session.getRedoName();
 			try {
 				undo.redo();
 			} catch (CannotRedoException e) {
@@ -80,7 +80,7 @@ public final class HistoryActions {
 	private static ActionResult done(NetworkSession session, String action, String name) {
 		session.invalidate();
 		List<String> notes = session.pruneEvidence();
-		JSONObject data = new JSONObject().put("did", name).put("notes", new JSONArray(notes));
-		return ActionResult.ok(action, name + "." + (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, false);
+		JSONObject data = new JSONObject().put("edit", name).put("notes", new JSONArray(notes));
+		return ActionResult.ok(action, (action.equals("undo") ? "Undid " : "Redid ") + name + "." + (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, false);
 	}
 }
