@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 
@@ -106,6 +108,9 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 	private String name = "Likelihood evidence learning kit";
 
 	private boolean isUpdateClassVarCPT = true;
+
+	/** Cells of the last {@link #run()} that were not used, see {@link #getSkippedCells()}. */
+	private final List<String> skippedCells = new ArrayList<String>();
 
 	/**
 	 * Default constructor is protected to restrict direct access. Use
@@ -214,6 +219,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		// (initialize the prior probability distribution)
 		algorithm.run();
 
+		skippedCells.clear();
+
 		// open the data stream and parse as CSV
 		try (CSVParser csvParser = new CSVParser(new BufferedReader(new InputStreamReader(getData())),
 				// use this CSV format configuration
@@ -291,6 +298,43 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+
+		if (!skippedCells.isEmpty()) {
+			// Debug.println is off by default: tell the user which cells were ignored (issue #374)
+			System.err.println("[WARNING] " + getClass().getSimpleName() + ": " + skippedCells.size()
+					+ " cell(s) of the training data were skipped:");
+			for (String cell : skippedCells) {
+				System.err.println("  " + cell);
+			}
+		}
+	}
+
+	/**
+	 * Records a cell that could not be used as a likelihood, e.g. a non-numeric value or a
+	 * number outside [0, 1]. The rest of its row is still used.
+	 * 
+	 * @param record : the row of the cell.
+	 * @param column : the column of the cell, counted from 0 (the class variable).
+	 * @param node   : the node of the column (named after its header), or null.
+	 * @param cause  : why the cell was skipped.
+	 * @see #getSkippedCells()
+	 */
+	protected void skipCell(CSVRecord record, int column, ProbabilisticNode node, Exception cause) {
+		String value = (column < record.size()) ? record.get(column) : null;
+		String message = "row " + record.getRecordNumber() + ", column " + (column + 1)
+				+ ((node == null) ? "" : " (" + node.getName() + ")") + ": \""
+				+ value + "\": " + ((cause.getMessage() == null) ? cause.toString() : cause.getMessage());
+		skippedCells.add(message);
+		Debug.println(getClass(), "Skipped " + message);
+	}
+
+	/**
+	 * @return the cells of the training data that the last {@link #run()} skipped, one message per
+	 *         cell naming its row (the data row number, the header not counted), its column
+	 *         (counted from 1) and value, and why it was skipped. Empty if every cell was used.
+	 */
+	public List<String> getSkippedCells() {
+		return Collections.unmodifiableList(skippedCells);
 	}
 
 	/**
@@ -358,8 +402,8 @@ public class CSVLikelihoodEvidenceParameterLearning implements VirtualEvidencePa
 				// add likelihood evidence P(node|ClassVar)
 				addVirtualEvidence(node, likelihood, headerNodes[0], classVarValue);
 			} catch (Exception e) {
-				Debug.println(getClass(), "Failed to handle column " + column + " of row " + record.getRecordNumber()
-						+ ", but the system will try the other columns.");
+				// the other columns are still used
+				skipCell(record, column, headerNodes[column], e);
 			}
 		}
 

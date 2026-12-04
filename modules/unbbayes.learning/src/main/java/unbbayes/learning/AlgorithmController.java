@@ -18,9 +18,11 @@ public class AlgorithmController{
 	/** Available values in pamp array at paradigm position (0) */
 	public enum PARADIGMS {Scoring,IC,TreeAugmented};	
 	/** Available values in pamp array at algorithm position (1) */
-	public enum SCORING_ALGORITHMS {K2,B};
+	public enum SCORING_ALGORITHMS {K2,B,HillClimbing};
 	/** Available values in pamp array at metric position (2) */
-	public enum METRICS {MDL,GH, GHS};		
+	public enum METRICS {MDL,GH, GHS,
+		/** Bayesian Dirichlet equivalent uniform; "BDEU:10" sets the equivalent sample size (#377). */
+		BDEU};		
 	
 	/** IC algorithm available for pamp array at algorithm position (1) */
 	public static final String INDEPENDENCE_ALGORITHM_CBLA = "CBL-A";  
@@ -38,6 +40,9 @@ public class AlgorithmController{
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.B.name())){
 	        		B b = new B(variables, matrix, vector,caseNumber,pamp[2], pamp[3],compacted);	        			
+	        	}
+	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.HillClimbing.name())){
+	        		new HillClimbing(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted);
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){
@@ -65,6 +70,9 @@ public class AlgorithmController{
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.B.name())){
 	        		new B(variables, matrix, vector,caseNumber,pamp[2], pamp[3],compacted);	        			
+	        	}
+	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.HillClimbing.name())){
+	        		new HillClimbing(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted);
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){
