@@ -61,7 +61,7 @@
 		<dependency>
 			<groupId>edu.gmu.c4i</groupId>
 			<artifactId>unbbayes.prs.sbn.cli</artifactId>
-			<version>0.1.1-SNAPSHOT</version>
+			<version>0.1.3-SNAPSHOT</version>
 		</dependency>
 
 

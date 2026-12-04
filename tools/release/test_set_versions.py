@@ -123,6 +123,26 @@ class SetVersionsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             sv.resolve({"unbbayes.modules": "@core"})
 
+    def test_mismatch_flags_a_sibling_dependency_left_behind(self):
+        (self.root / "modules/cli").mkdir(parents=True)
+        (self.root / "modules/cli/pom.xml").write_text(
+            "<project><parent><artifactId>sbn</artifactId><version>0.1.3</version></parent>"
+            "<artifactId>sbn.cli</artifactId></project>")
+        (self.root / "modules/server").mkdir()
+        (self.root / "modules/server/pom.xml").write_text(
+            "<project><artifactId>sbn.server</artifactId><version>1</version><dependencies>"
+            "<dependency><artifactId>sbn.cli</artifactId><version>0.1.1</version></dependency>"
+            "</dependencies></project>")
+        found = sv.mismatches(self.root)
+        self.assertEqual([(Path("modules/server/pom.xml"), "sbn.cli", "0.1.3", "0.1.1")], found)
+        out = io.StringIO()
+        sv.apply(self.root, {"unbbayes.prs.mebn": "1.20.18"}, out=out)
+        self.assertIn("warning: modules/server/pom.xml uses sbn.cli 0.1.1", out.getvalue())
+
+    def test_repository_has_no_sibling_version_mismatch(self):
+        repo = Path(__file__).resolve().parents[2]
+        self.assertEqual([], sv.mismatches(repo))
+
     def test_repository_versions_file_names_only_existing_artifacts(self):
         repo = Path(__file__).resolve().parents[2]
         out = io.StringIO()
