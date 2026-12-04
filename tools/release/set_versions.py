@@ -131,6 +131,49 @@ def update_properties(text, version):
     return re.sub(r"(?m)^version=.*?(\r?)$", lambda m: f"version={version}{m.group(1)}", text)
 
 
+def _project(text):
+    """Return ``(artifactId, version)`` of a pom's project; the version may come from its parent."""
+    masked = re.sub(r"<(dependencies|dependencyManagement|build|profiles|reporting|"
+                    r"repositories|pluginRepositories|modules)>.*?</\1>",
+                    lambda m: " " * len(m.group(0)), text, flags=re.S)
+    parent = re.search(r"<parent>.*?</parent>", masked, re.S)
+    parent_version = None
+    if parent:
+        found = _VERSION.search(parent.group(0))
+        parent_version = found and found.group(2)
+        masked = masked[:parent.start()] + " " * len(parent.group(0)) + masked[parent.end():]
+    artifact = _ARTIFACT.search(masked)
+    version = _VERSION.search(masked)
+    return (artifact and artifact.group(1),
+            version.group(2) if version else parent_version)
+
+
+def mismatches(root):
+    """Return ``(pom, artifactId, wanted, declared)`` for every dependency on a module of
+    this repository whose literal version differs from that module's own version.
+
+    Such a dependency builds only while Maven's cache still holds the old jar, so it
+    passes on a developer's machine and fails on a clean one (CI).
+    """
+    poms = list(_files(root, "pom.xml"))
+    own = {}
+    for pom in poms:
+        artifact, version = _project(_read(pom))
+        if artifact and version:
+            own[artifact] = version
+    found = []
+    for pom in poms:
+        for block in re.finditer(r"<dependency>.*?</dependency>", _read(pom), re.S):
+            artifact = _ARTIFACT.search(block.group(0))
+            version = _VERSION.search(block.group(0))
+            if (artifact and version and artifact.group(1) in own
+                    and not version.group(2).startswith("${")
+                    and version.group(2) != own[artifact.group(1)]):
+                found.append((pom.relative_to(root), artifact.group(1),
+                              own[artifact.group(1)], version.group(2)))
+    return found
+
+
 def apply(root, versions, check=False, out=sys.stdout):
     """Update every file under ``root``; return the list of files changed (or to change)."""
     changed = []
@@ -172,6 +215,10 @@ def apply(root, versions, check=False, out=sys.stdout):
             print(f"warning: no pom declares or uses {artifact}", file=out)
     for path in changed:
         print(("would change " if check else "changed ") + str(path.relative_to(root)), file=out)
+    if not check:
+        for pom, artifact, wanted, declared in mismatches(root):
+            print(f"warning: {pom} uses {artifact} {declared}, but the module is {wanted};"
+                  " add it to the versions file", file=out)
     return changed
 
 
