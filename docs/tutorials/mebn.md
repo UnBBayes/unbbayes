@@ -1,0 +1,220 @@
+# A first MEBN model and query
+
+A Bayesian network has a fixed set of nodes. A *Multi-Entity Bayesian Network* (MEBN) is a template instead: an
+*MTheory* says how any starship, zone or sensor report relates to the others, and UnBBayes builds a Bayesian
+network for the situation at hand, the *situation-specific Bayesian network* (SSBN), when you ask a question.
+In this tutorial you open the *Starship* MTheory, load a situation with five starships, ask how much danger our
+own starship is in, then add one finding and ask again. It takes about fifteen minutes.
+
+*Em português: [Um primeiro modelo MEBN e uma consulta](../pt/mebn.md).
+Without the editor, from Java code: [A first MEBN query with the API](mebn-api.md).*
+
+Before you start, [install and run UnBBayes](../get-started/install.md) and read
+[Your first Bayesian network](../get-started/first-network.md): an SSBN is an ordinary Bayesian network, read
+the same way.
+
+<!-- tutorial-test: unbbayes.docs.MebnPageTest -->
+<!-- MebnPageTest opens the same MTheory, loads the same situation, adds the same finding and checks the
+     findings table and the probabilities table of this page and of docs/pt/mebn.md. MebnNoisyMaxPageTest
+     (Noisy-MAX module) checks the Noisy-MAX table (#420, #443). -->
+
+!!! success "Checked by a test"
+    The findings and every probability on this page are recomputed from `StarTrek.ubf` on each build by
+    [`MebnPageTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/docs/MebnPageTest.java), and the
+    Noisy-MAX table by
+    [`MebnNoisyMaxPageTest`](../../modules/unbbayes.prs.mebn.ssbn.noisymax/src/test/java/unbbayes/docs/MebnNoisyMaxPageTest.java),
+    so the numbers you see are the numbers UnBBayes gives. See [Tutorials](index.md) for the others.
+
+## Install the MEBN plug-in
+
+MEBN is a plug-in. From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
+`unbbayes.prs.mebn-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
+UnBBayes again: **File > Open** now opens `.ubf` files (MTheories), and the tool bar has a button for a new
+MEBN. The last two sections also use the **MEBN Noisy-MAX** plug-in
+(`unbbayes.prs.mebn.ssbn.noisymax-<version>-dist.zip`) and the **MEBN Gibbs** plug-in
+(`unbbayes.prs.mebn.simulation.sampling.GibbsSampling-<version>-dist.zip`), installed the same way.
+
+## The model
+
+The plug-in folder has the example `examples/mebn/StarTrek/`
+(`plugins/unbbayes.prs.mebn-<version>/examples/mebn/StarTrek/` in your UnBBayes folder,
+[`modules/unbbayes.prs.mebn/examples/mebn/StarTrek`](../../modules/unbbayes.prs.mebn/examples/mebn/StarTrek)
+in the source code). Our starship meets other starships in deep space. Each one may be cloaked, may be a
+freighter or a warbird, and may be at torpedo or phaser range. Its *harm potential* depends on these; the
+*danger to self* of our starship depends on the harm potential of all the others, however many there are.
+
+- `StarTrek.ubf` and `StarTrek.owl`: the MTheory, in PR-OWL. Keep the two files together.
+- `KnowledgeBase_Situation1.plm`: a situation, in PowerLoom's language: the starships ST0 (ours) to ST4, three
+  zones, four sensor reports, time steps T0 to T3, and what is known about them.
+
+## 1. Open the MTheory
+
+Choose **File > Open...** and open `StarTrek.ubf`. The MEBN editor shows the *MTheory tree* on the left: the
+MTheory, its *MFrags* (fragments) and, under each, its nodes. In the tree, double-click **DangerToSelf_MFrag**.
+
+![The MEBN editor with DangerToSelf_MFrag open: three context nodes isA, IsOwnStarship and not s = st, the input nodes OperatorSpecies and HarmPotential, and the resident node DangerToSelf(s, t)](../assets/tutorials/mebn/light/01-mtheory.png#only-light)
+![The MEBN editor with DangerToSelf_MFrag open: three context nodes isA, IsOwnStarship and not s = st, the input nodes OperatorSpecies and HarmPotential, and the resident node DangerToSelf(s, t)](../assets/tutorials/mebn/dark/01-mtheory.png#only-dark)
+
+An MFrag has three kinds of nodes:
+
+- **resident** nodes (yellow, rounded) are the random variables the MFrag defines, here **DangerToSelf(s, t)**,
+  with its probability table;
+- **input** nodes (grey) are random variables defined in another MFrag and used here as parents:
+  **HarmPotential(st, t)** of every other starship *st*;
+- **context** nodes (green) say when the MFrag applies: *s* is our own starship (**IsOwnStarship(s)**) and *st*
+  is another one (**¬(s = st)**).
+
+## 2. Load the situation
+
+The MTheory knows no starship yet. The first button right of **KB: Default** is **Load Knowledge Base**: click
+it, open `KnowledgeBase_Situation1.plm`, and UnBBayes says it loaded.
+
+![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/light/02-kb-loaded.png#only-light)
+![The message "Knowledge Base was successfully loaded" over the MEBN editor](../assets/tutorials/mebn/dark/02-kb-loaded.png#only-dark)
+
+Click **OK**. The fifth button above the tree, **Show findings editing pane**, lists every random variable with
+its number of findings in blue; select one to see them below. For **StarshipClass(st)**: ST2 is a warbird and
+ST1 a freighter. Drag the divider above **Description** down to see the whole list.
+
+![The findings pane: every random variable with its number of findings; StarshipClass(st) selected, with StarshipClass(ST2) = WarBird and StarshipClass(ST1) = Freighter below](../assets/tutorials/mebn/light/03-findings.png#only-light)
+![The findings pane: every random variable with its number of findings; StarshipClass(st) selected, with StarshipClass(ST2) = WarBird and StarshipClass(ST1) = Freighter below](../assets/tutorials/mebn/dark/03-findings.png#only-dark)
+
+The random variables with findings:
+
+| Random variable | Findings |
+|---|---|
+| CloakMode | 3 |
+| DistFromOwn | 4 |
+| IsOwnStarship | 5 |
+| ItExists | 5 |
+| SRClass | 3 |
+| SRDistance | 3 |
+| StarshipClass | 2 |
+| StarshipZone | 4 |
+| Subject | 3 |
+| ZoneMD | 2 |
+| ZoneNature | 2 |
+
+## 3. Ask a question
+
+How much danger is our starship ST0 in at time T0? Click the first button of the tool bar, **Execute Query**.
+Select **DangerToSelf(s, t)** and click the green arrow.
+
+![The Query dialog: "Select a random variable:" and the list of random variables, DangerToSelf(s, t) selected; a red Close button and a green arrow](../assets/tutorials/mebn/light/04-query-node.png#only-light)
+![The Query dialog: "Select a random variable:" and the list of random variables, DangerToSelf(s, t) selected; a red Close button and a green arrow](../assets/tutorials/mebn/dark/04-query-node.png#only-dark)
+
+Choose the arguments: **ST0** for the starship (argument 0) and **T0** for the time step (argument 1). Then
+click the last button, **Execute Query**.
+
+![The Query dialog: "Select the arguments' values:", Starship_label ST0 and TimeStep_label T0; Back, Close and Execute Query buttons](../assets/tutorials/mebn/light/05-query-arguments.png#only-light)
+![The Query dialog: "Select the arguments' values:", Starship_label ST0 and TimeStep_label T0; Back, Close and Execute Query buttons](../assets/tutorials/mebn/dark/05-query-arguments.png#only-dark)
+
+UnBBayes builds the SSBN: one node for each random variable of each entity the question needs, with the
+findings entered (a green tick), and compiles it. The query node, **DangerToSelf__ST0_T0**, is last in the tree
+on the left.
+
+![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/light/06-ssbn.png#only-light)
+![The SSBN, compiled: nodes such as ZoneNature__Z1, DistFromOwn__ST2_T0, StarshipClass__ST2 with their probabilities; the tree on the left ends with DangerToSelf__ST0_T0, Un 74.58%](../assets/tutorials/mebn/dark/06-ssbn.png#only-dark)
+
+The danger is *Un*acceptable with 74.58 % (column **Situation 1** below). The harm potential of each other
+starship tells why: ST2 is a cloaked warbird at torpedo range (100 %), ST4 is cloaked at phaser range
+(90.81 %), and nothing is known about the class of ST3 (61.21 %). ST1 is a freighter (5 %).
+
+## 4. Add a finding and ask again
+
+A new sensor report says ST3 is a freighter. Go back with **Return to edit mode** (the pencil in the SSBN's
+tool bar), open the findings pane again, select **StarshipClass(st)** and click the pencil below the list,
+**Edit findings of selected node**. Choose **ST3** as the argument and **Freighter** as the state, then click
+**+** (**Add finding**).
+
+![The findings pane editing StarshipClass: argument ST3 (Starship), State Freighter; a Back and an Add finding button](../assets/tutorials/mebn/light/07-new-finding.png#only-light)
+![The findings pane editing StarshipClass: argument ST3 (Starship), State Freighter; a Back and an Add finding button](../assets/tutorials/mebn/dark/07-new-finding.png#only-dark)
+
+Run the same query again, **DangerToSelf** with **ST0** and **T0**.
+
+![The new SSBN: StarshipClass__ST3 is Freighter with a green tick, HarmPotential__st3_T0 true 1%, DangerToSelf__ST0_T0 Un 71.08%](../assets/tutorials/mebn/light/08-ssbn-freighter.png#only-light)
+![The new SSBN: StarshipClass__ST3 is Freighter with a green tick, HarmPotential__st3_T0 true 1%, DangerToSelf__ST0_T0 Un 71.08%](../assets/tutorials/mebn/dark/08-ssbn-freighter.png#only-dark)
+
+| Node | State | Situation 1 | With ST3 = Freighter |
+|---|---|---|---|
+| DangerToSelf__ST0_T0 | Un | 74.58 % | **71.08 %** |
+| DangerToSelf__ST0_T0 | Hi | 13.91 % | 15.10 % |
+| DangerToSelf__ST0_T0 | Medium | 7.14 % | 8.00 % |
+| DangerToSelf__ST0_T0 | Low | 4.37 % | 5.83 % |
+| HarmPotential__st1_T0 | true | 5.00 % | 5.00 % |
+| HarmPotential__st2_T0 | true | 100.00 % | 100.00 % |
+| HarmPotential__st3_T0 | true | 61.21 % | **1.00 %** |
+| HarmPotential__st4_T0 | true | 90.81 % | 90.81 % |
+
+ST3 is now almost harmless, but the danger drops only a little: the cloaked warbird ST2 and the cloaked ST4
+are still there. The SSBN was rebuilt for the new situation; the MTheory did not change. Some node names
+spell an entity in lower case (`st3`) and others in upper case (`ST3`); they are the same starship
+([#558](https://github.com/UnBBayes/unbbayes/issues/558)).
+
+## 5. Another SSBN algorithm: Noisy-MAX
+
+The **MEBN Noisy-MAX** plug-in adds an SSBN algorithm for random variables that combine many parents with a
+maximum (an OR is the maximum of true/false values). Instead of one table over all parents, it splits the
+combination into a chain of small nodes. It needs the Noisy-MAX plug-in installed (see
+[Install the MEBN plug-in](#install-the-mebn-plug-in)).
+
+The Noisy-MAX plug-in folder has the example `examples/or.ubf`: **OR(x)** is the OR of **Parent(y)** over all
+entities *y*, and the MTheory has three, **a**, **b** and **c**, each Parent being *Yes* with 50 %.
+
+1. Open `or.ubf`. Click **Execute Query**, select **OR(x)**, choose **a** and execute: P(OR = Yes) =
+   1 − 0.5 × 0.5 × 0.5, from an SSBN of the three parents and OR.
+
+    ![The SSBN of OR(a): Parent__A, Parent__B and Parent__C at 50% each, all parents of OR__a, Yes 87.5%](../assets/tutorials/mebn-noisy-max/light/01-or-default.png#only-light)
+    ![The SSBN of OR(a): Parent__A, Parent__B and Parent__C at 50% each, all parents of OR__a, Yes 87.5%](../assets/tutorials/mebn-noisy-max/dark/01-or-default.png#only-dark)
+
+2. Click **Return to edit mode**, then **Open MEBN Options** (the gear of the tool bar). In the tab
+   **SSBN Algorithm**, select **NoisyMaxSSBN** and click **Confirm**. The parameter ε is the error margin
+   below which a table counts as a Noisy-MAX.
+
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Bayes-Ball Algorithm, Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 5.0E-5; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/light/02-options.png#only-light)
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms Bayes-Ball Algorithm, Default Algorithm and NoisyMaxSSBN, NoisyMaxSSBN selected; the parameter ε 5.0E-5; Confirm and Cancel](../assets/tutorials/mebn-noisy-max/dark/02-options.png#only-dark)
+
+3. Run the same query again. The answer is the same, but the SSBN has a *Leak* node under each parent and a
+   *Partition* node that combines two of them, so OR has two parents instead of three.
+
+    ![The SSBN with NoisyMaxSSBN: Leak_Parent__A, B and C under the parents, Partition_Leak_Parent__B combining B and C, and OR__a with Yes 87.5%](../assets/tutorials/mebn-noisy-max/light/03-or-noisy-max.png#only-light)
+    ![The SSBN with NoisyMaxSSBN: Leak_Parent__A, B and C under the parents, Partition_Leak_Parent__B combining B and C, and OR__a with Yes 87.5%](../assets/tutorials/mebn-noisy-max/dark/03-or-noisy-max.png#only-dark)
+
+| Algorithm | Nodes in the SSBN | P(OR__a = Yes) |
+|---|---|---|
+| Default Algorithm | 4 | 87.50 % |
+| NoisyMaxSSBN | 8 | 87.50 % |
+
+With three parents the default table is small anyway. With many parents, a table over all of them grows
+exponentially, while the Noisy-MAX chain grows linearly; that is when this algorithm pays off.
+
+## 6. Gibbs sampling (not verified)
+
+The **MEBN Gibbs** plug-in adds the SSBN algorithm **Grounded Gibbs Sampling**: it builds the same SSBN and
+then estimates the probabilities by sampling for 0.6 seconds, instead of computing them exactly. You choose
+it like Noisy-MAX, in **MEBN Options > SSBN Algorithm**. Its results are random and, today, wrong on both
+examples of this page: on `or.ubf` it gives P(OR = Yes) = 0 % or 100 % instead of 87.50 %, and on the
+Starship query it fails with an error
+([#556](https://github.com/UnBBayes/unbbayes/issues/556)). Use the default algorithm until that is fixed.
+
+## Known issues
+
+- [#556](https://github.com/UnBBayes/unbbayes/issues/556): Gibbs sampling gives wrong probabilities when a
+  node is a deterministic function of its parents, and fails on the Starship query.
+- [#558](https://github.com/UnBBayes/unbbayes/issues/558): SSBN node names spell some entities in lower case
+  (`HarmPotential__st3_T0` next to `StarshipClass__ST3`); the window title spells the file in lower case.
+- [#569](https://github.com/UnBBayes/unbbayes/issues/569): MEBN plug-in zips up to version 1.20.18 leave out
+  `KnowledgeBase_Situation1.plm`. If it is not in `examples/mebn/StarTrek/`, download
+  [KnowledgeBase_Situation1.plm](https://raw.githubusercontent.com/UnBBayes/unbbayes/main/modules/unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm)
+  into that folder.
+- [#573](https://github.com/UnBBayes/unbbayes/issues/573): in the dark theme, some MEBN text is hard to read
+  (the Description box, the findings counts, the argument labels of the Query dialog).
+- The MEBN buttons have icons and no text; hover over a button to see its name.
+
+## Next steps
+
+- [A first MEBN query with the API](mebn-api.md): the same query from Java code.
+- [Installing the MEBN plug-in](../wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md):
+  links to the older tutorials, on building an MTheory.
+- [LPD script](../wiki/unbbayes-mebn-lpd-script.md): how resident nodes define their probability tables.
+- [Batch insertion of findings](../wiki/batch-insertion-of-findings-in-mebn.md).
