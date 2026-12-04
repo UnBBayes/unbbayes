@@ -1,9 +1,9 @@
-# LLMs and UnBBayes: a plan for discussion
+# LLMs and UnBBayes: the plan
 
-!!! warning "Draft for discussion (#444)"
-    This is a plan, not a commitment. Nothing here gets built until Rommel and
-    the maintainers agree on it, and the 4.23.0 release gate (#408) comes first.
-    Section 9 records decisions as we make them. Statements about other products and model capabilities are marked
+!!! note "Decided by Rommel; waiting for the maintainers' review (#444)"
+    All nine questions are decided (section 9). Building starts with the action layer
+    (phase 1), which is useful without any LLM; nothing is merged into `main` without the
+    maintainers' review. Statements about other products and model capabilities are marked
     *(unverified)* where I have not checked current docs.
 
 There are two directions, and they share most of the machinery:
@@ -302,8 +302,10 @@ user's setup time, which varies:
 
 **Decided:** a first-run setup screen in the panel, in this order: use Ollama if it
 is running; otherwise suggest a free Gemini key with a short walkthrough; list GitHub
-Models and paid keys as alternatives. Keys are kept in the OS keychain, never in
-project files.
+Models and paid keys as alternatives. Keys are stored per user, outside any project
+and never in the repository: in `~/.unbbayes/` (like `config.cfg`), in a file only the
+user can read. The OS keychain is a later improvement (Java has no portable keychain
+API).
 
 The MCP route (a user's own LLM app driving UnBBayes) is direction B, a different
 product for a different user. The setup screen does not offer it.
@@ -321,6 +323,17 @@ product for a different user. The setup screen does not offer it.
 9. ~~**Naming**~~ Decided (section 9).
 
 All nine questions are decided. Next: the maintainers' review, then phase 0.
+
+## 11. What gets built first
+
+Each piece is a small pull request linked to its own issue, stacked where needed:
+
+1. **Action layer** (phase 1): a GUI-free Java API in the core, `unbbayes.actions`. Its
+   reference page, `docs/developer/action-layer.md`, comes with the code.
+2. **UnBBayes MCP server** (phase 3, read and build tools): the `mcp/` prototype (#141,
+   #191) gets the action layer's tools. stdio first; HTTP follows.
+3. **UnBBayes Assistant** (phase 2): the tutor panel with the setup screen of
+   section 9.1, answering from the docs and proposing actions the user confirms.
 
 ## Related
 
