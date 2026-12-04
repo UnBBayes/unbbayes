@@ -152,44 +152,51 @@ public class McpServerIT {
 		send(new JSONObject().put("jsonrpc", "2.0").put("method", "notifications/initialized"));
 
 		JSONArray tools = request("tools/list", null).getJSONObject("result").getJSONArray("tools");
-		assertEquals(6, tools.length());
+		assertTrue(tools.toString(), tools.length() >= 20);
 
 		JSONObject opened = tool("open_network", new JSONObject().put("path", "asia.net"));
 		assertFalse(opened.toString(), opened.getBoolean("isError"));
-		String id = opened.getJSONObject("structuredContent").getString("id");
+		String id = opened.getJSONObject("structuredContent").getString("network");
 
-		JSONObject query = tool("query", new JSONObject().put("id", id)
+		JSONObject query = tool("query", new JSONObject().put("network", id)
 				.put("evidence", new JSONObject().put("A", "yes")).put("targets", new JSONArray().put("T")));
 		assertFalse(query.toString(), query.getBoolean("isError"));
-		assertEquals(0.05, query.getJSONObject("structuredContent").getJSONObject("posteriors")
-				.getJSONObject("T").getDouble("yes"), 1e-6);
+		assertEquals(0.05, query.getJSONObject("structuredContent").getJSONObject("data").getJSONArray("posteriors")
+				.getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
 
 		JSONObject alarm = tool("open_network", new JSONObject().put("path", "alarm.xml"));
 		assertFalse(alarm.toString(), alarm.getBoolean("isError"));
 		JSONObject dne = tool("open_network", new JSONObject().put("path", "Threat_Assessment.dne"));
 		assertFalse(dne.toString(), dne.getBoolean("isError"));
-		assertFalse(tool("query", new JSONObject().put("id", dne.getJSONObject("structuredContent").getString("id")))
-				.getBoolean("isError"));
+		assertFalse(tool("query", new JSONObject()).getBoolean("isError"));
 
 		JSONObject refused = tool("open_network", new JSONObject().put("path", "/etc/hostname"));
 		assertTrue(refused.getBoolean("isError"));
-		assertTrue(refused.toString(), refused.toString().contains(ToolException.PATH_NOT_ALLOWED));
+		assertTrue(refused.toString(), refused.toString().contains("path_not_allowed"));
 
-		JSONObject impossible = tool("query", new JSONObject().put("id", id)
+		JSONObject impossible = tool("query", new JSONObject().put("network", id)
 				.put("evidence", new JSONObject().put("T", "yes").put("E", "no")));
 		assertTrue(impossible.getBoolean("isError"));
 
-		// phase 2 (#186): expected utilities, d-separation, a table and the network:// resource
-		JSONObject car = tool("open_network", new JSONObject().put("path", "car_buyer.net"));
-		String carId = car.getJSONObject("structuredContent").getString("id");
-		JSONObject eu = tool("expected_utilities", new JSONObject().put("id", carId));
+		// expected utilities, d-separation, a table and the network:// resource
+		tool("open_network", new JSONObject().put("path", "car_buyer.net"));
+		JSONObject eu = tool("expected_utilities", new JSONObject());
 		assertFalse(eu.toString(), eu.getBoolean("isError"));
-		assertEquals(42.8, eu.getJSONObject("structuredContent").getJSONArray("decisions").getJSONObject(0)
-				.getJSONObject("expectedUtilities").getDouble("transmission"), 1e-4);
-		JSONObject separated = tool("d_separated", new JSONObject().put("id", id).put("x", "T").put("y", "S").put("z", "X"));
-		assertFalse(separated.getJSONObject("structuredContent").getBoolean("dSeparated"));
-		JSONObject cpt = tool("get_cpt", new JSONObject().put("id", id).put("node", "D"));
-		assertEquals(4, cpt.getJSONObject("structuredContent").getJSONArray("rows").length());
+		assertEquals(42.8, eu.getJSONObject("structuredContent").getJSONObject("data").getJSONArray("decisions")
+				.getJSONObject(0).getJSONArray("expectedUtilities").getDouble(3), 1e-4);
+		JSONObject separated = tool("d_separated", new JSONObject().put("network", id).put("x", "T").put("y", "S").put("z", "X"));
+		assertFalse(separated.getJSONObject("structuredContent").getJSONObject("data").getBoolean("dSeparated"));
+		JSONObject cpt = tool("get_cpt", new JSONObject().put("network", id).put("node", "D"));
+		assertEquals(4, cpt.getJSONObject("structuredContent").getJSONObject("data").getJSONArray("rows").length());
+
+		// build a network from scratch, as an LLM would
+		JSONObject built = tool("new_network", new JSONObject().put("name", "Rain"));
+		assertFalse(built.toString(), built.getBoolean("isError"));
+		assertFalse(tool("add_node", new JSONObject().put("name", "Rain").put("states", new JSONArray().put("yes").put("no")))
+				.getBoolean("isError"));
+		JSONObject rainQuery = tool("query", new JSONObject());
+		assertTrue(rainQuery.toString(), rainQuery.toString().contains("still defaults"));
+
 		JSONArray resources = request("resources/list", null).getJSONObject("result").getJSONArray("resources");
 		assertTrue(resources.toString(), resources.length() >= 4);
 		JSONObject read = request("resources/read", new JSONObject().put("uri", "network://" + id)).getJSONObject("result");
@@ -225,6 +232,11 @@ public class McpServerIT {
 				continue;
 			}
 			String name = matcher.group(1);
+			// undo edits (javax.swing.undo, unbbayes.gui.undo) hold no Swing component: the action
+			// layer records them so undo works the same as in the editor (#486)
+			if (name.startsWith("javax.swing.undo.") || name.startsWith("unbbayes.gui.undo.")) {
+				continue;
+			}
 			if (name.startsWith("javax.swing.")) {
 				swing.add(name);
 			} else if (name.startsWith("unbbayes.gui.") || name.startsWith("unbbayes.draw.")

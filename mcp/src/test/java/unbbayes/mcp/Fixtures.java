@@ -17,6 +17,15 @@ final class Fixtures {
 		}
 	}
 
+	/** The tools of a server with these options. */
+	static McpTools tools(ServerConfig config) {
+		try {
+			return new McpTools(config);
+		} catch (java.io.IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	static String path(String name) {
 		return root().resolve(name).toString();
 	}

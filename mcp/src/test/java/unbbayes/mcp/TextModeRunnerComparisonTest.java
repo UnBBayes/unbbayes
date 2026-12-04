@@ -1,5 +1,9 @@
 package unbbayes.mcp;
 
+import java.util.ArrayList;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -15,8 +19,6 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import unbbayes.example.TextModeRunner;
-import unbbayes.mcp.NetworkFacade.Finding;
-import unbbayes.mcp.NetworkFacade.QueryResult;
 
 /**
  * query returns the same numbers as the core's command-line runner ({@link TextModeRunner}: -n -i -o)
@@ -27,7 +29,7 @@ public class TextModeRunnerComparisonTest {
 	@Rule
 	public TemporaryFolder temp = new TemporaryFolder();
 
-	private final NetworkFacade facade = new NetworkFacade(ServerConfig.of(Fixtures.root()));
+	private final McpTools tools = Fixtures.tools(ServerConfig.of(Fixtures.root()));
 
 	@Test
 	public void testAsiaNet() throws Exception {
@@ -48,18 +50,30 @@ public class TextModeRunnerComparisonTest {
 	 * @param findings node, state pairs; a null state means the node's first state
 	 */
 	private void compare(String network, String... findings) throws Exception {
-		String id = facade.open(Fixtures.path(network)).id();
-		Map<String, Finding> evidence = new LinkedHashMap<String, Finding>();
+		JSONObject opened = tools.call("open_network", new JSONObject().put("path", Fixtures.path(network)));
+		assertTrue(opened.toString(), opened.getBoolean("ok"));
+		JSONArray nodes = opened.getJSONObject("data").getJSONArray("nodes");
+		JSONObject evidence = new JSONObject();
 		StringBuilder evidenceFile = new StringBuilder("# written by TextModeRunnerComparisonTest\n");
 		for (int i = 0; i < findings.length; i += 2) {
 			String node = findings[i];
-			List<String> states = facade.listNodes(id).stream().filter(n -> n.name().equals(node)).findFirst().get().states();
+			List<String> states = new ArrayList<String>();
+			for (int n = 0; n < nodes.length(); n++) {
+				if (nodes.getJSONObject(n).getString("name").equals(node)) {
+					JSONArray names = nodes.getJSONObject(n).getJSONArray("states");
+					for (int k = 0; k < names.length(); k++) {
+						states.add(names.getString(k));
+					}
+				}
+			}
 			String state = findings[i + 1] == null ? states.get(0) : findings[i + 1];
-			evidence.put(node, Finding.state(state));
+			evidence.put(node, state);
 			// EvidenceIO reads "node index" with 1-based indices (state names with digits or dots would not tokenise)
 			evidenceFile.append(node).append(' ').append(states.indexOf(state) + 1).append('\n');
 		}
-		QueryResult result = facade.query(id, evidence, null);
+		JSONObject query = tools.call("query", new JSONObject().put("evidence", evidence));
+		assertTrue(query.toString(), query.getBoolean("ok"));
+		JSONObject result = query.getJSONObject("data");
 
 		File in = temp.newFile("evidence.txt");
 		Files.write(in.toPath(), evidenceFile.toString().getBytes(StandardCharsets.UTF_8));
@@ -81,20 +95,24 @@ public class TextModeRunnerComparisonTest {
 			expected.put(line.substring(0, equals), numbers);
 		}
 
-		long chance = facade.listNodes(id).stream().filter(n -> n.type().equals("chance")).count();
-		assertEquals(network, chance, (long) result.posteriors().size());
-		assertTrue(network + ": TextModeRunner printed " + expected.keySet(), expected.keySet().containsAll(result.posteriors().keySet()));
-		for (Map.Entry<String, Map<String, Double>> posterior : result.posteriors().entrySet()) {
-			float[] reference = expected.get(posterior.getKey());
-			int i = 0;
-			for (double value : posterior.getValue().values()) {
-				// the same algorithm on the same file: the same float, printed the same way
-				assertEquals(network + " " + posterior.getKey() + " state " + i, NetworkFacade.decimal(reference[i]), value, 0.0);
-				i++;
-			}
-			assertEquals(reference.length, i);
+		long chance = 0;
+		for (int n = 0; n < nodes.length(); n++) {
+			chance += nodes.getJSONObject(n).getString("type").equals("chance") ? 1 : 0;
 		}
-		assertTrue(network + ": the evidence changed something",
-				result.probabilityOfEvidence() < 1.0);
+		JSONArray posteriors = result.getJSONArray("posteriors");
+		assertEquals(network, chance, (long) posteriors.length());
+		for (int p = 0; p < posteriors.length(); p++) {
+			JSONObject posterior = posteriors.getJSONObject(p);
+			float[] reference = expected.get(posterior.getString("node"));
+			assertTrue(network + ": TextModeRunner printed " + expected.keySet(), reference != null);
+			JSONArray values = posterior.getJSONArray("probabilities");
+			assertEquals(reference.length, values.length());
+			for (int i = 0; i < reference.length; i++) {
+				// the same algorithm on the same file: the same float, printed the same way
+				assertEquals(network + " " + posterior.getString("node") + " state " + i,
+						Double.parseDouble(Float.toString(reference[i])), values.getDouble(i), 0.0);
+			}
+		}
+		assertTrue(network + ": the evidence changed something", result.getDouble("probabilityOfEvidence") < 1.0);
 	}
 }

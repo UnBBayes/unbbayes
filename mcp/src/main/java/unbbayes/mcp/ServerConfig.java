@@ -15,12 +15,13 @@ public final class ServerConfig {
 
 	static final String USAGE = String.join("\n",
 			"usage: java -Djava.awt.headless=true -jar unbbayes-mcp.jar --root DIR [--root DIR ...] [options]",
-			"  --root DIR              folder the tools may read networks from (at least one; repeatable)",
+			"  --root DIR              folder the tools may open and save networks in (at least one; repeatable)",
 			"  --max-file-mb N         largest network file to open, in MiB (default 20)",
 			"  --max-nodes N           most nodes in a network (default 5000)",
 			"  --max-clique-entries N  most entries in all clique tables after compiling (default 20000000)",
 			"  --max-networks N        most networks kept open; the least recently used is closed (default 8)",
 			"  --timeout-seconds N     time limit of open_network and query (default 30)",
+			"  --read-only             only tools that change no network and no file (open, describe, query, ...)",
 			"  --debug                 turn on the core's debug output (it goes to stderr, like all logs)",
 			"  --help                  print this text (to stderr) and exit");
 
@@ -32,6 +33,7 @@ public final class ServerConfig {
 	private long timeoutMillis = 30_000L;
 	private boolean help;
 	private boolean debug;
+	private boolean readOnly;
 
 	private ServerConfig(List<Path> roots) {
 		this.roots = roots;
@@ -58,6 +60,10 @@ public final class ServerConfig {
 			String arg = args[i];
 			if (arg.equals("--help") || arg.equals("-h")) {
 				config.help = true;
+				continue;
+			}
+			if (arg.equals("--read-only")) {
+				config.readOnly = true;
 				continue;
 			}
 			if (arg.equals("--debug")) {
@@ -144,6 +150,21 @@ public final class ServerConfig {
 
 	public long getTimeoutMillis() {
 		return timeoutMillis;
+	}
+
+	/**
+	 * True with {@code --read-only}: the server lists only actions that change no network and
+	 * write no file (plus open_network and the evidence actions, which change neither), as the
+	 * first prototype did (#139).
+	 */
+	public boolean isReadOnly() {
+		return readOnly;
+	}
+
+	/** For tests: read-only or not. */
+	ServerConfig withReadOnly(boolean readOnly) {
+		this.readOnly = readOnly;
+		return this;
 	}
 
 	/** For tests: a shorter time limit. */

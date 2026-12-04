@@ -39,7 +39,14 @@ public final class McpMain {
 			// safe now: System.out already points at stderr
 			unbbayes.util.Debug.setDebug(true);
 		}
-		McpServer server = new McpServer(new McpTools(new NetworkFacade(config)), config);
+		McpServer server;
+		try {
+			server = new McpServer(new McpTools(config), config);
+		} catch (java.io.IOException e) {
+			System.err.println("unbbayes-mcp: " + e.getMessage());
+			System.exit(2);
+			return;
+		}
 		try {
 			server.serve(System.in, protocolOut);
 		} catch (Exception e) {
