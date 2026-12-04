@@ -128,16 +128,22 @@ public class SecondOrderLikelihoodWeightingInferenceTest {
 		timeBefore = System.currentTimeMillis();
 		toCompare.run();
 		System.out.println("toCompare.run(), ellapsed time millis: " + (System.currentTimeMillis() - timeBefore));
+		// Only the first run needs it. If left on, propagate() with evidence re-enters itself through reset(),
+		// the nested call backs up a sampled CPT as the "original" one, and the net keeps random CPTs (#168).
+		toCompare.setToPropagateOnFirstRun(false);
 		
-		// compare marginals, with error margin 
+		// compare marginals, with error margin.
+		// The marginals of LW are the means over the sampled CPTs (second order), so compare them with the means of
+		// toCompare (Node#getMean()), not with its marginals, which are those of the original CPTs (first order):
+		// e.g. E is 0.065 with the original CPTs but about 0.5 on average over the sampled ones (#168).
 		for (Node node : net.getNodes()) {
 			String name = node.getName();
 			Debug.println("Node: " + name);
 			List<Float> marginals = marginalBeforeEvidence.get(name);
 			assertNotNull(name, marginals);
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				Debug.println("State = " + node.getStateAt(i) + ", LW = " + marginals.get(i) + ", Comparison = " + ((TreeVariable)node).getMarginalAt(i));
-				assertEquals(name + ", " + node.getStateAt(i), ((TreeVariable)node).getMarginalAt(i), marginals.get(i), errorMargin);
+				Debug.println("State = " + node.getStateAt(i) + ", LW = " + marginals.get(i) + ", Comparison = " + node.getMean()[i]);
+				assertEquals(name + ", " + node.getStateAt(i), node.getMean()[i], marginals.get(i), errorMargin);
 			}
 			Debug.println("\n");
 		}
@@ -195,8 +201,8 @@ public class SecondOrderLikelihoodWeightingInferenceTest {
 			List<Float> marginals = marginalAfterEvidence.get(name);
 			assertNotNull(name, marginals);
 			for (int i = 0; i < node.getStatesSize(); i++) {
-				Debug.println("State = " + node.getStateAt(i) + ", LW = " + marginals.get(i) + ", Comparison = " + ((TreeVariable)node).getMarginalAt(i));
-				assertEquals(name + ", " + node.getStateAt(i), ((TreeVariable)node).getMarginalAt(i), marginals.get(i), errorMargin);
+				Debug.println("State = " + node.getStateAt(i) + ", LW = " + marginals.get(i) + ", Comparison = " + node.getMean()[i]);
+				assertEquals(name + ", " + node.getStateAt(i), node.getMean()[i], marginals.get(i), errorMargin);
 			}
 			Debug.println("\n");
 		}
@@ -206,7 +212,8 @@ public class SecondOrderLikelihoodWeightingInferenceTest {
 		currentStatMap = (Map<ProbabilisticNode, List<StatisticalSummary>>) net.getProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
 		assertNotNull(currentStatMap);
 		assertEquals(net.getNodeCount(), currentStatMap.size());
-		previousStatMap = statMapBeforeEvidence;
+		// compare with the statistics of LW after the evidence (#168)
+		previousStatMap = statMapAfterEvidence;
 		for (Entry<ProbabilisticNode, List<StatisticalSummary>> entry : currentStatMap.entrySet()) {
 			
 			List<StatisticalSummary> previousStat = previousStatMap.get(entry.getKey());
