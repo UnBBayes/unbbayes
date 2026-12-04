@@ -9,6 +9,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JProgressBar;
+import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 
 import unbbayes.util.longtask.ILongTaskProgressObserver;
@@ -76,7 +77,20 @@ public class LongTaskProgressBar implements ILongTaskProgressObserver {
 		progressBar.paintImmediately(0, 0, progressBar.getWidth(), progressBar.getHeight()); 
 	}
 	
-	public void update(LongTaskProgressChangedEvent status) {
+	/**
+	 * Shows the task's progress. Called by the task, usually on its own thread: then the
+	 * bar is updated later on the event dispatch thread, as Swing requires (issue #117).
+	 * On the event dispatch thread (a task that blocks it) the bar is painted at once.
+	 */
+	public void update(final LongTaskProgressChangedEvent status) {
+		if (!SwingUtilities.isEventDispatchThread()) {
+			SwingUtilities.invokeLater(new Runnable() {
+				public void run() {
+					progressBar.setValue(status.getPercentageDone());
+				}
+			});
+			return;
+		}
 		progressBar.setValue(status.getPercentageDone()); 
 		update(); 
 	}
