@@ -50,8 +50,8 @@ machine. Before: 9 of the 36 poms built; now 27 folders (30 Maven projects) buil
 | unbbayes.prs.prm | no | yes | 6 / 0 / 0 / 0 | Java 1.5 -> 1.8 |
 | unbbayes.prs.mln | no | yes | no tests | tuffy.jar from `lib/repository` |
 | unbbayes.simulation.montecarlo.sampling | yes | yes | 8 / 0 / 0 / 0 | tests write CSV files into the module folder |
-| unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current |
-| unbbayes.sample.helloworld | no | yes | no tests | pom repaired; artifactId now `unbbayes.sample.helloworld` |
+| unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current; the plug-in template: `mvn package` builds its ZIP (#329) |
+| unbbayes.sample.helloworld | no | yes | no tests | pom repaired; artifactId now `unbbayes.sample.helloworld`; older copy of the template, see its README.txt (#329) |
 | unbbayes.server.springframework.boot | yes | yes | 3 / 3 / 0 / 0 | `testIndex` expects a literal `<html>`; two tests are "Not implemented yet" |
 | unbbayes.learning.incrementalLearning | no | yes | 1 / 0 / 0 / 0 | |
 | unbbayes.datamining | no | yes | 11 / 1 / 0 / 0 | plot and miglayout jars from `lib/repository`; BOM removed from one source; `DiscretizationTest...Batch3aSampleNA` fails; tests write files into the module folder |
