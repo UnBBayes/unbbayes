@@ -15,6 +15,7 @@ import java.util.zip.GZIPOutputStream;
 
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Graph;
+import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.Debug;
 
 /**
@@ -43,6 +44,9 @@ public class GZIPNetIO extends NetIO {
 
 		// synchronize method, because we'll make backups
 		synchronized (this) {
+
+			// refuse the nodes that cannot be saved before the file is opened (#102)
+			checkNetworkCanBeSaved((SingleEntityNetwork) graph);
 
 			IPrintStreamBuilder backup = getPrintStreamBuilder();
 

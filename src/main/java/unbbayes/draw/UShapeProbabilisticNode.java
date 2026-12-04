@@ -545,8 +545,18 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 			
 	     	
 	       	popup.setEnabled(true);
-			popup.show(arg0.getComponent(),arg0.getX(),arg0.getY());
+			// under the pointer at any zoom (#59)
+			getCanvas().showPopup(popup, arg0.getComponent(), arg0.getX(), arg0.getY());
 	    }
+	}
+
+	/**
+	 * The belief card ({@link #STYPE_BAR}, compiled mode) is a view of its own: its size
+	 * is not the node's size, so it is not stored in the node (issue #104).
+	 */
+	@Override
+	protected boolean isSizeStoredInNode() {
+		return !STYPE_BAR.equals(getShapeType());
 	}
 
 	/**

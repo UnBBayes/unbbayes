@@ -1,0 +1,14 @@
+[
+  {
+    "page": "Batch insertion of findings in MEBN",
+    "find": "An example of a program (unit test) that batch-inserts findings as text files in KIF can be found in [ManualFindingsTest#test]",
+    "replace": "An example of a program (unit test) that batch-inserts findings as OWL text files (Turtle syntax) can be found in [ManualFindingsTest#test]",
+    "reason": "the PR-OWL 2 example (ManualFindingsTest) writes Turtle, not KIF; the sentence was copied from the PR-OWL 1 section"
+  },
+  {
+    "page": "Using UnBBayes as API",
+    "find": "[unbbayes.TextModeRunnerTest.java#setup()]",
+    "replace": "[unbbayes.TextModeRunnerTest.java#setUp()]",
+    "reason": "the method is TextModeRunnerTest#setUp() (JUnit 3 TestCase); there is no setup()"
+  }
+]

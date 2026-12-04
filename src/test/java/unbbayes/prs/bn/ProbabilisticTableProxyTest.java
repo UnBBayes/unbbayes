@@ -9,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.io.NetIO;
@@ -18,12 +19,17 @@ import unbbayes.prs.JointProbabilityTest;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticTableProxy.ProbabilisticTableProxySizeOverflowException;
 import unbbayes.prs.bn.cpt.impl.ProbabilisticTableFactory;
+import unbbayes.testutil.RestoreGlobalState;
 
 /**
  * @author src-shou.matsumoto
  *
  */
 public class ProbabilisticTableProxyTest {
+
+	/** Restores the table factory (proxies on/off) and other global settings after each test (issue #123). */
+	@Rule
+	public final RestoreGlobalState globalState = new RestoreGlobalState();
 
 	/**
 	 * Test method for {@link unbbayes.prs.bn.ProbabilisticTableProxy#disposeProxySubject(boolean)}.

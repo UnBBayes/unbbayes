@@ -290,7 +290,12 @@ public class PNEditionPane extends JPanel {
 		// PreferredSizes
 		centerPanel.resetToPreferredSizes();
 
-		bottomPanel.add(status);
+		if (netWindow.getGraphPane() != null) {
+			// status on the left, zoom level on the right (#59)
+			ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
+		} else {
+			bottomPanel.add(status);
+		}
 
 		// adiciona containers para o contentPane
 		this.add(topPanel, BorderLayout.NORTH);
@@ -379,21 +384,26 @@ public class PNEditionPane extends JPanel {
 
 				// if the selected object is a node.
 				if (selected instanceof Node) {
-					Node nodeAux = (Node) selected;
+					final Node nodeAux = (Node) selected;
 
 					// Event is the key ENTER.
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtName.getText().length() > 0)) {
 						try {
-							String name = txtName.getText(0, txtName.getText()
+							final String name = txtName.getText(0, txtName.getText()
 									.length());
 							matcher = wordPattern.matcher(name);
 							if (matcher.matches()) {
-								if (controller != null) {
-									controller.setNodeName(nodeAux, name);
-								} else {
-									nodeAux.setName(name);
-								}
+								// one "Rename" undo step (issue #12)
+								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
+									public void run() {
+										if (controller != null) {
+											controller.setNodeName(nodeAux, name);
+										} else {
+											nodeAux.setName(name);
+										}
+									}
+								});
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
@@ -419,15 +429,21 @@ public class PNEditionPane extends JPanel {
 				checkIfFilterIsOn();
 				Object selected = netWindow.getGraphPane().getSelected();
 				if (selected instanceof Node) {
-					Node nodeAux = (Node) selected;
+					final Node nodeAux = (Node) selected;
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtDescription.getText().length() > 0)) {
 						try {
-							String name = txtDescription.getText(0,
+							final String name = txtDescription.getText(0,
 									txtDescription.getText().length());
 							matcher = descriptionPattern.matcher(name);
 							if (matcher.matches()) {
-								nodeAux.setDescription(name);
+								// one "Edit Description" undo step (issue #12)
+								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "editDescriptionEdit",
+										new Runnable() {
+											public void run() {
+												nodeAux.setDescription(name);
+											}
+										});
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
@@ -454,8 +470,13 @@ public class PNEditionPane extends JPanel {
 			public void actionPerformed(ActionEvent ae) {
 				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
-					controller.removeState((Node) netWindow.getGraphPane()
-							.getSelected());
+					final Node node = (Node) netWindow.getGraphPane().getSelected();
+					// one "Remove State" undo step, tables included (issue #12)
+					netWindow.getGraphPane().recordingNodeEdit(node, "removeStateEdit", new Runnable() {
+						public void run() {
+							controller.removeState(node);
+						}
+					});
 				}
 			}
 		});
@@ -467,8 +488,13 @@ public class PNEditionPane extends JPanel {
 			public void actionPerformed(ActionEvent ae) {
 				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
-					controller.insertState((Node) netWindow.getGraphPane()
-							.getSelected());
+					final Node node = (Node) netWindow.getGraphPane().getSelected();
+					// one "Add State" undo step, tables included (issue #12)
+					netWindow.getGraphPane().recordingNodeEdit(node, "addStateEdit", new Runnable() {
+						public void run() {
+							controller.insertState(node);
+						}
+					});
 				}
 			}
 		});
@@ -551,8 +577,9 @@ public class PNEditionPane extends JPanel {
 				JPanel resizePanel = new JPanel();
 				resizePanel.setLayout(new GridLayout(0, 2));
 
+				// in network (model) units, whatever the zoom (#59)
 				Dimension preferredSize = PNEditionPane.this.netWindow
-						.getGraphPane().getPreferredSize();
+						.getGraphPane().getModelPreferredSize();
 
 				resizePanel.add(new JLabel("X: "));
 				JTextField xField = new JTextField(
@@ -600,7 +627,7 @@ public class PNEditionPane extends JPanel {
 					// Update client's preferred size
 					// because the area has changed
 					PNEditionPane.this.netWindow.getGraphPane()
-							.setPreferredSize(new Dimension(width, height));
+							.setModelPreferredSize(new Dimension(width, height));
 					// Acknowledge the scroll pane
 					PNEditionPane.this.netWindow.getGraphPane().revalidate();
 					PNEditionPane.this.netWindow.getGraphPane().repaint();
@@ -700,8 +727,12 @@ public class PNEditionPane extends JPanel {
 				location = (netWindow.getHeight() / 3);
 			}
 		}
-		// do not make it smaller than it was
-		if (origLocation > location) {
+		// do not make it smaller than it was, unless that hides the canvas below it
+		// (issue #100: a divider stuck at the bottom must not be kept on every click)
+		Component canvas = centerPanel.getBottomComponent();
+		boolean canvasHidden = canvas != null && centerPanel.getHeight() > 0
+				&& canvas.getHeight() <= 0;
+		if (origLocation > location && !canvasHidden) {
 			location = origLocation;
 		}
 		centerPanel.setDividerLocation(location);
@@ -723,6 +754,11 @@ public class PNEditionPane extends JPanel {
 
 		// the below line is for backward compatibility
 		this.setTableOwner(tableOwner);
+
+		// cell and state-name edits in this table can be undone (issue #12, slice 5)
+		if (netWindow.getGraphPane() != null && table != null && table.getTable() != null) {
+			netWindow.getGraphPane().recordTableEdits(table.getTable().getModel(), tableOwner);
+		}
 
 		// the below code was moved into
 		// unbbayes.cps.gui.extension.CPSPanelBuilder
@@ -1094,6 +1130,27 @@ public class PNEditionPane extends JPanel {
 		return tableOwner;
 	}
 
+	/**
+	 * Shows an empty table and empties the name and description fields, as when no node
+	 * has been selected yet. Used after undo or redo removed the node shown here, so the
+	 * panel does not keep showing (and editing) a node that is no longer in the network
+	 * (issue #12).
+	 */
+	public void clearTable() {
+		JTable empty = new JTable();
+		empty.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		this.table = new GUIPotentialTableImpl(empty);
+		this.table.getTopComponent().setPreferredSize(new Dimension(150, 50));
+		this.tableOwner = null;
+		this.cpfPane = null;
+		// keep the divider where the user left it
+		int divider = centerPanel.getDividerLocation();
+		centerPanel.setTopComponent(this.table.getTopComponent());
+		centerPanel.setDividerLocation(divider);
+		txtName.setText("");
+		txtDescription.setText("");
+	}
+
 	public void setTableOwner(Node node) {
 		this.tableOwner = node;
 	}
@@ -1207,6 +1264,15 @@ public class PNEditionPane extends JPanel {
 
 		private SplitToggleButton btnAddPluginButton;
 
+		/**
+		 * Refreshes {@link #getBtnAddPluginButton()} when plugins are
+		 * reloaded. This field is the only strong reference to the listener,
+		 * because it is registered with
+		 * {@link UnBBayesPluginContextHolder#addWeakListener(UnBBayesPluginContextHolder.OnReloadActionListener)}
+		 * (so that closed windows are not kept alive by the singleton holder).
+		 */
+		private UnBBayesPluginContextHolder.OnReloadActionListener pluginReloadListener;
+
 		public ToolBarEdition() {
 
 			super();
@@ -1266,14 +1332,19 @@ public class PNEditionPane extends JPanel {
 			this.ajustPluginButtonSize();
 
 			// adding a listener to be called when a "reload plugin" event is
-			// dispatched (in order to refresh split button)
-			UnBBayesPluginContextHolder.newInstance().addListener(
-					new UnBBayesPluginContextHolder.OnReloadActionListener() {
-						public void onReload(EventObject eventObject) {
-							getBtnAddPluginButton().setMenu(
-									buildAddPluginSplitButtonMenu());
-						}
-					});
+			// dispatched (in order to refresh split button).
+			// The listener is kept in a field and added weakly: the holder is a
+			// singleton, so a strongly referenced listener would keep this
+			// pane (and its whole window) alive after the window is closed
+			// (issue #35).
+			pluginReloadListener = new UnBBayesPluginContextHolder.OnReloadActionListener() {
+				public void onReload(EventObject eventObject) {
+					getBtnAddPluginButton().setMenu(
+							buildAddPluginSplitButtonMenu());
+				}
+			};
+			UnBBayesPluginContextHolder.newInstance()
+					.addWeakListener(pluginReloadListener);
 
 			// show plugin node's button only if there are 1 or more node types.
 			this.getBtnAddPluginButton()

@@ -47,6 +47,25 @@ public class GroupableTableHeader extends JTableHeader {
     
     
     /**
+     * Keeps the grouping UI when the look and feel changes (a theme switch calls this on
+     * every component). {@link JTableHeader#updateUI()} would install the look and feel's
+     * own header UI, which paints one flat row of labels and drops the parent rows.
+     */
+    @Override
+    public void updateUI() {
+        if (getUI() instanceof GroupableTableHeaderUI) {
+            setUI(new GroupableTableHeaderUI(((GroupableTableHeaderUI) getUI()).isToGroupHeaders()));
+            // as JTableHeader.updateUI does: let a component renderer follow the new look
+            if (getDefaultRenderer() instanceof java.awt.Component) {
+                javax.swing.SwingUtilities.updateComponentTreeUI((java.awt.Component) getDefaultRenderer());
+            }
+        } else {
+            // the constructor's call, before the grouping UI is set
+            super.updateUI();
+        }
+    }
+
+    /**
      * Sets the margins correctly for all groups within
      * the header.
      */    
