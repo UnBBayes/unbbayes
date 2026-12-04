@@ -239,6 +239,30 @@ public class NetworkWindow extends UnBBayesModule {
 	}
 
 	/**
+	 * Disposes this window and drops the references that longer-lived objects hold
+	 * to it, so that a closed window can be garbage collected (#53).
+	 * <br/><br/>
+	 * {@link JInternalFrame#DISPOSE_ON_CLOSE} makes closing the window call this method.
+	 * It is also called on the temporary window used by {@link #openFile(File)}.
+	 * It can be called more than once.
+	 * <br/><br/>
+	 * Note: AWT itself may keep one closed window reachable for a while: if the application
+	 * lost and regained the operating system focus while a component of this window had the
+	 * keyboard focus, {@code java.awt.KeyboardFocusManager} keeps that component in a static
+	 * field until the application regains the focus again. This cannot be cleared through
+	 * public API, and it holds at most one window.
+	 * @see HierarchicDefinitionPane#release()
+	 */
+	@Override
+	public void dispose() {
+		if (hierarchyPanel != null) {
+			// the network owns the hierarchic tree, and the network may outlive this window
+			hierarchyPanel.release();
+		}
+		super.dispose();
+	}
+
+	/**
 	 * Retorna a arvore de evidencias.
 	 * 
 	 * @return retorna o evidenceTree (<code>JTree</code>)

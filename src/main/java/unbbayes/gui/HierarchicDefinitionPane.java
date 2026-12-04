@@ -7,6 +7,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
 import java.util.Enumeration;
 import java.util.ResourceBundle;
 
@@ -56,6 +57,16 @@ public class HierarchicDefinitionPane extends JPanel
   private JButton edit;
   private JButton collapse;
   private JLabel statusBar;
+  /**
+   * Mouse listener this pane added to the network's hierarchic tree.
+   * @see #release()
+   */
+  private MouseListener hierarchicTreeMouseListener;
+  /**
+   * The network's hierarchic tree that {@link #hierarchicTreeMouseListener} was added to.
+   * @see #release()
+   */
+  private HierarchicTree listenedHierarchicTree;
   private DefaultMutableTreeNode selectedNode;
   protected IconController iconController = IconController.getInstance();
 
@@ -144,7 +155,10 @@ public class HierarchicDefinitionPane extends JPanel
     });
 
     //trata os eventos de mouse para a arvore de hierarquia
-    hierarchicTree.addMouseListener(new MouseAdapter()
+    // The tree belongs to the network, which can outlive this pane (#53): keep the
+    // listener and the tree it was added to, so that release() can remove it.
+    listenedHierarchicTree = hierarchicTree;
+    hierarchicTreeMouseListener = new MouseAdapter()
     {
       private int oldRow = -1;
 
@@ -169,7 +183,8 @@ public class HierarchicDefinitionPane extends JPanel
           }
         }
       }
-    });
+    };
+    listenedHierarchicTree.addMouseListener(hierarchicTreeMouseListener);
 
     //coloca botoes no toolbar e edte no painel principal
     jToolBar.add(expand);
@@ -258,6 +273,37 @@ public class HierarchicDefinitionPane extends JPanel
     explanationScrollPane.getViewport().add(explanationTree, null);
 
     centerPanel.setDividerLocation(0.5);
+  }
+
+  /**
+   * Detaches this pane from the network's {@link HierarchicTree} (see
+   * {@link SingleEntityNetwork#getHierarchicTree()}). Called when the window is
+   * disposed.
+   * <br/><br/>
+   * The tree is owned by the network, not by this pane, and the network can outlive the
+   * window (e.g. a network shown again in a new window, or kept by a plug-in or a test).
+   * While the tree keeps this pane's mouse listener, or stays inside this pane's
+   * viewport (a child keeps a reference to its parent, and the viewport adds a component
+   * listener to its view), the network keeps this pane and the whole
+   * {@link NetworkWindow} reachable, so the closed window is never garbage collected (#53).
+   * <br/><br/>
+   * The tree is removed from the viewport only if it is still there: another window
+   * showing the same network may have taken it already. This method can be called more
+   * than once.
+   */
+  public void release()
+  {
+    if (listenedHierarchicTree != null && hierarchicTreeMouseListener != null)
+    {
+      listenedHierarchicTree.removeMouseListener(hierarchicTreeMouseListener);
+    }
+    listenedHierarchicTree = null;
+    hierarchicTreeMouseListener = null;
+    if (hierarchicTree != null && descriptionScrollPane != null
+        && hierarchicTree.getParent() == descriptionScrollPane.getViewport())
+    {
+      descriptionScrollPane.getViewport().remove(hierarchicTree);
+    }
   }
 
   private void deleteButton_actionPerformed(ActionEvent e)
