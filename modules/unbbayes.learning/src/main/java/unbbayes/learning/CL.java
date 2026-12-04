@@ -232,113 +232,77 @@ public class CL extends CBLToolkit{
 				"The classValue equals to rootValue (classe == raiz) and could not calculate alternative value, because the number of variables is not enough. This is an erroneous situation.");
 	}
 	/**
-	 * Detecta proxima ï¿½rvore vï¿½lida
-	 * @return
+	 * Builds the tree over the attributes (every variable except {@link #classe}): a maximum
+	 * spanning tree of {@link #matrizinfo} (conditional mutual information given the class),
+	 * rooted at {@link #raiz}, with Prim's algorithm (Chow-Liu / Friedman et al. 1997).
+	 * <p>
+	 * The result is stored as before: for each {@code d} in {@code 0..nvar-3},
+	 * {@code melhorarvore[d]} is the index in {@link #enderecos} of the parent of
+	 * {@code enderecos[d]}; {@code enderecos[nvar-2]} is the root and has no parent.
+	 * {@link #melhorinfo} is the total weight of the tree.
+	 * <p>
+	 * This replaces the enumeration of every parent assignment (about (n-2)^(n-3) trees), which
+	 * also skipped the last attribute and ignored its own cycle check (LEARN-02, LEARN-03).
 	 */
-	protected boolean proxima(){
-	int i,k,l=0;k=0;
-	for(i=0;i<nvar-3;i++){if(arvore[i]==nvar-2)l++;};
-	for(i=0;i<nvar-3;i++){if((arvore[i]==nvar-2)&&(k==0))arvore[i]=0;			
-		else if((arvore[i]!=nvar-2)&&(k==0)){k++;arvore[i]++;}		
-	}
-	valida_arvore();
-	
-	return (l!=nvar-3);}
-	/*
-	 * Valida ou nï¿½o uma ï¿½rvore
-	 */
-	protected boolean valida_arvore(){
-		int i;
-		houveciclo=true;
-		for(i=0;i<nvar-3;i++){
-			posicao=0;
-			ramo[0]=i;
-			houveciclo=houveciclo&&valida_ramo(i);
+	protected void detecta_arvore(){
+		int n = nvar - 1;	// number of attributes; enderecos[n-1] is the root
+		melhorinfo = 0;
+		if (n <= 1) {
+			return;		// only the root: no arc
+		}
+		boolean[] inTree = new boolean[n];
+		double[] bestWeight = new double[n];
+		int[] bestParent = new int[n];
+		int root = n - 1;
+		inTree[root] = true;
+		for (int d = 0; d < root; d++) {
+			bestWeight[d] = matrizinfo[enderecos[root]][enderecos[d]];
+			bestParent[d] = root;
+		}
+		for (int added = 1; added < n; added++) {
+			// attribute outside the tree with the strongest link to it (lowest index on ties)
+			int next = -1;
+			for (int d = 0; d < root; d++) {
+				if (!inTree[d] && (next < 0 || bestWeight[d] > bestWeight[next])) {
+					next = d;
+				}
 			}
-		if(houveciclo){
-		//	for(int d=0;d<nvar-2;d++)System.out.print(String.valueOf(arvore[d])+" ");
-		//	System.out.println();
+			inTree[next] = true;
+			melhorarvore[next] = bestParent[next];
+			melhorinfo += bestWeight[next];
+			for (int d = 0; d < root; d++) {
+				if (!inTree[d]) {
+					double weight = matrizinfo[enderecos[next]][enderecos[d]];
+					if (weight > bestWeight[d]) {
+						bestWeight[d] = weight;
+						bestParent[d] = next;
+					}
+				}
+			}
 		}
-		return !houveciclo;
-		}
-	/*
-	 * Soma das informaï¿½ï¿½es mutuas entre cada filho e seu pai
-	 */
-	protected double infoatual(){
-		double resultado=0;
-		int j=0;
-		//for(int i=0;i<nvar;i++){
-		for(int i=0;i<nvar-3;i++){
-		// if((i!=classe)&&(i!=raiz))
-			 try{
-			resultado=resultado+matrizinfo[enderecos[arvore[i]]][enderecos[i]];
-		 //j++;
-			 }
-		 catch (java.lang.ArrayIndexOutOfBoundsException ee){
-			 j--;
-			 j++;
-		 }
-		}
-		return resultado;
+		melhorarvore[root] = root;
 	}
-	
-	
-	/*
-	 * Para verificar ciclos nos ramos
-	 */
-	protected boolean valida_ramo(int no){
-		boolean fim=false;
-		posicao++;
-		boolean naoteveciclo=true;
-		try{
-		ramo[posicao]=arvore[no];
-		if(arvore[no]!=nvar-2){
-		for(int i=0;i<posicao;i++){
-			for(int j=i+1;j<posicao;j++){
-				naoteveciclo=naoteveciclo&&(!(ramo[i]==ramo[j]));}}
-		}
-		else fim=true;
-		if((!fim)&&(naoteveciclo))valida_ramo(arvore[no]);
-		}
-		catch (Exception ee){
-			System.out.println("");
-		}
-		return naoteveciclo;}
 
+	/**
+	 * Replaces the parents and children of every variable with the arcs of the tree found by
+	 * {@link #detecta_arvore()}: each attribute except the root gets its tree parent. The arcs
+	 * from the class are added by the caller ({@link AlgorithmController}).
+	 */
 	private void desenharede(){
 		for(int i=0;i<nvar;i++){
 			variaveis.get(i).getChildNodes().clear();
 			variaveis.get(i).getParentNodes().clear();
 		}
-		//desenhar a rede
-		int aux=0;
-		for(int i=0;i<nvar;i++){
-			if((i!=classe)&&(i!=raiz)){
-				aux++;
-				try {
-					variaveis.get(enderecos[aux]).addParent(variaveis.get(enderecos[melhorarvore[aux]]));
-					variaveis.get(enderecos[melhorarvore[aux]]).addChild(variaveis.get(enderecos[aux]));
-				} catch (InvalidParentException e) {
-					throw new IllegalArgumentException(e);
-				}
+		for (int d = 0; d < nvar - 2; d++) {
+			Node child = variaveis.get(enderecos[d]);
+			Node parent = variaveis.get(enderecos[melhorarvore[d]]);
+			try {
+				child.addParent(parent);
+				parent.addChild(child);
+			} catch (InvalidParentException e) {
+				throw new IllegalArgumentException(e);
 			}
 		}
-	}
-	private void detecta_arvore(){
-		melhorinfo=0;
-		for(int i=0;i<nvar-2;i++)arvore[i]=0;
-		double ii;
-		while (proxima()){
-			ii=infoatual();
-			if(ii>melhorinfo){
-				melhorinfo=ii;
-				//this.melhorarvore=arvore;
-				for(int d=0;d<nvar-2;d++)this.melhorarvore[d]=arvore[d];
-				//System.out.println(String.valueOf(melhorinfo)+":");
-				//for(int d=0;d<nvar-3;d++)System.out.println(variaveis.get(enderecos[d])+" pai = "+variaveis.get(enderecos[melhorarvore[d]])+ " ");				
-			}}
-		
-		ii=infoatual();
 	}
 	private void prepara_memoria(){
 		int h=0;
