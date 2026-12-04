@@ -103,11 +103,13 @@ nav:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
+          - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
+      - The UnBBayes Assistant: user-guide/assistant.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:
