@@ -2617,4 +2617,21 @@ public class AssetAwareInferenceAlgorithmTest extends TestCase {
 		
 	}
 	
+	/**
+	 * {@link AssetAwareInferenceAlgorithm#setAsPermanentEvidence(Map, boolean)} receives probability lists, 
+	 * but keeps states in the permanent evidence map, which {@link AssetAwareInferenceAlgorithm#propagate()} reads (#162).
+	 */
+	public final void testToPermanentEvidenceState() {
+		// hard evidences
+		assertEquals(Integer.valueOf(1), AssetAwareInferenceAlgorithm.toPermanentEvidenceState(java.util.Arrays.asList(0f, 1f, 0f)));
+		assertEquals(Integer.valueOf(0), AssetAwareInferenceAlgorithm.toPermanentEvidenceState(java.util.Arrays.asList(1f, 0f)));
+		// negative evidence: state 1 is 0%
+		assertEquals(Integer.valueOf(-2), AssetAwareInferenceAlgorithm.toPermanentEvidenceState(java.util.Arrays.asList(1f, 0f, 1f)));
+		// neither hard nor negative
+		assertNull(AssetAwareInferenceAlgorithm.toPermanentEvidenceState(java.util.Arrays.asList(0.5f, 0.5f)));
+		assertNull(AssetAwareInferenceAlgorithm.toPermanentEvidenceState(java.util.Arrays.asList(1f, 1f, 0f, 0f)));
+		assertNull(AssetAwareInferenceAlgorithm.toPermanentEvidenceState(java.util.Arrays.asList(1f, null)));
+		assertNull(AssetAwareInferenceAlgorithm.toPermanentEvidenceState(null));
+	}
+	
 }

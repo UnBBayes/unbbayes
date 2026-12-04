@@ -1746,6 +1746,44 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 		this.setAsPermanentEvidence(Collections.singletonMap(node, probs), isToDeleteNode);
 	}
 	
+	/**
+	 * Converts a probability list given to {@link #setAsPermanentEvidence(Map, boolean)} to the
+	 * representation of {@link #getPermanentEvidenceMap()}: the index of the state with 100% for a hard evidence
+	 * (e.g. [0,1,0] is 1), or -(index+1) of the state with 0% for a negative evidence (e.g. [1,0,1] is -2).
+	 * @param probs : probability list of the evidence
+	 * @return null if probs is neither a hard nor a negative evidence.
+	 */
+	protected static Integer toPermanentEvidenceState(List<Float> probs) {
+		if (probs == null || probs.isEmpty()) {
+			return null;
+		}
+		int indexOfOne = -1, indexOfZero = -1, numOnes = 0, numZeros = 0;
+		for (int i = 0; i < probs.size(); i++) {
+			Float prob = probs.get(i);
+			if (prob == null) {
+				return null;
+			}
+			if (prob == 1f) {
+				indexOfOne = i;
+				numOnes++;
+			} else if (prob == 0f) {
+				indexOfZero = i;
+				numZeros++;
+			} else {
+				return null;
+			}
+		}
+		if (numOnes == 1) {
+			// hard evidence, e.g. [0,1,0] (with 2 states, [0,1] is also a negative evidence of state 0, which is equivalent)
+			return indexOfOne;
+		}
+		if (numZeros == 1) {
+			// negative evidence, e.g. [1,0,1]
+			return -(indexOfZero + 1);
+		}
+		return null;
+	}
+	
 	/*
 	 * (non-Javadoc)
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#setAsPermanentEvidence(java.util.Map, boolean)
@@ -1989,7 +2027,17 @@ public class AssetAwareInferenceAlgorithm extends AbstractAssetNetAlgorithm impl
 			if (getPermanentEvidenceMap() == null) {
 				setPermanentEvidenceMap(new HashMap<TreeVariable, Integer>());
 			}
-			getPermanentEvidenceMap().putAll((Map)evidences);
+			// The values of evidences are probability lists, but the permanent evidence map stores states (see #propagate(boolean)).
+			// Putting the lists in that map made #propagate(boolean) fail with a ClassCastException.
+			for (Entry<INode, List<Float>> entry : evidences.entrySet()) {
+				Integer state = toPermanentEvidenceState(entry.getValue());
+				if (state == null) {
+					Debug.println(getClass(), "Evidence " + entry.getValue() + " of " + entry.getKey() 
+							+ " is neither a hard nor a negative evidence, so it is not kept as permanent evidence.");
+					continue;
+				}
+				getPermanentEvidenceMap().put((TreeVariable)entry.getKey(), state);
+			}
 		}
 		
 		if (!(getProbabilityPropagationDelegator() instanceof IPermanentEvidenceInferenceAlgorithm)) {
