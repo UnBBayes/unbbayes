@@ -15,8 +15,9 @@ import org.json.JSONTokener;
 
 /**
  * A minimal MCP server: JSON-RPC 2.0 over the stdio transport (one UTF-8 JSON message per line,
- * no embedded newlines), with the methods a tools-only server needs: {@code initialize},
- * {@code notifications/initialized}, {@code ping}, {@code tools/list} and {@code tools/call}.
+ * no embedded newlines), with the methods this server needs: {@code initialize},
+ * {@code notifications/initialized}, {@code ping}, {@code tools/list}, {@code tools/call},
+ * {@code resources/list}, {@code resources/templates/list} and {@code resources/read}.
  * <br/><br/>
  * Requests are handled one at a time, in the order they arrive.
  */
@@ -36,14 +37,19 @@ public class McpServer {
 	static final int METHOD_NOT_FOUND = -32601;
 	static final int INVALID_PARAMS = -32602;
 	static final int INTERNAL_ERROR = -32603;
+	/** "Resource not found" of the MCP specification (resources/read). */
+	static final int RESOURCE_NOT_FOUND = -32002;
 
 	/** Longest message read, in bytes; longer lines are refused (a guard against memory exhaustion). */
 	static final int MAX_LINE_BYTES = 4 * 1024 * 1024;
 
 	private static final String INSTRUCTIONS = "UnBBayes Bayesian network inference, read-only. Call open_network"
 			+ " with a .net, .dne or .xml file inside the allowed folders, list_nodes to see names and states, then"
-			+ " query with evidence and targets. Every probability comes from UnBBayes' junction tree algorithm:"
-			+ " quote the numbers the tools return and do not compute your own. " + McpTools.DATA_NOTICE;
+			+ " query with evidence and targets. For influence diagrams, expected_utilities gives the expected utility"
+			+ " of each decision option. d_separated answers independence questions from the graph, and get_cpt"
+			+ " returns a node's table. The resource network://{id} is a JSON summary of an open network. Every"
+			+ " number comes from UnBBayes: quote the numbers the tools return and do not compute your own. "
+			+ McpTools.DATA_NOTICE;
 
 	private final McpTools tools;
 	private final ServerConfig config;
@@ -141,6 +147,12 @@ public class McpServer {
 				return result(id, new JSONObject().put("tools", tools.definitions()));
 			case "tools/call":
 				return callTool(id, params);
+			case "resources/list":
+				return result(id, new JSONObject().put("resources", tools.resources()));
+			case "resources/templates/list":
+				return result(id, new JSONObject().put("resourceTemplates", tools.resourceTemplates()));
+			case "resources/read":
+				return readResource(id, params);
 			default:
 				return error(id, METHOD_NOT_FOUND, "method not found: " + method);
 			}
@@ -155,7 +167,9 @@ public class McpServer {
 		String version = SUPPORTED_VERSIONS.contains(requested) ? requested : PROTOCOL_VERSION;
 		return new JSONObject()
 				.put("protocolVersion", version)
-				.put("capabilities", new JSONObject().put("tools", new JSONObject().put("listChanged", false)))
+				.put("capabilities", new JSONObject().put("tools", new JSONObject().put("listChanged", false))
+						// no notifications are sent: the list changes as networks are opened, without notice
+						.put("resources", new JSONObject().put("subscribe", false).put("listChanged", false)))
 				.put("serverInfo", new JSONObject().put("name", SERVER_NAME).put("title", "UnBBayes")
 						.put("version", SERVER_VERSION))
 				.put("instructions", INSTRUCTIONS);
@@ -189,6 +203,22 @@ public class McpServer {
 			System.err.println("unbbayes-mcp: " + name + ": " + e.getCode() + ": " + e.getMessage());
 		}
 		return result(id, result);
+	}
+
+	private JSONObject readResource(Object id, JSONObject params) {
+		if (params == null || !(params.opt("uri") instanceof String)) {
+			return error(id, INVALID_PARAMS, "resources/read needs params.uri");
+		}
+		String uri = params.getString("uri");
+		JSONObject summary = tools.readResource(uri);
+		if (summary == null) {
+			JSONObject response = error(id, RESOURCE_NOT_FOUND, "resource not found: " + uri
+					+ " (network://{id} with the id of an open network; see resources/list)");
+			response.getJSONObject("error").put("data", new JSONObject().put("uri", uri));
+			return response;
+		}
+		return result(id, new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("uri", uri)
+				.put("mimeType", McpTools.RESOURCE_MIME_TYPE).put("text", summary.toString()))));
 	}
 
 	private static JSONObject text(String text) {

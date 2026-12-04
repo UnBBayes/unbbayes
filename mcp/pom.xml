@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
 	unbbayes-mcp: a read-only Model Context Protocol (MCP) server over stdio for UnBBayes
-	(prototype of step 1 of the design proposal in issue #138, tracked in #139).
+	(prototype of phases 1 and 2 of the design proposal in issue #138, tracked in #139 and #186).
 
 	This is a separate Maven project, not a module of the root pom: the root project is a
 	"jar" project with its sources at the top level, so turning it into an aggregator would

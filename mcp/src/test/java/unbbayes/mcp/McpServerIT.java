@@ -152,7 +152,7 @@ public class McpServerIT {
 		send(new JSONObject().put("jsonrpc", "2.0").put("method", "notifications/initialized"));
 
 		JSONArray tools = request("tools/list", null).getJSONObject("result").getJSONArray("tools");
-		assertEquals(3, tools.length());
+		assertEquals(6, tools.length());
 
 		JSONObject opened = tool("open_network", new JSONObject().put("path", "asia.net"));
 		assertFalse(opened.toString(), opened.getBoolean("isError"));
@@ -178,6 +178,23 @@ public class McpServerIT {
 		JSONObject impossible = tool("query", new JSONObject().put("id", id)
 				.put("evidence", new JSONObject().put("T", "yes").put("E", "no")));
 		assertTrue(impossible.getBoolean("isError"));
+
+		// phase 2 (#186): expected utilities, d-separation, a table and the network:// resource
+		JSONObject car = tool("open_network", new JSONObject().put("path", "car_buyer.net"));
+		String carId = car.getJSONObject("structuredContent").getString("id");
+		JSONObject eu = tool("expected_utilities", new JSONObject().put("id", carId));
+		assertFalse(eu.toString(), eu.getBoolean("isError"));
+		assertEquals(42.8, eu.getJSONObject("structuredContent").getJSONArray("decisions").getJSONObject(0)
+				.getJSONObject("expectedUtilities").getDouble("transmission"), 1e-4);
+		JSONObject separated = tool("d_separated", new JSONObject().put("id", id).put("x", "T").put("y", "S").put("z", "X"));
+		assertFalse(separated.getJSONObject("structuredContent").getBoolean("dSeparated"));
+		JSONObject cpt = tool("get_cpt", new JSONObject().put("id", id).put("node", "D"));
+		assertEquals(4, cpt.getJSONObject("structuredContent").getJSONArray("rows").length());
+		JSONArray resources = request("resources/list", null).getJSONObject("result").getJSONArray("resources");
+		assertTrue(resources.toString(), resources.length() >= 4);
+		JSONObject read = request("resources/read", new JSONObject().put("uri", "network://" + id)).getJSONObject("result");
+		assertEquals(8, new JSONObject(read.getJSONArray("contents").getJSONObject(0).getString("text"))
+				.getJSONArray("nodes").length());
 
 		// end of input: the server exits by itself
 		stdin.close();

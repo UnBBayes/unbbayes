@@ -41,6 +41,9 @@ public class McpServerTest {
 		assertEquals("2025-06-18", result.getString("protocolVersion"));
 		assertFalse(result.getJSONObject("capabilities").getJSONObject("tools").getBoolean("listChanged"));
 		assertEquals("unbbayes-mcp", result.getJSONObject("serverInfo").getString("name"));
+		JSONObject resources = result.getJSONObject("capabilities").getJSONObject("resources");
+		assertFalse(resources.getBoolean("subscribe"));
+		assertFalse(resources.getBoolean("listChanged"));
 
 		// an older revision is echoed; an unknown one gets ours
 		response = (JSONObject) server.handleLine(request(2, "initialize",
@@ -63,7 +66,7 @@ public class McpServerTest {
 			assertEquals("object", tool.getJSONObject("outputSchema").getString("type"));
 			assertTrue(tool.getJSONObject("annotations").getBoolean("readOnlyHint"));
 		}
-		assertEquals("[open_network, list_nodes, query]", names.toString());
+		assertEquals("[open_network, list_nodes, query, expected_utilities, d_separated, get_cpt]", names.toString());
 	}
 
 	@Test
@@ -91,6 +94,114 @@ public class McpServerTest {
 		assertEquals("JunctionTreeAlgorithm", result.getString("algorithm"));
 	}
 
+	/** The phase 2 tools through tools/call: structured results, and tool errors with their codes. */
+	@Test
+	public void testPhase2ToolCalls() {
+		String car = call(1, "open_network", new JSONObject().put("path", "car_buyer.net")).getJSONObject("result")
+				.getJSONObject("structuredContent").getString("id");
+		JSONObject eu = call(2, "expected_utilities", new JSONObject().put("id", car)
+				.put("evidence", new JSONObject().put("C7", "peach"))).getJSONObject("result");
+		assertFalse(eu.toString(), eu.getBoolean("isError"));
+		JSONArray decisions = eu.getJSONObject("structuredContent").getJSONArray("decisions");
+		assertEquals(3, decisions.length());
+		JSONObject d3 = decisions.getJSONObject(2);
+		assertEquals("D3", d3.getString("node"));
+		assertEquals(60.0, d3.getJSONObject("expectedUtilities").getDouble("buy"), 1e-4);
+		assertEquals("buy", d3.getString("best"));
+		assertEquals("peach", eu.getJSONObject("structuredContent").getJSONObject("evidence").getJSONObject("C7").getString("state"));
+
+		String asia = call(3, "open_network", new JSONObject().put("path", "asia.net")).getJSONObject("result")
+				.getJSONObject("structuredContent").getString("id");
+		assertEquals(ToolException.NOT_AN_INFLUENCE_DIAGRAM,
+				errorCode(call(4, "expected_utilities", new JSONObject().put("id", asia))));
+
+		// a single name or an array, for x, y and z
+		JSONObject sep = call(5, "d_separated", new JSONObject().put("id", asia).put("x", "A").put("y", new JSONArray().put("S"))
+				.put("z", new JSONArray())).getJSONObject("result");
+		assertFalse(sep.toString(), sep.getBoolean("isError"));
+		assertTrue(sep.getJSONObject("structuredContent").getBoolean("dSeparated"));
+		// in the order of the file (the README quotes this result)
+		assertEquals("[\"B\",\"S\",\"L\"]", sep.getJSONObject("structuredContent").getJSONArray("dSeparatedFromX").toString());
+		JSONObject onlySet = call(6, "d_separated", new JSONObject().put("id", asia).put("x", "A")).getJSONObject("result");
+		assertFalse(onlySet.getJSONObject("structuredContent").has("dSeparated"));
+		assertEquals(ToolException.INVALID_ARGUMENTS, errorCode(call(7, "d_separated",
+				new JSONObject().put("id", asia).put("x", "A").put("y", "S").put("z", "A"))));
+		assertEquals(ToolException.UNKNOWN_NODE, errorCode(call(8, "d_separated",
+				new JSONObject().put("id", asia).put("x", "Nope").put("y", "S"))));
+		assertEquals(ToolException.INVALID_ARGUMENTS, errorCode(call(9, "d_separated",
+				new JSONObject().put("id", asia).put("x", 3))));
+		assertEquals(ToolException.INVALID_ARGUMENTS, errorCode(call(10, "d_separated", new JSONObject().put("id", asia))));
+
+		JSONObject cpt = call(11, "get_cpt", new JSONObject().put("id", asia).put("node", "T")).getJSONObject("result");
+		assertFalse(cpt.toString(), cpt.getBoolean("isError"));
+		JSONObject table = cpt.getJSONObject("structuredContent");
+		assertEquals("[\"A\"]", table.getJSONArray("parents").toString());
+		assertEquals(0.05, table.getJSONArray("rows").getJSONObject(0).getJSONArray("values").getDouble(0), 0);
+		assertEquals("yes", table.getJSONArray("rows").getJSONObject(0).getJSONObject("parents").getString("A"));
+		assertEquals(ToolException.UNKNOWN_NODE, errorCode(call(12, "get_cpt", new JSONObject().put("id", asia).put("node", "Nope"))));
+		assertEquals(ToolException.UNSUPPORTED_NODE, errorCode(call(13, "get_cpt", new JSONObject().put("id", car).put("node", "D1"))));
+	}
+
+	private static String errorCode(JSONObject response) {
+		JSONObject result = response.getJSONObject("result");
+		assertTrue(result.toString(), result.getBoolean("isError"));
+		return new JSONObject(result.getJSONArray("content").getJSONObject(0).getString("text")).getJSONObject("error")
+				.getString("code");
+	}
+
+	/** resources/list, resources/templates/list and resources/read (MCP 2025-06-18). */
+	@Test
+	public void testNetworkResource() {
+		JSONObject templates = ((JSONObject) server.handleLine(request(1, "resources/templates/list", null).toString()))
+				.getJSONObject("result");
+		JSONObject template = templates.getJSONArray("resourceTemplates").getJSONObject(0);
+		assertEquals("network://{id}", template.getString("uriTemplate"));
+		assertEquals("application/json", template.getString("mimeType"));
+
+		JSONArray none = ((JSONObject) server.handleLine(request(2, "resources/list", null).toString()))
+				.getJSONObject("result").getJSONArray("resources");
+		assertEquals(0, none.length());
+
+		String id = call(3, "open_network", new JSONObject().put("path", "asia.net")).getJSONObject("result")
+				.getJSONObject("structuredContent").getString("id");
+		JSONArray listed = ((JSONObject) server.handleLine(request(4, "resources/list", new JSONObject()).toString()))
+				.getJSONObject("result").getJSONArray("resources");
+		assertEquals(1, listed.length());
+		JSONObject resource = listed.getJSONObject(0);
+		assertEquals("network://" + id, resource.getString("uri"));
+		assertEquals(id, resource.getString("name"));
+		assertEquals("asia.net", resource.getString("title"));
+		assertEquals("application/json", resource.getString("mimeType"));
+
+		JSONObject read = ((JSONObject) server.handleLine(request(5, "resources/read",
+				new JSONObject().put("uri", "network://" + id)).toString())).getJSONObject("result");
+		JSONObject content = read.getJSONArray("contents").getJSONObject(0);
+		assertEquals("network://" + id, content.getString("uri"));
+		assertEquals("application/json", content.getString("mimeType"));
+		JSONObject summary = new JSONObject(content.getString("text"));
+		assertEquals(id, summary.getString("id"));
+		assertEquals("net", summary.getString("format"));
+		assertEquals(8, summary.getInt("nodeCount"));
+		assertEquals(64, summary.getString("sha256").length());
+		assertEquals(8, summary.getJSONArray("nodes").length());
+		assertEquals("Chest-clinic", summary.getJSONObject("untrusted").getString("networkName"));
+		assertTrue(summary.has("dataNotice"));
+		assertFalse(summary.has("alreadyOpen"));
+		// the same nodes as list_nodes
+		assertEquals(call(6, "list_nodes", new JSONObject().put("id", id)).getJSONObject("result")
+				.getJSONObject("structuredContent").getJSONArray("nodes").toString(), summary.getJSONArray("nodes").toString());
+
+		JSONObject missing = (JSONObject) server.handleLine(request(7, "resources/read",
+				new JSONObject().put("uri", "network://net-999")).toString());
+		assertEquals(McpServer.RESOURCE_NOT_FOUND, missing.getJSONObject("error").getInt("code"));
+		assertEquals("network://net-999", missing.getJSONObject("error").getJSONObject("data").getString("uri"));
+		JSONObject otherScheme = (JSONObject) server.handleLine(request(8, "resources/read",
+				new JSONObject().put("uri", "file:///etc/passwd")).toString());
+		assertEquals(McpServer.RESOURCE_NOT_FOUND, otherScheme.getJSONObject("error").getInt("code"));
+		JSONObject noUri = (JSONObject) server.handleLine(request(9, "resources/read", new JSONObject()).toString());
+		assertEquals(McpServer.INVALID_PARAMS, noUri.getJSONObject("error").getInt("code"));
+	}
+
 	/** Failures of a tool are tool results with isError and a code, not protocol errors. */
 	@Test
 	public void testToolErrors() {
@@ -111,7 +222,7 @@ public class McpServerTest {
 	@Test
 	public void testProtocolErrors() {
 		assertEquals(McpServer.PARSE_ERROR, ((JSONObject) server.handleLine("{not json")).getJSONObject("error").getInt("code"));
-		assertEquals(McpServer.METHOD_NOT_FOUND, ((JSONObject) server.handleLine(request(1, "resources/list", null).toString()))
+		assertEquals(McpServer.METHOD_NOT_FOUND, ((JSONObject) server.handleLine(request(1, "prompts/list", null).toString()))
 				.getJSONObject("error").getInt("code"));
 		assertEquals(McpServer.INVALID_PARAMS, call(2, "no_such_tool", new JSONObject()).getJSONObject("error").getInt("code"));
 		assertEquals(McpServer.INVALID_REQUEST, ((JSONObject) server.handleLine("{\"id\":4,\"method\":\"ping\"}"))

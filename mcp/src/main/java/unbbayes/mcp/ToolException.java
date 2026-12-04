@@ -22,6 +22,8 @@ public class ToolException extends Exception {
 	public static final String INVALID_EVIDENCE = "invalid_evidence";
 	public static final String IMPOSSIBLE_EVIDENCE = "impossible_evidence";
 	public static final String UNSUPPORTED_NODE = "unsupported_node";
+	/** expected_utilities on a network without decision nodes. */
+	public static final String NOT_AN_INFLUENCE_DIAGRAM = "not_an_influence_diagram";
 	public static final String INVALID_ARGUMENTS = "invalid_arguments";
 	public static final String INTERNAL = "internal_error";
 
