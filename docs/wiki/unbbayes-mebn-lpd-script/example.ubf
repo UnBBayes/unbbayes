@@ -1,0 +1,166 @@
+% UBF file header
+Version=0.04
+PrOwl="example.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=5
+NextResident=12
+NextInput=1
+NextContext=1
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=DMFrag1
+NextOrdinaryVar=4
+
+% Resident nodes
+
+
+Node=Parent1
+Type=DomainResidentNode
+Position=117.0,211.0
+Size=106,60
+Color=-66914
+PossibleValuesOrder=true,false,absurd
+
+Node=Parent2
+Type=DomainResidentNode
+Position=243.0,209.0
+Size=106,60
+Color=-66914
+PossibleValuesOrder=true,false,absurd
+
+Node=Child
+Type=DomainResidentNode
+Position=174.0,348.0
+Size=92,60
+Color=-66914
+PossibleValuesOrder=true,false,absurd
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=85.0,57.0
+Size=123,60
+Color=-5178237
+
+Node=y
+Type=OrdinalVar
+Position=230.0,55.0
+Size=123,60
+Color=-5178237
+
+Node=z
+Type=OrdinalVar
+Position=185.0,128.0
+Size=105,60
+Color=-5178237
+
+% MFrag
+MFrag=DMFrag2
+NextOrdinaryVar=2
+
+% Resident nodes
+
+
+Node=RX4
+Type=DomainResidentNode
+Position=202.0,197.0
+Size=104,60
+Color=-66914
+PossibleValuesOrder=EX1
+
+Node=RX5
+Type=DomainResidentNode
+Position=138.0,379.0
+Size=80,60
+Color=-66914
+PossibleValuesOrder=s1,s2,s3,s4
+
+% Ordinary Variables
+
+
+Node=OX1
+Type=OrdinalVar
+Position=233.0,26.0
+Size=123,60
+Color=-5178237
+
+% MFrag
+MFrag=DMFrag3
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=ParentToCount
+Type=DomainResidentNode
+Position=160.0,107.0
+Size=141,60
+Color=-66914
+PossibleValuesOrder=true,false,absurd
+
+Node=CardinalityExample
+Type=DomainResidentNode
+Position=162.0,289.0
+Size=169,60
+Color=-66914
+PossibleValuesOrder=zero,one,two,more
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=16.0,10.0
+Size=105,60
+Color=-5178237
+
+Node=y
+Type=OrdinalVar
+Position=151.0,19.0
+Size=105,60
+Color=-5178237
+
+% MFrag
+MFrag=DMFrag4
+NextOrdinaryVar=3
+
+% Resident nodes
+
+
+Node=MyNode
+Type=DomainResidentNode
+Position=94.0,271.0
+Size=107,60
+Color=-66914
+PossibleValuesOrder=true,false,absurd
+
+Node=Parent
+Type=DomainResidentNode
+Position=94.0,132.0
+Size=99,60
+Color=-66914
+PossibleValuesOrder=true,false,absurd
+
+% Ordinary Variables
+
+
+Node=x
+Type=OrdinalVar
+Position=93.0,34.0
+Size=105,60
+Color=-5178237
+
+Node=y
+Type=OrdinalVar
+Position=204.0,38.0
+Size=105,60
+Color=-5178237
+
+% Object Entity Instances

@@ -1,0 +1,94 @@
+// ~->[DNET-1]->~
+
+// File created by UnBBayes.
+
+bnet Oil_wildcatter {
+autoupdate = TRUE;
+
+node Oil {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (dry, wet, soaking);
+	parents = ();
+	probs = 
+		(0.5, 0.3, 0.2);
+	title = "Amount of oil";
+	visual V1 {
+		center = (100, 50);
+		};
+	};
+
+node Test {
+	kind = DECISION;
+	discrete = TRUE;
+	chance = DETERMIN;
+	states = (yes, no);
+	parents = ();
+	title = "Seismic test?";
+	visual V1 {
+		center = (300, 50);
+		};
+	};
+
+node Seismic {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (closed, open, diffuse);
+	parents = (Oil, Test);
+	probs = 
+		(((0.1, 0.3, 0.6),
+		  (0.33333334, 0.33333334, 0.33333334)),
+		 ((0.3, 0.4, 0.3),
+		  (0.33333334, 0.33333334, 0.33333334)),
+		 ((0.5, 0.4, 0.1),
+		  (0.33333334, 0.33333334, 0.33333334)));
+	title = "Seismic structure";
+	visual V1 {
+		center = (300, 200);
+		};
+	};
+
+node Drill {
+	kind = DECISION;
+	discrete = TRUE;
+	chance = DETERMIN;
+	states = (yes, no);
+	parents = (Seismic, Test);
+	title = "Drill?";
+	visual V1 {
+		center = (500, 200);
+		};
+	};
+
+node Cost {
+	kind = UTILITY;
+	discrete = FALSE;
+	measure = RATIO;
+	chance = DETERMIN;
+	parents = (Test);
+	functable = 
+		(-10.0, 0.0);
+	title = "Cost of the test";
+	visual V1 {
+		center = (500, 50);
+		};
+	};
+
+node Payoff {
+	kind = UTILITY;
+	discrete = FALSE;
+	measure = RATIO;
+	chance = DETERMIN;
+	parents = (Drill, Oil);
+	functable = 
+		((-70.0, 50.0, 200.0),
+		 (0.0, 0.0, 0.0));
+	title = "Payoff of drilling";
+	visual V1 {
+		center = (300, 350);
+		};
+	};
+
+};
