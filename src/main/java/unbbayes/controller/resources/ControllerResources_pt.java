@@ -100,7 +100,6 @@ public class ControllerResources_pt extends ListResourceBundle {
 		{"stdDev", "Desv. Padrão"}, 
 		
 		/* Java helper */
-		{"helperDialogTitle", "Ajuda"},
 
 		//Network Controller
 		{"logDialogTitle", "Log"},

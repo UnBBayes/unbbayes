@@ -379,20 +379,6 @@
 		</dependency>
 
 
-		<!-- JAVAHELP -->
-		<dependency>
-			<!--
-				JavaHelp is an open source software, a full-featured,
-				platform-independent, extensible help system that enables you to
-				incorporate online help in applets, components, applications,
-				operating systems, and devices.
-				http://java.sun.com/javase/technologies/desktop/javahelp/
-			-->
-			<groupId>javax.help</groupId>
-			<artifactId>javahelp</artifactId>
-			<version>2.0.02</version>
-		</dependency>
-		<!-- JAVAHELP -->
 		
 		<!-- PLOT-GRAPHICS -->
 		<!-- Used for plotting some graphics. -->
