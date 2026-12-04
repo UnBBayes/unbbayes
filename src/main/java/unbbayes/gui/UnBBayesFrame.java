@@ -1256,6 +1256,8 @@ public class UnBBayesFrame extends JFrame {
 		windowMenu.add(tileItem);
 		windowMenu.add(tileHorizontallyItem);
 		helpMenu.add(helpItem);
+		// the UnBBayes Assistant (issue #489)
+		helpMenu.add(unbbayes.gui.assistant.AssistantWindow.menuItem(this));
 		helpMenu.add(aboutItem);
 
 		menu.add(fileMenu);
@@ -1598,7 +1600,8 @@ public class UnBBayesFrame extends JFrame {
 					URL iconUrl = pluginManager.getPluginClassLoader(
 							ext.getDeclaringPluginDescriptor()).getResource(
 							iconParam.valueAsString());
-					icon = (iconUrl != null) ? new ImageIcon(iconUrl) : null;
+					// an .svg icon is drawn at toolbar size like the core's own (issue #334)
+					icon = SvgIcons.fromUrl(iconUrl);
 				}
 
 				// use default icon if the icon is not found or invalid

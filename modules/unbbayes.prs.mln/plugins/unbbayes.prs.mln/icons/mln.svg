@@ -1,0 +1,12 @@
+<!-- UnBBayes MLN plug-in icon (issue #334): a Markov network, four variables joined by undirected edges in a cycle with one chord. Drawn in Lucide's style like the core's icons (24x24, 2px round stroke, currentColor, no fill). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="5" cy="5" r="3" />
+  <circle cx="19" cy="5" r="3" />
+  <circle cx="5" cy="19" r="3" />
+  <circle cx="19" cy="19" r="3" />
+  <path d="M8 5h8" />
+  <path d="M8 19h8" />
+  <path d="M5 8v8" />
+  <path d="M19 8v8" />
+  <path d="M7.1 16.9 16.9 7.1" />
+</svg>

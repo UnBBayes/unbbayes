@@ -262,6 +262,12 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	public void run() throws IllegalStateException {
 		
+		// check the network first: the code below reads its nodes (issue #325)
+		if (this.getNet() == null
+				|| this.getNet().getNodes().size() == 0) {
+			throw new IllegalStateException(resource.getString("EmptyNetException"));
+		}
+		
 		// if this is true, we will not attempt to use dynamic junction tree compilation.
 		// I'm using a boolean var here instead of putting it directly in the if-clause, 
 		// because if an exception if thrown, I want to set this to true and compile junction tree normally
@@ -295,10 +301,6 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				
 				for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 					listener.onBeforeRun(this);
-				}
-				if (this.getNet() == null
-						|| this.getNet().getNodes().size() == 0) {
-					throw new IllegalStateException(resource.getString("EmptyNetException"));
 				}
 				
 				this.runDynamicJunctionTreeCompilation();
