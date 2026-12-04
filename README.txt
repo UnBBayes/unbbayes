@@ -1,18 +1,16 @@
-CONFIGURING MAVEN
-------------------
+BUILDING
+--------
 
-The first thing needed is to install the maven project in your computer.
-The newest version should work, but UnBBayes was built using maven 2, so you may want to download version 2 for compatibility.
+UnBBayes is a Maven project. You need a JDK (8 or later; the build is tested
+with Java 21) and Maven 3. From the project's root folder:
 
+mvn -DskipTests package assembly:single
 
-You will also need to install a maven plugin for your Eclipse, so that
-dependencies are automatically solved for projects in your workspace.
-Newer versions of eclipse already comes with a maven plugin. Please, make sure you have
-downloaded an eclipse version which comes with the "m2e" plugin.
+This creates the distribution zip in target/. The jar in target/ does not start
+on its own, because it needs the lib/ folder that only the zip contains.
+Any IDE with Maven support can import the project from pom.xml.
 
-Sometimes, your maven plugin may not understand that UnBBayes is a maven project.
-In such case, please right click the project's root folder, and
-choose "Configure > Convert to Maven Project".
+See README.md and the documentation site (docs/, built with MkDocs) for more.
 
 
 
@@ -26,7 +24,7 @@ and the candidates features and bugs for the next version in README.txt.
 3. Change the unbbayes.properties file to the correct version
 4. Create dist file. Go to the projects root folder command line and run*:
 
-mvn assembly:assembly -Dmaven.test.skip=true
+mvn -DskipTests package assembly:single
 
 5. Make a few changes in the generated dist file. 
 a) Unzip the distribution file somewhere. Remove unnecessary example files (until examples folder is cleaned up).
