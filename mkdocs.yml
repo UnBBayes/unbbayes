@@ -104,11 +104,14 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - 'Experimental: Aprender uma árvore de decisão com o UnBMiner': pt/mineracao-de-dados.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
+      - 'Experimental: Learn a decision tree with UnBMiner': tutorials/data-mining.md
+      - 'Experimental: Learn a decision tree with the API': tutorials/data-mining-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
