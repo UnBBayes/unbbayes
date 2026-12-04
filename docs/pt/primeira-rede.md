@@ -16,6 +16,9 @@ interface em português; entre parênteses, os da interface em inglês.
     abaixo não dependem do visual: foram calculadas pelo próprio UnBBayes (veja a
     [última seção](#confira-pela-linha-de-comando)).
 
+<!-- The probabilities on this page (sections 3 and 4 and the command-line output) are checked by
+     src/test/java/unbbayes/docs/FirstNetworkPageTest.java. Change them there too (#152). -->
+
 ## A história
 
 > Um paciente chega a uma clínica de doenças do tórax com falta de ar (*dispneia*). A dispneia pode ser
