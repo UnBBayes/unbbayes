@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.net.URL;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -18,6 +19,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.Node;
 import unbbayes.util.Debug;
 
 /**
@@ -247,6 +249,114 @@ public class IterativeSecondOrderJunctionTreeAlgorithmTest {
 				assertTrue("Node = " + node + ", N = " + summary.getN(),
 						summary.getN() == alg.getMaxIterations()
 								|| summary.getN() == 10);
+			}
+		}
+	}
+
+	/**
+	 * Regression test for #178. With
+	 * {@link IterativeSecondOrderJunctionTreeAlgorithm#setToPropagateOnFirstRun(boolean)}
+	 * on, {@link IterativeSecondOrderJunctionTreeAlgorithm#propagate()} with
+	 * evidence used to re-enter itself through {@link JunctionTreeAlgorithm#reset()}
+	 * (called by the default listener before each propagation). The nested
+	 * call backed up a sampled CPT as the original one, so the net was left
+	 * with a random CPT and the marginals were the posterior of that random
+	 * CPT. This test checks that the CPTs are restored, that the marginals are
+	 * the exact posterior of the original CPTs, and that the summary
+	 * statistics hold one value per sample.
+	 */
+	@Test
+	public void testPropagateWithEvidenceRestoresTables() throws Exception {
+		URL url = getClass().getResource("/N1N2N3_counts.net");
+		assertNotNull(url);
+
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO()
+				.load(new File(url.toURI()));
+		// a second copy of the same net, for the exact posterior
+		ProbabilisticNetwork exactNet = (ProbabilisticNetwork) new CountCompatibleNetIO()
+				.load(new File(url.toURI()));
+
+		// back up the original CPTs
+		Map<String, float[]> originalTables = new HashMap<String, float[]>();
+		for (Node node : net.getNodes()) {
+			PotentialTable table = ((ProbabilisticNode) node)
+					.getProbabilityFunction();
+			float[] values = new float[table.tableSize()];
+			for (int i = 0; i < values.length; i++) {
+				values[i] = table.getValue(i);
+			}
+			originalTables.put(node.getName(), values);
+		}
+
+		int iterations = 50;
+		IterativeSecondOrderJunctionTreeAlgorithm alg = new IterativeSecondOrderJunctionTreeAlgorithm(
+				net, iterations, 60000);
+		alg.setToPropagateOnFirstRun(true);
+		alg.run();
+		assertTablesEqual(originalTables, net);
+
+		// exact posterior of the original CPTs, with the same evidence
+		JunctionTreeAlgorithm exact = new JunctionTreeAlgorithm(exactNet);
+		exact.run();
+		((ProbabilisticNode) exactNet.getNode("N3")).addFinding(0);
+		exact.propagate();
+
+		((ProbabilisticNode) net.getNode("N3")).addFinding(0);
+
+		// propagate more than once, as a user would after each new finding
+		for (int run = 0; run < 3; run++) {
+			alg.propagate();
+
+			// the CPTs must be the original ones
+			assertTablesEqual(originalTables, net);
+
+			// the marginals must be the posterior of the original CPTs
+			for (Node node : net.getNodes()) {
+				ProbabilisticNode exactNode = (ProbabilisticNode) exactNet
+						.getNode(node.getName());
+				for (int state = 0; state < node.getStatesSize(); state++) {
+					assertEquals("run " + run + ", " + node + ", state " + state,
+							exactNode.getMarginalAt(state),
+							((ProbabilisticNode) node).getMarginalAt(state),
+							0.0001f);
+				}
+			}
+
+			// the means are averages over the samples of this propagation
+			// only (one value per sample, no nested propagation)
+			@SuppressWarnings({ "unchecked", "rawtypes" })
+			Map<ProbabilisticNode, List<StatisticalSummary>> statMap = ((Map) net
+					.getProperty(
+							IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME));
+			assertNotNull(statMap);
+			for (Entry<ProbabilisticNode, List<StatisticalSummary>> entry : statMap
+					.entrySet()) {
+				double[] means = entry.getKey().getMean();
+				assertNotNull(means);
+				double sum = 0;
+				for (int state = 0; state < entry.getValue().size(); state++) {
+					StatisticalSummary summary = entry.getValue().get(state);
+					assertEquals(entry.getKey().toString(), iterations,
+							summary.getN());
+					assertEquals(summary.getMean(), means[state], 0.000001);
+					sum += means[state];
+				}
+				assertEquals(entry.getKey().toString(), 1d, sum, 0.0001);
+			}
+			assertEquals(1d, net.getNode("N3").getMean()[0], 0.00005);
+		}
+	}
+
+	private static void assertTablesEqual(Map<String, float[]> expected,
+			ProbabilisticNetwork net) {
+		for (Entry<String, float[]> entry : expected.entrySet()) {
+			PotentialTable table = ((ProbabilisticNode) net
+					.getNode(entry.getKey())).getProbabilityFunction();
+			assertEquals(entry.getKey(), entry.getValue().length,
+					table.tableSize());
+			for (int i = 0; i < entry.getValue().length; i++) {
+				assertEquals("CPT of " + entry.getKey() + ", cell " + i,
+						entry.getValue()[i], table.getValue(i), 0f);
 			}
 		}
 	}
