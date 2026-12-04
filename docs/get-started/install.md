@@ -20,12 +20,13 @@ If the command is not found, install a JDK or JRE and open a new terminal.
 
 ### Option A: the release zip
 
-The latest release is **4.22.18** (March 2020). It is published on SourceForge:
+The latest release is **4.22.18** (March 2020). It is published on GitHub Releases:
 
-1. Download `unbbayes-4.22.18-dist.zip` from
-   [SourceForge, folder Core/4.22.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.22.X/).
-   Newer, unofficial builds of `main` are in the
-   [SNAPSHOTS folder](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/SNAPSHOTS/).
+1. Download [`unbbayes-4.22.18-dist.zip`](https://github.com/UnBBayes/unbbayes/releases/download/core-4.22.18/unbbayes-4.22.18-dist.zip)
+   from the [core-4.22.18 release](https://github.com/UnBBayes/unbbayes/releases/tag/core-4.22.18).
+   [Downloads](downloads.md) lists all releases, the plug-ins, the unofficial 4.22.19 snapshots
+   and how to check a download. The same files are on the
+   [SourceForge mirror](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Core/4.22.X/).
 2. Unzip it anywhere. You get a folder `unbbayes-4.22.18/` with:
 
     | File or folder | What it is |

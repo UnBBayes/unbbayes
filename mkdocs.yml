@@ -98,6 +98,7 @@ nav:
   - Get started:
       - get-started/index.md
       - Install and run: get-started/install.md
+      - Downloads: get-started/downloads.md
       - Your first Bayesian network: get-started/first-network.md
       - Português:
           - pt/index.md
