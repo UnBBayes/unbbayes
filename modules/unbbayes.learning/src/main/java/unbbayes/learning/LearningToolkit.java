@@ -29,6 +29,8 @@ public abstract class LearningToolkit{
 	public Map<String, LearningNode> data_variables = new HashMap<String, LearningNode>(); 
     
 	Map<LearningNode, float[][]> dataBaseForEachRV = new HashMap<LearningNode, float[][]>();
+	/** Names of the parents, in order, that the counts in {@link #dataBaseForEachRV} were made for (LEARN-06, #364). */
+	Map<LearningNode, List<String>> parentsForEachRV = new HashMap<LearningNode, List<String>>();
 
     protected long caseNumber;
     protected int[][] dataBase;
@@ -68,6 +70,19 @@ public abstract class LearningToolkit{
 	 * @see CountCompatibleNetIO#DEFAULT_COUNT_TABLE_PREFIX
 	 * @see #getEmptyNet()
 	 */
+	/** Whether both tables have the same variables in the same order. */
+	private static boolean hasSameVariables(PotentialTable first, PotentialTable second) {
+		if (first.getVariablesSize() != second.getVariablesSize()) {
+			return false;
+		}
+		for (int i = 0; i < first.getVariablesSize(); i++) {
+			if (first.getVariableAt(i) != second.getVariableAt(i)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	protected void getProbability(float[][] arrayNijk, LearningNode variable) {
 		List<List<Integer>> instanceVector;
 		List<Integer> instance = new ArrayList<>();
@@ -105,6 +120,10 @@ public abstract class LearningToolkit{
 				String tablePropName = CountCompatibleNetIO.DEFAULT_COUNT_TABLE_PREFIX + variable.getName();
 				PotentialTable countTable = null;
 				countTable = (PotentialTable) getLearnedNet().getProperty(tablePropName);
+				if (countTable != null && !hasSameVariables(countTable, variable.getProbabilidades())) {
+					// made for another parent set: start a new table of counts (LEARN-06, #364)
+					countTable = null;
+				}
 				if (countTable == null) {
 					countTable = new ProbabilisticTable();
 					for (int varIndex = 0; varIndex < variable.getProbabilidades().getVariablesSize(); varIndex++) {
@@ -272,6 +291,11 @@ public abstract class LearningToolkit{
 			}
 			 
 			dataBaseForEachRV.put(variable, arrayNijk);
+			List<String> parentNames = new ArrayList<String>();
+			for (Node parent : parents) {
+				parentNames.add(parent.getName());
+			}
+			parentsForEachRV.put(variable, parentNames);
 		} 
 
 		int parentsLength = parents.size();
