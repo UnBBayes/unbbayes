@@ -65,7 +65,7 @@ se ligam:
 | DistanceTimeslice18 e DistanceTimeslice21 | DistanceTimeslice21_DistFromOwn |
 
 Uma rede orientada a objetos pode montar esta mesma MSBN a partir de classes, com cada seção sendo uma
-instância de uma classe ([#417](https://github.com/UnBBayes/unbbayes/issues/417) traz esse tutorial).
+instância de uma classe (veja [Redes orientadas a objetos](redes-orientadas-a-objetos.md)).
 
 ## 1. Abra a pasta
 

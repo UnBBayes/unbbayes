@@ -63,7 +63,7 @@ are linked:
 | DistanceTimeslice18 and DistanceTimeslice21 | DistanceTimeslice21_DistFromOwn |
 
 An object-oriented network can build this same MSBN from classes, with each section an instance of a class
-([#417](https://github.com/UnBBayes/unbbayes/issues/417) adds that tutorial).
+(see [Object-oriented networks](oobn.md)).
 
 ## 1. Open the folder
 
