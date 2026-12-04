@@ -545,5 +545,8 @@ public class GuiResources extends ListResourceBundle {
 		{"resizeCanvasToolTip","Expand canvas size"},
 		
 		{"filterNodeToolTip", "Filter Node (Ctrl + L)"},
+		
+		{"evaluationUnsampledTargetStates", "Never sampled: {0}. Raise the sample size."},
+		{"evaluationUnsampledTargetStatesToolTip", "These target states did not occur in any trial: their confusion matrix columns are zeros instead of estimates, the PCC is too low and the error cannot be estimated."},
 	};
 }

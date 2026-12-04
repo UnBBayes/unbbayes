@@ -141,6 +141,8 @@ public class EvaluationController {
 			
 			evaluationPane.setErrorValue(evaluation.getError());
 			
+			evaluationPane.setUnsampledTargetStates(evaluation.getUnsampledTargetStates());
+			
 			evaluationPane.addOutputValues(evidenceEvaluationList);
 			
 			node = (ProbabilisticNode)network.getNode(targetNodeNameList.get(0));

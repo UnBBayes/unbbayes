@@ -546,5 +546,8 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"resizeCanvasToolTip","Aumentar tamanho da tela de pintura"},
 		
 		{"filterNodeToolTip", "Filtrar nó (Ctrl + L)"},
+		
+		{"evaluationUnsampledTargetStates", "Nunca amostrados: {0}. Aumente o tamanho da amostra."},
+		{"evaluationUnsampledTargetStatesToolTip", "Estes estados do nó alvo não ocorreram em nenhuma amostra: suas colunas na matriz de confusão são zeros em vez de estimativas, o PCC fica subestimado e o erro não pode ser estimado."},
 	};
 }

@@ -400,19 +400,24 @@ public abstract class AMonteCarloSampling implements IMonteCarloSampling {
 	 * Calculate the factors necessary to transform the linear coordinate into a multidimensional 
 	 * one (which is the the state for each possible node - target and evidence).
 	 * FactorForNode[i + 1] = ProductOf(NumberOfStates[i]), for all previous nodes (i).
+	 * @throws IllegalStateException if the number of configurations of the sampled nodes (the
+	 * product of their numbers of states) exceeds Integer.MAX_VALUE, so that the int linear
+	 * coordinate would overflow and different configurations would share it (#69).
 	 */
 	protected void computeFactors() {
 		int size = samplingNodeOrderQueue.size();
-		if (factors == null || factors.length != size) {
-		   factors = new int[size];
+		int[] newFactors = new int[size];
+		int product = 1;
+		for (int i = 0; i < size; i++) {
+			newFactors[i] = product;
+			try {
+				product = Math.multiplyExact(product, samplingNodeOrderQueue.get(i).getStatesSize());
+			} catch (ArithmeticException e) {
+				throw new IllegalStateException("The sampled network has more state configurations than "
+						+ "Integer.MAX_VALUE, so they cannot be indexed by an int linear coordinate.", e);
+			}
 		}
-		
-		factors[0] = 1;
-		Node node;
-		for (int i = 1; i < size; i++) {
-			node = samplingNodeOrderQueue.get(i-1);
-			factors[i] = factors[i-1] * node.getStatesSize();
-		}
+		factors = newFactors;
 	}
 
 	/**

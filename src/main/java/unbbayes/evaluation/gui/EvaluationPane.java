@@ -6,11 +6,13 @@ import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.text.DecimalFormat;
+import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.Set;
 
 import javax.swing.AbstractListModel;
@@ -26,6 +28,7 @@ import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.UIManager;
 import javax.swing.ListModel;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.JTableHeader;
@@ -46,6 +49,9 @@ public class EvaluationPane extends JPanel {
 
 	private static final long serialVersionUID = 1L;
 	
+	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
+			unbbayes.gui.resources.GuiResources.class.getName());
+	
 	public JPanel mainPane;
 	
 	private JTable inputTable;
@@ -53,6 +59,8 @@ public class EvaluationPane extends JPanel {
 	private JFormattedTextField sampleSizeTextField;
 	private JLabel errorLabel;
 	private JFormattedTextField errorTextField;
+	/** warns about target states that were never sampled (#69); hidden when there are none */
+	private JLabel unsampledWarningLabel;
 	private JButton runButton;
 	private JButton cancelButton;
 	private JProgressBar progressBar;
@@ -125,6 +133,12 @@ public class EvaluationPane extends JPanel {
 		sampleSizePane.add(sampleSizeTextField);
 		sampleSizePane.add(errorLabel);
 		sampleSizePane.add(errorTextField);
+		
+		unsampledWarningLabel = new JLabel();
+		unsampledWarningLabel.setIcon(UIManager.getIcon("OptionPane.warningIcon"));
+		unsampledWarningLabel.setToolTipText(resource.getString("evaluationUnsampledTargetStatesToolTip"));
+		unsampledWarningLabel.setVisible(false);
+		sampleSizePane.add(unsampledWarningLabel);
 		
 		mainPane.add(sampleSizePane);
 	}
@@ -339,6 +353,27 @@ public class EvaluationPane extends JPanel {
 	
 	public void setErrorValue(float errorValue) {
 		errorTextField.setValue(errorValue);
+	}
+	
+	/**
+	 * Shows a warning next to the error field naming the target states that were never
+	 * sampled, or hides it if there are none (#69).
+	 * @param states names of the never sampled target states.
+	 */
+	public void setUnsampledTargetStates(List<String> states) {
+		if (states == null || states.isEmpty()) {
+			unsampledWarningLabel.setText("");
+			unsampledWarningLabel.setVisible(false);
+		} else {
+			unsampledWarningLabel.setText(MessageFormat.format(
+					resource.getString("evaluationUnsampledTargetStates"), String.join(", ", states)));
+			unsampledWarningLabel.setVisible(true);
+		}
+	}
+	
+	/** @return the text of the warning about never sampled target states, empty if hidden. */
+	public String getUnsampledTargetStatesWarning() {
+		return unsampledWarningLabel.isVisible() ? unsampledWarningLabel.getText() : "";
 	}
 	
 	private class CMOutputTableModel extends AbstractTableModel {

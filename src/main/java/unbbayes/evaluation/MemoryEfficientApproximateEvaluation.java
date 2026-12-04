@@ -3,15 +3,11 @@ package unbbayes.evaluation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
-import java.util.Set;
-import java.util.Map.Entry;
 
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
-import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
 import unbbayes.simulation.montecarlo.sampling.MapMonteCarloSampling;
 import unbbayes.util.Debug;
 
@@ -20,6 +16,8 @@ import unbbayes.util.Debug;
  * sample of the network kept as a map from each distinct sampled configuration to the number
  * of times it was sampled. The evidence configurations are sampled, while the posterior of the
  * target given each sampled configuration is computed exactly with the junction tree (#61).
+ * Configurations are kept by their states, so any number of possible configurations works
+ * (#69).
  * See {@link SampledConfusionMatrix}.
  */
 public class MemoryEfficientApproximateEvaluation extends AEvaluation {
@@ -30,9 +28,11 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 
 	private int sampleSize;
 
-	IMonteCarloSampling mc;
+	MapMonteCarloSampling mc;
 	
-	Set<Map.Entry<Integer,Integer>> sampledSet;
+	/** each distinct sampled configuration, and the number of times it was sampled */
+	private byte[][] sampledConfigurations;
+	private int[] timesSampled;
 	
 	// It will change when more than one target node is allowed
 	private TreeVariable targetNode;
@@ -100,9 +100,11 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		mc.start(net, sampleSize);
 		long end = System.currentTimeMillis();
 		Debug.println("Time elapsed for sampling: " + (float)(end-init)/1000);
-		sampledSet = mc.getSampledStatesMap().entrySet();
+		// Not getSampledStatesMap(), whose int keys overflow on large networks (#69).
+		sampledConfigurations = mc.getSampledStatesCompactMatrix();
+		timesSampled = mc.getStatesSetTimesSampled();
 		Debug.println("Sample size: " + sampleSize);
-		Debug.println("Sample map size: " + sampledSet.size());
+		Debug.println("Sample map size: " + sampledConfigurations.length);
 //		show(sampleMatrix);
 
 		super.evaluate(targetNodeNameList, evidenceNodeNameList, onlyGCM);
@@ -147,11 +149,12 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
 				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
 				positionTargetNodeList[0], positionEvidenceNodeList);
-		for (Entry<Integer, Integer> entry : sampledSet) {
-			estimate.add(mc.getMultidimensionalCoord(entry.getKey()), 1, entry.getValue());
+		for (int k = 0; k < sampledConfigurations.length; k++) {
+			estimate.add(sampledConfigurations[k], 1, timesSampled[k]);
 		}
 		float[][] CM = estimate.getCM();
 		lastPCCStandardError = estimate.getPCCStandardError();
+		lastUnsampledTargetStates = estimate.getUnsampledStates();
 
         long end = System.currentTimeMillis();
         Debug.println("Time elapsed for computing CM: " + (float)(end-init)/1000);

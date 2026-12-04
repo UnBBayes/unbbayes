@@ -47,6 +47,8 @@ public interface IMonteCarloSampling extends ILongTaskProgressObservable {
 	 * Returns the generated sample map, with key = linear coord (representing the sates sampled) and 
 	 * value = number of times this key was sampled.
 	 * @return The generated sample map.
+	 * @throws IllegalStateException if the network has more state configurations than
+	 * Integer.MAX_VALUE, which an int key cannot index (#69).
 	 * @deprecated use {@link #getSampledStatesMatrix()}
 	 */
 	public Map<Integer,Integer> getSampledStatesMap();
