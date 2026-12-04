@@ -104,11 +104,15 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - Experimente as redes bayesianas subjetivas: pt/sbn.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
+      - Experimental:
+          - Try subjective Bayesian networks: tutorials/sbn.md
+          - Try subjective Bayesian networks with the API: tutorials/sbn-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
