@@ -120,8 +120,8 @@ public class JunctionTreeAlgorithmHeadlessTest {
 	/**
 	 * The bytecode of {@link JunctionTreeAlgorithm} must not refer to Swing nor to
 	 * GUI classes (the GUI code was moved to unbbayes.gui.option.JunctionTreeAlgorithmGUIListener).
-	 * Note: this checks the algorithm class only; other model classes (e.g. INode, which extends
-	 * javax.swing.tree.TreeNode) still depend on Swing types.
+	 * Note: this checks the algorithm class only; the GUI references of the other core classes
+	 * are tracked by unbbayes.architecture.CoreGuiDependencyAllowListTest (#65).
 	 */
 	@Test
 	public void testAlgorithmBytecodeHasNoGuiReferences() throws Exception {
