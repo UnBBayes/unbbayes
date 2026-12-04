@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - LIKELIHOOD WEIGHTING SIMULATION VERSION 1.1.0
+UNBBAYES PLUGIN - LEAST AND MOST PROBABLE EXPLANATION ALGORITHMS (unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm)
 ----------------------------
 FEATURE LIST		
 Number	Request ID	Summary

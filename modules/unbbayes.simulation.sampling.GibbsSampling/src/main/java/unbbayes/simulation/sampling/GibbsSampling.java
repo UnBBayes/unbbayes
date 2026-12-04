@@ -21,9 +21,16 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener;
 
 /**
  * 
- * Likelihood Weighting sampling based on MC sampling. However, it does not 
- * sample for the evidence nodes, it just sets as the given state, and it 
- * calculates P(E|Par(E)) for each trial. 
+ * Gibbs sampling: approximate inference by a Markov chain over the states of all nodes.
+ * <p>
+ * The first trial draws one sample with {@link LikelihoodWeightingSampling} as the starting point.
+ * Each later trial copies the previous trial's states and resamples one non-evidence node (the
+ * nodes take turns in sampling order) from its distribution given its Markov blanket: its parents,
+ * its children and its children's parents. Evidence nodes keep their evidence state.
+ * <p>
+ * The marginals are not counts of sampled states: every trial adds each non-evidence node's
+ * Markov-blanket distribution to {@link #marginalMap} (a Rao-Blackwellised estimate), and
+ * {@link #fillMarginals()} normalizes the sums. There is no burn-in: every trial counts.
  * 
  * @author Rommel Carvalho (rommel.carvalho@gmail.com)
  *
@@ -62,8 +69,7 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	}
 	
 	/**
-	 * Responsible for setting the initial variables for Likelihood Weighting.
-	 * Besides sampling (like MC), it calculates P(E|Par(E)) for each trial.
+	 * Runs Gibbs sampling on the network and stores the estimated marginals in its nodes.
 	 * @param pn Probabilistic network that will be used for sampling.
 	 * @param nTrials Number of trials to generate.
 	 * @param ellapsedTimeMillis : the sampling process will stop after executing this amount of time
@@ -126,8 +132,8 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 
 	@Override
 	/**
-	 * It does the same thing as the MC sampling, but now it calculates P(E|Par(E)) \
-	 * for each trial. 
+	 * One Gibbs step: resamples one non-evidence node given its Markov blanket, then adds every
+	 * non-evidence node's Markov-blanket distribution to {@link #marginalMap}.
 	 */
 	protected void simulate(int nTrial) {
 		double[] pmf;
