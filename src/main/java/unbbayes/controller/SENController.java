@@ -17,6 +17,7 @@ import javax.swing.event.TableModelListener;
 import unbbayes.gui.ExplanationProperties;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.continuous.ContinuousNormalDistributionPane;
+import unbbayes.gui.table.CptTableStyle;
 import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
 import unbbayes.gui.table.GUIPotentialTableImpl;
 import unbbayes.gui.table.IGUIPotentialTable;
@@ -38,6 +39,7 @@ import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
+import unbbayes.gui.option.JunctionTreeAlgorithmGUIListener;
 import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
 
 public class SENController {
@@ -70,6 +72,38 @@ public class SENController {
 
 	public void setInferenceAlgorithm(IInferenceAlgorithm inferenceAlgorithm) {
 		this.inferenceAlgorithm = inferenceAlgorithm;
+	}
+
+	/** Shows an error message to the user. */
+	public interface ErrorReporter {
+		/**
+		 * @param title title of the message
+		 * @param message the message
+		 */
+		void showError(String title, String message);
+	}
+
+	/** Shows the error in a modal {@link JOptionPane}. */
+	public static final ErrorReporter DIALOG_ERROR_REPORTER = new ErrorReporter() {
+		public void showError(String title, String message) {
+			JOptionPane.showMessageDialog(null, message, title, JOptionPane.ERROR_MESSAGE);
+		}
+	};
+
+	private ErrorReporter errorReporter = DIALOG_ERROR_REPORTER;
+
+	/** @return how {@link #compilationFailed(Exception)} reports the error */
+	public ErrorReporter getErrorReporter() {
+		return errorReporter;
+	}
+
+	/**
+	 * @param errorReporter how {@link #compilationFailed(Exception)} reports the error;
+	 * {@link #DIALOG_ERROR_REPORTER} by default. Tests set one that does not block on a
+	 * modal dialog (issue #121).
+	 */
+	public void setErrorReporter(ErrorReporter errorReporter) {
+		this.errorReporter = errorReporter;
 	}
 
 	/** Load resource file from this package */
@@ -180,6 +214,10 @@ public class SENController {
 					TreeVariable n = (TreeVariable)node;
 	        		n.resetLikelihood();
 	        		n.resetEvidence();
+	        		// likelihood evidence lives in a virtual node once propagated: remove it too (issue #142)
+	        		if (this.getInferenceAlgorithm() instanceof JunctionTreeAlgorithm) {
+	        			((JunctionTreeAlgorithm) this.getInferenceAlgorithm()).removeVirtualNodes(node);
+	        		}
 	        		propagate();
 	        	}
 				screen.getEvidenceTree().updateTree(true);
@@ -260,6 +298,23 @@ public class SENController {
 	 */
 	public boolean compileNetwork() {
 		long ini = System.currentTimeMillis();
+		prepareCompilation();
+		try {
+			runCompilation();
+		} catch (Exception e) {
+			compilationFailed(e);
+			return false;
+		}
+		compilationSucceeded(ini);
+		return true;
+	}
+
+	/**
+	 * First step of {@link #compileNetwork()}: shows the wait cursor and resets the node
+	 * copies and the evidence tree to the current network. Touches Swing, so it must run
+	 * on the event dispatch thread (issue #117).
+	 */
+	public void prepareCompilation() {
 		screen.setCursor(new Cursor(Cursor.WAIT_CURSOR));
 		
 		// Make sure the copy of the nodes is updated due to changes in the network. (only possible in the edition mode).
@@ -267,28 +322,46 @@ public class SENController {
 		// Also used to make sure the tree is updated with the network changes, if there is any. The expanded nodes are also 
 		// gone to its default (all expanded).
 		screen.getEvidenceTree().resetTree();
-		
-		
-		try {
-			singleEntityNetwork.resetEvidences();
-			this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
-			this.getInferenceAlgorithm().run();
-		} catch (Exception e) {
-			Debug.println(getClass(), "Error compiling network", e);
-			JOptionPane.showMessageDialog(null, e.getMessage(), resource
-					.getString("statusError"), JOptionPane.ERROR_MESSAGE);
-			screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
-			return false;
-		}
+	}
 
+	/**
+	 * Second step of {@link #compileNetwork()}: runs the inference algorithm on the
+	 * network. Does not touch Swing, so it may run on a background thread, after
+	 * {@link #prepareCompilation()} has returned (issue #117).
+	 * @throws Exception whatever the inference algorithm throws
+	 */
+	public void runCompilation() throws Exception {
+		singleEntityNetwork.resetEvidences();
+		this.getInferenceAlgorithm().setNetwork(singleEntityNetwork);
+		// make sure the GUI updates which used to be hard-coded in JunctionTreeAlgorithm
+		// (compilation pane, status label) are performed (issue #40). Idempotent.
+		JunctionTreeAlgorithmGUIListener.install(this.getInferenceAlgorithm());
+		this.getInferenceAlgorithm().run();
+	}
+
+	/**
+	 * Last step of {@link #compileNetwork()} when {@link #runCompilation()} threw: reports
+	 * the error (with {@link #getErrorReporter()}) and restores the cursor. Must run on the event dispatch thread.
+	 */
+	public void compilationFailed(Exception e) {
+		Debug.println(getClass(), "Error compiling network", e);
+		getErrorReporter().showError(resource.getString("statusError"), e.getMessage());
+		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
+	}
+
+	/**
+	 * Last step of {@link #compileNetwork()} when it worked: restores the cursor and shows
+	 * the time since {@code startMillis} in the status bar. Must run on the event dispatch
+	 * thread.
+	 */
+	public void compilationSucceeded(long startMillis) {
 		//screen.getEvidenceTree().updateTree();
 
 		screen.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 
 		screen.setStatus(resource.getString("statusTotalTime")
-				+ df.format(((System.currentTimeMillis() - ini)) / 1000.0)
+				+ df.format(((System.currentTimeMillis() - startMillis)) / 1000.0)
 				+ resource.getString("statusSeconds"));
-		return true;
 	}
 	
 	/**
@@ -644,6 +717,9 @@ public class SENController {
 
 			// Shows the caret while editing cell.
 			table.setSurrendersFocusOnKeystroke(true);
+
+			// drawn like the state names of the CPT editor (issue #79)
+			CptTableStyle.installStateList(table);
 
 			// listener to change state name or reset to its previous value.
 			table.getModel().addTableModelListener(new TableModelListener() {

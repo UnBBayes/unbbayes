@@ -1,3 +1,6 @@
+See README.md for an overview, build and run instructions, and CONTRIBUTING.md
+for how to contribute.
+
 BUILDING
 --------
 
@@ -11,6 +14,22 @@ on its own, because it needs the lib/ folder that only the zip contains.
 Any IDE with Maven support can import the project from pom.xml.
 
 See README.md and the documentation site (docs/, built with MkDocs) for more.
+
+
+
+RUNNING FROM AN IDE (TRACKPAD PINCH ZOOM)
+------------------------------------------
+
+Trackpad pinch zoom on macOS needs a package that Java does not export by
+default. "java -jar unbbayes-<version>.jar" and the shipped unbbayes.sh and
+unbbayes.bat get it from the jar manifest (Add-Exports). When you run
+unbbayes.Main directly (an IDE run configuration, mvn exec, a plug-in
+launcher or "java -cp ..."), add this to the VM arguments:
+
+--add-exports java.desktop/com.apple.eawt.event=ALL-UNNAMED
+
+Without it, UnBBayes prints one line on standard error saying so, pinch does
+nothing, and Cmd + scroll still zooms. Other platforms can ignore this.
 
 
 
@@ -28,7 +47,10 @@ mvn -DskipTests package assembly:single
 
 5. Make a few changes in the generated dist file. 
 a) Unzip the distribution file somewhere. Remove unnecessary example files (until examples folder is cleaned up).
-b) Rename the jar file to unbbayes.jar.
+b) Rename the jar file to unbbayes.jar. The launchers unbbayes.sh and unbbayes.bat find the jar under
+either name and can be started from any folder (the plug-ins and config.cfg are looked up next to the jar).
+A config.cfg next to the jar is only read, as defaults: each user's settings are saved to ~/.unbbayes/config.cfg
+(or the folder given with -Dunbbayes.config.dir), so the installation folder can be read-only.
 c) Zip the remain files again (without the '-dist' part).
 
 -> NEW WEBSITE**
@@ -69,6 +91,26 @@ For instance, you can completely disable log4j by
 using a log4j.properties file containing the following configuration:
 
 	log4j.rootLogger = OFF
+
+SWING-FREE CORE GUARD RAILS
+---------------------------
+The model and I/O code (unbbayes.prs, unbbayes.io, unbbayes.util) is being made usable
+without Swing (see GitHub issue #54). Two tests in src/test/java/unbbayes/architecture
+keep it from getting worse:
+
+1. CoreGuiDependencyAllowListTest compares the references from the core to
+javax.swing, java.awt, unbbayes.gui, unbbayes.draw and unbbayes.controller with the
+allow-list src/test/resources/unbbayes/architecture/core-gui-dependencies.txt.
+A new reference fails the build, and so does a listed reference that no longer exists.
+After removing a GUI dependency (or, with a good reason, adding one), regenerate the
+list and commit the diff:
+
+	mvn test -Dtest=CoreGuiDependencyAllowListTest -Dunbbayes.updateGuiAllowList=true
+
+2. HeadlessSwingClassCountTest loads, compiles, propagates and saves asia.net in a
+headless JVM and counts the javax.swing and UnBBayes GUI classes it loaded. The counts
+may only go down: when the test prints that they went down, lower MAX_SWING_CLASSES and
+MAX_UNBBAYES_GUI_CLASSES in that test to the printed values.
 
 CANDIDATES FOR NEXT RELEASE
 ---------------------------
