@@ -26,6 +26,12 @@ public class WetGrassEvaluationTest {
 	 * Fixed seed for the Monte Carlo sample. With an unseeded sampler the estimates
 	 * wander around the expected values and testLCM failed now and then (e.g. 0.351
 	 * against 0.34 +- 0.01); a fixed seed makes every run see the same sample (#43).
+	 * <p>
+	 * The expected values are the exact ones, from ExactEvaluation on this network, rounded
+	 * to 4 decimals (#56). They used to be estimates; all were within DELTA of the exact
+	 * values, but some were off by up to 0.0032 (MI of Cloudy: 0.035 against 0.0318).
+	 * Over 20 seeds at 100,000 trials no confusion matrix entry or PCC checked here was more
+	 * than 0.0064 away from its exact value.
 	 */
 	private static final long SEED = 43L;
 	
@@ -80,12 +86,12 @@ public class WetGrassEvaluationTest {
 		float[][] cm = evaluationApproximate.getEvidenceSetCM();
 		
 		// CM
-		// [73.75 11.27]
-		// [26.25 88.73]
+		// [73.71 11.27]
+		// [26.29 88.73]
 		
 		// Columns add to one
-		assertEquals(.7375, cm[0][0], DELTA);
-		assertEquals(1-.7375, cm[1][0], DELTA);
+		assertEquals(.7371, cm[0][0], DELTA);
+		assertEquals(1-.7371, cm[1][0], DELTA);
 		assertEquals(.8873, cm[1][1], DELTA);
 		assertEquals(1-.8873, cm[0][1], DELTA);
 	}
@@ -95,8 +101,8 @@ public class WetGrassEvaluationTest {
 		
 		float pcc = evaluationApproximate.getEvidenceSetPCC();
 		
-		// Pcc = 81.24
-		assertEquals(.8124, pcc, DELTA);
+		// Pcc = 81.22
+		assertEquals(.8122, pcc, DELTA);
 	}
 	
 	@Test
@@ -135,14 +141,14 @@ public class WetGrassEvaluationTest {
 		float[][] cm = evidenceEvaluation.getMarginalCM();
 		
 		// MCM
-		// [43.5 24.5]
-		// [56.5 75.5]
+		// [43.33 24.29]
+		// [56.67 75.71]
 		
 		// Columns add to one
-		assertEquals(.435, cm[0][0], DELTA);
-		assertEquals(1-.435, cm[1][0], DELTA);
-		assertEquals(.755, cm[1][1], DELTA);
-		assertEquals(1-.755, cm[0][1], DELTA);
+		assertEquals(.4333, cm[0][0], DELTA);
+		assertEquals(1-.4333, cm[1][0], DELTA);
+		assertEquals(.7571, cm[1][1], DELTA);
+		assertEquals(1-.7571, cm[0][1], DELTA);
 		
 		
 		
@@ -154,14 +160,14 @@ public class WetGrassEvaluationTest {
 		cm = evidenceEvaluation.getMarginalCM();
 		
 		// MCM
-		// [66.5 14.5]
-		// [33.5 85.5]
+		// [66.70 14.27]
+		// [33.30 85.73]
 		
 		// Columns add to one
-		assertEquals(.665, cm[0][0], DELTA);
-		assertEquals(1-.665, cm[1][0], DELTA);
-		assertEquals(.855, cm[1][1], DELTA);
-		assertEquals(1-.855, cm[0][1], DELTA);
+		assertEquals(.6670, cm[0][0], DELTA);
+		assertEquals(1-.6670, cm[1][0], DELTA);
+		assertEquals(.8573, cm[1][1], DELTA);
+		assertEquals(1-.8573, cm[0][1], DELTA);
 		
 		
 		
@@ -173,14 +179,14 @@ public class WetGrassEvaluationTest {
 		cm = evidenceEvaluation.getMarginalCM();
 		
 		// MCM
-		// [69.0 13.5]
-		// [31.0 86.5]
+		// [69.26 13.18]
+		// [30.74 86.82]
 		
 		// Columns add to one
-		assertEquals(.69, cm[0][0], DELTA);
-		assertEquals(1-.69, cm[1][0], DELTA);
-		assertEquals(.865, cm[1][1], DELTA);
-		assertEquals(1-.865, cm[0][1], DELTA);
+		assertEquals(.6926, cm[0][0], DELTA);
+		assertEquals(1-.6926, cm[1][0], DELTA);
+		assertEquals(.8682, cm[1][1], DELTA);
+		assertEquals(1-.8682, cm[0][1], DELTA);
 		
 	}
 	
@@ -195,8 +201,8 @@ public class WetGrassEvaluationTest {
 		
 		float pcc = evidenceEvaluation.getMarginalPCC();
 		
-		// MPcc = 59.5
-		assertEquals(.595, pcc, DELTA);
+		// MPcc = 59.52
+		assertEquals(.5952, pcc, DELTA);
 		
 		
 		
@@ -207,8 +213,8 @@ public class WetGrassEvaluationTest {
 		
 		pcc = evidenceEvaluation.getMarginalPCC();
 		
-		// MPcc = 76.5
-		assertEquals(.765, pcc, DELTA);
+		// MPcc = 76.21
+		assertEquals(.7621, pcc, DELTA);
 		
 		
 		
@@ -219,8 +225,8 @@ public class WetGrassEvaluationTest {
 		
 		pcc = evidenceEvaluation.getMarginalPCC();
 		
-		// MPcc = 78.0
-		assertEquals(.78, pcc, DELTA);
+		// MPcc = 78.04
+		assertEquals(.7804, pcc, DELTA);
 		
 	}
 	
@@ -235,8 +241,8 @@ public class WetGrassEvaluationTest {
 		
 		float mi = evidenceEvaluation.getMarginalImprovement();
 		
-		// MI = 21.5
-		assertEquals(.215, mi, DELTA);
+		// MI = 21.70
+		assertEquals(.2170, mi, DELTA);
 		
 		
 		
@@ -247,8 +253,8 @@ public class WetGrassEvaluationTest {
 		
 		mi = evidenceEvaluation.getMarginalImprovement();
 		
-		// MI = 5.0
-		assertEquals(.05, mi, DELTA);
+		// MI = 5.01
+		assertEquals(.0501, mi, DELTA);
 		
 		
 		
@@ -259,8 +265,8 @@ public class WetGrassEvaluationTest {
 		
 		mi = evidenceEvaluation.getMarginalImprovement();
 		
-		// MI = 3.5
-		assertEquals(.035, mi, DELTA);
+		// MI = 3.18
+		assertEquals(.0318, mi, DELTA);
 		
 	}
 	
@@ -276,14 +282,14 @@ public class WetGrassEvaluationTest {
 		float[][] cm = evidenceEvaluation.getIndividualLCM();
 		
 		// LCM
-		// [40.5 25.5]
-		// [59.5 74.5]
+		// [40.29 25.59]
+		// [59.71 74.41]
 		
 		// Columns add to one
-		assertEquals(.405, cm[0][0], DELTA);
-		assertEquals(1-.405, cm[1][0], DELTA);
-		assertEquals(.745, cm[1][1], DELTA);
-		assertEquals(1-.745, cm[0][1], DELTA);
+		assertEquals(.4029, cm[0][0], DELTA);
+		assertEquals(1-.4029, cm[1][0], DELTA);
+		assertEquals(.7441, cm[1][1], DELTA);
+		assertEquals(1-.7441, cm[0][1], DELTA);
 		
 		
 		
@@ -295,17 +301,17 @@ public class WetGrassEvaluationTest {
 		cm = evidenceEvaluation.getIndividualLCM();
 		
 		// LCM
-		// [35.0 28.0]
-		// [65.0 72.0]
+		// [34.80 27.94]
+		// [65.20 72.06]
 		// The expected value used to be 34.0, which made the first column add to 99 and sat
-		// at the edge of DELTA: the estimate is about 0.348 (2,000,000 trials), so unseeded
-		// runs failed now and then with values like 0.351 (#43).
+		// at the edge of DELTA: the exact value is 0.3480, so unseeded runs failed now and
+		// then with values like 0.351 (#43).
 		
 		// Columns add to one
-		assertEquals(.35, cm[0][0], DELTA);
-		assertEquals(1-.35, cm[1][0], DELTA);
-		assertEquals(.72, cm[1][1], DELTA);
-		assertEquals(1-.72, cm[0][1], DELTA);
+		assertEquals(.3480, cm[0][0], DELTA);
+		assertEquals(1-.3480, cm[1][0], DELTA);
+		assertEquals(.7206, cm[1][1], DELTA);
+		assertEquals(1-.7206, cm[0][1], DELTA);
 		
 		
 		
@@ -317,14 +323,14 @@ public class WetGrassEvaluationTest {
 		cm = evidenceEvaluation.getIndividualLCM();
 		
 		// LCM
-		// [43.0 24.5]
-		// [57.0 75.5]
+		// [43.33 24.29]
+		// [56.67 75.71]
 		
 		// Columns add to one
-		assertEquals(.43, cm[0][0], DELTA);
-		assertEquals(1-.43, cm[1][0], DELTA);
-		assertEquals(.755, cm[1][1], DELTA);
-		assertEquals(1-.755, cm[0][1], DELTA);
+		assertEquals(.4333, cm[0][0], DELTA);
+		assertEquals(1-.4333, cm[1][0], DELTA);
+		assertEquals(.7571, cm[1][1], DELTA);
+		assertEquals(1-.7571, cm[0][1], DELTA);
 		
 	}
 	
@@ -339,8 +345,8 @@ public class WetGrassEvaluationTest {
 		
 		float pcc = evidenceEvaluation.getIndividualPCC();
 		
-		// Pcc = 57.5
-		assertEquals(.575, pcc, DELTA);
+		// Pcc = 57.35
+		assertEquals(.5735, pcc, DELTA);
 		
 		
 		
@@ -351,8 +357,8 @@ public class WetGrassEvaluationTest {
 		
 		pcc = evidenceEvaluation.getIndividualPCC();
 		
-		// Pcc = 53.5
-		assertEquals(.535, pcc, DELTA);
+		// Pcc = 53.43
+		assertEquals(.5343, pcc, DELTA);
 		
 		
 		
@@ -363,8 +369,8 @@ public class WetGrassEvaluationTest {
 		
 		pcc = evidenceEvaluation.getIndividualPCC();
 		
-		// Pcc = 59.5
-		assertEquals(.595, pcc, DELTA);
+		// Pcc = 59.52
+		assertEquals(.5952, pcc, DELTA);
 		
 	}
 	
@@ -381,7 +387,7 @@ public class WetGrassEvaluationTest {
 		
 		assertEquals(cost, evidenceEvaluation.getCost(), 0);
 		
-		assertEquals(.575/cost, evidenceEvaluation.getIndividualPCC()/evidenceEvaluation.getCost(), DELTA/cost);
+		assertEquals(.5735/cost, evidenceEvaluation.getIndividualPCC()/evidenceEvaluation.getCost(), DELTA/cost);
 		
 		
 		
@@ -394,7 +400,7 @@ public class WetGrassEvaluationTest {
 		
 		assertEquals(cost, evidenceEvaluation.getCost(), 0);
 		
-		assertEquals(.535/cost, evidenceEvaluation.getIndividualPCC()/evidenceEvaluation.getCost(), DELTA/cost);
+		assertEquals(.5343/cost, evidenceEvaluation.getIndividualPCC()/evidenceEvaluation.getCost(), DELTA/cost);
 		
 		
 		
@@ -407,7 +413,7 @@ public class WetGrassEvaluationTest {
 		
 		assertEquals(cost, evidenceEvaluation.getCost(), 0);
 		
-		assertEquals(.595/cost, evidenceEvaluation.getIndividualPCC()/evidenceEvaluation.getCost(), DELTA/cost);
+		assertEquals(.5952/cost, evidenceEvaluation.getIndividualPCC()/evidenceEvaluation.getCost(), DELTA/cost);
 		
 	}
 
