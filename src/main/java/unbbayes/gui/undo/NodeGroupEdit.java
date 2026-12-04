@@ -21,6 +21,8 @@ public class NodeGroupEdit extends AbstractUndoableEdit {
 	private final boolean removedByEdit;
 	private final String name;
 	private final transient Runnable refresh;
+	/** Tables to write back after removing the group; null to keep what removal leaves. */
+	private final transient NodeGroupSnapshot.TableState removedState;
 
 	/**
 	 * @param snapshot      the group, captured while it was in the network
@@ -32,6 +34,20 @@ public class NodeGroupEdit extends AbstractUndoableEdit {
 	 */
 	public NodeGroupEdit(NodeGroupSnapshot snapshot, Network network, boolean removedByEdit,
 			String name, Runnable refresh) {
+		this(snapshot, network, removedByEdit, name, refresh, null);
+	}
+
+	/**
+	 * Like {@link #NodeGroupEdit(NodeGroupSnapshot, Network, boolean, String, Runnable)},
+	 * and also puts {@code removedState} back each time the group is removed. Use it for
+	 * edits that added something (an arc, a node), passing the tables from before the add,
+	 * so undo gives back exactly those tables instead of averaged ones.
+	 *
+	 * @param removedState tables as they were without the group; may be null
+	 */
+	public NodeGroupEdit(NodeGroupSnapshot snapshot, Network network, boolean removedByEdit,
+			String name, Runnable refresh, NodeGroupSnapshot.TableState removedState) {
+		this.removedState = removedState;
 		this.snapshot = snapshot;
 		this.network = network;
 		this.removedByEdit = removedByEdit;
@@ -69,6 +85,9 @@ public class NodeGroupEdit extends AbstractUndoableEdit {
 		try {
 			if (remove) {
 				snapshot.removeFrom(network);
+				if (removedState != null) {
+					removedState.restore();
+				}
 			} else {
 				snapshot.restoreInto(network);
 			}

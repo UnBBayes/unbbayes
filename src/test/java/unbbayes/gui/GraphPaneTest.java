@@ -748,4 +748,93 @@ public class GraphPaneTest {
 		assertEquals(nodes, net.getNodeCount());
 		assertTrue(net.getNode("Asia") == other);
 	}
+
+	/** Clicks the canvas with the "add node" tool, as a user would. */
+	private static void clickToAddNode(GraphPane pane, int x, int y) {
+		pane.setAction(GraphAction.CREATE_PROBABILISTIC_NODE);
+		try {
+			pane.mouseClicked(new java.awt.event.MouseEvent(pane, java.awt.event.MouseEvent.MOUSE_CLICKED,
+					0L, 0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+		} finally {
+			pane.setAction(GraphAction.NONE);
+		}
+	}
+
+	/**
+	 * Draws an arc from the selected node to {@code target}, the way releasing the mouse
+	 * over a node does with the arc tool.
+	 */
+	private static void drawArcTo(GraphPane pane, Node target) {
+		unbbayes.draw.UShape shape = pane.getNodeUShape(target);
+		pane.setState(unbbayes.draw.UCanvas.STATE_CONNECT_COMP);
+		try {
+			pane.onDrawConnectLineReleased(null, shape.getX() + shape.getWidth() / 2,
+					shape.getY() + shape.getHeight() / 2);
+		} finally {
+			pane.setState(unbbayes.draw.UCanvas.STATE_NONE);
+		}
+	}
+
+	/** Add a node with the tool, undo removes it, redo puts the same node back. */
+	@Test
+	public void testUndoRedoAddNode() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		int count = net.getNodeCount();
+		clickToAddNode(pane, 900, 900);
+		assertEquals(count + 1, net.getNodeCount());
+		Node added = net.getNodes().get(net.getNodeCount() - 1);
+		String after = signature();
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Add Node") || name.endsWith("Adicionar Nó"));
+
+		pane.undo();
+		assertEquals(before, signature());
+		assertNull("the shape is gone too", pane.getNodeUShape(added));
+		pane.redo();
+		assertEquals(after, signature());
+		assertTrue(net.getNode(added.getName()) == added);
+		assertNotNull(pane.getNodeUShape(added));
+	}
+
+	/**
+	 * Draw an arc, edit the child's bigger table, undo: the arc is gone and the child's
+	 * table is exactly the one from before (not an average). Redo gives the network as it
+	 * was right after the arc was drawn: the table edit is not recorded yet (ADR-002 slice
+	 * 5), so it is not redone.
+	 */
+	@Test
+	public void testUndoRedoAddArc() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		int arcs = net.getEdges().size();
+		Node dyspnoea = net.getNode("Dyspnoea");
+		select(pane, "Asia");
+		drawArcTo(pane, dyspnoea);
+		assertEquals("the arc was drawn", arcs + 1, net.getEdges().size());
+		assertTrue(dyspnoea.getParents().contains(net.getNode("Asia")));
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Add Arc") || name.endsWith("Adicionar Arco"));
+		String afterAdd = signature();
+		unbbayes.prs.bn.PotentialTable table =
+				((unbbayes.prs.bn.ProbabilisticNode) dyspnoea).getProbabilityFunction();
+		table.setValue(table.tableSize() - 1, 0.123f); // not recorded: a CPT edit
+
+		pane.undo();
+		assertEquals(before, signature());
+		assertEquals(arcs, net.getEdges().size());
+		pane.redo();
+		assertEquals(afterAdd, signature());
+	}
+
+	/** Drawing an arc that is already there changes nothing, so there is nothing to undo. */
+	@Test
+	public void testRedrawingAnExistingArcRecordsNothing() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		select(pane, "Asia");
+		drawArcTo(pane, net.getNode("Tuberculosis"));
+		assertEquals(before, signature());
+		assertFalse(pane.canUndo());
+	}
 }
