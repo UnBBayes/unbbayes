@@ -350,7 +350,20 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		}
 	}
 
+	/**
+	 * Resizes every selected shape to fit its text (the shapes' "Resize to fit text" menu
+	 * item), as one undo step (#481): it is reported as a gesture, like a resize by drag.
+	 */
 	public void onResizeToFitText() {
+		onGestureStarted(null);
+		try {
+			resizeSelectedToFitText();
+		} finally {
+			onGestureEnded(null);
+		}
+	}
+
+	private void resizeSelectedToFitText() {
 		int n = this.getComponentCount();
 
 		for (int i = 0; i < n; i++) {
