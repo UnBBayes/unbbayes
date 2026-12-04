@@ -891,6 +891,7 @@ public class UnBBayesFrame extends JFrame {
 		try {
 			if (controller.saveNet(file, currentWindow)) {
 				// successful
+				showSavedFileName(currentWindow, file);
 				JOptionPane.showMessageDialog(UnBBayesFrame.this,
 						resource.getString("saveSucess"),
 						resource.getString("sucess"),
@@ -929,6 +930,7 @@ public class UnBBayesFrame extends JFrame {
 					if (controller.saveNet(file, io,
 							currentWindow.getPersistingGraph())) {
 						// save successful
+						showSavedFileName(currentWindow, file);
 						JOptionPane.showMessageDialog(UnBBayesFrame.this,
 								resource.getString("saveSucess"),
 								resource.getString("sucess"),
@@ -946,6 +948,19 @@ public class UnBBayesFrame extends JFrame {
 			Debug.println(getClass(), "Could not save Bayesian Network", e);
 			JOptionPane.showMessageDialog(UnBBayesFrame.this, e.getMessage(),
 					resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	/**
+	 * Shows the name of the file a network was just saved to in the title of its window,
+	 * as opening a file does (see {@link NetworkWindow#openFile(File)}). Without this, the
+	 * title kept the old file name after Save as (#159).
+	 * @param savedWindow : the window whose network was saved
+	 * @param file : the file it was saved to
+	 */
+	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
+		if (savedWindow instanceof NetworkWindow && file != null) {
+			((NetworkWindow) savedWindow).setFileName(file.getName().toLowerCase());
 		}
 	}
 
