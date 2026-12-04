@@ -109,6 +109,7 @@ nav:
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
           - Redes multisseccionadas: pt/redes-multisseccionadas.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
+          - Encontrar a explicação mais provável: pt/explicacao-mais-provavel.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
           - Experimentar modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
@@ -130,6 +131,8 @@ nav:
       - Update a network with new data with the API: tutorials/incremental-learning-api.md
       - A first MEBN model and query: tutorials/mebn.md
       - A first MEBN query with the API: tutorials/mebn-api.md
+      - Find the most probable explanation: tutorials/most-probable-explanation.md
+      - Find the most probable explanation with the API: tutorials/most-probable-explanation-api.md
       - Experimental:
           - Try subjective Bayesian networks: tutorials/sbn.md
           - Try subjective Bayesian networks with the API: tutorials/sbn-api.md
