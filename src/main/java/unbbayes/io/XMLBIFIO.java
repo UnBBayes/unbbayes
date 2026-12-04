@@ -4,6 +4,10 @@ package unbbayes.io;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.xml.bind.JAXBException;
@@ -39,35 +43,89 @@ public class XMLBIFIO implements BaseIO{
 	/**
 	 * Loads a new Probabilistic network from the input file.
 	 * 
+	 * <p>The network is named after the file without its extension; a file name with
+	 * no dot (or only a leading one) is used whole, so names like "asia" load too.</p>
+	 * 
 	 * @param input the input file for the network
 	 * @return The loaded network
-	 * @throws LoadException If the file doesn't describes a network.
+	 * @throws LoadException If the file doesn't describes a network in XMLBIF version 0.6,
+	 * 0.5 or 0.4. The exception raised by each of those attempts, newest version first,
+	 * is attached to it as a suppressed exception (see {@link Throwable#getSuppressed()}).
 	 * @throws IOException	If an IO error occurs
 	 */
 	public ProbabilisticNetwork load(File input) throws LoadException, IOException{
-		
-		int index = input.getName().lastIndexOf('.');
-		String id = input.getName().substring(0, index);
-		ProbabilisticNetwork pn = new ProbabilisticNetwork(id);	
-		try { 
-			unbbayes.io.xmlbif.version6.XMLBIFIO.loadXML(input, pn);
-		} catch (Exception e) {
+
+		// The network id is the file name without its extension. A name with no dot
+		// (or only a leading dot, as in ".xml") has no extension to strip, so the whole
+		// name is used; this is the same guard NetIO applies (#38).
+		String id = input.getName();
+		int index = id.lastIndexOf('.');
+		if (index > 0) {
+			id = id.substring(0, index);
+		}
+		// Try the newest format first and fall back to older ones.
+		return load(input, id, VERSION_LOADERS);
+	}
+
+	/**
+	 * Reads a network file into a given network. One implementation per XMLBIF version;
+	 * {@link #load(File)} tries them in turn.
+	 */
+	interface VersionLoader {
+		/**
+		 * Reads {@code input} into {@code network}.
+		 * @param input the file to read
+		 * @param network an empty network to fill
+		 * @throws Exception if the file cannot be read in this version. The network may
+		 * have been partly filled by then.
+		 */
+		void loadXML(File input, ProbabilisticNetwork network) throws Exception;
+	}
+
+	/** The XMLBIF loaders {@link #load(File)} tries, newest version (0.6, 0.5, 0.4) first. */
+	static final List<VersionLoader> VERSION_LOADERS = Collections.unmodifiableList(Arrays.<VersionLoader>asList(
+			unbbayes.io.xmlbif.version6.XMLBIFIO::loadXML,
+			unbbayes.io.xmlbif.version5.XMLBIFIO::loadXML,
+			unbbayes.io.xmlbif.version4.XMLBIFIO::loadXML));
+
+	/**
+	 * Tries each loader in order and returns the network read by the first one that
+	 * succeeds.
+	 *
+	 * <p>Each attempt reads into a new, empty network. A loader can fail part-way, after it
+	 * has already added nodes, set the network name and so on (the XMLBIF 0.6 loader does
+	 * this for a file whose edge names an unknown node), so the next attempt must not start
+	 * from what it left behind (#48).</p>
+	 *
+	 * @param input the file to read
+	 * @param id the id of the network to create
+	 * @param loaders the loaders to try, in order; must not be empty
+	 * @return the network read by the first loader that succeeds
+	 * @throws LoadException if every loader fails. The exception raised by each attempt is
+	 * attached to it as a suppressed exception, in the order the loaders were tried (#39).
+	 */
+	ProbabilisticNetwork load(File input, String id, List<VersionLoader> loaders) throws LoadException {
+		// Each failure is kept, so that if no version can read the file the caller can see
+		// why each one failed instead of only a generic "format not supported" message (#39).
+		List<Exception> failures = new ArrayList<Exception>(loaders.size());
+		for (VersionLoader loader : loaders) {
+			// A fresh network per attempt: a failed attempt may have left nodes in its own (#48).
+			ProbabilisticNetwork pn = new ProbabilisticNetwork(id);
 			try {
-				// Try version 0.5.
-//				Debug.println(getClass(), "Could not load using version 6.", e);
-				unbbayes.io.xmlbif.version5.XMLBIFIO.loadXML(input, pn);
-			} catch (Exception e2) {
-				// Try version 0.4.
-				try {
-//					Debug.println(getClass(), "Could not load using version 5.", e);
-					unbbayes.io.xmlbif.version4.XMLBIFIO.loadXML(input, pn);
-				} catch (Exception e3) {
-					Debug.println(getClass(), "Could not load file using version 4, 5 or 6.", e);
-					throw new LoadException(resource.getString("UnsupportedError"));
-				}
+				loader.loadXML(input, pn);
+				return pn;
+			} catch (Exception e) {
+				failures.add(e);
 			}
 		}
-		return pn; 
+		LoadException loadException = new LoadException(resource.getString("UnsupportedError"));
+		// Newest version first: for a file in the current format, the 0.6 failure is the real cause.
+		for (Exception failure : failures) {
+			loadException.addSuppressed(failure);
+		}
+		// Failures of the older versions are expected while falling back, so log only here.
+		Debug.println(getClass(), "Could not load " + input + " using XMLBIF version 0.6, 0.5 or 0.4.", loadException);
+		throw loadException;
 	}
 	
 	

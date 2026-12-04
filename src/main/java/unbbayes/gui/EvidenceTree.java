@@ -303,13 +303,11 @@ public class EvidenceTree extends JTree {
 			(DefaultMutableTreeNode) getModel().getRoot();
 		root.removeAllChildren();
 		objectsMap.clear();
+		// only the root label of the node hierarchy is used (its children are removed below);
+		// read it from the model instead of building the deprecated Swing view (#66)
 		DefaultTreeModel model =
 			new DefaultTreeModel(
-				(DefaultMutableTreeNode) net
-					.getHierarchicTree()
-					.copyTree()
-					.getModel()
-					.getRoot());
+				new DefaultMutableTreeNode(net.getNodeHierarchy().getRoot().getLabel()));
 	
 		this.setModel(model);
 		

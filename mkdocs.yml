@@ -1,0 +1,138 @@
+# Documentation site for UnBBayes (issue #149, docs plan #153).
+# Preview locally:  pip install -r docs/requirements.txt && mkdocs serve
+# CI builds it with --strict (.github/workflows/docs.yml): broken links fail.
+site_name: UnBBayes documentation
+site_description: >-
+  UnBBayes, a framework and editor for probabilistic networks
+  (Bayesian networks, influence diagrams, MEBN/PR-OWL) written in Java.
+site_url: https://unbbayes.github.io/unbbayes/
+repo_url: https://github.com/UnBBayes/unbbayes
+repo_name: UnBBayes/unbbayes
+# "Edit this page" links. The pages in wiki/ were copied from the SourceForge wiki and are
+# now edited by hand (frozen in #150): see wiki/README.md.
+edit_uri: edit/main/docs/
+copyright: UnBBayes is free software under the GNU LGPL v3.
+
+docs_dir: docs
+exclude_docs: |
+  requirements.txt
+
+theme:
+  name: material
+  language: en
+  custom_dir: tools/mkdocs/overrides
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.action.edit
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+plugins:
+  - search:
+      lang: [en, pt]
+
+# Links from a page to files outside docs/ (source code, examples, LICENSE.txt)
+# stay relative in the Markdown, so they work on github.com, and become links
+# to github.com in the site. A link to a file that does not exist fails the
+# build like any other broken link.
+hooks:
+  - tools/mkdocs/repo_links.py
+  # Repeated headings get GitHub's anchors (#name-1, not #name_1).
+  - tools/mkdocs/github_anchors.py
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
+
+markdown_extensions:
+  - admonition
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      # GitHub-style anchors, so "#section" links work on github.com and here.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra:
+  # Branch that the "source" links made by tools/mkdocs/repo_links.py point to.
+  source_branch: main
+
+nav:
+  - Home: index.md
+  - Get started:
+      - get-started/index.md
+      - Install and run: get-started/install.md
+      - Your first Bayesian network: get-started/first-network.md
+      - Português:
+          - pt/index.md
+          - Instalar e executar: pt/instalar.md
+          - Sua primeira rede bayesiana: pt/primeira-rede.md
+  - User guide:
+      - user-guide/index.md
+      - The Bayesian network editor: user-guide/editor.md
+  - Modelling:
+      - modelling/index.md
+      - MEBN and PR-OWL:
+          - Installing the MEBN plug-in: wiki/installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md
+          - Typed entities: wiki/typed-entities-in-unbbayes-mebn.md
+          - Dynamic recursive models: wiki/dynamic-recursive-models-in-unbbayes-mebn.md
+          - LPD script: wiki/unbbayes-mebn-lpd-script.md
+          - Batch insertion of findings: wiki/batch-insertion-of-findings-in-mebn.md
+          - PR-OWL 2 text-mode plug-in: wiki/the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md
+      - Learning: wiki/unbbayes-learning.md
+      - Monte Carlo samples: wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md
+  - Developer:
+      - developer/index.md
+      - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
+      - Plug-ins:
+          - My first plug-in: wiki/my-first-plug-in.md
+          - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
+      - Running in debug mode: wiki/running-unbbayes-in-debug-mode.md
+      - OpenJDK and JPF: wiki/compatibility-issue-of-openjdk-and-jpf.md
+      - JUnit in old Protégé jars: wiki/dependency-to-junit-in-old-protege-jars.md
+  - Reference:
+      - reference/index.md
+      - File formats: reference/file-formats.md
+      - Inference and learning algorithms: reference/algorithms.md
+  - Project:
+      - project/index.md
+      - Wiki home page: wiki/home.md
+      - License: wiki/license.md
+      - About the wiki copy: wiki/README.md
+      - Contributing to the docs: project/contributing-docs.md

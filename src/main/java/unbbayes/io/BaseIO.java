@@ -85,5 +85,20 @@ public interface BaseIO {
 	 */
 	public String getName();
 	
+	/**
+	 * Gets the non-fatal problems found by the last call of {@link #load(File)} on this instance
+	 * (issue #116): the file was loaded, but something in it was ignored or repaired.
+	 * Errors that prevent the load are thrown as {@link LoadException} instead.
+	 * <br/><br/>
+	 * Readers that report warnings clear them at the start of each load, so an instance that loads
+	 * files in several threads at once mixes them: use one instance per load in that case.
+	 * The default implementation (for readers that report nothing, e.g. those of older plug-ins)
+	 * returns an empty list.
+	 * @return the warnings of the last load, in the order they were found; never null.
+	 * The list should not be modified.
+	 */
+	public default java.util.List<LoadWarning> getLoadWarnings() {
+		return java.util.Collections.emptyList();
+	}
    
 }
