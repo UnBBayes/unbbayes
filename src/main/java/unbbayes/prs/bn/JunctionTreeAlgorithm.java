@@ -14,8 +14,6 @@ import java.util.Map.Entry;
 import java.util.ResourceBundle;
 import java.util.Set;
 
-import javax.swing.JPanel;
-
 import unbbayes.controller.INetworkMediator;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
@@ -48,6 +46,12 @@ import unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel;
  * 
  * TODO gradually migrate attributes in {@link SingleEntityNetwork} and
  * {@link ProbabilisticNetwork} related to compilation routine to this class.
+ * <br/>
+ * This class does not update the GUI by itself (issue #40), so it can be used headless
+ * (e.g. as a library or in a server). The GUI registers an
+ * {@link IInferenceAlgorithmListener} (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener)
+ * which, when {@link #getMediator()} is not null, makes sure the compilation pane is present
+ * after {@link #run()} and updates the status label after {@link #reset()} and {@link #propagate()}.
  * 
  * @author Shou Matsumoto
  *
@@ -1482,28 +1486,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			setSortedDecisionNodes(null); // clear this list, just to make sure
 											// it is rebuild at next compilation
 
-			// TODO migrate these GUI code to the plugin infrastructure, instead
-			// of leaving them here
-			if (this.getMediator() != null) {
-				JPanel component = this.getMediator().getScreen()
-						.getNetWindowCompilation();
-				if (component == null) {
-					throw new NullPointerException("No compilation pane for "
-							+ this.getName() + " could be obtained.");
-				}
-				// make sure the compiled net window is present in the content
-				// pane
-				if (this.getMediator().getScreen().getContentPane()
-						.getComponentZOrder(component) < 0) {
-					// add to the content pane if not present
-					this.getMediator().getScreen().getContentPane()
-							.add(component, this.getMediator()
-									.getScreen().PN_PANE_PN_COMPILATION_PANE);
-					this.getMediator().getScreen().getCardLayout()
-							.addLayoutComponent(component, this.getMediator()
-									.getScreen().PN_PANE_PN_COMPILATION_PANE);
-				}
-			}
+			// No GUI code here (issue #40): the GUI makes sure the compilation
+			// pane is present by registering a listener whose onAfterRun is
+			// called below (see unbbayes.gui.option.JunctionTreeAlgorithmGUIListener).
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}
@@ -2745,12 +2730,8 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		}
 		try {
 			this.getNet().initialize();
-			if (this.getMediator() != null) {
-				// if we have access to the controller, update status label
-				float totalEstimateProb = this.getNet().PET();
-				this.getMediator().getScreen()
-						.setStatus(this.getResource().getString("statusReady"));
-			}
+			// the status label of the GUI is updated by a listener registered by the GUI
+			// (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener#onAfterReset), see issue #40
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
 		}
@@ -2807,18 +2788,9 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
-		try {
-			if (this.getMediator() != null) {
-				// if we have access to the controller, update status label
-				float totalEstimateProb = this.getNet().PET();
-				this.getMediator().getScreen()
-						.setStatus(this.getResource()
-								.getString("statusEvidenceProbabilistic")
-								+ (totalEstimateProb * 100.0) + "%");
-			}
-		} catch (Exception e) {
-			Debug.println(getClass(), "Failed to update status label.", e);
-		}
+		// the status label of the GUI (probability of evidence) is updated by a listener
+		// registered by the GUI (unbbayes.gui.option.JunctionTreeAlgorithmGUIListener#onAfterPropagate),
+		// so that this class does not depend on Swing (issue #40)
 
 		for (IInferenceAlgorithmListener listener : this
 				.getInferenceAlgorithmListeners()) {

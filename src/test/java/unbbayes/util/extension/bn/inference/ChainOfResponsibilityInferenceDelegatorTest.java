@@ -14,6 +14,7 @@ import java.util.List;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.io.CountCompatibleNetIO;
@@ -27,6 +28,7 @@ import unbbayes.prs.bn.IterativeSecondOrderJunctionTreeAlgorithm;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.testutil.RestoreGlobalState;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.ChainOfResponsibilityInferenceDelegator;
 import unbbayes.util.extension.bn.inference.IAlgorithmChainEntry;
@@ -39,6 +41,10 @@ import unbbayes.util.extension.bn.inference.IInferenceAlgorithm;
  * @author Shou Matsumoto
  */
 public class ChainOfResponsibilityInferenceDelegatorTest {
+
+	/** Restores the debug flag and other global settings after each test (issue #123). */
+	@Rule
+	public final RestoreGlobalState globalState = new RestoreGlobalState();
 
 
 	/**
