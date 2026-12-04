@@ -190,6 +190,10 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		// run again with 30 alert samples
 		args[8] = "-alertSample";
 		args[9] = "30";
+		// the total number of stratified samples was 100 by default when this test was written; the
+		// default is now 15, smaller than 30 alert samples, so pass it explicitly (#160)
+		args[13] = "-totalSample";
+		args[14] = "100";
 		calculator.setSubSamplingMode(SubSamplingMode.WEIGHTED);
 		calculator.main(args);
 		assertTrue(tempQuestionOutput.exists());
@@ -344,6 +348,10 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		// run again with 30 alert samples
 		args[8] = "-alertSample";
 		args[9] = "30";
+		// the total number of stratified samples was 100 by default when this test was written; the
+		// default is now 15, smaller than 30 alert samples, so pass it explicitly (#160)
+		args[13] = "-totalSample";
+		args[14] = "100";
 		calculator.setSubSamplingMode(SubSamplingMode.WEIGHTED);
 		calculator.main(args);
 		assertTrue("Seed=" + seed, tempQuestionOutput.exists());
@@ -442,8 +450,10 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		args[10] = "-c";
 		args[11] = "0.6";
 		args[12] = "-p";
-		args[13] = "";
-		args[14] = "";
+		// the total number of stratified samples was 100 by default when this test was written; the
+		// default is now 15, smaller than 30 alert samples, so pass it explicitly (#160)
+		args[13] = "-totalSample";
+		args[14] = "100";
 		calculator.setSubSamplingMode(SubSamplingMode.BETA_BINOMIAL);
 		calculator.main(args);
 		
