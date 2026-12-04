@@ -4,7 +4,7 @@
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes</artifactId>
 	<name>UnBBayes</name>
-	<version>4.22.19-SNAPSHOT</version>
+	<version>4.37.52-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -14,9 +14,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<!--
 		ciManagement> <system>Continuum</system>
@@ -211,14 +210,9 @@
 		</contributor>
 	</contributors>
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
 	</scm>
 	<organization>
 		<name>University of Brasilia - UnB</name>
@@ -250,6 +244,11 @@
 							<addClasspath>true</addClasspath>
 							<classpathPrefix>lib</classpathPrefix>
 						</manifest>
+						<manifestEntries>
+							<!-- trackpad pinch-to-zoom on macOS (unbbayes.draw.MacGestures, issue #59);
+								ignored on other platforms and Java versions without the package -->
+							<Add-Exports>java.desktop/com.apple.eawt.event</Add-Exports>
+						</manifestEntries>
 					</archive>
 				</configuration>
 			</plugin>
@@ -366,21 +365,20 @@
 	</repositories>
 
 	<dependencies>
-
-		<!-- JAVAHELP -->
+		<!-- Modern look and feel: light/dark themes, HiDPI, macOS menu bar (issue #2). -->
 		<dependency>
-			<!--
-				JavaHelp is an open source software, a full-featured,
-				platform-independent, extensible help system that enables you to
-				incorporate online help in applets, components, applications,
-				operating systems, and devices.
-				http://java.sun.com/javase/technologies/desktop/javahelp/
-			-->
-			<groupId>javax.help</groupId>
-			<artifactId>javahelp</artifactId>
-			<version>2.0.02</version>
+			<groupId>com.formdev</groupId>
+			<artifactId>flatlaf</artifactId>
+			<version>3.8</version>
 		</dependency>
-		<!-- JAVAHELP -->
+		<!-- SVG icons (FlatSVGIcon, backed by jsvg) for the toolbars (issue #8). -->
+		<dependency>
+			<groupId>com.formdev</groupId>
+			<artifactId>flatlaf-extras</artifactId>
+			<version>3.8</version>
+		</dependency>
+
+
 		
 		<!-- PLOT-GRAPHICS -->
 		<!-- Used for plotting some graphics. -->

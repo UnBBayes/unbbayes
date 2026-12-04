@@ -76,11 +76,13 @@ unbbayes.util.extension.dto.impl.NodeDto -> javax.swing.ImageIcon
 unbbayes.util.extension.dto.impl.NodeDto -> unbbayes.draw.extension.IPluginUShapeBuilder
 unbbayes.util.extension.dto.impl.NodeDto -> unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder
 unbbayes.util.extension.manager.CoreCPFPluginManager -> javax.swing.ImageIcon
+unbbayes.util.extension.manager.CoreCPFPluginManager -> unbbayes.gui.SvgIcons
 unbbayes.util.extension.manager.CoreCPFPluginManager -> unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder
 unbbayes.util.extension.manager.CoreInferenceAlgorithmOptionPanelPluginManager -> unbbayes.gui.option.JunctionTreeOptionPanel
 unbbayes.util.extension.manager.CorePluginNodeManager -> javax.swing.ImageIcon
 unbbayes.util.extension.manager.CorePluginNodeManager -> unbbayes.draw.extension.IPluginUShapeBuilder
 unbbayes.util.extension.manager.CorePluginNodeManager -> unbbayes.draw.extension.impl.ClassInstantiationPluginUShapeBuilder
+unbbayes.util.extension.manager.CorePluginNodeManager -> unbbayes.gui.SvgIcons
 unbbayes.util.extension.manager.CorePluginNodeManager -> unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder
 unbbayes.util.graphics.DropShadowDemo -> java.awt.AlphaComposite
 unbbayes.util.graphics.DropShadowDemo -> java.awt.BorderLayout

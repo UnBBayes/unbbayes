@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?><catalog xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog" prefer="public">
+<uri id="User Entered Import Resolution" name="http://www.pr-owl.org/examples/pr-owl2/VehicleIdentification/VehicleIdentificationTBox.owl" uri="../VehicleIdentificationTBox.owl"/>
+<uri id="User Entered Import Resolution" name="http://www.pr-owl.org/pr-owl2.owl" uri="../../pr-owl2.owl"/>
+</catalog>

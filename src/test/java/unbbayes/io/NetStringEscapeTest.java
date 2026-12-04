@@ -99,7 +99,8 @@ public class NetStringEscapeTest {
 
 	/**
 	 * Files without quotes, backslashes or line breaks in their strings are written byte for byte
-	 * as before #109: the expected files were written by the writer of #103 (PR #108).
+	 * as before #109: the expected files were written by the writer of #103 (PR #108). The one
+	 * difference is node_size, whose first number (the width) has been kept since #159.
 	 */
 	@Test
 	public void testFilesWithoutSpecialCharactersAreUnchanged() throws Exception {

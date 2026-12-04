@@ -1,0 +1,77 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Root
+{
+     label = "Target root node";
+     position = (376 32);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node A1
+{
+     label = "Attribute 1";
+     position = (26 180);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node A2
+{
+     label = "Attribute 2";
+     position = (286 180);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node A3
+{
+     label = "Attribute 3";
+     position = (546 180);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+node A4
+{
+     label = "Attribute 4";
+     position = (806 180);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("false" "true");
+}
+
+potential (Root)
+{
+ data = ( 0.6 0.4 );
+}
+
+potential (A1 | Root)
+{
+ data = (( 0.9 0.1 )
+( 0.1 0.9 ));
+}
+
+potential (A2 | Root)
+{
+ data = (( 0.1 0.9 )
+( 0.9 0.1 ));
+}
+
+potential (A3 | Root)
+{
+ data = (( 0.7 0.3 )
+( 0.2 0.8 ));
+}
+
+potential (A4 | Root)
+{
+ data = (( 0.3 0.7 )
+( 0.8 0.2 ));
+}
+

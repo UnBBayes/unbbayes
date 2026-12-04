@@ -1,0 +1,19 @@
+UNBBAYES PLUGIN - AFIN METAPHOR VERSION 1.2.1
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+1	370		Trees start collapsed, the NO check works, and errors are reported.
+
+
+UNBBAYES PLUGIN - AFIN METAPHOR VERSION 1.2.0
+----------------------------
+FEATURE LIST		
+Number	Request ID	Summary
+1				.
+2				.
+
+
+BUG LIST		
+Number	Request ID	Summary

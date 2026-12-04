@@ -1,0 +1,139 @@
+package unbbayes.gui.mebn.resources;
+
+import java.util.ArrayList;
+
+import unbbayes.gui.resources.GuiResources;
+
+/**
+ * <p>Title: UnBBayes</p>
+ * <p>Description: Resources file for unbbayes.gui.mebn package. Localization = english.</p>
+ * @author Shou Matsumoto
+ * @version 1.0
+ * @since 02/13/2010
+ * 
+ * @author Rommel Carvalho (rommel.carvalho@gmail.com)
+ * @version 1.0 06/18/2011 - (feature:3317031) Added turnToMTheoryViewModeToolTip
+ * 
+ * TODO gradually move mebn-specific resources from {@link GuiResources} to here.
+ */
+
+public class Resources extends GuiResources {
+ 
+    /** 
+	 *  Override getContents and provide an array, where each item in the array is a pair
+	 *	of objects. The first element of each pair is a String key,
+	 *	and the second is the value associated with that key.
+	 *
+	 * @return The resources' contents
+	 */
+	public Object[][] getContents() {
+		ArrayList<Object[]> list = new ArrayList<Object[]>();
+		for (Object[] objects : super.getContents()) {
+			list.add(objects);
+		}
+		for (Object[] objects2 : this.contents) {
+			list.add(objects2);
+		}
+		return list.toArray(new Object[0][0]);
+	}
+ 
+	/**
+	 * The particular resources for this class
+	 */
+	static final Object[][] contents =
+	{	
+		{"defaultMEBNEditor" , "MTheory"},
+		{"defaultMEBNEditorTip" , "Default MTheory Editor"},
+		{"MEBNModuleName" , "Multi Entity Bayesian Network"},
+		{"newMebnToolTip", "New MEBN"}, 
+        {"newMEBN","New MEBN"},
+        {"newMEBNMn","E"},
+
+		/* Exceptions MEBN */
+		{"withoutMFrag", "No MFrag Found"},
+		
+		// Entity warnings
+		{"warning","Warning"},
+		{"selectEntityFirst","First select a Entity that you want to add a Child"},
+		{"removingEntityWarning","Removing this node will also remove all its descendants. Continue?"},
+		{"removeRootWarning","Root node cannot be removed!"},
+		
+		//Menus MEBN
+		{"menuDelete", "Delete"}, 
+		{"menuAddContext", "Add Context"}, 
+		{"menuAddInput", "Add Input"},
+		{"menuAddResident", "Add Resident"}, 
+		{"menuAddDomainMFrag", "Add MFrag"}, 
+		
+		// option dialog
+		{"openMEBNOptions", "Open MEBN Options"}, 
+		{"mebnOptionTitle", "MEBN Options"}, 
+		{"kbTab", "Knowledge Base"}, 
+		{"kbParameters", "Parameters for the Knowledge Base"}, 
+		{"availableKB", "Available Knowledge Bases"},  
+		{"defaultKB", "Default"},  
+		{"availableSSBN", "SSBN generation algorithms"},  
+		{"ssbnParameters", "Parameters for Situation Specific Bayesian Network generation"},
+		{"ssbnTab", "SSBN Algorithm"},
+		{"defaultSSBN", "Default Algorithm"}, 
+
+		// SSBN option panel
+		{"initializationCheckBoxLabel" , " Execute initialization phase "},
+		{"buildCheckBoxLabel" , " Execute build phase "},
+		{"pruneCheckBoxLabel" , " Execute graph pruning phase "},
+		{"sanityCheckBoxLabel" , " Execute sanity check phase "},
+		{"cptGenerationCheckBoxLabel" , " Execute CPT generation phase "},
+		{"userInteractionCheckBoxLabel" , " Enable interactive mode "},
+		{"pruneConfigurationBorderTitle" , " Pruning options "},
+		{"barrenNodePrunerCheckBoxLabel" , " Prune barren nodes "},
+		{"dseparatedNodePrunerCheckBoxLabel" , " Prune nodes d-separated from queries "},
+		{"mainPanelBorderTitle" , "Choose the functionalities to be enabled"},
+		{"recursiveLimitBorderTitle" , "Recursivity depth limit"},
+		{"simpleContextUncertaintyLabel" , " Enable uncertainty of context nodes with boolean predicates "},
+		
+		/* PLM file manager */
+		/* TODO transfer it to IO package? */
+		{"FileSaveOK" , "Knowledge Base was successfully saved"},
+		{"FileLoadOK" , "Knowledge Base was successfully loaded"},
+		{"NoSSBN" , "No previously generated SSBN found."},
+		{"KBClean" , "Knowledge base successfully cleared"},
+		{"NotImplemented" , "Not implemented yet."}, 
+		{"loadedWithErrors" , "File loaded, but some errors may have occurred"},
+		
+		// MTheory view mode
+		{"turnToMTheoryViewModeToolTip" , "See MTheory"},
+		{"showTitleBorder" , "Show Title Border"},
+		{"showBodyBorder" , "Show Body Border"},
+		{"showRoundBorder" , "Show Round Border"},
+		
+		
+		// miscellaneous messages
+		{"selectOnlyOneEntry" , "Please, select only one entry"},
+		
+		{"useNewLPDEditor" , "Use new LPD script editor (under test)."},
+		
+		// messages about simple soft evidence
+		{"enableSoftEvidence" , "Enable soft/likelihood evidence (under test)"},
+		{"softEvidence" , "Soft Evidence (Jeffrey's Rule)"},
+		{"likelihoodEvidence" , "Likelihood Evidence"},
+		{"csvSoftEvidence" , "Please, provide the evidence (probabilities/likelihoods separated by comma)"},
+		{"nonNegativeError" , "Only non-negative numbers are allowed"},
+		
+		{"isPolymorphismEnabled" , "Enable node aliases/polymorphism (beta)"},
+		
+		{"btnEquivalentPolymorphicNodeTip" , "Edit node aliases (polymorphism)"},
+		{"AliasTitle" , "Aliases (polymorphism)"},
+		{"EquivalentNodesTitle" , "Current aliases"},
+		{"SelectAliasBorderLabel" , "Select node to include"},
+		
+		{"AddAliasToolTip" , "Add selected node to alias"},
+		{"RemoveAliasToolTip" , "Remove selected node from alias"},
+
+
+        {"addInstanceTip", "Add constants (categorical values or instances of entities"}, 
+        
+        {"filter", "Filter"}, 
+		
+	};
+	
+}

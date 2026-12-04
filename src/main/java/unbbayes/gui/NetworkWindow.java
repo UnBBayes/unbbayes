@@ -2,12 +2,23 @@ package unbbayes.gui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
 import java.awt.Container;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.KeyboardFocusManager;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.AdjustmentEvent;
 import java.awt.event.AdjustmentListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyVetoException;
+import java.beans.VetoableChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -16,11 +27,14 @@ import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -42,6 +56,7 @@ import unbbayes.prs.Network;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.SingleEntityNetwork;
+import unbbayes.util.Debug;
 import unbbayes.util.extension.UnBBayesModule;
 
 /**
@@ -83,6 +98,13 @@ public class NetworkWindow extends UnBBayesModule {
 	private JLabel status = null;
 
 	private boolean bCompiled = false;
+
+	/**
+	 * Divider location of the edit pane's split pane (CPT editor above, canvas below)
+	 * when the canvas was last moved out of it, or -1. Restored when the canvas comes
+	 * back, see {@link #rememberEditDividerLocation()}.
+	 */
+	private int editDividerLocation = -1;
 
 	private CardLayout card;
 
@@ -181,6 +203,9 @@ public class NetworkWindow extends UnBBayesModule {
 		jspGraph.setVerticalScrollBar(jspGraph.createVerticalScrollBar());
 		jspGraph.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
 		jspGraph.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_ALWAYS);
+		// the wheel and two-finger scrolling move the network by 16 pixels a step, not 1 (#59)
+		jspGraph.getHorizontalScrollBar().setUnitIncrement(16);
+		jspGraph.getVerticalScrollBar().setUnitIncrement(16);
 
 		if (net instanceof SingleEntityNetwork) {
 			mode = NetworkWindow.PN_MODE;
@@ -213,9 +238,12 @@ public class NetworkWindow extends UnBBayesModule {
 		jspGraph.getHorizontalScrollBar().addAdjustmentListener(
 				new AdjustmentListener() {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
-						// Do not Update view when filter functionality is on during scrolling
-						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
-							graphPane.update();
+						// Do not Update view when filter functionality is on during scrolling,
+						// nor while the canvas zooms or pans itself (#59): rebuilding the
+						// shapes mid-drag would cut the pan short
+						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
+								&& !graphPane.isNavigating()) {
+							graphPane.updateKeepingSelection(); // #64
 						}
 					}
 				});
@@ -223,9 +251,12 @@ public class NetworkWindow extends UnBBayesModule {
 		jspGraph.getVerticalScrollBar().addAdjustmentListener(
 				new AdjustmentListener() {
 					public void adjustmentValueChanged(AdjustmentEvent e) {
-						// Do not Update view when filter functionality is on during scrolling
-						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())) {
-							graphPane.update();
+						// Do not Update view when filter functionality is on during scrolling,
+						// nor while the canvas zooms or pans itself (#59): rebuilding the
+						// shapes mid-drag would cut the pan short
+						if (Boolean.FALSE.equals(graphPane.isFilterNodeFunctionality())
+								&& !graphPane.isNavigating()) {
+							graphPane.updateKeepingSelection(); // #64
 						}
 					}
 				});
@@ -345,6 +376,16 @@ public class NetworkWindow extends UnBBayesModule {
 		return pnEditionPane.getTableOwner();
 	}
 
+	/**
+	 * Empties the table panel and the name and description fields, e.g. after undo removed
+	 * the node they showed (issue #12). Delegates to {@link PNEditionPane#clearTable()}.
+	 */
+	public void clearTable() {
+		if (pnEditionPane != null) {
+			pnEditionPane.clearTable();
+		}
+	}
+
 	public void setTableOwner(Node node) {
 		pnEditionPane.setTableOwner(node);
 	}
@@ -386,6 +427,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.setAction(GraphAction.NONE);
 			graphPane.removeKeyListener(controller);
 
+			rememberEditDividerLocation();
 			pnCompilationPane.getCenterPanel().setRightComponent(jspGraph);
 			pnCompilationPane.setStatus(status.getText());
 			pnCompilationPane.getEvidenceTree().setRootVisible(true);
@@ -411,6 +453,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.setAction(GraphAction.NONE);
 			graphPane.removeKeyListener(controller);
 			
+			rememberEditDividerLocation();
 			
 			// FIXME THINK MORE IN WHERE TO PUT THIS... DOES NOT LOOK GOOD...
 			JPanel leftPane = new JPanel(new BorderLayout());
@@ -455,6 +498,7 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.addKeyListener(controller);
 
 			pnEditionPane.getCenterPanel().setBottomComponent(jspGraph);
+			restoreEditDividerLocation();
 			pnEditionPane.setStatus(status.getText());
 
 			bCompiled = false;
@@ -467,6 +511,33 @@ public class NetworkWindow extends UnBBayesModule {
 			graphPane.resizeAllToFitText();
 			
 			card.show(getContentPane(), "pnEditionPane");
+		}
+	}
+
+	/**
+	 * Remembers where the edit pane's divider is, before the canvas is moved to the
+	 * compiled or evaluation pane. While the canvas is away the edit split pane has no
+	 * bottom component, so its look and feel moves the divider to the bottom; a theme
+	 * switch in that state (which installs a new split pane UI) even makes that bottom
+	 * position stick. Restoring the remembered location when the canvas comes back keeps
+	 * the CPT editor and the canvas as the user left them (issue #100).
+	 */
+	private void rememberEditDividerLocation() {
+		JSplitPane split = pnEditionPane.getCenterPanel();
+		if (split.getBottomComponent() == jspGraph) {
+			editDividerLocation = split.getDividerLocation();
+		}
+	}
+
+	/**
+	 * Puts the edit pane's divider back where {@link #rememberEditDividerLocation()} found
+	 * it. Call after the canvas is back in the edit split pane.
+	 */
+	private void restoreEditDividerLocation() {
+		if (editDividerLocation >= 0) {
+			JSplitPane split = pnEditionPane.getCenterPanel();
+			split.setDividerLocation(editDividerLocation);
+			split.setLastDividerLocation(editDividerLocation);
 		}
 	}
 
@@ -491,6 +562,135 @@ public class NetworkWindow extends UnBBayesModule {
 	 * 
 	 * @return true se estiver em modo de compila__o, e false caso contr_rio.
 	 */
+	/** True while a compilation started by the compile button runs (issue #121). */
+	private boolean compiling = false;
+
+	/** Transparent layer over the window that takes its input while it compiles. */
+	private JComponent inputBlocker = null;
+
+	/** What had the focus in this window when the compilation started. */
+	private Component focusBeforeCompiling = null;
+
+	/**
+	 * @return true while a compilation on a background thread runs
+	 * @see #setCompiling(boolean)
+	 */
+	public boolean isCompiling() {
+		return compiling;
+	}
+
+	/**
+	 * Marks the start ({@code true}) and the end ({@code false}, whether it worked or not)
+	 * of a compilation on a background thread. Call on the event dispatch thread.
+	 * <p>
+	 * While it runs the network can be neither compiled again nor edited (issue #121): the
+	 * edit pane's tool bars are disabled ({@link PNEditionPane#setEditingEnabled(boolean)})
+	 * and a transparent layer over the window takes the mouse and the keyboard, so the
+	 * canvas, its shapes and the table get no input.
+	 */
+	public void setCompiling(boolean compiling) {
+		if (this.compiling == compiling) {
+			return;
+		}
+		this.compiling = compiling;
+		if (compiling && !vetoesCloseWhileCompiling) {
+			addVetoableChangeListener(new VetoableChangeListener() {
+				public void vetoableChange(PropertyChangeEvent evt) throws PropertyVetoException {
+					vetoCloseWhileCompiling(evt);
+				}
+			});
+			vetoesCloseWhileCompiling = true;
+		}
+		if (pnEditionPane != null) {
+			pnEditionPane.setEditingEnabled(!compiling);
+		}
+		JLayeredPane layers = getLayeredPane();
+		if (compiling) {
+			if (inputBlocker == null) {
+				inputBlocker = createInputBlocker(layers);
+			}
+			Component focused = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+			focusBeforeCompiling = focused != null && isAncestorOf(focused) ? focused : null;
+			inputBlocker.setBounds(0, 0, layers.getWidth(), layers.getHeight());
+			layers.add(inputBlocker, JLayeredPane.MODAL_LAYER);
+			inputBlocker.requestFocusInWindow();
+		} else {
+			layers.remove(inputBlocker);
+			layers.repaint();
+			if (focusBeforeCompiling != null && focusBeforeCompiling.isShowing()) {
+				focusBeforeCompiling.requestFocusInWindow();
+			}
+			focusBeforeCompiling = null;
+		}
+	}
+
+	/** True once {@link #setCompiling(boolean)} added the listener that calls {@link #vetoCloseWhileCompiling(PropertyChangeEvent)}. */
+	private boolean vetoesCloseWhileCompiling = false;
+
+	/**
+	 * Refuses to close this window while it compiles (issue #125): the compilation cannot
+	 * be stopped half way, and would go on and then update the closed window. Covers the
+	 * close button and {@link #setClosed(boolean)}; tells the user why, once the veto is done.
+	 */
+	private void vetoCloseWhileCompiling(PropertyChangeEvent evt) throws PropertyVetoException {
+		if (!compiling || !IS_CLOSED_PROPERTY.equals(evt.getPropertyName())
+				|| !Boolean.TRUE.equals(evt.getNewValue())) {
+			return;
+		}
+		Debug.println(getClass(), "Refused to close " + getTitle() + " while it compiles");
+		SwingUtilities.invokeLater(new Runnable() {
+			public void run() {
+				showCloseWhileCompilingMessage(NetworkWindow.this,
+						resource.getString("closeWhileCompilingMessage"));
+			}
+		});
+		throw new PropertyVetoException(resource.getString("closeWhileCompilingMessage"), evt);
+	}
+
+	/**
+	 * Tells the user that a window cannot be closed while a network compiles. Call on the
+	 * event dispatch thread.
+	 * @param parent where to show the message
+	 * @param message what to say
+	 */
+	public static void showCloseWhileCompilingMessage(Component parent, String message) {
+		JOptionPane.showMessageDialog(parent, message,
+				resource.getString("closeWhileCompilingTitle"), JOptionPane.WARNING_MESSAGE);
+	}
+
+	/** A transparent component that swallows mouse and key events and follows the size of {@code layers}. */
+	private static JComponent createInputBlocker(final JLayeredPane layers) {
+		final JPanel blocker = new JPanel();
+		blocker.setOpaque(false);
+		blocker.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+		MouseAdapter swallowMouse = new MouseAdapter() {
+		};
+		blocker.addMouseListener(swallowMouse);
+		blocker.addMouseMotionListener(swallowMouse);
+		blocker.addMouseWheelListener(swallowMouse);
+		blocker.setFocusable(true);
+		blocker.setFocusTraversalKeysEnabled(false);
+		blocker.addKeyListener(new KeyAdapter() {
+			public void keyPressed(KeyEvent e) {
+				e.consume();
+			}
+
+			public void keyReleased(KeyEvent e) {
+				e.consume();
+			}
+
+			public void keyTyped(KeyEvent e) {
+				e.consume();
+			}
+		});
+		layers.addComponentListener(new ComponentAdapter() {
+			public void componentResized(ComponentEvent e) {
+				blocker.setBounds(0, 0, layers.getWidth(), layers.getHeight());
+			}
+		});
+		return blocker;
+	}
+
 	public boolean isCompiled() {
 		return this.bCompiled;
 	}

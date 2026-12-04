@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -290,7 +291,12 @@ public class PNEditionPane extends JPanel {
 		// PreferredSizes
 		centerPanel.resetToPreferredSizes();
 
-		bottomPanel.add(status);
+		if (netWindow.getGraphPane() != null) {
+			// status on the left, zoom level on the right (#59)
+			ZoomIndicator.addToStatusBar(bottomPanel, status, netWindow.getGraphPane(), resource);
+		} else {
+			bottomPanel.add(status);
+		}
 
 		// adiciona containers para o contentPane
 		this.add(topPanel, BorderLayout.NORTH);
@@ -356,6 +362,9 @@ public class PNEditionPane extends JPanel {
 		// Compile the network when this button is pressed
 		btnCompile.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				if (netWindow.isCompiling()) {
+					return; // one compilation at a time (issue #121)
+				}
 				checkIfFilterIsOn();
 				new CompilationThread(controller, netWindow);
 
@@ -379,21 +388,26 @@ public class PNEditionPane extends JPanel {
 
 				// if the selected object is a node.
 				if (selected instanceof Node) {
-					Node nodeAux = (Node) selected;
+					final Node nodeAux = (Node) selected;
 
 					// Event is the key ENTER.
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtName.getText().length() > 0)) {
 						try {
-							String name = txtName.getText(0, txtName.getText()
+							final String name = txtName.getText(0, txtName.getText()
 									.length());
 							matcher = wordPattern.matcher(name);
 							if (matcher.matches()) {
-								if (controller != null) {
-									controller.setNodeName(nodeAux, name);
-								} else {
-									nodeAux.setName(name);
-								}
+								// one "Rename" undo step (issue #12)
+								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "renameEdit", new Runnable() {
+									public void run() {
+										if (controller != null) {
+											controller.setNodeName(nodeAux, name);
+										} else {
+											nodeAux.setName(name);
+										}
+									}
+								});
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
@@ -419,15 +433,21 @@ public class PNEditionPane extends JPanel {
 				checkIfFilterIsOn();
 				Object selected = netWindow.getGraphPane().getSelected();
 				if (selected instanceof Node) {
-					Node nodeAux = (Node) selected;
+					final Node nodeAux = (Node) selected;
 					if ((e.getKeyCode() == KeyEvent.VK_ENTER)
 							&& (txtDescription.getText().length() > 0)) {
 						try {
-							String name = txtDescription.getText(0,
+							final String name = txtDescription.getText(0,
 									txtDescription.getText().length());
 							matcher = descriptionPattern.matcher(name);
 							if (matcher.matches()) {
-								nodeAux.setDescription(name);
+								// one "Edit Description" undo step (issue #12)
+								netWindow.getGraphPane().recordingNodeEdit(nodeAux, "editDescriptionEdit",
+										new Runnable() {
+											public void run() {
+												nodeAux.setDescription(name);
+											}
+										});
 								// by young3
 								netWindow.getGraphPane().updateSelectedNode();
 								netWindow.getGraphPane().update();
@@ -454,8 +474,13 @@ public class PNEditionPane extends JPanel {
 			public void actionPerformed(ActionEvent ae) {
 				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
-					controller.removeState((Node) netWindow.getGraphPane()
-							.getSelected());
+					final Node node = (Node) netWindow.getGraphPane().getSelected();
+					// one "Remove State" undo step, tables included (issue #12)
+					netWindow.getGraphPane().recordingNodeEdit(node, "removeStateEdit", new Runnable() {
+						public void run() {
+							controller.removeState(node);
+						}
+					});
 				}
 			}
 		});
@@ -467,8 +492,13 @@ public class PNEditionPane extends JPanel {
 			public void actionPerformed(ActionEvent ae) {
 				checkIfFilterIsOn();
 				if (netWindow.getGraphPane().getSelected() instanceof Node) {
-					controller.insertState((Node) netWindow.getGraphPane()
-							.getSelected());
+					final Node node = (Node) netWindow.getGraphPane().getSelected();
+					// one "Add State" undo step, tables included (issue #12)
+					netWindow.getGraphPane().recordingNodeEdit(node, "addStateEdit", new Runnable() {
+						public void run() {
+							controller.insertState(node);
+						}
+					});
 				}
 			}
 		});
@@ -551,8 +581,9 @@ public class PNEditionPane extends JPanel {
 				JPanel resizePanel = new JPanel();
 				resizePanel.setLayout(new GridLayout(0, 2));
 
+				// in network (model) units, whatever the zoom (#59)
 				Dimension preferredSize = PNEditionPane.this.netWindow
-						.getGraphPane().getPreferredSize();
+						.getGraphPane().getModelPreferredSize();
 
 				resizePanel.add(new JLabel("X: "));
 				JTextField xField = new JTextField(
@@ -600,7 +631,7 @@ public class PNEditionPane extends JPanel {
 					// Update client's preferred size
 					// because the area has changed
 					PNEditionPane.this.netWindow.getGraphPane()
-							.setPreferredSize(new Dimension(width, height));
+							.setModelPreferredSize(new Dimension(width, height));
 					// Acknowledge the scroll pane
 					PNEditionPane.this.netWindow.getGraphPane().revalidate();
 					PNEditionPane.this.netWindow.getGraphPane().repaint();
@@ -700,8 +731,12 @@ public class PNEditionPane extends JPanel {
 				location = (netWindow.getHeight() / 3);
 			}
 		}
-		// do not make it smaller than it was
-		if (origLocation > location) {
+		// do not make it smaller than it was, unless that hides the canvas below it
+		// (issue #100: a divider stuck at the bottom must not be kept on every click)
+		Component canvas = centerPanel.getBottomComponent();
+		boolean canvasHidden = canvas != null && centerPanel.getHeight() > 0
+				&& canvas.getHeight() <= 0;
+		if (origLocation > location && !canvasHidden) {
 			location = origLocation;
 		}
 		centerPanel.setDividerLocation(location);
@@ -723,6 +758,11 @@ public class PNEditionPane extends JPanel {
 
 		// the below line is for backward compatibility
 		this.setTableOwner(tableOwner);
+
+		// cell and state-name edits in this table can be undone (issue #12, slice 5)
+		if (netWindow.getGraphPane() != null && table != null && table.getTable() != null) {
+			netWindow.getGraphPane().recordTableEdits(table.getTable().getModel(), tableOwner);
+		}
 
 		// the below code was moved into
 		// unbbayes.cps.gui.extension.CPSPanelBuilder
@@ -1094,6 +1134,27 @@ public class PNEditionPane extends JPanel {
 		return tableOwner;
 	}
 
+	/**
+	 * Shows an empty table and empties the name and description fields, as when no node
+	 * has been selected yet. Used after undo or redo removed the node shown here, so the
+	 * panel does not keep showing (and editing) a node that is no longer in the network
+	 * (issue #12).
+	 */
+	public void clearTable() {
+		JTable empty = new JTable();
+		empty.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+		this.table = new GUIPotentialTableImpl(empty);
+		this.table.getTopComponent().setPreferredSize(new Dimension(150, 50));
+		this.tableOwner = null;
+		this.cpfPane = null;
+		// keep the divider where the user left it
+		int divider = centerPanel.getDividerLocation();
+		centerPanel.setTopComponent(this.table.getTopComponent());
+		centerPanel.setDividerLocation(divider);
+		txtName.setText("");
+		txtDescription.setText("");
+	}
+
 	public void setTableOwner(Node node) {
 		this.tableOwner = node;
 	}
@@ -1120,6 +1181,38 @@ public class PNEditionPane extends JPanel {
 
 	public JButton getBtnCompile() {
 		return this.btnCompile;
+	}
+
+	/** The controls {@link #setEditingEnabled(boolean)} disabled. */
+	private final List<Component> disabledForEditing = new ArrayList<Component>();
+
+	/**
+	 * Disables ({@code false}) or enables again ({@code true}) everything in the tool bars:
+	 * compile, evaluate, the node and edge tools, name, description, states... Used while
+	 * the network compiles on a background thread (issue #121). Enabling again only enables
+	 * the controls that disabling found enabled.
+	 */
+	public void setEditingEnabled(boolean enabled) {
+		if (enabled) {
+			for (Component control : disabledForEditing) {
+				control.setEnabled(true);
+			}
+			disabledForEditing.clear();
+		} else if (disabledForEditing.isEmpty()) {
+			disableTree(topPanel);
+		}
+	}
+
+	private void disableTree(Container root) {
+		for (Component child : root.getComponents()) {
+			if (child.isEnabled()) {
+				child.setEnabled(false);
+				disabledForEditing.add(child);
+			}
+			if (child instanceof Container) {
+				disableTree((Container) child);
+			}
+		}
 	}
 
 	public JLabel getLblDescription() {
@@ -1308,6 +1401,13 @@ public class PNEditionPane extends JPanel {
 			// groupEditionButtons.add(btnSelectObject);
 			groupEditionButtons.add(btnDeleteSelectedItem);
 
+			// Show the first plug-in node type on the main half of the split button. Without
+			// this the button was an empty box with only an arrow until the user picked a
+			// type from its menu (visual review, "empty split button"). Needs the button
+			// group, so it comes after it.
+			this.showFirstPluginNodeType();
+			this.ajustPluginButtonSize();
+
 			add(btnResetCursor);
 			add(btnAddProbabilisticNode);
 			add(btnAddDecisionNode);
@@ -1385,7 +1485,8 @@ public class PNEditionPane extends JPanel {
 			btnDeleteSelectedItem.addActionListener(new ActionListener() {
 				public void actionPerformed(ActionEvent ae) {
 					checkIfFilterIsOn();
-					controller.getSENController().deleteSelectedItem();
+					// same path as the Delete key and Edit > Delete, so it can be undone (#12)
+					netWindow.getGraphPane().deleteSelection();
 				}
 			});
 		}
@@ -1549,39 +1650,66 @@ public class PNEditionPane extends JPanel {
 			}
 
 			public void actionPerformed(ActionEvent e) {
-				// this is the button to be shown when we press the list item
-				JToggleButton button = new JToggleButton(
-						((dto.getIcon() == null) ? (iconController
-								.getChangeNodeTypeIcon()) : (dto.getIcon())));
-				button.setToolTipText(dto.getDescription());
-				button.addActionListener(new ActionListener() {
-					public void actionPerformed(ActionEvent e) {
-						checkIfFilterIsOn();
-						netWindow.getGraphPane().setAction(
-								GraphAction.ADD_PLUGIN_NODE, dto);
-					}
-				});
-
-				// update button group, avoiding duplicate buttons.
-				// This is in order to unselect another button within same group
-				// after clicking this new button
-				groupEditionButtons.remove(button);
-				groupEditionButtons.add(button);
-
-				// change the main button in the split button
-				getBtnAddPluginButton().setMainButton(button);
-
-				// hide menu, since user has pressed
-				getBtnAddPluginButton().getMenu().setVisible(false);
-				updateUI();
-
-				// click the button automatically
-				getBtnAddPluginButton().getMainButton().doClick();
-
-				Debug.println(this.getClass(), "Plugin button set to "
-						+ getBtnAddPluginButton().getMainButton()
-								.getToolTipText());
+				usePluginNodeType(dto, true);
 			}
+		}
+
+		/**
+		 * Puts the first loaded plug-in node type on the split button's main half, without
+		 * selecting it. Does nothing if no plug-in node is loaded (the button is hidden then).
+		 */
+		protected void showFirstPluginNodeType() {
+			for (INodeClassDataTransferObject dto : netWindow.getGraphPane()
+					.getPluginNodeManager().getAllLoadedPluginNodes()) {
+				usePluginNodeType(dto, false);
+				return;
+			}
+		}
+
+		/**
+		 * Makes {@code dto} the node type the plug-in split button's main half adds: shows its
+		 * icon and description on that half and wires it to the "add plug-in node" action.
+		 *
+		 * @param dto      the plug-in node type
+		 * @param activate true to also press the button (the user picked the type from the
+		 *                 menu), false to only show it
+		 */
+		protected void usePluginNodeType(final INodeClassDataTransferObject dto, boolean activate) {
+			// this is the button to be shown when we press the list item
+			JToggleButton button = new JToggleButton(
+					((dto.getIcon() == null) ? (iconController
+							.getChangeNodeTypeIcon()) : (dto.getIcon())));
+			button.setToolTipText(dto.getDescription());
+			button.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					checkIfFilterIsOn();
+					netWindow.getGraphPane().setAction(
+							GraphAction.ADD_PLUGIN_NODE, dto);
+				}
+			});
+
+			// update button group, avoiding duplicate buttons.
+			// This is in order to unselect another button within same group
+			// after clicking this new button
+			groupEditionButtons.remove(button);
+			groupEditionButtons.add(button);
+
+			// change the main button in the split button
+			getBtnAddPluginButton().setMainButton(button);
+
+			// hide menu, since user has pressed
+			getBtnAddPluginButton().getMenu().setVisible(false);
+			updateUI();
+
+			if (!activate) {
+				return;
+			}
+			// click the button automatically
+			getBtnAddPluginButton().getMainButton().doClick();
+
+			Debug.println(this.getClass(), "Plugin button set to "
+					+ getBtnAddPluginButton().getMainButton()
+							.getToolTipText());
 		}
 	}
 

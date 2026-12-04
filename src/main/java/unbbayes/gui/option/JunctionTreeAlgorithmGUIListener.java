@@ -1,9 +1,12 @@
 package unbbayes.gui.option;
 
+import java.lang.reflect.InvocationTargetException;
+
 import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 
 import unbbayes.controller.INetworkMediator;
 import unbbayes.gui.NetworkWindow;
@@ -114,13 +117,30 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 	/**
 	 * Makes sure the compilation pane is present in the content pane (and card layout) of the
 	 * mediator's window, so that the GUI can switch to it after compilation.
+	 * <p>
+	 * {@link JunctionTreeAlgorithm#run()} may run on a background thread (e.g.
+	 * {@code CompilationThread}, issue #117), but Swing must only be used on the event dispatch
+	 * thread, so this step runs there and the caller waits for it (issue #135).
 	 * @throws IllegalStateException if the window has no compilation pane
 	 * (same exception {@link JunctionTreeAlgorithm#run()} used to throw).
 	 */
-	public void onAfterRun(IInferenceAlgorithm algorithm) {
+	public void onAfterRun(final IInferenceAlgorithm algorithm) {
 		if (algorithm == null || algorithm.getMediator() == null) {
 			return;	// not attached to a GUI: nothing to do
 		}
+		runOnEventDispatchThread(new Runnable() {
+			public void run() {
+				ensureCompilationPaneInContentPane(algorithm);
+			}
+		});
+	}
+
+	/**
+	 * Makes sure the compilation pane of the algorithm's window is in the window's content
+	 * pane (and card layout), adding it if it is missing. Must run on the event dispatch thread.
+	 * @throws IllegalStateException if the window has no compilation pane
+	 */
+	private void ensureCompilationPaneInContentPane(IInferenceAlgorithm algorithm) {
 		try {
 			NetworkWindow screen = algorithm.getMediator().getScreen();
 			JPanel component = screen.getNetWindowCompilation();
@@ -137,6 +157,34 @@ public class JunctionTreeAlgorithmGUIListener implements IInferenceAlgorithmList
 		} catch (Exception e) {
 			// JunctionTreeAlgorithm#run() used to wrap any failure of this code like this
 			throw new IllegalStateException(e);
+		}
+	}
+
+	/**
+	 * Runs {@code step} on the event dispatch thread and waits for it; runs it directly when
+	 * already there. A runtime exception or error thrown by {@code step} is rethrown unchanged
+	 * (issue #135).
+	 * @throws IllegalStateException if the calling thread is interrupted while waiting
+	 */
+	static void runOnEventDispatchThread(Runnable step) {
+		if (SwingUtilities.isEventDispatchThread()) {
+			step.run();
+			return;
+		}
+		try {
+			SwingUtilities.invokeAndWait(step);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Interrupted while waiting for the event dispatch thread", e);
+		} catch (InvocationTargetException e) {
+			Throwable cause = e.getCause();
+			if (cause instanceof RuntimeException) {
+				throw (RuntimeException) cause;
+			}
+			if (cause instanceof Error) {
+				throw (Error) cause;
+			}
+			throw new IllegalStateException(cause);
 		}
 	}
 

@@ -1,0 +1,8 @@
+-maxTries = 100
+-cw = 
+Qualquer = true
+-dMaxIter = 500
+-learnwt = false
+-mcsatSamples = 20000
+-maxFlips = 100
+-ActivateAll = false

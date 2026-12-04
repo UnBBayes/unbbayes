@@ -1,6 +1,10 @@
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
+import java.awt.event.KeyEvent;
+import java.awt.event.InputEvent;
+import unbbayes.gui.util.DocsBrowser;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Event;
@@ -44,8 +48,6 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
-import javax.swing.plaf.metal.MetalLookAndFeel;
-import javax.swing.plaf.metal.OceanTheme;
 
 import org.java.plugin.PluginManager;
 import org.java.plugin.registry.Extension;
@@ -56,7 +58,6 @@ import org.java.plugin.registry.PluginDescriptor;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.IconController;
-import unbbayes.controller.JavaHelperController;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
@@ -343,30 +344,6 @@ public class UnBBayesFrame extends JFrame {
 		this.repaint();
 	}
 
-	private void setLnF(String lnfName) {
-		try {
-			if (lnfName.equals("system")) {
-				UIManager.setLookAndFeel(UIManager
-						.getSystemLookAndFeelClassName());
-			} else {
-				UIManager.setLookAndFeel(lnfName);
-			}
-			SwingUtilities.updateComponentTreeUI(this);
-		} catch (UnsupportedLookAndFeelException ex1) {
-			System.err.println(resource
-					.getString("LookAndFeelUnsupportedException") + lnfName);
-		} catch (ClassNotFoundException ex2) {
-			System.err.println(resource
-					.getString("LookAndFeelClassNotFoundException") + lnfName);
-		} catch (InstantiationException ex3) {
-			System.err.println(resource
-					.getString("LookAndFeelInstantiationException") + lnfName);
-		} catch (IllegalAccessException ex4) {
-			System.err.println(resource
-					.getString("LookAndFeelIllegalAccessException") + lnfName);
-		}
-	}
-
 	/**
 	 * Returns the selected window.
 	 * 
@@ -634,6 +611,9 @@ public class UnBBayesFrame extends JFrame {
 		// create an ActionListener for exiting
 		alExit = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
+				if (refuseToCloseWhileCompiling()) {
+					return;
+				}
 				try {
 					controller.saveConfigurations();
 				} catch (IOException e) {
@@ -800,33 +780,31 @@ public class UnBBayesFrame extends JFrame {
 
 		};
 
-		// create an ActionListener for choosing Metal Look and Feel
+		// create an ActionListener for choosing the light theme
 		alMetal = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("javax.swing.plaf.metal.MetalLookAndFeel");
-				MetalLookAndFeel.setCurrentTheme(new OceanTheme());
-				// MetalLookAndFeel.setCurrentTheme(new DefaultMetalTheme());
+				Theme.LIGHT.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing Motif Look and Feel
+		// create an ActionListener for choosing the dark theme
 		alMotif = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
+				Theme.DARK.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing the Home System Look and Feel
+		// create an ActionListener for following the operating system's light/dark setting
 		alHomeSystem = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("system");
+				Theme.SYSTEM.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
@@ -853,14 +831,11 @@ public class UnBBayesFrame extends JFrame {
 			}
 		};
 
-		// create an ActionListener for opening the Help window
+		// create an ActionListener for opening the user guide in the browser
 		alHelp = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				try {
-					JavaHelperController.getInstance().openHelp(singleton);
-				} catch (Exception evt) {
-					Debug.println(getClass(), "Could not open help", evt);
-				}
+				// the docs site replaced the JavaHelp window (#449)
+				DocsBrowser.openFor(singleton);
 			}
 		};
 
@@ -917,6 +892,7 @@ public class UnBBayesFrame extends JFrame {
 		try {
 			if (controller.saveNet(file, currentWindow)) {
 				// successful
+				showSavedFileName(currentWindow, file);
 				JOptionPane.showMessageDialog(UnBBayesFrame.this,
 						resource.getString("saveSucess"),
 						resource.getString("sucess"),
@@ -955,6 +931,7 @@ public class UnBBayesFrame extends JFrame {
 					if (controller.saveNet(file, io,
 							currentWindow.getPersistingGraph())) {
 						// save successful
+						showSavedFileName(currentWindow, file);
 						JOptionPane.showMessageDialog(UnBBayesFrame.this,
 								resource.getString("saveSucess"),
 								resource.getString("sucess"),
@@ -972,6 +949,19 @@ public class UnBBayesFrame extends JFrame {
 			Debug.println(getClass(), "Could not save Bayesian Network", e);
 			JOptionPane.showMessageDialog(UnBBayesFrame.this, e.getMessage(),
 					resource.getString("error"), JOptionPane.ERROR_MESSAGE);
+		}
+	}
+
+	/**
+	 * Shows the name of the file a network was just saved to in the title of its window,
+	 * as opening a file does (see {@link NetworkWindow#openFile(File)}). Without this, the
+	 * title kept the old file name after Save as (#159).
+	 * @param savedWindow : the window whose network was saved
+	 * @param file : the file it was saved to
+	 */
+	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
+		if (savedWindow instanceof NetworkWindow && file != null) {
+			((NetworkWindow) savedWindow).setFileName(file.getName().toLowerCase());
 		}
 	}
 
@@ -1051,18 +1041,18 @@ public class UnBBayesFrame extends JFrame {
 		JMenuItem tbPlugin = new JCheckBoxMenuItem(
 				resource.getString("tbPlugin"), true);
 
-		JMenuItem metalItem = new JMenuItem(resource.getString("metalItem"),
+		JMenuItem metalItem = new JMenuItem(resource.getString("lightThemeItem"),
 				iconController.getMetalIcon());
-		JMenuItem motifItem = new JMenuItem(resource.getString("motifItem"),
+		JMenuItem motifItem = new JMenuItem(resource.getString("darkThemeItem"),
 				iconController.getMotifIcon());
-		JMenuItem homeItem = new JMenuItem(resource.getString("windowsItem"),
+		JMenuItem homeItem = new JMenuItem(resource.getString("systemThemeItem"),
 				iconController.getHomeIcon());
 		JMenuItem cascadeItem = new JMenuItem(
 				resource.getString("cascadeItem"),
 				iconController.getCascadeIcon());
 		JMenuItem tileItem = new JMenuItem(resource.getString("tileItem"),
 				iconController.getTileIcon());
-		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileItem"),
+		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileHorizontallyItem"),
 				iconController.getTileHorizontallyIcon());
 		JMenuItem helpItem = new JMenuItem(resource.getString("helpItem"),
 				iconController.getHelpIcon());
@@ -1077,25 +1067,18 @@ public class UnBBayesFrame extends JFrame {
 		homeItem.setMnemonic(resource.getString("windowsItemMn").charAt(0));
 		cascadeItem.setMnemonic(resource.getString("cascadeItemMn").charAt(0));
 		tileItem.setMnemonic(resource.getString("tileItemMn").charAt(0));
-		tileHorizontallyItem.setMnemonic('h');
+		tileHorizontallyItem.setMnemonic(resource.getString("tileHorizontallyItemMn").charAt(0));
 		helpItem.setMnemonic(resource.getString("helpItemMn").charAt(0));
 		aboutItem.setMnemonic(resource.getString("aboutItemMn").charAt(0));
 
-		newBN.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("newItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		openItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("openItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveAsItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveAsItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		helpItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("helpItemMn").charAt(0), Event.CTRL_MASK,
-				false));
+		// Fixed keys with the platform's menu shortcut key (⌘ on macOS, Ctrl elsewhere).
+		// They used to come from the translated mnemonics, so they changed with the
+		// language (Portuguese "Abrir" made Open Ctrl+A, the usual Select All).
+		newBN.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_N));
+		openItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_O));
+		saveItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S));
+		saveAsItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK));
+		helpItem.setAccelerator(Shortcuts.helpKey());
 
 		// Learning menu itens
 		// JMenuItem learningItem = new
@@ -1241,6 +1224,20 @@ public class UnBBayesFrame extends JFrame {
 
 		viewMenu.add(tbMenu);
 		viewMenu.addSeparator();
+		// dot grid of the network canvases, remembered between sessions (issue #32)
+		viewMenu.add(new ShowGridMenuItem(resource));
+		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
+		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
+		viewMenu.addSeparator();
+		// zoom of the selected network canvas: ⌘+ ⌘− ⌘0 ⇧⌘1 (issue #59)
+		EditMenu.WindowSupplier selectedWindow = new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		};
+		ZoomMenuItems.addTo(viewMenu, resource, selectedWindow);
+		ZoomMenuItems.installAlternativeKeys(getRootPane(), selectedWindow);
+		viewMenu.addSeparator();
 		viewMenu.add(lafMenu);
 
 		// toolsMenu.add(learningItem);
@@ -1262,6 +1259,12 @@ public class UnBBayesFrame extends JFrame {
 		helpMenu.add(aboutItem);
 
 		menu.add(fileMenu);
+		// Edit: undo/redo, cut/copy/paste, delete, select all (issue #5)
+		menu.add(new EditMenu(resource, new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		}));
 		menu.add(viewMenu);
 		menu.add(toolsMenu);
 		menu.add(samplingMenu);
@@ -1927,13 +1930,13 @@ public class UnBBayesFrame extends JFrame {
 		openNet.setToolTipText(resource.getString("openToolTip"));
 		saveNet.setToolTipText(resource.getString("saveToolTip"));
 		// learn.setToolTipText(resource.getString("learningToolTip"));
-		metal.setToolTipText(resource.getString("metalToolTip"));
-		motif.setToolTipText(resource.getString("motifToolTip"));
+		metal.setToolTipText(resource.getString("lightThemeToolTip"));
+		motif.setToolTipText(resource.getString("darkThemeToolTip"));
 		homeSystem.setToolTipText(resource.getString("homeSystemToolTip"));
 		tile.setToolTipText(resource.getString("tileToolTip"));
 		cascade.setToolTipText(resource.getString("cascadeToolTip"));
 		
-		tileHorizontally.setToolTipText(resource.getString("tileToolTip"));
+		tileHorizontally.setToolTipText(resource.getString("tileHorizontallyToolTip"));
 	}
 
 	/**
@@ -1959,6 +1962,27 @@ public class UnBBayesFrame extends JFrame {
 
 	}
 
+	/**
+	 * Refuses to close UnBBayes while a network window compiles (issue #125): the
+	 * compilation cannot be stopped half way. Tells the user why, once the caller is done.
+	 * @return true if a network window compiles, so the caller must not close UnBBayes
+	 */
+	private boolean refuseToCloseWhileCompiling() {
+		for (JInternalFrame frame : desktop.getAllFrames()) {
+			if (frame instanceof NetworkWindow && ((NetworkWindow) frame).isCompiling()) {
+				Debug.println(getClass(), "Refused to close UnBBayes while " + frame.getTitle() + " compiles");
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						NetworkWindow.showCloseWhileCompilingMessage(UnBBayesFrame.this,
+								resource.getString("closeMainWhileCompilingMessage"));
+					}
+				});
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static UnBBayesFrame getIUnBBayes() {
 		return UnBBayesFrame.singleton;
 	}
@@ -1976,6 +2000,18 @@ public class UnBBayesFrame extends JFrame {
 		 * system menu.
 		 */
 		public void windowClosing(WindowEvent e) {
+			if (refuseToCloseWhileCompiling()) {
+				// keep the window: the close operation runs after this listener, so do
+				// nothing this time and restore it afterwards
+				final int closeOperation = getDefaultCloseOperation();
+				setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						setDefaultCloseOperation(closeOperation);
+					}
+				});
+				return;
+			}
 			try {
 				controller.saveConfigurations();
 			} catch (IOException e1) {

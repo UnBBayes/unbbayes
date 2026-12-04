@@ -1,0 +1,57 @@
+// Maritime Domain Awareness
+
+//Predicates
+isAShip(Object) // é mesmo necessário?
+hasTerroristCrew(Ship)
+isShipOfInterest(Ship)
+areMeeting(Ship, Ship)
+isRelatedToAnyTerrorist(Person)
+isTerroristperson(Person)
+isMemberOfOrganization(Person, Org)
+isTerroristOrganization(Org)
+hasCrewMember(Ship, Person)
+hasTerroristCrew(Ship)
+hasUnusualRoute(Ship)
+
+
+// 1. A ship is of interest if and only if it has a terrorist crew member;
+// hasTerroristCrew(ship) <=> isShipOfInterest(ship)
+// hasTerroristCrew(ship) => isShipOfInterest(ship)
+// isShipOfInterest(ship) => hasTerroristCrew(ship)
+1 !hasTerroristCrew(ship) v isShipOfInterest(ship)
+1 !isShipOfInterest(ship) v hasTerroristCrew(ship)
+
+
+// 2. If a crew member is related to a terrorist, then it is more likely that he is also a terrorist;
+// isRelatedToAnyTerrorist(person) => isTerroristperson(person)
+1 !isRelatedToAnyTerrorist(person) v isTerroristperson(person)
+
+// 3. If a crew member is a member of a terrorist organization, then it is more likely that he is a terrorist;
+
+// 4. If an organization has a terrorist member, it is more likely that it is a terrorist organization;
+// isMemberOfOrganization(person, org) ^ isTerroristperson(person) => isTerroristOrganization(org)
+1 !isMemberOfOrganization(person, org) v isTerroristOrganization(org)
+1 !isTerroristperson(person) v isTerroristOrganization(org)
+
+// 5. A ship of interest is more likely to have an unusual route;
+// isShipOfInterest(Ship) => hasUnusualRoute(Ship)
+1 !isShipOfInterest(ship) v hasUnusualRoute(ship)
+
+// 6. A ship of interest is more likely to meet other ships for trading illicit cargo;
+// isShipOfInterest(ship1) => areMeeting(ship1, ship2)
+1 !isShipOfInterest(ship1) v areMeeting(ship1, ship2)
+
+// 7. A ship that meets other ships to trade illicit cargo is more likely to have an unusual route;
+// areMeeting(Ship, Ship) => hasUnusualRoute(Ship)
+1 areMeeting(ship1, ship2) => hasUnusualRoute(Ship1)
+
+// 8. A ship of interest is more likely to have an evasive behavior;
+
+
+// 9. A ship with evasive behavior is more likely to have non responsive electronic equipment;
+
+// 10. A ship with evasive behavior is more likely to deploy an ECM;
+
+// 11. A ship might have non responsive electronic equipment due to working problems;
+
+// 12. A ship that is within radar range of a ship that deployed an ECM might be able to detect the ECM, but not who deployed it.

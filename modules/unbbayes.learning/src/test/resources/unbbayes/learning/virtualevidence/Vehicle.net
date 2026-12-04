@@ -1,0 +1,73 @@
+net
+{
+     node_size = (0 0);
+     name = "New BN";
+     tree = "(If the car is fast,If the car emits high levels of CO2,If the car is large,If the car is a Tesla,If the car is a Lamborghini,If the car is a Toyota,The type of vehicle,If the vehicle is fast,If the vehicle is large,If the vehicle emits CO2 emissions,C1,C4,C5,C6,C7,C13,Training data,Test data)";
+     UnBBayes_Color_Probabilistic_Description = "-256";
+     UnBBayes_Color_Probabilistic_Explanation = "-16711936";
+}
+
+node Vehicle_Type
+{
+     label = "The type of vehicle";
+     position = (257 205);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("Lamborghini" "Tesla" "Toyota");
+}
+
+node Fast
+{
+     label = "If the vehicle is fast";
+     position = (19 343);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("T" "F");
+}
+
+node Large
+{
+     label = "If the vehicle is large";
+     position = (515 343);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("T" "F");
+}
+
+node CO2
+{
+     label = "If the vehicle emits CO2 emissions";
+     position = (258 444);
+     UNBBAYES_NODE_COLOR = "-256";
+     states = ("T" "F");
+}
+
+potential (Vehicle_Type)
+{
+ data = ( 0.33333334 0.33333334 0.33333334 );
+}
+
+potential (Fast | Large Vehicle_Type)
+{
+ data = ((( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 )));
+}
+
+potential (Large | Vehicle_Type)
+{
+ data = (( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 ));
+}
+
+potential (CO2 | Large Vehicle_Type)
+{
+ data = ((( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 ))
+(( 0.5 0.5 )
+( 0.5 0.5 )
+( 0.5 0.5 )));
+}
+
