@@ -133,7 +133,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.19.15-SNAPSHOT</version>
+			<version>1.20.18-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		
@@ -141,7 +141,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.22.19-SNAPSHOT</version>
+			<version>4.37.52-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		

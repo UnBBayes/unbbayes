@@ -12,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.learning.incrementalLearning" path="unbbayes.learning.incrementalLearning-1.2.0.jar" type="code" />
+        <library id="unbbayes.learning.incrementalLearning" path="unbbayes.learning.incrementalLearning-1.2.2-SNAPSHOT.jar" type="code" />
     </runtime>
     <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="IncrementalLearning">
         <parameter id="class" value="unbbayes.learning.incrementalLearning.gui.extension.IncrementalLearningModule" />
