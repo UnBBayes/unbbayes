@@ -55,3 +55,10 @@ from the repository root, and compares what it prints with the page's ```` ```te
 It prints `OK` or `FAIL` with a diff per page and exits 1 if any page fails. Its files go into
 `target/api-tutorials/<page>/`. CI runs it in the `plugins` job, after the module tests that check the GUI
 tutorial pages (`*PageTest`).
+
+## Descriptor check (source files)
+
+`unbbayes.tools.PluginDescriptorCheck` (issue #332) needs no build: it compares the `plugin.xml` files in the
+repository with the poms and with each other. It runs as `PluginDescriptorCheckTest` in the core's tests; the
+drifts that exist today are in `descriptor-baseline.txt`. See "Checking the plug-in descriptors against the
+poms" in `modules/README.md`.
