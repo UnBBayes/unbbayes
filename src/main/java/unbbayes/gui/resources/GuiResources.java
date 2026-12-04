@@ -379,7 +379,7 @@ public class GuiResources extends ListResourceBundle {
         /* FormulaTreeConstructionException */
         {"notOperator", "Operator is not acceptable at this position"},  
 		
-		{"sucess", "Sucess"}, 
+		{"sucess", "Success"}, 
 		{"error", "Error"},
         
 		/* Tips for buttons of the table edition */
