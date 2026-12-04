@@ -152,7 +152,7 @@ public class MainPropertiesEditionPane {
 		c.gridy = 3;
 		c.gridwidth=2;
 
-		panel.add( scroolName, c);
+		addField(scroolName, c);
 
 		authorText = new JTextField(SIZE_COLUMNS_TEXT);
 		
@@ -160,7 +160,7 @@ public class MainPropertiesEditionPane {
 		c.gridy = 4;
 		c.gridwidth=2;
 		
-		panel.add( authorText, c);
+		addField(authorText, c);
 
 		try {
 			maskFormatter = new MaskFormatter ("##/##/####");
@@ -175,7 +175,7 @@ public class MainPropertiesEditionPane {
 		c.gridx    = 1; 
 		c.gridy    = 5;
 		c.gridwidth= 2;
-		panel.add( dateText, c);
+		addField(dateText, c);
 
 		commentsText = new JTextArea(NUMBER_LINES_COMMENTS, SIZE_COLUMNS_TEXT);
 		commentsText.setLineWrap(true); 
@@ -196,7 +196,7 @@ public class MainPropertiesEditionPane {
 		c.gridx = 1; 
 		c.gridy = 6;
 		c.gridwidth=2;
-		panel.add( scroolComments, c);
+		addField(scroolComments, c);
 
 		JPanel jpanelButtons = new JPanel(new FlowLayout());
 		
@@ -272,6 +272,28 @@ public class MainPropertiesEditionPane {
 		
 	}
 	
+	/** Narrowest a field may get when the form is narrower than the fields' preferred width (#524). */
+	private static final int MIN_FIELD_WIDTH = 150;
+
+	/**
+	 * Adds a field in the right-hand column of the form, so that it fills the column and never gets
+	 * narrower than {@link #MIN_FIELD_WIDTH}. Without this, {@code GridBagLayout} falls back to the field's
+	 * minimum size, a few pixels, as soon as the form is narrower than the fields' preferred width (#524).
+	 *
+	 * @param field the field, or the scroll pane around it
+	 * @param c the constraints with the field's cell; fill and weight are set for this field only
+	 */
+	private void addField(JComponent field, GridBagConstraints c) {
+		field.setMinimumSize(new Dimension(MIN_FIELD_WIDTH, field.getPreferredSize().height));
+		int fill = c.fill;
+		double weightx = c.weightx;
+		c.fill = GridBagConstraints.HORIZONTAL;
+		c.weightx = 1.0;
+		panel.add(field, c);
+		c.fill = fill;
+		c.weightx = weightx;
+	}
+
 	public JPanel getPanel(){
 		return panel; 
 	}
