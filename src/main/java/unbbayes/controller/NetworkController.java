@@ -265,9 +265,12 @@ public class NetworkController implements KeyListener, INetworkMediator {
 					(ProbabilisticNetwork) singleEntityNetwork);
 			screen.changeToPNEvaluationPane(evaluationController.getView());
 		} else {
+			// The texts of the evaluation dialog are in GuiResources (#74).
+			ResourceBundle guiResource = unbbayes.util.ResourceController.newInstance().getBundle(
+					unbbayes.gui.resources.GuiResources.class.getName());
 			JOptionPane.showMessageDialog(screen,
-					"Evaluation can only be done in probabilistic networks.",
-					"Evaluation Error", JOptionPane.ERROR_MESSAGE);
+					guiResource.getString("evaluationNotProbabilisticNetwork"),
+					guiResource.getString("evaluationErrorTitle"), JOptionPane.ERROR_MESSAGE);
 		}
 	}
 

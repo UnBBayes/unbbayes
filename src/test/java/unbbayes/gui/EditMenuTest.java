@@ -12,9 +12,11 @@ import javax.swing.JInternalFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import com.formdev.flatlaf.FlatLightLaf;
 
@@ -29,6 +31,7 @@ import unbbayes.util.clipboard.InternalClipboard;
  * Real key presses and the macOS menu bar are checked separately (screenshots and an
  * end-to-end run, see the pull request).
  */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class EditMenuTest {
 
 	private NetworkWindow window;
@@ -41,12 +44,23 @@ public class EditMenuTest {
 	}
 
 	@Before
-	public void loadNetwork() throws Exception {
-		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
-		net = (ProbabilisticNetwork) new NetIO().load(input);
-		window = new NetworkWindow(net);
-		window.getGraphPane().update();
-		InternalClipboard.getInstance().putToClipboard(null);
+	public void loadNetwork() throws Throwable {
+		// build the window on the EDT and let its layout finish before the test (#64)
+		EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+			public void run() throws Throwable {
+				File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+				net = (ProbabilisticNetwork) new NetIO().load(input);
+				window = new NetworkWindow(net);
+				window.getGraphPane().update();
+				InternalClipboard.getInstance().putToClipboard(null);
+			}
+		});
+		EdtTestSupport.settle();
+	}
+
+	@After
+	public void closeWindow() throws Throwable {
+		EdtTestSupport.disposeAndSettle(window);
 	}
 
 	private EditMenu menu(final JInternalFrame selected) {
@@ -210,5 +224,69 @@ public class EditMenuTest {
 				unbbayes.gui.util.Shortcuts.menuMask(), java.awt.event.KeyEvent.VK_V, java.awt.event.KeyEvent.CHAR_UNDEFINED);
 		canvas.new CopyPasteKeyManager().keyPressed(paste);
 		assertTrue(canvas.wasJustHandledByKeyboard(java.awt.event.KeyEvent.VK_V, System.nanoTime()));
+	}
+
+	/**
+	 * Selects every node after clearing the controller's selection, through
+	 * {@code selectAll}, then checks that every node is highlighted on the canvas and that
+	 * the controller was told, as mouse selection does (#92, CORE-26).
+	 */
+	private void assertSelectAllReachesController(Runnable selectAll) {
+		GraphPane pane = window.getGraphPane();
+		pane.getController().unselectAll();
+		assertEquals(null, pane.getController().getSelectedNode());
+
+		selectAll.run();
+
+		for (unbbayes.prs.Node node : net.getNodes()) {
+			assertEquals(node.getName(), unbbayes.draw.UShape.STATE_SELECTED,
+					pane.getNodeUShape(node).getState());
+		}
+		unbbayes.prs.Node selected = pane.getController().getSelectedNode();
+		assertNotNull("Select All must update the controller's selection", selected);
+		assertTrue(net.getNodes().contains(selected));
+		assertEquals(net.getNodeCount(), pane.getSelectedGroup().size());
+	}
+
+	/**
+	 * Edit > Copy and the menu's enabled-state refresh only read the selection: the
+	 * controller keeps the node it had (#95).
+	 */
+	@Test
+	public void copyFromMenuDoesNotChangeControllerSelection() {
+		GraphPane pane = window.getGraphPane();
+		unbbayes.prs.Node asia = net.getNode("Asia");
+		pane.getController().selectNode(asia);
+		pane.getNodeUShape(net.getNode("Smoker")).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+
+		EditMenu menu = menu(window);
+		menu.refreshEnabledState();
+		EditMenu.performOnCanvas(Command.COPY, pane);
+		assertTrue(asia == pane.getController().getSelectedNode());
+	}
+
+	/** Edit > Select All updates the controller, not only the canvas (#92). */
+	@Test
+	public void selectAllFromMenuUpdatesController() {
+		assertSelectAllReachesController(new Runnable() {
+			public void run() {
+				EditMenu.performOnCanvas(Command.SELECT_ALL, window.getGraphPane());
+			}
+		});
+	}
+
+	/** ⌘A / Ctrl+A on the canvas updates the controller, not only the canvas (#92). */
+	@Test
+	public void selectAllKeyOnCanvasUpdatesController() {
+		assertSelectAllReachesController(new Runnable() {
+			public void run() {
+				GraphPane pane = window.getGraphPane();
+				java.awt.event.KeyEvent selectAll = new java.awt.event.KeyEvent(pane,
+						java.awt.event.KeyEvent.KEY_PRESSED, 0L, unbbayes.gui.util.Shortcuts.menuMask(),
+						java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.CHAR_UNDEFINED);
+				pane.new CopyPasteKeyManager().keyPressed(selectAll);
+				assertTrue(selectAll.isConsumed());
+			}
+		});
 	}
 }

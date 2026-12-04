@@ -12,11 +12,12 @@ import java.io.PrintStream;
 import java.io.Reader;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.ResourceBundle;
 import java.util.Stack;
 
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreeNode;
 
@@ -25,6 +26,7 @@ import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
@@ -78,6 +80,21 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	private boolean isToDisableDirection = false;
 
 	private boolean forceTableSizeJointState = false;
+	
+	/** Non-fatal problems found by the last load (issue #116). */
+	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
+
+	/** Line of the "tree" declaration of the last load, for the warning of repaired labels (#120). */
+	private int hierarchyLine = 0;
+
+	/** Nodes with HUGIN declarations (HR_...) of the last load, in the order they were found (#120). */
+	private java.util.Set<String> nodesWithHuginDeclarations = new java.util.LinkedHashSet<String>();
+
+	/** Names of the HUGIN declarations of nodes of the last load (#120). */
+	private java.util.Set<String> huginDeclarations = new java.util.LinkedHashSet<String>();
+
+	/** Line of the first HUGIN declaration of a node of the last load (#120). */
+	private int huginDeclarationLine = 0;
 	
 	public NetIO() {
 		super();
@@ -151,7 +168,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * a file, then change {@link #setPrintStreamBuilder(IPrintStreamBuilder)}
 	 * @param  output file where the net should be saved.
 	 * @param graph network to be saved.
+	 * @throws IllegalArgumentException if the network has a node that cannot be saved (a continuous
+	 * node, #102). Nothing is written then.
 	 * @see #getPrintStreamBuilder()
+	 * @see #checkNetworkCanBeSaved(SingleEntityNetwork)
 	 */
 	public void save(File output, Graph graph) throws FileNotFoundException {
 		if (output.getName().lastIndexOf(".") < 0) {
@@ -159,9 +179,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			output = new File(name);
 		}
 		
-		PrintStream stream = getPrintStreamBuilder().getPrintStreamFromFile(output);
-		
 		SingleEntityNetwork net = (SingleEntityNetwork) graph;
+		
+		// check all nodes before writing anything (#102)
+		this.checkNetworkCanBeSaved(net);
+		
+		PrintStream stream = getPrintStreamBuilder().getPrintStreamFromFile(output);
 		
 		this.saveNetHeader(stream, net);
 
@@ -189,6 +212,38 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 	
 	/**
+	 * Checks, before anything is written, that every node of the network can be saved in a .net file.
+	 * @param net : the network to be saved
+	 * @throws IllegalArgumentException if a node cannot be saved
+	 * @see #checkNodeCanBeSaved(Node)
+	 */
+	protected void checkNetworkCanBeSaved(SingleEntityNetwork net) {
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			this.checkNodeCanBeSaved(net.getNodeAt(i));
+		}
+	}
+
+	/**
+	 * Checks that a node can be saved in a .net file (#102).
+	 * <br/>
+	 * Continuous nodes cannot. Hugin's .net grammar has conditional Gaussian nodes, but NetIO cannot
+	 * read their distributions back ({@link #loadPotentialDataContinuous(StreamTokenizer, Node)}
+	 * skips them), and it wrote them in a form that does not match UnBBayes' model (one coefficient
+	 * per parent, discrete parents included, and a single distribution whatever the states of the
+	 * discrete parents). Continuous nodes are deprecated in UnBBayes core; XMLBIF saves them.
+	 * Subclasses may override this method to accept more nodes.
+	 * @param node : node to check
+	 * @throws IllegalArgumentException if the node cannot be saved
+	 */
+	protected void checkNodeCanBeSaved(Node node) {
+		if (node instanceof ContinuousNode) {
+			throw new IllegalArgumentException("Cannot save the continuous node " + node.getName()
+					+ " in the .net format: UnBBayes cannot read the distribution of a continuous node back from a .net file."
+					+ " Save the network as XMLBIF (.xml) instead.");
+		}
+	}
+
+	/**
 	 * Loads a network from file, specifying what instance of {@link SingleEntityNetwork} to fill,
 	 * and what instance of {@link IProbabilisticNetworkBuilder} to use in order
 	 * to instantiate network components (e.g. nodes).
@@ -204,6 +259,13 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void load(File input, SingleEntityNetwork net, IProbabilisticNetworkBuilder networkBuilder) 
 				throws IOException, LoadException {
 		
+		this.loadWarnings = new ArrayList<LoadWarning>();
+		// the lines of a load start from 1, also when this instance loaded files before (#120)
+		this.lineno = 1;
+		this.hierarchyLine = 0;
+		this.nodesWithHuginDeclarations.clear();
+		this.huginDeclarations.clear();
+		this.huginDeclarationLine = 0;
 		Reader reader = this.getReaderBuilder().getReaderFromFile(input);
 		StreamTokenizer st = new StreamTokenizer(reader);
 		
@@ -236,8 +298,32 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 		reader.close();
 		
+		this.reportHuginDeclarations();
 		this.setUpHierarchicTree(net);
 	}	
+
+	/**
+	 * @param st : the tokenizer of the file being loaded
+	 * @return the line of its current token, from 1 (issue #120)
+	 */
+	protected int getLine(StreamTokenizer st) {
+		return (int) ((st.lineno() < this.lineno) ? this.lineno : st.lineno());
+	}
+
+	/**
+	 * Adds one warning for the HUGIN declarations (HR_...) of nodes that were ignored (#120).
+	 * Those of the net header (settings of the HUGIN application, e.g. grid and fonts) are not
+	 * reported.
+	 */
+	protected void reportHuginDeclarations() {
+		if (this.nodesWithHuginDeclarations.isEmpty()) {
+			return;
+		}
+		List<String> nodes = new ArrayList<String>(this.nodesWithHuginDeclarations);
+		this.addLoadWarning(LoadWarning.create(LoadWarning.NET_HUGIN_DECLARATIONS_IGNORED,
+				(nodes.size() == 1) ? nodes.get(0) : null, this.huginDeclarationLine,
+				nodes.size(), String.join(", ", nodes), String.join(", ", this.huginDeclarations)));
+	}
 
 	/*
 	 * (non-Javadoc)
@@ -245,6 +331,55 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	public Reader getReaderFromFile(File file)  throws FileNotFoundException {
 		return (new BufferedReader(new FileReader(file)));
+	}
+
+	/**
+	 * @return the non-fatal problems found by the last load (issue #116): labels of the hierarchy
+	 * of an older file repaired, and quoted strings of an older file cut at an unescaped quote.
+	 * @see BaseIO#getLoadWarnings()
+	 */
+	public List<LoadWarning> getLoadWarnings() {
+		return Collections.unmodifiableList(this.loadWarnings);
+	}
+
+	/**
+	 * Reports a non-fatal problem of the file being loaded (issue #116).
+	 * Subclasses may call it for problems of their own.
+	 * @param warning : the problem
+	 * @see #getLoadWarnings()
+	 */
+	protected void addLoadWarning(LoadWarning warning) {
+		this.loadWarnings.add(warning);
+	}
+
+	/**
+	 * Skips the rest of the line, as {@link #readTillEOL(StreamTokenizer)}, and reports a warning if
+	 * it is not blank (issue #116): files written before #109 did not escape the quotes of
+	 * explanation texts, so a text with a quote ends there and the rest of the line is lost.
+	 * @param tokenizer : tokenizer whose last token is the quoted string
+	 * @param nodeName : node of the string, for the warning
+	 * @param phraseNode : for an explanation phrase, the node it is for; null for the explanation description
+	 * @param read : the part of the string that was read, for the warning
+	 */
+	protected void readTillEOLWarningIfNotBlank(StreamTokenizer tokenizer, String nodeName, String phraseNode,
+			String read) throws IOException {
+		int line = getLine(tokenizer);
+		StringBuilder rest = new StringBuilder();
+		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL && tokenizer.ttype != StreamTokenizer.TT_EOF) {
+			if (tokenizer.ttype == StreamTokenizer.TT_WORD) {
+				rest.append(tokenizer.sval);
+			} else if (tokenizer.ttype == '"') {
+				rest.append('"').append(tokenizer.sval).append('"');
+			} else if (tokenizer.ttype != StreamTokenizer.TT_NUMBER) {
+				rest.append((char) tokenizer.ttype);
+			}
+		}
+		tokenizer.pushBack();
+		if (!rest.toString().trim().isEmpty()) {
+			this.addLoadWarning(LoadWarning.create(LoadWarning.NET_UNESCAPED_QUOTE, nodeName, line,
+					nodeName, (phraseNode == null) ? 0 : 1, (phraseNode == null) ? "" : phraseNode, read,
+					rest.toString().trim()));
+		}
 	}
 
 	protected int getNext(StreamTokenizer st) throws IOException {
@@ -260,14 +395,72 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		return st.ttype;
 	}
 
+	/**
+	 * Parses a {@code tree} declaration into Swing tree nodes added to the given root.
+	 * @deprecated NetIO reads the hierarchy with {@link #loadNodeHierarchy(String)} since #66, and
+	 * no longer calls this method (overriding it has no effect). Kept for one release for plug-ins.
+	 */
+	@Deprecated
 	protected void loadHierarchicTree(
 		StringBuffer sb,
 		DefaultMutableTreeNode root) {
-		int size = sb.length();
-		DefaultMutableTreeNode nextRoot = null;
-		Stack<DefaultMutableTreeNode> stack = new Stack<DefaultMutableTreeNode>();
+		// the Swing code is in the GUI layer, so that loading NetIO does not load Swing (#66)
+		HierarchicTree.addTreeNodes(root, loadNodeHierarchy(sb.toString()).getRoot());
+	}
+
+	/**
+	 * Writes a Swing tree as a {@code tree} declaration.
+	 * @deprecated NetIO writes the hierarchy with {@link #saveNodeHierarchy(NodeHierarchy)} since #66,
+	 * and no longer calls this method (overriding it has no effect). Kept for one release for plug-ins.
+	 */
+	@Deprecated
+	protected String saveHierarchicTree(HierarchicTree hierarchicTree) {
+		if (hierarchicTree == null) {
+			return null;
+		}
+		return saveNodeHierarchy(HierarchicTree.toNodeHierarchy(hierarchicTree));
+	}
+
+	/**
+	 * Appends a Swing tree node and its descendants to a {@code tree} declaration.
+	 * @deprecated see {@link #saveHierarchicTree(HierarchicTree)}.
+	 */
+	@Deprecated
+	protected void processTreeNode(
+		TreeNode node,
+		StringBuffer sb,
+		TreeModel model) {
+		// the Swing code is in the GUI layer, so that loading NetIO does not load Swing (#66)
+		sb.append(HierarchicTree.toEntry(model, node).toTreeString());
+	}
+
+	/**
+	 * Label of the root of a hierarchy read from a .net file. The root is not stored in the file.
+	 */
+	public static final String NET_HIERARCHY_ROOT_LABEL = "Information Variable";
+
+	/**
+	 * Parses the value of a {@code tree = "...";} declaration (#66), e.g.
+	 * {@code (Folder(Node A,Node B),Node C)}. Each label becomes an entry; a label followed by
+	 * {@code (} is a folder containing the entries up to the matching {@code )}.
+	 * <br/>
+	 * A backslash makes the next character part of the label (#103), so that labels may contain
+	 * {@code (}, {@code )}, {@code ,} and {@code \}: see {@link #escapeHierarchyLabel(String)}.
+	 * Files written before #103 have no escapes, and their labels containing these characters are
+	 * split; {@link #setUpHierarchicTree(SingleEntityNetwork)} repairs the common case.
+	 * @param declaration : the value of the declaration, without the quotes
+	 * @return the hierarchy, with a root labelled {@link #NET_HIERARCHY_ROOT_LABEL}
+	 * @throws RuntimeException if the declaration is malformed (e.g. it ends inside a label)
+	 */
+	protected NodeHierarchy loadNodeHierarchy(String declaration) {
+		NodeHierarchy hierarchy = new NodeHierarchy(NET_HIERARCHY_ROOT_LABEL);
+		NodeHierarchy.Entry root = hierarchy.getRoot();
+		// same algorithm as the parser used before #66 (loadHierarchicTree), so that files are read the same way
+		NodeHierarchy.Entry nextRoot = null;
+		Stack<NodeHierarchy.Entry> stack = new Stack<NodeHierarchy.Entry>();
+		int size = declaration.length();
 		for (int i = 0; i < size; i++) {
-			char c = sb.charAt(i);
+			char c = declaration.charAt(i);
 			if (c == '(') {
 				if (nextRoot != null) {
 					stack.push(root);
@@ -275,64 +468,167 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 			} else if (c == ')') {
 				if (stack.size() > 0) {
-					root = (DefaultMutableTreeNode) stack.pop();
+					root = stack.pop();
 				}
 			} else if (c == ',') {
 			} else {
-				StringBuffer newWord = new StringBuffer();
-				while ((c != '(') && (c != ')') && (c != ',') && (i < sb.length())) {
+				StringBuilder newWord = new StringBuilder();
+				while ((c != '(') && (c != ')') && (c != ',') && (i < size)) {
+					if (c == '\\' && i + 1 < size) {
+						// escaped character (#103)
+						i++;
+						c = declaration.charAt(i);
+					}
 					newWord.append(c);
 					i++;
-					c = sb.charAt(i);
+					// throws StringIndexOutOfBoundsException at the end of an unterminated declaration
+					c = declaration.charAt(i);
 				}
 				i--;
-				DefaultMutableTreeNode newNode =
-					new DefaultMutableTreeNode(newWord);
-				nextRoot = newNode;
-				root.add(newNode);
+				nextRoot = root.add(newWord.toString());
 			}
+		}
+		return hierarchy;
+	}
+
+	/**
+	 * Writes a hierarchy as the value of a {@code tree = "...";} declaration (#66): the children of
+	 * the root, as {@code (label,folder(label,label),...)}. The root itself is not written.
+	 * @param hierarchy : the hierarchy, may be null
+	 * @return the declaration, or null if the hierarchy is null or empty (nothing is written then)
+	 * @see #loadNodeHierarchy(String)
+	 */
+	protected String saveNodeHierarchy(NodeHierarchy hierarchy) {
+		if (hierarchy == null || hierarchy.isEmpty()) {
+			return null;
+		}
+		StringBuilder tree = new StringBuilder();
+		appendHierarchyChildren(hierarchy.getRoot(), tree);
+		return tree.toString();
+	}
+
+	/**
+	 * Appends {@code (child,child(grandchild))} for the children of the entry, labels escaped
+	 * with {@link #escapeHierarchyLabel(String)}; nothing if it has no children.
+	 */
+	private void appendHierarchyChildren(NodeHierarchy.Entry entry, StringBuilder tree) {
+		if (entry.isLeaf()) {
+			return;
+		}
+		tree.append('(');
+		for (int i = 0; i < entry.getChildCount(); i++) {
+			if (i > 0) {
+				tree.append(',');
+			}
+			NodeHierarchy.Entry child = entry.getChildAt(i);
+			tree.append(escapeHierarchyLabel(child.getLabel()));
+			appendHierarchyChildren(child, tree);
+		}
+		tree.append(')');
+	}
+
+	/**
+	 * Escapes a label of the hierarchy for the {@code tree} declaration (#103): a backslash is
+	 * put before {@code (}, {@code )}, {@code ,} and {@code \}, the separators of the declaration.
+	 * Labels without these characters are written as before. The declaration is then written as a
+	 * string with {@link #escapeString(String)}, which also takes care of line breaks and quotes.
+	 * @param label : a label
+	 * @return the escaped label
+	 * @see #loadNodeHierarchy(String)
+	 */
+	protected String escapeHierarchyLabel(String label) {
+		StringBuilder escaped = new StringBuilder(label.length());
+		for (int i = 0; i < label.length(); i++) {
+			char c = label.charAt(i);
+			if (c == '(' || c == ')' || c == ',' || c == '\\') {
+				escaped.append('\\');
+			}
+			escaped.append(c);
+		}
+		return escaped.toString();
+	}
+
+	/**
+	 * Escapes the content of a quoted string of a .net file (#103, #109): {@code \} and {@code "}
+	 * get a backslash, and line breaks are written {@code \n} and {@code \r}, so that the
+	 * string stays on one line. These are the escapes of Java's {@link StreamTokenizer}, which
+	 * reads the files (in this and in older versions of UnBBayes), and of C strings. Strings
+	 * without these characters are written as before.
+	 * <br/>
+	 * Every quoted string that is not a number goes through it: the network name, the
+	 * {@code tree}, node labels, state names, and the explanation description and phrases (#109).
+	 * @param string : the content of the string, without the quotes
+	 * @return the escaped content
+	 */
+	protected String escapeString(String string) {
+		if (string == null) {
+			return null;
+		}
+		StringBuilder escaped = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\\' || c == '"') {
+				escaped.append('\\').append(c);
+			} else if (c == '\n') {
+				escaped.append("\\n");
+			} else if (c == '\r') {
+				escaped.append("\\r");
+			} else {
+				escaped.append(c);
+			}
+		}
+		return escaped.toString();
+	}
+
+	/**
+	 * Reads a node name, starting at the current token (a word), in a node, decision, utility or
+	 * potential declaration (#101).
+	 * <br/>
+	 * Hugin names are identifiers, but UnBBayes also writes the names of the nodes of MEBN
+	 * situation-specific networks, such as {@code AreRelated(member3,person3)}, as they are. So a
+	 * word immediately followed by {@code (} (no space in between) continues up to the matching
+	 * {@code )}, which is kept in the name with everything in between. A {@code (} after a space,
+	 * as in {@code potential (A | B)}, is not part of a name, so identifiers are read as before.
+	 * @param st : the tokenizer, whose current token is the first word of the name
+	 * @return the name, as written in the file (default node name prefix included)
+	 * @throws LoadException if a parenthesis is not closed before the end of the line
+	 * @see #setUpStreamTokenizer(StreamTokenizer)
+	 */
+	protected String readNodeName(StreamTokenizer st) throws IOException, LoadException {
+		StringBuilder name = new StringBuilder(st.sval);
+		if (st.nextToken() != '(') {
+			st.pushBack();
+			return name.toString();
+		}
+		int depth = 0;
+		while (true) {
+			if (st.ttype == StreamTokenizer.TT_WORD) {
+				name.append(st.sval);
+			} else if (st.ttype == StreamTokenizer.TT_EOF || st.ttype == StreamTokenizer.TT_EOL
+					|| st.ttype == '\n' || st.ttype == '\r' || st.ttype == '"') {
+				throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
+						+ ": unbalanced parentheses in the name " + name);
+			} else {
+				if (st.ttype == '(') {
+					depth++;
+				} else if (st.ttype == ')') {
+					depth--;
+				}
+				name.append((char) st.ttype);
+				if (depth == 0) {
+					return name.toString();
+				}
+			}
+			st.nextToken();
 		}
 	}
 
-	protected String saveHierarchicTree(HierarchicTree hierarchicTree) {
-		if (hierarchicTree == null) {
-			return null;
-		}
-		TreeModel model = hierarchicTree.getModel();
-		StringBuffer sb = new StringBuffer();
-		TreeNode root = (TreeNode) model.getRoot();
-		int childCount = model.getChildCount(root);
-		if (childCount == 0) {
-			return null;
-		} else {
-			sb.append('(');
-			for (int i = 0; i < childCount; i++) {
-				processTreeNode((TreeNode) model.getChild(root, i), sb, model);
-				if (i != (childCount - 1)) {
-					sb.append(',');
-				}
-			}
-			sb.append(')');
-			return sb.toString();
-		}
-	}
-
-	protected void processTreeNode(
-		TreeNode node,
-		StringBuffer sb,
-		TreeModel model) {
-		sb.append(node.toString());
-		if (!node.isLeaf()) {
-			sb.append('(');
-			int childCount = model.getChildCount(node);
-			for (int i = 0; i < childCount; i++) {
-				processTreeNode((TreeNode) model.getChild(node, i), sb, model);
-				if (i != (childCount - 1)) {
-					sb.append(',');
-				}
-			}
-			sb.append(')');
-		}
+	/**
+	 * @param name : a node name read from the file
+	 * @return the name without {@link #getDefaultNodeNamePrefix()}, if it starts with it
+	 */
+	protected String removeDefaultNodeNamePrefix(String name) {
+		return name.startsWith(getDefaultNodeNamePrefix()) ? name.substring(getDefaultNodeNamePrefix().length()) : name;
 	}
 
 	/**
@@ -426,19 +722,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			getNext(st);
 			net.setRadius(Double.parseDouble(st.sval) / 2);
 		} else if (st.sval.equals("tree")) {
+			this.hierarchyLine = getLine(st);
 			getNext(st);
-			StringBuffer sb = new StringBuffer(st.sval);
 			try {
-				DefaultMutableTreeNode root =
-						new DefaultMutableTreeNode("Information Variable");
-				loadHierarchicTree(sb, root);
-				
-				// construct tree
-				DefaultTreeModel model = new DefaultTreeModel(root);
-				HierarchicTree hierarchicTree =
-						new HierarchicTree(model);
-				
-				net.setHierarchicTree(hierarchicTree);
+				net.setNodeHierarchy(loadNodeHierarchy(st.sval));
 			} catch (Exception e) {
 				Debug.println(getClass(), "Failed while loading hierarchic tree. Ignoring. Tree = " + st.toString(), e);
 			}
@@ -499,7 +786,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 
 				getNext(st);
-				auxNode.setName(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+				auxNode.setName(removeDefaultNodeNamePrefix(readNodeName(st)));
 				getNext(st);
 				if (st.sval.equals("{")) {
 					getNext(st);
@@ -539,7 +826,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				Node continuousNode = networkBuilder.getContinuousNodeBuilder().buildNode();;
 				
 				getNext(st);
-				continuousNode.setName(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+				continuousNode.setName(removeDefaultNodeNamePrefix(readNodeName(st)));
 				getNext(st);
 				if (st.sval.equals("{")) {
 					getNext(st);
@@ -574,11 +861,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 		if (st.sval.equals("potential")) {
 			
+			int potentialLine = getLine(st);
 			IRandomVariable auxTableVar = null;
 			PotentialTable auxPotentialTable = null;
 			
 			getNext(st);	// node name
-			Node auxNode1 = net.getNode(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+			Node auxNode1 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
 
 			if (auxNode1 instanceof IRandomVariable) {
 				auxTableVar = (IRandomVariable) auxNode1;
@@ -595,7 +883,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			Node auxNo2;
 			Edge auxArco;
 			while (!st.sval.startsWith("{")) {
-				auxNo2 = net.getNode(st.sval.startsWith(getDefaultNodeNamePrefix())?st.sval.substring(getDefaultNodeNamePrefix().length()):st.sval);
+				auxNo2 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
 				auxArco = new Edge(auxNo2, auxNode1);
 				try {
 					net.addEdge(auxArco);
@@ -637,6 +925,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			if (st.sval.endsWith("}")) {
 				// there were nothing declared
 				Debug.println(this.getClass(), "Empty potential declaration found for " + auxNode1.getName());
+				if (auxNode1.getType() == Node.PROBABILISTIC_NODE_TYPE && !(auxNode1 instanceof ContinuousNode)) {
+					// its table is not filled in (decision nodes have empty potentials) (#120)
+					this.addLoadWarning(LoadWarning.create(LoadWarning.NET_POTENTIAL_EMPTY, auxNode1.getName(),
+							potentialLine, auxNode1.getName()));
+				}
 			}
 
 			while (!st.sval.endsWith("}")) {
@@ -672,9 +965,62 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @param net
 	 */
 	protected void setUpHierarchicTree(SingleEntityNetwork net) {
-		HierarchicTree tree = net.getHierarchicTree();
-		if (tree != null) {
-			tree.setProbabilisticNetwork(net,HierarchicTree.DESCRIPTION_TYPE);
+		// files written before #103 did not escape the labels of the hierarchy
+		repairUnescapedHierarchyLabels(net);
+		// links the hierarchy to the description nodes, and adds the missing ones at its top level (#66)
+		net.updateNodeHierarchy();
+	}
+
+	/**
+	 * Repairs the labels that files written before #103 split into folders (#103).
+	 * <br/>
+	 * Those files did not escape the labels of the {@code tree} declaration, so the description
+	 * {@code AreRelated(member3,person3)} of a node of a MEBN situation-specific network was read
+	 * as a folder {@code AreRelated} holding {@code member3} and {@code person3}, and the node was
+	 * then added again at the top level. A folder whose children are all leaves is turned back into
+	 * one entry when its label and children, written {@code label(child,child)}, are the
+	 * description of a node, and that description is not an entry already.
+	 * @param net : the network just loaded, before its hierarchy is linked to its nodes
+	 */
+	protected void repairUnescapedHierarchyLabels(SingleEntityNetwork net) {
+		NodeHierarchy hierarchy = net.getNodeHierarchy();
+		if (hierarchy == null || hierarchy.isEmpty()) {
+			return;
+		}
+		java.util.Set<String> descriptions = new java.util.HashSet<String>();
+		for (Node node : net.getDescriptionNodes()) {
+			descriptions.add(node.getDescription());
+		}
+		java.util.Set<String> labels = new java.util.HashSet<String>();
+		for (NodeHierarchy.Entry entry : hierarchy.getRoot().breadthFirst()) {
+			if (entry.isLeaf()) {
+				labels.add(entry.getLabel());
+			}
+		}
+		List<String> repaired = new ArrayList<String>();
+		for (NodeHierarchy.Entry entry : hierarchy.getRoot().breadthFirst()) {
+			if (entry == hierarchy.getRoot() || entry.isLeaf()) {
+				continue;
+			}
+			boolean childrenAreLeaves = true;
+			for (NodeHierarchy.Entry child : entry.getChildren()) {
+				childrenAreLeaves &= child.isLeaf();
+			}
+			String joined = entry.toTreeString();
+			if (childrenAreLeaves && descriptions.contains(joined) && !labels.contains(joined)) {
+				entry.removeAllChildren();
+				entry.setLabel(joined);
+				labels.add(joined);
+				repaired.add(joined);
+			}
+		}
+		if (!repaired.isEmpty()) {
+			hierarchy.fireChanged();
+			// one warning for the file (an SSBN has many such labels), naming the first ones (issue #116)
+			int shown = Math.min(3, repaired.size());
+			String examples = String.join(", ", repaired.subList(0, shown)) + (repaired.size() > shown ? ", ..." : "");
+			this.addLoadWarning(LoadWarning.create(LoadWarning.NET_HIERARCHY_LABELS_REPAIRED, null,
+					this.hierarchyLine, repaired.size(), examples));
 		}
 	}
 	
@@ -751,7 +1097,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			node.setExplanationDescription(
 				unformatString(st.sval));
 			node.setInformationType(Node.EXPLANATION_TYPE);
-			readTillEOL(st);
+			readTillEOLWarningIfNotBlank(st, node.getName(), null, st.sval);
 			getNext(st);
 		} else if (st.sval.equals("%frase")) {
 			getNext(st);
@@ -774,12 +1120,18 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			explanationPhrase.setPhrase(
 				unformatString(st.sval));
 			node.addExplanationPhrase(explanationPhrase);
-			readTillEOL(st);
+			readTillEOLWarningIfNotBlank(st, node.getName(), String.valueOf(explanationPhrase.getNode()), st.sval);
 			getNext(st);
 		} else if (st.sval.contains("HR_")) {
 			// this is a HUGIN specific declaration.
 			// let's ignore it
 			Debug.println(this.getClass(), "Ignoring HR declaration: " + st.sval);
+			// reported once for the file, at the end of the load (#120)
+			if (this.nodesWithHuginDeclarations.isEmpty()) {
+				this.huginDeclarationLine = getLine(st);
+			}
+			this.nodesWithHuginDeclarations.add(node.getName());
+			this.huginDeclarations.add(st.sval);
 			while (getNext(st) == '"');
 		} else if (st.sval.startsWith("%")) {
 			// ignore other types of comments which do not have special meaning
@@ -887,10 +1239,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 					+ " "
 					+ (int) (net.getRadius() * 2)
 					+ ");");
-		stream.println("     name = \"" + net.getName() + "\";");
-		String tree = saveHierarchicTree(net.getHierarchicTree());
+		stream.println("     name = \"" + escapeString(net.getName()) + "\";");
+		String tree = saveNodeHierarchy(net.getNodeHierarchy());
 		if (tree != null)
-			stream.println("     tree = \"" + tree + "\";");
+			stream.println("     tree = \"" + escapeString(tree) + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Description = \"" + ProbabilisticNode.getDescriptionColor().getRGB() + "\";");
         stream.println("     UnBBayes_Color_Probabilistic_Explanation = \"" + ProbabilisticNode.getExplanationColor().getRGB() + "\";");
 		
@@ -976,11 +1328,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 					} else {
 						/* The node represents a nominal attribute */
 						StringBuffer auxString =
-							new StringBuffer("\"" + node.getStateAt(0) + "\"");
+							new StringBuffer("\"" + escapeString(node.getStateAt(0)) + "\"");
 
 						int sizeEstados = node.getStatesSize();
 						for (int c2 = 1; c2 < sizeEstados; c2++) {
-							auxString.append(" \"" + node.getStateAt(c2) + "\"");
+							auxString.append(" \"" + escapeString(node.getStateAt(c2)) + "\"");
 						}
 						stream.println(
 							"     states = (" + auxString.toString() + ");");
@@ -989,7 +1341,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				
 				if (node.getInformationType() == Node.EXPLANATION_TYPE)
 		                        {
-		                          String explanationDescription = formatString(node.getExplanationDescription());
+		                          // line breaks are written '#' (as before #109), then the string is escaped
+		                          String explanationDescription = escapeString(formatString(node.getExplanationDescription()));
 		                          stream.println("     %descricao \"" + explanationDescription + "\"");
 		                          ArrayMap arrayMap = node.getPhrasesMap();
 		                          int size = arrayMap.size();
@@ -998,9 +1351,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		                          {
 		                            Object key = keys.get(i);
 		                            ExplanationPhrase explanationPhrase = (ExplanationPhrase) arrayMap.get(key);
-		                            stream.println("     %frase \""+ explanationPhrase.getNode()+ "\" "+ "\""
+		                            stream.println("     %frase \""+ escapeString(explanationPhrase.getNode())+ "\" "+ "\""
 		                                + explanationPhrase.getEvidenceType()+ "\" "+ "\""
-		                                + formatString(explanationPhrase.getPhrase())+ "\"");
+		                                + escapeString(formatString(explanationPhrase.getPhrase()))+ "\"");
 		                          }
 				}
 			}
@@ -1055,6 +1408,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	protected void savePotentialDeclarationBody(PrintStream stream, Node node, SingleEntityNetwork net) {
 		if (node instanceof ContinuousNode) {
+			// not reached from save(File, Graph), which refuses continuous nodes (#102)
 			// TODO stub!!
 			// TODO implement continuous node's potential treatment
 			Debug.println(this.getClass(), "TODO implement continuous node's potential treatment: " + node);
@@ -1184,7 +1538,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 */
 	protected void saveNodeLabelAndPosition(PrintStream stream, Node node) {
 		stream.println(
-				"     label = \"" + node.getDescription() + "\";");
+				"     label = \"" + escapeString(node.getDescription()) + "\";");
 		stream.println(
 			"     position = ("
 				+ (int) node.getPosition().getX()

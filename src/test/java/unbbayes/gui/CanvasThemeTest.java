@@ -11,6 +11,7 @@ import javax.swing.UIManager;
 
 import org.junit.AfterClass;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
@@ -24,7 +25,11 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 /**
  * Paints a real network canvas off-screen in the light and dark look and feel and checks
  * that it uses {@link CanvasPalette} (issue #6).
+ * <p>
+ * Runs on the event dispatch thread, so the window's own layout cannot redraw the canvas
+ * in the middle of a test (issue #64).
  */
+@RunWith(EdtTestSupport.OnEdt.class)
 public class CanvasThemeTest {
 
 	@AfterClass
