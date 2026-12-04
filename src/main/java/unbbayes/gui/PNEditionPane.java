@@ -700,8 +700,12 @@ public class PNEditionPane extends JPanel {
 				location = (netWindow.getHeight() / 3);
 			}
 		}
-		// do not make it smaller than it was
-		if (origLocation > location) {
+		// do not make it smaller than it was, unless that hides the canvas below it
+		// (issue #100: a divider stuck at the bottom must not be kept on every click)
+		Component canvas = centerPanel.getBottomComponent();
+		boolean canvasHidden = canvas != null && centerPanel.getHeight() > 0
+				&& canvas.getHeight() <= 0;
+		if (origLocation > location && !canvasHidden) {
 			location = origLocation;
 		}
 		centerPanel.setDividerLocation(location);
