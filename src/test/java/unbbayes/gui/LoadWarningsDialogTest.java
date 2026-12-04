@@ -21,10 +21,12 @@ import javax.swing.JFrame;
 import org.junit.After;
 import org.junit.Assume;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 
 import unbbayes.controller.MainController;
 import unbbayes.io.LoadWarning;
+import unbbayes.testutil.RestoreGlobalState;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.builder.NetworkWindowBuilder;
 
@@ -34,6 +36,13 @@ import unbbayes.util.extension.builder.NetworkWindowBuilder;
  * thread; needs a display (e.g. Xvfb).
  */
 public class LoadWarningsDialogTest {
+
+	/**
+	 * Opening the main window sets {@link UnBBayesFrame#getIUnBBayes()}; put it back
+	 * and dispose any window left open (issue #123).
+	 */
+	@Rule
+	public final RestoreGlobalState globalState = new RestoreGlobalState();
 
 	private final List<Window> windows = new ArrayList<Window>();
 
