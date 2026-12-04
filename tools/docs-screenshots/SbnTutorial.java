@@ -1,0 +1,190 @@
+import java.io.File;
+
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JInternalFrame;
+import javax.swing.JRadioButtonMenuItem;
+import javax.swing.JTabbedPane;
+
+import unbbayes.gui.GraphPane;
+import unbbayes.gui.NetworkWindow;
+import unbbayes.gui.UnBBayesFrame;
+import unbbayes.prs.Node;
+
+/**
+ * Screenshots for "Try subjective Bayesian networks" ({@code docs/tutorials/sbn.md}), issues #504 and #443.
+ * Run it with the SBN plug-in installed (see {@code capture.sh}, {@code UNBBAYES_HOME}). Each step is the one
+ * the page describes, through the same menus and dialogs a reader uses:
+ * <ol>
+ * <li>{@code 01-module.png}: File &gt; Open, the file chosen, the question which module opens it;</li>
+ * <li>{@code 02-reader.png}: the question which reader to use, NET (Dirichlet dist.) chosen;</li>
+ * <li>{@code 03-opinion.png}: node Alarm selected, its Opinion Table tab;</li>
+ * <li>{@code 04-algorithm.png}: Global Option with Monte-Carlo SBN chosen;</li>
+ * <li>{@code 05-compiled.png}: after Compile;</li>
+ * <li>{@code 06-alarm.png}: Alarm = on entered and propagated (Monte Carlo: numbers vary between runs).</li>
+ * </ol>
+ * Arguments: output folder, network file ({@code intruder.net}). Uses only core classes, so it compiles
+ * without the plug-in's jars.
+ */
+public final class SbnTutorial {
+
+	private SbnTutorial() {
+	}
+
+	/**
+	 * @param args the output folder and the path of the network file
+	 * @throws Exception if a step fails
+	 */
+	public static void main(String[] args) throws Exception {
+		File out = new File(args[0]);
+		UnBBayesFrame frame = Shots.start();
+
+		// 1. File > Open; two readers handle .net files, so UnBBayes asks which one to use
+		Dialogs.clickLater(Dialogs.menuItem(frame, "Open...", "Abrir..."));
+		Dialogs.chooseFile(Dialogs.waitForFileChooser(), new File(args[1]));
+		// first: which module opens it (the Bayesian network editor, "Probabilistic Network")
+		JDialog module = waitForDialogWithCombo(null);
+		Dialogs.shootWithDialog(frame, module, out, "01-module.png");
+		Dialogs.click(module, "OK");
+		// then: which reader, the one that keeps the counts
+		JDialog conflict = waitForDialogWithCombo(module);
+		JComboBox<?> readers = Dialogs.component(conflict, JComboBox.class);
+		Shots.onEdt(() -> readers.setSelectedItem("NET (Dirichlet dist.)"));
+		Dialogs.shootWithDialog(frame, conflict, out, "02-reader.png");
+		Dialogs.click(conflict, "OK");
+
+		NetworkWindow window = waitForNetworkWindow(frame);
+		Shots.onEdt(() -> {
+			try {
+				window.setMaximum(true);
+			} catch (java.beans.PropertyVetoException e) {
+				throw new RuntimeException(e);
+			}
+		});
+
+		// 2. Click Alarm, then the Opinion Table tab above the drawing
+		Shots.onEdt(() -> {
+			GraphPane pane = window.getGraphPane();
+			Node alarm = window.getNet().getNode("Alarm");
+			pane.selectNode(alarm);
+			pane.showCPT(alarm);
+			frame.validate();
+		});
+		Shots.settle();
+		Shots.onEdt(() -> {
+			JTabbedPane tabs = Dialogs.component(window.getNetWindowEdition(), JTabbedPane.class);
+			tabs.setSelectedIndex(tabs.indexOfTab("Opinion Table"));
+			frame.validate();
+		});
+		Shots.settle();
+		// the tab opens too short to show the table (#563): drag the bar below it down, as a reader does
+		Shots.onEdt(() -> {
+			window.getNetWindowEdition().getCenterPanel().setDividerLocation(260);
+			frame.validate();
+		});
+		Shots.shoot(frame, out, "03-opinion.png");
+
+		// 3. Global Option: choose the Monte-Carlo SBN algorithm and confirm
+		Shots.onEdt(() -> window.getNetworkController().unselectAll());
+		Dialogs.clickLater(window.getNetWindowEdition().getBtnGlobalOption());
+		JDialog options = Dialogs.waitForDialogOfClass("GlobalOptionsDialog");
+		// the dialog lists the algorithms of the installed plug-ins a moment after it opens
+		JRadioButtonMenuItem sbn = null;
+		for (int i = 0; i < 50 && sbn == null; i++) {
+			Shots.onEdt(() -> { });
+			sbn = radio(options, "Monte-Carlo SBN");
+			if (sbn == null) {
+				Thread.sleep(200);
+			}
+		}
+		if (sbn == null) {
+			StringBuilder all = new StringBuilder();
+			listButtons(options, all);
+			throw new IllegalStateException("no algorithm Monte-Carlo SBN; the dialog has " + all);
+		}
+		JRadioButtonMenuItem chosen = sbn;
+		Shots.onEdt(chosen::doClick);
+		Shots.settle();
+		Dialogs.shootWithDialog(frame, options, out, "04-algorithm.png");
+		Dialogs.click(options, Dialogs.button(options, "Confirm") != null ? "Confirm" : "Confirmar");
+		Shots.settle();
+
+		// 4. Compile
+		Shots.onEdt(() -> window.getNetWindowEdition().getBtnCompile().doClick());
+		Shots.shoot(frame, out, "05-compiled.png");
+
+		// 5. The alarm went off
+		Shots.onEdt(() -> window.getEvidenceTree().selectTreeItemByState(window.getNet().getNode("Alarm"), "on"));
+		Shots.settle();
+		Shots.onEdt(() -> window.getNetWindowCompilation().getPropagate().doClick());
+		Shots.shoot(frame, out, "06-alarm.png");
+
+		Shots.quit();
+	}
+
+	/**
+	 * Waits for an input dialog with a combo box (the questions which module and which reader to use).
+	 *
+	 * @param previous a dialog to ignore (the previous question, which may still be closing), or null
+	 */
+	private static JDialog waitForDialogWithCombo(JDialog previous) throws Exception {
+		for (int i = 0; i < 300; i++) {
+			JDialog[] found = new JDialog[1];
+			Shots.onEdt(() -> {
+				for (java.awt.Window w : java.awt.Window.getWindows()) {
+					if (w instanceof JDialog && w != previous && w.isShowing() && Dialogs.component((JDialog) w, JComboBox.class) != null) {
+						found[0] = (JDialog) w;
+					}
+				}
+			});
+			if (found[0] != null) {
+				Shots.settle();
+				return found[0];
+			}
+			Thread.sleep(200);
+		}
+		throw new IllegalStateException("no dialog asked which reader to use");
+	}
+
+	/** Finds the algorithm's radio item in the Global Option dialog. */
+	private static JRadioButtonMenuItem radio(java.awt.Container root, String text) {
+		for (java.awt.Component c : root.getComponents()) {
+			if (c instanceof JRadioButtonMenuItem && text.equals(((JRadioButtonMenuItem) c).getText())) {
+				return (JRadioButtonMenuItem) c;
+			}
+			if (c instanceof java.awt.Container) {
+				JRadioButtonMenuItem inner = radio((java.awt.Container) c, text);
+				if (inner != null) {
+					return inner;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** Lists the texts of every button in a container, for the error message. */
+	private static void listButtons(java.awt.Container root, StringBuilder all) {
+		for (java.awt.Component c : root.getComponents()) {
+			if (c instanceof javax.swing.AbstractButton) {
+				all.append(c.getClass().getSimpleName()).append('=').append(((javax.swing.AbstractButton) c).getText()).append("; ");
+			}
+			if (c instanceof java.awt.Container) {
+				listButtons((java.awt.Container) c, all);
+			}
+		}
+	}
+
+	/** Waits for the window of the opened network. */
+	private static NetworkWindow waitForNetworkWindow(UnBBayesFrame frame) throws Exception {
+		for (int i = 0; i < 300; i++) {
+			JInternalFrame[] selected = new JInternalFrame[1];
+			Shots.onEdt(() -> selected[0] = frame.getSelectedWindow());
+			if (selected[0] instanceof NetworkWindow) {
+				Shots.settle();
+				return (NetworkWindow) selected[0];
+			}
+			Thread.sleep(200);
+		}
+		throw new IllegalStateException("the network did not open");
+	}
+}
