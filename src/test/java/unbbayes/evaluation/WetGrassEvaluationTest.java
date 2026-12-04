@@ -22,6 +22,13 @@ public class WetGrassEvaluationTest {
 	private static final float COST_R = 100f;
 	private static final float COST_W = 1000f;
 	
+	/**
+	 * Fixed seed for the Monte Carlo sample. With an unseeded sampler the estimates
+	 * wander around the expected values and testLCM failed now and then (e.g. 0.351
+	 * against 0.34 +- 0.01); a fixed seed makes every run see the same sample (#43).
+	 */
+	private static final long SEED = 43L;
+	
 	@BeforeClass
 	public static void oneTimeSetUp() throws Exception {
 		boolean computeTime = true;
@@ -39,7 +46,7 @@ public class WetGrassEvaluationTest {
 
 		int sampleSize = 100000;
 
-		evaluationApproximate = new FastMCApproximateEvaluation(sampleSize);
+		evaluationApproximate = new FastMCApproximateEvaluation(sampleSize, SEED);
 		if (computeTime) {
 			time = System.currentTimeMillis();
 		}
@@ -288,12 +295,15 @@ public class WetGrassEvaluationTest {
 		cm = evidenceEvaluation.getIndividualLCM();
 		
 		// LCM
-		// [34.0 28.0]
+		// [35.0 28.0]
 		// [65.0 72.0]
+		// The expected value used to be 34.0, which made the first column add to 99 and sat
+		// at the edge of DELTA: the estimate is about 0.348 (2,000,000 trials), so unseeded
+		// runs failed now and then with values like 0.351 (#43).
 		
 		// Columns add to one
-		assertEquals(.34, cm[0][0], DELTA);
-		assertEquals(1-.34, cm[1][0], DELTA);
+		assertEquals(.35, cm[0][0], DELTA);
+		assertEquals(1-.35, cm[1][0], DELTA);
 		assertEquals(.72, cm[1][1], DELTA);
 		assertEquals(1-.72, cm[0][1], DELTA);
 		
