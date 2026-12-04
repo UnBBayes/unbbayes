@@ -1,5 +1,6 @@
 package unbbayes.datamining.evaluation.batchEvaluation;
 
+import unbbayes.datamining.utils.ModelObjectInput;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -46,7 +47,7 @@ public class BatchEvaluation {
 		
 		try {
 			scriptStream = new FileInputStream(file.getAbsoluteFile());
-			scriptStreamIn = new ObjectInputStream(scriptStream);
+			scriptStreamIn = ModelObjectInput.wrap(scriptStream);
 	
 			/*  Open each object */
 			datasetData = (Datasets) scriptStreamIn.readObject();

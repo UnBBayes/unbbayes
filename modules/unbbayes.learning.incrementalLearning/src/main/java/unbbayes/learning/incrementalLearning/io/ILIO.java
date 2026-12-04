@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.ArrayList;
@@ -64,11 +65,20 @@ public class ILIO {
       return null;
    }
 
+   /**
+    * Classes a sufficient-statistics file written by {@link #makeContFile(List, File)} may contain
+    * (an {@link ObjectInputFilter} pattern): lists of Object[] holding names, numbers and arrays.
+    * Anything else is rejected when reading (#369).
+    */
+   public static final String SUFFICIENT_STATISTICS_CLASSES = "java.lang.*;java.util.*;unbbayes.**;!*";
+
    public List getSuficStatistics(File file) {
       FileInputStream fis;
       try {
          fis = new FileInputStream(file);
          ObjectInputStream ois = new ObjectInputStream(fis);
+         // the file holds lists of Object[] with names and counts: refuse any other class (#369)
+         ois.setObjectInputFilter(ObjectInputFilter.Config.createFilter(SUFFICIENT_STATISTICS_CLASSES));
          return (List) ois.readObject();
       } catch (IOException e1) {
          e1.printStackTrace();
