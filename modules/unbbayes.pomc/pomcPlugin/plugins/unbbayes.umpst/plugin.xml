@@ -11,7 +11,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.umpst" path="unbbayes.model.umpst-1.1.5-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.umpst" path="unbbayes.model.umpst-1.1.6-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <!-- JavaHelp, which the core no longer ships (#449, #510) -->

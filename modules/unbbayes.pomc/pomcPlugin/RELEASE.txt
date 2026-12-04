@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - UMP-ST VERSION 1.1.5
+UNBBAYES PLUGIN - UMP-ST VERSION 1.1.6
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
@@ -8,6 +8,7 @@ Number	Request ID	Summary
 3	368		.ump files are parsed without DOCTYPE or external entities.
 4	369		Saved model files are read with a class allow-list.
 5	510		The ZIP carries JavaHelp and the help set, so the UMP-ST window opens.
+6	524		The fields of the edition forms no longer collapse to a few pixels.
 
 
 UNBBAYES PLUGIN - MSBN VERSION 1.1.1
