@@ -178,6 +178,13 @@
 				<version>1.2.7-SNAPSHOT</version>
 				<optional>false</optional>
 			</dependency>
+			<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
+			<dependency>
+				<groupId>br.unb.cic</groupId>
+				<artifactId>unbbayes</artifactId>
+				<version>4.22.19-SNAPSHOT</version>
+				<scope>provided</scope>
+			</dependency>
 				<dependency>
 				<groupId>junit</groupId>
 				<artifactId>junit</artifactId>
