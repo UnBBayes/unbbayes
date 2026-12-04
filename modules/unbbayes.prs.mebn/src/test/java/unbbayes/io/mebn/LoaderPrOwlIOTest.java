@@ -25,7 +25,8 @@ import junit.framework.TestSuite;
 public class LoaderPrOwlIOTest extends TestCase {
 
 	public static final String STARSHIP16FILEEXAMPLE = "src/test/resources/mebn/StarTrek.owl"; 
-	public static final String STARSHIP16FILEEXAMPLESAVED = "src/test/resources/mebn/StarTrek_result.owl"; 
+	/** Written by {@link #testLoadMebn()}: under target/, so that a test run does not rewrite tracked files (#160). */
+	public static final String STARSHIP16FILEEXAMPLESAVED = "target/StarTrek_result.owl";
 	
 	/**
 	 * @param arg0

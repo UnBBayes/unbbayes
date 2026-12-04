@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Collection;
@@ -21,10 +22,12 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.formats.TurtleDocumentFormatFactory;
+import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLAnnotation;
 import org.semanticweb.owlapi.model.OWLLiteral;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 import org.semanticweb.owlapi.model.OWLOntologyManager;
 import org.semanticweb.owlapi.reasoner.NodeSet;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
@@ -33,6 +36,9 @@ import org.semanticweb.owlapi.vocab.OWLRDFVocabulary;
 
 import unbbayes.io.NetIO;
 import unbbayes.io.mebn.prowl2.UbfIO2Simple;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapper;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.AutoVersionIRIMapperFactory;
+import unbbayes.io.mebn.prowl2.owlapi.mapper.IRIMapperFactory;
 import unbbayes.io.mebn.prowl2.owlapi.reasoner.StructuralDecompositionReasonerFactory;
 import unbbayes.io.mebn.prowl2.ssbn.owlapi.IPROWL2SSBNIO;
 import unbbayes.prs.Edge;
@@ -77,6 +83,35 @@ public class SaveBNInPROWLSSBNTest {
 	@AfterClass
 	public static void tearDownAfterClass() throws Exception {
 		Debug.setDebug(debugMode);
+	}
+
+	/**
+	 * @return a mapper to the local copies of the PR-OWL 2 ontologies on the test classpath.
+	 * @see #localPROWLMapperFactory()
+	 */
+	private static OWLOntologyIRIMapper localPROWLMapper() throws URISyntaxException {
+		File prowlFolder = new File(SaveBNInPROWLSSBNTest.class.getResource("/pr-owl-ssbn.owl").toURI()).getParentFile();
+		return new AutoVersionIRIMapper(prowlFolder, false);
+	}
+
+	/**
+	 * The files saved here import http://www.pr-owl.org/pr-owl-ssbn.owl (which imports pr-owl2-base.owl).
+	 * The default {@link AutoVersionIRIMapperFactory} only resolves imports from the folder of the saved file,
+	 * so these tests downloaded them from www.pr-owl.org. The pom puts the module's local copies (pr-owl/) on
+	 * the test classpath; this factory keeps the default mapper and falls back to that folder (#160).
+	 * @return a mapper factory that resolves the PR-OWL 2 ontologies without the network.
+	 * @see #localPROWLMapper()
+	 */
+	private static IRIMapperFactory localPROWLMapperFactory() throws URISyntaxException {
+		OWLOntologyIRIMapper prowlMapper = localPROWLMapper();
+		IRIMapperFactory defaultFactory = new AutoVersionIRIMapperFactory();
+		return source -> {
+			OWLOntologyIRIMapper sameFolderMapper = defaultFactory.createMapper(source);
+			return iri -> {
+				IRI document = sameFolderMapper.getDocumentIRI(iri);
+				return (document != null) ? document : prowlMapper.getDocumentIRI(iri);
+			};
+		};
 	}
 
 	/**
@@ -167,6 +202,7 @@ public class SaveBNInPROWLSSBNTest {
 		// prepare the I/O class to save the BN
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
 		assertNotNull(io);
+		io.setOntologyIRIMapperFactory(localPROWLMapperFactory());
 
 		// save in ttl format
 		io.setOntologyFormatFactory(new TurtleDocumentFormatFactory());
@@ -186,6 +222,7 @@ public class SaveBNInPROWLSSBNTest {
 
 		// load as an ontology to check its content
 		OWLOntologyManager manager = OWLManager.createOWLOntologyManager();
+		manager.getIRIMappers().add(localPROWLMapper());
 		OWLOntology ontology = manager.loadOntologyFromOntologyDocument(output);
 		assertNotNull(ontology);
 
@@ -268,6 +305,7 @@ public class SaveBNInPROWLSSBNTest {
 		// prepare the I/O class to save the BN
 		OWLAPICompatiblePROWL2IO io = (OWLAPICompatiblePROWL2IO) OWLAPICompatiblePROWL2IO.newInstance();
 		assertNotNull(io);
+		io.setOntologyIRIMapperFactory(localPROWLMapperFactory());
 
 		// save the BN in PR-OWL2-SSBN format
 		File output = File.createTempFile(originalNet.getName(), ".owl");
@@ -439,6 +477,8 @@ public class SaveBNInPROWLSSBNTest {
 	 * @see #testSaveLoadMEBNwithSSBNPROWLTable()
 	 */
 	public void testSaveLoadMEBNwithSSBN(OWLAPICompatiblePROWL2IO io) throws Exception {
+
+		io.setOntologyIRIMapperFactory(localPROWLMapperFactory());
 
 		// the MTheory to use
 		File mtheoryFile = new File(getClass().getResource("/explanationTest.ubf").toURI());
