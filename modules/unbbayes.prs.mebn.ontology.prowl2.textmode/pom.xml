@@ -135,21 +135,25 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<build>
-		<testResources>
-			<testResource>
-				<directory>src/test/resources</directory>
-			</testResource>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
 			<!-- Files saved in PR-OWL2-SSBN format import http://www.pr-owl.org/pr-owl-ssbn.owl, which imports
-				http://www.pr-owl.org/pr-owl2-base.owl. Put the local copies on the test classpath so that
-				SaveBNInPROWLSSBNTest resolves them without the network (#160). -->
-			<testResource>
+				http://www.pr-owl.org/pr-owl2-base.owl. LocalPROWLIRIMapper resolves these imports to the class-path
+				resources pr-owl/<name>, so that saving and loading do not need www.pr-owl.org (#164). The plug-in
+				distribution also has them in resources/pr-owl (dist.xml); the jar copy covers the class path of
+				the tests and of other modules that use this one as a library. -->
+			<resource>
 				<directory>pr-owl</directory>
+				<targetPath>pr-owl</targetPath>
 				<includes>
 					<include>pr-owl-ssbn.owl</include>
 					<include>pr-owl2-base.owl</include>
+					<include>pr-owl-decision.owl</include>
 				</includes>
-			</testResource>
-		</testResources>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 <!-- 				<groupId>org.apache.maven.plugins</groupId> -->
