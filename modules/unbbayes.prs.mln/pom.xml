@@ -144,14 +144,9 @@
 	</contributors>
 	
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.model.umpst
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.model.umpst
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.model.umpst
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.prs.mln</url>
 	</scm>
 	
 	

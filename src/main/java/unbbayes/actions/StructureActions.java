@@ -1,0 +1,428 @@
+package unbbayes.actions;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.ResourceBundle;
+import java.util.Set;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import unbbayes.gui.undo.NodeEdit;
+import unbbayes.gui.undo.NodeGroupEdit;
+import unbbayes.prs.Edge;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.NodeGroupSnapshot;
+import unbbayes.prs.bn.PotentialTable;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.exception.InvalidParentException;
+
+/**
+ * Actions that change the network's structure (issue #486): {@code add_node},
+ * {@code remove_node}, {@code rename_node}, {@code set_states}, {@code add_edge} and
+ * {@code remove_edge}. Each records the same undoable edit the editor records for the same
+ * change (ADR-002).
+ * <p>
+ * Only chance nodes can be added or edited for now (decision 6 of the LLM plan: small
+ * Bayesian networks first); networks opened from a file may also hold decision and utility
+ * nodes, which describe_network lists.
+ */
+public final class StructureActions {
+
+	private StructureActions() {
+	}
+
+	/** Every action of this class, in the order a reference page lists them. */
+	public static List<Action> all() {
+		List<Action> ret = new ArrayList<Action>();
+		ret.add(new AddNode());
+		ret.add(new RemoveNode());
+		ret.add(new RenameNode());
+		ret.add(new SetStates());
+		ret.add(new AddEdge());
+		ret.add(new RemoveEdge());
+		return ret;
+	}
+
+	/** The undo step names, in the user's language. */
+	static final ResourceBundle RESOURCES = unbbayes.util.ResourceController.newInstance()
+			.getBundle(unbbayes.actions.resources.ActionResources.class.getName());
+
+	/** Distance between automatically placed nodes, in canvas pixels. */
+	private static final int GRID = 160;
+
+	/**
+	 * Checks a list of state names: at least two, no repeats, no double quotes (which the
+	 * .net format cannot hold), within the session's limit.
+	 */
+	static void checkStates(NetworkSession session, String node, List<String> states) throws ActionException {
+		if (states.size() < 2) {
+			throw new ActionException(ActionException.INVALID_ARGUMENTS, node + " needs at least two states",
+					"Give the states as a list, e.g. [\"yes\", \"no\"].");
+		}
+		if (states.size() > session.getMaxStates()) {
+			throw new ActionException(ActionException.TOO_LARGE,
+					node + " would have " + states.size() + " states; the limit here is " + session.getMaxStates());
+		}
+		Set<String> seen = new HashSet<String>();
+		for (String state : states) {
+			if (state.indexOf('"') >= 0 || state.length() > 64 || !state.trim().equals(state)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "\"" + state + "\" is not a valid state name",
+						"Use at most 64 characters, no double quotes, and no spaces at either end.");
+			}
+			if (!seen.add(state)) {
+				throw new ActionException(ActionException.DUPLICATE_NAME, node + " lists the state " + state + " twice");
+			}
+		}
+	}
+
+	/** The node, which must be a chance node, or {@link ActionException#UNSUPPORTED_NODE}. */
+	static ProbabilisticNode chanceNode(NetworkSession session, String name) throws ActionException {
+		Node node = session.node(name);
+		if (!"chance".equals(NetworkSession.typeOf(node))) {
+			throw new ActionException(ActionException.UNSUPPORTED_NODE,
+					name + " is a " + NetworkSession.typeOf(node) + " node; this action works on chance nodes only for now");
+		}
+		return (ProbabilisticNode) node;
+	}
+
+	/** The arc from {@code from} to {@code to}, in that direction, or null. */
+	static Edge edge(ProbabilisticNetwork net, Node from, Node to) {
+		for (Edge edge : net.getEdges()) {
+			if (edge.getOriginNode() == from && edge.getDestinationNode() == to) {
+				return edge;
+			}
+		}
+		return null;
+	}
+
+	/** True if {@code to} can be reached from {@code from} along arcs. */
+	static boolean reaches(Node from, Node to) {
+		Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+		Deque<Node> todo = new ArrayDeque<Node>();
+		todo.add(from);
+		while (!todo.isEmpty()) {
+			Node node = todo.pop();
+			if (node == to) {
+				return true;
+			}
+			if (seen.add(node)) {
+				todo.addAll(node.getChildren());
+			}
+		}
+		return false;
+	}
+
+	/** {@code add_node}. */
+	static final class AddNode extends AbstractAction {
+		AddNode() {
+			super("add_node",
+					"Adds a chance node (a random variable) with the given states. Its table starts "
+							+ "uniform and is flagged as a default until set_cpt sets it; never leave a "
+							+ "default table in a model the user relies on, ask them for the numbers. Add "
+							+ "the node's parents afterwards with add_edge.",
+					Schema.object()
+							.required("name", Schema.string(
+									"The node's name: letters, digits and _, starting with a letter (e.g. Has_Fever)"))
+							.required("states", Schema.strings("Its states, at least two, e.g. [\"yes\", \"no\"]"))
+							.optional("description", Schema.string("A readable label or explanation"))
+							.optional("x", Schema.number("Position on the canvas, in pixels; placed automatically if omitted"))
+							.optional("y", Schema.number("Position on the canvas, in pixels")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			String name = args.string("name");
+			NetworkActions.checkName("node", name);
+			if (net.getNode(name) != null) {
+				throw new ActionException(ActionException.DUPLICATE_NAME, "there is already a node named " + name,
+						"Pick another name, or edit the existing node with set_states.");
+			}
+			List<String> states = args.strings("states");
+			checkStates(session, name, states);
+			if (net.getNodeCount() >= session.getMaxNodes()) {
+				throw new ActionException(ActionException.TOO_LARGE,
+						"the network already has " + net.getNodeCount() + " nodes, the limit here");
+			}
+			String description = args.optString("description");
+
+			ProbabilisticNode node = new ProbabilisticNode();
+			node.setName(name);
+			node.setDescription(description == null ? name : description);
+			for (String state : states) {
+				node.appendState(state);
+			}
+			// the table's first variable is the node itself (as SENController does)
+			PotentialTable table = node.getProbabilityFunction();
+			table.addVariable(node);
+			double[] position = position(net, args);
+			node.setPosition(position[0], position[1]);
+			net.addNode(node);
+			new CptLayout(node).setUniform();
+			session.markDefaultTable(node);
+
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
+					Collections.<Edge>emptyList());
+			session.record(new NodeGroupEdit(snapshot, net, false, RESOURCES.getString("addNodeEdit"),
+					session.refreshHook()));
+			JSONObject data = new JSONObject().put("name", name).put("states", new JSONArray(states))
+					.put("x", position[0]).put("y", position[1]).put("defaultTable", true);
+			return ok("Added node " + name + " with states " + String.join(", ", states)
+					+ "; its table is uniform until set_cpt sets it.", data, true);
+		}
+
+		/** The position given, or the first free cell of a grid, left to right, top to bottom. */
+		private static double[] position(ProbabilisticNetwork net, Args args) throws ActionException {
+			if (args.has("x") || args.has("y")) {
+				return new double[] { args.optNumber("x", 100), args.optNumber("y", 100) };
+			}
+			for (int cell = 0;; cell++) {
+				double x = 100 + GRID * (cell % 5);
+				double y = 80 + GRID * (cell / 5);
+				boolean free = true;
+				for (Node other : net.getNodes()) {
+					free &= Math.abs(other.getPosition().getX() - x) > GRID / 2
+							|| Math.abs(other.getPosition().getY() - y) > GRID / 2;
+				}
+				if (free) {
+					return new double[] { x, y };
+				}
+			}
+		}
+	}
+
+	/** {@code remove_node}. */
+	static final class RemoveNode extends AbstractAction {
+		RemoveNode() {
+			super("remove_node",
+					"Removes a node and every arc touching it. Its children lose it as a parent (their "
+							+ "tables shrink). Evidence on it is removed. Undo puts it all back.",
+					Schema.object().required("name", Schema.string("The node to remove")), false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			Node node = session.node(args.string("name"));
+			List<String> children = NetworkSession.names(node.getChildren());
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
+					Collections.<Edge>emptyList());
+			snapshot.removeFrom(net);
+			for (Node child : new ArrayList<Node>(net.getNodes())) {
+				if (children.contains(child.getName()) && child instanceof ProbabilisticNode
+						&& !(child instanceof unbbayes.prs.id.DecisionNode)) {
+					new CptLayout(child).repairRows();
+				}
+			}
+			session.markTableSet(node);
+			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeNodeEdit"),
+					session.refreshHook()));
+			List<String> notes = session.pruneEvidence();
+			JSONObject data = new JSONObject().put("removed", node.getName())
+					.put("childrenChanged", new JSONArray(children)).put("notes", new JSONArray(notes));
+			return ok("Removed node " + node.getName()
+					+ (children.isEmpty() ? "." : "; the tables of " + children + " no longer depend on it.")
+					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+		}
+	}
+
+	/** {@code rename_node}. */
+	static final class RenameNode extends AbstractAction {
+		RenameNode() {
+			super("rename_node",
+					"Renames a node, and optionally sets its description. Arcs, tables and evidence "
+							+ "follow the node.",
+					Schema.object().required("name", Schema.string("The node's current name"))
+							.required("new_name", Schema.string("The new name: letters, digits and _"))
+							.optional("description", Schema.string("A new readable label or explanation")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			Node node = session.node(args.string("name"));
+			String oldName = node.getName();
+			String newName = args.string("new_name");
+			NetworkActions.checkName("node", newName);
+			Node other = net.getNode(newName);
+			if (other != null && other != node) {
+				throw new ActionException(ActionException.DUPLICATE_NAME, "there is already a node named " + newName);
+			}
+			String description = args.optString("description");
+			NodeEdit.State before = NodeEdit.capture(net, node);
+			node.setName(newName);
+			if (description != null) {
+				node.setDescription(description);
+			} else if (oldName.equals(node.getDescription())) {
+				// the description was just the name (the editor's default): keep it in step
+				node.setDescription(newName);
+			}
+			session.record(NodeEdit.between(before, RESOURCES.getString("renameNodeEdit"), null,
+					session.refreshHook()));
+			session.renameEvidence(oldName, newName);
+			return ok("Renamed " + oldName + " to " + newName + ".",
+					new JSONObject().put("name", newName).put("oldName", oldName), true);
+		}
+	}
+
+	/** {@code set_states}. */
+	static final class SetStates extends AbstractAction {
+		SetStates() {
+			super("set_states",
+					"Replaces a chance node's list of states. States are matched by position: the "
+							+ "first stays the first, renamed if its name changed; extra states are added "
+							+ "or removed at the end. Renaming keeps the tables; adding or removing states "
+							+ "resizes the node's table and its children's, which are then flagged as "
+							+ "defaults to set again with set_cpt.",
+					Schema.object().required("name", Schema.string("The node"))
+							.required("states", Schema.strings("Its new states, at least two")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			ProbabilisticNode node = chanceNode(session, args.string("name"));
+			List<String> states = args.strings("states");
+			checkStates(session, node.getName(), states);
+			List<String> old = NetworkSession.states(node);
+			if (old.equals(states)) {
+				return ok(node.getName() + " already has the states " + states + ".",
+						new JSONObject().put("states", new JSONArray(states)), false);
+			}
+			NodeEdit.State before = NodeEdit.capture(net, node);
+			// add or drop states at the end, as the editor's + and - buttons do, so the
+			// tables resize the same way; then rename in place
+			while (node.getStatesSize() > states.size()) {
+				node.removeLastState();
+			}
+			while (node.getStatesSize() < states.size()) {
+				node.appendState(states.get(node.getStatesSize()));
+			}
+			for (int i = 0; i < states.size(); i++) {
+				node.setStateAt(states.get(i), i);
+			}
+			List<String> review = new ArrayList<String>();
+			if (old.size() != states.size()) {
+				List<Node> owners = new ArrayList<Node>();
+				owners.add(node);
+				owners.addAll(node.getChildren());
+				for (Node owner : owners) {
+					if ("chance".equals(NetworkSession.typeOf(owner))) {
+						new CptLayout(owner).repairRows();
+						session.markDefaultTable(owner);
+						review.add(owner.getName());
+					}
+				}
+			}
+			session.record(NodeEdit.between(before, RESOURCES.getString("setStatesEdit"), null,
+					session.refreshHook()));
+			List<String> notes = session.pruneEvidence();
+			JSONObject data = new JSONObject().put("name", node.getName()).put("states", new JSONArray(states))
+					.put("oldStates", new JSONArray(old)).put("tablesToReview", new JSONArray(review))
+					.put("notes", new JSONArray(notes));
+			return ok("Set the states of " + node.getName() + " to " + String.join(", ", states) + "."
+					+ (review.isEmpty() ? "" : " Set the tables of " + review + " again with set_cpt.")
+					+ (notes.isEmpty() ? "" : " " + String.join(" ", notes)), data, true);
+		}
+	}
+
+	/** {@code add_edge}. */
+	static final class AddEdge extends AbstractAction {
+		AddEdge() {
+			super("add_edge",
+					"Adds an arc from a parent to a child: the child's probabilities then depend on the "
+							+ "parent. Refuses arcs that would make a cycle. The child's table gets one row "
+							+ "per state of the new parent, each a copy of the old row, and is flagged as a "
+							+ "default to set with set_cpt.",
+					Schema.object().required("from", Schema.string("The parent (the cause)"))
+							.required("to", Schema.string("The child (the effect)")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			ProbabilisticNode from = chanceNode(session, args.string("from"));
+			ProbabilisticNode to = chanceNode(session, args.string("to"));
+			if (from == to) {
+				throw new ActionException(ActionException.WOULD_CREATE_CYCLE, "a node cannot be its own parent");
+			}
+			if (edge(net, from, to) != null) {
+				throw new ActionException(ActionException.ARC_EXISTS,
+						"there is already an arc from " + from.getName() + " to " + to.getName());
+			}
+			if (reaches(to, from)) {
+				throw new ActionException(ActionException.WOULD_CREATE_CYCLE,
+						"an arc from " + from.getName() + " to " + to.getName() + " would make a cycle, because "
+								+ from.getName() + " already depends on " + to.getName(),
+						"A Bayesian network has no cycles. Reverse the arc, or remove another arc first.");
+			}
+			NodeGroupSnapshot.TableState childBefore = NodeGroupSnapshot.captureTables(Collections.singletonList(to));
+			Edge edge = new Edge(from, to);
+			try {
+				net.addEdge(edge);
+			} catch (InvalidParentException e) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"cannot add the arc: " + NetworkSession.describe(e), null, e);
+			}
+			session.markDefaultTable(to);
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
+					Collections.singletonList(edge));
+			session.record(new NodeGroupEdit(snapshot, net, false, RESOURCES.getString("addEdgeEdit"),
+					session.refreshHook(), childBefore));
+			CptLayout layout = new CptLayout(to);
+			JSONObject data = new JSONObject().put("from", from.getName()).put("to", to.getName())
+					.put("parentsOfChild", new JSONArray(NetworkSession.names(layout.getParents())))
+					.put("rows", layout.getRowCount());
+			return ok("Added an arc from " + from.getName() + " to " + to.getName() + ". The table of "
+					+ to.getName() + " now has " + layout.getRowCount()
+					+ " rows (copies of the old one); set it with set_cpt.", data, true);
+		}
+	}
+
+	/** {@code remove_edge}. */
+	static final class RemoveEdge extends AbstractAction {
+		RemoveEdge() {
+			super("remove_edge",
+					"Removes the arc from a parent to a child. The child's table no longer depends on "
+							+ "that parent (its rows are averaged over the parent's states).",
+					Schema.object().required("from", Schema.string("The parent"))
+							.required("to", Schema.string("The child")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNetwork net = session.requireNetwork();
+			Node from = session.node(args.string("from"));
+			Node to = session.node(args.string("to"));
+			Edge edge = edge(net, from, to);
+			if (edge == null) {
+				throw new ActionException(ActionException.UNKNOWN_ARC,
+						"there is no arc from " + from.getName() + " to " + to.getName(),
+						edge(net, to, from) != null ? "The arc goes the other way: from " + to.getName() + " to "
+								+ from.getName() + "." : "See describe_network for the arcs.");
+			}
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
+					Collections.singletonList(edge));
+			snapshot.removeFrom(net);
+			if ("chance".equals(NetworkSession.typeOf(to))) {
+				new CptLayout(to).repairRows();
+			}
+			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeEdgeEdit"),
+					session.refreshHook()));
+			return ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
+					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+		}
+	}
+}
