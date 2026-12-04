@@ -1,0 +1,228 @@
+# Sua primeira rede bayesiana
+
+Este tutorial usa a *Asia*, a clássica rede da clínica de doenças do tórax de Lauritzen e Spiegelhalter
+(1988). Você abre a rede nos exemplos, examina os nós, os estados e as tabelas de probabilidade, compila,
+insere evidências e lê as probabilidades atualizadas. Leva uns dez minutos. A última parte mostra como
+montar uma rede como essa do zero.
+
+*In English: [Your first Bayesian network](../get-started/first-network.md).*
+
+Antes de começar, [instale e execute o UnBBayes](instalar.md). Os nomes de menus e botões abaixo são os da
+interface em português; entre parênteses, os da interface em inglês.
+
+!!! note "Capturas de tela pendentes (novo visual)"
+    O visual do editor está sendo renovado em pull requests abertos. Esta página descreve o editor do
+    `main`; as capturas de tela serão adicionadas quando o novo visual for integrado. As probabilidades
+    abaixo não dependem do visual: foram calculadas pelo próprio UnBBayes (veja a
+    [última seção](#confira-pela-linha-de-comando)).
+
+<!-- The probabilities on this page (sections 3 and 4 and the command-line output) are checked by
+     src/test/java/unbbayes/docs/FirstNetworkPageTest.java. Change them there too (#152). -->
+
+## A história
+
+> Um paciente chega a uma clínica de doenças do tórax com falta de ar (*dispneia*). A dispneia pode ser
+> causada por tuberculose, câncer de pulmão ou bronquite, ou por nenhuma delas. Uma viagem recente à Ásia
+> aumenta a chance de tuberculose; fumar aumenta a chance de câncer de pulmão e de bronquite. Um raio X do
+> tórax não distingue tuberculose de câncer de pulmão.
+
+A rede tem oito nós, cada um com os estados `yes` (sim) e `no` (não). Os nomes e descrições estão em inglês
+no arquivo:
+
+| Nó | Descrição | Significado | Pais |
+|---|---|---|---|
+| A | Visit to Asia? | Visitou a Ásia? | |
+| S | Smoker? | Fumante? | |
+| T | Has tuberculosis | Tem tuberculose | A |
+| L | Has lung cancer | Tem câncer de pulmão | S |
+| B | Has bronchitis | Tem bronquite | S |
+| E | Tuberculosis or cancer | Tuberculose ou câncer | T, L |
+| X | Positive X-ray? | Raio X positivo? | E |
+| D | Dyspnoea? | Dispneia? | B, E |
+
+Um arco (seta) vai de cada pai ao seu filho: `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`,
+`B → D` e `E → D`.
+
+## 1. Abra o exemplo
+
+1. Escolha **Arquivo > Abrir...** (*File > Open...*).
+2. Vá à pasta `examples/bn/net/` da pasta do UnBBayes e abra `asia.net`.
+
+Ou inicie o UnBBayes já com o arquivo: `java -jar unbbayes-4.22.18.jar -gui -n examples/bn/net/asia.net`.
+
+A mesma rede está em [`examples/bn/net/asia.net`](../../examples/bn/net/asia.net) no código-fonte, e no
+formato XMLBIF em `examples/bn/xml-bif/asia.xml`.
+
+Abre-se uma janela **Chest-clinic [asia.net]** no *modo de edição*: os nós aparecem como elipses com seus
+nomes, e os arcos como setas.
+
+## 2. Nós, estados e tabelas de probabilidade
+
+Clique num nó para selecioná-lo. O nome e a descrição aparecem nos campos **Nome** e **Descrição**, e a
+*tabela de probabilidades condicionais* (TPC, ou CPT em inglês) aparece na aba **Tabela** acima do desenho.
+Se um nó não estiver visível (`X` e `D` ficam embaixo), role a área de desenho ou maximize a janela.
+
+- Um nó sem pais tem uma única linha: suas probabilidades *a priori*. `A` (visitou a Ásia?) é `yes` com
+  probabilidade 0,01; `S` (fumante?) é `yes` com 0,5.
+- Um nó com pais tem uma coluna para cada combinação dos estados dos pais. Cada coluna soma 1. A tabela de
+  `D` (dispneia?), cujos pais são `B` e `E`:
+
+    | D | B = yes, E = yes | B = yes, E = no | B = no, E = yes | B = no, E = no |
+    |---|---|---|---|---|
+    | yes | 0,9 | 0,8 | 0,7 | 0,1 |
+    | no | 0,1 | 0,2 | 0,3 | 0,9 |
+
+  Leia a primeira coluna assim: *se o paciente tem bronquite e tem tuberculose ou câncer, a probabilidade
+  de dispneia é 0,9*.
+- `E` (tuberculose ou câncer) é um OU lógico: é `yes` com probabilidade 1 quando `T` ou `L` é `yes`, e 0
+  caso contrário.
+
+As demais tabelas:
+
+| Nó | Probabilidade de `yes` |
+|---|---|
+| T | 0,05 se A = yes; 0,01 se A = no |
+| L | 0,1 se S = yes; 0,01 se S = no |
+| B | 0,6 se S = yes; 0,3 se S = no |
+| X | 0,98 se E = yes; 0,05 se E = no |
+
+Para mudar uma probabilidade, dê um duplo clique na célula, digite o novo valor e tecle **Enter**. Os
+botões **+** (Adicionar estado) e **−** (Remover estado), ao lado do campo Nome, acrescentam e removem
+estados do nó selecionado.
+
+## 3. Compile
+
+Clique no botão **Compilar árvore de junção** (*Compile Bayesian Network*) da barra de ferramentas da janela
+(passe o mouse sobre os botões para ver seus nomes). O UnBBayes monta uma *árvore de junção*, a estrutura que
+usa para calcular as probabilidades, e passa ao *modo compilado*:
+
+- à esquerda, a *árvore de evidências* lista cada nó pelo nome (`X`, `B`, ...), já expandido, com a
+  probabilidade de cada estado em porcentagem (`yes: 11.03`);
+- à direita, a rede, com cada nó desenhado como uma caixa com seus estados e probabilidades.
+
+Antes de qualquer evidência, estas são as probabilidades a priori de `yes`:
+
+| Nó | P(yes) |
+|---|---|
+| A Visitou a Ásia? | 1,00 % |
+| S Fumante? | 50,00 % |
+| T Tem tuberculose | 1,04 % |
+| L Tem câncer de pulmão | 5,50 % |
+| B Tem bronquite | 45,00 % |
+| E Tuberculose ou câncer | 6,48 % |
+| X Raio X positivo? | 11,03 % |
+| D Dispneia? | 43,60 % |
+
+Para voltar a editar a rede, clique em **Retornar ao modo de edição** (*Return to edit mode*).
+
+## 4. Insira evidências e leia as probabilidades a posteriori
+
+O raio X do paciente deu positivo.
+
+1. Na árvore de evidências, sob **X**, dê um duplo clique no estado **yes**. Ele passa a `yes: 100` e o nó
+   `X` fica cinza no desenho: tem uma evidência (um *achado*, *finding*). Os outros nós ainda não mudam.
+2. Clique em **Propagar as evidências** (*Propagate evidence*), ou tecle Ctrl + P.
+
+Todas as probabilidades são atualizadas dada a evidência: são as probabilidades *a posteriori*.
+
+| Nó | P(yes) antes | P(yes \| X = yes) |
+|---|---|---|
+| T Tem tuberculose | 1,04 % | **9,24 %** |
+| L Tem câncer de pulmão | 5,50 % | **48,87 %** |
+| B Tem bronquite | 45,00 % | **50,63 %** |
+| E Tuberculose ou câncer | 6,48 % | 57,60 % |
+| S Fumante? | 50,00 % | 68,78 % |
+| D Dispneia? | 43,60 % | 64,08 % |
+| A Visitou a Ásia? | 1,00 % | 1,32 % |
+
+O raio X positivo torna o câncer de pulmão cerca de nove vezes mais provável e também aumenta a
+tuberculose. A bronquite muda menos: o raio X não depende dela, só do fumo, que o raio X torna mais
+provável.
+
+Acrescente outras evidências do mesmo modo. O paciente também tem dispneia (`D = yes`) e depois conta que
+visitou a Ásia recentemente (`A = yes`):
+
+| Nó | X = yes | X = yes, D = yes | X = yes, D = yes, A = yes |
+|---|---|---|---|
+| T Tem tuberculose | 9,24 % | 11,39 % | **39,17 %** |
+| L Tem câncer de pulmão | 48,87 % | 62,13 % | **44,43 %** |
+| B Tem bronquite | 50,63 % | 68,19 % | 62,88 % |
+| E Tuberculose ou câncer | 57,60 % | 72,87 % | 81,38 % |
+| S Fumante? | 68,78 % | 78,56 % | 70,20 % |
+
+A viagem à Ásia torna a tuberculose muito mais provável e o câncer de pulmão *menos* provável, embora nada
+tenha sido dito sobre o fumo: a tuberculose agora *explica* o raio X (em inglês, *explaining away*). Esse
+raciocínio nos dois sentidos, das causas aos efeitos e de volta, é o que uma rede bayesiana faz.
+
+Para recomeçar, clique em **Reiniciar as crenças** (*Reset beliefs*, Ctrl + R), que remove todas as
+evidências. Para remover a evidência de um só nó, clique no nome dele na árvore de evidências e depois no
+*segundo* botão chamado **Reiniciar as crenças**, o que mostra Ctrl + Shift + R na dica; as probabilidades
+são atualizadas na hora. (No `main` os dois botões têm o mesmo nome, ver
+[#159](https://github.com/UnBBayes/unbbayes/issues/159).)
+
+!!! note "Números no editor"
+    A árvore de evidências mostra as porcentagens com ponto decimal (por exemplo `9.24`), em qualquer
+    idioma.
+
+## 5. Monte a rede você mesmo
+
+Para criar a rede do zero:
+
+1. **Arquivo > Novo... > BN** (*File > New... > BN*) abre uma rede vazia no modo de edição.
+2. Clique em **Inserir variável de probabilidade** (*Insert probabilistic variable*) na barra de
+   ferramentas e depois na área de desenho para colocar um nó. Um nó novo recebe o nome `C` seguido de um
+   número e os estados `false` e `true`.
+3. Com o nó selecionado, digite o nome (por exemplo `A`) em **Nome** e tecle **Enter**; depois a
+   descrição (`Visit to Asia?`) em **Descrição** e tecle **Enter**. Para renomear um estado, dê um duplo
+   clique nele na primeira coluna da tabela, digite `yes` (ou `no`) e tecle **Enter**; use **+** e **−**
+   para ter mais ou menos estados.
+4. Clique em **Inserir Arco** (*Insert edge*) e arraste de um pai até o filho (por exemplo de `A` até `T`).
+   A tabela do filho ganha uma coluna para cada estado do novo pai.
+5. Preencha cada tabela com os números acima. Cada coluna deve somar 1. A tabela de um nó novo começa
+   com `false` = 1 e `true` = 0.
+6. Compile e compare suas probabilidades com as desta página.
+7. Salve com **Arquivo > Salvar como...** (*File > Save as...*) e um nome de arquivo terminado em `.net`.
+   O formato `.net` (Hugin) guarda nós, estados, tabelas e posições; o XMLBIF (`.xml`) e o `.net.gz` também
+   estão disponíveis. O que cada formato guarda está em [File formats](../reference/file-formats.md) (em
+   inglês).
+
+## Confira pela linha de comando
+
+O UnBBayes também roda sem o editor. Escreva as evidências num arquivo de texto, uma linha `NÓ: ESTADO` por
+evidência:
+
+```text title="evidencias.txt"
+# o raio X deu positivo
+X: yes
+```
+
+Depois execute, na pasta do UnBBayes (veja as [opções de linha de comando](instalar.md#opções-de-linha-de-comando)):
+
+```sh
+java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -i evidencias.txt -q T -q L -q B
+```
+
+```text
+T=0.092410885,0.9075891
+L=0.48871133,0.51128864
+B=0.50632614,0.4936738
+```
+
+Cada linha dá as probabilidades dos estados `yes` e `no`: P(T = yes | X = yes) = 0,0924,
+P(L = yes | X = yes) = 0,4887, P(B = yes | X = yes) = 0,5063, os números do passo 4. Essa saída foi gerada
+pela versão 4.22.18 e pelo `main` atual.
+
+## Próximos passos
+
+- Abra os outros exemplos em `examples/bn/`, por exemplo `alarm.net` em `net/` ou `WetGrass.xml` em
+  `xml-bif/`.
+- [The Bayesian network editor](../user-guide/editor.md) (em inglês): todos os menus, botões e atalhos.
+- [Modelling](../modelling/index.md) (em inglês): MEBN/PR-OWL, aprendizagem e amostragem.
+- [Developer](../developer/index.md) (em inglês): fazer o mesmo em Java com
+  [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md).
+
+## Referência
+
+S. L. Lauritzen e D. J. Spiegelhalter (1988). Local computations with probabilities on graphical structures
+and their application to expert systems. *Journal of the Royal Statistical Society, Series B*, 50(2),
+157–224.

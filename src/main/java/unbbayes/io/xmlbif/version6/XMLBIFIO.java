@@ -8,12 +8,10 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
-import javax.swing.tree.TreeModel;
-import javax.swing.tree.TreeNode;
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
 import javax.xml.bind.Marshaller;
@@ -21,7 +19,6 @@ import javax.xml.bind.Unmarshaller;
 
 import org.xml.sax.InputSource;
 
-import unbbayes.gui.HierarchicTree;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.xmlbif.version5.VariableType;
 import unbbayes.io.xmlbif.version6.xmlclasses.ObjectFactory;
@@ -29,6 +26,7 @@ import unbbayes.io.xmlbif.version6.xmlclasses.XMLBIF;
 import unbbayes.io.xmlbif.version6.xmlclasses.XMLBIFType;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
@@ -85,15 +83,10 @@ public class XMLBIFIO {
 			
 			if((hierarchy.getRoot()).size() > 0){ 
 				try {
-					DefaultMutableTreeNode root; 
-					root = loadHierarchicTree( hierarchy );
-					
-					// construct tree
-					DefaultTreeModel model = new DefaultTreeModel(root);
-					HierarchicTree hierarchicTree =
-							new HierarchicTree(model);
-					
-					pn.setHierarchicTree(hierarchicTree);
+					// the hierarchy is a NodeHierarchy, not a Swing tree, since #66
+					NodeHierarchy nodeHierarchy = new NodeHierarchy();
+					nodeHierarchy.setRoot(loadHierarchicTree( hierarchy ));
+					pn.setNodeHierarchy(nodeHierarchy);
 				} catch (Exception e) {
 					Debug.println(XMLBIFIO.class, "Failed to set hierarchic tree. Ignoring...", e);
 				}
@@ -138,9 +131,14 @@ public class XMLBIFIO {
 				Node childNode = pn.getNode(distribution.getOwner().getName());
 				
 				XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType parents = distribution.getParents();
-				
 
-				
+				// getParents() was filled in <edge> order above; make it follow <parents>,
+				// which is the order of the CPT variables (#21). Done for every node type,
+				// as the XMLBIF 0.5 loader does.
+				if (parents != null) {
+					reorderParents(childNode, parents.getParent(), pn);
+				}
+
 				XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.CPTType cpt = distribution.getCPT();
 				XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.NormalType normal = distribution.getNormal();
 				
@@ -193,9 +191,81 @@ public class XMLBIFIO {
 						}
 					}
 				}
-			}	
+			}
 	}
-	
+
+	/**
+	 * Reorders {@code childNode.getParents()} in place to follow the {@code <parents>} element
+	 * of its {@code <conditionalDistribution>}, so that {@code getParents().get(i)} is the parent
+	 * with {@code <parent index="i">}. That is also the order of the CPT variables after
+	 * loading ({@code table.getVariableAt(i + 1)}), so the parent list and the CPT agree.
+	 * <p>
+	 * Without this, the parent list keeps the order of the {@code <edge>} elements, which can
+	 * differ from {@code <parents>}: for example, an XMLBIF 0.5 file whose edges are listed in
+	 * another order, saved again as 0.6 (UnBBayes/unbbayes#21).
+	 * <p>
+	 * The list is changed only if {@code <parents>} names exactly the node's current parents,
+	 * each once, with indexes {@code 0..n-1}. Otherwise (a malformed or inconsistent file) the
+	 * edge order is kept and a debug message is logged; the load is not aborted, so files that
+	 * loaded before this change still load.
+	 *
+	 * @param childNode the node that owns the distribution; its parents must already be set
+	 * from the {@code <edge>} elements
+	 * @param parentList the {@code <parent>} elements of the distribution, in any order
+	 * @param pn the network, used to look up parents by name
+	 * @return {@code true} if the parent list now follows {@code parentList}, {@code false} if
+	 * {@code parentList} did not match the current parents and the list was left unchanged
+	 */
+	static boolean reorderParents(Node childNode,
+			List<XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType> parentList,
+			SingleEntityNetwork pn) {
+		List<Node> currentParents = childNode.getParents();
+		if (currentParents == null || parentList.size() != currentParents.size()) {
+			return logParentMismatch(childNode, parentList);
+		}
+		// Place each parent at its declared index; reject out-of-range or repeated indexes.
+		Node[] ordered = new Node[parentList.size()];
+		for (XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType parent : parentList) {
+			int index = parent.getIndex();
+			if (index < 0 || index >= ordered.length || ordered[index] != null) {
+				return logParentMismatch(childNode, parentList);
+			}
+			ordered[index] = pn.getNode(parent.getName());
+		}
+		// Every declared parent must be a current parent, and none may repeat. Sizes are equal,
+		// so this also means every current parent is declared.
+		Set<Node> seen = new HashSet<Node>();
+		for (Node parent : ordered) {
+			if (parent == null || !currentParents.contains(parent) || !seen.add(parent)) {
+				return logParentMismatch(childNode, parentList);
+			}
+		}
+		// Change the list in place (not setParents) to keep its concrete type, such as SetList.
+		for (int i = 0; i < ordered.length; i++) {
+			currentParents.set(i, ordered[i]);
+		}
+		return true;
+	}
+
+	/**
+	 * Logs that a {@code <parents>} element does not match the parents built from the
+	 * {@code <edge>} elements. Helper of {@link #reorderParents(Node, List, SingleEntityNetwork)}.
+	 *
+	 * @param childNode the node that owns the distribution
+	 * @param parentList the {@code <parent>} elements that did not match
+	 * @return always {@code false}, so callers can {@code return logParentMismatch(...)}
+	 */
+	private static boolean logParentMismatch(Node childNode,
+			List<XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType> parentList) {
+		StringBuilder declared = new StringBuilder();
+		for (XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.ParentsType.ParentType parent : parentList) {
+			declared.append(' ').append(parent.getIndex()).append('=').append(parent.getName());
+		}
+		Debug.println(XMLBIFIO.class, "<parents> of node " + childNode.getName() + " (" + declared.toString().trim()
+				+ ") does not match its <edge> parents " + childNode.getParents() + "; keeping the <edge> order.");
+		return false;
+	}
+
 	/* Saves the net in XML file
 	 * net: net to be saved
 	 */
@@ -239,14 +309,11 @@ public class XMLBIFIO {
 		xmlBif.setStaticProperty(staticProperty);
 		
 		/*------------------HIERARCHY---------------------------------------*/
-		HierarchicTree ht = net.getHierarchicTree();
+		NodeHierarchy nodeHierarchy = net.getNodeHierarchy();
 		
 		XMLBIFType.HierarchyType hierarchy = of.createXMLBIFTypeHierarchyType();  	
 		
-		TreeModel model = ht.getModel();	    	
-		TreeNode root = (TreeNode)model.getRoot();
-		
-		processTreeNode(root, model, hierarchy); 
+		processTreeNode(nodeHierarchy.getRoot(), hierarchy); 
 		
 		xmlBif.setHierarchy(hierarchy);
 		
@@ -536,7 +603,7 @@ public class XMLBIFIO {
 					} else if (evidenceType == EvidenceType.NECESSARY) {
 						explanationPhrase.setEvidenceType(ExplanationPhrase.NECESSARY_EVIDENCE_TYPE);
 					} else if (evidenceType == EvidenceType.COMPLEMENTARY) {
-						explanationPhrase.setEvidenceType(ExplanationPhrase.NA_EVIDENCE_TYPE);
+						explanationPhrase.setEvidenceType(ExplanationPhrase.COMPLEMENTARY_EVIDENCE_TYPE);
 					} else if (evidenceType == EvidenceType.NA) {
 						
 					}
@@ -559,27 +626,23 @@ public class XMLBIFIO {
 	 * it does the same for all its children. 
 	 */
 	private static void processTreeNode (
-			TreeNode node,
-			TreeModel model, 
+			NodeHierarchy.Entry node,
 			XMLBIFType.HierarchyType hierarchy) throws JAXBException{
 		
 		ObjectFactory of = new ObjectFactory(); 
-		List<TreeNode> childList = new ArrayList<TreeNode>(); //armazena os filhos do nodo 
 		
 		XMLBIFType.HierarchyType.RootType root = of.createXMLBIFTypeHierarchyTypeRootType(); 
 		
-		root.setName(node.toString());
+		root.setName(node.getLabel());
 		
 		//insert children as level and save'em to be searched after
-		int childCount = model.getChildCount(node);
+		int childCount = node.getChildCount();
 		if (!node.isLeaf()) {
 			for (int i = 0; i < childCount; i++) {
 				//Insercao
 				XMLBIFType.HierarchyType.RootType.LevelType level = of.createXMLBIFTypeHierarchyTypeRootTypeLevelType(); 
-				level.setName(((TreeNode)model.getChild(node,i)).toString()); 					
+				level.setName(node.getChildAt(i).getLabel()); 					
 				
-				//Armazenar para percorre-lo depois
-				childList.add((TreeNode)model.getChild(node,i)); 
 				root.getLevel().add(level); 
 				
 			}
@@ -589,25 +652,25 @@ public class XMLBIFIO {
 			//percorrer filhos
 			for (int i = 0; i < childCount; i++){
 				//Verificar as hierarchias dos filhos
-				processTreeNode((TreeNode) model.getChild(node, i), model, hierarchy);	
+				processTreeNode(node.getChildAt(i), hierarchy);	
 			}
 		}
 		
 	}
 	
 	
-	private static DefaultMutableTreeNode loadHierarchicTree(XMLBIFType.HierarchyType hierarchy){
+	private static NodeHierarchy.Entry loadHierarchicTree(XMLBIFType.HierarchyType hierarchy){
 		
 		boolean out = false; 
 		
 		ArrayList rootList = (ArrayList)hierarchy.getRoot(); 
 		XMLBIFType.HierarchyType.RootType rootXML = (XMLBIFType.HierarchyType.RootType) rootList.get(0); 
 		
-		DefaultMutableTreeNode root = new DefaultMutableTreeNode(rootXML.getName());
+		NodeHierarchy.Entry root = new NodeHierarchy.Entry(rootXML.getName());
 		
-		DefaultMutableTreeNode actualNode = root;
+		NodeHierarchy.Entry actualNode = root;
 		
-		ArrayList<DefaultMutableTreeNode> rootsTree = new ArrayList<DefaultMutableTreeNode>(); 
+		ArrayList<NodeHierarchy.Entry> rootsTree = new ArrayList<NodeHierarchy.Entry>(); 
 		
 		rootsTree.add(actualNode); 
 		
@@ -622,7 +685,7 @@ public class XMLBIFIO {
 			// add children
 			for(int j = 0; j < childList.size(); j++){
 				XMLBIFType.HierarchyType.RootType.LevelType child = (XMLBIFType.HierarchyType.RootType.LevelType)childList.get(j); 
-				DefaultMutableTreeNode childNode = new DefaultMutableTreeNode(child.getName()); 
+				NodeHierarchy.Entry childNode = new NodeHierarchy.Entry(child.getName()); 
 
 				actualNode.add(childNode); 
 				rootsTree.add(childNode); 
@@ -632,11 +695,11 @@ public class XMLBIFIO {
 	}
 	
 	/* returns a node with specified name and removes it from the list*/
-	private static DefaultMutableTreeNode getActualNode(ArrayList<DefaultMutableTreeNode> rootsTree, String name){
+	private static NodeHierarchy.Entry getActualNode(ArrayList<NodeHierarchy.Entry> rootsTree, String name){
 	    boolean found = false;  
 		int index = 0; 
 	    
-		DefaultMutableTreeNode node = null; 
+		NodeHierarchy.Entry node = null; 
 		while (found == false){
 			if (name.compareTo(rootsTree.get(index).toString()) != 0){
 				index++; 
