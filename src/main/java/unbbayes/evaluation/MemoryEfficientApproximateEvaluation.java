@@ -8,6 +8,7 @@ import java.util.Random;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
 import unbbayes.simulation.montecarlo.sampling.MapMonteCarloSampling;
 import unbbayes.util.Debug;
 
@@ -97,7 +98,12 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		}
 		mc = sampling;
 		long init = System.currentTimeMillis();
-		mc.start(net, sampleSize);
+		try {
+			mc.start(net, sampleSize);
+		} catch (IllegalArgumentException e) {
+			// e.g. a node with more states than a sampled byte holds (#73)
+			throw new EvaluationException(e.getMessage());
+		}
 		long end = System.currentTimeMillis();
 		Debug.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 		// Not getSampledStatesMap(), whose int keys overflow on large networks (#69).
@@ -174,10 +180,10 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		int size = targetNodeList.length + evidenceNodeList.length;
 		int multidimensionalCoord[] = new int[size];
 		for (int i = 0; i < positionTargetNodeList.length; i++) {
-			multidimensionalCoord[i] = dim[positionTargetNodeList[i]];
+			multidimensionalCoord[i] = IMonteCarloSampling.stateIndex(dim[positionTargetNodeList[i]]);
 		}
 		for (int i = 0; i < positionEvidenceNodeList.length; i++) {
-			multidimensionalCoord[i + positionTargetNodeList.length] = dim[positionEvidenceNodeList[i]];
+			multidimensionalCoord[i + positionTargetNodeList.length] = IMonteCarloSampling.stateIndex(dim[positionEvidenceNodeList[i]]);
 		}
 		return multidimensionalCoord;
 	}

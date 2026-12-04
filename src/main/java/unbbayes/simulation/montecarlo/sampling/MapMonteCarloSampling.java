@@ -140,7 +140,7 @@ public class MapMonteCarloSampling extends AMonteCarloSampling {
 			for (Map.Entry<Configuration, int[]> entry : sampledConfigurations.entrySet()) {
 				byte[] states = entry.getKey().states;
 				for (int i = 0; i < coord.length; i++) {
-					coord[i] = states[i];
+					coord[i] = IMonteCarloSampling.stateIndex(states[i]);
 				}
 				map.put(getLinearCoord(coord), entry.getValue()[0]);
 			}
@@ -164,6 +164,7 @@ public class MapMonteCarloSampling extends AMonteCarloSampling {
 	 * @param elapsedTimeMillis: time to finish execution
 	 */
 	public void start(ProbabilisticNetwork pn , int nTrials, long elapsedTimeMillis){
+		checkStatesFitInByte(pn);
 		this.pn = pn;
 		this.nTrials = nTrials;
 		sampledConfigurations = new LinkedHashMap<Configuration, int[]>();
@@ -178,6 +179,7 @@ public class MapMonteCarloSampling extends AMonteCarloSampling {
 			sampledStates = simulate();
 			byte[] states = new byte[sampledStates.length];
 			for (int j = 0; j < states.length; j++) {
+				// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 				states[j] = (byte) sampledStates[j];
 			}
 			Configuration key = new Configuration(states);

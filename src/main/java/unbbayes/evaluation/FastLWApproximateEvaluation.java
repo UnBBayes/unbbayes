@@ -113,7 +113,12 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		// Register this long task as observer of the sampling task to get a better approximation of the total progress
 		lw.registerObserver(this);
 //		long init = System.currentTimeMillis();
-		lw.start(net, sampleSize);
+		try {
+			lw.start(net, sampleSize);
+		} catch (IllegalArgumentException e) {
+			// e.g. a node with more states than a sampled byte holds (#73)
+			throw new EvaluationException(e.getMessage());
+		}
 //		long end = System.currentTimeMillis();
 //		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 //		init = System.currentTimeMillis();
