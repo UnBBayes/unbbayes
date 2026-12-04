@@ -235,9 +235,11 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<excludes>
-						<!-- A manual stress harness, not an automatic test: testFilesWithResolutionSingleEngine waits for
-							input in a JOptionPane dialog, which hangs "mvn test" (#160), and its other tests fail (#162).
-							Run it explicitly with -Dtest=MarkovEngineBruteForceTest (-Dtest overrides these excludes). -->
+						<!-- Long-running brute-force comparisons of Markov engines (testFiles alone takes more than 10 minutes), so
+							they are not in the default run (#162). Run them explicitly (-Dtest overrides these excludes):
+							mvn test -Dtest=MarkovEngineBruteForceTest, or one of them with -Dtest=MarkovEngineBruteForceTest#testDEF5Points.
+							testFilesWithResolutionSingleEngine waits for input in a dialog (#160), so it is skipped unless
+							-DmarkovEngine.bruteForce.interactive=true is also given. -->
 						<exclude>**/MarkovEngineBruteForceTest.java</exclude>
 					</excludes>
 				</configuration>

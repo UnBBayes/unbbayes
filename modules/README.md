@@ -27,6 +27,17 @@ Tests (some open windows, so use a display or `xvfb-run` on Linux):
 xvfb-run -a mvn -B test -f modules/pom.xml -fae -Dmaven.test.failure.ignore=true
 ```
 
+`MarkovEngineBruteForceTest` (MarkovEngine) is not in the default run: its brute-force comparisons take
+from seconds to well over 10 minutes each, and print a lot. Run it, or one of its tests, explicitly (#162):
+
+```sh
+xvfb-run -a mvn -B test -f modules/pom.xml -pl MarkovEngine -Dtest=MarkovEngineBruteForceTest
+xvfb-run -a mvn -B test -f modules/pom.xml -pl MarkovEngine -Dtest='MarkovEngineBruteForceTest#testDEF5Points'
+```
+
+Its `testFilesWithResolutionSingleEngine` waits for input in a dialog, so it is skipped unless
+`-DmarkovEngine.bruteForce.interactive=true` is also given.
+
 Jars that are not in Maven Central and that the modules already kept (in `mvn_lib/`, `mln_lib/`) are
 served from a module-local repository, `<module>/lib/repository`, as the core and
 `unbbayes.prs.mebn` already did.
