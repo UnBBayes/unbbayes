@@ -53,7 +53,8 @@ names and the arcs as arrows.
 ## 2. Nodes, states and probability tables
 
 Click a node to select it. Its name and description appear in the **Name** and **Description** fields, and
-its *conditional probability table* (CPT) appears in the table area above the drawing.
+its *conditional probability table* (CPT) appears in the **Table** tab above the drawing. If a node is out
+of sight (`X` and `D` are at the bottom), scroll or maximize the window.
 
 - A node without parents has a single row: its *prior* probabilities. `A` (Visit to Asia?) is `yes` with
   probability 0.01; `S` (Smoker?) is `yes` with 0.5.
@@ -79,8 +80,9 @@ The other tables:
 | B | 0.6 if S = yes, 0.3 if S = no |
 | X | 0.98 if E = yes, 0.05 if E = no |
 
-To change a probability, click its cell in the table and type the new value. The **+** (Add state) and
-**−** (Remove state) buttons next to the Name field add and remove states of the selected node.
+To change a probability, double-click its cell in the table, type the new value and press **Enter**. The
+**+** (Add state) and **−** (Remove state) buttons next to the Name field add and remove states of the
+selected node.
 
 ## 3. Compile
 
@@ -88,8 +90,9 @@ Click the **Compile Bayesian Network** button in the window's toolbar (hover ove
 names). UnBBayes builds a *junction tree*, the structure it uses to compute probabilities, and switches to
 *compiled mode*:
 
-- on the left, the *evidence tree* lists every node with the probability of each state, in percent;
-- on the right, the network.
+- on the left, the *evidence tree* lists every node by its name (`X`, `B`, ...), already expanded, with the
+  probability of each state in percent (`yes: 11.03`);
+- on the right, the network, each node drawn as a box with its states and their probabilities.
 
 Before any evidence, these are the prior probabilities of `yes`:
 
@@ -110,9 +113,9 @@ To go back and edit the network, click **Return to edit mode**.
 
 The patient's X-ray is positive.
 
-1. In the evidence tree, expand **X** (Positive X-ray?) and double-click its state **yes**. The node is
-   marked as having evidence (a *finding*).
-2. Click **Propagate evidence**.
+1. In the evidence tree, under **X**, double-click the state **yes**. It becomes `yes: 100` and the node
+   `X` turns grey in the drawing: it has evidence (a *finding*). The other nodes do not change yet.
+2. Click **Propagate evidence** (or press Ctrl + P).
 
 Every probability is updated given the evidence: these are the *posterior* probabilities.
 
@@ -144,8 +147,10 @@ The visit to Asia makes tuberculosis much more likely, and lung cancer *less* li
 said about smoking: tuberculosis now *explains away* the X-ray. This reasoning in both directions, from
 causes to effects and back, is what a Bayesian network does.
 
-To start over, click **Reset beliefs**, which removes all evidence. **Remove evidence of selected node**
-removes the evidence of one node.
+To start over, click **Reset beliefs** (Ctrl + R), which removes all evidence. To remove the evidence of
+one node only, click its name in the evidence tree, then click the *second* button called **Reset beliefs**,
+the one with Ctrl + Shift + R in its tooltip; the probabilities are updated at once. (On `main` both buttons
+have the same name, see [#159](https://github.com/UnBBayes/unbbayes/issues/159).)
 
 ## 5. Build it yourself
 
@@ -154,15 +159,18 @@ To create the network from scratch:
 1. **File > New... > BN** opens an empty network in edit mode.
 2. Click **Insert probabilistic variable** in the toolbar, then click the drawing area to place a node.
    A new node is named `C` followed by a number and has the states `false` and `true`.
-3. With the node selected, type its name (for example `A`) in **Name** and its description (`Visit to
-   Asia?`) in **Description**. Rename the states in the table (`yes`, `no`); use **+** and **−** for more or
-   fewer states.
+3. With the node selected, type its name (for example `A`) in **Name** and press **Enter**, then its
+   description (`Visit to Asia?`) in **Description** and press **Enter**. To rename a state, double-click
+   it in the first column of the table, type `yes` (or `no`) and press **Enter**; use **+** and **−** for
+   more or fewer states.
 4. Click **Insert edge**, then drag from a parent to its child (for example from `A` to `T`). The child's
    table gets a column for each state of the new parent.
-5. Fill in each table with the numbers above. Each column must add up to 1.
+5. Fill in each table with the numbers above. Each column must add up to 1. A new node's table starts
+   with `false` = 1 and `true` = 0.
 6. Compile, and compare your probabilities with the ones on this page.
-7. Save with **File > Save as...**. The `.net` format (Hugin) keeps nodes, states, tables and positions;
-   XMLBIF (`.xml`) is also available.
+7. Save with **File > Save as...** and type a file name ending in `.net`. The `.net` format (Hugin) keeps
+   nodes, states, tables and positions; XMLBIF (`.xml`) and `.net.gz` are also available. See
+   [File formats](../reference/file-formats.md) for what each format keeps.
 
 ## Check it from the command line
 
@@ -192,6 +200,7 @@ produced by release 4.22.18 and by the current `main` branch.
 ## Next steps
 
 - Open the other examples in `examples/bn/`, for example `alarm.net` in `net/` or `WetGrass.xml` in `xml-bif/`.
+- [The Bayesian network editor](../user-guide/editor.md): every menu, button and shortcut.
 - [Modelling](../modelling/index.md): MEBN/PR-OWL, learning and sampling.
 - [Developer](../developer/index.md): do the same from Java code with
   [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md).

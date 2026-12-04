@@ -3,14 +3,18 @@
 How to use the UnBBayes editor, task by task. For a first tour, see
 [Your first Bayesian network](../get-started/first-network.md).
 
+- [The Bayesian network editor](editor.md): the window, menus and toolbars; building a network (nodes,
+  arcs, states, probability tables); compiling, entering and removing evidence; opening and saving;
+  keyboard shortcuts.
+
 ## Planned
 
 These pages are planned in [issue #151](https://github.com/UnBBayes/unbbayes/issues/151), with
 screenshots once the new editor look is merged:
 
-- **Editing**: nodes, arcs, states, the CPT editor (uniform and apply functions), copy, cut and paste,
-  undo and redo, select all, zoom, pan and fit, grid, light and dark theme.
-- **Compiled mode**: evidence (hard, likelihood or soft), ordering the evidence tree, reset and retract.
+- **Editing in the new look**: undo and redo, the Edit menu, zoom, pan and fit, grid, light and dark theme
+  (in open pull requests, not on `main` yet).
+- **Compiled mode in depth**: likelihood and soft evidence, ordering the evidence tree.
 - **Influence diagrams**: decision and utility nodes, expected utilities (the oil wildcatter example).
 - **Evaluation dialog**: exact and Monte Carlo evaluation, PCC, conditions, what the error means.
-- **Opening and saving**: file formats, load warnings, limits (continuous nodes).
+- **Load warnings** shown after opening a file.

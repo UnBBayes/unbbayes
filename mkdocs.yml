@@ -105,6 +105,7 @@ nav:
           - Sua primeira rede bayesiana: pt/primeira-rede.md
   - User guide:
       - user-guide/index.md
+      - The Bayesian network editor: user-guide/editor.md
   - Modelling:
       - modelling/index.md
       - MEBN and PR-OWL:
@@ -127,6 +128,8 @@ nav:
       - JUnit in old Protégé jars: wiki/dependency-to-junit-in-old-protege-jars.md
   - Reference:
       - reference/index.md
+      - File formats: reference/file-formats.md
+      - Inference and learning algorithms: reference/algorithms.md
   - Project:
       - project/index.md
       - Wiki home page: wiki/home.md
