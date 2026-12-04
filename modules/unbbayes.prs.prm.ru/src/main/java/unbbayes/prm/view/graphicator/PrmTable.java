@@ -14,7 +14,7 @@ import javax.swing.JTable;
 
 import org.apache.log4j.Logger;
 
-import unbbayes.gui.table.GUIPotentialTable;
+import unbbayes.gui.table.GUIPotentialTableFactoryImpl;
 import unbbayes.prm.model.AttributeStates;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
@@ -65,7 +65,8 @@ public class PrmTable extends JPanel {
 
 
 		// CPT Table
-		table = new GUIPotentialTable(getPotentialTable(child)).makeTable();
+		table = new GUIPotentialTableFactoryImpl(getPotentialTable(child)).makeTable()
+				.getTable();
 		GridBagConstraints gbc_table = new GridBagConstraints();
 		gbc_table.insets = new Insets(0, 0, 5, 0);
 		gbc_table.fill = GridBagConstraints.BOTH;
