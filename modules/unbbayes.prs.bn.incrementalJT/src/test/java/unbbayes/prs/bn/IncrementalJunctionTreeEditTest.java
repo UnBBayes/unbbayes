@@ -73,18 +73,34 @@ public class IncrementalJunctionTreeEditTest {
 		});
 	}
 
-	/** A new node still reuses the previous junction tree, and its probabilities are right. */
+	/** A new node with a parent: its table depends on the parent, and the probabilities are right. */
 	@Test
-	public void aNewNodeReusesTheJunctionTree() throws Exception {
-		CountingIncrementalJunctionTree algorithm = compileEditAndCompare(new Edit() {
+	public void aNewChildIsRight() throws Exception {
+		compileEditAndCompare(new Edit() {
 			public void apply(ProbabilisticNetwork net) throws Exception {
 				ProbabilisticNode node = node("New");
 				net.addNode(node);
 				net.addEdge(new Edge(net.getNode("D"), node));
+				// P(New = yes) is 0.9 if D = yes, 0.2 if D = no
 				PotentialTable table = node.getProbabilityFunction();
+				float[] values = { 0.9f, 0.1f, 0.2f, 0.8f };
 				for (int i = 0; i < table.tableSize(); i++) {
-					table.setValue(i, i % 2 == 0 ? 0.3f : 0.7f);
+					table.setValue(i, values[i]);
 				}
+			}
+		});
+	}
+
+	/** A new node without parents still reuses the previous junction tree, and its probabilities are right. */
+	@Test
+	public void aNewRootReusesTheJunctionTree() throws Exception {
+		CountingIncrementalJunctionTree algorithm = compileEditAndCompare(new Edit() {
+			public void apply(ProbabilisticNetwork net) throws Exception {
+				ProbabilisticNode node = node("New");
+				net.addNode(node);
+				PotentialTable table = node.getProbabilityFunction();
+				table.setValue(0, 0.3f);
+				table.setValue(1, 0.7f);
 			}
 		});
 		assertEquals("dynamic compilations", 1, algorithm.dynamicCompilations);

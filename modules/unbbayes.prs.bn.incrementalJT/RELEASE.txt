@@ -5,7 +5,7 @@ Base: 1.0.3, the version in the pom at the SVN import.
 
 BUG LIST
 Number	Request ID	Summary
-1	578		Recompiling after a table edit, or after a new arc between existing nodes, kept the old probabilities; it now compiles normally then.
+1	578		Recompiling after a table edit, a new arc, or a new node with parents gave wrong probabilities (the old ones, or the new node as if its parents were in their first state); it now compiles normally then.
 
 
 UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE (unbbayes.prs.bn.incrementalJT)
