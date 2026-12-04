@@ -43,13 +43,18 @@
 <!--         <include>**/*</include> -->
 <!--       </includes> -->
 <!--     </fileSet> -->
-<!--         <fileSet> -->
-<!--       <directory>help/</directory> -->
-<!--       <outputDirectory>target/classes/</outputDirectory> -->
-<!--       <includes> -->
-<!--         <include>**/*</include> -->
-<!--       </includes> -->
-<!--     </fileSet> -->
-  </fileSets>
+</fileSets>
+  <!-- JavaHelp for the UMP-ST help window: the core dropped it in #449 (#510). The help set itself is in the
+       plug-in jar (pom.xml, resources). Patterns are groupId:artifactId. -->
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>lib</outputDirectory>
+      <unpack>false</unpack>
+      <scope>runtime</scope>
+      <includes>
+        <include>javax.help:javahelp</include>
+      </includes>
+    </dependencySet>
+  </dependencySets>
 </assembly>
 

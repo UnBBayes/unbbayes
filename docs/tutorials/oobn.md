@@ -184,5 +184,5 @@ warbird, and the chance that it may harm you rises from 8.12 % to 57.45 %.
 ## Next steps
 
 - [Object-oriented networks with the API](oobn-api.md): the same steps from Java code.
-- Multiply-sectioned networks ([#418](https://github.com/UnBBayes/unbbayes/issues/418)): sections, the
+- [Multiply-sectioned networks](msbn.md): sections, the
   hypertree and shifting attention, on the MSBN this model compiles into.
