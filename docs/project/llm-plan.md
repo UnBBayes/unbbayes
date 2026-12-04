@@ -98,7 +98,8 @@ without any LLM.
 
 ## 4. Direction A: an LLM inside UnBBayes (the assistant panel)
 
-A panel on the right of the main window, opened from the toolbar or Help.
+**UnBBayes Assistant** (decision 9): a panel on the right of the main window, opened from
+the toolbar or Help.
 
 ### 4.1 Four modes
 
@@ -266,6 +267,7 @@ regressions show up.
 | 6 | What can Build mode build? | **Small Bayesian networks first** (textbook size: a handful of nodes, a few states each). MEBN models come later, once the build-from-text evaluation passes on small networks. | 2026-12-04 |
 | 7 | Hosted MCP server? | **Local first, hosted later.** The MCP server speaks both stdio (local) and HTTP from the start, so anyone can host it. A public UnBBayes endpoint comes later, when local use shows demand, with strict limits: small networks, short timeouts, no file access, networks passed inline. ChatGPT users wait until then. | 2026-12-04 |
 | 8 | Relation to "UnBBayes AI" in Rommel's 24-week plan | **The engine lives upstream.** The action layer and the MCP server are modules in this repository (with the maintainers' agreement). Rommel's separate `unbbayes-ai` repository stays thin: the Python client, the agent integration (DungeonMind) and the evaluation harness and benchmarks. | 2026-12-04 |
+| 9 | Names | **UnBBayes Assistant** (Portuguese: *Assistente do UnBBayes*) for the panel; **UnBBayes MCP server** for the tools. | 2026-12-04 |
 
 What follows from decision 1:
 
@@ -316,7 +318,9 @@ product for a different user. The setup screen does not offer it.
 6. ~~**Scope of building from text**~~ Decided (section 9): small networks first.
 7. ~~**Hosted MCP**~~ Decided (section 9): local first, hosted later.
 8. ~~**Relation to UnBBayes AI**~~ Decided (section 9): engine upstream.
-9. **Naming:** "UnBBayes Assistant"? Something else?
+9. ~~**Naming**~~ Decided (section 9).
+
+All nine questions are decided. Next: the maintainers' review, then phase 0.
 
 ## Related
 
