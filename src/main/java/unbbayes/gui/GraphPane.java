@@ -1729,7 +1729,10 @@ public class GraphPane extends UCanvas {
 	// Edit commands: shared by the canvas key listener and the Edit menu (EditMenu).
 	// ---------------------------------------------------------------------------------
 
-	/** Selects every node on the canvas. */
+	/**
+	 * Selects every node on the canvas and tells the controller, as selecting with the mouse
+	 * does, so the rest of the window (e.g. the evidence tree) follows (CORE-26).
+	 */
 	public void selectAllNodes() {
 		for (Node node : controller.getGraph().getNodes()) {
 			UShape shape = getNodeUShape(node);
@@ -1737,6 +1740,17 @@ public class GraphPane extends UCanvas {
 				shape.setState(UShape.STATE_SELECTED, null);
 			}
 		}
+		onSelectionChanged();
+	}
+
+	/**
+	 * True if the network can be edited here: false while its window is in compiled
+	 * (inference) mode, where cut, paste and delete must not change the structure (CORE-10).
+	 * Copy and Select All only read, so they work in both modes.
+	 */
+	public boolean isStructureEditable() {
+		NetworkWindow window = controller == null ? null : controller.getScreen();
+		return window == null || !window.isCompiled();
 	}
 
 	/** True if at least one node is selected. */
@@ -1763,6 +1777,9 @@ public class GraphPane extends UCanvas {
 	 * nodes had (issue #9).
 	 */
 	public void cutSelection() {
+		if (!isStructureEditable()) {
+			return;
+		}
 		List<Node> group = getSelectedGroup();
 		if (!group.isEmpty()) {
 			// order matters: deleting first would strip the arcs and shrink the tables
@@ -1789,6 +1806,9 @@ public class GraphPane extends UCanvas {
 	 */
 	@SuppressWarnings("unchecked")
 	public void pasteFromClipboard() {
+		if (!isStructureEditable()) {
+			return;
+		}
 		Object fromClipboard = InternalClipboard.getInstance().getFromClipboard();
 		SelectionSnapshot snapshot;
 		if (fromClipboard instanceof SelectionSnapshot) {
@@ -1848,8 +1868,11 @@ public class GraphPane extends UCanvas {
 		return text.toString();
 	}
 
-	/** Deletes the selected nodes and arcs. */
+	/** Deletes the selected nodes and arcs; does nothing in compiled mode. */
 	public void deleteSelection() {
+		if (!isStructureEditable()) {
+			return;
+		}
 		super.DeleteSelectedShape();
 	}
 
