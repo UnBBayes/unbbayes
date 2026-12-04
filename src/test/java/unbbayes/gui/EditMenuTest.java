@@ -248,6 +248,23 @@ public class EditMenuTest {
 		assertEquals(net.getNodeCount(), pane.getSelectedGroup().size());
 	}
 
+	/**
+	 * Edit > Copy and the menu's enabled-state refresh only read the selection: the
+	 * controller keeps the node it had (#95).
+	 */
+	@Test
+	public void copyFromMenuDoesNotChangeControllerSelection() {
+		GraphPane pane = window.getGraphPane();
+		unbbayes.prs.Node asia = net.getNode("Asia");
+		pane.getController().selectNode(asia);
+		pane.getNodeUShape(net.getNode("Smoker")).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+
+		EditMenu menu = menu(window);
+		menu.refreshEnabledState();
+		EditMenu.performOnCanvas(Command.COPY, pane);
+		assertTrue(asia == pane.getController().getSelectedNode());
+	}
+
 	/** Edit > Select All updates the controller, not only the canvas (#92). */
 	@Test
 	public void selectAllFromMenuUpdatesController() {

@@ -996,6 +996,8 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 			checkSelectArea();
 			dragRect.setBounds(0, 0, 0, 0);
 			selectRect.setBounds(0, 0, 0, 0);
+			// the rubber band may have selected shapes: tell the listeners (#95)
+			onSelectionChanged();
 
 			repaint();
 		}
