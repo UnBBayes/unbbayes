@@ -48,6 +48,7 @@ machine. Before: 9 of the 36 poms built; now 28 folders (31 Maven projects) buil
 | unbbayes.prs.msbn | yes | yes | 3 / 0 / 0 / 0 | |
 | unbbayes.prs.mebn | yes | yes | 158 / 0 / 0 / 0 | tests rewrite `src/test/resources/mebn/StarTrek_result.owl` |
 | unbbayes.prs.prm | no | yes | 6 / 0 / 0 / 0 | Java 1.5 -> 1.8 |
+| unbbayes.prs.prm.ru | no | yes | 17 / 0 / 13 / 0 | `GUIPotentialTable` -> `GUIPotentialTableFactoryImpl`; xercesImpl 2.0.2 excluded; editor images packaged (#154); the 13 errors need a MySQL server on `localhost:3306` |
 | unbbayes.prs.mln | no | yes | no tests | tuffy.jar from `lib/repository` |
 | unbbayes.simulation.montecarlo.sampling | yes | yes | 8 / 0 / 0 / 0 | tests write CSV files into the module folder |
 | unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current |
@@ -68,7 +69,6 @@ machine. Before: 9 of the 36 poms built; now 28 folders (31 Maven projects) buil
 | unbbayes.prs.mebn.ssbn.ssmsbn | no | yes | no tests | |
 | unbbayes.prs.mebn.ontology.prowl2.textmode | no | yes | 43 / 0 / 4 / 0 | `SaveBNInPROWLSSBNTest` loads `http://www.pr-owl.org/pr-owl-ssbn.owl` from the network |
 | unbbayes.prs.mebn.simulation.sampling.GibbsSampling | no | yes | 1 / 0 / 1 / 0 | `2Groups.ubf` test resource rejected as "invalid pr-owl format" |
-| unbbayes.prs.prm.ru | no | no | | does not compile: `GUIPotentialTable` was removed from the core (#154) |
 | unbbayes.pomc/generationOfPOPlugin | no | no | | needs the Protege module (#156) and the fixes of #155; same `groupId:artifactId` as pomcPlugin |
 | unbbayes.gui.mebn.ontology.protege | no | no | | Protege 4.1 beta artifacts are missing (#156) |
 | unbbayes.prs.medg | no | no | | depends on unbbayes.gui.mebn.ontology.protege (#156) |

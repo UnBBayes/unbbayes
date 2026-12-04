@@ -2,11 +2,14 @@ package unbbayes.evaluation;
 
 import java.io.File;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import javax.xml.bind.JAXBException;
 
+import unbbayes.evaluation.exception.EvaluationCancelledException;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.io.BaseIO;
 import unbbayes.io.NetIO;
@@ -15,6 +18,8 @@ import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
+import unbbayes.simulation.montecarlo.sampling.SampleGenerationListener;
 import unbbayes.util.longtask.ILongTaskProgressObserver;
 import unbbayes.util.longtask.LongTaskProgressChangedEvent;
 
@@ -37,9 +42,24 @@ public abstract class AEvaluation implements IEvaluation {
 
 	protected TreeVariable[] evidenceNodeList;
 
+	/**
+	 * Number of combinations of the target and evidence states, or {@link #PRODUCT_OVERFLOW} if
+	 * it does not fit in an int (see {@link #getStatesProductExact()}).
+	 */
 	protected int statesProduct;
 
+	/**
+	 * Number of combinations of the evidence states, or {@link #PRODUCT_OVERFLOW} if it does not
+	 * fit in an int.
+	 */
 	protected int evidenceStatesProduct;
+
+	/**
+	 * Value of {@link #statesProduct}, {@link #evidenceStatesProduct} and
+	 * {@link #targetStatesProduct} when the product of the numbers of states does not fit in an
+	 * int. They used to wrap around silently, so that a too large space became 0 or negative (#73).
+	 */
+	protected static final int PRODUCT_OVERFLOW = -1;
 
 	// -------- OUTPUT VALUES - EVALUATION --------//
 
@@ -48,6 +68,43 @@ public abstract class AEvaluation implements IEvaluation {
 	protected float evidenceSetPCC = AEvaluation.UNSET_VALUE;
 
 	protected List<EvidenceEvaluation> evidenceEvaluationList;
+
+	/**
+	 * Estimated standard error of the PCC of the last confusion matrix returned by
+	 * {@link #computeCM(List, List)}. Evaluations that estimate the matrix from a sample set it
+	 * in computeCM; exact ones leave it at 0.
+	 */
+	protected double lastPCCStandardError = 0;
+
+	/**
+	 * Estimated standard error of {@link #getEvidenceSetPCC()}: the value of
+	 * {@link #lastPCCStandardError} right after the evidence set CM was computed, or NaN
+	 * before any evaluation.
+	 */
+	protected double evidenceSetPCCStandardError = Double.NaN;
+
+	/**
+	 * Indexes of the target states that were never sampled when the last confusion matrix was
+	 * computed by {@link #computeCM(List, List)}. Sampling evaluations set it in computeCM;
+	 * exact ones leave it empty (#69).
+	 */
+	protected List<Integer> lastUnsampledTargetStates = Collections.emptyList();
+
+	/** Names of the target states never sampled in the last evaluation (#69). */
+	protected List<String> unsampledTargetStates = Collections.emptyList();
+
+	/**
+	 * Returns the target states that were never sampled in the last evaluation. Their columns of
+	 * the confusion matrices are zeros instead of estimates, the PCC is too low by their share,
+	 * and {@link #getError()} is NaN: the sample size should be raised. Every confusion matrix
+	 * of an evaluation comes from the same sample, so this holds for all of them.
+	 * @return the names of the never sampled target states, empty if there are none or if the
+	 * evaluation is exact.
+	 */
+	@Override
+	public List<String> getUnsampledTargetStates() {
+		return unsampledTargetStates;
+	}
 	
 	public List<EvidenceEvaluation> getEvidenceEvaluationList() {
 		return this.evidenceEvaluationList;
@@ -146,13 +203,21 @@ public abstract class AEvaluation implements IEvaluation {
 	protected void evaluate(List<String> targetNodeNameList,
 			List<String> evidenceNodeNameList, boolean onlyGCM) throws EvaluationException {
 		
+		checkCancelled();
 		evidenceSetCM = computeCM(targetNodeNameList, evidenceNodeNameList);
+		evidenceSetPCCStandardError = lastPCCStandardError;
+		List<String> unsampled = new ArrayList<String>();
+		for (int state : lastUnsampledTargetStates) {
+			unsampled.add(targetNodeList[0].getStateAt(state));
+		}
+		unsampledTargetStates = Collections.unmodifiableList(unsampled);
 		// As the set LCM was computed, its PCC is now unset (lazy computing)
 		evidenceSetPCC = AEvaluation.UNSET_VALUE;
 		
 		if (!onlyGCM) {
 			evidenceEvaluationList = new ArrayList<EvidenceEvaluation>();
 			for (String evidenceName : evidenceNodeNameList) {
+				checkCancelled();
 				EvidenceEvaluation evidenceEvaluation = new EvidenceEvaluation(evidenceName, getEvidenceSetPCC());
 				
 				// Compute individual LCM
@@ -181,6 +246,8 @@ public abstract class AEvaluation implements IEvaluation {
 	 * Calculate the factors necessary to transform the linear coordinate into a multidimensional 
 	 * one (which is the the state for each possible node - target and evidence).
 	 * FactorForNode[i + 1] = ProductOf(NumberOfStates[i]), for all previous nodes (i).
+	 * @throws IllegalStateException if a factor does not fit in an int, so that the int linear
+	 * coordinate would overflow (#73).
 	 */
 	protected void computeFactors() {
 		int size = targetNodeList.length + evidenceNodeList.length;
@@ -202,7 +269,12 @@ public abstract class AEvaluation implements IEvaluation {
 		Node node;
 		for (int i = 1; i < size; i++) {
 			node = nodes[i-1];
-			factors[i] = factors[i-1] * node.getStatesSize();
+			try {
+				factors[i] = Math.multiplyExact(factors[i-1], node.getStatesSize());
+			} catch (ArithmeticException e) {
+				throw new IllegalStateException("The target and evidence nodes have more state "
+						+ "combinations than Integer.MAX_VALUE, so they cannot be indexed by an int.", e);
+			}
 		}
 	}
 	
@@ -287,7 +359,7 @@ public abstract class AEvaluation implements IEvaluation {
 
 			targetNodeList[count] = (TreeVariable) targetNode;
 
-			targetStatesProduct *= targetNode.getStatesSize();
+			targetStatesProduct = multiplyOrOverflow(targetStatesProduct, targetNode.getStatesSize());
 			count++;
 		}
 
@@ -298,11 +370,42 @@ public abstract class AEvaluation implements IEvaluation {
 
 			evidenceNodeList[count] = (TreeVariable) evidenceNode;
 
-			evidenceStatesProduct *= evidenceNode.getStatesSize();
+			evidenceStatesProduct = multiplyOrOverflow(evidenceStatesProduct, evidenceNode.getStatesSize());
 			count++;
 		}
 
-		statesProduct = targetStatesProduct * evidenceStatesProduct;
+		statesProduct = evidenceStatesProduct == PRODUCT_OVERFLOW ? PRODUCT_OVERFLOW
+				: multiplyOrOverflow(targetStatesProduct, evidenceStatesProduct);
+	}
+
+	/**
+	 * @return product * states, or {@link #PRODUCT_OVERFLOW} if product already is it or the
+	 * result does not fit in an int (#73).
+	 */
+	private static int multiplyOrOverflow(int product, int states) {
+		if (product == PRODUCT_OVERFLOW) {
+			return PRODUCT_OVERFLOW;
+		}
+		try {
+			return Math.multiplyExact(product, states);
+		} catch (ArithmeticException e) {
+			return PRODUCT_OVERFLOW;
+		}
+	}
+
+	/**
+	 * @return the number of combinations of the states of the target and evidence nodes set by
+	 * {@link #init(List, List)}, exactly, also when it does not fit in an int (#73).
+	 */
+	protected BigInteger getStatesProductExact() {
+		BigInteger product = BigInteger.ONE;
+		for (TreeVariable node : targetNodeList) {
+			product = product.multiply(BigInteger.valueOf(node.getStatesSize()));
+		}
+		for (TreeVariable node : evidenceNodeList) {
+			product = product.multiply(BigInteger.valueOf(node.getStatesSize()));
+		}
+		return product;
 	}
 
 	protected void loadNetwork(String netFileName) throws LoadException, IOException {
@@ -331,6 +434,47 @@ public abstract class AEvaluation implements IEvaluation {
         System.out.println();
     }
 	
+	/* CANCELLATION BEGIN (issue #121) */
+
+	private volatile boolean cancelled = false;
+
+	public void cancel() {
+		cancelled = true;
+	}
+
+	/**
+	 * @return true if {@link #cancel()} was called or the current thread was interrupted
+	 */
+	public boolean isCancelled() {
+		return cancelled || Thread.currentThread().isInterrupted();
+	}
+
+	/**
+	 * Called in the evaluation's loops: stops the evaluation if it was cancelled. Leaves
+	 * the thread's interrupted status as it is.
+	 * @throws EvaluationCancelledException if {@link #isCancelled()}
+	 */
+	protected void checkCancelled() throws EvaluationCancelledException {
+		if (isCancelled()) {
+			throw new EvaluationCancelledException();
+		}
+	}
+
+	/**
+	 * A listener for a Monte Carlo sampler that stops the sampling once this evaluation
+	 * is cancelled. The sampler then just returns, so call {@link #checkCancelled()}
+	 * after it.
+	 */
+	protected SampleGenerationListener stopSamplingWhenCancelled() {
+		return new SampleGenerationListener() {
+			public boolean onSampleGenerated(IMonteCarloSampling sampler, long sampleNumber) {
+				return !isCancelled();
+			}
+		};
+	}
+
+	/* CANCELLATION END */
+
 	/* LONG TASK BEGIN */
 
 	private List<ILongTaskProgressObserver> observers = new ArrayList<ILongTaskProgressObserver>();
