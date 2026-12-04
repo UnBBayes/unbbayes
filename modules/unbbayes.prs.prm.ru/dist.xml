@@ -6,21 +6,21 @@
   <includeBaseDirectory>true</includeBaseDirectory>
   <fileSets>
   	<fileSet>
-      <directory>plugins/unbbayes.prs.prm/icons</directory>
+      <directory>plugins/unbbayes.prs.prm.ru/icons</directory>
       <outputDirectory>icons</outputDirectory>
       <includes>
         <include>**/*</include>
       </includes>
     </fileSet>
     <fileSet>
-      <directory>plugins/unbbayes.prs.prm/</directory>
+      <directory>plugins/unbbayes.prs.prm.ru/</directory>
       <outputDirectory></outputDirectory>
       <includes>
         <include>plugin.xml</include>
       </includes>
     </fileSet>
     <fileSet>
-      <directory>plugins/unbbayes.prs.prm/</directory>
+      <directory>plugins/unbbayes.prs.prm.ru/</directory>
       <outputDirectory></outputDirectory>
       <includes>
         <include>README.txt</include>

@@ -1,8 +1,8 @@
 <?xml version="1.0" ?>
 <!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
-<!-- This is the plugin descriptor for UnBBayes' PRM module. -->
-<!-- unbbayes.controller.prm.PRMController references the plugin id and extension point's ids, so, do not change them -->
-<plugin id="unbbayes.prs.prm" version="0.1.1">
+<!-- This is the plugin descriptor for UnBBayes' PRM with reference uncertainty module. -->
+<!-- Its id must differ from unbbayes.prs.prm (the PRM module), so that both can be installed together (#176). -->
+<plugin id="unbbayes.prs.prm.ru" version="0.1.1">
     <requires>
         <import plugin-id="unbbayes.util.extension.core"/>
     </requires>
@@ -12,7 +12,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.prm" path="unbbayes.prs.prm2-0.2.jar" type="code" >
+        <library id="unbbayes.prs.prm.ru" path="unbbayes.prs.prm2-0.2.jar" type="code" >
         	<export prefix="*"/>
         </library>
     </runtime>
@@ -33,10 +33,10 @@
         <parameter-def id="name"/>
     </extension-point>
     <extension plugin-id="unbbayes.util.extension.core" point-id="Module" id="PRM">
-        <parameter id="class" value="unbbayes.prm.gui.PRMWindow" />
-        <parameter id="name" value="PRM" />
+        <parameter id="class" value="unbbayes.prm.view.MainInternalFrame" />
+        <parameter id="name" value="PRM - RU" />
         <parameter id="builder" value="unbbayes.prm.extension.PRMWindowBuilder" />
-		<parameter id="description" value="Probabilistic Relational Model" />
+		<parameter id="description" value="Probabilistic Relational Model with reference uncertainty" />
 		<parameter id="icon" value="prmIcon.png" />
 		<parameter id="category" value="bn" />
     </extension>
