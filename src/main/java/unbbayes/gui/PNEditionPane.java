@@ -1312,6 +1312,13 @@ public class PNEditionPane extends JPanel {
 			// groupEditionButtons.add(btnSelectObject);
 			groupEditionButtons.add(btnDeleteSelectedItem);
 
+			// Show the first plug-in node type on the main half of the split button. Without
+			// this the button was an empty box with only an arrow until the user picked a
+			// type from its menu (visual review, "empty split button"). Needs the button
+			// group, so it comes after it.
+			this.showFirstPluginNodeType();
+			this.ajustPluginButtonSize();
+
 			add(btnResetCursor);
 			add(btnAddProbabilisticNode);
 			add(btnAddDecisionNode);
@@ -1553,39 +1560,66 @@ public class PNEditionPane extends JPanel {
 			}
 
 			public void actionPerformed(ActionEvent e) {
-				// this is the button to be shown when we press the list item
-				JToggleButton button = new JToggleButton(
-						((dto.getIcon() == null) ? (iconController
-								.getChangeNodeTypeIcon()) : (dto.getIcon())));
-				button.setToolTipText(dto.getDescription());
-				button.addActionListener(new ActionListener() {
-					public void actionPerformed(ActionEvent e) {
-						checkIfFilterIsOn();
-						netWindow.getGraphPane().setAction(
-								GraphAction.ADD_PLUGIN_NODE, dto);
-					}
-				});
-
-				// update button group, avoiding duplicate buttons.
-				// This is in order to unselect another button within same group
-				// after clicking this new button
-				groupEditionButtons.remove(button);
-				groupEditionButtons.add(button);
-
-				// change the main button in the split button
-				getBtnAddPluginButton().setMainButton(button);
-
-				// hide menu, since user has pressed
-				getBtnAddPluginButton().getMenu().setVisible(false);
-				updateUI();
-
-				// click the button automatically
-				getBtnAddPluginButton().getMainButton().doClick();
-
-				Debug.println(this.getClass(), "Plugin button set to "
-						+ getBtnAddPluginButton().getMainButton()
-								.getToolTipText());
+				usePluginNodeType(dto, true);
 			}
+		}
+
+		/**
+		 * Puts the first loaded plug-in node type on the split button's main half, without
+		 * selecting it. Does nothing if no plug-in node is loaded (the button is hidden then).
+		 */
+		protected void showFirstPluginNodeType() {
+			for (INodeClassDataTransferObject dto : netWindow.getGraphPane()
+					.getPluginNodeManager().getAllLoadedPluginNodes()) {
+				usePluginNodeType(dto, false);
+				return;
+			}
+		}
+
+		/**
+		 * Makes {@code dto} the node type the plug-in split button's main half adds: shows its
+		 * icon and description on that half and wires it to the "add plug-in node" action.
+		 *
+		 * @param dto      the plug-in node type
+		 * @param activate true to also press the button (the user picked the type from the
+		 *                 menu), false to only show it
+		 */
+		protected void usePluginNodeType(final INodeClassDataTransferObject dto, boolean activate) {
+			// this is the button to be shown when we press the list item
+			JToggleButton button = new JToggleButton(
+					((dto.getIcon() == null) ? (iconController
+							.getChangeNodeTypeIcon()) : (dto.getIcon())));
+			button.setToolTipText(dto.getDescription());
+			button.addActionListener(new ActionListener() {
+				public void actionPerformed(ActionEvent e) {
+					checkIfFilterIsOn();
+					netWindow.getGraphPane().setAction(
+							GraphAction.ADD_PLUGIN_NODE, dto);
+				}
+			});
+
+			// update button group, avoiding duplicate buttons.
+			// This is in order to unselect another button within same group
+			// after clicking this new button
+			groupEditionButtons.remove(button);
+			groupEditionButtons.add(button);
+
+			// change the main button in the split button
+			getBtnAddPluginButton().setMainButton(button);
+
+			// hide menu, since user has pressed
+			getBtnAddPluginButton().getMenu().setVisible(false);
+			updateUI();
+
+			if (!activate) {
+				return;
+			}
+			// click the button automatically
+			getBtnAddPluginButton().getMainButton().doClick();
+
+			Debug.println(this.getClass(), "Plugin button set to "
+					+ getBtnAddPluginButton().getMainButton()
+							.getToolTipText());
 		}
 	}
 

@@ -679,22 +679,10 @@ public class UShape extends JComponent implements ActionListener,
 			str = getLimitedTextSize(g, rect, strName, font);
 			Rectangle rectStatic = getTextRect(str);
 
-			int x = 0;
-			int y = 0;
-			int leftGap = 2;
-			int topGap = 2;
-
-			if (TTYPE_CENTER.equals(strType)) {
-				x = (int) (rect.getWidth() / 2 - (rectStatic.getWidth() / 2));
-				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (TTYPE_LEFT.equals(strType)) {
-				x = leftGap;
-				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (TTYPE_RIGHT.equals(strType)) {
-				x = (int) (rect.getWidth() - rectStatic.getWidth());
-				y = topGap
-						+ (int) (rect.getHeight() / 2 - rectStatic.getHeight() / 2);
-			}
+			java.awt.Point offset = textOffset(strType, rect.width, rect.height,
+					rectStatic.width, rectStatic.height);
+			int x = offset.x;
+			int y = offset.y;
 
 			rectStatic.setLocation((int) rect.getX() + x, (int) rect.getY() + y);
 
@@ -718,6 +706,39 @@ public class UShape extends JComponent implements ActionListener,
 				}
 			}
 		}
+	}
+
+	/** Space between left- or right-aligned text and the edge of its area, in pixels. */
+	static final int TEXT_SIDE_GAP = 4;
+
+	/**
+	 * Where to put a label inside its area: the top-left of the text box, relative to the
+	 * area, for {@link #TTYPE_CENTER}, {@link #TTYPE_LEFT} or {@link #TTYPE_RIGHT}. The text
+	 * is centred vertically in every case.
+	 * <p>
+	 * Right-aligned text (e.g. the "94.5%" next to a marginal bar) used to touch the area's
+	 * right edge and sat 2 px low, so its descenders touched the row border (visual review).
+	 * It now keeps {@link #TEXT_SIDE_GAP} from the edge, as left-aligned text does.
+	 *
+	 * @param type        one of the TTYPE_ constants; anything else gives (0, 0)
+	 * @param areaWidth   width of the area the text goes in
+	 * @param areaHeight  height of that area
+	 * @param textWidth   width of the text
+	 * @param textHeight  height of the text box (the font ascent, see getTextRect)
+	 */
+	static java.awt.Point textOffset(String type, int areaWidth, int areaHeight,
+			int textWidth, int textHeight) {
+		int y = areaHeight / 2 - textHeight / 2;
+		if (TTYPE_CENTER.equals(type)) {
+			return new java.awt.Point(areaWidth / 2 - textWidth / 2, y);
+		}
+		if (TTYPE_LEFT.equals(type)) {
+			return new java.awt.Point(TEXT_SIDE_GAP / 2, y); // historical 2 px, kept
+		}
+		if (TTYPE_RIGHT.equals(type)) {
+			return new java.awt.Point(areaWidth - textWidth - TEXT_SIDE_GAP, y);
+		}
+		return new java.awt.Point(0, 0);
 	}
 
 	public void createTextBox() {

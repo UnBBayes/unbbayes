@@ -84,4 +84,37 @@ public class CanvasThemeTest {
 		assertEquals(UIManager.getLookAndFeel().getName(), "FlatLaf Dark");
 		assertEquals(CanvasPalette.DARK.canvas(), pane.getBackground());
 	}
+
+	/**
+	 * Resize handles of a selected node are filled with the palette accent, like the
+	 * selection frame (visual review: they used to be a white-to-blue gradient).
+	 */
+	@Test
+	public void resizeHandlesUseTheAccentColour() throws Exception {
+		for (boolean dark : new boolean[] { false, true }) {
+			if (dark) {
+				FlatDarkLaf.setup();
+			} else {
+				FlatLightLaf.setup();
+			}
+			CanvasPalette palette = CanvasPalette.current();
+			GraphPane pane = paintCanvas();
+			Node first = pane.getController().getNetwork().getNodes().get(0);
+			UShape shape = pane.getNodeUShape(first);
+			shape.setState(UShape.STATE_SELECTED, null);
+			unbbayes.draw.UShapeSizeBtn handle = null;
+			for (java.awt.Component child : shape.getComponents()) {
+				if (child instanceof unbbayes.draw.UShapeSizeBtn) {
+					handle = (unbbayes.draw.UShapeSizeBtn) child;
+					break;
+				}
+			}
+			org.junit.Assert.assertNotNull("a selected node shows resize handles", handle);
+			BufferedImage img = new BufferedImage(handle.getWidth(), handle.getHeight(), BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = img.createGraphics();
+			handle.paintComponent(g);
+			g.dispose();
+			assertEquals(palette.accent(), new Color(img.getRGB(handle.getWidth() / 2, handle.getHeight() / 2)));
+		}
+	}
 }

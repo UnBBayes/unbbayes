@@ -112,7 +112,13 @@ public enum Theme {
 		}
 	}
 
-	private static void setup(boolean dark) {
+	/**
+	 * Installs FlatLaf in the light or dark variant for this platform, with
+	 * {@link #uiOverrides(boolean)} applied. Package-private for tests.
+	 */
+	static void setup(boolean dark) {
+		// global extra defaults survive later FlatLaf.updateUI() calls and theme switches
+		FlatLaf.setGlobalExtraDefaults(uiOverrides(dark));
 		if (isMac()) {
 			if (dark) {
 				FlatMacDarkLaf.setup();
@@ -124,6 +130,26 @@ public enum Theme {
 		} else {
 			FlatLightLaf.setup();
 		}
+	}
+
+	/**
+	 * UnBBayes's changes to FlatLaf's defaults, as FlatLaf property values.
+	 * <p>
+	 * Dark: FlatLaf draws internal-frame title bars 10% darker than the window background,
+	 * which on the macOS dark theme is almost pure black and stood out more than anything
+	 * else on screen (visual review). UnBBayes's network windows are internal frames, so
+	 * their title bars are drawn slightly <em>lighter</em> than the background instead.
+	 *
+	 * @param dark whether the dark variant is being installed
+	 * @return key → FlatLaf property value; empty for light
+	 */
+	static java.util.Map<String, String> uiOverrides(boolean dark) {
+		java.util.Map<String, String> overrides = new java.util.HashMap<String, String>();
+		if (dark) {
+			overrides.put("InternalFrame.activeTitleBackground", "lighten(@background,6%)");
+			overrides.put("InternalFrame.inactiveTitleBackground", "lighten(@background,3%)");
+		}
+		return overrides;
 	}
 
 	private static Preferences prefs() {

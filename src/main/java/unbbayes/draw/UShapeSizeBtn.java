@@ -1,6 +1,7 @@
 package unbbayes.draw;
 
 import java.awt.Color;
+import java.awt.RenderingHints;
 import java.awt.Cursor;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
@@ -40,10 +41,18 @@ public class UShapeSizeBtn extends UShape implements MouseMotionListener, MouseL
 	{ 
         Graphics2D g2 = (Graphics2D)g;
   
-        g2.setPaint( new GradientPaint(getWidth()/2, 0, Color.white, getWidth()/2,getHeight()-1, Color.blue, false));
-        if (ellipse != null) {
-        	g2.fill(ellipse);
+        if (ellipse == null) {
+        	return;
         }
+        // Same colour as the selection frame (CanvasPalette accent), with a ring in the
+        // canvas colour so a handle stays visible where it overlaps an arc or the frame.
+        // It used to be a white-to-blue gradient that clashed with both themes.
+        CanvasPalette palette = CanvasPalette.current();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setPaint(palette.accent());
+        g2.fill(ellipse);
+        g2.setPaint(palette.canvas());
+        g2.draw(ellipse);
 	}
 	   
 	public Rectangle getDraggedRect(int x, int y) 
