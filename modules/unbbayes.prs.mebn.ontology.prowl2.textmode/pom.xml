@@ -208,14 +208,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.20.18-SNAPSHOT</version>
+				<version>1.20.19-SNAPSHOT</version>
 				<scope>provided</scope>
 			</dependency>
 			
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.52-SNAPSHOT</version>
+				<version>4.37.57-SNAPSHOT</version>
 				<scope>provided</scope>
 			</dependency>
 	
@@ -282,6 +282,14 @@
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>
 			<version>4.13.2</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- TutorialPage, to check the numbers of docs/tutorials/prowl2-api.md (#421, #443) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.57-SNAPSHOT</version>
+			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>

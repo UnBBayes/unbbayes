@@ -64,6 +64,15 @@
 			<version>0.4.8</version>
 		</dependency>
 
+		<!-- TutorialPage, which reads the numbers of the SBN tutorial pages (SbnPageTest, #504, #443) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.57-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
+
 	</dependencies>
 
 </project>

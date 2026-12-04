@@ -189,6 +189,19 @@ public final class NodeStyle {
 		return text.substring(0, end) + ellipsis;
 	}
 
+	/** Spare pixels {@link #widthToFitLabel} adds, so rounding never brings back the ellipsis. */
+	public static final int FIT_SLACK = 2;
+
+	/**
+	 * The component width at which a label {@code textWidth} pixels wide is drawn whole by
+	 * the node card: the body ({@link #body}: the width less {@code 2 * UShape.GAP + 1})
+	 * must leave {@link #LABEL_INSET_LEFT} and {@link #LABEL_INSET_RIGHT} around the text.
+	 * Used by "Resize to fit text" (#481), which used to add a fixed 50 pixels, one short.
+	 */
+	public static int widthToFitLabel(int textWidth) {
+		return textWidth + LABEL_INSET_LEFT + LABEL_INSET_RIGHT + 2 * UShape.GAP + 1 + FIT_SLACK;
+	}
+
 	/**
 	 * The x of a label of width {@code textWidth} in a node body starting at
 	 * {@code bodyX} with width {@code bodyWidth} and a badge on the left: centred on the

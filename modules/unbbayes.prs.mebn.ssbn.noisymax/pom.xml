@@ -133,7 +133,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.prs.mebn</artifactId>
-			<version>1.20.18-SNAPSHOT</version>
+			<version>1.20.19-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		
@@ -141,7 +141,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.52-SNAPSHOT</version>
+			<version>4.37.57-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		
@@ -157,6 +157,14 @@
 		</dependency>
 
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
+		<!-- TutorialPage, to check the Noisy-MAX numbers of docs/tutorials/mebn.md (#420, #443) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.57-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 		<dependency>
 			<groupId>junit</groupId>
 			<artifactId>junit</artifactId>

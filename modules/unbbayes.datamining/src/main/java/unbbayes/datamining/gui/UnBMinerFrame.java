@@ -32,7 +32,6 @@ import javax.swing.UnsupportedLookAndFeelException;
 import unbbayes.controller.IconController;
 import unbbayes.controller.JavaHelperController;
 import unbbayes.datamining.datamanipulation.Options;
-import unbbayes.datamining.gui.bayesianlearning.BayesianLearningMain;
 import unbbayes.datamining.gui.evaluation.EvaluationMain;
 import unbbayes.datamining.gui.evaluation.batchEvaluation.BatchEvaluationMain;
 import unbbayes.datamining.gui.naivebayes.NaiveBayesMain;
@@ -425,9 +424,12 @@ public class UnBMinerFrame extends JFrame {
 						LearningModule bayesianLearning = new LearningModule();
 						bayesianLearning.setUnbbayesFrame((UnBBayesFrame)getUpperFrame());
 					} else {
-						// delegating to original BayesianLearningMain
-						// FIXME BayesianLearningMain is not working at all
-						BayesianLearningMain bayesianLearning = new BayesianLearningMain();
+						// UnBMiner's own Bayesian learning never worked and was removed (issue #381):
+						// the learning plug-in needs the UnBBayes window to show the learned network
+						JOptionPane.showMessageDialog(UnBMinerFrame.this, 
+								resource.getString("bayesianLearningNeedsUnBBayes"), 
+								"", 
+								JOptionPane.INFORMATION_MESSAGE); 
 					}
 				} catch (Throwable e) {
 					e.printStackTrace();

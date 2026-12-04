@@ -228,8 +228,32 @@ public class LikelihoodParameterLearningModule extends UnBBayesModule implements
 			learning.setData(stream);
 			learning.run();
 		}
+		showSkippedCells(learning);
 
 		return learning.getNet();
+	}
+
+	/**
+	 * Tells the user which cells of the training data were not used (issue #374).
+	 */
+	private void showSkippedCells(VirtualEvidenceParameterLearning learning) {
+		if (!(learning instanceof CSVLikelihoodEvidenceParameterLearning)) {
+			return;
+		}
+		java.util.List<String> skipped = ((CSVLikelihoodEvidenceParameterLearning) learning).getSkippedCells();
+		if (skipped.isEmpty()) {
+			return;
+		}
+		StringBuilder message = new StringBuilder(skipped.size() + " cell(s) of the training data were skipped:\n");
+		int shown = Math.min(skipped.size(), 10);
+		for (int i = 0; i < shown; i++) {
+			message.append("\n").append(skipped.get(i));
+		}
+		if (shown < skipped.size()) {
+			message.append("\n... and ").append(skipped.size() - shown).append(" more.");
+		}
+		JOptionPane.showMessageDialog(getUnbbayesFrame(), message.toString(), "Training data",
+				JOptionPane.WARNING_MESSAGE);
 	}
 
 	/**

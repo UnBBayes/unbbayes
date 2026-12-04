@@ -302,6 +302,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"removeStateEdit","Remover Estado"},
         {"renameStateEdit","Renomear Estado"},
         {"editTableEdit","Editar Tabela"},
+        {"tableFunctionEdit","Aplicar Fun\u00e7\u00e3o \u00e0 Tabela"},
         {"selectAllItem","Selecionar tudo"},
         {"pasteWarningTitle","Colar"},
         {"pasteMissingParents","{0} não está ligado a {1}, que não está nesta rede. Sua tabela agora é a média sobre {1}."},

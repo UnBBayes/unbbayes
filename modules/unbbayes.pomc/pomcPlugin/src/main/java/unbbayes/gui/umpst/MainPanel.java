@@ -44,7 +44,6 @@ import unbbayes.gui.umpst.implementation.ImplementationMainPanel;
 import unbbayes.gui.umpst.rule.RulesMainPanel;
 import unbbayes.io.umpst.FileLoad;
 import unbbayes.io.umpst.FileSave;
-import unbbayes.io.umpst.FileSaveObject;
 import unbbayes.model.umpst.project.UMPSTProject;
 
 public class MainPanel extends IUMPSTPanel{
@@ -61,6 +60,8 @@ public class MainPanel extends IUMPSTPanel{
 	private ImplementationMainPanel implementationPane;
 
 	private String fileExtension;
+
+	private JTabbedPane tabbedPane;
 
 	private JMenuItem newMenuItem;
 	private JMenuItem loadMenuItem;
@@ -138,7 +139,21 @@ public class MainPanel extends IUMPSTPanel{
 		//Add the tabbed pane to this panel.
 		add(panel);
 
+		this.tabbedPane = tabbedPane;
 		createListeners(iconController, tabbedPane);
+	}
+
+	/**
+	 * Shows a project that was loaded from a file: used by the window's own File &gt; Open and
+	 * by the UnBBayes File menu through {@link UmpstModule#openFile(File)} (issue #372).
+	 * 
+	 * @param project the loaded project; its file name should already be set.
+	 */
+	public void openProject(UMPSTProject project) {
+		controller = Controller.getInstance(null); 
+		setUmpstProject(project);
+		controller.setUMPSTProject(project); 
+		createTabPanels(project, IconController.getInstance(), tabbedPane);
 	}
 
 
@@ -190,14 +205,10 @@ public class MainPanel extends IUMPSTPanel{
 					try {
 						controller = Controller.getInstance(null); 
 //						setUmpstProject(io.loadUbf(loadFile,getUmpstProject())) ;
-						setUmpstProject(io.loadAsNewFormat(loadFile,getUmpstProject()));
-						controller.setUMPSTProject(getUmpstProject()); 
+						UMPSTProject project = io.loadAsNewFormat(loadFile,getUmpstProject());
+						project.setFileName(loadFile.getAbsolutePath()); 
+						openProject(project);
 						
-						createTabPanels(getUmpstProject(), iconController, tabbedPane);
-						
-						getUmpstProject().setFileName(loadFile.getAbsolutePath()); 
-						
-						System.out.println(getUmpstProject().getFileName());
 						controller.showSucessMessageDialog(resource.getString("msLoadSuccessfull")); 
 						
 					} catch (ClassNotFoundException e1) {
@@ -294,7 +305,9 @@ public class MainPanel extends IUMPSTPanel{
 
 				File newFile = null;
 				
-				FileSaveObject file = new FileSaveObject();
+				// the same XML format that File > Open reads (issue #372); FileSaveObject wrote
+				// serialized objects that no open routine reads back
+				FileSave file = new FileSave();
 
 				if(getUmpstProject().getFileName() != null){
 					newFile = new File(getUmpstProject().getFileName()); 
@@ -314,7 +327,7 @@ public class MainPanel extends IUMPSTPanel{
 
 				if (newFile!=null)	{
 					try {
-						file.saveUbf(newFile,getUmpstProject());
+						file.saveAsNewFormat(newFile,getUmpstProject());
 						controller.showSucessMessageDialog(resource.getString("msSaveSuccessfull")); 
 					} catch (FileNotFoundException e1) {
 						controller.showErrorMessageDialog(resource.getString("erFileNotFound")); 
