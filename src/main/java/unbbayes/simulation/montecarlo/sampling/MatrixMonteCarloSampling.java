@@ -75,6 +75,7 @@ public class MatrixMonteCarloSampling extends AMonteCarloSampling {
 	 * in milliseconds
 	 */
 	public void start(ProbabilisticNetwork pn , int nTrials, long elapsedTimeMillis){
+		checkStatesFitInByte(pn);
 		this.pn = pn;
 		this.nTrials = nTrials;
 		// set max value allowed for the progress
@@ -116,6 +117,7 @@ public class MatrixMonteCarloSampling extends AMonteCarloSampling {
 			parentsIndexes = getParentsIndexesInQueue(node);
 			pmf = getProbabilityMassFunction(sampledStates, parentsIndexes, node);													
 			sampledStates[i] = getState(pmf);
+			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
 		}				
 	}

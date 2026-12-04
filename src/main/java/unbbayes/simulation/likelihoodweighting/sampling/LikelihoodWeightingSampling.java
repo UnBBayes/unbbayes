@@ -95,6 +95,7 @@ public class LikelihoodWeightingSampling extends MatrixMonteCarloSampling implem
 			} else {
 				sampledStates[i] = getState(pmf);
 			}
+			// unsigned byte, see IMonteCarloSampling.stateIndex (#73)
 			sampledStatesMatrix[nTrial][i] = (byte)sampledStates[i];
 		}	
 	}
