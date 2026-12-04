@@ -615,9 +615,55 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		super.paint(g);
 	}
 
+	/** Whether {@link #paintComponent(Graphics)} draws the dot grid, see {@link #setShowGrid(boolean)}. */
+	private boolean showGrid = true;
+
+	/**
+	 * @return true if the canvas paints a subtle dot grid behind the network (the default)
+	 */
+	public boolean isShowGrid() {
+		return showGrid;
+	}
+
+	/**
+	 * @param showGrid whether the canvas paints a subtle dot grid behind the network. It is
+	 * never painted when printing; turn it off to export the network as an image.
+	 */
+	public void setShowGrid(boolean showGrid) {
+		this.showGrid = showGrid;
+		repaint();
+	}
+
+	/**
+	 * Paints the dot grid of the canvas (one {@link NodeStyle#GRID_DOT} square every
+	 * {@link NodeStyle#GRID_SPACING} pixels, in {@link CanvasPalette#grid()}), only inside
+	 * the clip so large canvases stay cheap. It only decorates: nothing snaps to it.
+	 */
+	protected void paintGrid(Graphics g) {
+		Rectangle clip = g.getClipBounds();
+		if (clip == null) {
+			clip = new Rectangle(0, 0, getWidth(), getHeight());
+		}
+		int step = NodeStyle.GRID_SPACING;
+		int dot = NodeStyle.GRID_DOT;
+		int offset = step / 2; // dots sit between grid lines, away from the canvas edge
+		g.setColor(CanvasPalette.current().grid());
+		int startX = Math.floorDiv(clip.x - offset, step) * step + offset;
+		int startY = Math.floorDiv(clip.y - offset, step) * step + offset;
+		for (int y = startY; y < clip.y + clip.height; y += step) {
+			for (int x = startX; x < clip.x + clip.width; x += step) {
+				g.fillRect(x, y, dot, dot);
+			}
+		}
+	}
+
 	public void paintComponent(Graphics g) {
 		super.paintComponent(g);
 		Graphics2D g2 = (Graphics2D) g;
+
+		if (isShowGrid() && !isPaintingForPrint()) {
+			paintGrid(g);
+		}
 
 		// Test
 		// g.drawString(getState(),10,10);

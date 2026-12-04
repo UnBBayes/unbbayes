@@ -1,9 +1,11 @@
 package unbbayes.draw;
 
 import java.awt.Color;
-import java.awt.GradientPaint;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Shape;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
@@ -42,7 +44,8 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 	protected Ellipse2D ellipse;  
 	protected Rectangle2D rect; 
 	protected UShapeState stateShape; 
-	protected int stateHeight = 18;
+	/** Height of one state row in the bar (compiled) view, see {@link NodeStyle#STATE_ROW_HEIGHT}. */
+	protected int stateHeight = NodeStyle.STATE_ROW_HEIGHT;
 	protected String finding;
 	
 	
@@ -153,10 +156,12 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 						
 			if( size > 0 ) 
 			{ 
+				// card: GAP margin, title row, one row per state, bottom padding
+				int cardHeight = GAP * 2 + NodeStyle.HEADER_HEIGHT + size * stateHeight + NodeStyle.CARD_BOTTOM_PADDING;
 				if(getWidth() < 250 )
-					setBounds(getX(), getY(), 250, 50+size*stateHeight);
+					setBounds(getX(), getY(), 250, cardHeight);
 				else
-					setBounds(getX(), getY(), getWidth(), 50+size*stateHeight);
+					setBounds(getX(), getY(), getWidth(), cardHeight);
 				
 				InitShape(); 
 				//by young4
@@ -177,10 +182,11 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 				/* Other columns */
 				for (int i = 0; i < size; i++) 
 				{ 
+					// rows sit under the title, inside the card's 1 px border
 					stateShape = new UShapeState( getCanvas(), 
 												  null, 
 												  GAP+1, 
-												  getHeight() - GAP + stateHeight*i - stateHeight*size - 1, 
+												  GAP + NodeStyle.HEADER_HEIGHT + stateHeight*i, 
 												  getWidth() - GAP*2 - 2, 
 												  stateHeight);
 					stateShape.setName(node.getStateAt(i));
@@ -235,8 +241,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 					}
 					
 					if( finding == node.getStateAt(i) ) {
-						//setBackColorWithoutNode(Color.ORANGE);
-						setBackColorWithoutNode(Color.lightGray);
+						// The card used to turn light grey; now the observed row is tinted
+						// and the card gets the evidence border and check (see paintComponent).
+						stateShape.setObserved(true);
 						stateShape.setBackColor(stateColor[0]);
 						
 					//	stateShape.setBackColor(Color.GRAY);
@@ -258,9 +265,9 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 					*/			
 										
 				}
-				//Set Text Area
+				//Set Text Area: the title row of the card
 				rectTitle.width = getWidth();
-				rectTitle.height = 50;				
+				rectTitle.height = GAP + NodeStyle.HEADER_HEIGHT;				
 			}
 		}
 		else
@@ -338,54 +345,115 @@ public class UShapeProbabilisticNode extends UShape  implements INodeHolderShape
 		
 		
 		expectedWidth = (float) getTextRect(labelToConsider).getWidth();
-		expectedWidth *= 1.5;	// consider probability bar to be this much proportional to entire width
+		// the text takes the row up to the bar column, plus the card's margins and padding
+		expectedWidth = (float) (expectedWidth / NodeStyle.BAR_COLUMN) + 2 * (GAP + NodeStyle.CARD_PADDING_X);
 		
 		return Math.max(currentWidth, Math.round(expectedWidth));
 	}
 
+	/**
+	 * Paints the node in the modern style (see {@link NodeStyle}): a pill in the default
+	 * form, or a card with a title row and one row per state in the bar (belief) form.
+	 * The state rows themselves are {@link UShapeState} children.
+	 */
 	public void paintComponent(Graphics g) 
 	{
 		super.paintComponent(g); 
 		
 		InitShape();
 		
-		Graphics2D g2 = (Graphics2D) g;
-		
 		if( STYPE_NONE == getShapeType() )
 		{  
-			g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getPaintBackColor(), 
-											getWidth()/2, 0, getPaintFillTop(), false));
- 
-			g2.fill(ellipse);
-			g2.setColor(getDrawColor());
-	  	    g2.draw (ellipse);
-	  	    drawText(g); 
+			paintNodeCard(g, NodeStyle.Kind.CHANCE);
 		}
 		else
 		if( STYPE_BAR == getShapeType() )
 		{
-			g2.setPaint( new GradientPaint( getWidth()/2, getHeight(),  getPaintBackColor(), 
-					getWidth()/2, 0, getPaintFillTop(), false));
-
- 		    g2.fillRect(GAP ,GAP,getWidth()-GAP*2-1,getHeight()-GAP*2-1 );
-		    g2.setColor(getDrawColor());
-	    	g2.draw (rect);
-	    	drawText(g, rectTitle);
+			paintBeliefCard((Graphics2D) g);
 		}
-	}	    
+	}
+
+	/**
+	 * Paints the card behind the state rows: shadow, body, border (accent if hovered or
+	 * selected, evidence colour if the node has a finding), the type badge and title, a
+	 * check mark for evidence and the divider under the title.
+	 */
+	protected void paintBeliefCard(Graphics2D g2) {
+		CanvasPalette p = CanvasPalette.current();
+		Shape card = NodeStyle.card(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
+		boolean selected = getUseSelection() && isSelectedState();
+		boolean hovered = isHovered();
+		boolean evidence = finding != null && !finding.isEmpty();
+		Color fill = getPaintBackColor();
+		if (fill == null) {
+			fill = p.nodeFill();
+		}
+		NodeStyle.paintBody(g2, card, p, fill,
+				NodeStyle.borderColor(p, getLineColor(), hovered, selected, evidence),
+				NodeStyle.borderWidth(hovered, selected, evidence), selected);
+
+		int left = (int) rect.getX() + NodeStyle.CARD_PADDING_X;
+		int right = (int) (rect.getX() + rect.getWidth()) - NodeStyle.CARD_PADDING_X;
+		int headerTop = (int) rect.getY();
+		double headerMid = headerTop + NodeStyle.HEADER_HEIGHT / 2.0;
+
+		NodeStyle.paintBadge(g2, left + NodeStyle.BADGE_SIZE / 2, headerMid, p.badge(NodeStyle.Kind.CHANCE));
+
+		int checkSize = 12;
+		if (evidence) {
+			NodeStyle.paintCheck(g2, right - checkSize, headerMid - checkSize / 2.0, checkSize, p.evidence(), fill);
+			right -= checkSize + 6;
+		}
+
+		// title: bold, left-aligned after the badge, vertically centred in the title row
+		String title = getLabel();
+		if (title == null || title.isEmpty()) {
+			title = getName();
+		}
+		Font font = NodeStyle.titleFont();
+		int textLeft = left + (int) NodeStyle.BADGE_SIZE + 7;
+		if (title != null && !title.isEmpty()) {
+			g2.setFont(font);
+			FontMetrics fm = g2.getFontMetrics();
+			title = NodeStyle.fit(fm, title, right - textLeft);
+			int baseline = (int) Math.round(headerMid + (fm.getAscent() - fm.getDescent()) / 2.0);
+			g2.setColor(p.textOn(fill));
+			g2.drawString(title, textLeft, baseline);
+		}
+
+		// hairline between the title and the states
+		g2.setColor(p.divider());
+		int dividerY = headerTop + NodeStyle.HEADER_HEIGHT - 1;
+		g2.drawLine((int) rect.getX() + 1, dividerY, (int) (rect.getX() + rect.getWidth()) - 1, dividerY);
+	}
+
+	/** Labels use the modern UI font. */
+	@Override
+	protected Font getLabelFont() {
+		return NodeStyle.labelFont();
+	}
+
+	/** Selection is drawn with the node (accent border and halo), not as a separate frame. */
+	@Override
+	protected void paintSelectionFrame(Graphics g) {
+	}
 	
+	/**
+	 * Hit-testing (and where arcs meet the node) follows the painted outline: the card in
+	 * the bar form, the pill otherwise.
+	 */
 	public boolean contain(double x, double y) 
 	{
-		if( STYPE_BAR == getShapeType() )
-		{
-			if( rect != null )
-				return rect.contains((double)(x-getGlobalX()), (double)(y-getGlobalY()));
+		if (rect == null) {
+			return false;
 		}
-			
-		if( ellipse != null )
-			return ellipse.contains((double)(x-getGlobalX()), (double)(y-getGlobalY()));	
-		
-		return false;
+		Shape outline;
+		if( STYPE_BAR == getShapeType() ) {
+			outline = NodeStyle.card(rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
+		} else {
+			outline = NodeStyle.outline(NodeStyle.Kind.CHANCE, rect.getX(), rect.getY(), rect.getWidth(), rect.getHeight());
+		}
+		return outline.contains((double)(x-getGlobalX()), (double)(y-getGlobalY()));
 	}
 	
 	public void mouseClicked(MouseEvent arg0) 
