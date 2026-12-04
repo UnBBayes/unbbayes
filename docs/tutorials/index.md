@@ -27,8 +27,18 @@ the plug-in installed from its ZIP, as you install it.
 | MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
 
-Experimental plug-ins (PRM, MLN, SBN, metaphor, UMP-ST/POMC, data mining) get a short "try it" page each
-([#422](https://github.com/UnBBayes/unbbayes/issues/422)).
+### Experimental plug-ins
+
+Short "try it" pages, labelled experimental, tested like the others ([#422](https://github.com/UnBBayes/unbbayes/issues/422)).
+
+| Plug-in or feature | Tutorial | Status |
+|---|---|---|
+| PRM | Try probabilistic relational models | Planned ([#502](https://github.com/UnBBayes/unbbayes/issues/502)) |
+| MLN | Try Markov logic networks | Planned ([#503](https://github.com/UnBBayes/unbbayes/issues/503)) |
+| SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
+| Metaphor | Try the metaphor plug-ins | Planned ([#505](https://github.com/UnBBayes/unbbayes/issues/505)) |
+| UMP-ST / POMC | Write the requirements of a model with UMP-ST | Planned ([#506](https://github.com/UnBBayes/unbbayes/issues/506)) |
+| Data mining | Learn a decision tree with UnBMiner | Planned ([#507](https://github.com/UnBBayes/unbbayes/issues/507)) |
 
 ## Writing a verified tutorial
 
