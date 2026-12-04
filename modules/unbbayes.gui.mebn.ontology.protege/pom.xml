@@ -134,6 +134,11 @@
 		<name>Universidade de Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- Build of the Protege 4.1 bundles in src/test/resources/protege (the ones dist.xml ships) -->
+		<protege.version>4.1.0.b213_2010_10_26_0330</protege.version>
+	</properties>
 	<build>
 		<plugins>
 			<plugin>
@@ -174,16 +179,25 @@
 				<scope>provided</scope>
 			</dependency>
 			
+			<!-- Installs the Protege 4.1 jars kept in this module (issue #156); listed first so that
+			     Maven builds protege-libs before this module. -->
+			<dependency>
+				<groupId>br.unb.cic</groupId>
+				<artifactId>unbbayes.gui.mebn.ontology.protege.libs</artifactId>
+				<version>1.2.7-SNAPSHOT</version>
+				<type>pom</type>
+			</dependency>
+			
 			<!-- Protege 4.1 (it handles OWL2) -->
 			 <dependency>
 			    <groupId>guess</groupId>
 			    <artifactId>org.protege.common</artifactId>
-			    <version>4.1</version>
+			    <version>${protege.version}</version>
 			</dependency>
 			 <dependency>
 			    <groupId>guess</groupId>
 			    <artifactId>org.protege.editor.core.application</artifactId>
-			    <version>4.1</version>
+			    <version>${protege.version}</version>
 			</dependency>
 			<!-- Looks like this class solves problems on parsing XML -->
 			<!--
@@ -206,7 +220,7 @@
 			<dependency>
 			    <groupId>guess</groupId>
 			    <artifactId>org.protege.editor.owl</artifactId>
-			    <version>4.1.0.b209_2010_09_03_0303</version>
+			    <version>${protege.version}</version>
 			</dependency>
 			
 			<!-- org.protege.editor.owl contains the following JARs, but it seems like a bug is impeding UnBBayes to load it (so, lets add explicit dependency) -->
@@ -300,7 +314,7 @@
 			<dependency>
 			    <groupId>guess</groupId>
 			    <artifactId>org.coode.dlquery</artifactId>
-			    <version>1.1.0.2010_09_03_0304</version>
+			    <version>1.1.0.2010_10_26_0330</version>
 			</dependency>
 			<!-- 
 			 <dependency>
@@ -314,7 +328,7 @@
 			<dependency>
 			    <groupId>guess</groupId>
 			    <artifactId>org.semanticweb.HermiT</artifactId>
-			    <version>1.2.5.927</version>
+			    <version>1.3.1</version>
 			</dependency>
 			
 			<!-- HermiT has the following dependencies -->
@@ -335,7 +349,7 @@
 			<dependency>
 			    <groupId>guess</groupId>
 			    <artifactId>org.semanticweb.owl.owlapi</artifactId>
-			    <version>3.1.0.1602</version>
+			    <version>3.1.0.1620</version>
 			</dependency>
 			
 			<!-- Protege 4.1 depends on log4j. Usually, there is no need to load log4j if we do not want to use it in the top application (log4j was designed in that way), but
