@@ -79,9 +79,11 @@ jobs:
       # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
       # each API tutorial's program runs on its installed ZIP and must print what its page shows.
       - name: Check the plug-in tutorial pages
-        run: >-
-          xvfb-run -a mvn -B -q -f modules/pom.xml surefire:test -Dtest='*PageTest'
-          -Dsurefire.failIfNoSpecifiedTests=false
+        # prints one "Tests run" line per page test, so the log shows which pages were checked
+        run: |
+          set -o pipefail
+          xvfb-run -a mvn -B -f modules/pom.xml surefire:test -Dtest='*PageTest' \
+            -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | grep -E 'Tests run:|FAIL|ERROR|BUILD'
 
       - name: Run the API tutorials on the installed plug-ins
         run: tools/plugin-check/run-api-tutorials.sh
