@@ -24,3 +24,11 @@ and lists modules that produce no ZIP. It exits 1 if a plug-in fails. On a lapto
 after Maven has its dependencies. CI runs it in the `plugins` job of `.github/workflows/build.yml`.
 
 Everything goes into `target/plugin-check/` (one folder per checked ZIP, with the JVM's `check.err`).
+
+## Known failures
+
+`known-failures.txt` lists plug-ins that are known to fail, one per line with the open issue that
+fixes them (for example `unbbayes.prs.medg #453`). The check reports them as **KNOWN** and still
+passes, so CI stays green while the fix is open. When a listed plug-in loads again, the check fails
+with **FIXED** until its line is removed, so the list can't go stale. Add a line only together
+with an open issue.

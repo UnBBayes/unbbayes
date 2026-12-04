@@ -8,6 +8,8 @@
 #
 # For each ZIP it prints OK, FAIL (with the reasons) or SKIP (the ZIP has no plugin.xml: a stand-alone
 # program, not a plug-in), then a summary. Exits 1 if any plug-in fails.
+# Plug-ins listed in known-failures.txt (with their issue) are reported as KNOWN and don't fail
+# the check; a listed plug-in that loads fails it ("FIXED"), so the list stays current.
 # The check itself is unbbayes.tools.PluginLoadCheck (src/test/java).
 set -eo pipefail
 
@@ -71,7 +73,18 @@ requires() {
 	echo "$seen"
 }
 
-ok=0; failed=0; skipped=0; summary=()
+# known-failures.txt: artifact id -> issue (comments and blank lines ignored)
+KNOWN_FILE="$ROOT/tools/plugin-check/known-failures.txt"
+known_issue() {
+	[ -f "$KNOWN_FILE" ] || return 0
+	awk -v id="$1" '$1 == id { print $2 }' "$KNOWN_FILE"
+}
+# the artifact id of a ZIP folder: its name without "-<version>-dist"
+artifact_of() {
+	echo "$1" | sed -E 's/-[0-9][^-]*(-SNAPSHOT)?-dist$//'
+}
+
+ok=0; failed=0; skipped=0; known=0; summary=()
 for zipdir in "$ZIPS"/*/; do
 	name="$(basename "$zipdir")"
 	if ! find "$zipdir" -name plugin.xml | grep -q .; then
@@ -99,8 +112,15 @@ for zipdir in "$ZIPS"/*/; do
 	rc=$?
 	set -e
 	with="${extra:+ (with$extra)}"
-	if [ $rc -eq 0 ]; then
+	issue="$(known_issue "$(artifact_of "$name")")"
+	if [ $rc -eq 0 ] && [ -n "$issue" ]; then
+		failed=$((failed + 1)); summary+=("FIXED $name$with: loads now; remove it from known-failures.txt ($issue)")
+	elif [ $rc -eq 0 ]; then
 		ok=$((ok + 1)); summary+=("OK   $name$with")
+	elif [ -n "$issue" ]; then
+		known=$((known + 1)); summary+=("KNOWN $name$with ($issue)")
+		echo "-- KNOWN $name$with ($issue)"
+		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /'
 	else
 		failed=$((failed + 1)); summary+=("FAIL $name$with")
 		echo "-- FAIL $name$with"
@@ -111,5 +131,5 @@ done
 
 echo "== Summary"
 printf '%s\n' "${summary[@]}"
-echo "ok=$ok failed=$failed skipped=$skipped"
+echo "ok=$ok failed=$failed known=$known skipped=$skipped"
 [ $failed -eq 0 ]
