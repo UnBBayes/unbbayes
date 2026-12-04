@@ -104,11 +104,14 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - Encontrar a explicação mais provável: pt/explicacao-mais-provavel.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
+      - Find the most probable explanation: tutorials/most-probable-explanation.md
+      - Find the most probable explanation with the API: tutorials/most-probable-explanation-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
