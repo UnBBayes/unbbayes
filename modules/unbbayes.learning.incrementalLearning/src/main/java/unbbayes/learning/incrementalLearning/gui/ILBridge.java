@@ -62,12 +62,10 @@ public class ILBridge {
         }
         file = ilio.chooseFile(new String[] { "txt" }, "Choose the training set.");
         ConstructionController constructionController= new ConstructionController(file,pn);        
-        esperar(2000);        
         ILController ilc = new ILController(pn,ssList,constructionController.getVariables(),
         		constructionController.getMatrix(), constructionController.getVector(),
         		constructionController.getCaseNumber(), constructionController.isCompacted());
         ssList = ilc.getFrontierSet();
-        esperar(2000);
         /*Gives the probability of each node*/        
         new ProbabilisticController(ilc.getListaVariaveis(),constructionController.getMatrix(),
         							constructionController.getVector(),constructionController.getCaseNumber(),
@@ -79,19 +77,5 @@ public class ILBridge {
         ilio.makeContFile(ssList, file);
 	}
 
-	/**
-	 * Esse método faz com que a Thread que controla essa tela espere a quantidade
-	 * de milisegundos desejada.
-	 * 
-	 * @paraam tempo - Quantidade de milisegundos que a Thread irá esperar  
-	 */
-	private void esperar(long tempo) {
-		try {
-            Thread.sleep(tempo);
-        } catch (InterruptedException e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
-	}
 
 }

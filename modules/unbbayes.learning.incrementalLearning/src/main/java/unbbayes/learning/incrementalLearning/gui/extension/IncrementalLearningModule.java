@@ -18,7 +18,6 @@ import unbbayes.learning.incrementalLearning.controller.ILController;
 import unbbayes.learning.incrementalLearning.io.ILIO;
 import unbbayes.prs.Graph;
 import unbbayes.prs.bn.ProbabilisticNetwork;
-import unbbayes.util.Debug;
 import unbbayes.util.extension.UnBBayesModule;
 import unbbayes.util.extension.UnBBayesModuleBuilder;
 
@@ -100,21 +99,11 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 		ConstructionController constructionController = new ConstructionController(
 				netFile, pn);
 
-		try {
-			Thread.sleep(2000);
-		} catch (Throwable e) {
-			Debug.println(this.getClass(), "Pre WAIT interrupted", e);
-		}
 		ILController ilc = new ILController(pn, ssList, constructionController
 				.getVariables(), constructionController.getMatrix(),
 				constructionController.getVector(), constructionController
 						.getCaseNumber(), constructionController.isCompacted());
 		ssList = ilc.getFrontierSet();
-		try {
-			Thread.sleep(2000);
-		} catch (Throwable e) {
-			Debug.println(this.getClass(), "Post WAIT interrupted", e);
-		}
 
 		/* Gives the probability of each node */
 		new ProbabilisticController(ilc.getListaVariaveis(),
@@ -227,6 +216,21 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 	public void setVisible(boolean flag) {
 		// this is allways invisible
 		super.setVisible(false);
+	}
+
+	/**
+	 * @return the I/O used to choose, read and write the network, frontier set and training files.
+	 */
+	public ILIO getIncrementalLearningIO() {
+		return incrementalLearningIO;
+	}
+
+	/**
+	 * @param incrementalLearningIO the I/O used to choose, read and write the network, frontier
+	 *            set and training files (e.g. one that does not show file choosers, in tests).
+	 */
+	public void setIncrementalLearningIO(ILIO incrementalLearningIO) {
+		this.incrementalLearningIO = incrementalLearningIO;
 	}
 
 	/**
