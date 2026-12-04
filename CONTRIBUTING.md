@@ -2,11 +2,11 @@
 
 ## Where changes go
 
-The canonical source is **Subversion on SourceForge**
-(<https://sourceforge.net/projects/unbbayes/>; see `<scm>` in `pom.xml`).
-This GitHub repository is a mirror. The maintainers have **not decided**
-whether development moves to GitHub, so a pull request merged here may still
-have to be carried over to SVN by a maintainer. Open pull requests and the
+This GitHub repository is the official home of UnBBayes: the maintainers
+agreed in December 2026 to move development here from Subversion on
+SourceForge, whose full history (trunk, branches and tags) has been imported.
+Send changes as pull requests here; do not commit to the SourceForge SVN,
+which is kept for now only as a read-only archive. Open pull requests and the
 order to review them in are listed in issue
 [#97](https://github.com/UnBBayes/unbbayes/issues/97).
 
@@ -45,13 +45,12 @@ are downloaded. To build a runnable zip, see "Build" in [README.md](README.md).
 Open an issue with: what you did (steps, and the network file if you can
 share it), what you expected, what happened (stack trace or screenshot),
 and the UnBBayes version, Java version and operating system. Running with
-`-d` prints debug output that often helps. `pom.xml` names the SourceForge
-tracker as the project's issue tracker; the work on this mirror so far has
-been tracked in GitHub issues.
+`-d` prints debug output that often helps. Issues are tracked on GitHub;
+the old SourceForge tracker is being migrated (#187).
 
 ## Pull requests
 
-The conventions used so far on this mirror:
+The conventions used in this repository:
 
 1. **Issue first.** Open (or find) an issue describing the problem or
    feature, and reference it in the PR title or body (`Fixes #123`).

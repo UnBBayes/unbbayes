@@ -11,21 +11,27 @@ structure and parameter learning of Bayesian networks (see [`paper.md`](paper.md
 UnBBayes is developed at the University of Brasília (UnB) and George Mason
 University (GMU), and has been in development since 2001.
 
-- Project page, releases, mailing lists and tracker: <https://sourceforge.net/projects/unbbayes/>
+- Source, issues and releases: <https://github.com/UnBBayes/unbbayes> (official home since December 2026)
+- Former project page (read-only archive, mailing lists): <https://sourceforge.net/projects/unbbayes/>
 - Paper / citation: [`paper.md`](paper.md)
 - Release notes: [`RELEASE.txt`](RELEASE.txt)
 - Older notes (Maven/Eclipse set-up, release steps, logging): [`README.txt`](README.txt)
 
 ## Where development happens
 
-The canonical repository is **Subversion on SourceForge** (`<scm>` in
-[`pom.xml`](pom.xml)). This GitHub repository is a mirror. Whether
-development moves to GitHub has **not been decided** by the maintainers.
-See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+**This GitHub repository is the official home of UnBBayes.** The
+maintainers agreed in December 2026 to move development here from
+SourceForge. The whole Subversion history (trunk, branches and tags) has been
+imported (issues #140 and #184), and new work happens through GitHub issues
+and pull requests. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+The SourceForge project and its Subversion repository stay online for now as
+a read-only archive; please do not commit there. Open SourceForge tickets are
+being moved to GitHub issues (#187).
 
 ## Download a release
 
-Released versions are published on the SourceForge project page as a zip.
+Released versions are published as zips on [GitHub Releases](https://github.com/UnBBayes/unbbayes/releases); older downloads are also on the SourceForge project page.
 The zip contains the UnBBayes jar, `lib/` (dependencies), `plugins/`,
 `examples/`, `LICENSE.txt`, `RELEASE.txt` and the launchers `unbbayes.sh`
 and `unbbayes.bat`.
