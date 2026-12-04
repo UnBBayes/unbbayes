@@ -107,7 +107,7 @@ Clique no botão **Compilar árvore de junção** (*Compile Bayesian Network*) d
 usa para calcular as probabilidades, e passa ao *modo compilado*:
 
 - à esquerda, a *árvore de evidências* lista cada nó pelo nome (`X`, `B`, ...) com a probabilidade de
-  cada estado em porcentagem e uma barra (`yes 11.03%`);
+  cada estado em porcentagem e uma barra (`yes 11,03%`);
 - à direita, a rede, com cada nó desenhado como uma caixa com seus estados, probabilidades e barras.
 
 ![Modo compilado: a árvore de evidências à esquerda e a rede à direita, cada nó com as probabilidades de yes e no](../assets/tutorials/first-network-pt/light/03-compiled.png#only-light)
@@ -178,11 +178,6 @@ Para recomeçar, clique em **Reiniciar as crenças** (*Reset beliefs*, Ctrl + R)
 evidências. Para remover a evidência de um só nó, clique no nome dele na árvore de evidências e depois em
 **Remove evidência do nó selecionado** (*Remove evidence of selected node*, Ctrl + Shift + R); as
 probabilidades são atualizadas na hora.
-
-!!! note "Números no editor"
-    A árvore de evidências mostra as porcentagens com ponto decimal (por exemplo `9.24%`), em qualquer
-    idioma, enquanto as caixas dos nós no desenho usam a vírgula (`9,24%`)
-    ([#438](https://github.com/UnBBayes/unbbayes/issues/438)).
 
 ## 5. Monte a rede você mesmo
 

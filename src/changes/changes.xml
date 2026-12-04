@@ -8,7 +8,7 @@
 	</properties>
 	<body>
 	
-		<release version="4.37.56" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.37.57" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add">
 				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)
 			</action>
@@ -167,6 +167,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="484">
 				Table functions (normalize, uniform, fill uniform) could not be undone. (484)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="438">
+				The evidence tree used a decimal point whatever the interface language. (438)
 			</action>
 		</release>
 
