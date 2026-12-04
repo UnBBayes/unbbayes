@@ -49,15 +49,15 @@ public class DBControllerImp implements IDBController {
 	 * @see unbbayes.prm.controller.dao.IDBController
 	 */
 	public void init(String URL) throws Exception {
-		// FIXME this must not be mandatory.
-		int dbEnd = URL.indexOf("?") > 0 ? URL.indexOf("?") : URL.length() - 1;
-
 		// FIXME it must be a general DataSource for any type of DB.
 		if (URL.contains("derby")) {
-			String dbname = URL.substring(URL.lastIndexOf(":") + 1, dbEnd);
 			EmbeddedDataSource ds;
 			ds = new EmbeddedDataSource();
-			ds.setDatabaseName(dbname);
+			ds.setDatabaseName(getDerbyDatabaseName(URL));
+			String attributes = getDerbyConnectionAttributes(URL);
+			if (attributes != null) {
+				ds.setConnectionAttributes(attributes);
+			}
 
 			platform = PlatformFactory.createNewPlatformInstance(ds);
 		} else if (URL.contains("mysql")) {
@@ -87,6 +87,76 @@ public class DBControllerImp implements IDBController {
 			throw new Exception("Database is not supported");
 		}
 
+	}
+
+	/**
+	 * Prefix of an embedded Derby JDBC URL.
+	 */
+	private static final String DERBY_URL_PREFIX = "jdbc:derby:";
+
+	/**
+	 * Index of the first character of the database name in a Derby JDBC URL:
+	 * the character after {@link #DERBY_URL_PREFIX}. If the URL does not start
+	 * with that prefix, the character after its last ':' (old behavior).
+	 */
+	private static int getDerbyDatabaseNameStart(String url) {
+		if (url.startsWith(DERBY_URL_PREFIX)) {
+			return DERBY_URL_PREFIX.length();
+		}
+		return url.lastIndexOf(':') + 1;
+	}
+
+	/**
+	 * Index of the character after the database name in a Derby JDBC URL:
+	 * the first ';' (Derby attributes) or '?' after the name starts, or the
+	 * length of the URL if there is neither.
+	 */
+	private static int getDerbyDatabaseNameEnd(String url) {
+		int start = getDerbyDatabaseNameStart(url);
+		for (int i = start; i < url.length(); i++) {
+			char c = url.charAt(i);
+			if (c == ';' || c == '?') {
+				return i;
+			}
+		}
+		return url.length();
+	}
+
+	/**
+	 * Extracts the database name from an embedded Derby JDBC URL of the form
+	 * <code>jdbc:derby:[subsubprotocol:]databaseName[;attribute=value]*</code>.
+	 * For example, <code>jdbc:derby:examples/movies/MovieTest.db</code> and
+	 * <code>jdbc:derby:examples/movies/MovieTest.db;create=true</code> both
+	 * give <code>examples/movies/MovieTest.db</code>.
+	 * 
+	 * @param url
+	 *            : the JDBC URL
+	 * @return the database name, to be passed to
+	 *         {@link EmbeddedDataSource#setDatabaseName(String)}
+	 */
+	public static String getDerbyDatabaseName(String url) {
+		return url.substring(getDerbyDatabaseNameStart(url),
+				getDerbyDatabaseNameEnd(url));
+	}
+
+	/**
+	 * Extracts the attributes after the first ';' of an embedded Derby JDBC
+	 * URL. For example, <code>jdbc:derby:foo;create=true;user=app</code> gives
+	 * <code>create=true;user=app</code>.
+	 * 
+	 * @param url
+	 *            : the JDBC URL
+	 * @return the attributes, to be passed to
+	 *         {@link EmbeddedDataSource#setConnectionAttributes(String)}, or
+	 *         null if the URL has none
+	 */
+	public static String getDerbyConnectionAttributes(String url) {
+		int end = getDerbyDatabaseNameEnd(url);
+		if (end >= url.length() || url.charAt(end) != ';'
+				|| end + 1 >= url.length()) {
+			return null;
+		}
+		return url.substring(end + 1);
 	}
 
 	/**
