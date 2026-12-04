@@ -49,6 +49,9 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
   	private static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.util.resources.UtilResources.class.getName());
 	private INetworkMediator mediator;
+
+	/** Listeners notified by {@link #run()}, {@link #reset()} and {@link #propagate()} (issue #326). */
+	private final List<IInferenceAlgorithmListener> inferenceAlgorithmListeners = new ArrayList<IInferenceAlgorithmListener>();
 	
 	public GibbsSampling() {
 		this.sampleSize = 100000;
@@ -261,6 +264,22 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#run()
 	 */
 	public void run() {
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onBeforeRun(this);
+		}
+		sample();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onAfterRun(this);
+		}
+	}
+
+	/**
+	 * Runs the sampling, without notifying the listeners.
+	 * @see #run()
+	 * @see #reset()
+	 * @see #propagate()
+	 */
+	protected void sample() {
 		start(pn, sampleSize, getElapsedTimeMillis());
 	}
 
@@ -315,15 +334,27 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#reset()
 	 */
 	public void reset() {
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onBeforeReset(this);
+		}
 		this.pn.resetEvidences();
-		this.run();
+		this.sample();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onAfterReset(this);
+		}
 	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#propagate()
 	 */
 	public void propagate() {
-		this.run();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onBeforePropagate(this);
+		}
+		this.sample();
+		for (IInferenceAlgorithmListener listener : getInferenceAlgorithmListeners()) {
+			listener.onAfterPropagate(this);
+		}
 	}
 
 	/*
@@ -332,12 +363,26 @@ public class GibbsSampling extends MatrixMonteCarloSampling implements IInferenc
 	 */
 	public void addInferencceAlgorithmListener(
 			IInferenceAlgorithmListener listener) {
-		// TODO Auto-generated method stub
+		if (listener != null && !inferenceAlgorithmListeners.contains(listener)) {
+			inferenceAlgorithmListeners.add(listener);
+		}
 	}
 
+	/*
+	 * (non-Javadoc)
+	 * @see unbbayes.util.extension.bn.inference.IInferenceAlgorithm#removeInferencceAlgorithmListener(unbbayes.util.extension.bn.inference.IInferenceAlgorithmListener)
+	 */
 	public void removeInferencceAlgorithmListener(
 			IInferenceAlgorithmListener listener) {
-		// TODO Auto-generated method stub
+		inferenceAlgorithmListeners.remove(listener);
+	}
+
+	/**
+	 * @return the listeners notified before and after {@link #run()}, {@link #reset()} and
+	 * {@link #propagate()}, in the order they were added. A copy: changing it changes nothing.
+	 */
+	public List<IInferenceAlgorithmListener> getInferenceAlgorithmListeners() {
+		return new ArrayList<IInferenceAlgorithmListener>(inferenceAlgorithmListeners);
 	}
 
 	/*
