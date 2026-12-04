@@ -172,6 +172,7 @@ nav:
       - developer/index.md
       - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
       - Action layer: developer/action-layer.md
+      - MCP server (UnBBayes from an LLM): developer/mcp-server.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md

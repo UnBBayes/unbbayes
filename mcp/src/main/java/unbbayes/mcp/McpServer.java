@@ -30,7 +30,7 @@ public class McpServer {
 	static final List<String> SUPPORTED_VERSIONS = Arrays.asList("2025-06-18", "2025-03-26", "2024-11-05");
 
 	public static final String SERVER_NAME = "unbbayes-mcp";
-	public static final String SERVER_VERSION = "0.1.0-SNAPSHOT";
+	public static final String SERVER_VERSION = "0.2.0-SNAPSHOT";
 
 	static final int PARSE_ERROR = -32700;
 	static final int INVALID_REQUEST = -32600;
@@ -43,13 +43,13 @@ public class McpServer {
 	/** Longest message read, in bytes; longer lines are refused (a guard against memory exhaustion). */
 	static final int MAX_LINE_BYTES = 4 * 1024 * 1024;
 
-	private static final String INSTRUCTIONS = "UnBBayes Bayesian network inference, read-only. Call open_network"
-			+ " with a .net, .dne or .xml file inside the allowed folders, list_nodes to see names and states, then"
-			+ " query with evidence and targets. For influence diagrams, expected_utilities gives the expected utility"
-			+ " of each decision option. d_separated answers independence questions from the graph, and get_cpt"
-			+ " returns a node's table. The resource network://{id} is a JSON summary of an open network. Every"
-			+ " number comes from UnBBayes: quote the numbers the tools return and do not compute your own. "
-			+ McpTools.DATA_NOTICE;
+	private static final String INSTRUCTIONS = "UnBBayes builds and queries Bayesian networks with exact"
+			+ " inference. Use it whenever a question needs a probability: diagnosis, base rates, explaining away,"
+			+ " decisions under uncertainty. Open a .net, .dne or .xml file inside the allowed folders with"
+			+ " open_network, or build one: new_network, add_node, add_edge, set_cpt (ask the user for numbers you"
+			+ " do not have; never invent them), then query with evidence. describe_network shows what is there;"
+			+ " batch runs several build steps as one. Every number comes from UnBBayes: quote the numbers the"
+			+ " tools return and do not compute your own. " + McpTools.DATA_NOTICE;
 
 	private final McpTools tools;
 	private final ServerConfig config;
@@ -187,20 +187,17 @@ public class McpServer {
 		if (arguments != null && arguments != JSONObject.NULL && !(arguments instanceof JSONObject)) {
 			return error(id, INVALID_PARAMS, "params.arguments must be an object");
 		}
-		JSONObject result;
-		try {
-			JSONObject structured = tools.call(name, arguments instanceof JSONObject ? (JSONObject) arguments : null);
-			result = new JSONObject()
-					.put("content", new JSONArray().put(text(structured.toString())))
-					.put("structuredContent", structured)
-					.put("isError", false);
-		} catch (ToolException e) {
-			JSONObject failure = new JSONObject().put("error",
-					new JSONObject().put("code", e.getCode()).put("message", e.getMessage()));
-			result = new JSONObject()
-					.put("content", new JSONArray().put(text(failure.toString())))
-					.put("isError", true);
-			System.err.println("unbbayes-mcp: " + name + ": " + e.getCode() + ": " + e.getMessage());
+		// the action layer never throws: failures come back as {"ok": false, "error": {...}}
+		JSONObject structured = tools.call(name, arguments instanceof JSONObject ? (JSONObject) arguments : null);
+		boolean ok = structured.optBoolean("ok", false);
+		JSONObject result = new JSONObject()
+				.put("content", new JSONArray().put(text(structured.toString())))
+				.put("structuredContent", structured)
+				.put("isError", !ok);
+		if (!ok) {
+			JSONObject error = structured.optJSONObject("error");
+			System.err.println("unbbayes-mcp: " + name + ": " + (error == null ? structured : error.optString("code")
+					+ ": " + error.optString("message")));
 		}
 		return result(id, result);
 	}
