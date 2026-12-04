@@ -56,7 +56,8 @@ public class IncrementalLearningModule extends UnBBayesModule implements
 	 */
 	public IncrementalLearningModule() {
 		super();
-		this.setName("Incremental Learning");
+		// the Tools menu shows this name: take it from the resources, in the interface language (#545)
+		this.setName(resource.getString("title"));
 
 		// setting up the i/o classes used by UnBBayesFrame in order to load a
 		// file from the main pane

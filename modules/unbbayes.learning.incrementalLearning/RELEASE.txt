@@ -8,7 +8,7 @@ Number	Request ID	Summary
 2	369		Saved model files are read with a class allow-list.
 3	543		An update could give two nodes each other as parents, a directed cycle.
 4	544		The old network was saved, not the updated one; after a structure change the file was cut off.
-5	545		Save dialogs said Open, file types were not selected, debug lines went to standard output.
+5	545		Save dialogs said Open, file types were not selected, the menu item was not translated, debug lines went to standard output.
 
 
 UNBBAYES PLUGIN - INCREMENTAL LEARNING VERSION 1.2.0
