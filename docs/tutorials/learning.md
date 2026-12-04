@@ -1,0 +1,169 @@
+# Learn a network from data
+
+You give UnBBayes a table of 1,000 patients of a chest clinic and it learns a Bayesian network from it: first
+which variables depend on which (the *structure*), then the probability tables. You then use the learned
+network like any other: enter evidence and read the updated probabilities. It takes about ten minutes.
+
+*Em português: [Aprender uma rede a partir de dados](../pt/aprendizagem.md).
+Without the editor, from Java code: [Learn a network from data with the API](learning-api.md).*
+
+Before you start, [install and run UnBBayes](../get-started/install.md) and read
+[Your first Bayesian network](../get-started/first-network.md): the data come from the same *Asia* network.
+
+<!-- tutorial-test: unbbayes.docs.LearningPageTest -->
+<!-- The test learns from the same file with the same settings, then reads the arcs table and the
+     probabilities table from this page and from docs/pt/aprendizagem.md and checks them (#414, #443). -->
+
+!!! success "Checked by a test"
+    The learned arcs and every probability on this page are recomputed from `Chest_Clinic.txt` on each build
+    by [`LearningPageTest`](../../modules/unbbayes.learning/src/test/java/unbbayes/docs/LearningPageTest.java),
+    so the numbers you see are the numbers UnBBayes gives. See [Tutorials](index.md) for the others.
+
+## Install the Learning plug-in
+
+Learning is a plug-in. From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download
+`unbbayes.learning-<version>-dist.zip` and unzip it into the `plugins/` folder of your UnBBayes folder. Start
+UnBBayes again: the **Tools** menu now has **Learning**, **TAN**, **BAN** and **Virtual Evidence Learning**.
+
+## The data
+
+The plug-in folder has the example `examples/Chest_Clinic.txt`
+(`plugins/unbbayes.learning-<version>/examples/` in your UnBBayes folder,
+[`modules/unbbayes.learning/examples/Chest_Clinic.txt`](../../modules/unbbayes.learning/examples/Chest_Clinic.txt)
+in the source code). It is a text file with one patient per line and one column per variable, separated by
+spaces or tabs; the first line has the variable names, in Portuguese:
+
+```text
+Asia      Tuberculose  Fumante        Cance          TbOrca         XRay           Bronquite      Dispneia
+No_Visit    Absent     Smoker         Absent         False          Normal         Present        Present
+No_Visit    Absent     Smoker         Absent         False          Normal         Absent         Absent
+...
+```
+
+| Column | Variable of *Asia* | States |
+|---|---|---|
+| Asia | A, visit to Asia | `No_Visit`, `Visit` |
+| Tuberculose | T, tuberculosis | `Absent`, `Present` |
+| Fumante | S, smoker | `Smoker`, `NonSmoker` |
+| Cance | L, lung cancer | `Absent`, `Present` |
+| TbOrca | E, tuberculosis or cancer | `False`, `True` |
+| XRay | X, X-ray | `Normal`, `Abnormal` |
+| Bronquite | B, bronchitis | `Present`, `Absent` |
+| Dispneia | D, dyspnoea | `Present`, `Absent` |
+
+The variables are those of the *Asia* network, so you can compare what UnBBayes learns with that network. The states of each variable are the values found in its column.
+
+## 1. Choose the data and the variables
+
+1. Choose **Tools > Learning**.
+2. In the file dialog, open `Chest_Clinic.txt`.
+3. A dialog lists the columns, all checked: each checked column becomes a node. Keep them all and click **Ok**.
+
+![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/light/01-variables.png#only-light)
+![The Learning Module dialog: the eight columns of Chest_Clinic.txt, all checked, and an Ok button](../assets/tutorials/learning/dark/01-variables.png#only-dark)
+
+4. The next dialog asks *Do you want to use compacted file?* A compacted file has one more column with the
+   number of times each line occurs. This one has none: click **No**.
+
+![The question "Do you want to use compacted file?" with Yes and No buttons](../assets/tutorials/learning/light/02-compacted.png#only-light)
+![The question "Do you want to use compacted file?" with Yes and No buttons](../assets/tutorials/learning/dark/02-compacted.png#only-dark)
+
+## 2. Choose the algorithm
+
+The next dialog sets how the structure is learned.
+
+![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/light/03-algorithm.png#only-light)
+![The algorithm dialog: the variable order on the left; Scoring, K2 and MDL on the right; Up, Down, Relations and Continue buttons](../assets/tutorials/learning/dark/03-algorithm.png#only-dark)
+
+- **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
+  independence instead (algorithms CBL-A and CBL-B).
+- **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
+  best arc anywhere in the network at each step.
+- **Metric**: the score. *MDL* (minimum description length) rewards fitting the data and penalises
+  complex tables; *GH* and *GHS* are Bayesian scores.
+- **Ordenation** (the list on the left): K2 only lets a variable have parents that come before it in this
+  list. Select a variable and click **Up** or **Down** to move it. **Relations** lets you require arcs.
+
+The columns are already in an order that fits the story (causes before effects): visit to Asia,
+tuberculosis, smoking, cancer, then their effects. Keep the defaults, **Scoring**, **K2** and **MDL**, and
+click **Continue**.
+
+## 3. Check the learned structure
+
+UnBBayes learns the arcs and shows them in the **Net Learning Edition** dialog. You can still add arcs here
+with the first toolbar button. Some nodes are out of sight to the right: scroll, or enlarge the dialog
+([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
+
+![The Net Learning Edition dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
+![The Net Learning Edition dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
+
+The learned arcs:
+
+| From | To |
+|---|---|
+| Fumante | Cance |
+| Cance | TbOrca |
+| Tuberculose | TbOrca |
+| TbOrca | XRay |
+| Fumante | Bronquite |
+| Bronquite | Dispneia |
+| Cance | Dispneia |
+
+Compare them with the *Asia* network, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` and
+`E → D`:
+
+- six of its eight arcs are found;
+- `Asia → Tuberculose` is missing: only 11 of the 1,000 patients visited Asia, too few to show that the
+  visit matters;
+- `Cance → Dispneia` takes the place of `TbOrca → Dispneia`: tuberculosis is so rare in the data that
+  "tuberculosis or cancer" is almost always the same as "cancer", and the data can't tell them apart.
+
+More data, or a **Relations** constraint, fixes both. Learning finds what the data support, not
+necessarily the true causes.
+
+## 4. Learn the probabilities and use the network
+
+Click the second toolbar button, **Rebuild net structure and return to edit mode**. UnBBayes learns each
+probability table from the counts in the data and opens the network, named **learned net**, already compiled:
+the evidence tree on the left, the nodes with their probabilities on the right.
+
+![The learned net window, compiled: every node with the probabilities of its states](../assets/tutorials/learning/light/05-learned.png#only-light)
+![The learned net window, compiled: every node with the probabilities of its states](../assets/tutorials/learning/dark/05-learned.png#only-dark)
+
+Now a patient's X-ray is abnormal. In the evidence tree, under **XRay**, double-click **Abnormal**, then click
+**Propagate evidence**.
+
+![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.56%](../assets/tutorials/learning/light/06-xray.png#only-light)
+![After XRay = Abnormal and Propagate evidence: Cance is Present with 46.56%](../assets/tutorials/learning/dark/06-xray.png#only-dark)
+
+| Node | State | Before | Given XRay = Abnormal |
+|---|---|---|---|
+| Asia | Visit | 1.10 % | 1.10 % |
+| Tuberculose | Present | 0.70 % | 4.78 % |
+| Fumante | Smoker | 48.70 % | 62.93 % |
+| Cance | Present | 5.98 % | **46.56 %** |
+| TbOrca | True | 6.53 % | 51.86 % |
+| XRay | Abnormal | 12.21 % | 100.00 % |
+| Bronquite | Present | 43.92 % | 48.02 % |
+| Dispneia | Present | 41.67 % | 58.36 % |
+
+The learned network gives answers close to the *Asia* network of
+[Your first Bayesian network](../get-started/first-network.md#4-enter-evidence-and-read-the-posteriors), which
+gives 48.87 % for lung cancer after a positive X-ray. The visit to Asia doesn't change, though: without the
+`Asia → Tuberculose` arc, the learned network can't reason from tuberculosis back to the visit.
+
+To keep the network, choose **File > Save as...** and save it as a `.net` file.
+
+## Known issues
+
+- [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Net Learning Edition** dialog is too small for
+  the network and cuts node names; scroll or enlarge it.
+- [#492](https://github.com/UnBBayes/unbbayes/issues/492): the Learning dialogs are in English in every
+  language, and say *Ordenation* for the variable order.
+
+## Next steps
+
+- [Learn a network from data with the API](learning-api.md): the same steps from Java code.
+- [Learning](../wiki/unbbayes-learning.md): the other algorithms, TAN and BAN, missing values and compacted
+  files.
+- [Inference and learning algorithms](../reference/algorithms.md).

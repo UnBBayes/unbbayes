@@ -560,33 +560,6 @@ public class ConstructionController {
 	}
 
 	/**
-	 * Normalizes the probabilities of a variable.
-	 * 
-	 * @param variable -
-	 *            A LearningNode object.
-	 */
-	private void normalize(LearningNode variable) {
-		for (int c = 0; c < variable.getProbabilityFunction().tableSize()/* .getDados().size() */; c += variable
-				.getEstadoTamanho()/* .noEstados() */) {
-			float sum = 0;
-			for (int i = 0; i < variable.getEstadoTamanho(); i++) {
-				sum += variable.getProbabilityFunction().getValue(c + i);
-			}
-			if (sum == 0) {
-				for (int i = 0; i < variable.getEstadoTamanho()/* .noEstados() */; i++) {
-					variable.getProbabilityFunction().setValue(c + i,
-							1 / variable.getEstadoTamanho());
-				}
-			} else {
-				for (int i = 0; i < variable.getEstadoTamanho()/* .noEstados() */; i++) {
-					variable.getProbabilityFunction().setValue(c + i,
-							variable.getProbabilityFunction().getValue(c + i) / sum);
-				}
-			}
-		}
-	}
-
-	/**
 	 * @return true if the data set was read. False if reading it failed: the error was then
 	 * reported with {@link #reportLoadError(File, Exception)} and no learning was started, so
 	 * {@link #getMatrix()}, {@link #getVariables()} and {@link #getVector()} must not be used.

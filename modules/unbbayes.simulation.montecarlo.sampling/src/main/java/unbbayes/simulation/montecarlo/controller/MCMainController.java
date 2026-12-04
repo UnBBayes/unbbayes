@@ -50,13 +50,20 @@ public class MCMainController {
 	 */
 	public MCMainController(IMonteCarloSampling mc, boolean run){	
 		this.mc = mc;
-		if (run) {
-			loadNet();
+		// start only once a network is loaded: cancelling the file chooser ends quietly,
+		// and a file that fails to load has already been reported by loadNet (#477)
+		if (run && loadNet()) {
 			this.startupParameters();
 		}
 	}	
 	
-	private void loadNet(){			
+	/**
+	 * Asks the user for a network file (.net or XMLBIF) and loads it as this controller's
+	 * network ({@link #setPn}). Shows an error message if the file can't be loaded.
+	 *
+	 * @return true if a network was loaded; false if the user cancelled or loading failed
+	 */
+	protected boolean loadNet(){			
 		try{			
 			String[] nets = new String[] { "net", "xml" };
 			JFileChooser chooser = new JFileChooser(".");
@@ -74,11 +81,13 @@ public class MCMainController {
 						io = new XMLBIFIO(); 
 					}
 					this.setPn((ProbabilisticNetwork)io.load(chooser.getSelectedFile()));
+					return getPn() != null;
 				}
 			}
 		}catch(Exception e){
         	JOptionPane.showMessageDialog(paramPane, resource.getString("loadNetException"), resource.getString("error"), JOptionPane.ERROR_MESSAGE);
         }
+		return false;
 	}
 	
 	public void addListeners(){
