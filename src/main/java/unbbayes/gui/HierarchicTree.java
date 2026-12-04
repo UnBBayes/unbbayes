@@ -20,6 +20,8 @@ import java.awt.dnd.DropTargetDragEvent;
 import java.awt.dnd.DropTargetDropEvent;
 import java.awt.dnd.DropTargetEvent;
 import java.awt.dnd.DropTargetListener;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Enumeration;
@@ -29,18 +31,34 @@ import javax.swing.ImageIcon;
 import javax.swing.JTree;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
+import javax.swing.event.TreeModelEvent;
+import javax.swing.event.TreeModelListener;
 import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 
 import unbbayes.controller.IconController;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.util.ArrayMap;
 import unbbayes.util.Debug;
 
 /**
+ * Swing tree of network nodes and folders, used by the hierarchy pane
+ * ({@link HierarchicDefinitionPane}).
+ * <br/><br/>
+ * Since #66 the node hierarchy of a network is the Swing-free {@link NodeHierarchy}
+ * ({@link SingleEntityNetwork#getNodeHierarchy()}), and this tree is a <b>view</b> of it:
+ * {@link #createView(NodeHierarchy)} builds a tree bound to a hierarchy. A bound tree shows the
+ * hierarchy, and every change of its model (adding, removing, renaming or moving tree nodes,
+ * including drag and drop) is written back to the hierarchy. The hierarchy keeps no reference to
+ * its views, so a closed window is not kept in memory by the network (#53).
+ * <br/>
+ * A tree that is not bound (built with {@link #HierarchicTree(DefaultTreeModel)}) works as
+ * before #66; the pane uses one for the explanation nodes.
  * @author Mário Henrique Paes Vieira
  * @version 1.0
  */
@@ -68,6 +86,197 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 
 	protected IconController iconController = IconController.getInstance();
 
+	/**
+	 * Hierarchy this tree is a view of, or null if it is not bound.
+	 * @see #bindTo(NodeHierarchy)
+	 */
+	private NodeHierarchy nodeHierarchy;
+
+	/** {@link NodeHierarchy#getModificationCount()} when this view last matched its hierarchy. */
+	private int syncedModificationCount;
+
+	/** True while this view rebuilds its model from the hierarchy (its own events are then ignored). */
+	private boolean rebuilding;
+
+	/** Writes changes of the tree model back to {@link #nodeHierarchy}. */
+	private final TreeModelListener writeBackListener = new TreeModelListener() {
+		public void treeNodesChanged(TreeModelEvent e) {
+			writeBack();
+		}
+		public void treeNodesInserted(TreeModelEvent e) {
+			writeBack();
+		}
+		public void treeNodesRemoved(TreeModelEvent e) {
+			writeBack();
+		}
+		public void treeStructureChanged(TreeModelEvent e) {
+			writeBack();
+		}
+	};
+
+	/**
+	 * Creates a tree that shows the given hierarchy and writes edits back to it (#66).
+	 * Call {@link #setProbabilisticNetwork(SingleEntityNetwork, boolean)} with
+	 * {@link #DESCRIPTION_TYPE} to link it to the network's description nodes (this is also
+	 * what enables dropping nodes on it).
+	 * @param hierarchy : the hierarchy to show, e.g. {@link SingleEntityNetwork#getNodeHierarchy()}
+	 * @return a new tree bound to the hierarchy
+	 */
+	public static HierarchicTree createView(NodeHierarchy hierarchy) {
+		HierarchicTree tree = new HierarchicTree(new DefaultTreeModel(new DefaultMutableTreeNode(hierarchy.getRoot().getLabel())));
+		tree.bindTo(hierarchy);
+		return tree;
+	}
+
+	/**
+	 * Copies the content of a tree into a new {@link NodeHierarchy}: one entry per tree node,
+	 * labelled with the tree node's {@code toString()}, and linked to the network node this tree
+	 * shows for it, if any.
+	 * @param tree : any tree, bound or not
+	 * @return a new hierarchy
+	 */
+	public static NodeHierarchy toNodeHierarchy(HierarchicTree tree) {
+		NodeHierarchy hierarchy = new NodeHierarchy();
+		TreeModel model = tree.getModel();
+		if (model != null && model.getRoot() != null) {
+			hierarchy.setRoot(tree.toLinkedEntry(model, model.getRoot()));
+		}
+		return hierarchy;
+	}
+
+	/**
+	 * Copies a tree node and its descendants into a new hierarchy entry (labels only).
+	 * Used by deprecated methods of the I/O classes (#66).
+	 * @param model : the model of the tree
+	 * @param treeNode : a node of the model
+	 * @return a new entry labelled with {@code treeNode.toString()}, with copies of the descendants
+	 */
+	public static NodeHierarchy.Entry toEntry(TreeModel model, Object treeNode) {
+		NodeHierarchy.Entry entry = new NodeHierarchy.Entry(String.valueOf(treeNode));
+		int count = model.getChildCount(treeNode);
+		for (int i = 0; i < count; i++) {
+			entry.add(toEntry(model, model.getChild(treeNode, i)));
+		}
+		return entry;
+	}
+
+	/**
+	 * Adds a copy of the children of the given entry (and their descendants) to a Swing tree node.
+	 * Used by deprecated methods of the I/O classes (#66).
+	 * @param parent : the tree node to add to
+	 * @param entry : the entry whose children are copied
+	 */
+	public static void addTreeNodes(DefaultMutableTreeNode parent, NodeHierarchy.Entry entry) {
+		for (NodeHierarchy.Entry child : entry.getChildren()) {
+			DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(child.getLabel());
+			parent.add(treeNode);
+			addTreeNodes(treeNode, child);
+		}
+	}
+
+	/**
+	 * Makes this tree a view of the given hierarchy: its model is rebuilt from the hierarchy, and
+	 * later changes of its model are written back to it.
+	 * @param hierarchy : the hierarchy. Null unbinds the tree (its content is kept).
+	 */
+	public void bindTo(NodeHierarchy hierarchy) {
+		this.nodeHierarchy = hierarchy;
+		if (hierarchy != null) {
+			rebuildFromNodeHierarchy();
+		}
+	}
+
+	/**
+	 * Copies the content of this tree into a new hierarchy (see {@link #toNodeHierarchy(HierarchicTree)})
+	 * and binds this tree to it, keeping the tree's own nodes: code that holds nodes of this
+	 * tree's model can go on editing them, and the edits are written to the new hierarchy.
+	 * Used by the deprecated {@link SingleEntityNetwork#setHierarchicTree(HierarchicTree)}.
+	 * @return the new hierarchy
+	 */
+	public NodeHierarchy bindToCopyOfContent() {
+		NodeHierarchy hierarchy = toNodeHierarchy(this);
+		this.nodeHierarchy = hierarchy;
+		this.syncedModificationCount = hierarchy.getModificationCount();
+		return hierarchy;
+	}
+
+	/** @return the hierarchy this tree is a view of, or null if it is not bound. */
+	public NodeHierarchy getNodeHierarchy() {
+		return nodeHierarchy;
+	}
+
+	/**
+	 * Rebuilds the model of a bound tree from its hierarchy if the hierarchy changed since the
+	 * tree last matched it (e.g. it was edited through another view). Does nothing otherwise.
+	 */
+	public void refreshFromNodeHierarchy() {
+		if (nodeHierarchy != null && nodeHierarchy.getModificationCount() != syncedModificationCount) {
+			rebuildFromNodeHierarchy();
+		}
+	}
+
+	/**
+	 * Replaces the content of the model by the entries of the bound hierarchy.
+	 */
+	private void rebuildFromNodeHierarchy() {
+		objectsMap.clear();
+		DefaultMutableTreeNode root = toTreeNode(nodeHierarchy.getRoot());
+		rebuilding = true;
+		try {
+			TreeModel model = getModel();
+			if (model instanceof DefaultTreeModel) {
+				((DefaultTreeModel) model).setRoot(root);
+			} else {
+				setModel(new DefaultTreeModel(root));
+			}
+		} finally {
+			rebuilding = false;
+		}
+		syncedModificationCount = nodeHierarchy.getModificationCount();
+	}
+
+	private DefaultMutableTreeNode toTreeNode(NodeHierarchy.Entry entry) {
+		DefaultMutableTreeNode treeNode = new DefaultMutableTreeNode(entry.getLabel());
+		if (entry.getNode() != null) {
+			objectsMap.put(treeNode, entry.getNode());
+		}
+		for (NodeHierarchy.Entry child : entry.getChildren()) {
+			treeNode.add(toTreeNode(child));
+		}
+		return treeNode;
+	}
+
+	private NodeHierarchy.Entry toLinkedEntry(TreeModel model, Object treeNode) {
+		NodeHierarchy.Entry entry = new NodeHierarchy.Entry(String.valueOf(treeNode));
+		if (treeNode instanceof DefaultMutableTreeNode) {
+			entry.setNode(objectsMap.get((DefaultMutableTreeNode) treeNode));
+		}
+		int count = model.getChildCount(treeNode);
+		for (int i = 0; i < count; i++) {
+			entry.add(toLinkedEntry(model, model.getChild(treeNode, i)));
+		}
+		return entry;
+	}
+
+	/**
+	 * Writes the content of the model to the bound hierarchy (in place: its root entry is kept).
+	 */
+	private void writeBack() {
+		if (rebuilding || nodeHierarchy == null || getModel() == null || getModel().getRoot() == null) {
+			return;
+		}
+		NodeHierarchy.Entry copy = toLinkedEntry(getModel(), getModel().getRoot());
+		NodeHierarchy.Entry root = nodeHierarchy.getRoot();
+		root.setLabel(copy.getLabel());
+		root.setNode(copy.getNode());
+		root.removeAllChildren();
+		while (copy.getChildCount() > 0) {
+			root.add(copy.getChildAt(0));
+		}
+		nodeHierarchy.fireChanged();
+		syncedModificationCount = nodeHierarchy.getModificationCount();
+	}
+
 	public HierarchicTree(DefaultTreeModel model) {
 		super(model);
 
@@ -89,6 +298,21 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 		this.setEditable(false);
 		this.getSelectionModel().setSelectionMode(
 				TreeSelectionModel.SINGLE_TREE_SELECTION);
+
+		// write edits back to the bound hierarchy, also if the model is replaced (#66)
+		if (getModel() != null) {
+			getModel().addTreeModelListener(writeBackListener);
+		}
+		addPropertyChangeListener(TREE_MODEL_PROPERTY, new PropertyChangeListener() {
+			public void propertyChange(PropertyChangeEvent event) {
+				if (event.getOldValue() != null) {
+					((TreeModel) event.getOldValue()).removeTreeModelListener(writeBackListener);
+				}
+				if (event.getNewValue() != null) {
+					((TreeModel) event.getNewValue()).addTreeModelListener(writeBackListener);
+				}
+			}
+		});
 	}
 
 	private class HierarchicTreeCellRenderer extends DefaultTreeCellRenderer {
@@ -126,8 +350,23 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 		}
 	}
 
+	/**
+	 * Shows the description nodes ({@link #DESCRIPTION_TYPE}) or the explanation nodes
+	 * ({@link #EXPLANATION_TYPE}) of the network. Nodes already in the tree (found by description)
+	 * are linked to it, the others are added at the top level.
+	 * <br/>
+	 * For a tree bound to a hierarchy (see {@link #createView(NodeHierarchy)}) and
+	 * {@link #DESCRIPTION_TYPE}, this is done on the hierarchy
+	 * ({@link NodeHierarchy#attachNodes(java.util.Collection)}), and the tree is rebuilt from it.
+	 */
 	public void setProbabilisticNetwork(SingleEntityNetwork net,
 			boolean nodeType) {
+		if (net != null && nodeHierarchy != null && nodeType == DESCRIPTION_TYPE) {
+			this.net = net;
+			nodeHierarchy.attachNodes(net.getDescriptionNodes());
+			rebuildFromNodeHierarchy();
+			return;
+		}
 		DefaultMutableTreeNode root = (DefaultMutableTreeNode) getModel()
 				.getRoot();
 
@@ -244,7 +483,8 @@ public class HierarchicTree extends JTree implements DropTargetListener,
 			if (transferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
 				String s = (String) transferable
 						.getTransferData(DataFlavor.stringFlavor);
-				Node draggedNode = net.getNode(s);
+				// net is null until setProbabilisticNetwork is called
+				Node draggedNode = (net == null) ? null : net.getNode(s);
 				if (draggedNode != null) {
 					DefaultMutableTreeNode root = (DefaultMutableTreeNode) getModel()
 							.getRoot();
