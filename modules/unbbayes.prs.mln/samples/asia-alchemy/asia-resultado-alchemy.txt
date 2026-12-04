@@ -1,0 +1,37 @@
+// Evidência: Dyspnea(X)
+VisitToAsia(X) 0.0126487
+LungCancer(X) 0.592441
+Smoking(X) 0.561244
+TuberculosisOrCancer(X) 0.514649
+Bronchitis(X) 0.406459
+Tuberculosis(X) 0.174783
+XRayResult(X) 0.657334
+
+// Evidência: Dyspnea(X), VisitToAsia(X)
+LungCancer(X) 0.592441
+Smoking(X) 0.561244
+TuberculosisOrCancer(X) 0.514649
+Bronchitis(X) 0.406459
+Tuberculosis(X) 0.174783
+XRayResult(X) 0.657334
+
+// Evidência: Dyspnea(X), VisitToAsia(X), Smoking(X)
+LungCancer(X) 0.676482
+TuberculosisOrCancer(X) 0.684332
+Bronchitis(X) 0.39751
+Tuberculosis(X) 0.188431
+XRayResult(X) 0.710429
+
+// Evidência: Dyspnea(X), VisitToAsia(X), Smoking(X), !XRayResult(X)
+LungCancer(X) 0.477102
+TuberculosisOrCancer(X) 0.476902
+Bronchitis(X) 0.323418
+Tuberculosis(X) 0.178082
+
+// Evidência: Dyspnea(X), VisitToAsia(X), Smoking(X), XRayResult(X)
+LungCancer(X) 0.791221
+TuberculosisOrCancer(X) 0.723428
+Bronchitis(X) 0.447705
+Tuberculosis(X) 0.261524
+
+

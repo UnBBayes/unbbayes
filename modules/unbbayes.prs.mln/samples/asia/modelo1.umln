@@ -1,0 +1,3 @@
+-- UMLN modelo1
+mlnModel = modelo1.mln
+configuration = conf.txt

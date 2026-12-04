@@ -1,0 +1,50 @@
+% UBF file header
+Version=0.04
+PrOwl="SingleNodeWithFindings.owl"
+
+% UBF MTheory declaration
+MTheory=MEBN
+NextMFrag=2
+NextResident=2
+NextInput=1
+NextContext=1
+NextEntity=1
+
+% UBF MFrags and Nodes declaration
+
+% MFrag
+MFrag=DMFrag1
+NextOrdinaryVar=4
+
+% Resident nodes
+
+
+Node=RX1
+Type=DomainResidentNode
+Position=48.0,145.0
+Size=162,60
+Color=-66914
+PossibleValuesOrder=false,true,absurd
+
+% Ordinary Variables
+
+
+Node=OX1
+Type=OrdinalVar
+Position=20.0,37.0
+Size=80,60
+Color=-5178237
+
+Node=OX2
+Type=OrdinalVar
+Position=130.0,35.0
+Size=80,60
+Color=-5178237
+
+Node=OX3
+Type=OrdinalVar
+Position=261.0,36.0
+Size=80,60
+Color=-5178237
+
+% Object Entity Instances

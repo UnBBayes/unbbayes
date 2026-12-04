@@ -1,0 +1,35 @@
+<?xml version="1.0" ?>
+<!DOCTYPE plugin PUBLIC "-//JPF//Java Plug-in Manifest 1.0" "http://jpf.sourceforge.net/plugin_1_0.dtd">
+<!-- This is a plugin descriptor for Most/Least Probable Explanation and qualitative edge explanation -->
+<plugin id="unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm" version="2.0.0">
+    <requires>
+        <import plugin-id="unbbayes.util.extension.core" plugin-version="4.22.19"/>
+        <import plugin-id="unbbayes.prs.bn.incrementalJT" plugin-version="1.0.3"/>
+    </requires>
+    <runtime>
+    	<library id="unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm" path="unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.0-SNAPSHOT.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+    </runtime>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MaxProductJunctionTree">
+        <parameter id="class" value="unbbayes.gui.option.extension.JunctionTreeMAPOptionPanel" />
+    </extension>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MinProductJunctionTree">
+        <parameter id="class" value="unbbayes.gui.option.extension.JunctionTreeLPEOptionPanel" />
+    </extension>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MutualInfoEdgeStrength">
+        <parameter id="class" value="unbbayes.gui.option.extension.edge.MutualInfoEdgeStrengthOptionPanel" />
+    </extension>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="BayesFactorEdgeStrength">
+        <parameter id="class" value="unbbayes.gui.option.extension.edge.BayesFactorEdgeStrengthOptionPanel" />
+    </extension>
+    
+    <!--
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="AssetAwareInferenceAlgorithm">
+        <parameter id="class" value="unbbayes.gui.option.extension.AssetAwareJunctionTreeOptionPanel" />
+    </extension>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="InferenceAlgorithm" id="MinProductComplementJunctionTree">
+        <parameter id="class" value="unbbayes.gui.option.extension.JunctionTreeLPEComplementOptionPanel" />
+    </extension>
+    -->
+</plugin>
