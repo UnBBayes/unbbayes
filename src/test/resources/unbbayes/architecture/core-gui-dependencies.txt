@@ -5,7 +5,6 @@
 # Format: <top-level class> -> <referenced top-level class>
 # Regenerate (then review the diff) with:
 #   mvn test -Dtest=CoreGuiDependencyAllowListTest -Dunbbayes.updateGuiAllowList=true
-unbbayes.io.DneIO -> java.awt.Color
 unbbayes.io.DneIO -> java.awt.geom.Point2D
 unbbayes.io.NetIO -> java.awt.Color
 unbbayes.io.NetIO -> java.awt.geom.Point2D

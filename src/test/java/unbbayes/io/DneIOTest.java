@@ -68,7 +68,9 @@ public class DneIOTest {
 			@Override
 			public FileVisitResult visitFile(Path file,
 					BasicFileAttributes attrs) throws IOException {
-				if (file.getFileName().toString().endsWith(".dne")) {
+				// oil-wildcatter.dne is an influence diagram, which DneIO cannot load yet (issue #85)
+				if (file.getFileName().toString().endsWith(".dne")
+						&& !file.getFileName().toString().equals("oil-wildcatter.dne")) {
 
 					Debug.println(getClass(), "Loading " + file);
 

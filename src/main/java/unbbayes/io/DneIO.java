@@ -10,16 +10,19 @@ import java.io.PrintStream;
 import java.io.StreamTokenizer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.function.IntPredicate;
 
 import unbbayes.io.exception.LoadException;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Graph;
 import unbbayes.prs.Node;
-import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
@@ -32,7 +35,6 @@ import unbbayes.prs.exception.InvalidParentException;
 import unbbayes.prs.hybridbn.ContinuousNode;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
-import unbbayes.util.ArrayMap;
 import unbbayes.util.Debug;
 
 /**
@@ -133,39 +135,39 @@ public class DneIO implements BaseIO {
 	}
 
 	/**
-	 * Saves a network in basic NET file format.
+	 * Saves a network in the Netica DNE format. Only discrete chance nodes are supported
+	 * (decision and utility nodes: issue #85). Names that are not Netica identifiers
+	 * (see {@link #toNeticaId(String, Set)}) are saved changed, and the original names of states
+	 * are kept in "statetitles". Explanation nodes have no DNE equivalent and are saved as ordinary nodes.
 	 *
 	 * @param  output file where the net should be saved.
 	 * @param graph network to be saved.
+	 * @throws IllegalArgumentException if the network has a node that cannot be saved. No file is written then.
 	 */
 	public void save(File output, Graph graph) throws FileNotFoundException {
-		PrintStream stream = new PrintStream(new FileOutputStream(output));
-		
 		SingleEntityNetwork net = (SingleEntityNetwork) graph;
 		
-		this.saveNetHeader(stream, net);
-
-		
-		// start filling node/decision/utility declaration
-		
-		int nodeSize = net.getNodeCount();
-		Node auxNode1;
-		for (int c1 = 0; c1 < nodeSize; c1++) {
-			auxNode1 =  net.getNodeAt(c1);
-			
-			this.saveNodeDeclaration(stream, auxNode1, net);
-			
+		// check all nodes before writing anything
+		List<Node> nodes = this.parentsFirst(net);
+		for (Node node : nodes) {
+			this.checkNodeCanBeSaved(node);
 		}
-		/* 
-		 * end of variable writing
-		 * let's start writing potenciais!
-		 */
-		for (int c1 = 0; c1 < net.getNodeCount(); c1++) {
-			auxNode1 = (Node) net.getNodeAt(c1);
-
-			this.savePotentialDeclaration(stream, auxNode1, net);
+		Map<Node, String> ids = new HashMap<Node, String>();
+		Set<String> usedIds = new HashSet<String>();
+		for (Node node : nodes) {
+			ids.put(node, this.toNeticaId(node.getName(), usedIds));
 		}
-		stream.close();
+		
+		PrintStream stream = new PrintStream(new FileOutputStream(output));
+		try {
+			this.saveNetHeader(stream, net);
+			for (Node node : nodes) {
+				this.saveNodeDeclaration(stream, node, ids);
+			}
+			stream.println("};");
+		} finally {
+			stream.close();
+		}
 	}
 	
 	
@@ -190,6 +192,9 @@ public class DneIO implements BaseIO {
 
 		// start treating body
 		while (getNext(st) != StreamTokenizer.TT_EOF) {
+			
+			// if declaration is "bnet <name> {", read the name of the network
+			this.loadNetName(st, net);
 			
 			// if declaration is "visual" type, treat it
 			this.loadVisualDeclaration(st, net, networkBuilder);
@@ -378,6 +383,26 @@ public class DneIO implements BaseIO {
             ProbabilisticNode.setExplanationColor(Integer.parseInt(st.sval));
         }
 		
+	}
+	
+	/**
+	 * If the current token is the "bnet" of the "bnet &lt;name&gt; {" declaration, reads the name
+	 * of the network (a Netica identifier) into net. Otherwise, it does not move the token index.
+	 * @param st : tokenizer responsible for reading the DNE file
+	 * @param net :  the network to be filled
+	 * @throws IOException
+	 */
+	protected void loadNetName(StreamTokenizer st, SingleEntityNetwork net) throws IOException {
+		if (st.ttype == StreamTokenizer.TT_WORD && st.sval.equals("bnet")) {
+			if (this.getNext(st) != StreamTokenizer.TT_WORD) {
+				throw new LoadException(
+						ERROR_NET
+						+ " l."
+						+ ((st.lineno() < this.lineno)?this.lineno:st.lineno())
+						+ resource.getString("LoadException3"));
+			}
+			net.setName(st.sval);
+		}
 	}
 	
 	/**
@@ -931,269 +956,190 @@ public class DneIO implements BaseIO {
 	}
 	
 	/**
-	 * Fills the PrintStream with net{} header, starting with "net {" declaration and closing with "}"
+	 * The longest name Netica accepts for a network, a node or a state.
+	 */
+	public static final int MAX_NETICA_ID_LENGTH = 30;
+	
+	/**
+	 * Fills the PrintStream with the header of a DNE file and the "bnet &lt;name&gt; {" declaration.
 	 * @param stream: stream to write to
 	 * @param net: network to be saved to stream
 	 */
 	protected void saveNetHeader(PrintStream stream, SingleEntityNetwork net) {
-		
-		stream.println("net");
-		stream.println("{");
-		
-		this.saveNetHeaderBody(stream, net);
-		
-		
-		stream.println("}");
+		stream.println("// ~->[DNET-1]->~");
 		stream.println();
-		
+		stream.println("// File created by UnBBayes.");
+		stream.println();
+		stream.println("bnet " + toNeticaId(net.getName(), new HashSet<String>()) + " {");
+		stream.println("autoupdate = TRUE;");
+		stream.println();
 	}
 	
 	/**
-	 * Stores the content of net{[CONTENT]} header to a stream.
-	 * the informations are: 
-	 * 			node_size, name, tree, UnBBayes_Color_Probabilistic_Description, 
-	 * 			UnBBayes_Color_Probabilistic_Explanation, UnBBayes_Color_Utility,
-	 * 			UnBBayes_Color_Decision.
-	 * @param stream
-	 * @param net
+	 * Checks that a node can be saved in a DNE file: only discrete chance nodes can (issue #85).
+	 * @param node : node to check
+	 * @throws IllegalArgumentException if the node cannot be saved
 	 */
-	protected void saveNetHeaderBody(PrintStream stream, SingleEntityNetwork net) {
-		stream.println(
-				"     node_size = ("
-					+ (int) (net.getRadius() * 2)
-					+ " "
-					+ (int) (net.getRadius() * 2)
-					+ ");");
-		stream.println("     name = \"" + net.getName() + "\";");
-        stream.println("     UnBBayes_Color_Probabilistic_Description = \"" + ProbabilisticNode.getDescriptionColor().getRGB() + "\";");
-        stream.println("     UnBBayes_Color_Probabilistic_Explanation = \"" + ProbabilisticNode.getExplanationColor().getRGB() + "\";");
-		stream.println("     UnBBayes_Color_Utility = \"" + UtilityNode.getStaticColor().getRGB() + "\";");
-		stream.println("     UnBBayes_Color_Decision = \"" + DecisionNode.getStaticColor().getRGB() + "\";");
-	}
-	
-	
-	/**
-	 * Writes to a PrintStream a node/decision/utility{} declaration.
-	 * 						node|decision|utility [NAME] {[CONTENT]}
-	 * @param stream
-	 * @param node
-	 * @param net
-	 */
-	protected void saveNodeDeclaration(PrintStream stream, Node node, SingleEntityNetwork net) {
+	protected void checkNodeCanBeSaved(Node node) {
+		String kind = null;
 		if (node instanceof ContinuousNode) {
-			stream.print("continuous node");
-		} else if (node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
-			stream.print("node");
+			kind = "continuous";
 		} else if (node.getType() == Node.DECISION_NODE_TYPE) {
-			stream.print("decision");
-		} else { // TVU
-			stream.print("utility");
+			kind = "decision";
+		} else if (node.getType() == Node.UTILITY_NODE_TYPE) {
+			kind = "utility";
+		} else if (!(node instanceof IRandomVariable) || node.getStatesSize() <= 0) {
+			kind = "non-discrete";
 		}
-
-		stream.println(" " + node.getName());
-		stream.println("{");
+		if (kind != null) {
+			throw new IllegalArgumentException("Cannot save the " + kind + " node " + node.getName()
+					+ " in the Netica .dne format: only discrete chance nodes are supported");
+		}
+	}
+	
+	/**
+	 * Converts a name to a Netica identifier: letters, digits and "_", starting with a letter,
+	 * at most {@link #MAX_NETICA_ID_LENGTH} characters, and not in usedIds.
+	 * @param name : name to convert
+	 * @param usedIds : identifiers already used in the same scope. The returned identifier is added to it.
+	 * @return name itself if it is a Netica identifier not used yet, or else a changed name
+	 */
+	protected String toNeticaId(String name, Set<String> usedIds) {
+		StringBuilder id = new StringBuilder();
+		if (name != null) {
+			for (int i = 0; i < name.length(); i++) {
+				char c = name.charAt(i);
+				id.append(((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) ? c : '_');
+			}
+		}
+		if (id.length() == 0 || !Character.isLetter(id.charAt(0))) {
+			id.insert(0, 'N');
+		}
+		if (id.length() > MAX_NETICA_ID_LENGTH) {
+			id.setLength(MAX_NETICA_ID_LENGTH);
+		}
+		String base = id.toString();
+		String ret = base;
+		for (int suffix = 2; usedIds.contains(ret); suffix++) {
+			String end = "_" + suffix;
+			ret = base.substring(0, Math.min(base.length(), MAX_NETICA_ID_LENGTH - end.length())) + end;
+		}
+		usedIds.add(ret);
+		return ret;
+	}
+	
+	/**
+	 * @return the string between double quotes, with backslash, double quote and new line escaped.
+	 */
+	protected String quote(String string) {
+		if (string == null) {
+			string = "";
+		}
+		return "\"" + string.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "") + "\"";
+	}
+	
+	/**
+	 * @return the nodes of the network, each node after its parents
+	 * (the loader resolves the parents of a node when it reads the node).
+	 */
+	protected List<Node> parentsFirst(SingleEntityNetwork net) {
+		List<Node> ordered = new ArrayList<Node>();
+		Set<Node> visited = new HashSet<Node>();
+		for (Node node : net.getNodes()) {
+			this.addParentsFirst(node, ordered, visited);
+		}
+		return ordered;
+	}
+	
+	private void addParentsFirst(Node node, List<Node> ordered, Set<Node> visited) {
+		if (visited.add(node)) {
+			for (Node parent : node.getParents()) {
+				this.addParentsFirst(parent, ordered, visited);
+			}
+			ordered.add(node);
+		}
+	}
+	
+	/**
+	 * Writes to a PrintStream a "node &lt;name&gt; { ... };" declaration.
+	 * @param stream
+	 * @param node : node to write
+	 * @param ids : the Netica identifier of each node of the network
+	 */
+	protected void saveNodeDeclaration(PrintStream stream, Node node, Map<Node, String> ids) {
+		stream.println("node " + ids.get(node) + " {");
+		stream.println("\tkind = NATURE;");
+		stream.println("\tdiscrete = TRUE;");
+		stream.println("\tchance = CHANCE;");
 		
-		this.saveNodeDeclarationBody(stream, node, net);
+		// states, and their original names if they are not Netica identifiers
+		Set<String> usedStateIds = new HashSet<String>();
+		StringBuilder states = new StringBuilder();
+		StringBuilder titles = new StringBuilder();
+		boolean isStateChanged = false;
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			String state = node.getStateAt(i);
+			String stateId = this.toNeticaId(state, usedStateIds);
+			isStateChanged = isStateChanged || !stateId.equals(state);
+			states.append(i > 0 ? ", " : "").append(stateId);
+			titles.append(i > 0 ? ", " : "").append(this.quote(state));
+		}
+		stream.println("\tstates = (" + states + ");");
+		if (isStateChanged) {
+			stream.println("\tstatetitles = (" + titles + ");");
+		}
 		
-		stream.println("}");
+		// the parents, in the order of the table: the first parent varies slowest
+		PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+		StringBuilder parents = new StringBuilder();
+		for (int i = table.variableCount() - 1; i > 0; i--) {
+			parents.append(parents.length() > 0 ? ", " : "").append(ids.get(table.getVariableAt(i)));
+		}
+		stream.println("\tparents = (" + parents + ");");
+		stream.println("\tprobs = ");
+		stream.println("\t\t" + this.probs(table, table.variableCount() - 1, 0, "\t\t") + ";");
+		
+		if (node.getDescription() != null) {
+			stream.println("\ttitle = " + this.quote(node.getDescription()) + ";");
+		}
+		// the loader expects the "visual" block at the end of the node
+		stream.println("\tvisual V1 {");
+		stream.println("\t\tcenter = (" + (int) node.getPosition().getX() + ", " + (int) node.getPosition().getY() + ");");
+		stream.println("\t\t};");
+		stream.println("\t};");
 		stream.println();
 	}
 	
 	/**
-	 * Writes to a PrintStream the body of node/decision/utility{} declaration.
-	 * 						node|decision|utility [NAME] {[THIS_CONTENT_IS_WRITTEN]}
-	 * @param stream
-	 * @param node
-	 * @param net
+	 * @param table : the table to write
+	 * @param variable : index of the variable of the table that the parentheses being written enclose
+	 * (the main node, whose states vary fastest, is index 0)
+	 * @param offset : linear index of the first cell enclosed
+	 * @param indent : what precedes the opening parenthesis on its line (tabs and spaces)
+	 * @return the cells of the table in the nested parentheses of the "probs" declaration
 	 */
-	protected void saveNodeDeclarationBody(PrintStream stream, Node node, SingleEntityNetwork net) {
-			
-			this.saveNodeLabelAndPosition(stream, node);
-		
-
-			if (node instanceof ContinuousNode) {
-				// a continuous node only needs to save label and position				
-			} else {
-				if (!(node.getType() == Node.UTILITY_NODE_TYPE)) {
-					/* Check if the node represents a numeric attribute */
-					if (node.getStatesSize() == 0) {
-						/* The node represents a numeric attribute */
-						double[] mean = node.getMean();
-						double[] stdDev = node.getStandardDeviation();
-						StringBuffer auxString = new StringBuffer();
-						
-						/* Mean per class */
-						auxString.append("\"" + mean[0] + "\"");
-						for (int i = 1; i < mean.length; i++) {
-							auxString.append(" \"" + mean[i] + "\"");
-						}
-						stream.println(
-								"     meanPerClass = (" + auxString.toString() + ");");
-						
-						/* Standard deviation per class */
-						auxString = new StringBuffer();
-						auxString.append("\"" + stdDev[0] + "\"");
-						for (int i = 1; i < mean.length; i++) {
-							auxString.append(" \"" + stdDev[i] + "\"");
-						}
-						stream.println(
-								"     stdDevPerClass = (" + auxString.toString() + ");");
-					} else {
-						/* The node represents a nominal attribute */
-						StringBuffer auxString =
-							new StringBuffer("\"" + node.getStateAt(0) + "\"");
-
-						int sizeEstados = node.getStatesSize();
-						for (int c2 = 1; c2 < sizeEstados; c2++) {
-							auxString.append(" \"" + node.getStateAt(c2) + "\"");
-						}
-						stream.println(
-							"     states = (" + auxString.toString() + ");");
-					}
-				}
-				
-				if (node.getInformationType() == Node.EXPLANATION_TYPE)
-		                        {
-		                          String explanationDescription = formatString(node.getExplanationDescription());
-		                          stream.println("     %descricao \"" + explanationDescription + "\"");
-		                          ArrayMap arrayMap = node.getPhrasesMap();
-		                          int size = arrayMap.size();
-		                          ArrayList keys = arrayMap.getKeys();
-		                          for (int i = 0; i < size; i++)
-		                          {
-		                            Object key = keys.get(i);
-		                            ExplanationPhrase explanationPhrase = (ExplanationPhrase) arrayMap.get(key);
-		                            stream.println("     %frase \""+ explanationPhrase.getNode()+ "\" "+ "\""
-		                                + explanationPhrase.getEvidenceType()+ "\" "+ "\""
-		                                + formatString(explanationPhrase.getPhrase())+ "\"");
-		                          }
-				}
+	protected String probs(PotentialTable table, int variable, int offset, String indent) {
+		StringBuilder ret = new StringBuilder("(");
+		if (variable == 0) {
+			for (int i = 0; i < table.getVariableAt(0).getStatesSize(); i++) {
+				ret.append(i > 0 ? ", " : "").append(table.getValue(offset + i));
 			}
-	}
-	
-	
-	/**
-	 * Stores to PrintStream the potential{} declaration
-	 * @param stream
-	 * @param node
-	 * @param net
-	 */
-	protected void savePotentialDeclaration(PrintStream stream, Node node, SingleEntityNetwork net) {
-		ArrayList<Node> auxParentList = node.getParents();
-
-		stream.print("potential (" + node.getName());
-
-		int sizeVa = auxParentList.size();
-		if (sizeVa > 0) {
-			stream.print(" |");
-			for (int c2 = 0; c2 < sizeVa; c2++) {
-				Node auxNo2 = (Node) auxParentList.get(c2);
-				stream.print(" " + auxNo2.getName());
+		} else {
+			int stride = 1;
+			for (int i = 0; i < variable; i++) {
+				stride *= table.getVariableAt(i).getStatesSize();
+			}
+			for (int i = 0; i < table.getVariableAt(variable).getStatesSize(); i++) {
+				ret.append(i > 0 ? ",\n" + indent + " " : "").append(this.probs(table, variable - 1, offset + i * stride, indent + " "));
 			}
 		}
-		
-		stream.println(")");
-		stream.println("{");
-		
-		this.savePotentialDeclarationBody(stream, node, net);
-
-		stream.println("}");
-		stream.println();
+		return ret.append(")").toString();
 	}
 	
-	
-	/**
-	 * Stores to PrintStream the [BODY] of potential {[BODY]} declaration
-	 * @param stream
-	 * @param node
-	 * @param net
-	 */
-	protected void savePotentialDeclarationBody(PrintStream stream, Node node, SingleEntityNetwork net) {
-		if (node instanceof ContinuousNode) {
-			// TODO stub!!
-			// TODO implement continuous node's potential treatment
-			Debug.println(this.getClass(), "TODO implement continuous node's potential treatment: " + node.getName());
-			
-			ContinuousNode continuous = (ContinuousNode)node;
-			stream.print(" data = normal ( ");
-			stream.print(continuous.getCnNormalDistribution().getMean(0));
-			for (int i = 0; i < continuous.getParents().size(); i++) {
-				// TODO implement continuous node's parent treatment. This is stub
-				Debug.println(this.getClass(), "TODO implement continuous node's parent treatment: " + continuous.getParents().get(i).getName());
-				stream.print(" + " + continuous.getCnNormalDistribution().getConstantAt(i, 0));
-				stream.print(" * " + continuous.getParents().get(i).getName());
-			}
-
-			stream.print(", " + continuous.getCnNormalDistribution().getVariance(0));
-			stream.println(" );");
-		
-		} else if (node instanceof IRandomVariable) {
-			PotentialTable auxTabPot =
-				(PotentialTable)((IRandomVariable) node).getProbabilityFunction();
-			int sizeVa1 = auxTabPot.variableCount();
-
-			stream.print(" data = ");
-			int[] coord;
-			boolean[] paren = new boolean[sizeVa1];
-
-			int sizeDados = auxTabPot.tableSize();
-			for (int c2 = 0; c2 < sizeDados; c2++) {
-				coord = auxTabPot.getMultidimensionalCoord(c2);
-
-				for (int c3 = 0; c3 < sizeVa1; c3++) {
-					if ((coord[c3] == 0) && (!paren[c3])) {
-						stream.print("(");
-						paren[c3] = true;
-					}
-				}
-				stream.print(" " + auxTabPot.getValue(c2));
-				if ((c2 % node.getStatesSize())
-					== node.getStatesSize() - 1) {
-					stream.print(" ");
-				}
-
-				int celulas = 1;
-
-				Node auxNo2;
-				for (int c3 = 0; c3 < sizeVa1; c3++) {
-					auxNo2 = (Node)auxTabPot.getVariableAt(c3);
-					celulas *= auxNo2.getStatesSize();
-					if (((c2 + 1) % celulas) == 0) {
-						stream.print(")");
-						if (c3 == sizeVa1 - 1) {
-							stream.print(";");
-						}
-						paren[c3] = false;
-					}
-				}
-
-				if (((c2 + 1) % node.getStatesSize()) == 0) {
-					stream.println();
-				}
-			}
-		}
-	}
-	
-	/**
-	 * Stores node's label = "[LABEL]"; and position = ([X], [Y]); declarations 
-	 * inside "node" declaration's body
-	 * @param stream
-	 * @param node
-	 */
-	protected void saveNodeLabelAndPosition(PrintStream stream, Node node) {
-		stream.println(
-				"     label = \"" + node.getDescription() + "\";");
-		stream.println(
-			"     position = ("
-				+ (int) node.getPosition().getX()
-				+ " "
-				+ (int) node.getPosition().getY()
-				+ ");");
-	}
-
 	/**
 	 * @return SUPPORTED_EXTENSIONS_LOAD[0].equalsIgnoreCase(extension) && isLoadOnly;
-	 * FIXME fix saving functionality and make this method return true to "DNE" extension for both save and load.
+	 * {@link #save(File, Graph)} writes the Netica syntax since issue #83, but this still returns false for saving
+	 * (so the GUI does not offer it) until the saved files are checked in Netica and influence diagrams are supported (issue #85).
 	 */
 	public boolean supports(String extension, boolean isLoadOnly) {
 		return SUPPORTED_EXTENSIONS[0].equalsIgnoreCase(extension) && isLoadOnly;
