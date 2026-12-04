@@ -51,6 +51,10 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
       tools/docs-screenshots/capture.sh MebnNoisyMaxTutorial \
       modules/unbbayes.prs.mebn.ssbn.noisymax/examples/or.ubf docs/assets/tutorials/mebn-noisy-max
     ```
+- `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
+  plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder
+  `plugins/unbbayes.metaphor.afin-*` of the AFIN download to its `plugins/`. Pass that download's
+  `examples/bn/net/Cardio7Final4.net`; the scenario takes `asia.net` from the same folder.
 
 On Linux without a display, run it under `xvfb-run -a`. To add a tutorial, copy `FirstNetworkTutorial.java`,
 change the steps, and check each image against the page before committing.
