@@ -233,7 +233,8 @@ public class TextModeRunner {
 				+ "such as conditionally independent network clusters (cliques) and connections (separators or common nodes). "
 				+ "If output file was specified, then the json file will be '<output>." + JSON_FILE_NAME + "'. If not specified, then the file will be " + JSON_FILE_NAME);
 		System.out.println("\t -a INFERENCE_ALGORITHM_CLASS : class (extends unbbayes.util.extension.bn.inference.IInferenceAlgorithm) to be used for bayesian reasoning. "
-				+ "If not specified, junction tree algorithm will be used.");
+				+ "If not specified, junction tree algorithm will be used. "
+				+ "If the class cannot be loaded or is not an inference algorithm, a warning is printed and junction tree algorithm is used.");
 		System.out.println("\t -h : if present, this message will be printed to console.");
 	}
 
@@ -469,6 +470,10 @@ public class TextModeRunner {
 					algorithm = clazz.newInstance();
 				} catch (Exception e) {
 					Debug.println(getClass(), "Could not retrieve class " + algorithmClassName + " from default classloader. Will use default inference algorithm instead." , e);
+					// the fallback is kept, but no longer silent (#159)
+					System.err.println("Warning: could not use inference algorithm " + algorithmClassName
+							+ " given with -" + ALGORITHM_ARGUMENT + " (" + e
+							+ "). Using the junction tree algorithm instead.");
 					algorithm = null;
 				}
 			}
