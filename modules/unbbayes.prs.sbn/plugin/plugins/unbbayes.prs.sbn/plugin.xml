@@ -17,7 +17,7 @@
 		<!-- If you change/add the libraries, change/add these library declaration 
 			too -->
 		<library id="unbbayes.prs.sbn.plugin"
-			path="unbbayes.prs.sbn.plugin-0.0.1-SNAPSHOT.jar" type="code">
+			path="unbbayes.prs.sbn.plugin-0.1.1-SNAPSHOT.jar" type="code">
 			<export prefix="*" />
 		</library>
 		
