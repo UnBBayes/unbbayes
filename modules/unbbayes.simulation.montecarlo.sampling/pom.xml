@@ -258,13 +258,6 @@
 			</dependency>
 			
 			
-			<!-- https://mvnrepository.com/artifact/com.esotericsoftware.yamlbeans/yamlbeans -->
-			<dependency>
-				<groupId>com.esotericsoftware.yamlbeans</groupId>
-				<artifactId>yamlbeans</artifactId>
-				<version>1.08</version>
-			</dependency>
-			
 			<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 			<dependency>
 				<groupId>junit</groupId>
