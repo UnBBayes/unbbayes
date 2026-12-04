@@ -110,6 +110,7 @@ nav:
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
           - O Assistente UnBBayes: pt/assistente.md
+          - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
@@ -122,6 +123,8 @@ nav:
       - Approximate inference with the API: tutorials/approximate-inference-api.md
       - Update a network with new data: tutorials/incremental-learning.md
       - Update a network with new data with the API: tutorials/incremental-learning-api.md
+      - A first MEBN model and query: tutorials/mebn.md
+      - A first MEBN query with the API: tutorials/mebn-api.md
       - Experimental:
           - Try subjective Bayesian networks: tutorials/sbn.md
           - Try subjective Bayesian networks with the API: tutorials/sbn-api.md

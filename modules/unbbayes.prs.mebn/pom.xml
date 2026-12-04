@@ -362,6 +362,14 @@
 			<version>4.37.57-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
+		<!-- TutorialPage, to check the numbers of docs/tutorials/mebn.md (#420, #443) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.57-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 	
 		<!-- JUNIT -->
 		<!-- JUnit is a simple framework to write repeatable tests. It is an instance 
