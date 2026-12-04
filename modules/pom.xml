@@ -19,7 +19,7 @@
 
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes.modules</artifactId>
-	<version>4.22.19-SNAPSHOT</version>
+	<version>4.37.57-SNAPSHOT</version>
 	<packaging>pom</packaging>
 	<name>UnBBayes modules (aggregator)</name>
 	<description>Builds the modules imported from SVN trunk against the current core.</description>

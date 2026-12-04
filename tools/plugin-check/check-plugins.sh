@@ -120,11 +120,12 @@ for zipdir in "$ZIPS"/*/; do
 	elif [ -n "$issue" ]; then
 		known=$((known + 1)); summary+=("KNOWN $name$with ($issue)")
 		echo "-- KNOWN $name$with ($issue)"
-		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /'
+		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /' || true
 	else
 		failed=$((failed + 1)); summary+=("FAIL $name$with")
 		echo "-- FAIL $name$with"
-		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /'
+		# || true: a check that dies before printing a FAIL line must still reach the summary (pipefail)
+		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /' || true
 		echo "$out" | grep -qE '^(OK|FAILED) ' || tail -3 "$home/check.err" | sed 's/^/   stderr: /'
 	fi
 done

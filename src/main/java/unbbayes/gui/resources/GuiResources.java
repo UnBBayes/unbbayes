@@ -303,6 +303,7 @@ public class GuiResources extends ListResourceBundle {
         {"removeStateEdit","Remove State"},
         {"renameStateEdit","Rename State"},
         {"editTableEdit","Edit Table"},
+        {"tableFunctionEdit","Apply Table Function"},
         {"selectAllItem","Select All"},
         {"pasteWarningTitle","Paste"},
         {"pasteMissingParents","{0} is not linked to {1}, which is not in this network. Its table now averages over {1}."},

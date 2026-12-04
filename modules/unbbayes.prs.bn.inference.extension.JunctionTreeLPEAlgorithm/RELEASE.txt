@@ -1,3 +1,14 @@
+UNBBAYES PLUGIN - JUNCTION TREE LPE VERSION 2.0.2
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+Base: 2.0.0, the version in the pom at the SVN import.
+
+BUG LIST
+Number	Request ID	Summary
+1	168		Random results of the Bayes factor edge strength.
+2	162		ClassCastException with permanent evidence in AssetAwareInferenceAlgorithm.
+
+
 UNBBAYES PLUGIN - LEAST AND MOST PROBABLE EXPLANATION ALGORITHMS (unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm)
 ----------------------------
 FEATURE LIST		

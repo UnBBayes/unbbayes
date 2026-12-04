@@ -6,7 +6,7 @@
 	<name>Montecarlo Logic Sampling</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.1.1-SNAPSHOT</version>
+	<version>1.1.2-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -204,14 +204,9 @@
 		</contributor>
 	</contributors>
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.datamining
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.simulation.montecarlo.sampling</url>
 	</scm>
 	<organization>
 		<name>Universidade de Brasilia - UnB</name>
@@ -258,17 +253,10 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.22.19-SNAPSHOT</version>
+				<version>4.37.57-SNAPSHOT</version>
 				<scope>provided</scope>
 			</dependency>
 			
-			
-			<!-- https://mvnrepository.com/artifact/com.esotericsoftware.yamlbeans/yamlbeans -->
-			<dependency>
-				<groupId>com.esotericsoftware.yamlbeans</groupId>
-				<artifactId>yamlbeans</artifactId>
-				<version>1.08</version>
-			</dependency>
 			
 			<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 			<dependency>

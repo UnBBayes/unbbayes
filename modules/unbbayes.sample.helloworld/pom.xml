@@ -146,14 +146,9 @@
 	</contributors>
 	
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.model.umpst
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.model.umpst
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.model.umpst
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.sample.helloworld</url>
 	</scm>
 	
 	
@@ -161,6 +156,16 @@
 		<name>Universidade de Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<!-- The core's own jars (JPF 1.5-SNAPSHOT). Maven 3.10 reuses a cached jar only if this project
+	     lists the repository it came from, so the core's repository is listed here (#395). -->
+	<repositories>
+		<repository>
+			<id>UnBBayes-repo</id>
+			<name>Jars kept in the core</name>
+			<url>file://${project.basedir}/../../lib/repository</url>
+		</repository>
+	</repositories>
+
 	<build>
 		<!-- Keep the jar name that plugins/unbbayes.plugin.module.stub/plugin.xml expects (#148) -->
 		<finalName>unbbayes.plugin.module.stub-${project.version}</finalName>
@@ -200,7 +205,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.22.19-SNAPSHOT</version>
+				<version>4.37.57-SNAPSHOT</version>
 			</dependency>
 			<dependency>
 				<!--

@@ -918,6 +918,165 @@ public class GraphPaneTest {
 		assertEquals(y0 + 40, asia.getPosition().y, 0.5);
 	}
 
+	/**
+	 * Drags {@code shape} by (dx, dy): press, five drag events, release, as the toolkit
+	 * delivers them. The component-moved events that the drag's setLocation calls queue
+	 * are run only after the release, as can happen with a real mouse.
+	 */
+	private static void postDrag(unbbayes.draw.UShape shape, int dx, int dy) {
+		int cx = shape.getWidth() / 2, cy = shape.getHeight() / 2; // inside the rounded box
+		shape.mousePressed(mouseAt(shape, java.awt.event.MouseEvent.MOUSE_PRESSED, cx, cy));
+		for (int step = 1; step <= 5; step++) {
+			// the shape moves under the mouse, so each event is relative to where it is now
+			shape.mouseDragged(mouseAt(shape, java.awt.event.MouseEvent.MOUSE_DRAGGED,
+					cx + dx / 5, cy + dy / 5));
+		}
+		shape.mouseReleased(mouseAt(shape, java.awt.event.MouseEvent.MOUSE_RELEASED, cx, cy));
+		flushEvents(); // only now: the component-moved events come after the release
+	}
+
+	private static java.awt.event.MouseEvent mouseAt(Component source, int id, int x, int y) {
+		return new java.awt.event.MouseEvent(source, id, System.currentTimeMillis(),
+				id == java.awt.event.MouseEvent.MOUSE_RELEASED ? 0
+						: java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
+				x, y, 1, false, java.awt.event.MouseEvent.BUTTON1);
+	}
+
+	/**
+	 * Two separate drags of the same node are two undo steps (#483): the first undo puts
+	 * the node where the first drag left it, the second where it started.
+	 */
+	@Test
+	public void testTwoDragsOfTheSameNodeAreTwoSteps() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		unbbayes.draw.UShape shape = pane.getNodeUShape(asia);
+		double x0 = asia.getPosition().x;
+
+		postDrag(shape, 30, 0);
+		double x1 = asia.getPosition().x;
+		assertEquals("the first drag moved the node", x0 + 30, x1, 1.5);
+		postDrag(pane.getNodeUShape(asia), 40, 0);
+		assertEquals("the second drag moved the node", x1 + 40, asia.getPosition().x, 1.5);
+
+		pane.undo();
+		assertEquals("one undo takes back only the second drag", x1, asia.getPosition().x, 1.5);
+		assertTrue(pane.canUndo());
+		pane.undo();
+		assertEquals(x0, asia.getPosition().x, 1.5);
+	}
+
+	/**
+	 * Resizing with the handles is one undo step even when the component events that copy
+	 * the new size into the node have not run yet at the release (#482).
+	 */
+	@Test
+	public void testResizeRecordedBeforeComponentEventsRun() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		unbbayes.draw.UShape shape = pane.getNodeUShape(asia);
+		flushEvents();
+		int w0 = asia.getWidth();
+		pane.onGestureStarted(shape);
+		shape.setSize(shape.getWidth() + 40, shape.getHeight());
+		pane.onGestureEnded(shape); // no flushEvents() before: the node is copied from the shape
+		assertEquals(w0 + 40, asia.getWidth());
+		assertTrue(pane.canUndo());
+		pane.undo();
+		assertEquals(w0, asia.getWidth());
+		assertEquals(w0, pane.getNodeUShape(asia).getWidth());
+	}
+
+	/**
+	 * "Resize to fit text" makes every selected node wide enough for its whole name, as
+	 * the node card draws it (no ellipsis, #481), and is one undo step.
+	 */
+	@Test
+	public void testResizeToFitTextShowsWholeNamesAndUndoes() {
+		GraphPane pane = this.window.getGraphPane();
+		java.util.Map<Node, Integer> widths = new java.util.IdentityHashMap<Node, Integer>();
+		java.util.List<String> names = new java.util.ArrayList<String>();
+		for (Node node : net.getNodes()) {
+			widths.put(node, node.getWidth());
+			names.add(node.getName());
+		}
+		select(pane, names.toArray(new String[0]));
+		pane.onResizeToFitText();
+		flushEvents();
+		for (Node node : net.getNodes()) {
+			unbbayes.draw.UShape shape = pane.getNodeUShape(node);
+			String label = shape.getLabel() == null || shape.getLabel().isEmpty()
+					? shape.getName() : shape.getLabel();
+			int textWidth = shape.getTextRect(label).width; // in the label font, as painted
+			java.awt.geom.Rectangle2D.Double body = unbbayes.draw.NodeStyle.body(shape.getWidth(),
+					shape.getHeight());
+			int room = (int) body.width - unbbayes.draw.NodeStyle.LABEL_INSET_LEFT
+					- unbbayes.draw.NodeStyle.LABEL_INSET_RIGHT;
+			assertTrue(node.getName() + " is drawn whole: " + textWidth + " <= " + room,
+					textWidth <= room);
+		}
+		assertTrue(pane.canUndo());
+		pane.undo();
+		assertFalse("one step for all nodes", pane.canUndo());
+		for (Node node : net.getNodes()) {
+			assertEquals(node.getName(), (int) widths.get(node), node.getWidth());
+		}
+	}
+
+	/** Applying a table function (here: uniform) to a node's table is one undo step (#484). */
+	@Test
+	public void testTableFunctionIsUndoable() throws Exception {
+		GraphPane pane = this.window.getGraphPane();
+		Node dyspnoea = net.getNode("Dyspnoea");
+		unbbayes.prs.bn.ProbabilisticTable table = (unbbayes.prs.bn.ProbabilisticTable)
+				((unbbayes.prs.bn.ProbabilisticNode) dyspnoea).getProbabilityFunction();
+		float before = table.getValue(0);
+		float uniform = 1f / table.getVariableAt(0).getStatesSize();
+		assertTrue("the table is not uniform yet", Math.abs(before - uniform) > 1e-3);
+		this.window.getController().createTable(dyspnoea);
+		PNEditionPane edition = this.window.getNetWindowEdition();
+		java.awt.Container cpt = edition.getCPTPane();
+		javax.swing.JComboBox combo = find(cpt, javax.swing.JComboBox.class);
+		for (int i = 0; i < combo.getItemCount(); i++) {
+			if (combo.getItemAt(i) instanceof unbbayes.prs.bn.cpt.impl.UniformTableFunction) {
+				combo.setSelectedIndex(i);
+			}
+		}
+		assertTrue(combo.getSelectedItem() instanceof unbbayes.prs.bn.cpt.impl.UniformTableFunction);
+		// the Apply button sits next to the combo box (the combo has an arrow button of its own)
+		java.awt.Container functions = combo.getParent();
+		javax.swing.JButton apply = null;
+		for (Component c : functions.getComponents()) {
+			if (c instanceof javax.swing.JButton) {
+				apply = (javax.swing.JButton) c;
+			}
+		}
+		assertNotNull(apply);
+		apply.doClick();
+		assertEquals("uniform over the states", uniform, table.getValue(0), 1e-6);
+		assertTrue(pane.canUndo());
+		pane.undo();
+		assertEquals(before, table.getValue(0), 1e-6);
+		pane.redo();
+		assertEquals(uniform, table.getValue(0), 1e-6);
+	}
+
+	/** The first component of {@code type} under {@code root}, depth first. */
+	private static <T> T find(java.awt.Container root, Class<T> type) {
+		for (Component c : root.getComponents()) {
+			if (type.isInstance(c)) {
+				return type.cast(c);
+			}
+			if (c instanceof java.awt.Container) {
+				T found = find((java.awt.Container) c, type);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
 	/** Pressing and releasing on a node without moving it records nothing. */
 	@Test
 	public void testClickWithoutMovingRecordsNothing() {

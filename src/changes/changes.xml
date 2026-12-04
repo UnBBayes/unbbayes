@@ -8,6 +8,171 @@
 	</properties>
 	<body>
 	
+		<release version="4.37.57" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="add">
+				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="50">
+				Modern node style; the probability table, decision, utility and continuous node editors restyled like the canvas. (50, 79)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="4">
+				Shortcuts use Command on macOS and Ctrl elsewhere. (4)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="5">
+				Edit menu (Undo, Redo, Cut, Copy, Paste, Delete, Select All); cut, copy and paste keep arcs and tables. (5, 9, 10)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="12">
+				Undo and redo for every edit: add, delete, move and resize nodes; arcs; names, descriptions, states and table cells. (12)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="33">
+				Evidence tree in the style of the canvas. (33)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="32">
+				View &gt; Show Grid. (32)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="57">
+				Evidence tree order: graph position, alphabetical, evidence first or file order. (57)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="59">
+				Zoom and pan the network canvas. (59)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="85">
+				Load and save influence diagrams in the Netica .dne format. (85)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="116">
+				Problems that do not stop a file from loading are listed after opening it, translated, with their lines. (116, 120)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="117">
+				Compiling and evaluating run in the background and can be cancelled. (117, 121)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="45">
+				Settings (config.cfg) are saved per user; the copy in the installation folder is read as defaults. (45)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="74">
+				Evaluation dialog in English and Portuguese. (74)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="449">
+				Help &gt; User guide opens the documentation site (in Portuguese when the interface is); the old JavaHelp help is removed. (449)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="3">
+				Node labels used a misspelled font name ("SanSerif"). (3)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="11">
+				Copy and paste in compiled mode, with an empty table selection, and Select All. (11)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="21">
+				XMLBIF parents were not ordered like the table on load. (21)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="34">
+				Swing was started outside the event dispatch thread. (34)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="36">
+				Plug-ins were not found when UnBBayes was started from another folder. (36)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="41">
+				unbbayes.sh did not start UnBBayes. (41)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="38">
+				Files without an extension failed to load. (38)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="39">
+				XMLBIF load errors hid their cause. (39)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="35">
+				Reloading plug-ins leaked listeners. (35)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="47">
+				XMLBIF files of different versions were loaded into the same network. (47)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="56">
+				Monte Carlo evaluation did not use the exact posterior of each sampled evidence. (56)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="53">
+				Closed network windows were never garbage collected. (53)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="61">
+				Fast likelihood weighting and memory-efficient evaluations: exact posterior and a real error estimate. (61)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="69">
+				Integer overflow of the number of sampled configurations; warning for target states never sampled. (69)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="71">
+				The XMLBIF 0.4 writer wrote invalid files. (71)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="73">
+				Too-large exact evaluations are refused; nodes with up to 256 states can be sampled. (73)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="37">
+				Paste matched nodes by name instead of identity. (37)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="64">
+				Scrolling the canvas lost the selection. (64)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="80">
+				A missing pinch-zoom export was reported on every gesture. (80)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="83">
+				.dne files were saved with syntax Netica does not read. (83)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="101">
+				.net node names with parentheses failed to load. (101)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="100">
+				The edit pane's divider moved when coming back from compiled mode. (100)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="102">
+				Saving continuous nodes as .net crashed; they are now refused with a message. (102)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="103">
+				Line breaks and separators in .net labels and hierarchies were not escaped. (103)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="109">
+				Quoted strings in .net files were not escaped. (109)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="111">
+				.dne strings were not escaped as Netica does, and the charset was wrong. (111)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="113">
+				.dne user blocks and state titles failed to load; time delays and parameters now fail clearly. (113)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="104">
+				The compiled card size was stored in the node. (104)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="125">
+				Findings were lost after an evaluation; windows could be closed while compiling. (125)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="130">
+				Loading a file or cloning a network replaced the colours of every node. (130)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="135">
+				The compilation pane was added outside the event dispatch thread. (135)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="142">
+				Likelihood virtual nodes stayed after reset or removing evidence. (142)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="159">
+				Editor and text-mode fixes from the user guide review. (159)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="178">
+				Re-entrant propagate in IterativeSecondOrderJunctionTreeAlgorithm. (178)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="481">
+				Resize to fit text left every node name cut off with an ellipsis. (481)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="482">
+				Resizing a node with its handles was not always undoable. (482)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="483">
+				Two separate moves of the same node were merged into one undo step. (483)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="484">
+				Table functions (normalize, uniform, fill uniform) could not be undone. (484)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="438">
+				The evidence tree used a decimal point whatever the interface language. (438)
+			</action>
+		</release>
+
 		<release version="4.10.4" date="2011-06-16" description="Third UnBBayes Plugin Framework release">
 			<action dev="Rommel Carvalho" type="add" issue="3317552">
 				Add transparency and shadow when saving graph.

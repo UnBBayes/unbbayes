@@ -111,8 +111,8 @@ public class EvidenceTree extends JTree {
 		this.net = sen;
 		this.netWindow = netWindow; 
 		
-		nf = NumberFormat.getInstance(Locale.US);
-		nf.setMaximumFractionDigits(2);
+		// the interface's locale, as the canvas cards use (#438): 9,24 in Portuguese
+		nf = numberFormat(Locale.getDefault());
 
 		// Rows styled like the canvas cards: type glyph and name, then one row per state
 		// with its value and a probability bar (issue #33)
@@ -599,6 +599,22 @@ public class EvidenceTree extends JTree {
 			}
 		}
 	}
+
+	/**
+	 * The format of the values in the tree: at most two decimals, the locale's decimal
+	 * separator (a comma in Portuguese, #438) and no grouping, so a utility of 1234.5 is
+	 * written {@code 1234,5} and never {@code 1.234,5}, which the renderer could not read.
+	 *
+	 * @param locale the locale of the interface
+	 * @return a new format
+	 */
+	static NumberFormat numberFormat(Locale locale) {
+		NumberFormat format = NumberFormat.getInstance(locale);
+		format.setMaximumFractionDigits(2);
+		format.setGroupingUsed(false);
+		return format;
+	}
+
 	
 
 	/**
@@ -607,7 +623,7 @@ public class EvidenceTree extends JTree {
 	 * @param local local of number's format.
 	 */
 	public void setNumberFormat(Locale local) {
-		nf = NumberFormat.getInstance(local);
+		nf = numberFormat(local);
 	}
 
 	private DefaultMutableTreeNode findUserObject(Node node) {

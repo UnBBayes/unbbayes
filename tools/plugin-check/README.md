@@ -32,3 +32,23 @@ fixes them (for example `unbbayes.prs.medg #453`). The check reports them as **K
 passes, so CI stays green while the fix is open. When a listed plug-in loads again, the check fails
 with **FIXED** until its line is removed, so the list can't go stale. Add a line only together
 with an open issue.
+
+## API tutorials
+
+`run-api-tutorials.sh` checks that each plug-in also **runs** the way an API tutorial tells readers to use it
+(issue #443, release bar #408 step 3b). Run it after `check-plugins.sh`, which leaves one installed download
+per ZIP in `target/plugin-check/check/`:
+
+```sh
+tools/plugin-check/run-api-tutorials.sh               # every docs/tutorials/*-api.md
+tools/plugin-check/run-api-tutorials.sh learning-api  # only the pages whose name contains this text
+```
+
+Each API page names its plug-in, main class and arguments in a marker, for example
+`<!-- api-tutorial: plugin=unbbayes.learning main=LearnFromData args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->`.
+The script takes the program from the page's ```` ```java title="LearnFromData.java" ```` block, compiles it
+against that plug-in's installed download (`unbbayes-*.jar`, `lib/*` and every jar in `plugins/`), runs it
+from the repository root, and compares what it prints with the page's ```` ```text title="Output" ```` block.
+It prints `OK` or `FAIL` with a diff per page and exits 1 if any page fails. Its files go into
+`target/api-tutorials/<page>/`. CI runs it in the `plugins` job, after the module tests that check the GUI
+tutorial pages (`*PageTest`).

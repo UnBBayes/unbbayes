@@ -195,14 +195,9 @@
 		</contributor>
 	</contributors>
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.datamining
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/MarkovEngine</url>
 	</scm>
 	<organization>
 		<name>Universidade de Brasilia - UnB</name>
@@ -253,14 +248,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.22.19-SNAPSHOT</version>
+				<version>4.37.57-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- This also depends on MPE/LPE and value tree algorithms -->
 			<dependency>
 				<groupId>edu.gmu</groupId>
 				<artifactId>unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm</artifactId>
-				<version>2.0.0-SNAPSHOT</version>
+				<version>2.0.2-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- This is for dynamic JT compilation algorithm -->
