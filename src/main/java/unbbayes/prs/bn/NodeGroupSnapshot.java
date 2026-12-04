@@ -82,6 +82,41 @@ public final class NodeGroupSnapshot {
 				restoreTable(saved);
 			}
 		}
+
+		/**
+		 * True if {@code other} saved the same tables with the same content: the same owners
+		 * (the same objects, in the same order), variables, values and parent order. Used to
+		 * tell whether an edit changed any table (issue #12, slice 5).
+		 */
+		public boolean sameAs(TableState other) {
+			if (other == null || other.tables.size() != tables.size()) {
+				return false;
+			}
+			for (int i = 0; i < tables.size(); i++) {
+				SavedTable a = tables.get(i);
+				SavedTable b = other.tables.get(i);
+				if (a.owner != b.owner || !sameObjects(a.variables, b.variables)
+						|| !sameObjects(a.parents, b.parents)
+						// compares bits, so NaN equals NaN and the check is exact
+						|| !java.util.Arrays.equals(a.values, b.values)) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/** True if both lists hold the same objects in the same order (not {@code equals}). */
+		private static boolean sameObjects(List<?> a, List<?> b) {
+			if (a.size() != b.size()) {
+				return false;
+			}
+			for (int i = 0; i < a.size(); i++) {
+				if (a.get(i) != b.get(i)) {
+					return false;
+				}
+			}
+			return true;
+		}
 	}
 
 	/**
@@ -233,8 +268,9 @@ public final class NodeGroupSnapshot {
 	 * Puts a saved table back: the same variables in the same order (arcs re-added above
 	 * appended their parent at the end, so the order can differ), the same values, and the
 	 * owner's parent list in its saved order. Skipped if the table no longer has exactly the
-	 * saved variables (e.g. an arc could not be restored): better a default table than
-	 * values in the wrong cells.
+	 * saved variables (e.g. an arc could not be restored), or not the saved size (a
+	 * variable has another number of states now): better a default table than values in
+	 * the wrong cells.
 	 */
 	private static void restoreTable(SavedTable saved) {
 		PotentialTable table = SelectionSnapshot.tableOf(saved.owner);
@@ -250,7 +286,12 @@ public final class NodeGroupSnapshot {
 				return;
 			}
 		}
-		// Same variables, so the same table size: relabel the columns in the saved order
+		// A variable's number of states can differ from when the table was saved (e.g. a state
+		// added since): the values would not fit, so leave the table as it is
+		if (table.tableSize() != saved.values.length) {
+			return;
+		}
+		// Same variables and size: relabel the columns in the saved order
 		// (setVariableAt does not move data) and write the saved values over all of them.
 		for (int i = 0; i < saved.variables.size(); i++) {
 			table.setVariableAt(i, saved.variables.get(i));
