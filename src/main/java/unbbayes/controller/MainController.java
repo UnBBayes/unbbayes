@@ -75,6 +75,8 @@ public class MainController {
 	/**
 	 * Load the configuration file and setting the configurations object in the 
 	 * ConfigurationsController. 
+	 * The user's own file is read if it exists, else the installation copy as defaults
+	 * (see {@link ConfigurationsController#getConfigurationsFileToLoad()}, issue #45).
 	 * 
 	 * @throws IOException Exception try to read the configurations file
 	 */
@@ -83,7 +85,7 @@ public class MainController {
 		ConfigurationsIO configurationsIO = new ConfigurationsIOInputStream(); 
 		
 		try {
-			Configurations configurations = configurationsIO.load(new File(configController.getFileConfigurationsPath()));
+			Configurations configurations = configurationsIO.load(configController.getConfigurationsFileToLoad());
 			configController.setConfigurations(configurations); 
 			configController.setFileOpenedSucessfull(true); 
 		} catch (IOException e) { 
@@ -92,10 +94,17 @@ public class MainController {
 		}
 	}
 	
+	/**
+	 * Saves the configurations to the per-user configuration file
+	 * ({@link ConfigurationsController#getUserConfigurationsFile()}), creating its folder if
+	 * needed. The installation copy is never written, so saving works on a read-only
+	 * installation (issue #45).
+	 * @throws IOException if the folder cannot be created or the file cannot be written
+	 */
 	public void saveConfigurations() throws IOException{
 		ConfigurationsController configController = ConfigurationsController.getInstance(); 
 		ConfigurationsIO configurationsIO = new ConfigurationsIOInputStream(); 
-		configurationsIO.save(new File(configController.getFileConfigurationsPath()), configController.getConfigurations());
+		configurationsIO.save(configController.prepareUserConfigurationsFile(), configController.getConfigurations());
 	}
 
 	/**
@@ -343,6 +352,8 @@ public class MainController {
 					mod.setFile(currentFile);
 					Thread.sleep(1);
 					this.getScreen().addWindow(mod);
+					final UnBBayesModule opened = mod;
+					javax.swing.SwingUtilities.invokeLater(() -> getScreen().showLoadWarnings(opened, currentFile));
 				}
 			}
 		} catch (Exception e) {

@@ -14,9 +14,8 @@
 		</license>
 	</licenses>
 	<issueManagement>
-		<system>SourceForge Tracker</system>
-		<url>http://sourceforge.net/tracker/?group_id=47519
-		</url>
+		<system>GitHub Issues</system>
+		<url>https://github.com/UnBBayes/unbbayes/issues</url>
 	</issueManagement>
 	<!--
 		ciManagement> <system>Continuum</system>
@@ -211,14 +210,9 @@
 		</contributor>
 	</contributors>
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes</url>
 	</scm>
 	<organization>
 		<name>University of Brasilia - UnB</name>
@@ -251,6 +245,23 @@
 							<classpathPrefix>lib</classpathPrefix>
 						</manifest>
 					</archive>
+				</configuration>
+			</plugin>
+			<plugin>
+				<!-- Same version Maven 3.9 picks by default; pinned so that the listener and
+					-Dsurefire.runOrder=reversealphabetical|random (with -Dsurefire.runOrder.random.seed)
+					behave the same everywhere (issue #123). -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.2.5</version>
+				<configuration>
+					<properties>
+						<property>
+							<!-- prints "[global-state-leak] ..." for global state a test class leaves behind -->
+							<name>listener</name>
+							<value>unbbayes.testutil.GlobalStateLeakListener</value>
+						</property>
+					</properties>
 				</configuration>
 			</plugin>
 			<plugin>
@@ -353,6 +364,12 @@
 		<dependency>
 			<groupId>com.formdev</groupId>
 			<artifactId>flatlaf</artifactId>
+			<version>3.8</version>
+		</dependency>
+		<!-- SVG icons (FlatSVGIcon, backed by jsvg) for the toolbars (issue #8). -->
+		<dependency>
+			<groupId>com.formdev</groupId>
+			<artifactId>flatlaf-extras</artifactId>
 			<version>3.8</version>
 		</dependency>
 

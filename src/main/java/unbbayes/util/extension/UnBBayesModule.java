@@ -8,6 +8,7 @@ import javax.swing.JInternalFrame;
 import unbbayes.gui.IPersistenceAwareWindow;
 import unbbayes.gui.UnBBayesFrame;
 import unbbayes.io.BaseIO;
+import unbbayes.io.LoadWarning;
 
 /**
  * Plugins for UnBBayes core is expected to extend this class.
@@ -167,6 +168,18 @@ public abstract class UnBBayesModule extends JInternalFrame implements
 
 	public void setFile(File file) {
 		this.file = file;
+	}
+
+	/**
+	 * Gets the non-fatal problems found while loading the file of this module with
+	 * {@link #openFile(File)} (issue #116), which the main window shows after opening the file.
+	 * Modules that load files should override it, e.g. returning
+	 * {@link BaseIO#getLoadWarnings()} of the reader they used.
+	 * @return the warnings; empty (the default) if there are none or the module does not report them.
+	 * @see LoadWarning
+	 */
+	public java.util.List<LoadWarning> getLoadWarnings() {
+		return java.util.Collections.emptyList();
 	}
 
 }

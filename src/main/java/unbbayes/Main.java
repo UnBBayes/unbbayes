@@ -2,6 +2,8 @@ package unbbayes;
 
 import java.io.IOException;
 
+import javax.swing.SwingUtilities;
+
 import unbbayes.controller.MainController;
 import unbbayes.example.TextModeRunner;
 import unbbayes.gui.Theme;
@@ -17,6 +19,10 @@ import unbbayes.util.Debug;
  *@author Shou Matsumoto
  *@version 13-08-2009
  *			Added console mode.
+ *
+ * The graphical user interface is created on the Swing event dispatch thread
+ * (see {@link #startGraphicalMode(String[])}), as required by Swing's
+ * single-thread rule (issue #36).
  */
 
 public class Main {
@@ -64,17 +70,70 @@ public class Main {
     		// run command line mode
     		TextModeRunner.main(args);
     	} else {
-    		// graphical mode
-    		try {
-    			Theme.installAtStartup();
-    		} catch (Throwable t) {
-    			// keep the platform default look and feel
-    			System.err.println("Could not install the UnBBayes theme: " + t);
-    		}
-    		MainController controller = new MainController();
-    		controller.handleCommandLineArguments(args);
+    		// graphical mode: build and show the GUI on the event dispatch thread
+    		startGraphicalMode(args);
     	}
     	
+    }
+    
+    /**
+     * Starts the graphical user interface (the {@link MainController} and its
+     * {@link unbbayes.gui.UnBBayesFrame}) on the Swing event dispatch thread
+     * and returns immediately.
+     * <p>
+     * Swing components must be created and accessed only on the event dispatch thread (EDT).
+     * Building the main frame directly on the thread that runs {@link #main(String[])}
+     * may cause intermittent painting glitches or deadlocks, so the start-up
+     * is posted with {@link SwingUtilities#invokeLater(Runnable)} instead (issue #36).
+     * </p>
+     * @param args : command line arguments, passed to {@link MainController#handleCommandLineArguments(String[])}
+     * (e.g. a network file to open).
+     * @see #startGraphicalMode(String[], GuiStarter)
+     */
+    public static void startGraphicalMode(final String[] args) {
+    	startGraphicalMode(args, new GuiStarter() {
+			public void start(String[] arguments) {
+				// install the UnBBayes look and feel (issue #2) before any window is built
+				try {
+					Theme.installAtStartup();
+				} catch (Throwable t) {
+					// keep the platform default look and feel
+					System.err.println("Could not install the UnBBayes theme: " + t);
+				}
+				MainController controller = new MainController();
+				controller.handleCommandLineArguments(arguments);
+			}
+		});
+    }
+    
+    /**
+     * Runs the given GUI start-up routine on the Swing event dispatch thread,
+     * using {@link SwingUtilities#invokeLater(Runnable)}.
+     * This method returns immediately (it does not wait for the routine to finish).
+     * It is separated from {@link #startGraphicalMode(String[])} so that
+     * the threading policy can be tested without opening the real main window.
+     * @param args : command line arguments to pass to the starter.
+     * @param starter : the routine that builds the GUI. Must not be null.
+     */
+    static void startGraphicalMode(final String[] args, final GuiStarter starter) {
+    	SwingUtilities.invokeLater(new Runnable() {
+			public void run() {
+				starter.start(args);
+			}
+		});
+    }
+    
+    /**
+     * A routine that builds and shows the graphical user interface.
+     * {@link Main#startGraphicalMode(String[], GuiStarter)} always calls it
+     * on the Swing event dispatch thread.
+     */
+    interface GuiStarter {
+    	/**
+    	 * Builds and shows the GUI.
+    	 * @param args : the command line arguments of the application.
+    	 */
+    	void start(String[] args);
     }
     
 }
