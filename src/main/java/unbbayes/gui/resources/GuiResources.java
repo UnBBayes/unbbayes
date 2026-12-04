@@ -55,7 +55,8 @@ public class GuiResources extends ListResourceBundle {
 		{"motifToolTip","Motif Look And Feel"},
 		{"windowsToolTip","Windows Look And Feel"},
 		{"homeSystemToolTip","Home System Look And Feel"},
-		{"tileToolTip","Organize windows in tile"},
+		{"tileToolTip","Organize windows from top to bottom"},
+		{"tileHorizontallyToolTip","Organize windows side by side"},
 		{"cascadeToolTip","Organize windows in cascade"},
 		
 		{"globalOptionTitle","Global Option"},
@@ -283,7 +284,8 @@ public class GuiResources extends ListResourceBundle {
         {"MedicalMetaphorItem","Medical Metaphor"},
         {"UnBMinerItem","UnBMiner"},
         {"cascadeItem","Cascade"},
-        {"tileItem","Tile"},
+        {"tileItem","Tile top to bottom"},
+        {"tileHorizontallyItem","Tile side by side"},
         {"helpItem","Help"},
         {"aboutItem","About UnBBayes"},
         
@@ -306,6 +308,7 @@ public class GuiResources extends ListResourceBundle {
         {"windowsItemMn","H"},
         {"cascadeItemMn","C"},
         {"tileItemMn","T"},
+        {"tileHorizontallyItemMn","S"},
         {"helpItemMn","H"},
         {"aboutItemMn","A"},
         {"newBNMn","B"},

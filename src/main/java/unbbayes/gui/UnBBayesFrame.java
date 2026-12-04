@@ -1036,7 +1036,7 @@ public class UnBBayesFrame extends JFrame {
 				iconController.getCascadeIcon());
 		JMenuItem tileItem = new JMenuItem(resource.getString("tileItem"),
 				iconController.getTileIcon());
-		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileItem"),
+		JMenuItem tileHorizontallyItem = new JMenuItem(resource.getString("tileHorizontallyItem"),
 				iconController.getTileHorizontallyIcon());
 		JMenuItem helpItem = new JMenuItem(resource.getString("helpItem"),
 				iconController.getHelpIcon());
@@ -1051,7 +1051,7 @@ public class UnBBayesFrame extends JFrame {
 		homeItem.setMnemonic(resource.getString("windowsItemMn").charAt(0));
 		cascadeItem.setMnemonic(resource.getString("cascadeItemMn").charAt(0));
 		tileItem.setMnemonic(resource.getString("tileItemMn").charAt(0));
-		tileHorizontallyItem.setMnemonic('h');
+		tileHorizontallyItem.setMnemonic(resource.getString("tileHorizontallyItemMn").charAt(0));
 		helpItem.setMnemonic(resource.getString("helpItemMn").charAt(0));
 		aboutItem.setMnemonic(resource.getString("aboutItemMn").charAt(0));
 
@@ -1907,7 +1907,7 @@ public class UnBBayesFrame extends JFrame {
 		tile.setToolTipText(resource.getString("tileToolTip"));
 		cascade.setToolTipText(resource.getString("cascadeToolTip"));
 		
-		tileHorizontally.setToolTipText(resource.getString("tileToolTip"));
+		tileHorizontally.setToolTipText(resource.getString("tileHorizontallyToolTip"));
 	}
 
 	/**
