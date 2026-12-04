@@ -4,6 +4,10 @@ package unbbayes.io;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.ResourceBundle;
 
 import javax.xml.bind.JAXBException;
@@ -59,37 +63,69 @@ public class XMLBIFIO implements BaseIO{
 		if (index > 0) {
 			id = id.substring(0, index);
 		}
-		ProbabilisticNetwork pn = new ProbabilisticNetwork(id);	
-		// Try the newest format first and fall back to older ones. Each failure is kept,
-		// so that if no version can read the file the caller can see why each one
-		// failed instead of only a generic "format not supported" message (#39).
-		Exception version6Failure;
-		try { 
-			unbbayes.io.xmlbif.version6.XMLBIFIO.loadXML(input, pn);
-			return pn;
-		} catch (Exception e) {
-			version6Failure = e;
+		// Try the newest format first and fall back to older ones.
+		return load(input, id, VERSION_LOADERS);
+	}
+
+	/**
+	 * Reads a network file into a given network. One implementation per XMLBIF version;
+	 * {@link #load(File)} tries them in turn.
+	 */
+	interface VersionLoader {
+		/**
+		 * Reads {@code input} into {@code network}.
+		 * @param input the file to read
+		 * @param network an empty network to fill
+		 * @throws Exception if the file cannot be read in this version. The network may
+		 * have been partly filled by then.
+		 */
+		void loadXML(File input, ProbabilisticNetwork network) throws Exception;
+	}
+
+	/** The XMLBIF loaders {@link #load(File)} tries, newest version (0.6, 0.5, 0.4) first. */
+	static final List<VersionLoader> VERSION_LOADERS = Collections.unmodifiableList(Arrays.<VersionLoader>asList(
+			unbbayes.io.xmlbif.version6.XMLBIFIO::loadXML,
+			unbbayes.io.xmlbif.version5.XMLBIFIO::loadXML,
+			unbbayes.io.xmlbif.version4.XMLBIFIO::loadXML));
+
+	/**
+	 * Tries each loader in order and returns the network read by the first one that
+	 * succeeds.
+	 *
+	 * <p>Each attempt reads into a new, empty network. A loader can fail part-way, after it
+	 * has already added nodes, set the network name and so on (the XMLBIF 0.6 loader does
+	 * this for a file whose edge names an unknown node), so the next attempt must not start
+	 * from what it left behind (#48).</p>
+	 *
+	 * @param input the file to read
+	 * @param id the id of the network to create
+	 * @param loaders the loaders to try, in order; must not be empty
+	 * @return the network read by the first loader that succeeds
+	 * @throws LoadException if every loader fails. The exception raised by each attempt is
+	 * attached to it as a suppressed exception, in the order the loaders were tried (#39).
+	 */
+	ProbabilisticNetwork load(File input, String id, List<VersionLoader> loaders) throws LoadException {
+		// Each failure is kept, so that if no version can read the file the caller can see
+		// why each one failed instead of only a generic "format not supported" message (#39).
+		List<Exception> failures = new ArrayList<Exception>(loaders.size());
+		for (VersionLoader loader : loaders) {
+			// A fresh network per attempt: a failed attempt may have left nodes in its own (#48).
+			ProbabilisticNetwork pn = new ProbabilisticNetwork(id);
+			try {
+				loader.loadXML(input, pn);
+				return pn;
+			} catch (Exception e) {
+				failures.add(e);
+			}
 		}
-		Exception version5Failure;
-		try {
-			unbbayes.io.xmlbif.version5.XMLBIFIO.loadXML(input, pn);
-			return pn;
-		} catch (Exception e) {
-			version5Failure = e;
+		LoadException loadException = new LoadException(resource.getString("UnsupportedError"));
+		// Newest version first: for a file in the current format, the 0.6 failure is the real cause.
+		for (Exception failure : failures) {
+			loadException.addSuppressed(failure);
 		}
-		try {
-			unbbayes.io.xmlbif.version4.XMLBIFIO.loadXML(input, pn);
-			return pn;
-		} catch (Exception version4Failure) {
-			LoadException loadException = new LoadException(resource.getString("UnsupportedError"));
-			// Newest version first: for a file in the current format, the 0.6 failure is the real cause.
-			loadException.addSuppressed(version6Failure);
-			loadException.addSuppressed(version5Failure);
-			loadException.addSuppressed(version4Failure);
-			// Failures of the older versions are expected while falling back, so log only here.
-			Debug.println(getClass(), "Could not load " + input + " using XMLBIF version 0.6, 0.5 or 0.4.", loadException);
-			throw loadException;
-		}
+		// Failures of the older versions are expected while falling back, so log only here.
+		Debug.println(getClass(), "Could not load " + input + " using XMLBIF version 0.6, 0.5 or 0.4.", loadException);
+		throw loadException;
 	}
 	
 	
