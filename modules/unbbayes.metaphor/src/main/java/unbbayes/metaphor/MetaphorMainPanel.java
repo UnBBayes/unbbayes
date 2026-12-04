@@ -185,7 +185,18 @@ public class MetaphorMainPanel extends JPanel
 
   void diagnosticButton_actionPerformed(ActionEvent e)
   {   jTabbedPane1.setSelectedIndex(1);
-      metaphorTree.propagate();
+      try {
+          metaphorTree.propagate();
+      } catch (Exception ex) {
+          // report instead of showing results computed without the evidence (#370)
+          java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "Propagation failed", ex);
+          java.util.ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
+                  unbbayes.metaphor.resources.Resources.class.getName());
+          javax.swing.JOptionPane.showMessageDialog(this,
+                  java.text.MessageFormat.format(resource.getString("propagationError"), String.valueOf(ex.getMessage())),
+                  resource.getString("frameTitle"), javax.swing.JOptionPane.ERROR_MESSAGE);
+          return;
+      }
       metaphorResult.updateResults();
   }
 
