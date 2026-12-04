@@ -86,4 +86,12 @@ public class ShortcutsTest {
 			assertEquals(KeyEvent.VK_F1, help.getKeyCode());
 		}
 	}
+
+	@Test
+	public void platformDefaultMaskMatchesTheOperatingSystem() {
+		int expected = Shortcuts.isMac() ? InputEvent.META_DOWN_MASK : InputEvent.CTRL_DOWN_MASK;
+		assertEquals(expected, Shortcuts.platformDefaultMask());
+		// with or without a display, the menu mask agrees with the platform
+		assertEquals(expected, Shortcuts.menuMask());
+	}
 }

@@ -25,17 +25,23 @@ public final class Shortcuts {
 	/**
 	 * The platform's menu shortcut modifier, as an extended ({@code *_DOWN_MASK}) mask:
 	 * {@link InputEvent#META_DOWN_MASK} on macOS, {@link InputEvent#CTRL_DOWN_MASK} elsewhere.
-	 * Falls back to Ctrl when there is no display (headless tests, servers).
+	 * Without a display (headless tests, servers) it is decided from the OS name, so it
+	 * still matches the key bindings look-and-feels install (FlatLaf uses ⌘ on macOS).
 	 */
 	public static int menuMask() {
 		if (GraphicsEnvironment.isHeadless()) {
-			return InputEvent.CTRL_DOWN_MASK;
+			return platformDefaultMask();
 		}
 		try {
 			return Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
 		} catch (HeadlessException e) {
-			return InputEvent.CTRL_DOWN_MASK;
+			return platformDefaultMask();
 		}
+	}
+
+	/** ⌘ on macOS, Ctrl elsewhere, without asking the toolkit. */
+	static int platformDefaultMask() {
+		return isMac() ? InputEvent.META_DOWN_MASK : InputEvent.CTRL_DOWN_MASK;
 	}
 
 	/** True if the platform's menu shortcut key (⌘ or Ctrl) is held during {@code event}. */

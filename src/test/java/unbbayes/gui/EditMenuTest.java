@@ -1,0 +1,155 @@
+package unbbayes.gui;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.util.ResourceBundle;
+
+import javax.swing.JInternalFrame;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+
+import org.junit.Before;
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import com.formdev.flatlaf.FlatLightLaf;
+
+import unbbayes.gui.EditMenu.Command;
+import unbbayes.gui.EditMenu.Target;
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.util.clipboard.InternalClipboard;
+
+/**
+ * Unit tests for {@link EditMenu}: where each command goes and what it does on the canvas.
+ * Real key presses and the macOS menu bar are checked separately (screenshots and an
+ * end-to-end run, see the pull request).
+ */
+public class EditMenuTest {
+
+	private NetworkWindow window;
+	private ProbabilisticNetwork net;
+
+	@BeforeClass
+	public static void useFlatLaf() {
+		// FlatLaf maps text-field shortcuts to ⌘ on macOS and Ctrl elsewhere, like Shortcuts
+		FlatLightLaf.setup();
+	}
+
+	@Before
+	public void loadNetwork() throws Exception {
+		File input = new File(getClass().getResource("/ChestClinic2.net").toURI());
+		net = (ProbabilisticNetwork) new NetIO().load(input);
+		window = new NetworkWindow(net);
+		window.getGraphPane().update();
+		InternalClipboard.getInstance().putToClipboard(null);
+	}
+
+	private EditMenu menu(final JInternalFrame selected) {
+		ResourceBundle resource = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources");
+		return new EditMenu(resource, new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return selected;
+			}
+		});
+	}
+
+	@Test
+	public void menuHasAllItemsWithStandardShortcuts() {
+		EditMenu menu = menu(null);
+		for (Command command : Command.values()) {
+			assertNotNull(command.name(), menu.getItem(command));
+		}
+		assertEquals(Command.COPY.getAccelerator(), menu.getItem(Command.COPY).getAccelerator());
+		assertEquals(null, menu.getItem(Command.DELETE).getAccelerator());
+	}
+
+	@Test
+	public void undoAndRedoAreDisabledUntilImplemented() {
+		EditMenu menu = menu(window);
+		assertFalse(menu.getItem(Command.UNDO).isEnabled());
+		assertFalse(menu.getItem(Command.REDO).isEnabled());
+		assertTrue(menu.getItem(Command.PASTE).isEnabled());
+	}
+
+	@Test
+	public void canvasIsTargetWhenNothingElseHasFocus() {
+		assertEquals(Target.CANVAS, EditMenu.resolveTarget(Command.COPY, null, window));
+		assertEquals(Target.CANVAS, EditMenu.resolveTarget(Command.DELETE, new JPanel(), window));
+	}
+
+	@Test
+	public void textFieldHandlesItsOwnCopyPasteAndDelete() {
+		JTextField field = new JTextField("node name");
+		assertEquals(Target.FOCUSED_COMPONENT, EditMenu.resolveTarget(Command.COPY, field, window));
+		assertEquals(Target.FOCUSED_COMPONENT, EditMenu.resolveTarget(Command.PASTE, field, window));
+		assertEquals(Target.FOCUSED_COMPONENT, EditMenu.resolveTarget(Command.DELETE, field, window));
+	}
+
+	@Test
+	public void canvasFocusDoesNotCountAsTextComponent() {
+		// GraphPane has its own key listener, but Edit commands must reach its methods
+		assertEquals(Target.CANVAS, EditMenu.resolveTarget(Command.PASTE, window.getGraphPane(), window));
+	}
+
+	@Test
+	public void noTargetWithoutNetworkWindow() {
+		assertEquals(Target.NONE, EditMenu.resolveTarget(Command.COPY, null, null));
+		assertEquals(Target.NONE, EditMenu.resolveTarget(Command.COPY, null, new JInternalFrame()));
+		assertEquals(Target.NONE, EditMenu.resolveTarget(Command.UNDO, null, window));
+	}
+
+	@Test
+	public void selectAllCopyPasteOnCanvasDuplicatesNetwork() {
+		int before = net.getNodeCount();
+		EditMenu.performOnCanvas(Command.SELECT_ALL, window.getGraphPane());
+		EditMenu.performOnCanvas(Command.COPY, window.getGraphPane());
+		EditMenu.performOnCanvas(Command.PASTE, window.getGraphPane());
+		assertEquals(2 * before, net.getNodeCount());
+	}
+
+	@Test
+	public void deleteOnCanvasRemovesSelection() {
+		int before = net.getNodeCount();
+		window.getGraphPane().getNodeUShape(net.getNodes().get(0))
+				.setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		EditMenu.performOnCanvas(Command.DELETE, window.getGraphPane());
+		assertEquals(before - 1, net.getNodeCount());
+	}
+
+	@Test
+	public void portugueseLabelsExist() {
+		ResourceBundle pt = ResourceBundle.getBundle("unbbayes.gui.resources.GuiResources",
+				new java.util.Locale("pt"));
+		assertEquals("Editar", pt.getString("editMenu"));
+		assertEquals("Colar", pt.getString("pasteItem"));
+	}
+
+	@Test
+	public void menuSkipsACommandTheCanvasJustRanFromTheKeyboard() {
+		GraphPane canvas = window.getGraphPane();
+		long t = 1000000000L;
+		canvas.recordKeyboardCommand(java.awt.event.KeyEvent.VK_V, t);
+		// same key press arriving through the menu 10 ms later: skip
+		assertTrue(EditMenu.isDuplicateOfKeyboardShortcut(Command.PASTE, canvas, t + 10000000L));
+		// a different command is not a duplicate
+		assertFalse(EditMenu.isDuplicateOfKeyboardShortcut(Command.COPY, canvas, t + 10000000L));
+		// a menu click a second later is a new command
+		assertFalse(EditMenu.isDuplicateOfKeyboardShortcut(Command.PASTE, canvas, t + 1000000000L));
+		// Delete has no shortcut, so it is never a duplicate
+		assertFalse(EditMenu.isDuplicateOfKeyboardShortcut(Command.DELETE, canvas, t));
+	}
+
+	@Test
+	public void canvasShortcutIsRecorded() {
+		GraphPane canvas = window.getGraphPane();
+		java.awt.event.KeyEvent paste = new java.awt.event.KeyEvent(canvas, java.awt.event.KeyEvent.KEY_PRESSED, 0L,
+				unbbayes.gui.util.Shortcuts.menuMask(), java.awt.event.KeyEvent.VK_V, java.awt.event.KeyEvent.CHAR_UNDEFINED);
+		canvas.new CopyPasteKeyManager().keyPressed(paste);
+		assertTrue(canvas.wasJustHandledByKeyboard(java.awt.event.KeyEvent.VK_V, System.nanoTime()));
+	}
+}

@@ -85,8 +85,10 @@ public enum Theme {
 	public static void installAtStartup() {
 		boolean dark = current().isDark();
 		if (isMac()) {
-			System.setProperty("apple.laf.useScreenMenuBar", "true");
-			System.setProperty("apple.awt.application.name", "UnBBayes");
+			// setIfAbsent: a -D option on the command line wins (e.g. screenshots of the
+			// in-window menu bar use -Dapple.laf.useScreenMenuBar=false)
+			setIfAbsent("apple.laf.useScreenMenuBar", "true");
+			setIfAbsent("apple.awt.application.name", "UnBBayes");
 			System.setProperty("apple.awt.application.appearance",
 					dark ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua");
 		}
@@ -101,6 +103,13 @@ public enum Theme {
 		prefs().put(PREF_KEY, name());
 		setup(isDark());
 		FlatLaf.updateUI();
+	}
+
+	/** Sets a system property unless it is already set. */
+	static void setIfAbsent(String key, String value) {
+		if (System.getProperty(key) == null) {
+			System.setProperty(key, value);
+		}
 	}
 
 	private static void setup(boolean dark) {

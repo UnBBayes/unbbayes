@@ -1709,10 +1709,101 @@ public class GraphPane extends UCanvas {
 		}
 	}
 	
+	// ---------------------------------------------------------------------------------
+	// Edit commands: shared by the canvas key listener and the Edit menu (EditMenu).
+	// ---------------------------------------------------------------------------------
+
+	/** Selects every node on the canvas. */
+	public void selectAllNodes() {
+		for (Node node : controller.getGraph().getNodes()) {
+			UShape shape = getNodeUShape(node);
+			if (shape != null) {
+				shape.setState(UShape.STATE_SELECTED, null);
+			}
+		}
+	}
+
+	/** True if at least one node is selected. */
+	public boolean hasSelectedNodes() {
+		return !getSelectedGroup().isEmpty();
+	}
+
+	/** Copies the selected nodes to UnBBayes's internal clipboard. Does nothing if none is selected. */
+	public void copySelection() {
+		List<Node> group = getSelectedGroup();
+		if (!group.isEmpty()) {
+			InternalClipboard.getInstance().putToClipboard(group);
+		}
+	}
+
+	/** Copies the selected nodes to the internal clipboard, then deletes them from the network. */
+	public void cutSelection() {
+		List<Node> group = getSelectedGroup();
+		if (!group.isEmpty()) {
+			InternalClipboard.getInstance().putToClipboard(group);
+			super.DeleteSelectedShape();
+		}
+	}
+
+	/**
+	 * Pastes the nodes on the internal clipboard, near the last mouse position, and selects
+	 * the pasted copies. Does nothing if the clipboard holds no nodes.
+	 */
+	@SuppressWarnings("unchecked")
+	public void pasteFromClipboard() {
+		Object fromClipboard = InternalClipboard.getInstance().getFromClipboard();
+		if (!(fromClipboard instanceof List) || ((List<?>) fromClipboard).isEmpty()) {
+			return;
+		}
+		try {
+			pasteSupport.pasteAndDrawNodes((List<Node>) fromClipboard);
+		} catch (Exception ex) {
+			Debug.println(GraphPane.class, "Error pasting", ex);
+		}
+	}
+
+	/** Deletes the selected nodes and arcs. */
+	public void deleteSelection() {
+		super.DeleteSelectedShape();
+	}
+
+	/** How long after a keyboard shortcut the same command from the Edit menu is ignored. */
+	static final long DUPLICATE_WINDOW_NANOS = 250L * 1000L * 1000L;
+
+	private int lastKeyboardCommandKey = -1;
+	private long lastKeyboardCommandNanos;
+
+	/** Notes that the canvas ran the shortcut for {@code keyCode} at time {@code nanos}. */
+	void recordKeyboardCommand(int keyCode, long nanos) {
+		lastKeyboardCommandKey = keyCode;
+		lastKeyboardCommandNanos = nanos;
+	}
+
+	/**
+	 * True if the canvas itself ran the shortcut for {@code keyCode} within the last
+	 * {@link #DUPLICATE_WINDOW_NANOS}. The Edit menu uses it to skip a duplicate run of the
+	 * same key press (see {@link CopyPasteKeyManager}).
+	 *
+	 * @param keyCode   the shortcut's key, e.g. {@link KeyEvent#VK_V}
+	 * @param nowNanos  the current {@link System#nanoTime()}
+	 */
+	public boolean wasJustHandledByKeyboard(int keyCode, long nowNanos) {
+		return keyCode == lastKeyboardCommandKey
+				&& nowNanos - lastKeyboardCommandNanos >= 0
+				&& nowNanos - lastKeyboardCommandNanos < DUPLICATE_WINDOW_NANOS;
+	}
+
+	/** Holds the paste logic, which lives in {@link CopyPasteKeyManager} for historical reasons. */
+	private final CopyPasteKeyManager pasteSupport = new CopyPasteKeyManager();
+
 	/**
 	 * Canvas shortcuts for select all, cut, copy and paste. They use the platform's menu
 	 * shortcut key (⌘ on macOS, Ctrl elsewhere; see {@link Shortcuts}) and react on key
-	 * press, like menu accelerators do.
+	 * press, like menu accelerators do. The work itself is done by
+	 * {@link GraphPane#selectAllNodes()}, {@link GraphPane#copySelection()},
+	 * {@link GraphPane#cutSelection()} and {@link GraphPane#pasteFromClipboard()}, which the
+	 * Edit menu calls too. Kept as a key listener so the shortcuts also work where the canvas
+	 * is embedded without UnBBayes's Edit menu (e.g. in plug-in windows).
 	 */
 	public class CopyPasteKeyManager implements KeyListener {
 
@@ -1723,45 +1814,33 @@ public class GraphPane extends UCanvas {
 		}
 
 		public void keyPressed(KeyEvent e) {
-			// ⌘A / Ctrl+A = Select All
-			if(Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_A){
-				List<Node> nodeList = controller.getGraph().getNodes();
-				for(Node node: nodeList){
-					getNodeUShape(node).setState(UShape.STATE_SELECTED, null);
-				}
+			if (!Shortcuts.isMenuShortcutDown(e)) {
+				return; // plain typing on the canvas is not an edit command
 			}
-			// ⌘X / Ctrl+X = Cut (copy, then delete)
-			if(Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_X){
-				Debug.println("Copy Delete");
-				
-				List<Node> group = getSelectedGroup();
-				InternalClipboard.getInstance().putToClipboard(group);
-				GraphPane.super.DeleteSelectedShape();
+			boolean handled = true;
+			switch (e.getKeyCode()) {
+			case KeyEvent.VK_A:
+				selectAllNodes();
+				break;
+			case KeyEvent.VK_X:
+				cutSelection();
+				break;
+			case KeyEvent.VK_C:
+				copySelection();
+				break;
+			case KeyEvent.VK_V:
+				pasteFromClipboard();
+				break;
+			default:
+				handled = false;
 			}
-			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_C) {
-				Debug.println("Copy");
-
-				// Get selected network
-				List<Node> group = getSelectedGroup();
-
-				// Add network to clipboard
-				InternalClipboard.getInstance().putToClipboard(group);
-			}
-			// ⌘V / Ctrl+V = Paste
-			else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_V) {
-				Debug.println("Paste");
-
-				// Load network from clipboard
-				Object fromClipboard = InternalClipboard.getInstance()
-						.getFromClipboard();
-
-				try {
-					List<Node> group = (List<Node>) fromClipboard;
-
-					pasteAndDrawNodes(group);
-				} catch (Exception ex) {
-					Debug.println(GraphPane.class, "Error pasting", ex);
-				}
+			if (handled) {
+				// consume it so the Edit menu's accelerator for the same key does not
+				// run the command a second time (e.g. paste twice)...
+				e.consume();
+				// ...and remember it, because with the macOS screen menu bar the native
+				// menu may fire its key equivalent even for a consumed Java key event
+				recordKeyboardCommand(e.getKeyCode(), System.nanoTime());
 			}
 		}
 
