@@ -1,105 +1,147 @@
-<!-- Imported from the UnBBayes SourceForge wiki by tools/wiki-import/import_wiki.py (issue #145).
-     Re-running the importer overwrites this file: record lasting corrections in
-     tools/wiki-import/fixes.json. -->
+<!-- frozen: edited by hand for main (issue #150). Copied from the SourceForge wiki by
+     tools/wiki-import/import_wiki.py (issue #145), which no longer overwrites this file.
+     Edit it like any other page; see docs/wiki/README.md. -->
 > **Source:** [Building a plug-in with Eclipse](https://sourceforge.net/p/unbbayes/wiki/Building%20a%20plug-in%20with%20Eclipse/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-27  
 > **Copied:** 2026-12-03  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 
 **Contents**
 
-- [Building an existing UnBBayes plug-in project in Eclipse](#building-an-existing-unbbayes-plug-in-project-in-eclipse)
-  - [Checking out the MEBN plug-in project from Subversion (SVN) repository](#checking-out-the-mebn-plug-in-project-from-subversion-svn-repository)
-  - [Solving maven dependencies in the plug-in project](#solving-maven-dependencies-in-the-plug-in-project)
-  - [Using workspace resolution to solve Maven dependencies to other UnBBayes projects](#using-workspace-resolution-to-solve-maven-dependencies-to-other-unbbayes-projects)
-- [Building the plug-in project](#building-the-plug-in-project)
+- [Building an existing UnBBayes plug-in project with Maven](#building-an-existing-unbbayes-plug-in-project-with-maven)
+  - [Getting the source code](#getting-the-source-code)
+  - [Installing the UnBBayes core in your local Maven repository](#installing-the-unbbayes-core-in-your-local-maven-repository)
+  - [Libraries that are not in Maven Central](#libraries-that-are-not-in-maven-central)
+  - [Building the plug-in](#building-the-plug-in)
+  - [Running the plug-in from its source code](#running-the-plug-in-from-its-source-code)
+  - [Using an IDE](#using-an-ide)
 
-# Building an existing UnBBayes plug-in project in Eclipse
+# Building an existing UnBBayes plug-in project with Maven
 
-This page will guide users (developers) about how to checkout a plug-in project of UnBBayes and build it with [Eclipse IDE](https://www.eclipse.org/).
-It is expected that the user already have [Eclipse IDE](https://www.eclipse.org/) with [Subversion (SVN) plug-in](https://www.eclipse.org/subversive/) and [Maven plug-in](https://www.eclipse.org/m2e/) installed.
-Examples in this page will be about the UnBBayes-MEBN plug-in.
+This page will guide users (developers) about how to get the source code of a plug-in project of UnBBayes and build it with
+[Apache Maven](https://maven.apache.org/). The core and the plug-ins are Maven projects, so they build the same way from the
+command line and from any IDE that opens Maven projects.
+Examples in this page will be about the UnBBayes-MEBN plug-in (`unbbayes.prs.mebn`).
 
+You need [Git](https://git-scm.com/), a JDK 8 or later and Maven 3 (the same as for
+[building the core](../get-started/install.md#option-b-build-from-the-source-code)).
 
-## Checking out the MEBN plug-in project from Subversion (SVN) repository
+!!! note "The plug-ins are in this repository after PR #144"
+    The plug-ins used to live in SourceForge SVN (`trunk/<plug-in>`). [PR #144](https://github.com/UnBBayes/unbbayes/pull/144)
+    imports them under `modules/<plug-in>/`, and [PR #161](https://github.com/UnBBayes/unbbayes/pull/161) adds
+    `modules/pom.xml`, which builds the ones that build against the current core; `modules/README.md` in that pull
+    request lists which modules build. Until they are merged, the paths below exist only on their branches
+    (`feat/140-svn-import` and `build/148-modules-aggregator`).
 
-The first step is to checkout (download) a project from the Subversion (SVN) repository to your local Eclipse workspace.
+## Getting the source code
 
-You can trigger a SVN checkout in Eclipse by choosing "*File > Import > SVN > SVN Project*".
-Select a new SVN repository, and in the URL use the following location:
+Clone the repository. The core is at its root and the plug-ins are under `modules/`:
 
-[http://svn.code.sf.net/p/unbbayes/code/trunk/unbbayes.prs.mebn/](http://svn.code.sf.net/p/unbbayes/code/trunk/unbbayes.prs.mebn/)
+```sh
+git clone https://github.com/UnBBayes/unbbayes.git
+cd unbbayes
+git checkout build/148-modules-aggregator   # only until PR #144 and PR #161 are merged
+```
 
-This should checkout the UnBBayes-MEBN plug-in project in read-only mode.
+The UnBBayes-MEBN plug-in is `modules/unbbayes.prs.mebn`.
 
-## Solving maven dependencies in the plug-in project
+## Installing the UnBBayes core in your local Maven repository
 
+Plug-in projects declare a dependency to the UnBBayes core (`br.unb.cic:unbbayes`), often to an unreleased
+(`-SNAPSHOT`) version, which is not in any public Maven repository. Build the core and install it in your local
+Maven repository first, from the root of the repository:
 
-Some versions of Eclipse may not come with Maven nature enabled by default (i.e., Eclipse may not consider a project in its workspace as a Maven project).
-You can right-click the project's root folder and choose "*Maven > Enable Maven nature*" or choose "*Configure > Convert to Maven project*" to force Eclipse to enable Maven.
+```sh
+mvn -DskipTests install
+```
 
+The version installed is the one in the core's `pom.xml`. If a plug-in's `pom.xml` asks for another version of the core,
+change one of them so that they match.
 
-If you are connected to the internet, some maven dependencies (aka libraries) are automatically downloaded by your maven plug-in, but some special libraries may not be available in maven repositories in the internet. Those need to be manually installed to your local maven repository by running the `mvn install:install-file` commands. Please, follow the instructions in the README.txt of each plug-in project in order to manually install the special libraries with the `mvn install:install-file` command.
+The same holds for plug-ins that depend on other plug-ins (for example `unbbayes.prs.mebn.ontology.prowl2.textmode`
+depends on `unbbayes.prs.mebn`): install the plug-in they depend on first, with `mvn -DskipTests install` in its folder.
+`modules/pom.xml` (PR #161) does this for you, in dependency order:
 
-For instance, **older versions** of UnBBayes-MEBN plug-in may require the following maven install commands to set up the "unavailable" dependencies:
+```sh
+mvn -DskipTests install                      # the core
+mvn -DskipTests install -f modules/pom.xml   # the modules that build
+```
 
-Go to \mvn_lib\powerloom>
-`mvn install:install-file -DgroupId=guess -DartifactId=powerloom -Dversion=1.0 -Dpackaging=jar -Dfile=powerloom.jar`
-`mvn install:install-file -DgroupId=guess -DartifactId=stella -Dversion=1.0 -Dpackaging=jar -Dfile=stella.jar`
+## Libraries that are not in Maven Central
 
-Go to \mvn_lib\protege>
-`mvn install:install-file -DgroupId=guess -DartifactId=protege -Dversion=3.2 -Dpackaging=jar -Dfile=protege.jar`
+Some libraries (for example JPF, PowerLoom, Protégé 3.2) are not available in Maven repositories on the internet.
+The core and the plug-ins keep them in an in-project Maven repository, `lib/repository/`, declared in their `pom.xml`
+(`<repositories>`), so Maven finds them without any manual step. `lib/install_repository.sh` and `lib/install_repository.bat`
+copy them into your local Maven repository, if you need that.
 
-Go to \mvn_lib\protege\edu.stanford.smi.protegex.owl>
-`mvn install:install-file -DgroupId=guess -DartifactId=iri -Dversion=2.4 -Dpackaging=jar -Dfile=iri.jar`
-`mvn install:install-file -DgroupId=guess -DartifactId=jena -Dversion=2.4 -Dpackaging=jar -Dfile=jena.jar`
-`mvn install:install-file -DgroupId=guess -DartifactId=protege-owl -Dversion=3.2 -Dpackaging=jar -Dfile=protege-owl.jar`
+??? note "Older versions: `mvn install:install-file`"
+    **Older versions** of the plug-ins kept these jars in a `mvn_lib/` folder and needed them installed by hand,
+    as described in the `README.txt` of each plug-in project. For UnBBayes-MEBN this was:
 
-Go to \mvn_lib\unbbayes\jpf>
-`mvn install:install-file -DgroupId=guess -DartifactId=jpf -Dversion=1.5 -Dpackaging=jar -Dfile=jpf-1.5.jar`
+    ```sh
+    # in mvn_lib/powerloom
+    mvn install:install-file -DgroupId=guess -DartifactId=powerloom -Dversion=1.0 -Dpackaging=jar -Dfile=powerloom.jar
+    mvn install:install-file -DgroupId=guess -DartifactId=stella -Dversion=1.0 -Dpackaging=jar -Dfile=stella.jar
+    # in mvn_lib/protege
+    mvn install:install-file -DgroupId=guess -DartifactId=protege -Dversion=3.2 -Dpackaging=jar -Dfile=protege.jar
+    # in mvn_lib/protege/edu.stanford.smi.protegex.owl
+    mvn install:install-file -DgroupId=guess -DartifactId=iri -Dversion=2.4 -Dpackaging=jar -Dfile=iri.jar
+    mvn install:install-file -DgroupId=guess -DartifactId=jena -Dversion=2.4 -Dpackaging=jar -Dfile=jena.jar
+    mvn install:install-file -DgroupId=guess -DartifactId=protege-owl -Dversion=3.2 -Dpackaging=jar -Dfile=protege-owl.jar
+    # in mvn_lib/unbbayes/jpf
+    mvn install:install-file -DgroupId=guess -DartifactId=jpf -Dversion=1.5 -Dpackaging=jar -Dfile=jpf-1.5.jar
+    ```
 
+    Some modules imported by PR #144 still have a `mvn_lib/` folder; PR #161 serves their jars from
+    `<module>/lib/repository` instead.
 
-## Using workspace resolution to solve Maven dependencies to other UnBBayes projects
+## Building the plug-in
 
-New plug-in projects may declare dependencies to unreleased versions of other plug-ins of UnBBayes (or to unreleased version of UnBBayes core).
-Normally, you would have to build a jar file and also run the `maven install` command in order to install the unreleased versions to your local maven repositories, but Eclipse offers workspace resolution of Maven dependencies.  In other word, if dependencies are present in the same Eclipse workspace, it is not mandatory to build a jar file and install it to local Maven repository anymore.
+From the plug-in's folder (or from anywhere, with `-f modules/unbbayes.prs.mebn/pom.xml`):
 
-In some versions of Eclipse, workspace resolution may not be enabled by default. 
-You can enable workspace resolution by right-clicking the project's root folder and choosing "*Maven > Enable workspace resolution*".
+```sh
+cd modules/unbbayes.prs.mebn
+mvn clean
+mvn -DskipTests package assembly:single
+mvn -DskipTests install
+```
 
-For the case of UnBBayes-MEBN plug-in, it is useful to have UnBBayes core project in the workspace, so that you don't have to manually install the newest jar of UnBBayes core in your local Maven repository. 
+The 1st command cleans up any garbage in the output (`target/`) folder. The 2nd command builds in `target/` a jar file
+(`unbbayes.prs.mebn-<version>.jar`) and a zip file (`unbbayes.prs.mebn-<version>-dist.zip`) that looks just like the
+binary distributions published on SourceForge: unzip it into the `plugins/` folder of an UnBBayes installation
+(see [Installing the MEBN plug-in](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md#3-install-unbbayes-mebn-plug-in)).
+The 3rd command installs the jar into your local Maven repository, so that it can be found when you build other projects
+that depend on it.
 
-Checkout (download) a project from the Subversion (SVN) repository to your local Eclipse workspace by choosing "*File > Import > SVN > SVN Project*" and selecting the following location:
+The zip is described by the plug-in's `dist.xml`. Older instructions, and the `README.txt` of the core and of each
+plug-in ("CREATING A RELEASE"), use `mvn assembly:assembly -Dmaven.test.skip=true`: that goal only works because the
+`pom.xml` files pin maven-assembly-plugin 2.5.5, and it was removed in version 3 of the plug-in. `assembly:single` does
+the same with both versions.
 
-[http://svn.code.sf.net/p/unbbayes/code/trunk/UnBBayes/](http://svn.code.sf.net/p/unbbayes/code/trunk/UnBBayes/)
+## Running the plug-in from its source code
 
-This should checkout the UnBBayes core in the workspace in read-only mode.
-Please, refer to README.TXT in order to install some unresolved maven dependencies to your local repository (similarly to what was mentioned in the Section "*Solving maven dependencies in the plug-in project*").
+Each plug-in project has a small launcher in its test sources, `src/test/java/UnBBayesMainDelegator.java`
+(for UnBBayes-MEBN: `modules/unbbayes.prs.mebn/src/test/java/UnBBayesMainDelegator.java`). It turns on debug mode and
+calls `unbbayes.Main`. UnBBayes looks for plug-ins in the `plugins/` folder of the **working directory**, so run it from
+the plug-in's folder, whose `plugins/` folder has the descriptors (`plugin.xml`) of the core and of the plug-in:
 
-Similar approach can be used to checkout other UnBBayes plug-in projects that your project depends to, in order to resolve the dependency in the workspace without having to build jar files.
+```sh
+cd modules/unbbayes.prs.mebn
+mvn test-compile exec:java -Dexec.mainClass=UnBBayesMainDelegator -Dexec.classpathScope=test
+```
 
-After that, you may need to run "*Maven > Update project*" with the options "*Clean projects*" and "*Force Update of Snapshots/Releases*" turned on. Make sure you checked all the relevant UnBBayes projects in the list of "Available Maven Codebases".
+The UnBBayes window opens with the plug-in loaded (for UnBBayes-MEBN, **File > New > MEBN**).
 
-![](building-a-plug-in-with-eclipse/UpdateMavenProject.PNG)
+## Using an IDE
 
-Now that the maven dependencies are settled (and dependency to UnBBayes core is resolved in Eclipse workspace), you should be able to compile and run UnBBayes-MEBN plug-in in your workspace.
+Any IDE with Maven support (Eclipse with m2e, IntelliJ IDEA, NetBeans, VS Code with the Java extensions) can open the core
+and the plug-ins: import or open the folder's `pom.xml` as a Maven project. To debug a plug-in, run or debug
+`UnBBayesMainDelegator` (in `src/test/java`, default package) as a Java application, with the plug-in's folder as working
+directory.
 
-You can test (run) the plug-in locally by opening your package explorer or project explorer in Eclipse,  go to *src/test/java/(default package)/UnBBayesMainDelegator.java*, right-click it and choose "Run As > Java Application" or  "Debug As > Java Application".
-
-# Building the plug-in project
-
-
-If you notice that your Eclipse maven plug-in is not working well, then you can still use the maven command line interface to build jar files and install them to your local maven repository. After that, you can either use the generated jar files directly, or your instance of Eclipse should be able to find the jar files in the local maven repository instead of using the workspace resolution feature.
-
-The following commands can be used to build each projects in the command line:
-
-1. Go to the root folder of your project (e.g., root of the UnBBayes core project).
-2. Run the following commands:
-    a. `mvn clean`
-    b. `mvn assembly:assembly -Dmaven.test.skip=true`
-    c. `mvn install:install-file -Dpackaging=jar -DcreateChecksum=true -DpomFile=pom.xml -Dfile=target/(NAME OF THE GENERATED JAR FILE - NOT THE ZIP)`
-
-The 1st command cleans up any garbage in the output (*target*) folder. The 2nd command will build in the output (*target*) folder a jar file and a zip file that looks just like a binary distribution in sourceforge website. The 3rd command will install the generated jar file into the local maven repository so that it can be automatically referred later when you build other projects that depend on the new jar.
-
-Please, refer to the section "CREATING A RELEASE" of README.TXT file of each plug-in project for more details about each plug-in project.
+If you open the core and the plug-in in the same workspace, IDEs can resolve the dependency to the core from the
+workspace instead of the local Maven repository (in Eclipse: *Maven > Enable workspace resolution*). Then a change in the core is seen by the plug-in without running
+`mvn install` again. After changing a `pom.xml`, ask the IDE to reload the Maven project
+(in Eclipse: *Maven > Update project*, with *Force Update of Snapshots/Releases*).
