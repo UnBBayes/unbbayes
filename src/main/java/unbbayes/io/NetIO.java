@@ -83,6 +83,18 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	
 	/** Non-fatal problems found by the last load (issue #116). */
 	private List<LoadWarning> loadWarnings = new ArrayList<LoadWarning>();
+
+	/** Line of the "tree" declaration of the last load, for the warning of repaired labels (#120). */
+	private int hierarchyLine = 0;
+
+	/** Nodes with HUGIN declarations (HR_...) of the last load, in the order they were found (#120). */
+	private java.util.Set<String> nodesWithHuginDeclarations = new java.util.LinkedHashSet<String>();
+
+	/** Names of the HUGIN declarations of nodes of the last load (#120). */
+	private java.util.Set<String> huginDeclarations = new java.util.LinkedHashSet<String>();
+
+	/** Line of the first HUGIN declaration of a node of the last load (#120). */
+	private int huginDeclarationLine = 0;
 	
 	public NetIO() {
 		super();
@@ -248,6 +260,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				throws IOException, LoadException {
 		
 		this.loadWarnings = new ArrayList<LoadWarning>();
+		// the lines of a load start from 1, also when this instance loaded files before (#120)
+		this.lineno = 1;
+		this.hierarchyLine = 0;
+		this.nodesWithHuginDeclarations.clear();
+		this.huginDeclarations.clear();
+		this.huginDeclarationLine = 0;
 		Reader reader = this.getReaderBuilder().getReaderFromFile(input);
 		StreamTokenizer st = new StreamTokenizer(reader);
 		
@@ -280,8 +298,32 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 		reader.close();
 		
+		this.reportHuginDeclarations();
 		this.setUpHierarchicTree(net);
 	}	
+
+	/**
+	 * @param st : the tokenizer of the file being loaded
+	 * @return the line of its current token, from 1 (issue #120)
+	 */
+	protected int getLine(StreamTokenizer st) {
+		return (int) ((st.lineno() < this.lineno) ? this.lineno : st.lineno());
+	}
+
+	/**
+	 * Adds one warning for the HUGIN declarations (HR_...) of nodes that were ignored (#120).
+	 * Those of the net header (settings of the HUGIN application, e.g. grid and fonts) are not
+	 * reported.
+	 */
+	protected void reportHuginDeclarations() {
+		if (this.nodesWithHuginDeclarations.isEmpty()) {
+			return;
+		}
+		List<String> nodes = new ArrayList<String>(this.nodesWithHuginDeclarations);
+		this.addLoadWarning(LoadWarning.create(LoadWarning.NET_HUGIN_DECLARATIONS_IGNORED,
+				(nodes.size() == 1) ? nodes.get(0) : null, this.huginDeclarationLine,
+				nodes.size(), String.join(", ", nodes), String.join(", ", this.huginDeclarations)));
+	}
 
 	/*
 	 * (non-Javadoc)
@@ -316,11 +358,12 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * explanation texts, so a text with a quote ends there and the rest of the line is lost.
 	 * @param tokenizer : tokenizer whose last token is the quoted string
 	 * @param nodeName : node of the string, for the warning
-	 * @param what : what the string is, for the warning (e.g. "explanation phrase")
+	 * @param phraseNode : for an explanation phrase, the node it is for; null for the explanation description
 	 * @param read : the part of the string that was read, for the warning
 	 */
-	protected void readTillEOLWarningIfNotBlank(StreamTokenizer tokenizer, String nodeName, String what, String read)
-			throws IOException {
+	protected void readTillEOLWarningIfNotBlank(StreamTokenizer tokenizer, String nodeName, String phraseNode,
+			String read) throws IOException {
+		int line = getLine(tokenizer);
 		StringBuilder rest = new StringBuilder();
 		while (tokenizer.nextToken() != StreamTokenizer.TT_EOL && tokenizer.ttype != StreamTokenizer.TT_EOF) {
 			if (tokenizer.ttype == StreamTokenizer.TT_WORD) {
@@ -333,11 +376,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		}
 		tokenizer.pushBack();
 		if (!rest.toString().trim().isEmpty()) {
-			this.addLoadWarning(new LoadWarning(LoadWarning.NET_UNESCAPED_QUOTE,
-					"The " + what + " of node " + nodeName + " has a quote that is not escaped"
-					+ " (a file written by an older version): only \"" + read
-					+ "\" was read, and the rest of the line was ignored: " + rest.toString().trim(),
-					nodeName, 0));
+			this.addLoadWarning(LoadWarning.create(LoadWarning.NET_UNESCAPED_QUOTE, nodeName, line,
+					nodeName, (phraseNode == null) ? 0 : 1, (phraseNode == null) ? "" : phraseNode, read,
+					rest.toString().trim()));
 		}
 	}
 
@@ -681,6 +722,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			getNext(st);
 			net.setRadius(Double.parseDouble(st.sval) / 2);
 		} else if (st.sval.equals("tree")) {
+			this.hierarchyLine = getLine(st);
 			getNext(st);
 			try {
 				net.setNodeHierarchy(loadNodeHierarchy(st.sval));
@@ -819,6 +861,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 		if (st.sval.equals("potential")) {
 			
+			int potentialLine = getLine(st);
 			IRandomVariable auxTableVar = null;
 			PotentialTable auxPotentialTable = null;
 			
@@ -882,6 +925,11 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			if (st.sval.endsWith("}")) {
 				// there were nothing declared
 				Debug.println(this.getClass(), "Empty potential declaration found for " + auxNode1.getName());
+				if (auxNode1.getType() == Node.PROBABILISTIC_NODE_TYPE && !(auxNode1 instanceof ContinuousNode)) {
+					// its table is not filled in (decision nodes have empty potentials) (#120)
+					this.addLoadWarning(LoadWarning.create(LoadWarning.NET_POTENTIAL_EMPTY, auxNode1.getName(),
+							potentialLine, auxNode1.getName()));
+				}
 			}
 
 			while (!st.sval.endsWith("}")) {
@@ -971,11 +1019,8 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			// one warning for the file (an SSBN has many such labels), naming the first ones (issue #116)
 			int shown = Math.min(3, repaired.size());
 			String examples = String.join(", ", repaired.subList(0, shown)) + (repaired.size() > shown ? ", ..." : "");
-			this.addLoadWarning(new LoadWarning(LoadWarning.NET_HIERARCHY_LABELS_REPAIRED,
-					"The node hierarchy was written by an older version without escapes: " + repaired.size()
-					+ (repaired.size() == 1 ? " label was" : " labels were")
-					+ " read as folders and repaired (" + examples + ")."
-					+ " Saving the file writes them escaped."));
+			this.addLoadWarning(LoadWarning.create(LoadWarning.NET_HIERARCHY_LABELS_REPAIRED, null,
+					this.hierarchyLine, repaired.size(), examples));
 		}
 	}
 	
@@ -1052,7 +1097,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			node.setExplanationDescription(
 				unformatString(st.sval));
 			node.setInformationType(Node.EXPLANATION_TYPE);
-			readTillEOLWarningIfNotBlank(st, node.getName(), "explanation description", st.sval);
+			readTillEOLWarningIfNotBlank(st, node.getName(), null, st.sval);
 			getNext(st);
 		} else if (st.sval.equals("%frase")) {
 			getNext(st);
@@ -1075,13 +1120,18 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			explanationPhrase.setPhrase(
 				unformatString(st.sval));
 			node.addExplanationPhrase(explanationPhrase);
-			readTillEOLWarningIfNotBlank(st, node.getName(),
-					"explanation phrase for " + explanationPhrase.getNode(), st.sval);
+			readTillEOLWarningIfNotBlank(st, node.getName(), String.valueOf(explanationPhrase.getNode()), st.sval);
 			getNext(st);
 		} else if (st.sval.contains("HR_")) {
 			// this is a HUGIN specific declaration.
 			// let's ignore it
 			Debug.println(this.getClass(), "Ignoring HR declaration: " + st.sval);
+			// reported once for the file, at the end of the load (#120)
+			if (this.nodesWithHuginDeclarations.isEmpty()) {
+				this.huginDeclarationLine = getLine(st);
+			}
+			this.nodesWithHuginDeclarations.add(node.getName());
+			this.huginDeclarations.add(st.sval);
 			while (getNext(st) == '"');
 		} else if (st.sval.startsWith("%")) {
 			// ignore other types of comments which do not have special meaning
