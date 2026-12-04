@@ -52,8 +52,8 @@
         here <parameter id="builder" value="PomcModuleBuilder">  -->
         
 		<parameter id="description" value="Markov Logic Network" />
-		<!-- This icon must be changed -->
-		<parameter id="icon" value="new-msbn.png" />
+		<!-- In icons/; an .svg icon is drawn at toolbar size like the core's (issue #334) -->
+		<parameter id="icon" value="mln.svg" />
 		<parameter id="category" value="tool" />
     </extension>
 </plugin>
