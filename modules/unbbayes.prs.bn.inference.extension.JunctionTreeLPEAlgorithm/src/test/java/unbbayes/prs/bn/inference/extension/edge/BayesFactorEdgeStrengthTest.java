@@ -1015,4 +1015,54 @@ public class BayesFactorEdgeStrengthTest {
 			window.dispose();
 		}
 	}
+
+	/**
+	 * {@link BayesFactorEdgeStrengthAlgorithm#getGlobalQualitativeInfluenceDirection()} on arcs with no strength,
+	 * as after {@link AbstractEdgeStrengthAlgorithm#restoreNetBackup(boolean)}. The GUI listener calls this method
+	 * while the graph is repainted. Without a cached result, it used to add the moralization arcs back to the
+	 * network and throw a NullPointerException on their missing strength, so the GUI tests of this class failed at
+	 * random with "Could not find or set a shape for node" (#168).
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	public void testGlobalQualitativeInfluenceDirectionWithoutStrength() throws Exception {
+		File input = new File(getClass().getResource("/simpleChain.net").toURI());
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(input);
+		assertNotNull(net);
+
+		BayesFactorEdgeStrengthAlgorithm algorithm = new BayesFactorEdgeStrengthAlgorithm(new JunctionTreeAlgorithm());
+		algorithm.setNetwork(net);
+		Node mainVar = net.getNode("N2");
+		algorithm.setMainVariable(mainVar);
+		algorithm.run();
+
+		int numEdges = net.getEdges().size();
+
+		// no strength before propagating: the influence is unknown, and the network is not changed
+		assertTrue(algorithm.getGlobalQualitativeInfluenceDirection().isEmpty());
+		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());
+
+		// evidence on both sides of the main variable
+		((ProbabilisticNode) net.getNode("N0")).addFinding(1);
+		((ProbabilisticNode) net.getNode("N4")).addFinding(0);
+		algorithm.propagate();
+		Map<INode, Boolean> influences = algorithm.getGlobalQualitativeInfluenceDirection();
+		assertEquals("Map = " + influences, 2, influences.size());
+
+		// restore the arcs and clear the strengths: the influence is unknown now. Asking for it must not fail
+		// (it used to throw a NullPointerException) nor add arcs back to the restored network.
+		algorithm.restoreNetBackup(true);
+		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());
+		influences = algorithm.getGlobalQualitativeInfluenceDirection();
+		assertNotNull(influences);
+		assertTrue("Map = " + influences, influences.isEmpty());
+		assertEquals(net.getEdges().toString(), numEdges, net.getEdges().size());
+
+		// propagating again computes the strengths and the influences again (nothing stale was cached)
+		algorithm.propagate();
+		influences = algorithm.getGlobalQualitativeInfluenceDirection();
+		assertEquals("Map = " + influences, 2, influences.size());
+	}
+
 }

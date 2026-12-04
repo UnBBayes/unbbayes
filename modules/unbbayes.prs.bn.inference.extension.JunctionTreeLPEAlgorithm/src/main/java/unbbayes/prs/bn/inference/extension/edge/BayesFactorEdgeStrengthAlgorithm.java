@@ -982,9 +982,27 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 			ret = new HashMap<>();
 		}
 
+		// With no strength at all (before propagate(), or after restoreNetBackup cleared them), the influences are
+		// unknown. Do not call buildArcsToMainNode then: it adds the missing (moralization) arcs to the network and
+		// changes the direction of arcs, so calling it from the GUI listener would change the restored network
+		// (#168).
+		Map<Edge, Float> allStrength = getAllStrength();
+		if (allStrength == null || allStrength.isEmpty()) {
+			return ret;
+		}
+
 		// reuse the method that retrieves active arcs
 		Map<INode, Collection<Edge>> activeArcs = this.buildArcsToMainNode(false);
+		// whether all the arcs had a strength, so that the result can be cached
+		boolean isComplete = true;
 		for (Entry<INode, Collection<Edge>> entry : activeArcs.entrySet()) {
+			// An arc may have no strength yet (getStrength returns null), e.g. when restoreNetBackup has just
+			// re-created the arcs and repaints the graph before it clears the strengths. The influence of such a path
+			// is unknown: leave the node out, and do not cache the result (#168).
+			if (entry.getValue().stream().anyMatch(edge -> getStrength(edge) == null)) {
+				isComplete = false;
+				continue;
+			}
 			// if there is any arc with zero influence,
 			// then global influence is also zero
 			if (entry.getValue().stream().anyMatch(edge -> Math.abs(getStrength(edge)) < getStrengthThreshold())) {
@@ -1005,9 +1023,11 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 		}
 
 		// update cache
-		setGlobalQualitativeInfluenceDirectionCache(
-				// use a different instance, so that changes to ret won't affect the cache
-				new HashMap<>(ret));
+		if (isComplete) {
+			setGlobalQualitativeInfluenceDirectionCache(
+					// use a different instance, so that changes to ret won't affect the cache
+					new HashMap<>(ret));
+		}
 
 		return ret;
 	}
@@ -1158,6 +1178,38 @@ public class BayesFactorEdgeStrengthAlgorithm extends AbstractEdgeStrengthAlgori
 	public synchronized void setApproximateJointProbCalculator(
 			ApproximateMutualInformationAlgorithmWrapper approximateJointProbCalculator) {
 		this.approximateJointProbCalculator = approximateJointProbCalculator;
+	}
+
+	/**
+	 * While the arcs are restored, {@link #getGlobalQualitativeInfluenceDirection()} returns an empty map. The
+	 * superclass repaints the graph before it clears the strengths, so the GUI listener (see
+	 * BayesFactorEdgeStrengthOptionPanel) asks for the influences in the middle of the restore. Without a cache,
+	 * that call used to add arcs back to the restored network or fail with a NullPointerException, depending on the
+	 * iteration order of hash sets (#168). {@link #clearStrength()} resets the cache at the end of the restore.
+	 * 
+	 * @see unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm#restoreNetBackup(boolean)
+	 */
+	@Override
+	public synchronized void restoreNetBackup(boolean delete) {
+		setGlobalQualitativeInfluenceDirectionCache(Collections.emptyMap());
+		try {
+			super.restoreNetBackup(delete);
+		} finally {
+			// in case the superclass did not reach clearStrength()
+			setGlobalQualitativeInfluenceDirectionCache(null);
+		}
+	}
+
+	/**
+	 * Also resets the cache of {@link #getGlobalQualitativeInfluenceDirection()}, which is computed from the
+	 * strengths (e.g. {@link #restoreNetBackup(boolean)} clears the strengths, #168).
+	 * 
+	 * @see unbbayes.prs.bn.inference.extension.edge.AbstractEdgeStrengthAlgorithm#clearStrength()
+	 */
+	@Override
+	public void clearStrength() {
+		super.clearStrength();
+		setGlobalQualitativeInfluenceDirectionCache(null);
 	}
 
 	/**
