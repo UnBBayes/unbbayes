@@ -16,8 +16,14 @@ interface em português; entre parênteses, os da interface em inglês.
     abaixo não dependem do visual: foram calculadas pelo próprio UnBBayes (veja a
     [última seção](#confira-pela-linha-de-comando)).
 
-<!-- The probabilities on this page (sections 3 and 4 and the command-line output) are checked by
-     src/test/java/unbbayes/docs/FirstNetworkPageTest.java. Change them there too (#152). -->
+<!-- tutorial-test: unbbayes.docs.FirstNetworkPageTest -->
+<!-- The test reads the tables of sections 3 and 4 and the command-line output from this page and from
+     docs/get-started/first-network.md, and checks every number against UnBBayes (#152, #410). -->
+
+!!! success "Verificado por um teste"
+    Cada probabilidade desta página é recalculada a partir de `examples/bn/net/asia.net` a cada build por
+    [`FirstNetworkPageTest`](../../src/test/java/unbbayes/docs/FirstNetworkPageTest.java): os números que
+    você vê são os que o UnBBayes calcula.
 
 ## A história
 
