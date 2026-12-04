@@ -104,11 +104,14 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - Preencher uma tabela com Noisy-MAX: pt/tabela-noisy-max.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
+      - Fill a table with Noisy-MAX: tutorials/noisy-max.md
+      - Fill a table with Noisy-MAX with the API: tutorials/noisy-max-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md

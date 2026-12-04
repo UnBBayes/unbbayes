@@ -23,7 +23,9 @@ the plug-in installed from its ZIP, as you install it.
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | Approximate inference | Planned ([#416](https://github.com/UnBBayes/unbbayes/issues/416)) |
 | OOBN | Object-oriented networks | Planned ([#417](https://github.com/UnBBayes/unbbayes/issues/417)) |
 | MSBN | Multiply-sectioned networks | Planned ([#418](https://github.com/UnBBayes/unbbayes/issues/418)) |
-| LPE, Noisy-MAX, incremental junction tree | Most probable explanation and more | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
+| Most and least probable explanation (JunctionTreeLPEAlgorithm) | Find the most probable explanation | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
+| Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
+| Incremental junction tree | Recompile a large network faster | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
 | MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
 
