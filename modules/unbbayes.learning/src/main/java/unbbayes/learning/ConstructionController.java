@@ -558,33 +558,6 @@ public class ConstructionController {
 //		System.out.println("NumeroCasos " + caseNumber);
 	}
 
-	/**
-	 * Normalizes the probabilities of a variable.
-	 * 
-	 * @param variable -
-	 *            A LearningNode object.
-	 */
-	private void normalize(LearningNode variable) {
-		for (int c = 0; c < variable.getProbabilityFunction().tableSize()/* .getDados().size() */; c += variable
-				.getEstadoTamanho()/* .noEstados() */) {
-			float sum = 0;
-			for (int i = 0; i < variable.getEstadoTamanho(); i++) {
-				sum += variable.getProbabilityFunction().getValue(c + i);
-			}
-			if (sum == 0) {
-				for (int i = 0; i < variable.getEstadoTamanho()/* .noEstados() */; i++) {
-					variable.getProbabilityFunction().setValue(c + i,
-							1 / variable.getEstadoTamanho());
-				}
-			} else {
-				for (int i = 0; i < variable.getEstadoTamanho()/* .noEstados() */; i++) {
-					variable.getProbabilityFunction().setValue(c + i,
-							variable.getProbabilityFunction().getValue(c + i) / sum);
-				}
-			}
-		}
-	}
-
 	public int[][] getMatrix() {
 		return this.matrix;
 	}
