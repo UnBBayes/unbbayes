@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -126,10 +127,9 @@ public class PNCompilationPane extends JPanel {
         saveNetImage.setToolTipText(resource.getString("saveNetImageToolTip"));
         btnFilterNodes.setToolTipText(resource.getString("filterNodeToolTip"));
 
-		// add key bindings so that we can press ctrl+p to propagate
+		// add key bindings so that we can press ⌘P / Ctrl+P to propagate
 		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-				.put(KeyStroke.getKeyStroke(KeyEvent.VK_P,
-						InputEvent.CTRL_DOWN_MASK), PROPAGATE_ACTION_MAP_KEY);
+				.put(Shortcuts.menuKey(KeyEvent.VK_P), PROPAGATE_ACTION_MAP_KEY);
 		this.getActionMap().put(PROPAGATE_ACTION_MAP_KEY, new AbstractAction() {
 			private static final long serialVersionUID = 7216994160743385022L;
 			@Override
@@ -138,10 +138,9 @@ public class PNCompilationPane extends JPanel {
 				propagate.doClick();
 			}
 		});
-		// add key bindings so that we can press ctrl+r to reset
+		// add key bindings so that we can press ⌘R / Ctrl+R to reset
 		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-				.put(KeyStroke.getKeyStroke(KeyEvent.VK_R,
-						InputEvent.CTRL_DOWN_MASK), RESET_ACTION_MAP_KEY);
+				.put(Shortcuts.menuKey(KeyEvent.VK_R), RESET_ACTION_MAP_KEY);
 		this.getActionMap().put(RESET_ACTION_MAP_KEY, new AbstractAction() {
 			private static final long serialVersionUID = -89744080114248016L;
 			@Override
@@ -150,11 +149,10 @@ public class PNCompilationPane extends JPanel {
 				reset.doClick();
 			}
 		});
-		// add key bindings so that we can press ctrl+shift+r to reset current
+		// add key bindings so that we can press ⇧⌘R / Ctrl+Shift+R to reset current
 		// node
 		this.getInputMap(WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
-				.put(KeyStroke.getKeyStroke(KeyEvent.VK_R,
-						InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK),
+				.put(Shortcuts.menuKey(KeyEvent.VK_R, InputEvent.SHIFT_DOWN_MASK),
 						REMOVE_EVIDENCE_ACTION_MAP_KEY);
 		this.getActionMap().put(REMOVE_EVIDENCE_ACTION_MAP_KEY, new AbstractAction() {
 			private static final long serialVersionUID = -2375321675077766777L;

@@ -455,8 +455,12 @@ public class UShape extends JComponent implements ActionListener,
 		}
 	}
 
+	/**
+	 * The outline colour, with the legacy blue mapped to the current theme
+	 * (see {@link CanvasPalette}).
+	 */
 	public Color getLineColor() {
-		return lineColor;
+		return themeLine(lineColor);
 	}
 
 	public void setLineColor(Color c) {
@@ -475,12 +479,35 @@ public class UShape extends JComponent implements ActionListener,
 		backColor = c;
 	}
 
+	/**
+	 * Maps a raw line colour to the current theme. Subclasses can change the mapping
+	 * (arcs use the palette's arc colour instead of the node border).
+	 */
+	protected Color themeLine(Color raw) {
+		return CanvasPalette.current().themed(raw, CanvasPalette.Role.LINE);
+	}
+
+	/**
+	 * The fill colour to paint with: {@link #getBackColor()} mapped to the current theme.
+	 * {@link #getBackColor()} itself stays the raw colour, because it is also the model
+	 * node's colour and must not change with the theme.
+	 */
+	protected Color getPaintBackColor() {
+		return CanvasPalette.current().themed(getBackColor(), CanvasPalette.Role.FILL);
+	}
+
+	/** The light end of a node's vertical gradient fill, for the current theme. */
+	protected Color getPaintFillTop() {
+		return CanvasPalette.current().nodeFillTop();
+	}
+
 	public void setBackColorWithoutNode(Color c) {
 		backColor = c;
 	}
 
+	/** The colour outlines and labels are drawn with now, mapped to the current theme. */
 	public Color getDrawColor() {
-		return drawColor;
+		return themeLine(drawColor);
 	}
 
 	public void setDrawColor(Color c) {
@@ -643,26 +670,19 @@ public class UShape extends JComponent implements ActionListener,
 	public void drawText(Graphics g, Rectangle rect, String strName,
 			String strType, Font font) {
 		if (!strName.equals("") && getState() != STATE_WAIT_EDIT) {
+			// Labels drawn in the default outline colour use the theme's text colour instead,
+			// which reads better on the node fill (in dark mode the outline is amarelo).
+			if (CanvasPalette.current().nodeBorder().equals(g.getColor())) {
+				g.setColor(CanvasPalette.current().text());
+			}
 			String str;
 			str = getLimitedTextSize(g, rect, strName, font);
 			Rectangle rectStatic = getTextRect(str);
 
-			int x = 0;
-			int y = 0;
-			int leftGap = 2;
-			int topGap = 2;
-
-			if (TTYPE_CENTER.equals(strType)) {
-				x = (int) (rect.getWidth() / 2 - (rectStatic.getWidth() / 2));
-				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (TTYPE_LEFT.equals(strType)) {
-				x = leftGap;
-				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (TTYPE_RIGHT.equals(strType)) {
-				x = (int) (rect.getWidth() - rectStatic.getWidth());
-				y = topGap
-						+ (int) (rect.getHeight() / 2 - rectStatic.getHeight() / 2);
-			}
+			java.awt.Point offset = textOffset(strType, rect.width, rect.height,
+					rectStatic.width, rectStatic.height);
+			int x = offset.x;
+			int y = offset.y;
 
 			rectStatic.setLocation((int) rect.getX() + x, (int) rect.getY() + y);
 
@@ -680,12 +700,45 @@ public class UShape extends JComponent implements ActionListener,
 			// if this shape is using selection mode, can use selecting line.
 			if (getUseSelection() == true) {
 				if (getState() == STATE_SELECTED) {
-					g.setColor(Color.blue);
+					g.setColor(CanvasPalette.current().accent());
 					g.drawRoundRect(GAP / 2, GAP / 2, getWidth() - GAP - 1,
 							getHeight() - GAP - 1, 5, 5);
 				}
 			}
 		}
+	}
+
+	/** Space between left- or right-aligned text and the edge of its area, in pixels. */
+	static final int TEXT_SIDE_GAP = 4;
+
+	/**
+	 * Where to put a label inside its area: the top-left of the text box, relative to the
+	 * area, for {@link #TTYPE_CENTER}, {@link #TTYPE_LEFT} or {@link #TTYPE_RIGHT}. The text
+	 * is centred vertically in every case.
+	 * <p>
+	 * Right-aligned text (e.g. the "94.5%" next to a marginal bar) used to touch the area's
+	 * right edge and sat 2 px low, so its descenders touched the row border (visual review).
+	 * It now keeps {@link #TEXT_SIDE_GAP} from the edge, as left-aligned text does.
+	 *
+	 * @param type        one of the TTYPE_ constants; anything else gives (0, 0)
+	 * @param areaWidth   width of the area the text goes in
+	 * @param areaHeight  height of that area
+	 * @param textWidth   width of the text
+	 * @param textHeight  height of the text box (the font ascent, see getTextRect)
+	 */
+	static java.awt.Point textOffset(String type, int areaWidth, int areaHeight,
+			int textWidth, int textHeight) {
+		int y = areaHeight / 2 - textHeight / 2;
+		if (TTYPE_CENTER.equals(type)) {
+			return new java.awt.Point(areaWidth / 2 - textWidth / 2, y);
+		}
+		if (TTYPE_LEFT.equals(type)) {
+			return new java.awt.Point(TEXT_SIDE_GAP / 2, y); // historical 2 px, kept
+		}
+		if (TTYPE_RIGHT.equals(type)) {
+			return new java.awt.Point(areaWidth - textWidth - TEXT_SIDE_GAP, y);
+		}
+		return new java.awt.Point(0, 0);
 	}
 
 	public void createTextBox() {
@@ -697,7 +750,7 @@ public class UShape extends JComponent implements ActionListener,
 		textInput = new JTextField(getName(), 10);
 		textInput.setBounds(widthGap, (int) rectText.getY(), (int) getWidth()
 				- widthGap * 2, (int) rectText.getHeight() + 4);
-		textInput.setBackground(Color.white);
+		// let the look and feel colour the in-place editor (white was unreadable in dark mode)
 		textInput.addActionListener(this);
 		textInput.addFocusListener(this);
 		add(textInput);
@@ -722,8 +775,15 @@ public class UShape extends JComponent implements ActionListener,
 					}
 					// if name was OK, then update node name
 					if (controller != null) {
+						final NetworkController renamer = controller;
+						final String newName = textInput.getText();
 						try {
-							controller.setNodeName(node, textInput.getText());
+							// one "Rename" undo step, as with the name field (issue #12)
+							((GraphPane) getCanvas()).recordingNodeEdit(node, "renameEdit", new Runnable() {
+								public void run() {
+									renamer.setNodeName(node, newName);
+								}
+							});
 						} catch (RuntimeException e) {
 							e.printStackTrace();
 							duplicateName = true;
@@ -1314,10 +1374,10 @@ public class UShape extends JComponent implements ActionListener,
 
 		// by young 1/23/2010
 		if (contain(p.x, p.y)) {
-			setDrawColor(Color.red);
+			setDrawColor(Color.red); // legacy hover colour, mapped to the accent when painted
 			repaint();
 		} else {
-			setDrawColor(getLineColor());
+			setDrawColor(lineColor); // raw, so a later theme switch still applies
 			repaint();
 		}
 	}
@@ -1354,11 +1414,15 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void mouseExited(MouseEvent arg0) {
-		setDrawColor(getLineColor());
+		setDrawColor(lineColor); // raw, so a later theme switch still applies
 		repaint();
 	}
 
 	public void mousePressed(MouseEvent arg0) {
+		// a move may start here: let the canvas note where everything is (undo, #12)
+		if (getCanvas() != null) {
+			getCanvas().onGestureStarted(this);
+		}
 		// set mouse pressed point
 		pressedPoint.x = arg0.getX();
 		pressedPoint.y = arg0.getY();
@@ -1436,6 +1500,11 @@ public class UShape extends JComponent implements ActionListener,
 			getCanvas().mouseReleased(arg0.getX() + getGlobalX(),
 					arg0.getY() + getGlobalY());
 		}
+
+		// the drag (if any) is over: one undo step for the whole move (#12)
+		if (getCanvas() != null) {
+			getCanvas().onGestureEnded(this);
+		}
 	}
 
 	public void actionPerformed(ActionEvent arg0) {
@@ -1458,6 +1527,11 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentMoved(ComponentEvent arg0) {
+		if (getParent() == null) {
+			// a shape already taken off the canvas (e.g. update() after undo redrew every
+			// shape): its late event must not move the node back to where it was drawn
+			return;
+		}
 		if (node != null) {
 			node.setPosition(getX(), getY());
 		}
@@ -1466,6 +1540,9 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentResized(ComponentEvent arg0) {
+		if (getParent() == null) {
+			return; // as in componentMoved: a removed shape no longer speaks for the node
+		}
 		if (node != null) {
 			node.setSize(getWidth(), getHeight());
 		}

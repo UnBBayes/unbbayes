@@ -21,9 +21,14 @@ import java.awt.event.WindowListener;
 import java.awt.geom.Point2D;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
+import javax.swing.undo.CannotRedoException;
+import javax.swing.undo.CannotUndoException;
+import javax.swing.undo.UndoManager;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -48,6 +53,9 @@ import javax.swing.RowFilter;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.TableModelEvent;
+import javax.swing.event.TableModelListener;
+import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
@@ -66,6 +74,7 @@ import unbbayes.draw.UShapeProbabilisticNode;
 import unbbayes.draw.UShapeState;
 import unbbayes.draw.UShapeUtilityNode;
 import unbbayes.draw.extension.IPluginUShape;
+import unbbayes.gui.util.Shortcuts;
 import unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder;
 import unbbayes.gui.util.commands.LabelUpdaterCommand;
 import unbbayes.prs.Edge;
@@ -77,7 +86,13 @@ import unbbayes.prs.bn.ExplanationPhrase;
 import unbbayes.prs.bn.IProbabilityFunction;
 import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.NodeGroupSnapshot;
+import unbbayes.prs.bn.SelectionSnapshot;
+import unbbayes.gui.undo.NodeBoundsEdit;
+import unbbayes.gui.undo.NodeEdit;
+import unbbayes.gui.undo.NodeGroupEdit;
 import unbbayes.prs.bn.SingleEntityNetwork;
 import unbbayes.prs.bn.cpt.IProbabilityFunctionAdapter;
 import unbbayes.prs.extension.IPluginNode;
@@ -393,8 +408,11 @@ public class GraphPane extends UCanvas {
 		// Set general attributes
 		
 		// Name
-		String newName = originalNode.getName() + "_1";
-		newName = getUniqueName(newName);
+		// keep the original name if it is free (e.g. after a cut), otherwise Name_1, Name_2...
+		String newName = originalNode.getName();
+		if (isNodeNameTaken(newName)) {
+			newName = getUniqueName(newName + "_1");
+		}
 		clonedNode.setName(newName);
 		Debug.println("Cloned: " + newName);
 		
@@ -435,6 +453,16 @@ public class GraphPane extends UCanvas {
 		
 		return clonedNode; 
 
+	}
+
+	/** True if a node in this network already has {@code name}. */
+	private boolean isNodeNameTaken(String name) {
+		for (Node node : controller.getGraph().getNodes()) {
+			if (name.equals(node.getName())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -771,6 +799,9 @@ public class GraphPane extends UCanvas {
 			}
 				break;
 			}
+			if (newNode != null) {
+				recordAddedNode(newNode);
+			}
 		}
 
 	}
@@ -845,7 +876,7 @@ public class GraphPane extends UCanvas {
 
 		switch (action) {
 		case CREATE_CONTINUOUS_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getContinueNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -854,7 +885,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_PROBABILISTIC_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getEllipsisNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -863,7 +894,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_DECISION_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getDecisionNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -872,7 +903,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_UTILITY_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getUtilityNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -881,7 +912,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_CONTEXT_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getContextNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -890,8 +921,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_INPUT_NODE: {
-			customCursor = toolkit
-					.createCustomCursor(iconController.getInputNodeCursor()
+			customCursor = createToolCursor(toolkit, iconController.getInputNodeCursor()
 							.getImage(), new Point(0, 0), "Cursor");
 			setCursor(customCursor);
 			setState(STATE_NONE);
@@ -899,7 +929,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_RESIDENT_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getResidentNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -908,7 +938,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_ORDINARYVARIABLE_NODE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getOvariableNodeCursor().getImage(), new Point(0, 0),
 					"Cursor");
 			setCursor(customCursor);
@@ -917,7 +947,7 @@ public class GraphPane extends UCanvas {
 		}
 			break;
 		case CREATE_EDGE: {
-			customCursor = toolkit.createCustomCursor(iconController
+			customCursor = createToolCursor(toolkit, iconController
 					.getLineCursor().getImage(), new Point(0, 0), "Cursor");
 			setCursor(customCursor);
 			setState(STATE_CONNECT_COMP);
@@ -942,7 +972,7 @@ public class GraphPane extends UCanvas {
 					|| this.getNodeDataTransferObject().getCursorIcon() == null) {
 				customCursor = new Cursor(Cursor.CROSSHAIR_CURSOR);
 			} else {
-				customCursor = toolkit.createCustomCursor(
+				customCursor = createToolCursor(toolkit, 
 						this.getNodeDataTransferObject().getCursorIcon()
 								.getImage(), new Point(0, 0), "Cursor");
 			}
@@ -957,6 +987,19 @@ public class GraphPane extends UCanvas {
 		}
 
 		this.action = action;
+	}
+
+	/**
+	 * The cursor shown while a tool is active. Without a display (headless runs, e.g. tests)
+	 * there are no custom cursors and {@link Toolkit#createCustomCursor} throws, so the
+	 * default cursor is used and the tool still works.
+	 */
+	private static Cursor createToolCursor(Toolkit toolkit, java.awt.Image image, Point hotSpot,
+			String name) {
+		if (GraphicsEnvironment.isHeadless()) {
+			return Cursor.getDefaultCursor();
+		}
+		return toolkit.createCustomCursor(image, hotSpot, name);
 	}
 
 	/**
@@ -1387,7 +1430,17 @@ public class GraphPane extends UCanvas {
 			Edge e = new Edge(line.getSource().getNode(), line.getTarget()
 					.getNode());
 			if (e != null) {
+				// the child's table before the arc grows it, so undo can put it back exactly
+				NodeGroupSnapshot.TableState childBefore = NodeGroupSnapshot
+						.captureTables(Collections.singletonList(e.getDestinationNode()));
+				// Network.addEdge ignores an arc that is already there but still reports
+				// success; recording that would make undo remove the existing arc
+				boolean isNew = controller == null || controller.getGraph() == null
+						|| !controller.getGraph().getEdges().contains(e);
 				if (insertEdge(e) == true) {
+					if (isNew) {
+						recordAddedArc(e, childBefore);
+					}
 					line.setEdge(e);
 					line.setLearningLineSelection(this
 							.isToUseSelectionForLines());
@@ -1708,168 +1761,743 @@ public class GraphPane extends UCanvas {
 		}
 	}
 	
+	// ---------------------------------------------------------------------------------
+	// Edit commands: shared by the canvas key listener and the Edit menu (EditMenu).
+	// ---------------------------------------------------------------------------------
+
+	/**
+	 * Selects every node on the canvas and tells the controller, as selecting with the mouse
+	 * does, so the rest of the window (e.g. the evidence tree) follows (CORE-26).
+	 */
+	public void selectAllNodes() {
+		for (Node node : controller.getGraph().getNodes()) {
+			UShape shape = getNodeUShape(node);
+			if (shape != null) {
+				shape.setState(UShape.STATE_SELECTED, null);
+			}
+		}
+		onSelectionChanged();
+	}
+
+	/**
+	 * True if the network can be edited here: false while its window is in compiled
+	 * (inference) mode, where cut, paste and delete must not change the structure (CORE-10).
+	 * Copy and Select All only read, so they work in both modes.
+	 */
+	public boolean isStructureEditable() {
+		NetworkWindow window = controller == null ? null : controller.getScreen();
+		return window == null || !window.isCompiled();
+	}
+
+	/** True if at least one node is selected. */
+	public boolean hasSelectedNodes() {
+		return !getSelectedGroup().isEmpty();
+	}
+
+	/**
+	 * Copies the selected nodes to UnBBayes's internal clipboard, as a
+	 * {@link SelectionSnapshot}: each node's parents and table are frozen now, so later edits
+	 * (or a cut) cannot change what gets pasted. Does nothing if no node is selected.
+	 */
+	public void copySelection() {
+		List<Node> group = getSelectedGroup();
+		if (!group.isEmpty()) {
+			InternalClipboard.getInstance().putToClipboard(
+					SelectionSnapshot.capture(controller.getGraph(), group));
+		}
+	}
+
+	/**
+	 * Copies the selected nodes to the internal clipboard, then deletes them from the network.
+	 * The snapshot is taken before deleting, so pasting brings back the arcs and tables the
+	 * nodes had (issue #9).
+	 */
+	public void cutSelection() {
+		if (!isStructureEditable()) {
+			return;
+		}
+		List<Node> group = getSelectedGroup();
+		if (!group.isEmpty()) {
+			// order matters: deleting first would strip the arcs and shrink the tables
+			InternalClipboard.getInstance().putToClipboard(
+					SelectionSnapshot.capture(controller.getGraph(), group));
+			deleteSelectedRecordingUndo(resource.getString("cutItem"));
+		}
+	}
+
+	/**
+	 * Pastes the nodes on the internal clipboard, near the last mouse position, and selects
+	 * the pasted copies. Does nothing if the clipboard holds no nodes.
+	 * <p>
+	 * What the copies are linked to:
+	 * <ul>
+	 * <li>arcs between copied nodes are recreated between the copies;</li>
+	 * <li>an arc from a parent that was not copied is kept if that parent is in this network
+	 * (copy-paste or cut-paste in the same network), so the table is copied exactly;</li>
+	 * <li>otherwise (pasting into another network, or the parent was deleted) the copy has no
+	 * such parent, its table is averaged over that parent's states, weighted by its marginal
+	 * when one is known, and the user is told (see {@link #setPasteWarningHandler}).</li>
+	 * </ul>
+	 * Node types that cannot be copied yet are skipped, with a warning.
+	 */
+	@SuppressWarnings("unchecked")
+	public void pasteFromClipboard() {
+		if (!isStructureEditable()) {
+			return;
+		}
+		Object fromClipboard = InternalClipboard.getInstance().getFromClipboard();
+		SelectionSnapshot snapshot;
+		if (fromClipboard instanceof SelectionSnapshot) {
+			snapshot = (SelectionSnapshot) fromClipboard;
+		} else if (fromClipboard instanceof List) {
+			// older callers (and plug-ins) may still put a plain list of nodes on the clipboard
+			snapshot = SelectionSnapshot.capture(null, (List<Node>) fromClipboard);
+		} else {
+			return;
+		}
+		if (snapshot.isEmpty()) {
+			return;
+		}
+		try {
+			List<Node> pasted = new ArrayList<Node>();
+			List<String> warnings = pasteSupport.pasteAndDrawNodes(snapshot, pasted);
+			recordPaste(pasted);
+			if (!warnings.isEmpty() && pasteWarningHandler != null) {
+				pasteWarningHandler.accept(warnings);
+			}
+		} catch (Exception ex) {
+			Debug.println(GraphPane.class, "Error pasting", ex);
+		}
+	}
+
+	/**
+	 * Receives the messages a paste produced (parents that could not be linked, nodes that
+	 * could not be copied). By default they are shown in a dialog; tests and embedding
+	 * applications can replace that. Null means ignore them.
+	 */
+	private java.util.function.Consumer<List<String>> pasteWarningHandler = new java.util.function.Consumer<List<String>>() {
+		public void accept(final List<String> warnings) {
+			if (GraphicsEnvironment.isHeadless()) {
+				return;
+			}
+			// later, so the paste finishes and repaints before the dialog appears
+			SwingUtilities.invokeLater(new Runnable() {
+				public void run() {
+					JOptionPane.showMessageDialog(GraphPane.this, joinLines(warnings),
+							resource.getString("pasteWarningTitle"), JOptionPane.INFORMATION_MESSAGE);
+				}
+			});
+		}
+	};
+
+	/** Replaces what happens with paste warnings; see {@link #pasteFromClipboard()}. Null ignores them. */
+	public void setPasteWarningHandler(java.util.function.Consumer<List<String>> handler) {
+		this.pasteWarningHandler = handler;
+	}
+
+	private static String joinLines(List<String> lines) {
+		StringBuilder text = new StringBuilder();
+		for (String line : lines) {
+			if (text.length() > 0) {
+				text.append('\n');
+			}
+			text.append(line);
+		}
+		return text.toString();
+	}
+
+	/** Deletes the selected nodes and arcs; does nothing in compiled mode. */
+	public void deleteSelection() {
+		if (!isStructureEditable()) {
+			return;
+		}
+		DeleteSelectedShape();
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Undo / redo (issue #12, ADR-002). Recorded: delete, cut, paste, add node, add arc,
+	// move, resize, and edits to a node's name, description, states and table.
+	// ---------------------------------------------------------------------------------
+
+	/** How many steps undo keeps (ADR-002). */
+	public static final int UNDO_LIMIT = 100;
+
+	private final UndoManager undoManager = createUndoManager();
+
+	private static UndoManager createUndoManager() {
+		UndoManager manager = new UndoManager();
+		manager.setLimit(UNDO_LIMIT);
+		return manager;
+	}
+
+	/** This canvas's undo history. */
+	public UndoManager getUndoManager() {
+		return undoManager;
+	}
+
+	/** True if there is an edit to undo and the network can be edited (not compiled). */
+	public boolean canUndo() {
+		return isStructureEditable() && undoManager.canUndo();
+	}
+
+	/** True if there is an edit to redo and the network can be edited (not compiled). */
+	public boolean canRedo() {
+		return isStructureEditable() && undoManager.canRedo();
+	}
+
+	/** Undoes the last recorded edit, if any; does nothing in compiled mode. */
+	public void undo() {
+		if (canUndo()) {
+			try {
+				undoManager.undo();
+			} catch (CannotUndoException e) {
+				// e.g. a later edit that undo does not track yet took a deleted node's name;
+				// the manager's position is unreliable now, so start a fresh history
+				Debug.println(GraphPane.class, "Cannot undo; clearing the undo history", e);
+				undoManager.discardAllEdits();
+			}
+		}
+	}
+
+	/** Redoes the last undone edit, if any; does nothing in compiled mode. */
+	public void redo() {
+		if (canRedo()) {
+			try {
+				undoManager.redo();
+			} catch (CannotRedoException e) {
+				Debug.println(GraphPane.class, "Cannot redo; clearing the undo history", e);
+				undoManager.discardAllEdits();
+			}
+		}
+	}
+
+	/**
+	 * Deletes the selected nodes and arcs, recording the deletion so it can be undone.
+	 * Every delete path (Delete key, Edit menu, toolbar) ends here.
+	 */
+	@Override
+	public void DeleteSelectedShape() {
+		deleteSelectedRecordingUndo(resource.getString("deleteItem"));
+	}
+
+	/**
+	 * Deletes the selection like {@link UCanvas#DeleteSelectedShape()}, after capturing it
+	 * in a {@link NodeGroupSnapshot} that undo puts back.
+	 *
+	 * @param editName how the edit is named in the Edit menu ("Delete", "Cut")
+	 */
+	private void deleteSelectedRecordingUndo(String editName) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		List<Node> nodes = getSelectedGroup();
+		List<Edge> arcs = getSelectedArcs();
+		if (!(graph instanceof Network) || (nodes.isEmpty() && arcs.isEmpty())) {
+			super.DeleteSelectedShape();
+			return;
+		}
+		NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, nodes, arcs);
+		super.DeleteSelectedShape();
+		// the table panel may show a node just deleted (or a child that lost a parent)
+		refreshTablePanel();
+		undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, true, editName, afterUndoOrRedo));
+	}
+
+	/** Records that {@code pasted} were just added by a paste. */
+	private void recordPaste(List<Node> pasted) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (graph instanceof Network && !pasted.isEmpty()) {
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph, pasted,
+					Collections.<Edge> emptyList());
+			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
+					resource.getString("pasteItem"), afterUndoOrRedo));
+		}
+	}
+
+	/** Where every node was when the current drag started; null when no drag is under way. */
+	private Map<Node, java.awt.geom.Rectangle2D.Double> boundsAtGestureStart;
+
+	/**
+	 * Remembers where every node is, because a move or resize may start (undo slice 4,
+	 * ADR-002). Skipped in compiled mode, where nothing is recorded.
+	 */
+	@Override
+	public void onGestureStarted(UShape s) {
+		super.onGestureStarted(s);
+		Graph graph = controller == null ? null : controller.getGraph();
+		boundsAtGestureStart = graph instanceof Network && isStructureEditable()
+				? NodeBoundsEdit.capture(graph.getNodes())
+				: null;
+	}
+
+	/**
+	 * Records the drag that just ended as one "Move" or "Resize" step, however many pixels
+	 * the shapes went through. A press and release that moved nothing records nothing.
+	 */
+	@Override
+	public void onGestureEnded(UShape s) {
+		super.onGestureEnded(s);
+		Map<Node, java.awt.geom.Rectangle2D.Double> before = boundsAtGestureStart;
+		boundsAtGestureStart = null;
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (before == null || !(graph instanceof Network)) {
+			return;
+		}
+		NodeBoundsEdit edit = NodeBoundsEdit.between(before, graph.getNodes(),
+				resource.getString("moveEdit"), resource.getString("resizeEdit"), afterUndoOrRedo);
+		if (edit != null) {
+			undoManager.addEdit(edit);
+		}
+	}
+
+	/**
+	 * Records that the user just added {@code node} with one of the "add node" tools, so
+	 * Edit → Undo removes it again. Nothing is recorded if the node did not end up in the
+	 * network (e.g. a plug-in builder failed).
+	 */
+	private void recordAddedNode(Node node) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (graph instanceof Network && graph.getNodes().contains(node)) {
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph,
+					Collections.singletonList(node), Collections.<Edge> emptyList());
+			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
+					resource.getString("addNodeEdit"), afterUndoOrRedo));
+		}
+	}
+
+	/**
+	 * Records that the user just drew {@code edge}. Undo removes it and writes back the
+	 * child's table as it was before ({@code childBefore}), rather than averaging the new
+	 * parent away, so edits made to the bigger table don't leak into the restored one.
+	 */
+	private void recordAddedArc(Edge edge, NodeGroupSnapshot.TableState childBefore) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (graph instanceof Network && containsSameEdge(graph.getEdges(), edge)) {
+			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture((Network) graph,
+					Collections.<Node> emptyList(), Collections.singletonList(edge));
+			undoManager.addEdit(new NodeGroupEdit(snapshot, (Network) graph, false,
+					resource.getString("addArcEdit"), afterUndoOrRedo, childBefore));
+		}
+	}
+
+	/** True if {@code edges} holds this very edge object ({@link Edge#equals} compares ends). */
+	private static boolean containsSameEdge(List<Edge> edges, Edge edge) {
+		for (Edge candidate : edges) {
+			if (candidate == edge) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The arcs whose lines are selected on the canvas. */
+	private List<Edge> getSelectedArcs() {
+		List<Edge> arcs = new ArrayList<Edge>();
+		for (Component component : getComponents()) {
+			if (component instanceof UShapeLine
+					&& UShape.STATE_SELECTED.equals(((UShapeLine) component).getState())
+					&& ((UShapeLine) component).getEdge() != null) {
+				arcs.add(((UShapeLine) component).getEdge());
+			}
+		}
+		return arcs;
+	}
+
+	/**
+	 * After undo or redo: nothing stays selected, the canvas is redrawn from the network,
+	 * and the table panel above it is brought up to date (see {@link #refreshTablePanel()}).
+	 */
+	private final Runnable afterUndoOrRedo = new Runnable() {
+		public void run() {
+			if (controller != null) {
+				controller.unselectAll();
+			}
+			update();
+			refreshTablePanel();
+			repaint();
+		}
+	};
+
+	/**
+	 * Brings the table panel (the CPT, name and description above the canvas) up to date
+	 * after undo or redo. If the node it shows is no longer in the network (e.g. "Add Node"
+	 * was undone), the panel is cleared, so it does not keep showing a node that is gone;
+	 * otherwise it is rebuilt, since the node's table may have changed (e.g. an arc into it
+	 * was removed).
+	 */
+	void refreshTablePanel() {
+		NetworkWindow screen = controller == null ? null : controller.getScreen();
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (screen == null || graph == null) {
+			return;
+		}
+		Node owner = screen.getTableOwner();
+		if (owner == null) {
+			return;
+		}
+		UShape shape = containsSameNode(graph.getNodes(), owner) ? getNodeUShape(owner) : null;
+		if (shape == null) {
+			screen.clearTable();
+		} else {
+			onShapeChanged(shape); // rebuilds the panel the way selecting the node does
+		}
+	}
+
+	/** True if {@code nodes} holds this very node object ({@link Node#equals} compares names). */
+	private static boolean containsSameNode(List<? extends Node> nodes, Node node) {
+		for (Node candidate : nodes) {
+			if (candidate == node) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Undo slice 5 (issue #12, ADR-002): edits to one node's name, description, states
+	// and table. Each is one NodeEdit; cell edits to a shown table coalesce.
+	// ---------------------------------------------------------------------------------
+
+	/**
+	 * The node's properties now, to pass to {@link #recordNodeEdit} after changing it; null
+	 * if nothing would be recorded (no network, compiled mode, no node, or a node that is
+	 * not in the network).
+	 */
+	public NodeEdit.State captureNodeForUndo(Node node) {
+		Graph graph = controller == null ? null : controller.getGraph();
+		if (node == null || !(graph instanceof Network) || !isStructureEditable()
+				|| !containsSameNode(graph.getNodes(), node)) {
+			return null; // e.g. a table still shown for a node no longer in the network
+		}
+		return NodeEdit.capture((Network) graph, node);
+	}
+
+	/**
+	 * Records the change made to a node since {@code before} as one undo step, unless
+	 * nothing changed.
+	 *
+	 * @param before      {@link #captureNodeForUndo} from just before the change; null
+	 *                    records nothing
+	 * @param resourceKey key of the step's name in the GUI resources, e.g. "renameEdit"
+	 * @param burstKey    consecutive edits with the same non-null key become one step (see
+	 *                    {@link NodeEdit#addEdit}); null for a step of its own
+	 */
+	public void recordNodeEdit(NodeEdit.State before, String resourceKey, Object burstKey) {
+		if (before == null) {
+			return;
+		}
+		final Node node = before.getNode();
+		NodeEdit edit = NodeEdit.between(before, resource.getString(resourceKey), burstKey,
+				new Runnable() {
+					public void run() {
+						afterNodeEditUndoneOrRedone(node);
+					}
+				});
+		if (edit != null) {
+			undoManager.addEdit(edit);
+		}
+	}
+
+	/**
+	 * Runs {@code change} on {@code node} and records what it changed as one undo step
+	 * named by {@code resourceKey}. The step is recorded even if {@code change} throws
+	 * (part of it may have been done), and the exception then goes on to the caller.
+	 */
+	public void recordingNodeEdit(Node node, String resourceKey, Runnable change) {
+		NodeEdit.State before = captureNodeForUndo(node);
+		try {
+			change.run();
+		} finally {
+			recordNodeEdit(before, resourceKey, null);
+		}
+	}
+
+	/**
+	 * After a node edit is undone or redone: the canvas is redrawn (the name may have
+	 * changed) and the node is selected and shown in the table panel, so the user sees
+	 * what undo changed. Falls back to the plain refresh if the node is not on the canvas.
+	 */
+	private void afterNodeEditUndoneOrRedone(Node node) {
+		if (controller != null) {
+			controller.unselectAll();
+		}
+		update();
+		UShape shape = getNodeUShape(node);
+		if (shape != null) {
+			shape.setState(UShape.STATE_SELECTED, null);
+			onSelectionChanged();
+			onShapeChanged(shape); // shows its table, name and description
+		} else {
+			refreshTablePanel();
+		}
+		repaint();
+	}
+
+	/** How deep we are in {@link #recordTableEdits} listeners; only the outermost records. */
+	private int tableEditDepth;
+
+	/**
+	 * Records edits the user makes in a node's table panel: a new value in a cell ("Edit
+	 * Table") or a new state name in the first column ("Rename State").
+	 * <p>
+	 * The values are written into the node's table by listeners that the table factory put
+	 * on {@code model}. To see the node just before and just after they run, whatever their
+	 * order, those listeners are taken off the model and run from one listener that
+	 * captures the node around them (the {@link JTable} itself stays registered as it was,
+	 * so it repaints as before). Cell edits made while this model is shown coalesce into one
+	 * "Edit Table" step: showing the table again (selecting a node) starts a new step.
+	 *
+	 * @param model the table model shown in the panel
+	 * @param owner the node whose table it is
+	 */
+	public void recordTableEdits(TableModel model, final Node owner) {
+		if (!(model instanceof AbstractTableModel) || owner == null) {
+			return;
+		}
+		final AbstractTableModel tableModel = (AbstractTableModel) model;
+		TableModelListener[] registered = tableModel.getTableModelListeners();
+		final List<TableModelListener> wrapped = new ArrayList<TableModelListener>();
+		// the model notifies the last listener added first; keep that order
+		for (int i = registered.length - 1; i >= 0; i--) {
+			if (!(registered[i] instanceof JTable)) {
+				wrapped.add(registered[i]);
+				tableModel.removeTableModelListener(registered[i]);
+			}
+		}
+		tableModel.addTableModelListener(new TableModelListener() {
+			public void tableChanged(TableModelEvent e) {
+				// listeners may set a cell back (invalid number), firing again: record once
+				NodeEdit.State before = tableEditDepth == 0 ? captureNodeForUndo(owner) : null;
+				tableEditDepth++;
+				try {
+					for (TableModelListener listener : wrapped) {
+						listener.tableChanged(e);
+					}
+				} finally {
+					tableEditDepth--;
+				}
+				if (before != null) {
+					boolean renamedStates = !before.getStates().equals(captureNodeForUndo(owner).getStates());
+					recordNodeEdit(before, renamedStates ? "renameStateEdit" : "editTableEdit",
+							renamedStates ? null : tableModel);
+				}
+			}
+		});
+	}
+
+	/** How long after a keyboard shortcut the same command from the Edit menu is ignored. */
+	static final long DUPLICATE_WINDOW_NANOS = 250L * 1000L * 1000L;
+
+	private int lastKeyboardCommandKey = -1;
+	private long lastKeyboardCommandNanos;
+
+	/** Notes that the canvas ran the shortcut for {@code keyCode} at time {@code nanos}. */
+	void recordKeyboardCommand(int keyCode, long nanos) {
+		lastKeyboardCommandKey = keyCode;
+		lastKeyboardCommandNanos = nanos;
+	}
+
+	/**
+	 * True if the canvas itself ran the shortcut for {@code keyCode} within the last
+	 * {@link #DUPLICATE_WINDOW_NANOS}. The Edit menu uses it to skip a duplicate run of the
+	 * same key press (see {@link CopyPasteKeyManager}).
+	 *
+	 * @param keyCode   the shortcut's key, e.g. {@link KeyEvent#VK_V}
+	 * @param nowNanos  the current {@link System#nanoTime()}
+	 */
+	public boolean wasJustHandledByKeyboard(int keyCode, long nowNanos) {
+		return keyCode == lastKeyboardCommandKey
+				&& nowNanos - lastKeyboardCommandNanos >= 0
+				&& nowNanos - lastKeyboardCommandNanos < DUPLICATE_WINDOW_NANOS;
+	}
+
+	/** Holds the paste logic, which lives in {@link CopyPasteKeyManager} for historical reasons. */
+	private final CopyPasteKeyManager pasteSupport = new CopyPasteKeyManager();
+
+	/**
+	 * Canvas shortcuts for select all, cut, copy, paste, undo and redo. They use the platform's menu
+	 * shortcut key (⌘ on macOS, Ctrl elsewhere; see {@link Shortcuts}) and react on key
+	 * press, like menu accelerators do. The work itself is done by
+	 * {@link GraphPane#selectAllNodes()}, {@link GraphPane#copySelection()},
+	 * {@link GraphPane#cutSelection()} and {@link GraphPane#pasteFromClipboard()}, which the
+	 * Edit menu calls too. Kept as a key listener so the shortcuts also work where the canvas
+	 * is embedded without UnBBayes's Edit menu (e.g. in plug-in windows).
+	 */
 	public class CopyPasteKeyManager implements KeyListener {
 
 		public void keyTyped(KeyEvent e) {
 		}
 
 		public void keyReleased(KeyEvent e) {
-			//Capture Ctrt+A = Select All
-			if(e.isControlDown() && e.getKeyCode() == KeyEvent.VK_A){
-				List<Node> nodeList = controller.getGraph().getNodes();
-				for(Node node: nodeList){
-					getNodeUShape(node).setState(UShape.STATE_SELECTED, null);
-				}
-			}
-			// Capture Ctr+X = Copy & Delete
-			if(e.isControlDown() && e.getKeyCode() == KeyEvent.VK_X){
-				Debug.println("Copy Delete");
-				
-				List<Node> group = getSelectedGroup();
-				InternalClipboard.getInstance().putToClipboard(group);
-				GraphPane.super.DeleteSelectedShape();
-			}
-			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_C) {
-				Debug.println("Copy");
-
-				// Get selected network
-				List<Node> group = getSelectedGroup();
-
-				// Add network to clipboard
-				InternalClipboard.getInstance().putToClipboard(group);
-			}
-			// Capture Ctr+V = Paste
-			else if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_V) {
-				Debug.println("Paste");
-
-				// Load network from clipboard
-				Object fromClipboard = InternalClipboard.getInstance()
-						.getFromClipboard();
-
-				try {
-					List<Node> group = (List<Node>) fromClipboard;
-
-					pasteAndDrawNodes(group);
-				} catch (Exception ex) {
-					Debug.println(GraphPane.class, "Error pasting", ex);
-				}
-			}
-		}
-
-		private void pasteAndDrawNodes(List<Node> group) {
-
-			int yPixelsToCopy = 100; 
-			int xPixelsToCopy = 100;
-
-			// Relative node position based on the mouse position.
-			if (!group.isEmpty()) {
-				Node firstNode = group.get(0);
-				xPixelsToCopy = (int) (mouseX - firstNode.getPosition().getX()
-						- firstNode.getSize().getX() / 2);
-				yPixelsToCopy = (int) (mouseY - firstNode.getPosition().getY()
-						- firstNode.getSize().getY() / 2);
-			}
-
-			HashMap<Node, Node> originalClonedHash = new HashMap<Node, Node>();
-			unselectAllNodes();
-			// copy nodes
-			for (Node node : group) {
-
-				// No root identified.
-				if (node == null) {
-					Debug.println("Root node not identified");
-					return;
-				}
-
-				// Clone the root and their children recursively
-				Node clonedNode = addClonedNode(node, xPixelsToCopy,
-						yPixelsToCopy);
-				originalClonedHash.put(node, clonedNode);
-			}
-
-			// re-iterate to draw the edges
-			for (Entry<Node, Node> entry : originalClonedHash.entrySet()) {
-				Node childOriginal = entry.getKey();
-				Node childCloned = entry.getValue();
-
-				// edges must be added in the same order that they appear in CPT
-				List<INode> sortedOriginalParentNodes;
-				if (childOriginal instanceof IRandomVariable) {
-					// use the same order they appear in the CPT
-					sortedOriginalParentNodes = new ArrayList<>(
-							childOriginal.getParents().size());
-					IProbabilityFunction cpt = ((IRandomVariable) childOriginal)
-							.getProbabilityFunction();
-					// do not use index 0
-					// because index 0 is the cpt owner
-					// (we only need the parents)
-					for (int varIndex = 1; varIndex < cpt
-							.variableCount(); varIndex++) {
-						sortedOriginalParentNodes
-								.add(cpt.getVariableAt(varIndex));
-					}
-				} else {
-					// just use the order of inclusion
-					sortedOriginalParentNodes = childOriginal.getParentNodes();
-				}
-				for (INode nodeInterface : sortedOriginalParentNodes) {
-					if (nodeInterface instanceof Node) {
-						Node originalParentNode = (Node) nodeInterface;
-						Node parentCloned = originalClonedHash
-								.get(originalParentNode);
-						if (parentCloned != null) {
-							UShapeLine line = new UShapeLine(GraphPane.this,
-									getNodeUShape(parentCloned),
-									getNodeUShape(childCloned));
-							
-							Edge edge = new Edge(parentCloned, childCloned);
-							line.setEdge(edge);
-							
-							line.setLearningLineSelection(false);
-							addShape(line);
-							insertEdge(edge);
-							onDrawConnectLineReleased(line, 0, 0);
-							
-						}
-					} // else parent is not a Node
-				} // end of iteration on parents
-			} // end of iteration on cloned nodes
-
-			onSelectionChanged();
-
-			// note: at this point, values at sharedNodes stores all nodes that
-			// were cloned copy cpt for each node
-			for (Entry<Node, Node> entry : originalClonedHash.entrySet()) {
-				Node original = entry.getKey();
-				Node cloned = entry.getValue();
-
-				if (cloned instanceof IProbabilityFunctionAdapter
-						&& original instanceof IRandomVariable) {
-					// adapt and clone the probability function (which stores
-					// probability for probabilistic nodes, and utility for
-					// utility nodes)
-					((IProbabilityFunctionAdapter) cloned)
-							.loadProbabilityFunction(
-									((IRandomVariable) original)
-											.getProbabilityFunction());
-					/*
-					 * Note: ProbabilisticNode#loadProbabilityFunction will
-					 * *NOT* be able to automatically detect the difference in
-					 * parents because the nodes that belongs to CPT of original
-					 * node are different from those in the cloned node (i.e.,
-					 * the parents of the cloned node are also clones, not the
-					 * original parents), so this method will not be able to
-					 * detect which parents are missing in the CPT and thus it
-					 * will simply copy the CPT as-is (instead of automatically
-					 * selecting the cells to copy).
-					 */
-				}
-			}
-
 		}
 
 		public void keyPressed(KeyEvent e) {
+			if (!Shortcuts.isMenuShortcutDown(e)) {
+				return; // plain typing on the canvas is not an edit command
+			}
+			boolean handled = true;
+			switch (e.getKeyCode()) {
+			case KeyEvent.VK_A:
+				selectAllNodes();
+				break;
+			case KeyEvent.VK_X:
+				cutSelection();
+				break;
+			case KeyEvent.VK_C:
+				copySelection();
+				break;
+			case KeyEvent.VK_V:
+				pasteFromClipboard();
+				break;
+			case KeyEvent.VK_Z:
+				// ⌘Z undo, ⇧⌘Z redo (Ctrl on Windows/Linux), as in the Edit menu
+				if (e.isShiftDown()) {
+					redo();
+				} else {
+					undo();
+				}
+				break;
+			default:
+				handled = false;
+			}
+			if (handled) {
+				// consume it so the Edit menu's accelerator for the same key does not
+				// run the command a second time (e.g. paste twice)...
+				e.consume();
+				// ...and remember it, because with the macOS screen menu bar the native
+				// menu may fire its key equivalent even for a consumed Java key event
+				recordKeyboardCommand(e.getKeyCode(), System.nanoTime());
+			}
 		}
+
+		/**
+		 * Pastes {@code snapshot}: clones the nodes, recreates their arcs and copies their
+		 * tables. See {@link GraphPane#pasteFromClipboard()} for the rules.
+		 *
+		 * @param pasted receives the new nodes, in paste order
+		 * @return messages for the user (unlinked parents, skipped nodes); never null
+		 */
+		private List<String> pasteAndDrawNodes(SelectionSnapshot snapshot, List<Node> pasted) {
+			List<String> warnings = new ArrayList<String>();
+			List<SelectionSnapshot.Entry> entries = snapshot.getEntries();
+
+			// Place the copies relative to the mouse: the first node's centre goes there.
+			Node firstNode = entries.get(0).getNode();
+			int xPixelsToCopy = (int) (mouseX - firstNode.getPosition().getX()
+					- firstNode.getSize().getX() / 2);
+			int yPixelsToCopy = (int) (mouseY - firstNode.getPosition().getY()
+					- firstNode.getSize().getY() / 2);
+
+			unselectAllNodes();
+
+			// 1. Clone the nodes (attributes and states).
+			// Keyed by the node object, not by name (Node.equals compares names): after a
+			// delete and a rename between copy and paste, two copied nodes can share a name,
+			// and a HashMap would map both to one copy (issue #37).
+			Map<Node, Node> originalToClone = new IdentityHashMap<Node, Node>();
+			for (SelectionSnapshot.Entry entry : entries) {
+				Node clone = addClonedNode(entry.getNode(), xPixelsToCopy, yPixelsToCopy);
+				if (clone == null) {
+					warnings.add(java.text.MessageFormat.format(
+							resource.getString("pasteUnsupportedNode"), entry.getNode().getName()));
+				} else {
+					originalToClone.put(entry.getNode(), clone);
+					pasted.add(clone);
+				}
+			}
+
+			// 2. Arcs, in the order the original table lists the parents, so each copy's
+			// table gets the same variable order and the values can be copied as they are.
+			List<Node> networkNodes = controller.getGraph().getNodes();
+			for (SelectionSnapshot.Entry entry : entries) {
+				Node clone = originalToClone.get(entry.getNode());
+				if (clone == null) {
+					continue;
+				}
+				List<Integer> missingParents = new ArrayList<Integer>();
+				List<Node> parents = entry.getParents();
+				for (int i = 0; i < parents.size(); i++) {
+					Node originalParent = parents.get(i);
+					Node parent = originalToClone.get(originalParent);
+					if (parent == null && containsSameObject(networkNodes, originalParent)) {
+						parent = originalParent; // not copied, but still here: keep the link
+					}
+					if (parent == null) {
+						missingParents.add(i);
+						warnings.add(java.text.MessageFormat.format(resource.getString("pasteMissingParents"),
+								clone.getName(), originalParent.getName()));
+					} else {
+						addPastedArc(parent, clone);
+					}
+				}
+				// 3. The table, averaged over parents that could not be linked.
+				copyTable(entry, clone, missingParents);
+			}
+
+			onSelectionChanged();
+			return warnings;
+		}
+
+		/**
+		 * True if {@code nodes} holds this very node object. Not {@link List#contains}:
+		 * {@link Node#equals} compares names, so a node with the same name in another
+		 * network would match and the copy would be linked to a node that is not on this
+		 * canvas.
+		 */
+		private boolean containsSameObject(List<Node> nodes, Node node) {
+			for (Node candidate : nodes) {
+				if (candidate == node) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** Adds an arc parent → child to the network and the canvas, as drawing one would. */
+		private void addPastedArc(Node parent, Node child) {
+			UShapeLine line = new UShapeLine(GraphPane.this, getNodeUShape(parent), getNodeUShape(child));
+			Edge edge = new Edge(parent, child);
+			line.setEdge(edge);
+			line.setLearningLineSelection(false);
+			addShape(line);
+			insertEdge(edge);
+			onDrawConnectLineReleased(line, 0, 0);
+		}
+
+		/**
+		 * Copies the snapshot's table into the pasted node. Parents listed in
+		 * {@code missingParents} (indexes into the entry's parents) were not linked, so they
+		 * are averaged out first. If the result still does not fit the node's new table (which
+		 * should not happen), the new node keeps its default table rather than getting values
+		 * in the wrong cells.
+		 */
+		private void copyTable(SelectionSnapshot.Entry entry, Node clone, List<Integer> missingParents) {
+			float[] values = entry.getTableValues();
+			int[] sizes = entry.getTableSizes();
+			if (values == null || !(clone instanceof IRandomVariable)) {
+				return;
+			}
+			// remove from the highest index down, so the lower indexes stay valid
+			for (int k = missingParents.size() - 1; k >= 0; k--) {
+				int parentIndex = missingParents.get(k);
+				int variable = parentIndex + 1; // table variable 0 is the node itself
+				float[] weights = SelectionSnapshot.parentWeights(entry.getParents().get(parentIndex));
+				values = SelectionSnapshot.marginalizeOut(sizes, values, variable, weights);
+				sizes = SelectionSnapshot.without(sizes, variable);
+			}
+			IProbabilityFunction function = ((IRandomVariable) clone).getProbabilityFunction();
+			if (!(function instanceof PotentialTable)) {
+				return;
+			}
+			PotentialTable table = (PotentialTable) function;
+			if (table.tableSize() != values.length) {
+				Debug.println(GraphPane.class, "Pasted table size mismatch for " + clone.getName()
+						+ ": " + table.tableSize() + " != " + values.length);
+				return;
+			}
+			for (int i = 0; i < values.length; i++) {
+				table.setValue(i, values[i]);
+			}
+		}
+
 	}
 	
 
@@ -1894,15 +2522,15 @@ public class GraphPane extends UCanvas {
 		}
 
 		@Override
-		public void keyPressed(KeyEvent e) {
+		public void keyReleased(KeyEvent e) {
 		}
 
 		@Override
-		public void keyReleased(KeyEvent e) {
-			// Capture Ctrl + F = Search nodes, Ctrl + L = Filter nodes
-			if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_F) {
+		public void keyPressed(KeyEvent e) {
+			// Capture ⌘F / Ctrl+F = Search nodes, ⌘L / Ctrl+L = Filter nodes
+			if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_F) {
 				showSearchPopup();
-			} else if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_L) {
+			} else if (Shortcuts.isMenuShortcutDown(e) && e.getKeyCode() == KeyEvent.VK_L) {
 				setFilterNodeButtonOn();
 				showFilterNodePopup();
 			}

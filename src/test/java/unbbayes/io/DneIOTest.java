@@ -29,6 +29,13 @@ import unbbayes.util.Debug;
 
 public class DneIOTest {
 
+	/**
+	 * Fixtures of constructs UnBBayes does not support, whose load must fail
+	 * with a clear message (issue #113, see DneConstructsTest).
+	 */
+	static final java.util.Set<String> UNSUPPORTED = new java.util.HashSet<String>(
+			java.util.Arrays.asList("netica-time-delay.dne", "netica-param.dne"));
+
 	private static boolean debugMode;
 
 	/** Holds copies of test files renamed without an extension. */
@@ -68,7 +75,9 @@ public class DneIOTest {
 			@Override
 			public FileVisitResult visitFile(Path file,
 					BasicFileAttributes attrs) throws IOException {
-				if (file.getFileName().toString().endsWith(".dne")) {
+				// all .dne files, the influence diagram oil-wildcatter.dne included (issue #85)
+				if (file.getFileName().toString().endsWith(".dne")
+						&& !UNSUPPORTED.contains(file.getFileName().toString())) {
 
 					Debug.println(getClass(), "Loading " + file);
 

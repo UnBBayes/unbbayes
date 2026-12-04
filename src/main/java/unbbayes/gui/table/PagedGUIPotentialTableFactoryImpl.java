@@ -399,6 +399,8 @@ public class PagedGUIPotentialTableFactoryImpl
 			 */
 			cModel.getColumn(0).setCellRenderer(
 					new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW));
+			// values: right-aligned and padded (column 0 keeps the state-name renderer above)
+			table.setDefaultRenderer(Object.class, new CptValueRenderer());
 
 			// whether this is the first node in the iteration
 			boolean isFirstNode = true;

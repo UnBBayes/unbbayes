@@ -263,6 +263,8 @@ public class GUIPotentialTableFactoryImpl implements IGUIPotentialTableFactory {
 		 * 
 		 */
 		cModel.getColumn(0).setCellRenderer(new GroupableTableCellRenderer(Color.BLACK, Color.YELLOW));
+		// values: right-aligned and padded (column 0 keeps the state-name renderer above)
+		table.setDefaultRenderer(Object.class, new CptValueRenderer());
 		// Fill all other headers, but the first (that has already been 
 		// set). It ignores k = 0 (the node itself) and k = 1 (the first 
 		// parent).

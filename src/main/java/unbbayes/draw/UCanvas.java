@@ -1,12 +1,15 @@
 package unbbayes.draw;
 
 import java.awt.Color;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
 import java.awt.event.KeyEvent;
@@ -127,6 +130,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	public UCanvas() {
 		super();
+		// white is the legacy default; getBackground() turns it into the theme's canvas colour
 
 		this.setBackground(Color.white);
 		this.setOpaque(true);
@@ -286,6 +290,25 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 	public void onResized(UShape s) {
 
+	}
+
+	/**
+	 * Called when the user presses the mouse on a shape or a resize handle, i.e. a drag
+	 * (move or resize) may start. Does nothing here; the network editor overrides it to
+	 * remember where every node is, so the whole drag becomes one undo step.
+	 *
+	 * @param s the shape pressed
+	 */
+	public void onGestureStarted(UShape s) {
+	}
+
+	/**
+	 * Called when the mouse is released after {@link #onGestureStarted(UShape)}. Does
+	 * nothing here; see the network editor's override.
+	 *
+	 * @param s the shape released
+	 */
+	public void onGestureEnded(UShape s) {
 	}
 
 	public void onPositionChanged(UShape s) {
@@ -563,6 +586,35 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 		return null;
 	}
 
+	/**
+	 * Returns the background, with the legacy white mapped to the current theme's canvas
+	 * colour (see {@link CanvasPalette}). A background set to any other colour is kept.
+	 */
+	@Override
+	public Color getBackground() {
+		return CanvasPalette.current().themed(super.getBackground(), CanvasPalette.Role.BACKGROUND);
+	}
+
+	/**
+	 * Turns on anti-aliasing for the canvas and, because child graphics are created from
+	 * this one, for every node and arc painted on it.
+	 */
+	@Override
+	public void paint(Graphics g) {
+		if (g instanceof Graphics2D) {
+			Graphics2D g2 = (Graphics2D) g;
+			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+			Object textHints = Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
+			if (textHints instanceof java.util.Map) {
+				g2.addRenderingHints((java.util.Map<?, ?>) textHints);
+			} else {
+				g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			}
+		}
+		super.paint(g);
+	}
+
 	public void paintComponent(Graphics g) {
 		super.paintComponent(g);
 		Graphics2D g2 = (Graphics2D) g;
@@ -581,7 +633,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 
 				if (shape.getState() == UShape.STATE_SELECTED) {
 					if (shape.checkLimitSize(resizeRect)) {
-						g.setColor(new Color(200, 200, 250));
+						g.setColor(CanvasPalette.current().accent());
 						g.fillRect(shape.getX() + resizeRect.x, shape.getY()
 								+ resizeRect.y, shape.getWidth()
 								+ resizeRect.width, shape.getHeight()
@@ -601,7 +653,7 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 							shape.getCenterY(), dragPoint.x, dragPoint.y);
 
 					g2.setStroke(UShape.dashed);
-					g2.setColor(new Color(200, 200, 250));
+					g2.setColor(CanvasPalette.current().accent());
 					g2.draw(line);
 					g2.setStroke(UShape.stroke1);
 
@@ -624,7 +676,12 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 					selectRect.height = (int) Math.abs(dragRect.getHeight());
 				}
 
-				g.setColor(new Color(200, 200, 250));
+				// translucent fill, then outline, like a modern rubber-band selection
+				g.setColor(CanvasPalette.current().selectionFill());
+				g.fillRect((int) selectRect.getX(), (int) selectRect.getY(),
+						(int) selectRect.getWidth(),
+						(int) selectRect.getHeight());
+				g.setColor(CanvasPalette.current().accent());
 				g.drawRect((int) selectRect.getX(), (int) selectRect.getY(),
 						(int) selectRect.getWidth(),
 						(int) selectRect.getHeight());
@@ -971,11 +1028,13 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 
 	public void keyPressed(KeyEvent arg0) {
-		if (arg0.isControlDown()) {
+		// ⌘ (macOS) or Ctrl held: clicks add to the selection
+		if (Shortcuts.isMenuShortcutOrCtrlDown(arg0)) {
 			setState(STATE_CTRL);
 		}
 
-		if (arg0.getKeyCode() == KeyEvent.VK_DELETE) {
+		// Delete, or Backspace (the "delete" key on Mac keyboards), removes the selection
+		if (Shortcuts.isDeleteKey(arg0.getKeyCode())) {
 			DeleteSelectedShape();
 //			Debug.println("Delete");
 		}

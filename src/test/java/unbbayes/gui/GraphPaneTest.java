@@ -3,6 +3,7 @@ package unbbayes.gui;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
@@ -342,5 +343,593 @@ public class GraphPaneTest {
 
 		tempFile.delete();
 		assertFalse(tempFile.exists());
+	}
+
+	/**
+	 * Copy and paste on the canvas must use the platform's menu shortcut key
+	 * (⌘ on macOS, Ctrl elsewhere): issue #4. Copies one node and pastes it.
+	 */
+	@Test
+	public void testCopyPasteWithMenuShortcutKey() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		Node original = net.getNodes().get(0);
+		pane.getNodeUShape(original).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+
+		GraphPane.CopyPasteKeyManager keys = pane.new CopyPasteKeyManager();
+		int mask = unbbayes.gui.util.Shortcuts.menuMask();
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, mask,
+				java.awt.event.KeyEvent.VK_C, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, mask,
+				java.awt.event.KeyEvent.VK_V, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+
+		assertEquals("one node should have been pasted", before + 1, net.getNodeCount());
+	}
+
+	/** Without the menu shortcut key, C and V are plain typing and must not paste. */
+	@Test
+	public void testPlainKeysDoNotPaste() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+
+		GraphPane.CopyPasteKeyManager keys = pane.new CopyPasteKeyManager();
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, 0,
+				java.awt.event.KeyEvent.VK_C, 'c'));
+		keys.keyPressed(new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L, 0,
+				java.awt.event.KeyEvent.VK_V, 'v'));
+
+		assertEquals(before, net.getNodeCount());
+	}
+
+	/** selectAllNodes selects every node; copy + paste then duplicates all of them. */
+	@Test
+	public void testSelectAllCopyPasteDuplicatesEveryNode() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.selectAllNodes();
+		assertEquals(before, pane.getSelectedGroup().size());
+		pane.copySelection();
+		pane.pasteFromClipboard();
+		assertEquals(2 * before, net.getNodeCount());
+	}
+
+	/** Cut removes the selected node; paste brings back a copy. */
+	@Test
+	public void testCutThenPaste() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		assertTrue(pane.hasSelectedNodes());
+		pane.cutSelection();
+		assertEquals(before - 1, net.getNodeCount());
+		pane.pasteFromClipboard();
+		assertEquals(before, net.getNodeCount());
+	}
+
+	/** Edit commands with nothing selected are harmless no-ops. */
+	@Test
+	public void testEditCommandsWithoutSelectionDoNothing() {
+		GraphPane pane = this.window.getGraphPane();
+		unbbayes.util.clipboard.InternalClipboard.getInstance().putToClipboard(null);
+		int before = net.getNodeCount();
+		assertFalse(pane.hasSelectedNodes());
+		pane.copySelection();
+		pane.cutSelection();
+		pane.deleteSelection();
+		pane.pasteFromClipboard();
+		assertEquals(before, net.getNodeCount());
+	}
+
+	/** deleteSelection removes only the selected node. */
+	@Test
+	public void testDeleteSelection() {
+		GraphPane pane = this.window.getGraphPane();
+		int before = net.getNodeCount();
+		pane.getNodeUShape(net.getNodes().get(0)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		pane.deleteSelection();
+		assertEquals(before - 1, net.getNodeCount());
+	}
+
+	/** The canvas key listener consumes ⌘V/Ctrl+V so the Edit menu does not paste again. */
+	@Test
+	public void testShortcutIsConsumedByCanvas() {
+		GraphPane pane = this.window.getGraphPane();
+		java.awt.event.KeyEvent paste = new java.awt.event.KeyEvent(pane, java.awt.event.KeyEvent.KEY_PRESSED, 0L,
+				unbbayes.gui.util.Shortcuts.menuMask(), java.awt.event.KeyEvent.VK_V, java.awt.event.KeyEvent.CHAR_UNDEFINED);
+		pane.new CopyPasteKeyManager().keyPressed(paste);
+		assertTrue(paste.isConsumed());
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Issue #9 / #10: cut and paste keep arcs and tables.
+	// ---------------------------------------------------------------------------------
+
+	/** The values of a node's table, in table order. */
+	private static float[] tableValues(Node node) {
+		unbbayes.prs.bn.PotentialTable table = (unbbayes.prs.bn.PotentialTable)
+				((unbbayes.prs.bn.IRandomVariable) node).getProbabilityFunction();
+		float[] values = new float[table.tableSize()];
+		for (int i = 0; i < values.length; i++) {
+			values[i] = table.getValue(i);
+		}
+		return values;
+	}
+
+	/** Names of a node's parents, in the order its table lists them. */
+	private static List<String> tableParentNames(Node node) {
+		unbbayes.prs.bn.PotentialTable table = (unbbayes.prs.bn.PotentialTable)
+				((unbbayes.prs.bn.IRandomVariable) node).getProbabilityFunction();
+		List<String> names = new ArrayList<String>();
+		for (int i = 1; i < table.variableCount(); i++) {
+			names.add(table.getVariableAt(i).getName());
+		}
+		return names;
+	}
+
+	private void select(GraphPane pane, String... names) {
+		for (Node node : net.getNodes()) {
+			pane.getNodeUShape(node).setState(unbbayes.draw.UShape.STATE_NONE, null);
+		}
+		for (String name : names) {
+			pane.getNodeUShape(net.getNode(name)).setState(unbbayes.draw.UShape.STATE_SELECTED, null);
+		}
+	}
+
+	/**
+	 * Issue #9: cutting Tuberculosis and TuberculosisOrCancer and pasting them back must
+	 * restore the arc between them, the arcs from parents that stayed (Asia, LungCancer),
+	 * the original names (now free again) and the exact tables.
+	 */
+	@Test
+	public void testCutPasteKeepsArcsTablesAndNames() {
+		GraphPane pane = this.window.getGraphPane();
+		List<String> warnings = new ArrayList<String>();
+		pane.setPasteWarningHandler(w -> warnings.addAll(w));
+		float[] tb = tableValues(net.getNode("Tuberculosis"));
+		float[] toc = tableValues(net.getNode("TuberculosisOrCancer"));
+		List<String> tocParents = tableParentNames(net.getNode("TuberculosisOrCancer"));
+		int nodes = net.getNodeCount();
+
+		select(pane, "Tuberculosis", "TuberculosisOrCancer");
+		pane.cutSelection();
+		assertEquals(nodes - 2, net.getNodeCount());
+		pane.pasteFromClipboard();
+
+		assertEquals(nodes, net.getNodeCount());
+		Node pastedTb = net.getNode("Tuberculosis");
+		Node pastedToc = net.getNode("TuberculosisOrCancer");
+		assertNotNull("cut + paste keeps the name", pastedTb);
+		assertNotNull("cut + paste keeps the name", pastedToc);
+		assertEquals(java.util.Collections.singletonList("Asia"), tableParentNames(pastedTb));
+		assertEquals(tocParents, tableParentNames(pastedToc));
+		assertTrue(pastedToc.getParents().contains(pastedTb));
+		org.junit.Assert.assertArrayEquals(tb, tableValues(pastedTb), 1e-6f);
+		org.junit.Assert.assertArrayEquals(toc, tableValues(pastedToc), 1e-6f);
+		assertTrue("nothing to warn about: " + warnings, warnings.isEmpty());
+	}
+
+	/**
+	 * Issue #10, same network: a copy of Dyspnoea keeps its links to the original parents
+	 * (which were not copied), so its table is copied exactly.
+	 */
+	@Test
+	public void testCopyPasteInSameNetworkLinksOriginalParents() {
+		GraphPane pane = this.window.getGraphPane();
+		List<String> warnings = new ArrayList<String>();
+		pane.setPasteWarningHandler(w -> warnings.addAll(w));
+		Node dyspnoea = net.getNode("Dyspnoea");
+		select(pane, "Dyspnoea");
+		pane.copySelection();
+		pane.pasteFromClipboard();
+
+		Node copy = net.getNode("Dyspnoea_1");
+		assertNotNull(copy);
+		assertEquals(tableParentNames(dyspnoea), tableParentNames(copy));
+		assertTrue(copy.getParents().contains(net.getNode("Bronchitis")));
+		org.junit.Assert.assertArrayEquals(tableValues(dyspnoea), tableValues(copy), 1e-6f);
+		assertTrue(warnings.isEmpty());
+	}
+
+	/**
+	 * Issue #10, other network: the parent is not there, so the copy has no parent, its
+	 * table is the original averaged over the parent's states, and the user is warned.
+	 */
+	@Test
+	public void testPasteIntoAnotherNetworkAveragesMissingParent() throws Exception {
+		GraphPane pane = this.window.getGraphPane();
+		Node xray = net.getNode("Xray");
+		float[] original = tableValues(xray);
+		float[] weights = unbbayes.prs.bn.SelectionSnapshot.parentWeights(net.getNode("TuberculosisOrCancer"));
+		select(pane, "Xray");
+		pane.copySelection();
+
+		ProbabilisticNetwork other = (ProbabilisticNetwork) new NetIO().load(
+				new File(getClass().getResource("/ChestClinic2.net").toURI()));
+		NetworkWindow otherWindow = new NetworkWindow(other);
+		List<String> warnings = new ArrayList<String>();
+		otherWindow.getGraphPane().setPasteWarningHandler(w -> warnings.addAll(w));
+		otherWindow.getGraphPane().pasteFromClipboard();
+
+		Node copy = other.getNode("Xray_1"); // other has its own Xray
+		assertNotNull(copy);
+		// other's TuberculosisOrCancer has the same name but is a different node: not linked
+		assertTrue(copy.getParents().isEmpty());
+		float[] values = tableValues(copy);
+		int states = xray.getStatesSize();
+		assertEquals(states, values.length);
+		// Xray's table: Xray varies fastest, then TuberculosisOrCancer
+		float sum = 0;
+		for (int x = 0; x < states; x++) {
+			float expected = 0;
+			for (int p = 0; p < weights.length; p++) {
+				expected += weights[p] * original[p * states + x];
+			}
+			assertEquals(expected, values[x], 1e-6f);
+			sum += values[x];
+		}
+		assertEquals(1f, sum, 1e-5f);
+		assertEquals(warnings.toString(), 1, warnings.size());
+		assertTrue(warnings.get(0).contains("TuberculosisOrCancer"));
+	}
+
+	/**
+	 * The clipboard is a snapshot: deleting the copied node's parent before pasting must
+	 * not break the paste (the old code copied a table of the wrong size).
+	 */
+	@Test
+	public void testPasteAfterParentWasDeleted() {
+		GraphPane pane = this.window.getGraphPane();
+		List<String> warnings = new ArrayList<String>();
+		pane.setPasteWarningHandler(w -> warnings.addAll(w));
+		select(pane, "Xray");
+		pane.copySelection();
+		select(pane, "TuberculosisOrCancer");
+		pane.deleteSelection();
+		pane.pasteFromClipboard();
+
+		Node copy = net.getNode("Xray_1");
+		assertNotNull(copy);
+		assertTrue(copy.getParents().isEmpty());
+		float[] values = tableValues(copy);
+		assertEquals(copy.getStatesSize(), values.length);
+		float sum = 0;
+		for (float value : values) {
+			sum += value;
+		}
+		assertEquals(1f, sum, 1e-5f);
+		assertEquals(1, warnings.size());
+	}
+
+	/**
+	 * CORE-10: in compiled (inference) mode, cut, paste and delete must not change the
+	 * network; copy still works so nodes can be pasted into a network being edited.
+	 */
+	@Test
+	public void testCompiledModeBlocksStructuralEdits() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.setPasteWarningHandler(null);
+		select(pane, "Xray");
+		pane.copySelection(); // allowed: reads only
+		Object clipboard = unbbayes.util.clipboard.InternalClipboard.getInstance().getFromClipboard();
+		assertTrue(clipboard instanceof unbbayes.prs.bn.SelectionSnapshot);
+
+		int nodes = net.getNodeCount();
+		this.window.setBCompiled(true);
+		try {
+			assertFalse(pane.isStructureEditable());
+			pane.cutSelection();
+			pane.deleteSelection();
+			pane.pasteFromClipboard();
+			assertEquals(nodes, net.getNodeCount());
+			assertNotNull(net.getNode("Xray"));
+		} finally {
+			this.window.setBCompiled(false);
+		}
+		assertTrue(pane.isStructureEditable());
+		pane.pasteFromClipboard();
+		assertEquals(nodes + 1, net.getNodeCount());
+	}
+
+	/** CORE-26: Select All tells the controller, as mouse selection does. */
+	@Test
+	public void testSelectAllUpdatesController() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.getController().unselectAll();
+		pane.selectAllNodes();
+		assertNotNull(pane.getController().getSelectedNode());
+	}
+
+	// ---------------------------------------------------------------------------------
+	// Issue #12: undo / redo of delete, cut and paste.
+	// ---------------------------------------------------------------------------------
+
+	private String signature() {
+		return unbbayes.prs.bn.NodeGroupSnapshotTest.signature(net);
+	}
+
+	/** Delete a node, undo: the network and the canvas are back; redo deletes again. */
+	@Test
+	public void testUndoRedoDelete() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		Node bronchitis = net.getNode("Bronchitis");
+		select(pane, "Bronchitis");
+		pane.deleteSelection();
+		String after = signature();
+		assertTrue(pane.canUndo());
+		assertTrue(pane.getUndoManager().getUndoPresentationName().endsWith("Delete")
+				|| pane.getUndoManager().getUndoPresentationName().endsWith("Excluir"));
+
+		pane.undo();
+		assertEquals(before, signature());
+		assertNotNull("the node is drawn again", pane.getNodeUShape(bronchitis));
+		assertTrue(pane.canRedo());
+
+		pane.redo();
+		assertEquals(after, signature());
+		pane.undo();
+		assertEquals(before, signature());
+	}
+
+	/** Cut two nodes, paste them; undo twice gets back the original; redo twice the result. */
+	@Test
+	public void testUndoRedoCutAndPaste() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.setPasteWarningHandler(null);
+		String original = signature();
+		select(pane, "Tuberculosis", "TuberculosisOrCancer");
+		pane.cutSelection();
+		String afterCut = signature();
+		pane.pasteFromClipboard();
+		String afterPaste = signature();
+
+		pane.undo(); // paste
+		assertEquals(afterCut, signature());
+		pane.undo(); // cut
+		assertEquals(original, signature());
+		assertFalse(pane.canUndo());
+
+		pane.redo(); // cut
+		assertEquals(afterCut, signature());
+		pane.redo(); // paste
+		assertEquals(afterPaste, signature());
+	}
+
+	/** Copy + paste in the same network (links to original parents) undoes cleanly too. */
+	@Test
+	public void testUndoPasteOfCopy() {
+		GraphPane pane = this.window.getGraphPane();
+		pane.setPasteWarningHandler(null);
+		String original = signature();
+		select(pane, "Dyspnoea");
+		pane.copySelection();
+		pane.pasteFromClipboard();
+		assertNotNull(net.getNode("Dyspnoea_1"));
+		pane.undo();
+		assertEquals(original, signature());
+		pane.redo();
+		assertNotNull(net.getNode("Dyspnoea_1"));
+	}
+
+	/** No undo or redo while the network is compiled. */
+	@Test
+	public void testNoUndoInCompiledMode() {
+		GraphPane pane = this.window.getGraphPane();
+		select(pane, "Asia");
+		pane.deleteSelection();
+		this.window.setBCompiled(true);
+		try {
+			assertFalse(pane.canUndo());
+			pane.undo();
+			assertNull(net.getNode("Asia"));
+		} finally {
+			this.window.setBCompiled(false);
+		}
+		assertTrue(pane.canUndo());
+	}
+
+	/**
+	 * If undo cannot be done (here: a node not tracked by undo now has the deleted node's
+	 * name), nothing throws, the history is cleared and the network is left as it was.
+	 */
+	@Test
+	public void testFailedUndoClearsHistory() {
+		GraphPane pane = this.window.getGraphPane();
+		select(pane, "Asia");
+		pane.deleteSelection();
+		unbbayes.prs.bn.ProbabilisticNode other = new unbbayes.prs.bn.ProbabilisticNode();
+		other.setName("Asia");
+		net.addNode(other); // not recorded by undo
+		int nodes = net.getNodeCount();
+		pane.undo();
+		assertFalse(pane.canUndo());
+		assertFalse(pane.canRedo());
+		assertEquals(nodes, net.getNodeCount());
+		assertTrue(net.getNode("Asia") == other);
+	}
+
+	/** Clicks the canvas with the "add node" tool, as a user would. */
+	private static void clickToAddNode(GraphPane pane, int x, int y) {
+		pane.setAction(GraphAction.CREATE_PROBABILISTIC_NODE);
+		try {
+			pane.mouseClicked(new java.awt.event.MouseEvent(pane, java.awt.event.MouseEvent.MOUSE_CLICKED,
+					0L, 0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+		} finally {
+			pane.setAction(GraphAction.NONE);
+		}
+	}
+
+	/**
+	 * Draws an arc from the selected node to {@code target}, the way releasing the mouse
+	 * over a node does with the arc tool.
+	 */
+	private static void drawArcTo(GraphPane pane, Node target) {
+		unbbayes.draw.UShape shape = pane.getNodeUShape(target);
+		pane.setState(unbbayes.draw.UCanvas.STATE_CONNECT_COMP);
+		try {
+			pane.onDrawConnectLineReleased(null, shape.getX() + shape.getWidth() / 2,
+					shape.getY() + shape.getHeight() / 2);
+		} finally {
+			pane.setState(unbbayes.draw.UCanvas.STATE_NONE);
+		}
+	}
+
+	/** Add a node with the tool, undo removes it, redo puts the same node back. */
+	@Test
+	public void testUndoRedoAddNode() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		int count = net.getNodeCount();
+		clickToAddNode(pane, 900, 900);
+		assertEquals(count + 1, net.getNodeCount());
+		Node added = net.getNodes().get(net.getNodeCount() - 1);
+		String after = signature();
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Add Node") || name.endsWith("Adicionar Nó"));
+
+		pane.undo();
+		assertEquals(before, signature());
+		assertNull("the shape is gone too", pane.getNodeUShape(added));
+		pane.redo();
+		assertEquals(after, signature());
+		assertTrue(net.getNode(added.getName()) == added);
+		assertNotNull(pane.getNodeUShape(added));
+	}
+
+	/**
+	 * Draw an arc, edit the child's bigger table, undo: the arc is gone and the child's
+	 * table is exactly the one from before (not an average). Redo gives the network as it
+	 * was right after the arc was drawn: the table edit is not recorded yet (ADR-002 slice
+	 * 5), so it is not redone.
+	 */
+	@Test
+	public void testUndoRedoAddArc() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		int arcs = net.getEdges().size();
+		Node dyspnoea = net.getNode("Dyspnoea");
+		select(pane, "Asia");
+		drawArcTo(pane, dyspnoea);
+		assertEquals("the arc was drawn", arcs + 1, net.getEdges().size());
+		assertTrue(dyspnoea.getParents().contains(net.getNode("Asia")));
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Add Arc") || name.endsWith("Adicionar Arco"));
+		String afterAdd = signature();
+		unbbayes.prs.bn.PotentialTable table =
+				((unbbayes.prs.bn.ProbabilisticNode) dyspnoea).getProbabilityFunction();
+		table.setValue(table.tableSize() - 1, 0.123f); // not recorded: a CPT edit
+
+		pane.undo();
+		assertEquals(before, signature());
+		assertEquals(arcs, net.getEdges().size());
+		pane.redo();
+		assertEquals(afterAdd, signature());
+	}
+
+	/** Drawing an arc that is already there changes nothing, so there is nothing to undo. */
+	@Test
+	public void testRedrawingAnExistingArcRecordsNothing() {
+		GraphPane pane = this.window.getGraphPane();
+		String before = signature();
+		select(pane, "Asia");
+		drawArcTo(pane, net.getNode("Tuberculosis"));
+		assertEquals(before, signature());
+		assertFalse(pane.canUndo());
+	}
+
+	/** Runs everything already queued on the event thread (component-moved events, etc.). */
+	private static void flushEvents() {
+		try {
+			javax.swing.SwingUtilities.invokeAndWait(new Runnable() {
+				public void run() {
+				}
+			});
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	private static java.awt.event.MouseEvent mouse(Component source, int id) {
+		return new java.awt.event.MouseEvent(source, id, 0L, 0, 5, 5, 1, false,
+				java.awt.event.MouseEvent.BUTTON1);
+	}
+
+	/**
+	 * Press on a node, move it in 20 small steps, release: one "Move" step. Undo puts the
+	 * node and its shape back; redo moves them again.
+	 */
+	@Test
+	public void testUndoRedoMoveIsOneStep() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		unbbayes.draw.UShape shape = pane.getNodeUShape(asia);
+		double x0 = asia.getPosition().x, y0 = asia.getPosition().y;
+		int sx = shape.getX(), sy = shape.getY();
+
+		shape.mousePressed(mouse(shape, java.awt.event.MouseEvent.MOUSE_PRESSED));
+		for (int step = 1; step <= 20; step++) {
+			shape.setLocation(sx + 3 * step, sy + 2 * step);
+		}
+		flushEvents(); // componentMoved writes the position into the node
+		shape.mouseReleased(mouse(shape, java.awt.event.MouseEvent.MOUSE_RELEASED));
+		assertEquals(x0 + 60, asia.getPosition().x, 0.5);
+
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Move") || name.endsWith("Mover"));
+		pane.undo();
+		assertFalse("the whole drag was one step", pane.canUndo());
+		assertEquals(x0, asia.getPosition().x, 0.5);
+		assertEquals(y0, asia.getPosition().y, 0.5);
+		assertEquals("the shape is drawn where the node is", (int) x0, pane.getNodeUShape(asia).getX());
+		pane.redo();
+		assertEquals(x0 + 60, asia.getPosition().x, 0.5);
+		assertEquals(y0 + 40, asia.getPosition().y, 0.5);
+	}
+
+	/** Pressing and releasing on a node without moving it records nothing. */
+	@Test
+	public void testClickWithoutMovingRecordsNothing() {
+		GraphPane pane = this.window.getGraphPane();
+		unbbayes.draw.UShape shape = pane.getNodeUShape(net.getNode("Asia"));
+		shape.mousePressed(mouse(shape, java.awt.event.MouseEvent.MOUSE_PRESSED));
+		flushEvents();
+		shape.mouseReleased(mouse(shape, java.awt.event.MouseEvent.MOUSE_RELEASED));
+		assertFalse(pane.canUndo());
+	}
+
+	/** A gesture that changes a node's size is named "Resize" and undone in one step. */
+	@Test
+	public void testUndoResize() {
+		GraphPane pane = this.window.getGraphPane();
+		Node asia = net.getNode("Asia");
+		unbbayes.draw.UShape shape = pane.getNodeUShape(asia);
+		int w0 = asia.getWidth();
+		pane.onGestureStarted(shape);
+		shape.setSize(shape.getWidth() + 40, shape.getHeight());
+		flushEvents(); // componentResized writes the size into the node
+		pane.onGestureEnded(shape);
+		assertEquals(w0 + 40, asia.getWidth());
+		String name = pane.getUndoManager().getUndoPresentationName();
+		assertTrue(name, name.endsWith("Resize") || name.endsWith("Redimensionar"));
+		pane.undo();
+		assertEquals(w0, asia.getWidth());
+	}
+
+	/** No move is recorded in compiled mode. */
+	@Test
+	public void testNoMoveRecordedWhenCompiled() {
+		GraphPane pane = this.window.getGraphPane();
+		unbbayes.draw.UShape shape = pane.getNodeUShape(net.getNode("Asia"));
+		this.window.setBCompiled(true);
+		try {
+			pane.onGestureStarted(shape);
+			shape.setLocation(shape.getX() + 30, shape.getY());
+			flushEvents();
+			pane.onGestureEnded(shape);
+		} finally {
+			this.window.setBCompiled(false);
+		}
+		assertFalse(pane.canUndo());
 	}
 }

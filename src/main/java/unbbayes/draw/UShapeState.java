@@ -71,15 +71,20 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 		
         Graphics2D g2 = (Graphics2D)g;
   
-	    g2.setPaint( new GradientPaint( (int)(rectTextArea.getWidth()), 
-	    								(int)(getHeight()/2), 
-	    								Color.white, 
-	    								(int)((getWidth())),
-	    								(int)(getHeight()/2), 
-	    								getBackColor(), 
-	    								false));
-	    
-	    int marginalWidth = (int)((getWidth() -rectTextArea.getWidth())*marginal);
+	    CanvasPalette palette = CanvasPalette.current();
+	    int barX = (int) rectTextArea.getWidth();
+	    int barWidth = getWidth() - barX;
+	    int marginalWidth = (int)(barWidth * marginal);
+
+	    // Marginal bar: the azul -> verde gradient spans the whole bar area, so the colour
+	    // at the bar's end tells the probability at a glance (as on unbbayes.github.io).
+	    // A state colour set by a plug-in (anything but the legacy blue) is kept.
+	    Color stateColor = getBackColor();
+	    if (stateColor == null || CanvasPalette.LEGACY_LINE.equals(stateColor)) {
+	    	g2.setPaint(new GradientPaint(barX, 0, palette.barLow(), barX + barWidth, 0, palette.barHigh(), false));
+	    } else {
+	    	g2.setPaint(stateColor);
+	    }
 	    
 	    g2.fillRect( (int)rectTextArea.getWidth(), 0,marginalWidth, getHeight());
 	     
@@ -120,12 +125,14 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	    }
 	    
 	    // print the upper interval
+	    // confidence interval: fades in from the marginal towards the bound
+	    Color intervalFaded = new Color(palette.interval().getRed(), palette.interval().getGreen(), palette.interval().getBlue(), 0);
 	    g2.setPaint( new GradientPaint( (int)(rectTextArea.getWidth()) + marginalWidth, 
 	    		(int)(getHeight()/2), 
-	    		Color.white, 
+	    		intervalFaded, 
 	    		(int)(rectTextArea.getWidth()) + marginalWidth + upperIntervalWidth,  // (int)((getWidth())) - upperIntervalWidth,
 	    		(int)(getHeight()/2), 
-	    		Color.RED, 
+	    		palette.interval(), 
 	    		false));
 		g2.fillRect( (int)rectTextArea.getWidth() + marginalWidth, 
 	    			 0,
@@ -135,17 +142,17 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 		// print the lower interval
 		g2.setPaint( new GradientPaint( (int)(rectTextArea.getWidth()) + marginalWidth - lowerIntervalWidth, 
 				(int)(getHeight()/2), 
-				Color.RED, 
+				palette.interval(), 
 				(int)(rectTextArea.getWidth()) + marginalWidth, // (int)((getWidth())) - lowerIntervalWidth,
 				(int)(getHeight()/2), 
-				Color.white, 
+				intervalFaded, 
 				false));
 		g2.fillRect( (int)rectTextArea.getWidth() + (marginalWidth - lowerIntervalWidth), 
 				0,
 				lowerIntervalWidth, 
 				getHeight());
 	    
-	    g2.setPaint( Color.BLUE );
+	    g2.setPaint( palette.divider() );
 	    	
 	    g2.drawLine( (int)rectTextArea.getWidth(), (int)0, (int)rectTextArea.getWidth(), (int)getHeight());
 	    g2.drawLine( (int)0, (int)0, (int)rect.getWidth(), (int)0);
@@ -382,10 +389,10 @@ public class UShapeState extends UShape implements MouseMotionListener, MouseLis
 	}
 
 	/**
-	 * @return the labelColor
+	 * @return the labelColor, with the legacy blue mapped to the theme's text colour
 	 */
 	public Color getLabelColor() {
-		return labelColor;
+		return CanvasPalette.current().themed(labelColor, CanvasPalette.Role.TEXT);
 	}
 
 	/**
