@@ -1,0 +1,179 @@
+package unbbayes.learning.incrementalLearning.controller;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.LearningNode;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+
+/**
+ * Incremental structure learning must use the new data set (LEARN-01, issue #359).
+ */
+public class ILControllerTest {
+
+	private ProbabilisticNetwork net;
+	private ArrayList<Node> variables;
+
+	@Before
+	public void setUp() {
+		// prior network: A and B, both binary, no arc
+		net = new ProbabilisticNetwork("prior");
+		net.addNode(newNode("A"));
+		net.addNode(newNode("B"));
+		variables = new ArrayList<Node>();
+		variables.add(newLearningNode("A", 0));
+		variables.add(newLearningNode("B", 1));
+	}
+
+	private static ProbabilisticNode newNode(String name) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		node.setDescription(name);
+		node.appendState("s0");
+		node.appendState("s1");
+		node.getProbabilityFunction().addVariable(node);
+		return node;
+	}
+
+	private static LearningNode newLearningNode(String name, int pos) {
+		LearningNode node = new LearningNode(name, pos);
+		node.setDescription(name);
+		node.appendState("s0");
+		node.appendState("s1");
+		return node;
+	}
+
+	/** Rows of (A, B): {@code counts[a][b]} copies of each combination. */
+	private static int[][] data(int[][] counts) {
+		List<int[]> rows = new ArrayList<int[]>();
+		for (int a = 0; a < 2; a++) {
+			for (int b = 0; b < 2; b++) {
+				for (int i = 0; i < counts[a][b]; i++) {
+					rows.add(new int[] { a, b });
+				}
+			}
+		}
+		return rows.toArray(new int[rows.size()][]);
+	}
+
+	/** The same data as {@link #data(int[][])}, one row per combination plus a repetition vector. */
+	private static Object[] compactedData(int[][] counts) {
+		int[][] rows = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
+		int[] vector = { counts[0][0], counts[0][1], counts[1][0], counts[1][1] };
+		return new Object[] { rows, vector };
+	}
+
+	private static long totalCounts(List<Object> frontierSet) {
+		long total = 0;
+		for (Object family : frontierSet) {
+			for (Object frontier : (List<?>) family) {
+				for (int[] row : (int[][]) ((Object[]) frontier)[2]) {
+					for (int count : row) {
+						total += count;
+					}
+				}
+			}
+		}
+		return total;
+	}
+
+	private static List<String> parentNames(Node node) {
+		List<String> names = new ArrayList<String>();
+		for (Node parent : node.getParents()) {
+			names.add(parent.getName());
+		}
+		return names;
+	}
+
+	// A and B independent and uniform, 200 cases
+	private static final int[][] INDEPENDENT = { { 50, 50 }, { 50, 50 } };
+	// A still uniform; B = A for A = s0, and s1 in 60% of the cases with A = s1
+	private static final int[][] DEPENDENT = { { 100, 0 }, { 40, 60 } };
+
+	@Test
+	public void testFirstUpdateStoresCountsOfTheData() {
+		List<Object> frontierSet = new ArrayList<Object>();
+		ILController controller = new ILController(net, frontierSet, variables, data(INDEPENDENT), null, 200,
+				false);
+
+		// one family per node; each frontier holds the counts of the 200 cases
+		assertEquals(2, controller.getFrontierSet().size());
+		assertTrue("frontier counts must come from the data", totalCounts(controller.getFrontierSet()) > 0);
+		for (Object family : controller.getFrontierSet()) {
+			for (Object frontier : (List<?>) family) {
+				long sum = 0;
+				for (int[] row : (int[][]) ((Object[]) frontier)[2]) {
+					for (int count : row) {
+						sum += count;
+					}
+				}
+				assertEquals("cases in frontier " + ((Object[]) frontier)[1], 200, sum);
+			}
+		}
+		// no previous statistics: the structure does not change
+		assertTrue(net.getNode("A").getParents().isEmpty());
+		assertTrue(net.getNode("B").getParents().isEmpty());
+	}
+
+	@Test
+	public void testNewDependencyAddsTheArc() {
+		List<Object> frontierSet = new ArrayList<Object>();
+		new ILController(net, frontierSet, variables, data(INDEPENDENT), null, 200, false);
+
+		new ILController(net, frontierSet, variables, data(DEPENDENT), null, 200, false);
+
+		assertEquals(parentNames(net.getNode("B")).toString(), 1, net.getNode("B").getParents().size());
+		assertEquals("A", net.getNode("B").getParents().get(0).getName());
+		// A's distribution did not change, so its family is kept
+		assertTrue(parentNames(net.getNode("A")).toString(), net.getNode("A").getParents().isEmpty());
+	}
+
+	@Test
+	public void testCompactedDataGivesTheSameStructure() {
+		List<Object> frontierSet = new ArrayList<Object>();
+		Object[] first = compactedData(INDEPENDENT);
+		new ILController(net, frontierSet, variables, (int[][]) first[0], (int[]) first[1], 4, true);
+		assertEquals(2 * 2 * 200, totalCounts(frontierSet)); // 2 nodes x (null + add) frontiers x 200 cases
+		Object[] second = compactedData(DEPENDENT);
+		new ILController(net, frontierSet, variables, (int[][]) second[0], (int[]) second[1], 4, true);
+
+		assertEquals(1, net.getNode("B").getParents().size());
+		assertEquals("A", net.getNode("B").getParents().get(0).getName());
+	}
+
+	@Test
+	public void testIndependentNewDataKeepsTheStructure() {
+		List<Object> frontierSet = new ArrayList<Object>();
+		new ILController(net, frontierSet, variables, data(INDEPENDENT), null, 200, false);
+		new ILController(net, frontierSet, variables, data(INDEPENDENT), null, 200, false);
+
+		assertTrue(net.getNode("A").getParents().isEmpty());
+		assertTrue(net.getNode("B").getParents().isEmpty());
+	}
+
+	@Test
+	public void testRejectsMissingData() {
+		try {
+			new ILController(net, new ArrayList<Object>(), variables, null, null, 0, false);
+			fail("null data set accepted");
+		} catch (IllegalArgumentException expected) {
+			assertFalse(expected.getMessage().isEmpty());
+		}
+		try {
+			new ILController(net, new ArrayList<Object>(), variables, new int[1][2], null, 1, true);
+			fail("compacted data without a repetition vector accepted");
+		} catch (IllegalArgumentException expected) {
+			assertFalse(expected.getMessage().isEmpty());
+		}
+	}
+}
