@@ -8,7 +8,7 @@
 	</properties>
 	<body>
 	
-		<release version="4.37.52" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.37.56" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add">
 				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)
 			</action>
@@ -155,6 +155,18 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="178">
 				Re-entrant propagate in IterativeSecondOrderJunctionTreeAlgorithm. (178)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="481">
+				Resize to fit text left every node name cut off with an ellipsis. (481)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="482">
+				Resizing a node with its handles was not always undoable. (482)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="483">
+				Two separate moves of the same node were merged into one undo step. (483)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="484">
+				Table functions (normalize, uniform, fill uniform) could not be undone. (484)
 			</action>
 		</release>
 
