@@ -20,7 +20,7 @@ the plug-in installed from its ZIP, as you install it.
 | Core: influence diagrams | Make a decision | Planned ([#413](https://github.com/UnBBayes/unbbayes/issues/413)) |
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
 | Incremental learning | Update a network with new data | Planned ([#415](https://github.com/UnBBayes/unbbayes/issues/415)) |
-| Sampling: Monte Carlo, likelihood weighting, Gibbs | Approximate inference | Planned ([#416](https://github.com/UnBBayes/unbbayes/issues/416)) |
+| Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
 | OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
 | MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
 | Most and least probable explanation (JunctionTreeLPEAlgorithm) | Find the most probable explanation | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
@@ -29,8 +29,18 @@ the plug-in installed from its ZIP, as you install it.
 | MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
 
-Experimental plug-ins (PRM, MLN, SBN, metaphor, UMP-ST/POMC, data mining) get a short "try it" page each
-([#422](https://github.com/UnBBayes/unbbayes/issues/422)).
+### Experimental plug-ins
+
+Short "try it" pages, labelled experimental, tested like the others ([#422](https://github.com/UnBBayes/unbbayes/issues/422)).
+
+| Plug-in or feature | Tutorial | Status |
+|---|---|---|
+| PRM | Try probabilistic relational models | Planned ([#502](https://github.com/UnBBayes/unbbayes/issues/502)) |
+| MLN | Try Markov logic networks | Planned ([#503](https://github.com/UnBBayes/unbbayes/issues/503)) |
+| SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
+| Metaphor | Try the metaphor plug-ins | Planned ([#505](https://github.com/UnBBayes/unbbayes/issues/505)) |
+| UMP-ST / POMC | Write the requirements of a model with UMP-ST | Planned ([#506](https://github.com/UnBBayes/unbbayes/issues/506)) |
+| Data mining | Learn a decision tree with UnBMiner | Planned ([#507](https://github.com/UnBBayes/unbbayes/issues/507)) |
 
 ## Writing a verified tutorial
 
@@ -56,4 +66,5 @@ A plug-in tutorial ([#443](https://github.com/UnBBayes/unbbayes/issues/443)) has
   `<!-- api-tutorial: plugin=<module artifact> main=<Main> args=<paths from the repository root> -->`.
   [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) compiles and runs the program on the
   plug-in's ZIP installed into a fresh download, and fails if the output differs from the page.
+  A program that needs several plug-ins names them all, separated by commas: `plugin=<first>,<second>`.
 - Bugs a tutorial finds are filed as issues; a bug that blocks a step goes in the page's **Known issues**.

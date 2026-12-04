@@ -27,6 +27,7 @@ import unbbayes.learning.incrementalLearning.util.ILToolkit;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.util.Debug;
 
 /**
  * 
@@ -257,14 +258,19 @@ public class ILController extends ILToolkit {
                 node = getNode((String) frontierObject[0]);
                 if(j == 0){
                     if(isEquivalente(frontierObject, node)){
-                        System.out.println("Equivalente - > " + frontierObject[0]);
+                        Debug.println(ILController.class, "Equivalente - > " + frontierObject[0]);
                         break;
                     }else{
-                        System.out.println("Não Equivalente - > " + frontierObject[0]);
+                        Debug.println(ILController.class, "Não Equivalente - > " + frontierObject[0]);
                     }
                     g = g(getTVariavel(node,true), getParents(node,
                             (ArrayList) frontierObject[1]), (int[][]) frontierObject[2]);
                 }else{
+                    // a family chosen earlier in this update may have made one of these parents a
+                    // descendant of node: taking it would close a directed cycle (#543)
+                    if (createsCycle(node, (ArrayList) frontierObject[1])) {
+                        continue;
+                    }
                     double gAux = g(getTVariavel(node,true), getParents(node,
                             (ArrayList) frontierObject[1]), (int[][]) frontierObject[2]);
                     if (gAux > g) {
@@ -278,6 +284,24 @@ public class ILController extends ILToolkit {
         }
     }
     
+    /**
+     * Whether giving {@code node} these parents would close a directed cycle: one of them is
+     * {@code node} itself or one of its descendants in the network as revised so far (#543).
+     *
+     * @param node a node of the network
+     * @param parentNames the names of the family's parents, as stored in a frontier
+     * @return true if the family is not allowed
+     */
+    private boolean createsCycle(Node node, List<?> parentNames) {
+        for (Object name : parentNames) {
+            Node parent = getNode((String) name);
+            if (parent != null && (parent == node || isDescendent(node, parent))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private boolean isEquivalente(Object[] fronteira, Node node){
         int[][] novo = toIntArray(getFrequencies(getTVariavel(node,true), getParents(node,(ArrayList) fronteira[1])));
         int[][] velho = (int[][]) fronteira[2];
@@ -285,9 +309,9 @@ public class ILController extends ILToolkit {
         double valorQuiQuadrado = 0.0d;
         double numeroCasos = (double)getTotalCases(novo);
         double fator = numeroCasos/(double)getTotalCases(velho);
-        System.out.println("Numero de caso = " + numeroCasos);
-        System.out.println("Numero de caso Antigo = " + getTotalCases(velho));
-        System.out.println("Nó " + node.getName());        
+        Debug.println(ILController.class, "Numero de caso = " + numeroCasos);
+        Debug.println(ILController.class, "Numero de caso Antigo = " + getTotalCases(velho));
+        Debug.println(ILController.class, "Nó " + node.getName());        
         double intervalosNovos[] = null;
         double intervalosAntigos[] = null;
         double maiorDiferenca = Double.MIN_VALUE;
@@ -322,9 +346,9 @@ public class ILController extends ILToolkit {
             }
         }
         double tabela = 1.92/Math.sqrt(numeroCasos);
-        System.out.println("Numero de caso = " + numeroCasos);
-        System.out.println("Valor da tabela = " + tabela);
-        System.out.println("Valor da maior diferenca = " + maiorDiferenca);
+        Debug.println(ILController.class, "Numero de caso = " + numeroCasos);
+        Debug.println(ILController.class, "Valor da tabela = " + tabela);
+        Debug.println(ILController.class, "Valor da maior diferenca = " + maiorDiferenca);
         if(maiorDiferenca < tabela){
             return true;
         }
@@ -339,21 +363,21 @@ public class ILController extends ILToolkit {
                 }
                 if(i >= novo.length){
                     valorQuiQuadrado +=  Math.pow(Math.abs((double)(0 - velho[i][j]*fator )),2)/(double)velho[i][j]*fator ;
-                    //System.out.println("0 - " + velho[i][j] );
+                    //Debug.println(ILController.class, "0 - " + velho[i][j] );
                 }else{                    
                     if(j >= novo[i].length){
                         valorQuiQuadrado +=  Math.pow(Math.abs((double)(0 - velho[i][j]*fator )),2)/(double)velho[i][j]*fator ;
-                        //System.out.println("0 - " + velho[i][j] );
+                        //Debug.println(ILController.class, "0 - " + velho[i][j] );
                     }else{
                         valorQuiQuadrado +=  Math.pow(Math.abs((double)(novo[i][j]- velho[i][j]*fator )),2)/(double)velho[i][j]*fator ;
-                        //System.out.println(novo[i][j] + " - " + velho[i][j]*fator +"---" + velho[i][j]);
+                        //Debug.println(ILController.class, novo[i][j] + " - " + velho[i][j]*fator +"---" + velho[i][j]);
                     }
                 }                 
             }
-            System.out.println("Valor Qui quadrado = " + valorQuiQuadrado);
+            Debug.println(ILController.class, "Valor Qui quadrado = " + valorQuiQuadrado);
         }
         double confianca = ChiSquareTable.getArea(numeroCelulas - 1,0.05);
-        System.out.println("Confianca = " + confianca + "Valor Qui quadrado = " + valorQuiQuadrado);        
+        Debug.println(ILController.class, "Confianca = " + confianca + "Valor Qui quadrado = " + valorQuiQuadrado);        
         if(confianca > valorQuiQuadrado){
             return true;
         }*/
@@ -412,12 +436,25 @@ public class ILController extends ILToolkit {
 
     private void makeBetterNetwork(Object[] betterNet) {
         if (betterNet != null) {
-            System.out.println("Mudou Familia do Nó " + betterNet[0]);
+            Debug.println(ILController.class, "Mudou Familia do Nó " + betterNet[0]);
             Node node = getNode((String) betterNet[0]);            
             ArrayList<Node> parents = getParents(node, (ArrayList) betterNet[1]);
-            
-            node.getParents().removeAll(node.getParents());            
-            node.getParents().addAll(parents);
+            // getParents gives the learning nodes; link the network's own nodes of the same names
+            ArrayList<Node> newParents = new ArrayList<Node>();
+            for (Node parent : parents) {
+                newParents.add(pn.getNode(parent.getName()));
+            }
+            // keep the parents' child lists in step, so isDescendent sees the new arcs (#543)
+            for (Node oldParent : node.getParents()) {
+                oldParent.getChildren().remove(node);
+            }
+            node.getParents().clear();
+            node.getParents().addAll(newParents);
+            for (Node parent : newParents) {
+                if (!parent.getChildren().contains(node)) {
+                    parent.getChildren().add(node);
+                }
+            }
             //hillClibing(betterNet);
         }
     }

@@ -161,6 +161,34 @@ public class ILControllerTest {
 		assertTrue(net.getNode("B").getParents().isEmpty());
 	}
 
+	/**
+	 * When the distributions of both A and B change, each may want the other as a parent; the update must not
+	 * give both arcs, a directed cycle (#543).
+	 */
+	@Test
+	public void testNeverCreatesADirectedCycle() {
+		List<Object> frontierSet = new ArrayList<Object>();
+		new ILController(net, frontierSet, variables, data(INDEPENDENT), null, 200, false);
+
+		// A and B now both mostly s0, and always equal
+		new ILController(net, frontierSet, variables, data(new int[][] { { 180, 0 }, { 0, 20 } }), null, 200, false);
+
+		Node a = net.getNode("A"), b = net.getNode("B");
+		assertFalse("A <- " + parentNames(a) + " and B <- " + parentNames(b) + " is a cycle",
+				a.getParents().contains(b) && b.getParents().contains(a));
+		// the child lists follow the parent lists, so later updates see the arcs
+		for (Node node : net.getNodes()) {
+			for (Node parent : node.getParents()) {
+				assertTrue(parent.getName() + " must list its child " + node.getName(),
+						parent.getChildren().contains(node));
+			}
+			for (Node child : node.getChildren()) {
+				assertTrue(child.getName() + " must list its parent " + node.getName(),
+						child.getParents().contains(node));
+			}
+		}
+	}
+
 	@Test
 	public void testRejectsMissingData() {
 		try {
