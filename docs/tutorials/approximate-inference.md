@@ -1,0 +1,213 @@
+# Approximate inference: logic sampling, likelihood weighting and Gibbs
+
+The junction tree that UnBBayes uses by default gives *exact* probabilities. On large or densely connected
+networks it can need too much memory. Sampling algorithms trade exactness for size: they simulate many cases
+from the network and *estimate* each probability by counting. This tutorial runs the three sampling plug-ins
+on the *Asia* network and compares every estimate with the exact value: **logic sampling** simulates cases,
+**likelihood weighting** answers a question with evidence, and **Gibbs sampling** shows how a sampler can be
+badly wrong. It takes about fifteen minutes.
+
+*Em português: [Inferência aproximada](../pt/inferencia-aproximada.md).
+Without the editor, from Java code: [Approximate inference with the API](approximate-inference-api.md).*
+
+Before you start, [install and run UnBBayes](../get-started/install.md) and read
+[Your first Bayesian network](../get-started/first-network.md): this tutorial uses the same network and the
+same question, the chance of lung cancer after a positive X-ray (exactly 48.87 %).
+
+<!-- tutorial-test: unbbayes.docs.ApproximateInferencePageTest -->
+<!-- The test redoes every step with the same seed as the screenshots, then reads the three tables and the
+     samples excerpt from this page and from docs/pt/inferencia-aproximada.md and checks them (#416, #443). -->
+
+!!! success "Checked by a test"
+    Every number on this page is checked on each build by
+    [`ApproximateInferencePageTest`](../../modules/unbbayes.simulation.sampling.GibbsSampling/src/test/java/unbbayes/docs/ApproximateInferencePageTest.java):
+    the exact values against the junction tree, the sampled values by sampling again with the same seed, and
+    the distance between the two against the tolerance this page states. See [Tutorials](index.md) for the
+    others.
+
+## Install the sampling plug-ins
+
+From the [GitHub release](https://github.com/UnBBayes/unbbayes/releases), download these three ZIPs and unzip
+each into the `plugins/` folder of your UnBBayes folder:
+
+- `unbbayes.simulation.montecarlo.sampling-<version>-dist.zip`: logic sampling. The other two need it.
+- `unbbayes.simulation.likelihoodweighting.inference-<version>-dist.zip`: likelihood weighting.
+- `unbbayes.simulation.sampling.GibbsSampling-<version>-dist.zip`: Gibbs sampling.
+
+Start UnBBayes again. A **Sampling** menu appears with **Logic Sampling**, **Likelihood Weighting Sampling**
+and **Gibbs Sampling**, and the **Global Option** dialog of the network editor lists **Likelihood weighting**
+and **Gibbs** next to **Junction tree**.
+
+## Random numbers and this page
+
+Sampling draws random numbers, so two runs give slightly different results. The GUI has no option to fix
+the random seed ([#551](https://github.com/UnBBayes/unbbayes/issues/551)), so **your numbers will differ a
+little from the ones below**. To keep this page and its screenshots the same on every build, the program that
+takes the screenshots sets the seed 417 inside UnBBayes, and the test uses the same seed. From Java you can
+set it yourself: see [the API page](approximate-inference-api.md).
+
+How far can your numbers be from the exact ones? Each table states a tolerance. It comes from 200 runs with
+200 different seeds: the tolerance is a little above the largest difference seen in those runs, so your run
+should stay inside it.
+
+## 1. Simulate cases with logic sampling
+
+Logic sampling (also called forward or Monte Carlo sampling) draws one case at a time: first the nodes
+without parents, from their probabilities, then each child from its table, given the states just drawn for
+its parents. Each case is a patient the network could produce.
+
+1. Choose **Sampling > Logic Sampling**.
+2. In the file dialog, open `asia.net` (in the `examples/bn/net/` folder of your UnBBayes folder).
+3. The **Sampling / Simulation** window asks for the sample size. Type `10000` and click **OK**.
+
+![The Sampling / Simulation window: Sample size 10000 and an OK button](../assets/tutorials/approximate-inference/light/01-sample-size.png#only-light)
+![The Sampling / Simulation window: Sample size 10000 and an OK button](../assets/tutorials/approximate-inference/dark/01-sample-size.png#only-dark)
+
+4. In the save dialog, name the file `samples.txt` and click **Save**. UnBBayes says
+   *File with sampled states saved successfully*; click **OK**, then close the **Sampling / Simulation**
+   window.
+
+![The message: File with sampled states saved successfully](../assets/tutorials/approximate-inference/light/02-saved.png#only-light)
+![The message: File with sampled states saved successfully](../assets/tutorials/approximate-inference/dark/02-saved.png#only-dark)
+
+`samples.txt` has one column per node, in the order they were sampled (parents first), and one case per line,
+separated by tabs:
+
+```text title="samples.txt (first lines)"
+A	S	B	L	T	E	X	D
+no	no	no	no	no	no	no	no
+yes	yes	yes	no	no	no	no	yes
+no	yes	no	no	no	no	no	no
+```
+
+Open it in a spreadsheet and count, for each node, the cases with `yes`. The share of cases is close to the
+exact probability:
+
+| Node | Exact | In the cases |
+|---|---|---|
+| A | 1.00 % | 0.93 % |
+| S | 50.00 % | 49.02 % |
+| T | 1.04 % | 0.76 % |
+| L | 5.50 % | 5.33 % |
+| B | 45.00 % | 45.21 % |
+| E | 6.48 % | 6.06 % |
+| X | 11.03 % | 10.44 % |
+| D | 43.60 % | 43.52 % |
+
+**Tolerance: 2 points.** With 10,000 cases, a share has a standard error of at most 0.5 points (for a 50 %
+probability); in the 200 runs the largest difference was 1.63 points. Ten times more cases make the error
+about three times smaller.
+
+Such a file is also data: you can [learn a network from it](learning.md) and see how close the learned
+network comes to *Asia*. **Likelihood Weighting Sampling** and **Gibbs Sampling** in the same menu write the
+same kind of file with their own algorithm.
+
+Logic sampling can also answer a question with evidence, by keeping only the cases that agree with it. But
+only 11 % of the cases have `X = yes`, so 89 % of the work is thrown away, and with rarer evidence almost all
+of it. The next two algorithms don't throw cases away.
+
+## 2. Likelihood weighting
+
+Likelihood weighting does not draw the evidence nodes: it sets them to the observed state, draws the other
+nodes as logic sampling does, and gives each case a *weight*, the probability of the evidence given the states
+drawn for its parents. A case where `E = yes` gets weight 0.98, because `P(X = yes | E = yes) = 0.98`; a case
+where `E = no` gets 0.05. The estimate of a probability is the weighted share of cases.
+
+1. Open `asia.net` (**File > Open**).
+2. Click the **Global Option** button (the gear in the editor toolbar). On the **Inference Algorithm** tab,
+   choose **Likelihood weighting**. Keep the sample size, 100000, and click **Confirm**.
+
+![The Global Option dialog: Likelihood weighting chosen, sample size 100000](../assets/tutorials/approximate-inference/light/03-options-lw.png#only-light)
+![The Global Option dialog: Likelihood weighting chosen, sample size 100000](../assets/tutorials/approximate-inference/dark/03-options-lw.png#only-dark)
+
+3. Click **Compile**. UnBBayes samples 100,000 cases instead of building a junction tree.
+4. In the evidence tree, under **X**, double-click **yes**, then click **Propagate evidence**. UnBBayes samples
+   again, with the evidence.
+
+![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.82%](../assets/tutorials/approximate-inference/light/04-lw.png#only-light)
+![After X = yes and Propagate evidence with likelihood weighting: L is yes with 48.82%](../assets/tutorials/approximate-inference/dark/04-lw.png#only-dark)
+
+The probability of `yes` of each node given `X = yes`:
+
+| Node | Exact | Likelihood weighting |
+|---|---|---|
+| A | 1.32 % | 1.38 % |
+| S | 68.78 % | 69.25 % |
+| T | 9.24 % | 9.29 % |
+| L | 48.87 % | **48.82 %** |
+| B | 50.63 % | 50.34 % |
+| E | 57.60 % | 57.63 % |
+| D | 64.08 % | 63.57 % |
+
+**Tolerance: 1.5 points.** In the 200 runs the largest difference was 1.13 points. The weights make the
+estimate noisier than 100,000 unweighted cases would be, because a few heavy cases count more than many
+light ones; the rarer the evidence, the noisier.
+
+## 3. Gibbs sampling, and why it fails here
+
+Gibbs sampling is a Markov chain: it starts from one case that agrees with the evidence and then changes one
+node at a time, drawing its new state given the current states of its *Markov blanket* (its parents, its
+children and their other parents). After many steps, the chain visits each case about as often as its
+probability, if it can reach every case.
+
+1. Click **Return to edit mode** (the pencil in the toolbar).
+2. Click **Global Option**, choose **Gibbs**, keep 100000 and click **Confirm**.
+
+![The Global Option dialog: Gibbs chosen, sample size 100000](../assets/tutorials/approximate-inference/light/05-options-gibbs.png#only-light)
+![The Global Option dialog: Gibbs chosen, sample size 100000](../assets/tutorials/approximate-inference/dark/05-options-gibbs.png#only-dark)
+
+3. Click **Compile**, then double-click **yes** under **X** and click **Propagate evidence**.
+
+![After X = yes and Propagate evidence with Gibbs: L, T and E are yes with 0%](../assets/tutorials/approximate-inference/light/06-gibbs.png#only-light)
+![After X = yes and Propagate evidence with Gibbs: L, T and E are yes with 0%](../assets/tutorials/approximate-inference/dark/06-gibbs.png#only-dark)
+
+Lung cancer is now 0 %, not 48.87 %:
+
+| Node | Exact | Gibbs | Exact given E = no |
+|---|---|---|---|
+| A | 1.32 % | 0.96 % | 0.96 % |
+| S | 68.78 % | 47.53 % | 47.62 % |
+| T | 9.24 % | 0.00 % | 0.00 % |
+| L | 48.87 % | **0.00 %** | 0.00 % |
+| B | 50.63 % | 44.08 % | 44.29 % |
+| E | 57.60 % | 0.00 % | 0.00 % |
+| D | 64.08 % | 40.80 % | 41.00 % |
+
+More samples don't help. The reason is node **E**, *Tuberculosis or cancer*: it is `yes` exactly when T or L
+is `yes`, a *deterministic* node with probabilities 0 and 1. The chain started from a case with `T = no`,
+`L = no` and `E = no`. To reach `L = yes` it would have to change L, but given `E = no` the only possible
+state of L is `no`; and E cannot change while T and L are `no`. The chain is stuck where it started, and its
+estimates are those of a different question: the probabilities given `X = yes` **and** `E = no`, the last
+column. Compare the Gibbs column with that one: **tolerance 4 points** (in the 200 runs the largest
+difference was 3.11; successive cases of a chain are alike, so they carry less information than independent
+ones).
+
+In about 6 runs out of 100 the first case has `E = yes` instead, and the chain is stuck on the other side:
+`E = yes` 100 % and lung cancer about 85 %. Either way the answer is wrong, and UnBBayes gives no warning
+([#550](https://github.com/UnBBayes/unbbayes/issues/550)).
+
+## Which one to use
+
+- **Junction tree** whenever it fits in memory: it is exact, and on *Asia* it is instant.
+- **Likelihood weighting** for large networks where the evidence is not too unlikely. Raise the sample size
+  until the numbers stop moving.
+- **Gibbs** only on networks without zeros in their tables. A deterministic node, or any 0 probability that
+  cuts the cases in separate groups, can trap the chain. Check its answers against another algorithm.
+- **Logic sampling** to make data from a network, for tests or for learning.
+
+## Known issues
+
+- [#550](https://github.com/UnBBayes/unbbayes/issues/550): Gibbs sampling gives wrong probabilities on networks
+  with deterministic nodes, such as *Asia*, without a warning.
+- [#551](https://github.com/UnBBayes/unbbayes/issues/551): the GUI has no seed option, so runs can't be
+  repeated.
+- [#552](https://github.com/UnBBayes/unbbayes/issues/552): in Portuguese the **Amostragem** menu items are in
+  English and likelihood weighting is called just *Likelihood*; the order of the algorithms in **Global
+  Option** changes between runs; the **Sampling / Simulation** window stays open after saving.
+
+## Next steps
+
+- [Approximate inference with the API](approximate-inference-api.md): the same three algorithms from Java
+  code, with a fixed seed.
+- [Monte Carlo samples](../wiki/a-tutorial-on-how-to-create-monte-carlo-samples.md): more on sample files.
+- [Inference and learning algorithms](../reference/algorithms.md).
