@@ -231,6 +231,14 @@
 				<artifactId>javahelp</artifactId>
 				<version>2.0.02</version>
 			</dependency>
+		<!-- TutorialPage, which UmpstPageTest uses to read the tutorial pages (#443, #506) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.57-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 		<!-- JUnit 4.12+ for Surefire 3; the core brings mallet's 4.10 (#338) -->
 		<dependency>
 			<groupId>junit</groupId>

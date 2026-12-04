@@ -111,6 +111,7 @@ nav:
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
           - Experimentar modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
+          - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
           - O Assistente UnBBayes: pt/assistente.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
   - Tutorials:
@@ -134,6 +135,8 @@ nav:
           - Try PRM with the API: tutorials/prm-api.md
           - Try Markov logic networks: tutorials/mln.md
           - Read a Markov logic network with the API: tutorials/mln-api.md
+          - Write the requirements of a model with UMP-ST: tutorials/umpst.md
+          - Write the requirements of a model with the API: tutorials/umpst-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
