@@ -40,6 +40,8 @@ public class Resources extends ListResourceBundle {
 		{"chooseTrainingSet","Choose the training set"},
 		{"saveNetworkFile","Save the network file"},
 		{"saveFrontierSet","Save the frontier set"},
+		// #544
+		{"saveError","Could not save {0}: {1}"},
 
 	};
 

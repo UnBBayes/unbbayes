@@ -175,6 +175,14 @@
 			<version>4.37.57-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
+		<!-- TutorialPage, to check the numbers of docs/tutorials/noisy-max.md (#419, #443) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.57-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
 		<dependency>
 			<groupId>junit</groupId>
