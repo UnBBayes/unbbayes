@@ -1211,6 +1211,8 @@ public class UnBBayesFrame extends JFrame {
 		viewMenu.addSeparator();
 		// dot grid of the network canvases, remembered between sessions (issue #32)
 		viewMenu.add(new ShowGridMenuItem(resource));
+		// order of the nodes in the compiled view's evidence tree, remembered too (issue #57)
+		viewMenu.add(EvidenceTreeOrderControls.createMenu(resource));
 		viewMenu.addSeparator();
 		// zoom of the selected network canvas: ⌘+ ⌘− ⌘0 ⇧⌘1 (issue #59)
 		EditMenu.WindowSupplier selectedWindow = new EditMenu.WindowSupplier() {
