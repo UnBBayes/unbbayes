@@ -49,6 +49,22 @@ public class PluginAwareFileExtensionIODelegator extends
 	private UnBBayesPluginContextHolder unbbayesPluginContextHolder = UnBBayesPluginContextHolder.newInstance();
 	
 	/**
+	 * Listener which calls {@link #reloadPlugins()} when plugins are reloaded.
+	 * It is registered with {@link UnBBayesPluginContextHolder#addWeakListener(UnBBayesPluginContextHolder.OnReloadActionListener)},
+	 * so this field is what keeps it alive for as long as this delegator is alive
+	 * (and the holder does not keep this delegator alive after its window/controller is gone).
+	 */
+	private final UnBBayesPluginContextHolder.OnReloadActionListener reloadListener = new UnBBayesPluginContextHolder.OnReloadActionListener() {
+		public void onReload(EventObject eventObject) {
+			try {
+				reloadPlugins();
+			} catch (Exception e) {
+				Debug.println(getClass(), "Could not reload plugins", e);
+			}
+		}
+	};
+	
+	/**
 	 * Default constructor is public for plugin support.
 	 * If you want to use this directly as ordinal java class, use {@link #newInstance()} instead.
 	 * 
@@ -66,16 +82,11 @@ public class PluginAwareFileExtensionIODelegator extends
 		// initializes the default core plugin ID (where we are going to look for extension points)
 		this.setCorePluginID(this.getUnbbayesPluginContextHolder().getPluginCoreID());
 		
-		// adding a listener, so that reloading plugins would load new I/O plugins into this object
-		UnBBayesPluginContextHolder.newInstance().addListener(new UnBBayesPluginContextHolder.OnReloadActionListener() {
-			public void onReload(EventObject eventObject) {
-				try {
-					reloadPlugins();
-				} catch (Exception e) {
-					Debug.println(getClass(), "Could not reload plugins", e);
-				}
-			}
-		});
+		// adding a listener, so that reloading plugins would load new I/O plugins into this object.
+		// The listener is added weakly (and strongly referenced by this object via reloadListener),
+		// because one delegator is created per network window/controller and the holder is a singleton:
+		// a strong listener was never removed and leaked one listener (and this object) per window (issue #35).
+		UnBBayesPluginContextHolder.newInstance().addWeakListener(reloadListener);
 	}
 	
 	/**
