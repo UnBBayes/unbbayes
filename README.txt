@@ -1,3 +1,6 @@
+See README.md for an overview, build and run instructions, and CONTRIBUTING.md
+for how to contribute. The notes below are older and are kept for reference.
+
 CONFIGURING MAVEN
 ------------------
 
