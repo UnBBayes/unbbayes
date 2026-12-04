@@ -20,9 +20,9 @@ the plug-in installed from its ZIP, as you install it.
 | Core: influence diagrams | Make a decision | Planned ([#413](https://github.com/UnBBayes/unbbayes/issues/413)) |
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
 | Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) | Verified |
-| Sampling: Monte Carlo, likelihood weighting, Gibbs | Approximate inference | Planned ([#416](https://github.com/UnBBayes/unbbayes/issues/416)) |
-| OOBN | Object-oriented networks | Planned ([#417](https://github.com/UnBBayes/unbbayes/issues/417)) |
-| MSBN | Multiply-sectioned networks | Planned ([#418](https://github.com/UnBBayes/unbbayes/issues/418)) |
+| Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
+| OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
+| MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
 | LPE, Noisy-MAX, incremental junction tree | Most probable explanation and more | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
 | MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
@@ -54,4 +54,5 @@ A plug-in tutorial ([#443](https://github.com/UnBBayes/unbbayes/issues/443)) has
   `<!-- api-tutorial: plugin=<module artifact> main=<Main> args=<paths from the repository root> -->`.
   [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) compiles and runs the program on the
   plug-in's ZIP installed into a fresh download, and fails if the output differs from the page.
+  A program that needs several plug-ins names them all, separated by commas: `plugin=<first>,<second>`.
 - Bugs a tutorial finds are filed as issues; a bug that blocks a step goes in the page's **Known issues**.
