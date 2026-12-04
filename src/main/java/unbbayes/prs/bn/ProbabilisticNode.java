@@ -197,6 +197,7 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 
 		int tableSize = auxTab.tableSize();
 		if (marginalList.length <= 0 && tableSize > 0) {
+			ProbabilisticTable.releaseTemporaryClone(auxTab);
 			// TODO use resource files instead
 			throw new IllegalStateException(
 					"Inconsistent quantity of marginal states. This may be caused by a node which cannot be handled by the selected algorithm.");
@@ -205,6 +206,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				marginalList[i] = auxTab.getValue(i);
 			}
 		}
+		// the temporary clone may be a static singleton: do not let it keep the nodes (and their network) alive (#53)
+		ProbabilisticTable.releaseTemporaryClone(auxTab);
 	}
 
 	/**
@@ -603,7 +606,8 @@ public class ProbabilisticNode extends TreeVariable implements IRandomVariable, 
 				// truncate the values of the argument (so that it fits to myCPT.tableSize())
 				myCPT.setValues(cpt.getValues());
 			}
-			
+			// the temporary clone may be a static singleton: do not let it keep the nodes (and their network) alive (#53)
+			ProbabilisticTable.releaseTemporaryClone(cpt);
 		}
 	}
 

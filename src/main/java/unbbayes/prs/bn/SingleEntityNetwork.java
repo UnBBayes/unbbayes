@@ -8,15 +8,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.ResourceBundle;
 
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
-
 import unbbayes.gui.HierarchicTree;
 import unbbayes.io.NetworkCompilationLogManager;
 import unbbayes.io.log.TextLogManager;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
+import unbbayes.prs.NodeHierarchy;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.util.Debug;
 import unbbayes.util.SetToolkit;
@@ -37,7 +35,20 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
   	protected static ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
   			unbbayes.prs.bn.resources.BnResources.class.getName());
   	
-  	protected HierarchicTree hierarchicTree;
+  	/**
+  	 * Hierarchy of folders of the description nodes (#66). Never null.
+  	 * @see #getNodeHierarchy()
+  	 */
+  	private NodeHierarchy nodeHierarchy = new NodeHierarchy();
+  	
+  	/**
+  	 * Swing view of {@link #nodeHierarchy} returned by the deprecated {@link #getHierarchicTree()},
+  	 * created only when that method is called.
+  	 * @deprecated the hierarchy is {@link #getNodeHierarchy()}; this is only a view kept for
+  	 * plug-ins (#66). Not serialized.
+  	 */
+  	@Deprecated
+  	protected transient HierarchicTree hierarchicTree;
   	
   	protected boolean firstInitialization;
   	
@@ -99,13 +110,7 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
     	super(name);
         arcosMarkov = new ArrayList<Edge>();
         logManager = new NetworkCompilationLogManager(); 
-        try {
-        	DefaultMutableTreeNode root = new DefaultMutableTreeNode("root");
-        	DefaultTreeModel model = new DefaultTreeModel(root);
-        	hierarchicTree = new HierarchicTree(model);
-		} catch (Exception e) {
-			Debug.println(getClass(), "Failed to initialize HierarchicTree. Ignoring...", e);
-		}
+        // the node hierarchy is a plain model (#66): no Swing tree is created here any more
     }
 
 
@@ -1113,11 +1118,74 @@ public class SingleEntityNetwork extends Network implements java.io.Serializable
 		}
 	}
 
+	/**
+	 * @return the hierarchy of folders of the description nodes, as shown in the hierarchy pane
+	 * and stored in .net and XMLBIF files. Never null. Changes made to it are kept (and saved);
+	 * call {@link NodeHierarchy#fireChanged()} after changing its entries directly.
+	 * @see #setNodeHierarchy(NodeHierarchy)
+	 */
+	public NodeHierarchy getNodeHierarchy() {
+		return nodeHierarchy;
+	}
+
+	/**
+	 * Replaces the hierarchy of folders of the description nodes.
+	 * @param nodeHierarchy : the new hierarchy. Null means a new empty hierarchy.
+	 * @see #getNodeHierarchy()
+	 */
+	public void setNodeHierarchy(NodeHierarchy nodeHierarchy) {
+		this.nodeHierarchy = (nodeHierarchy == null) ? new NodeHierarchy() : nodeHierarchy;
+		// a view created by getHierarchicTree() showed the old hierarchy
+		this.hierarchicTree = null;
+	}
+
+	/**
+	 * Links the entries of {@link #getNodeHierarchy()} to the description nodes, and adds the
+	 * description nodes that are not in the hierarchy at its top level.
+	 * @see NodeHierarchy#attachNodes(java.util.Collection)
+	 */
+	public void updateNodeHierarchy() {
+		nodeHierarchy.attachNodes(getDescriptionNodes());
+	}
+
+	/**
+	 * Returns a Swing view ({@link javax.swing.JTree}) of {@link #getNodeHierarchy()}.
+	 * <br/><br/>
+	 * Before #66 this tree was the hierarchy itself, created with every network.
+	 * It is now created the first time this method is called, through
+	 * {@link HierarchicTree#createView(NodeHierarchy)} (the GUI side), and
+	 * is refreshed from the hierarchy when it changed since the previous call. Edits made to the
+	 * returned tree's model are written back to {@link #getNodeHierarchy()}.
+	 * <br/>
+	 * Calling this method loads Swing, and the returned tree belongs to the network: if a plug-in
+	 * puts it in a window, the network keeps that window in memory (#53). Build a separate view
+	 * with {@link HierarchicTree#createView(NodeHierarchy)} instead.
+	 * @deprecated use {@link #getNodeHierarchy()}. Kept for one release for plug-ins (#66).
+	 */
+	@Deprecated
 	public HierarchicTree getHierarchicTree() {
+		if (hierarchicTree == null) {
+			hierarchicTree = HierarchicTree.createView(nodeHierarchy);
+		} else {
+			hierarchicTree.refreshFromNodeHierarchy();
+		}
 		return hierarchicTree;
 	}
 
+	/**
+	 * Replaces the hierarchy with the content of the given Swing tree (see
+	 * {@link HierarchicTree#bindToCopyOfContent()}). Later edits made to the tree's model
+	 * are written to the new hierarchy, and {@link #getHierarchicTree()} returns this tree.
+	 * @param hierarchicTree : the tree. Null means an empty hierarchy.
+	 * @deprecated use {@link #setNodeHierarchy(NodeHierarchy)}. Kept for one release for plug-ins (#66).
+	 */
+	@Deprecated
 	public void setHierarchicTree(HierarchicTree hierarchicTree) {
+		if (hierarchicTree == null) {
+			setNodeHierarchy(null);
+			return;
+		}
+		setNodeHierarchy(hierarchicTree.bindToCopyOfContent());
 		this.hierarchicTree = hierarchicTree;
 	}
 
