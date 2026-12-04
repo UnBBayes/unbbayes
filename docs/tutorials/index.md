@@ -19,12 +19,12 @@ the plug-in installed from its ZIP, as you install it.
 | Core: file formats (Netica, XMLBIF, GZIP) | Open and save other formats | Planned ([#412](https://github.com/UnBBayes/unbbayes/issues/412)) |
 | Core: influence diagrams | Make a decision | Planned ([#413](https://github.com/UnBBayes/unbbayes/issues/413)) |
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
-| Incremental learning | Update a network with new data | Planned ([#415](https://github.com/UnBBayes/unbbayes/issues/415)) |
+| Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) | Verified |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
 | OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
 | MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
 | LPE, Noisy-MAX, incremental junction tree | Most probable explanation and more | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
-| MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |
+| MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
 
 ### Experimental plug-ins
