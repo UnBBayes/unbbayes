@@ -15,6 +15,7 @@ import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityInstanceOrdereable;
 import unbbayes.prs.mebn.entity.StateLink;
 import unbbayes.prs.mebn.kb.KnowledgeBase;
+import unbbayes.prs.mebn.ssbn.BuilderStructureImpl;
 import unbbayes.prs.mebn.ssbn.IBuilderStructure;
 import unbbayes.prs.mebn.ssbn.ILiteralEntityInstance;
 import unbbayes.prs.mebn.ssbn.IMFragContextNodeAvaliator;
@@ -292,14 +293,14 @@ public class BayesBallStructureBuilder implements IBuilderStructure{
 //			} catch (OVInstanceFaultException e) {
 //				throw new ImplementationRestrictionException(e.getMessage()); 
 			mFragInstance.setUseDefaultDistribution(true); 
-			e.printStackTrace();
+			BuilderStructureImpl.addContextFailureWarning(ssbn, mFragInstance, e); // #339
 			Debug.println("MFrag Instance using default distribution");
 			
 		} catch (MFragContextFailException e) {
 			//TODO warning... the evaluation continue, using the default distribution
 //				throw new SSBNNodeGeneralException(e.getMessage()); 
-			e.printStackTrace();
 			mFragInstance.setUseDefaultDistribution(true); 
+			BuilderStructureImpl.addContextFailureWarning(ssbn, mFragInstance, e); // #339
 			Debug.println("MFrag Instance using default distribution");
 		
 		} 	

@@ -7,7 +7,7 @@
 	<name>Non-GUI PR-OWL 2 Ontology Reasoner</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.2-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net</url>
 	<licenses>
 		<license>
@@ -155,6 +155,12 @@
 			</resource>
 		</resources>
 		<plugins>
+			<!-- Pinned so the build does not depend on the Maven version's default (#338) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+			</plugin>
 			<plugin>
 <!-- 				<groupId>org.apache.maven.plugins</groupId> -->
 				<artifactId>maven-compiler-plugin</artifactId>
@@ -202,14 +208,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.19.15-SNAPSHOT</version>
+				<version>1.20.18-SNAPSHOT</version>
 				<scope>provided</scope>
 			</dependency>
 			
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.22.19-SNAPSHOT</version>
+				<version>4.37.52-SNAPSHOT</version>
 				<scope>provided</scope>
 			</dependency>
 	
@@ -271,6 +277,13 @@
 				<version>1.9.4</version>
 			</dependency>
 			 
+		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.13.2</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 	<reporting>
 		<plugins>

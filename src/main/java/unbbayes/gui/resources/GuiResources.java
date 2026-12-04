@@ -136,7 +136,7 @@ public class GuiResources extends ListResourceBundle {
 		{"SaveNetException", "Error trying to save the net"},
 		{"saveSucess", "File saved"},
 		
-		{"helpToolTip","UnBBayes help"},
+		{"helpToolTip","Open the UnBBayes user guide (website)"},
 		{"propagateToolTip","Propagate evidence"},
 		{"expandToolTip","Expand evidence tree"},
 		{"collapseToolTip","Collapse evidence tree"},
@@ -328,7 +328,9 @@ public class GuiResources extends ListResourceBundle {
         {"cascadeItem","Cascade"},
         {"tileItem","Tile top to bottom"},
         {"tileHorizontallyItem","Tile side by side"},
-        {"helpItem","Help"},
+        {"helpItem","User guide"},
+        {"docsNotOpened","No web browser could be opened. The user guide is at:"},
+        {"docsNotOpenedTitle","User guide"},
         {"aboutItem","About UnBBayes"},
         
         {"recentFilesMn", "R"},
@@ -361,7 +363,7 @@ public class GuiResources extends ListResourceBundle {
         {"cascadeItemMn","C"},
         {"tileItemMn","T"},
         {"tileHorizontallyItemMn","S"},
-        {"helpItemMn","H"},
+        {"helpItemMn","U"},
         {"aboutItemMn","A"},
         {"newBNMn","B"},
         {"newOOBNMn","O"},

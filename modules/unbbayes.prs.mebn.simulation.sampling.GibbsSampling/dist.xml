@@ -1,0 +1,25 @@
+<assembly>
+  <!-- Plug-in ZIP (#431): extract it into UnBBayes' plugins folder; see the README.txt inside -->
+  <id>dist</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <includeBaseDirectory>true</includeBaseDirectory>
+  <fileSets>
+    <fileSet>
+      <directory>plugins/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>plugin.xml</include>
+        <include>README.txt</include>
+      </includes>
+    </fileSet>
+    <fileSet>
+      <directory>target/</directory>
+      <outputDirectory></outputDirectory>
+      <includes>
+        <include>${project.artifactId}-${project.version}.jar</include>
+      </includes>
+    </fileSet>
+  </fileSets>
+</assembly>

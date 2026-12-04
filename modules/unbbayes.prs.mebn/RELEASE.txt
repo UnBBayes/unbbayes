@@ -1,3 +1,18 @@
+UNBBAYES PLUGIN - MEBN VERSION 1.20.18
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+FEATURE LIST
+Number	Request ID	Summary
+20	346		MEBNQueryService runs MEBN queries without the GUI.
+
+BUG LIST
+Number	Request ID	Summary
+16	339		Context-node failures are reported as SSBN warnings.
+17	340		PowerLoom query errors were reported as "no entities".
+18	341		SSBN generation without initialization failed without a clear error.
+
+
 UNBBAYES MEBN PLUGIN - VERSION 1.19.15
 ----------------------------
 FEATURE LIST		

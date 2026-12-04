@@ -1,5 +1,6 @@
 package unbbayes.datamining.gui.neuralnetwork;
 
+import unbbayes.datamining.utils.ModelObjectInput;
 import java.awt.Cursor;
 import java.io.File;
 import java.io.FileInputStream;
@@ -192,7 +193,7 @@ public class NeuralNetworkController {
     int returnVal = fileChooser.showOpenDialog(mainScreen);
     if (returnVal == JFileChooser.APPROVE_OPTION) {
       File selectedFile = fileChooser.getSelectedFile();
-      ObjectInputStream in = new ObjectInputStream(new FileInputStream(selectedFile));
+      ObjectInputStream in = ModelObjectInput.open(selectedFile);
       bpn = null;
       bpn = (NeuralNetwork)in.readObject();
       mainScreen.inferencePanel.setNetwork(bpn);

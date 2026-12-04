@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InvalidClassException;
 
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -36,6 +37,24 @@ public class FileLoad {
 	 * @throws ParserConfigurationException
 	 * @throws SAXException
 	 */
+	/**
+	 * A document builder for .ump files, which are plain XML without a DOCTYPE. DOCTYPE
+	 * declarations, external entities, external DTDs and XInclude are refused, so a .ump file
+	 * cannot make the parser read other files or URLs (#368).
+	 * @throws ParserConfigurationException if the XML parser does not support these settings
+	 */
+	public static DocumentBuilder newDocumentBuilder() throws ParserConfigurationException {
+		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+		dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+		dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+		dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+		dbf.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+		dbf.setXIncludeAware(false);
+		dbf.setExpandEntityReferences(false);
+		return dbf.newDocumentBuilder();
+	}
+
 	public  UMPSTProject loadAsNewFormat(File file,UMPSTProject _umpstProject) 
 			throws InvalidClassException, IOException, ClassNotFoundException, 
 			ParserConfigurationException, SAXException {
@@ -49,9 +68,8 @@ public class FileLoad {
 		FileLoadNodeRule loadRule = new FileLoadNodeRule();
 		FileLoadNodeGroup loadGroup = new FileLoadNodeGroup();		
 		
-		// Get document builder
-		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-		DocumentBuilder db = dbf.newDocumentBuilder();	
+		// Get document builder (no DOCTYPE, no external entities: #368)
+		DocumentBuilder db = newDocumentBuilder();
 		
 		// Build document
 		Document dom = db.parse(file);

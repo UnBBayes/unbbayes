@@ -51,8 +51,9 @@ public class AlgorithmController{
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
 	        long caseNumber, String[] pamp, boolean compacted, int classex){
 			if (pamp[0].equalsIgnoreCase(PARADIGMS.TreeAugmented.name())) {
-				// force this particular algorithm only, in case TAN was chosen
-				new B(variables, matrix, vector, caseNumber, AlgorithmController.METRICS.MDL.name(), "", compacted);
+				// TAN: the Chow-Liu tree (CL) builds the whole structure. A B search with MDL used to run
+				// first, but CL clears every parent and child before drawing the tree, so its result
+				// was thrown away (#366).
 				CL chowliu = new CL();
 				chowliu.preparar(variables, classex, (int) caseNumber, vector,
 						compacted, matrix);

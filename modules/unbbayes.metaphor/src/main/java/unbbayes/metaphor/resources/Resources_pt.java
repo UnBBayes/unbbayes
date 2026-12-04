@@ -32,5 +32,6 @@ public class Resources_pt extends ListResourceBundle {
 		{"saveFile","Armazenar Metáfora"},
 		{"supportedFileDescription","Metáfora Médica (.net, .xml)"},
 		{"moduleName","Metáfora Médica"},
+		{"propagationError","Não foi possível propagar os achados: {0}"},
 	};
 }

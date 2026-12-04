@@ -135,7 +135,7 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"SaveNetException", "Erro ao salvar a rede"},
 		{"saveSucess", "Arquivo salvo com sucesso!"},
 		
-		{"helpToolTip","Ajuda do UnBBayes"},
+		{"helpToolTip","Abrir o guia do usuário do UnBBayes (site)"},
 		{"propagateToolTip","Propagar as evidências"},
 		{"expandToolTip","Expandir a árvore de evidências"},
 		{"collapseToolTip","Contrair a árvore de evidências"},
@@ -327,7 +327,9 @@ public class GuiResources_pt extends ListResourceBundle {
         {"cascadeItem","Em cascata"},
         {"tileItem","Organizar de cima para baixo"},
         {"tileHorizontallyItem","Organizar lado a lado"},
-        {"helpItem","Ajuda"},
+        {"helpItem","Guia do usuário"},
+        {"docsNotOpened","Não foi possível abrir um navegador. O guia do usuário está em:"},
+        {"docsNotOpenedTitle","Guia do usuário"},
         {"aboutItem","Sobre o UnBBayes"},
         
         {"recentFilesMn", "R"},
@@ -359,7 +361,7 @@ public class GuiResources_pt extends ListResourceBundle {
         {"cascadeItemMn","C"},
         {"tileItemMn","B"},
         {"tileHorizontallyItemMn","L"},
-        {"helpItemMn","U"},
+        {"helpItemMn","G"},
         {"aboutItemMn","S"},
         {"newBNMn","B"},
         {"newOOBNMn","O"},

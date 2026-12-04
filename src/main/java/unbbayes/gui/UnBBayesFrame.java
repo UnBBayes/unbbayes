@@ -3,6 +3,7 @@ package unbbayes.gui;
 import java.awt.BorderLayout;
 import java.awt.event.KeyEvent;
 import java.awt.event.InputEvent;
+import unbbayes.gui.util.DocsBrowser;
 import unbbayes.gui.util.Shortcuts;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -57,7 +58,6 @@ import org.java.plugin.registry.PluginDescriptor;
 import unbbayes.controller.ConfigurationsController;
 import unbbayes.controller.FileHistoryController;
 import unbbayes.controller.IconController;
-import unbbayes.controller.JavaHelperController;
 import unbbayes.controller.MainController;
 import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
@@ -831,14 +831,11 @@ public class UnBBayesFrame extends JFrame {
 			}
 		};
 
-		// create an ActionListener for opening the Help window
+		// create an ActionListener for opening the user guide in the browser
 		alHelp = new ActionListener() {
 			public void actionPerformed(ActionEvent ae) {
-				try {
-					JavaHelperController.getInstance().openHelp(singleton);
-				} catch (Exception evt) {
-					Debug.println(getClass(), "Could not open help", evt);
-				}
+				// the docs site replaced the JavaHelp window (#449)
+				DocsBrowser.openFor(singleton);
 			}
 		};
 

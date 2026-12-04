@@ -47,5 +47,6 @@ public class AFINMetaphorResources_pt extends ListResourceBundle {
 		{"ExitItem", "Sair"},
 		{"AboutItem", "Sobre"},
 		{"UnBBayesMetaphor","Metáfora UnBBayes"},
+		{"propagationError","Não foi possível propagar os achados: {0}"},
 	};
 }

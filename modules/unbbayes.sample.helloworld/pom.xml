@@ -161,10 +161,26 @@
 		<name>Universidade de Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<!-- The core's own jars (JPF 1.5-SNAPSHOT). Maven 3.10 reuses a cached jar only if this project
+	     lists the repository it came from, so the core's repository is listed here (#395). -->
+	<repositories>
+		<repository>
+			<id>UnBBayes-repo</id>
+			<name>Jars kept in the core</name>
+			<url>file://${project.basedir}/../../lib/repository</url>
+		</repository>
+	</repositories>
+
 	<build>
 		<!-- Keep the jar name that plugins/unbbayes.plugin.module.stub/plugin.xml expects (#148) -->
 		<finalName>unbbayes.plugin.module.stub-${project.version}</finalName>
 		<plugins>
+			<!-- Pinned so the build does not depend on the Maven version's default (#338) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
+			</plugin>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
@@ -194,7 +210,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.22.19-SNAPSHOT</version>
+				<version>4.37.52-SNAPSHOT</version>
 			</dependency>
 			<dependency>
 				<!--
@@ -230,7 +246,8 @@
 				-->
 				<groupId>junit</groupId>
 				<artifactId>junit</artifactId>
-				<version>4.1</version>
+				<version>4.13.2</version>
+				<scope>test</scope>
 			</dependency>
 		</dependencies>
 		

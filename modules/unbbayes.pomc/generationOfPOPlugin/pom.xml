@@ -217,6 +217,13 @@
 				<artifactId>unbbayes.prs.mebn</artifactId>
 				<version>1.19.15-SNAPSHOT</version>
 			</dependency>		
+				<!-- JavaHelp for the UMP-ST help window. The core dropped JavaHelp in #449,
+			     so this plug-in declares it itself until its docs exist (#422). -->
+			<dependency>
+				<groupId>javax.help</groupId>
+				<artifactId>javahelp</artifactId>
+				<version>2.0.02</version>
+			</dependency>
 	</dependencies>
 	<reporting>
 		<plugins>

@@ -60,6 +60,7 @@ public class Resources_pt extends ListResourceBundle {
 		{"OVProblem", "Entidades para as variáveis ordinarias não pode ser determinadas"}, 
 		{"contextInputNodeProblem", "Avaliação dos nós de contexto falhou porque não foram encontrados todas as entidades que preenchem as variáveis ordinárias"}, 
 		{"OVProblemResidentChild", "Falta instância de entidade para avaliar o nó residente filho"}, 
+		{"contextNodeFailure", "Os nós de contexto de uma instância de MFrag não puderam ser avaliados; ela usa a distribuição padrão."}, 
 		
 		//MFragContextFailException
 		{"EmptyTree", "Novos valores para as variáveis ordinárias do nó de contexto são inconsistentes com os anteriores. Arvore de avaliação vazia."},

@@ -27,6 +27,17 @@ Tests (some open windows, so use a display or `xvfb-run` on Linux):
 xvfb-run -a mvn -B test -f modules/pom.xml -fae -Dmaven.test.failure.ignore=true
 ```
 
+`MarkovEngineBruteForceTest` (MarkovEngine) is not in the default run: its brute-force comparisons take
+from seconds to well over 10 minutes each, and print a lot. Run it, or one of its tests, explicitly (#162):
+
+```sh
+xvfb-run -a mvn -B test -f modules/pom.xml -pl MarkovEngine -Dtest=MarkovEngineBruteForceTest
+xvfb-run -a mvn -B test -f modules/pom.xml -pl MarkovEngine -Dtest='MarkovEngineBruteForceTest#testDEF5Points'
+```
+
+Its `testFilesWithResolutionSingleEngine` waits for input in a dialog, so it is skipped unless
+`-DmarkovEngine.bruteForce.interactive=true` is also given.
+
 Jars that are not in Maven Central and that the modules already kept (in `mvn_lib/`, `mln_lib/`) are
 served from a module-local repository, `<module>/lib/repository`, as the core and
 `unbbayes.prs.mebn` already did.
@@ -38,6 +49,12 @@ ships, and their nested libraries in `mvn_lib/Protege_4.1_beta/lib`). Its sub-pr
 `protege-libs` installs those files into the local Maven repository under the `guess:*` coordinates
 the poms use, so they are not copied a second time. The aggregator builds it first; to build the
 plug-in alone, install `unbbayes.gui.mebn.ontology.protege/protege-libs/pom.xml` before it.
+
+## Checking that plug-ins load from their ZIPs
+
+`tools/plugin-check/check-plugins.sh` installs each module's plug-in ZIP into a fresh unpacked download and
+checks that it loads, the way users install it (#409). See `tools/plugin-check/README.md`. CI runs it on
+every push.
 
 ## Build status (r4715 + #148)
 
@@ -61,8 +78,8 @@ module artifacts from the local repository; the other artifacts were already the
 | unbbayes.prs.prm.ru | no | yes | 17 / 0 / 13 / 0 | `GUIPotentialTable` -> `GUIPotentialTableFactoryImpl`; xercesImpl 2.0.2 excluded; editor images packaged (#154); plug-in id `unbbayes.prs.prm.ru`, so it can be installed next to `unbbayes.prs.prm` (#176); the 13 errors need a MySQL server on `localhost:3306` |
 | unbbayes.prs.mln | no | yes | no tests | tuffy.jar from `lib/repository` |
 | unbbayes.simulation.montecarlo.sampling | yes | yes | 8 / 0 / 0 / 0 | tests write CSV files into the module folder |
-| unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current |
-| unbbayes.sample.helloworld | no | yes | no tests | pom repaired; artifactId now `unbbayes.sample.helloworld` |
+| unbbayes.plugins.examples.helloworld | no | yes | no tests | core 4.17.8 -> current; the plug-in template: `mvn package` builds its ZIP (#329) |
+| unbbayes.sample.helloworld | no | yes | no tests | pom repaired; artifactId now `unbbayes.sample.helloworld`; older copy of the template, see its README.txt (#329) |
 | unbbayes.server.springframework.boot | yes | yes | 3 / 3 / 0 / 0 | `testIndex` expects a literal `<html>`; two tests are "Not implemented yet" |
 | unbbayes.pomc/pomcPlugin | no | yes | no tests | `UMPSTProject` implements `Graph.getLabel`/`setLabel`; `Resources_pt.java` converted to UTF-8 (#155) |
 | unbbayes.learning.incrementalLearning | no | yes | 1 / 0 / 0 / 0 | |

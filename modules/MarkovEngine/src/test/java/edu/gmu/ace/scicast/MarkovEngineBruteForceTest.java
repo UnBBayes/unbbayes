@@ -45,6 +45,12 @@ import edu.gmu.ace.scicast.Tracer.UserScoreAndCash;
  */
 public class MarkovEngineBruteForceTest extends TestCase {
 
+	/** 
+	 * System property which enables {@link #testFilesWithResolutionSingleEngine()}.
+	 * That test asks for edit limits in a dialog, so it is skipped unless this property is "true" (#162).
+	 */
+	public static final String INTERACTIVE_TEST_PROPERTY = "markovEngine.bruteForce.interactive";
+	
 	/** Error margin used when comparing 2 probability values */
 	public static final float PROB_ERROR_MARGIN = 0.0001f;
 	
@@ -52,7 +58,7 @@ public class MarkovEngineBruteForceTest extends TestCase {
 	public static final long PROB_FRACTIONAL_DIGITS = 4;
 	
 	/** If true, {@link #PROB_FRACTIONAL_DIGITS} will be used to round the edits. */
-	private static boolean isToRoundEdit = true;
+	private static boolean isToRoundEdit = false;
 	/** If true, {@link #PROB_FRACTIONAL_DIGITS} will be used to round the edits in {@link #generateEdit(Long, int, int, List, List, FivePointTestType, Long, List, List)}. */
 	private static boolean isToRoundEditOnEditGenerationBetweenLimits = false;
 	
@@ -134,14 +140,14 @@ public class MarkovEngineBruteForceTest extends TestCase {
 	/** If true, assets and probabilities before and after {@link #createNode(Long, Network, List, List, List, Collection)} will be compared */
 	private boolean isToCompareValuesBeforeAndAfterCreateNode = true;//false;
 
-	private boolean isToForceValueTree = true;
+	private boolean isToForceValueTree = false;
 
 	/** if true, values without any complex adaptation will be used in {@link #generateEdit(Long, int, int, List, List, FivePointTestType, Long, List, List)}
 	 * if the random number did not choose to set bias or generate big edit*/
-	private static boolean isToSetUnadaptedValueWhenNotBiasedOrBigEdit = false;
+	private static boolean isToSetUnadaptedValueWhenNotBiasedOrBigEdit = true;
 
 	/** If false, values related to assets won't be checked */
-	private static boolean isToCheckAssests = false;
+	private static boolean isToCheckAssests = true;
 
 	/** If true, {@link MarkovEngineImpl#doBalanceTrade(Long, Date, String, long, long, List, List)} of 
 	 * {@link #runRandomTestSingleEngine(Network, List)} will balance the question entirely (consider all possible assumptions) */
@@ -155,7 +161,7 @@ public class MarkovEngineBruteForceTest extends TestCase {
 //	private static long[] nodesToTraceCliquePotentials = null;//{26L,38L};	// null;
 
 	/** If false, consistency assertion in 5 point test will be skipped (this is useful if your objective is only to print test traces) */
-	private static boolean isToAssertConsistencyIn5PointTest = false;
+	private static boolean isToAssertConsistencyIn5PointTest = true;
 
 	/** Maximum quantity of nodes to be alive in this test. If the quantity of nods reaches this value, no new nodes will be created */
 	private static int maxLiveNodes = 8;//Integer.MAX_VALUE; 
@@ -390,9 +396,27 @@ public class MarkovEngineBruteForceTest extends TestCase {
 //		engines.get(engines.size()-1).setToUseCorrectiveTrades(true);
 //		engines.get(engines.size()-1).setToAddArcsWithoutReboot(true);
 		
-		for (MarkovEngineInterface engine : engines) {
+		for (MarkovEngineImpl engine : engines) {
+			enableAssets(engine);
 			engine.initialize();
 		}
+	}
+	
+	/**
+	 * These tests compare assets (cash, scores, edit limits), so the engines must manage asset networks.
+	 * {@link MarkovEngineImpl#isToAddArcsOnlyToProbabilisticNetwork()} became true by default, which disables
+	 * assets ({@link MarkovEngineImpl#getCash(long, List, List)} returns NaN) and the history of trades,
+	 * and also turns on {@link MarkovEngineImpl#isToAddArcsWithoutReboot()} and turns off
+	 * {@link MarkovEngineImpl#isToObtainProbabilityOfResolvedQuestions()} (#162).
+	 * This restores the defaults of those fields.
+	 * @return the engine itself
+	 */
+	private static MarkovEngineImpl enableAssets(MarkovEngineImpl engine) {
+		engine.setToAddArcsOnlyToProbabilisticNetwork(false);
+		engine.setToAddArcsWithoutReboot(false);
+		engine.setToTraceHistory(true);
+		engine.setToObtainProbabilityOfResolvedQuestions(true);
+		return engine;
 	}
 
 	/* (non-Javadoc)
@@ -777,7 +801,8 @@ public class MarkovEngineBruteForceTest extends TestCase {
 	protected boolean isAllStatesWithinEditLimit( MarkovEngineImpl me, List<Float> edit, Long questionId, Long userId,
 			List<Long> assumptionIds, List<Integer> assumedStates) {
 		// do not do anything if it is configured to return hard coded results
-		if (isAllStatesWithinEditLimitHardCoded.length > tracer.getIterationNumber() && isAllStatesWithinEditLimitHardCoded[tracer.getIterationNumber()] != null) {
+		// the hard coded results are indexed by the iteration of the tracer, which only exists in the tests that use it (#162)
+		if (tracer != null && isAllStatesWithinEditLimitHardCoded.length > tracer.getIterationNumber() && isAllStatesWithinEditLimitHardCoded[tracer.getIterationNumber()] != null) {
 			boolean ret = isAllStatesWithinEditLimitHardCoded[tracer.getIterationNumber()][0];
 			for (int i = 0; i < isAllStatesWithinEditLimitHardCoded[tracer.getIterationNumber()].length-1; i++) {
 				isAllStatesWithinEditLimitHardCoded[tracer.getIterationNumber()][i] = isAllStatesWithinEditLimitHardCoded[tracer.getIterationNumber()][i+1];
@@ -820,6 +845,16 @@ public class MarkovEngineBruteForceTest extends TestCase {
 		if (newValues == null) {
 			// could not generate a new value
 			throw new IllegalArgumentException("Could not generate edit from these input");
+		}
+		if (isToRevertTrade
+				&& ((pointWithin5PointTest == FivePointTestType.BELOW_LIMIT && !(newValues.get(stateOfEditLimit) < editLimits.get(0)))
+					|| (pointWithin5PointTest == FivePointTestType.ABOVE_LIMIT && !(newValues.get(stateOfEditLimit) > editLimits.get(1)))
+					|| newValues.get(stateOfEditLimit) <= 0f || newValues.get(stateOfEditLimit) >= 1f)) {
+			// The limit is so close to 0 or 1 that in float precision there is no edit outside the limit (e.g. limit = 0.9999999),
+			// or the edit on the limit is 0 or 1 (e.g. limit = 1.0), which makes the assets -Infinity and throws
+			// an exception after some engines already traded. This trade would be reverted anyway, so skip it (#162).
+			Debug.println(getClass(), "Skipping " + pointWithin5PointTest + " point: edit " + newValues + " with edit limits " + editLimits);
+			return newValues;
 		}
 		if (isToAssertConsistencyIn5PointTest ) {
 			assertFalse(newValues.isEmpty());
@@ -4172,6 +4207,12 @@ public class MarkovEngineBruteForceTest extends TestCase {
 	 * 1 ME will be run (hence, no comparison is performed).
 	 */
 	public final void testFilesWithResolutionSingleEngine() {
+		if (!Boolean.getBoolean(INTERACTIVE_TEST_PROPERTY)) {
+			// this is not an automatic test: it asks for edit limits in a dialog once editLimitsArray runs out (#160, #162)
+			System.out.println("Skipping testFilesWithResolutionSingleEngine: it waits for input in a dialog. "
+					+ "Run it with -D" + INTERACTIVE_TEST_PROPERTY + "=true");
+			return;
+		}
 		
 		// most basic assertion
 		assertNotNull(engines);
@@ -5535,10 +5576,13 @@ public class MarkovEngineBruteForceTest extends TestCase {
 						}
 					}
 					// check that the resolved state is 100% and other states are 0%
-					List<Float> probListsToCompare = engine.getProbList(questionId, null, null);
-					for (int state = 0; state < probListsToCompare.size(); state++) {
-						assertEquals(engine.toString()+", resolved question = " + questionId + ", state = " + settledState,
-								((settledState==state)?1f:0f), probListsToCompare.get(state), ASSET_ERROR_MARGIN);
+					// (unless the engine deletes resolved questions and does not keep their probabilities: this is checked below)
+					if (!engine.isToDeleteResolvedNode() || engine.isToObtainProbabilityOfResolvedQuestions()) {
+						List<Float> probListsToCompare = engine.getProbList(questionId, null, null);
+						for (int state = 0; state < probListsToCompare.size(); state++) {
+							assertEquals(engine.toString()+", resolved question = " + questionId + ", state = " + settledState,
+									((settledState==state)?1f:0f), probListsToCompare.get(state), ASSET_ERROR_MARGIN);
+						}
 					}
 					// check that for engines which deletes resolved questions, the probabilities of resolved states cannot be retrieved anymore
 					if (engine.isToDeleteResolvedNode() && !engine.isToObtainProbabilityOfResolvedQuestions()) {
@@ -6555,10 +6599,10 @@ public class MarkovEngineBruteForceTest extends TestCase {
 	public final void testFilesIn1Transaction() {
 		
 		// markov engine which commits every trade 1-by-1
-		engines.add(0, (MarkovEngineImpl) MarkovEngineImpl.getInstance(2f, 100f, 1000f));
+		engines.add(0, enableAssets((MarkovEngineImpl) MarkovEngineImpl.getInstance(2f, 100f, 1000f)));
 		
 		// engine which commits 2 times: add questions, commit (1st time), add trades, commit (2nd time)
-		engines.add((MarkovEngineImpl) MarkovEngineImpl.getInstance(2f, 100f, 1000f));
+		engines.add(enableAssets((MarkovEngineImpl) MarkovEngineImpl.getInstance(2f, 100f, 1000f)));
 		
 		// most basic assertion
 		assertNotNull(engines);
@@ -6925,6 +6969,8 @@ public class MarkovEngineBruteForceTest extends TestCase {
 		engines.get(engines.size()-1).setToAddArcsOnlyToProbabilisticNetwork(false);
 		engines.get(engines.size()-1).setDefaultInitialAssetTableValue(99999f);
 		engines.get(engines.size()-1).setToTraceHistory(true);
+		// runRandomTest reads the probabilities of resolved questions from the 1st engine (#162)
+		engines.get(engines.size()-1).setToObtainProbabilityOfResolvedQuestions(true);
 		
 		// engine with MarkovEngineImpl#isToAddArcsOnlyToProbabilisticNetwork() == true
 		engines.add((MarkovEngineImpl) MarkovEngineImpl.getInstance(2f, 100f, 100f));
