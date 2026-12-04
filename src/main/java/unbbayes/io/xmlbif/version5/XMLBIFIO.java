@@ -8,7 +8,9 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
@@ -169,6 +171,13 @@ public class XMLBIFIO {
 						table.setVariableAt(table.variableCount() - k,(Node) temp);
 					}
 					
+					// The table order (reversed <edge> order) decides how the values below are
+					// read, but getParents() was set from <parents> above, and in some 0.5 files
+					// the two differ. Make getParents() follow the table, so that
+					// getParents().get(i) is table variable i + 1 and saving as 0.6 keeps the
+					// same parent order (#21).
+					alignParentsWithTable(childNode, table);
+					
 					for (int dpiIndex = 0; dpiIndex < dpiList.size(); dpiIndex++) {
 						
 						XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.CPTType.DependentParentIndexType dpi = (XMLBIFType.NetworkType.ConditionalDistributionSetType.ConditionalDistributionType.CPTType.DependentParentIndexType)dpiList.get(dpiIndex);			
@@ -203,6 +212,70 @@ public class XMLBIFIO {
 					}
 				}
 			}	
+	}
+	
+	/**
+	 * Reorders {@code childNode.getParents()} in place to follow the variables of its table,
+	 * so that {@code getParents().get(i)} is {@code table.getVariableAt(i + 1)} (variable 0 is
+	 * the node itself).
+	 * <p>
+	 * XMLBIF 0.5 files do not use {@code <parents>} consistently: {@link #loadXML} reads the
+	 * table values in reversed {@code <edge>} order, which matches {@code <parents>} in some
+	 * files (such as {@code asia_XMLBIF5.xml}) and is its reverse in others (such as
+	 * {@code WetGrass_XMLBIF5.xml}). The table order is the one that gives the values their
+	 * meaning, so the parent list is aligned with it. The table and the inference results
+	 * are not changed. The XMLBIF 0.6 saver writes {@code <parents>} in table order, so after
+	 * this a 0.5 file saved as 0.6 and reloaded keeps its parent order
+	 * (UnBBayes/unbbayes#21).
+	 * <p>
+	 * The list is changed only if the table's variables after the first are exactly the
+	 * node's parents, each once. Otherwise the list is left unchanged and a debug message is
+	 * logged; the load is not aborted.
+	 *
+	 * @param childNode the node that owns {@code table}; its parents must already be set
+	 * @param table the node's probability (or utility) table, with its final variable order
+	 * @return {@code true} if the parent list now follows the table, {@code false} if the
+	 * table's variables did not match the parents and the list was left unchanged
+	 */
+	static boolean alignParentsWithTable(Node childNode, PotentialTable table) {
+		List<Node> currentParents = childNode.getParents();
+		if (currentParents == null || table.variableCount() - 1 != currentParents.size()) {
+			return logTableMismatch(childNode, table);
+		}
+		Node[] ordered = new Node[currentParents.size()];
+		Set<Node> seen = new HashSet<Node>();
+		for (int i = 0; i < ordered.length; i++) {
+			Object variable = table.getVariableAt(i + 1);
+			// Every table variable must be a current parent, and none may repeat. Sizes are
+			// equal, so this also means every current parent is in the table.
+			if (!(variable instanceof Node) || !currentParents.contains(variable) || !seen.add((Node) variable)) {
+				return logTableMismatch(childNode, table);
+			}
+			ordered[i] = (Node) variable;
+		}
+		// Change the list in place (not setParents) to keep its concrete type, such as SetList.
+		for (int i = 0; i < ordered.length; i++) {
+			currentParents.set(i, ordered[i]);
+		}
+		return true;
+	}
+	
+	/**
+	 * Logs that a table's variables do not match the node's parents. Helper of
+	 * {@link #alignParentsWithTable(Node, PotentialTable)}.
+	 *
+	 * @param childNode the node that owns the table
+	 * @param table the table that did not match
+	 * @return always {@code false}, so callers can {@code return logTableMismatch(...)}
+	 */
+	private static boolean logTableMismatch(Node childNode, PotentialTable table) {
+		List<String> variables = new ArrayList<String>();
+		for (int i = 0; i < table.variableCount(); i++) {
+			variables.add(table.getVariableAt(i).getName());
+		}
+		Debug.println(XMLBIFIO.class, "Table variables of node " + childNode.getName() + " " + variables
+				+ " do not match its parents " + childNode.getParents() + "; keeping the <parents> order.");
+		return false;
 	}
 	
 	/* Saves the net in XML file
