@@ -455,8 +455,12 @@ public class UShape extends JComponent implements ActionListener,
 		}
 	}
 
+	/**
+	 * The outline colour, with the legacy blue mapped to the current theme
+	 * (see {@link CanvasPalette}).
+	 */
 	public Color getLineColor() {
-		return lineColor;
+		return themeLine(lineColor);
 	}
 
 	public void setLineColor(Color c) {
@@ -475,12 +479,35 @@ public class UShape extends JComponent implements ActionListener,
 		backColor = c;
 	}
 
+	/**
+	 * Maps a raw line colour to the current theme. Subclasses can change the mapping
+	 * (arcs use the palette's arc colour instead of the node border).
+	 */
+	protected Color themeLine(Color raw) {
+		return CanvasPalette.current().themed(raw, CanvasPalette.Role.LINE);
+	}
+
+	/**
+	 * The fill colour to paint with: {@link #getBackColor()} mapped to the current theme.
+	 * {@link #getBackColor()} itself stays the raw colour, because it is also the model
+	 * node's colour and must not change with the theme.
+	 */
+	protected Color getPaintBackColor() {
+		return CanvasPalette.current().themed(getBackColor(), CanvasPalette.Role.FILL);
+	}
+
+	/** The light end of a node's vertical gradient fill, for the current theme. */
+	protected Color getPaintFillTop() {
+		return CanvasPalette.current().nodeFillTop();
+	}
+
 	public void setBackColorWithoutNode(Color c) {
 		backColor = c;
 	}
 
+	/** The colour outlines and labels are drawn with now, mapped to the current theme. */
 	public Color getDrawColor() {
-		return drawColor;
+		return themeLine(drawColor);
 	}
 
 	public void setDrawColor(Color c) {
@@ -542,13 +569,79 @@ public class UShape extends JComponent implements ActionListener,
 		g.setColor(getDrawColor());
 	}
 
+	/**
+	 * The font of this shape's label. The base class keeps the historical 12 pt SansSerif
+	 * ({@link #m_pFont}) so plug-in shapes look as before; the built-in node shapes use
+	 * {@link NodeStyle#labelFont()}. Text is measured and drawn with this font.
+	 */
+	protected Font getLabelFont() {
+		return m_pFont;
+	}
+
+	/** True while the mouse is over this shape (it then draws with the legacy hover red). */
+	protected boolean isHovered() {
+		return CanvasPalette.LEGACY_HOVER.equals(drawColor);
+	}
+
+	/** True if this shape is selected ({@link #STATE_SELECTED}). */
+	protected boolean isSelectedState() {
+		return STATE_SELECTED.equals(getState());
+	}
+
+	/**
+	 * Paints this shape as a modern node of the given kind (see {@link NodeStyle}): soft
+	 * shadow, flat fill in the themed node colour, hairline border that turns to the accent
+	 * on hover or selection (with a halo when selected), a type badge on the left and the
+	 * label centred in the rest of the node, in a colour that reads on the fill.
+	 * Used by the built-in node shapes in their default (non-bar) form.
+	 */
+	protected void paintNodeCard(Graphics g, NodeStyle.Kind kind) {
+		CanvasPalette p = CanvasPalette.current();
+		Graphics2D g2 = (Graphics2D) g;
+		java.awt.geom.Rectangle2D.Double b = NodeStyle.body(getWidth(), getHeight());
+		java.awt.Shape outline = NodeStyle.outline(kind, b.x, b.y, b.width, b.height);
+		boolean selected = getUseSelection() && isSelectedState();
+		boolean hovered = isHovered();
+		Color fill = getPaintBackColor();
+		if (fill == null) {
+			fill = p.nodeFill();
+		}
+		NodeStyle.paintBody(g2, outline, p, fill,
+				NodeStyle.borderColor(p, getLineColor(), hovered, selected, false),
+				NodeStyle.borderWidth(hovered, selected, false), selected);
+		NodeStyle.paintBadge(g2, b.x + NodeStyle.BADGE_INSET, b.getCenterY(), p.badge(kind));
+		if (STATE_WAIT_EDIT.equals(getState())) {
+			return; // the in-place editor shows the name
+		}
+		String label = getLabel();
+		if (label == null || label.isEmpty()) {
+			label = getName();
+		}
+		if (label == null || label.isEmpty()) {
+			return;
+		}
+		// The label is fitted exactly (with an ellipsis) to the space right of the badge,
+		// and centred on the node when it clears the badge.
+		g.setFont(getLabelFont());
+		FontMetrics fm = g.getFontMetrics();
+		label = NodeStyle.fit(fm, label,
+				(int) b.width - NodeStyle.LABEL_INSET_LEFT - NodeStyle.LABEL_INSET_RIGHT);
+		int textWidth = fm.stringWidth(label);
+		int x = NodeStyle.labelX(b.x, b.width, textWidth);
+		int baseline = (int) Math.round(b.getCenterY() + (fm.getAscent() - fm.getDescent()) / 2.0);
+		g.setColor(p.textOn(fill));
+		g.drawString(label, x, baseline);
+		// where the in-place editor goes (see createTextBox)
+		rectText = new Rectangle(x, baseline - fm.getAscent(), textWidth, fm.getAscent());
+	}
+
 	public Rectangle getTextRect(String str) {
 		Rectangle rect;
 		int w = 30;
 		int h = 20;
 
 		if (str != null) {
-			FontMetrics fm = this.getFontMetrics(m_pFont);
+			FontMetrics fm = this.getFontMetrics(getLabelFont());
 
 			w = fm.stringWidth(str);
 			h = fm.getAscent();
@@ -569,7 +662,7 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public String checkLimitedTextSize(Graphics g, Rectangle rect, String str) {
-		return this.checkLimitedTextSize(g, rect, str, m_pFont);
+		return this.checkLimitedTextSize(g, rect, str, getLabelFont());
 	}
 	
 	public String checkLimitedTextSize(Graphics g, Rectangle rect, String str, Font font) {
@@ -578,7 +671,7 @@ public class UShape extends JComponent implements ActionListener,
 		int l;
 
 		if (font == null) {
-			font = m_pFont;
+			font = getLabelFont();
 		}
 		
 		g.setFont(font);
@@ -594,7 +687,7 @@ public class UShape extends JComponent implements ActionListener,
 
 			str = str.substring(0, l - 1);
 
-			str = checkLimitedTextSize(g, rect, str);
+			str = checkLimitedTextSize(g, rect, str, font);
 
 		}
 
@@ -602,7 +695,7 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public String getLimitedTextSize(Graphics g, Rectangle rect, String str) {
-		return this.getLimitedTextSize(g, rect, str, m_pFont);
+		return this.getLimitedTextSize(g, rect, str, getLabelFont());
 	}
 	
 	public String getLimitedTextSize(Graphics g, Rectangle rect, String str, Font font) {
@@ -637,32 +730,25 @@ public class UShape extends JComponent implements ActionListener,
 
 	public void drawText(Graphics g, Rectangle rect, String strName,
 			String strType) {
-		this.drawText(g, rect, strName, strType, m_pFont);
+		this.drawText(g, rect, strName, strType, getLabelFont());
 	}
 	
 	public void drawText(Graphics g, Rectangle rect, String strName,
 			String strType, Font font) {
 		if (!strName.equals("") && getState() != STATE_WAIT_EDIT) {
+			// Labels drawn in the default outline colour use the theme's text colour instead,
+			// which reads better on the node fill (in dark mode the outline is amarelo).
+			if (CanvasPalette.current().nodeBorder().equals(g.getColor())) {
+				g.setColor(CanvasPalette.current().text());
+			}
 			String str;
 			str = getLimitedTextSize(g, rect, strName, font);
 			Rectangle rectStatic = getTextRect(str);
 
-			int x = 0;
-			int y = 0;
-			int leftGap = 2;
-			int topGap = 2;
-
-			if (TTYPE_CENTER.equals(strType)) {
-				x = (int) (rect.getWidth() / 2 - (rectStatic.getWidth() / 2));
-				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (TTYPE_LEFT.equals(strType)) {
-				x = leftGap;
-				y = (int) (rect.getHeight() / 2 - (rectStatic.getHeight() / 2));
-			} else if (TTYPE_RIGHT.equals(strType)) {
-				x = (int) (rect.getWidth() - rectStatic.getWidth());
-				y = topGap
-						+ (int) (rect.getHeight() / 2 - rectStatic.getHeight() / 2);
-			}
+			java.awt.Point offset = textOffset(strType, rect.width, rect.height,
+					rectStatic.width, rectStatic.height);
+			int x = offset.x;
+			int y = offset.y;
 
 			rectStatic.setLocation((int) rect.getX() + x, (int) rect.getY() + y);
 
@@ -680,12 +766,56 @@ public class UShape extends JComponent implements ActionListener,
 			// if this shape is using selection mode, can use selecting line.
 			if (getUseSelection() == true) {
 				if (getState() == STATE_SELECTED) {
-					g.setColor(Color.blue);
-					g.drawRoundRect(GAP / 2, GAP / 2, getWidth() - GAP - 1,
-							getHeight() - GAP - 1, 5, 5);
+					paintSelectionFrame(g);
 				}
 			}
 		}
+	}
+
+	/**
+	 * Draws the frame that marks this shape as selected; called from
+	 * {@link #drawText(Graphics, Rectangle, String, String, Font)}. The default is the
+	 * historical rounded rectangle in the accent colour, which plug-in shapes still use.
+	 * Shapes that draw their own selection (the built-in nodes, see {@link NodeStyle})
+	 * override this to do nothing.
+	 */
+	protected void paintSelectionFrame(Graphics g) {
+		g.setColor(CanvasPalette.current().accent());
+		g.drawRoundRect(GAP / 2, GAP / 2, getWidth() - GAP - 1,
+				getHeight() - GAP - 1, 5, 5);
+	}
+
+	/** Space between left- or right-aligned text and the edge of its area, in pixels. */
+	static final int TEXT_SIDE_GAP = 4;
+
+	/**
+	 * Where to put a label inside its area: the top-left of the text box, relative to the
+	 * area, for {@link #TTYPE_CENTER}, {@link #TTYPE_LEFT} or {@link #TTYPE_RIGHT}. The text
+	 * is centred vertically in every case.
+	 * <p>
+	 * Right-aligned text (e.g. the "94.5%" next to a marginal bar) used to touch the area's
+	 * right edge and sat 2 px low, so its descenders touched the row border (visual review).
+	 * It now keeps {@link #TEXT_SIDE_GAP} from the edge, as left-aligned text does.
+	 *
+	 * @param type        one of the TTYPE_ constants; anything else gives (0, 0)
+	 * @param areaWidth   width of the area the text goes in
+	 * @param areaHeight  height of that area
+	 * @param textWidth   width of the text
+	 * @param textHeight  height of the text box (the font ascent, see getTextRect)
+	 */
+	static java.awt.Point textOffset(String type, int areaWidth, int areaHeight,
+			int textWidth, int textHeight) {
+		int y = areaHeight / 2 - textHeight / 2;
+		if (TTYPE_CENTER.equals(type)) {
+			return new java.awt.Point(areaWidth / 2 - textWidth / 2, y);
+		}
+		if (TTYPE_LEFT.equals(type)) {
+			return new java.awt.Point(TEXT_SIDE_GAP / 2, y); // historical 2 px, kept
+		}
+		if (TTYPE_RIGHT.equals(type)) {
+			return new java.awt.Point(areaWidth - textWidth - TEXT_SIDE_GAP, y);
+		}
+		return new java.awt.Point(0, 0);
 	}
 
 	public void createTextBox() {
@@ -694,10 +824,10 @@ public class UShape extends JComponent implements ActionListener,
 
 		int widthGap = 20;
 		Rectangle rect = getTextRect(getName());
-		textInput = new JTextField(getName(), 10);
+		textInput = new ZoomAwareTextField(getName(), 10);
 		textInput.setBounds(widthGap, (int) rectText.getY(), (int) getWidth()
 				- widthGap * 2, (int) rectText.getHeight() + 4);
-		textInput.setBackground(Color.white);
+		// let the look and feel colour the in-place editor (white was unreadable in dark mode)
 		textInput.addActionListener(this);
 		textInput.addFocusListener(this);
 		add(textInput);
@@ -722,8 +852,15 @@ public class UShape extends JComponent implements ActionListener,
 					}
 					// if name was OK, then update node name
 					if (controller != null) {
+						final NetworkController renamer = controller;
+						final String newName = textInput.getText();
 						try {
-							controller.setNodeName(node, textInput.getText());
+							// one "Rename" undo step, as with the name field (issue #12)
+							((GraphPane) getCanvas()).recordingNodeEdit(node, "renameEdit", new Runnable() {
+								public void run() {
+									renamer.setNodeName(node, newName);
+								}
+							});
 						} catch (RuntimeException e) {
 							e.printStackTrace();
 							duplicateName = true;
@@ -1314,10 +1451,10 @@ public class UShape extends JComponent implements ActionListener,
 
 		// by young 1/23/2010
 		if (contain(p.x, p.y)) {
-			setDrawColor(Color.red);
+			setDrawColor(Color.red); // legacy hover colour, mapped to the accent when painted
 			repaint();
 		} else {
-			setDrawColor(getLineColor());
+			setDrawColor(lineColor); // raw, so a later theme switch still applies
 			repaint();
 		}
 	}
@@ -1343,7 +1480,12 @@ public class UShape extends JComponent implements ActionListener,
 			createPopupMenu();
 
 			popup.setEnabled(true);
-			popup.show(arg0.getComponent(), arg0.getX(), arg0.getY());
+			// under the pointer at any zoom (#59)
+			if (getCanvas() != null) {
+				getCanvas().showPopup(popup, arg0.getComponent(), arg0.getX(), arg0.getY());
+			} else {
+				popup.show(arg0.getComponent(), arg0.getX(), arg0.getY());
+			}
 		}
 
 	}
@@ -1354,11 +1496,15 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void mouseExited(MouseEvent arg0) {
-		setDrawColor(getLineColor());
+		setDrawColor(lineColor); // raw, so a later theme switch still applies
 		repaint();
 	}
 
 	public void mousePressed(MouseEvent arg0) {
+		// a move may start here: let the canvas note where everything is (undo, #12)
+		if (getCanvas() != null) {
+			getCanvas().onGestureStarted(this);
+		}
 		// set mouse pressed point
 		pressedPoint.x = arg0.getX();
 		pressedPoint.y = arg0.getY();
@@ -1436,6 +1582,11 @@ public class UShape extends JComponent implements ActionListener,
 			getCanvas().mouseReleased(arg0.getX() + getGlobalX(),
 					arg0.getY() + getGlobalY());
 		}
+
+		// the drag (if any) is over: one undo step for the whole move (#12)
+		if (getCanvas() != null) {
+			getCanvas().onGestureEnded(this);
+		}
 	}
 
 	public void actionPerformed(ActionEvent arg0) {
@@ -1458,6 +1609,11 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentMoved(ComponentEvent arg0) {
+		if (getParent() == null) {
+			// a shape already taken off the canvas (e.g. update() after undo redrew every
+			// shape): its late event must not move the node back to where it was drawn
+			return;
+		}
 		if (node != null) {
 			node.setPosition(getX(), getY());
 		}
@@ -1466,6 +1622,9 @@ public class UShape extends JComponent implements ActionListener,
 	}
 
 	public void componentResized(ComponentEvent arg0) {
+		if (getParent() == null) {
+			return; // as in componentMoved: a removed shape no longer speaks for the node
+		}
 		if (node != null) {
 			node.setSize(getWidth(), getHeight());
 		}
@@ -1495,5 +1654,113 @@ public class UShape extends JComponent implements ActionListener,
 	 */
 	public void setNodeNamePattern(Pattern nodeNamePattern) {
 		this.nodeNamePattern = nodeNamePattern;
+	}
+
+	// -----------------------------------------------------------------------------------
+	// Zoom support (issue #59): the canvas paints its shapes scaled, but Swing measures
+	// mouse positions, hit tests and repaint areas as if it were not. These overrides put
+	// them back in the shape's own (model) coordinates. See UCanvas.
+	// -----------------------------------------------------------------------------------
+
+	/**
+	 * Hit test that takes the canvas zoom into account, so Swing sends the mouse events to
+	 * the shape actually drawn under the pointer.
+	 */
+	@Override
+	public boolean contains(int x, int y) {
+		Point p = UCanvas.toModelHitPoint(this, x, y);
+		return super.contains(p.x, p.y);
+	}
+
+	/** Lets the canvas pan first, then handles the event in model coordinates. */
+	@Override
+	protected void processMouseEvent(MouseEvent e) {
+		if (UCanvas.interceptNavigation(this, e)) {
+			e.consume();
+			return;
+		}
+		MouseEvent model = UCanvas.toModelEvent(this, e);
+		super.processMouseEvent(model);
+		if (model != e && model.isConsumed()) {
+			e.consume();
+		}
+	}
+
+	/** Lets the canvas pan first, then handles the event in model coordinates. */
+	@Override
+	protected void processMouseMotionEvent(MouseEvent e) {
+		if (UCanvas.interceptNavigation(this, e)) {
+			e.consume();
+			return;
+		}
+		MouseEvent model = UCanvas.toModelEvent(this, e);
+		super.processMouseMotionEvent(model);
+		if (model != e && model.isConsumed()) {
+			e.consume();
+		}
+	}
+
+	/** On a zoomed canvas, the canvas repaints the (scaled) area instead. */
+	@Override
+	public void repaint(long tm, int x, int y, int width, int height) {
+		if (!UCanvas.repaintZoomed(this, tm, x, y, width, height)) {
+			super.repaint(tm, x, y, width, height);
+		}
+	}
+
+	/**
+	 * The in-place rename field: a text field that, like the shapes, knows the canvas may
+	 * be zoomed (clicks place the caret under the pointer, the caret repaints where it is).
+	 */
+	protected static class ZoomAwareTextField extends JTextField {
+
+		private static final long serialVersionUID = 1L;
+
+		/**
+		 * @param text    initial text
+		 * @param columns preferred width in columns
+		 */
+		public ZoomAwareTextField(String text, int columns) {
+			super(text, columns);
+		}
+
+		@Override
+		public boolean contains(int x, int y) {
+			Point p = UCanvas.toModelHitPoint(this, x, y);
+			return super.contains(p.x, p.y);
+		}
+
+		@Override
+		protected void processMouseEvent(MouseEvent e) {
+			if (UCanvas.interceptNavigation(this, e)) {
+				e.consume();
+				return;
+			}
+			MouseEvent model = UCanvas.toModelEvent(this, e);
+			super.processMouseEvent(model);
+			if (model != e && model.isConsumed()) {
+				e.consume();
+			}
+		}
+
+		@Override
+		protected void processMouseMotionEvent(MouseEvent e) {
+			if (UCanvas.interceptNavigation(this, e)) {
+				e.consume();
+				return;
+			}
+			MouseEvent model = UCanvas.toModelEvent(this, e);
+			super.processMouseMotionEvent(model);
+			if (model != e && model.isConsumed()) {
+				e.consume();
+			}
+		}
+
+		@Override
+		public void repaint(long tm, int x, int y, int width, int height) {
+			if (!UCanvas.repaintZoomed(this, tm, x, y, width, height)) {
+				super.repaint(tm, x, y, width, height);
+			}
+		}
 	}
 }

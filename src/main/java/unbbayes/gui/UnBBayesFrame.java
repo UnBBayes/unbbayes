@@ -1,6 +1,9 @@
 package unbbayes.gui;
 
 import java.awt.BorderLayout;
+import java.awt.event.KeyEvent;
+import java.awt.event.InputEvent;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Event;
@@ -44,8 +47,6 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
-import javax.swing.plaf.metal.MetalLookAndFeel;
-import javax.swing.plaf.metal.OceanTheme;
 
 import org.java.plugin.PluginManager;
 import org.java.plugin.registry.Extension;
@@ -62,6 +63,7 @@ import unbbayes.gui.util.SplitToggleButton;
 import unbbayes.gui.util.TextAreaDialog;
 import unbbayes.io.BaseIO;
 import unbbayes.io.FileExtensionIODelegator;
+import unbbayes.io.LoadWarning;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.PluginCore;
 import unbbayes.util.extension.UnBBayesModule;
@@ -342,30 +344,6 @@ public class UnBBayesFrame extends JFrame {
 		this.repaint();
 	}
 
-	private void setLnF(String lnfName) {
-		try {
-			if (lnfName.equals("system")) {
-				UIManager.setLookAndFeel(UIManager
-						.getSystemLookAndFeelClassName());
-			} else {
-				UIManager.setLookAndFeel(lnfName);
-			}
-			SwingUtilities.updateComponentTreeUI(this);
-		} catch (UnsupportedLookAndFeelException ex1) {
-			System.err.println(resource
-					.getString("LookAndFeelUnsupportedException") + lnfName);
-		} catch (ClassNotFoundException ex2) {
-			System.err.println(resource
-					.getString("LookAndFeelClassNotFoundException") + lnfName);
-		} catch (InstantiationException ex3) {
-			System.err.println(resource
-					.getString("LookAndFeelInstantiationException") + lnfName);
-		} catch (IllegalAccessException ex4) {
-			System.err.println(resource
-					.getString("LookAndFeelIllegalAccessException") + lnfName);
-		}
-	}
-
 	/**
 	 * Returns the selected window.
 	 * 
@@ -394,6 +372,31 @@ public class UnBBayesFrame extends JFrame {
 	public void addWindow(UnBBayesModule newModule) {
 		desktop.add(newModule);
 		newModule.setUnbbayesFrame(this);
+	}
+
+	/**
+	 * Shows the non-fatal problems found while opening a file (issue #116), if there are any:
+	 * a non-modal dialog that lists them, and a message in the status bar of a network window.
+	 * Call it on the event dispatch thread, after the module is added.
+	 * @param module : the module that opened the file, see {@link UnBBayesModule#getLoadWarnings()}
+	 * @param file : the file that was opened
+	 * @return the dialog, already visible, or null if there were no warnings
+	 */
+	public LoadWarningsDialog showLoadWarnings(UnBBayesModule module, File file) {
+		List<LoadWarning> warnings = (module == null) ? null : module.getLoadWarnings();
+		if (warnings == null || warnings.isEmpty()) {
+			return null;
+		}
+		for (LoadWarning warning : warnings) {
+			Debug.println(getClass(), "Warning loading " + file + ": " + warning);
+		}
+		if (module instanceof NetworkWindow) {
+			((NetworkWindow) module).setStatus(java.text.MessageFormat.format(
+					resource.getString("loadWarningsStatus"), warnings.size()));
+		}
+		LoadWarningsDialog dialog = new LoadWarningsDialog(this, file, warnings);
+		dialog.setVisible(true);
+		return dialog;
 	}
 
 	/**
@@ -774,33 +777,31 @@ public class UnBBayesFrame extends JFrame {
 
 		};
 
-		// create an ActionListener for choosing Metal Look and Feel
+		// create an ActionListener for choosing the light theme
 		alMetal = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("javax.swing.plaf.metal.MetalLookAndFeel");
-				MetalLookAndFeel.setCurrentTheme(new OceanTheme());
-				// MetalLookAndFeel.setCurrentTheme(new DefaultMetalTheme());
+				Theme.LIGHT.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing Motif Look and Feel
+		// create an ActionListener for choosing the dark theme
 		alMotif = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
+				Theme.DARK.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
 		};
 
-		// create an ActionListener for choosing the Home System Look and Feel
+		// create an ActionListener for following the operating system's light/dark setting
 		alHomeSystem = new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				setCursor(new Cursor(Cursor.WAIT_CURSOR));
-				setLnF("system");
+				Theme.SYSTEM.apply();
 				setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
 			}
 
@@ -1040,11 +1041,11 @@ public class UnBBayesFrame extends JFrame {
 		JMenuItem tbPlugin = new JCheckBoxMenuItem(
 				resource.getString("tbPlugin"), true);
 
-		JMenuItem metalItem = new JMenuItem(resource.getString("metalItem"),
+		JMenuItem metalItem = new JMenuItem(resource.getString("lightThemeItem"),
 				iconController.getMetalIcon());
-		JMenuItem motifItem = new JMenuItem(resource.getString("motifItem"),
+		JMenuItem motifItem = new JMenuItem(resource.getString("darkThemeItem"),
 				iconController.getMotifIcon());
-		JMenuItem homeItem = new JMenuItem(resource.getString("windowsItem"),
+		JMenuItem homeItem = new JMenuItem(resource.getString("systemThemeItem"),
 				iconController.getHomeIcon());
 		JMenuItem cascadeItem = new JMenuItem(
 				resource.getString("cascadeItem"),
@@ -1070,21 +1071,14 @@ public class UnBBayesFrame extends JFrame {
 		helpItem.setMnemonic(resource.getString("helpItemMn").charAt(0));
 		aboutItem.setMnemonic(resource.getString("aboutItemMn").charAt(0));
 
-		newBN.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("newItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		openItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("openItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		saveAsItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("saveAsItemMn").charAt(0), Event.CTRL_MASK,
-				false));
-		helpItem.setAccelerator(KeyStroke.getKeyStroke(
-				resource.getString("helpItemMn").charAt(0), Event.CTRL_MASK,
-				false));
+		// Fixed keys with the platform's menu shortcut key (⌘ on macOS, Ctrl elsewhere).
+		// They used to come from the translated mnemonics, so they changed with the
+		// language (Portuguese "Abrir" made Open Ctrl+A, the usual Select All).
+		newBN.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_N));
+		openItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_O));
+		saveItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S));
+		saveAsItem.setAccelerator(Shortcuts.menuKey(KeyEvent.VK_S, InputEvent.SHIFT_DOWN_MASK));
+		helpItem.setAccelerator(Shortcuts.helpKey());
 
 		// Learning menu itens
 		// JMenuItem learningItem = new
@@ -1230,6 +1224,18 @@ public class UnBBayesFrame extends JFrame {
 
 		viewMenu.add(tbMenu);
 		viewMenu.addSeparator();
+		// dot grid of the network canvases, remembered between sessions (issue #32)
+		viewMenu.add(new ShowGridMenuItem(resource));
+		viewMenu.addSeparator();
+		// zoom of the selected network canvas: ⌘+ ⌘− ⌘0 ⇧⌘1 (issue #59)
+		EditMenu.WindowSupplier selectedWindow = new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		};
+		ZoomMenuItems.addTo(viewMenu, resource, selectedWindow);
+		ZoomMenuItems.installAlternativeKeys(getRootPane(), selectedWindow);
+		viewMenu.addSeparator();
 		viewMenu.add(lafMenu);
 
 		// toolsMenu.add(learningItem);
@@ -1251,6 +1257,12 @@ public class UnBBayesFrame extends JFrame {
 		helpMenu.add(aboutItem);
 
 		menu.add(fileMenu);
+		// Edit: undo/redo, cut/copy/paste, delete, select all (issue #5)
+		menu.add(new EditMenu(resource, new EditMenu.WindowSupplier() {
+			public JInternalFrame getSelectedWindow() {
+				return UnBBayesFrame.this.getSelectedWindow();
+			}
+		}));
 		menu.add(viewMenu);
 		menu.add(toolsMenu);
 		menu.add(samplingMenu);
@@ -1916,8 +1928,8 @@ public class UnBBayesFrame extends JFrame {
 		openNet.setToolTipText(resource.getString("openToolTip"));
 		saveNet.setToolTipText(resource.getString("saveToolTip"));
 		// learn.setToolTipText(resource.getString("learningToolTip"));
-		metal.setToolTipText(resource.getString("metalToolTip"));
-		motif.setToolTipText(resource.getString("motifToolTip"));
+		metal.setToolTipText(resource.getString("lightThemeToolTip"));
+		motif.setToolTipText(resource.getString("darkThemeToolTip"));
 		homeSystem.setToolTipText(resource.getString("homeSystemToolTip"));
 		tile.setToolTipText(resource.getString("tileToolTip"));
 		cascade.setToolTipText(resource.getString("cascadeToolTip"));
@@ -2393,6 +2405,7 @@ public class UnBBayesFrame extends JFrame {
 					if (mod != null) {
 						mod.setFile(currentFile);
 						addWindow(mod);
+						showLoadWarnings(mod, currentFile);
 					}
 				} catch (Throwable e) {
 					e.printStackTrace();
