@@ -3,18 +3,21 @@
   <formats>
     <format>zip</format>
   </formats>
-  <includeBaseDirectory>true</includeBaseDirectory>
+  <!-- No base folder: the plug-in goes under ${artifactId}-${version}/ and the extra plug-ins it ships sit beside it
+       at the top of the ZIP, where JPF looks for them. A "../" output directory does not escape a base
+       folder, so they used to end up nested inside it and never loaded (#453). -->
+  <includeBaseDirectory>false</includeBaseDirectory>
   <fileSets>
    <fileSet>
       <directory>plugins/unbbayes.io.mebn.UbfIO2RL</directory>
-      <outputDirectory>../unbbayes.io.mebn.UbfIO2RL</outputDirectory>
+      <outputDirectory>unbbayes.io.mebn.UbfIO2RL</outputDirectory>
       <includes>
         <include>**/*</include>
       </includes>
     </fileSet>    
    <fileSet>
       <directory>pr-owl/</directory>
-      <outputDirectory>pr-owl</outputDirectory>
+      <outputDirectory>${artifactId}-${version}/pr-owl</outputDirectory>
       <includes>
         <include>pr-owl2rl.owl</include>
       </includes>
@@ -23,21 +26,21 @@
     <!-- without reconfiguring eclipse's classpath or maven's default folder's behaviors  -->
     <fileSet>
       <directory>plugins/unbbayes.prs.mebn.prowl2rl/</directory>
-      <outputDirectory></outputDirectory>
+      <outputDirectory>${artifactId}-${version}/</outputDirectory>
       <includes>
         <include>plugin.xml</include>
       </includes>
     </fileSet>
     <fileSet>
       <directory>target/</directory>
-      <outputDirectory></outputDirectory>
+      <outputDirectory>${artifactId}-${version}/</outputDirectory>
       <includes>
         <include>*.jar</include>
       </includes>
     </fileSet>
     <fileSet>
       <directory>examples/</directory>
-      <outputDirectory>examples</outputDirectory>
+      <outputDirectory>${artifactId}-${version}/examples</outputDirectory>
       <includes>
         <include>FraudInPublicProcurement.ubf</include>
         <include>FraudInPublicProcurement.owl</include>
@@ -46,7 +49,7 @@
   </fileSets>
   <dependencySets>
     <dependencySet>
-      <outputDirectory>/lib</outputDirectory>
+      <outputDirectory>${artifactId}-${version}/lib</outputDirectory>
       <excludes>
       	<exclude>unbbayes*.jar</exclude>
 		<exclude>avalon-framework-4.1.3.jar</exclude>

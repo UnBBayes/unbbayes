@@ -2,6 +2,3 @@
 # One per line: the ZIP's artifact id (the ZIP folder name up to the version), then the issue.
 # A listed plug-in that fails is reported as KNOWN and does not fail the check.
 # A listed plug-in that passes fails the check, so fixed entries get removed here.
-unbbayes.gui.mebn.ontology.protege #453
-unbbayes.gui.mebn.prowl2rl #453
-unbbayes.prs.medg #453
