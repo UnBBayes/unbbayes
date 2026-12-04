@@ -121,6 +121,7 @@ nav:
       - Approximate inference with the API: tutorials/approximate-inference-api.md
       - A first MEBN model and query: tutorials/mebn.md
       - A first MEBN query with the API: tutorials/mebn-api.md
+      - A PR-OWL 2 ontology in text mode: tutorials/prowl2-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
