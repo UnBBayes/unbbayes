@@ -11,6 +11,8 @@ George Mason University (see [`paper.md`](../../paper.md)). It is free software 
   date.
 - [Contributing to the docs](contributing-docs.md): how to build the site, where pages live, and the
   rule that a PR updates the pages it affects.
+- [SourceForge archive](sourceforge/index.md): read-only copy of the old SourceForge tickets, forums
+  and news. Open tickets continue as GitHub issues labelled `from-sourceforge`.
 - Source code and issues: [github.com/UnBBayes/unbbayes](https://github.com/UnBBayes/unbbayes).
 - Paper describing UnBBayes: [`paper.md`](../../paper.md).
 

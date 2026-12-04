@@ -16,6 +16,11 @@ copyright: UnBBayes is free software under the GNU LGPL v3.
 docs_dir: docs
 exclude_docs: |
   requirements.txt
+# One page per SourceForge ticket (issues #188, #189): reached from the tracker tables, not the nav.
+not_in_nav: |
+  /project/sourceforge/bugs/[0-9]*.md
+  /project/sourceforge/feature-requests/[0-9]*.md
+  /project/sourceforge/support-requests/[0-9]*.md
 
 theme:
   name: material
@@ -136,3 +141,14 @@ nav:
       - License: wiki/license.md
       - About the wiki copy: wiki/README.md
       - Contributing to the docs: project/contributing-docs.md
+      - SourceForge archive:
+          - project/sourceforge/index.md
+          - Bugs: project/sourceforge/bugs/index.md
+          - Feature requests: project/sourceforge/feature-requests/index.md
+          - Support requests: project/sourceforge/support-requests/index.md
+          - "Forum: Probabilistic Networks": project/sourceforge/forums/probabilistic-networks.md
+          - "Forum: Learning": project/sourceforge/forums/learning.md
+          - "Forum: Plugin Framework": project/sourceforge/forums/plugin-framework.md
+          - "Forum: Basic Features": project/sourceforge/forums/basic-features.md
+          - "Forum: Release": project/sourceforge/forums/release.md
+          - News: project/sourceforge/news.md
