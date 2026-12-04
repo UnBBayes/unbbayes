@@ -261,6 +261,7 @@ regressions show up.
 |---|---|---|---|
 | 1 | Who is the first user? | **Two first users, one per direction.** Inside UnBBayes: **learners** (students and self-learners). Inside LLMs: **LLM users** in chat and coding tools (ChatGPT, Claude, Claude Code) who may never open the GUI. Modelers and agent builders come later. | 2026-12-04 |
 | 2 | What first? | **Straight to an LLM tutor** inside UnBBayes; no LLM-free stage of guided tutorials first. How users get a model with the least friction is open (question 3, section 9.1). | 2026-12-04 |
+| 3 | Which providers, and how does a learner set one up? | A setup screen: Ollama if running, else a free Gemini key, else GitHub Models or a paid key. The MCP route stays in direction B and isn't offered here. | 2026-12-04 |
 
 What follows from decision 1:
 
@@ -276,7 +277,7 @@ What follows from decision 1:
 - **The two directions meet** in an "Open in UnBBayes" link: a network built in a
   chat opens in the GUI, where the tutor panel explains it.
 
-### 9.1 Getting a model with the least friction (draft answer to question 3)
+### 9.1 Getting a model with the least friction (decision 3)
 
 Most options cost us little to build, because Gemini, GitHub Models, OpenRouter,
 Groq and Ollama all offer an OpenAI-compatible chat API *(check each before
@@ -290,22 +291,23 @@ user's setup time, which varies:
 | **GitHub Models** | use a GitHub token | low | free but rate-limited; meant for prototyping |
 | **OpenRouter free models** | create an account, copy a key | low | 50 requests a day without a purchase, which is too few for a tutor |
 | **Any paid key** (Claude, OpenAI, …) | paste a key | low | paid by the user |
-| **The user's own LLM app drives UnBBayes** (MCP) | add UnBBayes to Claude Desktop, Claude Code or VS Code | the MCP server we need anyway | needs an MCP client; ChatGPT needs a paid plan and a remote server |
 | **Model inside the JVM** (Jlama, llama.cpp bindings) | nothing but a first-run download | high | slow on older laptops; weak small models |
 | **A free proxy run by the project** | nothing | ongoing bills, abuse control, privacy duties | only if demand justifies it |
 
-Draft recommendation: a first-run wizard in the panel, in this order: use Ollama if it
-is running; otherwise suggest a free Gemini key; list GitHub Models and paid keys as
-alternatives. The MCP route is offered for people who already use an MCP client.
-Keys are kept in the OS keychain, never in project files.
+**Decided:** a first-run setup screen in the panel, in this order: use Ollama if it
+is running; otherwise suggest a free Gemini key with a short walkthrough; list GitHub
+Models and paid keys as alternatives. Keys are kept in the OS keychain, never in
+project files.
+
+The MCP route (a user's own LLM app driving UnBBayes) is direction B, a different
+product for a different user. The setup screen does not offer it.
 
 ## 10. Questions for the deep dive
 
 1. ~~**Who is the first user?**~~ Decided (section 9).
-2. **Which direction first?** I recommend B (MCP tools), because it is cheaper, has a
+2. ~~**Which direction first?**~~ Decided: straight to an LLM tutor (section 9). I recommend B (MCP tools), because it is cheaper, has a
    clear test and builds the action layer. A is the more visible feature.
-3. **Providers:** local-only at first (Ollama), or Claude and OpenAI keys from the
-   start?
+3. ~~**Providers**~~ Decided (section 9.1).
 4. **"Trained LLM":** are you happy with "general model + tools + docs first,
    fine-tune only if measured", or is a fine-tuned model a goal in itself (for
    example, as a portfolio piece)?
