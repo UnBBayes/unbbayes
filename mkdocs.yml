@@ -85,6 +85,13 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
+  # Code included from a file, so a page shows code that a test runs (docs/developer/library.md):
+  #   --8<-- "src/test/java/unbbayes/docs/JavaApiPageTest.java:example"
+  # A missing file or section fails the build.
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+      dedent_subsections: true
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true

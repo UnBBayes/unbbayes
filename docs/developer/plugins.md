@@ -1,0 +1,123 @@
+# Plug-ins: overview
+
+Most of UnBBayes beyond Bayesian networks and influence diagrams comes as plug-ins: MEBN/PR-OWL,
+object-oriented and multiply sectioned networks, learning, sampling, and even the core's own file formats.
+This page explains how plug-ins work, where their source code is, and how to build them. The step-by-step
+guides are the pages [My first plug-in](../wiki/my-first-plug-in.md) and
+[Building a plug-in with Maven](../wiki/building-a-plug-in-with-eclipse.md).
+
+## How plug-ins work
+
+UnBBayes uses the [Java Plugin Framework](https://jpf.sourceforge.net/) (JPF), version 1.5. A plug-in is
+a folder with:
+
+- a **descriptor**, `plugin.xml`: the plug-in's id and version, the plug-ins it requires, its jars and
+  resources (`<runtime>`), and the extensions it provides;
+- its **jar** (or classes) and resources, such as icons.
+
+The core is a plug-in too: [`plugins/unbbayes.core/plugin.xml`](../../plugins/unbbayes.core/plugin.xml)
+(id `unbbayes.util.extension.core`) declares the **extension points**, the places where other plug-ins
+can add something. A plug-in requires the core and declares an `<extension>` of one of them, with the
+class that implements it. For example, the `.net` format is the plug-in
+[`plugins/unbbayes.io.NetIO/plugin.xml`](../../plugins/unbbayes.io.NetIO/plugin.xml):
+
+```xml
+<plugin id="unbbayes.io.NetIO" version="1.0.1">
+    <requires>
+        <import plugin-id="unbbayes.util.extension.core"/>
+    </requires>
+    <extension plugin-id="unbbayes.util.extension.core" point-id="PNIO" id="NetIO">
+        <parameter id="class" value="unbbayes.io.NetIO" />
+        <parameter id="name" value="NET" />
+    </extension>
+</plugin>
+```
+
+### The core's extension points
+
+| Extension point | Adds | Implements | Used by, for example |
+|---|---|---|---|
+| `Module` | a whole tool in its own window, with a menu item and a toolbar button (category `bn`: **New...**; `tool`: **Tools**; `sampling`: **Sampling**; none: **Plugins**) | `unbbayes.util.extension.UnBBayesModule` | `unbbayes.prs.mebn`, `unbbayes.prs.oobn`, `unbbayes.prs.msbn`, `unbbayes.learning`, the hello-world example |
+| `PNIO` | a file format for Bayesian networks and influence diagrams | `unbbayes.io.BaseIO` | the core's `.net`, `.net.gz`, `.dne`, XMLBIF and libDAI formats |
+| `InferenceAlgorithm` | an inference algorithm, with its options panel in **Global Option** | `unbbayes.util.extension.bn.inference.InferenceAlgorithmOptionPanel` | `unbbayes.prs.bn.incrementalJT`, `unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm`, `unbbayes.simulation.likelihoodweighting.inference`, `unbbayes.simulation.sampling.GibbsSampling` |
+| `PluginNode` | a new node type, with its shape and its table editor | `unbbayes.prs.extension.IPluginNode` | `ProbabilisticNodePluginStub` |
+| `ProbabilityFunctionPanel` | another editor for the table of an existing node type | `unbbayes.gui.table.extension.IProbabilityFunctionPanelBuilder` | `unbbayes.prs.bn.inference.extension.NoisyMax` (noisy-MAX tables) |
+| `ResourceBundle` | translations | `java.util.ListResourceBundle` | `unbbayes.oobn.resources.ja` (Japanese) |
+
+The descriptor of the core documents each one and its parameters. A plug-in can declare extension points
+of its own: the MEBN plug-in has `MEBNIO`, `KnowledgeBase`, `SSBN`, `MEBNEditorPanel` and
+`MEBNPluginNode`, which other plug-ins extend.
+
+### How UnBBayes finds them
+
+At start-up UnBBayes reads every folder inside **`plugins/` in the working directory** and loads the
+plug-ins it finds there (`UnBBayesPluginContextHolder`). So:
+
+- start UnBBayes from its own folder (the launchers do), or the plug-ins, and the file formats with them,
+  are not found ([#34](https://github.com/UnBBayes/unbbayes/issues/34));
+- to install a plug-in, **unzip** its distribution zip into `plugins/`, so that `plugins/<plug-in>/plugin.xml`
+  exists. Copying the zip itself into `plugins/` is not enough: in a test with the hello-world example
+  the zip was ignored and the unzipped folder worked;
+- **Plugins > Reload Plugins** loads plug-ins added while UnBBayes is running.
+
+When a plug-in is loaded, its menu items and buttons appear: with the hello-world example unzipped into
+`plugins/`, the main window gets a **Tools** menu with an item **stub**.
+
+## Where the plug-ins' source code is
+
+The plug-ins were developed in the same SourceForge SVN repository as the core, next to it in `trunk`.
+[PR #144](https://github.com/UnBBayes/unbbayes/pull/144) imports them, with their history, into
+**`modules/<name>/`**, one folder per SVN project (not merged yet). Each module is a Maven project with
+its own `pom.xml` and a `plugins/` folder with its descriptor; its `dist.xml` describes its zip. The
+folder [`plugins/`](../../plugins/unbbayes.core/plugin.xml) at the root holds only the descriptors of the
+core's own plug-ins.
+
+The main modules: `unbbayes.prs.mebn` (MEBN and PR-OWL), `unbbayes.gui.mebn.ontology.protege` (PR-OWL 2),
+`unbbayes.prs.oobn`, `unbbayes.prs.msbn`, `unbbayes.prs.prm`, `unbbayes.learning`,
+`unbbayes.learning.incrementalLearning`, the samplers `unbbayes.simulation.*`, and two small examples,
+`unbbayes.plugins.examples.helloworld` and `unbbayes.sample.helloworld`.
+
+## Build them
+
+[PR #161](https://github.com/UnBBayes/unbbayes/pull/161) (on top of #144, not merged yet) adds
+`modules/pom.xml`, an **aggregator** that builds the modules that compile against the current core, in
+dependency order. Install the core first:
+
+```sh
+mvn -B -DskipTests install                       # the core, at the repository root
+mvn -B -DskipTests install -f modules/pom.xml    # the modules
+```
+
+To build one module, and its zip:
+
+```sh
+cd modules/unbbayes.plugins.examples.helloworld
+mvn -DskipTests package assembly:single          # target/<plug-in>-<version>-dist.zip
+```
+
+Then unzip `target/*-dist.zip` into the `plugins/` folder of an UnBBayes installation. The
+`modules/README.md` of #161 has, for each module, whether it builds, its test results and, for those that
+do not build yet, the blocker and its issue (for example
+[#154](https://github.com/UnBBayes/unbbayes/issues/154), [#155](https://github.com/UnBBayes/unbbayes/issues/155),
+[#156](https://github.com/UnBBayes/unbbayes/issues/156), [#157](https://github.com/UnBBayes/unbbayes/issues/157)).
+Some module tests fail or hang ([#160](https://github.com/UnBBayes/unbbayes/issues/160)).
+
+## Write your own
+
+1. Start from `modules/unbbayes.plugins.examples.helloworld`: a `Module` that opens a window.
+2. Follow [My first plug-in](../wiki/my-first-plug-in.md) for the project layout, `plugin.xml` and the
+   module class.
+3. Follow [Building a plug-in with Maven](../wiki/building-a-plug-in-with-eclipse.md) to build it, run it
+   from its source folder (`UnBBayesMainDelegator`) and debug it.
+4. Pick the extension point from the table above, and read its comment in the core's `plugin.xml`.
+
+Known JPF issues are on [Compatibility issue of OpenJDK and JPF](../wiki/compatibility-issue-of-openjdk-and-jpf.md).
+
+## Where this is in the code
+
+| Part | Class |
+|---|---|
+| Extension points | [`plugins/unbbayes.core/plugin.xml`](../../plugins/unbbayes.core/plugin.xml), [`PluginCore`](../../src/main/java/unbbayes/util/extension/PluginCore.java) |
+| Loading plug-ins | [`UnBBayesPluginContextHolder`](../../src/main/java/unbbayes/util/extension/manager/UnBBayesPluginContextHolder.java) |
+| Modules | [`UnBBayesModule`](../../src/main/java/unbbayes/util/extension/UnBBayesModule.java), [`UnBBayesModuleBuilder`](../../src/main/java/unbbayes/util/extension/UnBBayesModuleBuilder.java) |
+| Node types, table editors, algorithms | [`CorePluginNodeManager`](../../src/main/java/unbbayes/util/extension/manager/CorePluginNodeManager.java), [`CoreCPFPluginManager`](../../src/main/java/unbbayes/util/extension/manager/CoreCPFPluginManager.java), [`CoreInferenceAlgorithmOptionPanelPluginManager`](../../src/main/java/unbbayes/util/extension/manager/CoreInferenceAlgorithmOptionPanelPluginManager.java) |
