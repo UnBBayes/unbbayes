@@ -243,14 +243,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.52-SNAPSHOT</version>
+				<version>4.37.57-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- This plugin has a dependency to, unbbayes.simulation.montecarlo.sampling plugin -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.simulation.montecarlo.sampling</artifactId>
-				<version>1.1.1-SNAPSHOT</version>
+				<version>1.1.2-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- JUNIT -->

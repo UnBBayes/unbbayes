@@ -1,4 +1,4 @@
-UNBBAYES VERSION 4.37.52
+UNBBAYES VERSION 4.37.57
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).
 Changes that only touch tests, the build, CI or the documentation are not counted.
@@ -57,6 +57,11 @@ Number	Request ID	Summary
 50	142		Likelihood virtual nodes stayed after reset or removing evidence.
 51	159		Editor and text-mode fixes from the user guide review.
 52	178		Re-entrant propagate in IterativeSecondOrderJunctionTreeAlgorithm.
+53	481		Resize to fit text left every node name cut off with an ellipsis.
+54	482		Resizing a node with its handles was not always undoable.
+55	483		Two separate moves of the same node were merged into one undo step.
+56	484		Table functions (normalize, uniform, fill uniform) could not be undone.
+57	438		The evidence tree used a decimal point whatever the interface language.
 
 
 UNBBAYES VERSION 4.22.18

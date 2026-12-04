@@ -1106,9 +1106,14 @@ public class PNEditionPane extends JPanel {
 						checkIfFilterIsOn();
 						// Store selected function
 						selectedFunction = cmbFunction.getSelectedIndex();
-						// Apply selected function
-						((ITableFunction) cmbFunction.getSelectedItem())
-								.applyFunction(table);
+						final ITableFunction selected = (ITableFunction) cmbFunction.getSelectedItem();
+						// Apply it as one undo step (#484); the table is redrawn afterwards
+						PNEditionPane.this.netWindow.getGraphPane().recordingNodeEdit(getTableOwner(),
+								"tableFunctionEdit", new Runnable() {
+									public void run() {
+										selected.applyFunction(table);
+									}
+								});
 						// Update the change made to the table
 						PNEditionPane.this.netWindow.getController()
 								.createTable(getTableOwner());
