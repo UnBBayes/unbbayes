@@ -23,7 +23,7 @@ the plug-in installed from its ZIP, as you install it.
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
 | OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
 | MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
-| Most and least probable explanation (JunctionTreeLPEAlgorithm) | Find the most probable explanation | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
+| Most and least probable explanation (JunctionTreeLPEAlgorithm) | [Find the most probable explanation](most-probable-explanation.md) ([português](../pt/explicacao-mais-provavel.md)); [with the API](most-probable-explanation-api.md) | Verified |
 | Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
 | Incremental junction tree | Choose the incremental junction tree | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
 | MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
@@ -35,12 +35,12 @@ Short "try it" pages, labelled experimental, tested like the others ([#422](http
 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
-| PRM | Try probabilistic relational models | Planned ([#502](https://github.com/UnBBayes/unbbayes/issues/502)) |
-| MLN | Try Markov logic networks | Planned ([#503](https://github.com/UnBBayes/unbbayes/issues/503)) |
+| PRM | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) | Verified |
+| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) | Verified (partial: inference needs PostgreSQL, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
 | SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
-| Metaphor | Try the metaphor plug-ins | Planned ([#505](https://github.com/UnBBayes/unbbayes/issues/505)) |
-| UMP-ST / POMC | Write the requirements of a model with UMP-ST | Planned ([#506](https://github.com/UnBBayes/unbbayes/issues/506)) |
-| Data mining | Learn a decision tree with UnBMiner | Planned ([#507](https://github.com/UnBBayes/unbbayes/issues/507)) |
+| Metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) | Verified |
+| UMP-ST / POMC | [Write the requirements of a model with UMP-ST](umpst.md) ([português](../pt/umpst.md)); [with the API](umpst-api.md) | Verified |
+| Data mining | [Learn a decision tree with UnBMiner](data-mining.md) ([português](../pt/mineracao-de-dados.md)); [with the API](data-mining-api.md) | Verified |
 
 ## Writing a verified tutorial
 
