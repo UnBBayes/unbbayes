@@ -105,10 +105,13 @@ nav:
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - O Assistente UnBBayes: pt/assistente.md
+          - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
+      - A first MEBN model and query: tutorials/mebn.md
+      - A first MEBN query with the API: tutorials/mebn-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
