@@ -266,6 +266,35 @@ public class ProbabilisticTable extends PotentialTable implements java.io.Serial
 	}
 
 	/**
+	 * Drops the references that a temporary clone returned by {@link #getTemporaryClone()}
+	 * holds to the variables (nodes) and to the sum operation of the table it was copied from.
+	 * Call it when the temporary clone is no longer used.
+	 * <br/><br/>
+	 * By default the temporary clones are two static singletons
+	 * (see {@link #isToUseSingletonInstanceAsTemporaryClone()}). Each one keeps the
+	 * variable list of the last table copied into it, and a node keeps its network, so
+	 * after a propagation the last compiled network (and, through the GUI objects the
+	 * network references, its closed window) could never be garbage collected (#53).
+	 * <br/><br/>
+	 * If the given table is not one of the singletons (e.g. it is an ordinary clone
+	 * because singletons are disabled, or it was created by another
+	 * {@link PotentialTable} implementation), it is left untouched.
+	 * The table can still be obtained again with {@link #getTemporaryClone()},
+	 * which fills the variable list and the sum operation again.
+	 * @param temporaryClone : an object returned by {@link #getTemporaryClone()}. Null is ignored.
+	 * @see JunctionTree#absorb(Clique, Clique)
+	 */
+	public static void releaseTemporaryClone(PotentialTable temporaryClone) {
+		if (temporaryClone == null 
+				|| (temporaryClone != temporarySingletonClone1 && temporaryClone != temporarySingletonClone2)) {
+			return;
+		}
+		temporaryClone.variableList.clear();
+		// a sum operation can be an inner object of the original table (which holds its variables)
+		temporaryClone.setSumOperation(DEFAULT_MARGINALIZATION_OP);
+	}
+
+	/**
 	 * If true, {@link #getTemporaryClone()} will return singleton instances.
 	 * This is true by default.
 	 * @return the isToUseSingletonInstanceAsTemporaryClone
