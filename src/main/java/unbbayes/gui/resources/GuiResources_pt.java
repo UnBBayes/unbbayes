@@ -567,5 +567,43 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"resizeCanvasToolTip","Aumentar tamanho da tela de pintura"},
 		
 		{"filterNodeToolTip", "Filtrar nó (Ctrl + L)"},
+		
+		{"evaluationUnsampledTargetStates", "Nunca amostrados: {0}. Aumente o tamanho da amostra."},
+		{"evaluationUnsampledTargetStatesToolTip", "Estes estados do nó alvo não ocorreram em nenhuma amostra: suas colunas na matriz de confusão são zeros em vez de estimativas, o PCC fica subestimado e o erro não pode ser estimado."},
+		
+		// Evaluation dialog, unbbayes.evaluation.gui.EvaluationPane and its controller (#74)
+		{"evaluationTitle", "Avaliação"},
+		{"evaluationSampleSize", "Tamanho da amostra:"},
+		{"evaluationError", "Erro:"},
+		{"evaluationRun", "Executar"},
+		{"evaluationCancel", "Cancelar"},
+		{"evaluationPCC", "Probabilidade de classificação correta:"},
+		{"evaluationNodeColumn", "Nó"},
+		{"evaluationTargetColumn", "Alvo"},
+		{"evaluationEvidenceColumn", "Evidência"},
+		{"evaluationCostColumn", "Custo"},
+		{"evaluationConditionColumn", "Condição"},
+		{"evaluationMPCCColumn", "PCCM (%)"},
+		{"evaluationMPCCColumnToolTip", "PCC marginal (%)"},
+		{"evaluationMIColumn", "MM (%)"},
+		{"evaluationMIColumnToolTip", "Melhoria marginal (%)"},
+		{"evaluationIPCCColumn", "PCCI (%)"},
+		{"evaluationIPCCColumnToolTip", "PCC individual (%)"},
+		{"evaluationMarginalCostColumn", "Custo marginal"},
+		{"evaluationMarginalCostColumnToolTip", "Custo marginal individual"},
+		{"evaluationSampleSizeNotPositive", "O tamanho da amostra deve ser maior que 0."},
+		{"evaluationNoTargetNode", "Selecione pelo menos um nó alvo."},
+		{"evaluationNoEvidenceNode", "Selecione pelo menos um nó de evidência."},
+		{"evaluationValidationErrorTitle", "Erro de validação"},
+		{"evaluationErrorTitle", "Erro na avaliação"},
+		{"evaluationNotProbabilisticNetwork", "A avaliação só pode ser feita em redes probabilísticas."},
+		
+		// non-fatal problems found when opening a file (issue #116)
+		{"loadWarningsTitle", "Aberto com avisos: {0}"},
+		{"loadWarningsMessage", "{0} foi aberto, mas {1,choice,1#1 problema foi encontrado|1<{1} problemas foram encontrados}. Verifique a rede:"},
+		{"loadWarningsStatus", "Aberto com {0,choice,1#1 aviso|1<{0} avisos}"},
+		{"loadWarningsClose", "Fechar"},
+		{"loadWarningsCopy", "Copiar"},
+		{"loadWarningsCopyToolTip", "Copiar os avisos para a área de transferência"},
 	};
 }

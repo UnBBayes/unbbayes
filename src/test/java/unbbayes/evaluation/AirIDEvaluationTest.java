@@ -19,6 +19,21 @@ public class AirIDEvaluationTest {
 	
 	private final float DELTA = .01f;
 	
+	/**
+	 * Fixed seed for the Monte Carlo sample, as in WetGrassEvaluationTest (#43, #47). It was
+	 * chosen (the issue number) before looking at any results. With it every run sees the
+	 * same sample instead of a new random one.
+	 * <p>
+	 * The expected values below are the exact confusion matrix, from ExactEvaluation on this
+	 * network (about 6 minutes, see AirIDExactEvaluationTest, which has the same values).
+	 * They used to be what the estimator gave at 500,000 trials (PCC 0.7599), which was
+	 * optimistic because it took the posterior of the target from the same sample it then
+	 * scored (#56). With the exact posterior per sampled evidence, 20 seeds at 500,000 trials
+	 * stayed within 0.0032 of the exact value in every entry (PCC standard deviation 0.0004),
+	 * well inside DELTA; at 100,000 trials the worst entry was 0.0087 off, too close to DELTA.
+	 */
+	private static final long SEED = 47L;
+	
 	@BeforeClass
 	public static void oneTimeSetUp() throws Exception {
 		boolean computeTime = true;
@@ -38,7 +53,7 @@ public class AirIDEvaluationTest {
 
 		int sampleSize = 500000;
 
-		evaluationApproximate = new FastMCApproximateEvaluation(sampleSize);
+		evaluationApproximate = new FastMCApproximateEvaluation(sampleSize, SEED);
 		if (computeTime) {
 			time = System.currentTimeMillis();
 		}
@@ -60,56 +75,56 @@ public class AirIDEvaluationTest {
 	public void testCM() {
 		float[][] cm = evaluationApproximate.getEvidenceSetCM();
 		
-		// CM
-		// [80.86 9.44 2.71 2.74 4.03 4.47 ]
-		// [9.44 80.92 2.70 2.73 3.97 4.43 ]
-		// [2.71 2.70 80.76 9.57 3.96 4.54 ]
-		// [2.74 2.73 9.57 80.70 4.01 4.52 ]
-		// [2.02 1.99 1.98 2.01 67.34 16.69]
-		// [2.23 2.21 2.27 2.26 16.69 65.35]
-		
+		// CM (ExactEvaluation)
+		// [0.7655 0.1087 0.0353 0.0353 0.0517 0.0586]
+		// [0.1087 0.7680 0.0348 0.0348 0.0503 0.0571]
+		// [0.0353 0.0348 0.7661 0.1087 0.0517 0.0586]
+		// [0.0353 0.0348 0.1087 0.7661 0.0517 0.0586]
+		// [0.0258 0.0252 0.0258 0.0258 0.6094 0.1851]
+		// [0.0293 0.0286 0.0293 0.0293 0.1851 0.5818]
+
 		// Columns add to one
-		assertEquals(.8086, cm[0][0], DELTA);
-		assertEquals(.0944, cm[1][0], DELTA);
-		assertEquals(.0271, cm[2][0], DELTA);
-		assertEquals(.0274, cm[3][0], DELTA);
-		assertEquals(.0202, cm[4][0], DELTA);
-		assertEquals(.0223, cm[5][0], DELTA);
+		assertEquals(.7655, cm[0][0], DELTA);
+		assertEquals(.1087, cm[1][0], DELTA);
+		assertEquals(.0353, cm[2][0], DELTA);
+		assertEquals(.0353, cm[3][0], DELTA);
+		assertEquals(.0258, cm[4][0], DELTA);
+		assertEquals(.0293, cm[5][0], DELTA);
 		
-		assertEquals(.0944, cm[0][1], DELTA);
-		assertEquals(.8092, cm[1][1], DELTA);
-		assertEquals(.0270, cm[2][1], DELTA);
-		assertEquals(.0273, cm[3][1], DELTA);
-		assertEquals(.0199, cm[4][1], DELTA);
-		assertEquals(.0221, cm[5][1], DELTA);
+		assertEquals(.1087, cm[0][1], DELTA);
+		assertEquals(.7680, cm[1][1], DELTA);
+		assertEquals(.0348, cm[2][1], DELTA);
+		assertEquals(.0348, cm[3][1], DELTA);
+		assertEquals(.0252, cm[4][1], DELTA);
+		assertEquals(.0286, cm[5][1], DELTA);
 		
-		assertEquals(.0271, cm[0][2], DELTA);
-		assertEquals(.0270, cm[1][2], DELTA);
-		assertEquals(.8076, cm[2][2], DELTA);
-		assertEquals(.0957, cm[3][2], DELTA);
-		assertEquals(.0198, cm[4][2], DELTA);
-		assertEquals(.0227, cm[5][2], DELTA);
+		assertEquals(.0353, cm[0][2], DELTA);
+		assertEquals(.0348, cm[1][2], DELTA);
+		assertEquals(.7661, cm[2][2], DELTA);
+		assertEquals(.1087, cm[3][2], DELTA);
+		assertEquals(.0258, cm[4][2], DELTA);
+		assertEquals(.0293, cm[5][2], DELTA);
 		
-		assertEquals(.0274, cm[0][3], DELTA);
-		assertEquals(.0273, cm[1][3], DELTA);
-		assertEquals(.0957, cm[2][3], DELTA);
-		assertEquals(.8070, cm[3][3], DELTA);
-		assertEquals(.0201, cm[4][3], DELTA);
-		assertEquals(.0226, cm[5][3], DELTA);
+		assertEquals(.0353, cm[0][3], DELTA);
+		assertEquals(.0348, cm[1][3], DELTA);
+		assertEquals(.1087, cm[2][3], DELTA);
+		assertEquals(.7661, cm[3][3], DELTA);
+		assertEquals(.0258, cm[4][3], DELTA);
+		assertEquals(.0293, cm[5][3], DELTA);
 		
-		assertEquals(.0403, cm[0][4], DELTA);
-		assertEquals(.0397, cm[1][4], DELTA);
-		assertEquals(.0396, cm[2][4], DELTA);
-		assertEquals(.0401, cm[3][4], DELTA);
-		assertEquals(.6734, cm[4][4], DELTA);
-		assertEquals(.1669, cm[5][4], DELTA);
+		assertEquals(.0517, cm[0][4], DELTA);
+		assertEquals(.0503, cm[1][4], DELTA);
+		assertEquals(.0517, cm[2][4], DELTA);
+		assertEquals(.0517, cm[3][4], DELTA);
+		assertEquals(.6094, cm[4][4], DELTA);
+		assertEquals(.1851, cm[5][4], DELTA);
 		
-		assertEquals(.0447, cm[0][5], DELTA);
-		assertEquals(.0443, cm[1][5], DELTA);
-		assertEquals(.0454, cm[2][5], DELTA);
-		assertEquals(.0452, cm[3][5], DELTA);
-		assertEquals(.1669, cm[4][5], DELTA);
-		assertEquals(.6535, cm[5][5], DELTA);
+		assertEquals(.0586, cm[0][5], DELTA);
+		assertEquals(.0571, cm[1][5], DELTA);
+		assertEquals(.0586, cm[2][5], DELTA);
+		assertEquals(.0586, cm[3][5], DELTA);
+		assertEquals(.1851, cm[4][5], DELTA);
+		assertEquals(.5818, cm[5][5], DELTA);
 	}
 	
 	@Test
@@ -117,8 +132,8 @@ public class AirIDEvaluationTest {
 		
 		float pcc = evaluationApproximate.getEvidenceSetPCC();
 		
-		// Pcc = 75.99
-		assertEquals(.7599, pcc, DELTA);
+		// Pcc = 70.95 (ExactEvaluation: 0.709467)
+		assertEquals(.7095, pcc, DELTA);
 	}
 	
 }

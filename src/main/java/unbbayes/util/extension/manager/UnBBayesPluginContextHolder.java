@@ -5,12 +5,14 @@ package unbbayes.util.extension.manager;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EventListener;
 import java.util.EventObject;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +28,7 @@ import org.java.plugin.registry.PluginPrerequisite;
 import org.java.plugin.standard.StandardPluginLocation;
 
 import unbbayes.io.exception.UBIOException;
+import unbbayes.util.ApplicationDirectory;
 import unbbayes.util.ApplicationPropertyHolder;
 import unbbayes.util.Debug;
 
@@ -57,7 +60,15 @@ public class UnBBayesPluginContextHolder {
 	
 
 	private List<OnReloadActionListener> onReloadListeners = new ArrayList<OnReloadActionListener>();
-	
+
+	/**
+	 * Listeners added with {@link #addWeakListener(OnReloadActionListener)}.
+	 * They are only weakly referenced, so they (and the windows/objects they belong to)
+	 * can be garbage collected without being explicitly removed (see issue #35).
+	 * Access is guarded by the lock of this list.
+	 */
+	private final List<WeakReference<OnReloadActionListener>> weakOnReloadListeners = new ArrayList<WeakReference<OnReloadActionListener>>();
+
 	private PluginManager pluginManager;
 	
 	/**
@@ -105,19 +116,28 @@ public class UnBBayesPluginContextHolder {
 	}
 	
 	/**
-	 * Loads plugins situated at {@link #getPluginsDirectoryName()} folder
+	 * Loads plugins situated at {@link #getPluginsDirectory()} folder
 	 * and publish them (make them usable).
+	 * If that folder does not exist, a warning is printed to the standard error
+	 * and no plugin is published.
 	 * @throws IOException
 	 */
 	public synchronized void publishPlugins() throws IOException {
-		// search for files inside plugin directory
-		File pluginsDir = new File(getPluginsDirectoryName());
+		// search for files inside plugin directory.
+		// The directory is resolved against the installation folder rather than only the working directory (issue #34)
+		File pluginsDir = getPluginsDirectory();
 		File[] plugins = null;
 		if (pluginsDir.isDirectory()) {
 			plugins = pluginsDir.listFiles();
 		} else if (pluginsDir.isFile()) {
 			plugins = new File[1];
 			plugins[0] = pluginsDir;
+		} else {
+			// without plug-ins UnBBayes has no file formats (NET, XMLBIF, DNE...), so tell the user even when not debugging
+			System.err.println("[WARNING] " + getClass().getName() + ": plug-in folder not found at " 
+					+ pluginsDir.getAbsolutePath() 
+					+ ". No plug-in will be loaded. Start UnBBayes from its installation folder or set -D" 
+					+ ApplicationDirectory.HOME_PROPERTY + "=<installation folder>.");
 		}
 
 		// publish (load) plugins
@@ -181,6 +201,18 @@ public class UnBBayesPluginContextHolder {
 	}
 	
 	/**
+	 * Obtains the folder (or file) from where {@link #publishPlugins()} loads plugins.
+	 * {@link #getPluginsDirectoryName()} is resolved with {@link ApplicationDirectory#resolve(String)},
+	 * so a relative name (by default "plugins") is looked up next to the UnBBayes jar
+	 * before the working directory, and launching UnBBayes from another folder still finds
+	 * its plugins (issue #34).
+	 * @return the resolved plugins folder. It may not exist.
+	 */
+	public File getPluginsDirectory() {
+		return ApplicationDirectory.resolve(getPluginsDirectoryName());
+	}
+	
+	/**
 	 * The ID of the core plugin.
 	 * @return the pluginCoreID
 	 */
@@ -206,12 +238,16 @@ public class UnBBayesPluginContextHolder {
 	}
 
 	/**
-	 * Triggers every listeners at {@link #getOnReloadListeners()}.
+	 * Triggers every listeners at {@link #getOnReloadListeners()}
+	 * and at {@link #getWeakOnReloadListeners()}.
 	 * @param origin : object that originated the notify event.
 	 */
 	public void notifyReload(Object origin) {
 		// iterate on a copy of on reload listeners, so that we can avoid concurrent modification
-		for (OnReloadActionListener listener : new ArrayList<UnBBayesPluginContextHolder.OnReloadActionListener>(this.getOnReloadListeners())) {
+		List<OnReloadActionListener> listeners = new ArrayList<UnBBayesPluginContextHolder.OnReloadActionListener>(this.getOnReloadListeners());
+		// also notify weakly referenced listeners which were not garbage collected yet
+		listeners.addAll(this.getWeakOnReloadListeners());
+		for (OnReloadActionListener listener : listeners) {
 			try{
 				listener.onReload(new EventObject(origin));
 			}catch (Throwable t) {
@@ -228,6 +264,89 @@ public class UnBBayesPluginContextHolder {
 	 */
 	public void addListener(OnReloadActionListener listener) {
 		this.getOnReloadListeners().add(listener);
+	}
+
+	/**
+	 * Adds a {@link OnReloadActionListener} which is only weakly referenced by this holder.
+	 * Because this holder is a singleton, listeners added with {@link #addListener(OnReloadActionListener)}
+	 * live (and keep alive everything they reference) until they are explicitly removed.
+	 * Use this method instead for listeners owned by short-lived objects (e.g. network windows,
+	 * controllers or I/O delegators): they stop being notified once garbage collected.
+	 * <br/>
+	 * <b>Important:</b> because the reference is weak, the caller must keep a strong
+	 * reference to the listener (e.g. in a field of the owner object) for as long as
+	 * it should be notified; an anonymous listener which is not stored anywhere else
+	 * may be collected (and silently stop working) at any time.
+	 * <br/>
+	 * Adding the same listener instance more than once has no effect.
+	 * @param listener : the listener to be notified by {@link #notifyReload(Object)}. Null is ignored.
+	 * @see #removeListener(OnReloadActionListener)
+	 * @see #getWeakOnReloadListeners()
+	 */
+	public void addWeakListener(OnReloadActionListener listener) {
+		if (listener == null) {
+			return;
+		}
+		synchronized (weakOnReloadListeners) {
+			// remove references to collected listeners, so that the list stays bounded by the live listeners
+			purgeWeakOnReloadListeners();
+			for (WeakReference<OnReloadActionListener> ref : weakOnReloadListeners) {
+				if (ref.get() == listener) {
+					return;	// already registered
+				}
+			}
+			weakOnReloadListeners.add(new WeakReference<OnReloadActionListener>(listener));
+		}
+	}
+
+	/**
+	 * Removes a listener added with either {@link #addListener(OnReloadActionListener)}
+	 * or {@link #addWeakListener(OnReloadActionListener)}.
+	 * @param listener : listener to be removed. Nothing happens if it is not registered.
+	 */
+	public void removeListener(OnReloadActionListener listener) {
+		if (listener == null) {
+			return;
+		}
+		this.getOnReloadListeners().remove(listener);
+		synchronized (weakOnReloadListeners) {
+			for (Iterator<WeakReference<OnReloadActionListener>> it = weakOnReloadListeners.iterator(); it.hasNext();) {
+				OnReloadActionListener registered = it.next().get();
+				if (registered == null || registered == listener) {
+					it.remove();
+				}
+			}
+		}
+	}
+
+	/**
+	 * @return a new list (a snapshot) with the listeners added by {@link #addWeakListener(OnReloadActionListener)}
+	 * that were not garbage collected yet. Changing the returned list does not affect this holder.
+	 */
+	public List<OnReloadActionListener> getWeakOnReloadListeners() {
+		List<OnReloadActionListener> ret = new ArrayList<OnReloadActionListener>();
+		synchronized (weakOnReloadListeners) {
+			purgeWeakOnReloadListeners();
+			for (WeakReference<OnReloadActionListener> ref : weakOnReloadListeners) {
+				OnReloadActionListener listener = ref.get();
+				if (listener != null) {
+					ret.add(listener);
+				}
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * Removes from {@link #weakOnReloadListeners} the references whose listeners were garbage collected.
+	 * Callers must hold the lock of {@link #weakOnReloadListeners}.
+	 */
+	private void purgeWeakOnReloadListeners() {
+		for (Iterator<WeakReference<OnReloadActionListener>> it = weakOnReloadListeners.iterator(); it.hasNext();) {
+			if (it.next().get() == null) {
+				it.remove();
+			}
+		}
 	}
 
 	/**
