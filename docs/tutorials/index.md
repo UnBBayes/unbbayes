@@ -25,7 +25,7 @@ the plug-in installed from its ZIP, as you install it.
 | MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
 | Most and least probable explanation (JunctionTreeLPEAlgorithm) | [Find the most probable explanation](most-probable-explanation.md) ([português](../pt/explicacao-mais-provavel.md)); [with the API](most-probable-explanation-api.md) | Verified |
 | Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
-| Incremental junction tree | Choose the incremental junction tree | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
+| Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) | Verified |
 | MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
 | PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
 
