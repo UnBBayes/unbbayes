@@ -120,7 +120,7 @@ public class PNCompilationPane extends JPanel {
         editMode.setToolTipText(resource.getString("editToolTip"));
         log.setToolTipText(resource.getString("logToolTip"));
         reset.setToolTipText(resource.getString("resetBeliefsToolTip") + " (Ctrl + R)");
-        removeEvidence.setToolTipText(resource.getString("resetBeliefsToolTip") + " (Ctrl + Shift + R)");
+        removeEvidence.setToolTipText(resource.getString("removeEvidenceToolTip") + " (Ctrl + Shift + R)");
         printNet.setToolTipText(resource.getString("printNetToolTip"));
         previewNet.setToolTipText(resource.getString("previewNetToolTip"));
         saveNetImage.setToolTipText(resource.getString("saveNetImageToolTip"));
