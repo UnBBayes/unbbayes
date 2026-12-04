@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CancellationException;
 
+import unbbayes.evaluation.exception.EvaluationCancelledException;
 import unbbayes.evaluation.exception.EvaluationException;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.TreeVariable;
@@ -92,7 +94,17 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		// 002 2 0 1 35
 		// ...
 		// i x y z nTimes
-		MapMonteCarloSampling sampling = new MapMonteCarloSampling();
+		// This sampler takes no listener: it is stopped from its per-sample step once this
+		// evaluation is cancelled (issue #121)
+		MapMonteCarloSampling sampling = new MapMonteCarloSampling() {
+			@Override
+			protected int[] simulate() {
+				if (MemoryEfficientApproximateEvaluation.this.isCancelled()) {
+					throw new CancellationException();
+				}
+				return super.simulate();
+			}
+		};
 		if (seed != null) {
 			sampling.setRandom(new Random(seed));
 		}
@@ -100,6 +112,8 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 		long init = System.currentTimeMillis();
 		try {
 			mc.start(net, sampleSize);
+		} catch (CancellationException e) {
+			throw new EvaluationCancelledException();
 		} catch (IllegalArgumentException e) {
 			// e.g. a node with more states than a sampled byte holds (#73)
 			throw new EvaluationException(e.getMessage());
@@ -156,6 +170,7 @@ public class MemoryEfficientApproximateEvaluation extends AEvaluation {
 				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
 				positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int k = 0; k < sampledConfigurations.length; k++) {
+			checkCancelled(); // stop once this evaluation is cancelled (#121)
 			estimate.add(sampledConfigurations[k], 1, timesSampled[k]);
 		}
 		float[][] CM = estimate.getCM();

@@ -87,6 +87,8 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 		// ...
 		// i x y z
 		MatrixMonteCarloSampling sampling = new MatrixMonteCarloSampling();
+		// Stop sampling once this evaluation is cancelled (issue #121)
+		sampling.addSampleGenerationListener(stopSamplingWhenCancelled());
 		if (seed != null) {
 			// Fixed seed: make the sample, and hence every metric below, reproducible.
 			sampling.setRandom(new Random(seed));
@@ -99,6 +101,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 			// e.g. a node with more states than a sampled byte holds (#73)
 			throw new EvaluationException(e.getMessage());
 		}
+		checkCancelled();
 		long end = System.currentTimeMillis();
 		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 		init = System.currentTimeMillis();
@@ -149,6 +152,7 @@ public class FastMCApproximateEvaluation extends AEvaluation {
 				evidenceNodeList, Collections.<TreeVariable, Integer>emptyMap(),
 				positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int i = 0; i < sampleMatrix.length; i++) {
+			checkCancelled(); // stop once this evaluation is cancelled (#121)
 			estimate.add(sampleMatrix[i], 1, 1);
 		}
 		float[][] CM = estimate.getCM();

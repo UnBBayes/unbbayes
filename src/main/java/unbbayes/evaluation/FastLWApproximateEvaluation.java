@@ -106,6 +106,8 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		// The findings the network has now are the conditions the sample is drawn with.
 		conditions = SampledConfusionMatrix.getConditions(net);
 		LikelihoodWeightingSampling sampling = new LikelihoodWeightingSampling();
+		// Stop sampling once this evaluation is cancelled (issue #121)
+		sampling.addSampleGenerationListener(stopSamplingWhenCancelled());
 		if (seed != null) {
 			sampling.setRandom(new Random(seed));
 		}
@@ -119,6 +121,7 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 			// e.g. a node with more states than a sampled byte holds (#73)
 			throw new EvaluationException(e.getMessage());
 		}
+		checkCancelled();
 //		long end = System.currentTimeMillis();
 //		System.out.println("Time elapsed for sampling: " + (float)(end-init)/1000);
 //		init = System.currentTimeMillis();
@@ -170,6 +173,7 @@ public class FastLWApproximateEvaluation extends AEvaluation implements ILongTas
 		SampledConfusionMatrix estimate = new SampledConfusionMatrix(net, targetNode,
 				evidenceNodeList, conditions, positionTargetNodeList[0], positionEvidenceNodeList);
 		for (int i = 0; i < sampleMatrix.length; i++) {
+			checkCancelled(); // stop once this evaluation is cancelled (#121)
 			updateProgress(currentProgress + 1);
 			estimate.add(sampleMatrix[i], sampleWeight[i], 1);
 		}
