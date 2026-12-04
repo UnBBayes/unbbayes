@@ -237,10 +237,10 @@ regressions show up.
 |---|---|---|---|
 | 0 | This plan, agreed; evaluation sets drafted; help menu points to the docs | release gate (#408) | plan approved by Rommel and maintainers |
 | 1 | Action layer for core networks (build, evidence, query), with schemas; MCP read tools merged (#141, #191) | #12 undo | tutorial tests run through the action layer |
-| 2 | MCP build and learn tools (direction B first: cheaper, and it tests the action layer from outside) | phase 1 | B1–B3 pass the evaluation against the Python baseline |
-| 3 | Assistant panel, read-only: teach and explain, with docs retrieval; guided tutorials | phase 1 | teach accuracy target met |
-| 4 | Assistant build mode: cards, ghost nodes, provenance | phases 1, 3 | build-from-text target met |
-| 5 | MEBN tools (#357, #358); decide on fine-tuning a local model | phases 2, 4 | evaluation shows a gap worth it |
+| 2 | Tutor panel (decisions 1–3): setup screen, teach and explain modes with docs retrieval, LLM-guided tutorials | phase 1 | teach accuracy target met |
+| 3 | MCP build and learn tools (direction B) | phase 1 | B1–B3 pass the evaluation against the Python baseline |
+| 4 | Assistant build mode: cards, ghost nodes, provenance | phases 1, 2 | build-from-text target met |
+| 5 | MEBN tools (#357, #358); decide on fine-tuning a local model | phases 3, 4 | evaluation shows a gap worth it |
 
 ## 8. Risks
 
@@ -305,8 +305,7 @@ product for a different user. The setup screen does not offer it.
 ## 10. Questions for the deep dive
 
 1. ~~**Who is the first user?**~~ Decided (section 9).
-2. ~~**Which direction first?**~~ Decided: straight to an LLM tutor (section 9). I recommend B (MCP tools), because it is cheaper, has a
-   clear test and builds the action layer. A is the more visible feature.
+2. ~~**Which direction first?**~~ Decided: straight to an LLM tutor (section 9).
 3. ~~**Providers**~~ Decided (section 9.1).
 4. **"Trained LLM":** are you happy with "general model + tools + docs first,
    fine-tune only if measured", or is a fine-tuned model a goal in itself (for
