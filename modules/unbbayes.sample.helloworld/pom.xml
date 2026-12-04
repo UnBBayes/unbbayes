@@ -161,6 +161,16 @@
 		<name>Universidade de Brasilia - UnB</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<!-- The core's own jars (JPF 1.5-SNAPSHOT). Maven 3.10 reuses a cached jar only if this project
+	     lists the repository it came from, so the core's repository is listed here (#395). -->
+	<repositories>
+		<repository>
+			<id>UnBBayes-repo</id>
+			<name>Jars kept in the core</name>
+			<url>file://${project.basedir}/../../lib/repository</url>
+		</repository>
+	</repositories>
+
 	<build>
 		<!-- Keep the jar name that plugins/unbbayes.plugin.module.stub/plugin.xml expects (#148) -->
 		<finalName>unbbayes.plugin.module.stub-${project.version}</finalName>
