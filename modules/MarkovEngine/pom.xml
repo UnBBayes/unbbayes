@@ -233,6 +233,7 @@
 			</plugin>
 			<plugin>
 				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.4</version>
 				<configuration>
 					<excludes>
 						<!-- A manual stress harness, not an automatic test: testFilesWithResolutionSingleEngine waits for
@@ -310,6 +311,12 @@
 			 -->
 			<!-- JUNIT -->
 
+		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.13.2</version>
+		</dependency>
 	</dependencies>
 	<reporting>
 		<plugins>
