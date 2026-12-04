@@ -1,6 +1,7 @@
 package unbbayes.draw;
 
 import java.awt.Color;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -971,11 +972,13 @@ public class UCanvas extends JLayeredPane implements MouseMotionListener,
 	}
 
 	public void keyPressed(KeyEvent arg0) {
-		if (arg0.isControlDown()) {
+		// ⌘ (macOS) or Ctrl held: clicks add to the selection
+		if (Shortcuts.isMenuShortcutOrCtrlDown(arg0)) {
 			setState(STATE_CTRL);
 		}
 
-		if (arg0.getKeyCode() == KeyEvent.VK_DELETE) {
+		// Delete, or Backspace (the "delete" key on Mac keyboards), removes the selection
+		if (Shortcuts.isDeleteKey(arg0.getKeyCode())) {
 			DeleteSelectedShape();
 //			Debug.println("Delete");
 		}

@@ -5,6 +5,8 @@ import java.io.Serializable;
 
 import javax.swing.ImageIcon;
 
+import unbbayes.gui.SvgIcons;
+
 /**
  * Controller the icons. 
  * 
@@ -335,6 +337,27 @@ public class IconController implements Serializable {
 	public ImageIcon getEmptyIcon() {
 		return emptyIcon;
 	}
+
+	/**
+	 * Picks the icon a getter hands out: the SVG if it loaded, otherwise the old bitmap,
+	 * otherwise the empty icon.
+	 * <p>
+	 * The toolbar getters return SVG icons since issue #8. {@code FlatSVGIcon} extends
+	 * {@link ImageIcon}, so their signatures, and plug-ins compiled against them, are
+	 * unchanged. The bitmap fallback keeps a button usable if an SVG is ever missing from
+	 * a custom build, instead of showing FlatLaf's red "missing" placeholder.
+	 *
+	 * @param svg        the SVG icon, or {@code null} if it was not found
+	 * @param bitmapPath absolute class-path location of the old bitmap
+	 * @return never {@code null}
+	 */
+	protected ImageIcon svgOrBitmap(ImageIcon svg, String bitmapPath) {
+		if (svg != null) {
+			return svg;
+		}
+		java.net.URL url = getClass().getResource(bitmapPath);
+		return url == null ? getEmptyIcon() : new ImageIcon(url);
+	}
 	
 	public ImageIcon getTriangleIcon() {
 		if (triangleIcon != null) {
@@ -378,32 +401,34 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for the light theme. The name dates from the Metal look and feel, which this button used to select.
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/sun.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/metal.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getMetalIcon() {
-		if (metalIcon != null) {
-			return metalIcon;
-		} else {
-			try {
-				metalIcon = new ImageIcon(getClass()
-						.getResource("/icons/metal.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return metalIcon;
+		if (metalIcon == null) {
+			metalIcon = svgOrBitmap(SvgIcons.lucide("sun"), "/icons/metal.gif");
 		}
+		return metalIcon;
 	}
 
+	/**
+	 * Icon for the dark theme. The name dates from the Motif look and feel, which this button used to select.
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/moon.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/motif.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getMotifIcon() {
-		if (motifIcon != null) {
-			return motifIcon;
-		} else {
-			try {
-				motifIcon = new ImageIcon(getClass()
-						.getResource("/icons/motif.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return motifIcon;
+		if (motifIcon == null) {
+			motifIcon = svgOrBitmap(SvgIcons.lucide("moon"), "/icons/motif.gif");
 		}
+		return motifIcon;
 	}
 
 	public ImageIcon getWindowsIcon() {
@@ -420,71 +445,79 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for "cascade windows".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/layers-2.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/cascade.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getCascadeIcon() {
-		if (cascadeIcon != null) {
-			return cascadeIcon;
-		} else {
-			try {
-				cascadeIcon = new ImageIcon(getClass().getResource(
-						"/icons/cascade.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return cascadeIcon;
+		if (cascadeIcon == null) {
+			cascadeIcon = svgOrBitmap(SvgIcons.lucide("layers-2"), "/icons/cascade.gif");
 		}
+		return cascadeIcon;
 	}
 
+	/**
+	 * Icon for "tile windows" (stacked one above the other, as MDIDesktopPane.tileFrames does).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/rows-2.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/tile.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getTileIcon() {
-		if (tileIcon != null) {
-			return tileIcon;
-		} else {
-			try {
-				tileIcon = new ImageIcon(getClass().getResource("/icons/tile.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return tileIcon;
+		if (tileIcon == null) {
+			tileIcon = svgOrBitmap(SvgIcons.lucide("rows-2"), "/icons/tile.gif");
 		}
+		return tileIcon;
 	}
 	
+	/**
+	 * Icon for "tile windows horizontally" (side by side).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/columns-2.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/tileHorizontally.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getTileHorizontallyIcon() {
-		if (tileHorizontallyIcon != null) {
-			return tileHorizontallyIcon;
-		} else {
-			try {
-				tileHorizontallyIcon = new ImageIcon(getClass().getResource("/icons/tileHorizontally.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return tileHorizontallyIcon;
+		if (tileHorizontallyIcon == null) {
+			tileHorizontallyIcon = svgOrBitmap(SvgIcons.lucide("columns-2"), "/icons/tileHorizontally.gif");
 		}
+		return tileHorizontallyIcon;
 	}
 
+	/**
+	 * Icon for "help".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/circle-question-mark.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/help.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getHelpIcon() {
-		if (helpIcon != null) {
-			return helpIcon;
-		} else {
-			try {
-				helpIcon = new ImageIcon(getClass().getResource("/icons/help.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return helpIcon;
+		if (helpIcon == null) {
+			helpIcon = svgOrBitmap(SvgIcons.lucide("circle-question-mark"), "/icons/help.gif");
 		}
+		return helpIcon;
 	}
 
+	/**
+	 * Icon for "global options".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/settings.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/preferences-system.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getGlobalOptionIcon() {
-		if (globalOptionIcon != null) {
-			return globalOptionIcon;
-		} else {
-			try {
-				globalOptionIcon = new ImageIcon(getClass().getResource(
-						"/icons/preferences-system.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return globalOptionIcon;
+		if (globalOptionIcon == null) {
+			globalOptionIcon = svgOrBitmap(SvgIcons.lucide("settings"), "/icons/preferences-system.png");
 		}
+		return globalOptionIcon;
 	}
 
 	public ImageIcon getPrintIcon() {
@@ -515,58 +548,64 @@ public class IconController implements Serializable {
 		}
 	}
 	
+	/**
+	 * Icon for "evaluate the probabilistic network".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/gauge.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/eye.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getEvaluateIcon() {
-		if (evaluateIcon != null) {
-			return evaluateIcon;
-		} else {
-			try {
-				evaluateIcon = new ImageIcon(getClass().getResource(
-						"/icons/eye.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return evaluateIcon;
+		if (evaluateIcon == null) {
+			evaluateIcon = svgOrBitmap(SvgIcons.lucide("gauge"), "/icons/eye.gif");
 		}
+		return evaluateIcon;
 	}
 
+	/**
+	 * Icon for "compile the network".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-compile.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/compile.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getCompileIcon() {
-		if (compileIcon != null) {
-			return compileIcon;
-		} else {
-			try {
-				compileIcon = new ImageIcon(getClass().getResource(
-						"/icons/compile.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return compileIcon;
+		if (compileIcon == null) {
+			compileIcon = svgOrBitmap(SvgIcons.unbbayes("bn-compile"), "/icons/compile.gif");
 		}
+		return compileIcon;
 	}
 
+	/**
+	 * Icon for "open" (main toolbar and File menu).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/folder-open.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/document-open.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getOpenIcon() {
-		if (openIcon != null) {
-			return openIcon;
-		} else {
-			try {
-				openIcon = new ImageIcon(getClass().getResource("/icons/document-open.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return openIcon;
+		if (openIcon == null) {
+			openIcon = svgOrBitmap(SvgIcons.lucide("folder-open"), "/icons/document-open.png");
 		}
+		return openIcon;
 	}
 
+	/**
+	 * Icon for "save" (main toolbar and File menu).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/save.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/document-save.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getSaveIcon() {
-		if (saveIcon != null) {
-			return saveIcon;
-		} else {
-			try {
-				saveIcon = new ImageIcon(getClass().getResource("/icons/document-save.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return saveIcon;
+		if (saveIcon == null) {
+			saveIcon = svgOrBitmap(SvgIcons.lucide("save"), "/icons/document-save.png");
 		}
+		return saveIcon;
 	}
 
 	public ImageIcon getReturnIcon() {
@@ -695,17 +734,19 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for "add a state" (and other add buttons).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/plus.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/list-add.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getMoreIcon() {
-		if (moreIcon != null) {
-			return moreIcon;
-		} else {
-			try {
-				moreIcon = new ImageIcon(getClass().getResource("/icons/list-add.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return moreIcon;
+		if (moreIcon == null) {
+			moreIcon = svgOrBitmap(SvgIcons.lucide("plus"), "/icons/list-add.png");
 		}
+		return moreIcon;
 	}
 
 	public ImageIcon getNoStateIcon() {
@@ -736,143 +777,154 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for "collapse the evidence tree".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/list-chevrons-down-up.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/contract-nodes.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getColapseIcon() {
-		if (colapseIcon != null) {
-			return colapseIcon;
-		} else {
-			try {
-				colapseIcon = new ImageIcon(getClass().getResource(
-						"/icons/contract-nodes.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return colapseIcon;
+		if (colapseIcon == null) {
+			colapseIcon = svgOrBitmap(SvgIcons.lucide("list-chevrons-down-up"), "/icons/contract-nodes.gif");
 		}
+		return colapseIcon;
 	}
 	
+	/**
+	 * Icon for "match the system theme". The name dates from the home-system look and feel, which this button used to select.
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/monitor.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/home.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getHomeIcon() {
-		if (homeIcon != null) {
-			return homeIcon;
-		} else {
-			try {
-				homeIcon = new ImageIcon(getClass().getResource(
-						"/icons/home.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return homeIcon;
+		if (homeIcon == null) {
+			homeIcon = svgOrBitmap(SvgIcons.lucide("monitor"), "/icons/home.png");
 		}
+		return homeIcon;
 	}
 
+	/**
+	 * Icon for "expand the evidence tree".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/list-chevrons-up-down.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/expand-nodes.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getExpandIcon() {
-		if (expandIcon != null) {
-			return expandIcon;
-		} else {
-			try {
-				expandIcon = new ImageIcon(getClass().getResource(
-						"/icons/expand-nodes.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return expandIcon;
+		if (expandIcon == null) {
+			expandIcon = svgOrBitmap(SvgIcons.lucide("list-chevrons-up-down"), "/icons/expand-nodes.gif");
 		}
+		return expandIcon;
 	}
 
+	/**
+	 * Icon for "propagate evidence".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-propagate.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/propagate.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getPropagateIcon() {
-		if (propagateIcon != null) {
-			return propagateIcon;
-		} else {
-			try {
-				propagateIcon = new ImageIcon(getClass().getResource(
-						"/icons/propagate.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return propagateIcon;
+		if (propagateIcon == null) {
+			propagateIcon = svgOrBitmap(SvgIcons.unbbayes("bn-propagate"), "/icons/propagate.gif");
 		}
+		return propagateIcon;
 	}
 
+	/**
+	 * Icon for "print preview of the probability table".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/table-preview.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/document-print-preview-table.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getPrintPreviewTableIcon() {
-		if (printPreviewTableIcon != null) {
-			return printPreviewTableIcon;
-		} else {
-			try {
-				printPreviewTableIcon = new ImageIcon(getClass().getResource(
-						"/icons/document-print-preview-table.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return printPreviewTableIcon;
+		if (printPreviewTableIcon == null) {
+			printPreviewTableIcon = svgOrBitmap(SvgIcons.unbbayes("table-preview"), "/icons/document-print-preview-table.png");
 		}
+		return printPreviewTableIcon;
 	}
 
+	/**
+	 * Icon for "print the probability table".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/table-print.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/document-print-table.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getPrintTableIcon() {
-		if (printTableIcon != null) {
-			return printTableIcon;
-		} else {
-			try {
-				printTableIcon = new ImageIcon(getClass().getResource(
-						"/icons/document-print-table.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return printTableIcon;
+		if (printTableIcon == null) {
+			printTableIcon = svgOrBitmap(SvgIcons.unbbayes("table-print"), "/icons/document-print-table.png");
 		}
+		return printTableIcon;
 	}
 
+	/**
+	 * Icon for "add an arc" between nodes.
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-edge.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/arc.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getEdgeIcon() {
-		if (edgeIcon != null) {
-			return edgeIcon;
-		} else {
-			try {
-				edgeIcon = new ImageIcon(getClass().getResource("/icons/arc.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return edgeIcon;
+		if (edgeIcon == null) {
+			edgeIcon = svgOrBitmap(SvgIcons.unbbayes("bn-edge"), "/icons/arc.gif");
 		}
+		return edgeIcon;
 	}
 
+	/**
+	 * Icon for "print the network".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/printer.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/document-print-graph.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getPrintNetIcon() {
-		if (printNetIcon != null) {
-			return printNetIcon;
-		} else {
-			try {
-				printNetIcon = new ImageIcon(getClass().getResource(
-						"/icons/document-print-graph.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return printNetIcon;
+		if (printNetIcon == null) {
+			printNetIcon = svgOrBitmap(SvgIcons.lucide("printer"), "/icons/document-print-graph.png");
 		}
+		return printNetIcon;
 	}
 
+	/**
+	 * Icon for "print preview of the network".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/scan-eye.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/document-print-preview-graph.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getPrintPreviewNetIcon() {
-		if (printPreviewNetIcon != null) {
-			return printPreviewNetIcon;
-		} else {
-			try {
-				printPreviewNetIcon = new ImageIcon(getClass().getResource(
-						"/icons/document-print-preview-graph.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return printPreviewNetIcon;
+		if (printPreviewNetIcon == null) {
+			printPreviewNetIcon = svgOrBitmap(SvgIcons.lucide("scan-eye"), "/icons/document-print-preview-graph.png");
 		}
+		return printPreviewNetIcon;
 	}
 
+	/**
+	 * Icon for "save the network as an image".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/image-down.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/document-save-graph.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getSaveNetIcon() {
-		if (saveNetIcon != null) {
-			return saveNetIcon;
-		} else {
-			try {
-				saveNetIcon = new ImageIcon(getClass().getResource(
-						"/icons/document-save-graph.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return saveNetIcon;
+		if (saveNetIcon == null) {
+			saveNetIcon = svgOrBitmap(SvgIcons.lucide("image-down"), "/icons/document-save-graph.png");
 		}
+		return saveNetIcon;
 	}
 
 	public ImageIcon getFolderSmallDisabledIcon() {
@@ -958,17 +1010,19 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for "return to edit mode".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/square-pen.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/edit-paste.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getEditIcon() {
-		if (editIcon != null) {
-			return editIcon;
-		} else {
-			try {
-				editIcon = new ImageIcon(getClass().getResource("/icons/edit-paste.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return editIcon;
+		if (editIcon == null) {
+			editIcon = svgOrBitmap(SvgIcons.lucide("square-pen"), "/icons/edit-paste.png");
 		}
+		return editIcon;
 	}
 
 	public ImageIcon getRenameFolderIcon() {
@@ -998,33 +1052,37 @@ public class IconController implements Serializable {
 		}
 	}
 	
+	/**
+	 * Icon for "new Bayesian network" (main toolbar and File menu).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/file-plus.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/new-bn.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getNewBNIcon() {
-		if (newBNIcon != null) {
-			return newBNIcon;
-		} else {
-			try {
-				newBNIcon = new ImageIcon(getClass().getResource("/icons/new-bn.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return newBNIcon;
+		if (newBNIcon == null) {
+			newBNIcon = svgOrBitmap(SvgIcons.lucide("file-plus"), "/icons/new-bn.png");
 		}
+		return newBNIcon;
 	}	
 	
 	
 	
 
+	/**
+	 * Icon for "remove a state" (and other remove buttons).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/minus.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/list-remove.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getLessIcon() {
-		if (lessIcon != null) {
-			return lessIcon;
-		} else {
-			try {
-				lessIcon = new ImageIcon(getClass().getResource("/icons/list-remove.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return lessIcon;
+		if (lessIcon == null) {
+			lessIcon = svgOrBitmap(SvgIcons.lucide("minus"), "/icons/list-remove.png");
 		}
+		return lessIcon;
 	}
 	
 //	public ImageIcon getUpIcon() {
@@ -1045,46 +1103,49 @@ public class IconController implements Serializable {
 //		}
 //	}
 
+	/**
+	 * Icon for "compilation information (log)".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/info.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/information.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getInformationIcon() {
-		if (informationIcon != null) {
-			return informationIcon;
-		} else {
-			try {
-				informationIcon = new ImageIcon(getClass().getResource(
-						"/icons/information.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return informationIcon;
+		if (informationIcon == null) {
+			informationIcon = svgOrBitmap(SvgIcons.lucide("info"), "/icons/information.gif");
 		}
+		return informationIcon;
 	}
 
+	/**
+	 * Icon for "reset beliefs" (remove all evidence).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-reset-evidence.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/initialize.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getInitializeIcon() {
-		if (initializeIcon != null) {
-			return initializeIcon;
-		} else {
-			try {
-				initializeIcon = new ImageIcon(getClass().getResource(
-						"/icons/initialize.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return initializeIcon;
+		if (initializeIcon == null) {
+			initializeIcon = svgOrBitmap(SvgIcons.unbbayes("bn-reset-evidence"), "/icons/initialize.gif");
 		}
+		return initializeIcon;
 	}
 	
+	/**
+	 * Icon for "remove the evidence of the selected node".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-remove-evidence.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/removeEvidence.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getRemoveEvidenceIcon() {
-		if (removeEvidenceIcon != null) {
-			return removeEvidenceIcon;
-		} else {
-			try {
-				removeEvidenceIcon = new ImageIcon(getClass().getResource(
-						"/icons/removeEvidence.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return removeEvidenceIcon;
+		if (removeEvidenceIcon == null) {
+			removeEvidenceIcon = svgOrBitmap(SvgIcons.unbbayes("bn-remove-evidence"), "/icons/removeEvidence.gif");
 		}
+		return removeEvidenceIcon;
 	}
 
 	//by young2
@@ -1222,60 +1283,64 @@ public class IconController implements Serializable {
 		}
 	}
 	
+	/**
+	 * Icon for "add a decision node" (drawn as a rectangle on the canvas).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-node-decision.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/decision-node.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getDecisionNodeIcon() {
-		if (decisionNodeIcon != null) {
-			return decisionNodeIcon;
-		} else {
-			try {
-				decisionNodeIcon = new ImageIcon(getClass().getResource(
-						"/icons/decision-node.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return decisionNodeIcon;
+		if (decisionNodeIcon == null) {
+			decisionNodeIcon = svgOrBitmap(SvgIcons.unbbayes("bn-node-decision"), "/icons/decision-node.gif");
 		}
+		return decisionNodeIcon;
 	}
 
+	/**
+	 * Icon for "add a probabilistic node" (drawn as an ellipse on the canvas).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-node-probabilistic.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/ellipsis.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getEllipsisIcon() {
-		if (ellipsisIcon != null) {
-			return ellipsisIcon;
-		} else {
-			try {
-				ellipsisIcon = new ImageIcon(getClass().getResource(
-						"/icons/ellipsis.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return ellipsisIcon;
+		if (ellipsisIcon == null) {
+			ellipsisIcon = svgOrBitmap(SvgIcons.unbbayes("bn-node-probabilistic"), "/icons/ellipsis.gif");
 		}
+		return ellipsisIcon;
 	}
 
+	/**
+	 * Icon for "hierarchy definition".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/list-tree.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/hierarchy.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getHierarchyIcon() {
-		if (hierarchyIcon != null) {
-			return hierarchyIcon;
-		} else {
-			try {
-				hierarchyIcon = new ImageIcon(getClass().getResource(
-						"/icons/hierarchy.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return hierarchyIcon;
+		if (hierarchyIcon == null) {
+			hierarchyIcon = svgOrBitmap(SvgIcons.lucide("list-tree"), "/icons/hierarchy.gif");
 		}
+		return hierarchyIcon;
 	}
 
+	/**
+	 * Icon for "save the probability table as an image".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/table-save.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/document-save-table.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getSaveTableIcon() {
-		if (saveTableIcon != null) {
-			return saveTableIcon;
-		} else {
-			try {
-				saveTableIcon = new ImageIcon(getClass().getResource(
-						"/icons/document-save-table.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return saveTableIcon;
+		if (saveTableIcon == null) {
+			saveTableIcon = svgOrBitmap(SvgIcons.unbbayes("table-save"), "/icons/document-save-table.png");
 		}
+		return saveTableIcon;
 	}
 
 	public ImageIcon getSelectionIcon() {
@@ -1292,31 +1357,34 @@ public class IconController implements Serializable {
 		}
 	}
 
+	/**
+	 * Icon for "add a utility node" (drawn as a diamond on the canvas).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/unbbayes/bn-node-utility.svg}, drawn for UnBBayes in Lucide's style.
+	 * Falls back to the old bitmap {@code /icons/utility-node.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getUtilityNodeIcon() {
-		if (utilityNodeIcon != null) {
-			return utilityNodeIcon;
-		} else {
-			try {
-				utilityNodeIcon = new ImageIcon(getClass().getResource(
-						"/icons/utility-node.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return utilityNodeIcon;
+		if (utilityNodeIcon == null) {
+			utilityNodeIcon = svgOrBitmap(SvgIcons.unbbayes("bn-node-utility"), "/icons/utility-node.gif");
 		}
+		return utilityNodeIcon;
 	}
 
+	/**
+	 * Icon for "expand the canvas size".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/expand.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/fill.gif}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getFillIcon() {
-		if (fillIcon != null) {
-			return fillIcon;
-		} else {
-			try {
-				fillIcon = new ImageIcon(getClass().getResource("/icons/fill.gif"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return fillIcon;
+		if (fillIcon == null) {
+			fillIcon = svgOrBitmap(SvgIcons.lucide("expand"), "/icons/fill.gif");
 		}
+		return fillIcon;
 	}
 
 	public ImageIcon getResetSizeIcon() {
@@ -2042,46 +2110,49 @@ public class IconController implements Serializable {
 		}
 	}
 	
+	/**
+	 * Icon for "delete the selected items".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/trash-2.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/edit-delete.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getEditDelete() {
-		if (editDelete != null) {
-			return editDelete;
-		} else {
-			try {
-				editDelete = new ImageIcon(getClass().getResource(
-						"/icons/edit-delete.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return editDelete;
+		if (editDelete == null) {
+			editDelete = svgOrBitmap(SvgIcons.lucide("trash-2"), "/icons/edit-delete.png");
 		}
+		return editDelete;
 	}
 	
+	/**
+	 * Icon for "search for a node".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/search.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/edit-find.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getEditFind() {
-		if (editFind != null) {
-			return editFind;
-		} else {
-			try {
-				editFind = new ImageIcon(getClass().getResource(
-						"/icons/edit-find.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return editFind;
+		if (editFind == null) {
+			editFind = svgOrBitmap(SvgIcons.lucide("search"), "/icons/edit-find.png");
 		}
+		return editFind;
 	}
 	
+	/**
+	 * Icon for "filter nodes".
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/funnel.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/filter-node.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getFiterNodeIcon() {
-		if (filterNode != null) {
-			return filterNode;
-		} else {
-			try {
-				filterNode = new ImageIcon(getClass().getResource(
-						"/icons/filter-node.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return filterNode;
+		if (filterNode == null) {
+			filterNode = svgOrBitmap(SvgIcons.lucide("funnel"), "/icons/filter-node.png");
 		}
+		return filterNode;
 	}
 	
 	public ImageIcon getEntityInstance() {
@@ -2196,18 +2267,19 @@ public class IconController implements Serializable {
 		}
 	}	
 	
+	/**
+	 * Icon for the selection tool (reset the cursor).
+	 * <p>
+	 * SVG icon (issue #8): {@code icons/svg/lucide/mouse-pointer-2.svg} from Lucide.
+	 * Falls back to the old bitmap {@code /icons/arrow.png}, which stays in the jar for plug-ins.
+	 *
+	 * @return a 16 px icon that follows the light/dark theme
+	 */
 	public ImageIcon getArrowIcon() {
-		if (arrowIcon != null) {
-			return arrowIcon;
-		} else {
-			try {
-				arrowIcon = new ImageIcon(getClass().getResource(
-						"/icons/arrow.png"));
-			} catch (NullPointerException e) {
-				return getEmptyIcon();
-			}
-			return arrowIcon;
+		if (arrowIcon == null) {
+			arrowIcon = svgOrBitmap(SvgIcons.lucide("mouse-pointer-2"), "/icons/arrow.png");
 		}
+		return arrowIcon;
 	}	
 	
 	public ImageIcon getDeleteClassIcon() {

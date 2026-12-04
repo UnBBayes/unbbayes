@@ -1,6 +1,7 @@
 package unbbayes.gui;
 
 import java.awt.Component;
+import unbbayes.gui.util.Shortcuts;
 import java.awt.event.ComponentEvent;
 import java.awt.event.ComponentListener;
 import java.awt.event.MouseAdapter;
@@ -107,7 +108,8 @@ public class EvidenceTree extends JTree {
 						e.getClickCount() == 2
 							&& (e.getModifiers() & MouseEvent.BUTTON1_MASK) != 0) {
 						// if ctrl is pressed, then negative finding (an evidence "NOT" in the clicked state)
-						if (((e.getModifiers() & MouseEvent.CTRL_MASK) != 0) || ((e.getModifiers() & MouseEvent.CTRL_DOWN_MASK) != 0)) {
+						// (⌘ on macOS, where Ctrl+click means right-click; Ctrl still works everywhere)
+						if (Shortcuts.isMenuShortcutOrCtrlDown(e)) {
 							// "NOT" (negative) evidence
 							treeDoubleClick(node, true);
 						} else {
@@ -303,13 +305,11 @@ public class EvidenceTree extends JTree {
 			(DefaultMutableTreeNode) getModel().getRoot();
 		root.removeAllChildren();
 		objectsMap.clear();
+		// only the root label of the node hierarchy is used (its children are removed below);
+		// read it from the model instead of building the deprecated Swing view (#66)
 		DefaultTreeModel model =
 			new DefaultTreeModel(
-				(DefaultMutableTreeNode) net
-					.getHierarchicTree()
-					.copyTree()
-					.getModel()
-					.getRoot());
+				new DefaultMutableTreeNode(net.getNodeHierarchy().getRoot().getLabel()));
 	
 		this.setModel(model);
 		
