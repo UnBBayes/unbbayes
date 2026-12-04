@@ -234,7 +234,8 @@ public class McpServerIT {
 			String name = matcher.group(1);
 			// undo edits (javax.swing.undo, unbbayes.gui.undo) hold no Swing component: the action
 			// layer records them so undo works the same as in the editor (#486)
-			if (name.startsWith("javax.swing.undo.") || name.startsWith("unbbayes.gui.undo.")) {
+			if (name.startsWith("javax.swing.undo.") || name.startsWith("unbbayes.gui.undo.")
+					|| name.equals("javax.swing.event.UndoableEditListener")) {
 				continue;
 			}
 			if (name.startsWith("javax.swing.")) {

@@ -169,7 +169,11 @@ public class McpServerTest {
 		assertEquals(3, decisions.length());
 		JSONObject d3 = decisions.getJSONObject(2);
 		assertEquals("D3", d3.getString("node"));
-		assertEquals(60.0, d3.getJSONArray("expectedUtilities").getDouble(0), 1e-4);
+		int buy = -1;
+		for (int i = 0; i < d3.getJSONArray("options").length(); i++) {
+			buy = d3.getJSONArray("options").getString(i).equals("buy") ? i : buy;
+		}
+		assertEquals(60.0, d3.getJSONArray("expectedUtilities").getDouble(buy), 1e-4);
 		assertEquals("buy", d3.getString("best"));
 
 		call(3, "open_network", new JSONObject().put("path", "asia.net"));
