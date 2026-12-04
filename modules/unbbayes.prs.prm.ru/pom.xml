@@ -82,5 +82,16 @@
 				</excludes>
 			</resource>
 		</resources>
+		<plugins>
+			<!-- mvn assembly:single makes the plug-in ZIP (#432) -->
+			<plugin>
+				<artifactId>maven-assembly-plugin</artifactId>
+				<configuration>
+					<descriptors>
+						<descriptor>dist.xml</descriptor>
+					</descriptors>
+				</configuration>
+			</plugin>
+		</plugins>
 	</build>
 </project>
