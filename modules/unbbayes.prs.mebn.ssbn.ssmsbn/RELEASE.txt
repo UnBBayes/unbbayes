@@ -1,8 +1,10 @@
-UNBBAYES PLUGIN - DATA MINING VERSION 1.1.0
+UNBBAYES PLUGIN - SSMSBN (MEBN TO MSBN CONVERTER) VERSION 1.0.0
 ----------------------------
 FEATURE LIST		
 Number	Request ID	Summary
-1				.
+1				Adds "SSMSBN" to the SSBN algorithms of the MEBN plug-in: it generates the
+				situation-specific Bayesian network of a MEBN query as a multiply
+				sectioned Bayesian network (MSBN), using the MSBN plug-in.
 
 
 BUG LIST		
