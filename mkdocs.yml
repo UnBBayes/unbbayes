@@ -104,11 +104,15 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
+          - Experimentar modelos relacionais probabilísticos: pt/prm.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
+      - Experimental:
+          - Try probabilistic relational models: tutorials/prm.md
+          - Try PRM with the API: tutorials/prm-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md
