@@ -276,7 +276,10 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									// if there is no junction tree to reuse, then do not use dynamic junction tree compilation
 									|| getJunctionTree() == null
 									|| getJunctionTree().getCliques() == null
-									|| getJunctionTree().getCliques().isEmpty();
+									|| getJunctionTree().getCliques().isEmpty()
+									// the dynamic compilation only looks at nodes and arcs: it would keep the old
+									// potentials of a node whose table changed (issue #578)
+									|| isAnyTableChangedSincePreviousRun();
 		
 		// TODO run incremental JT compilation for influence diagrams as well
 //		if (!isToCompileNormally
@@ -518,6 +521,68 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	
 	
 
+
+	/**
+	 * Tells whether a node of the previous run has a different table now: other values, or other variables
+	 * (an arc to it was added or removed). {@link #runDynamicJunctionTreeCompilation()} only compares the nodes
+	 * and arcs with {@link #getNetPreviousRun()}, and keeps the old potentials of the cliques it does not rebuild,
+	 * so {@link #run()} compiles normally in that case (issue #578). New nodes are not counted: the dynamic
+	 * compilation builds their cliques from their tables.
+	 * @return true if the table of a node that was in {@link #getNetPreviousRun()} changed, or if there is no
+	 * previous run to compare with
+	 */
+	protected boolean isAnyTableChangedSincePreviousRun() {
+		ProbabilisticNetwork previous = getNetPreviousRun();
+		if (previous == null || getNet() == null) {
+			return true;
+		}
+		for (Node node : getNet().getNodes()) {
+			Node old = previous.getNode(node.getName());
+			if (old == null) {
+				continue;	// a new node
+			}
+			if (!(node instanceof IRandomVariable) || !(old instanceof IRandomVariable)) {
+				continue;	// no table, e.g. a decision node
+			}
+			Object table = ((IRandomVariable) node).getProbabilityFunction();
+			Object oldTable = ((IRandomVariable) old).getProbabilityFunction();
+			if (!(table instanceof PotentialTable) || !(oldTable instanceof PotentialTable)) {
+				if (table != null || oldTable != null) {
+					return true;	// cannot compare: be safe
+				}
+				continue;
+			}
+			if (!isSameTable((PotentialTable) table, (PotentialTable) oldTable)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @param table a table of the current network
+	 * @param oldTable the table of the node of the same name in {@link #getNetPreviousRun()}
+	 * @return true if both have the same variables, by name and in the same order, and the same values
+	 * @see #isAnyTableChangedSincePreviousRun()
+	 */
+	private static boolean isSameTable(PotentialTable table, PotentialTable oldTable) {
+		if (table.getVariablesSize() != oldTable.getVariablesSize()
+				|| table.tableSize() != oldTable.tableSize()) {
+			return false;
+		}
+		for (int i = 0; i < table.getVariablesSize(); i++) {
+			if (!table.getVariableAt(i).getName().equals(oldTable.getVariableAt(i).getName())) {
+				return false;
+			}
+		}
+		for (int i = 0; i < table.tableSize(); i++) {
+			// exact comparison: the previous run's table is a copy of this one, not a recomputation
+			if (Float.compare(table.getValue(i), oldTable.getValue(i)) != 0) {
+				return false;
+			}
+		}
+		return true;
+	}
 
 	/**
 	 * This method will update {@link #setNetPreviousRun(ProbabilisticNetwork)}
