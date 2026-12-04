@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	unbbayes-mcp: a read-only Model Context Protocol (MCP) server over stdio for UnBBayes
+	(prototype of step 1 of the design proposal in issue #138, tracked in #139).
+
+	This is a separate Maven project, not a module of the root pom: the root project is a
+	"jar" project with its sources at the top level, so turning it into an aggregator would
+	move every source folder. Build the root first (mvn -DskipTests install), then this one.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<groupId>br.unb.cic</groupId>
+	<artifactId>unbbayes-mcp</artifactId>
+	<version>0.1.0-SNAPSHOT</version>
+	<name>UnBBayes MCP server (prototype)</name>
+	<description>Read-only MCP server (JSON-RPC 2.0 over stdio) exposing UnBBayes inference as tools.</description>
+
+	<licenses>
+		<license>
+			<name>GNU Lesser General Public License, Version 3, 29 June 2007</name>
+			<url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+		</license>
+	</licenses>
+
+	<properties>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+		<!-- the core stays at 1.8; only this module needs 17 (records). See open question 6 in #138. -->
+		<maven.compiler.release>17</maven.compiler.release>
+		<unbbayes.version>4.22.19-SNAPSHOT</unbbayes.version>
+	</properties>
+
+	<repositories>
+		<!-- the root project's file repository (javahelp, plot, ...), needed for its transitive dependencies -->
+		<repository>
+			<id>UnBBayes-repo</id>
+			<name>Custom maven repository</name>
+			<url>file://${project.basedir}/../lib/repository</url>
+		</repository>
+	</repositories>
+
+	<dependencies>
+		<!-- the core (and, through it, org.json, which this module uses for JSON-RPC) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>${unbbayes.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.12</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.8.0</version>
+			</plugin>
+			<plugin>
+				<!-- runtime dependencies next to the jar, in target/lib (as the root project does) -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<version>3.6.1</version>
+				<executions>
+					<execution>
+						<id>copy-runtime-dependencies</id>
+						<phase>package</phase>
+						<goals>
+							<goal>copy-dependencies</goal>
+						</goals>
+						<configuration>
+							<includeScope>runtime</includeScope>
+							<outputDirectory>${project.build.directory}/lib</outputDirectory>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<version>3.1.1</version>
+				<configuration>
+					<finalName>unbbayes-mcp</finalName>
+					<archive>
+						<manifest>
+							<mainClass>unbbayes.mcp.McpMain</mainClass>
+							<addClasspath>true</addClasspath>
+							<classpathPrefix>lib/</classpathPrefix>
+							<!-- file names as copied by maven-dependency-plugin (jpf-1.5-SNAPSHOT.jar, not a timestamp) -->
+							<useUniqueVersions>false</useUniqueVersions>
+						</manifest>
+					</archive>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.2.5</version>
+				<configuration>
+					<argLine>-Djava.awt.headless=true</argLine>
+				</configuration>
+			</plugin>
+			<plugin>
+				<!-- *IT tests start the packaged jar as an MCP client would (mvn verify) -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-failsafe-plugin</artifactId>
+				<version>3.2.5</version>
+				<configuration>
+					<argLine>-Djava.awt.headless=true</argLine>
+					<systemPropertyVariables>
+						<unbbayes.mcp.jar>${project.build.directory}/unbbayes-mcp.jar</unbbayes.mcp.jar>
+					</systemPropertyVariables>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>
