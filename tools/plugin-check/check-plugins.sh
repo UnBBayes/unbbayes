@@ -15,6 +15,9 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="$ROOT/target/plugin-check"
 cd "$ROOT"
 
+# Only the modules the aggregator builds (#148); the others are listed in modules/README.md
+MODULES="$(sed -n 's:.*<module>\(.*\)</module>.*:\1:p' modules/pom.xml)"
+
 if [ "$1" != "--no-build" ]; then
 	echo "== Building the core download and the modules"
 	# install compiles the test classes too (-DskipTests skips only running them): the check lives there
@@ -25,10 +28,13 @@ if [ "$1" != "--no-build" ]; then
 			| sed -E 's/.*on project ([^:]+):.*/    \1/' | sort -u; }
 	echo "== Packaging each module's ZIP"
 	# assembly:single is not bound to a phase, and the aggregator has no descriptor of its own
-	find modules -name dist.xml -not -path '*/target/*' -not -path '*/src/*' | while read -r d; do
-		dirname "$d"
-	done | sort -u | xargs -P 8 -n 1 sh -c 'mkdir -p "$1/target"; mvn -B -q -o -f "$1/pom.xml" assembly:single >"$1/target/assembly.log" 2>&1 \
-		|| echo "  packaging failed: $1 (see $1/target/assembly.log)"' _
+	for m in $MODULES; do rm -f "modules/$m"/target/*.zip; done
+	# a parent project (packaging pom) has nothing to package; any other module without a ZIP is reported
+	printf '%s\n' $MODULES | xargs -P 8 -n 1 sh -c '
+		grep -q "<packaging>pom</packaging>" "modules/$1/pom.xml" && exit 0
+		mkdir -p "modules/$1/target"
+		mvn -B -q -f "modules/$1/pom.xml" assembly:single >"modules/$1/target/assembly.log" 2>&1 \
+			|| echo "  no ZIP for $1: $(grep -m1 "ERROR" "modules/$1/target/assembly.log" | sed -E "s/^\[ERROR\] //; s/.*(Error reading assemblies|Could not resolve dependencies|No assembly descriptors found)/\1/" | cut -c1-160)"' _
 fi
 
 CORE_ZIP="$(ls target/unbbayes-*-dist.zip | head -1)"
@@ -41,7 +47,7 @@ BASE="$(ls -d "$WORK"/base/*/ | head -1)"; BASE="${BASE%/}"
 # Extract every ZIP once, and note which plug-in ids each one provides and which ones it imports
 ZIPS="$WORK/zips"; mkdir -p "$ZIPS"
 : > "$WORK/provides.txt"; : > "$WORK/imports.txt"
-for zip in $(find modules -path '*/target/*.zip' -not -path '*/target/plugin-check/*' | sort); do
+for zip in $(for m in $MODULES; do ls "modules/$m"/target/*.zip 2>/dev/null; done | sort); do
 	name="$(basename "$zip" .zip)"
 	mkdir -p "$ZIPS/$name"; unzip -q "$zip" -d "$ZIPS/$name"
 	find "$ZIPS/$name" -name plugin.xml | while read -r descriptor; do

@@ -31,6 +31,12 @@ Jars that are not in Maven Central and that the modules already kept (in `mvn_li
 served from a module-local repository, `<module>/lib/repository`, as the core and
 `unbbayes.prs.mebn` already did.
 
+## Checking that plug-ins load from their ZIPs
+
+`tools/plugin-check/check-plugins.sh` installs each module's plug-in ZIP into a fresh unpacked download and
+checks that it loads, the way users install it (#409). See `tools/plugin-check/README.md`. CI runs it on
+every push.
+
 ## Build status (r4715 + #148)
 
 Checked on Linux with OpenJDK 21.0.13 and Maven 3.9.11, with an empty local Maven repository: core
