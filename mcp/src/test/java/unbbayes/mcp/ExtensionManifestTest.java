@@ -50,6 +50,8 @@ public class ExtensionManifestTest {
 		String pom = System.getProperty("unbbayes.mcp.version");
 		org.junit.Assume.assumeNotNull(pom); // set by surefire; absent when run from an IDE
 		assertEquals(pom.replace("-SNAPSHOT", ""), manifest().getString("version"));
+		// and the version the server reports in initialize (Claude Desktop's log shows it)
+		assertEquals(pom, McpServer.SERVER_VERSION);
 	}
 
 	/** The server is the launcher script, given the user's folder as the one --root. */
