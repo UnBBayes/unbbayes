@@ -156,7 +156,7 @@ public class WeightedAveragePotentialTableGUI extends SimpleICIPotentialTableGUI
 							if (column == 1) {
 								try {
 									// set the weight
-									float weight = Float.parseFloat(aValue.toString());
+									float weight = parseDecimal(aValue.toString());
 									if (weight < 0) {
 										weight = 0f;
 									}
@@ -241,6 +241,17 @@ public class WeightedAveragePotentialTableGUI extends SimpleICIPotentialTableGUI
 		}
 
 		return wrappedTable;
+	}
+
+	/**
+	 * Parses a decimal number accepting both the decimal point and the decimal comma
+	 * (e.g. "0.5" and "0,5").
+	 * @param text : the text to be parsed
+	 * @return the parsed value
+	 * @throws NumberFormatException if text is not a number
+	 */
+	public static float parseDecimal(String text) throws NumberFormatException {
+		return Float.parseFloat(text.trim().replace(',', '.'));
 	}
 
 }
