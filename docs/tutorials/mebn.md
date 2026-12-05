@@ -16,14 +16,17 @@ the same way.
 <!-- tutorial-test: unbbayes.docs.MebnPageTest -->
 <!-- MebnPageTest opens the same MTheory, loads the same situation, adds the same finding and checks the
      findings table and the probabilities table of this page and of docs/pt/mebn.md. MebnNoisyMaxPageTest
-     (Noisy-MAX module) checks the Noisy-MAX table (#420, #443). -->
+     (Noisy-MAX module) checks the Noisy-MAX table (#420, #443), MebnGibbsPageTest (MEBN Gibbs module) the
+     Gibbs table (#556). -->
 
 !!! success "Checked by a test"
     The findings and every probability on this page are recomputed from `StarTrek.ubf` on each build by
     [`MebnPageTest`](../../modules/unbbayes.prs.mebn/src/test/java/unbbayes/docs/MebnPageTest.java), and the
     Noisy-MAX table by
     [`MebnNoisyMaxPageTest`](../../modules/unbbayes.prs.mebn.ssbn.noisymax/src/test/java/unbbayes/docs/MebnNoisyMaxPageTest.java),
-    so the numbers you see are the numbers UnBBayes gives. See [Tutorials](index.md) for the others.
+    and the Gibbs table by
+    [`MebnGibbsPageTest`](../../modules/unbbayes.prs.mebn.simulation.sampling.GibbsSampling/src/test/java/unbbayes/docs/MebnGibbsPageTest.java)
+    (with a fixed seed), so the numbers you see are the numbers UnBBayes gives. See [Tutorials](index.md) for the others.
 
 ## Install the MEBN plug-in
 
@@ -188,19 +191,60 @@ entities *y*, and the MTheory has three, **a**, **b** and **c**, each Parent bei
 With three parents the default table is small anyway. With many parents, a table over all of them grows
 exponentially, while the Noisy-MAX chain grows linearly; that is when this algorithm pays off.
 
-## 6. Gibbs sampling (not verified)
+## 6. Another SSBN algorithm: Gibbs sampling
 
-The **MEBN Gibbs** plug-in adds the SSBN algorithm **Grounded Gibbs Sampling**: it builds the same SSBN and
-then estimates the probabilities by sampling for 0.6 seconds, instead of computing them exactly. You choose
-it like Noisy-MAX, in **MEBN Options > SSBN Algorithm**. Its results are random and, today, wrong on both
-examples of this page: on `or.ubf` it gives P(OR = Yes) = 0 % or 100 % instead of 87.50 %, and on the
-Starship query it fails with an error
-([#556](https://github.com/UnBBayes/unbbayes/issues/556)). Use the default algorithm until that is fixed.
+The **MEBN Gibbs** plug-in adds the SSBN algorithm **Grounded Gibbs Sampling**: it builds the same SSBN, then
+*estimates* the probabilities by sampling instead of computing them exactly. Gibbs sampling changes one node at
+a time, so it cannot leave a state when a node is a deterministic function of its parents, like OR. The
+plug-in therefore runs many short chains (5 sweeps each, 100,000 steps in all, at most 3 seconds), each from
+its own weighted starting sample, and measures how much the chains disagree. It needs the Gibbs plug-in
+installed (see [Install the MEBN plug-in](#install-the-mebn-plug-in)).
+
+1. Open `or.ubf`. Click **Open MEBN Options**; in the tab **SSBN Algorithm**, select
+   **Grounded Gibbs Sampling** and click **Confirm**.
+
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms in one row, Grounded Gibbs Sampling selected; Confirm and Cancel](../assets/tutorials/mebn-gibbs/light/01-options.png#only-light)
+    ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms in one row, Grounded Gibbs Sampling selected; Confirm and Cancel](../assets/tutorials/mebn-gibbs/dark/01-options.png#only-dark)
+
+2. Click **Execute Query**, select **OR(x)**, choose **a** and execute. The SSBN is the one of the default
+   algorithm, and the probabilities are close to the exact ones.
+
+    ![The SSBN of OR(a) with Gibbs sampling: Parent__A, Parent__B and Parent__C near 50%, OR__a Yes 87.82%](../assets/tutorials/mebn-gibbs/light/02-or-gibbs.png#only-light)
+    ![The SSBN of OR(a) with Gibbs sampling: Parent__A, Parent__B and Parent__C near 50%, OR__a Yes 87.82%](../assets/tutorials/mebn-gibbs/dark/02-or-gibbs.png#only-dark)
+
+3. Open `StarTrek.ubf`, load `KnowledgeBase_Situation1.plm` as in step 2, choose **Grounded Gibbs Sampling**
+   again (each MTheory window keeps its own algorithm) and ask the question of step 3, **DangerToSelf** with
+   **ST0** and **T0**. The SSBN appears, and with it a warning: Gibbs sampling could not estimate these
+   probabilities reliably.
+
+    ![The Starship SSBN with Gibbs sampling and the Result dialog: Gibbs sampling could not estimate these probabilities reliably; use the Default Algorithm; chains 488, effective chains 10.9, largest standard error 15.5 percentage points](../assets/tutorials/mebn-gibbs/light/03-starship-warning.png#only-light)
+    ![The Starship SSBN with Gibbs sampling and the Result dialog: Gibbs sampling could not estimate these probabilities reliably; use the Default Algorithm; chains 488, effective chains 10.9, largest standard error 15.5 percentage points](../assets/tutorials/mebn-gibbs/dark/03-starship-warning.png#only-dark)
+
+| Query | Node = state | Gibbs | Exact | Gibbs warns |
+|---|---|---|---|---|
+| OR(a) | OR__a = Yes | 87.82 % | 87.50 % | no |
+| OR(a) | Parent__A = Yes | 50.24 % | 50.00 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 76.55 % | 74.58 % | yes |
+
+*Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little. On `or.ubf`, a run
+without a warning is within **2 percentage points** of the exact value (over 20 runs the largest difference was
+1.1 points). On the Starship situation, the findings are so unlikely before they are known that a few of the
+488 chains carry almost all the weight (10.9 *effective* chains), and the chains disagree by up to 15.5
+points: Gibbs says so instead of showing a confident answer. Use the Default Algorithm there; it is exact and
+fast on SSBNs of this size. Gibbs sampling pays off only when the SSBN is too large for exact inference and the
+findings are not too unlikely.
 
 ## Known issues
 
-- [#556](https://github.com/UnBBayes/unbbayes/issues/556): Gibbs sampling gives wrong probabilities when a
-  node is a deterministic function of its parents, and fails on the Starship query.
+- [#666](https://github.com/UnBBayes/unbbayes/issues/666): MEBN Options lists the SSBN algorithms in a random
+  order, in one row that cuts the last name; scroll the row to see them all.
+- [#667](https://github.com/UnBBayes/unbbayes/issues/667): in the dark theme, the button bar of the warning
+  dialog is white and **Close** is hard to read.
+- MEBN Gibbs plug-in versions up to 0.0.2 give wrong probabilities when a node is a deterministic function
+  of its parents (0 % or 100 % on `or.ubf`), and fail on the Starship query
+  ([#556](https://github.com/UnBBayes/unbbayes/issues/556)); 0.1.3 fixes both.
+- The Gibbs sampler has no seed option, so its numbers change from run to run
+  ([#551](https://github.com/UnBBayes/unbbayes/issues/551)).
 - [#558](https://github.com/UnBBayes/unbbayes/issues/558): SSBN node names spell some entities in lower case
   (`HarmPotential__st3_T0` next to `StarshipClass__ST3`); the window title spells the file in lower case.
 - [#569](https://github.com/UnBBayes/unbbayes/issues/569): MEBN plug-in zips up to version 1.20.18 leave out
