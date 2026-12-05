@@ -86,12 +86,10 @@ the test, and don't count them against a PR.
 | core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
 | MarkovEngine | 10 failures | — |
 | OptimizerUtils | 7 failures, 2 errors | — |
-| prm.ru | 13 errors (need a MySQL database) | — |
 | Protege | 7 errors | — |
 | MEDG | `PROWL2DecisionIOTest`: 1 error | — |
 | Gibbs | 2Groups test: 1 error | — |
 | Spring Boot server | 3 failures (placeholder tests) | — |
-| datamining | `Batch3aSampleNA` | — |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 
