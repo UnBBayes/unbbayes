@@ -398,6 +398,14 @@
                 <scope>test</scope>
             </dependency>
 
+		<!-- TutorialPage, to check the Protégé numbers of docs/tutorials/prowl2.md (#421, #443) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.37.59-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 	<reporting>
 		<plugins>

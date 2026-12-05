@@ -15,14 +15,17 @@ dialog and the same kind of SSBN.
 
 <!-- tutorial-test: unbbayes.docs.Prowl2PageTest -->
 <!-- Prowl2PageTest (text-mode module) runs the same query with the text-mode plug-in's knowledge base and checks
-     the table of results of this page, of docs/pt/prowl2.md and of prowl2-api.md (#421, #443). The screenshots
-     come from tools/docs-screenshots/Prowl2Tutorial.java, which drives the editor. -->
+     the table of results of this page, of docs/pt/prowl2.md and of prowl2-api.md (#421, #443).
+     Prowl2ProtegePageTest (Protégé module) runs it with the Protégé knowledge base and checks the Protégé table.
+     The screenshots come from tools/docs-screenshots/Prowl2Tutorial.java, Prowl2ProtegeTutorial.java and
+     Prowl2RlTutorial.java, which drive the editor. -->
 
 !!! success "Checked by a test"
     On each build,
     [`Prowl2PageTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/docs/Prowl2PageTest.java)
-    runs the query again, with the knowledge base this page chooses, and checks the table of results. See
-    [Tutorials](index.md) for the others.
+    runs the query again, with the knowledge base this page chooses, and checks the table of results;
+    [`Prowl2ProtegePageTest`](../../modules/unbbayes.gui.mebn.ontology.protege/src/test/java/unbbayes/docs/Prowl2ProtegePageTest.java)
+    does the same with the Protégé knowledge base. See [Tutorials](index.md) for the others.
 
 ## Install the plug-ins
 
@@ -123,27 +126,70 @@ The three nodes at 100 % are the findings, read from the ontology. The report of
 moving slowly over very rough terrain, is what makes *Tracked* likely. These are the numbers of
 [the text-mode page](prowl2-api.md): the editor and the API use the same knowledge base.
 
-## The Protégé editor (not verified)
+## The Protégé editor
 
 The **PR-OWL 2 Protégé** plug-in (`unbbayes.gui.mebn.ontology.protege-<version>-dist.zip`) embeds the Protégé
 4.1 ontology editor in the MEBN editor, so you can edit the ontology's classes and individuals next to the
-MTheory. Its zip has the same example in `examples/VehicleIdentification/`. It adds the reader
-*UnBBayes File with PR-OWL 2.0* and an **OWL2Entities** tab. It opens the ontology, but the same query gives
-*Tracked* with 80 %: it leaves out the report's findings
-([#600](https://github.com/UnBBayes/unbbayes/issues/600)). Use the text-mode plug-in for queries until that is
-fixed.
+MTheory. It brings its own reader and its own knowledge base, with a choice of OWL reasoners. Unzip it into
+`plugins/`, next to the MEBN plug-in, and start UnBBayes again. Its folder,
+`plugins/unbbayes.gui.mebn.ontology.protege-<version>/`, has the same example in `examples/VehicleIdentification/`.
 
-## PR-OWL 2 RL (not verified)
+Open `VehicleIdentification.ubf` from that folder and choose **UnBBayes File with PR-OWL 2.0**.
+
+![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2.0 chosen](../assets/tutorials/prowl2-protege/light/01-reader.png#only-light)
+![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2.0 chosen](../assets/tutorials/prowl2-protege/dark/01-reader.png#only-dark)
+
+The MEBN window has one more tab, **OWL2Entities**: Protégé's views of the ontology's classes, properties and
+individuals. In **MEBN Options > Knowledge Base**, select **Protégé reasoners (for PR-OWL 2)**. Its parameters
+show the current reasoner, HermiT; keep it, and click **Confirm**.
+
+![MEBN Options, Knowledge Base tab: Protégé reasoners (for PR-OWL 2) selected; below it, Current reasoner HermiT and the reasoners to choose from, HermiT 1.3.1 and None](../assets/tutorials/prowl2-protege/light/02-knowledge-base.png#only-light)
+![MEBN Options, Knowledge Base tab: Protégé reasoners (for PR-OWL 2) selected; below it, Current reasoner HermiT and the reasoners to choose from, HermiT 1.3.1 and None](../assets/tutorials/prowl2-protege/dark/02-knowledge-base.png#only-dark)
+
+Run the same query, **ObjectType(Obj1)**. The SSBN is the same as with the text-mode plug-in: the same 7 nodes,
+the same findings and the same probabilities.
+
+![The SSBN, compiled: the same 7 nodes; ObjectType__Obj1 Tracked 96.84%; the window has the tabs MTheory, OWL2Entities, Imports and Property2Node](../assets/tutorials/prowl2-protege/light/03-ssbn.png#only-light)
+![The SSBN, compiled: the same 7 nodes; ObjectType__Obj1 Tracked 96.84%; the window has the tabs MTheory, OWL2Entities, Imports and Property2Node](../assets/tutorials/prowl2-protege/dark/03-ssbn.png#only-dark)
+
+| Knowledge base | SSBN nodes | P(ObjectType__Obj1 = Tracked) |
+|---|---|---|
+| Protégé reasoners (for PR-OWL 2) | 7 | 96.84 % |
+
+## PR-OWL 2 RL (query not verified)
 
 The **PR-OWL 2 RL** plug-in (`unbbayes.gui.mebn.prowl2rl-<version>-dist.zip`) is for ontologies in the OWL 2 RL
-profile, and keeps the situation in an RDF triple store (Sesame); it needs the Protégé plug-in. It cannot
-open a file yet ([#601](https://github.com/UnBBayes/unbbayes/issues/601)), so this tutorial does not cover it.
+profile, a part of OWL 2 that rule engines can reason over at scale. It keeps the situation in an RDF triple
+store. Install it next to the MEBN and Protégé plug-ins: it builds on both. Its example is a model for detecting fraud in
+public procurement: `plugins/unbbayes.gui.mebn.prowl2rl-<version>/examples/FraudInPublicProcurement.ubf`.
+Open it and choose **UnBBayes File with PR-OWL 2 RL**.
+
+![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2 RL chosen](../assets/tutorials/prowl2-rl/light/01-reader.png#only-light)
+![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2 RL chosen](../assets/tutorials/prowl2-rl/dark/01-reader.png#only-dark)
+
+The MTheory, *FraudPreventionAndDetectionInPublicProcurements_MTheory*, opens. In **SuspiciousProcurement_MFrag**,
+whether a procurement is suspicious, **isSuspiciousProcurement(procurement)**, depends on whether its competition
+was compromised, whether a person responsible for a participating enterprise owns a suspended enterprise, and
+whether its committee is suspicious.
+
+![The MEBN editor with SuspiciousProcurement_MFrag open: context nodes isA(procurement, Procurement), isA(person, Person), isA(enterprise, Enterprise), isParticipantIn and isResponsibleFor; input nodes isCompetitionCompromised, ownsSuspendedEnterprise and hasSuspiciousCommittee; the resident node isSuspiciousProcurement(procurement)](../assets/tutorials/prowl2-rl/light/02-mtheory.png#only-light)
+![The MEBN editor with SuspiciousProcurement_MFrag open: context nodes isA(procurement, Procurement), isA(person, Person), isA(enterprise, Enterprise), isParticipantIn and isResponsibleFor; input nodes isCompetitionCompromised, ownsSuspendedEnterprise and hasSuspiciousCommittee; the resident node isSuspiciousProcurement(procurement)](../assets/tutorials/prowl2-rl/dark/02-mtheory.png#only-dark)
+
+Its knowledge base, **Triplestore Reasoner** in MEBN Options, asks a GraphDB server for the individuals and
+facts: you give it the server's address and a repository with the ontology loaded, and click **Connect**.
+
+![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with empty Database URL and Repository Name fields, a Connect button and a red OFF status](../assets/tutorials/prowl2-rl/light/03-knowledge-base.png#only-light)
+![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with empty Database URL and Repository Name fields, a Connect button and a red OFF status](../assets/tutorials/prowl2-rl/dark/03-knowledge-base.png#only-dark)
+
+The zip ships no server and no repository data, so this tutorial stops here. Without a connection, a query
+such as isSuspiciousProcurement(procurement1) ends in an error, and the other knowledge base, Protégé
+reasoners, gives an SSBN of one node with no findings
+([#606](https://github.com/UnBBayes/unbbayes/issues/606)).
 
 ## Known issues
 
-- [#600](https://github.com/UnBBayes/unbbayes/issues/600): the Protégé plug-in's query leaves out the report's
-  findings (80 % instead of 96.84 %).
-- [#601](https://github.com/UnBBayes/unbbayes/issues/601): the PR-OWL 2 RL plug-in cannot open a file.
+- [#606](https://github.com/UnBBayes/unbbayes/issues/606): PR-OWL 2 RL queries need a GraphDB server, and
+  without one Execute Query ends in an error.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): in the Portuguese interface, the PR-OWL 2 reader,
   knowledge base and tabs keep their English names; in the dark theme, the reasoner's parameters in MEBN
   Options are on a white panel.
