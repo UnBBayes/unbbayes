@@ -1,4 +1,4 @@
-UNBBAYES VERSION 4.37.61
+UNBBAYES VERSION 4.37.62
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).
 Changes that only touch tests, the build, CI or the documentation are not counted.
@@ -66,6 +66,7 @@ Number	Request ID	Summary
 59	601		A plug-in could not use classes from a folder library of a plug-in it depends on, so PR-OWL 2 RL could not open files.
 60	621		A Netica file with title nodes opened but could not be saved in any format; as XMLBIF it gave a file that did not open.
 61	622		The network window's title showed the file name in lower case.
+62	630		Two Portuguese tooltips were wrong: "Inserir variavel de decisão" and "Remove evidência do nó selecionado".
 
 
 UNBBAYES VERSION 4.22.18
