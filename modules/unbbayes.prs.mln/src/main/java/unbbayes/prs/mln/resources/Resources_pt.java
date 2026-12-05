@@ -25,7 +25,5 @@ public class Resources_pt extends ListResourceBundle {
 				+ "Inicie um servidor PostgreSQL ou altere as configurações em\n{3}" },
 		{ "dbUserFileHint", "Dica: coloque suas configurações em {0}. Esse arquivo é lido primeiro e mantém sua"
 				+ " senha fora da pasta do plug-in." },
-		{ "dbScramHint", "O driver PostgreSQL do plug-in não aceita senhas scram-sha-256: dê a este usuário uma"
-				+ " senha md5 ou use trust em localhost (veja o tutorial de MLN)." },
 	};
 }

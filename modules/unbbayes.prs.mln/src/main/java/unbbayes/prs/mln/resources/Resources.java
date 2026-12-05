@@ -29,7 +29,5 @@ public class Resources extends ListResourceBundle {
 		// {0} the per-user settings file
 		{ "dbUserFileHint", "Tip: put your settings in {0} instead. It is read first, and it keeps your password"
 				+ " out of the plug-in folder." },
-		{ "dbScramHint", "The plug-in''s PostgreSQL driver cannot use scram-sha-256 passwords: give this user an md5"
-				+ " password, or use trust on localhost (see the MLN tutorial)." },
 	};
 }

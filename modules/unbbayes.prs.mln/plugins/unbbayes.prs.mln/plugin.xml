@@ -14,7 +14,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.prs.mln" path="unbbayes.prs.mln-1.0.5-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.prs.mln" path="unbbayes.prs.mln-1.0.6-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="tuffy" path="lib/tuffy-0.3.jar" type="code">
@@ -41,7 +41,7 @@
         <library id="hamcrest" path="lib/org.hamcrest.core_1.1.0.v20090501071000.jar" type="code">
         	<export prefix="*"/>
         </library>
-        <library id="postgresql" path="lib/postgresql-8.4-701.jdbc4.jar" type="code">
+        <library id="postgresql" path="lib/postgresql-42.7.15.jar" type="code">
         	<export prefix="*"/>
         </library>
     </runtime>

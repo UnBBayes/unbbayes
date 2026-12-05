@@ -15,9 +15,6 @@ import unbbayes.prs.mln.resources.Resources;
  */
 public final class DatabaseErrors {
 
-	/** Part of the driver's message when the server asks for SCRAM, which the plug-in's old driver can't do (#653) */
-	static final String SCRAM_NOT_SUPPORTED = "authentication type 10";
-
 	private DatabaseErrors() {
 	}
 
@@ -64,8 +61,7 @@ public final class DatabaseErrors {
 	 * @param locale the language
 	 * @return the message when the server doesn't answer or refuses the login: Tuffy needs PostgreSQL, the address
 	 *         and user tried (never the password), the driver's message, the settings file to change, the per-user
-	 *         file if another file was read, and, when
-	 *         the server asked for SCRAM, how to work around the old driver (#653)
+	 *         file if another file was read
 	 */
 	public static String connectionError(DatabaseConfiguration settings, SQLException cause, Locale locale) {
 		ResourceBundle resources = resources(locale);
@@ -76,9 +72,6 @@ public final class DatabaseErrors {
 		if (!userFile.getPath().equals(settings.getConfigFileName())) {
 			// the settings came from the plug-in's folder: suggest the per-user file (#318)
 			message += "\n\n" + MessageFormat.format(resources.getString("dbUserFileHint"), userFile.getPath());
-		}
-		if (driverMessage.contains(SCRAM_NOT_SUPPORTED)) {
-			message += "\n\n" + MessageFormat.format(resources.getString("dbScramHint"), new Object[0]);
 		}
 		return message;
 	}
