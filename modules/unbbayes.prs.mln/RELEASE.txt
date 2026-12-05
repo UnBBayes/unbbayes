@@ -1,10 +1,14 @@
-UNBBAYES PLUGIN - MLN TUFFY VERSION 1.0.1
+UNBBAYES PLUGIN - MLN TUFFY VERSION 1.0.5
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
 BUG LIST
 Number	Request ID	Summary
 1	320		The plug-in looked for its folder in the working directory.
+2	652		Infer failed on PostgreSQL 14 or later (array_append), and UnBBayes closed.
+3	511		Without a database, Infer said only "Connection to the database fail!"; now it says that Tuffy needs PostgreSQL, what the driver answered and which file to change (EN, PT).
+4	318		The plug-in ZIP shipped a database password; settings are now read first from ~/.unbbayes/mln.properties, and the shipped file has no password.
+5	657		Infer repeated answers (MAP twice in Dual, earlier runs kept), reopened a hidden window, grew the schema name and wrote out.txt files in the working folder.
 
 
 UNBBAYES MLN TUFFY PLUGIN - VERSION 1.0.0
