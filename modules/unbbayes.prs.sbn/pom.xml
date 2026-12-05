@@ -118,7 +118,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.58-SNAPSHOT</version>
+			<version>4.37.59-SNAPSHOT</version>
 			<scope>compile</scope>
 			<exclusions>
 				<!-- Do not load old log4j -->
