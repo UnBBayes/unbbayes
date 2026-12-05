@@ -1898,6 +1898,22 @@ Probability=0.54347825,0.7352941,0.002134218,0.11557789,0.45454544,0.096330285,0
 	 * @param args
 	 */
 	@SuppressWarnings("static-access")
+	/**
+	 * @return the value of the calculator's -alertSample argument: {@link #getStratifiedSampleNumAlert()}, or -1
+	 * (no stratified sub-sampling, use every user) when there are no more users than
+	 * {@link #getStratifiedSampleNumTotal()}. The calculator cannot draw the sub-sample from so few users and
+	 * would reject it on every attempt; the commented-out code in {@link #main(String[])} meant to do the same (issue #619).
+	 */
+	public String getAlertSampleArgument() {
+		if (getNumUsers() <= getStratifiedSampleNumTotal()) {
+			Debug.println(JavaSimulatorWrapper.class, "Only " + getNumUsers() + " users for a stratified sub-sample of "
+					+ getStratifiedSampleNumTotal() + ": using all users (-alertSample -1) instead of "
+					+ getStratifiedSampleNumAlert() + " alert samples.");
+			return "-1";
+		}
+		return "" + getStratifiedSampleNumAlert();
+	}
+
 	public static void main(String[] args) {
 		CommandLineParser parser = new DefaultParser();
 		Options options = new Options();
@@ -2050,12 +2066,7 @@ Probability=0.54347825,0.7352941,0.002134218,0.11557789,0.45454544,0.096330285,0
 				questionArgs[8] = "-totalSample";
 				questionArgs[9] = "" + wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumTotal();
 				questionArgs[10] = "-alertSample";
-				questionArgs[11] = "" + wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumAlert();
-				if (wrapper.getNumUsers() <= wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumTotal()) {
-					// too few users to draw the stratified sub-sample from (the calculator would reject it on every
-					// attempt), so use all of them, as the commented-out code below intended (issue #619)
-					questionArgs[11] = "-1";
-				}
+				questionArgs[11] = wrapper.getAlertSampleArgument();
 				questionArgs[12] = "-numSim";
 				questionArgs[13] = "" + wrapper.getSimulatedUserStatisticsCalculator().getNumSubSampleSimulation();
 				
