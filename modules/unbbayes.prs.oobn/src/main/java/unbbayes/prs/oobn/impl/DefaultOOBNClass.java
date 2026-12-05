@@ -7,6 +7,7 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.ResourceBundle;
 import java.util.Set;
 
@@ -57,7 +58,7 @@ public class DefaultOOBNClass extends ProbabilisticNetwork implements IOOBNClass
 	 * @see unbbayes.prs.oobn.IOOBNClass#getAllNodes()
 	 */
 	public Set<IOOBNNode> getAllNodes() {
-		Set<IOOBNNode> ret = new HashSet<IOOBNNode>();
+		Set<IOOBNNode> ret = new LinkedHashSet<IOOBNNode>();	// keeps the order of the class network
 		try {
 			for (Node node : this.getNodes()) {
 				if (node instanceof OOBNNodeGraphicalWrapper) {
