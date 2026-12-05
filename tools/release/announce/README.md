@@ -53,9 +53,10 @@ Merge the PR when the release is published, so the site and the release go live 
       is 2026-12-11: set it to the publishing day.
 - [x] **"What's next"** in the news post (learning and language-model work, #444) stays (Rommel, 2026-12-05).
 - [ ] **Assistant left out.** Rommel (2026-12-05): the UnBBayes Assistant is not in this release; it comes
-      when it works well enough. The pages don't mention it. The release build must not show
-      **Help → UnBBayes Assistant...**, and the Help-menu pictures (`05-help-menu.png`) must be retaken from that
-      build: today's show the item.
+      when it works well enough. The pages don't mention it. Since #682, **Help → UnBBayes Assistant...** shows only
+      in `-SNAPSHOT` builds (`-Dunbbayes.assistant=true|false` overrides), so release and rc builds hide it.
+      The Help-menu pictures (`05-help-menu.png`) must be retaken from the release commit, after #682 is merged:
+      today's show the item.
 - [ ] **Home site.** Render with `--site` and commit the post in UnBBayes/unbbayes.github.io#1 (which also
       has the RSS feed and the download page). Copy the retaken pictures there (below), set `draft: false`
       and the date in `templates/news-home.md`, render again, and merge that PR with this release.
