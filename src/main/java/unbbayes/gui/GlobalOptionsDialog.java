@@ -13,7 +13,11 @@ import java.awt.event.ItemListener;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EventObject;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 
@@ -91,7 +95,7 @@ public class GlobalOptionsDialog extends JDialog {
 
 	private JComponent algorithmOptionPane;
 
-	private Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithmToOptionMap = new HashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
+	private Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithmToOptionMap = new LinkedHashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
 
 //    private String pluginDirectory = "plugins";
 //    private PluginManager pluginManager;
@@ -161,7 +165,8 @@ public class GlobalOptionsDialog extends JDialog {
 		miscellaneousPanel = new JPanel(new GridLayout(0, 1, 10, 10));
 		algorithmMainPanel = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
 
-		algorithmRadioPanel = new JPanel(new GridLayout(0, 3));
+		// one algorithm per row, so that no name is cut (#532)
+		algorithmRadioPanel = new JPanel(new GridLayout(0, 1));
 		algorithmRadioPanel.setBorder(
 				new TitledBorder(resource.getString("availableAlgorithms")));
 
@@ -369,7 +374,7 @@ public class GlobalOptionsDialog extends JDialog {
 
 		// adding radio buttons panel to the top of algorithm tab
 //        algorithmMainPanel.add(algorithmRadioPanel, BorderLayout.NORTH);
-		algorithmMainPanel.add(algorithmRadioPanel);
+		algorithmMainPanel.add(new JScrollPane(algorithmRadioPanel));
 
 		// adding the option pane for the selected algorithm.
 		Component currentOptionPanel = this.getSelectedAlgorithmOptionPanel();
@@ -545,7 +550,33 @@ public class GlobalOptionsDialog extends JDialog {
 					"Error filling Inference Algorithm's plugins", t);
 		}
 
-		return ret;
+		return sortByName(ret);
+	}
+
+	/**
+	 * @param algorithms : radio button -> option panel of each algorithm.
+	 * @return a copy that iterates in the alphabetical order of the algorithm
+	 *         names (ignoring case and accents), so the dialog lists them in the same order
+	 *         in every run (#532).
+	 */
+	static Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> sortByName(
+			Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithms) {
+		final java.text.Collator collator = java.text.Collator.getInstance();
+		collator.setStrength(java.text.Collator.SECONDARY);
+		List<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>> entries = new ArrayList<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>>(
+				algorithms.entrySet());
+		Collections.sort(entries, new Comparator<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>>() {
+			public int compare(Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> a,
+					Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> b) {
+				return collator.compare(String.valueOf(a.getKey().getText()),
+						String.valueOf(b.getKey().getText()));
+			}
+		});
+		Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> sorted = new LinkedHashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
+		for (Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> entry : entries) {
+			sorted.put(entry.getKey(), entry.getValue());
+		}
+		return sorted;
 	}
 
 	/**
