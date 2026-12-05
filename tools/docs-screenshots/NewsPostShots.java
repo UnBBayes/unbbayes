@@ -19,7 +19,8 @@ import unbbayes.gui.UnBBayesFrame;
 import unbbayes.prs.Node;
 
 /**
- * Before/after screenshots for the 4.37.57 news post ({@code docs/news/2026-12-new-editor.md}), issue #406.
+ * Before/after screenshots for the release announcement (the home-site news post, rendered from
+ * {@code tools/release/announce/templates/news-home.md}) and the What's new pages, issue #406.
  * <p>
  * It uses only API that already existed in the SVN import ({@code eeaad58b0}, 4.22.18) plus plain Swing,
  * so the same scenario runs on the old core (the "before" shots) and on the current one (the "after"
@@ -64,7 +65,7 @@ public final class NewsPostShots {
 		NetworkWindow window = Shots.open(frame, net);
 		shoot(frame, out, "02-edit.png");
 
-		// Edit menu (new in 4.37.57): cut node X (outside the crop) through the menu, then open it with Undo
+		// Edit menu (new since 4.22.18): cut node X (outside the crop) through the menu, then open it with Undo
 		// enabled; Undo then brings X back for the next shots
 		JMenu edit = menu(frame, "Edit", "Editar");
 		if (edit != null) {

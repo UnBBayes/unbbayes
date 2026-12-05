@@ -4,6 +4,11 @@ Drafts for the first GitHub release. Nothing here is published until Rommel says
 
 ## The files
 
+**Where things go.** The announcement (the news post, with before and after pictures) is on the home site,
+[unbbayes.github.io/news](https://unbbayes.github.io/news/), in UnBBayes/unbbayes.github.io, which has the
+news list and its RSS feed. The details (every feature, fix and plug-in) are on the documentation site's
+What's new pages, in English and Portuguese, and the post links to them.
+
 The release notes, the what's-new pages and the news post are **rendered from templates**. Every number in
 them (the core version, the feature and bug counts, plug-in versions, the plug-in table) comes from
 `tools/release/versions.txt`, so they stay right when a release candidate's fixes raise the version.
@@ -13,17 +18,18 @@ them (the core version, the feature and bug counts, plug-in versions, the plug-i
 | `release-notes.md` | `tools/release/announce/release-notes.md` | `gh release create v<core> --notes-file tools/release/announce/release-notes.md ...` |
 | `announcement-en.md`, `announcement-pt.md` | `tools/release/announce/announcement-*.md` | mailing list and social posts, copied by hand; no script sends them |
 | `whats-new-en.md`, `whats-new-pt.md` | `docs/project/whats-new.md`, `docs/pt/novidades.md` | the site's what's-new pages |
-| `news-en.md`, `news-pt.md` | `docs/news/2026-12-new-editor.md`, `docs/pt/noticia-2026-12-editor-novo.md` | the news post |
+| `news-home.md` | `src/content/news/2026-12-new-editor.md` in the home-site repo, only with `--site` | the announcement post (English) |
 
 **Edit the template, then render.** A rendered file starts with a comment that names its template.
 
 ```sh
-python3 tools/release/announce/render.py           # write the rendered files
+python3 tools/release/announce/render.py           # write the rendered files in this repo
+python3 tools/release/announce/render.py --site "$SITE"   # and the home-site post ($SITE: your checkout of UnBBayes/unbbayes.github.io)
 python3 tools/release/announce/render.py --check   # exit 1 if one is out of date
 python3 -m unittest discover tools/release/announce
 ```
 
-The Docs workflow runs `--check` and the tests, so a version bump in `versions.txt` without a render fails
+The Docs workflow runs `--check` (without `--site`) and the tests, so a version bump in `versions.txt` without a render fails
 CI. Placeholders are listed at the top of `render.py`: `{{core}}`, `{{plugin:<artifactId>}}`,
 `{{features}}`/`{{feature_first}}`/`{{feature_last}}`, the same for `bugs`, `{{previous}}` and
 `{{plugin_table}}`, whose rows (tier, plug-ins it also needs) are in `plugins.tsv`. An unknown placeholder or
@@ -49,26 +55,26 @@ Merge the PR when the release is published, so the site and the release go live 
 - [ ] **Assistant preview.** The posts present the UnBBayes Assistant as a preview (#488, #489). The
       assistant pages (`docs/user-guide/assistant.md`, `docs/pt/assistente.md`) say it is "not in a release
       yet": change that warning to "a preview in {{core}}" when the release ships.
-- [ ] **Home site.** A shorter English post, `src/content/news/2026-12-new-editor.md`, is in
-      UnBBayes/unbbayes.github.io#1 (with the RSS feed and the download page). It has no version numbers, but
-      its pictures are copies: after retaking the screenshots, copy `docs/assets/news/2026-12-new-editor/`
-      (`before/light` → `before`, `after/light` → `light`, `after/dark` → `dark`) into its
-      `public/news/2026-12-new-editor/`. Then set `draft: false` and merge that PR with this release.
-- [ ] **Links.** The release notes link to the site's news and what's-new pages, which exist only after
-      this PR is merged and the site is deployed.
+- [ ] **Home site.** Render with `--site` and commit the post in UnBBayes/unbbayes.github.io#1 (which also
+      has the RSS feed and the download page). Copy the retaken pictures there (below), set `draft: false`
+      and the date in `templates/news-home.md`, render again, and merge that PR with this release.
+- [ ] **Links.** The release notes link to the home-site post and the what's-new pages, which exist only
+      after both PRs are merged and both sites are deployed.
 
 ## Screenshots
 
-Every image in the news post is made by `tools/docs-screenshots/NewsPostShots.java`, which runs on both the
-current core and the SVN import (`eeaad58b0`, 4.22.18). From the repository root:
+Every picture in the post is made by `tools/docs-screenshots/NewsPostShots.java`, which runs on both the
+current core and the SVN import (`eeaad58b0`, 4.22.18). The "after" pictures live in `docs/assets/whats-new/`
+(the What's new and install pages use them) and are copied to the home site; the "before" ones are only on the
+home site. From the repository root, with `$SITE` set to your checkout of UnBBayes/unbbayes.github.io:
 
 ```sh
-D=docs/assets/news/2026-12-new-editor; N=examples/bn/net/asia.net
-tools/docs-screenshots/capture-before.sh NewsPostShots $N $D/before en
-tools/docs-screenshots/capture-before.sh NewsPostShots $N $D/before-pt pt
+N=examples/bn/net/asia.net; D=docs/assets/whats-new; S="$SITE/public/news/2026-12-new-editor"
 tools/docs-screenshots/capture.sh NewsPostShots $N $D/after en
 tools/docs-screenshots/capture.sh NewsPostShots $N $D/after-pt pt
+rm -rf $S/after && cp -R $D/after $S/after
+tools/docs-screenshots/capture-before.sh NewsPostShots $N $S/before en   # only if the scenario changes
 ```
 
-The "before" images only change if the scenario changes; the "after" ones should be redone from the release
-commit. Each run opens UnBBayes windows on the screen for about a minute.
+The "after" pictures should be redone from the release commit. Each run opens UnBBayes windows for about a
+minute; keep them off the main screen (see the dev-display notes, if you have them).

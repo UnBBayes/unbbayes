@@ -8,7 +8,7 @@ Páginas em português para quem está começando com o UnBBayes. O restante da 
    probabilidade, compilar, inserir evidências e ler as probabilidades a posteriori; depois, montar a rede
    do zero.
 
-3. [Novidades](novidades.md): o que mudou desde a 4.22.18; a história, com imagens
-   de antes e depois, está na notícia [Um editor novo](noticia-2026-12-editor-novo.md).
+3. [Novidades](novidades.md): o que mudou desde a 4.22.18; o anúncio, com imagens
+   de antes e depois, está no [site principal](https://unbbayes.github.io/news/2026-12-new-editor/) (em inglês).
 
 *In English: [Get started](../get-started/index.md).*

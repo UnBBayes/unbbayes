@@ -26,7 +26,8 @@ Novidades:
 - Java 21, Maven, cerca de 850 testes na integração contínua e um novo site de documentação com tutoriais
   testados, em inglês, com páginas em português.
 
-Imagens de antes e depois: https://unbbayes.github.io/unbbayes/pt/noticia-2026-12-editor-novo/
+Imagens de antes e depois (em inglês): https://unbbayes.github.io/news/2026-12-new-editor/
+Todas as mudanças: https://unbbayes.github.io/unbbayes/pt/novidades/
 Download (precisa do Java 21): https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 Documentação: https://unbbayes.github.io/unbbayes/pt/
 
@@ -39,7 +40,7 @@ Rommel Carvalho
 
 Saiu o UnBBayes {{core}}, a primeira versão desde 2020 do editor livre de redes bayesianas da UnB. Visual novo com
 tema escuro, desfazer/refazer, zoom, inferência em segundo plano e todos os plug-ins recompilados. Antes e depois:
-https://unbbayes.github.io/unbbayes/pt/noticia-2026-12-editor-novo/
+https://unbbayes.github.io/news/2026-12-new-editor/
 
 ## Post mais longo (LinkedIn e similares)
 
@@ -51,8 +52,8 @@ edição, zoom), inferência em segundo plano, muitas correções de formatos de
 recompilados e verificados com o núcleo atual. A documentação foi para um site novo, onde cada tutorial é
 testado: a integração contínua repete os passos e confere cada número da página.
 
-Imagens de antes e depois: https://unbbayes.github.io/unbbayes/pt/noticia-2026-12-editor-novo/
+Imagens de antes e depois (em inglês): https://unbbayes.github.io/news/2026-12-new-editor/
 Download: https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}
 
-Imagem sugerida: `docs/assets/news/2026-12-new-editor/after-pt/light/04-evidence.png`, ou o par antes/depois de
-`02-edit.png` lado a lado.
+Imagem sugerida: `docs/assets/whats-new/after-pt/light/04-evidence.png`, ou o par antes/depois de
+`02-edit.png` lado a lado (o "antes" está no repositório do site principal, `public/news/2026-12-new-editor/before/`).

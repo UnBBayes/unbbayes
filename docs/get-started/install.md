@@ -96,8 +96,8 @@ Large networks may need more memory: raise `-Xmx`, for example `java -Xmx4g -jar
 The main window opens with the **File**, **Edit**, **View**, **Window**, **Plugins** and **Help** menus.
 **Help → User guide** opens this site. Continue with [Your first Bayesian network](first-network.md).
 
-![The main window with asia.net open](../assets/news/2026-12-new-editor/after/light/02-edit.png#only-light)
-![The main window with asia.net open](../assets/news/2026-12-new-editor/after/dark/02-edit.png#only-dark)
+![The main window with asia.net open](../assets/whats-new/after/light/02-edit.png#only-light)
+![The main window with asia.net open](../assets/whats-new/after/dark/02-edit.png#only-dark)
 
 ### Language
 

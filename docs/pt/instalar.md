@@ -97,8 +97,8 @@ A janela principal abre com os menus **Arquivo**, **Editar**, **Exibir**, **Jane
 (em inglês: File, Edit, View, Window, Plugins, Help). **Ajuda → Guia do usuário** abre este site. Continue em
 [Sua primeira rede bayesiana](primeira-rede.md).
 
-![A janela principal com asia.net aberta](../assets/news/2026-12-new-editor/after-pt/light/02-edit.png#only-light)
-![A janela principal com asia.net aberta](../assets/news/2026-12-new-editor/after-pt/dark/02-edit.png#only-dark)
+![A janela principal com asia.net aberta](../assets/whats-new/after-pt/light/02-edit.png#only-light)
+![A janela principal com asia.net aberta](../assets/whats-new/after-pt/dark/02-edit.png#only-dark)
 
 ### Idioma
 

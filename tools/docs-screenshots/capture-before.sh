@@ -4,7 +4,7 @@
 # Usage, from the repository root:
 #   tools/docs-screenshots/capture-before.sh <Scenario> <network-file> <docs-image-folder> [en|pt] [commit]
 #   e.g. tools/docs-screenshots/capture-before.sh NewsPostShots examples/bn/net/asia.net \
-#          docs/assets/news/2026-12-new-editor/before
+#          "$SITE/public/news/2026-12-new-editor/before"   ($SITE: a checkout of UnBBayes/unbbayes.github.io)
 # The commit defaults to eeaad58b0, the code as imported from SVN (4.22.18). It is checked out as a
 # detached worktree in target/before-<commit> (reused on later runs), built there, and driven by the
 # scenario from this folder, so the scenario must only use API the old code already had.

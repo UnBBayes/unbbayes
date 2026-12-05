@@ -1,7 +1,7 @@
 UnBBayes {{core}} is the first release since 4.22.18 (2020, on SourceForge) and the first on GitHub. It brings a new editor, an Edit menu with undo and redo, faster and cancellable inference, fixes across file formats, inference and learning, and every plug-in rebuilt against the current core. Each supported plug-in has a tested tutorial.
 
-- **Read about it:** [UnBBayes {{core}}: a new editor](https://unbbayes.github.io/unbbayes/news/2026-12-new-editor/) (with before and after pictures) and [What's new in {{core}}](https://unbbayes.github.io/unbbayes/project/whats-new/).
-- **Em português:** [UnBBayes {{core}}: um editor novo](https://unbbayes.github.io/unbbayes/pt/noticia-2026-12-editor-novo/) e [Novidades da versão {{core}}](https://unbbayes.github.io/unbbayes/pt/novidades/).
+- **Read about it:** [UnBBayes {{core}}: a new editor](https://unbbayes.github.io/news/2026-12-new-editor/) (the announcement, with before and after pictures) and [What's new in {{core}}](https://unbbayes.github.io/unbbayes/project/whats-new/).
+- **Em português:** [Novidades da versão {{core}}](https://unbbayes.github.io/unbbayes/pt/novidades/).
 
 ## Install
 
