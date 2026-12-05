@@ -562,14 +562,19 @@ public class GlobalOptionsDialog extends JDialog {
 	static Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> sortByName(
 			Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> algorithms) {
 		final java.text.Collator collator = java.text.Collator.getInstance();
-		collator.setStrength(java.text.Collator.SECONDARY);
+		collator.setStrength(java.text.Collator.PRIMARY);
 		List<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>> entries = new ArrayList<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>>(
 				algorithms.entrySet());
 		Collections.sort(entries, new Comparator<Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>>() {
 			public int compare(Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> a,
 					Map.Entry<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> b) {
-				return collator.compare(String.valueOf(a.getKey().getText()),
+				int byName = collator.compare(String.valueOf(a.getKey().getText()),
 						String.valueOf(b.getKey().getText()));
+				if (byName != 0) {
+					return byName;
+				}
+				// same name at this strength: break the tie by the panel class, so the order is stable
+				return className(a.getValue()).compareTo(className(b.getValue()));
 			}
 		});
 		Map<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel> sorted = new LinkedHashMap<JRadioButtonMenuItem, InferenceAlgorithmOptionPanel>();
@@ -577,6 +582,10 @@ public class GlobalOptionsDialog extends JDialog {
 			sorted.put(entry.getKey(), entry.getValue());
 		}
 		return sorted;
+	}
+
+	private static String className(InferenceAlgorithmOptionPanel panel) {
+		return panel == null ? "" : panel.getClass().getName();
 	}
 
 	/**
