@@ -109,6 +109,7 @@ nav:
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
           - Redes multisseccionadas: pt/redes-multisseccionadas.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
+          - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Encontrar a explicação mais provável: pt/explicacao-mais-provavel.md
           - Preencher uma tabela com Noisy-MAX: pt/tabela-noisy-max.md
           - Escolher a árvore de junção incremental: pt/arvore-de-juncao-incremental.md
@@ -133,6 +134,7 @@ nav:
       - Update a network with new data with the API: tutorials/incremental-learning-api.md
       - A first MEBN model and query: tutorials/mebn.md
       - A first MEBN query with the API: tutorials/mebn-api.md
+      - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology in text mode: tutorials/prowl2-api.md
       - Find the most probable explanation: tutorials/most-probable-explanation.md
       - Find the most probable explanation with the API: tutorials/most-probable-explanation-api.md
