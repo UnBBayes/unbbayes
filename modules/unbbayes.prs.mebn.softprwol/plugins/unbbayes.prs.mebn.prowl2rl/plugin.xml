@@ -17,7 +17,7 @@
         <library type="resources" path="./" id="prowl2rl-definitions">
         	<export prefix="*"/>
         </library>
-        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.3-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.4-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>        
         <library type="code" path="lib/" id="lib">
