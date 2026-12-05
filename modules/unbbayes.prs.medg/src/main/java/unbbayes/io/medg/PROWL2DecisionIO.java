@@ -138,57 +138,86 @@ public class PROWL2DecisionIO extends Protege41CompatiblePROWL2IO implements IPR
 		prowlOntologyNamespaceURIs.add(PROWL_DECISION_URI);		
 		getNonPROWLClassExtractor().setPROWLOntologyNamespaceURIs(prowlOntologyNamespaceURIs);
 
-		// initialize IRI mapper, so that requests for PR-OWL2 Decision IRIs are delegated to local files;
-		try {
-			// extract local file
-			File prowl2DecisionDefinitionFile = null;	// this is going to be the file containing PR-OWL2 Decision definitions
+		// requests for the PR-OWL2 Decision IRI are delegated to the local copy
+		this.setPROWL2DecisionDefinitionIRIMapper(newPROWL2DecisionDefinitionIRIMapper());
+	}
+
+	/** The PR-OWL 2 ontologies a MEDG file imports, which the plug-in ships in {@code pr-owl/} (#681). */
+	private static final java.util.Map<IRI, String> LOCAL_FILE_NAMES = new java.util.HashMap<IRI, String>();
+	static {
+		LOCAL_FILE_NAMES.put(IRI.create(PROWL2_DECISION_URI), "pr-owl-decision.owl");
+		LOCAL_FILE_NAMES.put(IRI.create("http://www.pr-owl.org/pr-owl2-base.owl"), "pr-owl2-base.owl");
+		LOCAL_FILE_NAMES.put(IRI.create("http://www.pr-owl.org/pr-owl-ssbn.owl"), "pr-owl-ssbn.owl");
+	}
+
+	/**
+	 * Creates the mapper that resolves {@link #PROWL2_DECISION_URI}, and the {@code pr-owl2-base.owl} and
+	 * {@code pr-owl-ssbn.owl} it imports, to the copies the plug-in ships in {@code pr-owl/}: first as
+	 * resources of this class's loader (the plug-in's {@code resources/} folder), then as files relative to the
+	 * working directory (the module folder, in tests). pr-owl.org answers these IRIs with a redirect to an
+	 * HTML page, so the network copies can't be read.
+	 *
+	 * @return a mapper that answers {@code null} (read the IRI itself) for other IRIs or a missing copy
+	 */
+	protected OWLOntologyIRIMapper newPROWL2DecisionDefinitionIRIMapper() {
+		ClassLoader loader = this.getClass().getClassLoader();
+		return new LocalCopyMapper(loader);
+	}
+
+	/** See {@link PROWL2DecisionIO#newPROWL2DecisionDefinitionIRIMapper()}. */
+	private static final class LocalCopyMapper implements OWLOntologyIRIMapper {
+		private static final long serialVersionUID = 1L;
+		private final transient ClassLoader loader;
+
+		LocalCopyMapper(ClassLoader loader) {
+			this.loader = loader;
+		}
+
+		@Override
+		public IRI getDocumentIRI(IRI ontologyIRI) {
+			String name = LOCAL_FILE_NAMES.get(ontologyIRI);
+			if (name == null) {
+				return null;
+			}
+			String path = "pr-owl/" + name;
 			try {
-				// load file assuming that it is a plug-in resource (in such case, we must tell plug-in classloaders to look for files).
-				prowl2DecisionDefinitionFile = new File(this.getClass().getClassLoader().getResource(PROWL2_DECISION_MODEL_FILEPATH).toURI());
-			} catch (Exception e1) {
-				try {
-					Debug.println(this.getClass(), e1.getMessage() + " - Could not load pr-owl2-decision.owl from " + PROWL2_DECISION_MODEL_FILEPATH + " in plug-in's resource folder. Retry using project's root folder...", e1);
-				} catch (Throwable t) {
-					t.printStackTrace();
+				java.net.URL resource = loader == null ? null : loader.getResource(path);
+				if (resource != null) {
+					return IRI.create(resource.toURI());
 				}
-				try {
-					// retrying using file in project's root folder
-					prowl2DecisionDefinitionFile = new File(PROWL2_DECISION_MODEL_FILEPATH);
-					if (!prowl2DecisionDefinitionFile.exists()) {
-						prowl2DecisionDefinitionFile = null;
-					}
-				} catch (Exception e) {
-					try {
-						Debug.println(this.getClass(), e.getMessage() + " - Could not load pr-owl2-decision.owl from " + PROWL2_DECISION_MODEL_FILEPATH + " in project's root folder.", e);
-					} catch (Throwable t) {
-						t.printStackTrace();
-					}
+				File file = new File(path);
+				if (file.isFile()) {
+					return IRI.create(file.getAbsoluteFile());
 				}
+			} catch (Exception e) {
+				Debug.println(PROWL2DecisionIO.class, "Could not find " + path + ": " + e.getMessage(), e);
 			}
-			// check if local definition was found
-			if (prowl2DecisionDefinitionFile != null) {
-				// initialize default IRI mapper, so that it uses local file
-				this.setPROWL2DecisionDefinitionIRIMapper(new SimpleIRIMapper(
-							IRI.create(PROWL2_DECISION_URI), 					// the PR-OWL2 Decision IRI will be translated to...
-							IRI.create(prowl2DecisionDefinitionFile)			// ...this IRI (local file)
-						));
-			} else {
-				// no local file was found
-				try {
-					Debug.println(this.getClass(), "Could not initialize PR-OWL2 Decision IRI mapper using local file. Calls to PR-OWL2 Decision definitions will be requested to " + PROWL2_DECISION_URI);
-				} catch (Throwable t) {
-					t.printStackTrace();
-				}
-				// instead of using null, use identity (i.e. IPROWL2ModelUser.PROWL2_NAMESPACEURI maps to itself)
-				IRI prowl2DecisionIRI = IRI.create(PROWL2_DECISION_URI);
-				this.setPROWL2DecisionDefinitionIRIMapper(new SimpleIRIMapper(prowl2DecisionIRI, prowl2DecisionIRI));
-			}
-		} catch (Throwable t) {
-			t.printStackTrace();
+			Debug.println(PROWL2DecisionIO.class, "No local copy of " + ontologyIRI + "; the OWL API will read it from the network.");
+			return null;
 		}
 	}
 	
 	
+
+	/**
+	 * Maps the PR-OWL 2 and PR-OWL 2 Decision definitions IRIs to the copies the plug-ins ship, before a
+	 * file is loaded (#681, as #601 did for PR-OWL 2 RL). pr-owl.org answers
+	 * {@code http://www.pr-owl.org/pr-owl-decision.owl} with a redirect to an HTML page, so a MEDG file,
+	 * which imports it, could not be opened: the decision mapper used to be added only when saving.
+	 *
+	 * @param manager the manager about to load a file
+	 */
+	@Override
+	protected void addLocalIRIMappers(OWLOntologyManager manager) {
+		super.addLocalIRIMappers(manager);
+		// the decision definitions import pr-owl2.owl, so both must resolve locally
+		if (this.getProwl2DefinitionIRIMapper() != null) {
+			manager.addIRIMapper(this.getProwl2DefinitionIRIMapper());
+		}
+		if (this.getPROWL2DecisionDefinitionIRIMapper() != null) {
+			manager.addIRIMapper(this.getPROWL2DecisionDefinitionIRIMapper());
+		}
+	}
 
 	/* (non-Javadoc)
 	 * @see unbbayes.io.mebn.owlapi.OWLAPICompatiblePROWL2IO#saveMebn(java.io.File, unbbayes.prs.mebn.MultiEntityBayesianNetwork)
@@ -368,6 +397,10 @@ public class PROWL2DecisionIO extends Protege41CompatiblePROWL2IO implements IPR
 	 * @return the prowl2DecisionDefinitionIRIMapper
 	 */
 	public OWLOntologyIRIMapper getPROWL2DecisionDefinitionIRIMapper() {
+		if (prowl2DecisionDefinitionIRIMapper == null) {
+			// initialize() may not have run yet when a superclass loads a file (#681)
+			prowl2DecisionDefinitionIRIMapper = newPROWL2DecisionDefinitionIRIMapper();
+		}
 		return prowl2DecisionDefinitionIRIMapper;
 	}
 
