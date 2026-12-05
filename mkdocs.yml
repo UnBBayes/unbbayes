@@ -85,7 +85,11 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
 
@@ -186,6 +190,11 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+  - Design:
+      - Overview: design/index.md
+      - Strategy: design/strategy.md
+      - Template: design/template.md
+      - Web platform: design/web-platform.md
   - Project:
       - project/index.md
       - Wiki home page: wiki/home.md
