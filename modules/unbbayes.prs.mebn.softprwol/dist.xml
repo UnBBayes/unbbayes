@@ -44,6 +44,9 @@
       <includes>
         <include>FraudInPublicProcurement.ubf</include>
         <include>FraudInPublicProcurement.owl</include>
+        <!-- facts for the Triplestore Reasoner, to load into the triplestore (#606) -->
+        <include>FraudInPublicProcurement-data.ttl</include>
+        <include>FraudInPublicProcurement-graphdb.ttl</include>
       </includes>
     </fileSet>
   </fileSets>

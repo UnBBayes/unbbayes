@@ -489,7 +489,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 				OrdinaryVariable ov1 = pointer.getArgument(0); 
 				for(OVInstance ovInstance: ovInstanceList){
 					if(ovInstance.getOv().equals(ov1)){
-						subjectName = "<" + ovInstance.getEntity().getInstanceName() + ">"; 
+						subjectName = "<" + toIRI(ovInstance) + ">"; 
 						break; 
 					}
 				}
@@ -502,7 +502,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 				
 				for(OVInstance ovInstance: ovInstanceList){
 					if(ovInstance.getOv().equals(ov2)){
-						objectName = "<" + ovInstance.getEntity().getInstanceName() + ">"; 
+						objectName = "<" + toIRI(ovInstance) + ">"; 
 						break; 
 					}
 				}
@@ -577,7 +577,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 					
 					for(OVInstance ovInstance: ovInstanceList){
 						if(ovInstance.getOv().equals(ov)){
-							argumentName = "<" + ovInstance.getEntity().getInstanceName() + ">"; 
+							argumentName = "<" + toIRI(ovInstance) + ">"; 
 							break; 
 						}
 					}
@@ -666,7 +666,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 			}
 		}else{
 			rName = "<" + 
-					rOVInstance.getEntity().getInstanceName() + 
+					toIRI(rOVInstance) + 
 					">";
 		}
 
@@ -697,7 +697,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 			}
 		}else{
 			lName = "<" + 
-					lOVInstance.getEntity().getInstanceName() + 
+					toIRI(lOVInstance) + 
 					">";
 		}
 		
@@ -770,10 +770,10 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 		query+= " FILTER (";
 		
 		query+= "?X = " + "<" + 
-		        rOVInstance.getEntity().getInstanceName() + 
+		        toIRI(rOVInstance) + 
 		        "> && ";  
 		query+= "?Y = " + "<" + 
-		        lOVInstance.getEntity().getInstanceName() + 
+		        toIRI(lOVInstance) + 
 		        "> && ";		
 		
 		if(positive){
@@ -832,7 +832,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 				throw new IllegalArgumentException("Ordinary Variable Fault don't found for argument of context formula.");
 			}
 		}else{
-			entityString = "<" + rOVInstance.getEntity().getInstanceName() + ">"; 
+			entityString = "<" + toIRI(rOVInstance) + ">"; 
 		}
 		
 		//Type of node have to be ObjectEntity 
@@ -850,7 +850,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 			for(OVInstance ovInstance: ovInstanceList){
 				if(ovInstance.getOv().equals(ov)){
 					argOVInstance = ovInstance; 
-					argString = "<" + argOVInstance.getEntity().getInstanceName() + ">"; 
+					argString = "<" + toIRI(argOVInstance) + ">"; 
 					break; 
 				}
 			}
@@ -979,7 +979,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 				for(OVInstance ovInstance: ovInstanceList){
 					if(ovInstance.getOv().equals(ov)){
 						argInstance = ovInstance; 
-						ovInstanceArgumentURI = "<"  + ovInstance.getEntity().getInstanceName() + ">";
+						ovInstanceArgumentURI = "<"  + toIRI(ovInstance) + ">";
 						break; 
 					}
 				}
@@ -1118,7 +1118,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 		                    this.getDefaultMEBN() + " Argument " + ov + " don't filled.");
 				}
 			}else{
-				argument = "<" + argOVInstance.getEntity().getInstanceName() + ">"; 
+				argument = "<" + toIRI(argOVInstance) + ">"; 
 			}
 			
 			Map<Argument, Map<OWLProperty<?,?>, Integer>> argumentMappings = 
@@ -1220,7 +1220,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 			                    this.getDefaultMEBN() + " Argument " + ov + " don't filled.");
 					}
 				}else{
-					argument = "<" + argOVInstance.getEntity().getInstanceName() + ">"; 
+					argument = "<" + toIRI(argOVInstance) + ">"; 
 				}
 				
 				// if there is no valid mapping, use default (use the one in definesUncertaintyOf, and isSubjectIn)
@@ -1651,9 +1651,8 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 			throw new IllegalArgumentException("This knowledge base cannot handle resident nodes with 0 arguments. Resident node = " + residentNode);
 		}
 
-		if (triplestoreController.isConnected() == false) {
-			throw new IllegalStateException("Database disconnected.");
-		}
+		// a clear message instead of a query against no repository (#606)
+		triplestoreController.checkConnected();
 
 		
 		String query = null; 
@@ -1673,7 +1672,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 
 				query = GENERAL_PREFIX_DECLARATION + 
 						"SELECT ?X " + 
-						"WHERE { " + "<" + listArguments.iterator().next().getEntity().getInstanceName()
+						"WHERE { " + "<" + toIRI(listArguments.iterator().next())
 						+ ">" + " " + "<" + propertyIRI + ">" + " " + "?X" + " . }"; 
 
 			}else{ 
@@ -1702,13 +1701,13 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 							query = GENERAL_PREFIX_DECLARATION + 
 									"SELECT ?X " + 
 									"WHERE { " + "?X" + " " + "<" + propertyIRI + ">" + " " + 
-									"<" + listArguments.iterator().next().getEntity().getInstanceName() + ">" + " "  + " . }"; 
+									"<" + toIRI(listArguments.iterator().next()) + ">" + " "  + " . }"; 
 						}
 					} // Argument was not mapped with isSubjectIn or isObjectIn. Assume default
 					if(query == null){
 						query = GENERAL_PREFIX_DECLARATION + 
 								"SELECT ?X " + 
-								"WHERE { " + "<" + listArguments.iterator().next().getEntity().getInstanceName()
+								"WHERE { " + "<" + toIRI(listArguments.iterator().next())
 								+ ">" + " " + "<" + propertyIRI + ">" + " " + "?X" + " . }"; 
 					}
 				}
@@ -1729,11 +1728,11 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 				String objectName = null; 
 				
 				if(residentNode.getOrdinaryVariableByIndex(0).equals(ovi1.getOv())){
-					subjectName = ovi1.getEntity().getInstanceName();
-					objectName = ovi2.getEntity().getInstanceName(); 
+					subjectName = toIRI(ovi1);
+					objectName = toIRI(ovi2); 
 				}else{
-					subjectName = ovi2.getEntity().getInstanceName();
-					objectName = ovi1.getEntity().getInstanceName(); 
+					subjectName = toIRI(ovi2);
+					objectName = toIRI(ovi1); 
 				}
 				
 				Map<Argument, Map<OWLProperty<?,?>, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(
@@ -1875,14 +1874,14 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 						}
 
 						if(isSubjectIn){
-							query+= "<" + argInstance.getEntity().getInstanceName() + "> " + 
+							query+= "<" + toIRI(argInstance) + "> " + 
 									"<" + property.getIRI() + ">" + " " + 
 									"_:a1" + " " + 
 									"." + " "; 
 						}else{
 							query+= " _:a1" + " " + 
 									"<" + property.getIRI() + ">" + " " +   
-									"<" + argInstance.getEntity().getInstanceName() + "> " + 
+									"<" + toIRI(argInstance) + "> " + 
 									"." + " "; 
 						}
 					}
@@ -1929,14 +1928,14 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 						}
 
 						if(isSubjectIn){
-							query+= "<" + argInstance.getEntity().getInstanceName() + "> " + 
+							query+= "<" + toIRI(argInstance) + "> " + 
 									"<" + property.getIRI() + ">" + " " + 
 									"_:a1" + " " + 
 									"." + " "; 
 						}else{
 							query+= " _:a1" + " " + 
 									"<" + property.getIRI() + ">" + " " +   
-									"<" + argInstance.getEntity().getInstanceName() + "> " + 
+									"<" + toIRI(argInstance) + "> " + 
 									"." + " "; 
 						}
 					}
@@ -2098,7 +2097,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 
 				query = GENERAL_PREFIX_DECLARATION + 
 						"SELECT ?X " + 
-						"WHERE { " + "<" + listArguments.iterator().next().getEntity().getInstanceName()
+						"WHERE { " + "<" + toIRI(listArguments.iterator().next())
 						+ ">" + " " + "<" + propertyIRI + ">" + " " + "?X" + " . }"; 
 
 			}else{ 
@@ -2125,13 +2124,13 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 							query = GENERAL_PREFIX_DECLARATION + 
 									"SELECT ?X " + 
 									"WHERE { " + "?X" + " " + "<" + propertyIRI + ">" + " " + 
-									"<" + listArguments.iterator().next().getEntity().getInstanceName() + ">" + " "  + " . }"; 
+									"<" + toIRI(listArguments.iterator().next()) + ">" + " "  + " . }"; 
 						}
 					} // Argument was not mapped with isSubjectIn or isObjectIn. Assume default
 					if(query == null){
 						query = GENERAL_PREFIX_DECLARATION + 
 								"SELECT ?X " + 
-								"WHERE { " + "<" + listArguments.iterator().next().getEntity().getInstanceName()
+								"WHERE { " + "<" + toIRI(listArguments.iterator().next())
 								+ ">" + " " + "<" + propertyIRI + ">" + " " + "?X" + " . }"; 
 					}
 				}
@@ -2153,11 +2152,11 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 				String objectName = null; 
 				
 				if(resident.getOrdinaryVariableByIndex(0).equals(ovi1.getOv())){
-					subjectName = ovi1.getEntity().getInstanceName();
-					objectName = ovi2.getEntity().getInstanceName(); 
+					subjectName = toIRI(ovi1);
+					objectName = toIRI(ovi2); 
 				}else{
-					subjectName = ovi2.getEntity().getInstanceName();
-					objectName = ovi1.getEntity().getInstanceName(); 
+					subjectName = toIRI(ovi2);
+					objectName = toIRI(ovi1); 
 				}
 				
 				Map<Argument, Map<OWLProperty<?,?>, Integer>> argumentMappings = getMappingArgumentExtractor().getOWLPropertiesOfArgumentsOfSelectedNode(
@@ -2286,14 +2285,14 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 						}
 
 						if(isSubjectIn){
-							query+= "<" + argInstance.getEntity().getInstanceName() + "> " + 
+							query+= "<" + toIRI(argInstance) + "> " + 
 									"<" + property.getIRI() + ">" + " " + 
 									"_:a1" + " " + 
 									"." + " "; 
 						}else{
 							query+= " _:a1" + " " + 
 									"<" + property.getIRI() + ">" + " " +   
-									"<" + argInstance.getEntity().getInstanceName() + "> " + 
+									"<" + toIRI(argInstance) + "> " + 
 									"." + " "; 
 						}
 					}
@@ -2340,14 +2339,14 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 						}
 
 						if(isSubjectIn){
-							query+= "<" + argInstance.getEntity().getInstanceName() + "> " + 
+							query+= "<" + toIRI(argInstance) + "> " + 
 									"<" + property.getIRI() + ">" + " " + 
 									"_:a1" + " " + 
 									"." + " "; 
 						}else{
 							query+= " _:a1" + " " + 
 									"<" + property.getIRI() + ">" + " " +   
-									"<" + argInstance.getEntity().getInstanceName() + "> " + 
+									"<" + toIRI(argInstance) + "> " + 
 									"." + " "; 
 						}
 					}
@@ -2405,7 +2404,7 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 			for(OVInstance ovInstance: ovInstanceList){
 				if(ovInstance.getOv().equals(ov)){
 					find=true; 
-					variableInstanceList[i] = "<" + ovInstance.getEntity().getInstanceName() + ">" ; 
+					variableInstanceList[i] = "<" + toIRI(ovInstance) + ">" ; 
 					break; 
 				}
 			}
@@ -2723,6 +2722,66 @@ public class TriplestoreKnowledgeBase implements KnowledgeBase {
 	public String getSupportedLocalFileDescription(boolean isLoad) {
 		// TODO Auto-generated method stub
 		return null;
+	}
+
+	/**
+	 * The IRI of an ordinary variable's value, to write between angle brackets in a SPARQL query (#606).
+	 * <p>
+	 * The Query dialog and the MEBN editor name individuals by their short names ({@code procurement1}), which
+	 * SPARQL rejects as relative IRIs. A short name is resolved against the namespace of its type's IRI, as the
+	 * ontology was loaded: {@code procurement1} of type {@code ...ProcurementFraud.owl#Procurement} becomes
+	 * {@code ...ProcurementFraud.owl#procurement1}. If the type has no IRI, the ontology's own IRI is used. Names
+	 * that are IRIs already (the triplestore returns full IRIs) are kept.
+	 *
+	 * @param ovInstance an ordinary variable and its value
+	 * @return the value's IRI, without angle brackets
+	 */
+	protected String toIRI(OVInstance ovInstance) {
+		String name = ovInstance.getEntity().getInstanceName();
+		if (name == null || isAbsoluteIRI(name)) {
+			return name;
+		}
+		String namespace = null;
+		Type type = ovInstance.getEntity().getType();
+		if (type == null && ovInstance.getOv() != null) {
+			type = ovInstance.getOv().getValueType();
+		}
+		if (type != null && defaultMEBN != null) {
+			ObjectEntity entity = defaultMEBN.getObjectEntityContainer().getObjectEntityByType(type);
+			IRI typeIRI = (entity == null) ? null : IRIAwareMultiEntityBayesianNetwork.getIRIFromMEBN(defaultMEBN, entity);
+			if (typeIRI != null) {
+				namespace = namespaceOf(typeIRI.toString());
+			}
+		}
+		if (namespace == null) {
+			try {
+				// no IRI for the type: fall back to the ontology's IRI, if a reasoner keeps the ontology
+				IRI ontologyIRI = getOWLOntology().getOntologyID().getOntologyIRI();
+				if (ontologyIRI != null) {
+					namespace = ontologyIRI.toString() + "#";
+				}
+			} catch (RuntimeException e) {
+				Debug.println(getClass(), "No ontology IRI to resolve " + name, e);
+			}
+		}
+		return (namespace == null) ? name : namespace + name;
+	}
+
+	/**
+	 * @param name a name or an IRI
+	 * @return true if it starts with a scheme ({@code http:}, {@code urn:}...), as an absolute IRI does
+	 */
+	static boolean isAbsoluteIRI(String name) {
+		return name.matches("[A-Za-z][A-Za-z0-9+.-]*:.*");
+	}
+
+	/**
+	 * @param iri an absolute IRI
+	 * @return the IRI up to and including its last {@code #} or {@code /}, or null if it has neither
+	 */
+	static String namespaceOf(String iri) {
+		int end = Math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'));
+		return (end < 0) ? null : iri.substring(0, end + 1);
 	}
 
 	private String createBlankNode(){

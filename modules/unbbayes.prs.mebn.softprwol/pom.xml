@@ -3,7 +3,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes.gui.mebn.prowl2rl</artifactId>
-	<version>1.0.4-SNAPSHOT</version>
+	<version>1.0.6-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -33,7 +33,25 @@
 		<name>Universidade de Brasilia</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<properties>
+		<!-- Felix 2.0 (embedded Protégé 4.1, which opens PR-OWL 2 RL files) needs these on Java 9+, as the core
+			jar's manifest gives them to users (#585); surefire passes argLine to the forked test JVM (#606). -->
+		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
+	</properties>
 	<build>
+		<testResources>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
+			<!-- The Protégé bundles the reader starts, from the Protégé module (its zip ships them the same way),
+				so tests can open the example (#606) -->
+			<testResource>
+				<directory>../unbbayes.gui.mebn.ontology.protege/src/test/resources</directory>
+				<includes>
+					<include>protege/**</include>
+				</includes>
+			</testResource>
+		</testResources>
 		<plugins>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>

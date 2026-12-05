@@ -20,7 +20,7 @@ unbbayes.datamining                                       1.1.5   # 1.1.3 + 2 bu
 unbbayes.metaphor                                         1.1.2   # 1.1.0 + 2 bugs
 unbbayes.metaphor.afin                                    1.2.1   # 1.2.0 + 1 bug
 unbbayes.prs.mebn                                         1.20.19 # 1.19.15 + 1 feature, 4 bugs
-unbbayes.gui.mebn.prowl2rl                                1.0.4   # 1.0.0 + 4 bugs
+unbbayes.gui.mebn.prowl2rl                                1.0.6   # 1.0.0 + 6 bugs
 unbbayes.prs.mebn.ontology.prowl2.textmode                1.0.3   # 1.0.0 (RELEASE.txt) + 3 bugs
 unbbayes.gui.mebn.ontology.protege                        1.2.10  # 1.2.7 + 3 bugs
 unbbayes.prs.prm2                                         0.2.4   # 0.2 + 4 bugs
