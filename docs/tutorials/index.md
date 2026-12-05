@@ -27,7 +27,7 @@ the plug-in installed from its ZIP, as you install it.
 | Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
 | Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) | Verified |
 | MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
-| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md) | Verified (Protégé editor: not verified, [#600](https://github.com/UnBBayes/unbbayes/issues/600); PR-OWL 2 RL: not verified, [#601](https://github.com/UnBBayes/unbbayes/issues/601)) |
+| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md) | Verified (PR-OWL 2 RL: opening verified, queries not verified, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
 
 ### Experimental plug-ins
 

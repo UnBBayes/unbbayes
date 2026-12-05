@@ -62,6 +62,21 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
       $D/plugins/unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.3-SNAPSHOT/resources/VehicleIdentification/VehicleIdentification.ubf \
       docs/assets/tutorials/prowl2
     ```
+- `Prowl2ProtegeTutorial.java` and `Prowl2RlTutorial.java`: the Protégé and PR-OWL 2 RL sections of the same
+  page. They run `Prowl2Tutorial`'s steps with another reader and knowledge base; the RL one stops at MEBN
+  Options, since its queries need a GraphDB server (#606). `capture.sh` passes the core jar's `Add-Opens` to
+  Java, as `java -jar` does: the Protégé plug-in needs them.
+
+    ```sh
+    D=target/plugin-check/check/unbbayes.gui.mebn.ontology.protege-1.2.10-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2ProtegeTutorial \
+      $D/plugins/unbbayes.gui.mebn.ontology.protege-1.2.10-SNAPSHOT/examples/VehicleIdentification/VehicleIdentification.ubf \
+      docs/assets/tutorials/prowl2-protege
+    D=target/plugin-check/check/unbbayes.gui.mebn.prowl2rl-1.0.4-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2RlTutorial \
+      $D/plugins/unbbayes.gui.mebn.prowl2rl-1.0.4-SNAPSHOT/examples/FraudInPublicProcurement.ubf \
+      docs/assets/tutorials/prowl2-rl
+    ```
 - `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
   plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder
   `plugins/unbbayes.metaphor.afin-*` of the AFIN download to its `plugins/`. Pass that download's
