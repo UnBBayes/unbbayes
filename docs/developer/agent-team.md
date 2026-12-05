@@ -84,7 +84,7 @@ the test, and don't count them against a PR.
 | Where | What | Tracked in |
 |---|---|---|
 | core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
-| OptimizerUtils | `UserActivitySimulatorTest`: 3 failures (needs R); `SimulatedUserStatisticsCalculatorTest`: 2 failures; `JavaSimulatorWrapperTest`: 2 errors (out of memory) | #608, #619 |
+| OptimizerUtils | `UserActivitySimulatorTest`: 3 failures (needs R); `SimulatedUserStatisticsCalculatorTest`: 2 failures | #608, #619 |
 | Protege | 7 errors | — |
 | MEDG | `PROWL2DecisionIOTest`: 1 error | — |
 | Spring Boot server | 3 failures (placeholder tests) | — |

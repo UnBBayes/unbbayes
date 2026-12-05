@@ -457,5 +457,9 @@ public class JavaSimulatorWrapperTest extends TestCase {
 		assertEquals("30", wrapper.getAlertSampleArgument());
 		wrapper.setNumUsers(4214);
 		assertEquals("30", wrapper.getAlertSampleArgument());
+		// the default total (15) is below the 30 alert samples: 10 users still give -1
+		wrapper.setStratifiedSampleNumTotal(15);
+		wrapper.setNumUsers(10);
+		assertEquals("-1", wrapper.getAlertSampleArgument());
 	}
 }
