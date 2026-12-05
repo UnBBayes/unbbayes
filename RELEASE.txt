@@ -1,4 +1,4 @@
-UNBBAYES VERSION 4.37.57
+UNBBAYES VERSION 4.37.58
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).
 Changes that only touch tests, the build, CI or the documentation are not counted.
@@ -62,6 +62,7 @@ Number	Request ID	Summary
 55	483		Two separate moves of the same node were merged into one undo step.
 56	484		Table functions (normalize, uniform, fill uniform) could not be undone.
 57	438		The evidence tree used a decimal point whatever the interface language.
+58	585		On Java 9 and later the PR-OWL 2 (Protégé) plug-in could not start; the jar now opens the packages it needs.
 
 
 UNBBAYES VERSION 4.22.18

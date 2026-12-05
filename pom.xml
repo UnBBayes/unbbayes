@@ -4,7 +4,7 @@
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes</artifactId>
 	<name>UnBBayes</name>
-	<version>4.37.57-SNAPSHOT</version>
+	<version>4.37.58-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -251,6 +251,9 @@
 							<!-- trackpad pinch-to-zoom on macOS (unbbayes.draw.MacGestures, issue #59);
 								ignored on other platforms and Java versions without the package -->
 							<Add-Exports>java.desktop/com.apple.eawt.event</Add-Exports>
+							<!-- the PR-OWL 2 Protégé plug-in embeds Protégé 4.1 on Felix 2.0, which reaches into these
+								packages by reflection; without them it cannot start on Java 9+ (issue #585) -->
+							<Add-Opens>java.base/java.security java.base/java.net</Add-Opens>
 						</manifestEntries>
 					</archive>
 				</configuration>
