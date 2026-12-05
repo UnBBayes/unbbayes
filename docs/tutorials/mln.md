@@ -115,20 +115,19 @@ export PATH="$(brew --prefix postgresql@17)/bin:$PATH"
 export LC_ALL=en_US.UTF-8   # on macOS the server doesn't start without a locale
 
 # a new database cluster: your own user logs in on this computer, others need a password
-initdb -D ~/tuffy-db --auth-local=peer --auth-host=md5
+initdb -D ~/tuffy-db --auth-local=peer --auth-host=scram-sha-256
 pg_ctl -D ~/tuffy-db -l ~/tuffy-db/server.log start
 
 # Tuffy's user and database; choose your own password
-psql -d postgres -c "SET password_encryption = 'md5'" \
-    -c "CREATE ROLE tuffer LOGIN SUPERUSER PASSWORD 'choose-a-password'" \
+psql -d postgres -c "CREATE ROLE tuffer LOGIN SUPERUSER PASSWORD 'choose-a-password'" \
     -c "CREATE DATABASE tuffydb OWNER tuffer"
 ```
 
 Why these settings:
 
-- **md5 passwords.** The plug-in ships an old PostgreSQL driver that can't log in with the newer
-  `scram-sha-256` passwords, PostgreSQL's default ([#653](https://github.com/UnBBayes/unbbayes/issues/653)), so
-  the password is stored as md5 and `--auth-host=md5` asks for it that way.
+- **scram-sha-256 passwords.** PostgreSQL stores passwords this way by default, and `--auth-host=scram-sha-256`
+  asks for them this way (without it, `initdb` lets anyone on your computer in with no password). The plug-in
+  logs in with them from version 1.0.6 on ([#653](https://github.com/UnBBayes/unbbayes/issues/653)).
 - **SUPERUSER.** Tuffy creates functions in the C language in its database, which only a superuser may do. The
   server listens on your own computer only (`localhost`, PostgreSQL's default).
 - **PostgreSQL 14 or later** needs MLN plug-in 1.0.5 or later ([#652](https://github.com/UnBBayes/unbbayes/issues/652)).
@@ -209,8 +208,6 @@ also have cancer, so smoking costs weight.
 - [#663](https://github.com/UnBBayes/unbbayes/issues/663): Tuffy's answers are rough: marginals change with each
   run and stay off the exact values even with many samples; the MAP answer misses Bob in about one run of eight;
   people no formula touches are not listed.
-- [#653](https://github.com/UnBBayes/unbbayes/issues/653): the plug-in's PostgreSQL driver can't use
-  `scram-sha-256` passwords, hence md5 in step 3.
 - [#654](https://github.com/UnBBayes/unbbayes/issues/654): if Tuffy fails (for example a formula that uses an
   undeclared predicate), UnBBayes closes. Save your other work before **Infer**.
 - [#509](https://github.com/UnBBayes/unbbayes/issues/509): unless UnBBayes is started from its own folder,

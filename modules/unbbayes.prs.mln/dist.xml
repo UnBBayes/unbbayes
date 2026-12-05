@@ -58,6 +58,8 @@
   <scope>runtime</scope>
   <includes>
   <include>tuffy:tuffy</include>
+  <!-- the PostgreSQL driver, 42.x (#653); plugin.xml names its jar -->
+  <include>org.postgresql:postgresql</include>
   </includes>
   </dependencySet>
     </dependencySets>

@@ -1,11 +1,12 @@
 package unbbayes.prs.mln;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assume.assumeNoException;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -28,7 +29,7 @@ import tuffy.util.UIMan;
  * <p>
  * <b>Needs a PostgreSQL server, so it is skipped without one</b> (CI has none). The settings are read like the
  * plug-in's, from the file named by the environment variable {@value #SETTINGS_VARIABLE}, or else from
- * {@code ~/.unbbayes/mln.properties}; the test is skipped if neither exists or the server doesn't answer. How to set
+ * {@code ~/.unbbayes/mln.properties}; the test is skipped if neither exists or nothing listens there. How to set
  * up a server: the MLN tutorial ({@code docs/tutorials/mln.md}, "Infer").
  * <p>
  * Tuffy calls {@code System.exit} on errors (#654): if this test makes the test JVM exit, Tuffy failed.
@@ -41,20 +42,51 @@ public class SmokeInferenceTest {
 	/** The example's folder; the tests run in the module's folder. */
 	static final File SAMPLES = new File("samples/smoke");
 
-	/** @return the settings, or skips the test if there are none or the server doesn't answer */
+	/**
+	 * @return the settings, or skips the test if there are none or nothing listens at their host and port. A server
+	 *         that answers but refuses the login (e.g. a scram-sha-256 password the driver can't do, #653) fails
+	 *         the test instead of skipping it.
+	 */
 	static DatabaseConfiguration reachableServer() throws IOException {
 		String path = System.getenv(SETTINGS_VARIABLE);
 		File file = path != null ? new File(path) : DatabaseConfiguration.userConfigurationFile();
 		assumeTrue("no PostgreSQL settings (" + file + "): skipped", file.isFile());
 		DatabaseConfiguration settings = new DatabaseConfiguration(file);
+		assumeTrue("nothing listens at " + settings.getJdbc() + ": skipped", listening(settings.getJdbc()));
 		try {
 			Connection connection = DriverManager.getConnection(settings.getJdbc(), settings.getUser(),
 					settings.getPassword());
 			connection.close();
 		} catch (SQLException e) {
-			assumeNoException("PostgreSQL at " + settings.getJdbc() + " doesn't answer: skipped", e);
+			throw new AssertionError("PostgreSQL at " + settings.getJdbc() + " answers, but the login fails: "
+					+ e.getMessage(), e);
 		}
 		return settings;
+	}
+
+	/**
+	 * @param jdbc a {@code jdbc:postgresql://host[:port]/database} address
+	 * @return true if something accepts a TCP connection at its host and port (5432 if none) within 2 seconds
+	 */
+	static boolean listening(String jdbc) {
+		Matcher m = Pattern.compile("jdbc:postgresql://([^/:]+)(?::(\\d+))?/.*").matcher(jdbc);
+		if (!m.matches()) {
+			return false;
+		}
+		int port = m.group(2) == null ? 5432 : Integer.parseInt(m.group(2));
+		Socket socket = new Socket();
+		try {
+			socket.connect(new InetSocketAddress(m.group(1), port), 2000);
+			return true;
+		} catch (IOException e) {
+			return false;
+		} finally {
+			try {
+				socket.close();
+			} catch (IOException e) {
+				// nothing to do
+			}
+		}
 	}
 
 	/**

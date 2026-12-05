@@ -40,20 +40,23 @@ public class DatabaseErrorsTest {
 		assertTrue(message, message.contains(settings.getConfigFileName()));
 		assertFalse("never the password: " + message, message.contains("s3cret"));
 		assertFalse("the old typo: " + message, message.contains("fail!"));
-		assertFalse("no SCRAM hint for other errors: " + message, message.contains("md5"));
 		assertTrue("suggests the per-user file: " + message,
 				message.contains("Tip: put your settings in " + DatabaseConfiguration.userConfigurationFile().getPath()));
 		assertTrue(DatabaseErrors.connectionErrorTitle(Locale.ENGLISH).contains("MLN"));
 	}
 
-	/** When the server asks for SCRAM, which the plug-in's driver can't do (#653), the message says what to do. */
+	/**
+	 * The plug-in's driver logs in with scram-sha-256 passwords (#653), so no message tells the user to give an md5
+	 * password any more, in either language.
+	 */
 	@Test
-	public void scramHint() throws IOException {
-		String message = DatabaseErrors.connectionError(settings(""),
-				new SQLException("The authentication type 10 is not supported."), Locale.ENGLISH);
-		assertTrue(message, message.contains("scram-sha-256"));
-		assertTrue(message, message.contains("md5"));
-		assertTrue("one apostrophe: " + message, message.contains("plug-in's PostgreSQL driver"));
+	public void noMd5Workaround() throws IOException {
+		SQLException refused = new SQLException("password authentication failed for user \"tuffer\"");
+		for (Locale locale : new Locale[] { Locale.ENGLISH, new Locale("pt", "BR") }) {
+			String message = DatabaseErrors.connectionError(settings(""), refused, locale);
+			assertFalse(message, message.contains("md5"));
+			assertFalse(message, DatabaseErrors.resources(locale).containsKey("dbScramHint"));
+		}
 	}
 
 	/** Without settings, the message says where to put them: the per-user file. */
@@ -72,10 +75,10 @@ public class DatabaseErrorsTest {
 	public void portuguese() throws IOException {
 		Locale pt = new Locale("pt", "BR");
 		String message = DatabaseErrors.connectionError(settings(""),
-				new SQLException("The authentication type 10 is not supported."), pt);
+				new SQLException("Connection refused."), pt);
 		assertTrue(message, message.contains("precisa de um servidor de banco de dados PostgreSQL"));
 		assertTrue(message, message.contains("como usuário tuffer"));
-		assertTrue(message, message.contains("senha md5"));
+		assertTrue(message, message.contains("Connection refused."));
 		assertTrue(message, message.contains("Dica: coloque suas configurações em"));
 		assertTrue(DatabaseErrors.connectionErrorTitle(pt), DatabaseErrors.connectionErrorTitle(pt).contains("sem banco"));
 		assertTrue(DatabaseErrors.settingsError(new IOException("x"), pt).contains("Coloque o endereço"));
