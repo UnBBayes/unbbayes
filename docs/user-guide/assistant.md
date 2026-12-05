@@ -32,11 +32,11 @@ The first time, pick the model service:
 |---|---|---|
 | **Ollama** on this computer | free | stays on this computer |
 | **Google Gemini** | free key from Google AI Studio | Google |
-| **GitHub Models** | free with a GitHub token, rate-limited | GitHub |
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
-`ollama pull llama3.2` in a terminal. Without a model, Gemini is selected; click **Get a key**
+`ollama pull qwen3:8b` in a terminal (about 5 GB). On a recent Mac it answers in under a
+minute or two; smaller models such as `llama3.2` answer faster but often misuse the tools. Without a model, Gemini is selected; click **Get a key**
 to get a free one.
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you

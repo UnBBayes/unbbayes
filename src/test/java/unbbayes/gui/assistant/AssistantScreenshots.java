@@ -61,7 +61,7 @@ public class AssistantScreenshots {
 		boolean pt = "pt".equals(locale.getLanguage());
 
 		ScriptedTransport model = new ScriptedTransport();
-		model.ollamaModels = java.util.Collections.emptyList(); // Ollama runs but has no model, as on the Mac
+		model.ollamaModels = java.util.Collections.emptyList(); // Ollama runs but has no model, so setup shows the Gemini path
 		model.calls(null, "query", "{'targets': ['L'], 'evidence': {'X': 'yes'}}");
 		model.text(pt
 				? String.format(new Locale("pt", "BR"), "Com o raio X anormal, P(L = yes | X = yes) = **%.4f** (cerca de %.1f%%)."

@@ -20,7 +20,6 @@ Para abrir, use **Ajuda > Assistente UnBBayes...**. Na primeira vez, escolha o s
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador;
 - o **Google Gemini**, com uma chave gratuita;
-- o **GitHub Models**;
 - uma chave paga.
 
 A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`.
