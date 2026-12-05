@@ -138,6 +138,10 @@
 		<!-- Felix 2.0 (embedded Protégé 4.1) needs these on Java 9+, as the core jar's manifest gives them to
 			users (Add-Opens, issue #585). Surefire passes argLine to the forked test JVM. -->
 		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
+		<!-- A fresh JVM per test class: Protégé, Felix and the PR-OWL 2 loader keep static state, so a class
+			run after another loads files wrongly ("BuiltInRV not found", or a query missing findings) (#500, #600).
+			Each class passes on its own. -->
+		<reuseForks>false</reuseForks>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<!-- Build of the Protege 4.1 bundles in src/test/resources/protege (the ones dist.xml ships) -->
 		<protege.version>4.1.0.b213_2010_10_26_0330</protege.version>
