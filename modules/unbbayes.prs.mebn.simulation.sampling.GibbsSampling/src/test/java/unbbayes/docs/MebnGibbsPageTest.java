@@ -36,7 +36,8 @@ import unbbayes.util.Debug;
 
 /**
  * Tutorial test for the Gibbs sampling section of "A first MEBN model and query" ({@code docs/tutorials/mebn.md})
- * and of its Portuguese version ({@code docs/pt/mebn.md}), issue #556. The pages' marker names
+ * and of its Portuguese version ({@code docs/pt/mebn.md}), issues #556 and #675 (since #675 no row warns: Gibbs
+ * answers the Starship query within the tolerance). The pages' marker names
  * {@code MebnPageTest} (in the MEBN module); this test lives here because it needs the MEBN Gibbs plug-in.
  * <p>
  * The section's table has one row per probability: the query (OR(a) on {@code or.ubf}, or DangerToSelf(ST0, T0)
