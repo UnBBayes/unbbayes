@@ -114,3 +114,11 @@ Used by `src/test/java/unbbayes/io/DneRoundTripTest.java`.
   message naming the construct.
 - Used by `src/test/java/unbbayes/io/DneConstructsTest.java`, also with CRLF line breaks.
 - License: written for this repository, under its license (LGPL).
+
+## netica-title-node.dne
+
+- Hand-written for UnBBayes (not created by Netica): two chance nodes and a Netica *title node*
+  (`kind = CONSTANT; discrete = FALSE;`, no `states`), written as Netica writes the title and
+  copyright boxes of `examples/bn/dne/coma.dne` and `Pathfinder.dne`.
+- Repro of issue #621 (a network with a title node opened, but could not be saved in any format).
+  Used by `src/test/java/unbbayes/io/DneTitleNodeTest.java`.
