@@ -156,13 +156,60 @@ the same findings and the same probabilities.
 |---|---|---|
 | Protégé reasoners (for PR-OWL 2) | 7 | 96.84 % |
 
-## PR-OWL 2 RL (query not verified)
+## PR-OWL 2 RL
 
 The **PR-OWL 2 RL** plug-in (`unbbayes.gui.mebn.prowl2rl-<version>-dist.zip`) is for ontologies in the OWL 2 RL
 profile, a part of OWL 2 that rule engines can reason over at scale. It keeps the situation in an RDF triple
-store. Install it next to the MEBN and Protégé plug-ins: it builds on both. Its example is a model for detecting fraud in
-public procurement: `plugins/unbbayes.gui.mebn.prowl2rl-<version>/examples/FraudInPublicProcurement.ubf`.
-Open it and choose **UnBBayes File with PR-OWL 2 RL**.
+store, GraphDB, and asks it for the individuals and facts with SPARQL queries. Install it next to the MEBN and
+Protégé plug-ins: it builds on both. This section takes about twenty minutes, most of it to install GraphDB.
+
+<!-- Prowl2RlPageTest (in modules/unbbayes.prs.mebn.softprwol) runs the query on the same three files in an
+     in-memory store and checks the two tables of this section, here and in docs/pt/prowl2.md (#606). -->
+
+### Start GraphDB
+
+GraphDB Free runs in a container. On a Mac, [Colima](https://github.com/abiosoft/colima) runs containers
+without Docker Desktop; on Linux, use Docker itself. With [Homebrew](https://brew.sh/):
+
+```sh
+brew install colima docker
+colima start --cpu 2 --memory 4
+docker run -d --name graphdb -p 127.0.0.1:7200:7200 ontotext/graphdb:10.8.5
+```
+
+When it has started, GraphDB's Workbench answers at <http://localhost:7200/>. The free edition needs no
+licence key and no registration. When you are done, `docker stop graphdb` and `colima stop` stop it, and
+`colima start` and `docker start graphdb` start it again with the same data.
+
+### Load the example's data
+
+The example is a model for detecting fraud in public procurement. It needs a repository with the OWL 2 RL rule
+set and three files: the PR-OWL 2 RL definitions, the example's ontology, and a small situation,
+`FraudInPublicProcurement-data.ttl`. That situation was written for this tutorial: the data set the example was
+first built with is not in the repository. In it, enterprise1 and enterprise2 take part in procurement1;
+person1 is responsible for enterprise1 and for enterprise3, which is suspended; person2 is responsible for
+enterprise2; member1 is on the procurement's committee.
+
+From the plug-in's folder, `plugins/unbbayes.gui.mebn.prowl2rl-<version>/`, create the repository
+`procurement` and load the files:
+
+```sh
+curl -X POST -F config=@examples/FraudInPublicProcurement-graphdb.ttl http://localhost:7200/rest/repositories
+curl -X POST -H 'Content-Type: application/rdf+xml' --data-binary @pr-owl/pr-owl2rl.owl \
+     http://localhost:7200/repositories/procurement/statements
+curl -X POST -H 'Content-Type: application/rdf+xml' --data-binary @examples/FraudInPublicProcurement.owl \
+     http://localhost:7200/repositories/procurement/statements
+curl -X POST -H 'Content-Type: text/turtle' --data-binary @examples/FraudInPublicProcurement-data.ttl \
+     http://localhost:7200/repositories/procurement/statements
+```
+
+`curl http://localhost:7200/repositories/procurement/size` then prints the number of statements, 2713 with the
+rule set's inferences.
+
+### Open the model
+
+Open `plugins/unbbayes.gui.mebn.prowl2rl-<version>/examples/FraudInPublicProcurement.ubf` and choose
+**UnBBayes File with PR-OWL 2 RL**.
 
 ![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2 RL chosen](../assets/tutorials/prowl2-rl/light/01-reader.png#only-light)
 ![The question "I/O extension conflict", with UnBBayes File with PR-OWL 2 RL chosen](../assets/tutorials/prowl2-rl/dark/01-reader.png#only-dark)
@@ -175,21 +222,52 @@ whether its committee is suspicious.
 ![The MEBN editor with SuspiciousProcurement_MFrag open: context nodes isA(procurement, Procurement), isA(person, Person), isA(enterprise, Enterprise), isParticipantIn and isResponsibleFor; input nodes isCompetitionCompromised, ownsSuspendedEnterprise and hasSuspiciousCommittee; the resident node isSuspiciousProcurement(procurement)](../assets/tutorials/prowl2-rl/light/02-mtheory.png#only-light)
 ![The MEBN editor with SuspiciousProcurement_MFrag open: context nodes isA(procurement, Procurement), isA(person, Person), isA(enterprise, Enterprise), isParticipantIn and isResponsibleFor; input nodes isCompetitionCompromised, ownsSuspendedEnterprise and hasSuspiciousCommittee; the resident node isSuspiciousProcurement(procurement)](../assets/tutorials/prowl2-rl/dark/02-mtheory.png#only-dark)
 
-Its knowledge base, **Triplestore Reasoner** in MEBN Options, asks a GraphDB server for the individuals and
-facts: you give it the server's address and a repository with the ontology loaded, and click **Connect**.
+### Connect
 
-![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with empty Database URL and Repository Name fields, a Connect button and a red OFF status](../assets/tutorials/prowl2-rl/light/03-knowledge-base.png#only-light)
-![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with empty Database URL and Repository Name fields, a Connect button and a red OFF status](../assets/tutorials/prowl2-rl/dark/03-knowledge-base.png#only-dark)
+Click the gear button of the tool bar, **Open MEBN Options**. In the **Knowledge Base** tab, select
+**Triplestore Reasoner**. Under
+Connection Configuration, enter the **Database URL** `http://localhost:7200/` and the **Repository Name**
+`procurement`, and click **Connect**. A message says "Connection sucessfull." and the status turns to a green ON.
+Click **Confirm**.
 
-The zip ships no server and no repository data, so this tutorial stops here. Without a connection, a query
-such as isSuspiciousProcurement(procurement1) ends in an error, and the other knowledge base, Protégé
-reasoners, gives an SSBN of one node with no findings
-([#606](https://github.com/UnBBayes/unbbayes/issues/606)).
+![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with Database URL http://localhost:7200/, Repository Name procurement, a Connect button and a green ON status](../assets/tutorials/prowl2-rl/light/03-knowledge-base.png#only-light)
+![MEBN Options, Knowledge Base tab: Triplestore Reasoner selected; below it, Connection Configuration with Database URL http://localhost:7200/, Repository Name procurement, a Connect button and a green ON status](../assets/tutorials/prowl2-rl/dark/03-knowledge-base.png#only-dark)
+
+The tool bar now shows **KB: Triplestore Reasoner**, ON, and the repository's address. If you run a
+query before you connect, a message says how to connect.
+
+### Ask whether procurement1 is suspicious
+
+Click the first button of the tool bar, **Execute Query**. Select
+**isSuspiciousProcurement(procurement)** and click the green arrow. Choose **procurement1 (Procurement)**
+(argument 0): the list shows the procurements the repository knows. Click the last button, **Execute Query**.
+
+![The Query dialog for isSuspiciousProcurement: argument 0, Procurement_label, set to procurement1 (Procurement)](../assets/tutorials/prowl2-rl/light/04-query.png#only-light)
+![The Query dialog for isSuspiciousProcurement: argument 0, Procurement_label, set to procurement1 (Procurement)](../assets/tutorials/prowl2-rl/dark/04-query.png#only-dark)
+
+The knowledge base finds the two participants, the people responsible for them and the committee member, and
+one finding: enterprise3 is suspended.
+
+| Query | SSBN nodes | P(isSuspiciousProcurement__procurement1 = true) |
+|---|---|---|
+| isSuspiciousProcurement(procurement1) | 26 | **70.12 %** |
+
+![The SSBN of isSuspiciousProcurement(procurement1): isSuspended__enterprise3 is a finding (true, 100 %), ownsSuspendedEnterprise of person1 is true at 100 %, and isSuspiciousProcurement__procurement1 is true at 70.12 %](../assets/tutorials/prowl2-rl/light/05-ssbn.png#only-light)
+![The SSBN of isSuspiciousProcurement(procurement1): isSuspended__enterprise3 is a finding (true, 100 %), ownsSuspendedEnterprise of person1 is true at 100 %, and isSuspiciousProcurement__procurement1 is true at 70.12 %](../assets/tutorials/prowl2-rl/dark/05-ssbn.png#only-dark)
+
+The suspended enterprise drives the answer: person1, responsible for a participant, owns it. The other
+reasons for suspicion stay unlikely, because the data says nothing about them:
+
+| Node | P(true) |
+|---|---|
+| ownsSuspendedEnterprise__person1 | 100.00 % |
+| isCompetitionCompromised__procurement1 | 0.28 % |
+| hasSuspiciousCommittee__procurement1 | 0.87 % |
+| hasRelatedParticipants__procurement1 | 0.22 % |
+| hasMemberRelatedToParticipant__procurement1 | 0.22 % |
 
 ## Known issues
 
-- [#606](https://github.com/UnBBayes/unbbayes/issues/606): PR-OWL 2 RL queries need a GraphDB server, and
-  without one Execute Query ends in an error.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): in the Portuguese interface, the PR-OWL 2 reader,
   knowledge base and tabs keep their English names; in the dark theme, the reasoner's parameters in MEBN
   Options are on a white panel.
