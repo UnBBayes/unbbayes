@@ -84,7 +84,10 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 
 ## Known issues
 
-None known at release time. Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
+- **MLN** inference needs a PostgreSQL server, and **PR-OWL 2 RL** queries need a GraphDB server; the tutorials show how to set them up (#511, #606).
+- Some module tests still fail and are tracked: the Protégé plug-in's tests (#500, #620), OptimizerUtils (#608, #619) and the Spring Boot server's placeholder tests (#500). The verified tutorials of those plug-ins pass.
+
+Please report problems as [GitHub issues](https://github.com/UnBBayes/unbbayes/issues).
 
 ## Thanks
 

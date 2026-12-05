@@ -45,7 +45,7 @@ Merge the PR when the release is published, so the site and the release go live 
 
 - [ ] **Render** after the last version bump (`render.py`), and commit the result.
 - [ ] **Text that is not a number.** Fixes found in the last candidate may need a line in the templates
-      ("What's new" lists, plug-in "main changes" tables). Known issues: the notes say none are known.
+      ("What's new" lists, plug-in "main changes" tables). Known issues: check the list in the notes against #500 and #681.
 - [ ] **Tutorials.** The notes say every supported plug-in has a tested tutorial (#408). Check
       `docs/tutorials/index.md` says so before publishing; if not, change that sentence.
 - [ ] **Screenshots.** Make the "after" images again from the release commit (below) and look at each one.
