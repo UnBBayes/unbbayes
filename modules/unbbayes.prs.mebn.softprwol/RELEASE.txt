@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - PR-OWL 2 RL VERSION 1.0.2
+UNBBAYES PLUGIN - PR-OWL 2 RL VERSION 1.0.3
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
@@ -6,5 +6,6 @@ BUG LIST
 Number	Request ID	Summary
 1	343		The plug-in raised the JVM-wide XML entity expansion limit.
 2	453		The plug-in ZIP did not load.
+3	585		plugin.xml named seven Sesame and SLF4J jars the ZIP does not ship.
 
 

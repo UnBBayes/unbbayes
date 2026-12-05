@@ -1,10 +1,11 @@
-UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.8
+UNBBAYES PLUGIN - PR-OWL 2 VERSION 1.2.9
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
 BUG LIST
 Number	Request ID	Summary
 8	453		The plug-in ZIP named a jar the build does not make, so it did not load.
+9	585		Opening a PR-OWL 2 file failed: plugin.xml named jars the ZIP does not ship, Protégé's OSGi framework could not start on Java 21, and the original Protégé classes could replace the patched ones that resolve pr-owl.org.
 
 
 UNBBAYES PR-OWL 2 PLUGIN - VERSION 1.2.7
