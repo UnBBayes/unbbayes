@@ -252,14 +252,14 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.58-SNAPSHOT</version>
+			<version>4.37.59-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/learning.md (#414, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.58-SNAPSHOT</version>
+			<version>4.37.59-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
