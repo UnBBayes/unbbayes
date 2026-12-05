@@ -20,6 +20,10 @@ Number	Request ID	Summary
 35	45		Settings (config.cfg) are saved per user; the copy in the installation folder is read as defaults.
 36	74		Evaluation dialog in English and Portuguese.
 37	449		Help > User guide opens the documentation site (in Portuguese when the interface is); the old JavaHelp help is removed.
+38	486		Action layer (unbbayes.actions): build, edit and query networks without the GUI, as JSON in and out; a batch is one undo step.
+39	488, 489	UnBBayes Assistant (Help menu): ask an LLM about the open network or the docs; numbers come from UnBBayes, edits are applied only after you click Apply. Ollama (local), Gemini, OpenAI, Anthropic or any compatible service.
+40	487		MCP server (mcp/): Claude Code, Claude Desktop and other MCP clients can build and query networks through the action layer.
+41	528		Undo backend moved to unbbayes.prs.undo (NodeEdit, NodeGroupEdit). The old unbbayes.gui.undo names are deprecated and will be removed in the next release; they are source-compatible, but plug-ins compiled against the old NodeEdit must be recompiled.
 
 BUG LIST
 Number	Request ID	Summary
