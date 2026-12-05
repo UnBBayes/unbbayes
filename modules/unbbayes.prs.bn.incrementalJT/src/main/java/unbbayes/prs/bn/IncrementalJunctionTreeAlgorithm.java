@@ -76,6 +76,12 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * {@link LoopyJunctionTree#isLoopy()} and the changes are only arc removals. If false, then
 	 * {@link #runDynamicJunctionTreeCompilation()} will run incremental junction tree compilation always. */
 	private boolean isToCompileNormallyWhenLoopyAndDeletingArcs = true;
+
+	/** If true (the default), {@link #run()} compiles normally when {@link #isAnyTableChangedSincePreviousRun()}.
+	 * Set it to false when the caller keeps the clique potentials itself and does not read them from the
+	 * nodes' tables (e.g. the Markov Engine, whose cliques hold the trades): the dynamic compilation then
+	 * keeps the cliques it does not need to rebuild, as before issue #578. */
+	private boolean isToCompileNormallyWhenTablesChange = true;
 	
 
 	/**
@@ -262,6 +268,12 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 */
 	public void run() throws IllegalStateException {
 		
+		// check the network first: the code below reads its nodes (issue #325)
+		if (this.getNet() == null
+				|| this.getNet().getNodes().size() == 0) {
+			throw new IllegalStateException(resource.getString("EmptyNetException"));
+		}
+		
 		// if this is true, we will not attempt to use dynamic junction tree compilation.
 		// I'm using a boolean var here instead of putting it directly in the if-clause, 
 		// because if an exception if thrown, I want to set this to true and compile junction tree normally
@@ -270,7 +282,10 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									// if there is no junction tree to reuse, then do not use dynamic junction tree compilation
 									|| getJunctionTree() == null
 									|| getJunctionTree().getCliques() == null
-									|| getJunctionTree().getCliques().isEmpty();
+									|| getJunctionTree().getCliques().isEmpty()
+									// the dynamic compilation only looks at nodes and arcs: it would keep the old
+									// potentials of a node whose table changed, and gets new nodes with parents wrong (issue #578)
+									|| (isToCompileNormallyWhenTablesChange() && isAnyTableChangedSincePreviousRun());
 		
 		// TODO run incremental JT compilation for influence diagrams as well
 //		if (!isToCompileNormally
@@ -295,10 +310,6 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 				
 				for (IInferenceAlgorithmListener listener : this.getInferenceAlgorithmListeners()) {
 					listener.onBeforeRun(this);
-				}
-				if (this.getNet() == null
-						|| this.getNet().getNodes().size() == 0) {
-					throw new IllegalStateException(resource.getString("EmptyNetException"));
 				}
 				
 				this.runDynamicJunctionTreeCompilation();
@@ -516,6 +527,91 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	
 	
 
+
+	/**
+	 * @return if true (the default), {@link #run()} compiles normally when {@link #isAnyTableChangedSincePreviousRun()}
+	 * @see #setToCompileNormallyWhenTablesChange(boolean)
+	 */
+	public boolean isToCompileNormallyWhenTablesChange() {
+		return isToCompileNormallyWhenTablesChange;
+	}
+
+	/**
+	 * @param isToCompileNormallyWhenTablesChange : set to false only if the caller keeps the clique potentials
+	 * itself and does not read them from the nodes' tables. The dynamic compilation then reuses the cliques
+	 * it does not need to rebuild even if a table changed (issue #578).
+	 */
+	public void setToCompileNormallyWhenTablesChange(boolean isToCompileNormallyWhenTablesChange) {
+		this.isToCompileNormallyWhenTablesChange = isToCompileNormallyWhenTablesChange;
+	}
+
+	/**
+	 * Tells whether the network changed in a way {@link #runDynamicJunctionTreeCompilation()} gets wrong, so that
+	 * {@link #run()} compiles normally instead (issue #578):
+	 * <ul>
+	 * <li>a node of the previous run has a different table now: other values, or other variables (an arc to it
+	 * was added or removed). The dynamic compilation only compares nodes and arcs with
+	 * {@link #getNetPreviousRun()}, and keeps the old potentials of the cliques it does not rebuild;</li>
+	 * <li>a new node has parents: its clique then gets the probabilities of the parents' first states only.</li>
+	 * </ul>
+	 * New nodes without parents, and removed nodes, keep the dynamic compilation.
+	 * @return true if such a change was made, or if there is no previous run to compare with
+	 */
+	protected boolean isAnyTableChangedSincePreviousRun() {
+		ProbabilisticNetwork previous = getNetPreviousRun();
+		if (previous == null || getNet() == null) {
+			return true;
+		}
+		for (Node node : getNet().getNodes()) {
+			Node old = previous.getNode(node.getName());
+			if (old == null) {
+				if (!node.getParentNodes().isEmpty()) {
+					return true;	// a new node with parents
+				}
+				continue;	// a new node without parents
+			}
+			if (!(node instanceof IRandomVariable) || !(old instanceof IRandomVariable)) {
+				continue;	// no table, e.g. a decision node
+			}
+			Object table = ((IRandomVariable) node).getProbabilityFunction();
+			Object oldTable = ((IRandomVariable) old).getProbabilityFunction();
+			if (!(table instanceof PotentialTable) || !(oldTable instanceof PotentialTable)) {
+				if (table != null || oldTable != null) {
+					return true;	// cannot compare: be safe
+				}
+				continue;
+			}
+			if (!isSameTable((PotentialTable) table, (PotentialTable) oldTable)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * @param table a table of the current network
+	 * @param oldTable the table of the node of the same name in {@link #getNetPreviousRun()}
+	 * @return true if both have the same variables, by name and in the same order, and the same values
+	 * @see #isAnyTableChangedSincePreviousRun()
+	 */
+	private static boolean isSameTable(PotentialTable table, PotentialTable oldTable) {
+		if (table.getVariablesSize() != oldTable.getVariablesSize()
+				|| table.tableSize() != oldTable.tableSize()) {
+			return false;
+		}
+		for (int i = 0; i < table.getVariablesSize(); i++) {
+			if (!table.getVariableAt(i).getName().equals(oldTable.getVariableAt(i).getName())) {
+				return false;
+			}
+		}
+		for (int i = 0; i < table.tableSize(); i++) {
+			// exact comparison: the previous run's table is a copy of this one, not a recomputation
+			if (Float.compare(table.getValue(i), oldTable.getValue(i)) != 0) {
+				return false;
+			}
+		}
+		return true;
+	}
 
 	/**
 	 * This method will update {@link #setNetPreviousRun(ProbabilisticNetwork)}

@@ -8,7 +8,15 @@
 # Writes <folder>/light/*.png and <folder>/dark/*.png, with the interface in English (default) or Portuguese. Needs a display (on Linux: xvfb-run -a ...).
 # If pngquant is installed, the images are compressed (lossy, visually identical for UI screenshots).
 #
-# Environment variables (both optional):
+# Plug-in tutorials (#443) run UnBBayes the way a user installs it: set UNBBAYES_HOME to an unpacked
+# download with the plug-in's ZIP extracted into its plugins folder, e.g. one that
+# tools/plugin-check/check-plugins.sh prepared:
+#   UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
+#     tools/docs-screenshots/capture.sh LearningTutorial modules/unbbayes.learning/examples/Chest_Clinic.txt \
+#     docs/assets/tutorials/learning
+# The scenario then runs on that download's jar and finds the plug-in through its plugins folder only.
+#
+# Other environment variables (optional):
 #   UNBBAYES_SRC  another checkout to build and run instead of this one, e.g. an old commit for
 #                 "before" shots (capture-before.sh sets it). The scenarios still come from this folder.
 #   THEMES        the themes to shoot, default "light dark". Builds older than the themes (#7) take "light".
@@ -19,21 +27,34 @@ case "${4:-en}" in en) LOCALE="-Duser.language=en -Duser.country=US" ;; pt) LOCA
 HERE="$(cd "$(dirname "$0")" && pwd)"
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
 case "$NET" in /*) ;; *) NET="$PWD/$NET" ;; esac
+if [ -n "$UNBBAYES_HOME" ]; then UNBBAYES_HOME="$(cd "$UNBBAYES_HOME" && pwd)"; fi
 ROOT="${UNBBAYES_SRC:-$(cd "$HERE/../.." && pwd)}"
 cd "$ROOT"
 
-mvn -B -q -DskipTests package
-mvn -B -q dependency:build-classpath -Dmdep.outputFile=target/screenshots-cp.txt >/dev/null
-# the jar just built: target/ can also hold jars of earlier versions (e.g. after a version bump)
-JAR="$(ls -t target/unbbayes-*.jar | grep -v -e '-dist' -e '-sources' -e '-javadoc' -e '-tests' | head -1)"
-CP="$JAR:$(cat target/screenshots-cp.txt)"
+if [ -n "$UNBBAYES_HOME" ]; then
+	HOME_DIR="$(cd "$UNBBAYES_HOME" && pwd)"
+	CP="$(ls "$HOME_DIR"/unbbayes-*.jar | head -1):$HOME_DIR/lib/*"
+else
+	HOME_DIR="$ROOT"
+	mvn -B -q -DskipTests package
+	mvn -B -q dependency:build-classpath -Dmdep.outputFile=target/screenshots-cp.txt >/dev/null
+	# the jar just built: target/ can also hold jars of earlier versions (e.g. after a version bump)
+	JAR="$(ls -t target/unbbayes-*.jar | grep -v -e '-dist' -e '-sources' -e '-javadoc' -e '-tests' | head -1)"
+	CP="$JAR:$(cat target/screenshots-cp.txt)"
+fi
+# java -jar opens the packages the jar's manifest lists in Add-Opens (the Protégé plug-in needs them); -cp
+# does not, so pass them on
+OPENS=""
+for p in $(unzip -p "${CP%%:*}" META-INF/MANIFEST.MF 2>/dev/null | tr -d '\r' | sed -n 's/^Add-Opens: //p'); do
+	OPENS="$OPENS --add-opens=$p=ALL-UNNAMED"
+done
 CLASSES="$(mktemp -d)"
 javac -nowarn -d "$CLASSES" -cp "$CP" "$HERE"/*.java
 
 for theme in ${THEMES:-light dark}; do
 	rm -rf "$OUT/$theme"
-	# plug-ins and config are read from the repository folder
-	java -Dunbbayes.theme=$theme $LOCALE -Dunbbayes.home="$ROOT" \
+	# plug-ins and config are read from the repository folder, or from UNBBAYES_HOME
+	java $OPENS -Dunbbayes.theme=$theme $LOCALE -Dunbbayes.home="$HOME_DIR" \
 		-Dapple.laf.useScreenMenuBar=false -cp "$CLASSES:$CP" "$SCENARIO" "$OUT/$theme" "$NET" 2>&1 \
 		| grep -E '^wrote|Exception|Error' | grep -v DEBUG
 done

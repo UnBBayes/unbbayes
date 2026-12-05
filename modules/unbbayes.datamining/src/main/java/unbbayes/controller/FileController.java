@@ -1,6 +1,7 @@
 package unbbayes.controller;
 
 import java.awt.Component;
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.io.IOException;
 import java.util.ResourceBundle;
@@ -109,6 +110,13 @@ public class FileController
 			saver = new TxtSaver(output, instanceSet, selectedAttributes, isCompactTextFormat);
 		} else {
 			throw new IOException(resourceNaiveBayesian.getString("fileExtensionException"));
+		}
+
+		// Without a display (batch runs, tests) there is no status screen: save
+		// directly, as ProgressDialog.load() does for small files (#500).
+		if (GraphicsEnvironment.isHeadless()) {
+			while (saver.next());
+			return;
 		}
 
 		//starts loading and shows a status screen

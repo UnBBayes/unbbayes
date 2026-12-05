@@ -14,3 +14,8 @@ log.txt.*
 
 # JVM crash logs
 hs_err_pid*.log
+
+# Written by UnBBayes when it runs from a module's folder (e.g. through UnBBayesMainDelegator),
+# and Eclipse's default output folder. Some modules still track an old config.cfg (#354).
+/modules/*/config.cfg
+/modules/*/bin/

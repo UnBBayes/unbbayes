@@ -1,0 +1,178 @@
+# Aprender uma rede a partir de dados
+
+Você entrega ao UnBBayes uma tabela com 1.000 pacientes de uma clínica de doenças do tórax e ele aprende uma
+rede bayesiana a partir dela: primeiro quais variáveis dependem de quais (a *estrutura*), depois as tabelas
+de probabilidade. Em seguida você usa a rede aprendida como qualquer outra: insere evidências e lê as
+probabilidades atualizadas. Leva uns dez minutos.
+
+*In English: [Learn a network from data](../tutorials/learning.md).
+Sem o editor, em código Java (em inglês): [Learn a network from data with the API](../tutorials/learning-api.md).*
+
+Antes de começar, [instale e execute o UnBBayes](instalar.md) e leia
+[Sua primeira rede bayesiana](primeira-rede.md): os dados vêm da mesma rede *Asia*. Os nomes de menus e
+botões abaixo são os da interface em português; entre parênteses, os da interface em inglês. As janelas do
+módulo de aprendizagem ainda aparecem em inglês em qualquer idioma
+([#492](https://github.com/UnBBayes/unbbayes/issues/492)).
+
+<!-- tutorial-test: unbbayes.docs.LearningPageTest -->
+<!-- The test learns from the same file with the same settings, then reads the arcs table and the
+     probabilities table from this page and from docs/tutorials/learning.md and checks them (#414, #443). -->
+
+!!! success "Verificado por um teste"
+    Os arcos aprendidos e cada probabilidade desta página são recalculados a partir de `Chest_Clinic.txt` a
+    cada build por
+    [`LearningPageTest`](../../modules/unbbayes.learning/src/test/java/unbbayes/docs/LearningPageTest.java):
+    os números que você vê são os que o UnBBayes calcula.
+
+## Instale o plug-in de aprendizagem
+
+A aprendizagem é um plug-in. Na [página de releases do GitHub](https://github.com/UnBBayes/unbbayes/releases),
+baixe `unbbayes.learning-<versão>-dist.zip` e descompacte-o na pasta `plugins/` da sua pasta do UnBBayes.
+Abra o UnBBayes de novo: o menu **Ferramentas** (*Tools*) passa a ter **Aprendizagem** (*Learning*),
+**TAN**, **BAN** e **Virtual Evidence Learning**.
+
+## Os dados
+
+A pasta do plug-in tem o exemplo `examples/Chest_Clinic.txt`
+(`plugins/unbbayes.learning-<versão>/examples/` na sua pasta do UnBBayes,
+[`modules/unbbayes.learning/examples/Chest_Clinic.txt`](../../modules/unbbayes.learning/examples/Chest_Clinic.txt)
+no código-fonte). É um arquivo de texto com um paciente por linha e uma coluna por variável, separadas por
+espaços ou tabulações; a primeira linha tem os nomes das variáveis:
+
+```text
+Asia      Tuberculose  Fumante        Cance          TbOrca         XRay           Bronquite      Dispneia
+No_Visit    Absent     Smoker         Absent         False          Normal         Present        Present
+No_Visit    Absent     Smoker         Absent         False          Normal         Absent         Absent
+...
+```
+
+| Coluna | Variável da *Asia* | Estados |
+|---|---|---|
+| Asia | A, visitou a Ásia | `No_Visit`, `Visit` |
+| Tuberculose | T, tuberculose | `Absent`, `Present` |
+| Fumante | S, fumante | `Smoker`, `NonSmoker` |
+| Cance | L, câncer de pulmão | `Absent`, `Present` |
+| TbOrca | E, tuberculose ou câncer | `False`, `True` |
+| XRay | X, raio X | `Normal`, `Abnormal` |
+| Bronquite | B, bronquite | `Present`, `Absent` |
+| Dispneia | D, dispneia | `Present`, `Absent` |
+
+As variáveis são as da rede *Asia*, então dá para comparar o que o UnBBayes aprende com essa rede. Os estados
+de cada variável são os valores encontrados na sua coluna.
+
+## 1. Escolha os dados e as variáveis
+
+1. Escolha **Ferramentas > Aprendizagem** (*Tools > Learning*).
+2. Na janela de arquivos, abra `Chest_Clinic.txt`.
+3. Uma janela lista as colunas, todas marcadas: cada coluna marcada vira um nó. Deixe todas e clique em **Ok**.
+
+![A janela Learning Module: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão Ok](../assets/tutorials/learning-pt/light/01-variables.png#only-light)
+![A janela Learning Module: as oito colunas de Chest_Clinic.txt, todas marcadas, e um botão Ok](../assets/tutorials/learning-pt/dark/01-variables.png#only-dark)
+
+4. A janela seguinte pergunta *Do you want to use compacted file?* (quer usar um arquivo compactado?). Um
+   arquivo compactado tem mais uma coluna com o número de vezes que cada linha ocorre. Este não tem: clique
+   em **No**.
+
+![A pergunta "Do you want to use compacted file?" com os botões Yes e No](../assets/tutorials/learning-pt/light/02-compacted.png#only-light)
+![A pergunta "Do you want to use compacted file?" com os botões Yes e No](../assets/tutorials/learning-pt/dark/02-compacted.png#only-dark)
+
+## 2. Escolha o algoritmo
+
+A janela seguinte define como a estrutura é aprendida.
+
+![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, K2 e MDL à direita; botões Up, Down, Relations e Continue](../assets/tutorials/learning-pt/light/03-algorithm.png#only-light)
+![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, K2 e MDL à direita; botões Up, Down, Relations e Continue](../assets/tutorials/learning-pt/dark/03-algorithm.png#only-dark)
+
+- **Paradigm** (paradigma): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
+  independência condicional (algoritmos CBL-A e CBL-B).
+- **Algorithm** (algoritmo): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
+  melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede.
+- **Metric** (métrica): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
+  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas.
+- **Ordenation** (a lista à esquerda, a ordem das variáveis): o K2 só deixa uma variável ter pais que vêm
+  antes dela nesta lista. Selecione uma variável e clique em **Up** (subir) ou **Down** (descer) para movê-la.
+  **Relations** permite exigir arcos.
+
+As colunas já estão numa ordem que combina com a história (causas antes dos efeitos): visita à Ásia,
+tuberculose, fumo, câncer e depois os seus efeitos. Mantenha o padrão, **Scoring**, **K2** e **MDL**, e
+clique em **Continue**.
+
+## 3. Confira a estrutura aprendida
+
+O UnBBayes aprende os arcos e os mostra na janela **Edição da Rede de Aprendizagem** (*Net Learning
+Edition*). Ainda dá para acrescentar arcos aqui com o primeiro botão da barra. Alguns nós ficam fora de vista
+à direita: role a janela ou aumente-a ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
+
+![A janela Edição da Rede de Aprendizagem: os nós e os arcos aprendidos, com dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)
+![A janela Edição da Rede de Aprendizagem: os nós e os arcos aprendidos, com dois botões na barra](../assets/tutorials/learning-pt/dark/04-structure.png#only-dark)
+
+Os arcos aprendidos:
+
+| De | Para |
+|---|---|
+| Fumante | Cance |
+| Cance | TbOrca |
+| Tuberculose | TbOrca |
+| TbOrca | XRay |
+| Fumante | Bronquite |
+| Bronquite | Dispneia |
+| Cance | Dispneia |
+
+Compare com a rede *Asia*, `A → T`, `S → L`, `S → B`, `T → E`, `L → E`, `E → X`, `B → D` e `E → D`:
+
+- seis dos seus oito arcos foram encontrados;
+- falta `Asia → Tuberculose`: só 11 dos 1.000 pacientes visitaram a Ásia, poucos demais para mostrar que a
+  visita importa;
+- `Cance → Dispneia` ocupa o lugar de `TbOrca → Dispneia`: a tuberculose é tão rara nos dados que
+  "tuberculose ou câncer" é quase sempre o mesmo que "câncer", e os dados não distinguem os dois.
+
+Mais dados, ou uma restrição em **Relations**, corrigem os dois. A aprendizagem acha o que os dados
+sustentam, não necessariamente as causas verdadeiras.
+
+## 4. Aprenda as probabilidades e use a rede
+
+Clique no segundo botão da barra, **Remontar a estrutura da rede e voltar para o modo de edição** (*Rebuild net
+structure and return to edit mode*). O UnBBayes aprende cada tabela de probabilidade com as contagens dos
+dados e abre a rede, chamada **learned net**, já compilada: a árvore de evidências à esquerda, os nós com as
+suas probabilidades à direita.
+
+![A janela learned net, compilada: cada nó com as probabilidades dos seus estados](../assets/tutorials/learning-pt/light/05-learned.png#only-light)
+![A janela learned net, compilada: cada nó com as probabilidades dos seus estados](../assets/tutorials/learning-pt/dark/05-learned.png#only-dark)
+
+Agora o raio X de um paciente é anormal. Na árvore de evidências, em **XRay**, clique duas vezes em
+**Abnormal** e depois em **Propagar as evidências** (*Propagate evidence*).
+
+![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,56%](../assets/tutorials/learning-pt/light/06-xray.png#only-light)
+![Depois de XRay = Abnormal e Propagar as evidências: Cance fica Present com 46,56%](../assets/tutorials/learning-pt/dark/06-xray.png#only-dark)
+
+| Nó | Estado | Antes | Dado XRay = Abnormal |
+|---|---|---|---|
+| Asia | Visit | 1,10 % | 1,10 % |
+| Tuberculose | Present | 0,70 % | 4,78 % |
+| Fumante | Smoker | 48,70 % | 62,93 % |
+| Cance | Present | 5,98 % | **46,56 %** |
+| TbOrca | True | 6,53 % | 51,86 % |
+| XRay | Abnormal | 12,21 % | 100,00 % |
+| Bronquite | Present | 43,92 % | 48,02 % |
+| Dispneia | Present | 41,67 % | 58,36 % |
+
+A rede aprendida dá respostas próximas às da rede *Asia* de
+[Sua primeira rede bayesiana](primeira-rede.md#4-insira-evidências-e-leia-as-probabilidades-a-posteriori),
+que dá 48,87 % para câncer de pulmão depois de um raio X positivo. Já a visita à Ásia não muda: sem o arco
+`Asia → Tuberculose`, a rede aprendida não consegue raciocinar da tuberculose de volta para a visita.
+
+Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) e salve-a como `.net`.
+
+## Problemas conhecidos
+
+- [#491](https://github.com/UnBBayes/unbbayes/issues/491): a janela **Edição da Rede de Aprendizagem** é
+  pequena demais para a rede e corta os nomes dos nós; role ou aumente a janela.
+- [#492](https://github.com/UnBBayes/unbbayes/issues/492): as janelas do módulo de aprendizagem estão em
+  inglês em qualquer idioma e dizem *Ordenation* para a ordem das variáveis.
+
+## Próximos passos
+
+- [Learn a network from data with the API](../tutorials/learning-api.md) (em inglês): os mesmos passos em
+  código Java.
+- [Learning](../wiki/unbbayes-learning.md) (em inglês): os outros algoritmos, TAN e BAN, valores ausentes e
+  arquivos compactados.

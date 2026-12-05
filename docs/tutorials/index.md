@@ -5,8 +5,10 @@ when a test repeats its steps through the UnBBayes API on every build and checks
 shows. If UnBBayes and the page ever disagree, the build fails. A green box at the top of the page names
 the test.
 
-Before the first GitHub release (4.23.0), every supported plug-in gets at least one verified tutorial
-([#408](https://github.com/UnBBayes/unbbayes/issues/408)).
+Before the 4.37.52 release, every supported plug-in gets two verified tutorials
+([#408](https://github.com/UnBBayes/unbbayes/issues/408), [#443](https://github.com/UnBBayes/unbbayes/issues/443)):
+one in the editor (GUI), in English and Portuguese, and one with the API, a complete Java program. Both run on
+the plug-in installed from its ZIP, as you install it.
 
 <!-- docs check: src/test/java/unbbayes/docs/TutorialPagesTest.java reads this table. A row whose Status
      starts with "Verified" must link to a page that has a tutorial-test marker. -->
@@ -14,19 +16,31 @@ Before the first GitHub release (4.23.0), every supported plug-in gets at least 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
 | Core: Bayesian networks | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
-| Core: file formats (Netica, XMLBIF, GZIP) | Open and save other formats | Planned ([#412](https://github.com/UnBBayes/unbbayes/issues/412)) |
-| Core: influence diagrams | Make a decision | Planned ([#413](https://github.com/UnBBayes/unbbayes/issues/413)) |
-| Learning | Learn a network from data | Planned ([#414](https://github.com/UnBBayes/unbbayes/issues/414)) |
-| Incremental learning | Update a network with new data | Planned ([#415](https://github.com/UnBBayes/unbbayes/issues/415)) |
-| Sampling: Monte Carlo, likelihood weighting, Gibbs | Approximate inference | Planned ([#416](https://github.com/UnBBayes/unbbayes/issues/416)) |
-| OOBN | Object-oriented networks | Planned ([#417](https://github.com/UnBBayes/unbbayes/issues/417)) |
-| MSBN | Multiply-sectioned networks | Planned ([#418](https://github.com/UnBBayes/unbbayes/issues/418)) |
-| LPE, Noisy-MAX, incremental junction tree | Most probable explanation and more | Planned ([#419](https://github.com/UnBBayes/unbbayes/issues/419)) |
-| MEBN / PR-OWL | A first MEBN model and query | Planned ([#420](https://github.com/UnBBayes/unbbayes/issues/420)) |
-| PR-OWL 2 | A PR-OWL 2 ontology | Planned ([#421](https://github.com/UnBBayes/unbbayes/issues/421)) |
+| Core: file formats (Netica, XMLBIF, GZIP) | [Open and save other formats](file-formats-tutorial.md) ([português](../pt/formatos-de-arquivo.md)); [with the API](file-formats-tutorial-api.md) | Verified |
+| Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) | Verified |
+| Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
+| Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) | Verified |
+| Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
+| OOBN | [Object-oriented networks](oobn.md) ([português](../pt/redes-orientadas-a-objetos.md)); [with the API](oobn-api.md) | Verified |
+| MSBN | [Multiply-sectioned networks](msbn.md) ([português](../pt/redes-multisseccionadas.md)); [with the API](msbn-api.md) | Verified |
+| Most and least probable explanation (JunctionTreeLPEAlgorithm) | [Find the most probable explanation](most-probable-explanation.md) ([português](../pt/explicacao-mais-provavel.md)); [with the API](most-probable-explanation-api.md) | Verified |
+| Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
+| Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) | Verified |
+| MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
+| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md) | Verified (PR-OWL 2 RL: opening verified, queries not verified, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
 
-Experimental plug-ins (PRM, MLN, SBN, metaphor, UMP-ST/POMC, data mining) get a short "try it" page each
-([#422](https://github.com/UnBBayes/unbbayes/issues/422)).
+### Experimental plug-ins
+
+Short "try it" pages, labelled experimental, tested like the others ([#422](https://github.com/UnBBayes/unbbayes/issues/422)).
+
+| Plug-in or feature | Tutorial | Status |
+|---|---|---|
+| PRM | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) | Verified |
+| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) | Verified (partial: inference needs PostgreSQL, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
+| SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
+| Metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) | Verified |
+| UMP-ST / POMC | [Write the requirements of a model with UMP-ST](umpst.md) ([português](../pt/umpst.md)); [with the API](umpst-api.md) | Verified |
+| Data mining | [Learn a decision tree with UnBMiner](data-mining.md) ([português](../pt/mineracao-de-dados.md)); [with the API](data-mining-api.md) | Verified |
 
 ## Writing a verified tutorial
 
@@ -37,3 +51,22 @@ Experimental plug-ins (PRM, MLN, SBN, metaphor, UMP-ST/POMC, data mining) get a 
    [`FirstNetworkPageTest`](../../src/test/java/unbbayes/docs/FirstNetworkPageTest.java) does.
 3. Add `<!-- tutorial-test: fully.qualified.TestName -->` and a `!!! success` box that names the test to
    the page, and mark its row here **Verified**.
+
+### Plug-in tutorials
+
+A plug-in tutorial ([#443](https://github.com/UnBBayes/unbbayes/issues/443)) has three pages and two checks.
+[Learn a network from data](learning.md) is the model.
+
+- **GUI page**, `docs/tutorials/<plug-in>.md`, and its Portuguese version in `docs/pt/`. Its test lives in the
+  plug-in's module, `modules/<module>/src/test/java/unbbayes/docs/<Name>PageTest.java`, and reads the page
+  with `TutorialPage` (the module depends on the core's `tests` jar, which holds it). Screenshots come from a
+  scenario in `tools/docs-screenshots/`, run on the installed plug-in with `UNBBAYES_HOME` (see its README).
+- **API page**, `docs/tutorials/<plug-in>-api.md`: a whole program in a ```` ```java title="Main.java" ````
+  block and what it prints in a ```` ```text title="Output" ```` block, with the marker
+  `<!-- api-tutorial: plugin=<module artifact> main=<Main> args=<paths from the repository root> -->`.
+  [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) compiles and runs the program on the
+  plug-in's ZIP installed into a fresh download, and fails if the output differs from the page.
+  A program that needs several plug-ins names them all, separated by commas: `plugin=<first>,<second>`.
+  A program that needs no plug-in (a core feature, such as [influence diagrams](influence-diagrams-api.md)) says
+  `plugin=core` and runs on the UnBBayes download alone.
+- Bugs a tutorial finds are filed as issues; a bug that blocks a step goes in the page's **Known issues**.

@@ -1,0 +1,84 @@
+net
+{
+     node_size = (80 60);
+     name = "Oil wildcatter";
+}
+
+node Oil
+{
+     label = "Amount of oil";
+     position = (60 40);
+     states = ("dry" "wet" "soaking");
+}
+
+decision Test
+{
+     label = "Seismic test?";
+     position = (420 40);
+     states = ("yes" "no");
+}
+
+node Seismic
+{
+     label = "Seismic structure";
+     position = (240 220);
+     states = ("closed" "open" "diffuse");
+}
+
+decision Drill
+{
+     label = "Drill?";
+     position = (600 220);
+     states = ("yes" "no");
+}
+
+utility Cost
+{
+     label = "Cost of the test";
+     position = (760 40);
+}
+
+utility Payoff
+{
+     label = "Payoff of drilling";
+     position = (60 460);
+}
+
+potential (Oil)
+{
+ data = ( 0.5 0.3 0.2 );
+}
+
+potential (Test)
+{
+}
+
+potential (Seismic | Oil Test)
+{
+ data = ((( 0.1 0.3 0.6 )
+( 0.33333334 0.33333334 0.33333334 ))
+(( 0.3 0.4 0.3 )
+( 0.33333334 0.33333334 0.33333334 ))
+(( 0.5 0.4 0.1 )
+( 0.33333334 0.33333334 0.33333334 )));
+}
+
+potential (Drill | Seismic Test)
+{
+}
+
+potential (Cost | Test)
+{
+ data = ( -10.0 
+ 0.0 );
+}
+
+potential (Payoff | Drill Oil)
+{
+ data = (( -70.0 
+ 50.0 
+ 200.0 )
+( 0.0 
+ 0.0 
+ 0.0 ));
+}

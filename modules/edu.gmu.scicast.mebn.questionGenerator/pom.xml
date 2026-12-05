@@ -123,14 +123,9 @@
 		</contributor>
 	</contributors>
 	<scm>
-		<connection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</connection>
-		<developerConnection>
-			scm:svn:https://unbbayes.svn.sourceforge.net/svnroot/unbbayes/trunk/unbbayes.datamining
-		</developerConnection>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.datamining
-		</url>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/edu.gmu.scicast.mebn.questionGenerator</url>
 	</scm>
 	<organization>
 		<name>George Mason University, C4I center</name>
@@ -166,13 +161,13 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.mebn</artifactId>
-				<version>1.20.18-SNAPSHOT</version>
+				<version>1.20.19-SNAPSHOT</version>
 			</dependency>
 			<!-- The PROWL2 plug-in -->
 			 <dependency>
 			    <groupId>br.unb.cic</groupId>
 			    <artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			    <version>1.2.8-SNAPSHOT</version>
+			    <version>1.2.10-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- Protege 4.1 (it handles OWL2) -->

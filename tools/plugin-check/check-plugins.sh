@@ -39,7 +39,9 @@ if [ "$1" != "--no-build" ]; then
 			|| echo "  no ZIP for $1: $(grep -m1 "ERROR" "modules/$1/target/assembly.log" | sed -E "s/^\[ERROR\] //; s/.*(Error reading assemblies|Could not resolve dependencies|No assembly descriptors found)/\1/" | cut -c1-160)"' _
 fi
 
-CORE_ZIP="$(ls target/unbbayes-*-dist.zip | head -1)"
+# the newest version: target/ may still hold downloads of earlier versions, and checking against one
+# of those hides fixes in the core (#601)
+CORE_ZIP="$(ls target/unbbayes-*-dist.zip | sort -V | tail -1)"
 [ -f "$CORE_ZIP" ] || { echo "No core download in target/; run without --no-build"; exit 2; }
 
 rm -rf "$WORK"; mkdir -p "$WORK/base"
@@ -120,11 +122,12 @@ for zipdir in "$ZIPS"/*/; do
 	elif [ -n "$issue" ]; then
 		known=$((known + 1)); summary+=("KNOWN $name$with ($issue)")
 		echo "-- KNOWN $name$with ($issue)"
-		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /'
+		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /' || true
 	else
 		failed=$((failed + 1)); summary+=("FAIL $name$with")
 		echo "-- FAIL $name$with"
-		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /'
+		# || true: a check that dies before printing a FAIL line must still reach the summary (pipefail)
+		echo "$out" | grep -E '^FAIL ' | sed 's/^FAIL /   /' || true
 		echo "$out" | grep -qE '^(OK|FAILED) ' || tail -3 "$home/check.err" | sed 's/^/   stderr: /'
 	fi
 done

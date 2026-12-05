@@ -3,7 +3,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes.gui.mebn.prowl2rl</artifactId>
-	<version>1.0.2-SNAPSHOT</version>
+	<version>1.0.4-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -59,17 +59,24 @@
 		</plugins>
 	</build>
 	<dependencies>
+		<!-- Explicit, or mallet brings JUnit 4.10, which surefire refuses, and no test runs (#601, #500) -->
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.13.2</version>
+			<scope>test</scope>
+		</dependency>
 		<!-- This is a plugin project for unbbayes.prs.mebn -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			<version>1.2.8-SNAPSHOT</version>
+			<version>1.2.10-SNAPSHOT</version>
 		</dependency>
 		<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.57-SNAPSHOT</version>
+			<version>4.37.62-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>

@@ -54,6 +54,152 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # The same tests without any display (issue #424): GUI tests must skip themselves when
+  # headless, as they do for users who run UnBBayes from the command line (#403).
+  headless:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Test headless
+        run: mvn -B test -Djava.awt.headless=true
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-headless
+          path: target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Every module under modules/ (plug-ins and tools), built against this core and tested
+  # headless (issue #424; the aggregator is #161). Report-only for now: some module tests
+  # already failed when this job was added (#500). Remove continue-on-error once they pass.
+  modules:
+    continue-on-error: true
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60  # 17 min on a laptop, 13 of them OptimizerUtils
+    # PRM.ru's PrmCompilerTest and PathFinderTest read the MySQL databases MDA and
+    # PathTesting (root, password "fds"). MySQL 5.7, because the module's
+    # mysql-connector-java 5.1 cannot log in to MySQL 8 (issue #500).
+    services:
+      mysql:
+        image: mysql:5.7
+        env:
+          MYSQL_ROOT_PASSWORD: fds
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Load the PRM.ru test databases
+        run: |
+          prm=modules/unbbayes.prs.prm.ru
+          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
+          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
+          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
+
+      - name: Install the core
+        run: mvn -B -DskipTests install
+
+      - name: Test every module
+        run: mvn -B -fae -f modules/pom.xml test -Djava.awt.headless=true
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports-modules
+          path: modules/**/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The download as users get it (README.txt, "CREATING A RELEASE": the jar renamed
+  # unbbayes.jar) started through its launcher on macOS and Windows, running the first
+  # tutorial's command line (Linux too, same unbbayes.sh). Its output must be the one printed on the tutorial page
+  # (issue #424, launchers #80, #304).
+  launchers:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    # Hosted macOS runners were often not available in Dec 2026 ("not acquired ... capacity
+    # constraints"), which fails the job without running it. Linux runs the same unbbayes.sh.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build the download
+        run: mvn -B -DskipTests package assembly:single
+
+      - name: Unpack it as a release
+        run: |
+          mkdir -p "$RUNNER_TEMP/try"
+          unzip -q target/unbbayes-*-dist.zip -d "$RUNNER_TEMP/try"
+          cd "$RUNNER_TEMP/try"/unbbayes-*
+          mv unbbayes-*.jar unbbayes.jar
+          printf 'X: yes\n' > evidence.txt
+          pwd > "$RUNNER_TEMP/home"
+
+      - name: Run the tutorial through the launcher
+        run: |
+          cd "$(cat "$RUNNER_TEMP/home")"
+          args="-n examples/bn/net/asia.net -i evidence.txt -q T -q L -q B"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cmd //c "unbbayes.bat $args" > out.txt
+          else
+            sh unbbayes.sh $args > out.txt
+          fi
+          cat out.txt
+          for node in T L B; do
+            line=$(tr -d '\r' < out.txt | grep "^$node=")
+            grep -qxF "$line" "$GITHUB_WORKSPACE/docs/get-started/first-network.md" \
+              || { echo "::error::$line is not the output on the tutorial page"; exit 1; }
+          done
+
   # Every module's plug-in ZIP, installed into a fresh download the way users install it, must load
   # (issue #409, release bar #408). Classes are loaded without being initialized, so no display is needed.
   plugins:
@@ -76,6 +222,18 @@ jobs:
       - name: Check that each plug-in loads from its ZIP
         run: tools/plugin-check/check-plugins.sh
 
+      # Plug-in tutorials (#443): each module's *PageTest checks the numbers of its GUI tutorial page, and
+      # each API tutorial's program runs on its installed ZIP and must print what its page shows.
+      - name: Check the plug-in tutorial pages
+        # prints one "Tests run" line per page test, so the log shows which pages were checked
+        run: |
+          set -o pipefail
+          xvfb-run -a mvn -B -f modules/pom.xml surefire:test -Dtest='*PageTest' \
+            -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | grep -E 'Tests run:|FAIL|ERROR|BUILD'
+
+      - name: Run the API tutorials on the installed plug-ins
+        run: tools/plugin-check/run-api-tutorials.sh
+
       - name: Upload the check's folders
         if: failure()
         uses: actions/upload-artifact@v7
@@ -84,5 +242,7 @@ jobs:
           path: |
             target/plugin-check/check/*/check.err
             target/modules-build.log
+            target/api-tutorials
+            modules/*/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14

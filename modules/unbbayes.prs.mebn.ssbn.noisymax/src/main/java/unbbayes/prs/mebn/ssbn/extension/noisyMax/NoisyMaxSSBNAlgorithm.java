@@ -19,7 +19,7 @@ public class NoisyMaxSSBNAlgorithm extends LaskeySSBNGenerator {
 	
 	private float probErrorMargin = NoisyMaxCPTConverter.DEFAULT_PROBABILITY_ERROR_MARGIN;
 	
-	private ICIFactorizationJunctionTreeAlgorithm defaultAlgorithm = null;
+	private IInferenceAlgorithm defaultAlgorithm = null;
 
 	/**
 	 * @param _parameters
@@ -45,18 +45,21 @@ public class NoisyMaxSSBNAlgorithm extends LaskeySSBNGenerator {
 	 */
 	public IInferenceAlgorithm getDefaultAlgorithm() {
 		if (defaultAlgorithm == null) {
-			defaultAlgorithm = new ICIFactorizationJunctionTreeAlgorithm();
-			defaultAlgorithm.setProbErrorMargin(getProbErrorMargin());
+			ICIFactorizationJunctionTreeAlgorithm algorithm = new ICIFactorizationJunctionTreeAlgorithm();
+			algorithm.setProbErrorMargin(getProbErrorMargin());
+			defaultAlgorithm = algorithm;
 		}
 		return defaultAlgorithm;
 	}
 
 	/**
 	 * @param defaultAlgorithm : the BN algorithm to be used in {@link #compileAndInitializeSSBN(SSBN)}
-	 * for calculating joint probability distribution of SSBN. Default is {@link ICIFactorizationJunctionTreeAlgorithm}
+	 * for calculating joint probability distribution of SSBN. Default is {@link ICIFactorizationJunctionTreeAlgorithm}.
+	 * Any {@link IInferenceAlgorithm} is accepted (e.g. a plain junction tree algorithm); {@link #getProbErrorMargin()}
+	 * only applies to an {@link ICIFactorizationJunctionTreeAlgorithm} (issue #351).
 	 */
 	public void setDefaultAlgorithm(IInferenceAlgorithm defaultAlgorithm) {
-		this.defaultAlgorithm = (ICIFactorizationJunctionTreeAlgorithm) defaultAlgorithm;
+		this.defaultAlgorithm = defaultAlgorithm;
 	}
 
 	/**
@@ -75,8 +78,8 @@ public class NoisyMaxSSBNAlgorithm extends LaskeySSBNGenerator {
 		this.probErrorMargin = probErrorMargin;
 		
 		// update error margin if algorithm is already instantiated
-		if (defaultAlgorithm != null ) {
-			defaultAlgorithm.setProbErrorMargin(probErrorMargin);
+		if (defaultAlgorithm instanceof ICIFactorizationJunctionTreeAlgorithm) {
+			((ICIFactorizationJunctionTreeAlgorithm) defaultAlgorithm).setProbErrorMargin(probErrorMargin);
 		}
 	}
 

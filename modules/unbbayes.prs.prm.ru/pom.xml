@@ -12,9 +12,9 @@
 		<url>http://www.unb.br</url>
 	</organization>
 	<scm>
-		<url>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.datamining</url>
-		<connection>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.datamining</connection>
-		<developerConnection>http://unbbayes.svn.sourceforge.net/viewvc/unbbayes/trunk/unbbayes.datamining</developerConnection>
+		<connection>scm:git:https://github.com/UnBBayes/unbbayes.git</connection>
+		<developerConnection>scm:git:git@github.com:UnBBayes/unbbayes.git</developerConnection>
+		<url>https://github.com/UnBBayes/unbbayes/tree/main/modules/unbbayes.prs.prm.ru</url>
 	</scm>
 	<issueManagement>
 		<system>SourceForge Tracker</system>
@@ -24,7 +24,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.57-SNAPSHOT</version>
+			<version>4.37.62-SNAPSHOT</version>
 		</dependency>
 		<dependency>
 			<groupId>org.apache.derby</groupId>
