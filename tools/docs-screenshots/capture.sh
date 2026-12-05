@@ -31,13 +31,19 @@ else
 	mvn -B -q dependency:build-classpath -Dmdep.outputFile=target/screenshots-cp.txt >/dev/null
 	CP="$(ls target/unbbayes-*.jar | grep -v -- '-dist' | head -1):$(cat target/screenshots-cp.txt)"
 fi
+# java -jar opens the packages the jar's manifest lists in Add-Opens (the Protégé plug-in needs them); -cp
+# does not, so pass them on
+OPENS=""
+for p in $(unzip -p "${CP%%:*}" META-INF/MANIFEST.MF 2>/dev/null | tr -d '\r' | sed -n 's/^Add-Opens: //p'); do
+	OPENS="$OPENS --add-opens=$p=ALL-UNNAMED"
+done
 CLASSES="$(mktemp -d)"
 javac -nowarn -d "$CLASSES" -cp "$CP" "$HERE"/*.java
 
 for theme in light dark; do
 	rm -rf "$OUT/$theme"
 	# plug-ins and config are read from the repository folder, or from UNBBAYES_HOME
-	java -Dunbbayes.theme=$theme $LOCALE -Dunbbayes.home="$HOME_DIR" \
+	java $OPENS -Dunbbayes.theme=$theme $LOCALE -Dunbbayes.home="$HOME_DIR" \
 		-Dapple.laf.useScreenMenuBar=false -cp "$CLASSES:$CP" "$SCENARIO" "$OUT/$theme" "$NET" 2>&1 \
 		| grep -E '^wrote|Exception|Error' | grep -v DEBUG
 done

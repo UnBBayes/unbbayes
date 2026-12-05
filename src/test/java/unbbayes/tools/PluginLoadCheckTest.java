@@ -1,6 +1,7 @@
 package unbbayes.tools;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -53,5 +54,26 @@ public class PluginLoadCheckTest {
 				"<plugin id=\"unbbayes.io.y\" version=\"2\"/>".getBytes(StandardCharsets.UTF_8));
 		assertEquals(Arrays.asList("unbbayes.prs.x", "unbbayes.io.y"),
 				Arrays.asList(PluginLoadCheck.declaredIds(Arrays.asList(a.getParentFile(), b.getParentFile())).toArray()));
+	}
+
+	/** A library that plugin.xml names but the installed plug-in lacks is reported; one that exists is not (#585). */
+	@Test
+	public void missingLibraryIsReported() throws Exception {
+		File plugin = temp.newFolder("unbbayes.x-1.0");
+		File lib = new File(plugin, "lib");
+		lib.mkdirs();
+		File shipped = new File(lib, "shipped-1.1.jar");
+		Files.write(shipped.toPath(), new byte[0]);
+
+		assertNull(PluginLoadCheck.missingLibrary("unbbayes.x", "lib/shipped-1.1.jar", shipped.toURI().toURL()));
+		assertNull("a folder library", PluginLoadCheck.missingLibrary("unbbayes.x", "lib/", lib.toURI().toURL()));
+		String problem = PluginLoadCheck.missingLibrary("unbbayes.x", "lib/shipped-1.0.jar",
+				new File(lib, "shipped-1.0.jar").toURI().toURL());
+		assertTrue(problem, problem.startsWith("unbbayes.x: library lib/shipped-1.0.jar is not in the plug-in"));
+		assertNull("a missing folder only adds nothing to the class path",
+				PluginLoadCheck.missingLibrary("unbbayes.x", "icons/", new File(plugin, "icons").toURI().toURL()));
+		assertTrue("unresolved", PluginLoadCheck.missingLibrary("unbbayes.x", "lib/a.jar", null).contains("cannot be resolved"));
+		assertNull("not a file: location", PluginLoadCheck.missingLibrary("unbbayes.x", "lib/a.jar",
+				new java.net.URL("jar:file:/nowhere.zip!/lib/a.jar")));
 	}
 }

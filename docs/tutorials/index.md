@@ -16,8 +16,8 @@ the plug-in installed from its ZIP, as you install it.
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
 | Core: Bayesian networks | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
-| Core: file formats (Netica, XMLBIF, GZIP) | Open and save other formats | Planned ([#412](https://github.com/UnBBayes/unbbayes/issues/412)) |
-| Core: influence diagrams | Make a decision | Planned ([#413](https://github.com/UnBBayes/unbbayes/issues/413)) |
+| Core: file formats (Netica, XMLBIF, GZIP) | [Open and save other formats](file-formats-tutorial.md) ([português](../pt/formatos-de-arquivo.md)); [with the API](file-formats-tutorial-api.md) | Verified |
+| Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) | Verified |
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
 | Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) | Verified |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
@@ -27,7 +27,7 @@ the plug-in installed from its ZIP, as you install it.
 | Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
 | Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) | Verified |
 | MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
-| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in text mode](prowl2-api.md) | Verified (API). Editors not verified: [#586](https://github.com/UnBBayes/unbbayes/issues/586), [#585](https://github.com/UnBBayes/unbbayes/issues/585) |
+| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md) | Verified (PR-OWL 2 RL: opening verified, queries not verified, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
 
 ### Experimental plug-ins
 
@@ -67,4 +67,6 @@ A plug-in tutorial ([#443](https://github.com/UnBBayes/unbbayes/issues/443)) has
   [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) compiles and runs the program on the
   plug-in's ZIP installed into a fresh download, and fails if the output differs from the page.
   A program that needs several plug-ins names them all, separated by commas: `plugin=<first>,<second>`.
+  A program that needs no plug-in (a core feature, such as [influence diagrams](influence-diagrams-api.md)) says
+  `plugin=core` and runs on the UnBBayes download alone.
 - Bugs a tutorial finds are filed as issues; a bug that blocks a step goes in the page's **Known issues**.

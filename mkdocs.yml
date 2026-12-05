@@ -85,7 +85,11 @@ markdown_extensions:
   - pymdownx.details
   - pymdownx.highlight
   - pymdownx.inlinehilite
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
 
@@ -103,12 +107,15 @@ nav:
           - pt/index.md
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
+          - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
+          - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
           - Inferência aproximada: pt/inferencia-aproximada.md
           - Redes orientadas a objetos: pt/redes-orientadas-a-objetos.md
           - Redes multisseccionadas: pt/redes-multisseccionadas.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
+          - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
           - Encontrar a explicação mais provável: pt/explicacao-mais-provavel.md
           - Preencher uma tabela com Noisy-MAX: pt/tabela-noisy-max.md
           - Escolher a árvore de junção incremental: pt/arvore-de-juncao-incremental.md
@@ -121,6 +128,10 @@ nav:
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
+      - Open and save other formats: tutorials/file-formats-tutorial.md
+      - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
+      - Make a decision with an influence diagram: tutorials/influence-diagrams.md
+      - Make a decision with the API: tutorials/influence-diagrams-api.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
       - Object-oriented networks: tutorials/oobn.md
@@ -133,6 +144,7 @@ nav:
       - Update a network with new data with the API: tutorials/incremental-learning-api.md
       - A first MEBN model and query: tutorials/mebn.md
       - A first MEBN query with the API: tutorials/mebn-api.md
+      - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
       - A PR-OWL 2 ontology in text mode: tutorials/prowl2-api.md
       - Find the most probable explanation: tutorials/most-probable-explanation.md
       - Find the most probable explanation with the API: tutorials/most-probable-explanation-api.md
@@ -173,6 +185,7 @@ nav:
       - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
+      - The agent team: developer/agent-team.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md
           - Building a plug-in with Maven: wiki/building-a-plug-in-with-eclipse.md
@@ -183,6 +196,11 @@ nav:
       - reference/index.md
       - File formats: reference/file-formats.md
       - Inference and learning algorithms: reference/algorithms.md
+  - Design:
+      - Overview: design/index.md
+      - Strategy: design/strategy.md
+      - Template: design/template.md
+      - Web platform: design/web-platform.md
   - Project:
       - project/index.md
       - Wiki home page: wiki/home.md

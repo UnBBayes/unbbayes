@@ -1,0 +1,134 @@
+# The agent team
+
+UnBBayes is maintained by a small team of people working with AI agents. This page says who
+does what, how changes get merged, and how we measure whether it's working. It is a pilot
+(issue #529); expect it to change.
+
+Agents follow [AGENTS.md](https://github.com/UnBBayes/unbbayes/blob/main/AGENTS.md). Role
+definitions live in
+[`.claude/agents/`](https://github.com/UnBBayes/unbbayes/tree/main/.claude/agents).
+
+## Roles
+
+| Role | Runs as | Does | Hands off to |
+|---|---|---|---|
+| **Coordinator** | The scheduled "review and merge" and "digest" tasks, plus the long-running cloud session for planning | Merges what the gates allow, writes the daily digest on #590, plans the next work | everyone |
+| **Hunter** | A scheduled cloud task, nightly | Looks for bugs in one area and proves each with a failing test | triager |
+| **Triager** | Runs right after the hunter | Reruns the tests, drops false positives and duplicates, files the best findings (at most 3) as `bot-found` issues | implementers |
+| **Implementer** | The "implement" task, up to 3 in parallel per run, each on its own branch | Fixes one issue in one small PR | reviewer |
+| **Reviewer** | The hourly "review and merge" task | Reviews every PR and sets its gate | coordinator or Uber TL |
+| **Uber TL** | The hourly task, for PRs labelled `gate:tl` | Reviews big or risky changes and designs: approve, request changes, or escalate | coordinator or Rommel |
+| **Mac session** | Claude Code on Rommel's computer, with him | Pairing with Rommel, macOS-specific checks, and what the cloud can't do (GitHub releases, repository settings) | — |
+
+Each run starts fresh from the role file and the repository. No agent carries memory between
+runs: what matters is written in GitHub (issues, PRs, labels) and in the docs.
+
+An agent never reviews its own work. The reviewer and the Uber TL are always separate runs from
+the PR's author.
+
+## Schedule
+
+The roles run as scheduled tasks in Claude Code on the web. Each run is a fresh cloud session
+with no personal credentials. Times are US Pacific (America/Los_Angeles); the day ends with the
+digest at 18:07, and the hours will be extended towards 24/7 once the numbers support it.
+
+| Task | When (Pacific) | Does |
+|---|---|---|
+| Hunt | Daily, 00:13 | The hunter takes the next area in rotation, and the triager checks its findings |
+| Implement | 01:43, 03:43, 05:43, 09:43, 11:43, 13:43, 15:43 | Up to 3 implementers in parallel, each on the oldest open `agent-ready` issue that is not claimed or owned by `claude-mac` |
+| Review and merge | Hourly at :23, 00:23 to 18:23 | The reviewer reviews new or updated PRs, and the Uber TL reviews `gate:tl` PRs. Then it merges what the gates allow, except PRs owned by `claude-mac`, which the Mac merges |
+| Digest | Daily, 18:07 | The coordinator posts the day's summary on #590, with the weekly metrics on Mondays |
+
+No run starts between 06:00 and 09:00 Pacific, when scheduled runs are often delayed.
+
+The hunt rotates through these areas, one per night: inference (junction tree), file I/O
+(`.net` and `.xmlbif`), then evidence and propagation edge cases. Plug-in modules join after
+phase 1.
+
+## Gates
+
+Every PR gets one gate label from the reviewer:
+
+| Gate | For | Merges when |
+|---|---|---|
+| `gate:auto` | Docs, new tests, and fixes contained in one module or one class, with a test | CI is green and the reviewer approves |
+| `gate:tl` | Core behaviour or API, changes across modules, large refactors, designs, changed test expectations, build files, CI workflows | The Uber TL approves (the label then becomes `gate:auto`) |
+| `gate:rommel` | Major direction changes: a new product direction, the LLM plan, this team process | Rommel decides |
+
+Merging is automatic within these gates. Rommel reads the daily digest, reviews what was
+merged, and asks for adjustments afterwards.
+
+Some things are never automatic, whatever the gate: deleting, skipping or weakening a test;
+publishing a release; anything sent outside the repository (emails, announcements); changing
+SVN.
+
+## Labels
+
+- **Who:** `claude-cloud` and `claude-mac` mark which session owns an issue or PR. A session
+  never touches the other's items.
+- **Status:** `status:claimed` (an agent is working on it), `status:in-review`,
+  `status:blocked`.
+- **Role:** `role:hunter`, `role:triager`, `role:implementer`, `role:reviewer`,
+  `role:uber-tl`.
+- **Gate:** `gate:auto`, `gate:tl`, `gate:rommel`.
+- **Kind:** `bot-found` means found by an agent and backed by a failing test. `agent-ready`
+  means clear enough for an implementer to pick up.
+
+Every agent PR body has a line `Agent-Role: <role>`, so work can be counted per role.
+
+## Known failures
+
+These fail or flake on `main` for reasons unrelated to most changes. Don't "fix" them by changing
+the test, and don't count them against a PR.
+
+| Where | What | Tracked in |
+|---|---|---|
+| core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
+| OptimizerUtils | `UserActivitySimulatorTest`: 3 failures (needs R); `SimulatedUserStatisticsCalculatorTest`: 2 failures; `JavaSimulatorWrapperTest`: 2 errors (out of memory) | #608, #619 |
+| Protege | 7 errors | — |
+| MEDG | `PROWL2DecisionIOTest`: 1 error | — |
+| Spring Boot server | 3 failures (placeholder tests) | — |
+
+Each one should get its own issue. Until then, this list is the quarantine.
+
+## Measuring it
+
+`tools/agent-metrics/agent_metrics.py` prints a weekly table from GitHub:
+- merged PRs per role;
+- time from opening a PR to merging it;
+- reverts;
+- reviewer and Uber TL verdicts;
+- `bot-found` issues opened and fixed;
+- failed Build runs on `main`.
+
+Some numbers are kept by hand because GitHub can't show them:
+- Rommel's review time per PR;
+- bugs that people found after a merge.
+
+The baseline is the week before the pilot, 2026-11-27 to 2026-12-04, when two Claude Code
+sessions worked without these roles:
+
+| Metric | Baseline |
+|---|---|
+| PRs merged | 152 |
+| Hours from opening to merging (median / p90) | 7.6 / 11.4 |
+| Reverts merged | 0 |
+| Build runs on `main` that failed | 11 of 151 |
+
+## The pilot
+
+**Phase 1, two weeks:**
+- **The hunter, on the core:** inference and file I/O, which have good oracles (brute-force
+  enumeration, round trips).
+- **The triager.**
+- **The reviewer, on every PR.**
+- **The Uber TL, on `gate:tl` PRs.**
+
+The phase is judged by four checks:
+- At least half of the hunter's findings are real bugs after triage.
+- No more `main` builds fail than in the baseline.
+- No merged change has to be reverted.
+- Rommel agrees with most of the Uber TL's verdicts.
+
+New roles, such as an architect, a product agent, or hunters for every module, are added one at a
+time, and only when the numbers show a need for them.

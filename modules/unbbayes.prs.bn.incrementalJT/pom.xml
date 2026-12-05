@@ -242,13 +242,13 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.57-SNAPSHOT</version>
+			<version>4.37.62-SNAPSHOT</version>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-junction-tree.md (#419, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.57-SNAPSHOT</version>
+			<version>4.37.62-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
