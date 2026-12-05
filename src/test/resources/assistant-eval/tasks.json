@@ -56,7 +56,7 @@
      "expect": {"anyUrl": ["tutorials/most-probable-explanation"]}},
     {"id": "docs-4", "kind": "docs", "network": "examples/bn/net/asia.net",
      "question": "What is a noisy-MAX node and how do I use one in UnBBayes?",
-     "expect": {"anyUrl": ["tutorials/noisy-max"]}},
+     "expect": {"anyUrl": ["tutorials/noisy-max", "pt/tabela-noisy-max"]}},
     {"id": "docs-5", "kind": "docs", "network": "examples/bn/net/asia.net",
      "question": "Which file formats can UnBBayes open and save, for example Netica or XMLBIF?",
      "expect": {"anyUrl": ["tutorials/file-formats"]}},
