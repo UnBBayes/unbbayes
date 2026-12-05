@@ -108,6 +108,7 @@ nav:
           - Instalar e executar: pt/instalar.md
           - Sua primeira rede bayesiana: pt/primeira-rede.md
           - Abrir e salvar outros formatos: pt/formatos-de-arquivo.md
+          - Tomar uma decisão com um diagrama de influência: pt/diagramas-de-influencia.md
           - Aprender uma rede a partir de dados: pt/aprendizagem.md
           - Atualizar uma rede com dados novos: pt/aprendizagem-incremental.md
           - Inferência aproximada: pt/inferencia-aproximada.md
@@ -129,6 +130,8 @@ nav:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
       - Open and save other formats with the API: tutorials/file-formats-tutorial-api.md
+      - Make a decision with an influence diagram: tutorials/influence-diagrams.md
+      - Make a decision with the API: tutorials/influence-diagrams-api.md
       - Learn a network from data: tutorials/learning.md
       - Learn a network from data with the API: tutorials/learning-api.md
       - Object-oriented networks: tutorials/oobn.md
