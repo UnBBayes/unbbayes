@@ -86,7 +86,8 @@ jobs:
           retention-days: 14
 
   # Every module under modules/ (plug-ins and tools), built against this core and tested
-  # headless (issue #424; the aggregator is #161). Report-only for now: some module tests
+  # under a virtual display, xvfb-run (issue #424; the aggregator is #161). The headless path of the
+  # Protégé loader is tracked in #650. Report-only for now: some module tests
   # already failed when this job was added (#500). Remove continue-on-error once they pass.
   modules:
     continue-on-error: true
