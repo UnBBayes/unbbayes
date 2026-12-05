@@ -9,9 +9,9 @@ import unbbayes.prs.mebn.ssbn.SSBNWarning;
  * Warning of the MEBN Gibbs SSBN algorithm (issue #556): the sampled probabilities of this SSBN are not
  * reliable. The MEBN editor lists it in its warning dialog after the query, next to the SSBN.
  * <p>
- * It is raised when the independent chains of {@link unbbayes.simulation.sampling.GibbsSampling} say the
- * estimate is too uncertain: too few effective chains (a few starts carry most of the weight, which happens
- * when the findings are very unlikely a priori), or a standard error above the limit.
+ * It is raised when the independent chains of {@link unbbayes.simulation.sampling.GibbsSampling} have not
+ * converged (#675): they disagree (split R-hat above the limit), or a standard error is above the limit,
+ * usually because the time limit stopped them early.
  */
 public class GibbsSamplingWarning extends SSBNWarning {
 
@@ -26,29 +26,29 @@ public class GibbsSamplingWarning extends SSBNWarning {
 	}
 
 	private final int chainCount;
-	private final double effectiveChainCount;
+	private final double largestRHat;
 	private final double largestStandardError;
 
 	/**
-	 * @param chainCount chains that counted
-	 * @param effectiveChainCount effective number of chains, from the spread of their weights
+	 * @param chainCount number of chains
+	 * @param largestRHat largest split R-hat of a marginal (NaN if unknown)
 	 * @param largestStandardError largest standard error of a marginal, as a probability (NaN if unknown)
 	 */
-	public GibbsSamplingWarning(int chainCount, double effectiveChainCount, double largestStandardError) {
+	public GibbsSamplingWarning(int chainCount, double largestRHat, double largestStandardError) {
 		super(UNRELIABLE_ESTIMATE, null, null);
 		this.chainCount = chainCount;
-		this.effectiveChainCount = effectiveChainCount;
+		this.largestRHat = largestRHat;
 		this.largestStandardError = largestStandardError;
 	}
 
-	/** @return the chains that counted */
+	/** @return the number of chains */
 	public int getChainCount() {
 		return chainCount;
 	}
 
-	/** @return the effective number of chains */
-	public double getEffectiveChainCount() {
-		return effectiveChainCount;
+	/** @return the largest split R-hat (NaN if unknown) */
+	public double getLargestRHat() {
+		return largestRHat;
 	}
 
 	/** @return the largest standard error of a marginal, as a probability (NaN if unknown) */
@@ -62,11 +62,11 @@ public class GibbsSamplingWarning extends SSBNWarning {
 		return resource().getString("gibbsUnreliable");
 	}
 
-	/** @return the numbers behind the warning: chains, effective chains, largest standard error */
+	/** @return the numbers behind the warning: chains, largest R-hat, largest standard error */
 	@Override
 	public String getDetalhedExplanation() {
 		return MessageFormat.format(resource().getString("gibbsUnreliableDetails"), chainCount,
-				String.format("%.1f", effectiveChainCount),
+				Double.isNaN(largestRHat) ? "?" : String.format("%.2f", largestRHat),
 				Double.isNaN(largestStandardError) ? "?" : String.format("%.1f", largestStandardError * 100));
 	}
 }
