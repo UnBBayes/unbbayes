@@ -138,10 +138,7 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 	
 	private OWLOntologyIRIMapper prowl2DefinitionIRIMapper;
 	
-	/** Default path of the file with PR-OWL 2 definitions. */
-	public static final String DEFAULT_PROWL2_MODEL_FILE_PATH = "pr-owl/pr-owl2.owl";
-	
-	private String prowl2ModelFilePath = DEFAULT_PROWL2_MODEL_FILE_PATH;
+	private String prowl2ModelFilePath = "pr-owl/pr-owl2.owl";
 	
 
 	private Map<ResidentNode, OWLIndividual> mappingArgumentCache;
@@ -5135,10 +5132,6 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 	 * @return the prowl2ModelFilePath
 	 */
 	public String getPROWL2ModelFilePath() {
-		// initialize() runs inside the super constructor, before the field initializer above, so the field can still be null here
-		if (prowl2ModelFilePath == null) {
-			return DEFAULT_PROWL2_MODEL_FILE_PATH;
-		}
 		return prowl2ModelFilePath;
 	}
 
