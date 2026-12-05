@@ -113,14 +113,9 @@ Each file gives the probabilities of step 2, the same as Netica's:
 The tables, states and positions came through both formats. What each format keeps and loses in other networks
 (for example, `.net` cannot hold continuous nodes; XMLBIF keeps everything) is in [File formats](../reference/file-formats.md).
 
-## Known issues
-
-- [#621](https://github.com/UnBBayes/unbbayes/issues/621): a Netica file with *title nodes* (text boxes, such as
-  the title and copyright of `coma.dne` or `Pathfinder.dne` in the source code's `examples/bn/dne/`) opens and
-  compiles, but cannot be saved in any format; as `.xml` it writes a file that does not open.
-  `Threat_Assessment.dne` has none.
-- [#622](https://github.com/UnBBayes/unbbayes/issues/622): the window's title shows the file name in lower case
-  (`threat_assessment.dne`).
+`Threat_Assessment.dne` has no Netica *title nodes* (text boxes, such as the title and copyright of `coma.dne`
+in the source code's `examples/bn/dne/`). Other Netica files may: UnBBayes opens each one as a node with a single
+state, `constant`, and its text as the description, so it is saved in every format too.
 
 ## Next steps
 

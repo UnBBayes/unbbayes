@@ -120,14 +120,10 @@ As tabelas, os estados e as posições passaram pelos dois formatos. O que cada 
 redes (por exemplo, o `.net` não guarda nós contínuos; o XMLBIF guarda tudo) está em
 [File formats](../reference/file-formats.md) (em inglês).
 
-## Problemas conhecidos
-
-- [#621](https://github.com/UnBBayes/unbbayes/issues/621): um arquivo do Netica com *nós de título* (caixas de
-  texto, como o título e o copyright de `coma.dne` ou `Pathfinder.dne` em `examples/bn/dne/` do código-fonte)
-  abre e compila, mas não pode ser salvo em nenhum formato; como `.xml`, grava um arquivo que não abre.
-  `Threat_Assessment.dne` não tem nenhum.
-- [#622](https://github.com/UnBBayes/unbbayes/issues/622): o título da janela mostra o nome do arquivo em
-  minúsculas (`threat_assessment.dne`).
+`Threat_Assessment.dne` não tem *nós de título* do Netica (caixas de texto, como o título e o copyright de
+`coma.dne` em `examples/bn/dne/` do código-fonte). Outros arquivos do Netica podem ter: o UnBBayes abre cada um
+como um nó com um único estado, `constant`, e o texto como descrição, e assim ele também é salvo em todos os
+formatos.
 
 ## Próximos passos
 
