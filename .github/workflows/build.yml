@@ -130,7 +130,8 @@ jobs:
         run: mvn -B -DskipTests install
 
       - name: Test every module
-        run: mvn -B -fae -f modules/pom.xml test -Djava.awt.headless=true
+        # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen (headless makes the loader fall back to OWLAPI)
+        run: xvfb-run -a mvn -B -fae -f modules/pom.xml test
 
       - name: Upload test reports
         if: failure()
