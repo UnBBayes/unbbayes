@@ -109,16 +109,6 @@ CI repeats their steps and checks the numbers on each page.
   </figure>
 </div>
 
-## A preview: the UnBBayes Assistant
-
-The Help menu also has a new item, **UnBBayes Assistant...**. It opens a chat panel beside the editor where
-you can ask about the open network ("How likely is lung cancer if the X-ray is abnormal?") or about UnBBayes
-itself. It is a preview: it needs a language model, on your computer (Ollama) or from a cloud service, and its
-answers can be wrong. UnBBayes still computes every number, and the assistant shows what it ran; a number that
-no UnBBayes tool produced is flagged in red. It changes the network only when you click **Apply**, and
-**Edit → Undo** takes the whole change back. See [The UnBBayes Assistant](https://unbbayes.github.io/unbbayes/user-guide/assistant/), and
-tell us how it goes.
-
 ## Under the hood
 
 - UnBBayes builds with **Java 21 and Maven**, and GitHub Actions runs its tests, headless, on every change.

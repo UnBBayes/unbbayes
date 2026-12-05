@@ -22,8 +22,6 @@ Novidades:
 - Diagramas de influência no formato .dne do Netica e correções em .net, .dne e XMLBIF, com testes de ida e volta.
 - Todos os plug-ins (MEBN/PR-OWL, aprendizagem, amostragem, OOBN, MSBN e outros) recompilados com o núcleo atual e
   verificados a partir do ZIP.
-- Uma prévia do Assistente UnBBayes (menu Ajuda): pergunte sobre a sua rede em linguagem natural. Precisa de um
-  modelo de linguagem (local ou na nuvem); o UnBBayes calcula todos os números e você aprova cada mudança.
 - Java 21, Maven, cerca de 850 testes na integração contínua e um novo site de documentação com tutoriais
   testados, em inglês, com páginas em português.
 
