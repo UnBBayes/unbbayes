@@ -21,7 +21,7 @@ unbbayes.metaphor                                         1.1.2   # 1.1.0 + 2 bu
 unbbayes.metaphor.afin                                    1.2.1   # 1.2.0 + 1 bug
 unbbayes.prs.mebn                                         1.20.19 # 1.19.15 + 1 feature, 4 bugs
 unbbayes.gui.mebn.prowl2rl                                1.0.3   # 1.0.0 + 3 bugs
-unbbayes.prs.mebn.ontology.prowl2.textmode                1.0.2   # 1.0.0 (RELEASE.txt) + 2 bugs
+unbbayes.prs.mebn.ontology.prowl2.textmode                1.0.3   # 1.0.0 (RELEASE.txt) + 3 bugs
 unbbayes.gui.mebn.ontology.protege                        1.2.9   # 1.2.7 + 2 bugs
 unbbayes.prs.prm2                                         0.2.4   # 0.2 + 4 bugs
 unbbayes.model.umpst                                      1.1.6   # 1.1.1 + 5 bugs
