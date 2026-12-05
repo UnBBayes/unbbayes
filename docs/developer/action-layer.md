@@ -57,6 +57,12 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
+**Inverse.** `add_node`, `add_edge`, `rename_node` and `move_node` also return an `"inverse"`:
+`{"action": "remove_node", "args": {"name": "Disease"}}`. Running it takes the action back
+exactly, so a client can undo one author's edit without the shared undo stack. The other actions
+have none, because another action alone cannot restore what they destroyed (tables, evidence).
+For those, use `undo`.
+
 ### In the editor
 
 Pass the editor's network, its undo manager and a refresh hook, and run actions on the event

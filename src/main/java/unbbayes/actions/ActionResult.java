@@ -24,9 +24,16 @@ public final class ActionResult {
 	private final JSONObject data;
 	private final boolean undoable;
 	private final ActionException error;
+	private final JSONObject inverse;
 
 	private ActionResult(String action, String summary, JSONObject data, boolean undoable,
 			ActionException error) {
+		this(action, summary, data, undoable, error, null);
+	}
+
+	private ActionResult(String action, String summary, JSONObject data, boolean undoable,
+			ActionException error, JSONObject inverse) {
+		this.inverse = inverse;
 		this.action = action;
 		this.summary = summary;
 		this.data = data;
@@ -44,6 +51,24 @@ public final class ActionResult {
 	 */
 	public static ActionResult ok(String action, String summary, JSONObject data, boolean undoable) {
 		return new ActionResult(action, summary, data == null ? new JSONObject() : data, undoable, null);
+	}
+
+	/**
+	 * This result with an inverse: an action and arguments that, run next on the same network,
+	 * take this action back exactly. Only actions whose effect can be undone by another action
+	 * alone have one (see docs/developer/action-layer.md); the others have none.
+	 *
+	 * @param inverseAction the inverse action's name
+	 * @param inverseArgs   its arguments
+	 */
+	public ActionResult withInverse(String inverseAction, JSONObject inverseArgs) {
+		JSONObject call = new JSONObject().put("action", inverseAction).put("args", inverseArgs);
+		return new ActionResult(action, summary, data, undoable, error, call);
+	}
+
+	/** The inverse, as {"action": name, "args": {...}}; null if there is none. */
+	public JSONObject getInverse() {
+		return inverse;
 	}
 
 	/** A failed result carrying {@code error}. */
@@ -90,6 +115,9 @@ public final class ActionResult {
 			ret.put("summary", summary);
 			ret.put("data", data);
 			ret.put("undoable", undoable);
+			if (inverse != null) {
+				ret.put("inverse", inverse);
+			}
 		} else {
 			ret.put("error", error.toJSON());
 		}
