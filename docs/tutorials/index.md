@@ -17,7 +17,7 @@ the plug-in installed from its ZIP, as you install it.
 |---|---|---|
 | Core: Bayesian networks | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
 | Core: file formats (Netica, XMLBIF, GZIP) | Open and save other formats | Planned ([#412](https://github.com/UnBBayes/unbbayes/issues/412)) |
-| Core: influence diagrams | Make a decision | Planned ([#413](https://github.com/UnBBayes/unbbayes/issues/413)) |
+| Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) | Verified |
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
 | Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) | Verified |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
@@ -67,4 +67,6 @@ A plug-in tutorial ([#443](https://github.com/UnBBayes/unbbayes/issues/443)) has
   [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) compiles and runs the program on the
   plug-in's ZIP installed into a fresh download, and fails if the output differs from the page.
   A program that needs several plug-ins names them all, separated by commas: `plugin=<first>,<second>`.
+  A program that needs no plug-in (a core feature, such as [influence diagrams](influence-diagrams-api.md)) says
+  `plugin=core` and runs on the UnBBayes download alone.
 - Bugs a tutorial finds are filed as issues; a bug that blocks a step goes in the page's **Known issues**.
