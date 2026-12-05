@@ -74,6 +74,17 @@ public class StructureActionsTest extends ActionTestSupport {
 		assertEquals(250.5, session.getNetwork().getNode("A").getPosition().getX(), EPS);
 	}
 
+	/** A move to where the node already is records no step, and says so: undo would take back the wrong one. */
+	@Test
+	public void moveNodeToTheSameSpot() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n'], 'x': 100, 'y': 100}");
+		ActionResult r = actions.run(session, "move_node", new JSONObject("{'name': 'A', 'x': 100, 'y': 100}"));
+		assertTrue(r.isOk());
+		assertFalse(r.isUndoable());
+		assertEquals("Add Node", ok("describe_network", null).getString("undo"));
+	}
+
 	/** move_node needs both coordinates and an existing node. */
 	@Test
 	public void moveNodeValidation() {

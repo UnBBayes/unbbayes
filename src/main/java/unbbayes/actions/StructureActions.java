@@ -461,7 +461,7 @@ public final class StructureActions {
 				session.record(edit);
 			}
 			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
-					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), true);
+					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null);
 		}
 	}
 }
