@@ -95,6 +95,19 @@ jobs:
       github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 60  # 17 min on a laptop, 13 of them OptimizerUtils
+    # PRM.ru's PrmCompilerTest and PathFinderTest read the MySQL databases MDA and
+    # PathTesting (root, password "fds"). MySQL 5.7, because the module's
+    # mysql-connector-java 5.1 cannot log in to MySQL 8 (issue #500).
+    services:
+      mysql:
+        image: mysql:5.7
+        env:
+          MYSQL_ROOT_PASSWORD: fds
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pfds"
+          --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -105,6 +118,13 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+
+      - name: Load the PRM.ru test databases
+        run: |
+          prm=modules/unbbayes.prs.prm.ru
+          mysql -h 127.0.0.1 -uroot -pfds -e 'CREATE DATABASE MDA'
+          mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
+          mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
 
       - name: Install the core
         run: mvn -B -DskipTests install

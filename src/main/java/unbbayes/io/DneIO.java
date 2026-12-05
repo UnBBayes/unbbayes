@@ -877,7 +877,8 @@ public class DneIO implements BaseIO {
 	 * UnBBayes computes the policy when it compiles the network;</li>
 	 * <li>UTILITY: a utility node, built by networkBuilder, whose table is read from "functable"
 	 * (numbers, the last parent varying fastest, as in "probs");</li>
-	 * <li>CONSTANT: a chance node with one state and a table of 1 (as before #85);</li>
+	 * <li>CONSTANT: a chance node with one state and a table of 1 (as before #85). A CONSTANT node without
+	 * states, such as a Netica title node, gets the state {@link #CONSTANT_STATE} (#621);</li>
 	 * <li>ASSUME (old Netica files): a chance node;</li>
 	 * <li>DISCONNECTED, ADVERSARY: not supported, a {@link LoadException} is thrown.</li>
 	 * </ul>
@@ -1189,6 +1190,10 @@ public class DneIO implements BaseIO {
 			this.applyStateTitles(node, stateIds, stateTitles, stateTitlesLine);
 		}
 		if (isConstantNode) {
+			if (node.getStatesSize() == 0 && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
+				// a title node (a text box, no "states") gets one state, so it can be saved (#621)
+				node.appendState(CONSTANT_STATE);
+			}
 			// set the CPT of the node to 1
 			this.setConstantCPT(node);
 		} else if (!isTableRead && node.getType() == Node.PROBABILISTIC_NODE_TYPE) {
@@ -1522,6 +1527,13 @@ public class DneIO implements BaseIO {
 	 * The longest name Netica accepts for a network, a node or a state.
 	 */
 	public static final int MAX_NETICA_ID_LENGTH = 30;
+
+	/**
+	 * Name of the one state given to a CONSTANT node that declares no states, such as a Netica title node
+	 * (a text box: {@code kind = CONSTANT; discrete = FALSE;}). Without a state such a node could not be saved in
+	 * any format (issue #621).
+	 */
+	public static final String CONSTANT_STATE = "constant";
 	
 	/**
 	 * Fills the PrintStream with the header of a DNE file and the "bnet &lt;name&gt; {" declaration.

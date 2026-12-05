@@ -122,6 +122,19 @@ public class OWLAPICompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2IO impleme
 		return new OWLAPICompatiblePROWL2RLIO();
 	}
 
+	/**
+	 * Maps the PR-OWL 2 RL definitions IRI to the copy the plug-in ships, before a file is loaded (#601).
+	 * pr-owl.org does not serve http://www.pr-owl.org/pr-owl2rl.owl (http redirects to https, which gives
+	 * 404), so a file that imports it could not be opened. The mapper used to be added only after loading.
+	 */
+	@Override
+	protected void addLocalIRIMappers(OWLOntologyManager manager) {
+		super.addLocalIRIMappers(manager);
+		if (this.getProwl2DefinitionIRIMapper() != null) {
+			manager.addIRIMapper(this.getProwl2DefinitionIRIMapper());
+		}
+	}
+
 	@Override
 	protected void initialize() {
 		

@@ -6,6 +6,7 @@ Base: 1.0.3, the version in the pom at the SVN import.
 BUG LIST
 Number	Request ID	Summary
 1	578		Recompiling after a table edit, a new arc, or a new node with parents gave wrong probabilities (the old ones, or the new node as if its parents were in their first state); it now compiles normally then.
+2	500		setToCompileNormallyWhenTablesChange(boolean) (default true) lets a caller that keeps the clique potentials itself, such as the Markov Engine, keep the dynamic compilation after a table change, as before #578.
 
 
 UNBBAYES PLUGIN - INCREMENTAL JUNCTION TREE (unbbayes.prs.bn.incrementalJT)

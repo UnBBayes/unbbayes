@@ -11,7 +11,13 @@
     
     <runtime>
        	<!-- Because dist.xml creates the resources folder, we must include it -->
-        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.3-SNAPSHOT.jar" type="code" >
+        <!-- dist.xml ships the PR-OWL 2 RL definitions as pr-owl/pr-owl2rl.owl in the plug-in folder. Without
+             this library OWLAPICompatiblePROWL2RLIO cannot find them, fetches http://www.pr-owl.org/pr-owl2rl.owl,
+             which now redirects to https, and opening a file fails (#601). -->
+        <library type="resources" path="./" id="prowl2rl-definitions">
+        	<export prefix="*"/>
+        </library>
+        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.4-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>        
         <library type="code" path="lib/" id="lib">

@@ -221,7 +221,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.58-SNAPSHOT</version>
+				<version>4.37.62-SNAPSHOT</version>
 			</dependency>
 			
 				<!-- JavaHelp for the UMP-ST help window. The core dropped JavaHelp in #449,
@@ -235,7 +235,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.58-SNAPSHOT</version>
+			<version>4.37.62-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
