@@ -24,7 +24,7 @@ public class JSONCliqueStructureLoaderTest extends TestCase {
 	 */
 	public final void testLoadSimple() throws FileNotFoundException, IOException {
 		
-		String fileName = "src/test/resources/cliquesSimple.json";
+		String fileName = "src/test/resources/cliquesSizes.json";
 		
 		// instantiate the loader
 		JSONCliqueStructureLoader loader = new JSONCliqueStructureLoader();
