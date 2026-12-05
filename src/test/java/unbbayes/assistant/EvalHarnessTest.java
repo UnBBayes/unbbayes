@@ -139,6 +139,22 @@ public class EvalHarnessTest {
 		assertTrue(r.failure, r.failure.contains("missing arc B->Fever"));
 	}
 
+	/** Keys come from the environment first, then from the provider's line in the keys file. */
+	@Test
+	public void keysFromEnvironmentOrFile() throws Exception {
+		java.io.File file = java.io.File.createTempFile("eval-keys", ".properties");
+		try {
+			java.nio.file.Files.write(file.toPath(), "gemini=g-123\nopenai = \n".getBytes("UTF-8"));
+			assertEquals("env", EvalRunner.key(Provider.GEMINI, "env", file));
+			assertEquals("g-123", EvalRunner.key(Provider.GEMINI, null, file));
+			assertNull(EvalRunner.key(Provider.OPENAI, null, file));
+			assertNull(EvalRunner.key(Provider.ANTHROPIC, "", file));
+			assertNull(EvalRunner.key(Provider.GEMINI, null, new java.io.File(file.getPath() + ".missing")));
+		} finally {
+			file.delete();
+		}
+	}
+
 	/** The report has the totals per kind and a row per task. */
 	@Test
 	public void report() {

@@ -34,7 +34,9 @@ java -cp "target/test-classes:target/classes:$(cat target/cp.txt)" \
 
 The arguments are the model, the provider (`OLLAMA`, `GEMINI`, `OPENAI`, `ANTHROPIC` or `CUSTOM`), the
 report file, and an optional task-id prefix (`num` runs only the probability tasks). A cloud provider's key
-is read from the `UNBBAYES_ASSISTANT_KEY` environment variable, and it never appears in the report.
+is read from the `UNBBAYES_ASSISTANT_KEY` environment variable, or else from `~/.unbbayes/eval-keys.properties`,
+one line per provider (`gemini=...`, `openai=...`, `anthropic=...`). Make that file readable by you only
+(`chmod 600`). The key is never printed or written to the report.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 

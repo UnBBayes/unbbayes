@@ -33,7 +33,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  *     qwen3:8b [OLLAMA|GEMINI|OPENAI|ANTHROPIC|CUSTOM] [report.md] [task-id-prefix]
  * </pre>
  * A key, when the provider needs one, is read from the {@code UNBBAYES_ASSISTANT_KEY}
- * environment variable and is never written to the report.
+ * environment variable, else from {@code ~/.unbbayes/eval-keys.properties} (one line per provider,
+ * e.g. {@code gemini=...}); it is never printed or written to the report.
  * <p>
  * Each task gets a fresh copy of its network and a fresh conversation. The expected numbers
  * and d-separation verdicts come from UnBBayes actions on another copy, so the tasks hold no
@@ -243,6 +244,32 @@ public final class EvalRunner {
 		return text == null ? "" : text.replace("|", "\\|").replace("\n", " ");
 	}
 
+	/** File in {@code ~/.unbbayes/} with one key per provider: {@code gemini=...}, {@code openai=...}. */
+	static final String KEYS_FILE = "eval-keys.properties";
+
+	/**
+	 * The API key for {@code provider}: {@code fromEnv} if set, else the provider's line in
+	 * {@code keysFile} (its name in lower case, e.g. {@code anthropic=...}), else null. The key is
+	 * only passed to the chat client; it is never printed or written to the report.
+	 */
+	static String key(Provider provider, String fromEnv, File keysFile) throws IOException {
+		if (fromEnv != null && !fromEnv.trim().isEmpty()) {
+			return fromEnv.trim();
+		}
+		if (!keysFile.isFile()) {
+			return null;
+		}
+		java.util.Properties keys = new java.util.Properties();
+		InputStream in = new java.io.FileInputStream(keysFile);
+		try {
+			keys.load(in);
+		} finally {
+			in.close();
+		}
+		String key = keys.getProperty(provider.name().toLowerCase(Locale.ROOT));
+		return key == null || key.trim().isEmpty() ? null : key.trim();
+	}
+
 	/** See the class comment for the arguments. */
 	public static void main(String[] args) throws Exception {
 		if (args.length < 1) {
@@ -250,7 +277,8 @@ public final class EvalRunner {
 			System.exit(2);
 		}
 		Provider provider = args.length > 1 ? Provider.valueOf(args[1]) : Provider.OLLAMA;
-		AssistantSettings settings = AssistantSettings.of(provider, System.getenv("UNBBAYES_ASSISTANT_KEY"));
+		AssistantSettings settings = AssistantSettings.of(provider, key(provider, System.getenv("UNBBAYES_ASSISTANT_KEY"),
+				new File(AssistantSettings.defaultFolder(), KEYS_FILE)));
 		settings.setModel(args[0]);
 		File report = new File(args.length > 2 ? args[2] : "target/assistant-eval-" + args[0].replace(':', '-') + ".md");
 		String prefix = args.length > 3 ? args[3] : "";
