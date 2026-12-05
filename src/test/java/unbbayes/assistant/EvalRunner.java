@@ -247,6 +247,20 @@ public final class EvalRunner {
 	/** File in {@code ~/.unbbayes/} with one key per provider: {@code gemini=...}, {@code openai=...}. */
 	static final String KEYS_FILE = "eval-keys.properties";
 
+	/** How long to wait before each new try of a task the provider refused as rate limited. */
+	static final int[] RATE_LIMIT_WAITS_SECONDS = {20, 40, 60, 90};
+
+	/**
+	 * A pause after every task, to stay under a free tier's requests per minute:
+	 * {@code -Dunbbayes.eval.pauseSeconds=N} (default 0).
+	 */
+	static final int PAUSE_SECONDS = Integer.getInteger("unbbayes.eval.pauseSeconds", 0);
+
+	/** Whether the task failed only because the provider refused the request as over its rate limit (HTTP 429). */
+	static boolean rateLimited(Result result) {
+		return result.failure != null && result.failure.contains("too many requests");
+	}
+
 	/**
 	 * The API key for {@code provider}: {@code fromEnv} if set, else the provider's line in
 	 * {@code keysFile} (its name in lower case, e.g. {@code anthropic=...}), else null. The key is
@@ -291,7 +305,17 @@ public final class EvalRunner {
 				continue;
 			}
 			Result r = runner.run(task);
+			// free tiers (Gemini's: a few requests a minute) answer 429: wait and run the task again
+			for (int attempt = 0; rateLimited(r) && attempt < RATE_LIMIT_WAITS_SECONDS.length; attempt++) {
+				int wait = RATE_LIMIT_WAITS_SECONDS[attempt];
+				System.out.println(r.id + ": rate limited; trying again in " + wait + " s");
+				Thread.sleep(wait * 1000L);
+				r = runner.run(task);
+			}
 			results.add(r);
+			if (PAUSE_SECONDS > 0) {
+				Thread.sleep(PAUSE_SECONDS * 1000L);
+			}
 			System.out.println(r.id + ": " + (r.passed() ? "pass" : "FAIL " + r.failure) + " (" + r.millis / 1000 + " s)");
 		}
 		String text = report(provider + " " + args[0], results);

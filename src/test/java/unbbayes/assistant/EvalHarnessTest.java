@@ -167,4 +167,15 @@ public class EvalHarnessTest {
 		assertTrue(text, text.contains("fail: verdict false \\| x"));
 		assertTrue(text, text.contains("Median time per task: 3 s"));
 	}
+
+	/** Only a provider's 429 counts as rate limited, so only those tasks are run again. */
+	@Test
+	public void rateLimitedTasksAreRecognised() {
+		assertTrue(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
+				"error: generativelanguage.googleapis.com: too many requests (a rate or free-tier limit)", 0,
+				Arrays.<String>asList())));
+		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-6", "number",
+				"error: generativelanguage.googleapis.com: the key was refused", 0, Arrays.<String>asList())));
+		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-1", "number", null, 0, Arrays.<String>asList())));
+	}
 }

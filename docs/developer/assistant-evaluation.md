@@ -37,6 +37,10 @@ report file, and an optional task-id prefix (`num` runs only the probability tas
 is read from the `UNBBAYES_ASSISTANT_KEY` environment variable, or else from `~/.unbbayes/eval-keys.properties`,
 one line per provider (`gemini=...`, `openai=...`, `anthropic=...`). Make that file readable by you only
 (`chmod 600`). The key is never printed or written to the report.
+
+Free tiers limit requests per minute (Gemini's free tier allows only a few). A task the provider refuses
+with "too many requests" is run again after 20, 40, 60 and 90 seconds. To stay under the limit from the
+start, add a pause after every task: `java -Dunbbayes.eval.pauseSeconds=20 ...`.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 
