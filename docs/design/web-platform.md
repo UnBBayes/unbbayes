@@ -284,6 +284,9 @@ the op stream changes the network.
   a managed platform with managed Postgres, about $20-50 (less upkeep, cost grows with
   traffic); or an institutional server, $0 in cash (needs an operator and an agreement).
   One instance is enough for phase 1. Decide before the public deploy.
+- **Question:** a snapshot-based restore action, later. Only `add_node`, `add_edge`,
+  `rename_node` and `move_node` have an exact inverse. For `remove_node`, `remove_edge`,
+  `set_states` and `set_cpt`, per-author undo uses the shared `undo` for now.
 - **Question:** how are old ops replayed after an action changes? Each op stores its
   action schema version.
 - **Question:** what happens to the old server module and its issues (#313, #314, #315,
