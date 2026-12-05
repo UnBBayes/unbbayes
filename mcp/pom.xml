@@ -104,6 +104,10 @@
 				<version>3.2.5</version>
 				<configuration>
 					<argLine>-Djava.awt.headless=true</argLine>
+					<systemPropertyVariables>
+						<!-- ExtensionManifestTest: the Claude Desktop extension's version follows this one (#679) -->
+						<unbbayes.mcp.version>${project.version}</unbbayes.mcp.version>
+					</systemPropertyVariables>
 				</configuration>
 			</plugin>
 			<plugin>

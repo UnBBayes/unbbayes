@@ -1,0 +1,31 @@
+#!/bin/sh
+# Packs the UnBBayes MCP server as a Claude Desktop extension, target/unbbayes.mcpb (issue #679).
+#
+#   cd mcp && mvn verify && extension/build.sh
+#
+# Needs the built server (target/unbbayes-mcp.jar and target/lib) and Node.js for the MCPB tool,
+# @anthropic-ai/mcpb, which validates the manifest and writes the zip. The extension holds:
+#   manifest.json, icon.png, server/unbbayes-mcp(.cmd), server/unbbayes-mcp.jar, server/lib/*.jar
+set -eu
+
+MCPB_VERSION=2.1.2
+HERE=$(cd "$(dirname "$0")" && pwd)
+MCP=$(dirname "$HERE")
+TARGET="$MCP/target"
+STAGE="$TARGET/extension"
+
+[ -f "$TARGET/unbbayes-mcp.jar" ] && [ -d "$TARGET/lib" ] ||
+	{ echo "build.sh: run 'mvn verify' in $MCP first" >&2; exit 1; }
+
+rm -rf "$STAGE"
+mkdir -p "$STAGE/server"
+cp "$HERE/manifest.json" "$STAGE/"
+cp "$MCP/../src/main/resources/img/logo_512.png" "$STAGE/icon.png"
+cp "$HERE/server/unbbayes-mcp" "$HERE/server/unbbayes-mcp.cmd" "$STAGE/server/"
+chmod 755 "$STAGE/server/unbbayes-mcp"
+cp "$TARGET/unbbayes-mcp.jar" "$STAGE/server/"
+cp -R "$TARGET/lib" "$STAGE/server/lib"
+
+npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" validate "$STAGE/manifest.json"
+npx -y "@anthropic-ai/mcpb@$MCPB_VERSION" pack "$STAGE" "$TARGET/unbbayes.mcpb"
+echo "build.sh: wrote $TARGET/unbbayes.mcpb"
