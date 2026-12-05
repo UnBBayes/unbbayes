@@ -40,6 +40,15 @@ import unbbayes.prs.bn.TreeVariable;
  * Swing-free {@link unbbayes.prs.NodeHierarchy} instead, and each window builds its own
  * {@link HierarchicTree} view of it, so this test also checks that the view does not leak.</li>
  * </ul>
+ * The desktop scenario uses the application's own {@link MDIDesktopPane}, not a plain
+ * {@link JDesktopPane} (issue #387). A plain desktop pane gets its desktop manager from the look
+ * and feel, and the default look and feel on macOS (Aqua) installs
+ * {@code com.apple.laf.AquaInternalFrameManager}, whose {@code closeFrame} keeps the last
+ * selected frame in its {@code fCurrentFrame} field when no other frame can take its place.
+ * The last closed window then stays in memory until another window is selected. UnBBayes
+ * never shows network windows in such a desktop: {@link MDIDesktopPane} installs its own
+ * {@code MDIDesktopManager} (a {@link javax.swing.DefaultDesktopManager}), whatever the look and feel.
+ * <br/><br/>
  * The window tests run in a separate JVM: AWT and Swing keep some objects in static caches
  * held by soft references (e.g. painted title bar images, which reference their window), and
  * those are only cleared under memory pressure. The forked JVM is started with
@@ -92,12 +101,13 @@ public class NetworkWindowGarbageCollectionTest {
 	/**
 	 * Opens a window for the given network, compiles and propagates it (switching to the
 	 * compilation pane), opens and disposes the global options dialog, then closes the window.
-	 * If a desktop is given, the window is shown and selected in it, and is closed
-	 * as the user would close it ({@link NetworkWindow#doDefaultCloseAction()}).
+	 * If a desktop is given, the window is added to it as {@link UnBBayesFrame#addWindow} does
+	 * (shown and selected), and is closed as the user would close it
+	 * ({@link NetworkWindow#doDefaultCloseAction()}).
 	 * Must be called in the event dispatch thread.
 	 * @return a weak reference to the closed window.
 	 */
-	static WeakReference<NetworkWindow> openUseAndClose(ProbabilisticNetwork net, JDesktopPane desktop) throws Exception {
+	static WeakReference<NetworkWindow> openUseAndClose(ProbabilisticNetwork net, MDIDesktopPane desktop) throws Exception {
 		NetworkWindow window = new NetworkWindow(net);
 		if (desktop != null) {
 			desktop.add(window);
@@ -144,9 +154,10 @@ public class NetworkWindowGarbageCollectionTest {
 			}
 			System.out.println(ALIVE_PREFIX + "sharedNetwork " + collect(sharedNetWindows));
 
-			// 2. windows in a desktop pane, as in the application, one network per window
+			// 2. windows in the application's desktop pane, one network per window (#387: not a
+			// plain JDesktopPane, whose Aqua desktop manager keeps the last closed frame)
 			final JFrame[] frame = new JFrame[1];
-			final JDesktopPane desktop = new JDesktopPane();
+			final MDIDesktopPane desktop = new MDIDesktopPane();
 			SwingUtilities.invokeAndWait(new Runnable() {
 				public void run() {
 					frame[0] = new JFrame("NetworkWindowGarbageCollectionTest");
@@ -176,7 +187,7 @@ public class NetworkWindowGarbageCollectionTest {
 	}
 
 	/**
-	 * Opens, uses and closes windows (see {@link #openUseAndClose(ProbabilisticNetwork, JDesktopPane)})
+	 * Opens, uses and closes windows (see {@link #openUseAndClose(ProbabilisticNetwork, MDIDesktopPane)})
 	 * in a forked JVM, and checks that none of them stays in memory.
 	 * Requires a display (e.g. Xvfb).
 	 */
