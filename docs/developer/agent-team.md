@@ -84,11 +84,9 @@ the test, and don't count them against a PR.
 | Where | What | Tracked in |
 |---|---|---|
 | core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
-| MarkovEngine | 10 failures | — |
-| OptimizerUtils | 7 failures, 2 errors | — |
+| OptimizerUtils | `UserActivitySimulatorTest`: 3 failures (needs R); `SimulatedUserStatisticsCalculatorTest`: 2 failures; `JavaSimulatorWrapperTest`: 2 errors (out of memory) | #608, #619 |
 | Protege | 7 errors | — |
 | MEDG | `PROWL2DecisionIOTest`: 1 error | — |
-| Gibbs | 2Groups test: 1 error | — |
 | Spring Boot server | 3 failures (placeholder tests) | — |
 
 Each one should get its own issue. Until then, this list is the quarantine.

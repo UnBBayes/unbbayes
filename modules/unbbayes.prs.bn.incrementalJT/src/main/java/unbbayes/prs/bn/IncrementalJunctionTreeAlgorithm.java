@@ -529,18 +529,6 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 
 
 	/**
-	 * Tells whether the network changed in a way {@link #runDynamicJunctionTreeCompilation()} gets wrong, so that
-	 * {@link #run()} compiles normally instead (issue #578):
-	 * <ul>
-	 * <li>a node of the previous run has a different table now: other values, or other variables (an arc to it
-	 * was added or removed). The dynamic compilation only compares nodes and arcs with
-	 * {@link #getNetPreviousRun()}, and keeps the old potentials of the cliques it does not rebuild;</li>
-	 * <li>a new node has parents: its clique then gets the probabilities of the parents' first states only.</li>
-	 * </ul>
-	 * New nodes without parents, and removed nodes, keep the dynamic compilation.
-	 * @return true if such a change was made, or if there is no previous run to compare with
-	 */
-	/**
 	 * @return if true (the default), {@link #run()} compiles normally when {@link #isAnyTableChangedSincePreviousRun()}
 	 * @see #setToCompileNormallyWhenTablesChange(boolean)
 	 */
@@ -557,6 +545,18 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 		this.isToCompileNormallyWhenTablesChange = isToCompileNormallyWhenTablesChange;
 	}
 
+	/**
+	 * Tells whether the network changed in a way {@link #runDynamicJunctionTreeCompilation()} gets wrong, so that
+	 * {@link #run()} compiles normally instead (issue #578):
+	 * <ul>
+	 * <li>a node of the previous run has a different table now: other values, or other variables (an arc to it
+	 * was added or removed). The dynamic compilation only compares nodes and arcs with
+	 * {@link #getNetPreviousRun()}, and keeps the old potentials of the cliques it does not rebuild;</li>
+	 * <li>a new node has parents: its clique then gets the probabilities of the parents' first states only.</li>
+	 * </ul>
+	 * New nodes without parents, and removed nodes, keep the dynamic compilation.
+	 * @return true if such a change was made, or if there is no previous run to compare with
+	 */
 	protected boolean isAnyTableChangedSincePreviousRun() {
 		ProbabilisticNetwork previous = getNetPreviousRun();
 		if (previous == null || getNet() == null) {
