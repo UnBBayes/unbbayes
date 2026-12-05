@@ -83,10 +83,13 @@ A comment alone is not a claim: on 2026-12-04 two implementers took #517 within 
 
 1. Add the `status:claimed` label and your session label (`claude-cloud` or `claude-mac`),
    then post a comment `Claiming #N — <session>`.
-2. Re-read the issue. If another claim comment landed first, the earliest comment wins: the
-   later agent removes only its own label and comment, and picks another issue.
-3. Keep the label until a PR closes the issue. Remove it when the PR merges, or at once if the
-   claim is released.
+2. Re-read the issue. If another claim comment landed first, the earliest comment wins. The
+   later agent leaves the labels alone (they belong to the issue, and the winner needs them),
+   replies "Backing off, #N claimed earlier" or deletes its own claim comment, and picks
+   another issue.
+3. Keep `status:claimed` until the PR that closes the issue merges or is closed. Remove it at
+   once if you release the claim. While the PR is open the issue carries both `status:claimed`
+   and `status:in-review`, so the implement job keeps skipping it.
 
 Never claim an issue that already has `status:claimed`. The Spring Boot REST server module
 (`modules/unbbayes.server.springframework.boot`) stays off-limits, so its issues are not
