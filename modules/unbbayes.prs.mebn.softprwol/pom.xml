@@ -59,6 +59,13 @@
 		</plugins>
 	</build>
 	<dependencies>
+		<!-- Explicit, or mallet brings JUnit 4.10, which surefire refuses, and no test runs (#601, #500) -->
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>4.13.2</version>
+			<scope>test</scope>
+		</dependency>
 		<!-- This is a plugin project for unbbayes.prs.mebn -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>

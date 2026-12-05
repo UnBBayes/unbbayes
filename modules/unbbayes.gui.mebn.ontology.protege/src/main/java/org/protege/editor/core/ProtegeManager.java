@@ -7,6 +7,7 @@ import org.protege.editor.core.ui.workspace.WorkspaceFrame;
 import org.protege.editor.owl.model.OWLModelManager;
 import org.protege.editor.owl.model.io.WebConnectionIRIMapper;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLOntologyIRIMapper;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -41,6 +42,28 @@ public class ProtegeManager {
     private ProtegeApplication application;
 
 	private boolean isToRedirectHTTPS = true;
+
+	/**
+	 * IRI mappers added to every editor kit before it loads its ontology (#601). PR-OWL 2 RL registers
+	 * one that maps http://www.pr-owl.org/pr-owl2rl.owl to the copy its plug-in ships: pr-owl.org does
+	 * not serve that file, so without it Protégé asks the user for the missing import.
+	 */
+	private static final List<OWLOntologyIRIMapper> iriMappersForNewEditorKits = new ArrayList<OWLOntologyIRIMapper>();
+
+	/**
+	 * Adds an IRI mapper that {@link #loadAndSetupEditorKitFromURI(EditorKitFactoryPlugin, URI)} gives to
+	 * every editor kit it creates from now on, after the http-to-https mapper so that it is asked first.
+	 * Adding the same mapper twice has no effect.
+	 *
+	 * @param mapper the mapper; {@code null} is ignored
+	 */
+	public static void addIRIMapperForNewEditorKits(OWLOntologyIRIMapper mapper) {
+		synchronized (iriMappersForNewEditorKits) {
+			if (mapper != null && !iriMappersForNewEditorKits.contains(mapper)) {
+				iriMappersForNewEditorKits.add(mapper);
+			}
+		}
+	}
 
 
     private ProtegeManager() {
@@ -206,6 +229,14 @@ public class ProtegeManager {
 					});
     			}
     		}
+            // local copies first: the OWL API asks the mapper added last first (#601)
+            if (editorKit.getModelManager() instanceof OWLModelManager) {
+                synchronized (iriMappersForNewEditorKits) {
+                    for (OWLOntologyIRIMapper mapper : iriMappersForNewEditorKits) {
+                        ((OWLModelManager) editorKit.getModelManager()).getOWLOntologyManager().addIRIMapper(mapper);
+                    }
+                }
+            }
             try {
                 if (editorKit.handleLoadFrom(uri)) {
                     getEditorKitManager().addEditorKit(editorKit);

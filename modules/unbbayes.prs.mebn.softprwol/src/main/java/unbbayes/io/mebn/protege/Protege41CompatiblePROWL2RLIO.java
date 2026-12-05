@@ -148,6 +148,10 @@ public class Protege41CompatiblePROWL2RLIO extends OWLAPICompatiblePROWL2RLIO{
 		
 		OWLEditorKit kit = null;
 		
+		// resolve the PR-OWL 2 RL definitions to the plug-in's copy, not to pr-owl.org, which does not serve
+		// them: Protégé would otherwise ask the user for the missing import (#601)
+		ProtegeManager.addIRIMapperForNewEditorKits(this.getProwl2DefinitionIRIMapper());
+
 		// specify the bundle laucher that the desired URI is from file (this will set up the system properties and force protege to load this file)
 		this.getProtegeBundleLauncher().setDefaultOntolgyURI(uri);
 		
