@@ -50,6 +50,7 @@ fix (#651).
 |---|---|---|---|---|---|---|
 | qwen3:8b | 3 / 8 | 6 / 6 | 4 / 6 | 3 / 4 | **16 / 24** | 14 s |
 | llama3.2 (3B) | 4 / 8 | 0 / 6 | 2 / 6 | 2 / 4 | **8 / 24** | 1 s |
+| qwen3:8b with #664 | **8 / 8** | 4 / 6 | 4 / 6 | 3 / 4 | **19 / 24** | 14 s |
 
 What the failures show:
 
@@ -57,7 +58,10 @@ What the failures show:
   probability tasks gave 5 of 8. In each failure, the model said the tables were "still defaults" and
   asked for them, or answered 0.5. It never called `query`. It was reading the empty `defaultTables` list in
   `describe_network` as "the tables are defaults". Issue #664 makes the summary say outright that every
-  table is set.
+  table is set. With that fix, the probability tasks passed 8 of 8 in two runs.
+- **qwen3:8b after #664.** Its remaining failures are its own. It used node labels ("Bronchitis",
+  "Asia") instead of node names ("B", "A"), and it gave one wrong d-separation verdict. One docs answer
+  linked the MEBN modelling page and the Portuguese MEBN page; the task now accepts those pages too.
 - **llama3.2 never called `d_separated`.** It answered the independence questions from the
   graph by itself, so all six fail the "right tool" rule. It also forgot arcs in edits.
 - Both models sometimes answered a docs question without calling `search_docs`.

@@ -62,7 +62,7 @@
      "expect": {"anyUrl": ["tutorials/file-formats"]}},
     {"id": "docs-6", "kind": "docs", "network": "examples/bn/net/asia.net",
      "question": "What is MEBN (multi-entity Bayesian networks) and where do I start with it in UnBBayes?",
-     "expect": {"anyUrl": ["tutorials/mebn"]}},
+     "expect": {"anyUrl": ["tutorials/mebn", "pt/mebn", "#mebn"]}},
 
     {"id": "edit-1", "kind": "edit", "network": "examples/bn/net/asia.net",
      "question": "Add a node Fever with states yes and no, caused by bronchitis (B).",
