@@ -89,6 +89,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_states` | `name`, `states` | Replaces the states by position: renames keep the tables; adding or removing resizes and flags them. | yes |
 | `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates. The child's table grows and is flagged. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
+| `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`. | read-only |
 | `set_cpt` | `node`, `probabilities` or `rows`, `normalize` | Sets the whole table. Rows must sum to 1 unless `normalize`. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |

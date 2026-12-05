@@ -1,5 +1,6 @@
 package unbbayes.actions;
 
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -7,12 +8,14 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import unbbayes.gui.undo.NodeBoundsEdit;
 import unbbayes.gui.undo.NodeEdit;
 import unbbayes.gui.undo.NodeGroupEdit;
 import unbbayes.prs.Edge;
@@ -47,6 +50,7 @@ public final class StructureActions {
 		ret.add(new SetStates());
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
+		ret.add(new MoveNode());
 		return ret;
 	}
 
@@ -423,6 +427,41 @@ public final class StructureActions {
 					session.refreshHook()));
 			return ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
 					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+		}
+	}
+
+	/** {@code move_node}. */
+	static final class MoveNode extends AbstractAction {
+		MoveNode() {
+			super("move_node",
+					"Moves a node to a new position on the canvas, in pixels. Nothing else about the node "
+							+ "changes. Undo moves it back.",
+					Schema.object().required("name", Schema.string("The node to move"))
+							.required("x", Schema.number("New horizontal position, in pixels"))
+							.required("y", Schema.number("New vertical position, in pixels")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			session.requireNetwork();
+			Node node = session.node(args.string("name"));
+			double x = args.optNumber("x", Double.NaN);
+			double y = args.optNumber("y", Double.NaN);
+			if (!args.has("x") || !args.has("y") || Double.isNaN(x) || Double.isNaN(y)
+					|| Double.isInfinite(x) || Double.isInfinite(y)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "move_node needs a finite x and y",
+						"Give both x and y, in pixels.");
+			}
+			Map<Node, Rectangle2D.Double> before = NodeBoundsEdit.capture(Collections.singletonList(node));
+			node.setPosition(x, y);
+			NodeBoundsEdit edit = NodeBoundsEdit.between(before, Collections.singletonList(node),
+					RESOURCES.getString("moveNodeEdit"), RESOURCES.getString("moveNodeEdit"), session.refreshHook());
+			if (edit != null) {
+				session.record(edit);
+			}
+			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
+					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), true);
 		}
 	}
 }
