@@ -194,9 +194,17 @@ public class GibbsSamplingSSBNGeneratorTest extends TestCase {
 			assertNotNull(ssbn.getNetwork());
 			assertEquals(instanceNum+1, ssbn.getNetwork().getNodeCount());
 			
+			// this stop condition compares with this iteration's network only (#500)
+			gibbs.getGibbsSampler().removeSampleGenerationListener(stopCondition);
+
 			// reset findings, so that we have a clean KB next iteration
 			parentResidentNode.removeRandomVariableFinding(finding);
 			knowledgeBase.clearFindings();
+			// PowerLoomKB keeps entity instances in the findings module, so
+			// clearFindings() also removed them: put them back (#500)
+			for (ObjectEntityInstance entityInstance : mebn.getObjectEntityContainer().getListEntityInstances()) {
+				knowledgeBase.insertEntityInstance(entityInstance);
+			}
 		}
 	}
 	

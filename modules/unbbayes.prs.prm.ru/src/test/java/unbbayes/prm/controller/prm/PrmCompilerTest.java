@@ -483,7 +483,15 @@ public class PrmCompilerTest {
 		childTable.setValue(2, 0.5f);
 		childTable.setValue(3, 0.5f);
 
-		PotentialTable cpts[] = { childTable };
+		// An attribute that is its own parent (PERSON.relatedTo) keeps two
+		// CPTs, as PRMProcessPanel.showCPDTableDialog stores them: the prior
+		// used when an instance has no parent, then the conditional one.
+		PotentialTable cpts[];
+		if (parent.equals(child)) {
+			cpts = new PotentialTable[] { prmController.getCPD(parent), childTable };
+		} else {
+			cpts = new PotentialTable[] { childTable };
+		}
 		// CPTs
 		System.out.println("CPTs");
 		prmController.setCPD(child, cpts);
