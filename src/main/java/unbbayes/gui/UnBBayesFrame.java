@@ -961,7 +961,7 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
 		if (savedWindow instanceof NetworkWindow && file != null) {
-			((NetworkWindow) savedWindow).setFileName(file.getName().toLowerCase());
+			((NetworkWindow) savedWindow).setFileName(file.getName()); // as on disk (#622)
 		}
 	}
 

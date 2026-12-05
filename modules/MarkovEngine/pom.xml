@@ -248,7 +248,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.59-SNAPSHOT</version>
+				<version>4.37.61-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- This also depends on MPE/LPE and value tree algorithms -->
