@@ -74,6 +74,17 @@ public class StructureActionsTest extends ActionTestSupport {
 		assertEquals(250.5, session.getNetwork().getNode("A").getPosition().getX(), EPS);
 	}
 
+	/** A move to where the node already is records no step, and says so: undo would take back the wrong one. */
+	@Test
+	public void moveNodeToTheSameSpot() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n'], 'x': 100, 'y': 100}");
+		ActionResult r = actions.run(session, "move_node", new JSONObject("{'name': 'A', 'x': 100, 'y': 100}"));
+		assertTrue(r.isOk());
+		assertFalse(r.isUndoable());
+		assertEquals("Add Node", ok("describe_network", null).getString("undo"));
+	}
+
 	/** move_node needs both coordinates and an existing node. */
 	@Test
 	public void moveNodeValidation() {
@@ -102,6 +113,26 @@ public class StructureActionsTest extends ActionTestSupport {
 		assertNull(session.getNetwork().getNode("C"));
 		assertNotNull(session.getNetwork().getNode("B"));
 		assertEquals(0, session.getNetwork().getEdges().size());
+	}
+
+	/** The inverse of add_edge puts the child's table values back (the default flag stays set, as documented). */
+	@Test
+	public void addEdgeInverseRestoresTheTable() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'P', 'states': ['a', 'b', 'c']}");
+		ok("add_node", "{'name': 'C', 'states': ['y', 'n']}");
+		ok("set_cpt", "{'node': 'C', 'probabilities': [[0.1, 0.9]]}");
+		JSONArray before = ok("get_cpt", "{'node': 'C'}").getJSONArray("rows");
+		ActionResult edge = actions.run(session, "add_edge", new JSONObject("{'from': 'P', 'to': 'C'}"));
+		assertEquals(3, ok("get_cpt", "{'node': 'C'}").getJSONArray("rows").length());
+		ActionResult back = actions.run(session, edge.getInverse().getString("action"), edge.getInverse().getJSONObject("args"));
+		assertTrue(back.toString(), back.isOk());
+		JSONArray after = ok("get_cpt", "{'node': 'C'}").getJSONArray("rows");
+		assertEquals(before.length(), after.length());
+		assertEquals(0.1, after.getJSONObject(0).getJSONArray("probabilities").getDouble(0), EPS);
+		assertEquals(0.9, after.getJSONObject(0).getJSONArray("probabilities").getDouble(1), EPS);
+		// documented: the table stays flagged as a default
+		assertTrue(ok("describe_network", null).getJSONArray("defaultTables").toString().contains("\"C\""));
 	}
 
 	/** Moving, renaming and adding an arc put the old values back through the inverse. */

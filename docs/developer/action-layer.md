@@ -58,10 +58,13 @@ System.out.println(result.getSummary());
 ```
 
 **Inverse.** `add_node`, `add_edge`, `rename_node` and `move_node` also return an `"inverse"`:
-`{"action": "remove_node", "args": {"name": "Disease"}}`. Running it takes the action back
-exactly, so a client can undo one author's edit without the shared undo stack. The other actions
-have none, because another action alone cannot restore what they destroyed (tables, evidence).
-For those, use `undo`.
+`{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
+names, positions, structure and table values come back. Two things stay: a table that `add_edge`
+flagged as a default stays flagged, and a description that a rename set on a node that had none
+stays set. The inverse is exact only if it runs next; a later edit of the same node can make it
+fail or do more than it should. The other actions have no inverse yet: `remove_node`,
+`remove_edge`, `set_states` and `set_cpt` need the state from before the change, which is
+tracked under #613.
 
 ### In the editor
 

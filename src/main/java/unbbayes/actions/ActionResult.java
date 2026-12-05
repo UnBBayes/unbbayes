@@ -55,8 +55,11 @@ public final class ActionResult {
 
 	/**
 	 * This result with an inverse: an action and arguments that, run next on the same network,
-	 * take this action back exactly. Only actions whose effect can be undone by another action
-	 * alone have one (see docs/developer/action-layer.md); the others have none.
+	 * take this action back: structure, names, positions and table values come back. A table
+	 * that {@code set_cpt} had set and that {@code add_edge} then flagged as a default stays
+	 * flagged, and a node whose description was null and was renamed with a description keeps
+	 * that description. Only actions that another action alone can undo have an inverse (see
+	 * docs/developer/action-layer.md); the others have none.
 	 *
 	 * @param inverseAction the inverse action's name
 	 * @param inverseArgs   its arguments

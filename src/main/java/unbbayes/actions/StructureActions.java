@@ -239,6 +239,15 @@ public final class StructureActions {
 		}
 	}
 
+	/** The arguments that rename a node back; the description is left out if it was null. */
+	private static JSONObject renameBack(String newName, String oldName, String oldDescription) {
+		JSONObject back = new JSONObject().put("name", newName).put("new_name", oldName);
+		if (oldDescription != null) {
+			back.put("description", oldDescription);
+		}
+		return back;
+	}
+
 	/** {@code rename_node}. */
 	static final class RenameNode extends AbstractAction {
 		RenameNode() {
@@ -277,8 +286,7 @@ public final class StructureActions {
 			session.renameEvidence(oldName, newName);
 			return ok("Renamed " + oldName + " to " + newName + ".",
 					new JSONObject().put("name", newName).put("oldName", oldName), true)
-							.withInverse("rename_node", new JSONObject().put("name", newName).put("new_name", oldName)
-									.put("description", oldDescription == null ? "" : oldDescription));
+							.withInverse("rename_node", renameBack(newName, oldName, oldDescription));
 		}
 	}
 
@@ -468,7 +476,7 @@ public final class StructureActions {
 				session.record(edit);
 			}
 			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
-					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), true)
+					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null)
 							.withInverse("move_node", new JSONObject().put("name", node.getName()).put("x", oldX).put("y", oldY));
 		}
 	}
