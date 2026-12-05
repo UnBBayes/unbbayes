@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - PR-OWL 2 RL VERSION 1.0.6
+UNBBAYES PLUGIN - PR-OWL 2 RL VERSION 1.0.7
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
@@ -10,5 +10,6 @@ Number	Request ID	Summary
 4	601		Files could not be opened: a Protégé class was not visible to the plug-in, and the PR-OWL 2 RL definitions were fetched from pr-owl.org, which does not serve them.
 5	606		Queries never reached the triplestore's data: the SPARQL queries used the short names of the Query dialog (<procurement1>) instead of IRIs, and the example had no data to load.
 6	606		A query before Connect ended in a NullPointerException; it now says how to connect.
+7	606		Connect failed with GraphDB 10 ("Unable to establish a connection with the server"): plugin.xml listed TriG as the only RDF format with contexts, and GraphDB answers it with a MIME type Sesame 2.7 does not know.
 
 
