@@ -258,7 +258,7 @@ the op stream changes the network.
 
 - **Risk: other shared static state** in the core or the plug-ins, especially MEBN. Test
   each feature for it before exposing it on the server.
-- **Risk: the action layer needs additions.** It is merged (#486, #495), but this design
+- **Risk: the action layer needs additions.** It is merged (#486, PR #495), but this design
   needs `move_node`, inverse actions and the canonical JSON form. Phase 0 adds them.
 - **Risk: cost.** One busy network fans every op out to every client; batching broadcasts
   into frames helps. Recompute cost depends on clique size, so the action layer's
@@ -278,15 +278,12 @@ the op stream changes the network.
 - **Question:** who is the first user? Learners in a classroom would match #444
   decision 1.
 - **Question:** which licence for `web/`, and who pays?
-- **Open: hosting is undecided** (Rommel approved the design for now, 2026-12-05). Options
+- **Question: hosting is undecided** (Rommel approved the design for now, 2026-12-05). Options
   for a Spring Boot service plus PostgreSQL, with rough monthly costs that are estimates:
   one small VPS running Docker, about $5-15 (cheapest, but we run backups and updates);
   a managed platform with managed Postgres, about $20-50 (less upkeep, cost grows with
   traffic); or an institutional server, $0 in cash (needs an operator and an agreement).
   One instance is enough for phase 1. Decide before the public deploy.
-- **Question:** a snapshot-based restore action, later. Only `add_node`, `add_edge`,
-  `rename_node` and `move_node` have an exact inverse. For `remove_node`, `remove_edge`,
-  `set_states` and `set_cpt`, per-author undo uses the shared `undo` for now.
 - **Question:** how are old ops replayed after an action changes? Each op stores its
   action schema version.
 - **Question:** what happens to the old server module and its issues (#313, #314, #315,
