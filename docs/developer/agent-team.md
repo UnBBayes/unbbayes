@@ -76,6 +76,25 @@ SVN.
 
 Every agent PR body has a line `Agent-Role: <role>`, so work can be counted per role.
 
+### Claiming an issue
+
+A comment alone is not a claim: on 2026-12-04 two implementers took #517 within 14 seconds
+(PRs #609 and #610). Before starting an issue, an implementer does this:
+
+1. Add the `status:claimed` label and your session label (`claude-cloud` or `claude-mac`),
+   then post a comment `Claiming #N — <session>`.
+2. Re-read the issue. If another claim comment landed first, the earliest comment wins. The
+   later agent leaves the labels alone (they belong to the issue, and the winner needs them),
+   replies "Backing off, #N claimed earlier" or deletes its own claim comment, and picks
+   another issue.
+3. Keep `status:claimed` until the PR that closes the issue merges or is closed. Remove it at
+   once if you release the claim. While the PR is open the issue carries both `status:claimed`
+   and `status:in-review`, so the implement job keeps skipping it.
+
+Never claim an issue that already has `status:claimed`. The Spring Boot REST server module
+(`modules/unbbayes.server.springframework.boot`) stays off-limits, so its issues are not
+claimed either.
+
 ## Known failures
 
 These fail or flake on `main` for reasons unrelated to most changes. Don't "fix" them by changing
