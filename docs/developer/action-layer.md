@@ -57,6 +57,10 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
+**Canonical form.** `CanonicalJson.of(value)` and `CanonicalJson.call(action, args)` give one text
+for one value: no white space, sorted keys, arrays in order, `2.0` written as `2`. The web server
+uses it to compare, hash and replay operations byte for byte.
+
 ### In the editor
 
 Pass the editor's network, its undo manager and a refresh hook, and run actions on the event
