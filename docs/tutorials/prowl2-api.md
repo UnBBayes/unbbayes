@@ -8,8 +8,8 @@ plug-in reads such an ontology and runs MEBN queries on it without the editor. I
 *Vehicle identification* ontology from a Java program, then with the plug-in's ready-made command. It takes
 about fifteen minutes.
 
-This page has no Portuguese version yet: the plug-in is used from code, and its editor part is not verified
-(see [In the MEBN editor](#in-the-mebn-editor)).
+*The same query in the MEBN editor: [A PR-OWL 2 ontology in the MEBN editor](prowl2.md)
+(em português: [Uma ontologia PR-OWL 2 no editor MEBN](../pt/prowl2.md)).*
 
 <!-- api-tutorial: plugin=unbbayes.prs.mebn.ontology.prowl2.textmode main=Prowl2Query args=modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/resources/VehicleIdentification/VehicleIdentification.owl -->
 <!-- tutorial-test: unbbayes.docs.Prowl2PageTest -->
@@ -220,33 +220,17 @@ as in the program, to run several queries or to read the results in code.
 
 ## In the MEBN editor
 
-With the text-mode plug-in installed, **File > Open** also opens PR-OWL 2 files in the MEBN editor. It asks
-which reader to use: choose **UnBBayes File with PR-OWL 2 and structural reasoner**. The window then has two
-more tabs, **Property2Node** (which OWL property each random variable stands for) and **Imports** (the
-ontology's imports). For queries, select the knowledge base **PR-OWL 2 adaptive reasoner** in
-**MEBN Options > Knowledge Base**. This part is not verified: the editor's answer to ObjectType(Obj1) is not
-the one above, because it leaves out the report's findings
-([#586](https://github.com/UnBBayes/unbbayes/issues/586)).
-
-Two other plug-ins edit PR-OWL 2 ontologies with a graphical OWL editor: **PR-OWL 2** with Protégé 4.1
-embedded (`unbbayes.gui.mebn.ontology.protege`) and **PR-OWL 2 RL** (`unbbayes.gui.mebn.prowl2rl`). Both
-install and load, but neither can open a file today
-([#585](https://github.com/UnBBayes/unbbayes/issues/585), [#156](https://github.com/UnBBayes/unbbayes/issues/156)),
-so they have no tutorial until that is fixed.
+With the text-mode plug-in installed, **File > Open** also opens PR-OWL 2 files in the MEBN editor, and the
+same query there gives the same answer: see [A PR-OWL 2 ontology in the MEBN editor](prowl2.md).
 
 ## Known issues
 
-- [#586](https://github.com/UnBBayes/unbbayes/issues/586): in the MEBN editor, the query of this page leaves
-  out the report's findings (2 nodes and *Tracked* 80 %, instead of 7 nodes and 96.84 %).
-- [#585](https://github.com/UnBBayes/unbbayes/issues/585): the Protégé PR-OWL 2 plug-in's `plugin.xml` names
-  jars its zip does not ship, so opening a file fails with `NoClassDefFoundError`; PR-OWL 2 RL depends on it
-  and fails the same way. Whether the embedded Protégé 4.1 runs on Java 21 is the next thing to check
-  ([#156](https://github.com/UnBBayes/unbbayes/issues/156)).
 - [#557](https://github.com/UnBBayes/unbbayes/issues/557): the SSBN algorithm prints a long trace on standard
   output; the program mutes it during the query.
 
 ## Next steps
 
+- [A PR-OWL 2 ontology in the MEBN editor](prowl2.md): the same query, in the editor.
 - [A first MEBN model and query](mebn.md): MEBN in the editor, with a PR-OWL 1 MTheory and a PowerLoom
   situation.
 - [The PR-OWL 2 text-mode plug-in](../wiki/the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md): the
