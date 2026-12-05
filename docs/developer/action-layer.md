@@ -57,6 +57,19 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
+**Canonical form (version 1).** `CanonicalJson.of(value)` and `CanonicalJson.call(action, args)` give one
+text for one value. It follows RFC 8785 (JSON Canonicalization Scheme), with a narrower number range:
+- no white space; object keys sorted by UTF-16 code unit; arrays keep their order;
+- strings escape only the double quote, the backslash and the characters below U+0020; a lone
+  surrogate is refused;
+- numbers are doubles written as ECMAScript's `Number.toString` does (`2.0` is `2`, `-0` is `0`,
+  `1e-7` below 1e-6); NaN, infinity, a `Float`, and any number above 2^53 in size are refused, so
+  every number reads back as a number in any parser.
+
+The web server uses it to compare, hash and replay operations byte for byte, and keeps
+`CanonicalJson.VERSION` next to the text. Any change to a rule is a new version. This covers action
+calls; the canonical form of a result (`ActionResult.toJSON`) is a later part of #613.
+
 ### In the editor
 
 Pass the editor's network, its undo manager and a refresh hook, and run actions on the event
