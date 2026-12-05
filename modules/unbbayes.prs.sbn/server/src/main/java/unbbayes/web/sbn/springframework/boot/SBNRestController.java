@@ -238,6 +238,9 @@ public class SBNRestController {
 			algorithmEntry.setValue(true);
 		}
 
+		// store the (possibly new) algorithm, so that /propagate and /marginals use it
+		getAlgorithmMap().put(netID, algorithmEntry);
+
 	}
 
 	/**
