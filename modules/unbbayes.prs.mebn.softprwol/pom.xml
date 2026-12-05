@@ -76,7 +76,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.59-SNAPSHOT</version>
+			<version>4.37.60-SNAPSHOT</version>
 			<scope>provided</scope>
 		</dependency>
 		<dependency>
