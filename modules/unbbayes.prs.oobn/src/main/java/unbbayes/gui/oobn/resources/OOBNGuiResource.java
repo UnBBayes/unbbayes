@@ -62,7 +62,7 @@ public class OOBNGuiResource extends ListResourceBundle {
 		
 		{"classNavigationPanelLabel", "Classes List"},
 		
-		{"leftClickToChangeNodeType", "Left click to change node's type"},
+		{"leftClickToChangeNodeType", "Right-click a node to change its type"},
 		
 		{"changeNodeType", "Change selected node type"},
 		
