@@ -1,0 +1,64 @@
+# Assistant evaluation
+
+How well does a model answer through the [UnBBayes Assistant](../user-guide/assistant.md)? This page
+describes the graded tasks that measure it and keeps the latest results. It implements section 6 of
+the [LLM plan](../project/llm-plan.md) (issue #661).
+
+## The tasks
+
+The tasks are in `src/test/resources/assistant-eval/tasks.json`. Each one is a question about a network
+or about UnBBayes, with a rule that grades the answer. The expected numbers and verdicts are
+**computed by UnBBayes when the evaluation runs**, never written in the task file.
+
+| Kind | What the model must do | Passes when |
+|---|---|---|
+| `number` | Give a probability, such as P(L = yes \| X = yes) on Asia | The answer states the value the `query` action returns, as a decimal or percent within 0.006, and the [number check](../user-guide/assistant.md) finds no number that no tool returned |
+| `dsep` | Say whether two nodes are independent given others | The model called `d_separated` on the right sets, and the answer's verdict matches |
+| `docs` | Answer a question about UnBBayes from the docs | The answer links the expected tutorial page |
+| `edit` | Change the network ("add Fever caused by bronchitis") | After applying the proposal, the network has the expected nodes, arcs and states |
+
+There are 24 tasks today: 8 probabilities, 6 d-separations, 6 docs questions and 4 edits, all on
+`examples/bn/net/asia.net`. The plan asks for 30 to 50 per kind, so more will be added from the verified
+tutorials and from other textbook networks.
+
+## Run it
+
+Build the test classes, then run the evaluation against a model. Here it runs against qwen3:8b on Ollama:
+
+```bash
+mvn -q test-compile
+mvn -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+java -cp "target/test-classes:target/classes:$(cat target/cp.txt)" \
+    unbbayes.assistant.EvalRunner qwen3:8b OLLAMA target/eval-qwen3.md
+```
+
+The arguments are the model, the provider (`OLLAMA`, `GEMINI`, `OPENAI`, `ANTHROPIC` or `CUSTOM`), the
+report file, and an optional task-id prefix (`num` runs only the probability tasks). A cloud provider's key
+is read from the `UNBBAYES_ASSISTANT_KEY` environment variable, and it never appears in the report.
+The report lists every task with its result, time and tools called, and quotes the answers of failed
+tasks so you can check the grading.
+
+`EvalHarnessTest` checks the task file and the grading with scripted replies, so CI tests the harness
+without a model.
+
+## Results
+
+The models ran locally on an Apple-silicon Mac (Ollama), on 2026-12-05, with the lenient-arguments
+fix (#651).
+
+| Model | Probabilities | D-separation | Docs | Edits | All | Median time per task |
+|---|---|---|---|---|---|---|
+| qwen3:8b | 3 / 8 | 6 / 6 | 4 / 6 | 3 / 4 | **16 / 24** | 14 s |
+| llama3.2 (3B) | 4 / 8 | 0 / 6 | 2 / 6 | 2 / 4 | **8 / 24** | 1 s |
+
+What the failures show:
+
+- **qwen3:8b on probabilities.** The grading is right; the model made the mistakes. A rerun of the
+  probability tasks gave 5 of 8. In each failure, the model said the tables were "still defaults" and
+  asked for them, or answered 0.5. It never called `query`. It was reading the empty `defaultTables` list in
+  `describe_network` as "the tables are defaults". Issue #664 makes the summary say outright that every
+  table is set.
+- **llama3.2 never called `d_separated`.** It answered the independence questions from the
+  graph by itself, so all six fail the "right tool" rule. It also forgot arcs in edits.
+- Both models sometimes answered a docs question without calling `search_docs`.
+- Results vary from run to run, so compare models and changes over at least two runs.

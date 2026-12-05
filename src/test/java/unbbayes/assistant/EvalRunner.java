@@ -1,0 +1,274 @@
+package unbbayes.assistant;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Scanner;
+
+import javax.swing.undo.UndoManager;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import unbbayes.actions.ActionRegistry;
+import unbbayes.actions.ActionResult;
+import unbbayes.actions.NetworkSession;
+import unbbayes.io.NetIO;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+
+/**
+ * Runs the assistant evaluation (issue #661; LLM plan section 6) against a real model and
+ * writes a Markdown report. Test scope only: it is a tool, not part of UnBBayes.
+ * <p>
+ * Usage, from the core's base directory after {@code mvn test-compile}:
+ * <pre>
+ * java -cp target/test-classes:target/classes:&lt;dependencies&gt; unbbayes.assistant.EvalRunner \
+ *     qwen3:8b [OLLAMA|GEMINI|OPENAI|ANTHROPIC|CUSTOM] [report.md] [task-id-prefix]
+ * </pre>
+ * A key, when the provider needs one, is read from the {@code UNBBAYES_ASSISTANT_KEY}
+ * environment variable and is never written to the report.
+ * <p>
+ * Each task gets a fresh copy of its network and a fresh conversation. The expected numbers
+ * and d-separation verdicts come from UnBBayes actions on another copy, so the tasks hold no
+ * hard-coded answers. Edits are applied when the model proposes them, then the network is
+ * checked.
+ */
+public final class EvalRunner {
+
+	/** Where the docs search reads the site's index. */
+	static final String DOCS_SITE = "https://unbbayes.github.io/unbbayes/";
+
+	/** One graded task. */
+	static final class Result {
+		final String id;
+		final String kind;
+		final String failure;
+		final long millis;
+		final List<String> tools;
+		/** The model's answer, kept so a failure can be checked by hand; may be empty. */
+		final String answer;
+
+		Result(String id, String kind, String failure, long millis, List<String> tools) {
+			this(id, kind, failure, millis, tools, "");
+		}
+
+		Result(String id, String kind, String failure, long millis, List<String> tools, String answer) {
+			this.id = id;
+			this.kind = kind;
+			this.failure = failure;
+			this.millis = millis;
+			this.tools = tools;
+			this.answer = answer == null ? "" : answer;
+		}
+
+		boolean passed() {
+			return failure == null;
+		}
+	}
+
+	private final ActionRegistry registry = ActionRegistry.standard();
+	private final AssistantSettings settings;
+	private final Transport transport;
+	private final DocsSearch docs;
+
+	/**
+	 * @param settings  the model to evaluate
+	 * @param transport how to reach it (and the docs site)
+	 * @param docs      the docs search, or null to run without it
+	 */
+	EvalRunner(AssistantSettings settings, Transport transport, DocsSearch docs) {
+		this.settings = settings;
+		this.transport = transport;
+		this.docs = docs;
+	}
+
+	/** The tasks in {@code assistant-eval/tasks.json} on the test classpath. */
+	static JSONArray tasks() throws IOException {
+		InputStream in = EvalRunner.class.getResourceAsStream("/assistant-eval/tasks.json");
+		if (in == null) {
+			throw new IOException("assistant-eval/tasks.json not on the classpath");
+		}
+		Scanner scanner = new Scanner(in, "UTF-8").useDelimiter("\\A");
+		try {
+			return new JSONObject(scanner.next()).getJSONArray("tasks");
+		} finally {
+			scanner.close();
+		}
+	}
+
+	/** Runs one task and grades it; a failure to reach the model counts as a failed task. */
+	Result run(JSONObject task) {
+		String id = task.getString("id");
+		String kind = task.getString("kind");
+		JSONObject expect = task.getJSONObject("expect");
+		List<String> tools = new ArrayList<String>();
+		long start = System.currentTimeMillis();
+		String failure;
+		String answer = "";
+		try {
+			ProbabilisticNetwork net = load(task.getString("network"));
+			NetworkSession session = new NetworkSession(net, new UndoManager(), null);
+			Assistant assistant = new Assistant(new ChatClient(settings, transport),
+					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH);
+			Assistant.Turn turn = assistant.ask(task.getString("question"));
+			answer = turn.getText();
+			for (Assistant.Step step : turn.getSteps()) {
+				tools.add(step.getTool() + (step.isOk() ? "" : " (failed)"));
+			}
+			if ("number".equals(kind)) {
+				failure = EvalGrader.number(turn, truth(task.getString("network"), expect));
+			} else if ("dsep".equals(kind)) {
+				failure = EvalGrader.dsep(turn, expect, dSeparated(task.getString("network"), expect));
+			} else if ("docs".equals(kind)) {
+				failure = EvalGrader.docs(turn, expect.getJSONArray("anyUrl"));
+			} else if ("edit".equals(kind)) {
+				if (turn.getProposal() == null) {
+					failure = "no proposal";
+				} else {
+					tools.add("apply: " + turn.getProposal().describe());
+					assistant.apply();
+					failure = EvalGrader.edit(net, expect);
+				}
+			} else {
+				failure = "unknown kind " + kind;
+			}
+		} catch (Exception e) {
+			failure = "error: " + e.getMessage();
+		}
+		return new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+	}
+
+	/** The true probability, from the query action on a fresh copy. */
+	double truth(String network, JSONObject expect) throws Exception {
+		JSONObject args = new JSONObject().put("targets", new JSONArray().put(expect.getString("node")))
+				.put("evidence", expect.optJSONObject("evidence") == null ? new JSONObject() : expect.getJSONObject("evidence"));
+		JSONObject posterior = check(registry.run(session(network), "query", args)).getJSONArray("posteriors")
+				.getJSONObject(0);
+		JSONArray states = posterior.getJSONArray("states");
+		for (int i = 0; i < states.length(); i++) {
+			if (states.getString(i).equals(expect.getString("state"))) {
+				return posterior.getJSONArray("probabilities").getDouble(i);
+			}
+		}
+		throw new IllegalArgumentException("no state " + expect.getString("state"));
+	}
+
+	/** The true d-separation verdict, from the d_separated action on a fresh copy. */
+	boolean dSeparated(String network, JSONObject expect) throws Exception {
+		JSONObject args = new JSONObject().put("x", expect.getJSONArray("x")).put("y", expect.getJSONArray("y"))
+				.put("z", expect.optJSONArray("z") == null ? new JSONArray() : expect.getJSONArray("z"));
+		return check(registry.run(session(network), "d_separated", args)).getBoolean("dSeparated");
+	}
+
+	private NetworkSession session(String network) throws Exception {
+		return new NetworkSession(load(network), new UndoManager(), null);
+	}
+
+	private static JSONObject check(ActionResult result) {
+		if (!result.isOk()) {
+			throw new IllegalStateException(result.toString());
+		}
+		return result.getData();
+	}
+
+	private static ProbabilisticNetwork load(String path) throws Exception {
+		return (ProbabilisticNetwork) new NetIO().load(new File(path));
+	}
+
+	/** The report: totals per kind, then one row per task. */
+	static String report(String model, List<Result> results) {
+		Map<String, int[]> perKind = new LinkedHashMap<String, int[]>();
+		long total = 0;
+		for (Result r : results) {
+			int[] counts = perKind.get(r.kind);
+			if (counts == null) {
+				perKind.put(r.kind, counts = new int[2]);
+			}
+			counts[0] += r.passed() ? 1 : 0;
+			counts[1]++;
+			total += r.millis;
+		}
+		StringBuilder out = new StringBuilder();
+		out.append("### ").append(model).append("\n\n| Kind | Passed |\n|---|---|\n");
+		int passed = 0;
+		for (Map.Entry<String, int[]> e : perKind.entrySet()) {
+			out.append("| ").append(e.getKey()).append(" | ").append(e.getValue()[0]).append(" / ")
+					.append(e.getValue()[1]).append(" |\n");
+			passed += e.getValue()[0];
+		}
+		out.append("| **all** | **").append(passed).append(" / ").append(results.size()).append("** |\n\n");
+		out.append(String.format(Locale.ROOT, "Median time per task: %.0f s; total %.0f s.%n%n",
+				median(results) / 1000.0, total / 1000.0));
+		out.append("| Task | Result | Time | Tools called |\n|---|---|---|---|\n");
+		for (Result r : results) {
+			out.append("| ").append(r.id).append(" | ").append(r.passed() ? "pass" : "fail: " + escape(r.failure))
+					.append(" | ").append(r.millis / 1000).append(" s | ").append(escape(String.join(", ", r.tools)))
+					.append(" |\n");
+		}
+		boolean anyFailed = false;
+		for (Result r : results) {
+			if (!r.passed()) {
+				if (!anyFailed) {
+					out.append("\n#### Answers of failed tasks\n\n");
+					anyFailed = true;
+				}
+				String a = r.answer.length() > 400 ? r.answer.substring(0, 400) + "…" : r.answer;
+				out.append("- **").append(r.id).append("**: ").append(a.isEmpty() ? "(no text)" : escape(a)).append("\n");
+			}
+		}
+		return out.toString();
+	}
+
+	private static double median(List<Result> results) {
+		if (results.isEmpty()) {
+			return 0;
+		}
+		List<Long> times = new ArrayList<Long>();
+		for (Result r : results) {
+			times.add(r.millis);
+		}
+		java.util.Collections.sort(times);
+		int n = times.size();
+		return n % 2 == 1 ? times.get(n / 2) : (times.get(n / 2 - 1) + times.get(n / 2)) / 2.0;
+	}
+
+	private static String escape(String text) {
+		return text == null ? "" : text.replace("|", "\\|").replace("\n", " ");
+	}
+
+	/** See the class comment for the arguments. */
+	public static void main(String[] args) throws Exception {
+		if (args.length < 1) {
+			System.err.println("usage: EvalRunner <model> [provider] [report.md] [task-id-prefix]");
+			System.exit(2);
+		}
+		Provider provider = args.length > 1 ? Provider.valueOf(args[1]) : Provider.OLLAMA;
+		AssistantSettings settings = AssistantSettings.of(provider, System.getenv("UNBBAYES_ASSISTANT_KEY"));
+		settings.setModel(args[0]);
+		File report = new File(args.length > 2 ? args[2] : "target/assistant-eval-" + args[0].replace(':', '-') + ".md");
+		String prefix = args.length > 3 ? args[3] : "";
+		EvalRunner runner = new EvalRunner(settings, Transport.DEFAULT, new DocsSearch(DOCS_SITE, Transport.DEFAULT));
+		JSONArray tasks = tasks();
+		List<Result> results = new ArrayList<Result>();
+		for (int i = 0; i < tasks.length(); i++) {
+			JSONObject task = tasks.getJSONObject(i);
+			if (!task.getString("id").startsWith(prefix)) {
+				continue;
+			}
+			Result r = runner.run(task);
+			results.add(r);
+			System.out.println(r.id + ": " + (r.passed() ? "pass" : "FAIL " + r.failure) + " (" + r.millis / 1000 + " s)");
+		}
+		String text = report(provider + " " + args[0], results);
+		report.getParentFile().mkdirs();
+		Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		System.out.println(text);
+	}
+}
