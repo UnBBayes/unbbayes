@@ -76,6 +76,12 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * {@link LoopyJunctionTree#isLoopy()} and the changes are only arc removals. If false, then
 	 * {@link #runDynamicJunctionTreeCompilation()} will run incremental junction tree compilation always. */
 	private boolean isToCompileNormallyWhenLoopyAndDeletingArcs = true;
+
+	/** If true (the default), {@link #run()} compiles normally when {@link #isAnyTableChangedSincePreviousRun()}.
+	 * Set it to false when the caller keeps the clique potentials itself and does not read them from the
+	 * nodes' tables (e.g. the Markov Engine, whose cliques hold the trades): the dynamic compilation then
+	 * keeps the cliques it does not need to rebuild, as before issue #578. */
+	private boolean isToCompileNormallyWhenTablesChange = true;
 	
 
 	/**
@@ -279,7 +285,7 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 									|| getJunctionTree().getCliques().isEmpty()
 									// the dynamic compilation only looks at nodes and arcs: it would keep the old
 									// potentials of a node whose table changed, and gets new nodes with parents wrong (issue #578)
-									|| isAnyTableChangedSincePreviousRun();
+									|| (isToCompileNormallyWhenTablesChange() && isAnyTableChangedSincePreviousRun());
 		
 		// TODO run incremental JT compilation for influence diagrams as well
 //		if (!isToCompileNormally
@@ -534,6 +540,23 @@ public class IncrementalJunctionTreeAlgorithm extends JunctionTreeAlgorithm {
 	 * New nodes without parents, and removed nodes, keep the dynamic compilation.
 	 * @return true if such a change was made, or if there is no previous run to compare with
 	 */
+	/**
+	 * @return if true (the default), {@link #run()} compiles normally when {@link #isAnyTableChangedSincePreviousRun()}
+	 * @see #setToCompileNormallyWhenTablesChange(boolean)
+	 */
+	public boolean isToCompileNormallyWhenTablesChange() {
+		return isToCompileNormallyWhenTablesChange;
+	}
+
+	/**
+	 * @param isToCompileNormallyWhenTablesChange : set to false only if the caller keeps the clique potentials
+	 * itself and does not read them from the nodes' tables. The dynamic compilation then reuses the cliques
+	 * it does not need to rebuild even if a table changed (issue #578).
+	 */
+	public void setToCompileNormallyWhenTablesChange(boolean isToCompileNormallyWhenTablesChange) {
+		this.isToCompileNormallyWhenTablesChange = isToCompileNormallyWhenTablesChange;
+	}
+
 	protected boolean isAnyTableChangedSincePreviousRun() {
 		ProbabilisticNetwork previous = getNetPreviousRun();
 		if (previous == null || getNet() == null) {
