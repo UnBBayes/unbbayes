@@ -1,0 +1,56 @@
+// ~->[DNET-1]->~
+
+// Written by hand for UnBBayes (issue #621): a network with a Netica title node, a text box
+// that Netica writes as a CONSTANT node that is not discrete and has no states, as in the
+// examples coma.dne and Pathfinder.dne of examples/bn/dne/.
+
+bnet TitleNode {
+autoupdate = TRUE;
+
+node Rain {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = ();
+	probs = 
+		// yes          no           
+		  (0.2,         0.8);
+	whenchanged = 1;
+	visual V1 {
+		center = (100, 60);
+		height = 1;
+		};
+	};
+
+node WetGrass {
+	kind = NATURE;
+	discrete = TRUE;
+	chance = CHANCE;
+	states = (yes, no);
+	parents = (Rain);
+	probs = 
+		// yes          no            // Rain 
+		 ((0.9,         0.1),         // yes  
+		  (0.3,         0.7));        // no   ;
+	whenchanged = 1;
+	visual V1 {
+		center = (100, 180);
+		height = 2;
+		};
+	};
+
+node TITLE1 {
+	kind = CONSTANT;
+	discrete = FALSE;
+	parents = ();
+	title = "Rain and wet grass";
+	whenchanged = 1;
+	visual V1 {
+		center = (300, 60);
+		font = font {shape= "Times New Roman"; size= 18;};
+		height = 3;
+		};
+	};
+ElimOrder = (Rain, WetGrass);
+};

@@ -244,7 +244,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.60-SNAPSHOT</version>
+				<version>4.37.62-SNAPSHOT</version>
 			</dependency>
 			<!-- The tree and report are the medical metaphor's (#382); dist.xml puts its jar in lib/ -->
 			<dependency>
@@ -257,7 +257,7 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.60-SNAPSHOT</version>
+			<version>4.37.62-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

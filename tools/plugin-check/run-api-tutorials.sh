@@ -19,6 +19,8 @@
 #   plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference
 # The program then runs on the first one's installed download, with the plug-in jars of the others' installed
 # downloads added to the class path: the same as unzipping every ZIP into one plugins/ folder (#416).
+# A page about the core's own plug-ins (the readers and writers in the download's plugins/ folder, #412) says
+# plugin=core: the program then runs on the plain download, without any ZIP.
 # Prints OK or FAIL (with a diff) per page; exits 1 if any page fails.
 set -eo pipefail
 
@@ -45,7 +47,11 @@ for page in docs/tutorials/*-api.md; do
 	# the installed download of each plug-in's ZIP: <plugin>-<version>-dist; the first one is the base
 	home=""; homes=""
 	for p in ${plugin//,/ }; do
-		h="$(ls -d "$CHECK/$p"-[0-9]*-dist 2>/dev/null | head -1)"
+		if [ "$p" = core ]; then
+			h="$(ls -d "$ROOT"/target/plugin-check/base/*/ 2>/dev/null | head -1)"; h="${h%/}"
+		else
+			h="$(ls -d "$CHECK/$p"-[0-9]*-dist 2>/dev/null | head -1)"
+		fi
 		if [ -z "$h" ]; then home=""; break; fi
 		[ -z "$home" ] && home="$h"
 		homes="$homes $h"
