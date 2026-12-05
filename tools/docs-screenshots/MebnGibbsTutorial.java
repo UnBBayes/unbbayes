@@ -20,9 +20,10 @@ import unbbayes.prs.bn.TreeVariable;
  * <li>{@code 01-options.png}: File &gt; Open, {@code or.ubf}; Open MEBN Options, the SSBN Algorithm tab with
  * "Grounded Gibbs Sampling" chosen;</li>
  * <li>{@code 02-or-gibbs.png}: Confirm, then Execute Query, OR(a): the sampled probabilities;</li>
- * <li>{@code 03-starship-warning.png}: File &gt; Open, {@code StarTrek.ubf}; Load Knowledge Base, the
- * situation; Grounded Gibbs Sampling again (each MTheory window has its own algorithm); the query
- * DangerToSelf(ST0, T0), and the warning that the estimate is not reliable.</li>
+ * <li>{@code 03-starship.png}: File &gt; Open, {@code StarTrek.ubf}; Load Knowledge Base, the situation;
+ * Grounded Gibbs Sampling again (each MTheory window has its own algorithm); the query DangerToSelf(ST0, T0)
+ * and its sampled probabilities. Since #675 Gibbs converges here and shows no warning; the scenario fails if
+ * a warning dialog appears.</li>
  * </ol>
  * The GUI has no seed option (#551), so every run would show other numbers. To keep the screenshots equal to
  * the page, the scenario gives the sampler a {@link Random} with the seed {@link #SEED} and removes its time
@@ -73,7 +74,7 @@ public final class MebnGibbsTutorial {
 		Shots.shoot(frame, out, "02-or-gibbs.png");
 		print("OR(a)", or);
 
-		// 3. The Starship situation, with Gibbs: the warning
+		// 3. The Starship situation, with Gibbs: no warning since #675
 		JInternalFrame starship = MebnTutorial.openMTheory(frame, STARTREK);
 		standardSize(frame);
 		Dialogs.clickLater(MebnTutorial.buttons(MebnTutorial.find(starship, "DefaultKBToolBar")).get(0));
@@ -86,14 +87,26 @@ public final class MebnGibbsTutorial {
 		chooseGibbs(frame, starship, null, null);
 		MebnTutorial.query(frame, starship, null, null, null, "DangerToSelf", "ST0", "T0");
 		MebnTutorial.waitForSsbn(starship);
-		// the editor's warning dialog: a plain JDialog titled Result (Resultado)
-		JDialog warning = Dialogs.waitForDialogOfClass("JDialog");
 		Shots.settle();
-		Dialogs.shootWithDialog(frame, warning, out, "03-starship-warning.png");
+		noWarning();
+		Shots.shoot(frame, out, "03-starship.png");
 		print("DangerToSelf(ST0, T0)", starship);
-		Shots.onEdt(warning::dispose);
 
 		Shots.quit();
+	}
+
+	/**
+	 * Fails if a dialog is showing: the editor shows Gibbs's warning (a plain JDialog titled Result, or
+	 * Resultado) when the estimate is not reliable, and the page says it does not appear (#675).
+	 */
+	private static void noWarning() throws Exception {
+		Shots.onEdt(() -> {
+			for (java.awt.Window window : java.awt.Window.getWindows()) {
+				if (window instanceof JDialog && window.isShowing()) {
+					throw new IllegalStateException("unexpected dialog: " + ((JDialog) window).getTitle());
+				}
+			}
+		});
 	}
 
 	/**

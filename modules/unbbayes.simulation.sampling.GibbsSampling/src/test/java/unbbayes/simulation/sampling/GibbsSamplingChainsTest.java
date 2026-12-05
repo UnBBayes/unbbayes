@@ -16,34 +16,34 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.bn.TreeVariable;
+import unbbayes.simulation.montecarlo.sampling.IMonteCarloSampling;
+import unbbayes.simulation.montecarlo.sampling.SampleGenerationListener;
 
 /**
- * Gibbs sampling on networks with deterministic nodes (issue #556, and #550 for the plain BN sampler).
+ * Gibbs sampling on networks with deterministic nodes (issues #556, #550, #675).
  * <p>
  * Two problems are covered:
  * <ul>
- * <li>The chain used to start from one likelihood-weighting sample even when that sample contradicts the
+ * <li>The one chain used to start from one likelihood-weighting sample even when that sample contradicts the
  * evidence (weight 0). A node's Markov-blanket distribution could then be all zeros, its normalisation gave
  * NaN, {@code getState} returned -1, and the next table lookup threw an ArrayIndexOutOfBoundsException with
- * a negative index (the MEBN Starship query, #556). The start is now drawn again until it has a positive
- * weight.</li>
- * <li>Single-site Gibbs cannot leave a state when a child is a deterministic function of its parents. With
- * {@link GibbsSampling#setSweepsPerChain(int)} the sampler runs many short chains, each started from a
- * likelihood-weighting sample and weighted by it, which gives the right answer whether or not one chain can
- * reach every state.</li>
+ * a negative index (the MEBN Starship query, #556). Starts now agree with the evidence, with one chain or
+ * several.</li>
+ * <li>Single-site Gibbs cannot leave a state when a child is a deterministic function of its parents. Several
+ * block-Gibbs chains ({@link GibbsSampling#setChains(int)}, the default) move a node together with its
+ * deterministic children, so they can.</li>
  * </ul>
  * Every run uses a fixed seed.
  */
-public class GibbsSamplingRestartsTest {
+public class GibbsSamplingChainsTest {
 
 	private static final int YES = 0, NO = 1;
 
 	/**
-	 * Largest allowed difference from the exact probability. Over seeds 1 to 20 the largest difference seen
-	 * was 0.020 on the OR network (60000 trials, 2000 chains of 10 sweeps) and 0.024 on Asia with X = yes
-	 * (200000 trials, 5000 chains of 5 sweeps).
+	 * Largest allowed difference from the exact probability (2 percentage points). Four chains are far more
+	 * precise than that on these small networks (a standard error under half a point).
 	 */
-	private static final double TOLERANCE = 0.035;
+	private static final double TOLERANCE = 0.02;
 
 	/** Adds a yes/no node with an empty table to the network. */
 	private static ProbabilisticNode node(ProbabilisticNetwork network, String name) {
@@ -88,14 +88,15 @@ public class GibbsSamplingRestartsTest {
 		return network;
 	}
 
-	/** Runs a seeded sampler; sweepsPerChain 0 is one chain, as before #556. */
-	private static void sample(ProbabilisticNetwork network, long seed, int sampleSize, int sweepsPerChain) {
+	/** Runs a seeded sampler, as inference does; 1 chain is the sampler of version 1.1.0. */
+	private static GibbsSampling sample(ProbabilisticNetwork network, long seed, int sampleSize, int chains) {
 		GibbsSampling gibbs = new GibbsSampling();
 		gibbs.setRandom(new Random(seed));
 		gibbs.setNetwork(network);
 		gibbs.setSampleSize(sampleSize);
-		gibbs.setSweepsPerChain(sweepsPerChain);
+		gibbs.setChains(chains);
 		gibbs.run();
+		return gibbs;
 	}
 
 	private static double yes(ProbabilisticNetwork network, String node) {
@@ -108,29 +109,30 @@ public class GibbsSamplingRestartsTest {
 	 * One chain or many, the only state left is A = B = yes.
 	 */
 	@Test
-	public void startContradictingTheEvidenceIsDrawnAgain() throws Exception {
-		for (int sweeps : new int[] { 0, 5 }) {
+	public void startsAgreeWithTheEvidence() throws Exception {
+		for (int chains : new int[] { 1, 4 }) {
 			for (long seed = 1; seed <= 20; seed++) {
 				ProbabilisticNetwork network = deterministic(true);
 				((TreeVariable) network.getNode("C")).addFinding(YES);
-				sample(network, seed, 600, sweeps);
-				assertEquals("P(A = yes | C = yes), seed " + seed + ", sweeps " + sweeps, 1, yes(network, "A"), 1e-6);
-				assertEquals("P(B = yes | C = yes), seed " + seed + ", sweeps " + sweeps, 1, yes(network, "B"), 1e-6);
+				sample(network, seed, 6000, chains);
+				assertEquals("P(A = yes | C = yes), seed " + seed + ", chains " + chains, 1, yes(network, "A"), 1e-6);
+				assertEquals("P(B = yes | C = yes), seed " + seed + ", chains " + chains, 1, yes(network, "B"), 1e-6);
 			}
 		}
 	}
 
 	/**
 	 * C = A or B, no finding: P(C = yes) = 0.75. One chain stays at C = yes or C = no forever (0 % or 100 %);
-	 * short weighted chains give 75 %.
+	 * block-Gibbs chains give 75 %, and say they are reliable.
 	 */
 	@Test
-	public void deterministicOrWithRestarts() throws Exception {
+	public void deterministicOrWithChains() throws Exception {
 		for (long seed = 1; seed <= 10; seed++) {
 			ProbabilisticNetwork network = deterministic(false);
-			sample(network, seed, 60000, 10);
+			GibbsSampling gibbs = sample(network, seed, 60000, 4);
 			assertEquals("P(C = yes), seed " + seed, 0.75, yes(network, "C"), TOLERANCE);
 			assertEquals("P(A = yes), seed " + seed, 0.5, yes(network, "A"), TOLERANCE);
+			assertTrue("reliable, seed " + seed + ": " + gibbs.getReliabilityWarning(), gibbs.isReliable());
 		}
 	}
 
@@ -138,17 +140,19 @@ public class GibbsSamplingRestartsTest {
 	@Test
 	public void deterministicOrWithOneChainIsStuck() throws Exception {
 		ProbabilisticNetwork network = deterministic(false);
-		sample(network, 1, 60000, 0);
+		GibbsSampling gibbs = sample(network, 1, 60000, 1);
 		double c = yes(network, "C");
 		assertTrue("one chain never changes C: " + c, c == 0 || c == 1);
+		assertTrue("one chain has no diagnostics", Double.isNaN(gibbs.getLargestRHat()));
+		assertEquals("and no warning", null, gibbs.getReliabilityWarning());
 	}
 
 	/**
-	 * Asia with its deterministic E = T or L, and the finding X = yes (#550): with restarts, every marginal is
-	 * within the tolerance of the junction tree's. Here the starts have different weights, P(X = yes | E).
+	 * Asia with its deterministic E = T or L, and the finding X = yes (#550): with chains, every marginal is
+	 * within the tolerance of the junction tree's.
 	 */
 	@Test
-	public void asiaWithEvidenceMatchesJunctionTreeWithRestarts() throws Exception {
+	public void asiaWithEvidenceMatchesJunctionTreeWithChains() throws Exception {
 		ProbabilisticNetwork exact = asia();
 		JunctionTreeAlgorithm jt = new JunctionTreeAlgorithm();
 		jt.setNetwork(exact);
@@ -158,10 +162,46 @@ public class GibbsSamplingRestartsTest {
 
 		ProbabilisticNetwork network = asia();
 		((TreeVariable) network.getNode("X")).addFinding(YES);
-		sample(network, 550, 200000, 5);
+		sample(network, 550, 200000, 4);
 		for (String name : new String[] { "A", "S", "T", "L", "B", "E", "D" }) {
 			assertEquals("P(" + name + " = yes | X = yes)", yes(exact, name), yes(network, name), TOLERANCE);
 		}
+	}
+
+	/**
+	 * A sample listener may call {@link GibbsSampling#fillMarginals()} during a run with chains, as
+	 * {@code AbsoluteErrorSampleGenerationListener} of the MEBN plug-in does to stop near known marginals.
+	 * Before this fix it failed with a NullPointerException: only the one-chain sampler had marginal sums.
+	 */
+	@Test
+	public void listenerCanReadTheMarginalsDuringARun() throws Exception {
+		ProbabilisticNetwork exact = asia();
+		JunctionTreeAlgorithm jt = new JunctionTreeAlgorithm();
+		jt.setNetwork(exact);
+		jt.run();
+		((TreeVariable) exact.getNode("X")).addFinding(YES);
+		exact.updateEvidences();
+		final double lungCancer = yes(exact, "L");
+
+		final ProbabilisticNetwork network = asia();
+		((TreeVariable) network.getNode("X")).addFinding(YES);
+		final GibbsSampling gibbs = new GibbsSampling();
+		gibbs.setRandom(new Random(675));
+		gibbs.setNetwork(network);
+		final int[] calls = { 0 };
+		gibbs.addSampleGenerationListener(new SampleGenerationListener() {
+			public boolean onSampleGenerated(IMonteCarloSampling sampler, long sampleNumber) {
+				calls[0]++;
+				gibbs.fillMarginals();
+				TreeVariable l = (TreeVariable) network.getNode("L");
+				assertEquals("marginals sum to 1", 1, l.getMarginalAt(0) + l.getMarginalAt(1), 1e-4);
+				// go on until the estimate is near the exact value, after a few sweeps
+				return calls[0] < 50 || Math.abs(l.getMarginalAt(YES) - lungCancer) > TOLERANCE;
+			}
+		});
+		gibbs.run();
+		assertTrue("called every sweep: " + calls[0], calls[0] >= 50);
+		assertEquals(lungCancer, yes(network, "L"), TOLERANCE);
 	}
 
 	private static ProbabilisticNetwork asia() throws Exception {
@@ -170,9 +210,9 @@ public class GibbsSamplingRestartsTest {
 		return (ProbabilisticNetwork) new NetIO().load(netFile);
 	}
 
-	/** The same seed gives the same marginals with restarts too. */
+	/** The same seed gives the same marginals with chains too. */
 	@Test
-	public void restartsAreReproducibleWithASeed() throws Exception {
+	public void chainsAreReproducibleWithASeed() throws Exception {
 		ProbabilisticNetwork first = deterministic(false);
 		ProbabilisticNetwork second = deterministic(false);
 		sample(first, 7, 3000, 4);
@@ -183,17 +223,18 @@ public class GibbsSamplingRestartsTest {
 	}
 
 	@Test
-	public void sweepsPerChainDefaultsToZero() {
-		assertEquals(0, new GibbsSampling().getSweepsPerChain());
+	public void chainsDefaultToFour() {
+		assertEquals(4, new GibbsSampling().getChains());
+		assertEquals(GibbsSampling.DEFAULT_CHAINS, new GibbsSampling().getChains());
 	}
 
 	@Test
-	public void negativeSweepsPerChainAreRejected() {
+	public void zeroChainsAreRejected() {
 		try {
-			new GibbsSampling().setSweepsPerChain(-1);
-			fail("negative sweeps per chain should be rejected");
+			new GibbsSampling().setChains(0);
+			fail("zero chains should be rejected");
 		} catch (IllegalArgumentException expected) {
-			assertTrue(expected.getMessage().contains("-1"));
+			assertTrue(expected.getMessage().contains("0"));
 		}
 	}
 
@@ -205,11 +246,13 @@ public class GibbsSamplingRestartsTest {
 		a.getProbabilityFunction().setValue(YES, 0f);
 		a.getProbabilityFunction().setValue(NO, 1f);
 		((TreeVariable) network.getNode("C")).addFinding(YES);
-		try {
-			sample(network, 1, 100, 0);
-			fail("impossible evidence should be reported");
-		} catch (IllegalStateException expected) {
-			assertTrue(expected.getMessage(), expected.getMessage().contains("evidence"));
+		for (int chains : new int[] { 1, 4 }) {
+			try {
+				sample(network, 1, 100, chains);
+				fail("impossible evidence should be reported, chains " + chains);
+			} catch (IllegalStateException expected) {
+				assertTrue(expected.getMessage(), expected.getMessage().contains("evidence"));
+			}
 		}
 	}
 }

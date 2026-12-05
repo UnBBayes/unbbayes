@@ -26,6 +26,7 @@ import unbbayes.prs.mebn.ssbn.SSBN;
 import unbbayes.prs.mebn.ssbn.SSBNWarning;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
+import unbbayes.simulation.sampling.GibbsSampling;
 import unbbayes.util.Debug;
 
 /**
@@ -34,10 +35,12 @@ import unbbayes.util.Debug;
  * <ul>
  * <li>{@code or.ubf}, query OR(a): OR is a deterministic OR of three 50/50 parents, P(OR__a = Yes) = 87.5 %.
  * Before #556 one Gibbs chain gave 0 % or 100 %; with weighted restarts it is within {@link #TOLERANCE}.</li>
- * <li>The Starship situation, query DangerToSelf(ST0, T0): before #556 it failed with a negative table
- * index. Its evidence is so unlikely a priori that the weighted starts are dominated by a few, and the
- * estimate cannot be trusted; the algorithm now says so with a {@link GibbsSamplingWarning}.</li>
+ * <li>The Starship situation, query DangerToSelf(ST0, T0), exact P(Un) = 74.58 %: before #556 it failed with
+ * a negative table index; with the weighted restarts of #556 it gave 76-79 % and a warning, as its findings
+ * are so unlikely a priori that a few starts carried all the weight (#675). Block-Gibbs chains from
+ * consistent starts are within {@link #TOLERANCE}, without a warning.</li>
  * </ul>
+ * A run stopped too early still gets a {@link GibbsSamplingWarning}.
  */
 public class GibbsSamplingSSBNExamplesTest {
 
@@ -46,11 +49,14 @@ public class GibbsSamplingSSBNExamplesTest {
 	static final String SITUATION = "../unbbayes.prs.mebn/examples/mebn/StarTrek/KnowledgeBase_Situation1.plm";
 
 	/**
-	 * Largest allowed difference from the exact probability on {@code or.ubf}. With the default 100000 trials
-	 * (5000 chains), the standard error of P(OR__a = Yes) is about 0.005; over seeds 1 to 20 the largest
-	 * difference seen was 0.011 (0.008 for the parents).
+	 * Largest allowed difference from the exact probability (2 percentage points). The chains stop at a
+	 * standard error of half a point; over seeds 1 to 20 the largest differences seen were well under 1 point
+	 * (see the #675 pull request).
 	 */
 	static final double TOLERANCE = 0.02;
+
+	/** Exact P(DangerToSelf__ST0_T0 = Un) in the Starship situation, from the default algorithm. */
+	static final double STARSHIP_EXACT = 0.7458;
 
 	static LaskeyAlgorithmParameters parameters() {
 		LaskeyAlgorithmParameters parameters = new LaskeyAlgorithmParameters();
@@ -137,24 +143,37 @@ public class GibbsSamplingSSBNExamplesTest {
 	}
 
 	/**
-	 * The Starship query no longer fails; every marginal is a distribution, and the algorithm warns that the
-	 * estimate is not reliable.
+	 * The Starship query: every marginal is a distribution, P(Un) is within the tolerance of the exact answer
+	 * over three seeds (the PR measured 20), and there is no warning (#675).
 	 */
 	@Test
-	public void starshipQueryRunsAndWarns() throws Exception {
-		GibbsSamplingSSBNGenerator generator = gibbs(556);
-		generator.getGibbsSampler().setSampleSize(20000);
-		SSBN ssbn = query(STARTREK, SITUATION, generator, "DangerToSelf", "ST0", "T0");
-		for (Node node : ssbn.getNetwork().getNodes()) {
-			TreeVariable variable = (TreeVariable) node;
-			double sum = 0;
-			for (int i = 0; i < variable.getStatesSize(); i++) {
-				double p = variable.getMarginalAt(i);
-				assertTrue(node.getName() + " state " + i + ": " + p, p >= 0 && p <= 1);
-				sum += p;
+	public void starshipQueryMatchesTheExactAnswer() throws Exception {
+		SSBN exact = query(STARTREK, SITUATION, new LaskeySSBNGenerator(parameters()), "DangerToSelf", "ST0", "T0");
+		assertEquals(STARSHIP_EXACT, probability(exact, "DangerToSelf__ST0_T0", "Un"), 1e-4);
+		for (long seed = 1; seed <= 3; seed++) {
+			SSBN ssbn = query(STARTREK, SITUATION, gibbs(seed), "DangerToSelf", "ST0", "T0");
+			for (Node node : ssbn.getNetwork().getNodes()) {
+				TreeVariable variable = (TreeVariable) node;
+				double sum = 0;
+				for (int i = 0; i < variable.getStatesSize(); i++) {
+					double p = variable.getMarginalAt(i);
+					assertTrue(node.getName() + " state " + i + ": " + p, p >= 0 && p <= 1);
+					sum += p;
+				}
+				assertEquals(node.getName(), 1, sum, 1e-3);
 			}
-			assertEquals(node.getName(), 1, sum, 1e-3);
+			assertEquals("P(Un), seed " + seed, STARSHIP_EXACT, probability(ssbn, "DangerToSelf__ST0_T0", "Un"),
+					TOLERANCE);
+			assertEquals("warnings, seed " + seed, 0, gibbsWarnings(ssbn));
 		}
+	}
+
+	/** A run stopped long before convergence (a few hundred trials) warns, with its numbers. */
+	@Test
+	public void tooShortARunWarns() throws Exception {
+		GibbsSamplingSSBNGenerator generator = gibbs(556);
+		generator.getGibbsSampler().setSampleSize(2000);
+		SSBN ssbn = query(STARTREK, SITUATION, generator, "DangerToSelf", "ST0", "T0");
 		assertEquals("one Gibbs warning", 1, gibbsWarnings(ssbn));
 		GibbsSamplingWarning warning = null;
 		for (SSBNWarning w : ssbn.getWarningList()) {
@@ -162,18 +181,20 @@ public class GibbsSamplingSSBNExamplesTest {
 				warning = (GibbsSamplingWarning) w;
 			}
 		}
-		assertTrue(warning.getDetalhedExplanation(), warning.getEffectiveChainCount() < 30
-				|| warning.getLargestStandardError() > 0.02);
+		assertEquals(GibbsSampling.DEFAULT_CHAINS, warning.getChainCount());
+		assertTrue(warning.getDetalhedExplanation(), !(warning.getLargestRHat() <= GibbsSampling.MAX_RELIABLE_R_HAT)
+				|| !(warning.getLargestStandardError() <= GibbsSampling.MAX_RELIABLE_STANDARD_ERROR));
 		assertTrue(warning.getExplanation(), warning.getExplanation().length() > 0);
+		assertTrue(warning.getDetalhedExplanation(), warning.getDetalhedExplanation().contains("R-hat"));
 	}
 
-	/** The defaults: restarts of 5 sweeps, 100000 trials, a time limit. */
+	/** The defaults: several chains, a sample size and a time limit. */
 	@Test
 	public void defaults() {
 		GibbsSamplingSSBNGenerator generator = new GibbsSamplingSSBNGenerator();
-		assertEquals(GibbsSamplingSSBNGenerator.DEFAULT_SWEEPS_PER_CHAIN, generator.getGibbsSampler().getSweepsPerChain());
+		assertEquals(GibbsSampling.DEFAULT_CHAINS, generator.getGibbsSampler().getChains());
 		assertEquals(GibbsSamplingSSBNGenerator.DEFAULT_SAMPLE_SIZE, generator.getGibbsSampler().getSampleSize());
 		assertEquals(GibbsSamplingSSBNGenerator.DEFAULT_TIME_LIMIT_MILLIS, generator.getGibbsSampler().getElapsedTimeMillis());
-		assertTrue(GibbsSamplingSSBNGenerator.DEFAULT_SWEEPS_PER_CHAIN > 0);
+		assertTrue(GibbsSampling.DEFAULT_CHAINS > 1);
 	}
 }

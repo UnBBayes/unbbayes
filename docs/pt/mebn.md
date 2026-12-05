@@ -204,11 +204,16 @@ cresce linearmente; é aí que este algoritmo compensa.
 ## 6. Outro algoritmo de SSBN: amostragem de Gibbs
 
 O plug-in **MEBN Gibbs** acrescenta o algoritmo de SSBN **Grounded Gibbs Sampling**: ele monta a mesma SSBN e
-depois *estima* as probabilidades por amostragem, em vez de calculá-las exatamente. A amostragem de Gibbs muda
-um nó por vez, então não consegue sair de um estado quando um nó é função determinística dos pais, como o OR.
-Por isso o plug-in roda muitas cadeias curtas (5 varreduras cada, 100.000 passos no total, no máximo 3
-segundos), cada uma a partir da sua própria amostra inicial com peso, e mede o quanto as cadeias discordam.
-Ele precisa do plug-in Gibbs instalado (veja [Instale o plug-in MEBN](#instale-o-plug-in-mebn)).
+depois *estima* as probabilidades por amostragem, em vez de calculá-las exatamente. A amostragem de Gibbs
+sorteia de novo uma parte da rede por vez, dado o resto. Quando um nó é função determinística dos pais, como o
+OR, sortear um nó por vez não consegue sair de um estado; por isso o plug-in sorteia o nó junto com os nós
+ligados a ele (movimentos em *bloco*). Ele roda **4 cadeias**, a partir de estados iniciais diferentes que
+respeitam as evidências, descarta a primeira metade de cada cadeia (*burn-in*) e para quando as cadeias
+concordam (*R-hat*) e as estimativas estão precisas o bastante, após no máximo 2.000.000 de passos ou 10
+segundos. Se isso não bastar, ele avisa que as probabilidades podem estar erradas. Ele precisa do plug-in Gibbs
+instalado (veja [Instale o plug-in MEBN](#instale-o-plug-in-mebn)); o
+[tutorial de inferência aproximada](inferencia-aproximada.md#3-amostragem-de-gibbs) explica o método numa
+rede bayesiana.
 
 1. Abra `or.ubf`. Clique em **Abrir Opções para MEBN** (*Open MEBN Options*); na aba **Algoritmos de SSBN**
    (*SSBN Algorithm*), selecione **Grounded Gibbs Sampling** e clique em **Confirmar** (*Confirm*).
@@ -217,32 +222,32 @@ Ele precisa do plug-in Gibbs instalado (veja [Instale o plug-in MEBN](#instale-o
     ![O diálogo Opções para MEBN, aba Algoritmos de SSBN: os algoritmos numa linha, Grounded Gibbs Sampling selecionado; Confirmar e Cancelar](../assets/tutorials/mebn-gibbs-pt/dark/01-options.png#only-dark)
 
 2. Clique em **Executar Query**, selecione **OR(x)**, escolha **a** e execute. A SSBN é a do algoritmo padrão,
-   e as probabilidades ficam perto das exatas.
+   e as probabilidades ficam perto das exatas. Os pais mostram exatamente 50 %: o Gibbs sorteia cada pai junto
+   com o OR e faz a média das probabilidades de cada sorteio, em vez de contar estados.
 
-    ![A SSBN de OR(a) com amostragem de Gibbs: Parent__A, Parent__B e Parent__C perto de 50%, OR__a Yes 87,82%](../assets/tutorials/mebn-gibbs-pt/light/02-or-gibbs.png#only-light)
-    ![A SSBN de OR(a) com amostragem de Gibbs: Parent__A, Parent__B e Parent__C perto de 50%, OR__a Yes 87,82%](../assets/tutorials/mebn-gibbs-pt/dark/02-or-gibbs.png#only-dark)
+    ![A SSBN de OR(a) com amostragem de Gibbs: Parent__A, Parent__B e Parent__C 50%, OR__a Yes 87,62%](../assets/tutorials/mebn-gibbs-pt/light/02-or-gibbs.png#only-light)
+    ![A SSBN de OR(a) com amostragem de Gibbs: Parent__A, Parent__B e Parent__C 50%, OR__a Yes 87,62%](../assets/tutorials/mebn-gibbs-pt/dark/02-or-gibbs.png#only-dark)
 
 3. Abra `StarTrek.ubf`, carregue `KnowledgeBase_Situation1.plm` como no passo 2, escolha **Grounded Gibbs
    Sampling** de novo (cada janela de MTheory guarda o seu algoritmo) e faça a pergunta do passo 3,
-   **DangerToSelf** com **ST0** e **T0**. A SSBN aparece e, com ela, um alerta: a amostragem de Gibbs não
-   conseguiu estimar estas probabilidades com confiança.
+   **DangerToSelf** com **ST0** e **T0**. Depois de alguns segundos a SSBN aparece, sem alerta, e
+   **DangerToSelf__ST0_T0** fica perto da resposta exata do passo 3.
 
-    ![A SSBN das naves com amostragem de Gibbs e o diálogo Resultado: a amostragem de Gibbs não conseguiu estimar estas probabilidades com confiança; use o Algoritmo Padrão; cadeias 488, cadeias efetivas 10,9, maior erro padrão 15,5 pontos percentuais](../assets/tutorials/mebn-gibbs-pt/light/03-starship-warning.png#only-light)
-    ![A SSBN das naves com amostragem de Gibbs e o diálogo Resultado: a amostragem de Gibbs não conseguiu estimar estas probabilidades com confiança; use o Algoritmo Padrão; cadeias 488, cadeias efetivas 10,9, maior erro padrão 15,5 pontos percentuais](../assets/tutorials/mebn-gibbs-pt/dark/03-starship-warning.png#only-dark)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/light/03-starship.png#only-light)
+    ![A SSBN das naves com amostragem de Gibbs: na lista, DangerToSelf__ST0_T0 Hi 13,92%, Low 4,52%, Medium 7,15%, Un 74,4%; sem alerta](../assets/tutorials/mebn-gibbs-pt/dark/03-starship.png#only-dark)
 
 | Consulta | Nó = estado | Gibbs | Exato | Gibbs avisa |
 |---|---|---|---|---|
-| OR(a) | OR__a = Yes | 87,82 % | 87,50 % | não |
-| OR(a) | Parent__A = Yes | 50,24 % | 50,00 % | não |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 76,55 % | 74,58 % | sim |
+| OR(a) | OR__a = Yes | 87,62 % | 87,50 % | não |
+| OR(a) | Parent__A = Yes | 50,00 % | 50,00 % | não |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74,40 % | 74,58 % | não |
 
-*Exato* é o Algoritmo Padrão. A amostragem é aleatória, então os seus números vão variar um pouco. Em
-`or.ubf`, uma execução sem alerta fica a no máximo **2 pontos percentuais** do valor exato (em 20 execuções a
-maior diferença foi 1,1 ponto). Na situação das naves, as evidências são tão improváveis antes de serem
-conhecidas que poucas das 488 cadeias levam quase todo o peso (10,9 cadeias *efetivas*), e as cadeias
-discordam em até 15,5 pontos: o Gibbs avisa, em vez de mostrar uma resposta confiante. Use ali o Algoritmo
-Padrão; ele é exato e rápido em SSBNs deste tamanho. A amostragem de Gibbs só compensa quando a SSBN é grande
-demais para a inferência exata e as evidências não são improváveis demais.
+*Exato* é o Algoritmo Padrão. A amostragem é aleatória, então os seus números vão variar um pouco; uma execução
+sem alerta fica a no máximo **2 pontos percentuais** do valor exato. Em 20 execuções a maior diferença foi 0,8
+ponto em `or.ubf` e 0,3 ponto na pergunta das naves, que levou de 2 a 8 segundos. O Algoritmo Padrão é exato e
+rápido em SSBNs deste tamanho; a amostragem de Gibbs compensa quando a SSBN é grande demais para a inferência
+exata. Se o Gibbs avisar (por exemplo, quando chega ao limite de 10 segundos antes de as cadeias concordarem),
+o alerta mostra o maior R-hat e o maior erro padrão, e as probabilidades podem errar por mais de 2 pontos.
 
 ## Problemas conhecidos
 
@@ -252,7 +257,9 @@ demais para a inferência exata e as evidências não são improváveis demais.
   alerta é branca e **Fechar** fica difícil de ler.
 - As versões do plug-in MEBN Gibbs até a 0.0.2 dão probabilidades erradas quando um nó é função
   determinística dos pais (0 % ou 100 % em `or.ubf`) e falham na pergunta das naves
-  ([#556](https://github.com/UnBBayes/unbbayes/issues/556)); a 0.1.3 corrige as duas coisas.
+  ([#556](https://github.com/UnBBayes/unbbayes/issues/556)). A versão 0.1.3 responde à pergunta das naves
+  com 76 % a 79 % e um alerta de que a estimativa não é confiável
+  ([#675](https://github.com/UnBBayes/unbbayes/issues/675)); a 0.1.4 corrige as duas coisas.
 - A amostragem de Gibbs não tem opção de semente, então os números mudam a cada execução
   ([#551](https://github.com/UnBBayes/unbbayes/issues/551)).
 - [#558](https://github.com/UnBBayes/unbbayes/issues/558): os nomes de nós da SSBN escrevem algumas entidades
