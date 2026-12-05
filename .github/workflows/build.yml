@@ -130,7 +130,7 @@ jobs:
         run: mvn -B -DskipTests install
 
       - name: Test every module
-        # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen (headless makes the loader fall back to OWLAPI)
+        # under a virtual display, as in AGENTS.md: the Protégé-based tests need a screen. Headless loading (OWLAPI fallback) is tracked in #650
         run: xvfb-run -a mvn -B -fae -f modules/pom.xml test
 
       - name: Upload test reports
