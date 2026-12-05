@@ -2051,6 +2051,11 @@ Probability=0.54347825,0.7352941,0.002134218,0.11557789,0.45454544,0.096330285,0
 				questionArgs[9] = "" + wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumTotal();
 				questionArgs[10] = "-alertSample";
 				questionArgs[11] = "" + wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumAlert();
+				if (wrapper.getNumUsers() <= wrapper.getSimulatedUserStatisticsCalculator().getStratifiedSampleNumTotal()) {
+					// too few users to draw the stratified sub-sample from (the calculator would reject it on every
+					// attempt), so use all of them, as the commented-out code below intended (issue #619)
+					questionArgs[11] = "-1";
+				}
 				questionArgs[12] = "-numSim";
 				questionArgs[13] = "" + wrapper.getSimulatedUserStatisticsCalculator().getNumSubSampleSimulation();
 				
