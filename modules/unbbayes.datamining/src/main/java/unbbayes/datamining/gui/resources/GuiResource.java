@@ -58,7 +58,12 @@ public class GuiResource extends ListResourceBundle {
 	{"tbHelpMnemonic",new Character('H')},
 	
 	{"selectProgram","Select Program"},
-	{"instancesPreprocessor","Instances InitializePreprocessors"},
+	{"instancesPreprocessor","Instances Preprocessor"},
+{"c45Classifier","C4.5 Classifier"},
+	{"bayesianLearning","Bayesian Learning"},
+	{"combinatorialNeuralModel","Combinatorial Neural Model"},
+	{"neuralNetwork","Neural Network"},
+	{"discretize","Discretize"},
 	{"unsupportedLookAndFeelException","LookAndFeel not supported: "},
 	{"classNotFoundException","LookAndFeel class not found: "},
 	{"instanciationException","Can't load LookAndFeel: "},

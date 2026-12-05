@@ -9,9 +9,9 @@ public class GuiResource_pt extends ListResourceBundle {
 	}
 	static final Object[][] contents = {
 	// Invoker Main
-	{"id3Classifier","ID3 Classifier"},
-	{"naiveBayesClassifier","Naive Bayes Classifier"},
-	{"evaluation","Evaluation"},
+	{"id3Classifier","Classificador ID3"},
+	{"naiveBayesClassifier","Classificador Naive Bayes"},
+	{"evaluation","Avaliação"},
 	{"batchEvaluation","Avaliação em Lote"},
 	{"language","Linguagem"},
 	{"lookAndFeel","Look and Feel"},
@@ -58,7 +58,12 @@ public class GuiResource_pt extends ListResourceBundle {
 	{"tbHelpMnemonic",new Character('A')},	
 	
 	{"selectProgram","Selecione Programa"},
-	{"instancesPreprocessor","InitializePreprocessors"},
+	{"instancesPreprocessor","Pré-processador de instâncias"},
+{"c45Classifier","Classificador C4.5"},
+	{"bayesianLearning","Aprendizado Bayesiano"},
+	{"combinatorialNeuralModel","Modelo Neural Combinatório"},
+	{"neuralNetwork","Rede Neural"},
+	{"discretize","Discretizar"},
 	{"unsupportedLookAndFeelException","Não suporta esse LookAndFeel: "},
 	{"classNotFoundException","A classe do LookAndFeel não foi encontrada: "},
 	{"instanciationException","Não foi possível carregar esse LookAndFeel: "},
@@ -71,7 +76,7 @@ public class GuiResource_pt extends ListResourceBundle {
 	// Attribute Panel
 	{"selectClass","Selecione Classe ="},
 	{"class","Classe = "},
-	{"attributes","Attributos = "},
+	{"attributes","Atributos = "},
 	// AttributesTree
 	{"clickToChange", "Clique aqui para entrar com um valor"},
 	// Bayesian learning outside UnBBayes (issue #381)
