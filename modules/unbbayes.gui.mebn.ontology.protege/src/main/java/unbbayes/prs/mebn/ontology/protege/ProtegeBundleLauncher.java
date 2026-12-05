@@ -67,6 +67,10 @@ public class ProtegeBundleLauncher implements IBundleLauncher {
     public static final String[][] PROTEGEFRAMEWORKPROPERTIES = { 
     	{Constants.FRAMEWORK_STORAGE_CLEAN, Constants.FRAMEWORK_STORAGE_CLEAN_ONFIRSTINIT}, 
     	{Constants.FRAMEWORK_BUNDLE_PARENT, Constants.FRAMEWORK_BUNDLE_PARENT_FRAMEWORK}, // who is the parent classloader
+    	// Felix 2.0's URL handlers wrap the JVM's ones by reflection, which Java 9+ forbids: with them on,
+    	// http:/https: URLs fail ("Unknown protocol: https") and the PR-OWL 2 import cannot load (#585).
+    	// Protégé inside UnBBayes needs no OSGi URL schemes, so the JVM's own handlers are kept.
+    	{"felix.service.urlhandlers", "false"},
 //      {Constants.FRAMEWORK_BOOTDELEGATION, "sun.*,com.sun.*,apple.*,com.apple.*,org.protege.editor.core,org.protege.editor.core.*,org.eclipse.core.internal.*"}, // what packages should be loaded by parent classloader. Accepts wildcard *
     	{Constants.FRAMEWORK_BOOTDELEGATION, "org.protege.editor.*,org.protege.editor.core.*,org.protege.editor.owl.*,org.protege.editor.owl.model.*,*"}, // what packages should be loaded by parent classloader. Accepts wildcard *
     	{Constants.FRAMEWORK_SYSTEMPACKAGES_EXTRA, 	// these are packages automatically exported to OSGi by this application. Does not accept wildcard *
