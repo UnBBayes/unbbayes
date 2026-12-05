@@ -4,9 +4,17 @@
 > **Source:** [Dynamic recursive models in UnBBayes-MEBN](https://sourceforge.net/p/unbbayes/wiki/Dynamic%20recursive%20models%20in%20UnBBayes-MEBN/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2024-01-22  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); PR-OWL 1 example run through the API ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    The PR-OWL 1 example was rebuilt through the API of UnBBayes-MEBN 1.19.15-SNAPSHOT from the `modules/` tree (PR #161),
+    on core 4.22.19-SNAPSHOT (`main` e7f4fa50e), Java 21, macOS: an ordered `TimeStep` entity with T0 < T1 < T2,
+    `Speed(t)` with the input node `Speed(tPrev)` and the LPD script of step 9. The script parses, and a query on
+    `Speed(T2)` with the finding `Speed(T0) = Mid` gave 3 nodes: `Speed(T1)` = Low .1, Mid .8, High .1 and `Speed(T2)` =
+    Static .01, Low .16, Mid .66, High .17, as the script implies. The GUI steps (the "Is Ordenable" check box, the
+    "Execute Query" button) were checked in code, not clicked; the screenshots are from 2024.
 
 **Contents**
 
@@ -157,6 +165,10 @@ Most of the steps are the same from the ones of PR-OWL 1, EXCEPT the following d
 
 ![previousIndividualAssertion.png](dynamic-recursive-models-in-unbbayes-mebn/previousIndividualAssertion.png)
 
+
+!!! warning "Not checked"
+    The PR-OWL 2 steps were not run. Step 4 uses the Protégé-based PR-OWL 2 plug-in, which does not build from source yet
+    ([#156](https://github.com/UnBBayes/unbbayes/issues/156)); the steps were not tried with the text-mode plug-in.
 
 Information about the PR-OWL 2 plug-in for UnBBayes-MEBN can be found in the following Wiki pages: 
 * [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials](installation-instruction-of-unbbayes-mebn-plug-in-and-links-to-tutorials.md).

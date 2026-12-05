@@ -4,9 +4,17 @@
 > **Source:** [Batch insertion of findings in MEBN](https://sourceforge.net/p/unbbayes/wiki/Batch%20insertion%20of%20findings%20in%20MEBN/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-15  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); samples run and Turtle prefixes fixed ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    The tests this page points to were run: `PowerLoomKBInsertFindingsTest` (`testKIF`, `testMEBNAPI`) and
+    `TextModeRunnerTest#testManualFindings` in UnBBayes-MEBN 1.19.15-SNAPSHOT, and `ManualFindingsTest` in the PR-OWL 2
+    text-mode plug-in 0.0.1-SNAPSHOT, both from the `modules/` tree (PR #161), on core 4.22.19-SNAPSHOT (`main` e7f4fa50e),
+    Java 21, macOS. All pass. The Turtle sample below was loaded with `PROWL2KnowledgeBase#loadModule` and gave 1 EX1
+    instance, 2 EX2 instances and both RX2 findings. The other OWL syntaxes in the list were only checked in code (the
+    plug-in uses OWL API 5.1.11).
 
 # Batch insertion of findings in MEBN/PR-OWL
 
@@ -248,7 +256,7 @@ Similarly to PR-OWL 1, we can programmatically batch-insert the findings either 
     *   Turtle
     *   Manchester-OWL
     *   *...Newer versions may support more syntax...*
-3.  Or by using the '*unbbayes.prs.mebn.ontology.prowl2.textmode*' Java API.
+2.  Or by using the '*unbbayes.prs.mebn.ontology.prowl2.textmode*' Java API.
 
 
 ### Writing a separate code for inserting the findings as OWL2 declarations
@@ -269,16 +277,14 @@ Please, note that PR-OWL 2 can also be used with PowerLoom (.plm and KIF). In th
 
 #### Sample OWL (Turtle syntax)
 
-!!! warning "Needs review"
-    The Turtle samples below and in `ManualFindingsTest` use the `owl:` and `xsd:` prefixes without declaring them
-    (`@prefix`). Strict Turtle parsers reject this; whether the OWL API used by UnBBayes accepts it was not checked.
-    Also, the first comment of the Java example below ("Save the findings as a text file in KIF syntax") is copied
-    from `ManualFindingsTest.java`, but the test writes Turtle, not KIF.
-
+The sample declares every prefix it uses, including `owl:` and `xsd:`. The OWL API that UnBBayes uses also
+accepts these two undeclared (as `ManualFindingsTest` does), but other Turtle parsers may not.
 
 ```turtle
 @prefix : <http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest-abox.owl#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix tbox: <http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest.owl#> .
 @base <http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest-abox.owl> .
 <http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest-abox.owl> rdf:type owl:Ontology ;
@@ -298,7 +304,7 @@ An example of a program (unit test) that batch-inserts findings as OWL text file
 
 
 ```java
-// Save the findings as a text file in KIF syntax.
+// Save the findings as a text file in Turtle syntax.
 // The main imports are:
 //     import java.io.File;
 //     import java.io.PrintWriter;
@@ -311,8 +317,10 @@ try (PrintWriter writer = new PrintWriter(findingsFile)) {
 
     // Append the header (prefixes, OntologyIRI, owl:import,...):
 
-    // Add default prefix to refer to RDF resources
+    // Add the standard prefixes used below (RDF, OWL, XML Schema)
     writer.println("@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .");
+    writer.println("@prefix owl: <http://www.w3.org/2002/07/owl#> .");
+    writer.println("@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .");
 
     // The A-Box (the new ontology you are creating now, to store the findings)
     writer.println("@prefix : <http://www.pr-owl.org/ontologies/2024/12/ManualFindingsTest-abox.owl#> .");
