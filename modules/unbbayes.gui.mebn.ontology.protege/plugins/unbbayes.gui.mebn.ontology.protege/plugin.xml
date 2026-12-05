@@ -22,7 +22,7 @@
         </library>
         <!-- It seems that loaders does not work as expected on jar files -->
         <!-- If you change/add the libraries, change/add these library declaration too -->
-        <library id="unbbayes.gui.mebn.ontology.protege" path="unbbayes.gui.mebn.ontology.protege-1.2.8-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.gui.mebn.ontology.protege" path="unbbayes.gui.mebn.ontology.protege-1.2.9-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <!-- TODO JPF seems to fail on importing JARs if it is not specifically mentioned (wildcards on folders seems to fail) -->
@@ -36,7 +36,7 @@
         <library id="mdock" path="lib/org.coode.mdock-1.0.0.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="org.coode.dlquery" path="lib/org.coode.dlquery-1.1.0.2010_09_03_0304.jar" type="code" >
+        <library id="org.coode.dlquery" path="lib/org.coode.dlquery-1.1.0.2010_10_26_0330.jar" type="code" >
         	<export prefix="*"/>
         </library>
 <!--
@@ -47,13 +47,15 @@
         <library id="org.eclipse.equinox.supplement" path="lib/org.eclipse.equinox.supplement-1.2.0.v20090518.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="org.protege.common" path="lib/org.protege.common-4.1.jar" type="code" >
+        <library id="org.protege.common" path="lib/org.protege.common-4.1.0.b213_2010_10_26_0330.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="org.protege.editor.core.application" path="lib/org.protege.editor.core.application-4.1.jar" type="code" >
+        <!-- A folder, not the jar: dist.xml unpacks it without ProtegeApplication and ProtegeManager, which
+             this plug-in patches, so the original classes cannot shadow the patched ones (#585). -->
+        <library id="org.protege.editor.core.application" path="lib/org.protege.editor.core.application/" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="org.protege.editor.owl" path="lib/org.protege.editor.owl-4.1.0.b209_2010_09_03_0303.jar" type="code" >
+        <library id="org.protege.editor.owl" path="lib/org.protege.editor.owl-4.1.0.b213_2010_10_26_0330.jar" type="code" >
         	<export prefix="*"/>
         </library>
 <!--
@@ -61,14 +63,13 @@
         	<export prefix="*"/>
         </library>
 -->
-        <library id="org.semanticweb.HermiT" path="lib/org.semanticweb.HermiT-1.2.5.927.jar" type="code" >
+        <library id="org.semanticweb.HermiT" path="lib/org.semanticweb.HermiT-1.3.1.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <!-- The following is declared just in case HermiT's developers decide not to release jar files with capital letters anymore -->
-        <library id="org.semanticweb.HermiT.lowerCase" path="lib/org.semanticweb.hermit-1.2.5.927.jar" type="code" >
-        	<export prefix="*"/>
-        </library>
-        <library id="org.semanticweb.owl.owlapi" path="lib/org.semanticweb.owl.owlapi-3.1.0.1602.jar" type="code" >
+        <!-- Every library path must name a file the plug-in's ZIP ships (dist.xml puts the Maven
+             dependencies in lib/); tools/plugin-check/check-plugins.sh fails otherwise (#585). Versions
+             as aligned in #183: Protégé 4.1.0 b213, OWL API 3.1.0.1620, HermiT 1.3.1. -->
+        <library id="org.semanticweb.owl.owlapi" path="lib/org.semanticweb.owl.owlapi-3.1.0.1620.jar" type="code" >
         	<export prefix="*"/>
         </library>
         <library id="protege-owlapi-extensions" path="lib/org.protege.owlapi.extensions-1.0.0.jar" type="code" >
