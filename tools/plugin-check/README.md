@@ -25,6 +25,13 @@ after Maven has its dependencies. CI runs it in the `plugins` job of `.github/wo
 
 Everything goes into `target/plugin-check/` (one folder per checked ZIP, with the JVM's `check.err`).
 
+Before loading a ZIP, the check looks for two versions of the same jar in one folder, such as
+`…GibbsSampling-1.2.1-SNAPSHOT.jar` next to `…GibbsSampling-1.3.3-SNAPSHOT.jar`. Then which class runs
+depends on class-path order. Two versions of one of this repository's own jars (the core or a module) fail
+the check (#684). Each module's `dist.xml` packs only `${project.build.finalName}.jar` from `target/`, so a
+build without `clean` can't ship old versions any more. Two versions of a third-party library in `lib/` are
+reported as **WARN** only (#685).
+
 ## Known failures
 
 `known-failures.txt` lists plug-ins that are known to fail, one per line with the open issue that
