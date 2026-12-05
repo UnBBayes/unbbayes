@@ -46,6 +46,9 @@ Merge the PR when the release is published, so the site and the release go live 
 - [ ] **Dates.** The posts say "December 2026"; change them if the release slips.
 - [ ] **"What's next"** in the news post mentions learning and language-model work (#444). Keep, soften or
       drop.
+- [ ] **Assistant preview.** The posts present the UnBBayes Assistant as a preview (#488, #489). The
+      assistant pages (`docs/user-guide/assistant.md`, `docs/pt/assistente.md`) say it is "not in a release
+      yet": change that warning to "a preview in {{core}}" when the release ships.
 - [ ] **Links.** The release notes link to the site's news and what's-new pages, which exist only after
       this PR is merged and the site is deployed.
 

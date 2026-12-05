@@ -20,6 +20,8 @@ What's new:
 - Netica .dne influence diagrams, and fixes across .net, .dne and XMLBIF, with round-trip tests.
 - Every plug-in (MEBN/PR-OWL, learning, sampling, OOBN, MSBN and more) rebuilt against the current core, and
   checked to load from its ZIP.
+- A preview of the UnBBayes Assistant (Help menu): ask about your network in plain language. It needs a
+  language model (local or cloud); UnBBayes computes every number and you approve every change.
 - Java 21, Maven, about 850 tests in CI, and a new documentation site with tested tutorials, in English with
   Portuguese pages.
 

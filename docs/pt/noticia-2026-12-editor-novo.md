@@ -90,6 +90,18 @@ site de documentação, em português quando a interface está em português.
 
     ![O menu Ajuda na 4.22.18](../assets/news/2026-12-new-editor/before-pt/light/05-help-menu.png)
 
+## Uma prévia: o Assistente UnBBayes
+
+O menu Ajuda também tem um item novo, **Assistente UnBBayes...**. Ele abre um painel de conversa ao lado do
+editor, onde você pode perguntar sobre a rede aberta ("Qual a chance de câncer de pulmão se o raio X está
+alterado?") ou sobre o próprio UnBBayes. É uma prévia: precisa de um modelo de linguagem, no seu computador
+(Ollama) ou de um serviço na nuvem, e as respostas podem ter erros. O UnBBayes continua calculando todos os
+números, e o assistente mostra o que executou; um número que nenhuma ferramenta do UnBBayes produziu aparece
+em vermelho. A rede só muda quando você clica em **Aplicar**, e **Editar → Desfazer** desfaz a mudança inteira.
+Veja [O Assistente UnBBayes](assistente.md) e conte como foi.
+
+![Uma conversa sobre o asia.net com uma mudança proposta](../assets/user-guide/assistant-chat-pt-light.png)
+
 ## Por dentro
 
 Boa parte do trabalho não aparece numa imagem:

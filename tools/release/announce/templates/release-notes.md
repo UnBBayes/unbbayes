@@ -26,6 +26,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 - Zoom and pan on the canvas (#59), View → Show Grid (#32), and ⌘ shortcuts on macOS, Ctrl elsewhere (#4).
 - The evidence tree in the style of the canvas, with a choice of order: graph position, alphabetical, evidence first or file order (#33, #57); its numbers follow the interface language's decimal separator (#438).
 - **Help → User guide** opens the [documentation site](https://unbbayes.github.io/unbbayes/), in Portuguese when the interface is in Portuguese. The old built-in help is gone (#449).
+- **Preview: the UnBBayes Assistant** (Help → UnBBayes Assistant...). A chat panel beside the editor that answers questions about the open network and about UnBBayes. It needs a language model, local (Ollama) or from a cloud service with your own key, and its answers can be wrong: every number comes from an UnBBayes tool, numbers no tool produced are flagged in red, and it changes the network only when you click **Apply** (one step, undone with Edit → Undo). See [The UnBBayes Assistant](https://unbbayes.github.io/unbbayes/user-guide/assistant/) (#488, #489).
 - Settings are saved per user (`~/.unbbayes/config.cfg`); the copy in the installation folder is read as defaults (#45).
 
 **Files**

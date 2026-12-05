@@ -34,6 +34,7 @@ plug-in has its own number and `RELEASE.txt` in its module. "Names and versions"
 | **⌘ shortcuts on macOS**, Ctrl elsewhere. | |
 | The **evidence tree** drawn like the canvas, in the order you choose: graph position, alphabetical, evidence first or file order. Its numbers use the decimal separator of the interface language. | [Your first Bayesian network](../get-started/first-network.md) |
 | **Help → User guide** opens this site, in Portuguese when the interface is in Portuguese. The old built-in help is gone. | |
+| **Preview: the UnBBayes Assistant** (Help → UnBBayes Assistant...), a chat panel that answers questions about the open network and about UnBBayes. It needs a language model, on your computer or from a cloud service. UnBBayes computes every number, and the network changes only when you click **Apply**. Its answers can be wrong. | [The UnBBayes Assistant](../user-guide/assistant.md) |
 | Settings are saved per user, in `~/.unbbayes/config.cfg`. | |
 
 ## Files

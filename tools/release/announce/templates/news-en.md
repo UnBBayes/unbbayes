@@ -86,6 +86,19 @@ documentation site, in Portuguese when the interface is in Portuguese.
 
     ![The Help menu in 4.22.18](../assets/news/2026-12-new-editor/before/light/05-help-menu.png)
 
+## A preview: the UnBBayes Assistant
+
+The Help menu also has a new item, **UnBBayes Assistant...**. It opens a chat panel beside the editor where
+you can ask about the open network ("How likely is lung cancer if the X-ray is abnormal?") or about
+UnBBayes itself. It is a preview: it needs a language model, on your computer (Ollama) or from a cloud
+service, and its answers can be wrong. UnBBayes still computes every number, and the assistant shows what it
+ran; a number that no UnBBayes tool produced is flagged in red. It changes the network only when you click
+**Apply**, and **Edit → Undo** takes the whole change back. See
+[The UnBBayes Assistant](../user-guide/assistant.md), and tell us how it goes.
+
+![A conversation about asia.net with a proposed change](../assets/user-guide/assistant-chat-light.png#only-light)
+![A conversation about asia.net with a proposed change](../assets/user-guide/assistant-chat-dark.png#only-dark)
+
 ## Under the hood
 
 Most of the work does not show in a screenshot:

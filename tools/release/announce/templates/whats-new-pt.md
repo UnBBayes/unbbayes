@@ -39,6 +39,10 @@ correções de erros desde a primeira versão dele. Da 4.22.18 à {{core}} o nú
   em português.
 - **Ajuda → Guia do usuário** abre este site, em português quando a interface está em português. A antiga
   ajuda embutida foi removida.
+- **Prévia: o Assistente UnBBayes** (Ajuda → Assistente UnBBayes...), um painel de conversa que responde
+  perguntas sobre a rede aberta e sobre o UnBBayes. Precisa de um modelo de linguagem, no seu computador ou de
+  um serviço na nuvem. O UnBBayes calcula todos os números, e a rede só muda quando você clica em **Aplicar**.
+  As respostas podem ter erros. Veja [O Assistente UnBBayes](assistente.md).
 - As configurações são salvas por usuário, em `~/.unbbayes/config.cfg`.
 
 ## Arquivos
