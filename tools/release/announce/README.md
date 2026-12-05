@@ -43,12 +43,17 @@ Merge the PR when the release is published, so the site and the release go live 
 - [ ] **Tutorials.** The notes say every supported plug-in has a tested tutorial (#408). Check
       `docs/tutorials/index.md` says so before publishing; if not, change that sentence.
 - [ ] **Screenshots.** Make the "after" images again from the release commit (below) and look at each one.
-- [ ] **Dates.** The posts say "December 2026"; change them if the release slips.
-- [ ] **"What's next"** in the news post mentions learning and language-model work (#444). Keep, soften or
-      drop.
+- [x] **Dates.** "December 2026" stays (Rommel, 2026-12-05). The home-site post's front-matter `date`
+      is 2026-12-11: set it to the publishing day.
+- [x] **"What's next"** in the news post (learning and language-model work, #444) stays (Rommel, 2026-12-05).
 - [ ] **Assistant preview.** The posts present the UnBBayes Assistant as a preview (#488, #489). The
       assistant pages (`docs/user-guide/assistant.md`, `docs/pt/assistente.md`) say it is "not in a release
       yet": change that warning to "a preview in {{core}}" when the release ships.
+- [ ] **Home site.** A shorter English post, `src/content/news/2026-12-new-editor.md`, is in
+      UnBBayes/unbbayes.github.io#1 (with the RSS feed and the download page). It has no version numbers, but
+      its pictures are copies: after retaking the screenshots, copy `docs/assets/news/2026-12-new-editor/`
+      (`before/light` → `before`, `after/light` → `light`, `after/dark` → `dark`) into its
+      `public/news/2026-12-new-editor/`. Then set `draft: false` and merge that PR with this release.
 - [ ] **Links.** The release notes link to the site's news and what's-new pages, which exist only after
       this PR is merged and the site is deployed.
 
