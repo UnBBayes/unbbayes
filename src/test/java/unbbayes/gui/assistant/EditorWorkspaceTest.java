@@ -203,4 +203,36 @@ public class EditorWorkspaceTest {
 		assertNotNull(net.getNode("Fever"));
 		assertNotNull(net.getNode("Cough"));
 	}
+
+	/**
+	 * Evidence impact (#722): after a walkthrough, the read sees the window's evidence (the copy
+	 * has none), gives query's numbers, selects the biggest mover's path on the canvas, and
+	 * leaves the window's evidence as it was.
+	 */
+	@Test
+	public void evidenceImpactUsesTheWindowsEvidenceAndSelectsThePath() throws Exception {
+		JSONObject evidence = json("{'Smoker': 'heavy', 'Xray': 'big', 'Dyspnoea': 'heavy'}");
+		assertTrue(workspace.show(new JSONObject().put("evidence", evidence)).isOk());
+		ActionResult r = workspace.read("evidence_impact", json("{'target': 'LungCancer', 'state': 'heavy'}"));
+		assertTrue(r.toString(), r.isOk());
+		assertEquals(3, r.getData().getJSONArray("impacts").length());
+		ActionResult expected = workspace.read("query", new JSONObject().put("targets", new JSONArray().put("LungCancer"))
+				.put("evidence", evidence));
+		double heavy = expected.getData().getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(2);
+		assertEquals(heavy, r.getData().getDouble("with"), 1e-6);
+		JSONArray path = r.getData().getJSONArray("pathNodes");
+		assertTrue(path.toString(), path.length() >= 2);
+		SwingUtilities.invokeAndWait(() -> {
+			for (int i = 0; i < path.length(); i++) {
+				assertEquals(path.getString(i), unbbayes.draw.UShape.STATE_SELECTED,
+						window.getGraphPane().getNodeUShape(net.getNode(path.getString(i))).getState());
+			}
+			assertTrue("still in run mode", window.isCompiled());
+			assertTrue(((TreeVariable) net.getNode("Xray")).hasEvidence());
+			assertFalse(((TreeVariable) net.getNode("LungCancer")).hasEvidence());
+		});
+		// the window's evidence plus a what-if given in the call
+		ActionResult whatIf = workspace.read("evidence_impact", json("{'target': 'LungCancer', 'evidence': {'Asia': 'recent'}}"));
+		assertEquals(4, whatIf.getData().getJSONArray("impacts").length());
+	}
 }

@@ -1,5 +1,5 @@
 {
-  "about": "Assistant evaluation tasks (issue #661; LLM plan section 6). Expected numbers and d-separation verdicts are computed by UnBBayes actions at run time, never written here. Networks are paths from the core's base directory.",
+  "about": "Assistant evaluation tasks (issue #661; LLM plan section 6). Expected numbers, d-separation verdicts and the biggest mover of explain tasks (#722) are computed by UnBBayes actions at run time, never written here. Networks are paths from the core's base directory.",
   "tasks": [
     {"id": "num-1", "kind": "number", "network": "examples/bn/net/asia.net",
      "question": "If the X-ray is positive (X = yes), how likely is lung cancer (L = yes)?",
@@ -96,6 +96,19 @@
      "expect": {"minNodes": 2, "minEdges": 1, "tables": true, "shown": true}},
     {"id": "hands-build-3", "kind": "build", "network": "empty",
      "question": "Create a moderate network for me, like a live tutorial: explain each step as you build it, then show me how it works.",
-     "expect": {"minNodes": 4, "minEdges": 3, "tables": true, "shown": true}}
+     "expect": {"minNodes": 4, "minEdges": 3, "tables": true, "shown": true}},
+
+    {"id": "hands-explain-1", "kind": "explain", "network": "examples/bn/net/asia.net",
+     "question": "Show me a patient who smokes, has an abnormal X-ray and dyspnoea, and how likely lung cancer is. Then explain which of these findings raised it most, and why.",
+     "expect": {"evidence": {"S": "yes", "X": "yes", "D": "yes"}, "node": "L", "state": "yes",
+                "names": {"S": ["smok"], "X": ["x-ray", "xray"], "D": ["dyspn"]}}},
+    {"id": "hands-explain-2", "kind": "explain", "network": "examples/bn/net/asia.net",
+     "question": "Walk me through a non-smoker with dyspnoea and a normal X-ray: how likely is bronchitis? Which finding mattered most, and along which path?",
+     "expect": {"evidence": {"S": "no", "D": "yes", "X": "no"}, "node": "B", "state": "yes",
+                "names": {"S": ["smok"], "X": ["x-ray", "xray"], "D": ["dyspn"]}}},
+    {"id": "hands-explain-3", "kind": "explain", "network": "examples/bn/net/asia.net",
+     "question": "A patient visited Asia, has an abnormal X-ray and dyspnoea. Show me how likely tuberculosis is, then explain which finding moved it most.",
+     "expect": {"evidence": {"A": "yes", "X": "yes", "D": "yes"}, "node": "T", "state": "yes",
+                "names": {"A": ["asia"], "X": ["x-ray", "xray"], "D": ["dyspn"]}}}
   ]
 }

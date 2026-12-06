@@ -80,19 +80,89 @@ public class EditorWorkspace implements Workspace {
 		return true;
 	}
 
+	/** The read that explains a change (issue #722): it sees the window's evidence and selects its path. */
+	static final String EVIDENCE_IMPACT = "evidence_impact";
+
+	/**
+	 * Runs a read-only action on a copy of the window's network. The copy has no evidence, so
+	 * {@code evidence_impact} gets the evidence shown in the window (hard findings, in run mode)
+	 * added to its {@code evidence} argument, which wins for the same node; when it succeeds, the
+	 * nodes on the paths of the biggest mover are selected on the canvas ({@link #highlight}).
+	 */
 	public ActionResult read(String action, JSONObject args) {
+		final boolean impact = EVIDENCE_IMPACT.equals(action);
 		final ProbabilisticNetwork copy;
+		final JSONObject shown;
 		try {
 			copy = onSwingThread(new Callable<ProbabilisticNetwork>() {
 				public ProbabilisticNetwork call() throws Exception {
 					return copy((ProbabilisticNetwork) window.getNet());
 				}
 			});
+			shown = impact ? onSwingThread(() -> windowEvidence()) : null;
 		} catch (Exception e) {
 			return ActionResult.failed(action, new ActionException(ActionException.INTERNAL,
 					"could not copy the network to read it: " + e.getMessage(), null, e));
 		}
-		return registry.run(new NetworkSession(copy, new UndoManager(), null), action, args);
+		if (impact && shown.length() > 0) {
+			JSONObject merged = new JSONObject(shown.toString());
+			JSONObject given = args == null ? null : args.optJSONObject("evidence");
+			if (given != null) {
+				for (String key : given.keySet()) {
+					merged.put(key, given.get(key));
+				}
+			}
+			args = new JSONObject(args == null ? "{}" : args.toString()).put("evidence", merged);
+		}
+		ActionResult result = registry.run(new NetworkSession(copy, new UndoManager(), null), action, args);
+		if (impact && result.isOk()) {
+			JSONArray nodes = result.getData().optJSONArray("pathNodes");
+			Set<String> names = new LinkedHashSet<String>();
+			for (int i = 0; nodes != null && i < nodes.length(); i++) {
+				names.add(nodes.getString(i));
+			}
+			highlight(names);
+		}
+		return result;
+	}
+
+	/**
+	 * The hard findings in the window, {@code {"Node": "state"}}; empty in edit mode. Must run on
+	 * the Swing thread.
+	 */
+	JSONObject windowEvidence() {
+		JSONObject ret = new JSONObject();
+		if (!window.isCompiled()) {
+			return ret;
+		}
+		for (Node node : window.getNet().getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()
+					&& !((TreeVariable) node).hasLikelihood()) {
+				ret.put(node.getName(), node.getStateAt(((TreeVariable) node).getEvidence()));
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * Selects exactly the named nodes on the canvas, so the user sees a path the assistant is
+	 * explaining (issue #722): the selection is cleared first, and nothing more happens when
+	 * {@code names} is empty. It uses the canvas's own selection, in edit or run mode, and leaves
+	 * the network and its evidence alone.
+	 */
+	public void highlight(final Set<String> names) {
+		if (names.isEmpty()) {
+			return;
+		}
+		try {
+			onSwingThread(() -> {
+				window.getNetworkController().unselectAll();
+				select(names);
+				return null;
+			});
+		} catch (Exception e) {
+			// a selection is only a hint; the explanation stands without it
+		}
 	}
 
 	public ActionResult apply(final JSONArray calls, final String stepName) {

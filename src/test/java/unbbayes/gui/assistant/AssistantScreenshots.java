@@ -49,6 +49,9 @@ public class AssistantScreenshots {
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			walkthrough(theme, new File(out, "assistant-walkthrough-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			explain(theme, new File(out, "assistant-explain-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -297,6 +300,91 @@ public class AssistantScreenshots {
 		});
 		Thread.sleep(300);
 		ask(assistant[0].getPanel(), "If the X-ray is abnormal, how likely is lung cancer? Show me.");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			assistant[0].getPanel().scrollToEnd();
+			java.awt.Container content = frame[0].getContentPane();
+			content.validate();
+			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			content.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0].hide();
+			for (javax.swing.JInternalFrame w : frame[0].getDesktop().getAllFrames()) {
+				w.dispose();
+			}
+			frame[0].dispose();
+		});
+	}
+
+	/**
+	 * Why a probability changed (issue #722): after a walkthrough of a smoker with an abnormal
+	 * X-ray and dyspnoea, the user asks why lung cancer rose; the assistant calls
+	 * evidence_impact, names the biggest mover and its path, and the path's nodes are selected
+	 * on the canvas. The numbers are UnBBayes's, from the same action.
+	 */
+	private static void explain(Theme theme, File file) throws Exception {
+		final ActionRegistry registry = ActionRegistry.standard();
+		final NetworkSession session = new NetworkSession();
+		registry.run(session, "open_network", new JSONObject().put("path", new File("examples/bn/net/asia.net").getAbsolutePath()));
+		JSONObject evidence = new JSONObject().put("S", "yes").put("X", "yes").put("D", "yes");
+		JSONObject impact = registry.run(session, "evidence_impact",
+				new JSONObject().put("target", "L").put("state", "yes").put("evidence", evidence)).getData();
+		JSONObject first = impact.getJSONArray("impacts").getJSONObject(0);
+		JSONObject second = impact.getJSONArray("impacts").getJSONObject(1);
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls("I'll enter the three findings in your window and propagate.",
+				"show_in_window", "{'evidence': {'S': 'yes', 'X': 'yes', 'D': 'yes'}, 'targets': ['L']}");
+		model.text(String.format(Locale.ROOT, "With all three findings, lung cancer is at **%.1f%%**.",
+				impact.getDouble("with") * 100));
+		model.calls(null, "evidence_impact", "{'target': 'L', 'state': 'yes'}");
+		model.text(String.format(Locale.ROOT, "The **X-ray** moved it most: without it, lung cancer would be %.1f%%, "
+				+ "so it adds %.1f points. It acts along **%s** (selected in your window): an abnormal X-ray "
+				+ "points to tuberculosis-or-cancer, and through it to cancer. Smoking comes next (%.1f points), "
+				+ "directly through S -> L.", first.getDouble("without") * 100, first.getDouble("absoluteDifference") * 100,
+				first.getJSONArray("paths").getJSONObject(0).getString("text"), second.getDouble("absoluteDifference") * 100));
+
+		File home = Files.createTempDirectory("assistant-shots").toFile();
+		System.setProperty("user.home", home.getPath());
+		File settings = new File(home, ".unbbayes");
+		AssistantSettings ollama = AssistantSettings.of(Provider.OLLAMA, null);
+		ollama.setModel("qwen3.5:9b");
+		ollama.save(settings);
+		final unbbayes.gui.UnBBayesFrame[] frame = new unbbayes.gui.UnBBayesFrame[1];
+		final AssistantWindow[] assistant = new AssistantWindow[1];
+		SwingUtilities.invokeAndWait(() -> {
+			theme.apply();
+			frame[0] = new unbbayes.controller.MainController().getScreen();
+			frame[0].setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			frame[0].setExtendedState(JFrame.NORMAL);
+			try {
+				unbbayes.gui.NetworkWindow window = new unbbayes.gui.NetworkWindow(
+						(unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO().load(new File("examples/bn/net/asia.net")));
+				frame[0].addWindow(window);
+				window.setVisible(true);
+				window.setSelected(true);
+				window.setMaximum(true);
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0] = new AssistantWindow(frame[0], settings, model, Locale.ENGLISH);
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			frame[0].setBounds(frame[0].getX(), frame[0].getY(), 1360, 820);
+			frame[0].validate();
+			assistant[0].place(true);
+		});
+		Thread.sleep(300);
+		ask(assistant[0].getPanel(), "Show me a smoker with an abnormal X-ray and dyspnoea. How likely is lung cancer?");
+		ask(assistant[0].getPanel(), "Why did it go up so much?");
 		Thread.sleep(300);
 		SwingUtilities.invokeAndWait(() -> {
 			assistant[0].getPanel().scrollToEnd();
