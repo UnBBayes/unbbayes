@@ -41,10 +41,17 @@ import { useNetwork } from './useNetwork';
 
 const nodeTypes = { belief: BeliefNode };
 const deleteKeys = ['Backspace', 'Delete'];
+/**
+ * The core keeps a node's x and y as its centre (as the desktop draws it), so React Flow places
+ * nodes by their centre too: a drop's position and a double-click point are centres.
+ */
+export const nodeOrigin: [number, number] = [0.5, 0.5];
 
 export interface CanvasProps {
   store: NetworkStore;
   messages: Messages;
+  /** Zoom to fit the network when it first shows (default true; tests turn it off for a 1:1 view). */
+  fitView?: boolean;
 }
 
 export function Canvas(props: CanvasProps) {
@@ -55,7 +62,7 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
-function Flow({ store, messages }: CanvasProps) {
+function Flow({ store, messages, fitView = true }: CanvasProps) {
   const { doc, beliefs, stale, status, rejection } = useNetwork(store);
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
@@ -200,9 +207,10 @@ function Flow({ store, messages }: CanvasProps) {
             onDelete={onDelete}
             onNodeDragStop={onNodeDragStop}
             deleteKeyCode={deleteKeys}
+            nodeOrigin={nodeOrigin}
             zoomOnDoubleClick={false}
             nodesConnectable={status !== 'closed'}
-            fitView
+            fitView={fitView}
           >
             <Background />
             <Controls />
