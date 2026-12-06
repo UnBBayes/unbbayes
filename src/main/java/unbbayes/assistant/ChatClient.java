@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 /**
  * A small client for OpenAI-compatible chat-completions APIs with tool calls (issue #488).
- * Ollama, Gemini, GitHub Models, OpenAI and Anthropic all offer one, so this one class covers
+ * Ollama, Gemini, OpenAI and Anthropic all offer one, so this one class covers
  * every provider of {@link Provider} (section 9.1 of the LLM plan).
  * <p>
  * Messages are JSON objects in the API's form ({@code role}, {@code content},
@@ -167,7 +167,7 @@ public class ChatClient {
 	/**
 	 * The models of a running Ollama, or null if Ollama does not answer at {@code baseUrl}
 	 * (e.g. {@code http://localhost:11434}). An empty list means Ollama runs but has no model
-	 * yet ({@code ollama pull llama3.2}).
+	 * yet ({@code ollama pull qwen3:8b}).
 	 */
 	public static List<String> detectOllamaModels(Transport transport, String baseUrl) {
 		try {
