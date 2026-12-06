@@ -15,7 +15,8 @@ import unbbayes.prs.bn.LearningNode;
  *   order is the order of the list. With {@link StructureConstraints} (issue #737) the order's
  *   variables come first, tier by tier ({@link StructureConstraints#orderVariables(List)}), the
  *   required arcs are in every result, and forbidden arcs are never added. A required arc must
- *   agree with that order; required arcs do not count against the parent limit.
+ *   agree with that order; required arcs do not count against the parent limit. Variables outside
+ *   the order come after all the ordered ones, so they never become parents of ordered ones.
  *   @author     Danilo Custódio
  *   @version    1.0
  *   @see TAprendizagemTollKit

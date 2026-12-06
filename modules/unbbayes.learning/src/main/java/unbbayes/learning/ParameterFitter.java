@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 import unbbayes.prs.INode;
 import unbbayes.prs.Node;
@@ -38,8 +39,9 @@ import unbbayes.prs.id.DecisionNode;
  * <li>{@link #setPrior(ProbabilisticNetwork, double)} takes the prior from a network's tables:
  * {@code alpha[k] = weight * P_prior(k | parents)}, so the prior counts as {@code weight} cases in
  * every column. The prior network may be the network being fitted (its current numbers are read
- * before any is changed). A node whose prior node is missing, has other states or other parents
- * gets a uniform prior of the same weight; the report says so.</li>
+ * before any is changed). States are matched by name, in any order. A node whose prior node is
+ * missing, has other state names or other parents gets a uniform prior of the same weight; the
+ * report says so.</li>
  * </ul>
  *
  * <h2>Data and missing values</h2>
@@ -52,7 +54,12 @@ import unbbayes.prs.id.DecisionNode;
  * network with its current tables (junction tree) and adds each family's posterior, until no
  * probability changes by more than {@link #getTolerance()}. A parent without a column is then
  * treated as always missing, so a child of a hidden variable can be fitted too (the hidden
- * variable's own table is not).
+ * variable's own table is not). EM starts from the complete rows where a table column has some,
+ * and from the network's current numbers elsewhere. So give the children of a hidden variable
+ * starting tables that tell its states apart, even roughly: EM then finds the right solution. An
+ * all-equal start (a uniform table) is moved apart by a small fixed amount so that EM can leave
+ * it, but EM then ends in whichever local optimum is nearest, which may have the hidden states
+ * swapped and fit poorly.
  * <p>
  * Example:
  *
@@ -72,6 +79,9 @@ public class ParameterFitter {
 
 	/** Default {@link #getMaxIterations()}. */
 	public static final int DEFAULT_MAX_ITERATIONS = 200;
+
+	/** Seed of the small perturbation that breaks a symmetric EM start (see {@code Family.startEm}). */
+	private static final long SYMMETRY_SEED = 737L;
 
 	/** Values that mark a missing value in a row. */
 	private static final List<String> MISSING = Arrays.asList("", "?");
@@ -347,17 +357,24 @@ public class ParameterFitter {
 			}
 		}
 
+		boolean em = !incomplete.isEmpty() && !families.isEmpty();
 		for (Family family : families) {
-			family.setTable(family.complete);
+			if (em) {
+				// EM starts from the complete rows where they say something, and from the current
+				// table elsewhere (hidden parents, columns without complete rows)
+				family.startEm(hasColumn);
+			} else {
+				family.setTable(family.complete);
+			}
 			report.fitted.add(family.node.getName());
 		}
-		if (!incomplete.isEmpty() && !families.isEmpty()) {
+		if (em) {
 			runEm(families, new ArrayList<Pattern>(incomplete.values()), report);
 		}
 		return report;
 	}
 
-	/** EM over the distinct incomplete rows; the tables already hold the complete-row estimate. */
+	/** EM over the distinct incomplete rows; the tables already hold the start (see {@link Family#startEm(boolean[])}). */
 	private void runEm(List<Family> families, List<Pattern> patterns, Report report) {
 		List<Node> nodes = net.getNodes();
 		double change = Double.POSITIVE_INFINITY;
@@ -387,13 +404,24 @@ public class ParameterFitter {
 				} catch (RuntimeException e) {
 					possible = false;
 				}
+				// read every family's posterior first, so an impossible pattern adds nothing at all
+				List<double[]> posteriors = new ArrayList<double[]>(families.size());
 				for (Family family : families) {
+					double[] posterior = null;
 					if (possible && !family.isComplete(pattern.states)) {
-						possible = family.addPosterior(pattern.weight);
+						posterior = family.posterior();
+						possible = posterior != null;
 					}
+					posteriors.add(posterior);
 				}
 				if (!possible) {
 					impossible += pattern.weight;
+					continue;
+				}
+				for (int f = 0; f < families.size(); f++) {
+					if (posteriors.get(f) != null) {
+						families.get(f).add(posteriors.get(f), pattern.weight);
+					}
 				}
 			}
 			algorithm.reset();
@@ -482,21 +510,20 @@ public class ParameterFitter {
 		return alpha;
 	}
 
-	/** @return for each state of {@code variable}, its index in {@code prior}; null if they differ. */
+	/**
+	 * @return for each state of {@code variable}, the index of the state with the same name in
+	 *         {@code prior}; null if the prior lacks a state name or has another number of states.
+	 */
 	private static int[] mapStates(INode variable, INode prior) {
 		if (variable.getStatesSize() != prior.getStatesSize()) {
 			return null;
 		}
 		int[] map = new int[variable.getStatesSize()];
-		boolean byName = true;
 		for (int s = 0; s < map.length; s++) {
 			map[s] = stateIndex(prior, variable.getStateAt(s));
-			byName &= map[s] >= 0;
-		}
-		if (!byName) {
-			// states renamed: match them by position
-			for (int s = 0; s < map.length; s++) {
-				map[s] = s;
+			if (map[s] < 0) {
+				// never guess by position: a renamed or reordered state would silently swap numbers
+				return null;
 			}
 		}
 		return map;
@@ -624,10 +651,10 @@ public class ParameterFitter {
 		}
 
 		/**
-		 * Adds {@code weight} times the family's posterior, read from a clique that holds the
-		 * family, to the expected counts. Returns false if the evidence was impossible.
+		 * The family's posterior given the propagated evidence, read from a clique that holds the
+		 * family and normalized; null if the evidence was impossible.
 		 */
-		boolean addPosterior(double weight) {
+		double[] posterior() {
 			PotentialTable cliqueTable = clique.getProbabilityFunction();
 			int[] position = new int[nodeIndex.length];
 			for (int v = 0; v < position.length; v++) {
@@ -650,10 +677,71 @@ public class ParameterFitter {
 				total += value;
 			}
 			if (!(total > 0) || Double.isNaN(total)) {
-				return false;
+				return null;
 			}
 			for (int cell = 0; cell < posterior.length; cell++) {
-				expected[cell] += weight * posterior[cell] / total;
+				posterior[cell] /= total;
+			}
+			return posterior;
+		}
+
+		/** Adds {@code weight} times a posterior to the expected counts. */
+		void add(double[] posterior, double weight) {
+			for (int cell = 0; cell < posterior.length; cell++) {
+				expected[cell] += weight * posterior[cell];
+			}
+		}
+
+		/**
+		 * Sets the table EM starts from. A column with complete rows gets their estimate; a
+		 * column without (always so when a family member has no column, i.e. a hidden parent)
+		 * keeps the network's current numbers, so EM can tell the hidden parent's states apart. If
+		 * the family has a hidden member and all its current columns are equal (a uniform table,
+		 * say), EM could not break that symmetry, so the columns are moved apart by a small
+		 * deterministic amount.
+		 */
+		void startEm(boolean[] hasColumn) {
+			int states = node.getStatesSize();
+			float[] current = table.getValues().clone();
+			setTable(complete);
+			for (int start = 0; start < complete.length; start += states) {
+				double cases = 0;
+				for (int k = 0; k < states; k++) {
+					cases += complete[start + k];
+				}
+				if (cases == 0) {
+					for (int k = 0; k < states; k++) {
+						table.setValue(start + k, current[start + k]);
+					}
+				}
+			}
+			boolean hidden = false;
+			for (int index : nodeIndex) {
+				hidden |= index < 0 || !hasColumn[index];
+			}
+			if (hidden && complete.length > states && columnsAreEqual(table.getValues(), states)) {
+				Random random = new Random(SYMMETRY_SEED + node.getName().hashCode());
+				for (int start = 0; start < complete.length; start += states) {
+					double sum = 0;
+					double[] column = new double[states];
+					for (int k = 0; k < states; k++) {
+						column[k] = table.getValue(start + k) * (0.5 + random.nextDouble()) + 1e-3;
+						sum += column[k];
+					}
+					for (int k = 0; k < states; k++) {
+						table.setValue(start + k, (float) (column[k] / sum));
+					}
+				}
+			}
+		}
+
+		private static boolean columnsAreEqual(float[] values, int states) {
+			for (int start = states; start < values.length; start += states) {
+				for (int k = 0; k < states; k++) {
+					if (Math.abs(values[start + k] - values[k]) > 1e-6) {
+						return false;
+					}
+				}
 			}
 			return true;
 		}

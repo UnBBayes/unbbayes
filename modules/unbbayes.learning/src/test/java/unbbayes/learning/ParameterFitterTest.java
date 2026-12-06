@@ -280,6 +280,102 @@ public class ParameterFitterTest {
 		assertEquals(fitted, a.getMarginalAt(0), 1e-5);
 	}
 
+	// ---------------------------------------------------------------- a hidden parent
+
+	/** P(child = yes | H = h0), P(no | h0), P(yes | h1), P(no | h1) of A, B and C in the truth. */
+	private static final float[][] HIDDEN_TRUTH = { { 0.9f, 0.1f, 0.2f, 0.8f }, { 0.8f, 0.2f, 0.3f, 0.7f },
+			{ 0.7f, 0.3f, 0.1f, 0.9f } };
+
+	private static ProbabilisticNode binaryNode(ProbabilisticNetwork net, String name, String... states) {
+		ProbabilisticNode node = new ProbabilisticNode();
+		node.setName(name);
+		for (String state : states) {
+			node.appendState(state);
+		}
+		node.getProbabilityFunction().addVariable(node);
+		net.addNode(node);
+		return node;
+	}
+
+	/** H (0.3 / 0.7) with children A, B and C; the children's tables are {@code children}. */
+	private static ProbabilisticNetwork hiddenParentNet(float[][] children) throws Exception {
+		ProbabilisticNetwork net = new ProbabilisticNetwork("hidden");
+		ProbabilisticNode h = binaryNode(net, "H", "h0", "h1");
+		h.getProbabilityFunction().setValues(new float[] { 0.3f, 0.7f });
+		String[] names = { "A", "B", "C" };
+		for (int c = 0; c < names.length; c++) {
+			ProbabilisticNode child = binaryNode(net, names[c], "yes", "no");
+			net.addEdge(new unbbayes.prs.Edge(h, child));
+			child.getProbabilityFunction().setValues(children[c].clone());
+		}
+		return net;
+	}
+
+	/** Rows of A, B and C sampled from the truth; H is not a column. */
+	private static List<String[]> hiddenParentRows(int count) throws Exception {
+		ProbabilisticNetwork truth = hiddenParentNet(HIDDEN_TRUTH);
+		int[][] data = KnownNetworks.sample(truth, count, SEED);
+		List<String[]> all = KnownNetworks.named(truth, data);
+		List<String[]> rows = new ArrayList<String[]>();
+		for (String[] row : all) {
+			rows.add(Arrays.copyOfRange(row, 1, 4)); // drop H, the first node
+		}
+		return rows;
+	}
+
+	@Test
+	public void emFitsTheChildrenOfAHiddenParent() throws Exception {
+		// a rough guess that knows which state of H is which, then maximum likelihood
+		float[] guess = { 0.6f, 0.4f, 0.4f, 0.6f };
+		ProbabilisticNetwork net = hiddenParentNet(new float[][] { guess, guess, guess });
+		ParameterFitter.Report report = new ParameterFitter(net).setUniformPrior(0)
+				.fit(new String[] { "A", "B", "C" }, hiddenParentRows(5000), null);
+		StringBuilder text = new StringBuilder(report.toString());
+		for (int c = 0; c < 3; c++) {
+			text.append("\n  ").append("ABC".charAt(c)).append(' ')
+					.append(Arrays.toString(table(net, String.valueOf("ABC".charAt(c)))));
+		}
+		System.out.println("Hidden parent H, 5000 rows of A, B, C: " + text);
+		assertTrue(text.toString(), report.getEmIterations() > 2);
+		for (int c = 0; c < 3; c++) {
+			float[] fitted = table(net, String.valueOf("ABC".charAt(c)));
+			assertTrue(text.toString(), fitted[0] - fitted[2] > 0.3);
+			assertArrayEquals(text.toString(), HIDDEN_TRUTH[c], fitted, 0.06f);
+		}
+	}
+
+	@Test
+	public void anAllEqualStartForAHiddenParentIsMovedApart() throws Exception {
+		float[] flat = { 0.5f, 0.5f, 0.5f, 0.5f };
+		ProbabilisticNetwork net = hiddenParentNet(new float[][] { flat, flat, flat });
+		ParameterFitter.Report report = new ParameterFitter(net).setUniformPrior(0)
+				.fit(new String[] { "A", "B", "C" }, hiddenParentRows(5000), null);
+		StringBuilder text = new StringBuilder(report.toString());
+		for (int c = 0; c < 3; c++) {
+			text.append("\n  ").append("ABC".charAt(c)).append(' ')
+					.append(Arrays.toString(table(net, String.valueOf("ABC".charAt(c)))));
+		}
+		System.out.println("Hidden parent H from an all-equal start: " + text);
+		// EM must leave the symmetric point; with no guess it may end in a poor local optimum
+		// (H's states swapped against its fixed 0.3 / 0.7), which the Javadoc warns about
+		for (int c = 0; c < 3; c++) {
+			float[] fitted = table(net, String.valueOf("ABC".charAt(c)));
+			assertTrue(text.toString(), Math.abs(fitted[0] - fitted[2]) > 0.3);
+		}
+	}
+
+	@Test
+	public void aPriorWithOtherStateNamesIsNotMatchedByPosition() throws Exception {
+		ProbabilisticNetwork net = KnownNetworks.load("asia");
+		ProbabilisticNetwork prior = KnownNetworks.load("asia");
+		prior.getNode("A").setStateAt("visited", 0);
+		ParameterFitter.Report report = new ParameterFitter(net).setPrior(prior, 10).fit(new String[] { "A" },
+				Arrays.asList(new String[][] { { "yes" } }), null);
+		assertTrue(report.toString(), report.getPriorNotes().get("A").contains("other states"));
+		// uniform prior of weight 10: (1 + 5) / (1 + 10)
+		assertEquals(6f / 11, table(net, "A")[0], 1e-6);
+	}
+
 	// ---------------------------------------------------------------- helpers
 
 	private static int stateOf(ProbabilisticNetwork net, String node, String state) {

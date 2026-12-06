@@ -22,12 +22,15 @@ import java.util.Set;
  * <li>A <b>forbidden</b> arc {@code from -> to} is never added; the opposite arc {@code to -> from}
  * stays allowed unless it is forbidden too (use {@link #forbidEither(String, String)}).</li>
  * <li>An <b>order</b> (a list of names, possibly of only some variables) forbids every arc from a
- * variable to one that comes before it in the order. Variables not in the order are not
- * constrained by it. A partial order, such as "background causes first, symptoms last", is given as
+ * variable to one that comes before it in the order. In hill climbing, variables not in the order
+ * are not constrained by it (K2 differs; see below). A partial order, such as "background causes first, symptoms last", is given as
  * tiers with {@link #addTier(Collection)}: no arc may go from a later tier to an earlier one.</li>
  * </ul>
  * {@link HillClimbing} applies all three. {@link K2} applies required and forbidden arcs and uses the
- * order for its own variable order (see {@link #orderVariables(List)}). Other algorithms reject
+ * order for its own variable order (see {@link #orderVariables(List)}). K2 needs a total order, so
+ * it puts the variables outside the order after all the ordered ones: with K2 (not with hill
+ * climbing) such a variable can never be a parent of an ordered one, and a required arc from it to
+ * an ordered variable is rejected. Put every variable in a tier to avoid this. Other algorithms reject
  * constraints (see {@link TextModeLearningToolkit#setStructureConstraints(StructureConstraints)}).
  * <p>
  * Example:
@@ -217,7 +220,8 @@ public class StructureConstraints {
 	/**
 	 * Orders variables for {@link K2}: the variables of the order's tiers first, tier by tier, each
 	 * tier in the order of {@code variables}, then the variables outside the order in their own
-	 * order. With no order, the list is returned as it is.
+	 * order. With no order, the list is returned as it is. K2 then never makes a variable outside
+	 * the order a parent of one inside it.
 	 *
 	 * @param variables the variables, as given to the search.
 	 * @param <T> the variable type.
