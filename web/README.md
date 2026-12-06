@@ -11,7 +11,7 @@ issue #525). Phase 1, the service, is tracked in #715.
   get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
   - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
     (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
-    back when rejected, and beliefs by version; it reconnects and resends by `clientOpId`.
+    back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
     `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
 
 ## Build and run

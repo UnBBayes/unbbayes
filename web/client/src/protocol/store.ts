@@ -76,8 +76,14 @@ export class NetworkStore {
   private attempts = 0;
   private resyncing = false;
   private readonly waiters = new Map<string, Waiter>();
-  /** Reads of stale tables in flight: client op id to node name. */
+  /**
+   * Reads of stale tables sent on the current connection: client op id to node name. A
+   * connection that drops takes its reads with it, so this is emptied then and the tables
+   * are read again on the next `ready`.
+   */
   private readonly tableReads = new Map<string, string>();
+  /** Reads made with read() and not answered yet; sent again on every `ready`. */
+  private readonly reads = new Map<string, PendingOp>();
   private readonly listeners = new Set<() => void>();
   private cachedView: { confirmed: NetworkDoc | null; pending: PendingOp[]; view: NetworkDoc | null } | null = null;
 
@@ -102,6 +108,11 @@ export class NetworkStore {
   close(): void {
     this.status = 'closed';
     this.detach()?.close(1000, 'closed by the client');
+    this.tableReads.clear();
+    this.reads.clear();
+    // nothing will answer now: settle every edit and read still waiting
+    const waiting = [...this.waiters.keys()];
+    waiting.forEach((clientOpId) => this.settle(this.closedAnswer(clientOpId)));
     this.notify();
   }
 
@@ -155,8 +166,13 @@ export class NetworkStore {
   /** Runs a read-only action (query, get_cpt, ...) and resolves with the answer. */
   read(action: string, args: Record<string, unknown> | null = null): Promise<OpAnswer> {
     const clientOpId = `read-${this.options.newId()}`;
+    if (this.status === 'closed') {
+      return Promise.resolve(this.closedAnswer(clientOpId));
+    }
+    const op: PendingOp = { clientOpId, action, args, baseVersion: this.confirmed?.version ?? 0 };
     const answer = this.wait(clientOpId);
-    this.sendOp({ clientOpId, action, args, baseVersion: this.confirmed?.version ?? 0 });
+    this.reads.set(clientOpId, op);
+    this.sendOp(op);
     return answer;
   }
 
@@ -174,6 +190,7 @@ export class NetworkStore {
 
   private open(since: number): void {
     this.detach()?.close(1000, 'reconnecting');
+    this.tableReads.clear();
     this.status = 'connecting';
     const socket = (this.options.socketFactory ?? ((url: string) => new WebSocket(url) as unknown as SocketLike))(this.url(since));
     this.socket = socket;
@@ -183,6 +200,7 @@ export class NetworkStore {
         return;
       }
       this.socket = null;
+      this.tableReads.clear();
       this.status = 'connecting';
       const delay = this.options.reconnectDelay(this.attempts++);
       setTimeout(() => {
@@ -222,6 +240,19 @@ export class NetworkStore {
     return new Promise((resolve) => this.waiters.set(clientOpId, { resolve }));
   }
 
+  /** The answer every edit and read still waiting gets when the store is closed. */
+  private closedAnswer(clientOpId: string): OpAnswer {
+    return {
+      type: 'rejected',
+      networkId: this.options.networkId,
+      version: this.confirmed?.version ?? 0,
+      clientOpId,
+      logged: false,
+      duplicate: false,
+      error: { code: 'closed', message: 'The connection was closed before the server answered.', hint: null },
+    };
+  }
+
   private settle(answer: OpAnswer): void {
     if (answer.clientOpId) {
       this.waiters.get(answer.clientOpId)?.resolve(answer);
@@ -251,6 +282,7 @@ export class NetworkStore {
         this.attempts = 0;
         // resend what the server has not answered; it answers a resend with its first result
         this.pending.forEach((op) => this.sendOp(op));
+        this.reads.forEach((op) => this.sendOp(op));
         this.readStaleTables();
         break;
       case 'op':
@@ -315,6 +347,9 @@ export class NetworkStore {
       return;
     }
     const op = this.pending.find((p) => p.clientOpId === id);
+    if (id) {
+      this.reads.delete(id);
+    }
     if (answer.type === 'busy') {
       if (op) {
         setTimeout(() => this.sendOp(op), this.options.busyRetryMs);

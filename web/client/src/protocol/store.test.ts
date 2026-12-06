@@ -225,6 +225,73 @@ describe('NetworkStore', () => {
     expect(store.confirmed?.nodes[1].table).toEqual({ rows, defaultTable: true });
   });
 
+  it('reads a stale table again after the connection drops with the read in flight', () => {
+    join();
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'bob', clientOpId: 'b1', action: 'add_node', args: { name: 'Wet', states: ['y', 'n'] } });
+    socket().push({ type: 'op', networkId: 'n1', version: 4, author: 'bob', clientOpId: 'b2', action: 'add_edge', args: { from: 'Rain', to: 'Wet' } });
+    expect(socket().ops().filter((m) => m.action === 'get_cpt')).toHaveLength(1);
+
+    socket().drop(); // the read is lost with the connection
+    vi.advanceTimersByTime(100);
+    expect(sockets).toHaveLength(2);
+    socket().push({ type: 'ready', networkId: 'n1', version: 4 });
+    const again = socket().ops().filter((m) => m.action === 'get_cpt');
+    expect(again).toHaveLength(1);
+    expect(again[0]).toMatchObject({ args: { node: 'Wet' } });
+
+    const rows = [
+      { given: { Rain: 'yes' }, probabilities: [0.5, 0.5] },
+      { given: { Rain: 'no' }, probabilities: [0.5, 0.5] },
+    ];
+    answer('accepted', again[0].clientOpId as string, 4, { logged: false, result: { ok: true, action: 'get_cpt', data: { rows, defaultTable: true } } });
+    expect(store.confirmed?.nodes[1].table).toEqual({ rows, defaultTable: true });
+  });
+
+  it('sends a read made while offline once it is ready, and resolves it', async () => {
+    join();
+    socket().drop();
+    const done = store.read('query', { nodes: ['Rain'] });
+    expect(socket().ops()).toHaveLength(0);
+
+    vi.advanceTimersByTime(100);
+    socket().push({ type: 'ready', networkId: 'n1', version: 2 });
+    const sent = socket().ops();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ action: 'query', args: { nodes: ['Rain'] } });
+
+    answer('accepted', sent[0].clientOpId as string, 2, { logged: false, result: { ok: true, action: 'query' } });
+    await expect(done).resolves.toMatchObject({ type: 'accepted', clientOpId: sent[0].clientOpId });
+  });
+
+  it('sends a read again when the connection drops before its answer, with the same id', async () => {
+    join();
+    const done = store.read('query', null);
+    const first = socket().ops()[0];
+    socket().drop();
+    vi.advanceTimersByTime(100);
+    socket().push({ type: 'ready', networkId: 'n1', version: 2 });
+    expect(socket().ops()).toEqual([first]);
+
+    answer('accepted', first.clientOpId as string, 2, { logged: false });
+    await expect(done).resolves.toMatchObject({ type: 'accepted' });
+    // answered reads are not sent again on the next reconnect
+    socket().drop();
+    vi.advanceTimersByTime(100);
+    socket().push({ type: 'ready', networkId: 'n1', version: 2 });
+    expect(socket().ops()).toHaveLength(0);
+  });
+
+  it('settles edits and reads still waiting when it is closed', async () => {
+    join();
+    socket().drop();
+    const read = store.read('query', null);
+    const edit = store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    store.close();
+    await expect(read).resolves.toMatchObject({ type: 'rejected', error: { code: 'closed' } });
+    await expect(edit).resolves.toMatchObject({ type: 'rejected', error: { code: 'closed' } });
+    await expect(store.read('query', null)).resolves.toMatchObject({ type: 'rejected', error: { code: 'closed' } });
+  });
+
   it('closes for good', () => {
     join();
     store.close();
