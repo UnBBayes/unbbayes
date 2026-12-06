@@ -56,8 +56,15 @@ public final class CanonicalJson {
 		return out.toString();
 	}
 
-	/** The canonical text of an action call: {@code {"action":name,"args":{...}}}. */
+	/**
+	 * The canonical text of an action call: {@code {"action":name,"args":{...}}}.
+	 *
+	 * @throws IllegalArgumentException if {@code action} is null or empty
+	 */
 	public static String call(String action, JSONObject args) {
+		if (action == null || action.isEmpty()) {
+			throw new IllegalArgumentException("an action call needs an action name");
+		}
 		return of(new JSONObject().put("action", action).put("args", args == null ? new JSONObject() : args));
 	}
 
@@ -178,7 +185,8 @@ public final class CanonicalJson {
 	}
 
 	private static String integer(long value) {
-		if (Math.abs(value) > MAX_SAFE_INTEGER) {
+		// no Math.abs: Math.abs(Long.MIN_VALUE) is negative
+		if (value > MAX_SAFE_INTEGER || value < -MAX_SAFE_INTEGER) {
 			throw new IllegalArgumentException("an integer above 2^53 is not canonical");
 		}
 		return Long.toString(value);
@@ -194,10 +202,22 @@ public final class CanonicalJson {
 		// the shortest digit string that reads back as the same double (JDK independent)
 		BigDecimal exact = new BigDecimal(abs);
 		BigDecimal shortest = exact;
+		// At a power of two the doubles above are twice as far apart as those below, so the
+		// nearest k-digit decimal may miss while the one on the other side reads back. Try both
+		// neighbours at each precision; if both read back, take the nearest (as ECMAScript asks).
 		for (int precision = 1; precision <= 17; precision++) {
-			BigDecimal candidate = exact.round(new MathContext(precision, RoundingMode.HALF_EVEN));
-			if (candidate.doubleValue() == abs) {
-				shortest = candidate;
+			BigDecimal floor = exact.round(new MathContext(precision, RoundingMode.FLOOR));
+			BigDecimal ceiling = exact.round(new MathContext(precision, RoundingMode.CEILING));
+			boolean floorFits = floor.doubleValue() == abs;
+			boolean ceilingFits = ceiling.doubleValue() == abs;
+			if (floorFits && ceilingFits) {
+				shortest = exact.round(new MathContext(precision, RoundingMode.HALF_EVEN));
+				break;
+			} else if (floorFits) {
+				shortest = floor;
+				break;
+			} else if (ceilingFits) {
+				shortest = ceiling;
 				break;
 			}
 		}

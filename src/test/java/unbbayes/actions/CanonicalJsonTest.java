@@ -4,8 +4,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -65,6 +69,35 @@ public class CanonicalJsonTest {
 		assertEquals("0.5", CanonicalJson.of(new BigDecimal("0.50")));
 	}
 
+	/**
+	 * At a power of two the nearest short decimal can lie outside the narrow lower half of the
+	 * rounding interval; the text must still be the one a browser writes.
+	 */
+	@Test
+	public void powersOfTwo() throws Exception {
+		assertEquals("5.960464477539063e-8", CanonicalJson.of(Math.pow(2, -24)));
+		assertEquals("5.684341886080802e-14", CanonicalJson.of(Math.pow(2, -44)));
+		InputStream in = getClass().getResourceAsStream("powers-of-two.tsv");
+		assertTrue("powers-of-two.tsv is missing", in != null);
+		BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+		int checked = 0;
+		try {
+			for (String line = reader.readLine(); line != null; line = reader.readLine()) {
+				if (line.startsWith("#") || line.isEmpty()) {
+					continue;
+				}
+				String[] cells = line.split("\t");
+				int exponent = Integer.parseInt(cells[0]);
+				double value = Math.scalb(1.0, exponent);
+				assertEquals("2^" + exponent, cells[1], CanonicalJson.of(value));
+				checked++;
+			}
+		} finally {
+			reader.close();
+		}
+		assertEquals(1074 + 53 + 1, checked);
+	}
+
 	/** Strings are escaped as JSON.stringify does: only quotes, backslash and control characters. */
 	@Test
 	public void strings() {
@@ -81,6 +114,9 @@ public class CanonicalJsonTest {
 		refused(0.1f);
 		refused(new Object());
 		refused(9007199254740993L);
+		refused(-9007199254740993L);
+		refused(Long.MIN_VALUE);
+		refused(Long.MAX_VALUE);
 		refused(1e19);
 		refused(1e21);
 		refused(Double.MAX_VALUE);
@@ -120,5 +156,19 @@ public class CanonicalJsonTest {
 		assertEquals("{\"action\":\"move_node\",\"args\":{\"name\":\"A\",\"x\":1,\"y\":2}}",
 				CanonicalJson.call("move_node", new JSONObject("{'y': 2.0, 'x': 1, 'name': 'A'}")));
 		assertEquals("{\"action\":\"undo\",\"args\":{}}", CanonicalJson.call("undo", null));
+		assertEquals("-9007199254740992", CanonicalJson.of(-9007199254740992L));
+	}
+
+	/** An action call without a name is refused, not written as {"args":{}}. */
+	@Test
+	public void callNeedsAName() {
+		for (String name : new String[] { null, "" }) {
+			try {
+				CanonicalJson.call(name, new JSONObject());
+				throw new AssertionError("accepted action name: " + name);
+			} catch (IllegalArgumentException expected) {
+				// expected
+			}
+		}
 	}
 }
