@@ -1,4 +1,4 @@
-# Diagnose with the metaphor API
+# The metaphor plug-ins with the API
 
 This is the medical part of [Try the metaphor plug-ins](metaphor.md) without the window: a Java program that
 opens the same heart-disease network, checks the same findings in the metaphor's tree, and reads the

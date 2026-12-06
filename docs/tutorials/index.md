@@ -11,7 +11,11 @@ one in the editor (GUI), in English and Portuguese, and one with the API, a comp
 the plug-in installed from its ZIP, as you install it.
 
 <!-- docs check: src/test/java/unbbayes/docs/TutorialPagesTest.java reads this table. A row whose Status
-     starts with "Verified" must link to a page that has a tutorial-test marker. -->
+     starts with "Verified" must link to a page that has a tutorial-test marker. It also checks the site's left
+     pane (#691): the Tutorials and Português sections of mkdocs.yml list the pages in the order of these
+     tables (editor tutorial, then its API tutorial), each under its page's heading up to a colon or "(",
+     and every API tutorial's title ends with "with the API". Adding a tutorial: add its row here and its
+     pages to mkdocs.yml at the same place. -->
 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|

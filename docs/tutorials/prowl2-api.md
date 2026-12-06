@@ -1,4 +1,4 @@
-# A PR-OWL 2 ontology in text mode
+# A PR-OWL 2 ontology with the API
 
 In [A first MEBN model and query](mebn.md) the MTheory (the MEBN model) and the situation are two files: a
 PR-OWL ontology and a PowerLoom knowledge base. *PR-OWL 2* puts both in one OWL 2 ontology. The MTheory's

@@ -119,7 +119,7 @@ nav:
           - Escolher a árvore de junção incremental: pt/arvore-de-juncao-incremental.md
           - Um primeiro modelo MEBN e uma consulta: pt/mebn.md
           - Uma ontologia PR-OWL 2 no editor MEBN: pt/prowl2.md
-          - Experimentar modelos relacionais probabilísticos: pt/prm.md
+          - Experimentar os modelos relacionais probabilísticos: pt/prm.md
           - Experimentar redes lógicas de Markov: pt/mln.md
           - Experimentar as redes bayesianas subjetivas: pt/sbn.md
           - Experimentar os plug-ins de metáfora: pt/metafora.md
@@ -151,7 +151,7 @@ nav:
       - A first MEBN model and query: tutorials/mebn.md
       - A first MEBN query with the API: tutorials/mebn-api.md
       - A PR-OWL 2 ontology in the MEBN editor: tutorials/prowl2.md
-      - A PR-OWL 2 ontology in text mode: tutorials/prowl2-api.md
+      - A PR-OWL 2 ontology with the API: tutorials/prowl2-api.md
       - Experimental:
           - Try probabilistic relational models: tutorials/prm.md
           - Try PRM with the API: tutorials/prm-api.md
@@ -160,7 +160,7 @@ nav:
           - Try subjective Bayesian networks: tutorials/sbn.md
           - Try subjective Bayesian networks with the API: tutorials/sbn-api.md
           - Try the metaphor plug-ins: tutorials/metaphor.md
-          - Diagnose with the metaphor API: tutorials/metaphor-api.md
+          - The metaphor plug-ins with the API: tutorials/metaphor-api.md
           - Write the requirements of a model with UMP-ST: tutorials/umpst.md
           - Write the requirements of a model with the API: tutorials/umpst-api.md
           - Learn a decision tree with UnBMiner: tutorials/data-mining.md
