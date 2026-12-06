@@ -32,6 +32,7 @@ import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.MEBNQueryService;
 import unbbayes.prs.mebn.ssbn.Query;
 import unbbayes.prs.mebn.ssbn.SSBN;
+import unbbayes.prs.medg.ssid.SSIDGenerator;
 import unbbayes.prs.medg.ssid.SSIDGeneratorBuilder;
 import unbbayes.util.Debug;
 
@@ -83,6 +84,9 @@ public class MedgPageTest {
 	/** The model with the observations, loaded once for both pages. */
 	private static MultiEntityBayesianNetwork model;
 
+	/** The query of the page, AllowableCatchVolume(NORTHSEA, YEAR2015). */
+	private static Query query;
+
 	/** The influence diagram of the query, built and compiled once for both pages. */
 	private static ProbabilisticNetwork diagram;
 
@@ -133,7 +137,8 @@ public class MedgPageTest {
 			}
 			// the SSID generator adds the utility nodes to the list of queries: it must be able to grow
 			List<Query> queries = new ArrayList<Query>();
-			queries.add(service.createQuery(model, "AllowableCatchVolume", "NORTHSEA", "YEAR2015"));
+			query = service.createQuery(model, "AllowableCatchVolume", "NORTHSEA", "YEAR2015");
+			queries.add(query);
 			SSBN ssid = service.executeQuery(model, kb, new SSIDGeneratorBuilder().buildSSBNGenerator(), queries);
 			assertNotNull("SSID of AllowableCatchVolume(NORTHSEA, YEAR2015)", ssid);
 			diagram = ssid.getProbabilisticNetwork();
@@ -194,6 +199,25 @@ public class MedgPageTest {
 			assertEquals(table.where() + ", " + name + " (computed: " + computed + ")",
 					Math.round(table.number(row, table.column(fish)) * 100), Math.round(computed * 10000));
 		}
+	}
+
+	/**
+	 * The SSID window (#687): its title, the diagram's name, is the question asked, and the nodes are laid out
+	 * in rows from the top-left corner, so the window doesn't open on an empty part of the drawing. The window
+	 * scrolls to the node asked about, which the generator finds by the query.
+	 */
+	@Test
+	public void windowShowsTheQuestionAndTheNodes() {
+		assertEquals("SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)", diagram.getName());
+		double minX = Double.MAX_VALUE;
+		double minY = Double.MAX_VALUE;
+		for (Node node : diagram.getNodes()) {
+			minX = Math.min(minX, node.getPosition().getX());
+			minY = Math.min(minY, node.getPosition().getY());
+		}
+		assertTrue("leftmost node at " + minX, minX < 100);
+		assertTrue("topmost node at " + minY, minY < 100);
+		assertEquals("the node asked about", diagram.getNode(DECISION), SSIDGenerator.nodeOf(diagram, query));
 	}
 
 	/** @return the node of the influence diagram with this name */

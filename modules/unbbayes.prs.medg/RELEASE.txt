@@ -1,4 +1,4 @@
-UNBBAYES MEDG PLUGIN - VERSION 0.0.3
+UNBBAYES MEDG PLUGIN - VERSION 0.0.5
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 
@@ -6,6 +6,8 @@ BUG LIST
 Number	Request ID	Summary
 1	681		PR-OWL 2 decision files did not open without a network connection; pr-owl2.owl now resolves to the local copy.
 2	681		tempSSID.net was written to the working folder on every run; it is now saved only in debug mode.
+3	687		The SSID window opened on an empty part of the drawing, with every queried node in its title and decision boxes cut to "All..."; it is now titled with the question, laid out from the corner, and scrolled to the node asked about.
+4	688		The SSID options in MEBN Options were in English only; they are now in Portuguese too.
 
 
 UNBBAYES MEDG PLUGIN - VERSION 0.0.1

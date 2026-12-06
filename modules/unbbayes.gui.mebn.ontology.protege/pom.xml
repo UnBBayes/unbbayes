@@ -6,7 +6,7 @@
 	<name>Protégé Based Ontology Editor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.11-SNAPSHOT</version>
+	<version>1.2.12-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -163,6 +163,14 @@
 				<artifactId>maven-site-plugin</artifactId>
 				<configuration>
 					<locales>en</locales>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- Protege starts an OSGi framework per JVM; starting it twice in one JVM leaves the extension registry null, so each test class gets its own JVM (#618) -->
+					<reuseForks>false</reuseForks>
 				</configuration>
 			</plugin>
 		</plugins>

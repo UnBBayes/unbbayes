@@ -7,7 +7,7 @@ graph* (MEDG) also answers "what should I do?": it adds **decision** nodes (choi
 utility of each choice. In this tutorial you open a small fishery model, load four years of observations, and
 ask how much fish to allow caught in the North Sea in 2015. It takes about five minutes.
 
-*Em português: [Experimente os grafos de decisão multi-entidade](../pt/medg.md).
+*Em português: [Experimentar os grafos de decisão multi-entidade](../pt/medg.md).
 Without the editor, from Java code: [Try multi-entity decision graphs with the API](medg-api.md).*
 
 !!! warning "Experimental"
@@ -102,12 +102,13 @@ green arrow. Choose the arguments, **NORTHSEA** for the sea and **YEAR2015** for
 button, **Execute Query**.
 
 UnBBayes builds an influence diagram of 19 nodes (the fish volume, catch decision and utility of each year from
-2012 to 2016, and the surveys after 2012), compiles it and opens it in a window of its own. The drawing starts empty: its nodes are far from the corner,
-so scroll right and down to find them ([#687](https://github.com/UnBBayes/unbbayes/issues/687)). The evidence
-tree on the left has every node; the picture shows it with all but two closed.
+2012 to 2016, and the surveys after 2012), compiles it and opens it in a window named after your question,
+**SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)**. The drawing has one row of nodes per year and opens on the
+decision you asked about. The evidence tree on the left has every node; the picture shows it with all but two
+closed.
 
-![The SSID window: in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.66 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 fish volume, survey and decision](../assets/tutorials/medg/light/04-ssid.png#only-light)
-![The SSID window: in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.66 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 fish volume, survey and decision](../assets/tutorials/medg/dark/04-ssid.png#only-dark)
+![The SSID window, titled "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.66 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 survey, decision AllowableCatchVolume__NORTHSEA_YEAR2015 and utility UtilitySea__NORTHSEA_YEAR2015](../assets/tutorials/medg/light/04-ssid.png#only-light)
+![The SSID window, titled "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": in the evidence tree, ActualFishVolume__NORTHSEA_YEAR2015 Low 99.66 % and AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; in the drawing, the 2015 survey, decision AllowableCatchVolume__NORTHSEA_YEAR2015 and utility UtilitySea__NORTHSEA_YEAR2015](../assets/tutorials/medg/dark/04-ssid.png#only-dark)
 
 For a decision node the tree shows the **expected utility** of each choice, given the observations, instead of
 a probability:
@@ -137,11 +138,10 @@ and the observations start to matter: that is the kind of trade-off MEDG is for.
 
 ## Known issues
 
-- [#687](https://github.com/UnBBayes/unbbayes/issues/687): the SSID window opens on an empty part of the drawing,
-  its title joins every query node, the decision's box is cut short, and node names mix case (`year2012`,
-  `YEAR2013`).
-- [#688](https://github.com/UnBBayes/unbbayes/issues/688): the plug-in's names and options (**SSID generator**,
-  **PR-OWL 2 Decision**, the SSID check boxes) are in English in every language.
+- Some node names have the year in lower case (`year2012`, `year2014`), although the model and the observations
+  write `YEAR2012` ([#696](https://github.com/UnBBayes/unbbayes/issues/696)).
+- The plug-in's names (**SSID generator**, **PR-OWL 2 Decision**) are in English in every language: they come from
+  the plug-in's manifest, which has no translations ([#688](https://github.com/UnBBayes/unbbayes/issues/688)).
 - The example's utility looks only at the catch, so `High` always wins; it shows how the pieces fit, not a real
   fishery policy.
 
