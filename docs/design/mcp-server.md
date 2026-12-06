@@ -335,7 +335,7 @@ reproduces them (sampling seeds are fixed; model answers vary a little from run 
 **Models.** Claude Sonnet 5.5 through Claude Code (`claude -p`, no built-in tools, no settings,
 only the MCP servers named per arm), and two local models through Ollama (gpt-oss:20b, qwen3:8b;
 temperature 0, 32k context). Sonnet was also run on random networks of 35 and 50 nodes (20 questions in all, every one
-correct in all three arms); Claude Haiku 4.5 was still running when this draft was written (7 of 7
+correct in all three arms); Claude Haiku (the `haiku` alias) was still running when this draft was written (7 of 7
 correct in every arm so far); the Ollama runs are partial (a local 20B model takes 30–130 s per question).
 
 ### 5.1 Experiment 1: computing on a given network
