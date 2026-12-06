@@ -164,7 +164,9 @@ public class NetworkService {
 		}
 		this.oplog = log;
 		this.snapshots = snapshots;
-		this.codec = new NetworkSnapshots(actions);
+		// its own full registry: snapshots go through open_network, which the service refuses as an op
+		// and may leave out of its own registry (#749)
+		this.codec = new NetworkSnapshots(ActionRegistry.standard());
 		this.snapshotEvery = snapshotEvery;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
