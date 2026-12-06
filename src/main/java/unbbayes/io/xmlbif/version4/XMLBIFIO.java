@@ -12,9 +12,10 @@ import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
 import javax.xml.bind.Marshaller;
 import javax.xml.bind.Unmarshaller;
+import javax.xml.transform.sax.SAXSource;
 
-import org.xml.sax.InputSource;
 
+import unbbayes.io.xmlbif.SecureXMLSource;
 import unbbayes.io.exception.LoadException;
 import unbbayes.io.xmlbif.version4.xmlclasses.BIF;
 import unbbayes.io.xmlbif.version4.xmlclasses.BIFType;
@@ -48,7 +49,8 @@ public class XMLBIFIO {
 		
 		int i, j; 	
 		
-		InputSource isource = new InputSource(new FileInputStream(input));
+		// no DOCTYPE, no external entities (issue #752)
+		SAXSource isource = SecureXMLSource.newSAXSource(new FileInputStream(input));
 		
 		JAXBContext context = JAXBContext.newInstance("unbbayes.io.xmlbif.version4.xmlclasses");    	
 		Unmarshaller unmarshaller = context.createUnmarshaller();
