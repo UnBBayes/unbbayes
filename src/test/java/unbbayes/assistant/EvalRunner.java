@@ -45,8 +45,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * runs the older propose-then-apply flow. Hands-on tasks (#719) grade work in the window:
  * {@code show} checks the evidence the model showed with {@code show_in_window}, and
  * {@code build} checks the network it built from an empty one, its tables and that it was shown
- * working. The tools column also says when the model was sent back for guessed numbers or ran
- * out of rounds.
+ * working. Fix tasks (#720) first break the network with their {@code setup} actions, then
+ * pass when {@code check_network} no longer reports the kinds of problem the setup caused. The
+ * tools column also says when the model was sent back for guessed numbers or ran out of rounds.
  */
 public final class EvalRunner {
 
@@ -127,6 +128,7 @@ public final class EvalRunner {
 			String network = task.getString("network");
 			ProbabilisticNetwork net = "empty".equals(network) ? empty() : load(network);
 			NetworkSession session = new NetworkSession(net, new UndoManager(), null);
+			setUp(session, task.optJSONArray("setup"));
 			Assistant assistant = new Assistant(new ChatClient(settings, transport),
 					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
 			Assistant.Turn turn = assistant.ask(task.getString("question"));
@@ -151,19 +153,18 @@ public final class EvalRunner {
 				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
 			} else if ("build".equals(kind)) {
 				failure = EvalGrader.build(net, turn, expect);
+			} else if ("fix".equals(kind)) {
+				if (ASK_FIRST) {
+					applyProposals(assistant, turn, tools);
+				}
+				failure = EvalGrader.fix(problems(session), turn, net, expect);
 			} else if ("edit".equals(kind)) {
 				if (!ASK_FIRST) {
 					failure = EvalGrader.edit(net, expect); // the edits already ran, as in the app
 				} else if (turn.getProposal() == null) {
 					failure = "no proposal";
 				} else {
-					// apply as a user would: the model may finish in a follow-up proposal
-					// (Haiku 5.5 sometimes adds the node first, then its edges)
-					Assistant.Turn next = turn;
-					for (int step = 0; step < MAX_PROPOSALS && next.getProposal() != null; step++) {
-						tools.add("apply: " + next.getProposal().describe());
-						next = assistant.apply();
-					}
+					applyProposals(assistant, turn, tools);
 					failure = EvalGrader.edit(net, expect);
 				}
 			} else {
@@ -173,6 +174,35 @@ public final class EvalRunner {
 			failure = "error: " + e.getMessage();
 		}
 		return new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+	}
+
+	/**
+	 * Applies the turn's proposal as a user would, and the follow-up proposals after it, up to
+	 * {@link #MAX_PROPOSALS}: the model may finish in a later proposal (Haiku 5.5 sometimes adds
+	 * the node first, then its edges). Only for {@link #ASK_FIRST}.
+	 */
+	private static void applyProposals(Assistant assistant, Assistant.Turn turn, List<String> tools) throws Exception {
+		Assistant.Turn next = turn;
+		for (int step = 0; step < MAX_PROPOSALS && next.getProposal() != null; step++) {
+			tools.add("apply: " + next.getProposal().describe());
+			next = assistant.apply();
+		}
+	}
+
+	/**
+	 * Breaks the network before a fix task (#720): runs each {@code {"action", "args"}} of
+	 * {@code setup} on the session, as the user's own edits, and fails if one doesn't run.
+	 */
+	void setUp(NetworkSession session, JSONArray setup) {
+		for (int i = 0; setup != null && i < setup.length(); i++) {
+			JSONObject call = setup.getJSONObject(i);
+			check(registry.run(session, call.getString("action"), call.optJSONObject("args")));
+		}
+	}
+
+	/** The problems {@code check_network} reports on the session now (#720). */
+	JSONArray problems(NetworkSession session) {
+		return check(registry.run(session, "check_network", null)).getJSONArray("problems");
 	}
 
 	/** A new, empty network, for tasks that build one from nothing (#719). */

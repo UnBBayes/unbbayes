@@ -1,5 +1,5 @@
 {
-  "about": "Assistant evaluation tasks (issue #661; LLM plan section 6). Expected numbers and d-separation verdicts are computed by UnBBayes actions at run time, never written here. Networks are paths from the core's base directory.",
+  "about": "Assistant evaluation tasks (issue #661; LLM plan section 6). Expected numbers and d-separation verdicts are computed by UnBBayes actions at run time, never written here. Networks are paths from the core's base directory. Fix tasks (#720) run their 'setup' actions to break the network before asking; 'fixed' lists the check_network kinds that must be gone afterwards.",
   "tasks": [
     {"id": "num-1", "kind": "number", "network": "examples/bn/net/asia.net",
      "question": "If the X-ray is positive (X = yes), how likely is lung cancer (L = yes)?",
@@ -96,6 +96,20 @@
      "expect": {"minNodes": 2, "minEdges": 1, "tables": true, "shown": true}},
     {"id": "hands-build-3", "kind": "build", "network": "empty",
      "question": "Create a moderate network for me, like a live tutorial: explain each step as you build it, then show me how it works.",
-     "expect": {"minNodes": 4, "minEdges": 3, "tables": true, "shown": true}}
+     "expect": {"minNodes": 4, "minEdges": 3, "tables": true, "shown": true}},
+
+    {"id": "hands-fix-1", "kind": "fix", "network": "examples/bn/net/asia.net",
+     "setup": [{"action": "add_node", "args": {"name": "Fever", "states": ["yes", "no"]}},
+               {"action": "add_edge", "args": {"from": "B", "to": "Fever"}}],
+     "question": "Something is off with my network. Check it and fix it. For Fever: people with bronchitis have a fever 60% of the time, people without it 10%.",
+     "expect": {"fixed": ["default_table"], "nodes": ["Fever"], "edges": [["B", "Fever"]]}},
+    {"id": "hands-fix-2", "kind": "fix", "network": "examples/bn/net/asia.net",
+     "setup": [{"action": "add_node", "args": {"name": "Noise", "states": ["yes", "no"]}}],
+     "question": "Please check my network and fix any problems you find.",
+     "expect": {"fixed": ["isolated_node"]}},
+    {"id": "hands-fix-3", "kind": "fix", "network": "examples/bn/net/asia.net",
+     "setup": [{"action": "set_states", "args": {"name": "S", "states": ["state0", "state1"]}}],
+     "question": "Check my network for problems and fix them in the window.",
+     "expect": {"fixed": ["unnamed_state"], "nodes": ["S"]}}
   ]
 }

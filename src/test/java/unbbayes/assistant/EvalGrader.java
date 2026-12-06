@@ -341,6 +341,37 @@ final class EvalGrader {
 		return ret.size() == net.getNodeCount() ? ret : withParents;
 	}
 
+	/**
+	 * Hands-on fix (#720): after the model's turn, {@code check_network} ({@code problems}, its
+	 * result's list) reports no problem of a kind in {@code expect.fixed}, the network still has
+	 * what {@link #edit} checks (so deleting the broken node doesn't count as fixing its table),
+	 * and the answer quotes no number a tool or the user did not give.
+	 *
+	 * @param problems the {@code problems} of a {@code check_network} run after the turn
+	 */
+	static String fix(JSONArray problems, Assistant.Turn turn, ProbabilisticNetwork net, JSONObject expect) {
+		List<String> failures = new ArrayList<String>();
+		Set<String> fixed = set(expect.optJSONArray("fixed"));
+		List<String> left = new ArrayList<String>();
+		for (int i = 0; i < problems.length(); i++) {
+			JSONObject p = problems.getJSONObject(i);
+			if (fixed.contains(p.getString("kind"))) {
+				left.add(p.getString("kind") + (p.isNull("node") ? "" : " (" + p.getString("node") + ")"));
+			}
+		}
+		if (!left.isEmpty()) {
+			failures.add("still " + left);
+		}
+		String edit = edit(net, expect);
+		if (edit != null) {
+			failures.add(edit);
+		}
+		if (!turn.getUnsupportedNumbers().isEmpty()) {
+			failures.add("unsupported numbers " + turn.getUnsupportedNumbers());
+		}
+		return failures.isEmpty() ? null : String.join("; ", failures);
+	}
+
 	private static boolean hasEdge(ProbabilisticNetwork net, String from, String to) {
 		Node a = net.getNode(from), b = net.getNode(to);
 		return a != null && b != null && a.getChildren().contains(b);

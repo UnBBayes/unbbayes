@@ -48,7 +48,8 @@ public class Assistant {
 
 	/** Actions the model may run at once: they never change the network or the evidence. */
 	public static final Set<String> READ_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(
-			Arrays.asList("describe_network", "get_cpt", "query", "d_separated", "expected_utilities")));
+			Arrays.asList("describe_network", "get_cpt", "query", "d_separated", "expected_utilities",
+					"check_network")));
 	/** Actions that change the network: run at once as a {@link Change}, or proposed with askFirst. */
 	public static final Set<String> EDIT_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays
 			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt")));
@@ -494,6 +495,9 @@ public class Assistant {
 				+ "you to wait between steps; then show it working with show_in_window.\n"
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
+				// #720: one place, so the sessions editing the other rules don't collide
+				+ "To check or fix the user's network, call check_network, explain each problem it lists in plain "
+				+ "words, then fix them in the window with the edit tools, one problem at a time.\n"
 				+ "7. Be brief. Answer in the user's language (their interface language is "
 				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").";
 	}

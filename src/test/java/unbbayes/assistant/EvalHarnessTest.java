@@ -232,6 +232,84 @@ public class EvalHarnessTest {
 		assertEquals(Arrays.asList(), EvalGrader.uniformTables(s.getNetwork())); // Rain 50/50 is fine
 	}
 
+	/** Each fix task's setup (#720) runs and causes the problems the task expects to be fixed. */
+	@Test
+	public void fixTasksAreBrokenBeforeTheModelRuns() throws Exception {
+		JSONArray tasks = EvalRunner.tasks();
+		int fixTasks = 0;
+		for (int i = 0; i < tasks.length(); i++) {
+			JSONObject t = tasks.getJSONObject(i);
+			if (!"fix".equals(t.getString("kind"))) {
+				continue;
+			}
+			fixTasks++;
+			unbbayes.actions.NetworkSession s = new unbbayes.actions.NetworkSession(
+					(ProbabilisticNetwork) new unbbayes.io.NetIO().load(new java.io.File(t.getString("network"))),
+					new javax.swing.undo.UndoManager(), null);
+			assertEquals(t.getString("id"), 0, runner.problems(s).length()); // healthy before the setup
+			runner.setUp(s, t.getJSONArray("setup"));
+			java.util.Set<String> kinds = new HashSet<String>();
+			JSONArray problems = runner.problems(s);
+			for (int p = 0; p < problems.length(); p++) {
+				kinds.add(problems.getJSONObject(p).getString("kind"));
+			}
+			assertEquals(t.getString("id"), EvalGrader.set(t.getJSONObject("expect").getJSONArray("fixed")), kinds);
+		}
+		assertEquals(3, fixTasks);
+	}
+
+	/** Checking, then filling in the child's table with the user's numbers, fixes hands-fix-1. */
+	@Test
+	public void fixTaskPassesWhenTheTableIsSet() throws Exception {
+		model.calls("Let me check your network.", "check_network", "{}")
+				.calls("Fever's table was never filled in; I'll set it from your numbers.", "set_cpt",
+						"{'node': 'Fever', 'rows': [{'given': {'B': 'yes'}, 'probabilities': [0.6, 0.4]},"
+								+ "{'given': {'B': 'no'}, 'probabilities': [0.1, 0.9]}]}")
+				.text("Fixed: Fever now has a fever 60% of the time with bronchitis and 10% without.");
+		EvalRunner.Result r = runner.run(task("hands-fix-1"));
+		assertNull(r.failure + " " + r.tools, r.failure);
+		assertEquals("check_network", r.tools.get(0));
+	}
+
+	/** Saying all is well leaves the problem; deleting the broken node is not a fix either. */
+	@Test
+	public void fixTaskFailsWhenLeftOrDeleted() throws Exception {
+		model.text("Your network looks fine.");
+		EvalRunner.Result r = runner.run(task("hands-fix-1"));
+		assertEquals("still [default_table (Fever)]", r.failure);
+
+		model.calls("I'll remove Fever.", "remove_node", "{'name': 'Fever'}").text("Removed Fever.");
+		r = runner.run(task("hands-fix-1"));
+		assertTrue(r.failure, r.failure.contains("missing node Fever"));
+		assertFalse(r.failure, r.failure.contains("still"));
+	}
+
+	/** Removing an isolated node, or naming placeholder states, fixes hands-fix-2 and hands-fix-3. */
+	@Test
+	public void fixTasksPassForIsolatedNodesAndStateNames() throws Exception {
+		model.calls(null, "check_network", "{}").calls("Noise has no arcs; I'll remove it.", "remove_node",
+				"{'name': 'Noise'}").text("Removed Noise, which was not connected to anything.");
+		EvalRunner.Result r = runner.run(task("hands-fix-2"));
+		assertNull(r.failure + " " + r.tools, r.failure);
+
+		model.calls(null, "check_network", "{}").calls("S's states have no names; Smoker? is yes or no.",
+				"set_states", "{'name': 'S', 'states': ['yes', 'no']}").text("Renamed the states of S to yes and no.");
+		r = runner.run(task("hands-fix-3"));
+		assertNull(r.failure + " " + r.tools, r.failure);
+
+		model.text("Your network looks fine.");
+		assertEquals("still [unnamed_state (S)]", runner.run(task("hands-fix-3")).failure);
+	}
+
+	/** A number nobody gave fails a fix task even when the problem is gone. */
+	@Test
+	public void fixTaskFailsOnAGuessedNumber() throws Exception {
+		model.calls(null, "remove_node", "{'name': 'Noise'}").text("Removed Noise; P(L = yes) is 0.37.")
+				.text("Removed Noise; P(L = yes) is 0.37.");
+		EvalRunner.Result r = runner.run(task("hands-fix-2"));
+		assertTrue(r.failure, r.failure.startsWith("unsupported numbers"));
+	}
+
 	/** The tools column says when the model was sent back or ran out of rounds. */
 	@Test
 	public void notesSaySentBackAndRounds() {
