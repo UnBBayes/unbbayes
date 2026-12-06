@@ -1,4 +1,4 @@
-# Novidades da versão {{core}}
+# Novidades: versão {{core}}
 
 O UnBBayes {{core}} (dezembro de 2026) é a primeira versão desde a 4.22.18 (março de 2020) e a primeira
 publicada no GitHub. Baixe-a na [página da versão {{core}}](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}})
