@@ -93,6 +93,15 @@ public class EvalHarnessTest {
 		assertEquals(Boolean.FALSE, EvalGrader.verdict("Given E they become dependent."));
 		assertEquals(Boolean.FALSE, EvalGrader.verdict("They are not d-separated."));
 		assertNull(EvalGrader.verdict("It depends on the network."));
+		// a leading yes/no decides, even when the explanation later names the contrasting case (Haiku 5.5)
+		assertEquals(Boolean.TRUE, EvalGrader.verdict("**Yes.** Given S they are independent. Without S they are dependent."));
+		assertEquals(Boolean.FALSE, EvalGrader.verdict("No. Once E is observed, A and S become dependent."));
+		// otherwise the first verdict word decides
+		assertEquals(Boolean.TRUE, EvalGrader.verdict("Given S, L and B are independent; without S they are dependent."));
+		assertEquals(Boolean.FALSE, EvalGrader.verdict("They are not independent: the path is open, so not d-separated."));
+		assertEquals(Boolean.FALSE, EvalGrader.verdict("Knowing E makes them dependent, though they were independent before."));
+		// "yes" only counts at the start
+		assertEquals(Boolean.FALSE, EvalGrader.verdict("They are dependent, yes."));
 	}
 
 	@Test

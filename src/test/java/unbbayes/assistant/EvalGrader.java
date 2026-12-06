@@ -92,16 +92,33 @@ final class EvalGrader {
 			"\\bnot (?:conditionally )?independent\\b|\\bnot d-separated\\b|\\bdependent\\b|\\bd-connected\\b|\\bno longer independent\\b");
 	private static final Pattern INDEPENDENT = Pattern.compile("\\bindependent\\b|\\bd-separated\\b");
 
-	/** True for "independent", false for "dependent" or "not independent", null if neither. */
+	/**
+	 * Every task asks "Are X and Y independent ...?", so a leading "yes" or "no" is the verdict.
+	 * Markdown emphasis and spaces before it are skipped ("**Yes.** ...").
+	 */
+	private static final Pattern LEADING_ANSWER = Pattern.compile("^[\\s*_#>]*(yes|no)\\b");
+
+	/**
+	 * The answer's verdict: true for independent, false for dependent, null if it gives none.
+	 * A leading "yes" or "no" decides. Otherwise the first verdict word does: answers often go on
+	 * to explain the contrasting case ("given S they are independent; without S they are
+	 * dependent"), so a later "dependent" must not override the first verdict.
+	 */
 	static Boolean verdict(String text) {
 		String lower = text == null ? "" : text.toLowerCase(Locale.ROOT);
-		if (DEPENDENT.matcher(lower).find()) {
-			return Boolean.FALSE;
+		Matcher leading = LEADING_ANSWER.matcher(lower);
+		if (leading.find()) {
+			return Boolean.valueOf("yes".equals(leading.group(1)));
 		}
-		if (INDEPENDENT.matcher(lower).find()) {
-			return Boolean.TRUE;
+		Matcher dependent = DEPENDENT.matcher(lower);
+		Matcher independent = INDEPENDENT.matcher(lower);
+		int d = dependent.find() ? dependent.start() : Integer.MAX_VALUE;
+		int i = independent.find() ? independent.start() : Integer.MAX_VALUE;
+		if (d == Integer.MAX_VALUE && i == Integer.MAX_VALUE) {
+			return null;
 		}
-		return null;
+		// "not independent" starts at "not", before its "independent": the dependent reading wins the tie
+		return Boolean.valueOf(i < d);
 	}
 
 	/** True if the call's x, y and z name the expected sets (x and y in either order). */
