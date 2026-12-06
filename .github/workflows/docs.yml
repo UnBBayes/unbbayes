@@ -23,6 +23,8 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'tools/mkdocs/**'
+      # Release pages rendered from templates and versions.txt (#406).
+      - 'tools/release/**'
       - '.github/workflows/docs.yml'
       - '.github/lychee.toml'
       # Files the pages link to; see the note at the top.
@@ -34,6 +36,8 @@ on:
       - 'docs/**'
       - 'mkdocs.yml'
       - 'tools/mkdocs/**'
+      # Release pages rendered from templates and versions.txt (#406).
+      - 'tools/release/**'
       - '.github/workflows/docs.yml'
       - '.github/lychee.toml'
       # Files the pages link to.
@@ -76,6 +80,13 @@ jobs:
 
       - name: Install MkDocs
         run: pip install -r docs/requirements.txt
+
+      # The release notes, what's-new pages and news post are rendered from
+      # tools/release/announce/templates with the numbers in versions.txt (#406).
+      - name: Release pages match versions.txt
+        run: |
+          python3 -m unittest discover tools/release/announce
+          python3 tools/release/announce/render.py --check
 
       - name: Build (strict)
         env:

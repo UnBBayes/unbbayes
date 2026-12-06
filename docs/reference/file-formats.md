@@ -155,7 +155,7 @@ OUTPUT`). Class: [`JSONStructureIO`](../../src/main/java/unbbayes/io/structure/J
 describes the compiled network and cannot be loaded as a network.
 
 ```sh
-java -jar unbbayes-4.22.18.jar -n examples/bn/net/asia.net -json
+java -jar unbbayes.jar -n examples/bn/net/asia.net -json
 ```
 
 ```json
