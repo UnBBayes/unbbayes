@@ -70,13 +70,13 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
   Java, as `java -jar` does: the Protégé plug-in needs them.
 
     ```sh
-    D=target/plugin-check/check/unbbayes.gui.mebn.ontology.protege-1.2.10-SNAPSHOT-dist
+    D=target/plugin-check/check/unbbayes.gui.mebn.ontology.protege-1.2.11-SNAPSHOT-dist
     UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2ProtegeTutorial \
-      $D/plugins/unbbayes.gui.mebn.ontology.protege-1.2.10-SNAPSHOT/examples/VehicleIdentification/VehicleIdentification.ubf \
+      $D/plugins/unbbayes.gui.mebn.ontology.protege-1.2.11-SNAPSHOT/examples/VehicleIdentification/VehicleIdentification.ubf \
       docs/assets/tutorials/prowl2-protege
-    D=target/plugin-check/check/unbbayes.gui.mebn.prowl2rl-1.0.7-SNAPSHOT-dist
+    D=target/plugin-check/check/unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT-dist
     UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh Prowl2RlTutorial \
-      $D/plugins/unbbayes.gui.mebn.prowl2rl-1.0.7-SNAPSHOT/examples/FraudInPublicProcurement.ubf \
+      $D/plugins/unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT/examples/FraudInPublicProcurement.ubf \
       docs/assets/tutorials/prowl2-rl
     ```
 - `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
