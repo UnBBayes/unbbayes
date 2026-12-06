@@ -105,7 +105,6 @@ the test, and don't count them against a PR.
 | core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
 | OptimizerUtils | `UserActivitySimulatorTest`: 3 failures (needs R) | #608 |
 | MEDG | `PROWL2DecisionIOTest`: 1 error | — |
-| Spring Boot server | 3 failures (placeholder tests) | — |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 
