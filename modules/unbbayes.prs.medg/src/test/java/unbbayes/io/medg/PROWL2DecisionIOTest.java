@@ -36,13 +36,6 @@ public class PROWL2DecisionIOTest extends TestCase {
 
 	
 	/**
-	 * Test method for {@link PROWL2DecisionIO#load(File)}, to check that punning individuals (individuals with
-	 * same URI of the class it belongs to) is supported.
-	 * @throws LoadException
-	 * @throws IOException
-	 * @throws URISyntaxException
-	 */
-	/**
 	 * The PR-OWL 2 Decision definitions and the ontologies they import resolve to the copies the plug-in ships,
 	 * so loading a MEDG file needs no network: pr-owl.org answers these IRIs with an HTML redirect (#681).
 	 */
@@ -60,6 +53,13 @@ public class PROWL2DecisionIOTest extends TestCase {
 				mapper.getDocumentIRI(org.semanticweb.owlapi.model.IRI.create("http://example.org/other.owl")));
 	}
 
+	/**
+	 * Test method for {@link PROWL2DecisionIO#load(File)}, to check that punning individuals (individuals with
+	 * same URI of the class it belongs to) is supported.
+	 * @throws LoadException
+	 * @throws IOException
+	 * @throws URISyntaxException
+	 */
 	public final void testLoadPunningIndividual() throws IOException, URISyntaxException {
 		PROWL2DecisionIO io = (PROWL2DecisionIO) PROWL2DecisionIO.getInstance();
 		

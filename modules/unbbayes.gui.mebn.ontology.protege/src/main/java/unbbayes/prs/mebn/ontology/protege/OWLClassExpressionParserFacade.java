@@ -86,10 +86,11 @@ public class OWLClassExpressionParserFacade implements IOWLClassExpressionParser
 				ManchesterOWLSyntaxEditorParser parser = new ManchesterOWLSyntaxEditorParser(ontology.getOWLOntologyManager().getOWLDataFactory(), expression);
 				// Without an entity checker the parser knows no names, so every expression that names a class or
 				// property failed (#681). Resolve short names (e.g. DomainMFrag) in the ontology and its imports.
+				// The two-argument adapter builds its map once; the one taking the manager would register a
+				// change listener on it at every call, and nothing here would dispose it
 				parser.setOWLEntityChecker(new org.semanticweb.owlapi.expression.ShortFormEntityChecker(
 						new org.semanticweb.owlapi.util.BidirectionalShortFormProviderAdapter(
-								ontology.getOWLOntologyManager(), ontology.getImportsClosure(),
-								new org.semanticweb.owlapi.util.SimpleShortFormProvider())));
+								ontology.getImportsClosure(), new org.semanticweb.owlapi.util.SimpleShortFormProvider())));
 				return parser.parseClassExpression();
 			}
 		} catch (Exception e) {
