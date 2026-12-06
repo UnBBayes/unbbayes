@@ -23,7 +23,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
  * Actions on the network as a whole (issue #486): {@code new_network},
- * {@code open_network}, {@code save_network} and {@code describe_network}.
+ * {@code open_network}, {@code save_network} and {@code describe_network}; {@code all()} also
+ * lists {@code create_network} ({@link CreateNetwork}, issue #734).
  */
 public final class NetworkActions {
 
@@ -34,6 +35,7 @@ public final class NetworkActions {
 	public static List<Action> all() {
 		List<Action> ret = new ArrayList<Action>();
 		ret.add(new NewNetwork());
+		ret.add(new CreateNetwork());
 		ret.add(new OpenNetwork());
 		ret.add(new SaveNetwork());
 		ret.add(new DescribeNetwork());

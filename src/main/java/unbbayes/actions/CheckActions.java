@@ -2,8 +2,14 @@ package unbbayes.actions;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import javax.swing.undo.UndoManager;
@@ -13,6 +19,7 @@ import org.json.JSONObject;
 
 import unbbayes.io.NetIO;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 
@@ -37,7 +44,20 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * more than {@link #MANY_ROWS} rows, hard to fill in and slow to compile.</li>
  * <li>{@code does_not_compile}: compiling a copy of the network fails (a cycle, no nodes, too
  * large), for a reason the other kinds don't already explain.</li>
+ * <li>{@code duplicate_rows} (#734): a parent that makes no difference to its child (the rows
+ * for each of its states are the same), or two identical rows that are not deterministic, as
+ * {@code add_edge} leaves them when a row is copied and never changed.</li>
+ * <li>{@code extreme_probability} (#734): entries near 0 or 1 but not exactly 0 or 1 (within
+ * {@link #EXTREME} of them), which make the answers very sensitive to a guess. Exact 0s and 1s
+ * are taken as deliberate (logical nodes such as asia's "either").</li>
+ * <li>{@code unreachable_nodes} (#734): a group of two or more connected nodes cut off from the
+ * largest part of the network, so evidence on one side never changes a query on the other
+ * (single nodes are {@code isolated_node}).</li>
+ * <li>{@code large_clique} (#734): the compiled junction tree has a clique of more than
+ * {@link #LARGE_CLIQUE_ENTRIES} entries, which makes every query slow.</li>
  * </ul>
+ * Issue #720 wrote the first seven kinds for the Assistant; #734 added the last four for
+ * {@code create_network} and the MCP server, so both use this one class.
  */
 public final class CheckActions {
 
@@ -55,10 +75,28 @@ public final class CheckActions {
 	public static final String LARGE_TABLE = "large_table";
 	/** Kind: the network does not compile. */
 	public static final String DOES_NOT_COMPILE = "does_not_compile";
+	/** Kind: a parent with no effect, or rows that are copies of each other. */
+	public static final String DUPLICATE_ROWS = "duplicate_rows";
+	/** Kind: entries close to, but not exactly, 0 or 1. */
+	public static final String EXTREME_PROBABILITY = "extreme_probability";
+	/** Kind: nodes cut off from the main part of the network. */
+	public static final String UNREACHABLE_NODES = "unreachable_nodes";
+	/** Kind: a clique so large that queries are slow. */
+	public static final String LARGE_CLIQUE = "large_clique";
 	/** Every kind, in the order problems of one node are listed. */
-	public static final List<String> KINDS = java.util.Collections.unmodifiableList(java.util.Arrays.asList(
-			DEFAULT_TABLE, UNIFORM_TABLE, ROWS_NOT_SUMMING, UNNAMED_STATE, ISOLATED_NODE, LARGE_TABLE,
-			DOES_NOT_COMPILE));
+	public static final List<String> KINDS = Collections.unmodifiableList(Arrays.asList(
+			DEFAULT_TABLE, UNIFORM_TABLE, ROWS_NOT_SUMMING, DUPLICATE_ROWS, EXTREME_PROBABILITY, UNNAMED_STATE,
+			ISOLATED_NODE, LARGE_TABLE, UNREACHABLE_NODES, DOES_NOT_COMPILE, LARGE_CLIQUE));
+
+	/**
+	 * An entry within this of 0 or 1 (but not exactly 0 or 1) is an {@code extreme_probability}:
+	 * 0.001 is "one in a thousand", rarer than most guesses can tell apart.
+	 */
+	public static final double EXTREME = 0.001;
+	/** A clique with more entries than this (product of its nodes' state counts) is a {@code large_clique}. */
+	public static final long LARGE_CLIQUE_ENTRIES = 100000L;
+	/** Two values closer than this are the same, when comparing rows. */
+	private static final double SAME = 1e-6;
 
 	/** A node with this many parents or more has a {@code large_table}. */
 	public static final int MANY_PARENTS = 5;
@@ -94,9 +132,11 @@ public final class CheckActions {
 			super("check_network",
 					"Checks the network for problems and suggests a fix for each, without changing "
 							+ "anything: tables still at their default or uniform for nodes with parents, "
-							+ "rows that don't sum to 1, states without names, isolated nodes, very large "
-							+ "tables, and whether it compiles. Use it when the user asks to check or fix "
-							+ "their network, then fix one problem at a time with the edit tools.",
+							+ "rows that don't sum to 1, parents that make no difference (duplicate rows), "
+							+ "probabilities very close to 0 or 1, states without names, isolated nodes and "
+							+ "parts cut off from the rest, very large tables or cliques, and whether it "
+							+ "compiles. Use it after building a network and when the user asks to check or "
+							+ "fix it, then fix one problem at a time with the edit tools.",
 					Schema.object(), true);
 		}
 
@@ -108,6 +148,7 @@ public final class CheckActions {
 			for (Node node : net.getNodes()) {
 				invalidRows |= checkNode(session, net, node, problems);
 			}
+			checkConnected(net, problems);
 			Boolean compiles = compiles(session, net, invalidRows, problems);
 
 			JSONArray listed = new JSONArray();
@@ -144,7 +185,7 @@ public final class CheckActions {
 					invalid = !bad.isEmpty();
 					if (hasParents && session.hasDefaultTable(node)) {
 						problems.add(problem(name, DEFAULT_TABLE,
-								"The table of " + name + " was never filled in: it is still the default, so "
+								"The table of " + name + " was never filled in (or only in part): it is still the default, so "
 										+ "its parents " + NetworkSession.names(node.getParents())
 										+ " have no real effect on it.",
 								"Ask the user for P(" + name + " | " + parentList(node) + ") and set it with "
@@ -164,6 +205,19 @@ public final class CheckActions {
 										+ "first in " + layout.describeRow(bad.get(0)) + ".",
 								"Ask the user for those rows and set them with set_cpt; every row must sum to "
 										+ "1. The network can't compile until then."));
+					}
+					boolean flagged = hasParents && (session.hasDefaultTable(node) || isUniform(layout));
+					// a default table's rows are copies by design; its given rows (create_network
+					// sets some) may still be extreme
+					if (!invalid && !flagged && !session.hasDefaultTable(node)) {
+						JSONObject duplicate = duplicateRows(layout);
+						if (duplicate != null) {
+							problems.add(duplicate);
+						}
+					}
+					JSONObject extreme = invalid ? null : extremeEntries(layout);
+					if (extreme != null) {
+						problems.add(extreme);
 					}
 					if (layout.getRowCount() > MANY_ROWS && node.getParents().size() < MANY_PARENTS) {
 						problems.add(problem(name, LARGE_TABLE,
@@ -213,6 +267,7 @@ public final class CheckActions {
 		private static Boolean compiles(NetworkSession session, ProbabilisticNetwork net, boolean invalidRows,
 				List<JSONObject> problems) {
 			if (session.isCompiled()) {
+				checkCliques(net, problems);
 				return Boolean.TRUE;
 			}
 			NetworkSession copy;
@@ -226,6 +281,7 @@ public final class CheckActions {
 			copy.setMaxCliqueEntries(session.getMaxCliqueEntries());
 			try {
 				copy.compile();
+				checkCliques(copy.getNetwork(), problems);
 				return Boolean.TRUE;
 			} catch (ActionException e) {
 				if (!(invalidRows && ActionException.INVALID_TABLE.equals(e.getCode()))) {
@@ -236,6 +292,199 @@ public final class CheckActions {
 				}
 				return Boolean.FALSE;
 			}
+		}
+
+		/**
+		 * Adds a {@code large_clique} problem if the largest clique of {@code compiled}'s junction
+		 * tree has more than {@link #LARGE_CLIQUE_ENTRIES} entries.
+		 */
+		private static void checkCliques(ProbabilisticNetwork compiled, List<JSONObject> problems) {
+			if (compiled.getJunctionTree() == null) {
+				return;
+			}
+			Clique largest = null;
+			for (Clique clique : compiled.getJunctionTree().getCliques()) {
+				if (largest == null || clique.getProbabilityFunction().tableSize() > largest.getProbabilityFunction()
+						.tableSize()) {
+					largest = clique;
+				}
+			}
+			if (largest == null || largest.getProbabilityFunction().tableSize() <= LARGE_CLIQUE_ENTRIES) {
+				return;
+			}
+			List<String> members = NetworkSession.names(largest.getNodesList());
+			problems.add(problem(null, LARGE_CLIQUE,
+					"The compiled network has a clique of " + members.size() + " nodes and "
+							+ largest.getProbabilityFunction().tableSize() + " entries (" + members
+							+ "), so every query is slow.",
+					"Remove arcs between these nodes with remove_edge, give some of them fewer states with "
+							+ "set_states, or add an intermediate node that summarises several parents."));
+		}
+
+		/**
+		 * A {@code duplicate_rows} problem for a node with parents, or null: first a parent that
+		 * makes no difference (for every state of the other parents, its states give the same
+		 * row), else the first two identical rows that are not deterministic (0s and 1s, as a
+		 * logical OR legitimately repeats).
+		 */
+		static JSONObject duplicateRows(CptLayout layout) {
+			List<Node> parents = layout.getParents();
+			if (parents.isEmpty()) {
+				return null;
+			}
+			String name = layout.getNode().getName();
+			// the stride of parent i in the row index: the last listed parent varies fastest
+			int stride = 1;
+			for (int i = parents.size() - 1; i >= 0; i--) {
+				Node parent = parents.get(i);
+				int size = parent.getStatesSize();
+				boolean noEffect = true;
+				for (int r = 0; noEffect && r < layout.getRowCount(); r++) {
+					int state = (r / stride) % size;
+					if (state != 0) {
+						noEffect = sameRow(layout, r, r - state * stride);
+					}
+				}
+				if (noEffect) {
+					return problem(name, DUPLICATE_ROWS,
+							"In the table of " + name + ", the rows for every state of " + parent.getName()
+									+ " are the same, so " + parent.getName() + " makes no difference to " + name
+									+ ".",
+							"Ask the user how " + parent.getName() + " changes " + name + " and set those rows "
+									+ "with set_cpt; if it really doesn't, remove the arc with remove_edge.");
+				}
+				stride *= size;
+			}
+			for (int a = 0; a < layout.getRowCount(); a++) {
+				if (isDeterministic(layout, a)) {
+					continue;
+				}
+				for (int b = a + 1; b < layout.getRowCount(); b++) {
+					if (sameRow(layout, a, b)) {
+						return problem(name, DUPLICATE_ROWS,
+								"In the table of " + name + ", " + layout.describeRow(a) + " and "
+										+ layout.describeRow(b).replaceFirst("^the row given ", "")
+										+ " are the same; a row copied and never changed often looks like this.",
+								"Check both rows with the user and set them with set_cpt if they should differ.");
+					}
+				}
+			}
+			return null;
+		}
+
+		/** True if rows {@code a} and {@code b} hold the same values. */
+		private static boolean sameRow(CptLayout layout, int a, int b) {
+			for (int s = 0; s < layout.getStateCount(); s++) {
+				if (Math.abs(layout.get(a, s) - layout.get(b, s)) > SAME) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/** True if every value of the row is 0 or 1. */
+		private static boolean isDeterministic(CptLayout layout, int row) {
+			for (int s = 0; s < layout.getStateCount(); s++) {
+				float value = layout.get(row, s);
+				if (value != 0f && value != 1f) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/**
+		 * An {@code extreme_probability} problem, or null: entries within {@link #EXTREME} of 0 or
+		 * 1 that are not exactly 0 or 1, with how many and where the first one is.
+		 */
+		static JSONObject extremeEntries(CptLayout layout) {
+			int count = 0;
+			int firstRow = -1;
+			int firstState = -1;
+			for (int r = 0; r < layout.getRowCount(); r++) {
+				for (int s = 0; s < layout.getStateCount(); s++) {
+					if (isExtreme(layout.get(r, s))) {
+						if (count++ == 0) {
+							firstRow = r;
+							firstState = s;
+						}
+					}
+				}
+			}
+			if (count == 0) {
+				return null;
+			}
+			Node node = layout.getNode();
+			String name = node.getName();
+			return problem(name, EXTREME_PROBABILITY,
+					"The table of " + name + " has " + count + " probabilit" + (count == 1 ? "y" : "ies")
+							+ " within " + EXTREME + " of 0 or 1, the first "
+							+ NetworkSession.decimal(layout.get(firstRow, firstState)) + " for " + name + "="
+							+ node.getStateAt(firstState) + " in " + layout.describeRow(firstRow)
+							+ ". Answers are very sensitive to numbers this small, and they are hard to guess.",
+					"Ask the user whether the number is known that precisely; if it is a guess, use a less "
+							+ "extreme value with set_cpt, or 0 or 1 if the event is really impossible or certain.");
+		}
+
+		/** True if {@code value} is within {@link #EXTREME} of 0 or 1 but not 0 or 1. */
+		static boolean isExtreme(float value) {
+			return value != 0f && value != 1f && (value <= EXTREME || value >= 1 - EXTREME);
+		}
+
+		/**
+		 * Adds an {@code unreachable_nodes} problem for each group of two or more nodes that is
+		 * not connected (ignoring arc directions) to the largest group. Single nodes are left to
+		 * {@code isolated_node}.
+		 */
+		private static void checkConnected(ProbabilisticNetwork net, List<JSONObject> problems) {
+			List<List<Node>> parts = new ArrayList<List<Node>>();
+			Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+			for (Node start : net.getNodes()) {
+				if (!seen.add(start)) {
+					continue;
+				}
+				List<Node> part = new ArrayList<Node>();
+				Deque<Node> todo = new ArrayDeque<Node>();
+				todo.add(start);
+				while (!todo.isEmpty()) {
+					Node node = todo.pop();
+					part.add(node);
+					for (Node next : neighbours(node)) {
+						if (seen.add(next)) {
+							todo.add(next);
+						}
+					}
+				}
+				parts.add(part);
+			}
+			if (parts.size() < 2) {
+				return;
+			}
+			List<Node> main = parts.get(0);
+			for (List<Node> part : parts) {
+				if (part.size() > main.size()) {
+					main = part;
+				}
+			}
+			for (List<Node> part : parts) {
+				if (part == main || part.size() < 2) {
+					continue;
+				}
+				List<String> names = NetworkSession.names(part);
+				problems.add(problem(part.get(0).getName(), UNREACHABLE_NODES,
+						"The nodes " + names + " are not connected to the rest of the network (which includes "
+								+ main.get(0).getName() + "), so evidence on them never changes a query on the "
+								+ "rest, and the other way round.",
+						"Ask the user how these nodes relate to the rest and add that arc with add_edge, or "
+								+ "remove them with remove_node if they don't belong."));
+			}
+		}
+
+		/** The parents and children of a node. */
+		private static List<Node> neighbours(Node node) {
+			List<Node> ret = new ArrayList<Node>(node.getParents());
+			ret.addAll(node.getChildren());
+			return ret;
 		}
 
 		/** A copy of {@code net}, written to a temporary .net file and read back. */

@@ -127,6 +127,7 @@ nav:
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
           - Experimentar os grafos de decisão multi-entidade: pt/medg.md
           - O Assistente UnBBayes: pt/assistente.md
+          - Usar o UnBBayes a partir de um chat com IA (MCP): pt/servidor-mcp.md
           - Novidades: pt/novidades.md
   - Tutorials:
       - tutorials/index.md

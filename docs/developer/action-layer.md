@@ -80,6 +80,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | Action | Arguments | Does | Undo |
 |---|---|---|---|
 | `new_network` | `name` | Starts an empty network, replacing the session's (and its evidence and undo history). | — |
+| `create_network` | `name`, `nodes`, `normalize` | Builds a whole network from one spec (each node: `name`, `states`, `description`, `parents`, `cpt` as `set_cpt` rows), replacing the session's. All or nothing; arcs that would make a cycle are refused and reported, missing tables and rows stay uniform and are listed; ends with a `check_network` report. | one step |
 | `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Returns the overview and any load warnings. | — |
 | `save_network` | `path` (optional) | Saves as `.net` or `.xml`, by extension; without a path, to the last file. | — |
 | `describe_network` | — | Nodes (type, states, parents, children), arcs, evidence, default tables, compiled or not, what undo/redo would do. | read-only |
@@ -97,6 +98,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence; `evidence` here is a what-if for this query only. | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
+| `check_network` | — | Lists problems, each with a suggested fix: default, uniform or invalid tables, parents with no effect, probabilities near 0 or 1, unnamed states, isolated or cut-off nodes, large tables or cliques, compile failures. | read-only |
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
 

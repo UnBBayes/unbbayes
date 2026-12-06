@@ -22,5 +22,6 @@ public class ActionResources_pt extends ListResourceBundle {
 		{"removeEdgeEdit", "Excluir Arco"},
 		{"setTableEdit", "Editar Tabela"},
 		{"batchEdit", "Assistente"},
+		{"createNetworkEdit", "Criar Rede"},
 	};
 }

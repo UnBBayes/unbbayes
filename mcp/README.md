@@ -13,19 +13,20 @@ actions the UnBBayes Assistant uses, documented in
 
 ## Tools
 
-Every action is a tool: `new_network`, `open_network`, `save_network`, `describe_network`,
-`add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`, `remove_edge`, `get_cpt`,
-`set_cpt`, `compile`, `set_evidence`, `clear_evidence`, `query`, `d_separated`,
-`expected_utilities`, `undo`, `redo`, `batch`.
+Every action is a tool: `new_network`, `create_network`, `open_network`, `save_network`,
+`describe_network`, `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`,
+`remove_edge`, `get_cpt`, `set_cpt`, `compile`, `set_evidence`, `clear_evidence`, `query`,
+`d_separated`, `expected_utilities`, `check_network`, `undo`, `redo`, `batch`.
 
-- **Several networks at once.** `new_network` and `open_network` return the network's id as
+- **Several networks at once.** `new_network`, `create_network` (a whole network from one spec,
+  #734) and `open_network` return the network's id as
   `network` (`n1`, `n2`, ...). Every other tool takes an optional `network` argument; without it,
   the tool works on the network used last.
 - **Results** are the action layer's wire form, in `structuredContent` and as text:
   `{"ok": true, "action", "summary", "data", "undoable", "network"}`, or
   `{"ok": false, "action", "error": {"code", "message", "hint"}, "network"}` with `isError: true`.
 - **Annotations**: `readOnlyHint` is true for the tools that change nothing (`describe_network`,
-  `get_cpt`, `compile`, `query`, `d_separated`, `expected_utilities`).
+  `get_cpt`, `compile`, `query`, `d_separated`, `expected_utilities`, `check_network`).
 - **Resources**: `network://{id}` is `describe_network` of an open network.
 
 ## Build

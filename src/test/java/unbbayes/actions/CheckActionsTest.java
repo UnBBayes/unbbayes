@@ -201,6 +201,122 @@ public class CheckActionsTest extends ActionTestSupport {
 		assertNull(r.opt("notListed"));
 	}
 
+	/** A parent whose states all give the same row makes no difference: duplicate_rows (#734). */
+	@Test
+	public void parentWithNoEffect() {
+		buildDiseaseTest();
+		ok("add_node", "{'name': 'Age', 'states': ['young', 'old']}");
+		ok("set_cpt", "{'node': 'Age', 'probabilities': [0.5, 0.5]}");
+		ok("add_edge", "{'from': 'Age', 'to': 'Test'}");
+		ok("set_cpt", "{'node': 'Test', 'rows': ["
+				+ "{'given': {'Disease': 'yes', 'Age': 'young'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Disease': 'yes', 'Age': 'old'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Disease': 'no', 'Age': 'young'}, 'probabilities': [0.05, 0.95]},"
+				+ "{'given': {'Disease': 'no', 'Age': 'old'}, 'probabilities': [0.05, 0.95]}]}");
+		JSONObject r = ok("check_network", null);
+		assertEquals(list("duplicate_rows:Test"), problems());
+		String problem = r.getJSONArray("problems").getJSONObject(0).getString("problem");
+		assertTrue(problem, problem.contains("Age makes no difference to Test"));
+
+		// Age matters when Disease is no: no parent is useless, but two rows are still copies
+		ok("set_cpt", "{'node': 'Test', 'rows': ["
+				+ "{'given': {'Disease': 'yes', 'Age': 'young'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Disease': 'yes', 'Age': 'old'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Disease': 'no', 'Age': 'young'}, 'probabilities': [0.05, 0.95]},"
+				+ "{'given': {'Disease': 'no', 'Age': 'old'}, 'probabilities': [0.1, 0.9]}]}");
+		r = ok("check_network", null);
+		assertEquals(list("duplicate_rows:Test"), problems());
+		problem = r.getJSONArray("problems").getJSONObject(0).getString("problem");
+		assertTrue(problem, problem.contains("are the same"));
+
+		ok("set_cpt", "{'node': 'Test', 'rows': ["
+				+ "{'given': {'Disease': 'yes', 'Age': 'young'}, 'probabilities': [0.9, 0.1]},"
+				+ "{'given': {'Disease': 'yes', 'Age': 'old'}, 'probabilities': [0.85, 0.15]},"
+				+ "{'given': {'Disease': 'no', 'Age': 'young'}, 'probabilities': [0.05, 0.95]},"
+				+ "{'given': {'Disease': 'no', 'Age': 'old'}, 'probabilities': [0.1, 0.9]}]}");
+		assertEquals(list(), problems());
+	}
+
+	/** Deterministic rows that repeat (a logical OR) are not duplicate_rows. */
+	@Test
+	public void deterministicRowsMayRepeat() {
+		ok("new_network", "{'name': 'Or'}");
+		ok("add_node", "{'name': 'A', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'B', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Either', 'states': ['yes', 'no']}");
+		ok("set_cpt", "{'node': 'A', 'probabilities': [0.3, 0.7]}");
+		ok("set_cpt", "{'node': 'B', 'probabilities': [0.4, 0.6]}");
+		ok("add_edge", "{'from': 'A', 'to': 'Either'}");
+		ok("add_edge", "{'from': 'B', 'to': 'Either'}");
+		ok("set_cpt", "{'node': 'Either', 'rows': ["
+				+ "{'given': {'A': 'yes', 'B': 'yes'}, 'probabilities': [1, 0]},"
+				+ "{'given': {'A': 'yes', 'B': 'no'}, 'probabilities': [1, 0]},"
+				+ "{'given': {'A': 'no', 'B': 'yes'}, 'probabilities': [1, 0]},"
+				+ "{'given': {'A': 'no', 'B': 'no'}, 'probabilities': [0, 1]}]}");
+		assertEquals(list(), problems());
+	}
+
+	/** Entries near 0 or 1 are extreme_probability; exact 0 and 1 are not (#734). */
+	@Test
+	public void extremeProbabilities() {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.0005, 0.9995]}");
+		JSONObject r = ok("check_network", null);
+		assertEquals(list("extreme_probability:Disease"), problems());
+		String problem = r.getJSONArray("problems").getJSONObject(0).getString("problem");
+		assertTrue(problem, problem.contains("2 probabilities"));
+		assertTrue(problem, problem.contains("5.0E-4") || problem.contains("0.0005"));
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0, 1]}");
+		assertEquals(list(), problems());
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.001, 0.999]}");
+		assertEquals(list("extreme_probability:Disease"), problems());
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.002, 0.998]}");
+		assertEquals(list(), problems());
+
+		assertTrue(CheckActions.CheckNetwork.isExtreme(0.0009f));
+		assertTrue(CheckActions.CheckNetwork.isExtreme(0.9999f));
+		assertFalse(CheckActions.CheckNetwork.isExtreme(0f));
+		assertFalse(CheckActions.CheckNetwork.isExtreme(1f));
+		assertFalse(CheckActions.CheckNetwork.isExtreme(0.01f));
+	}
+
+	/** A connected group cut off from the main part is unreachable_nodes (#734). */
+	@Test
+	public void unreachableNodes() {
+		buildDiseaseTest();
+		ok("add_node", "{'name': 'Rain', 'states': ['yes', 'no']}");
+		ok("add_node", "{'name': 'Wet', 'states': ['yes', 'no']}");
+		ok("set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}");
+		ok("add_edge", "{'from': 'Rain', 'to': 'Wet'}");
+		ok("set_cpt", "{'node': 'Wet', 'probabilities': [[0.9, 0.1], [0.1, 0.9]]}");
+		JSONObject r = ok("check_network", null);
+		assertEquals(list("unreachable_nodes:Rain"), problems());
+		String problem = r.getJSONArray("problems").getJSONObject(0).getString("problem");
+		assertTrue(problem, problem.contains("[Rain, Wet]"));
+		assertTrue(problem, problem.contains("Disease"));
+		// joined to the rest, the problem goes away
+		ok("add_edge", "{'from': 'Disease', 'to': 'Rain'}");
+		ok("set_cpt", "{'node': 'Rain', 'probabilities': [[0.3, 0.7], [0.2, 0.8]]}");
+		assertEquals(list(), problems());
+	}
+
+	/** A clique of more than LARGE_CLIQUE_ENTRIES entries is a large_clique (#734). */
+	@Test
+	public void largeClique() {
+		ok("new_network", "{'name': 'Wide'}");
+		ok("add_node", "{'name': 'C', 'states': ['a', 'b']}");
+		for (int i = 0; i < 5; i++) {
+			ok("add_node", "{'name': 'P" + i + "', 'states': ['s0', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']}");
+			ok("add_edge", "{'from': 'P" + i + "', 'to': 'C'}");
+		}
+		// one clique {C, P0..P4} of 2 * 10^5 entries
+		JSONObject r = ok("check_network", null);
+		assertTrue(r.toString(), r.getBoolean("compiles"));
+		List<String> found = problems();
+		assertTrue(found.toString(), found.contains("large_clique:"));
+		assertTrue(found.toString(), found.contains("large_table:C"));
+	}
+
 	private static List<String> list(String... items) {
 		List<String> ret = new ArrayList<String>();
 		for (String item : items) {
