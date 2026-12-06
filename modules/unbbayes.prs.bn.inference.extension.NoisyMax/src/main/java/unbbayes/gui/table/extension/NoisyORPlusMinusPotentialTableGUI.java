@@ -31,6 +31,7 @@ import unbbayes.prs.INode;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.util.Debug;
 import unbbayes.util.extension.bn.inference.IIndependenceCausalInfluenceCPTConverter;
+import unbbayes.util.extension.bn.inference.NoisyMaxTexts;
 import unbbayes.util.extension.bn.inference.NoisyORPlusMinusCPTConverter;
 
 /**
@@ -91,14 +92,13 @@ public class NoisyORPlusMinusPotentialTableGUI extends SimpleICIPotentialTableGU
 			toolBar.addSeparator();
 
 			// add a label and text field to include weight
-			JLabel weightLabel = new JLabel("Weight of nodes with positive influence: ");
+			JLabel weightLabel = new JLabel(NoisyMaxTexts.get("weightLabel"));
 
 			// formatter of weight
 			final DecimalFormat formatter = new DecimalFormat("#.##");
 			final JTextField weightField = new JTextField(
 					formatter.format(getICICPTConverter().getNegativeInfluenceWeight()));
-			weightField.setToolTipText(
-					"The weight of nodes with positive influence compared to those with negative influence.");
+			weightField.setToolTipText(NoisyMaxTexts.get("weightToolTip"));
 
 			// update the weight if committed
 			ActionListener updateWeightListener = new ActionListener() {
@@ -128,10 +128,10 @@ public class NoisyORPlusMinusPotentialTableGUI extends SimpleICIPotentialTableGU
 
 			JButton negativeInfluenceButton = new JButton(
 					// the label at right
-					"Specify nodes with negative influence ",
+					NoisyMaxTexts.get("negativeInfluenceButton"),
 					// the icon at the left
 					IconController.getInstance().getBoxVariablesIcon());
-			negativeInfluenceButton.setToolTipText("Open a form to select the parents with negative influence.");
+			negativeInfluenceButton.setToolTipText(NoisyMaxTexts.get("negativeInfluenceToolTip"));
 
 			// press if ALT+W is pressed
 			negativeInfluenceButton.setMnemonic(KeyEvent.VK_S);
