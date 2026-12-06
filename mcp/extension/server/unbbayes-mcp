@@ -1,0 +1,69 @@
+#!/bin/sh
+# Starts the UnBBayes MCP server (issue #679). Claude Desktop runs this script from the
+# .mcpb extension; it also works from a terminal, with the same arguments as the jar
+# (for example: unbbayes-mcp --root ~/Documents/networks).
+#
+# Claude Desktop starts extensions with a short PATH and often without JAVA_HOME, so this
+# script looks for Java 17 or later itself, in this order:
+#   1. UNBBAYES_JAVA (a java program). When it is set, it is the only one tried.
+#   2. JAVA_HOME/bin/java
+#   3. /usr/libexec/java_home -v 17+ (macOS)
+#   4. SDKMAN (~/.sdkman/candidates/java/current), Homebrew (/opt/homebrew, /usr/local)
+#   5. java on the PATH
+# stdout is the MCP protocol stream: this script writes only to stderr.
+#
+# UNBBAYES_MCP_READ_ONLY=true adds --read-only (the extension's "Read-only" setting).
+
+DIR=$(cd "$(dirname "$0")" && pwd)
+JAR="$DIR/unbbayes-mcp.jar"
+MIN_JAVA=17
+
+# Prints the major version of the java program $1 (8 for "1.8.0_292", 21 for "21.0.5"),
+# or nothing if it does not run.
+java_major() {
+	"$1" -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -n 1 |
+		awk -F. '{ if ($1 == "1") print $2; else { sub(/[^0-9].*/, "", $1); print $1 } }'
+}
+
+# True if $1 is an executable java program of version MIN_JAVA or later.
+good_java() {
+	[ -n "$1" ] && [ -x "$1" ] || return 1
+	major=$(java_major "$1")
+	[ -n "$major" ] && [ "$major" -ge "$MIN_JAVA" ]
+}
+
+fail() {
+	echo "unbbayes-mcp: $1" >&2
+	echo "unbbayes-mcp: install Java $MIN_JAVA or later (for example Temurin, https://adoptium.net)," \
+		"or set UNBBAYES_JAVA to the path of a java program." >&2
+	exit 1
+}
+
+JAVA=""
+if [ -n "$UNBBAYES_JAVA" ]; then
+	good_java "$UNBBAYES_JAVA" || fail "UNBBAYES_JAVA=$UNBBAYES_JAVA is not Java $MIN_JAVA or later."
+	JAVA="$UNBBAYES_JAVA"
+else
+	for candidate in \
+		"${JAVA_HOME:+$JAVA_HOME/bin/java}" \
+		"$( [ -x /usr/libexec/java_home ] && /usr/libexec/java_home -v "$MIN_JAVA+" 2>/dev/null | sed 's|$|/bin/java|')" \
+		"$HOME/.sdkman/candidates/java/current/bin/java" \
+		/opt/homebrew/opt/openjdk/bin/java \
+		/usr/local/opt/openjdk/bin/java \
+		"$(command -v java 2>/dev/null)"; do
+		if good_java "$candidate"; then
+			JAVA="$candidate"
+			break
+		fi
+	done
+	[ -n "$JAVA" ] || fail "no Java $MIN_JAVA or later found."
+fi
+
+[ -f "$JAR" ] || fail "$JAR is missing; reinstall the extension."
+
+if [ "$UNBBAYES_MCP_READ_ONLY" = "true" ]; then
+	set -- "$@" --read-only
+fi
+
+# headless: the server never opens a window; UIElement keeps it out of the macOS Dock
+exec "$JAVA" -Djava.awt.headless=true -Dapple.awt.UIElement=true -jar "$JAR" "$@"
