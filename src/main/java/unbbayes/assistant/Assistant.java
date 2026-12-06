@@ -42,7 +42,12 @@ import unbbayes.actions.StepUndo;
  * ({@link NumberCheck}); unsupported ones are listed in {@link Turn#getUnsupportedNumbers()}
  * so the panel can flag them.</li>
  * </ol>
- * Not thread-safe: the panel calls it from one background thread at a time.
+ * Pacing (issue #723): {@link #stop()} ends a turn after the tool that is running, and with
+ * {@link #setStepByStep step by step} on, a turn pauses after each model reply that changed the
+ * network or showed evidence, until {@link #next()}.
+ * <p>
+ * Not thread-safe: the panel calls it from one background thread at a time. Only {@link #stop()}
+ * may be called from another thread.
  */
 public class Assistant {
 
@@ -100,6 +105,17 @@ public class Assistant {
 			+ "about probabilities given evidence, one step at a time.";
 	/** Docs sections returned per search. */
 	static final int DOCS_HITS = 3;
+	/**
+	 * Sent by {@link #next()} when the user clicks Next after a step-by-step pause (issue #723).
+	 * The conversation then goes on as if it had not paused.
+	 */
+	static final String NEXT_NOTE = "(UnBBayes: the user clicked Next. Go on with the next step.)";
+	/** Put before the user's next message after they stopped a turn (issue #723). */
+	static final String STOPPED_NOTE = "(UnBBayes: the user clicked Stop, so you stopped after the last tool "
+			+ "result above. Do not go on with that work unless they ask.)";
+	/** The result of a tool call that did not run because the user clicked Stop (issue #723). */
+	static final String NOT_RUN = "{\"ok\":false,\"error\":{\"code\":\"stopped\",\"message\":"
+			+ "\"Not run: the user clicked Stop.\"}}";
 
 	/** One tool call the assistant ran or proposed, for the panel's "what I did" list. */
 	public static final class Step {
@@ -302,6 +318,16 @@ public class Assistant {
 		/** Evidence shown in the window. */
 		default void shown(Shown shown) {
 		}
+
+		/**
+		 * The text of the reply the model is writing now, so far (issue #723; only when the
+		 * client streams, see {@link ChatClient#setStreaming}). It is a draft: its numbers are not
+		 * checked yet, and a reply that gets sent back to the tools is never shown. Called with ""
+		 * when the reply is complete, before {@link #note} or the end of the turn; the panel then
+		 * drops the draft.
+		 */
+		default void draft(String text) {
+		}
 	}
 
 	/** What the panel shows after a message, an apply or a reject. */
@@ -314,6 +340,8 @@ public class Assistant {
 		private final List<String> sources;
 		private final List<Shown> shown;
 		private final List<String> notes;
+		private final boolean stopped;
+		private final boolean paused;
 
 		Turn(String text, List<Step> steps, Proposal proposal, List<Change> changes, List<String> unsupportedNumbers,
 				List<String> sources) {
@@ -323,6 +351,13 @@ public class Assistant {
 
 		Turn(String text, List<Step> steps, Proposal proposal, List<Change> changes, List<String> unsupportedNumbers,
 				List<String> sources, List<Shown> shown, List<String> notes) {
+			this(text, steps, proposal, changes, unsupportedNumbers, sources, shown, notes, false, false);
+		}
+
+		Turn(String text, List<Step> steps, Proposal proposal, List<Change> changes, List<String> unsupportedNumbers,
+				List<String> sources, List<Shown> shown, List<String> notes, boolean stopped, boolean paused) {
+			this.stopped = stopped;
+			this.paused = paused;
 			this.shown = Collections.unmodifiableList(shown);
 			this.notes = Collections.unmodifiableList(notes);
 			this.text = text;
@@ -372,6 +407,22 @@ public class Assistant {
 		public List<String> getNotes() {
 			return notes;
 		}
+
+		/**
+		 * True if the turn ended because the user clicked Stop (issue #723). The changes made
+		 * before it stay, each with its Undo.
+		 */
+		public boolean isStopped() {
+			return stopped;
+		}
+
+		/**
+		 * True if the turn paused after a step, in step-by-step mode (issue #723): {@link #next()}
+		 * goes on. The user may also type a message instead.
+		 */
+		public boolean isPaused() {
+			return paused;
+		}
 	}
 
 	private final ChatClient client;
@@ -399,6 +450,14 @@ public class Assistant {
 	private Proposal pending;
 	/** Tool calls of the pending reply that ran at once: their results wait for the proposal's. */
 	private final List<JSONObject> pendingResults = new ArrayList<JSONObject>();
+	/** Set by {@link #stop()}, from the Swing thread; cleared when the turn ends. */
+	private volatile boolean stopRequested;
+	/** True while {@link #run} runs, so a Stop that comes after the turn ended is ignored. */
+	private volatile boolean running;
+	/** Set when a turn was stopped; told to the model with the next message. */
+	private boolean stoppedByUser;
+	/** Pause after each step that changed the network or showed evidence (issue #723). */
+	private boolean stepByStep;
 
 	/**
 	 * @param client    the model
@@ -440,6 +499,52 @@ public class Assistant {
 	/** The undo step name of each change (the Edit menu shows "Undo " and this); null for the core's default. */
 	public void setStepName(String stepName) {
 		this.stepName = stepName;
+	}
+
+	/**
+	 * Asks the running turn to stop (issue #723): the tool that is running finishes, the rest of
+	 * the reply's tools do not run (the model is told so), and no more model calls are made. A
+	 * streamed reply is cut off where it is. Changes already made stay. Safe to call from any
+	 * thread; does nothing if no turn is running.
+	 */
+	public void stop() {
+		if (running) {
+			stopRequested = true;
+		}
+	}
+
+	/** True if {@link #stop()} was called and the running turn has not ended yet. */
+	public boolean isStopping() {
+		return stopRequested;
+	}
+
+	/**
+	 * Pauses each turn after a model reply that changed the network or showed evidence (issue
+	 * #723), so a walkthrough or a build goes at the user's speed: the turn ends with
+	 * {@link Turn#isPaused()}, and {@link #next()} goes on. Off by default. Has no effect with
+	 * askFirst, where every change waits for the user anyway.
+	 */
+	public void setStepByStep(boolean stepByStep) {
+		this.stepByStep = stepByStep;
+	}
+
+	/** True if turns pause after each step; see {@link #setStepByStep}. */
+	public boolean isStepByStep() {
+		return stepByStep;
+	}
+
+	/**
+	 * Goes on after a step-by-step pause: tells the model the user clicked Next
+	 * ({@link #NEXT_NOTE}) and runs the next step.
+	 *
+	 * @throws IllegalStateException if a proposal is waiting
+	 */
+	public Turn next() throws ChatClient.ChatException {
+		if (pending != null) {
+			throw new IllegalStateException("a proposal is waiting: apply or reject it first");
+		}
+		messages.add(new JSONObject().put("role", "user").put("content", undoNotes() + NEXT_NOTE));
+		return run(new ArrayList<Step>(), new LinkedHashSet<String>());
 	}
 
 	/** True if edits are proposed for the user to apply instead of running at once. */
@@ -595,6 +700,10 @@ public class Assistant {
 	 */
 	String undoNotes() {
 		StringBuilder ret = new StringBuilder();
+		if (stoppedByUser) {
+			stoppedByUser = false;
+			ret.append(STOPPED_NOTE).append("\n");
+		}
 		if (clearedByUser) {
 			clearedByUser = false;
 			ret.append("(UnBBayes: the user cleared the evidence in the window; it is back at the priors.)\n");
@@ -745,6 +854,7 @@ public class Assistant {
 		changes.clear();
 		pending = null;
 		pendingResults.clear();
+		stoppedByUser = false;
 	}
 
 	/** The conversation so far, the system message first; for tests and a transcript export. */
@@ -771,16 +881,56 @@ public class Assistant {
 		knownText.add(outcome);
 	}
 
-	/** The model loop: run read-only tools until an answer or a proposal. */
+	/**
+	 * The model loop: run tools until an answer, a proposal, a step-by-step pause or a stop. The
+	 * stop request is cleared when it ends, however it ends.
+	 */
 	private Turn run(List<Step> steps, Set<String> sources) throws ChatClient.ChatException {
+		running = true;
+		try {
+			return loop(steps, sources);
+		} finally {
+			running = false;
+			stopRequested = false;
+		}
+	}
+
+	private Turn loop(List<Step> steps, Set<String> sources) throws ChatClient.ChatException {
 		JSONArray tools = tools();
 		List<Change> made = new ArrayList<Change>();
 		turnShown = new ArrayList<Shown>();
 		turnNotes = new ArrayList<String>();
 		boolean sentBack = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
-			ChatClient.Reply reply = client.complete(messages, tools);
+			if (stopRequested) {
+				return stopped(steps, made, sources);
+			}
+			ChatClient.Reply reply;
+			try {
+				reply = client.complete(messages, tools, progress());
+			} catch (ChatClient.CancelledException e) {
+				// stopped while the reply was being written: it is dropped, as if never asked
+				listener.draft("");
+				return stopped(steps, made, sources);
+			}
+			listener.draft("");
 			messages.add(reply.getMessage());
+			String note = reply.getText() == null ? "" : reply.getText().trim();
+			if (!reply.getToolCalls().isEmpty() && !note.isEmpty()) {
+				turnNotes.add(note);
+				listener.note(note);
+			}
+			if (stopRequested) {
+				// the reply came after Stop: none of its tools run, but each call needs a result
+				for (ChatClient.ToolCall call : reply.getToolCalls()) {
+					messages.add(toolMessage(call, NOT_RUN));
+				}
+				if (reply.getToolCalls().isEmpty()) {
+					// an answer, the turn's end anyway: show it, checked as usual, not sent back
+					return finish(reply.getText(), steps, null, made, sources);
+				}
+				return stopped(steps, made, sources);
+			}
 			if (reply.getToolCalls().isEmpty()) {
 				List<String> guessed = NumberCheck.unsupported(reply.getText(), knownText);
 				if (!sentBack && !guessed.isEmpty() && round < MAX_ROUNDS - 1) {
@@ -800,13 +950,13 @@ public class Assistant {
 				}
 				return finish(reply.getText(), steps, null, made, sources);
 			}
-			String note = reply.getText() == null ? "" : reply.getText().trim();
-			if (!note.isEmpty()) {
-				turnNotes.add(note);
-				listener.note(note);
-			}
 			if (!askFirst) {
+				int before = made.size() + turnShown.size();
 				messages.addAll(runAll(reply.getText(), reply.getToolCalls(), steps, sources, made));
+				if (stepByStep && !stopRequested && made.size() + turnShown.size() > before) {
+					// a step the user can see: wait for Next (the tool results are already in)
+					return finish("", steps, null, made, sources, false, true);
+				}
 				continue;
 			}
 			List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
@@ -815,8 +965,16 @@ public class Assistant {
 				if (EDIT_TOOLS.contains(call.getName())) {
 					edits.add(call);
 				} else {
-					results.add(runTool(call, steps, sources));
+					results.add(stopRequested ? toolMessage(call, NOT_RUN) : runTool(call, steps, sources));
 				}
+			}
+			if (!edits.isEmpty() && stopRequested) {
+				// stopped while the reads ran: no proposal; the edits get "not run" results
+				messages.addAll(results);
+				for (ChatClient.ToolCall call : edits) {
+					messages.add(toolMessage(call, NOT_RUN));
+				}
+				return stopped(steps, made, sources);
 			}
 			if (!edits.isEmpty()) {
 				// the API needs a result for every call before the next request: the ones that
@@ -826,6 +984,9 @@ public class Assistant {
 				return finish(reply.getText(), steps, pending, made, sources);
 			}
 			messages.addAll(results);
+		}
+		if (stopRequested) {
+			return stopped(steps, made, sources);
 		}
 		// too many rounds: ask the model to answer with what it has, without tools
 		messages.add(new JSONObject().put("role", "user").put("content",
@@ -870,7 +1031,8 @@ public class Assistant {
 		}
 		List<JSONObject> ret = new ArrayList<JSONObject>();
 		for (ChatClient.ToolCall call : calls) {
-			ret.add(EDIT_TOOLS.contains(call.getName()) ? toolMessage(call, editOutcome) : runTool(call, steps, sources));
+			ret.add(EDIT_TOOLS.contains(call.getName()) ? toolMessage(call, editOutcome)
+					: stopRequested ? toolMessage(call, NOT_RUN) : runTool(call, steps, sources));
 		}
 		return ret;
 	}
@@ -952,7 +1114,34 @@ public class Assistant {
 				.put("content", content);
 	}
 
+	/**
+	 * What the model sees of a reply being written, for {@link Listener#draft} and for Stop: a
+	 * streamed reply is cut off when the user clicks Stop.
+	 */
+	private ChatClient.Progress progress() {
+		return new ChatClient.Progress() {
+			public void text(String soFar) {
+				listener.draft(soFar);
+			}
+
+			public boolean isCancelled() {
+				return stopRequested;
+			}
+		};
+	}
+
+	/** Ends a turn the user stopped, with no answer; the model hears of it with the next message. */
+	private Turn stopped(List<Step> steps, List<Change> made, Set<String> sources) {
+		stoppedByUser = true;
+		return finish("", steps, null, made, sources, true, false);
+	}
+
 	private Turn finish(String text, List<Step> steps, Proposal proposal, List<Change> made, Set<String> sources) {
+		return finish(text, steps, proposal, made, sources, false, false);
+	}
+
+	private Turn finish(String text, List<Step> steps, Proposal proposal, List<Change> made, Set<String> sources,
+			boolean stopped, boolean paused) {
 		List<String> unsupported = new ArrayList<String>();
 		for (String note : turnNotes) {
 			// the notes are shown too, so their numbers are checked like the answer's
@@ -960,7 +1149,7 @@ public class Assistant {
 		}
 		unsupported.addAll(NumberCheck.unsupported(text, knownText));
 		return new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
-				new ArrayList<String>(sources), turnShown, turnNotes);
+				new ArrayList<String>(sources), turnShown, turnNotes, stopped, paused);
 	}
 
 	/**

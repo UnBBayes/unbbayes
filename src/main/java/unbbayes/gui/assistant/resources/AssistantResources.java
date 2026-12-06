@@ -100,5 +100,16 @@ public class AssistantResources extends ListResourceBundle {
 			{ "did.add_edge", "Linked {0} → {1}" },
 			{ "did.remove_edge", "Removed the link {0} → {1}" },
 			{ "did.set_cpt", "Filled in the table of {0}" },
+			// pacing (issue #723)
+			{ "stop", "Stop" },
+			{ "stopHint", "Stop after the current step. The changes made so far stay." },
+			{ "stopping", "Stopping after the current step..." },
+			{ "stopped", "Stopped. The changes made so far stay, each with its Undo link." },
+			{ "stepByStep", "Step by step" },
+			{ "stepByStepHint", "Pause after each change or result shown in your window, until you click Next" },
+			{ "paused", "Paused after this step. Click Next to go on, or type a message." },
+			{ "next", "Next" },
+			{ "nextHint", "Go on with the next step" },
+			{ "writing", "Writing..." },
 	};
 }

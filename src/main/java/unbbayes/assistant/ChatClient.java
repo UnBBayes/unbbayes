@@ -19,9 +19,17 @@ import org.json.JSONObject;
  * Messages are JSON objects in the API's form ({@code role}, {@code content},
  * {@code tool_calls}, {@code tool_call_id}). The client sends nothing on its own: only
  * {@link #complete} and {@link #detectOllamaModels} make requests, when the assistant asks.
+ * <p>
+ * With {@link #setStreaming streaming} on (issue #723), replies are requested with
+ * {@code "stream": true} and read as server-sent events: the text goes to a {@link Progress} as
+ * it is written, tool calls are put together from their pieces, and the result is the same
+ * {@link Reply} as without streaming. A server that refuses streaming (an error 400 to 422) is
+ * asked again without it, and this client stops asking it to stream.
  */
 public class ChatClient {
 
+	/** A server-sent event's data line, to tell a stream read whole from a JSON reply. */
+	private static final java.util.regex.Pattern EVENT_LINE = java.util.regex.Pattern.compile("(?m)^data:");
 	/** Time limit of a chat request; local models on a laptop can be slow. */
 	public static final int CHAT_TIMEOUT_MS = 120000;
 	/** Time limit of the Ollama check, short so the setup screen opens at once. */
@@ -80,6 +88,32 @@ public class ChatClient {
 		}
 	}
 
+	/**
+	 * Hears a reply as it is written, when streaming (issue #723). Called on the thread that
+	 * called {@link #complete}.
+	 */
+	public interface Progress {
+		/** The reply's text so far (not its reasoning, not its tool calls). */
+		void text(String soFar);
+
+		/** True to stop reading: the request is dropped and {@link CancelledException} thrown. */
+		boolean isCancelled();
+	}
+
+	/** Thrown by {@link #complete} when its {@link Progress} cancelled a streamed reply. */
+	public static class CancelledException extends ChatException {
+		private static final long serialVersionUID = 1L;
+
+		public CancelledException() {
+			super("cancelled", 0, null);
+		}
+	}
+
+	/** Stops reading a stream when the progress is cancelled; never leaves {@link #complete}. */
+	private static final class StreamCancelled extends IOException {
+		private static final long serialVersionUID = 1L;
+	}
+
 	/** A failure the user should see: no answer, a refused key, a rate limit. */
 	public static class ChatException extends Exception {
 		private static final long serialVersionUID = 1L;
@@ -98,6 +132,8 @@ public class ChatClient {
 
 	private final AssistantSettings settings;
 	private final Transport transport;
+	/** Ask for streamed replies; off until {@link #setStreaming}, or after the server refused it. */
+	private volatile boolean streaming;
 
 	/**
 	 * @param settings  the provider, URL, model and key
@@ -109,14 +145,57 @@ public class ChatClient {
 	}
 
 	/**
+	 * Asks for replies as server-sent events, so their text can be shown as it is written (issue
+	 * #723). Off by default.
+	 */
+	public void setStreaming(boolean streaming) {
+		this.streaming = streaming;
+	}
+
+	/** True if replies are asked for as streams; see {@link #setStreaming}. */
+	public boolean isStreaming() {
+		return streaming;
+	}
+
+	/**
+	 * Asks the model for the next message, without hearing it as it is written.
+	 *
+	 * @see #complete(List, JSONArray, Progress)
+	 */
+	public Reply complete(List<JSONObject> messages, JSONArray tools) throws ChatException {
+		return complete(messages, tools, null);
+	}
+
+	/**
 	 * Asks the model for the next message.
 	 *
 	 * @param messages the conversation so far, the system message first
 	 * @param tools    tool definitions in the API's form ({@code {"type": "function", ...}}); may
 	 *                 be empty
-	 * @throws ChatException if the request fails or the reply cannot be read
+	 * @param progress hears the text as it is written and may cancel, when streaming; may be null
+	 * @throws CancelledException if the progress cancelled a streamed reply
+	 * @throws ChatException      if the request fails or the reply cannot be read
 	 */
-	public Reply complete(List<JSONObject> messages, JSONArray tools) throws ChatException {
+	public Reply complete(List<JSONObject> messages, JSONArray tools, Progress progress) throws ChatException {
+		if (streaming) {
+			try {
+				return send(messages, tools, progress, true);
+			} catch (CancelledException e) {
+				throw e;
+			} catch (ChatException e) {
+				if (e.getStatus() < 400 || e.getStatus() > 422 || e.getStatus() == 401 || e.getStatus() == 403
+						|| e.getStatus() == 404) {
+					throw e;
+				}
+				// a bad request: perhaps no streaming with tools here; ask again, and from now on, without
+				streaming = false;
+			}
+		}
+		return send(messages, tools, progress, false);
+	}
+
+	private Reply send(List<JSONObject> messages, JSONArray tools, final Progress progress, boolean stream)
+			throws ChatException {
 		JSONObject request = new JSONObject().put("model", settings.getModel()).put("messages", new JSONArray(messages));
 		if (tools != null && tools.length() > 0) {
 			request.put("tools", tools);
@@ -126,8 +205,18 @@ public class ChatClient {
 			request.put("reasoning_effort", settings.getReasoningEffort());
 		}
 		Transport.Response response;
+		final StreamReader events = new StreamReader(progress);
 		try {
-			response = transport.send("POST", url("/chat/completions"), headers(), request.toString(), CHAT_TIMEOUT_MS);
+			if (stream) {
+				request.put("stream", true);
+				response = transport.stream("POST", url("/chat/completions"), headers(), request.toString(),
+						CHAT_TIMEOUT_MS, events);
+			} else {
+				response = transport.send("POST", url("/chat/completions"), headers(), request.toString(),
+						CHAT_TIMEOUT_MS);
+			}
+		} catch (StreamCancelled e) {
+			throw new CancelledException();
 		} catch (IOException e) {
 			throw new ChatException("no answer from " + host() + ": " + e.getMessage(), 0, e);
 		}
@@ -135,39 +224,205 @@ public class ChatClient {
 			throw new ChatException(describeError(response), response.getStatus(), null);
 		}
 		try {
-			JSONObject message = new JSONObject(response.getBody()).getJSONArray("choices").getJSONObject(0)
-					.getJSONObject("message");
-			// keep only what the API accepts back in the history
-			JSONObject kept = new JSONObject().put("role", "assistant");
-			String text = message.isNull("content") ? "" : message.optString("content", "");
-			JSONArray rawCalls = message.optJSONArray("tool_calls");
-			if (text.trim().isEmpty() && (rawCalls == null || rawCalls.length() == 0)) {
-				text = reasoningAnswer(message);
-			}
-			kept.put("content", text);
-			List<ToolCall> calls = new ArrayList<ToolCall>();
-			if (rawCalls != null && rawCalls.length() > 0) {
-				kept.put("tool_calls", rawCalls);
-				for (int i = 0; i < rawCalls.length(); i++) {
-					JSONObject call = rawCalls.getJSONObject(i);
-					JSONObject function = call.getJSONObject("function");
-					Object rawArgs = function.opt("arguments");
-					JSONObject args;
-					// the arguments come as a JSON string (OpenAI) or as an object (some servers)
-					if (rawArgs instanceof JSONObject) {
-						args = (JSONObject) rawArgs;
-					} else if (rawArgs instanceof String && !((String) rawArgs).trim().isEmpty()) {
-						args = new JSONObject((String) rawArgs);
-					} else {
-						args = new JSONObject();
+			JSONObject message;
+			String body = response.getBody();
+			if (body == null || (!body.trim().startsWith("{") && EVENT_LINE.matcher(body).find())) {
+				// streamed: the lines went to the reader as they came, or all at once in the body
+				if (body != null) {
+					try {
+						for (String line : body.split("\r?\n")) {
+							events.line(line);
+						}
+					} catch (IOException e) {
+						throw new CancelledException(); // only a cancel throws here
 					}
-					String id = call.optString("id", "call_" + i);
-					calls.add(new ToolCall(id, function.getString("name"), args));
 				}
+				if (events.error != null) {
+					throw new ChatException(host() + ": " + events.error, response.getStatus(), null);
+				}
+				message = events.message();
+			} else {
+				message = new JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message");
 			}
-			return new Reply(kept, text, Collections.unmodifiableList(calls));
+			return reply(message);
 		} catch (JSONException e) {
 			throw new ChatException("could not read the reply of " + host() + ": " + e.getMessage(), response.getStatus(), e);
+		}
+	}
+
+	/** The reply in a message as the API returns it (or as {@link StreamReader} puts it together). */
+	private static Reply reply(JSONObject message) {
+		// keep only what the API accepts back in the history
+		JSONObject kept = new JSONObject().put("role", "assistant");
+		String text = message.isNull("content") ? "" : message.optString("content", "");
+		JSONArray rawCalls = message.optJSONArray("tool_calls");
+		if (text.trim().isEmpty() && (rawCalls == null || rawCalls.length() == 0)) {
+			text = reasoningAnswer(message);
+		}
+		kept.put("content", text);
+		List<ToolCall> calls = new ArrayList<ToolCall>();
+		if (rawCalls != null && rawCalls.length() > 0) {
+			kept.put("tool_calls", rawCalls);
+			for (int i = 0; i < rawCalls.length(); i++) {
+				JSONObject call = rawCalls.getJSONObject(i);
+				JSONObject function = call.getJSONObject("function");
+				Object rawArgs = function.opt("arguments");
+				JSONObject args;
+				// the arguments come as a JSON string (OpenAI) or as an object (some servers)
+				if (rawArgs instanceof JSONObject) {
+					args = (JSONObject) rawArgs;
+				} else if (rawArgs instanceof String && !((String) rawArgs).trim().isEmpty()) {
+					args = new JSONObject((String) rawArgs);
+				} else {
+					args = new JSONObject();
+				}
+				String id = call.optString("id", "call_" + i);
+				calls.add(new ToolCall(id, function.getString("name"), args));
+			}
+		}
+		return new Reply(kept, text, Collections.unmodifiableList(calls));
+	}
+
+	/**
+	 * Puts a streamed reply together from its server-sent events (issue #723): lines
+	 * {@code data: {chunk}}, each chunk with a {@code choices[0].delta} that adds text, reasoning,
+	 * or pieces of tool calls (by {@code index}; the arguments come as pieces of a JSON string),
+	 * then {@code data: [DONE]}. The text so far goes to the progress after each piece.
+	 */
+	static final class StreamReader implements Transport.Lines {
+		private final Progress progress;
+		private final StringBuilder text = new StringBuilder();
+		private final StringBuilder reasoning = new StringBuilder();
+		/** The tool calls by index: id, name, and arguments (a string so far, or an object). */
+		private final List<JSONObject> calls = new ArrayList<JSONObject>();
+		private final List<StringBuilder> arguments = new ArrayList<StringBuilder>();
+		/** An error the server sent in the stream, or null. */
+		String error;
+
+		StreamReader(Progress progress) {
+			this.progress = progress;
+		}
+
+		public void line(String line) throws IOException {
+			if (progress != null && progress.isCancelled()) {
+				throw new StreamCancelled();
+			}
+			if (!line.startsWith("data:")) {
+				return; // blank lines, comments, "event:" fields
+			}
+			String data = line.substring(5).trim();
+			if (data.isEmpty() || "[DONE]".equals(data)) {
+				return;
+			}
+			JSONObject chunk;
+			try {
+				chunk = new JSONObject(data);
+			} catch (JSONException e) {
+				return; // not a chunk we can read; the rest may be
+			}
+			Object err = chunk.opt("error");
+			if (err instanceof JSONObject) {
+				error = ((JSONObject) err).optString("message", err.toString());
+				return;
+			} else if (err instanceof String) {
+				error = (String) err;
+				return;
+			}
+			JSONArray choices = chunk.optJSONArray("choices");
+			JSONObject choice = choices == null ? null : choices.optJSONObject(0);
+			JSONObject delta = choice == null ? null
+					: choice.optJSONObject("delta") != null ? choice.optJSONObject("delta") : choice.optJSONObject("message");
+			if (delta == null) {
+				return;
+			}
+			for (String field : new String[] { "reasoning", "reasoning_content" }) {
+				Object value = delta.opt(field);
+				if (value instanceof String) {
+					reasoning.append((String) value);
+				}
+			}
+			JSONArray pieces = delta.optJSONArray("tool_calls");
+			for (int i = 0; pieces != null && i < pieces.length(); i++) {
+				addCall(pieces.getJSONObject(i));
+			}
+			Object content = delta.opt("content");
+			if (content instanceof String && !((String) content).isEmpty()) {
+				text.append((String) content);
+				if (progress != null) {
+					progress.text(text.toString());
+				}
+			}
+		}
+
+		/** Adds a piece of a tool call: a new call, or more of one already started. */
+		private void addCall(JSONObject piece) {
+			String id = piece.optString("id", "");
+			int index;
+			if (piece.has("index")) {
+				index = piece.getInt("index");
+			} else if (!id.isEmpty() && !hasId(id)) {
+				index = calls.size(); // a server that sends whole calls without an index
+			} else {
+				index = Math.max(0, calls.size() - 1);
+			}
+			while (calls.size() <= index) {
+				calls.add(new JSONObject().put("type", "function").put("function", new JSONObject()));
+				arguments.add(new StringBuilder());
+			}
+			JSONObject call = calls.get(index);
+			if (!id.isEmpty()) {
+				call.put("id", id);
+			}
+			JSONObject function = piece.optJSONObject("function");
+			if (function == null) {
+				return;
+			}
+			String name = function.optString("name", "");
+			if (!name.isEmpty()) {
+				call.getJSONObject("function").put("name", name);
+			}
+			Object args = function.opt("arguments");
+			if (args instanceof JSONObject) {
+				call.getJSONObject("function").put("arguments", args);
+			} else if (args instanceof String) {
+				arguments.get(index).append((String) args);
+			}
+		}
+
+		private boolean hasId(String id) {
+			for (JSONObject call : calls) {
+				if (id.equals(call.optString("id", ""))) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** The reply as a non-streamed API would have returned it. */
+		JSONObject message() {
+			JSONObject ret = new JSONObject().put("role", "assistant").put("content", text.toString());
+			if (reasoning.length() > 0) {
+				ret.put("reasoning", reasoning.toString());
+			}
+			JSONArray toolCalls = new JSONArray();
+			for (int i = 0; i < calls.size(); i++) {
+				JSONObject call = calls.get(i);
+				JSONObject function = call.getJSONObject("function");
+				if (!function.has("name")) {
+					continue; // pieces of nothing
+				}
+				if (!call.has("id")) {
+					call.put("id", "call_" + i);
+				}
+				if (!function.has("arguments")) {
+					function.put("arguments", arguments.get(i).toString());
+				}
+				toolCalls.put(call);
+			}
+			if (toolCalls.length() > 0) {
+				ret.put("tool_calls", toolCalls);
+			}
+			return ret;
 		}
 	}
 

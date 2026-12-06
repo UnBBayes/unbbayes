@@ -100,5 +100,16 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "did.add_edge", "Ligação {0} → {1} criada" },
 			{ "did.remove_edge", "Ligação {0} → {1} removida" },
 			{ "did.set_cpt", "Tabela de {0} preenchida" },
+			// ritmo (issue #723)
+			{ "stop", "Parar" },
+			{ "stopHint", "Parar depois do passo atual. As mudanças feitas até aqui ficam." },
+			{ "stopping", "Parando depois do passo atual..." },
+			{ "stopped", "Parado. As mudanças feitas até aqui ficam, cada uma com seu link Desfazer." },
+			{ "stepByStep", "Passo a passo" },
+			{ "stepByStepHint", "Pausar depois de cada mudança ou resultado mostrado na sua janela, até você clicar em Próximo" },
+			{ "paused", "Pausado depois deste passo. Clique em Próximo para continuar ou digite uma mensagem." },
+			{ "next", "Próximo" },
+			{ "nextHint", "Continuar com o próximo passo" },
+			{ "writing", "Escrevendo..." },
 	};
 }
