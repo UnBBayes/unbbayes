@@ -200,6 +200,12 @@ public class UnBBayesFrame extends JFrame {
 
 	private JMenuBar menu;
 
+	/**
+	 * The Help menu. Kept so that menus added later (the Plug-ins menu and the menus of plug-in
+	 * categories) can be inserted before it: by convention Help is the last menu (issue #242).
+	 */
+	private JMenu helpMenu;
+
 	// Adding plugin support
 	private JToolBar pluginToolBar;
 
@@ -987,7 +993,7 @@ public class UnBBayesFrame extends JFrame {
 		toolsMenu = new JMenu(resource.getString("toolsMenu"));
 		samplingMenu = new JMenu(resource.getString("samplingMenu"));
 		JMenu windowMenu = new JMenu(resource.getString("windowMenu"));
-		JMenu helpMenu = new JMenu(resource.getString("helpMenu"));
+		helpMenu = new JMenu(resource.getString("helpMenu"));
 
 		fileMenu.setMnemonic(resource.getString("fileMenuMn").charAt(0));
 		recentFilesMenu.setMnemonic(resource.getString("recentFilesMn").charAt(
@@ -1366,11 +1372,8 @@ public class UnBBayesFrame extends JFrame {
 		pluginMenuSeparator = new JPopupMenu.Separator();
 		pluginMenu.add(pluginMenuSeparator);
 
-		// Number of menus.
-		int menuItemsNumber = menu.getMenuCount();
-
-		// PluginMenu must be added after menu Help.
-		menu.add(pluginMenu, menuItemsNumber - 1);
+		// The Plug-ins menu goes just before Help, which stays the last menu (#242).
+		addMenuBeforeHelp(menu, pluginMenu, helpMenu);
 
 		// filling components for "plugins" (default)
 		List<JComponent> componentList = new ArrayList<JComponent>();
@@ -1678,7 +1681,9 @@ public class UnBBayesFrame extends JFrame {
 																					// using
 																					// name
 						mappedElements.add(newMenu);
-						this.getMenu().add(newMenu);
+						// A plug-in category gets its own menu, placed before Help so that Help
+						// stays the last menu (#242).
+						addMenuBeforeHelp(this.getMenu(), newMenu, helpMenu);
 					}
 				}
 
@@ -2186,6 +2191,26 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	public void setPluginList(Map<String, Class<?>> pluginMap) {
 		this.pluginMap = pluginMap;
+	}
+
+	/**
+	 * Adds a menu to a menu bar just before the Help menu, so that Help stays the last menu, as
+	 * most applications do (issue #242). If the Help menu is not in the bar (or is null), the
+	 * menu is added at the end.
+	 *
+	 * @param bar the menu bar to add to
+	 * @param newMenu the menu to add
+	 * @param help the Help menu, or null
+	 */
+	static void addMenuBeforeHelp(JMenuBar bar, JMenu newMenu, JMenu help) {
+		// Look for the Help menu by identity: its title depends on the language.
+		for (int i = 0; help != null && i < bar.getMenuCount(); i++) {
+			if (bar.getMenu(i) == help) {
+				bar.add(newMenu, i);
+				return;
+			}
+		}
+		bar.add(newMenu);
 	}
 
 	/**
