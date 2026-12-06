@@ -34,3 +34,6 @@ felix-cache/
 /modules/*/logs/
 **/examples/[Mm][Ee][Bb][Nn]/SSBN/
 /modules/unbbayes.gui.mebn.ontology.protege/examples/**/catalog-v001.xml
+/modules/unbbayes.prs.medg/*examples/**/catalog-v001.xml
+# - tempSSID.net: the SSID the MEDG generator saves in debug mode (#681)
+tempSSID.net

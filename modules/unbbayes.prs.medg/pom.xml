@@ -139,8 +139,34 @@
 		<name>George Mason University - GMU</name>
 		<url>http://www.gmu.edu</url>
 	</organization>
+	<properties>
+		<!-- Felix 2.0 (embedded Protégé 4.1, which loads PR-OWL 2 files) needs these on Java 9+, as the core
+			jar's manifest gives them to users (#585); surefire passes argLine to the forked test JVM (#681). -->
+		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
+	</properties>
 	<build>
+		<!-- The PR-OWL definitions go in the jar too, as pr-owl/*.owl, so PROWL2DecisionIO finds them on any
+			class path (a program using the API, the plug-in) instead of fetching them from pr-owl.org (#681). -->
+		<resources>
+			<resource>
+				<directory>pr-owl</directory>
+				<targetPath>pr-owl</targetPath>
+				<includes>
+					<include>*.owl</include>
+				</includes>
+			</resource>
+		</resources>
 		<plugins>
+			<plugin>
+				<!-- PR-OWL 2 loading keeps static state (the Protégé kit, OWL API managers, built-in random
+					variables), so a test that loads a file can break the next one in the same JVM: give each test
+					class a fresh JVM (#681). -->
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<forkCount>1</forkCount>
+					<reuseForks>false</reuseForks>
+				</configuration>
+			</plugin>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<configuration>
@@ -184,6 +210,14 @@
 				<artifactId>unbbayes</artifactId>
 				<version>4.37.62-SNAPSHOT</version>
 				<scope>provided</scope>
+			</dependency>
+			<!-- TutorialPage, for MedgPageTest (#681, #443) -->
+			<dependency>
+				<groupId>br.unb.cic</groupId>
+				<artifactId>unbbayes</artifactId>
+				<version>4.37.62-SNAPSHOT</version>
+				<type>test-jar</type>
+				<scope>test</scope>
 			</dependency>
 			<dependency>
 				<groupId>junit</groupId>
