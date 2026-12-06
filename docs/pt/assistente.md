@@ -37,6 +37,14 @@ média e me ensine a montá-la." Ele monta a rede em passos: os nós, as setas e
 explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão com
 **Desfazer**. Os números das tabelas são ilustrativos.
 
+No seu próprio modelo, o assistente não inventa números: ele pergunta. Peça "Me ajude a preencher a
+tabela de WetGrass" e ele faz uma pergunta simples por vez, como "Em 100 dias de chuva, em quantos a
+grama fica molhada?", e escreve cada resposta na tabela antes de passar à linha seguinte. Para um nó
+com três ou mais pais, ele oferece um atalho: **noisy-OR** (um número por causa, "em 100 casos só com
+esta causa, em quantos o efeito aparece?", mais um para nenhuma delas, o *vazamento*), ou **uma linha
+usual mais as exceções**. Os números da tabela são sempre os seus. Para efeitos com mais de dois
+estados, use o [plug-in Noisy-MAX](tabela-noisy-max.md).
+
 ![O assistente fixado à direita, depois de montar a rede do gramado molhado](../assets/user-guide/assistant-docked-pt-light.png)
 
 Na primeira vez, escolha o serviço:

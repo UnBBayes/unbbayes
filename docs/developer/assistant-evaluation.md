@@ -18,6 +18,7 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
 | `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
+| `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
 
 The `show` and `build` kinds are hands-on (issue #719). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
@@ -25,9 +26,15 @@ window, which is its job, not only the final text. Edits run live, as in the app
 afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
 when it reached the round limit, and how many model calls the task took.
 
-There are 30 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows and
-3 builds. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
-ones. All but the builds use `examples/bn/net/asia.net`; the builds start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
+The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,
+with every table set except the target's. The model gets the question, then each of the task's `replies`
+in turn (the user's numbers, then "Yes, go ahead."), until the table is filled in. The expected table
+comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
+copy. The tools column shows where each reply came in (`reply 1:`).
+
+There are 33 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
+3 builds and 3 elicitations. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
+ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
 tutorials and from other textbook networks.
 
 ## Run it

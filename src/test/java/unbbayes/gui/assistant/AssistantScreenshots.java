@@ -49,6 +49,9 @@ public class AssistantScreenshots {
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			walkthrough(theme, new File(out, "assistant-walkthrough-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			elicit(theme, new File(out, "assistant-elicit-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -297,6 +300,120 @@ public class AssistantScreenshots {
 		});
 		Thread.sleep(300);
 		ask(assistant[0].getPanel(), "If the X-ray is abnormal, how likely is lung cancer? Show me.");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			assistant[0].getPanel().scrollToEnd();
+			java.awt.Container content = frame[0].getContentPane();
+			content.validate();
+			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			content.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0].hide();
+			for (javax.swing.JInternalFrame w : frame[0].getDesktop().getAllFrames()) {
+				w.dispose();
+			}
+			frame[0].dispose();
+		});
+	}
+
+	/**
+	 * Filling in a table with the user's numbers (issue #721): Fever has three causes and a
+	 * default table; the assistant offers noisy-OR and asks for one number per cause and a leak,
+	 * the user answers, and set_cpt_noisy_or fills in all eight rows. The combined value it quotes
+	 * is read from the table the action wrote.
+	 */
+	private static void elicit(Theme theme, File file) throws Exception {
+		final ActionRegistry registry = ActionRegistry.standard();
+		final NetworkSession built = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("Fever"),
+				new javax.swing.undo.UndoManager(), null);
+		registry.run(built, "batch", new JSONObject("{'actions': ["
+				+ "{'action': 'add_node', 'args': {'name': 'Cold', 'states': ['yes', 'no'], 'x': 90, 'y': 90}},"
+				+ "{'action': 'add_node', 'args': {'name': 'Flu', 'states': ['yes', 'no'], 'x': 260, 'y': 90}},"
+				+ "{'action': 'add_node', 'args': {'name': 'Malaria', 'states': ['yes', 'no'], 'x': 430, 'y': 90}},"
+				+ "{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no'], 'x': 260, 'y': 250}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'Cold', 'probabilities': [0.3, 0.7]}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'Flu', 'probabilities': [0.1, 0.9]}},"
+				+ "{'action': 'set_cpt', 'args': {'node': 'Malaria', 'probabilities': [0.01, 0.99]}},"
+				+ "{'action': 'add_edge', 'args': {'from': 'Cold', 'to': 'Fever'}},"
+				+ "{'action': 'add_edge', 'args': {'from': 'Flu', 'to': 'Fever'}},"
+				+ "{'action': 'add_edge', 'args': {'from': 'Malaria', 'to': 'Fever'}}]}"));
+		String noisyOr = "{'node': 'Fever', 'state': 'yes', 'leak': 0.05, 'causes': ["
+				+ "{'parent': 'Cold', 'state': 'yes', 'probability': 0.4},"
+				+ "{'parent': 'Flu', 'state': 'yes', 'probability': 0.8},"
+				+ "{'parent': 'Malaria', 'state': 'yes', 'probability': 0.9}]}";
+		// the value to quote, from the action itself on a copy
+		NetworkSession copy = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("copy"), new javax.swing.undo.UndoManager(), null);
+		registry.run(copy, "batch", new JSONObject().put("actions", new JSONArray()
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Cold', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Flu', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Malaria', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}"))
+				.put(new JSONObject("{'action': 'add_edge', 'args': {'from': 'Cold', 'to': 'Fever'}}"))
+				.put(new JSONObject("{'action': 'add_edge', 'args': {'from': 'Flu', 'to': 'Fever'}}"))
+				.put(new JSONObject("{'action': 'add_edge', 'args': {'from': 'Malaria', 'to': 'Fever'}}"))
+				.put(new JSONObject().put("action", "set_cpt_noisy_or").put("args", new JSONObject(noisyOr)))));
+		JSONArray rows = registry.run(copy, "get_cpt", new JSONObject().put("node", "Fever")).getData().getJSONArray("rows");
+		double fluAndMalaria = 0;
+		for (int r = 0; r < rows.length(); r++) {
+			JSONObject given = rows.getJSONObject(r).getJSONObject("given");
+			if ("no".equals(given.getString("Cold")) && "yes".equals(given.getString("Flu"))
+					&& "yes".equals(given.getString("Malaria"))) {
+				fluAndMalaria = rows.getJSONObject(r).getJSONArray("probabilities").getDouble(0);
+			}
+		}
+		ScriptedTransport model = new ScriptedTransport();
+		model.text("Fever has three causes, so its table has 8 rows. Instead of 8 questions, shall we use "
+				+ "**noisy-OR**? Each cause acts on its own, so I only need four numbers:\n\n"
+				+ "1. Out of 100 patients with only a cold, how many have a fever?\n"
+				+ "2. And with only flu?\n3. With only malaria?\n"
+				+ "4. Out of 100 patients with none of them, how many still have a fever?");
+		model.calls("Thanks. I'll fill in the table of Fever with noisy-OR from your four numbers.",
+				"set_cpt_noisy_or", noisyOr);
+		model.text(String.format(Locale.ROOT, "Done: all 8 rows of **Fever** come from your numbers. With only flu "
+				+ "it says 80 in 100, as you said; with flu and malaria together, **%.1f%%**. Check any row in the "
+				+ "table editor, and tell me if one should be different.", fluAndMalaria * 100));
+
+		File home = Files.createTempDirectory("assistant-shots").toFile();
+		System.setProperty("user.home", home.getPath());
+		File settings = new File(home, ".unbbayes");
+		AssistantSettings ollama = AssistantSettings.of(Provider.OLLAMA, null);
+		ollama.setModel("qwen3.5:9b");
+		ollama.save(settings);
+		final unbbayes.gui.UnBBayesFrame[] frame = new unbbayes.gui.UnBBayesFrame[1];
+		final AssistantWindow[] assistant = new AssistantWindow[1];
+		SwingUtilities.invokeAndWait(() -> {
+			theme.apply();
+			frame[0] = new unbbayes.controller.MainController().getScreen();
+			frame[0].setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			frame[0].setExtendedState(JFrame.NORMAL);
+			try {
+				unbbayes.gui.NetworkWindow window = new unbbayes.gui.NetworkWindow(built.getNetwork());
+				frame[0].addWindow(window);
+				window.setVisible(true);
+				window.setSelected(true);
+				window.setMaximum(true);
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0] = new AssistantWindow(frame[0], settings, model, Locale.ENGLISH);
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			frame[0].setBounds(frame[0].getX(), frame[0].getY(), 1360, 820);
+			frame[0].validate();
+			assistant[0].place(true);
+		});
+		Thread.sleep(300);
+		ask(assistant[0].getPanel(), "Help me fill in the table of Fever.");
+		ask(assistant[0].getPanel(), "With only a cold, 40 of 100; only flu, 80; only malaria, 90. With none, 5 of 100.");
 		Thread.sleep(300);
 		SwingUtilities.invokeAndWait(() -> {
 			assistant[0].getPanel().scrollToEnd();
