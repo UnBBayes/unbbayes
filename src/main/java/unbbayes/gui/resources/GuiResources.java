@@ -641,5 +641,18 @@ public class GuiResources extends ListResourceBundle {
 		{"loadWarningsClose", "Close"},
 		{"loadWarningsCopy", "Copy"},
 		{"loadWarningsCopyToolTip", "Copy the warnings to the clipboard"},
+
+		// least/most probable explanation plug-in (issue #534)
+		{"lpeAlgorithmName", "Junction Tree Least PE"},
+		{"lpeAlgorithmDescription", "Least Probable Explanation with Junction Tree"},
+		{"lpeComplementAlgorithmName", "Junction Tree Least PE, Compl"},
+		{"lpeComplementAlgorithmDescription", "Least Probable Explanation with Junction Tree using MPE with complementar value"},
+		{"mapAlgorithmName", "Maximum a Posteriori"},
+		{"mapAlgorithmDescription", "Most Probable Explanation with Junction Tree"},
+		{"entropyArcExplanationName", "Entropy-based arc explanation ({0})"},
+		{"bayesFactorArcExplanationName", "Bayes factor arc explanation ({0})"},
+		{"mapSelectNodes", "Select the nodes to consider:"},
+		{"mapIgnoreEvidence", "Ignore evidence in unselected nodes."},
+		{"lpeLabel", "LPE"},
 	};
 }

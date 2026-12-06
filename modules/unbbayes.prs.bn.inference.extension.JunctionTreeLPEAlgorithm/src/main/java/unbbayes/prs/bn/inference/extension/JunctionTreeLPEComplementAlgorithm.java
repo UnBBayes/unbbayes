@@ -39,7 +39,7 @@ public class JunctionTreeLPEComplementAlgorithm extends JunctionTreeMAPAlgorithm
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getDescription()
 	 */
 	public String getDescription() {
-		return "Least Probable Explanation with Junction Tree using MPE with complementar value";
+		return LPEResources.get("lpeComplementAlgorithmDescription");
 	}
 
 	/*
@@ -47,7 +47,7 @@ public class JunctionTreeLPEComplementAlgorithm extends JunctionTreeMAPAlgorithm
 	 * @see unbbayes.prs.bn.JunctionTreeAlgorithm#getName()
 	 */
 	public String getName() {
-		return "Junction Tree Least PE, Compl";
+		return LPEResources.get("lpeComplementAlgorithmName");
 	}
 
 	/* (non-Javadoc)

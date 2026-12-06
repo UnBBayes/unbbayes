@@ -642,5 +642,18 @@ public class GuiResources_pt extends ListResourceBundle {
 		{"loadWarningsClose", "Fechar"},
 		{"loadWarningsCopy", "Copiar"},
 		{"loadWarningsCopyToolTip", "Copiar os avisos para a área de transferência"},
+
+		// least/most probable explanation plug-in (issue #534)
+		{"lpeAlgorithmName", "Árvore de Junção - Menos PE"},
+		{"lpeAlgorithmDescription", "Explicação Menos Provável com Árvore de Junção"},
+		{"lpeComplementAlgorithmName", "Árvore de Junção - Menos PE, Compl"},
+		{"lpeComplementAlgorithmDescription", "Explicação Menos Provável com Árvore de Junção usando a MPE com valor complementar"},
+		{"mapAlgorithmName", "Máximo a Posteriori"},
+		{"mapAlgorithmDescription", "Explicação Mais Provável com Árvore de Junção"},
+		{"entropyArcExplanationName", "Explicação de arco baseada em entropia ({0})"},
+		{"bayesFactorArcExplanationName", "Explicação de arco por fator de Bayes ({0})"},
+		{"mapSelectNodes", "Selecione os nós a considerar:"},
+		{"mapIgnoreEvidence", "Ignorar a evidência nos nós não selecionados."},
+		{"lpeLabel", "Explicação menos provável"},
 	};
 }
