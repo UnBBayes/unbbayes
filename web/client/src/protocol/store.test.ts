@@ -1,0 +1,236 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NetworkStore, type SocketLike } from './store';
+import type { NetworkDoc } from './types';
+
+class FakeSocket implements SocketLike {
+  sent: Record<string, unknown>[] = [];
+  closed = false;
+  onopen: ((event: unknown) => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onclose: ((event: { code: number; reason?: string }) => void) | null = null;
+
+  constructor(readonly url: string) {}
+
+  send(data: string) {
+    this.sent.push(JSON.parse(data));
+  }
+
+  close() {
+    this.closed = true;
+  }
+
+  /** A message from the server. */
+  push(message: Record<string, unknown>) {
+    this.onmessage?.({ data: JSON.stringify(message) });
+  }
+
+  /** The connection drops. */
+  drop() {
+    this.onclose?.({ code: 1006 });
+  }
+
+  ops() {
+    return this.sent.filter((m) => m.type === 'op');
+  }
+}
+
+const garden: NetworkDoc = {
+  networkId: 'n1',
+  version: 2,
+  name: 'Garden',
+  nodes: [
+    { name: 'Rain', type: 'chance', states: ['yes', 'no'], parents: [], children: [], x: 100, y: 80, table: { rows: [{ given: {}, probabilities: [0.2, 0.8] }], defaultTable: false } },
+  ],
+  edges: [],
+  evidence: {},
+  defaultTables: [],
+};
+
+describe('NetworkStore', () => {
+  let sockets: FakeSocket[];
+  let store: NetworkStore;
+  let ids: number;
+
+  const socket = () => sockets[sockets.length - 1];
+
+  /** Connects and answers with a state and ready. */
+  function join(doc: NetworkDoc = garden) {
+    store.connect();
+    socket().push({ type: 'state', ...doc });
+    socket().push({ type: 'ready', networkId: doc.networkId, version: doc.version });
+  }
+
+  function answer(type: string, clientOpId: string, version: number, extra: Record<string, unknown> = {}) {
+    socket().push({ type, networkId: 'n1', version, clientOpId, logged: type === 'accepted', duplicate: false, ...extra });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sockets = [];
+    ids = 0;
+    store = new NetworkStore({
+      networkId: 'n1',
+      author: 'ana',
+      url: (since) => `ws://test/ws/networks/n1?since=${since}&author=ana`,
+      socketFactory: (url) => {
+        const s = new FakeSocket(url);
+        sockets.push(s);
+        return s;
+      },
+      newId: () => `id${++ids}`,
+      reconnectDelay: () => 100,
+      busyRetryMs: 50,
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('starts from the state and is ready after ready', () => {
+    const changes = vi.fn();
+    store.subscribe(changes);
+    join();
+    expect(socket().url).toContain('since=0');
+    expect(store.status).toBe('ready');
+    expect(store.confirmed?.version).toBe(2);
+    expect(store.view()).toBe(store.confirmed);
+    expect(changes).toHaveBeenCalled();
+  });
+
+  it('shows an edit at once and confirms it when accepted', async () => {
+    join();
+    const done = store.edit('add_node', { name: 'Sprinkler', states: ['on', 'off'], x: 300, y: 80 });
+    expect(store.view()?.nodes.map((n) => n.name)).toEqual(['Rain', 'Sprinkler']);
+    expect(store.confirmed?.nodes).toHaveLength(1);
+    expect(socket().ops()[0]).toMatchObject({ clientOpId: 'id1', action: 'add_node', baseVersion: 2 });
+
+    answer('accepted', 'id1', 3);
+    expect((await done).type).toBe('accepted');
+    expect(store.pending).toEqual([]);
+    expect(store.confirmed?.version).toBe(3);
+    expect(store.confirmed?.nodes.map((n) => n.name)).toEqual(['Rain', 'Sprinkler']);
+  });
+
+  it('rolls a rejected edit back and keeps its error', async () => {
+    join();
+    const done = store.edit('add_node', { name: 'Sprinkler', states: ['on', 'off'] });
+    expect(store.view()?.nodes).toHaveLength(2);
+    answer('rejected', 'id1', 2, { error: { code: 'too_large', message: 'too many nodes', hint: null } });
+    expect((await done).type).toBe('rejected');
+    expect(store.view()?.nodes).toHaveLength(1);
+    expect(store.lastRejection).toMatchObject({ action: 'add_node', error: { code: 'too_large' } });
+  });
+
+  it("applies other clients' ops in order, skips old ones and resyncs on a gap", () => {
+    join();
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'bob', clientOpId: 'b1', action: 'move_node', args: { name: 'Rain', x: 7, y: 8 } });
+    expect(store.confirmed).toMatchObject({ version: 3 });
+    expect(store.confirmed?.nodes[0]).toMatchObject({ x: 7, y: 8 });
+    // an op the store already has (e.g. from the state) changes nothing
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'bob', clientOpId: 'b1', action: 'move_node', args: { name: 'Rain', x: 0, y: 0 } });
+    expect(store.confirmed?.nodes[0]).toMatchObject({ x: 7, y: 8 });
+
+    // version 5 after 3: one is missing, so start again from the state
+    socket().push({ type: 'op', networkId: 'n1', version: 5, author: 'bob', clientOpId: 'b3', action: 'move_node', args: { name: 'Rain', x: 1, y: 1 } });
+    expect(sockets).toHaveLength(2);
+    expect(sockets[0].closed).toBe(true);
+    expect(socket().url).toContain('since=0');
+  });
+
+  it('resyncs on an accepted op the reducers do not know, such as an import', () => {
+    join();
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'bob', clientOpId: 'b1', action: 'import_network', args: { fileName: 'x.net' } });
+    expect(sockets).toHaveLength(2);
+    expect(socket().url).toContain('since=0');
+    socket().push({ type: 'state', ...garden, version: 3, name: 'Imported' });
+    expect(store.confirmed).toMatchObject({ version: 3, name: 'Imported' });
+  });
+
+  it('reconnects from its version and resends pending ops with the same id', () => {
+    join();
+    store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    expect(socket().ops()).toHaveLength(1);
+    socket().drop();
+    expect(store.status).toBe('connecting');
+    // while disconnected, edits wait
+    store.edit('move_node', { name: 'Rain', x: 3, y: 4 });
+    expect(store.view()?.nodes[0]).toMatchObject({ x: 3, y: 4 });
+
+    vi.advanceTimersByTime(100);
+    expect(sockets).toHaveLength(2);
+    expect(socket().url).toContain('since=2');
+    socket().push({ type: 'ready', networkId: 'n1', version: 2 });
+    expect(socket().ops().map((m) => m.clientOpId)).toEqual(['id1', 'id2']);
+  });
+
+  it("drops a pending op that comes back as its own replayed op, without applying it twice", () => {
+    join();
+    store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    socket().drop();
+    vi.advanceTimersByTime(100);
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'ana', clientOpId: 'id1', action: 'move_node', args: { name: 'Rain', x: 1, y: 2 } });
+    socket().push({ type: 'ready', networkId: 'n1', version: 3 });
+    expect(store.pending).toEqual([]);
+    expect(store.confirmed?.version).toBe(3);
+    expect(socket().ops()).toEqual([]);
+  });
+
+  it('a resend answered as a duplicate does not apply the op twice', () => {
+    join();
+    store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'bob', clientOpId: 'b1', action: 'move_node', args: { name: 'Rain', x: 5, y: 5 } });
+    // our op ran after bob's, so it got version 4
+    answer('accepted', 'id1', 4);
+    expect(store.confirmed?.nodes[0]).toMatchObject({ x: 1, y: 2 });
+    answer('accepted', 'id1', 4, { duplicate: true });
+    expect(store.confirmed?.version).toBe(4);
+  });
+
+  it('sends an op again when the server is busy', () => {
+    join();
+    store.edit('move_node', { name: 'Rain', x: 1, y: 2 });
+    answer('busy', 'id1', -1);
+    expect(store.pending).toHaveLength(1);
+    expect(socket().ops()).toHaveLength(1);
+    vi.advanceTimersByTime(50);
+    expect(socket().ops()).toHaveLength(2);
+    expect(socket().ops()[1].clientOpId).toBe('id1');
+  });
+
+  it('keeps the newest beliefs and says when they are stale', () => {
+    join();
+    expect(store.beliefsStale()).toBe(true);
+    socket().push({ type: 'beliefs', networkId: 'n1', version: 2, posteriors: [{ node: 'Rain', states: ['yes', 'no'], probabilities: [0.2, 0.8] }] });
+    expect(store.beliefsStale()).toBe(false);
+    socket().push({ type: 'beliefs', networkId: 'n1', version: 1, posteriors: [] });
+    expect(store.beliefs?.version).toBe(2);
+    store.edit('set_evidence', { evidence: { Rain: 'yes' } });
+    expect(store.beliefsStale()).toBe(true);
+  });
+
+  it('reads a table again when an op makes it stale', () => {
+    join();
+    socket().push({ type: 'op', networkId: 'n1', version: 3, author: 'bob', clientOpId: 'b1', action: 'add_node', args: { name: 'Wet', states: ['y', 'n'] } });
+    socket().push({ type: 'op', networkId: 'n1', version: 4, author: 'bob', clientOpId: 'b2', action: 'add_edge', args: { from: 'Rain', to: 'Wet' } });
+    expect(store.confirmed?.nodes[1].table).toBeNull();
+    const read = socket().ops().find((m) => m.action === 'get_cpt');
+    expect(read).toMatchObject({ args: { node: 'Wet' } });
+
+    const rows = [
+      { given: { Rain: 'yes' }, probabilities: [0.5, 0.5] },
+      { given: { Rain: 'no' }, probabilities: [0.5, 0.5] },
+    ];
+    answer('accepted', read!.clientOpId as string, 4, { logged: false, result: { ok: true, action: 'get_cpt', data: { rows, defaultTable: true } } });
+    expect(store.confirmed?.nodes[1].table).toEqual({ rows, defaultTable: true });
+  });
+
+  it('closes for good', () => {
+    join();
+    store.close();
+    expect(socket().closed).toBe(true);
+    expect(store.status).toBe('closed');
+    vi.advanceTimersByTime(10_000);
+    expect(sockets).toHaveLength(1);
+  });
+});
