@@ -72,7 +72,7 @@ into a fresh download and checks that it loads. The **supported** plug-ins each 
 | Plug-in | Version | Main changes |
 |---|---|---|
 | MEBN / PR-OWL (`unbbayes.prs.mebn`) | 1.20.19 | A query service that runs without the GUI; clearer SSBN errors and warnings. |
-| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.11 | The ZIP loads again. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.12 | The ZIP loads again. |
 | PR-OWL 2 text mode | 1.0.3 | Imported ontologies are resolved from local copies. |
 | Learning (`unbbayes.learning`) | 1.4.10 | Fixes to TAN, EM with missing data, weighted rows and parameter learning; data-loading errors are reported. |
 | Incremental learning | 1.2.5 | The new data set is used in the structure search. |
@@ -83,7 +83,7 @@ into a fresh download and checks that it loads. The **supported** plug-ins each 
 | Data mining (UnBMiner, experimental) | 1.2.8 | Windows in English and Portuguese; naive Bayes probabilities add up to 1 again (the Laplace correction was added once per value). |
 | Noisy-MAX | 0.1.3 | Weights and epsilon accept a decimal comma. |
 | OOBN | 1.3.5 | Compiling gives the sections in the same order every time; English texts fixed. |
-| MEDG (multi-entity decision graphs, experimental) | 0.0.3 | Opens its example offline; a tested try-it tutorial. |
+| MEDG (multi-entity decision graphs, experimental) | 0.0.5 | Opens its example offline; a tested try-it tutorial. The decision window opens on the question asked; its options are in Portuguese too. |
 | MLN, SBN, PRM, metaphor, UMP-ST (experimental) | see the release notes | Their ZIPs load; fixes listed in each `RELEASE.txt`. |
 
 The complete table of plug-in ZIPs, with the plug-ins each one needs, is in the

@@ -82,7 +82,7 @@ into a fresh download and checks that it loads. The **supported** plug-ins each 
 | Data mining (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Windows in English and Portuguese; naive Bayes probabilities add up to 1 again (the Laplace correction was added once per value). |
 | Noisy-MAX | {{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}} | Weights and epsilon accept a decimal comma. |
 | OOBN | {{plugin:unbbayes.prs.oobn}} | Compiling gives the sections in the same order every time; English texts fixed. |
-| MEDG (multi-entity decision graphs, experimental) | {{plugin:unbbayes.prs.medg}} | Opens its example offline; a tested try-it tutorial. |
+| MEDG (multi-entity decision graphs, experimental) | {{plugin:unbbayes.prs.medg}} | Opens its example offline; a tested try-it tutorial. The decision window opens on the question asked; its options are in Portuguese too. |
 | MLN, SBN, PRM, metaphor, UMP-ST (experimental) | see the release notes | Their ZIPs load; fixes listed in each `RELEASE.txt`. |
 
 The complete table of plug-in ZIPs, with the plug-ins each one needs, is in the

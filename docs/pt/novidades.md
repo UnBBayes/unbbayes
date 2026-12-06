@@ -74,7 +74,7 @@ experimentar.
 | Plug-in | Versão | Principais mudanças |
 |---|---|---|
 | MEBN / PR-OWL (`unbbayes.prs.mebn`) | 1.20.19 | Um serviço de consultas que roda sem a interface; erros e avisos de SSBN mais claros. |
-| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.11 | O ZIP volta a carregar. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.12 | O ZIP volta a carregar. |
 | PR-OWL 2 em modo texto | 1.0.3 | Ontologias importadas são lidas de cópias locais. |
 | Aprendizagem (`unbbayes.learning`) | 1.4.10 | Correções no TAN, no EM com dados faltantes, nas linhas com peso e na aprendizagem de parâmetros; erros ao ler os dados são informados. |
 | Aprendizagem incremental | 1.2.5 | O novo conjunto de dados é usado na busca da estrutura. |
@@ -85,7 +85,7 @@ experimentar.
 | Mineração de dados (UnBMiner, experimental) | 1.2.8 | Janelas em português e em inglês; as probabilidades do Bayes ingênuo voltam a somar 1 (a correção de Laplace era somada uma vez por valor). |
 | Noisy-MAX | 0.1.3 | Pesos e épsilon aceitam vírgula decimal. |
 | OOBN | 1.3.5 | Compilar dá as seções sempre na mesma ordem; textos em inglês corrigidos. |
-| MEDG (grafos de decisão multi-entidade, experimental) | 0.0.3 | Abre o exemplo sem internet; um tutorial testado para experimentar. |
+| MEDG (grafos de decisão multi-entidade, experimental) | 0.0.5 | Abre o exemplo sem internet; um tutorial testado para experimentar. A janela da decisão abre na pergunta feita; as opções estão também em português. |
 | MLN, SBN, PRM, metáfora, UMP-ST (experimentais) | veja as notas da versão | Os ZIPs carregam; as correções estão no `RELEASE.txt` de cada um. |
 
 A tabela completa dos ZIPs, com os plug-ins de que cada um precisa, está nas

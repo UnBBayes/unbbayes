@@ -84,7 +84,7 @@ experimentar.
 | Mineração de dados (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Janelas em português e em inglês; as probabilidades do Bayes ingênuo voltam a somar 1 (a correção de Laplace era somada uma vez por valor). |
 | Noisy-MAX | {{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}} | Pesos e épsilon aceitam vírgula decimal. |
 | OOBN | {{plugin:unbbayes.prs.oobn}} | Compilar dá as seções sempre na mesma ordem; textos em inglês corrigidos. |
-| MEDG (grafos de decisão multi-entidade, experimental) | {{plugin:unbbayes.prs.medg}} | Abre o exemplo sem internet; um tutorial testado para experimentar. |
+| MEDG (grafos de decisão multi-entidade, experimental) | {{plugin:unbbayes.prs.medg}} | Abre o exemplo sem internet; um tutorial testado para experimentar. A janela da decisão abre na pergunta feita; as opções estão também em português. |
 | MLN, SBN, PRM, metáfora, UMP-ST (experimentais) | veja as notas da versão | Os ZIPs carregam; as correções estão no `RELEASE.txt` de cada um. |
 
 A tabela completa dos ZIPs, com os plug-ins de que cada um precisa, está nas
