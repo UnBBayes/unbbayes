@@ -6,6 +6,7 @@ package unbbayes.gui.medg.ssid;
 import java.awt.GridLayout;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
+import java.util.ResourceBundle;
 
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -16,6 +17,7 @@ import javax.swing.border.TitledBorder;
 import org.apache.log4j.Logger;
 
 import unbbayes.gui.mebn.extension.ssbn.ISSBNOptionPanelBuilder;
+import unbbayes.gui.medg.ssid.resources.SSIDResources;
 import unbbayes.prs.mebn.ssbn.ISSBNGenerator;
 import unbbayes.prs.medg.ssid.SSIDGenerator;
 
@@ -32,6 +34,15 @@ public class SSIDOptionPanel extends JPanel implements ISSBNOptionPanelBuilder {
 	private Logger log = Logger.getLogger(getClass());
 
 	/**
+	 * The texts of this panel in the language UnBBayes runs in (#688). It is loaded with this plug-in's class
+	 * loader: the default one can't see the plug-in's classes.
+	 */
+	private ResourceBundle resource = unbbayes.util.ResourceController.newInstance().getBundle(
+			SSIDResources.class.getName(),
+			unbbayes.util.ResourceController.newInstance().getDefaultLocale(),
+			SSIDOptionPanel.class.getClassLoader());
+
+	/**
 	 * 
 	 */
 	public SSIDOptionPanel() {
@@ -40,7 +51,7 @@ public class SSIDOptionPanel extends JPanel implements ISSBNOptionPanelBuilder {
 	
 	protected void initComponents() {
 		this.setLayout(new GridLayout(0, 1));
-		this.setBorder(new TitledBorder("SSID"));
+		this.setBorder(new TitledBorder(resource.getString(SSIDResources.TITLE)));
 		
 		Boolean isToPostProcessDecisionNodes = null;
 		Boolean isToConnectSameResidentDecisionNodes = null;
@@ -51,8 +62,8 @@ public class SSIDOptionPanel extends JPanel implements ISSBNOptionPanelBuilder {
 			getLog().warn("Unknown type of ssid generator: " + ssidGenerator);
 		}
 
-		connectDecisionCheckBox = new JCheckBox("Automatically connect decision node instances", (isToPostProcessDecisionNodes!=null)?isToPostProcessDecisionNodes:false);
-		onlyConnectSameResidentDecisionCheckBox = new JCheckBox("Only connect decision nodes that were generated from same resident decision nodes.",  (isToConnectSameResidentDecisionNodes!=null)?isToConnectSameResidentDecisionNodes:false);
+		connectDecisionCheckBox = new JCheckBox(resource.getString(SSIDResources.CONNECT_DECISIONS), (isToPostProcessDecisionNodes!=null)?isToPostProcessDecisionNodes:false);
+		onlyConnectSameResidentDecisionCheckBox = new JCheckBox(resource.getString(SSIDResources.ONLY_SAME_RESIDENT),  (isToConnectSameResidentDecisionNodes!=null)?isToConnectSameResidentDecisionNodes:false);
 		
 		this.add(connectDecisionCheckBox);
 		this.add(onlyConnectSameResidentDecisionCheckBox);

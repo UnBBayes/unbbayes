@@ -81,6 +81,12 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 	private boolean isToConnectSameResidentDecisionNodes = true;
 
 	/**
+	 * The queries the caller asked, before {@link #preprocess(List, KnowledgeBase)} added the utility nodes.
+	 * {@link #postprocess(List, KnowledgeBase, SSBN)} names the influence diagram after them (#687).
+	 */
+	private List<Query> askedQueries = Collections.emptyList();
+
+	/**
 	 * Default constructor with no parameters is kept protected to allow inheritance.
 	 */
 	protected SSIDGenerator() {
@@ -115,6 +121,8 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 			                         MEBNException, 
 			                         OVInstanceFaultException, 
 			                         InvalidParentException {
+		// keep the asked queries, to name the diagram: preprocess adds the utility nodes to the same list
+		this.askedQueries = new ArrayList<Query>(listQueries);
 		// fill queries with utility nodes
 		this.preprocess(listQueries, kb);
 		// delegate to superclass
@@ -322,6 +330,13 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 		// this is the actual ID (i.e. SSID) to compile
 		Network influenceDiagram = ssbn.getNetwork();
 		
+		// the window's title is the network's name: name it after the question, not every node asked (#687)
+		influenceDiagram.setName(diagramName(askedQueries));
+		// the SSBN builder lays the nodes out in a wide staircase far from the origin: the window would open on
+		// an empty part of the drawing (#687). Lay them out in rows from the top-left corner, as the MEBN window
+		// does for an SSBN (MEBNNetworkWindow)
+		new unbbayes.util.GraphLayoutUtil(influenceDiagram).doLayout();
+		
 		// A copy of the SSID for debugging, in the working folder: only in debug mode, or every query leaves
 		// a tempSSID.net file in the user's folder (#681)
 		if (unbbayes.util.Debug.isDebugMode()) {
@@ -383,6 +398,8 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 			// following SwingUtilities trick avoids runtime exception in merge sort when adding internal windows (bug in swing + newer jre)
 			// use following if experiencing thread conflicts
 			final NetworkWindow threadModule = idModule;
+			// the node of the first question asked: the window opens on it (#687)
+			final Node asked = askedQueries.isEmpty() ? null : nodeOf(ssbn.getNetwork(), askedQueries.get(0));
         	SwingUtilities.invokeLater(new Runnable(){
         		public void run(){
         			// add/show popup
@@ -402,6 +419,13 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
         			getMediator().getScreen().getUnbbayesFrame().repaint();
         			threadModule.repaint();
         			threadModule.getNetWindowCompilation().getPropagate().doClick();
+        			
+        			// once the compiled view is drawn: fit the boxes to their names, and show the node asked about
+        			SwingUtilities.invokeLater(new Runnable() {
+        				public void run() {
+        					fitDecisionsAndShow(threadModule, asked);
+        				}
+        			});
         		}
         	});
         
@@ -410,6 +434,90 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 		return ssbn;
 	}
 	
+
+	/**
+	 * Names an influence diagram after the questions asked: "SSID: " and each query as
+	 * {@code Node(arg1, arg2)}, e.g. {@code SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)} (#687). The window
+	 * that shows the diagram takes this name as its title.
+	 * @param queries the queries the caller asked, without the utility nodes the generator adds
+	 * @return the name; just "SSID" when there are no queries
+	 */
+	public static String diagramName(List<Query> queries) {
+		StringBuilder name = new StringBuilder("SSID");
+		String separator = ": ";
+		for (Query query : queries) {
+			name.append(separator).append(query.getResidentNode().getName()).append('(');
+			String comma = "";
+			for (unbbayes.prs.mebn.ssbn.OVInstance argument : query.getArguments()) {
+				name.append(comma).append(argument.getEntity().getInstanceName());
+				comma = ", ";
+			}
+			name.append(')');
+			separator = ", ";
+		}
+		return name.toString();
+	}
+
+	/**
+	 * Makes the SSID window readable once it shows the compiled diagram (#687):
+	 * <ul>
+	 * <li>decision and utility boxes are drawn at the default size, too small for names like
+	 * {@code AllowableCatchVolume__NORTHSEA_YEAR2015} ("All..."): widen them to fit the name. Chance nodes keep
+	 * the size of their probability bars;</li>
+	 * <li>the diagram can be deep, one row of nodes per time step: scroll the drawing so the node asked about is
+	 * near its top-left corner.</li>
+	 * </ul>
+	 * Call on the event dispatch thread.
+	 * @param window the window of the diagram
+	 * @param asked the node asked about, or null to leave the drawing at its corner
+	 */
+	protected static void fitDecisionsAndShow(NetworkWindow window, Node asked) {
+		unbbayes.gui.GraphPane pane = window.getGraphPane();
+		for (java.awt.Component component : pane.getComponents()) {
+			if (component instanceof unbbayes.draw.UShapeDecisionNode
+					|| component instanceof unbbayes.draw.UShapeUtilityNode) {
+				unbbayes.draw.UShape shape = (unbbayes.draw.UShape) component;
+				// resizing also moves the shape's arcs; it leaves the shape marked as resized: clear that. The
+				// shape keeps the outline it paints until update() recomputes it from the new size, and the
+				// pane rebuilds shapes from the node's size: keep the new size there too
+				shape.resizeToFitText();
+				shape.getNode().setSize(shape.getWidth(), shape.getHeight());
+				shape.setState(unbbayes.draw.UShape.STATE_NONE, null);
+				shape.update();
+			}
+		}
+		pane.repaint();
+		if (asked != null) {
+			// leave room above and left of the node, so its parents (the row above) show too
+			window.getJspGraph().getViewport().setViewPosition(new java.awt.Point(
+					(int) Math.max(0, asked.getPosition().getX() - 100),
+					(int) Math.max(0, asked.getPosition().getY() - 300)));
+		}
+	}
+
+	/**
+	 * Finds the node a query asks about in a situation-specific network. Its name is the resident node's
+	 * name, two underscores, and the arguments joined by one underscore, e.g.
+	 * {@code AllowableCatchVolume__NORTHSEA_YEAR2015}. The case is ignored: an entity can get its name in
+	 * another case from the knowledge base ({@code year2014}).
+	 * @param network the generated network
+	 * @param query the query
+	 * @return the node, or null if the network has none with that name
+	 */
+	public static Node nodeOf(Network network, Query query) {
+		StringBuilder name = new StringBuilder(query.getResidentNode().getName()).append("__");
+		String underscore = "";
+		for (unbbayes.prs.mebn.ssbn.OVInstance argument : query.getArguments()) {
+			name.append(underscore).append(argument.getEntity().getInstanceName());
+			underscore = "_";
+		}
+		for (Node node : network.getNodes()) {
+			if (node.getName().equalsIgnoreCase(name.toString())) {
+				return node;
+			}
+		}
+		return null;
+	}
 
 	/**
 	 * Nodes that were generated from {@link MultiEntityDecisionNode} and {@link MultiEntityUtilityNode}
