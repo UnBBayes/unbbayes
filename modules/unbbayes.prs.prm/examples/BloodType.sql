@@ -8,7 +8,7 @@ CREATE TABLE "Person" (
 	 "id" 	 VARCHAR2(300) 	 not null,
 	 "Father" 	 VARCHAR2(300) 	 not null,
 	 "Mother" 	 VARCHAR2(300) 	 not null,
-	 "BloodTp" 	 VARCHAR2(300) 	 
+	 "BloodType" 	 VARCHAR2(300) 	 
 );
 ALTER TABLE "Person" ADD CONSTRAINT PK_Person PRIMARY KEY ("id");
 ALTER TABLE "Person" ADD CONSTRAINT CK_BloodType CHECK ( "BloodType" IN ('A', 'B', 'AB', 'O'));
@@ -33,6 +33,6 @@ COMMENT ON COLUMN Person.BloodType IS 'Person.BloodType()[ FK_Person_Father ] , 
 
 /* Storing data entries */
 
-INSERT INTO "Person" (Mother, id, BloodTp, Father) VALUES ('Mary', 'George Washington', NULL, 'Augustine');
-INSERT INTO "Person" (Mother, id, BloodTp, Father) VALUES (NULL, 'Augustine', NULL, NULL);
-INSERT INTO "Person" (Mother, id, BloodTp, Father) VALUES (NULL, 'Mary', NULL, NULL);
+INSERT INTO "Person" (Mother, id, BloodType, Father) VALUES ('Mary', 'George Washington', NULL, 'Augustine');
+INSERT INTO "Person" (Mother, id, BloodType, Father) VALUES (NULL, 'Augustine', NULL, NULL);
+INSERT INTO "Person" (Mother, id, BloodType, Father) VALUES (NULL, 'Mary', NULL, NULL);
