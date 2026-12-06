@@ -213,6 +213,9 @@ public class AssistantTest {
 		assertEquals(Assistant.MAX_ROUNDS, turn.getSteps().size());
 		assertEquals(Assistant.MAX_ROUNDS + 1, model.requests.size());
 		assertFalse("the last call has no tools", model.requests.get(Assistant.MAX_ROUNDS).json().has("tools"));
+		// and it is told not to work numbers out without tools (#711)
+		org.json.JSONArray last = model.requests.get(Assistant.MAX_ROUNDS).json().getJSONArray("messages");
+		assertEquals(Assistant.LIMIT_NOTE, last.getJSONObject(last.length() - 1).getString("content"));
 	}
 
 	/**

@@ -55,7 +55,15 @@ public class Assistant {
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
 	/** Most model calls for one user message, so a confused model cannot loop forever. */
-	public static final int MAX_ROUNDS = 10;
+	public static final int MAX_ROUNDS = 24;
+	/**
+	 * Sent when {@link #MAX_ROUNDS} is reached. The model answers without tools, so it must not
+	 * work out probabilities itself (a model that builds one edit per reply ran out mid-build
+	 * and then computed posteriors by hand, which the number check flagged; #711).
+	 */
+	static final String LIMIT_NOTE = "(UnBBayes: the tool limit for this message was reached. Say briefly what "
+			+ "you did and what is left, and that the user can say \"continue\". Do not state any probability or "
+			+ "number that a tool did not give you.)";
 	/** Docs sections returned per search. */
 	static final int DOCS_HITS = 3;
 
@@ -626,7 +634,7 @@ public class Assistant {
 		}
 		// too many rounds: ask the model to answer with what it has, without tools
 		messages.add(new JSONObject().put("role", "user").put("content",
-				"(UnBBayes: the tool limit for this message was reached. Answer now with what you have.)"));
+				LIMIT_NOTE));
 		ChatClient.Reply reply = client.complete(messages, null);
 		messages.add(reply.getMessage());
 		return finish(reply.getText(), steps, null, made, sources);
