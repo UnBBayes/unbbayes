@@ -241,6 +241,43 @@ public class AssistantTest {
 		assertEquals(1, model.requests.size());
 	}
 
+	/**
+	 * On an empty network, a long text answer with no tools is a network described, not built:
+	 * it goes back to the tools once (#719). A short reply is let through.
+	 */
+	@Test
+	public void anEmptyNetworkDescribedNotBuiltGoesBackToTheTools() throws Exception {
+		NetworkSession empty = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("NewBN"),
+				new javax.swing.undo.UndoManager(), null);
+		FakeTransport m = new FakeTransport();
+		Assistant a = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), m),
+				new SessionWorkspace(empty, registry), registry, null, Locale.ENGLISH, false);
+		StringBuilder essay = new StringBuilder("Here is a small network: Disease causes Symptom.");
+		while (essay.length() < Assistant.NO_TOOLS_MIN_LENGTH) {
+			essay.append(" It shows how a cause raises the chance of its effect.");
+		}
+		// a read first, as qwen3.5:9b did ("the user will ask me to proceed"): still sent back
+		m.calls(null, "describe_network", "{}").text(essay.toString()).calls(null, "add_node", "{'name': 'Disease', 'states': ['yes', 'no']}").text("Built.");
+		assertEquals("Built.", a.ask("Build a small network with me.").getText());
+		JSONArray second = m.requests.get(2).json().getJSONArray("messages");
+		assertEquals(Assistant.NO_TOOLS_NOTE, second.getJSONObject(second.length() - 1).getString("content"));
+
+		m.text("Hi! I help with UnBBayes.");
+		assertEquals("Hi! I help with UnBBayes.", a.ask("Hello").getText()); // short: shown
+	}
+
+	/** On a network that has nodes, a text answer without tools is shown (an explanation). */
+	@Test
+	public void aTextAnswerOnALoadedNetworkIsShown() throws Exception {
+		StringBuilder essay = new StringBuilder("Arrows point from cause to effect.");
+		while (essay.length() < Assistant.NO_TOOLS_MIN_LENGTH) {
+			essay.append(" That is the usual way to draw them.");
+		}
+		model.text(essay.toString());
+		assertEquals(essay.toString(), assistant.ask("Why that direction?").getText());
+		assertEquals(1, model.requests.size());
+	}
+
 	@Test
 	public void stopsAfterMaxRounds() throws Exception {
 		for (int i = 0; i < Assistant.MAX_ROUNDS; i++) {

@@ -79,6 +79,19 @@ public class Assistant {
 			+ "one step at a time. Build or change the network with the edit tools (put table values in with "
 			+ "set_cpt, not in your text), show results with show_in_window, and quote only numbers the tools "
 			+ "return. If no tool can answer, say so briefly without those numbers.)";
+	/**
+	 * Sent once per message when the network is empty, nothing was built or shown (reads such as
+	 * describe_network may have run), and the model answered in text (#719): in the hands-on
+	 * evaluation, qwen3.5:9b answered "build a small network with me" with a description of a
+	 * network it never built, or with "the user will ask me to proceed".
+	 */
+	static final String NO_TOOLS_NOTE = "(UnBBayes: your reply was not shown to the user. The network is empty "
+			+ "and nothing happened in the user's window. If the user wants a network, build it now with the "
+			+ "edit tools, explaining each step as you go, without waiting to be asked, then show it working "
+			+ "with show_in_window. If they asked a question rather than for a network, give the same answer "
+			+ "again.)";
+	/** Shorter text answers than this on an empty network are let through: a greeting or a redirect. */
+	static final int NO_TOOLS_MIN_LENGTH = 160;
 	/** What {@link Workspace#SHOW} does, for the model. */
 	static final String SHOW_DESCRIPTION = "Works in the user's window, so they watch it happen: compiles the "
 			+ "network if needed (the window switches to run mode with probability bars), removes the evidence in "
@@ -477,7 +490,8 @@ public class Assistant {
 				+ "numbers you say are illustrative, which they can change). Give each node x and y so causes "
 				+ "sit above their effects, about 150 pixels apart, and no arrow passes behind a node. "
 				+ "Before each step, explain in plain words why, and how they would do the same by hand in "
-				+ "UnBBayes. Then offer to show it working with show_in_window.\n"
+				+ "UnBBayes. Do every step in the same message, without stopping to ask, unless the user asked "
+				+ "you to wait between steps; then show it working with show_in_window.\n"
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				+ "7. Be brief. Answer in the user's language (their interface language is "
@@ -776,6 +790,14 @@ public class Assistant {
 							.put("content", String.format(TOOLS_NOTE, String.join(", ", guessed))));
 					continue;
 				}
+				if (!sentBack && round < MAX_ROUNDS - 1 && made.isEmpty() && turnShown.isEmpty()
+						&& reply.getText() != null && reply.getText().trim().length() >= NO_TOOLS_MIN_LENGTH
+						&& networkIsEmpty()) {
+					// described a network instead of building it: once per message, back to the tools
+					sentBack = true;
+					messages.add(new JSONObject().put("role", "user").put("content", NO_TOOLS_NOTE));
+					continue;
+				}
 				return finish(reply.getText(), steps, null, made, sources);
 			}
 			String note = reply.getText() == null ? "" : reply.getText().trim();
@@ -939,6 +961,20 @@ public class Assistant {
 		unsupported.addAll(NumberCheck.unsupported(text, knownText));
 		return new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
 				new ArrayList<String>(sources), turnShown, turnNotes);
+	}
+
+	/**
+	 * True if the workspace's network has no nodes. Asked of the workspace directly, so the
+	 * conversation and the known numbers do not change; false if it cannot tell.
+	 */
+	private boolean networkIsEmpty() {
+		try {
+			ActionResult r = workspace.read("describe_network", new JSONObject());
+			return r.isOk() && r.getData() != null && r.getData().optJSONArray("nodes") != null
+					&& r.getData().getJSONArray("nodes").length() == 0;
+		} catch (RuntimeException e) {
+			return false;
+		}
 	}
 
 	/** Records a step and tells the listener. */
