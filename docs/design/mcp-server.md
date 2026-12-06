@@ -1,6 +1,6 @@
 # The UnBBayes MCP server: why it is useful, and how it grows
 
-**Status:** Draft, waiting for Rommel (gate:rommel) · **Issue:** #730 · **Updated:** 2026-12-05
+**Status:** Approved by Rommel (2026-12-06) · **Issue:** #730 · **Updated:** 2026-12-05
 
 Builds on what exists: the stdio server in `mcp/` (#139, #186, #487), the
 [action layer](../developer/action-layer.md) behind it, the Claude Desktop extension (#679),
