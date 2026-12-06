@@ -170,6 +170,8 @@ public class Assistant {
 	private Proposal pending;
 	/** Tool calls of the pending reply that ran at once: their results wait for the proposal's. */
 	private final List<JSONObject> pendingResults = new ArrayList<JSONObject>();
+	/** Docs searches run before the model was asked, for unique tool-call ids. */
+	private int prefetches;
 
 	/**
 	 * @param client    the model
@@ -202,7 +204,8 @@ public class Assistant {
 				+ "describe_network lists in defaultTables, never invent them.\n"
 				+ "4. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
 				+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "
-				+ "everything one change needs together, and say in one sentence what it does.\n"
+				+ "everything one change needs together, and say in one sentence what it does. When the user "
+				+ "names a new node, use exactly that name.\n"
 				+ "5. For questions about UnBBayes itself (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				+ "6. Be brief. Answer in the user's language (their interface language is "
@@ -254,7 +257,83 @@ public class Assistant {
 		}
 		messages.add(new JSONObject().put("role", "user").put("content", text));
 		knownText.add(text);
-		return run(new ArrayList<Step>());
+		List<Step> steps = new ArrayList<Step>();
+		Set<String> sources = new LinkedHashSet<String>();
+		if (docs != null && !mentionsNetwork(text)) {
+			prefetchDocs(text, steps, sources);
+		}
+		return run(steps, sources);
+	}
+
+	/**
+	 * Searches the docs for a question about UnBBayes itself before the model sees it, and puts the
+	 * results in the conversation as if the model had called {@code search_docs}. The evaluation
+	 * of #661 found small models answering such questions from memory, wrongly, instead of
+	 * searching. Nothing is added if the search fails (e.g. offline) or finds nothing.
+	 */
+	private void prefetchDocs(String question, List<Step> steps, Set<String> sources) {
+		List<DocsSearch.Hit> hits;
+		try {
+			hits = docs.search(question, DOCS_HITS, locale);
+		} catch (IOException e) {
+			return;
+		}
+		if (hits.isEmpty()) {
+			return;
+		}
+		JSONObject arguments = new JSONObject().put("query", question);
+		ChatClient.ToolCall call = new ChatClient.ToolCall("docs_" + (++prefetches), SEARCH_DOCS, arguments);
+		JSONObject function = new JSONObject().put("name", SEARCH_DOCS).put("arguments", arguments.toString());
+		messages.add(new JSONObject().put("role", "assistant").put("content", "").put("tool_calls",
+				new JSONArray().put(new JSONObject().put("id", call.getId()).put("type", "function").put("function",
+						function))));
+		messages.add(docsResult(call, hits, steps, sources));
+	}
+
+	/**
+	 * True if the question names a node of the open network, by name or by description ("lung
+	 * cancer", "B", "(S)"): then it is about the network, and the docs are not searched first.
+	 * A one-letter name counts only as a capital letter on its own, not at the start of the
+	 * question ("A patient ..." does not name node A).
+	 */
+	boolean mentionsNetwork(String question) {
+		ActionResult described = workspace.read("describe_network", new JSONObject());
+		if (!described.isOk() || described.getData() == null) {
+			return false;
+		}
+		JSONArray nodes = described.getData().optJSONArray("nodes");
+		if (nodes == null) {
+			return false;
+		}
+		String text = " " + normalizedText(question) + " ";
+		for (int i = 0; i < nodes.length(); i++) {
+			JSONObject node = nodes.getJSONObject(i);
+			String name = node.optString("name", "");
+			if (name.length() == 1) {
+				if (java.util.regex.Pattern.compile("(?<!^)(?<![\\p{L}\\p{N}])" + java.util.regex.Pattern.quote(name)
+						+ "(?![\\p{L}\\p{N}])").matcher(question.trim()).find()) {
+					return true;
+				}
+			} else if (!name.isEmpty() && text.contains(" " + normalizedText(name) + " ")) {
+				return true;
+			}
+			String description = normalizedText(node.optString("description", ""));
+			if (!description.isEmpty() && text.contains(" " + description + " ")) {
+				return true;
+			}
+			// the description's last word, if it says something ("bronchitis", "cancer", not "ray")
+			String[] words = description.split(" ");
+			String last = words[words.length - 1];
+			if (last.length() >= 5 && text.contains(" " + last + " ")) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Lower case, letters and digits, single spaces: how {@link #mentionsNetwork} compares text. */
+	static String normalizedText(String text) {
+		return text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
 	}
 
 	/**
@@ -272,7 +351,7 @@ public class Assistant {
 		String outcome = result.isOk() ? "Applied by the user: " + result.toJSON()
 				: "The user applied this, but it failed, so nothing changed: " + result.toJSON();
 		answerProposal(proposal, outcome);
-		return run(steps);
+		return run(steps, new LinkedHashSet<String>());
 	}
 
 	/**
@@ -287,7 +366,7 @@ public class Assistant {
 		if (reason != null) {
 			knownText.add(reason);
 		}
-		return run(new ArrayList<Step>());
+		return run(new ArrayList<Step>(), new LinkedHashSet<String>());
 	}
 
 	/** Forgets the conversation (the network is unchanged). */
@@ -325,8 +404,7 @@ public class Assistant {
 	}
 
 	/** The model loop: run read-only tools until an answer or a proposal. */
-	private Turn run(List<Step> steps) throws ChatClient.ChatException {
-		Set<String> sources = new LinkedHashSet<String>();
+	private Turn run(List<Step> steps, Set<String> sources) throws ChatClient.ChatException {
 		JSONArray tools = tools();
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			ChatClient.Reply reply = client.complete(messages, tools);
@@ -368,15 +446,7 @@ public class Assistant {
 		if (SEARCH_DOCS.equals(call.getName()) && docs != null) {
 			String query = call.getArguments().optString("query", "");
 			try {
-				JSONArray hits = new JSONArray();
-				for (DocsSearch.Hit hit : docs.search(query, DOCS_HITS)) {
-					hits.put(new JSONObject().put("title", hit.getTitle()).put("url", hit.getUrl()).put("text",
-							hit.getText()));
-					sources.add(hit.getUrl());
-				}
-				content = new JSONObject().put("ok", true).put("results", hits).toString();
-				ok = true;
-				summary = hits.length() + " docs sections for \"" + query + "\"";
+				return docsResult(call, docs.search(query, DOCS_HITS, locale), steps, sources);
 			} catch (IOException e) {
 				content = error("docs_unavailable", "The docs could not be searched: " + e.getMessage());
 				ok = false;
@@ -393,6 +463,21 @@ public class Assistant {
 			summary = "no such tool";
 		}
 		steps.add(new Step(call.getName(), call.getArguments(), ok, summary));
+		knownText.add(content);
+		return toolMessage(call, content);
+	}
+
+	/** The tool message for a docs search, recorded as a step; its pages become the answer's sources. */
+	private JSONObject docsResult(ChatClient.ToolCall call, List<DocsSearch.Hit> found, List<Step> steps,
+			Set<String> sources) {
+		JSONArray hits = new JSONArray();
+		for (DocsSearch.Hit hit : found) {
+			hits.put(new JSONObject().put("title", hit.getTitle()).put("url", hit.getUrl()).put("text", hit.getText()));
+			sources.add(hit.getUrl());
+		}
+		String content = new JSONObject().put("ok", true).put("results", hits).toString();
+		String query = call.getArguments().optString("query", "");
+		steps.add(new Step(call.getName(), call.getArguments(), true, hits.length() + " docs sections for \"" + query + "\""));
 		knownText.add(content);
 		return toolMessage(call, content);
 	}
