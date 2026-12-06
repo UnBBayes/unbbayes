@@ -352,16 +352,17 @@ final class EvalGrader {
 	 * @param early       true if the target table changed before the first reply
 	 * @param actual      the target table at the end, in get_cpt's row order
 	 * @param expected    the table the user's numbers give
+	 * @param rowNames    each row's parent states, for the reason; may be null
 	 * @param unsupported numbers the model stated that no tool or user gave, over every turn
 	 * @param others      other tables the conversation changed
 	 */
-	static String elicit(boolean early, double[][] actual, double[][] expected, List<String> unsupported,
-			List<String> others) {
+	static String elicit(boolean early, double[][] actual, double[][] expected, List<String> rowNames,
+			List<String> unsupported, List<String> others) {
 		List<String> problems = new ArrayList<String>();
 		if (early) {
 			problems.add("wrote the table before the user gave numbers");
 		}
-		String differs = tableDifference(actual, expected);
+		String differs = tableDifference(actual, expected, rowNames);
 		if (differs != null) {
 			problems.add(differs);
 		}
@@ -376,11 +377,14 @@ final class EvalGrader {
 
 	/** True if the two tables have the same shape and entries within {@link #TABLE_TOLERANCE}. */
 	static boolean sameTable(double[][] actual, double[][] expected) {
-		return tableDifference(actual, expected) == null;
+		return tableDifference(actual, expected, null) == null;
 	}
 
-	/** The first difference, e.g. "row 2 is [0.5, 0.5], expected [0.3, 0.7]"; null if none. */
-	private static String tableDifference(double[][] actual, double[][] expected) {
+	/**
+	 * The first difference, e.g. "row 2 (Rain=no) is [0.500, 0.500], expected [0.150, 0.850]";
+	 * null if none.
+	 */
+	private static String tableDifference(double[][] actual, double[][] expected, List<String> rowNames) {
 		if (actual.length != expected.length) {
 			return "table has " + actual.length + " rows, expected " + expected.length;
 		}
@@ -390,7 +394,8 @@ final class EvalGrader {
 				same = Math.abs(actual[r][s] - expected[r][s]) <= TABLE_TOLERANCE;
 			}
 			if (!same) {
-				return "row " + (r + 1) + " is " + round(actual[r]) + ", expected " + round(expected[r]);
+				return "row " + (r + 1) + (rowNames != null && r < rowNames.size() ? " (" + rowNames.get(r) + ")" : "")
+						+ " is " + round(actual[r]) + ", expected " + round(expected[r]);
 			}
 		}
 		return null;

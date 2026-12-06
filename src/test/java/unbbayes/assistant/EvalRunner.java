@@ -139,15 +139,7 @@ public final class EvalRunner {
 					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
 			Assistant.Turn turn = assistant.ask(task.getString("question"));
 			answer = turn.getText();
-			for (Assistant.Step step : turn.getSteps()) {
-				tools.add(step.getTool() + (step.isOk() ? "" : " (failed)"));
-			}
-			for (Assistant.Change change : turn.getChanges()) {
-				tools.add("change: " + change.getCalls().size() + " edit(s)");
-			}
-			for (Assistant.Shown shown : turn.getShown()) {
-				tools.add("shown " + shown.getEvidence());
-			}
+			tools.addAll(describe(turn));
 			List<String> firstNotes = notes(assistant.getMessages());
 			tools.addAll(firstNotes);
 			if ("number".equals(kind)) {
@@ -170,9 +162,7 @@ public final class EvalRunner {
 				for (int i = 0; i < replies.length() && !EvalGrader.sameTable(rows(session, target), expected); i++) {
 					Assistant.Turn next = assistant.ask(replies.getString(i));
 					tools.add("reply " + (i + 1) + ":");
-					for (Assistant.Step step : next.getSteps()) {
-						tools.add(step.getTool() + (step.isOk() ? "" : " (failed)"));
-					}
+					tools.addAll(describe(next));
 					unsupported.addAll(next.getUnsupportedNumbers());
 					answers.append(" / ").append(next.getText());
 				}
@@ -182,8 +172,8 @@ public final class EvalRunner {
 				tablesBefore.remove(target);
 				Map<String, List<Float>> others = tables(net);
 				others.remove(target);
-				failure = EvalGrader.elicit(early, rows(session, target), expected, unsupported,
-						changed(tablesBefore, others));
+				failure = EvalGrader.elicit(early, rows(session, target), expected, rowNames(session, target),
+						unsupported, changed(tablesBefore, others));
 			} else if ("edit".equals(kind)) {
 				if (!ASK_FIRST) {
 					failure = EvalGrader.edit(net, expect); // the edits already ran, as in the app
@@ -239,6 +229,46 @@ public final class EvalRunner {
 			if (!e.getValue().equals(after.get(e.getKey()))) {
 				ret.add(e.getKey());
 			}
+		}
+		return ret;
+	}
+
+	/**
+	 * What one turn did, for the tools column: each step (a failed one with the start of its
+	 * error, so a run of failures can be told apart), each change with its edit calls, and each
+	 * evidence shown.
+	 */
+	static List<String> describe(Assistant.Turn turn) {
+		List<String> ret = new ArrayList<String>();
+		for (Assistant.Step step : turn.getSteps()) {
+			String why = step.getSummary() == null ? "" : step.getSummary();
+			ret.add(step.getTool() + (step.isOk() ? ""
+					: " (failed" + (why.isEmpty() ? "" : ": " + (why.length() > 120 ? why.substring(0, 120) + "…" : why)) + ")"));
+		}
+		for (Assistant.Change change : turn.getChanges()) {
+			List<String> names = new ArrayList<String>();
+			for (ChatClient.ToolCall call : change.getCalls()) {
+				names.add(call.getName());
+			}
+			ret.add("change: " + String.join(" + ", names));
+		}
+		for (Assistant.Shown shown : turn.getShown()) {
+			ret.add("shown " + shown.getEvidence());
+		}
+		return ret;
+	}
+
+	/** Each row of a node's table as its parents' states, e.g. "Burglary=yes, Earthquake=no". */
+	private List<String> rowNames(NetworkSession session, String node) {
+		JSONArray rows = check(registry.run(session, "get_cpt", new JSONObject().put("node", node))).getJSONArray("rows");
+		List<String> ret = new ArrayList<String>();
+		for (int r = 0; r < rows.length(); r++) {
+			JSONObject given = rows.getJSONObject(r).getJSONObject("given");
+			List<String> parts = new ArrayList<String>();
+			for (String parent : new java.util.TreeSet<String>(given.keySet())) {
+				parts.add(parent + "=" + given.getString(parent));
+			}
+			ret.add(String.join(", ", parts));
 		}
 		return ret;
 	}

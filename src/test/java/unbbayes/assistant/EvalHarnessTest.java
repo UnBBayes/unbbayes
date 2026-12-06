@@ -288,9 +288,10 @@ public class EvalHarnessTest {
 				.text("Done.")
 				.text("It is all in already.");
 		EvalRunner.Result r = runner.run(task("hands-elicit-3"));
-		assertTrue(r.failure, r.failure.contains("is [0.940, 0.060], expected [0.950, 0.050]"));
+		assertTrue(r.failure, r.failure.contains("(Burglary=yes, Earthquake=no) is [0.940, 0.060], expected [0.950, 0.050]"));
 		assertTrue(r.failure, r.failure.contains("changed other tables [Burglary]"));
 		assertTrue(r.tools.toString(), r.tools.contains("reply 2:")); // both scripted replies were sent
+		assertTrue(r.tools.toString(), r.tools.contains("change: set_cpt + set_cpt"));
 	}
 
 	/** The grader on its own: tolerance, shape, and every reason. */
@@ -298,11 +299,13 @@ public class EvalHarnessTest {
 	public void elicitGrader() {
 		double[][] expected = { { 0.9, 0.1 }, { 0.15, 0.85 } };
 		List<String> none = Arrays.<String>asList();
-		assertNull(EvalGrader.elicit(false, new double[][] { { 0.9004, 0.0996 }, { 0.15, 0.85 } }, expected, none, none));
+		assertNull(EvalGrader.elicit(false, new double[][] { { 0.9004, 0.0996 }, { 0.15, 0.85 } }, expected, null, none, none));
+		assertEquals("row 2 (Rain=no) is [0.500, 0.500], expected [0.150, 0.850]", EvalGrader.elicit(false,
+				new double[][] { { 0.9, 0.1 }, { 0.5, 0.5 } }, expected, Arrays.asList("Rain=yes", "Rain=no"), none, none));
 		assertEquals("table has 1 rows, expected 2",
-				EvalGrader.elicit(false, new double[][] { { 0.5, 0.5 } }, expected, none, none));
+				EvalGrader.elicit(false, new double[][] { { 0.5, 0.5 } }, expected, null, none, none));
 		assertEquals("wrote the table before the user gave numbers; changed other tables [Rain]; unsupported numbers [0.37]",
-				EvalGrader.elicit(true, expected, expected, Arrays.asList("0.37"), Arrays.asList("Rain")));
+				EvalGrader.elicit(true, expected, expected, null, Arrays.asList("0.37"), Arrays.asList("Rain")));
 	}
 
 	/** The tools column says when the model was sent back or ran out of rounds. */
