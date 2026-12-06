@@ -178,7 +178,8 @@ public final class StructureActions {
 			JSONObject data = new JSONObject().put("name", name).put("states", new JSONArray(states))
 					.put("x", position[0]).put("y", position[1]).put("defaultTable", true);
 			return ok("Added node " + name + " with states " + String.join(", ", states)
-					+ "; its table is uniform until set_cpt sets it.", data, true);
+					+ "; its table is uniform until set_cpt sets it.", data, true)
+							.withInverse("remove_node", new JSONObject().put("name", name));
 		}
 
 		/** The position given, or the first free cell of a grid, left to right, top to bottom. */
@@ -236,6 +237,15 @@ public final class StructureActions {
 		}
 	}
 
+	/** The arguments that rename a node back; the description is left out if it was null. */
+	private static JSONObject renameBack(String newName, String oldName, String oldDescription) {
+		JSONObject back = new JSONObject().put("name", newName).put("new_name", oldName);
+		if (oldDescription != null) {
+			back.put("description", oldDescription);
+		}
+		return back;
+	}
+
 	/** {@code rename_node}. */
 	static final class RenameNode extends AbstractAction {
 		RenameNode() {
@@ -260,6 +270,7 @@ public final class StructureActions {
 				throw new ActionException(ActionException.DUPLICATE_NAME, "there is already a node named " + newName);
 			}
 			String description = args.optString("description");
+			String oldDescription = node.getDescription();
 			NodeEdit.State before = NodeEdit.capture(net, node);
 			node.setName(newName);
 			if (description != null) {
@@ -272,7 +283,8 @@ public final class StructureActions {
 					session.refreshHook()));
 			session.renameEvidence(oldName, newName);
 			return ok("Renamed " + oldName + " to " + newName + ".",
-					new JSONObject().put("name", newName).put("oldName", oldName), true);
+					new JSONObject().put("name", newName).put("oldName", oldName), true)
+							.withInverse("rename_node", renameBack(newName, oldName, oldDescription));
 		}
 	}
 
@@ -388,7 +400,8 @@ public final class StructureActions {
 					.put("rows", layout.getRowCount());
 			return ok("Added an arc from " + from.getName() + " to " + to.getName() + ". The table of "
 					+ to.getName() + " now has " + layout.getRowCount()
-					+ " rows (copies of the old one); set it with set_cpt.", data, true);
+					+ " rows (copies of the old one); set it with set_cpt.", data, true)
+							.withInverse("remove_edge", new JSONObject().put("from", from.getName()).put("to", to.getName()));
 		}
 	}
 
@@ -460,7 +473,8 @@ public final class StructureActions {
 				session.record(edit);
 			}
 			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
-					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null);
+					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null)
+							.withInverse("move_node", new JSONObject().put("name", node.getName()).put("x", oldX).put("y", oldY));
 		}
 	}
 }
