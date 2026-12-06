@@ -10,7 +10,7 @@ import {
   type LayoutNode,
   type Position,
 } from './layout';
-import { layoutNetwork, mainThreadLayouter, workerLayouter } from './runLayout';
+import { defaultLayouter, layoutNetwork, mainThreadLayouter, workerLayouter } from './runLayout';
 
 const elk = new ELK();
 
@@ -168,6 +168,10 @@ class FakeWorker {
   onmessage: ((event: MessageEvent) => void) | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
   posted = 0;
+  terminated = false;
+  terminate() {
+    this.terminated = true;
+  }
   constructor(private readonly fail = false) {}
   postMessage(data: { id: number; nodes: LayoutNode[]; edges: LayoutEdge[] }) {
     this.posted++;
@@ -204,5 +208,27 @@ describe('workerLayouter', () => {
   it('passes on a worker error', async () => {
     const layouter = workerLayouter(() => new FakeWorker(true) as unknown as Worker);
     await expect(layouter([{ name: 'A' }], [])).rejects.toThrow('no layout');
+  });
+
+  it('terminates a crashed worker and starts a new one on the next call', async () => {
+    const made: FakeWorker[] = [];
+    const layouter = workerLayouter(() => {
+      const worker = new FakeWorker();
+      made.push(worker);
+      return worker as unknown as Worker;
+    });
+    const first = layouter([{ name: 'A' }], []);
+    made[0].onerror!({ message: 'crashed' } as ErrorEvent);
+    await expect(first).rejects.toThrow('crashed');
+    expect(made[0].terminated).toBe(true);
+    await layouter([{ name: 'A' }], []);
+    expect(made).toHaveLength(2);
+    expect(made[1].terminated).toBe(false);
+  });
+});
+
+describe('defaultLayouter', () => {
+  it('returns the same layouter every time, so layouts share one worker', () => {
+    expect(defaultLayouter()).toBe(defaultLayouter());
   });
 });

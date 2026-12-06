@@ -22,7 +22,10 @@ export const mainThreadLayouter: Layouter = async (nodes, edges) => {
   return computeLayout(new ELK(), nodes, edges);
 };
 
-/** A layouter backed by one web worker, reused for every call. */
+/**
+ * A layouter backed by one web worker, started on the first call and reused for every call after
+ * it. If the worker crashes it is terminated, and the next call starts a new one.
+ */
 export function workerLayouter(
   makeWorker: () => Worker = () =>
     new Worker(new URL('./layout.worker.ts', import.meta.url), { type: 'module' }),
@@ -51,6 +54,8 @@ export function workerLayouter(
         }
       };
       worker.onerror = (event: ErrorEvent) => {
+        worker?.terminate();
+        worker = null;
         for (const call of waiting.values()) {
           call.reject(new Error(event.message || 'the layout worker failed'));
         }
@@ -65,9 +70,15 @@ export function workerLayouter(
   };
 }
 
-/** The layouter to use here: a worker if the browser has them, else the main thread. */
+let shared: Layouter | null = null;
+
+/**
+ * The layouter to use here: a worker if the browser has them, else the main thread. It is made
+ * once and shared, so every layout reuses the same worker instead of starting a new one.
+ */
 export function defaultLayouter(): Layouter {
-  return typeof Worker === 'undefined' ? mainThreadLayouter : workerLayouter();
+  shared ??= typeof Worker === 'undefined' ? mainThreadLayouter : workerLayouter();
+  return shared;
 }
 
 /** Lays out the network and returns the op to send, or null if no node moves. */
