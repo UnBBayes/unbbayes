@@ -41,7 +41,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 **Plug-ins**
 - Every plug-in is built from this repository against the current core, and CI installs each plug-in ZIP into a fresh download and checks that it loads (#409).
 - Learning: fixes to TAN, EM with missing data, parameter learning and incremental learning; saved models are read with a class allow-list (#359–#365, #369).
-- MEBN / PR-OWL: a GUI-free query service (#346), clearer SSBN errors and warnings (#339–#341), PR-OWL 2 ontologies resolved from local copies (#164), and the PR-OWL 2 plug-in loads from its ZIP (#453).
+- MEBN / PR-OWL: a GUI-free query service (#346), clearer SSBN errors and warnings (#339–#341), PR-OWL 2 ontologies resolved from local copies (#164), the PR-OWL 2 plug-in loads from its ZIP (#453), and opening a second PR-OWL 2 file no longer shows the first file's ontology (#618).
 - Sampling: cancelling the network file chooser no longer throws an exception (Monte Carlo, likelihood weighting, Gibbs; #477).
 - MEDG (experimental): opens its example offline, and has a tested try-it tutorial (#681); the situation-specific influence diagram opens on the question asked, with whole node names (#687), and its options are in Portuguese too (#688).
 - Data mining (UnBMiner): windows in English and Portuguese (#517); naive Bayes probabilities add up to 1 again; the Laplace correction was added once per value (#516).
@@ -53,7 +53,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 **Under the hood**
 - An action layer: a Java API to build, edit and query Bayesian networks without the GUI (#486; [Action layer](https://unbbayes.github.io/unbbayes/developer/action-layer/)).
 - Java 21, Maven, GitHub Actions CI, and a test suite of about 850 tests that runs headless.
-- The documentation moved from the SourceForge wiki to [unbbayes.github.io/unbbayes](https://unbbayes.github.io/unbbayes/). Its tutorials are tested: CI repeats each tutorial's steps and checks every number the page shows.
+- The documentation moved from the SourceForge wiki to [unbbayes.github.io/unbbayes](https://unbbayes.github.io/unbbayes/). Its tutorials are tested: CI repeats each tutorial's steps and checks every number the page shows, and compiles and runs the API tutorials' 25 Java programs against the installed plug-in ZIPs (six added in #691: PR-OWL 2 Protégé and RL, MEBN Gibbs sampling and Noisy-MAX, PRM 2, AFIN).
 
 ## Plug-ins in this release
 

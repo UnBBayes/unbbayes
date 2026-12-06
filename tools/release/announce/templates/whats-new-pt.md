@@ -73,7 +73,7 @@ experimentar.
 | Plug-in | Versão | Principais mudanças |
 |---|---|---|
 | MEBN / PR-OWL (`unbbayes.prs.mebn`) | {{plugin:unbbayes.prs.mebn}} | Um serviço de consultas que roda sem a interface; erros e avisos de SSBN mais claros. |
-| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | {{plugin:unbbayes.gui.mebn.ontology.protege}} | O ZIP volta a carregar. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | {{plugin:unbbayes.gui.mebn.ontology.protege}} | O ZIP volta a carregar; abrir um segundo arquivo PR-OWL 2 não mostra mais a ontologia do primeiro. |
 | PR-OWL 2 em modo texto | {{plugin:unbbayes.prs.mebn.ontology.prowl2.textmode}} | Ontologias importadas são lidas de cópias locais. |
 | Aprendizagem (`unbbayes.learning`) | {{plugin:unbbayes.learning}} | Correções no TAN, no EM com dados faltantes, nas linhas com peso e na aprendizagem de parâmetros; erros ao ler os dados são informados. |
 | Aprendizagem incremental | {{plugin:unbbayes.learning.incrementalLearning}} | O novo conjunto de dados é usado na busca da estrutura. |
@@ -98,7 +98,9 @@ A tabela completa dos ZIPs, com os plug-ins de que cada um precisa, está nas
 - Integração contínua no GitHub Actions com cerca de 850 testes que rodam sem tela, mais a verificação dos ZIPs
   dos plug-ins e os testes dos tutoriais.
 - Os tutoriais deste site são testados: a integração contínua repete os passos de cada tutorial pela API e
-  confere cada número que a página mostra.
+  confere cada número que a página mostra. Os 25 programas Java dos tutoriais de API são compilados e rodados
+  com os ZIPs dos plug-ins instalados, agora também PR-OWL 2 (Protégé e RL), Gibbs e Noisy-MAX para MEBN,
+  PRM 2 e AFIN.
 - A documentação saiu da wiki do SourceForge e veio para este site.
 
 ## Como informar problemas

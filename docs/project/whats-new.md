@@ -72,7 +72,7 @@ into a fresh download and checks that it loads. The **supported** plug-ins each 
 | Plug-in | Version | Main changes |
 |---|---|---|
 | MEBN / PR-OWL (`unbbayes.prs.mebn`) | 1.20.19 | A query service that runs without the GUI; clearer SSBN errors and warnings. |
-| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.12 | The ZIP loads again. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.12 | The ZIP loads again; opening a second PR-OWL 2 file no longer shows the first file's ontology. |
 | PR-OWL 2 text mode | 1.0.3 | Imported ontologies are resolved from local copies. |
 | Learning (`unbbayes.learning`) | 1.4.10 | Fixes to TAN, EM with missing data, weighted rows and parameter learning; data-loading errors are reported. |
 | Incremental learning | 1.2.5 | The new data set is used in the structure search. |
@@ -96,7 +96,8 @@ The complete table of plug-in ZIPs, with the plug-ins each one needs, is in the
 - Java 21 and Maven; one command builds the core (`mvn package`) and an aggregator builds every module.
 - GitHub Actions CI with about 850 tests that run headless, plus the plug-in ZIP check and the tutorial tests.
 - The tutorials on this site are tested: CI repeats each tutorial's steps through the API and checks every
-  number the page shows.
+  number the page shows. The API tutorials' 25 Java programs are compiled and run against the installed
+  plug-in ZIPs, now including PR-OWL 2 (Protégé and RL), MEBN Gibbs sampling and Noisy-MAX, PRM 2 and AFIN.
 - Documentation moved from the SourceForge wiki to this site; see [About the wiki copy](../wiki/README.md).
 
 ## Reporting problems
