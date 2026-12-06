@@ -41,6 +41,10 @@ one line per provider (`gemini=...`, `openai=...`, `anthropic=...`). Make that f
 Free tiers limit requests per minute (Gemini's free tier allows only a few). A task the provider refuses
 with "too many requests" is run again after 20, 40, 60 and 90 seconds. To stay under the limit from the
 start, add a pause after every task: `java -Dunbbayes.eval.pauseSeconds=20 ...`.
+
+One run of 24 tasks can't separate models a task or two apart: the same model scores differently from run
+to run. `-Dunbbayes.eval.runs=3` runs every task three times; the report then starts with the range of
+passes (for example `18-20 / 24`) and lists the tasks that did not pass every run.
 The report lists every task with its result, time and tools called, and quotes the answers of failed
 tasks so you can check the grading.
 

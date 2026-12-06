@@ -187,4 +187,21 @@ public class EvalHarnessTest {
 				"error: generativelanguage.googleapis.com: the key was refused", 0, Arrays.<String>asList())));
 		assertFalse(EvalRunner.rateLimited(new EvalRunner.Result("num-1", "number", null, 0, Arrays.<String>asList())));
 	}
+
+	/** Several runs: the range per kind and in all, and the tasks that did not pass every time. */
+	@Test
+	public void summaryOfSeveralRuns() {
+		List<EvalRunner.Result> first = Arrays.asList(
+				new EvalRunner.Result("num-1", "number", null, 1000, Arrays.<String>asList()),
+				new EvalRunner.Result("dsep-1", "dsep", "verdict false", 1000, Arrays.<String>asList()));
+		List<EvalRunner.Result> second = Arrays.asList(
+				new EvalRunner.Result("num-1", "number", null, 1000, Arrays.<String>asList()),
+				new EvalRunner.Result("dsep-1", "dsep", null, 1000, Arrays.<String>asList()));
+		String text = EvalRunner.summary("OLLAMA m", Arrays.asList(first, second));
+		assertTrue(text, text.contains("### OLLAMA m, 2 runs"));
+		assertTrue(text, text.contains("| number | 1 / 1 |"));
+		assertTrue(text, text.contains("| dsep | 0-1 / 1 |"));
+		assertTrue(text, text.contains("| **all** | **1-2 / 2** |"));
+		assertTrue(text, text.contains("did not pass every run: dsep-1 1/2."));
+	}
 }

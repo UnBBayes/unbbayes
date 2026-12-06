@@ -256,6 +256,9 @@ public final class EvalRunner {
 	 */
 	static final int PAUSE_SECONDS = Integer.getInteger("unbbayes.eval.pauseSeconds", 0);
 
+	/** How many times to run every task: {@code -Dunbbayes.eval.runs=N} (default 1). */
+	static final int RUNS = Math.max(1, Integer.getInteger("unbbayes.eval.runs", 1));
+
 	/** Whether the task failed only because the provider refused the request as over its rate limit (HTTP 429). */
 	static boolean rateLimited(Result result) {
 		return result.failure != null && result.failure.contains("too many requests");
@@ -298,6 +301,22 @@ public final class EvalRunner {
 		String prefix = args.length > 3 ? args[3] : "";
 		EvalRunner runner = new EvalRunner(settings, Transport.DEFAULT, new DocsSearch(DOCS_SITE, Transport.DEFAULT));
 		JSONArray tasks = tasks();
+		List<List<Result>> runs = new ArrayList<List<Result>>();
+		for (int run = 1; run <= RUNS; run++) {
+			if (RUNS > 1) {
+				System.out.println("run " + run + " of " + RUNS);
+			}
+			runs.add(runAll(runner, tasks, prefix));
+		}
+		String text = RUNS == 1 ? report(provider + " " + args[0], runs.get(0))
+				: summary(provider + " " + args[0], runs) + "\n" + report(provider + " " + args[0] + ", run 1", runs.get(0));
+		report.getParentFile().mkdirs();
+		Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		System.out.println(text);
+	}
+
+	/** Runs every task whose id starts with {@code prefix} once, retrying rate-limited ones. */
+	static List<Result> runAll(EvalRunner runner, JSONArray tasks, String prefix) throws InterruptedException {
 		List<Result> results = new ArrayList<Result>();
 		for (int i = 0; i < tasks.length(); i++) {
 			JSONObject task = tasks.getJSONObject(i);
@@ -318,9 +337,60 @@ public final class EvalRunner {
 			}
 			System.out.println(r.id + ": " + (r.passed() ? "pass" : "FAIL " + r.failure) + " (" + r.millis / 1000 + " s)");
 		}
-		String text = report(provider + " " + args[0], results);
-		report.getParentFile().mkdirs();
-		Files.write(report.toPath(), text.getBytes(StandardCharsets.UTF_8));
-		System.out.println(text);
+		return results;
 	}
+
+	/**
+	 * Several runs of the same model: the range of passes per kind and in all (one run of 24 tasks
+	 * can't tell apart models closer than a task or two), and how often each task passed, for
+	 * the tasks that didn't pass every time.
+	 */
+	static String summary(String model, List<List<Result>> runs) {
+		Map<String, int[]> range = new LinkedHashMap<String, int[]>(); // kind -> min, max, tasks
+		Map<String, Integer> passesPerTask = new LinkedHashMap<String, Integer>();
+		int minAll = Integer.MAX_VALUE, maxAll = 0, tasks = 0;
+		for (List<Result> run : runs) {
+			Map<String, Integer> passed = new LinkedHashMap<String, Integer>();
+			Map<String, Integer> count = new LinkedHashMap<String, Integer>();
+			int all = 0;
+			for (Result r : run) {
+				passed.put(r.kind, (passed.containsKey(r.kind) ? passed.get(r.kind) : 0) + (r.passed() ? 1 : 0));
+				count.put(r.kind, (count.containsKey(r.kind) ? count.get(r.kind) : 0) + 1);
+				passesPerTask.put(r.id, (passesPerTask.containsKey(r.id) ? passesPerTask.get(r.id) : 0) + (r.passed() ? 1 : 0));
+				all += r.passed() ? 1 : 0;
+			}
+			for (Map.Entry<String, Integer> e : passed.entrySet()) {
+				int[] mm = range.get(e.getKey());
+				if (mm == null) {
+					range.put(e.getKey(), mm = new int[] { Integer.MAX_VALUE, 0, count.get(e.getKey()) });
+				}
+				mm[0] = Math.min(mm[0], e.getValue());
+				mm[1] = Math.max(mm[1], e.getValue());
+			}
+			minAll = Math.min(minAll, all);
+			maxAll = Math.max(maxAll, all);
+			tasks = run.size();
+		}
+		StringBuilder out = new StringBuilder();
+		out.append("### ").append(model).append(", ").append(runs.size()).append(" runs\n\n| Kind | Passed (min-max) |\n|---|---|\n");
+		for (Map.Entry<String, int[]> e : range.entrySet()) {
+			out.append("| ").append(e.getKey()).append(" | ").append(span(e.getValue()[0], e.getValue()[1])).append(" / ")
+					.append(e.getValue()[2]).append(" |\n");
+		}
+		out.append("| **all** | **").append(span(minAll, maxAll)).append(" / ").append(tasks).append("** |\n\n");
+		StringBuilder unstable = new StringBuilder();
+		for (Map.Entry<String, Integer> e : passesPerTask.entrySet()) {
+			if (e.getValue() < runs.size()) {
+				unstable.append(unstable.length() == 0 ? "" : ", ").append(e.getKey()).append(" ").append(e.getValue())
+						.append("/").append(runs.size());
+			}
+		}
+		out.append("Tasks that did not pass every run: ").append(unstable.length() == 0 ? "none" : unstable).append(".\n");
+		return out.toString();
+	}
+
+	private static String span(int min, int max) {
+		return min == max ? String.valueOf(min) : min + "-" + max;
+	}
+
 }
