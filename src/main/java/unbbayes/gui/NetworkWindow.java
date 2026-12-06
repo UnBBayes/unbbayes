@@ -876,7 +876,7 @@ public class NetworkWindow extends UnBBayesModule {
 		try {
 			ConfigurationsController.getInstance().addFileToListRecentFiles(file); 
 			window = new NetworkWindow((Network)g);	
-			((NetworkWindow)window).setFileName(file.getName().toLowerCase()); 
+			((NetworkWindow)window).setFileName(file.getName()); // as on disk, not lower-cased (#622)
 		} catch (Exception e) {
 			throw new RuntimeException(this.resource.getString("unsupportedGraphFormat"),e);
 		}

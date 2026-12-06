@@ -12,6 +12,7 @@ import javax.swing.JInternalFrame;
 import javax.swing.JRadioButton;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 
 import unbbayes.gui.UnBBayesFrame;
 
@@ -42,7 +43,7 @@ public class Prowl2Tutorial {
 	 */
 	public static void main(String[] args) {
 		try {
-			run(new File(args[1]), new File(args[0]));
+			run(new File(args[1]), new File(args[0]), new Steps());
 			Shots.quit();
 		} catch (Throwable t) {
 			t.printStackTrace();
@@ -50,26 +51,57 @@ public class Prowl2Tutorial {
 		}
 	}
 
-	private static void run(File ubf, File out) throws Exception {
+	/**
+	 * What one run opens, chooses and shoots. The defaults are the page's main path: the text-mode plug-in's
+	 * reader and knowledge base. An image name that is {@code null} is not taken.
+	 */
+	static class Steps {
+		/** Part of the reader's name in the I/O question. */
+		String reader = READER;
+		/** Part of the knowledge base's name in MEBN Options. */
+		String knowledgeBase = KNOWLEDGE_BASE;
+		/** A tab the plug-in adds to the MEBN window: the run waits for it. */
+		String pluginTab = "Property2Node";
+		/** The MFrag shown in the MTheory image. */
+		String mfrag = "Object_MFrag";
+		/** The random variable of the query. */
+		String randomVariable = "ObjectType";
+		/** The arguments of the query. */
+		String[] arguments = { "Obj1" };
+		/** {@code false}: stop at MEBN Options and cancel it, without a query. */
+		boolean query = true;
+		/**
+		 * For the Triplestore Reasoner (PR-OWL 2 RL): the Database URL and the Repository Name to type in MEBN
+		 * Options before clicking Connect, or null for knowledge bases with nothing to connect.
+		 */
+		String databaseUrl, repository;
+		/** The images. */
+		String readerImage = "01-reader.png", mtheoryImage = "02-mtheory.png",
+				knowledgeBaseImage = "03-knowledge-base.png", queryImage = "04-query.png", ssbnImage = "05-ssbn.png";
+	}
+
+	static void run(File ubf, File out, Steps steps) throws Exception {
 		out.mkdirs();
 		UnBBayesFrame frame = Shots.start();
 
 		// 1. File > Open asks which reader to use: the PR-OWL 2 one
 		Dialogs.clickLater(Dialogs.menuItem(frame, "Open...", "Abrir..."));
 		Dialogs.chooseFile(Dialogs.waitForFileChooser(), ubf);
-		JDialog question = waitForReaderQuestion();
+		JDialog question = waitForReaderQuestion(steps.reader);
 		JComboBox<?> readers = Dialogs.component(question, JComboBox.class);
 		Shots.onEdt(() -> {
 			for (int i = 0; i < readers.getItemCount(); i++) {
-				if (String.valueOf(readers.getItemAt(i)).contains(READER)) {
+				if (String.valueOf(readers.getItemAt(i)).contains(steps.reader)) {
 					readers.setSelectedIndex(i);
 				}
 			}
 		});
-		Dialogs.shootWithDialog(frame, question, out, "01-reader.png");
+		if (steps.readerImage != null) {
+			Dialogs.shootWithDialog(frame, question, out, steps.readerImage);
+		}
 		Dialogs.clickLater(Dialogs.button(question, "OK"));
 
-		// 2. The MTheory, with Object_MFrag (where ObjectType is defined) shown
+		// 2. The MTheory, with the MFrag that defines the query's random variable shown
 		JInternalFrame window = MebnTutorial.waitForWindow(frame, "MEBNNetworkWindow");
 		Shots.onEdt(() -> {
 			try {
@@ -80,23 +112,25 @@ public class Prowl2Tutorial {
 		});
 		Shots.settle();
 		// the plug-in tabs (Property2Node, Imports) come after the window shows; wait for them first
-		topTabs(window, "Property2Node");
-		MebnTutorial.selectInTree(window, "MTheoryTree", "Object_MFrag");
+		topTabs(window, steps.pluginTab);
+		MebnTutorial.selectInTree(window, "MTheoryTree", steps.mfrag);
 		Shots.settle();
-		Shots.shoot(frame, out, "02-mtheory.png");
+		if (steps.mtheoryImage != null) {
+			Shots.shoot(frame, out, steps.mtheoryImage);
+		}
 
-		// 3. MEBN Options > Knowledge Base: the PR-OWL 2 reasoner
+		// 3. MEBN Options > Knowledge Base: the reasoner
 		Dialogs.clickLater(MebnTutorial.buttons(MebnTutorial.find(window, "ToolBarGlobalOptions")).get(4));
 		JDialog options = Dialogs.waitForDialogOfClass("OptionsDialog");
 		AbstractButton reasoner = null;
 		for (AbstractButton b : MebnTutorial.buttons(options)) {
 			if ((b instanceof JRadioButton || b instanceof JRadioButtonMenuItem) && b.getText() != null
-					&& b.getText().contains(KNOWLEDGE_BASE)) {
+					&& b.getText().contains(steps.knowledgeBase)) {
 				reasoner = b;
 			}
 		}
 		if (reasoner == null) {
-			throw new IllegalStateException("No knowledge base named " + KNOWLEDGE_BASE + " in MEBN Options");
+			throw new IllegalStateException("No knowledge base named " + steps.knowledgeBase + " in MEBN Options");
 		}
 		AbstractButton chosen = reasoner;
 		Shots.onEdt(() -> {
@@ -105,19 +139,82 @@ public class Prowl2Tutorial {
 			chosen.scrollRectToVisible(new java.awt.Rectangle(chosen.getSize()));
 		});
 		Shots.settle();
-		Dialogs.shootWithDialog(frame, options, out, "03-knowledge-base.png");
+		if (steps.databaseUrl != null) {
+			connect(options, steps.databaseUrl, steps.repository);
+		}
+		if (steps.knowledgeBaseImage != null) {
+			Dialogs.shootWithDialog(frame, options, out, steps.knowledgeBaseImage);
+		}
+		if (!steps.query) {
+			AbstractButton cancel = Dialogs.button(options, "Cancel");
+			Dialogs.clickLater(cancel != null ? cancel : Dialogs.button(options, "Cancelar"));
+			Shots.settle();
+			return;
+		}
 		AbstractButton confirm = Dialogs.button(options, "Confirm");
 		Dialogs.clickLater(confirm != null ? confirm : Dialogs.button(options, "Confirmar"));
 		Shots.settle();
 
-		// 4. Execute Query: ObjectType(Obj1)
-		MebnTutorial.query(frame, window, out, null, "04-query.png", "ObjectType", "Obj1");
+		// 4. Execute Query
+		MebnTutorial.query(frame, window, out, null, steps.queryImage, steps.randomVariable, steps.arguments);
 		MebnTutorial.waitForSsbn(window);
-		Shots.shoot(frame, out, "05-ssbn.png");
+		Shots.shoot(frame, out, steps.ssbnImage);
 	}
 
-	/** Waits for the "I/O extension conflict" question: a dialog whose list offers the PR-OWL 2 reader. */
-	private static JDialog waitForReaderQuestion() throws Exception {
+	/**
+	 * Fills the Triplestore Reasoner's Connection Configuration (its two text fields: Database URL, then
+	 * Repository Name), clicks Connect and closes the "Connection sucessfull." message (#606).
+	 *
+	 * @param options the MEBN Options dialog, with the Triplestore Reasoner selected
+	 * @param url the server's address, e.g. {@code http://localhost:7200/}
+	 * @param repository the repository's ID
+	 */
+	private static void connect(JDialog options, String url, String repository) throws Exception {
+		List<JTextField> fields = new ArrayList<JTextField>();
+		collect(options.getContentPane(), JTextField.class, fields);
+		if (fields.size() < 2) {
+			throw new IllegalStateException("No Database URL and Repository Name fields in MEBN Options");
+		}
+		Shots.onEdt(() -> {
+			fields.get(0).setText(url);
+			fields.get(1).setText(repository);
+		});
+		Dialogs.clickLater(Dialogs.button(options, "Connect"));
+		JDialog message;
+		try {
+			message = MebnTutorial.waitForMessage("Connection sucessfull.", "Conexão feita com sucesso.");
+		} catch (IllegalStateException e) {
+			// say what showed instead (an error message from the server, usually)
+			List<javax.swing.JLabel> labels = new ArrayList<javax.swing.JLabel>();
+			for (Window w : Window.getWindows()) {
+				if (w instanceof JDialog && w.isShowing()) {
+					collect(((JDialog) w).getContentPane(), javax.swing.JLabel.class, labels);
+				}
+			}
+			StringBuilder texts = new StringBuilder();
+			for (javax.swing.JLabel l : labels) {
+				texts.append(" | ").append(l.getText());
+			}
+			throw new IllegalStateException("Connect gave no success message; dialogs show:" + texts, e);
+		}
+		Dialogs.clickLater(Dialogs.button(message, "OK"));
+		Shots.settle();
+	}
+
+	/** Adds every showing component of that class under {@code root} to {@code found}, in layout order. */
+	private static <T> void collect(Container root, Class<T> type, List<T> found) {
+		for (Component c : root.getComponents()) {
+			if (type.isInstance(c) && c.isShowing()) {
+				found.add(type.cast(c));
+			}
+			if (c instanceof Container) {
+				collect((Container) c, type, found);
+			}
+		}
+	}
+
+	/** Waits for the "I/O extension conflict" question: a dialog whose list offers this reader. */
+	static JDialog waitForReaderQuestion(String reader) throws Exception {
 		long end = System.currentTimeMillis() + 60000;
 		while (System.currentTimeMillis() < end) {
 			for (Window w : Window.getWindows()) {
@@ -125,7 +222,7 @@ public class Prowl2Tutorial {
 					JComboBox<?> combo = Dialogs.component((JDialog) w, JComboBox.class);
 					if (combo != null) {
 						for (int i = 0; i < combo.getItemCount(); i++) {
-							if (String.valueOf(combo.getItemAt(i)).contains(READER)) {
+							if (String.valueOf(combo.getItemAt(i)).contains(reader)) {
 								return (JDialog) w;
 							}
 						}

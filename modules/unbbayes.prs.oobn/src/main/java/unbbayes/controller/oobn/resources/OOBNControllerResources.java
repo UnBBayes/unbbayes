@@ -51,7 +51,7 @@ public class OOBNControllerResources extends ListResourceBundle {
 		{"statusSavingKB","Loading knowledge base..."},
 		{"statusGeneratingSSBN","Generating SSBN..."},
 		{"statusReady","Ready"},
-		{"statusEdittingClass","You are editting class: "},
+		{"statusEdittingClass","Editing class: "},
 		
 		
 		//MainController

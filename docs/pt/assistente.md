@@ -16,6 +16,10 @@ partir de dados?").
   **Aplicar**. Elas formam um passo só, e **Editar > Desfazer** desfaz tudo.
 - **Ele cita a documentação** deste site.
 
+Por enquanto, o assistente só aparece nas versões de desenvolvimento: as versões lançadas ainda
+não mostram esse item do menu. Para testá-lo numa versão lançada, inicie o UnBBayes com
+`-Dunbbayes.assistant=true`.
+
 Para abrir, use **Ajuda > Assistente UnBBayes...**. Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador;

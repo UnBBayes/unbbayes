@@ -17,7 +17,7 @@
         <library type="resources" path="./" id="prowl2rl-definitions">
         	<export prefix="*"/>
         </library>
-        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.4-SNAPSHOT.jar" type="code" >
+        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>        
         <library type="code" path="lib/" id="lib">
@@ -99,6 +99,14 @@
         <library id="sesame-rio-rdfxml-2.7.14" path="lib/sesame-rio-rdfxml-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>                                   
+        <!-- Formats with contexts, for getStatements (#606): GraphDB 10 answers a TriG request (application/x-trig) as
+             application/trig, which Sesame 2.7 does not match, so the client must also accept binary RDF or TriX. -->
+        <library id="sesame-rio-binary-2.7.1" path="lib/sesame-rio-binary-2.7.1.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+        <library id="sesame-rio-trix-2.7.1" path="lib/sesame-rio-trix-2.7.1.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
         <library id="sesame-rio-trig-2.7.14" path="lib/sesame-rio-trig-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>   
