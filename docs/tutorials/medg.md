@@ -139,7 +139,7 @@ and the observations start to matter: that is the kind of trade-off MEDG is for.
 ## Known issues
 
 - Some node names have the year in lower case (`year2012`, `year2014`), although the model and the observations
-  write `YEAR2012` ([#687](https://github.com/UnBBayes/unbbayes/issues/687)).
+  write `YEAR2012` ([#696](https://github.com/UnBBayes/unbbayes/issues/696)).
 - The plug-in's names (**SSID generator**, **PR-OWL 2 Decision**) are in English in every language: they come from
   the plug-in's manifest, which has no translations ([#688](https://github.com/UnBBayes/unbbayes/issues/688)).
 - The example's utility looks only at the catch, so `High` always wins; it shows how the pieces fit, not a real

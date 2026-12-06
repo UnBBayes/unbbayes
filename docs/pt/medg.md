@@ -144,7 +144,7 @@ observações passam a importar: é para esse tipo de compromisso que serve o ME
 ## Problemas conhecidos
 
 - Alguns nomes de nós têm o ano em minúsculas (`year2012`, `year2014`), embora o modelo e as observações escrevam
-  `YEAR2012` ([#687](https://github.com/UnBBayes/unbbayes/issues/687)).
+  `YEAR2012` ([#696](https://github.com/UnBBayes/unbbayes/issues/696)).
 - Os nomes do plug-in (**SSID generator**, **PR-OWL 2 Decision**) aparecem em inglês em qualquer idioma: vêm do
   manifesto do plug-in, que não tem traduções ([#688](https://github.com/UnBBayes/unbbayes/issues/688)).
 - A utilidade do exemplo olha só para a pesca, então `High` sempre ganha; o exemplo mostra como as peças se
