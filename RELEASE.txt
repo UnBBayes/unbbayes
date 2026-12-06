@@ -1,4 +1,4 @@
-UNBBAYES VERSION 4.37.59
+UNBBAYES VERSION 4.38.64
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).
 Changes that only touch tests, the build, CI or the documentation are not counted.
@@ -20,6 +20,7 @@ Number	Request ID	Summary
 35	45		Settings (config.cfg) are saved per user; the copy in the installation folder is read as defaults.
 36	74		Evaluation dialog in English and Portuguese.
 37	449		Help > User guide opens the documentation site (in Portuguese when the interface is); the old JavaHelp help is removed.
+38	486		Action layer: a GUI-free Java API to build, edit and query networks (docs/developer/action-layer.md).
 
 BUG LIST
 Number	Request ID	Summary
@@ -64,6 +65,11 @@ Number	Request ID	Summary
 57	438		The evidence tree used a decimal point whatever the interface language.
 58	585		On Java 9 and later the PR-OWL 2 (Protégé) plug-in could not start; the jar now opens the packages it needs.
 59	601		A plug-in could not use classes from a folder library of a plug-in it depends on, so PR-OWL 2 RL could not open files.
+60	621		A Netica file with title nodes opened but could not be saved in any format; as XMLBIF it gave a file that did not open.
+61	622		The network window's title showed the file name in lower case.
+62	630		Two Portuguese tooltips were wrong: "Inserir variavel de decisão" and "Remove evidência do nó selecionado".
+63	532		The Global Option dialog cut algorithm names and listed the algorithms in a random order.
+64	334		The MLN plug-in had no toolbar icon of its own.
 
 
 UNBBAYES VERSION 4.22.18

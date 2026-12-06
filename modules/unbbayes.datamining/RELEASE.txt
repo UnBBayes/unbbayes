@@ -1,12 +1,19 @@
-UNBBAYES PLUGIN - UNBMINER VERSION 1.1.5
+UNBBAYES PLUGIN - UNBMINER VERSION 1.2.8
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.1.3, the version in the pom at the SVN import.
+
+FEATURE LIST
+Number	Request ID	Summary
+2	517		UnBMiner texts come from resource bundles, in English and Portuguese.
 
 BUG LIST
 Number	Request ID	Summary
 4	316		The plug-in ZIP named a jar the build does not make.
 5	369		Saved model files are read with a class allow-list.
+6	516		Naive Bayes added the Laplace correction once per value, so the probabilities did not add up to 1.
+7	521		Evaluating a model printed debug output to the console.
+8	381		The standalone Bayesian learning, marked as not working, is removed; outside UnBBayes the menu item says that Bayesian learning runs in UnBBayes.
 
 
 UNBBAYES PLUGIN - UNBMINER VERSION 1.1.2

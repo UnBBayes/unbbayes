@@ -10,7 +10,7 @@ quinze minutos.
 
 *In English: [A PR-OWL 2 ontology in the MEBN editor](../tutorials/prowl2.md).
 Sem o editor, em código Java ou com um comando (em inglês):
-[A PR-OWL 2 ontology in text mode](../tutorials/prowl2-api.md).*
+[A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md).*
 
 Antes de começar, faça [Um primeiro modelo MEBN e uma consulta](mebn.md): esta página usa o mesmo editor, o
 mesmo diálogo Query e o mesmo tipo de SSBN. Os nomes de menus e botões abaixo são os da interface em
@@ -19,14 +19,18 @@ inglês, como no arquivo.
 
 <!-- tutorial-test: unbbayes.docs.Prowl2PageTest -->
 <!-- Prowl2PageTest (text-mode module) runs the same query with the text-mode plug-in's knowledge base and checks
-     the table of results of this page, of docs/tutorials/prowl2.md and of prowl2-api.md (#421, #443). The
-     screenshots come from tools/docs-screenshots/Prowl2Tutorial.java, which drives the editor. -->
+     the table of results of this page, of docs/tutorials/prowl2.md and of prowl2-api.md (#421, #443).
+     Prowl2ProtegePageTest (Protégé module) runs it with the Protégé knowledge base and checks the Protégé table.
+     The screenshots come from tools/docs-screenshots/Prowl2Tutorial.java, Prowl2ProtegeTutorial.java and
+     Prowl2RlTutorial.java, which drive the editor. -->
 
 !!! success "Verificado por um teste"
     A cada build,
     [`Prowl2PageTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/docs/Prowl2PageTest.java)
     roda a consulta de novo, com a base de conhecimento que esta página escolhe, e confere a tabela de
-    resultados: os números que você vê são os que o UnBBayes calcula.
+    resultados;
+    [`Prowl2ProtegePageTest`](../../modules/unbbayes.gui.mebn.ontology.protege/src/test/java/unbbayes/docs/Prowl2ProtegePageTest.java)
+    faz o mesmo com a base de conhecimento do Protégé: os números que você vê são os que o UnBBayes calcula.
 
 ## Instale os plug-ins
 
@@ -129,28 +133,151 @@ de um objeto que se move devagar num terreno muito acidentado, é o que torna *T
 números da [página do modo texto](../tutorials/prowl2-api.md): o editor e a API usam a mesma base de
 conhecimento.
 
-## O editor Protégé (não verificado)
+## O editor Protégé
 
 O plug-in **PR-OWL 2 Protégé** (`unbbayes.gui.mebn.ontology.protege-<versão>-dist.zip`) embute o editor de
 ontologias Protégé 4.1 no editor MEBN, para você editar as classes e os indivíduos da ontologia ao lado da
-MTheory. O zip dele tem o mesmo exemplo em `examples/VehicleIdentification/`. Ele traz o leitor
-*UnBBayes File with PR-OWL 2.0* e uma aba **OWL2Entities**. Ele abre a ontologia, mas a mesma consulta dá
-*Tracked* com 80 %: deixa de fora as evidências do relatório
-([#600](https://github.com/UnBBayes/unbbayes/issues/600)). Use o plug-in em modo texto para consultas até
-isso ser corrigido.
+MTheory. Ele traz o próprio leitor e a própria base de conhecimento, com uma escolha de raciocinadores OWL.
+Descompacte-o em `plugins/`, ao lado do plug-in MEBN, e abra o UnBBayes de novo. A pasta dele,
+`plugins/unbbayes.gui.mebn.ontology.protege-<versão>/`, tem o mesmo exemplo em `examples/VehicleIdentification/`.
 
-## PR-OWL 2 RL (não verificado)
+Abra `VehicleIdentification.ubf` dessa pasta e escolha **UnBBayes File with PR-OWL 2.0**.
+
+![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/light/01-reader.png#only-light)
+![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2.0 escolhido](../assets/tutorials/prowl2-protege-pt/dark/01-reader.png#only-dark)
+
+A janela MEBN tem mais uma aba, **OWL2Entities**: as vistas do Protégé das classes, propriedades e indivíduos
+da ontologia. Em **Opções para MEBN > Base de Conhecimento** (*MEBN Options > Knowledge Base*), selecione
+**Protégé reasoners (for PR-OWL 2)**. Os parâmetros dela mostram o raciocinador atual, HermiT; mantenha-o e
+clique em **Confirmar** (*Confirm*).
+
+![Opções para MEBN, aba Base de Conhecimento: Protégé reasoners (for PR-OWL 2) selecionado; abaixo, o raciocinador atual HermiT e os raciocinadores à escolha, HermiT 1.3.1 e None](../assets/tutorials/prowl2-protege-pt/light/02-knowledge-base.png#only-light)
+![Opções para MEBN, aba Base de Conhecimento: Protégé reasoners (for PR-OWL 2) selecionado; abaixo, o raciocinador atual HermiT e os raciocinadores à escolha, HermiT 1.3.1 e None](../assets/tutorials/prowl2-protege-pt/dark/02-knowledge-base.png#only-dark)
+
+Faça a mesma consulta, **ObjectType(Obj1)**. A SSBN é a mesma do plug-in em modo texto: os mesmos 7 nós, as
+mesmas evidências e as mesmas probabilidades.
+
+![A SSBN compilada: os mesmos 7 nós; ObjectType__Obj1 Tracked 96,84%; a janela tem as abas MTheory, OWL2Entities, Imports e Property2Node](../assets/tutorials/prowl2-protege-pt/light/03-ssbn.png#only-light)
+![A SSBN compilada: os mesmos 7 nós; ObjectType__Obj1 Tracked 96,84%; a janela tem as abas MTheory, OWL2Entities, Imports e Property2Node](../assets/tutorials/prowl2-protege-pt/dark/03-ssbn.png#only-dark)
+
+| Base de conhecimento | Nós da SSBN | P(ObjectType__Obj1 = Tracked) |
+|---|---|---|
+| Protégé reasoners (for PR-OWL 2) | 7 | 96,84 % |
+
+## PR-OWL 2 RL
 
 O plug-in **PR-OWL 2 RL** (`unbbayes.gui.mebn.prowl2rl-<versão>-dist.zip`) é para ontologias no perfil OWL 2
-RL e guarda a situação num repositório RDF (Sesame); ele precisa do plug-in Protégé. Ainda não consegue abrir
-um arquivo ([#601](https://github.com/UnBBayes/unbbayes/issues/601)), por isso este tutorial não o cobre.
+RL, uma parte do OWL 2 sobre a qual motores de regras raciocinam em grande escala. Ele guarda a situação num
+repositório de triplas RDF, o GraphDB, e pergunta a ele os indivíduos e os fatos com consultas SPARQL. Instale-o
+ao lado dos plug-ins MEBN e Protégé: ele se apoia nos dois. Esta seção leva uns vinte minutos, a maior parte
+para instalar o GraphDB.
+
+<!-- Prowl2RlPageTest (em modules/unbbayes.prs.mebn.softprwol) roda a consulta sobre os mesmos três arquivos
+     num repositório em memória e confere as duas tabelas desta seção, aqui e em docs/tutorials/prowl2.md (#606). -->
+
+### Inicie o GraphDB
+
+O GraphDB Free roda num contêiner. No Mac, o [Colima](https://github.com/abiosoft/colima) roda contêineres
+sem o Docker Desktop; no Linux, use o próprio Docker. Com o [Homebrew](https://brew.sh/):
+
+```sh
+brew install colima docker
+colima start --cpu 2 --memory 4
+docker run -d --name graphdb -p 127.0.0.1:7200:7200 ontotext/graphdb:10.8.5
+```
+
+Quando ele terminar de iniciar, o Workbench do GraphDB responde em <http://localhost:7200/>. A edição gratuita
+não pede chave de licença nem cadastro. Ao terminar, `docker stop graphdb` e `colima stop` o param, e
+`colima start` e `docker start graphdb` o iniciam de novo, com os mesmos dados.
+
+### Carregue os dados do exemplo
+
+O exemplo é um modelo para detectar fraudes em licitações públicas. Ele precisa de um repositório com o
+conjunto de regras OWL 2 RL e de três arquivos: as definições do PR-OWL 2 RL, a ontologia do exemplo e uma
+pequena situação, `FraudInPublicProcurement-data.ttl`. Essa situação foi escrita para este tutorial: o conjunto
+de dados com que o exemplo foi feito não está no repositório. Nela, enterprise1 e enterprise2 participam de
+procurement1; person1 é responsável por enterprise1 e por enterprise3, que está suspensa; person2 é responsável
+por enterprise2; member1 é da comissão da licitação.
+
+Da pasta do plug-in, `plugins/unbbayes.gui.mebn.prowl2rl-<versão>/`, crie o repositório `procurement` e
+carregue os arquivos:
+
+```sh
+curl -X POST -F config=@examples/FraudInPublicProcurement-graphdb.ttl http://localhost:7200/rest/repositories
+curl -X POST -H 'Content-Type: application/rdf+xml' --data-binary @pr-owl/pr-owl2rl.owl \
+     http://localhost:7200/repositories/procurement/statements
+curl -X POST -H 'Content-Type: application/rdf+xml' --data-binary @examples/FraudInPublicProcurement.owl \
+     http://localhost:7200/repositories/procurement/statements
+curl -X POST -H 'Content-Type: text/turtle' --data-binary @examples/FraudInPublicProcurement-data.ttl \
+     http://localhost:7200/repositories/procurement/statements
+```
+
+Depois, `curl http://localhost:7200/repositories/procurement/size` mostra o número de triplas, 2713 com as
+inferências do conjunto de regras.
+
+### Abra o modelo
+
+Abra `plugins/unbbayes.gui.mebn.prowl2rl-<versão>/examples/FraudInPublicProcurement.ubf` e escolha
+**UnBBayes File with PR-OWL 2 RL**.
+
+![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2 RL escolhido](../assets/tutorials/prowl2-rl-pt/light/01-reader.png#only-light)
+![A pergunta "Conflito de extensão de E/S", com UnBBayes File with PR-OWL 2 RL escolhido](../assets/tutorials/prowl2-rl-pt/dark/01-reader.png#only-dark)
+
+A MTheory *FraudPreventionAndDetectionInPublicProcurements_MTheory* abre. Em **SuspiciousProcurement_MFrag**,
+se uma licitação é suspeita, **isSuspiciousProcurement(procurement)**, depende de a concorrência ter sido
+comprometida, de um responsável por uma empresa participante ser dono de uma empresa suspensa e de a comissão
+ser suspeita.
+
+![O editor MEBN com SuspiciousProcurement_MFrag aberto: nós de contexto isA(procurement, Procurement), isA(person, Person), isA(enterprise, Enterprise), isParticipantIn e isResponsibleFor; nós de entrada isCompetitionCompromised, ownsSuspendedEnterprise e hasSuspiciousCommittee; o nó residente isSuspiciousProcurement(procurement)](../assets/tutorials/prowl2-rl-pt/light/02-mtheory.png#only-light)
+![O editor MEBN com SuspiciousProcurement_MFrag aberto: nós de contexto isA(procurement, Procurement), isA(person, Person), isA(enterprise, Enterprise), isParticipantIn e isResponsibleFor; nós de entrada isCompetitionCompromised, ownsSuspendedEnterprise e hasSuspiciousCommittee; o nó residente isSuspiciousProcurement(procurement)](../assets/tutorials/prowl2-rl-pt/dark/02-mtheory.png#only-dark)
+
+### Conecte
+
+Clique no botão de engrenagem da barra de ferramentas, **Abrir Opções para MEBN** (*Open MEBN Options*). Na aba
+**Base de Conhecimento** (*Knowledge Base*), selecione **Triplestore Reasoner**. Em Connection Configuration,
+informe a **Database URL** `http://localhost:7200/` e o **Repository Name** `procurement`, e clique em
+**Connect**. Uma mensagem diz "Conexão feita com sucesso." e o estado passa a ON, em verde. Clique em
+**Confirmar** (*Confirm*).
+
+![Opções para MEBN, aba Base de Conhecimento: Triplestore Reasoner selecionado; abaixo, Connection Configuration com Database URL http://localhost:7200/, Repository Name procurement, um botão Connect e um estado ON em verde](../assets/tutorials/prowl2-rl-pt/light/03-knowledge-base.png#only-light)
+![Opções para MEBN, aba Base de Conhecimento: Triplestore Reasoner selecionado; abaixo, Connection Configuration com Database URL http://localhost:7200/, Repository Name procurement, um botão Connect e um estado ON em verde](../assets/tutorials/prowl2-rl-pt/dark/03-knowledge-base.png#only-dark)
+
+A barra de ferramentas agora mostra **KB: Triplestore Reasoner**, ON, e o endereço do repositório. Se você
+rodar uma consulta antes de conectar, uma mensagem diz como conectar.
+
+### Pergunte se procurement1 é suspeita
+
+Clique no primeiro botão da barra de ferramentas, **Executar Query** (*Execute Query*). Selecione
+**isSuspiciousProcurement(procurement)** e clique na seta verde. Escolha **procurement1 (Procurement)**
+(argumento 0): a lista mostra as licitações que o repositório conhece. Clique no último botão,
+**Executar Query**.
+
+![O diálogo Query de isSuspiciousProcurement: argumento 0, Procurement_label, com procurement1 (Procurement)](../assets/tutorials/prowl2-rl-pt/light/04-query.png#only-light)
+![O diálogo Query de isSuspiciousProcurement: argumento 0, Procurement_label, com procurement1 (Procurement)](../assets/tutorials/prowl2-rl-pt/dark/04-query.png#only-dark)
+
+A base de conhecimento encontra as duas participantes, os responsáveis por elas e o membro da comissão, e uma
+evidência: enterprise3 está suspensa.
+
+| Consulta | Nós da SSBN | P(isSuspiciousProcurement__procurement1 = true) |
+|---|---|---|
+| isSuspiciousProcurement(procurement1) | 26 | **70,12 %** |
+
+![A SSBN de isSuspiciousProcurement(procurement1): isSuspended__enterprise3 é uma evidência (true, 100 %), ownsSuspendedEnterprise de person1 é true com 100 % e isSuspiciousProcurement__procurement1 é true com 70,12 %](../assets/tutorials/prowl2-rl-pt/light/05-ssbn.png#only-light)
+![A SSBN de isSuspiciousProcurement(procurement1): isSuspended__enterprise3 é uma evidência (true, 100 %), ownsSuspendedEnterprise de person1 é true com 100 % e isSuspiciousProcurement__procurement1 é true com 70,12 %](../assets/tutorials/prowl2-rl-pt/dark/05-ssbn.png#only-dark)
+
+A empresa suspensa decide a resposta: person1, responsável por uma participante, é dono dela. Os outros motivos
+de suspeita continuam improváveis, porque os dados não dizem nada sobre eles:
+
+| Nó | P(true) |
+|---|---|
+| ownsSuspendedEnterprise__person1 | 100,00 % |
+| isCompetitionCompromised__procurement1 | 0,28 % |
+| hasSuspiciousCommittee__procurement1 | 0,87 % |
+| hasRelatedParticipants__procurement1 | 0,22 % |
+| hasMemberRelatedToParticipant__procurement1 | 0,22 % |
 
 ## Problemas conhecidos
 
-- [#600](https://github.com/UnBBayes/unbbayes/issues/600): a consulta do plug-in Protégé deixa de fora as
-  evidências do relatório (80 % em vez de 96,84 %).
-- [#601](https://github.com/UnBBayes/unbbayes/issues/601): o plug-in PR-OWL 2 RL não consegue abrir um
-  arquivo.
 - [#602](https://github.com/UnBBayes/unbbayes/issues/602): na interface em português, o leitor, a base de
   conhecimento e as abas do PR-OWL 2 continuam com os nomes em inglês; no tema escuro, os parâmetros do
   raciocinador em Opções para MEBN ficam num painel branco.
@@ -162,7 +289,7 @@ um arquivo ([#601](https://github.com/UnBBayes/unbbayes/issues/601)), por isso e
 
 ## Próximos passos
 
-- [A PR-OWL 2 ontology in text mode](../tutorials/prowl2-api.md) (em inglês): a mesma consulta em código Java
+- [A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md) (em inglês): a mesma consulta em código Java
   ou com um comando.
 - [Um primeiro modelo MEBN e uma consulta](mebn.md): MEBN com uma MTheory PR-OWL 1 e uma situação do
   PowerLoom.

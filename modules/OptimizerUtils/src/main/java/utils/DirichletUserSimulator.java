@@ -36,7 +36,6 @@ import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.util.Debug;
 import au.com.bytecode.opencsv.CSVReader;
-import cc.mallet.types.Alphabet;
 import cc.mallet.types.Dirichlet;
 import cc.mallet.util.Randoms;
 
@@ -234,10 +233,12 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 			printer.close();
 			throw new IllegalArgumentException("No positive probability found.");
 		}
-		Alphabet dictionary = new Alphabet(jointStates.toArray(new Object[jointStates.size()]));
+		// Index i of the Dirichlet sample is jointStates.get(i). Don't use a mallet Alphabet as the dictionary here:
+		// mallet 2.0.8 keeps every Alphabet it creates in a static map, so one per run piles up until the heap is gone (issue #619).
+		int dictionarySize = jointStates.size();
 		
 		// remove zeros from tentative alpha
-		double[] alpha = new double[dictionary.size()];
+		double[] alpha = new double[dictionarySize];
 		for (int indexTentative = 0, indexAlpha = 0; indexTentative < tentativeAlpha.length; indexTentative++) {
 			if (tentativeAlpha[indexTentative] > 0) {
 				alpha[indexAlpha] = tentativeAlpha[indexTentative] * getVirtualCountCoefficient();
@@ -249,7 +250,7 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		if (isToUseDirichletMultinomial()) {
 			
 			// instantiate a dirichlet sampler
-			Dirichlet dirichlet = new Dirichlet(alpha, dictionary);
+			Dirichlet dirichlet = new Dirichlet(alpha);
 			
 			// sample dirichlet distribution
 			distribution = dirichlet.nextDistribution();
@@ -264,7 +265,7 @@ public class DirichletUserSimulator extends ExpectationPrinter {
 		// generate and print samples
 		for (int i = 0; i < numSimulation; i++) {
 			// generate sample, use alphabet (dictionary) to translate it to joint state, and then print joint state
-			printer.println(dictionary.lookupObject(random.nextDiscrete(distribution)));
+			printer.println(jointStates.get(random.nextDiscrete(distribution)));
 		}
 		
 		printer.close();

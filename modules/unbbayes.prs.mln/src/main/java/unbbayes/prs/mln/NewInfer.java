@@ -10,7 +10,18 @@ import tuffy.util.ExceptionMan;
 import tuffy.util.UIMan;
 
 
+/**
+ * Tuffy's inference, as the MLN plug-in runs it: it loads the program, the queries and the evidence, and keeps
+ * a {@link NewDataMover} that returns the answers as text.
+ * <p>
+ * Loading this class makes Tuffy work on PostgreSQL 14 or later ({@link TuffyCompatibility}, issue #652).
+ */
 public class NewInfer extends Infer{
+	
+	static {
+		// before any subclass sets up Tuffy's schema (#652)
+		TuffyCompatibility.install();
+	}
 	
 	protected NewDataMover dmover = null;
 

@@ -16,8 +16,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import unbbayes.gui.undo.NodeBoundsEdit;
-import unbbayes.gui.undo.NodeEdit;
-import unbbayes.gui.undo.NodeGroupEdit;
+import unbbayes.prs.undo.NodeEdit;
+import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;

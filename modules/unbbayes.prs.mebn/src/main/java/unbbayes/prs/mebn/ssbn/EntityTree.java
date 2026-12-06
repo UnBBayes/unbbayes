@@ -55,9 +55,9 @@ public class EntityTree{
 		
 //		List<EntityNode> nodesToRemoveList = new ArrayList<EntityNode>(); 
 		
-		System.out.println("Entities:");
+		Debug.println("Entities:");
 		for(int i = 0 ; i < entityValuesArray.length; i++){
-			System.out.println(entityValuesArray[i]);
+			Debug.println(entityValuesArray[i]);
 		}
 		
 		List<EntityNode> lastNodeOfPossiblePathList = new ArrayList<EntityNode>(); 
@@ -108,8 +108,8 @@ public class EntityTree{
 			
 			//Entity not found in any path!!! 
 			if(!findingEntity){
-				System.out.println("Entity not found in any path: " + entityValuesArray[indexOV] + " ov: " + ovArray[indexOV]);
-				System.out.println("Remotion of the path don't made");
+				Debug.println("Entity not found in any path: " + entityValuesArray[indexOV] + " ov: " + ovArray[indexOV]);
+				Debug.println("Remotion of the path don't made");
 				return; 
 			}else{
 				lastNodeOfPossiblePathList = newLastNodeOfPossiblePathList; 
@@ -119,7 +119,7 @@ public class EntityTree{
 		
 		//Remove the paths 
 		for(EntityNode node: lastNodeOfPossiblePathList){
-			System.out.println("Irá deletar nó: " + node.getEntityName());
+			Debug.println("Irá deletar nó: " + node.getEntityName());
 			this.destroyPath(node);
 			if(isTreeEmpty()){
 				throw new MFragContextFailException(resource.getString("EmptyTree")); 
@@ -131,10 +131,10 @@ public class EntityTree{
 	public void printNode(EntityNode node, int level){
 		
 		for(int i = 0; i <= level; i++ ){
-			System.out.print("  ");
+			Debug.print("  ");
 		}
 		
-		System.out.println(node.getOv() + " " + node.getEntityName());
+		Debug.println(node.getOv() + " " + node.getEntityName());
 		
 		for(EntityNode child:node.getChildren()){
 			printNode(child, level+1);
@@ -538,7 +538,7 @@ public class EntityTree{
 		
 	   if(parent != null){
 		   parent.removeChildren(node);  
-		   System.out.println("Removed children = " + node);
+		   Debug.println("Removed children = " + node);
 		   if(parent.getChildren().size() == 0){
 			   destroyPath(parent); 
 		   }

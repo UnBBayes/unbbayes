@@ -84,6 +84,11 @@ public class MetaphorMainPanel extends JPanel
   private GridBagLayout gridBagLayout1 = new GridBagLayout();
   private MetaphorResult metaphorResult = new MetaphorResult();
 
+  private static String text(String key) {
+    return unbbayes.util.ResourceController.newInstance().getBundle(
+        unbbayes.metaphor.resources.Resources.class.getName()).getString(key);
+  }
+
   public MetaphorMainPanel()
   { try
     {
@@ -109,13 +114,16 @@ public class MetaphorMainPanel extends JPanel
     border3 = BorderFactory.createEmptyBorder(5,5,5,5);
     this.setLayout(borderLayout1);
     statusPanel.setLayout(borderLayout2);
-    statusPanel.setBorder(new TitledBorder("Status"));
+    statusPanel.setBorder(new TitledBorder(text("statusTitle")));
     statusBar.setToolTipText("");
-    statusBar.setText("Welcome");
+    statusBar.setText(text("welcome"));
     metaphorToolBar.setFloatable(false);
     jTabbedPane1.setOpaque(true);
     jPanel1.setLayout(gridBagLayout1);
     jPanel3.setLayout(borderLayout7);
+    openButton.setToolTipText(text("openTip"));
+    saveButton.setToolTipText(text("saveTip"));
+    diagnosticButton.setToolTipText(text("diagnosticTip"));
     openButton.setBorder(border1);
     openButton.setIcon(openMetaphorIcon);
     openButton.setRolloverIcon(openMetaphorRollOverIcon);
@@ -147,11 +155,11 @@ public class MetaphorMainPanel extends JPanel
     jTextArea5.setEditable(false);
     jPanel9.setLayout(borderLayout9);
     jLabel3.setHorizontalAlignment(SwingConstants.CENTER);
-    jLabel3.setText("Características da Variável Atual");
+    jLabel3.setText(text("currentVariable"));
     jPanel11.setLayout(borderLayout11);
     jPanel10.setLayout(borderLayout12);
     jLabel4.setHorizontalAlignment(SwingConstants.CENTER);
-    jLabel4.setText("Evidências");
+    jLabel4.setText(text("evidences"));
     jPanel13.setLayout(borderLayout13);
     jPanel8.setLayout(borderLayout10);
     jPanel12.setLayout(borderLayout14);
@@ -164,8 +172,8 @@ public class MetaphorMainPanel extends JPanel
     this.add(jTabbedPane1, BorderLayout.CENTER);
     this.add(statusPanel,  BorderLayout.SOUTH);
     statusPanel.add(statusBar, BorderLayout.NORTH);
-    jTabbedPane1.add(jPanel1,  "Entrada de evidencias");
-    jTabbedPane1.add(metaphorResult,"Laudo");
+    jTabbedPane1.add(jPanel1,  text("tabEvidenceEntry"));
+    jTabbedPane1.add(metaphorResult,text("tabReport"));
     jPanel1.add(jPanel3,       new GridBagConstraints(0, 0, 3, 4, 30.0, 30.0
             ,GridBagConstraints.CENTER, GridBagConstraints.BOTH, new Insets(0, 0, 0, 0), 0, 0));
     jPanel1.add(jPanel9,   new GridBagConstraints(3, 0, 1, 1, 1.0, 1.0
@@ -207,7 +215,7 @@ public class MetaphorMainPanel extends JPanel
       fileChooser.setMultiSelectionEnabled(false);
       //adicionar FileView no FileChooser para desenhar Icones de arquivos
       fileChooser.setFileView(new FileIcon(this));
-      fileChooser.addChoosableFileFilter(new SimpleFileFilter(s1, "Networks (*.net) or XML-BIF(*.xml)"));
+      fileChooser.addChoosableFileFilter(new SimpleFileFilter(s1, text("fileFilter")));
       int returnVal = fileChooser.showOpenDialog(this);
       if (returnVal == JFileChooser.APPROVE_OPTION)
       {   File selectedFile = fileChooser.getSelectedFile();
@@ -261,7 +269,7 @@ public void setNet(ProbabilisticNetwork net) {
      jPanel3.add(jScrollPane3, BorderLayout.CENTER);
      jPanel3.updateUI();
      jTabbedPane1.setSelectedIndex(0);
-     statusBar.setText("File opened successfully");
+     statusBar.setText(text("fileOpened"));
 }
 
 }
