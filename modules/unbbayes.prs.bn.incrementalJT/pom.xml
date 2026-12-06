@@ -6,7 +6,7 @@
 	<name>Incrementally/dynamically compile junction tree structures</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.0.4-SNAPSHOT</version>
+	<version>1.0.4</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -242,13 +242,13 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.38.64-SNAPSHOT</version>
+			<version>4.38.64-rc1</version>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/incremental-junction-tree.md (#419, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.38.64-SNAPSHOT</version>
+			<version>4.38.64-rc1</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

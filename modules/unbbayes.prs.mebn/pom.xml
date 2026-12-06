@@ -6,7 +6,7 @@
 	<name>Multi-Entity Bayesian Network</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.20.19-SNAPSHOT</version>
+	<version>1.20.19</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -359,14 +359,14 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.38.64-SNAPSHOT</version>
+			<version>4.38.64-rc1</version>
 			<scope>provided</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/mebn.md (#420, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.38.64-SNAPSHOT</version>
+			<version>4.38.64-rc1</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>
