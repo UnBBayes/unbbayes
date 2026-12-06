@@ -2,6 +2,9 @@ package unbbayes.server.springframework.boot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -25,6 +28,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
 
+import unbbayes.server.springframework.boot.rest.UnBBayesRestController;
+
 @SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
 @TestPropertySource(locations = { "classpath:application-test.properties" })
 @ImportResource("classpath:beans.xml")
@@ -35,6 +40,9 @@ class UnBBayesRestApplicationTest {
 
 	@Autowired
 	private TestRestTemplate restTemplate;
+
+	@Autowired
+	private UnBBayesRestController controller;
 
 	/**
 	 * @throws java.lang.Exception
@@ -78,8 +86,11 @@ class UnBBayesRestApplicationTest {
 		String ret = restTemplate.getForObject("/", String.class);
 		logger.debug("Root/index returned: {}", ret);
 		assertFalse(ret.trim().isEmpty());
-		assertTrue(ret.contains("<html>"));
-		assertTrue(ret.contains("<body>"));
+		// the page's tags carry attributes (<html lang="en">, <body class=...>), so look for the tag names
+		assertTrue(ret.contains("<html"));
+		assertTrue(ret.contains("</html>"));
+		assertTrue(ret.contains("<body"));
+		assertTrue(ret.contains("</body>"));
 	}
 
 	/**
@@ -113,7 +124,25 @@ class UnBBayesRestApplicationTest {
 		logger.debug("Request returned: {}", response);
 		assertTrue(new JSONObject(response.getBody()).has("id"));
 
-		fail("Not implemented yet");
+		// each call creates its own network
+		String firstId = String.valueOf(new JSONObject(ret).get("id"));
+		String secondId = String.valueOf(new JSONObject(response.getBody()).get("id"));
+		assertNotEquals(firstId, secondId);
+
+		// a NET specification in the body is loaded into the new network
+		String net = "net\n{\n}\nnode A\n{\n label = \"A\";\n states = (\"yes\" \"no\");\n}\n"
+				+ "potential (A)\n{\n data = ( 0.3 0.7 );\n}\n";
+		response = restTemplate.postForEntity("/initialize", new HttpEntity<String>(net, headers), String.class);
+		assertEquals(200, response.getStatusCode().value());
+		String netId = String.valueOf(new JSONObject(response.getBody()).get("id"));
+		assertNotNull(controller.getNetwork(netId));
+		assertNotNull(controller.getNetwork(netId).getNode("A"));
+		assertNull(controller.getNetwork(firstId).getNode("A"));
+
+		// clean up
+		for (String id : new String[] { firstId, secondId, netId }) {
+			assertEquals("true", new JSONObject(restTemplate.getForObject("/dispose?id=" + id, String.class)).get("success"));
+		}
 	}
 
 	/**
@@ -121,8 +150,23 @@ class UnBBayesRestApplicationTest {
 	 * {@link unbbayes.server.springframework.boot.rest.UnBBayesRestController#dispose(java.util.Optional)}.
 	 */
 	@Test
-	final void testDispose() {
-		fail("Not implemented yet");
+	final void testDispose() throws Exception {
+		String id = String.valueOf(new JSONObject(restTemplate.getForObject("/initialize", String.class)).get("id"));
+		assertNotNull(controller.getNetwork(id));
+
+		// disposing a network frees it
+		assertEquals("true", new JSONObject(restTemplate.getForObject("/dispose?id=" + id, String.class)).get("success"));
+		assertNull(controller.getNetwork(id));
+
+		// it can't be disposed twice
+		assertEquals("false", new JSONObject(restTemplate.getForObject("/dispose?id=" + id, String.class)).get("success"));
+
+		// without an id, every network is disposed
+		String id1 = String.valueOf(new JSONObject(restTemplate.getForObject("/initialize", String.class)).get("id"));
+		String id2 = String.valueOf(new JSONObject(restTemplate.getForObject("/initialize", String.class)).get("id"));
+		assertEquals("true", new JSONObject(restTemplate.getForObject("/dispose", String.class)).get("success"));
+		assertNull(controller.getNetwork(id1));
+		assertNull(controller.getNetwork(id2));
 	}
 
 }
