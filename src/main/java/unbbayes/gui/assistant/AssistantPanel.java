@@ -78,6 +78,11 @@ import unbbayes.util.DocsLinks;
  * the network changes only on Apply. Either way a change is one step of the editor's undo
  * history. Answers are Markdown, tables included. Numbers in an answer that no tool produced
  * are flagged under it.
+ * <p>
+ * Pacing (issue #723): while the assistant works, the send button is a Stop button, which ends
+ * the turn after the current tool. With "Step by step" on (kept in the user's preferences), the
+ * assistant pauses after each change or evidence shown, and a Next button goes on. The model's
+ * text streams in as it is written, as a grey draft until the reply is complete and checked.
  */
 public class AssistantPanel extends JPanel {
 
@@ -141,6 +146,8 @@ public class AssistantPanel extends JPanel {
 	static final String LINK = "unbbayes-assistant:";
 	/** How many example questions the welcome note offers ({@code example1} ...). */
 	private static final int EXAMPLES = 3;
+	/** The preference key for the "Step by step" box (issue #723), next to the dock state's. */
+	static final String STEP_BY_STEP_KEY = "assistant.stepByStep";
 	/** The message box's height in lines when empty, and the most it grows to before scrolling. */
 	static final int MIN_INPUT_ROWS = 3, MAX_INPUT_ROWS = 10;
 
@@ -188,6 +195,16 @@ public class AssistantPanel extends JPanel {
 	private final JButton closeButton = quietButton("✕");
 	private Dock dock;
 	private final JLabel status = new JLabel(" ");
+	/** "Step by step": pause after each change or evidence shown (issue #723). */
+	private final JCheckBox stepBox = new JCheckBox();
+	/** Shown when a turn paused after a step: a note and the Next button. */
+	private final JPanel nextPanel = new JPanel(new BorderLayout(6, 0));
+	private final JButton nextButton = new JButton();
+	/** The reply being written, shown grey at the end of the conversation; null if none. */
+	private String draft;
+	/** The newest draft from the worker, and whether a redraw for it is queued (drafts come fast). */
+	private volatile String pendingDraft;
+	private final java.util.concurrent.atomic.AtomicBoolean draftQueued = new java.util.concurrent.atomic.AtomicBoolean();
 
 	/**
 	 * @param targets        where the network comes from
@@ -466,6 +483,23 @@ public class AssistantPanel extends JPanel {
 		proposalPanel.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(proposalPanel);
 
+		// after a step-by-step pause: what happened and the Next button (issue #723)
+		nextPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
+				BorderFactory.createEmptyBorder(6, 10, 6, 6)));
+		JLabel pausedLabel = new JLabel("<html>" + escape(text("paused")) + "</html>");
+		nextPanel.add(pausedLabel, BorderLayout.CENTER);
+		nextButton.setText(text("next") + " \u2192");
+		nextButton.setToolTipText(text("nextHint"));
+		nextButton.putClientProperty(FlatClientProperties.STYLE, "font: bold");
+		nextButton.addActionListener(e -> next());
+		JPanel nextHolder = new JPanel(new BorderLayout());
+		nextHolder.setOpaque(false);
+		nextHolder.add(nextButton, BorderLayout.CENTER);
+		nextPanel.add(nextHolder, BorderLayout.EAST);
+		nextPanel.setVisible(false);
+		nextPanel.setAlignmentX(LEFT_ALIGNMENT);
+		south.add(nextPanel);
+
 		// the message box: a rounded field with the send button inside it
 		JPanel inputBox = new JPanel(new BorderLayout(6, 0));
 		inputBox.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(borderColor(), 16),
@@ -526,7 +560,13 @@ public class AssistantPanel extends JPanel {
 		sendButton.setFont(sendButton.getFont().deriveFont(Font.BOLD, sendButton.getFont().getSize2D() + 2f));
 		sendButton.putClientProperty(FlatClientProperties.STYLE, "arc: 999; borderWidth: 0; focusWidth: 0; "
 				+ "innerFocusWidth: 0; margin: 2,8,2,8; background: $Component.accentColor; foreground: #ffffff");
-		sendButton.addActionListener(e -> send());
+		sendButton.addActionListener(e -> {
+			if (busy) {
+				stop();
+			} else {
+				send();
+			}
+		});
 		JPanel sendHolder = new JPanel(new BorderLayout());
 		sendHolder.setOpaque(false);
 		sendHolder.add(sendButton, BorderLayout.SOUTH);
@@ -537,8 +577,22 @@ public class AssistantPanel extends JPanel {
 		status.setForeground(UIManager.getColor("Label.disabledForeground"));
 		status.setFont(status.getFont().deriveFont(status.getFont().getSize2D() - 1f));
 		status.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 0));
-		status.setAlignmentX(LEFT_ALIGNMENT);
-		south.add(status);
+		// under the message box: the status on the left, "Step by step" on the right
+		stepBox.setText(text("stepByStep"));
+		stepBox.setToolTipText(text("stepByStepHint"));
+		stepBox.setFont(status.getFont());
+		stepBox.setSelected(AssistantWindow.preferences.getBoolean(STEP_BY_STEP_KEY, false));
+		stepBox.addActionListener(e -> {
+			AssistantWindow.preferences.putBoolean(STEP_BY_STEP_KEY, stepBox.isSelected());
+			if (assistant != null) {
+				assistant.setStepByStep(stepBox.isSelected());
+			}
+		});
+		JPanel statusRow = new JPanel(new BorderLayout(6, 0));
+		statusRow.add(status, BorderLayout.CENTER);
+		statusRow.add(stepBox, BorderLayout.EAST);
+		statusRow.setAlignmentX(LEFT_ALIGNMENT);
+		south.add(statusRow);
 		panel.add(south, BorderLayout.SOUTH);
 		return panel;
 	}
@@ -582,6 +636,7 @@ public class AssistantPanel extends JPanel {
 		target = null;
 		parts.clear();
 		hideProposal();
+		nextPanel.setVisible(false);
 		welcome();
 	}
 
@@ -608,10 +663,14 @@ public class AssistantPanel extends JPanel {
 				note(text("switched", current.getName()));
 			}
 			target = current;
-			assistant = new Assistant(new ChatClient(settings, transport), current.getWorkspace(), registry,
+			ChatClient client = new ChatClient(settings, transport);
+			client.setStreaming(true); // the text appears as it is written (#723)
+			assistant = new Assistant(client, current.getWorkspace(), registry,
 					new DocsSearch(DocsLinks.base(), transport), locale, settings.isAskFirst());
 			assistant.setStepName(text("stepName"));
+			assistant.setStepByStep(stepBox.isSelected());
 		}
+		nextPanel.setVisible(false); // a message instead of Next: the model reads it and goes on
 		input.setText("");
 		userMessage(question);
 		run(new Work() {
@@ -619,6 +678,32 @@ public class AssistantPanel extends JPanel {
 				return assistant.ask(question);
 			}
 		});
+	}
+
+	/** Goes on after a step-by-step pause (issue #723). */
+	void next() {
+		if (busy || assistant == null || assistant.getPending() != null) {
+			return;
+		}
+		nextPanel.setVisible(false);
+		run(new Work() {
+			public Assistant.Turn call() throws ChatClient.ChatException {
+				return assistant.next();
+			}
+		});
+	}
+
+	/**
+	 * Stops the running turn after the current tool (issue #723). The panel says so at once; the
+	 * turn ends when the tool or the model call in progress does.
+	 */
+	void stop() {
+		if (!busy || assistant == null || assistant.isStopping()) {
+			return;
+		}
+		assistant.stop();
+		status.setText(text("stopping"));
+		sendButton.setEnabled(false);
 	}
 
 	/** Applies or rejects the pending proposal (the "Ask before changing" mode). */
@@ -750,13 +835,23 @@ public class AssistantPanel extends JPanel {
 		}.execute();
 	}
 
+	/** While busy, the send button is the Stop button (issue #723). */
 	private void setBusy(boolean busy) {
 		this.busy = busy;
 		input.setEnabled(!busy);
-		sendButton.setEnabled(!busy);
+		sendButton.setEnabled(true);
+		sendButton.setText(busy ? "\u25A0" : "\u2191"); // a square to stop, an up arrow to send
+		String name = text(busy ? "stop" : "send");
+		sendButton.setToolTipText(busy ? text("stopHint") : name);
+		sendButton.getAccessibleContext().setAccessibleName(name);
 		applyButton.setEnabled(!busy);
 		rejectButton.setEnabled(!busy);
+		nextButton.setEnabled(!busy);
 		status.setText(busy ? text("thinking") : " ");
+		if (!busy) {
+			draft = null;
+			pendingDraft = null;
+		}
 	}
 
 	/**
@@ -787,6 +882,32 @@ public class AssistantPanel extends JPanel {
 				later(() -> parts.add(shown));
 			}
 
+			/**
+			 * The reply being written (#723). Drafts come with every few words, so the newest one
+			 * is kept and at most one redraw for it is queued; "" drops the draft, in order with
+			 * the other parts.
+			 */
+			public void draft(final String text) {
+				if (text == null || text.isEmpty()) {
+					pendingDraft = null;
+					later(() -> draft = null);
+					return;
+				}
+				pendingDraft = text;
+				if (!draftQueued.getAndSet(true)) {
+					SwingUtilities.invokeLater(() -> {
+						draftQueued.set(false);
+						String newest = pendingDraft;
+						if (newest != null && busy) {
+							draft = newest;
+							status.setText(assistant != null && assistant.isStopping() ? text("stopping")
+									: text("writing"));
+							render();
+						}
+					});
+				}
+			}
+
 			/** Adds on the Swing thread, then redraws. */
 			private void later(final Runnable add) {
 				SwingUtilities.invokeLater(() -> {
@@ -802,6 +923,20 @@ public class AssistantPanel extends JPanel {
 	 * the evidence shown are already in the conversation (see {@link #live()}).
 	 */
 	void show(Assistant.Turn turn) {
+		if (turn.isStopped()) {
+			note(text("stopped"));
+		}
+		boolean empty = turn.getText().trim().isEmpty() && turn.getUnsupportedNumbers().isEmpty()
+				&& turn.getSources().isEmpty();
+		if (empty && (turn.isStopped() || turn.isPaused())) {
+			render(); // drops the draft
+			if (turn.isPaused()) {
+				nextPanel.setVisible(true);
+				nextButton.requestFocusInWindow();
+			}
+			revalidate();
+			return;
+		}
 		StringBuilder body = new StringBuilder("<div class='msg'>");
 		if (!turn.getText().trim().isEmpty()) {
 			body.append(markdown(turn.getText()));
@@ -1017,6 +1152,10 @@ public class AssistantPanel extends JPanel {
 			ret.append(part instanceof Assistant.Change ? card((Assistant.Change) part)
 					: part instanceof Assistant.Shown ? shownCard((Assistant.Shown) part) : part);
 		}
+		if (draft != null) {
+			// grey until it is complete: its numbers are checked then (#723)
+			ret.append("<div class='draft'>").append(markdown(draft)).append("</div>");
+		}
 		return ret.toString();
 	}
 
@@ -1189,6 +1328,7 @@ public class AssistantPanel extends JPanel {
 				+ " .note { color: " + hex(muted, "#777777") + "; margin-bottom: 8px; }"
 				+ " .examples { margin-bottom: 12px; }"
 				+ " .step { color: " + hex(muted, "#777777") + "; font-size: " + (size - 1) + "pt; margin-bottom: 3px; }"
+				+ " .draft { color: " + hex(muted, "#777777") + "; margin-bottom: 10px; }"
 				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; }"
 				+ " .card { margin-bottom: 12px; } .cardbody { font-size: " + (size - 1) + "pt; }"
 				+ " table.md { margin-bottom: 6px; } table.md th { text-align: left; font-weight: bold;"
@@ -1321,6 +1461,25 @@ public class AssistantPanel extends JPanel {
 	/** For tests: the provider chosen on the setup screen. */
 	Provider selectedProviderForTest() {
 		return (Provider) providerBox.getSelectedItem();
+	}
+
+	/** For tests: whether the Next button is shown, after a step-by-step pause. */
+	boolean isNextShown() {
+		return nextPanel.isVisible();
+	}
+
+	/** For tests: the "Step by step" box and the send/Stop button. */
+	JCheckBox stepBoxForTest() {
+		return stepBox;
+	}
+
+	JButton sendButtonForTest() {
+		return sendButton;
+	}
+
+	/** For tests: the reply being written, or null. */
+	String getDraftForTest() {
+		return draft;
 	}
 
 	/** For tests: applies or rejects. */

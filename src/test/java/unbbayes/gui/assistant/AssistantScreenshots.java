@@ -49,6 +49,12 @@ public class AssistantScreenshots {
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			walkthrough(theme, new File(out, "assistant-walkthrough-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			String suffix = theme == Theme.DARK ? "dark" : "light";
+			pacing(theme, Locale.ENGLISH, false, new File(out, "assistant-step-by-step-" + suffix + ".png"));
+			pacing(theme, Locale.ENGLISH, true, new File(out, "assistant-stop-" + suffix + ".png"));
+		}
+		pacing(Theme.LIGHT, new Locale("pt", "BR"), false, new File(out, "assistant-step-by-step-pt-light.png"));
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -318,6 +324,127 @@ public class AssistantScreenshots {
 				w.dispose();
 			}
 			frame[0].dispose();
+		});
+	}
+
+	/**
+	 * Pacing (issue #723), on asia in the main window. With {@code stop} false: "Step by step" is
+	 * on, the assistant added a Fever node and paused, and the Next button waits. With
+	 * {@code stop} true: the assistant made that change and is writing its next step, shown grey
+	 * as it streams in, and the send button is the Stop button.
+	 */
+	private static void pacing(Theme theme, Locale locale, boolean stop, File file) throws Exception {
+		boolean pt = "pt".equals(locale.getLanguage());
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls(pt ? "Primeiro, o sintoma: um nó Fever (febre) com os estados yes e no, embaixo de B (bronquite). "
+				+ "À mão, você usaria a ferramenta de nó e clicaria no canvas."
+				: "First, the symptom: a Fever node with states yes and no, under B (bronchitis). By hand, you would "
+						+ "pick the node tool and click on the canvas.",
+				"add_node", "{'name': 'Fever', 'states': ['yes', 'no'], 'x': 716, 'y': 278}");
+		if (stop) {
+			model.streamed("Next I'll link B to Fever, because bronchitis often causes a fever. By hand, you would "
+					+ "pick the arrow tool and drag ", "from B to Fever.").holdAt(1);
+		}
+		java.util.prefs.Preferences saved = AssistantWindow.preferences;
+		java.util.prefs.Preferences node = java.util.prefs.Preferences.userRoot()
+				.node("unbbayes-test/assistant-shots-" + System.nanoTime());
+		node.putBoolean(AssistantPanel.STEP_BY_STEP_KEY, !stop);
+		AssistantWindow.preferences = node;
+		try {
+			Object[] opened = openAsia(theme, locale, model);
+			unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+			AssistantWindow assistant = (AssistantWindow) opened[1];
+			String question = pt ? "Acrescente febre como sintoma da bronquite, passo a passo."
+					: "Add fever as a symptom of bronchitis, step by step.";
+			if (stop) {
+				SwingUtilities.invokeAndWait(() -> assistant.getPanel().sendForTest(question));
+				model.awaitHold();
+				Thread.sleep(400); // the draft's redraw
+				SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+				Thread.sleep(200);
+				capture(frame, assistant, file);
+				model.release.countDown();
+				Thread.sleep(300);
+				capture(frame, assistant, null);
+			} else {
+				ask(assistant.getPanel(), question);
+				Thread.sleep(300);
+				capture(frame, assistant, file);
+			}
+		} finally {
+			AssistantWindow.preferences = saved;
+			node.removeNode();
+		}
+	}
+
+	/** Opens the main window with asia maximized and the assistant docked; returns {frame, assistant}. */
+	private static Object[] openAsia(Theme theme, Locale locale, ScriptedTransport model) throws Exception {
+		File home = Files.createTempDirectory("assistant-shots").toFile();
+		System.setProperty("user.home", home.getPath());
+		File settings = new File(home, ".unbbayes");
+		AssistantSettings ollama = AssistantSettings.of(Provider.OLLAMA, null);
+		ollama.setModel("qwen3.5:9b");
+		ollama.save(settings);
+		final unbbayes.gui.UnBBayesFrame[] frame = new unbbayes.gui.UnBBayesFrame[1];
+		final AssistantWindow[] assistant = new AssistantWindow[1];
+		SwingUtilities.invokeAndWait(() -> {
+			theme.apply();
+			frame[0] = new unbbayes.controller.MainController().getScreen();
+			frame[0].setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			frame[0].setExtendedState(JFrame.NORMAL);
+			try {
+				unbbayes.gui.NetworkWindow window = new unbbayes.gui.NetworkWindow(
+						(unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO().load(new File("examples/bn/net/asia.net")));
+				frame[0].addWindow(window);
+				window.setVisible(true);
+				window.setSelected(true);
+				window.setMaximum(true);
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0] = new AssistantWindow(frame[0], settings, model, locale);
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			frame[0].setBounds(frame[0].getX(), frame[0].getY(), 1360, 820);
+			frame[0].validate();
+			assistant[0].place(true);
+		});
+		Thread.sleep(300);
+		return new Object[] { frame[0], assistant[0] };
+	}
+
+	/**
+	 * Paints the main window's content into {@code file} at twice the size (printAll, no screen
+	 * capture); with a null file, closes the windows instead.
+	 */
+	private static void capture(unbbayes.gui.UnBBayesFrame frame, AssistantWindow assistant, File file)
+			throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			if (file == null) {
+				assistant.hide();
+				for (javax.swing.JInternalFrame w : frame.getDesktop().getAllFrames()) {
+					w.dispose();
+				}
+				frame.dispose();
+				return;
+			}
+			// the window-placement agent may have resized the frame when it moved it: the size again
+			frame.setBounds(frame.getX(), frame.getY(), 1360, 820);
+			frame.validate();
+			java.awt.Container content = frame.getContentPane();
+			content.validate();
+			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			content.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
 		});
 	}
 
