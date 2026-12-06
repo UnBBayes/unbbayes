@@ -88,6 +88,39 @@ public class ChatClientTest {
 		assertEquals(2, reply.getMessage().getJSONArray("tool_calls").length());
 	}
 
+	/** A reply as qwen3.5 on Ollama sends it with thinking on: the answer only in reasoning (#698). */
+	private static ChatClient.Reply replyWith(JSONObject message) throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, new JSONObject()
+				.put("choices", new JSONArray().put(new JSONObject().put("message", message))).toString());
+		return new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport).complete(hello(), null);
+	}
+
+	@Test
+	public void anAnswerLeftInTheReasoningIsTheAnswer() throws Exception {
+		ChatClient.Reply reply = replyWith(new JSONObject().put("role", "assistant").put("content", "")
+				.put("reasoning", " P(L = yes | X = yes) is about 0.4887. "));
+		assertEquals("P(L = yes | X = yes) is about 0.4887.", reply.getText());
+		// kept in the history as the answer, so the model sees what it said
+		assertEquals("P(L = yes | X = yes) is about 0.4887.", reply.getMessage().getString("content"));
+		assertEquals("reasoning_content, as DeepSeek and vLLM name it", "Yes.",
+				replyWith(new JSONObject().put("role", "assistant").put("content", JSONObject.NULL)
+						.put("reasoning_content", "Yes.")).getText());
+	}
+
+	/** Thinking is never shown when there is an answer, or when the reply calls tools. */
+	@Test
+	public void reasoningStaysHiddenOtherwise() throws Exception {
+		assertEquals("The answer.", replyWith(new JSONObject().put("role", "assistant").put("content", "The answer.")
+				.put("reasoning", "Let me think...")).getText());
+		JSONObject withCall = new JSONObject().put("role", "assistant").put("content", "")
+				.put("reasoning", "I should query.").put("tool_calls", new JSONArray().put(new JSONObject().put("id", "a")
+						.put("function", new JSONObject().put("name", "query").put("arguments", "{}"))));
+		ChatClient.Reply reply = replyWith(withCall);
+		assertEquals("", reply.getText());
+		assertEquals(1, reply.getToolCalls().size());
+		assertEquals("", replyWith(new JSONObject().put("role", "assistant").put("content", "")).getText());
+	}
+
 	@Test
 	public void refusedKeyIsReportedWithoutTheKey() throws Exception {
 		FakeTransport transport = new FakeTransport().reply(401,
