@@ -163,10 +163,12 @@ public final class InferenceActions {
 				cleared.addAll(session.getEvidence().keySet());
 				session.clearEvidence();
 			} else {
+				// resolve labels to names first, so a bad name changes nothing
+				List<String> names = new ArrayList<String>();
 				for (String name : nodes) {
-					session.node(name);
+					names.add(session.node(name).getName());
 				}
-				for (String name : nodes) {
+				for (String name : names) {
 					if (session.removeEvidence(name)) {
 						cleared.add(name);
 					}
