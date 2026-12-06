@@ -91,3 +91,21 @@ What the failures show:
   graph by itself, so all six fail the "right tool" rule. It also forgot arcs in edits.
 - Both models sometimes answered a docs question without calling `search_docs`.
 - Results vary from run to run, so compare models and changes over at least two runs.
+
+### Explanations (#722)
+
+The three `explain` tasks, three runs each, locally on Ollama on 2026-12-06:
+
+| Model | Passed per run | All runs | Median time per task |
+|---|---|---|---|
+| qwen3.5:9b | 3, 2, 3 of 3 | **8 / 9** | 43 s |
+| nemotron-3.5-lightning:30b | 3, 3, 2 of 3 | **8 / 9** | 48 s |
+
+- Both models called `evidence_impact` after showing the evidence, and quoted its numbers without
+  being flagged.
+- **qwen3.5:9b** once answered hands-explain-3 (tuberculosis; the X-ray just ahead of the Asia
+  visit) without calling `evidence_impact`.
+- **nemotron-3.5-lightning:30b** once rebuilt nodes it did not need before answering
+  hands-explain-1, then named smoking instead of the X-ray. It writes "X‑ray" with a
+  non-breaking hyphen. A first run graded that as naming no finding, so the grader now reads
+  every dash as "-"; the results above are with that fix.
