@@ -27,7 +27,7 @@ the plug-in installed from its ZIP, as you install it.
 | Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
 | Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) | Verified |
 | MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) (and [Noisy-MAX](mebn-api.md#another-ssbn-algorithm-noisy-max), [Gibbs](mebn-api.md#another-ssbn-algorithm-gibbs-sampling)) | Verified |
-| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md), [with the Protégé plug-in](prowl2-api.md#with-the-protégé-plug-in), [with the PR-OWL 2 RL plug-in](prowl2-api.md#with-the-pr-owl-2-rl-plug-in) | Verified (PR-OWL 2 RL with GraphDB 10.8, [#606](https://github.com/UnBBayes/unbbayes/issues/606); its API program does not run yet, [#695](https://github.com/UnBBayes/unbbayes/issues/695)) |
+| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md), [with the Protégé plug-in](prowl2-api.md#with-the-protégé-plug-in), [with the PR-OWL 2 RL plug-in](prowl2-api.md#with-the-pr-owl-2-rl-plug-in) | Verified (PR-OWL 2 RL with GraphDB 10.8, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
 
 ### Experimental plug-ins
 

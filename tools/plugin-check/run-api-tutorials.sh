@@ -23,8 +23,8 @@
 #   skip=<reason>          last, instead of args=: the program is compiled but not run (for example, it needs
 #                          a server, or a bug stops it); the script prints the reason, and the page says it too
 # The program is compiled and run against that plug-in's installed download, with the download's jar, its
-# lib/ folder, every plug-in jar in its plugins/ folder and every plug-in's resources/ folder (the plug-in
-# loader puts those on the class path too) on the class path, the way the page tells readers to run it. Arguments are paths from the repository root, where the program runs.
+# lib/ folder, every plug-in jar in its plugins/ folder and every folder a plugin.xml declares as a resource
+# library (the plug-in loader puts those on the class path too) on the class path, the way the page tells readers to run it. Arguments are paths from the repository root, where the program runs.
 # A page that uses several plug-ins names them all, separated by commas (no spaces), e.g.
 #   plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference
 # The program then runs on the first one's installed download, with the plug-in jars of the others' installed
@@ -87,11 +87,17 @@ run_program() {
 		failed=$((failed + 1)); return
 	fi
 	# each plug-in's own jar before its lib/ (a plug-in jar may replace classes of its libraries: the Protégé
-	# plug-in's does, #691), then its other jars and its resources/ folder
+	# plug-in's does, #691), then its other jars and its resource folders
 	# shellcheck disable=SC2086 # homes are paths without spaces
 	cp="$(ls "$home"/unbbayes-*.jar | head -1):$home/lib/*:$(for h in $homes; do for pd in "$h"/plugins/*/; do
 		pd="${pd%/}"; find "$pd" -maxdepth 1 -name '*.jar' | sort; find "$pd/lib" -name '*.jar' 2>/dev/null | sort
-		find "$pd" -mindepth 2 -name '*.jar' -not -path "$pd/lib/*" | sort; if [ -d "$pd/resources" ]; then echo "$pd/resources"; fi
+		find "$pd" -mindepth 2 -name '*.jar' -not -path "$pd/lib/*" | sort
+		# the folders plugin.xml declares as resource libraries (resources/, or the plug-in folder itself for
+		# PR-OWL 2 RL, whose pr-owl/pr-owl2rl.owl is then found locally instead of on the web, #695)
+		if [ -f "$pd/plugin.xml" ]; then { grep -o '<library[^>]*type="resources"[^>]*>' "$pd/plugin.xml" || true; } \
+			| sed -n 's/.* path="\([^"]*\)".*/\1/p' | while IFS= read -r rp; do
+				rp="${rp%/}"; rp="${rp#./}"; rp="${rp#.}"; if [ -d "$pd/$rp" ]; then echo "$pd${rp:+/$rp}"; fi
+			done; fi
 	done; done | awk '!seen[$0]++' | tr '\n' ':')"
 	if ! javac -nowarn -encoding UTF-8 -d "$dir/classes" -cp "$cp" "$dir/src/$main.java" 2> "$dir/javac.err"; then
 		echo "FAIL $page ($main): does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20

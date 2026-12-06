@@ -23,8 +23,7 @@ about fifteen minutes. Two more programs, at the end, do the same with the other
     [`Prowl2PageTest`](../../modules/unbbayes.prs.mebn.ontology.prowl2.textmode/src/test/java/unbbayes/docs/Prowl2PageTest.java)
     runs the query again and checks the table of results, and `tools/plugin-check/run-api-tutorials.sh`
     compiles and runs the program on the installed plug-in and checks that it prints exactly the output shown
-    here. It does the same for the Protégé program, on the Protégé plug-in's ZIP; the PR-OWL 2 RL program it
-    only compiles, until [#695](https://github.com/UnBBayes/unbbayes/issues/695) is fixed. See
+    here. It does the same for the Protégé and PR-OWL 2 RL programs, on those plug-ins' ZIPs. See
     [Tutorials](index.md) for the others.
 
 ## What you need
@@ -378,20 +377,13 @@ store that implements `unbbayes.triplestore.Triplestore`. This one puts the same
 store (Sesame's `MemoryStore`, which the plug-in ships), so it needs no GraphDB, and asks whether
 `procurement1` is suspicious.
 
-<!-- api-tutorial: plugin=unbbayes.gui.mebn.prowl2rl main=Prowl2RlQuery skip=from the installed ZIP the query fails with "type of operator don't found", #695 -->
-<!-- run-api-tutorials.sh compiles this program on the installed PR-OWL 2 RL ZIP but does not run it, until #695
-     is fixed; Prowl2RlPageTest runs the same steps in the module and checks the GUI tutorial's tables (#691). -->
-
-!!! failure "Does not run yet"
-    From the installed plug-in, this program stops with "ERROR! type of operator don't found"
-    ([#695](https://github.com/UnBBayes/unbbayes/issues/695)), although the same steps pass in the plug-in's
-    own test, `Prowl2RlPageTest`. `run-api-tutorials.sh` compiles it on every build but does not run it.
-    Once #695 is fixed, it should print the numbers of the GUI tutorial: an SSBN of 26 nodes, and
-    P(isSuspiciousProcurement__procurement1 = true) = 70.12 %.
+<!-- api-tutorial: plugin=unbbayes.gui.mebn.prowl2rl main=Prowl2RlQuery jvm=--add-opens=java.base/java.security=ALL-UNNAMED,--add-opens=java.base/java.net=ALL-UNNAMED display=yes dir=download args=plugins/unbbayes.gui.mebn.prowl2rl-* -->
 
 You need the MEBN, Protégé and PR-OWL 2 RL plug-ins, unzipped into `plugins/`. The RL folder,
 `plugins/unbbayes.gui.mebn.prowl2rl-<version>/`, has the model and the situation in `examples/` and the PR-OWL 2
-RL definitions in `pr-owl/`; the program takes that folder. Save it as `Prowl2RlQuery.java`.
+RL definitions in `pr-owl/`; the program takes that folder, and the folder itself goes on the class path, so
+that the reader finds `pr-owl/pr-owl2rl.owl` there instead of fetching it from the web (#695). Save it as
+`Prowl2RlQuery.java`.
 
 ```java title="Prowl2RlQuery.java"
 import java.io.ByteArrayOutputStream;
@@ -550,18 +542,31 @@ public class Prowl2RlQuery {
 }
 ```
 
-Compile and run it like the Protégé program, with the RL plug-in's jars after the MEBN and Protégé ones:
+Compile and run it like the Protégé program, with the RL plug-in's jars and folder after the MEBN and Protégé
+ones:
 
 ```sh
 M=plugins/unbbayes.prs.mebn-<version>
 P=plugins/unbbayes.gui.mebn.ontology.protege-<version>
 R=plugins/unbbayes.gui.mebn.prowl2rl-<version>
 CP="unbbayes.jar:lib/*:$M/*:$M/lib/*:$P/*:$P/lib/*:$(find $P/resources -name '*.jar' | tr '\n' ':'):$P/resources"
-CP="$CP:$R/*:$R/lib/*"
+CP="$CP:$R/*:$R/lib/*:$R"
 javac -cp "$CP" Prowl2RlQuery.java
 java --add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED \
     -cp ".:$CP" Prowl2RlQuery plugins/unbbayes.gui.mebn.prowl2rl-<version>
 ```
+
+```text title="Output"
+An SSBN of 26 nodes:
+  P(isSuspiciousProcurement__procurement1 = true) = 70.12 %
+  P(ownsSuspendedEnterprise__person1 = true) = 100.00 %
+  P(isCompetitionCompromised__procurement1 = true) = 0.28 %
+  P(hasSuspiciousCommittee__procurement1 = true) = 0.87 %
+  P(hasRelatedParticipants__procurement1 = true) = 0.22 %
+  P(hasMemberRelatedToParticipant__procurement1 = true) = 0.22 %
+```
+
+The numbers are the GUI tutorial's: the query and its reasons for suspicion, with GraphDB or with this store.
 
 1. **Open.** `UbfIO2RL` is the reader **UnBBayes File with PR-OWL 2 RL**.
 2. **The store.** `TriplestoreKnowledgeBase.getInstance(mtheory)` is the **Triplestore Reasoner**; its
@@ -578,8 +583,9 @@ java --add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.
 - [#694](https://github.com/UnBBayes/unbbayes/issues/694): without a display, the Protégé plug-in's reader
   falls back to the OWL API and cannot read `VehicleIdentification.owl`; the Protégé program needs a display
   (or `xvfb-run`).
-- [#695](https://github.com/UnBBayes/unbbayes/issues/695): from the installed plug-ins, the PR-OWL 2 RL query
-  fails with "ERROR! type of operator don't found"; the RL program does not run yet.
+- [#695](https://github.com/UnBBayes/unbbayes/issues/695): without the RL plug-in's folder on the class path,
+  the reader cannot find `pr-owl/pr-owl2rl.owl`, fetches it from pr-owl.org, gets a web page, and Protégé
+  waits on a "Load Error" dialog. Put the folder on the class path, as above.
 
 ## Next steps
 
