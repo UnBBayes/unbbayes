@@ -81,12 +81,6 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 	private boolean isToConnectSameResidentDecisionNodes = true;
 
 	/**
-	 * The queries the caller asked, before {@link #preprocess(List, KnowledgeBase)} added the utility nodes.
-	 * {@link #postprocess(List, KnowledgeBase, SSBN)} names the influence diagram after them (#687).
-	 */
-	private List<Query> askedQueries = Collections.emptyList();
-
-	/**
 	 * Default constructor with no parameters is kept protected to allow inheritance.
 	 */
 	protected SSIDGenerator() {
@@ -121,8 +115,6 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 			                         MEBNException, 
 			                         OVInstanceFaultException, 
 			                         InvalidParentException {
-		// keep the asked queries, to name the diagram: preprocess adds the utility nodes to the same list
-		this.askedQueries = new ArrayList<Query>(listQueries);
 		// fill queries with utility nodes
 		this.preprocess(listQueries, kb);
 		// delegate to superclass
@@ -330,6 +322,10 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 		// this is the actual ID (i.e. SSID) to compile
 		Network influenceDiagram = ssbn.getNetwork();
 		
+		// the queries the caller asked: preprocess added the utility nodes to the same list. Worked out here, not
+		// kept on the generator, which the MEBN options share between queries
+		List<Query> askedQueries = askedQueries(listQueries);
+		
 		// the window's title is the network's name: name it after the question, not every node asked (#687)
 		influenceDiagram.setName(diagramName(askedQueries));
 		// the SSBN builder lays the nodes out in a wide staircase far from the origin: the window would open on
@@ -434,6 +430,25 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 		return ssbn;
 	}
 	
+
+	/**
+	 * The queries the caller asked, without those {@link #preprocess(List, KnowledgeBase)} added: it adds one
+	 * query per utility node. If every query is about a utility node, they were all asked, and all are kept.
+	 * @param listQueries the queries after preprocessing
+	 * @return a new list with the asked queries, in their order
+	 */
+	public static List<Query> askedQueries(List<Query> listQueries) {
+		List<Query> asked = new ArrayList<Query>();
+		if (listQueries == null) {
+			return asked;
+		}
+		for (Query query : listQueries) {
+			if (!(query.getResidentNode() instanceof MultiEntityUtilityNode)) {
+				asked.add(query);
+			}
+		}
+		return asked.isEmpty() ? new ArrayList<Query>(listQueries) : asked;
+	}
 
 	/**
 	 * Names an influence diagram after the questions asked: "SSID: " and each query as
