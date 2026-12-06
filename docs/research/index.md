@@ -19,7 +19,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 
 | Note | Status | Issue |
 |---|---|---|
-| *The action layer* | Draft | [#806](https://github.com/UnBBayes/unbbayes/issues/806) |
+| [The action layer](design/action-layer.md) | Draft | [#806](https://github.com/UnBBayes/unbbayes/issues/806) |
 
 ## Algorithm notes
 

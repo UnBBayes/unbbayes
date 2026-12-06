@@ -207,6 +207,8 @@ nav:
       - Web platform: design/web-platform.md
   - Research Corner:
       - research/index.md
+      - Design deep dives:
+          - The action layer: research/design/action-layer.md
       - "Template: design deep dive": research/template-design.md
       - "Template: algorithm note": research/template-algorithm.md
   - Project:
