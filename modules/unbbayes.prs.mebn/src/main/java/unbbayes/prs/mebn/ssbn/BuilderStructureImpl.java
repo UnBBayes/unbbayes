@@ -169,7 +169,7 @@ public class BuilderStructureImpl implements IBuilderStructure{
 			
 			for(SimpleSSBNNode node: notFinishedNodeList){
 		        try {
-		        	System.out.println("Time = " + sdf.format((new Date()).getTime()));
+		        	Debug.println("Time = " + sdf.format((new Date()).getTime()));
 					evaluateUnfinishedRV(node);
 				} catch (ImplementationRestrictionException e) {
 					e.printStackTrace();

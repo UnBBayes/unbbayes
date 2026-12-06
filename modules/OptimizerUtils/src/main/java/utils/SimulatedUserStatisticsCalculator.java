@@ -24,6 +24,8 @@ import org.apache.commons.cli.ParseException;
 import org.apache.commons.math3.distribution.BetaDistribution;
 import org.apache.commons.math3.distribution.BinomialDistribution;
 import org.apache.commons.math3.distribution.TDistribution;
+import org.apache.commons.math3.random.RandomGenerator;
+import org.apache.commons.math3.random.RandomGeneratorFactory;
 import org.apache.commons.math3.stat.descriptive.DescriptiveStatistics;
 
 import unbbayes.prs.INode;
@@ -517,7 +519,8 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 			// we'll fill rowsToRead with getStratifiedSampleNumTotal() samples.
 			rowsToRead = new ArrayList<String[]>(getStratifiedSampleNumTotal());
 			// randomly pick getStratifiedSampleNumAlert() samples 
-			Random rand = new Random();
+			// use the shared generator, so that a fixed seed (see setSeed and -seed) makes runs repeatable
+			Random rand = getRandom();
 			for (int i = 0; i < getStratifiedSampleNumAlert(); i++) {
 				if (alertTrueRowIndexes.size() <= 0) {
 					Debug.println(getClass(), "There are " + rowsToRead.size() + " cases of alert. Expected alert sample size was: " + getStratifiedSampleNumAlert());
@@ -1157,9 +1160,11 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 		// constructor of dirichlet without dictionary
 //		Dirichlet betaAlertTrue = new Dirichlet(alphasAlertTrue);		
 //		Dirichlet betaAlertFalse = new Dirichlet(alphasAlertFalse);	
-		// use apache commons library instead of mallet
-		BetaDistribution betaAlertTrue = new BetaDistribution(alphasAlertTrue[0], alphasAlertTrue[1]);
-		BetaDistribution betaAlertFalse = new BetaDistribution(alphasAlertFalse[0], alphasAlertFalse[1]);
+		// use apache commons library instead of mallet.
+		// Its distributions make their own unseeded generator by default, so pass the seeded one (see getRandom() and -seed)
+		RandomGenerator rng = RandomGeneratorFactory.createRandomGenerator(getRandom());
+		BetaDistribution betaAlertTrue = new BetaDistribution(rng, alphasAlertTrue[0], alphasAlertTrue[1]);
+		BetaDistribution betaAlertFalse = new BetaDistribution(rng, alphasAlertFalse[0], alphasAlertFalse[1]);
 		
 		// Create a table that will store the sum of estimates (to be used later to calculate average of estimates)
 		PotentialTable estimateQueryTrue = new ProbabilisticTable();
@@ -1182,7 +1187,7 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 			// the number of trials is the total number of alerts (but we reuse the sub samples, so we reduce number of sub-samples from number of trials)
 			int numTrials = (int) (numAlertTotal.getValue(indexOfAlertTrue) - numAlertSubSample.getValue(indexOfAlertTrue));
 			
-			BinomialDistribution binomial = new BinomialDistribution(numTrials, betaAlertTrue.sample());
+			BinomialDistribution binomial = new BinomialDistribution(rng, numTrials, betaAlertTrue.sample());
 			int sample = binomial.sample();
 			if (sample > numTrials) {
 				throw new IllegalStateException("Sampled " + sample + " from " + numTrials);
@@ -1194,7 +1199,7 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 //			}
 			// do the same for query given condition = false
 			numTrials = (int) (numAlertTotal.getValue(indexOfAlertFalse) - numAlertSubSample.getValue(indexOfAlertFalse));
-			binomial = new BinomialDistribution(numTrials, betaAlertFalse.sample());
+			binomial = new BinomialDistribution(rng, numTrials, betaAlertFalse.sample());
 			sample = binomial.sample();
 			if (sample > numTrials) {
 				throw new IllegalStateException("Sampled " + sample + " from " + numTrials);
@@ -1677,6 +1682,7 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 		options.addOption("c","confidence", true, "Number between 0 and 1 which denotes confidence (for confidence interval)");
 		options.addOption("q","query", true, "Probabilities in the format of \"P(X=state|Y=state)\" to be queried.");
 		options.addOption("p","percentile", false, "Use percentiles for confidence interval calculation.");
+		options.addOption("seed","random-seed", true, "Seed of the random number generator, to make runs repeatable. Default: current time.");
 		options.addOption("s","summary", false, "Print statistical summary instead of probabilities.");
 		options.addOption("h","help", false, "Help.");
 		options.addOption("numI","number-indicators", true, "Number of indicators to consider.");
@@ -1712,6 +1718,9 @@ public class SimulatedUserStatisticsCalculator extends DirichletUserSimulator {
 		Debug.setDebug(cmd.hasOption("d"));
 		
 		final SimulatedUserStatisticsCalculator sim = new SimulatedUserStatisticsCalculator();
+		if (cmd.hasOption("seed")) {
+			sim.setSeed(Long.parseLong(cmd.getOptionValue("seed")));
+		}
 		if (cmd.hasOption("i")) {
 			sim.setInput(new File(cmd.getOptionValue("i")));
 		}

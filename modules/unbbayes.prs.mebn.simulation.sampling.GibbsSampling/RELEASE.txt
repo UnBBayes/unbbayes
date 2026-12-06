@@ -1,6 +1,14 @@
-UNBBAYES PLUGIN - MEBN GIBBS SAMPLING VERSION 0.1.3
+UNBBAYES PLUGIN - MEBN GIBBS SAMPLING VERSION 0.1.4
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+BUG LIST
+Number	Request ID	Summary
+4	675		The Starship query gave 76-79 % instead of 74.58 % and always warned; the chains of the Gibbs plug-in 1.3.3 give it within 0.3 points over 20 seeds, without a warning (2,000,000 trials at most, 10 s limit, stop at a standard error of 0.5 points).
+
+
+UNBBAYES PLUGIN - MEBN GIBBS SAMPLING VERSION 0.1.3
+----------------------------
 
 FEATURE LIST
 Number	Request ID	Summary

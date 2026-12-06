@@ -193,7 +193,7 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 
 		
 		// verify if at least one ontology is opened. If no ontology was opened previously, there is no kit (GUI) to display...
-		if (manager.getEditorKitManager().getEditorKitCount() <= 0) {
+		if (manager.getEditorKitManager().getEditorKitCount() <= 0 || !isLastKitOpenedFor(manager, uri)) {
 			try {
 				Debug.println(this.getClass(), "Could not open Protege editor kit using bundle launcher's default ontology URI = " + this.getProtegeBundleLauncher().getDefaultOntolgyURI()
 						+ ". Retry calling ProtegeApplication#editURI(" + uri + ") instead.");
@@ -238,6 +238,29 @@ public class Protege41CompatiblePROWL2IO extends OWLAPICompatiblePROWL2IO {
 			// it is OK to ignore, because this frame will be removed from view after the ontology is created.
 		}
 		return kit;
+	}
+
+	/**
+	 * @param manager : protege manager
+	 * @param uri : the file we want protege to have opened
+	 * @return true if the last editor kit of the manager has an ontology loaded from uri. A kit left open by an earlier
+	 * load (e.g. in the same JVM) returns false, so that the caller opens uri instead of reusing the stale ontology.
+	 */
+	protected boolean isLastKitOpenedFor(ProtegeManager manager, URI uri) {
+		try {
+			int count = manager.getEditorKitManager().getEditorKitCount();
+			if (count <= 0) {
+				return false;
+			}
+			OWLEditorKit lastKit = (OWLEditorKit) manager.getEditorKitManager().getEditorKits().get(count - 1);
+			OWLModelManager modelManager = lastKit.getOWLModelManager();
+			URI loaded = modelManager.getOntologyPhysicalURI(modelManager.getActiveOntology());
+			return loaded != null && new File(loaded).getAbsoluteFile().equals(new File(uri).getAbsoluteFile());
+		} catch (Throwable t) {
+			// if we cannot tell, keep the previous behavior (use the last kit)
+			t.printStackTrace();
+			return true;
+		}
 	}
 
 	/**

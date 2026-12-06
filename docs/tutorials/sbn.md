@@ -7,7 +7,7 @@ part that the evidence doesn't settle. Few counts give a large uncertainty. In t
 network built from ten nights of observations, read its opinions, and see how sure it can be that an alarm
 means an intruder. It takes about five minutes.
 
-*Em português: [Experimente as redes bayesianas subjetivas](../pt/sbn.md).
+*Em português: [Experimentar as redes bayesianas subjetivas](../pt/sbn.md).
 Without the editor, from Java code: [Try subjective Bayesian networks with the API](sbn-api.md).*
 
 !!! warning "Experimental"

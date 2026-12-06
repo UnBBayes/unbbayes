@@ -7,9 +7,9 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.AbstractMap;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +45,9 @@ import unbbayes.web.sbn.springframework.boot.exception.NoNetIDFoundException;
 public class SBNRestController {
 
 	private static Logger logger = LoggerFactory.getLogger(SBNRestController.class);
+
+	/** Serializes network compilation, which is not thread-safe. */
+	private static final Object COMPILE_LOCK = new Object();
 
 	private Map<String, Entry<IInferenceAlgorithm, Boolean>> algorithmMap;
 
@@ -153,13 +156,18 @@ public class SBNRestController {
 
 		// read from string instead of from file
 		logger.debug("Loading NET specification:\n{}", decodedNetString);
-		io.setReaderBuilder(
-				// file will be ignored. A string will be read byte-by-byte instead
-				file -> new InputStreamReader(new ByteArrayInputStream(decodedNetString.getBytes())));
-		// load the network from this string in NET specification
-		Graph graph = io.load(
-				// this file will be ignored, but we should pass a non-null file
-				new File("./" + getClass().getName() + ".net"));
+		// the I/O object is shared by all requests, so setting the reader and loading
+		// must be atomic. Otherwise, concurrent requests could read each other's net.
+		Graph graph;
+		synchronized (io) {
+			io.setReaderBuilder(
+					// file will be ignored. A string will be read byte-by-byte instead
+					file -> new InputStreamReader(new ByteArrayInputStream(decodedNetString.getBytes())));
+			// load the network from this string in NET specification
+			graph = io.load(
+					// this file will be ignored, but we should pass a non-null file
+					new File("./" + getClass().getName() + ".net"));
+		}
 		if (graph == null) {
 			throw new IOException("Failed to load network from NET specification...");
 		}
@@ -216,7 +224,12 @@ public class SBNRestController {
 			// use reflection to load the specified inference algorithm
 			logger.debug("Loading algorithm '{}'", algorithmClass);
 			try {
-				Class<?> clz = getClass().getClassLoader().loadClass(algorithmClass);
+				// do not initialize the class before checking that it is an inference algorithm
+				Class<?> clz = Class.forName(algorithmClass, false, getClass().getClassLoader());
+				if (!IInferenceAlgorithm.class.isAssignableFrom(clz)) {
+					throw new IllegalArgumentException("Class '" + algorithmClass + "' is not an implementation of "
+							+ IInferenceAlgorithm.class);
+				}
 				IInferenceAlgorithm alg = (IInferenceAlgorithm) clz.getDeclaredConstructor().newInstance();
 				algorithmEntry = generateAlgorithmEntry(alg, false);
 				algorithmEntry.getKey().setNetwork(graph);
@@ -233,10 +246,16 @@ public class SBNRestController {
 		} else {
 			// compile the network
 			logger.debug("Compiling the network '{}' with the algorithm '{}'", graph, algorithmEntry);
-			algorithmEntry.getKey().run();
+			// compilation is not safe to run concurrently (even for different networks)
+			synchronized (COMPILE_LOCK) {
+				algorithmEntry.getKey().run();
+			}
 			// mark it as compiled
 			algorithmEntry.setValue(true);
 		}
+
+		// store the (possibly new) algorithm, so that /propagate and /marginals use it
+		getAlgorithmMap().put(netID, algorithmEntry);
 
 	}
 
@@ -414,7 +433,7 @@ public class SBNRestController {
 	 */
 	public synchronized Map<String, Entry<IInferenceAlgorithm, Boolean>> getAlgorithmMap() {
 		if (algorithmMap == null) {
-			algorithmMap = new HashMap<>();
+			algorithmMap = new ConcurrentHashMap<>();
 		}
 		return algorithmMap;
 	}

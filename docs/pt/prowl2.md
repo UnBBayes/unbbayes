@@ -10,7 +10,7 @@ quinze minutos.
 
 *In English: [A PR-OWL 2 ontology in the MEBN editor](../tutorials/prowl2.md).
 Sem o editor, em código Java ou com um comando (em inglês):
-[A PR-OWL 2 ontology in text mode](../tutorials/prowl2-api.md).*
+[A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md).*
 
 Antes de começar, faça [Um primeiro modelo MEBN e uma consulta](mebn.md): esta página usa o mesmo editor, o
 mesmo diálogo Query e o mesmo tipo de SSBN. Os nomes de menus e botões abaixo são os da interface em
@@ -289,7 +289,7 @@ de suspeita continuam improváveis, porque os dados não dizem nada sobre eles:
 
 ## Próximos passos
 
-- [A PR-OWL 2 ontology in text mode](../tutorials/prowl2-api.md) (em inglês): a mesma consulta em código Java
+- [A PR-OWL 2 ontology with the API](../tutorials/prowl2-api.md) (em inglês): a mesma consulta em código Java
   ou com um comando.
 - [Um primeiro modelo MEBN e uma consulta](mebn.md): MEBN com uma MTheory PR-OWL 1 e uma situação do
   PowerLoom.
