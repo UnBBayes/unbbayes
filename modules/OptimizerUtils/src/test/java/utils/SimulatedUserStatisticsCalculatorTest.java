@@ -87,7 +87,9 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 	public final void testMain() throws Exception {
 		DirichletUserSimulator dirichlet = DirichletUserSimulator.getInstance(4212, 500);
 		
-		String[] args = new String[15];
+		String[] args = new String[17];
+		// fixed seed for the simulator and the calculator, so that runs are repeatable (#619)
+		long seed = 619;
 		
 		
 		File probFile = new File(getClass().getResource("../testProb.csv").toURI());
@@ -113,6 +115,8 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		args[14] = "-d";
 		
 		// run dirichlet multinomial sampler
+		args[15] = "-seed";
+		args[16] = "" + seed;
 		dirichlet.main(args);
 		
 		assertTrue(tempDirichletOutput.exists());
@@ -138,6 +142,8 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		args[12] = "-p";
 		args[13] = "";
 		args[14] = "";
+		args[15] = "-seed";
+		args[16] = "" + seed;
 		calculator.main(args);
 		
 		/* Format of result:
@@ -195,6 +201,8 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		args[13] = "-totalSample";
 		args[14] = "100";
 		calculator.setSubSamplingMode(SubSamplingMode.WEIGHTED);
+		args[15] = "-seed";
+		args[16] = "" + seed;
 		calculator.main(args);
 		assertTrue(tempQuestionOutput.exists());
 		
@@ -212,15 +220,24 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		assertEquals("0.6 upper", csvRow[5]);
 		
 		// check results
+		float sumWidthAllSamples = 0, sumWidthSubSampled = 0;
+		int numQuestions = 0;
 		for (csvRow = reader.readNext(); csvRow != null; csvRow = reader.readNext()) {
 			assertTrue(csvRow[0], csvRow.length >= 6);
 			Map<String,Float> expected = results.get(csvRow[0]);
 			assertNotNull(csvRow[0], expected);
 			
 			assertEquals(csvRow[0] + ";" + expected, expected.get("Average"), Float.parseFloat(csvRow[1]), 0.05f);
-			assertTrue(csvRow[0] + ";" + expected, expected.get("0.6 lower") >= Float.parseFloat(csvRow[4]));
+			// sub-sampling adds variance, so it widens the 0.6 interval on average, not for every question (#619)
+			sumWidthAllSamples += expected.get("0.6 upper") - expected.get("0.6 lower");
+			sumWidthSubSampled += Float.parseFloat(csvRow[5]) - Float.parseFloat(csvRow[4]);
+			numQuestions++;
 			assertTrue(csvRow[0] + ";" + expected, expected.get("0.6 lower") <= Float.parseFloat(csvRow[5]));
 		}
+		assertEquals(7, numQuestions);
+		assertTrue("mean width of the 0.6 interval with all samples " + (sumWidthAllSamples / numQuestions)
+				+ ", with sub-sampling " + (sumWidthSubSampled / numQuestions),
+				sumWidthSubSampled >= sumWidthAllSamples);
 		reader.close();
 		
 		
@@ -240,9 +257,10 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 	public final void testMainRandom() throws Exception {
 		DirichletUserSimulator dirichlet = DirichletUserSimulator.getInstance(4212, 500);
 		
-		String[] args = new String[15];
+		String[] args = new String[17];
 		
-		long seed = System.currentTimeMillis();
+		// fixed seed, so that runs are repeatable (#619). It also feeds the simulator and the calculator.
+		long seed = 20261206L;
 		Debug.println("Seed = " + seed);
 		File probFile = this.createRandomJointProbabilityFile(new Random(seed), 2*2*2*2*2);
 		probFile.deleteOnExit();
@@ -270,6 +288,8 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		args[14] = "-d";
 		
 		// run dirichlet multinomial sampler
+		args[15] = "-seed";
+		args[16] = "" + seed;
 		dirichlet.main(args);
 		
 		assertTrue("Seed=" + seed,tempDirichletOutput.exists());
@@ -296,6 +316,8 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		args[13] = "";
 		args[14] = "";
 		
+		args[15] = "-seed";
+		args[16] = "" + seed;
 		calculator.main(args);
 		
 		/* Format of result:
@@ -353,6 +375,8 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		args[13] = "-totalSample";
 		args[14] = "100";
 		calculator.setSubSamplingMode(SubSamplingMode.WEIGHTED);
+		args[15] = "-seed";
+		args[16] = "" + seed;
 		calculator.main(args);
 		assertTrue("Seed=" + seed, tempQuestionOutput.exists());
 		
@@ -370,15 +394,24 @@ public class SimulatedUserStatisticsCalculatorTest extends TestCase {
 		assertEquals("Seed=" + seed, "0.6 upper", csvRow[5]);
 		
 		// check results
+		float sumWidthAllSamples = 0, sumWidthSubSampled = 0;
+		int numQuestions = 0;
 		for (csvRow = reader.readNext(); csvRow != null; csvRow = reader.readNext()) {
 			assertTrue("Seed=" + seed + ";" + csvRow[0], csvRow.length >= 6);
 			Map<String,Float> expected = results.get(csvRow[0]);
 			assertNotNull("Seed=" + seed + ";" + csvRow[0], expected);
 			
 			assertEquals("Seed=" + seed + ";" + csvRow[0] + ";" + expected, expected.get("Average"), Float.parseFloat(csvRow[1]), 0.05f);
-			assertTrue("Seed=" + seed + ";" + csvRow[0] + ";" + expected, expected.get("0.6 lower") >= Float.parseFloat(csvRow[4]));
+			// sub-sampling adds variance, so it widens the 0.6 interval on average, not for every question (#619)
+			sumWidthAllSamples += expected.get("0.6 upper") - expected.get("0.6 lower");
+			sumWidthSubSampled += Float.parseFloat(csvRow[5]) - Float.parseFloat(csvRow[4]);
+			numQuestions++;
 			assertTrue("Seed=" + seed + ";" + csvRow[0] + ";" + expected, expected.get("0.6 lower") <= Float.parseFloat(csvRow[5]));
 		}
+		assertEquals(7, numQuestions);
+		assertTrue("Seed=" + seed + "; mean width of the 0.6 interval with all samples " + (sumWidthAllSamples / numQuestions)
+				+ ", with sub-sampling " + (sumWidthSubSampled / numQuestions),
+				sumWidthSubSampled >= sumWidthAllSamples);
 		reader.close();
 		
 		

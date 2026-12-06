@@ -127,6 +127,13 @@ jobs:
           mysql -h 127.0.0.1 -uroot -pfds MDA < $prm/examples/maritimeDomainAwareness/creationScript.SQL.sql
           mysql -h 127.0.0.1 -uroot -pfds < $prm/src/test/resources/db/PathTesting.sql
 
+      # OptimizerUtils' UserActivitySimulatorTest runs PCA_DownSelect_Driver.r, which needs
+      # Rscript and the reshape2 package (issue #608).
+      - name: Install R
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends r-base-core r-cran-reshape2
+
       - name: Install the core
         run: mvn -B -DskipTests install
 
