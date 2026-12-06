@@ -24,6 +24,9 @@ Choose **Help > UnBBayes Assistant...**. The assistant works on whichever networ
 selected when you send a message. It handles Bayesian networks and influence diagrams for now.
 To apply changes, the network must be in edit mode, not compiled.
 
+The assistant is in development builds only for now: released versions don't show the menu item
+yet. To try it in a release, start UnBBayes with `-Dunbbayes.assistant=true`.
+
 ## Set it up
 
 The first time, pick the model service:
