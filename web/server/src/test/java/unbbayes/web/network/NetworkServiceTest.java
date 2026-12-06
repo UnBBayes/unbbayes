@@ -308,6 +308,50 @@ class NetworkServiceTest {
 	}
 
 	@Test
+	void theStateHoldsWhatTheOpsBuilt() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		JSONObject empty = await(service.state(id)).result();
+		assertEquals(0, empty.getLong("version"));
+		assertTrue(empty.isNull("name"));
+		assertEquals(0, empty.getJSONArray("nodes").length());
+
+		buildRain(service, id);
+		assertAccepted(edit(service, id, "add_node", "{\"name\":\"Sprinkler\",\"states\":[\"on\",\"off\"],\"x\":300,\"y\":40,\"description\":\"Garden sprinkler\"}"));
+		assertAccepted(edit(service, id, "set_evidence", "{\"evidence\":{\"WetGrass\":\"yes\"}}"));
+		OpResult result = await(service.state(id));
+		assertAccepted(result);
+		assertFalse(result.logged());
+		JSONObject state = result.result();
+		assertEquals(6, state.getLong("version"));
+		assertEquals(id, state.getString("networkId"));
+		assertEquals("Garden", state.getString("name"));
+
+		JSONArray nodes = state.getJSONArray("nodes");
+		assertEquals(3, nodes.length());
+		JSONObject wet = nodes.getJSONObject(1);
+		assertEquals("WetGrass", wet.getString("name"));
+		assertEquals("[\"Rain\"]", wet.getJSONArray("parents").toString());
+		JSONArray rows = wet.getJSONObject("table").getJSONArray("rows");
+		assertEquals(2, rows.length());
+		assertEquals("yes", rows.getJSONObject(0).getJSONObject("given").getString("Rain"));
+		assertEquals(0.9, rows.getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertEquals(0.25, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertFalse(wet.getJSONObject("table").getBoolean("defaultTable"));
+
+		JSONObject sprinkler = nodes.getJSONObject(2);
+		assertEquals(300, sprinkler.getDouble("x"), 1e-9);
+		assertEquals(40, sprinkler.getDouble("y"), 1e-9);
+		assertEquals("Garden sprinkler", sprinkler.getString("description"));
+		assertTrue(sprinkler.getJSONObject("table").getBoolean("defaultTable"));
+
+		assertEquals("[{\"from\":\"Rain\",\"to\":\"WetGrass\"}]", state.getJSONArray("edges").toString());
+		assertEquals("yes", state.getJSONObject("evidence").get("WetGrass").toString());
+		assertFalse(state.has("file"));
+		assertEquals(6, service.version(id));
+	}
+
+	@Test
 	void readAtShowsAnEarlierVersion() throws Exception {
 		NetworkService service = service(new InMemoryOpLog(), 64);
 		String id = service.create();
