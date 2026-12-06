@@ -34,7 +34,11 @@ flaky: see "Known failures" in the agent-team page. Don't "fix" those by changin
 7. **English** for code, docs, issues and PRs. User-visible strings go in the EN and PT resource
    bundles.
 8. **Claim before you start:** put the `status:claimed` label on the issue and your session
-   label (`claude-cloud` or `claude-mac`). Skip issues claimed by someone else.
+   label (`claude-cloud` or `claude-mac`), add a claim comment, then re-read the issue. If an
+   earlier claim comment exists, back off: leave the labels alone and pick another issue. Skip
+   issues claimed by someone else. Keep `status:claimed` until the PR that closes the issue
+   merges or is closed; remove it only if you release the claim. Details in the agent-team
+   page.
 9. **Keep each file's line endings** (CRLF or LF); see CONTRIBUTING.md.
 10. Don't change `modules/unbbayes.server.springframework.boot` (its owner is working on it) or
     SVN.

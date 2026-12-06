@@ -6,8 +6,11 @@ import java.io.File;
  * set to the PR-OWL 2 RL plug-in's installed download and the {@code FraudInPublicProcurement.ubf} its zip ships
  * in {@code examples/}.
  * <p>
- * It opens the file with "UnBBayes File with PR-OWL 2 RL", shows SuspiciousProcurement_MFrag, and shows the
- * "Triplestore Reasoner" knowledge base in MEBN Options, then cancels: a query needs a GraphDB server (#606).
+ * It opens the file with "UnBBayes File with PR-OWL 2 RL", shows SuspiciousProcurement_MFrag, selects the
+ * "Triplestore Reasoner" knowledge base in MEBN Options, connects it to a GraphDB repository, and runs
+ * isSuspiciousProcurement(procurement1). The repository must be running and loaded as the page says (#606):
+ * GraphDB on {@code http://localhost:7200/}, repository {@code procurement}, or the address and repository in the
+ * system properties {@code prowl2rl.url} and {@code prowl2rl.repository}.
  * <p>
  * Usage: {@code Prowl2RlTutorial <image-folder> <ubf-file>}, as {@code capture.sh} calls it.
  */
@@ -25,10 +28,15 @@ public class Prowl2RlTutorial {
 			steps.knowledgeBase = "Triplestore Reasoner";
 			steps.pluginTab = "Property2Node";
 			steps.mfrag = "SuspiciousProcurement_MFrag";
-			steps.query = false;
+			steps.databaseUrl = System.getProperty("prowl2rl.url", "http://localhost:7200/");
+			steps.repository = System.getProperty("prowl2rl.repository", "procurement");
+			steps.randomVariable = "isSuspiciousProcurement";
+			steps.arguments = new String[] { "procurement1" };
 			steps.readerImage = "01-reader.png";
 			steps.mtheoryImage = "02-mtheory.png";
 			steps.knowledgeBaseImage = "03-knowledge-base.png";
+			steps.queryImage = "04-query.png";
+			steps.ssbnImage = "05-ssbn.png";
 			Prowl2Tutorial.run(new File(args[1]), new File(args[0]), steps);
 			Shots.quit();
 		} catch (Throwable t) {

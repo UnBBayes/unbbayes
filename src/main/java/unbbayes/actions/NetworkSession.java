@@ -38,7 +38,7 @@ import unbbayes.prs.id.UtilityNode;
  * tables. Edits made outside the actions (in the editor) are therefore noticed too.
  * <p>
  * <b>Undo</b>: editing actions record the same undoable edits the editor records
- * ({@link unbbayes.gui.undo.NodeEdit}, {@link unbbayes.gui.undo.NodeGroupEdit}; ADR-002) in
+ * ({@link unbbayes.prs.undo.NodeEdit}, {@link unbbayes.prs.undo.NodeGroupEdit}; ADR-002) in
  * the session's {@link UndoManager}. In the editor, pass the editor's undo manager, so Edit →
  * Undo takes back an action like any other edit. {@link #beginGroup(String)} makes several
  * actions one undo step.

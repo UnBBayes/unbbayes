@@ -1,0 +1,131 @@
+# What Infer shows in the MLN window (Inference Type Dual, Tuffy's defaults) for samples/smoke,
+# 10 runs, recorded by unbbayes.docs.MlnInferRecorder on 2026-12-05 with PostgreSQL 17.12 (settings in ~/.unbbayes/mln.properties). MlnPageTest reads it (#511).
+=== run 1
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+75.00%	Smokes("Frank")
+60.00%	Smokes("Bob")
+=== run 2
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+70.00%	Smokes("Frank")
+45.00%	Smokes("Bob")
+=== run 3
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+55.00%	Smokes("Frank")
+30.00%	Smokes("Bob")
+=== run 4
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+70.00%	Smokes("Frank")
+65.00%	Smokes("Bob")
+=== run 5
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+60.00%	Smokes("Frank")
+55.00%	Smokes("Bob")
+=== run 6
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+45.00%	Smokes("Bob")
+40.00%	Smokes("Frank")
+=== run 7
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+60.00%	Smokes("Bob")
+45.00%	Smokes("Frank")
+=== run 8
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+40.00%	Smokes("Frank")
+30.00%	Smokes("Bob")
+=== run 9
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Bob")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+65.00%	Smokes("Frank")
+35.00%	Smokes("Bob")
+=== run 10
+MAP Inference:
+
+Smokes("Anna")
+Smokes("Edward")
+Smokes("Frank")
+
+
+Marginal:
+
+85.00%	Smokes("Frank")
+45.00%	Smokes("Bob")

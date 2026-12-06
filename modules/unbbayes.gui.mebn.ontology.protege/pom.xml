@@ -6,7 +6,7 @@
 	<name>Protégé Based Ontology Editor</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>1.2.10-SNAPSHOT</version>
+	<version>1.2.11-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -280,6 +280,19 @@
 				<groupId>org.apache.felix</groupId>
 				<artifactId>org.apache.felix.bundlerepository</artifactId>
 				<version>1.4.2</version>
+				<!-- Felix's framework jar (above) already carries the OSGi core API that Protégé 4.1 runs on, a newer
+				     one (R4.2). These two separate copies of it, 1.0.1 and 4.1.0, were both shipped in lib/ and are on no
+				     plugin.xml class path (#685) -->
+				<exclusions>
+					<exclusion>
+						<groupId>org.osgi</groupId>
+						<artifactId>org.osgi.core</artifactId>
+					</exclusion>
+					<exclusion>
+						<groupId>org.apache.felix</groupId>
+						<artifactId>org.osgi.core</artifactId>
+					</exclusion>
+				</exclusions>
 			</dependency>
 			
 			<!-- Protege 4.1 depends on eclipse equinox -->
@@ -375,11 +388,8 @@
 			    <artifactId>jaxb-impl</artifactId>
 			    <version>2.2.1</version>
 			</dependency>
-			<dependency>
-			    <groupId>javax.xml.bind</groupId>
-			    <artifactId>activation</artifactId>
-			    <version>1.0.2</version>
-			</dependency>
+			<!-- javax.activation comes from jaxb-api 2.2.1 (activation 1.1, the newer JAF); the old 1.0.2 copy
+			     declared here was shipped beside it in lib/ (#685) -->
  			<dependency>
 			    <groupId>javax.xml.bind</groupId>
 			    <artifactId>jaxb-api</artifactId>

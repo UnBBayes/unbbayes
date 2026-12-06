@@ -2,10 +2,12 @@ package unbbayes.triplestore;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.After;
@@ -86,5 +88,35 @@ public class TriplestoreControllerTest {
 		});
 		parser.parse(new ByteArrayInputStream(xml.toString().getBytes(StandardCharsets.UTF_8)));
 		assertEquals(rows, count.get());
+	}
+
+	/**
+	 * #606: a query before Connect said nothing useful ("Cannot invoke ... because this.triplestore is null").
+	 * Each query method now refuses with a message that tells the user how to connect.
+	 */
+	@Test
+	public void queriesWithoutAConnectionSayHowToConnect() throws Exception {
+		Locale saved = Locale.getDefault();
+		Locale.setDefault(Locale.ENGLISH);
+		try {
+			TriplestoreController controller = new TriplestoreController();
+			for (int method = 0; method < 3; method++) {
+				try {
+					if (method == 0) {
+						controller.executeSelectQuery("SELECT ?x WHERE { ?x ?p ?o }");
+					} else if (method == 1) {
+						controller.executeAskQuery("ASK { ?x ?p ?o }");
+					} else {
+						controller.iterateNamespaces();
+					}
+					fail("A query without a connection should be refused");
+				} catch (IllegalStateException expected) {
+					assertTrue(expected.getMessage(), expected.getMessage().startsWith("Connect to a triplestore first"));
+					assertTrue(expected.getMessage(), expected.getMessage().contains("Triplestore Reasoner"));
+				}
+			}
+		} finally {
+			Locale.setDefault(saved);
+		}
 	}
 }
