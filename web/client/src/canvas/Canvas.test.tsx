@@ -132,6 +132,64 @@ describe('Canvas', () => {
     expect(socket.ops()).toHaveLength(0);
   });
 
+  describe('with measured nodes (150 x 80)', () => {
+    const sizes: PropertyDescriptor[] = [];
+    beforeEach(() => {
+      sizes.push(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!);
+      sizes.push(Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!);
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 150 });
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 80 });
+      // report each observed element at once, so React Flow measures the nodes
+      globalThis.ResizeObserver = class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          this.callback([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver);
+        }
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    });
+    afterEach(() => {
+      globalThis.ResizeObserver = NoResize as unknown as typeof ResizeObserver;
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', sizes.pop()!);
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', sizes.pop()!);
+    });
+
+    it("places a node by its centre, as the core stores it", () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const rain = screen.getByTestId('node-Rain').closest('.react-flow__node') as HTMLElement;
+      // Rain's centre is (100, 80): its top-left corner is half the size up and to the left
+      expect(rain.style.transform).toBe('translate(25px, 40px)');
+    });
+
+    it('sends the centre where a dragged node is dropped, and draws it centred there', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} fitView={false} />);
+      join();
+      const rain = screen.getByTestId('node-Rain').closest('.react-flow__node') as HTMLElement;
+      // d3-drag reads event.view, which jsdom will not take in the MouseEvent constructor here
+      const mouse = (type: string, target: Element, x: number, y: number) => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: 1 });
+        Object.defineProperty(event, 'view', { value: window });
+        fireEvent(target, event);
+      };
+      await act(async () => {
+        mouse('mousedown', rain, 100, 80);
+        mouse('mousemove', document.body, 130, 100);
+        mouse('mousemove', document.body, 150, 110);
+        mouse('mouseup', document.body, 150, 110);
+      });
+      // grabbed at its centre (100, 80); React Flow starts the drag at the first move past its
+      // threshold (130, 100), so the node moves by (20, 10) and its new centre is (120, 90)
+      const moves = socket.ops().filter((op) => op.action === 'move_node');
+      expect(moves).toEqual([expect.objectContaining({ args: { name: 'Rain', x: 120, y: 90 } })]);
+      // and it is drawn centred there: top-left corner at (120 - 75, 90 - 40)
+      expect(rain.style.transform).toBe('translate(45px, 50px)');
+      // after a drag, d3-drag swallows the next click until a 0 ms timer runs; let it run
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    });
+  });
+
   it('deletes the selected node with the Delete key and rolls it back when refused', async () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
