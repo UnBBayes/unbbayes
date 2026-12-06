@@ -92,3 +92,28 @@ What the failures show:
   graph by itself, so all six fail the "right tool" rule. It also forgot arcs in edits.
 - Both models sometimes answered a docs question without calling `search_docs`.
 - Results vary from run to run, so compare models and changes over at least two runs.
+
+### Elicitation (#721)
+
+The three `elicit` tasks, 3 runs each, on 2026-12-06, on an Apple-silicon Mac (Ollama, shared with other
+evaluations running at the same time, so the times are only rough). A first set of 3 runs, before the
+report named the edits, gave qwen3.5:9b 6 / 9 and nemotron 7 / 9.
+
+| Model | elicit-1 (2 rows) | elicit-2 (noisy-OR) | elicit-3 (usual row and exceptions) | All | Median time per task |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 2 / 3 | 3 / 3 | 2 / 3 | **7 / 9** | 30 s |
+| nemotron-3.5-lightning:30b | 2 / 3 | 3 / 3 | 1 / 3 | **6 / 9** | 53 s |
+
+What the runs show:
+
+- **Noisy-OR works.** Both models passed the three-cause task in every run of the final set: they asked
+  for the numbers, then called `set_cpt_noisy_or` with the user's four numbers. Nemotron sometimes sent
+  `causes` as a JSON string, was told so, and called it again correctly.
+- **Writing before asking.** qwen3.5:9b once wrote WetGrass's table in its first reply, before the user
+  gave a number (in the first set, it did so on the alarm task in every run). The grader fails it even
+  though the user's numbers replace the table later.
+- **Rows mixed up.** Nemotron twice put the burglary number (0.95) in the row for an earthquake alone.
+  It listed the rows by position and misread which parent varies fastest. Rows written with their
+  parents' states (`rows` with `given`) avoid this.
+- **Numbers no tool gave.** Some failures are the number check: an example ("e.g. 0.3") in a question, or
+  a combined value the model worked out itself.
