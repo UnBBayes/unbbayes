@@ -100,5 +100,6 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "did.add_edge", "Ligação {0} → {1} criada" },
 			{ "did.remove_edge", "Ligação {0} → {1} removida" },
 			{ "did.set_cpt", "Tabela de {0} preenchida" },
+			{ "did.set_cpt_noisy_or", "Tabela de {0} preenchida com noisy-OR" },
 	};
 }

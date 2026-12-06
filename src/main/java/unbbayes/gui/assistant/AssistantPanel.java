@@ -938,6 +938,8 @@ public class AssistantPanel extends JPanel {
 			return text("did.remove_edge", from, to);
 		case "set_cpt":
 			return text("did.set_cpt", node);
+		case "set_cpt_noisy_or":
+			return text("did.set_cpt_noisy_or", node);
 		default:
 			return call.getName() + " " + args;
 		}
