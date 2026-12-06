@@ -232,21 +232,83 @@ public class NetworkSession {
 	}
 
 	/**
-	 * The node named {@code name}.
+	 * The node {@code name} refers to. Models and people often say a node's description, which
+	 * .net files call its label ("Has bronchitis", "bronchitis", "lung_cancer"), where they mean
+	 * its name ("B", "L"), so after the
+	 * exact name this tries, in order, and takes a match only when it is the only one:
+	 * <ol>
+	 * <li>the name, ignoring case;</li>
+	 * <li>the description, ignoring case, spaces, '_' and '-' (see {@link #normalized(String)});</li>
+	 * <li>the description's last words ("lung cancer" for "Has lung cancer").</li>
+	 * </ol>
+	 * Results and summaries then use the node's real name, so the caller learns it.
 	 *
 	 * @throws ActionException {@link ActionException#UNKNOWN_NODE}, with the node names in the
-	 *                         hint
+	 *                         hint, or the candidates if {@code name} fits several nodes
 	 */
 	public Node node(String name) throws ActionException {
 		ProbabilisticNetwork net = requireNetwork();
 		Node node = name == null ? null : net.getNode(name);
-		if (node == null || !net.getNodes().contains(node)) {
-			List<String> names = names(net.getNodes());
-			throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
-					names.isEmpty() ? "The network has no nodes yet; add one with add_node."
-							: "The nodes are " + abbreviate(names) + ".");
+		if (node != null && net.getNodes().contains(node)) {
+			return node;
 		}
-		return node;
+		List<Node> candidates = name == null ? Collections.<Node>emptyList() : resolve(net.getNodes(), name);
+		if (candidates.size() == 1) {
+			return candidates.get(0);
+		}
+		if (candidates.size() > 1) {
+			List<String> which = new ArrayList<String>();
+			for (Node candidate : candidates) {
+				which.add(candidate.getName() + " (" + candidate.getDescription() + ")");
+			}
+			throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
+					"'" + name + "' fits " + which + "; use the node's name.");
+		}
+		List<String> names = names(net.getNodes());
+		throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
+				names.isEmpty() ? "The network has no nodes yet; add one with add_node."
+						: "The nodes are " + abbreviate(names) + ".");
+	}
+
+	/**
+	 * The nodes {@code name} may mean when it is not a node's exact name: the first of the rules
+	 * of {@link #node(String)} that matches anything gives the candidates.
+	 */
+	static List<Node> resolve(List<Node> nodes, String name) {
+		List<Node> ret = new ArrayList<Node>();
+		for (Node node : nodes) {
+			if (node.getName().equalsIgnoreCase(name)) {
+				ret.add(node);
+			}
+		}
+		String wanted = normalized(name);
+		if (!ret.isEmpty() || wanted.isEmpty()) {
+			return ret;
+		}
+		for (Node node : nodes) {
+			if (wanted.equals(normalized(node.getDescription()))) {
+				ret.add(node);
+			}
+		}
+		if (!ret.isEmpty()) {
+			return ret;
+		}
+		for (Node node : nodes) {
+			String label = normalized(node.getDescription());
+			if (label.endsWith(" " + wanted)) {
+				ret.add(node);
+			}
+		}
+		return ret;
+	}
+
+	/** Lower case, '_' and '-' as spaces, no punctuation, single spaces: "Positive X-ray?" is "positive x ray". */
+	static String normalized(String text) {
+		if (text == null) {
+			return "";
+		}
+		return text.toLowerCase(java.util.Locale.ROOT).replaceAll("[_\\-]", " ").replaceAll("[^\\p{L}\\p{N} ]", "")
+				.replaceAll("\\s+", " ").trim();
 	}
 
 	/** The index of {@code state} in {@code node}, or {@link ActionException#UNKNOWN_STATE}. */

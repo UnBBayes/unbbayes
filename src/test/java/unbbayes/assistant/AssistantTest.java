@@ -215,18 +215,77 @@ public class AssistantTest {
 		assertFalse("the last call has no tools", model.requests.get(Assistant.MAX_ROUNDS).json().has("tools"));
 	}
 
+	/**
+	 * A question that names no node is about UnBBayes itself: the docs are searched before the
+	 * model is asked, and the results reach it with the question (#661: small models
+	 * answered such questions from memory).
+	 */
 	@Test
-	public void docsSearchResultsAreSourcesOfTheTurn() throws Exception {
-		model.calls(null, "search_docs", "{'query': 'learning plug-in'}");
+	public void docsAreSearchedFirstForQuestionsAboutUnBBayes() throws Exception {
 		model.reply(200, DocsSearchTest.INDEX);
 		model.text("See the learning page.");
 		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
 				new SessionWorkspace(session, registry), registry,
 				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
 		Assistant.Turn turn = withDocs.ask("How do I learn a network from data?");
+		assertEquals("https://example.org/docs/plugins/learning/", turn.getSources().get(0));
+		assertEquals(Assistant.SEARCH_DOCS, turn.getSteps().get(0).getTool());
+		assertTrue(turn.getSteps().get(0).isOk());
+		// the model got the sections with the question, as plain text every provider accepts
+		JSONArray sent = model.lastMessages();
+		String question = sent.getJSONObject(sent.length() - 1).getString("content");
+		assertTrue(question, question.startsWith("How do I learn a network from data?\n\n" + Assistant.DOCS_NOTE));
+		assertTrue(question, question.contains("plugins/learning/"));
+		assertFalse(sent.toString(), sent.toString().contains("tool_calls"));
+		assertEquals(2, model.requests.size()); // the index, then one model call
+	}
+
+	/** A question about the network (it names node Test) goes to the model, which may still search. */
+	@Test
+	public void questionsAboutTheNetworkAreNotSearchedFirst() throws Exception {
+		model.calls(null, "search_docs", "{'query': 'learning plug-in'}");
+		model.reply(200, DocsSearchTest.INDEX);
+		model.text("See the learning page.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("Could I learn the Test table from data?");
 		assertEquals(Collections.singletonList("https://example.org/docs/plugins/learning/"),
 				turn.getSources().subList(0, 1));
 		assertTrue(turn.getSteps().get(0).isOk());
+	}
+
+	/** If the docs cannot be reached (offline), the question goes to the model unchanged. */
+	@Test
+	public void unreachableDocsAreSkipped() throws Exception {
+		model.reply(503, "");
+		model.text("I could not check the docs.");
+		Assistant withDocs = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), model),
+				new SessionWorkspace(session, registry), registry,
+				new DocsSearch("https://example.org/docs/", model), Locale.ENGLISH);
+		Assistant.Turn turn = withDocs.ask("How do I learn a network from data?");
+		assertTrue(turn.getSteps().isEmpty());
+		assertEquals("I could not check the docs.", turn.getText());
+	}
+
+	/** Names, descriptions and one-letter names; "A" at the start of a question is an article. */
+	@Test
+	public void mentionsOfTheNetwork() {
+		run("add_node", "{'name': 'S', 'description': 'Smoker?', 'states': ['yes', 'no']}");
+		run("add_node", "{'name': 'L', 'description': 'Has lung cancer', 'states': ['yes', 'no']}");
+		assertTrue(assistant.mentionsNetwork("What is P(Disease | positive)?"));
+		assertTrue(assistant.mentionsNetwork("how likely is lung cancer for a smoker?"));
+		assertTrue(assistant.mentionsNetwork("Are A and S independent?"));
+		assertTrue(assistant.mentionsNetwork("Add an edge to (L)."));
+		assertFalse(assistant.mentionsNetwork("What is a noisy-MAX node?"));
+		assertFalse(assistant.mentionsNetwork("A noisy-MAX node: what is it?"));
+		assertFalse(assistant.mentionsNetwork("Which file formats can UnBBayes open?"));
+	}
+
+	/** The system prompt asks to keep a name the user gives (#661: Haiku named "Cough" as "C"). */
+	@Test
+	public void promptKeepsTheUsersNames() {
+		assertTrue(Assistant.systemPrompt(Locale.ENGLISH).contains("When the user names a new node, use exactly that name."));
 	}
 
 	@Test
