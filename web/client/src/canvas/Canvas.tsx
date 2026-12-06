@@ -18,9 +18,10 @@ import {
   type OnDelete,
   type OnNodeDrag,
 } from '@xyflow/react';
-import { useCallback, useEffect, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import type { Messages } from '../i18n';
+import { NodePanel } from '../panel/NodePanel';
 import type { NetworkStore } from '../protocol/store';
 import { BeliefNode } from './BeliefNode';
 import { asOne, deleteOps, freeName, moveOps, toFlowEdges, toFlowNodes, wouldCycle, type BeliefFlowNode, type CanvasOp } from './graph';
@@ -55,11 +56,21 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  /** A node just renamed from the panel: select it under its new name once it shows. */
+  const renamed = useRef<string | null>(null);
 
   // the store is the source of truth; local state only adds selection and drags in progress
   useEffect(() => {
     if (doc) {
-      setNodes((previous) => toFlowNodes(doc, beliefs, stale, previous));
+      setNodes((previous) => {
+        const next = toFlowNodes(doc, beliefs, stale, previous);
+        const name = renamed.current;
+        if (name && next.some((n) => n.id === name)) {
+          renamed.current = null;
+          return next.map((n) => (n.id === name ? { ...n, selected: true } : n));
+        }
+        return next;
+      });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
   }, [doc, beliefs, stale]);
@@ -140,6 +151,11 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
     [doc, flow, messages, send],
   );
 
+  const selected = nodes.filter((n) => n.selected);
+  const onRenamed = useCallback((name: string) => {
+    renamed.current = name;
+  }, []);
+
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
   return (
@@ -154,26 +170,29 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
           </span>
         )}
       </div>
-      <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
-        <ReactFlow<BeliefFlowNode, FlowEdge>
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          isValidConnection={isValidConnection}
-          onDelete={onDelete}
-          onNodeDragStop={onNodeDragStop}
-          deleteKeyCode={deleteKeys}
-          nodeOrigin={nodeOrigin}
-          zoomOnDoubleClick={false}
-          nodesConnectable={status !== 'closed'}
-          fitView={fitView}
-        >
-          <Background />
-          <Controls />
-        </ReactFlow>
+      <div className="editor-body">
+        <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+          <ReactFlow<BeliefFlowNode, FlowEdge>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            isValidConnection={isValidConnection}
+            onDelete={onDelete}
+            onNodeDragStop={onNodeDragStop}
+            deleteKeyCode={deleteKeys}
+            nodeOrigin={nodeOrigin}
+            zoomOnDoubleClick={false}
+            nodesConnectable={status !== 'closed'}
+            fitView={fitView}
+          >
+            <Background />
+            <Controls />
+          </ReactFlow>
+        </div>
+        {selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} />}
       </div>
     </div>
   );
