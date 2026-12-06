@@ -197,6 +197,20 @@ public class McpServerIT {
 		JSONObject rainQuery = tool("query", new JSONObject());
 		assertTrue(rainQuery.toString(), rainQuery.toString().contains("still defaults"));
 
+		// a whole network in one call (#734), then its check report
+		JSONObject created = tool("create_network", new JSONObject("{\"name\":\"Sprinkler\",\"nodes\":["
+				+ "{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"],\"cpt\":[{\"probabilities\":[0.2,0.8]}]},"
+				+ "{\"name\":\"Wet\",\"states\":[\"yes\",\"no\"],\"parents\":[\"Rain\"],\"cpt\":["
+				+ "{\"given\":{\"Rain\":\"yes\"},\"probabilities\":[0.9995,0.0005]}]}]}"));
+		assertFalse(created.toString(), created.getBoolean("isError"));
+		JSONObject createdData = created.getJSONObject("structuredContent").getJSONObject("data");
+		assertEquals(1, createdData.getJSONArray("defaultRows").getJSONObject(0).getInt("missing"));
+		assertTrue(createdData.toString(), createdData.getJSONObject("check").toString().contains("extreme_probability"));
+		JSONObject checked = tool("check_network", new JSONObject());
+		assertFalse(checked.toString(), checked.getBoolean("isError"));
+		assertEquals(2, checked.getJSONObject("structuredContent").getJSONObject("data").getInt("count"));
+		assertFalse(tool("query", new JSONObject().put("targets", "Rain")).getBoolean("isError"));
+
 		JSONArray resources = request("resources/list", null).getJSONObject("result").getJSONArray("resources");
 		assertTrue(resources.toString(), resources.length() >= 4);
 		JSONObject read = request("resources/read", new JSONObject().put("uri", "network://" + id)).getJSONObject("result");

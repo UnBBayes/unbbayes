@@ -23,5 +23,6 @@ public class ActionResources_pt extends ListResourceBundle {
 		{"moveNodeEdit", "Mover N\u00f3"},
 		{"setTableEdit", "Editar Tabela"},
 		{"batchEdit", "Assistente"},
+		{"createNetworkEdit", "Criar Rede"},
 	};
 }

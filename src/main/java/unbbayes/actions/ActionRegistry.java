@@ -53,6 +53,9 @@ public class ActionRegistry {
 		for (Action action : AnalysisActions.all()) {
 			ret.register(action);
 		}
+		for (Action action : CheckActions.all()) {
+			ret.register(action);
+		}
 		for (Action action : HistoryActions.all()) {
 			ret.register(action);
 		}
