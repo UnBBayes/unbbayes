@@ -126,6 +126,7 @@ nav:
           - Experimentar os plug-ins de metáfora: pt/metafora.md
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
           - O Assistente UnBBayes: pt/assistente.md
+          - Usar o UnBBayes a partir de um chat com IA (MCP): pt/servidor-mcp.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
@@ -185,6 +186,7 @@ nav:
       - Using UnBBayes as API: wiki/using-unbbayes-as-api.md
       - Action layer: developer/action-layer.md
       - MCP server (UnBBayes from an LLM): developer/mcp-server.md
+      - MCP server design: developer/mcp-server-design.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md
