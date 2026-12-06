@@ -41,7 +41,8 @@ public class UserActivitySimulatorTest extends TestCase {
 		
 		assertTrue(new File(sim.getRScriptName()).exists());
 		
-		sim.setRscriptProgramName("C:\\Program Files\\R\\R-3.3.1\\bin\\Rscript");
+		// Rscript must be on the PATH (the modules CI job installs R)
+		sim.setRscriptProgramName("Rscript");
 		sim.generateTransformedData();
 		
 		assertTrue(new File(input).exists());
