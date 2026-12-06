@@ -1,11 +1,11 @@
 ---
 title: "UnBBayes {{core}}: a new editor"
 summary: "The first release since 2020, and the first on GitHub: light and dark themes, an Edit menu with undo, inference that no longer freezes the window, and every plug-in rebuilt."
-date: 2026-12-11
+date: 2026-12-05
 issue: 1
 image: /news/2026-12-new-editor/after/light/02-edit.png
 imageAlt: "The asia.net network in the UnBBayes {{core}} editor"
-draft: true
+draft: false
 ---
 
 <!-- Draft (UnBBayes/unbbayes#406). Publish with the release, after every plug-in and module is verified
