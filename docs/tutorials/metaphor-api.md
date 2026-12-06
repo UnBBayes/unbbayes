@@ -2,7 +2,8 @@
 
 This is the medical part of [Try the metaphor plug-ins](metaphor.md) without the window: a Java program that
 opens the same heart-disease network, checks the same findings in the metaphor's tree, and reads the
-diagnoses and the report's findings. Use it to put a metaphor's questions and answers in your own program.
+diagnoses and the report's findings. Use it to put a metaphor's questions and answers in your own program. A
+second program, at the end, does the same with [the AFIN metaphor](#the-afin-metaphor).
 
 <!-- api-tutorial: plugin=unbbayes.metaphor main=MetaphorDiagnosis args=examples/bn/net/Cardio7Final4.net -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed Medical Metaphor
@@ -15,7 +16,8 @@ diagnoses and the report's findings. Use it to put a metaphor's questions and an
 !!! success "Checked by a test"
     On each build, [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) installs the Medical
     Metaphor plug-in's ZIP into a fresh UnBBayes download, compiles the program on this page against it, runs it
-    and checks that it prints exactly the output shown here. See [Tutorials](index.md) for the others.
+    and checks that it prints exactly the output shown here; the same for the AFIN program, on the AFIN
+    Metaphor's ZIP. See [Tutorials](index.md) for the others.
 
 ## What you need
 
@@ -178,6 +180,123 @@ the findings its report quotes in step 5.
 
 Run it with other findings: their labels are in the tree of the window, or in the `tree = ...` line of the
 `.net` file.
+
+## The AFIN metaphor
+
+This is [step 6 of the GUI tutorial](metaphor.md#6-the-afin-metaphor), the AFIN metaphor, without its window:
+a program that opens `asia.net`, checks *yes* under **Positive X-ray?** and **Dyspnoea?** in the AFIN tree, and
+prints the **Highest probability values** list, before and after.
+
+<!-- api-tutorial: plugin=unbbayes.metaphor.afin main=AfinDiagnosis args=examples/bn/net/asia.net -->
+<!-- run-api-tutorials.sh runs this program on the installed AFIN Metaphor ZIP (#691). -->
+
+You need the AFIN Metaphor plug-in, `unbbayes.metaphor.afin-<version>-dist.zip`, unzipped into `plugins/`. Its
+jar has the AFIN classes; its `lib/` folder has the Medical Metaphor's jar, `unbbayes.metaphor.jar`, which they
+build on. The network, `examples/bn/net/asia.net`, comes with the UnBBayes download. Save the program as
+`AfinDiagnosis.java`.
+
+```java title="AfinDiagnosis.java"
+import java.io.File;
+import java.util.Locale;
+
+import unbbayes.io.NetIO;
+import unbbayes.metaphor.afin.AFINMetaphorTree;
+import unbbayes.prs.Node;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+
+/** Checks two findings in the AFIN metaphor's tree and lists each variable's most probable state. */
+public class AfinDiagnosis {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Open the network and compile it, as the AFIN window's open button does
+        File file = new File(args.length > 0 ? args[0] : "asia.net");
+        ProbabilisticNetwork net = (ProbabilisticNetwork) new NetIO().load(file);
+        net.compile();
+
+        // 2. The tree of the Finding entry tab: every variable of the network, nothing checked yet
+        AFINMetaphorTree tree = new AFINMetaphorTree(net);
+        System.out.println(net.getNodeCount() + " variables. With no findings:");
+        printHighest(tree, net);
+
+        // 3. Check "yes" under Positive X-ray? and under Dyspnoea?, as a left click in the tree does
+        check(tree, net, "Positive X-ray?", "yes");
+        check(tree, net, "Dyspnoea?", "yes");
+        System.out.println("With Positive X-ray? = yes and Dyspnoea? = yes:");
+        printHighest(tree, net);
+    }
+
+    /** Marks a state of the variable with this label "yes" in the tree. */
+    private static void check(AFINMetaphorTree tree, ProbabilisticNetwork net, String label, String state) {
+        for (Node node : net.getNodes()) {
+            if (node.getDescription().equals(label)) {
+                for (int s = 0; s < node.getStatesSize(); s++) {
+                    if (node.getStateAt(s).trim().equals(state)) {
+                        tree.setCheck(node, s, AFINMetaphorTree.CHECK_YES);
+                        return;
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("No variable " + label + " with a state " + state);
+    }
+
+    /**
+     * Enters the checks as evidence and propagates, as "Obtains the result" does, then prints what the
+     * "Highest probability values" list shows: for each variable, the states with 50 % or more.
+     */
+    private static void printHighest(AFINMetaphorTree tree, ProbabilisticNetwork net) throws Exception {
+        tree.propagate();
+        for (Node node : net.getNodes()) {
+            ProbabilisticNode variable = (ProbabilisticNode) node;
+            for (int s = 0; s < variable.getStatesSize(); s++) {
+                if (variable.getMarginalAt(s) >= 0.5f) {
+                    System.out.println(String.format(Locale.ROOT, "  %-24s %-4s %6.2f %%",
+                            variable.getDescription(), variable.getStateAt(s).trim(), 100 * variable.getMarginalAt(s)));
+                }
+            }
+        }
+    }
+}
+```
+
+Compile and run it in your UnBBayes folder:
+
+```sh
+A=plugins/unbbayes.metaphor.afin-<version>
+javac -cp "unbbayes.jar:lib/*:$A/*:$A/lib/*" AfinDiagnosis.java
+java -cp ".:unbbayes.jar:lib/*:$A/*:$A/lib/*" AfinDiagnosis examples/bn/net/asia.net
+```
+
+```text title="Output"
+8 variables. With no findings:
+  Positive X-ray?          no    88.97 %
+  Has bronchitis           no    55.00 %
+  Dyspnoea?                no    56.40 %
+  Visit to Asia?           no    99.00 %
+  Smoker?                  yes   50.00 %
+  Smoker?                  no    50.00 %
+  Has lung cancer          no    94.50 %
+  Has tuberculosis         no    98.96 %
+  Tuberculosis or cancer   no    93.52 %
+With Positive X-ray? = yes and Dyspnoea? = yes:
+  Positive X-ray?          yes  100.00 %
+  Has bronchitis           yes   68.19 %
+  Dyspnoea?                yes  100.00 %
+  Visit to Asia?           no    98.60 %
+  Smoker?                  yes   78.56 %
+  Has lung cancer          yes   62.13 %
+  Has tuberculosis         no    88.61 %
+  Tuberculosis or cancer   yes   72.87 %
+```
+
+The second list is the table of [step 6](metaphor.md#6-the-afin-metaphor). With no findings, Smoker? is at
+50 % for both states, so the list shows it twice.
+
+`AFINMetaphorTree` is a `MetaphorTree` (above) that shows every variable of the network, not only the
+findings of the network's hierarchy. `setCheck` and `propagate()` work as
+in the Medical Metaphor. The window's **Highest probability values** list is each variable's states at 50 % or
+more, in the network's order; the program prints the same.
 
 ## Next steps
 
