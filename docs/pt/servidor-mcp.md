@@ -132,7 +132,7 @@ endereço do túnel terminado em `/mcp` e o token. Antes disso:
 | `--http PORTA` | desligado (stdio) | atende Streamable HTTP nesta porta; `0` escolhe uma livre |
 | `--host HOST` | `127.0.0.1` | endereço em que escuta; `0.0.0.0` deixa outros computadores conectarem |
 | `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, senão um novo | token de acesso, com pelo menos 16 caracteres |
-| `--no-auth` | desligado | sem token; só permitido com um endereço de loopback |
+| `--no-auth` | desligado | sem token; só permitido com um endereço de loopback. Nunca use com um túnel: o túnel encaminha para `127.0.0.1`, e qualquer pessoa com o endereço dele poderia usar o servidor |
 | `--allow-origin ORIGEM` | só origens de loopback | uma origem de navegador a aceitar (repetível); as outras recebem 403 |
 
 ## Problemas comuns

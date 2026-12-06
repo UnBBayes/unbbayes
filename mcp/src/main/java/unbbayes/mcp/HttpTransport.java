@@ -98,8 +98,9 @@ public final class HttpTransport {
 			try {
 				handle(exchange);
 			} catch (RuntimeException e) {
+				// the details go to the server's stderr only: a remote client must not see stack or class names
 				e.printStackTrace();
-				send(exchange, 500, McpServer.error(null, McpServer.INTERNAL_ERROR, "internal error: " + e));
+				send(exchange, 500, McpServer.error(null, McpServer.INTERNAL_ERROR, "internal error"));
 			} finally {
 				exchange.close();
 			}
@@ -161,6 +162,8 @@ public final class HttpTransport {
 		}
 		byte[] body = readBody(exchange.getRequestBody());
 		if (body == null) {
+			// the rest of the body is never read: close the connection rather than drain it
+			exchange.getResponseHeaders().set("Connection", "close");
 			send(exchange, 413, McpServer.error(null, McpServer.INVALID_REQUEST, "body longer than " + MAX_BODY_BYTES
 					+ " bytes"));
 			return;
@@ -231,22 +234,24 @@ public final class HttpTransport {
 		return MessageDigest.isEqual(given, token.getBytes(StandardCharsets.UTF_8));
 	}
 
-	/** @return the body, or null if it is longer than {@link #MAX_BODY_BYTES} */
+	/**
+	 * Reads a request body, stopping as soon as it passes {@link #MAX_BODY_BYTES}. It never reads
+	 * more than the limit plus one buffer, so a client that keeps sending cannot hold a worker
+	 * thread; the caller answers 413 and closes the connection.
+	 *
+	 * @return the body, or null if it is longer than {@link #MAX_BODY_BYTES}
+	 */
 	static byte[] readBody(InputStream in) throws IOException {
 		ByteArrayOutputStream body = new ByteArrayOutputStream();
 		byte[] buffer = new byte[8192];
-		boolean tooLong = false;
 		int read;
 		while ((read = in.read(buffer)) > 0) {
-			if (tooLong || body.size() + read > MAX_BODY_BYTES) {
-				// keep reading (and dropping) the rest, so the client gets the 413 instead of a broken pipe
-				tooLong = true;
-				body.reset();
-				continue;
+			if (body.size() + read > MAX_BODY_BYTES) {
+				return null;
 			}
 			body.write(buffer, 0, read);
 		}
-		return tooLong ? null : body.toByteArray();
+		return body.toByteArray();
 	}
 
 	private static void send(HttpExchange exchange, int status, Object json) throws IOException {

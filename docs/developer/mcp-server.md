@@ -150,7 +150,7 @@ Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel'
 | `--http PORT` | off (stdio) | serve Streamable HTTP on this port; `0` picks a free one |
 | `--host HOST` | `127.0.0.1` | address to listen on; `0.0.0.0` lets other computers connect |
 | `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters |
-| `--no-auth` | off | no token; only allowed when the host is a loopback address |
+| `--no-auth` | off | no token; only allowed when the host is a loopback address. Never combine it with a tunnel: a tunnel forwards to `127.0.0.1`, so anyone with its address could use the server |
 | `--allow-origin ORIGIN` | loopback origins only | a browser origin to accept (repeatable); others get 403 |
 
 How it is built, and the decisions behind it, are in the [design](mcp-server-design.md).

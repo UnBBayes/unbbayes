@@ -79,7 +79,7 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 | `--http PORT` | off | serve Streamable HTTP at `http://HOST:PORT/mcp` instead of stdio (`0`: a free port) |
 | `--host HOST` | `127.0.0.1` | address `--http` listens on |
 | `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else generated | bearer token HTTP clients must send (16+ characters) |
-| `--no-auth` | off | accept HTTP requests without a token; only with a loopback `--host` |
+| `--no-auth` | off | accept HTTP requests without a token; only with a loopback `--host`, and never behind a tunnel |
 | `--allow-origin ORIGIN` | | a browser `Origin` to accept besides loopback ones (repeatable) |
 | `--debug` | off | turns on the core's debug output (on stderr) |
 
