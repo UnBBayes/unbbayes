@@ -141,3 +141,44 @@ export function moveOps(doc: NetworkDoc, dropped: { id: string; position: { x: n
   }
   return ops;
 }
+
+/** How a state of a node shows its finding: observed, ruled out, or neither. */
+export type StateMark = 'observed' | 'ruledOut' | null;
+
+/** The mark of each state of a node with this finding; soft evidence marks no single state. */
+export function stateMarks(states: string[], finding: Finding | null): StateMark[] {
+  return states.map((state) => {
+    if (finding === state) {
+      return 'observed';
+    }
+    if (finding !== null && typeof finding === 'object' && 'not' in finding && finding.not === state) {
+      return 'ruledOut';
+    }
+    return null;
+  });
+}
+
+/** True if a node of this type can take a finding by clicking a state: chance and decision nodes. */
+export function takesEvidence(type: string): boolean {
+  return type === 'chance' || type === 'decision';
+}
+
+/**
+ * The op a click on a state sends: clear the node when that state is already observed, else
+ * observe it (which replaces any other finding on the node). Null for an unknown node or state.
+ */
+export function evidenceOp(doc: NetworkDoc, node: string, state: string): CanvasOp | null {
+  const target = doc.nodes.find((n) => n.name === node);
+  if (!target || !takesEvidence(target.type) || !target.states.includes(state)) {
+    return null;
+  }
+  if (doc.evidence[node] === state) {
+    return { action: 'clear_evidence', args: { nodes: [node] } };
+  }
+  return { action: 'set_evidence', args: { evidence: { [node]: state } } };
+}
+
+/** The op that removes all evidence, or null when there is none. */
+export function clearAllOp(doc: NetworkDoc): CanvasOp | null {
+  return Object.keys(doc.evidence).length === 0 ? null : { action: 'clear_evidence', args: {} };
+}
