@@ -334,8 +334,9 @@ reproduces them (sampling seeds are fixed; model answers vary a little from run 
 
 **Models.** Claude Sonnet 5.5 through Claude Code (`claude -p`, no built-in tools, no settings,
 only the MCP servers named per arm), and two local models through Ollama (gpt-oss:20b, qwen3:8b;
-temperature 0, 32k context). Claude Haiku and the larger networks were still running when this
-draft was written; the Ollama runs are partial (a local 20B model takes 30–130 s per question).
+temperature 0, 32k context). Sonnet was also run on random networks of 35 and 50 nodes (20 questions in all, every one
+correct in all three arms); Claude Haiku 4.5 was still running when this draft was written (7 of 7
+correct in every arm so far); the Ollama runs are partial (a local 20B model takes 30–130 s per question).
 
 ### 5.1 Experiment 1: computing on a given network
 
@@ -462,7 +463,7 @@ least one of these holds:
 | The data is in tables, not in the prompt | the agent queries aggregates and assembles CPTs | messy arm on Alarm and Asia-perturbed |
 | Many queries on the same model | the tool is 2–3 times cheaper and faster per question | Experiment 1 |
 | The model must persist or be audited | a saved network, with provenance, can be opened, shared and refitted | §4, scenario B |
-| The network is large | exact inference cost grows with treewidth, model accuracy falls | BLInD (on older models); our 35- and 50-node runs pending |
+| The network is large | exact inference cost grows with treewidth, model accuracy falls | BLInD (on older models); Sonnet was still exact at 50 nodes, so the size where it breaks is above that |
 
 And computing directly is fine when the network is small, given in full, asked once, and the
 model is a frontier model. Said plainly: for a single textbook question, the gain is small.
@@ -713,7 +714,7 @@ asks what the MCP use cases need from it, and in what order.
 
 | Option | Effort | For | Against |
 |---|---|---|---|
-| **A. Modernize in Java, in the order above** | items 1–2: about 2–3 weeks; item 3: months | one JVM, no new runtime; works in the editor, the Assistant and MCP; LGPL stays clean | slower to reach parity; we own the bugs |
+| **A. Modernize in Java, in the order above** | items 1–2: about 1–2 weeks; item 3: months | one JVM, no new runtime; works in the editor, the Assistant and MCP; LGPL stays clean | slower to reach parity; we own the bugs |
 | B. Call Python libraries (pgmpy, causal-learn) behind `learn_network` | 1–2 weeks for a subprocess bridge | state-of-the-art search now | a Python install for every user (it breaks the one-click `.mcpb` story); two runtimes to test |
 | C. Embed Tetrad (Java) | 1–2 weeks | strong algorithms in-process | licence compatibility with UnBBayes's LGPL must be checked; a large dependency |
 | D. R bnlearn | — | the reference implementation | an R install; not a fit for a desktop tool |
