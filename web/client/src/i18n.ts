@@ -9,6 +9,20 @@ export interface Messages {
   checking: string;
   connected: (actions: number) => string;
   unreachable: string;
+  /** The canvas (#795). */
+  canvasLabel: string;
+  canvasHint: string;
+  /** New nodes are named newNodeBase1, newNodeBase2, ... and get these states. */
+  newNodeBase: string;
+  newNodeStates: string[];
+  statusConnecting: string;
+  statusReady: string;
+  statusClosed: string;
+  cycle: (from: string, to: string) => string;
+  rejected: (action: string, message: string) => string;
+  /** Undo step names for gestures sent as one batch. */
+  deleteStep: string;
+  moveStep: string;
 }
 
 const messages: Record<Locale, Messages> = {
@@ -18,6 +32,17 @@ const messages: Record<Locale, Messages> = {
     checking: 'Connecting to the service…',
     connected: (actions: number) => `Connected to the service: ${actions} actions available.`,
     unreachable: 'The service cannot be reached. Start it with mvn spring-boot:run in web/server.',
+    canvasLabel: 'Network canvas',
+    canvasHint: 'Double-click to add a node. Drag from the bottom of a node to another to add an arc. Select and press Delete to remove.',
+    newNodeBase: 'Node',
+    newNodeStates: ['yes', 'no'],
+    statusConnecting: 'Connecting…',
+    statusReady: 'Connected',
+    statusClosed: 'Disconnected',
+    cycle: (from: string, to: string) => `An arc from ${from} to ${to} would make a cycle.`,
+    rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
+    deleteStep: 'Delete',
+    moveStep: 'Move nodes',
   },
   pt: {
     title: 'UnBBayes',
@@ -25,6 +50,17 @@ const messages: Record<Locale, Messages> = {
     checking: 'Conectando ao serviço…',
     connected: (actions: number) => `Conectado ao serviço: ${actions} ações disponíveis.`,
     unreachable: 'Não foi possível acessar o serviço. Inicie-o com mvn spring-boot:run em web/server.',
+    canvasLabel: 'Área de edição da rede',
+    canvasHint: 'Clique duas vezes para adicionar um nó. Arraste da parte de baixo de um nó até outro para adicionar um arco. Selecione e pressione Delete para remover.',
+    newNodeBase: 'No',
+    newNodeStates: ['sim', 'não'],
+    statusConnecting: 'Conectando…',
+    statusReady: 'Conectado',
+    statusClosed: 'Desconectado',
+    cycle: (from: string, to: string) => `Um arco de ${from} para ${to} criaria um ciclo.`,
+    rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
+    deleteStep: 'Remover',
+    moveStep: 'Mover nós',
   },
 };
 

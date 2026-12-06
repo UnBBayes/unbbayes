@@ -1,0 +1,172 @@
+// The network canvas (issue #795, phase 2 slice 4 of #764). It draws the store's view of the
+// network with React Flow and turns gestures into ops sent through NetworkStore.edit, so they
+// show at once and roll back if the service refuses them.
+
+import '@xyflow/react/style.css';
+import './canvas.css';
+
+import {
+  Background,
+  Controls,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type Edge as FlowEdge,
+  type EdgeChangeset,
+  type NodeChangeset,
+  type OnDelete,
+  type OnNodeDrag,
+} from '@xyflow/react';
+import { useCallback, useEffect, useState, type MouseEvent } from 'react';
+
+import type { Messages } from '../i18n';
+import type { NetworkStore } from '../protocol/store';
+import { BeliefNode } from './BeliefNode';
+import { asOne, deleteOps, freeName, moveOps, toFlowEdges, toFlowNodes, wouldCycle, type BeliefFlowNode, type CanvasOp } from './graph';
+import { useNetwork } from './useNetwork';
+
+const nodeTypes = { belief: BeliefNode };
+const deleteKeys = ['Backspace', 'Delete'];
+
+export interface CanvasProps {
+  store: NetworkStore;
+  messages: Messages;
+}
+
+export function Canvas(props: CanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <Flow {...props} />
+    </ReactFlowProvider>
+  );
+}
+
+function Flow({ store, messages }: CanvasProps) {
+  const { doc, beliefs, stale, status, rejection } = useNetwork(store);
+  const flow = useReactFlow();
+  const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
+  const [edges, setEdges] = useState<FlowEdge[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // the store is the source of truth; local state only adds selection and drags in progress
+  useEffect(() => {
+    if (doc) {
+      setNodes((previous) => toFlowNodes(doc, beliefs, stale, previous));
+      setEdges((previous) => toFlowEdges(doc, previous));
+    }
+  }, [doc, beliefs, stale]);
+
+  useEffect(() => {
+    if (rejection) {
+      setNotice(messages.rejected(rejection.action, rejection.error.message));
+    }
+  }, [rejection, messages]);
+
+  const send = useCallback(
+    (op: CanvasOp | null) => {
+      if (op) {
+        setNotice(null);
+        void store.edit(op.action, op.args);
+      }
+    },
+    [store],
+  );
+
+  const onNodesChange = useCallback((changes: NodeChangeset<BeliefFlowNode>) => setNodes((n) => changes.applyTo(n)), []);
+  const onEdgesChange = useCallback((changes: EdgeChangeset<FlowEdge>) => setEdges((e) => changes.applyTo(e)), []);
+
+  const isValidConnection = useCallback(
+    (c: FlowEdge | Connection) => !!doc && !!c.source && !!c.target && !wouldCycle(doc, c.source, c.target),
+    [doc],
+  );
+
+  const onConnect = useCallback(
+    (c: Connection) => {
+      if (!doc || !c.source || !c.target) {
+        return;
+      }
+      if (wouldCycle(doc, c.source, c.target)) {
+        setNotice(messages.cycle(c.source, c.target));
+        return;
+      }
+      if (!doc.edges.some((e) => e.from === c.source && e.to === c.target)) {
+        send({ action: 'add_edge', args: { from: c.source, to: c.target } });
+      }
+    },
+    [doc, messages, send],
+  );
+
+  const onDelete: OnDelete<BeliefFlowNode, FlowEdge> = useCallback(
+    ({ nodes: gone, edges: cut }) => {
+      const ops = deleteOps(
+        gone.map((n) => n.id),
+        cut.map((e) => ({ from: e.source, to: e.target })),
+      );
+      send(asOne(ops, messages.deleteStep));
+    },
+    [messages, send],
+  );
+
+  const onNodeDragStop: OnNodeDrag<BeliefFlowNode> = useCallback(
+    (_event, _node, dropped) => {
+      if (doc) {
+        send(asOne(moveOps(doc, dropped), messages.moveStep));
+      }
+    },
+    [doc, messages, send],
+  );
+
+  const onDoubleClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      // only on empty canvas: not on a node, an arc, a handle or the controls
+      const target = event.target as Element;
+      if (!doc || !target.closest?.('.react-flow') || target.closest('.react-flow__node, .react-flow__edge, .react-flow__handle, .react-flow__panel')) {
+        return;
+      }
+      const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      send({
+        action: 'add_node',
+        args: { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, x: Math.round(at.x), y: Math.round(at.y) },
+      });
+    },
+    [doc, flow, messages, send],
+  );
+
+  const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
+
+  return (
+    <div className="editor">
+      <div className="editor-bar">
+        <h1>{doc?.name ?? messages.title}</h1>
+        <span role="status">{statusText}</span>
+        <span className="editor-hint">{messages.canvasHint}</span>
+        {notice && (
+          <span role="alert" className="editor-notice">
+            {notice}
+          </span>
+        )}
+      </div>
+      <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+        <ReactFlow<BeliefFlowNode, FlowEdge>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          isValidConnection={isValidConnection}
+          onDelete={onDelete}
+          onNodeDragStop={onNodeDragStop}
+          deleteKeyCode={deleteKeys}
+          zoomOnDoubleClick={false}
+          nodesConnectable={status !== 'closed'}
+          fitView
+        >
+          <Background />
+          <Controls />
+        </ReactFlow>
+      </div>
+    </div>
+  );
+}

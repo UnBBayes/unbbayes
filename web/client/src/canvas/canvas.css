@@ -1,0 +1,91 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  font-family: system-ui, sans-serif;
+}
+
+.editor-bar {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #ddd;
+  font-size: 0.875rem;
+}
+
+.editor-bar h1 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.editor-notice {
+  color: #a40000;
+}
+
+.canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+.belief-node {
+  background: #fff;
+  border: 1px solid #888;
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-width: 150px;
+  font-size: 12px;
+}
+
+.belief-node.selected {
+  border-color: #1a5fb4;
+  box-shadow: 0 0 0 2px #99c1f1;
+}
+
+.belief-node.observed {
+  background: #fff6d5;
+}
+
+.belief-node-name {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.belief-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.belief-bar {
+  display: grid;
+  grid-template-columns: 4em 1fr 3.5em;
+  gap: 4px;
+  align-items: center;
+}
+
+.belief-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.belief-track {
+  height: 8px;
+  background: #eee;
+}
+
+.belief-fill {
+  display: block;
+  height: 100%;
+  background: #3584e4;
+}
+
+.belief-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.belief-node.stale .belief-fill {
+  background: #b0b0b0;
+}

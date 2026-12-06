@@ -13,6 +13,9 @@ issue #525). Phase 1, the service, is tracked in #715.
     (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
     back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
     `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
+  - `src/canvas/`: the network canvas on React Flow (#795). Nodes show belief bars; double-click
+    adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
+    selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
 
 ## Build and run
 
