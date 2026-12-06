@@ -771,11 +771,11 @@ public class CPTForSSBNNodeGenerator {
 			}
 			
 			Debug.println("Index = " + indexEntityInCptResidentNode);
-			Debug.println("RepetiÃ§Ãµes = " + repColum);
-			Debug.println("PosiÃ§Ã£o na tabela do residente = " + positionTableResident);
-			Debug.println("PosiÃ§Ã£o na tabela da entidade = " + positionTableEntity);
+			Debug.println("Repetições = " + repColum);
+			Debug.println("Posição na tabela do residente = " + positionTableResident);
+			Debug.println("Posição na tabela da entidade = " + positionTableEntity);
 			Debug.println("Linhas = " + rows);
-			Debug.println("RepitiÃ§Ãµes de tudo = " + repAll);
+			Debug.println("Repitições de tudo = " + repAll);
 			Debug.println("Em Ordem = " + inOrder);
 			
 			while(positionTableEntity < cptEntity.tableSize() - 1){

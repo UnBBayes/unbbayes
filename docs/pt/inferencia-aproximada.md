@@ -5,7 +5,8 @@ conectadas ela pode precisar de memória demais. Os algoritmos de amostragem tro
 simulam muitos casos a partir da rede e *estimam* cada probabilidade contando. Este tutorial roda os três
 plug-ins de amostragem na rede *Asia* e compara cada estimativa com o valor exato: a **amostragem lógica**
 simula casos, a **ponderação pela verossimilhança** (*likelihood weighting*) responde a uma pergunta com
-evidência e a **amostragem de Gibbs** mostra como um amostrador pode errar feio. Leva uns quinze minutos.
+evidência e a **amostragem de Gibbs** responde a ela com cadeias de Markov, e confere a própria resposta. Leva
+uns quinze minutos.
 
 *In English: [Approximate inference](../tutorials/approximate-inference.md).
 Sem o editor, em código Java (em inglês): [Approximate inference with the API](../tutorials/approximate-inference-api.md).*
@@ -148,62 +149,79 @@ A probabilidade de `yes` de cada nó dado `X = yes`:
 mais ruidosa do que 100.000 casos sem peso deixariam, porque poucos casos pesados contam mais que muitos leves;
 quanto mais rara a evidência, mais ruído.
 
-## 3. Amostragem de Gibbs, e por que ela falha aqui
+## 3. Amostragem de Gibbs
 
 A amostragem de Gibbs é uma cadeia de Markov: começa de um caso que concorda com a evidência e então muda um nó
 de cada vez, sorteando o novo estado dados os estados atuais do seu *cobertor de Markov* (os pais, os filhos e
 os outros pais dos filhos). Depois de muitos passos, a cadeia visita cada caso mais ou menos na proporção da sua
 probabilidade, se conseguir chegar a todos os casos.
 
-1. Clique em **Retornar ao modo de edição** (*Return to edit mode*, o lápis na barra de ferramentas).
-2. Clique em **Opções Globais**, escolha **Gibbs**, mantenha 100000 e clique em **Confirmar**.
+A *Asia* tem uma armadilha para uma cadeia assim. O nó **E**, *Tuberculose ou câncer*, é `yes` exatamente quando
+T ou L é `yes`: um nó *determinístico*, com probabilidades 0 e 1. A partir de um caso com `T = no`, `L = no` e
+`E = no`, a cadeia não consegue mudar L sozinho (dado `E = no`, L tem de ser `no`), nem mudar E enquanto T e L
+estão em `no`. Uma cadeia que muda um nó de cada vez fica onde começou, qualquer que seja o tamanho da amostra.
+Antes da versão 1.3 do plug-in era isso que acontecia: o câncer de pulmão saía com 0 % na maioria das execuções,
+sem aviso ([#550](https://github.com/UnBBayes/unbbayes/issues/550)).
 
-![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/light/05-options-gibbs.png#only-light)
-![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 100000](../assets/tutorials/approximate-inference-pt/dark/05-options-gibbs.png#only-dark)
+Agora o UnBBayes evita a armadilha de três formas:
+
+- **Blocos.** Cada passo sorteia um nó *junto com* os seus filhos sem evidência, e com os outros pais dos seus
+  filhos com evidência, a partir da distribuição conjunta deles. L e E mudam juntos, então a cadeia passa de
+  `L = no, E = no` para `L = yes, E = yes` num só passo.
+- **Várias cadeias.** Quatro cadeias começam de casos diferentes que concordam com a evidência. A primeira
+  metade de cada cadeia é descartada (o *aquecimento*, *burn-in*), porque ainda lembra o ponto de partida.
+- **Uma verificação.** As cadeias precisam concordar. O UnBBayes as compara com a estatística *R-hat* (1 quando
+  concordam, maior quando não) e mede o *erro padrão* de cada estimativa. Ele para de amostrar quando o R-hat
+  é no máximo 1,01 e todo erro padrão é no máximo meio ponto, ou ao chegar ao tamanho da amostra, um limite
+  superior.
+
+1. Clique em **Retornar ao modo de edição** (*Return to edit mode*, o lápis na barra de ferramentas).
+2. Clique em **Opções Globais** e escolha **Gibbs**. Mantenha os valores padrão: tamanho da amostra 1000000 (um
+   limite superior) e 4 cadeias. Clique em **Confirmar**.
+
+![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 1000000, 4 cadeias](../assets/tutorials/approximate-inference-pt/light/05-options-gibbs.png#only-light)
+![A janela Opções Globais: Gibbs escolhido, tamanho da amostra 1000000, 4 cadeias](../assets/tutorials/approximate-inference-pt/dark/05-options-gibbs.png#only-dark)
 
 3. Clique em **Compilar árvore de junção**, dê um duplo clique em **yes** sob **X** e clique em **Propagar as
    evidências**.
 
-![Depois de X = yes e Propagar as evidências com Gibbs: L, T e E ficam em yes com 0%](../assets/tutorials/approximate-inference-pt/light/06-gibbs.png#only-light)
-![Depois de X = yes e Propagar as evidências com Gibbs: L, T e E ficam em yes com 0%](../assets/tutorials/approximate-inference-pt/dark/06-gibbs.png#only-dark)
+![Depois de X = yes e Propagar as evidências com Gibbs: L fica em yes com 48,7%](../assets/tutorials/approximate-inference-pt/light/06-gibbs.png#only-light)
+![Depois de X = yes e Propagar as evidências com Gibbs: L fica em yes com 48,7%](../assets/tutorials/approximate-inference-pt/dark/06-gibbs.png#only-dark)
 
-O câncer de pulmão agora está em 0 %, não em 48,87 %:
+A probabilidade de `yes` de cada nó dado `X = yes`:
 
-| Nó | Exato | Gibbs | Exato dado E = no |
-|---|---|---|---|
-| A | 1,32 % | 0,96 % | 0,96 % |
-| S | 68,78 % | 47,53 % | 47,62 % |
-| T | 9,24 % | 0,00 % | 0,00 % |
-| L | 48,87 % | **0,00 %** | 0,00 % |
-| B | 50,63 % | 44,08 % | 44,29 % |
-| E | 57,60 % | 0,00 % | 0,00 % |
-| D | 64,08 % | 40,80 % | 41,00 % |
+| Nó | Exato | Gibbs |
+|---|---|---|
+| A | 1,32 % | 1,31 % |
+| S | 68,78 % | 68,75 % |
+| T | 9,24 % | 9,06 % |
+| L | 48,87 % | **48,70 %** |
+| B | 50,63 % | 50,67 % |
+| E | 57,60 % | 57,50 % |
+| D | 64,08 % | 63,97 % |
 
-Mais amostras não resolvem. O motivo é o nó **E**, *Tuberculose ou câncer*: ele é `yes` exatamente quando T ou
-L é `yes`, um nó *determinístico*, com probabilidades 0 e 1. A cadeia começou de um caso com `T = no`,
-`L = no` e `E = no`. Para chegar a `L = yes` ela teria de mudar L, mas, dado `E = no`, o único estado possível
-de L é `no`; e E não muda enquanto T e L estão em `no`. A cadeia fica presa onde começou, e as estimativas são
-as de outra pergunta: as probabilidades dado `X = yes` **e** `E = no`, a última coluna. Compare a coluna Gibbs
-com essa: **tolerância de 4 pontos** (nas 200 execuções a maior diferença foi de 3,11; casos seguidos de uma
-cadeia se parecem, então trazem menos informação que casos independentes).
+**Tolerância: 2 pontos.** Nas 200 execuções a maior diferença foi de 1,49 ponto, e as cadeias concordaram em
+todas. Na *Asia* elas param muito antes do limite superior, em poucos centésimos de segundo.
 
-Em umas 6 de cada 100 execuções o primeiro caso tem `E = yes`, e a cadeia fica presa do outro lado: `E = yes`
-100 % e câncer de pulmão perto de 85 %. De um jeito ou de outro a resposta está errada, e o UnBBayes não avisa
-([#550](https://github.com/UnBBayes/unbbayes/issues/550)).
+Se as cadeias não concordarem, ou se uma estimativa ainda estiver incerta demais quando o tamanho da amostra
+acabar, o UnBBayes mostra um aviso, *A amostragem de Gibbs não convergiu: estas probabilidades podem estar
+erradas*, com o maior R-hat e o maior erro padrão. Aí aumente o tamanho da amostra, ou use a árvore de junção.
+
+O campo **Cadeias** das **Opções Globais** também aceita 1: isso roda a cadeia única do plug-in antigo, um nó de
+cada vez, sem blocos nem verificação. Experimente na *Asia*: o câncer de pulmão volta para 0 %, e nenhum aviso
+diz isso.
 
 ## Qual usar
 
 - **Árvore de junção** sempre que couber na memória: é exata e, na *Asia*, instantânea.
 - **Ponderação pela verossimilhança** para redes grandes em que a evidência não é rara demais. Aumente o tamanho
   da amostra até os números pararem de mudar.
-- **Gibbs** só em redes sem zeros nas tabelas. Um nó determinístico, ou qualquer probabilidade 0 que separe os
-  casos em grupos, pode prender a cadeia. Confira as respostas com outro algoritmo.
+- **Gibbs** para redes grandes, também com nós determinísticos ou evidência rara. Se ela avisar que não
+  convergiu, aumente o tamanho da amostra.
 - **Amostragem lógica** para gerar dados a partir de uma rede, para testes ou para aprendizagem.
 
 ## Problemas conhecidos
 
-- [#550](https://github.com/UnBBayes/unbbayes/issues/550): a amostragem de Gibbs dá probabilidades erradas em
-  redes com nós determinísticos, como a *Asia*, sem avisar.
 - [#551](https://github.com/UnBBayes/unbbayes/issues/551): a interface não tem opção de semente, então não dá
   para repetir uma execução.
 - [#552](https://github.com/UnBBayes/unbbayes/issues/552): em português os itens do menu **Amostragem** estão em
