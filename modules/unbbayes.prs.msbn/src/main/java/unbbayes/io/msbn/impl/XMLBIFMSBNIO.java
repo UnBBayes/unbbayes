@@ -63,6 +63,10 @@ public class XMLBIFMSBNIO implements IMSBNIO {
 		}
 		SingleAgentMSBN msbn = new SingleAgentMSBN(input.getName());
 		File files[] = input.listFiles();
+		// listFiles() order is unspecified: sort by name so every computer loads the sections in the same order (#549)
+		if (files != null) {
+			java.util.Arrays.sort(files);
+		}
 		for (int i = 0; i < files.length; i++) {			
 			if (files[i].isFile()) {
 				String fileName = files[i].getName();

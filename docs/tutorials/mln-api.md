@@ -6,8 +6,9 @@ predicates and weighted formulas.
 
 !!! warning "Experimental"
     The MLN plug-in is experimental. Loading evidence and running inference with Tuffy need a PostgreSQL
-    database server ([#511](https://github.com/UnBBayes/unbbayes/issues/511)), so this page only parses the
-    program: without a database, `MarkovLogicNetwork.loadEvidences` fails.
+    database server ([set it up](mln.md#3-set-up-postgresql-once)). This page only parses the program, which
+    works without one, so its check runs on every build; inference is shown in the
+    [GUI tutorial](mln.md#4-infer).
 
 <!-- api-tutorial: plugin=unbbayes.prs.mln main=ReadMln args=modules/unbbayes.prs.mln/samples/smoke/prog.mln -->
 <!-- tools/plugin-check/run-api-tutorials.sh compiles the program below against the installed MLN ZIP,
@@ -124,8 +125,10 @@ name; the window lists them in the program's order.
    (`getSense()` is false for a negated literal, `!`).
 
 Evidence (`loadEvidences`), queries and inference also go through `MarkovLogicNetwork`, but they store their
-atoms in the PostgreSQL database set in the plug-in's `configuration.properties`; this page doesn't use them
-([#511](https://github.com/UnBBayes/unbbayes/issues/511)).
+atoms in a PostgreSQL database, so this page doesn't use them. From Java, inference is what **Infer** runs:
+`unbbayes.prs.mln.NewPartInfer.run(CommandOptions)`, with the database set in `tuffy.util.Config` (`db_url`,
+`db_username`, `db_password`); the plug-in's tests `SmokeInferenceTest` and `JanelaInferTest` do this when a
+server is available ([#511](https://github.com/UnBBayes/unbbayes/issues/511)).
 
 ## Next steps
 

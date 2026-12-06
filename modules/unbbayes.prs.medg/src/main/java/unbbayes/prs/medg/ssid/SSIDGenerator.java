@@ -322,10 +322,14 @@ public class SSIDGenerator extends LaskeySSBNGenerator implements IMediatorAware
 		// this is the actual ID (i.e. SSID) to compile
 		Network influenceDiagram = ssbn.getNetwork();
 		
-		try {
-			new NetIO().save(new java.io.File("tempSSID.net"), influenceDiagram);
-		} catch (Throwable t) {
-			t.printStackTrace();
+		// A copy of the SSID for debugging, in the working folder: only in debug mode, or every query leaves
+		// a tempSSID.net file in the user's folder (#681)
+		if (unbbayes.util.Debug.isDebugMode()) {
+			try {
+				new NetIO().save(new java.io.File("tempSSID.net"), influenceDiagram);
+			} catch (Throwable t) {
+				t.printStackTrace();
+			}
 		}
 		
 		// If it is a SingleEntityNetwork, make sure all variables are properly initialized

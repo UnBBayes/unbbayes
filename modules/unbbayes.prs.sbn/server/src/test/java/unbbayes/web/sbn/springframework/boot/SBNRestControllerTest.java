@@ -28,6 +28,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.web.util.UriUtils;
 
+import unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithm;
+
 /**
  * 
  * This is a JUnit test for the HTTP/REST API of UnBBayes-SBN.
@@ -131,6 +133,45 @@ class SBNRestControllerTest {
 				.andExpect(status().isBadRequest());
 		mvc.perform(MockMvcRequestBuilders.get("/propagate?netID=" + netID).accept(MediaType.TEXT_PLAIN_VALUE))
 				.andExpect(status().isBadRequest());
+	}
+
+	/**
+	 * A class that must never be initialized by the server: it is not an inference
+	 * algorithm.
+	 */
+	public static class NotAnAlgorithm {
+		static {
+			notAnAlgorithmInitialized = true;
+		}
+	}
+
+	/** Set by the static initializer of {@link NotAnAlgorithm}. */
+	private static volatile boolean notAnAlgorithmInitialized = false;
+
+	/**
+	 * /compile must accept an inference algorithm class and reject any other class
+	 * (4xx) without initializing it.
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	void testCompileAlgorithmClassAllowList() throws Exception {
+		String netString = Files.readString(Path.of(getClass().getResource("/DEF.net").toURI()));
+		netString = UriUtils.encode(netString, StandardCharsets.UTF_8);
+		String netID = mvc
+				.perform(MockMvcRequestBuilders.get("/load?net=" + netString).accept(MediaType.APPLICATION_JSON))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+		// a class that is not an inference algorithm is rejected and not initialized
+		mvc.perform(MockMvcRequestBuilders
+				.get("/compile?netID=" + netID + "&algorithmClass=" + NotAnAlgorithm.class.getName())
+				.accept(MediaType.TEXT_PLAIN_VALUE)).andExpect(status().is4xxClientError());
+		assertFalse(notAnAlgorithmInitialized);
+
+		// an allowed inference algorithm is accepted
+		mvc.perform(MockMvcRequestBuilders
+				.get("/compile?netID=" + netID + "&algorithmClass=" + IterativeJunctionTreeSBNAlgorithm.class.getName())
+				.accept(MediaType.TEXT_PLAIN_VALUE)).andExpect(status().isOk());
 	}
 
 	/**

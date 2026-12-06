@@ -29,8 +29,9 @@ import unbbayes.prs.bn.TreeVariable;
  * Asia's "Tuberculosis or cancer" node (E) is a deterministic OR. With it, single-site Gibbs
  * sampling cannot leave the state it starts in (changing T or L alone would contradict E), so the
  * chain is not ergodic and its marginals are wrong whatever the sample size. That is a known limit
- * of Gibbs sampling, not of this implementation, so the test softens E to a noisy OR (0.98/0.02)
- * and compares both algorithms on that network.
+ * of single-site Gibbs sampling, so the test softens E to a noisy OR (0.98/0.02) and compares both
+ * algorithms on that network. The marginals are checked with the default chains (#550) and with the one
+ * chain of version 1.1.0; the burn-in belongs to the one chain (the chains discard their first half).
  */
 public class GibbsSamplingMarginalsTest {
 
@@ -87,8 +88,15 @@ public class GibbsSamplingMarginalsTest {
 	}
 
 	/** Runs a seeded Gibbs sampler and returns its marginals. */
+	/** Default chains, or one chain when there is a burn-in. */
 	private static Map<String, float[]> gibbsMarginals(String evidenceNode, int evidenceState,
 			int sampleSize, int burnIn) throws Exception {
+		return gibbsMarginals(evidenceNode, evidenceState, sampleSize, burnIn,
+				burnIn > 0 ? 1 : GibbsSampling.DEFAULT_CHAINS);
+	}
+
+	private static Map<String, float[]> gibbsMarginals(String evidenceNode, int evidenceState,
+			int sampleSize, int burnIn, int chains) throws Exception {
 		ProbabilisticNetwork network = loadAsia();
 		if (evidenceNode != null) {
 			((TreeVariable) network.getNode(evidenceNode)).addFinding(evidenceState);
@@ -98,6 +106,7 @@ public class GibbsSamplingMarginalsTest {
 		gibbs.setNetwork(network);
 		gibbs.setSampleSize(sampleSize);
 		gibbs.setBurnIn(burnIn);
+		gibbs.setChains(chains);
 		gibbs.run();
 		return marginals(network);
 	}
@@ -138,11 +147,19 @@ public class GibbsSamplingMarginalsTest {
 
 	@Test
 	public void sameSeedGivesSameMarginals() throws Exception {
-		Map<String, float[]> first = gibbsMarginals(null, 0, 2000, 0);
-		Map<String, float[]> second = gibbsMarginals(null, 0, 2000, 0);
-		for (String name : first.keySet()) {
-			assertArrayEquals(name, first.get(name), second.get(name), 0f);
+		for (int chains : new int[] { 1, GibbsSampling.DEFAULT_CHAINS }) {
+			Map<String, float[]> first = gibbsMarginals(null, 0, 2000, 0, chains);
+			Map<String, float[]> second = gibbsMarginals(null, 0, 2000, 0, chains);
+			for (String name : first.keySet()) {
+				assertArrayEquals(name + ", chains " + chains, first.get(name), second.get(name), 0f);
+			}
 		}
+	}
+
+	/** The one chain of version 1.1.0 still matches the junction tree on the softened network. */
+	@Test
+	public void oneChainMarginalsMatchJunctionTree() throws Exception {
+		assertClose(exactMarginals("D", 0), gibbsMarginals("D", 0, SAMPLE_SIZE, 0, 1), "D");
 	}
 
 	@Test
@@ -153,8 +170,8 @@ public class GibbsSamplingMarginalsTest {
 	@Test
 	public void burnInDiscardsTheFirstTrials() throws Exception {
 		// Same seed, so the chain is identical; only which trials count differs.
-		Map<String, float[]> all = gibbsMarginals(null, 0, 2000, 0);
-		Map<String, float[]> burnt = gibbsMarginals(null, 0, 2000, 500);
+		Map<String, float[]> all = gibbsMarginals(null, 0, 2000, 0, 1);
+		Map<String, float[]> burnt = gibbsMarginals(null, 0, 2000, 500, 1);
 		boolean anyDifferent = false;
 		for (String name : all.keySet()) {
 			anyDifferent |= !Arrays.equals(all.get(name), burnt.get(name));

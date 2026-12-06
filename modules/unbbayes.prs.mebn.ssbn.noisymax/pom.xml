@@ -105,6 +105,13 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<version>3.5.4</version>
+				<configuration>
+					<systemPropertyVariables>
+						<!-- Protege writes logs/protege_0.log under protege.dir (default: the working directory);
+							keep it in target/ so that tests leave the source tree clean (#160, #635) -->
+						<protege.dir>${project.build.directory}</protege.dir>
+					</systemPropertyVariables>
+				</configuration>
 			</plugin>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>

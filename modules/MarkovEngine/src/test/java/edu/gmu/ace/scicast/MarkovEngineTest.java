@@ -34005,7 +34005,16 @@ public class MarkovEngineTest extends TestCase {
 		}
 		
 		complexityFactor = engine.getComplexityFactor((Map)null, true, false, false);
-		assertEquals(4, complexityFactor);
+		// isSum == false returns the default factor: 2 (two cliques of 2 states) when it is the max, 4 when it is the sum
+		if (engine.getDefaultComplexityFactorName().equalsIgnoreCase(MarkovEngineInterface.COMPLEXITY_FACTOR_MAX_CLIQUE_TABLE_SIZE)) {
+			assertEquals(2, complexityFactor);
+		} else if (engine.getDefaultComplexityFactorName().equalsIgnoreCase(MarkovEngineInterface.COMPLEXITY_FACTOR_SUM_CLIQUE_TABLE_SIZE)) {
+			assertEquals(4, complexityFactor);
+		} else {
+			fail("Unknown complexity factor name: " + engine.getDefaultComplexityFactorName());
+		}
+		// the sum is 4 whatever the default is
+		assertEquals(4, engine.getComplexityFactor((Map)null, true, true, false));
 		complexityFactor = engine.getComplexityFactor((Map)null, false, false, true);
 		if (engine.getDefaultComplexityFactorName().equalsIgnoreCase(MarkovEngineInterface.COMPLEXITY_FACTOR_MAX_CLIQUE_TABLE_SIZE)) {
 			assertEquals(2, complexityFactor);

@@ -572,6 +572,8 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		IncrementalJunctionTreeAlgorithm junctionTreeAlgorithm = new IncrementalJunctionTreeAlgorithm(getProbabilisticNetwork());
 		// whether we shall enable dynamic junction tree compilation or not
 		junctionTreeAlgorithm.setDynamicJunctionTreeNetSizeThreshold(getDynamicJunctionTreeNetSizeThreshold());
+		// the cliques hold the trades, not the CPTs: keep reusing them when an arc changes a node's table (issue #578)
+		junctionTreeAlgorithm.setToCompileNormallyWhenTablesChange(false);
 		// enable soft evidence by using jeffrey rule in likelihood evidence w/ virtual nodes.
 		JeffreyRuleLikelihoodExtractor jeffreyRuleLikelihoodExtractor = (JeffreyRuleLikelihoodExtractor) AssetAwareInferenceAlgorithm.DEFAULT_JEFFREYRULE_LIKELIHOOD_EXTRACTOR;
 		junctionTreeAlgorithm.setLikelihoodExtractor(jeffreyRuleLikelihoodExtractor);
@@ -6096,6 +6098,7 @@ public class MarkovEngineImpl implements MarkovEngineInterface, IQValuesToAssets
 		if (!findingNodeIDs.isEmpty() && !findingStates.isEmpty()) {
 			IncrementalJunctionTreeAlgorithm jtAlgorithm = new IncrementalJunctionTreeAlgorithm(pn);
 			jtAlgorithm.setDynamicJunctionTreeNetSizeThreshold(getDynamicJunctionTreeNetSizeThreshold());
+			jtAlgorithm.setToCompileNormallyWhenTablesChange(false);
 			if (jtAlgorithm.getInferenceAlgorithmListeners() != null) {
 				// delete any extra operation performed prior and after compilation/propagation/reset of the network,
 				// because we only need to perform propagation from current state (we never do initialization or finalization)
