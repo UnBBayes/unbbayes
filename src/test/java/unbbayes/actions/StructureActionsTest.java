@@ -59,6 +59,41 @@ public class StructureActionsTest extends ActionTestSupport {
 		fails(ActionException.TOO_LARGE, "add_node", "{'name': 'B', 'states': ['y', 'n']}");
 	}
 
+	/** move_node changes only the position; undo and redo move it back and forth. */
+	@Test
+	public void moveNode() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n'], 'x': 100, 'y': 100}");
+		ok("move_node", "{'name': 'A', 'x': 250.5, 'y': 40}");
+		assertEquals(250.5, session.getNetwork().getNode("A").getPosition().getX(), EPS);
+		assertEquals(40, session.getNetwork().getNode("A").getPosition().getY(), EPS);
+		assertEquals("Move Node", ok("describe_network", null).getString("undo"));
+		ok("undo", null);
+		assertEquals(100, session.getNetwork().getNode("A").getPosition().getX(), EPS);
+		ok("redo", null);
+		assertEquals(250.5, session.getNetwork().getNode("A").getPosition().getX(), EPS);
+	}
+
+	/** A move to where the node already is records no step, and says so: undo would take back the wrong one. */
+	@Test
+	public void moveNodeToTheSameSpot() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n'], 'x': 100, 'y': 100}");
+		ActionResult r = actions.run(session, "move_node", new JSONObject("{'name': 'A', 'x': 100, 'y': 100}"));
+		assertTrue(r.isOk());
+		assertFalse(r.isUndoable());
+		assertEquals("Add Node", ok("describe_network", null).getString("undo"));
+	}
+
+	/** move_node needs both coordinates and an existing node. */
+	@Test
+	public void moveNodeValidation() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['y', 'n']}");
+		fails(ActionException.INVALID_ARGUMENTS, "move_node", "{'name': 'A', 'x': 5}");
+		fails(ActionException.UNKNOWN_NODE, "move_node", "{'name': 'Z', 'x': 5, 'y': 5}");
+	}
+
 	/** Undo and redo of add_node remove and restore the node. */
 	@Test
 	public void undoAddNode() {

@@ -3,7 +3,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>br.unb.cic</groupId>
 	<artifactId>unbbayes.gui.mebn.prowl2rl</artifactId>
-	<version>1.0.4-SNAPSHOT</version>
+	<version>1.0.8-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -33,7 +33,25 @@
 		<name>Universidade de Brasilia</name>
 		<url>http://www.unb.br</url>
 	</organization>
+	<properties>
+		<!-- Felix 2.0 (embedded Protégé 4.1, which opens PR-OWL 2 RL files) needs these on Java 9+, as the core
+			jar's manifest gives them to users (#585); surefire passes argLine to the forked test JVM (#606). -->
+		<argLine>--add-opens java.base/java.security=ALL-UNNAMED --add-opens java.base/java.net=ALL-UNNAMED</argLine>
+	</properties>
 	<build>
+		<testResources>
+			<testResource>
+				<directory>src/test/resources</directory>
+			</testResource>
+			<!-- The Protégé bundles the reader starts, from the Protégé module (its zip ships them the same way),
+				so tests can open the example (#606) -->
+			<testResource>
+				<directory>../unbbayes.gui.mebn.ontology.protege/src/test/resources</directory>
+				<includes>
+					<include>protege/**</include>
+				</includes>
+			</testResource>
+		</testResources>
 		<plugins>
 			<plugin>
 				<artifactId>maven-compiler-plugin</artifactId>
@@ -70,14 +88,22 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-			<version>1.2.10-SNAPSHOT</version>
+			<version>1.2.12-SNAPSHOT</version>
 		</dependency>
 		<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.62-SNAPSHOT</version>
+			<version>4.38.64-SNAPSHOT</version>
 			<scope>provided</scope>
+		</dependency>
+		<!-- TutorialPage, for Prowl2RlPageTest (#606) -->
+		<dependency>
+			<groupId>br.unb.cic</groupId>
+			<artifactId>unbbayes</artifactId>
+			<version>4.38.64-SNAPSHOT</version>
+			<type>test-jar</type>
+			<scope>test</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.openrdf.sesame</groupId>
@@ -187,6 +213,19 @@
 			<groupId>org.apache.felix</groupId>
 			<artifactId>org.apache.felix.bundlerepository</artifactId>
 			<version>1.4.2</version>
+			<!-- Felix's framework jar (above) already carries the OSGi core API that Protégé 4.1 runs on, a newer
+			     one (R4.2). These two separate copies of it, 1.0.1 and 4.1.0, were both shipped in lib/ and are on no
+			     plugin.xml class path (#685) -->
+			<exclusions>
+				<exclusion>
+					<groupId>org.osgi</groupId>
+					<artifactId>org.osgi.core</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.apache.felix</groupId>
+					<artifactId>org.osgi.core</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<!-- There is an official equinox repository, but the required version 
 			does not match... -->
@@ -239,11 +278,8 @@
 			<artifactId>jaxb-impl</artifactId>
 			<version>2.2.1</version>
 		</dependency>
-		<dependency>
-			<groupId>javax.xml.bind</groupId>
-			<artifactId>activation</artifactId>
-			<version>1.0.2</version>
-		</dependency>
+		<!-- javax.activation comes from jaxb-api 2.2.1 (activation 1.1, the newer JAF); the old 1.0.2 copy
+		     declared here was shipped beside it in lib/ (#685) -->
 		<dependency>
 			<groupId>javax.xml.bind</groupId>
 			<artifactId>jaxb-api</artifactId>
