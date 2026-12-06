@@ -19,7 +19,7 @@ Sem o editor, em código Java (em inglês): [Try multi-entity decision graphs wi
 Antes de começar, [instale e execute o UnBBayes](instalar.md) e experimente
 [Um primeiro modelo MEBN e uma consulta](mebn.md): esta página usa o mesmo editor MEBN. Os nomes de menus e
 botões abaixo são os da interface em português; entre parênteses, os da interface em inglês. Os nomes do
-plug-in, como **SSID generator** e **PR-OWL 2 Decision**, aparecem em inglês em qualquer idioma.
+plug-in, **SSID generator** e **PR-OWL 2 Decision**, aparecem em inglês em qualquer idioma.
 
 <!-- tutorial-test: unbbayes.docs.MedgPageTest -->
 <!-- MedgPageTest opens the same file with the same reader, loads the same observations, runs the same query
@@ -97,8 +97,8 @@ Clique em **Abrir Opções para MEBN** (*Open MEBN Options*, a engrenagem da bar
 padrão só monta redes bayesianas; o SSID generator mantém as decisões e utilidades e monta um diagrama de
 influência.
 
-![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão e Bayes-Ball Algorithm; abaixo, as opções do SSID, Automatically connect decision node instances desmarcada](../assets/tutorials/medg-pt/light/03-options.png#only-light)
-![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão e Bayes-Ball Algorithm; abaixo, as opções do SSID, Automatically connect decision node instances desmarcada](../assets/tutorials/medg-pt/dark/03-options.png#only-dark)
+![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão e Bayes-Ball Algorithm; abaixo, as opções do SSID, Ligar automaticamente as instâncias de nós de decisão desmarcada](../assets/tutorials/medg-pt/light/03-options.png#only-light)
+![Opções para MEBN, aba Algoritmos de SSBN: SSID generator escolhido, ao lado de Algoritmo Padrão e Bayes-Ball Algorithm; abaixo, as opções do SSID, Ligar automaticamente as instâncias de nós de decisão desmarcada](../assets/tutorials/medg-pt/dark/03-options.png#only-dark)
 
 ## 4. Pergunte sobre a decisão de 2015
 
@@ -107,13 +107,13 @@ Clique no primeiro botão da barra de ferramentas, **Executar Query** (*Execute 
 **YEAR2015** para o ano, e clique no último botão, **Executar Query**.
 
 O UnBBayes monta um diagrama de influência de 19 nós (o volume de peixe, a decisão de pesca e a utilidade de
-cada ano de 2012 a 2016, e as pesquisas depois de 2012), compila-o e o abre numa janela própria. O desenho começa
-vazio: os nós ficam longe do canto, então role para a direita e para baixo para encontrá-los
-([#687](https://github.com/UnBBayes/unbbayes/issues/687)). A árvore de evidências à esquerda tem todos os nós;
-a figura a mostra com todos fechados menos dois.
+cada ano de 2012 a 2016, e as pesquisas depois de 2012), compila-o e o abre numa janela com o nome da sua
+pergunta, **SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)**. O desenho tem uma linha de nós por ano e abre na
+decisão que você perguntou. A árvore de evidências à esquerda tem todos os nós; a figura a mostra com todos
+fechados menos dois.
 
-![A janela do SSID: na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,66 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, o volume de peixe, a pesquisa e a decisão de 2015](../assets/tutorials/medg-pt/light/04-ssid.png#only-light)
-![A janela do SSID: na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,66 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, o volume de peixe, a pesquisa e a decisão de 2015](../assets/tutorials/medg-pt/dark/04-ssid.png#only-dark)
+![A janela do SSID, com o título "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,66 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, a pesquisa, a decisão AllowableCatchVolume__NORTHSEA_YEAR2015 e a utilidade UtilitySea__NORTHSEA_YEAR2015 de 2015](../assets/tutorials/medg-pt/light/04-ssid.png#only-light)
+![A janela do SSID, com o título "SSID: AllowableCatchVolume(NORTHSEA, YEAR2015)": na árvore de evidências, ActualFishVolume__NORTHSEA_YEAR2015 Low 99,66 % e AllowableCatchVolume__NORTHSEA_YEAR2015 High 400, Low 300, Medium 301; no desenho, a pesquisa, a decisão AllowableCatchVolume__NORTHSEA_YEAR2015 e a utilidade UtilitySea__NORTHSEA_YEAR2015 de 2015](../assets/tutorials/medg-pt/dark/04-ssid.png#only-dark)
 
 Para um nó de decisão a árvore mostra a **utilidade esperada** de cada escolha, dadas as observações, em vez de
 uma probabilidade:
@@ -143,11 +143,10 @@ observações passam a importar: é para esse tipo de compromisso que serve o ME
 
 ## Problemas conhecidos
 
-- [#687](https://github.com/UnBBayes/unbbayes/issues/687): a janela do SSID abre numa parte vazia do desenho, o
-  seu título junta todos os nós da consulta, a caixa da decisão aparece cortada e os nomes dos nós misturam
-  maiúsculas e minúsculas (`year2012`, `YEAR2013`).
-- [#688](https://github.com/UnBBayes/unbbayes/issues/688): os nomes e opções do plug-in (**SSID generator**,
-  **PR-OWL 2 Decision**, as caixas de seleção do SSID) aparecem em inglês em qualquer idioma.
+- Alguns nomes de nós têm o ano em minúsculas (`year2012`, `year2014`), embora o modelo e as observações escrevam
+  `YEAR2012` ([#696](https://github.com/UnBBayes/unbbayes/issues/696)).
+- Os nomes do plug-in (**SSID generator**, **PR-OWL 2 Decision**) aparecem em inglês em qualquer idioma: vêm do
+  manifesto do plug-in, que não tem traduções ([#688](https://github.com/UnBBayes/unbbayes/issues/688)).
 - A utilidade do exemplo olha só para a pesca, então `High` sempre ganha; o exemplo mostra como as peças se
   encaixam, não uma política de pesca real.
 
