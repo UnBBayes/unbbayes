@@ -191,13 +191,13 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.38.64-rc2</version>
+				<version>4.38.64</version>
 			</dependency>
 			<!-- TutorialPage, to check the numbers of docs/tutorials/mln.md (#503, #443) -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.38.64-rc2</version>
+				<version>4.38.64</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
