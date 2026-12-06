@@ -15,7 +15,7 @@ import org.json.JSONTokener;
 
 /**
  * A minimal MCP server: JSON-RPC 2.0 over the stdio transport (one UTF-8 JSON message per line,
- * no embedded newlines), with the methods this server needs: {@code initialize},
+ * no embedded newlines) or, through {@link HttpTransport}, over Streamable HTTP, with the methods this server needs: {@code initialize},
  * {@code notifications/initialized}, {@code ping}, {@code tools/list}, {@code tools/call},
  * {@code resources/list}, {@code resources/templates/list} and {@code resources/read}.
  * <br/><br/>
@@ -23,11 +23,18 @@ import org.json.JSONTokener;
  */
 public class McpServer {
 
-	/** The revision this server is written against (see #138), offered when the client asks for another. */
-	public static final String PROTOCOL_VERSION = "2025-06-18";
+	/**
+	 * The newest revision this server supports, offered when the client asks for one it does not
+	 * know. Written against 2025-06-18 (#138); 2025-11-25 changes nothing this server uses (#724).
+	 */
+	public static final String PROTOCOL_VERSION = "2025-11-25";
 
-	/** Revisions whose tool messages are the same for this server; the client's choice is echoed. */
-	static final List<String> SUPPORTED_VERSIONS = Arrays.asList("2025-06-18", "2025-03-26", "2024-11-05");
+	/**
+	 * Revisions whose tool messages are the same for this server; the client's choice is echoed.
+	 * Also the values the HTTP transport accepts in the MCP-Protocol-Version header.
+	 */
+	static final List<String> SUPPORTED_VERSIONS = Arrays.asList("2025-11-25", "2025-06-18", "2025-03-26",
+			"2024-11-05");
 
 	public static final String SERVER_NAME = "unbbayes-mcp";
 	public static final String SERVER_VERSION = "0.2.0-SNAPSHOT";
