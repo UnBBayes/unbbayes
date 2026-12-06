@@ -46,6 +46,14 @@ root pom.
 The jar needs the `lib/` folder next to it (the core and its dependencies). To install it somewhere
 else, copy `target/unbbayes-mcp.jar` together with `target/lib/`.
 
+## Downloads without Maven
+
+`tools/release/mcp/` makes the release zips (issue #739): `package.sh zip` (jar, `lib/`, the
+launchers, a README; needs Java 17+) and `package.sh jlink <platform>` (the same with a trimmed
+Java runtime in `runtime/`, which the launchers use first). `smoke-test.sh` starts an unzipped
+download and checks `initialize`, `tools/list`, `open_network` and `query`. The **MCP packages**
+workflow builds them all. Details: [`docs/developer/mcp-server.md`](../docs/developer/mcp-server.md#making-the-downloads).
+
 ## Claude Desktop extension
 
 `extension/` packs the server as a Claude Desktop extension (`.mcpb`, issue #679):

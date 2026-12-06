@@ -10,9 +10,33 @@ It runs on your machine, reads and writes files only in the folders you give it,
 anywhere. (Decision 7 of the [LLM plan](../project/llm-plan.md): local first; a hosted server comes
 later.)
 
-## 1. Build it
+## 1. Get it
 
-You need Java 17 or later (21 recommended) and Maven, and a clone of the repository:
+**Download (no Maven).** Each release on the
+[releases page](https://github.com/UnBBayes/unbbayes/releases) has these zips (issue #739):
+
+| File | For | Needs Java? |
+|---|---|---|
+| `unbbayes-mcp-<version>-macos-aarch64.zip` | Mac with Apple silicon (M1 and later) | no, Java is inside |
+| `unbbayes-mcp-<version>-macos-x64.zip` | Mac with Intel | no |
+| `unbbayes-mcp-<version>-linux-x64.zip` | Linux, 64-bit Intel/AMD | no |
+| `unbbayes-mcp-<version>-windows-x64.zip` | Windows, 64-bit | no |
+| `unbbayes-mcp-<version>.zip` | any system with Java 17 or later | yes |
+
+Unzip it somewhere that stays (for example `~/Applications/unbbayes-mcp` or
+`C:\Program Files\unbbayes-mcp`). The folder holds the launcher (`unbbayes-mcp` on macOS and
+Linux, `unbbayes-mcp.cmd` on Windows), the server (`unbbayes-mcp.jar` and `lib/`), a `README.txt`
+and, in the per-system zips, `runtime/`, the Java the server runs on. Check that it starts:
+
+```sh
+~/Applications/unbbayes-mcp/unbbayes-mcp --help
+```
+
+On macOS, if the system refuses to run it because it was downloaded from the internet, run
+`xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp` once.
+
+**Or build it from the source.** You need Java 17 or later (21 recommended) and Maven, and a clone
+of the repository:
 
 ```sh
 git clone https://github.com/UnBBayes/unbbayes.git
@@ -23,7 +47,7 @@ mvn -q -DskipTests package
 ```
 
 This makes `mcp/target/unbbayes-mcp.jar` with its libraries in `mcp/target/lib/`. Keep the two
-together.
+together. To make the zips yourself, see [Making the downloads](#making-the-downloads).
 
 ## 2. Pick a folder for your networks
 
@@ -38,7 +62,14 @@ cp ../examples/bn/net/asia.net ../examples/bn/net/car_buyer.net ~/bayes-networks
 ## 3. Register it in your client
 
 **Claude Code.** Add it with the `claude mcp add` command (check `claude mcp add --help` for the
-options of your version), using absolute paths:
+options of your version), using absolute paths. With a download, give the launcher:
+
+```sh
+claude mcp add unbbayes -- ~/Applications/unbbayes-mcp/unbbayes-mcp --root ~/bayes-networks
+```
+
+(on Windows, `C:\path\to\unbbayes-mcp\unbbayes-mcp.cmd --root C:\Users\you\bayes-networks`).
+With a build from the source, give `java` and the jar:
 
 ```sh
 claude mcp add unbbayes -- java -Djava.awt.headless=true \
@@ -65,8 +96,24 @@ It still needs Java 17 or later on your computer (it does not ship one). Its lau
 that order; if it finds none, the extension's log says what to install. To use a particular Java,
 set `UNBBAYES_JAVA` to its `java` program.
 
-**Claude Desktop by hand, and other clients,** take a JSON entry like this one, in their MCP settings file
-(see the client's documentation for where it goes):
+**Claude Desktop by hand, and other clients,** take a JSON entry in their MCP settings file (in
+Claude Desktop: Settings → Developer → Edit Config, which opens `claude_desktop_config.json`; for
+other clients see their documentation). With a download:
+
+```json
+{
+  "mcpServers": {
+    "unbbayes": {
+      "command": "/Users/you/Applications/unbbayes-mcp/unbbayes-mcp",
+      "args": ["--root", "/Users/you/bayes-networks"]
+    }
+  }
+}
+```
+
+On Windows, `"command"` is the `.cmd` file, with doubled backslashes in JSON
+(`"C:\\Program Files\\unbbayes-mcp\\unbbayes-mcp.cmd"`). Restart Claude Desktop afterwards.
+With a build from the source:
 
 ```json
 {
@@ -114,8 +161,10 @@ limits and protocol details.
 
 ## Troubleshooting
 
-- **The client says the server failed to start.** Run the `java ... --root ...` command yourself in
-  a terminal: errors (a wrong path, a missing `lib/` folder, an old Java) are printed on stderr.
+- **The client says the server failed to start.** Run the same command (the launcher, or
+  `java ... --root ...`) yourself in a terminal: errors (a wrong path, a missing `lib/` folder, an
+  old Java) are printed on stderr. The launcher uses, in order, `UNBBAYES_JAVA`, the `runtime/`
+  folder next to it, `JAVA_HOME`, then the usual install places and the `PATH`.
 - **The extension does not start in Claude Desktop.** Open Settings → Extensions → UnBBayes and
   read its log. "no Java 17 or later found" means the launcher found no Java; install one or set
   `UNBBAYES_JAVA`. To try the launcher yourself, unzip the `.mcpb` file and run
@@ -123,3 +172,44 @@ limits and protocol details.
 - **`path_not_allowed`.** The file is outside the `--root` folders. Move it in, or add another
   `--root`.
 - **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default).
+
+## Making the downloads
+
+`tools/release/mcp/` builds the zips from a built server (`mvn -DskipTests install` at the root,
+then `mvn package` in `mcp/`):
+
+```sh
+tools/release/mcp/package.sh zip                   # unbbayes-mcp-<version>.zip (needs Java 17+)
+tools/release/mcp/package.sh jlink macos-aarch64   # with a Java runtime for this machine
+tools/release/mcp/smoke-test.sh target/mcp-release/unbbayes-mcp-<version>-macos-aarch64 --no-system-java
+```
+
+The zips land in `target/mcp-release/`. `jlink` copies only the Java modules the server needs:
+those `jdeps` finds in the jar and `lib/` (`java.base`, `java.desktop`, `java.management`,
+`java.naming`, `java.prefs`, `java.rmi`, `java.sql`, `jdk.xml.dom`), plus locale data for English
+and Portuguese, extra charsets, `jdk.zipfs`, `jdk.httpserver` (for `--http`) and `jdk.crypto.ec`.
+The runtime is about 50 MB. To build for another system, give that system's JDK as a third
+argument, of exactly the same release as the JDK that runs `jlink`; `fetch-jdk.sh` downloads one
+from Adoptium and checks its SHA-256:
+
+```sh
+jdk=$(tools/release/mcp/fetch-jdk.sh windows x64 /tmp/jdks jdk-21.0.13.1+2)
+tools/release/mcp/package.sh jlink windows-x64 "$jdk"
+```
+
+`smoke-test.sh` unpacks nothing: give it an unzipped folder. It starts the launcher, sends
+`initialize`, `tools/list`, `open_network` (asia.net) and `query` over stdin, and checks the
+answers; `--no-system-java` hides the system's Java and checks that the server ran on the bundled
+`runtime/`. The **MCP packages** workflow (`.github/workflows/mcp-packages.yml`) builds every zip
+on Linux and runs the smoke test on Linux, Windows and macOS; its zips are kept as workflow
+artifacts. Releases attach the zips by hand, from the Mac.
+
+`tools/release/mcp/server.json` is a draft entry for the
+[MCP registry](https://github.com/modelcontextprotocol/registry), not submitted yet. For a server
+like this one the registry accepts only the `.mcpb` extension, hosted on a GitHub release, with
+its SHA-256 (`registryType: mcpb`), not the zips. Before submitting, set `identifier` to the
+release's `.mcpb` URL, `fileSha256` to `shasum -a 256` of that file (the draft has zeros), and
+`version` to the extension's version; then publish with the registry's `mcp-publisher` tool, which
+signs in as the UnBBayes GitHub organization.
+
+A Portuguese version of the install steps is [Usar o UnBBayes a partir de um LLM](../pt/servidor-mcp.md).
