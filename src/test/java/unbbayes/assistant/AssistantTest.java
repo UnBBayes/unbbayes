@@ -237,5 +237,9 @@ public class AssistantTest {
 		assertNull(assistant.getPending());
 		assertEquals(1, assistant.getMessages().size());
 		assertTrue(Assistant.systemPrompt(new Locale("pt", "BR")).contains("Portuguese"));
+		// issue #664: query for probabilities; ask only for tables listed as defaults
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH);
+		assertTrue(prompt, prompt.contains("call query"));
+		assertTrue(prompt, prompt.contains("defaultTables"));
 	}
 }
