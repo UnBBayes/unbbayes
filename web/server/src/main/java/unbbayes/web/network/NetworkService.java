@@ -14,9 +14,11 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -89,6 +91,7 @@ public class NetworkService {
 	private final ActionRegistry actions = ActionRegistry.standard();
 	private final int queueCapacity;
 	private final FileAccess noFiles;
+	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
 	private final ConcurrentHashMap<String, OpenNetwork> open = new ConcurrentHashMap<>();
 	private volatile boolean shutDown;
 
@@ -208,6 +211,21 @@ public class NetworkService {
 	/** The network's latest version, from the log; 0 for an unknown network. */
 	public long version(String networkId) {
 		return oplog.latestVersion(networkId);
+	}
+
+	/** True if a network with this id was created. */
+	public boolean exists(String networkId) {
+		return networkId != null && oplog.exists(networkId);
+	}
+
+	/**
+	 * Adds a listener told of every accepted, logged op, whichever API sent it. It runs on the
+	 * network's executor right after the op is committed, so a network's ops reach it one at a
+	 * time and in version order. It must return quickly and never block; an exception it
+	 * throws is logged and ignored.
+	 */
+	public void addListener(Consumer<OpRecord> listener) {
+		listeners.add(listener);
 	}
 
 	/** True if the network is open (loaded in memory). */
@@ -420,6 +438,13 @@ public class NetworkService {
 					"the op could not be saved, so it was not applied", "Send the op again.");
 		}
 		net.version = version;
+		for (Consumer<OpRecord> listener : listeners) {
+			try {
+				listener.accept(record);
+			} catch (RuntimeException e) {
+				log.warn("network {}: a listener failed on op {}", net.id, version, e);
+			}
+		}
 		return OpResult.accepted(net.id, version, clientOpId, true, resultJson);
 	}
 

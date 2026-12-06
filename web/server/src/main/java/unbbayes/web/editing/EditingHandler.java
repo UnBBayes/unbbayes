@@ -1,0 +1,300 @@
+package unbbayes.web.editing;
+
+import java.io.IOException;
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import jakarta.annotation.PreDestroy;
+import unbbayes.web.network.NetworkService;
+import unbbayes.web.network.Op;
+import unbbayes.web.network.OpRecord;
+import unbbayes.web.network.OpResult;
+
+/**
+ * The editing protocol over WebSocket (design: docs/design/web-platform.md, "How an edit flows";
+ * issue #755). One connection edits one network: {@code /ws/networks/{id}?since=v&author=a}.
+ * <p>
+ * Server to client, all JSON with a {@code type}:
+ * <ul>
+ * <li>{@code op}: an accepted op, {@code {version, author, clientOpId, action, args}}. Sent for
+ * the ops after {@code since} on connect, then for every op another client (or REST, or MCP)
+ * gets accepted. Apply them in version order and skip versions already applied.</li>
+ * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment.</li>
+ * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
+ * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
+ * <li>{@code beliefs}: every chance node's posteriors with the {@code version} they were
+ * computed for, sent on connect and, debounced, after edits; or {@code error} when the network
+ * cannot be queried (e.g. it has no nodes yet).</li>
+ * <li>{@code error}: a message this handler could not read.</li>
+ * </ul>
+ * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}.
+ * <p>
+ * Each client's outbound buffer is bounded; a client too slow to drain it is disconnected and
+ * catches up by reconnecting with its last version.
+ */
+@Component
+public class EditingHandler extends TextWebSocketHandler {
+
+	private static final Logger log = LoggerFactory.getLogger(EditingHandler.class);
+
+	/** Close code for an unknown network. */
+	public static final int UNKNOWN_NETWORK = 4404;
+	/** Close code for a malformed connection URI. */
+	public static final int BAD_REQUEST = 4400;
+
+	private static final String OUT = "out";
+	private static final String NETWORK = "network";
+	private static final String AUTHOR = "author";
+	private static final String PENDING = "pending";
+
+	private final NetworkService service;
+	private final long debounceMillis;
+	private final int sendTimeLimitMillis;
+	private final int bufferSizeLimit;
+	private final Map<String, Set<WebSocketSession>> rooms = new ConcurrentHashMap<>();
+	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
+	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+		Thread thread = new Thread(runnable, "beliefs-debounce");
+		thread.setDaemon(true);
+		return thread;
+	});
+
+	/**
+	 * @param service             where ops run
+	 * @param debounceMillis      how long after an edit the beliefs are recomputed; edits in
+	 *                            that window share one computation
+	 * @param sendTimeLimitMillis how long a send to one client may take before it is disconnected
+	 * @param bufferSizeLimit     how many bytes may wait for one client before it is disconnected
+	 */
+	public EditingHandler(NetworkService service,
+			@Value("${unbbayes.web.beliefs-debounce-ms:100}") long debounceMillis,
+			@Value("${unbbayes.web.ws-send-time-limit-ms:10000}") int sendTimeLimitMillis,
+			@Value("${unbbayes.web.ws-buffer-size-limit:524288}") int bufferSizeLimit) {
+		this.service = service;
+		this.debounceMillis = debounceMillis;
+		this.sendTimeLimitMillis = sendTimeLimitMillis;
+		this.bufferSizeLimit = bufferSizeLimit;
+		service.addListener(this::accepted);
+	}
+
+	@PreDestroy
+	public void shutdown() {
+		scheduler.shutdownNow();
+	}
+
+	// ------------------------------------------------------------------------------------
+	// connections
+
+	@Override
+	public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+		URI uri = session.getUri();
+		String networkId = uri == null ? null : lastSegment(uri.getPath());
+		if (!service.exists(networkId)) {
+			session.close(new CloseStatus(UNKNOWN_NETWORK, "no such network"));
+			return;
+		}
+		MultiValueMap<String, String> query = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
+		long since;
+		try {
+			String given = query.getFirst("since");
+			since = given == null ? 0 : Long.parseLong(given);
+		} catch (NumberFormatException e) {
+			session.close(new CloseStatus(BAD_REQUEST, "since must be a version number"));
+			return;
+		}
+		String author = query.getFirst(AUTHOR);
+		WebSocketSession out = new ConcurrentWebSocketSessionDecorator(session, sendTimeLimitMillis, bufferSizeLimit);
+		session.getAttributes().put(OUT, out);
+		session.getAttributes().put(NETWORK, networkId);
+		session.getAttributes().put(AUTHOR, author == null || author.isBlank() ? NetworkService.ANONYMOUS : author);
+		session.getAttributes().put(PENDING, ConcurrentHashMap.newKeySet());
+
+		// join first, then replay: an op accepted in between may arrive twice, never not at all
+		rooms.computeIfAbsent(networkId, id -> ConcurrentHashMap.newKeySet()).add(out);
+		long version = Math.max(0, since);
+		List<OpRecord> missed = service.opsAfter(networkId, Math.max(0, since));
+		for (OpRecord record : missed) {
+			send(out, opMessage(record));
+			version = record.version();
+		}
+		send(out, new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version));
+		sendBeliefs(networkId, out);
+	}
+
+	@Override
+	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+		Object out = session.getAttributes().get(OUT);
+		Object networkId = session.getAttributes().get(NETWORK);
+		if (out != null && networkId != null) {
+			rooms.computeIfPresent((String) networkId, (id, room) -> {
+				room.remove(out);
+				return room.isEmpty() ? null : room;
+			});
+		}
+	}
+
+	@Override
+	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+		WebSocketSession out = (WebSocketSession) session.getAttributes().get(OUT);
+		if (out == null) {
+			return;
+		}
+		JSONObject json;
+		try {
+			json = new JSONObject(message.getPayload());
+		} catch (JSONException e) {
+			send(out, error("invalid_message", "the message is not a JSON object"));
+			return;
+		}
+		if (!"op".equals(json.optString("type"))) {
+			send(out, error("invalid_message", "unknown message type: " + json.optString("type", null)));
+			return;
+		}
+		String networkId = (String) session.getAttributes().get(NETWORK);
+		String author = (String) session.getAttributes().get(AUTHOR);
+		@SuppressWarnings("unchecked")
+		Set<String> pending = (Set<String>) session.getAttributes().get(PENDING);
+		String clientOpId = json.optString("clientOpId", null);
+		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
+				json.optJSONObject("args"));
+		if (clientOpId != null) {
+			pending.add(clientOpId);
+		}
+		service.submit(networkId, op).whenComplete((result, failure) -> {
+			if (clientOpId != null) {
+				pending.remove(clientOpId);
+			}
+			if (result != null) {
+				JSONObject reply = result.toJSON();
+				reply.put("type", result.status().name().toLowerCase());
+				send(out, reply);
+			}
+		});
+	}
+
+	// ------------------------------------------------------------------------------------
+	// broadcast and beliefs
+
+	/** Called on the network's executor after each accepted op, in version order. */
+	private void accepted(OpRecord record) {
+		Set<WebSocketSession> room = rooms.get(record.networkId());
+		if (room == null || room.isEmpty()) {
+			return;
+		}
+		JSONObject message = opMessage(record);
+		for (WebSocketSession out : room) {
+			if (!isSender(out, record)) {
+				send(out, message);
+			}
+		}
+		scheduleBeliefs(record.networkId());
+	}
+
+	/** True if {@code out} sent this op and is waiting for its answer, which tells it instead. */
+	private static boolean isSender(WebSocketSession out, OpRecord record) {
+		@SuppressWarnings("unchecked")
+		Set<String> pending = (Set<String>) out.getAttributes().get(PENDING);
+		return record.author().equals(out.getAttributes().get(AUTHOR)) && pending != null
+				&& pending.contains(record.clientOpId());
+	}
+
+	private void scheduleBeliefs(String networkId) {
+		AtomicBoolean pending = beliefsPending.computeIfAbsent(networkId, id -> new AtomicBoolean());
+		if (pending.compareAndSet(false, true)) {
+			scheduler.schedule(() -> {
+				pending.set(false);
+				sendBeliefs(networkId, null);
+			}, debounceMillis, TimeUnit.MILLISECONDS);
+		}
+	}
+
+	/** Queries every chance node on the network's executor and sends the beliefs to {@code only}, or to all. */
+	private void sendBeliefs(String networkId, WebSocketSession only) {
+		service.submit(networkId, new Op(null, null, 0, "query", null)).thenAccept(result -> {
+			if (result.status() == OpResult.Status.BUSY) {
+				scheduleBeliefs(networkId); // try again once the queue drains
+				return;
+			}
+			JSONObject message = new JSONObject().put("type", "beliefs").put("networkId", networkId)
+					.put("version", result.version());
+			if (result.isAccepted()) {
+				JSONObject data = result.result().getJSONObject("data");
+				message.put("posteriors", data.get("posteriors"));
+				message.put("probabilityOfEvidence", data.opt("probabilityOfEvidence"));
+				message.put("evidence", data.opt("evidence"));
+				message.put("defaultTables", data.opt("defaultTables"));
+			} else {
+				message.put("error", new JSONObject().put("code", result.code()).put("message", result.message())
+						.put("hint", result.hint() == null ? JSONObject.NULL : result.hint()));
+			}
+			if (only != null) {
+				send(only, message);
+			} else {
+				Set<WebSocketSession> room = rooms.get(networkId);
+				if (room != null) {
+					room.forEach(out -> send(out, message));
+				}
+			}
+		});
+	}
+
+	// ------------------------------------------------------------------------------------
+	// helpers
+
+	private static JSONObject opMessage(OpRecord record) {
+		return new JSONObject().put("type", "op").put("networkId", record.networkId()).put("version", record.version())
+				.put("author", record.author()).put("clientOpId", record.clientOpId()).put("action", record.action())
+				.put("args", record.args() == null ? JSONObject.NULL : new JSONObject(record.args()));
+	}
+
+	private static JSONObject error(String code, String message) {
+		return new JSONObject().put("type", "error").put("code", code).put("message", message);
+	}
+
+	private static String lastSegment(String path) {
+		if (path == null) {
+			return null;
+		}
+		int slash = path.lastIndexOf('/');
+		String ret = slash < 0 ? path : path.substring(slash + 1);
+		return ret.isEmpty() ? null : ret;
+	}
+
+	/** Sends, or disconnects a client that is gone or too slow (it catches up on reconnect). */
+	private static void send(WebSocketSession out, JSONObject message) {
+		if (!out.isOpen()) {
+			return;
+		}
+		try {
+			out.sendMessage(new TextMessage(message.toString()));
+		} catch (IOException | RuntimeException e) {
+			log.debug("closing a client that could not be sent to: {}", e.toString());
+			try {
+				out.close(CloseStatus.SESSION_NOT_RELIABLE);
+			} catch (IOException ignored) {
+				// it is gone already
+			}
+		}
+	}
+}
