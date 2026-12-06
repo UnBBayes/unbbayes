@@ -121,6 +121,10 @@ public class ChatClient {
 		if (tools != null && tools.length() > 0) {
 			request.put("tools", tools);
 		}
+		if (settings.getReasoningEffort() != null) {
+			// OpenAI's field; Ollama reads "none" as: don't think (qwen3, gpt-oss, ...)
+			request.put("reasoning_effort", settings.getReasoningEffort());
+		}
 		Transport.Response response;
 		try {
 			response = transport.send("POST", url("/chat/completions"), headers(), request.toString(), CHAT_TIMEOUT_MS);

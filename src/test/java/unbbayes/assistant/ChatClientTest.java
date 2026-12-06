@@ -49,6 +49,19 @@ public class ChatClientTest {
 		assertFalse(transport.requests.get(0).headers.containsKey("Authorization"));
 		assertFalse(transport.requests.get(0).json().has("tools"));
 		assertEquals("http://localhost:11434/v1/chat/completions", transport.requests.get(0).url);
+		assertFalse("the model's default unless set", transport.requests.get(0).json().has("reasoning_effort"));
+	}
+
+	/** A reasoning effort in the settings is sent, e.g. "none" to stop qwen3's slow thinking. */
+	@Test
+	public void sendsTheReasoningEffort() throws Exception {
+		FakeTransport transport = new FakeTransport().text("ok");
+		AssistantSettings settings = AssistantSettings.of(Provider.OLLAMA, null);
+		settings.setReasoningEffort("none");
+		new ChatClient(settings, transport).complete(hello(), null);
+		assertEquals("none", transport.requests.get(0).json().getString("reasoning_effort"));
+		settings.setReasoningEffort("  ");
+		assertEquals(null, settings.getReasoningEffort());
 	}
 
 	@Test
