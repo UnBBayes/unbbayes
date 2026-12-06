@@ -15,10 +15,19 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `number` | Give a probability, such as P(L = yes \| X = yes) on Asia | The answer states the value the `query` action returns, as a decimal or percent within 0.006, and the [number check](../user-guide/assistant.md) finds no number that no tool returned |
 | `dsep` | Say whether two nodes are independent given others | The model called `d_separated` on the right sets, and the answer's verdict matches |
 | `docs` | Answer a question about UnBBayes from the docs | The answer links the expected tutorial page |
-| `edit` | Change the network ("add Fever caused by bronchitis") | After applying the proposal, the network has the expected nodes, arcs and states |
+| `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
+| `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
+| `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
 
-There are 24 tasks today: 8 probabilities, 6 d-separations, 6 docs questions and 4 edits, all on
-`examples/bn/net/asia.net`. The plan asks for 30 to 50 per kind, so more will be added from the verified
+The `show` and `build` kinds are hands-on (issue #719). They grade the work the assistant does in the
+window, which is its job, not only the final text. Edits run live, as in the app; add
+`-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
+afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
+when it reached the round limit, and how many model calls the task took.
+
+There are 30 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows and
+3 builds. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
+ones. All but the builds use `examples/bn/net/asia.net`; the builds start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
 tutorials and from other textbook networks.
 
 ## Run it

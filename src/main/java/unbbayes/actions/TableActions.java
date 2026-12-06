@@ -83,8 +83,9 @@ public final class TableActions {
 							+ "'probabilities' (for a node without parents, one number per state; otherwise "
 							+ "one list per row in get_cpt's row order) or 'rows' (each with 'given', the "
 							+ "parents' states, and 'probabilities'; every combination exactly once). Each row "
-							+ "must sum to 1 unless 'normalize' is true. Use only numbers the user gave or "
-							+ "agreed to.",
+							+ "must sum to 1 unless 'normalize' is true. For the user's own model, use only numbers "
+							+ "the user gave or agreed to; for an example network the user asked you to build, "
+							+ "realistic values are fine if you say they are illustrative.",
 					Schema.object().required("node", Schema.string("The chance node"))
 							.optional("probabilities", Schema.list(
 									"Numbers (no parents) or one list of numbers per row, in get_cpt's order",

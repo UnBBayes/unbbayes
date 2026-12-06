@@ -40,6 +40,13 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * and d-separation verdicts come from UnBBayes actions on another copy, so the tasks hold no
  * hard-coded answers. Edits are applied when the model proposes them, then the network is
  * checked.
+ * <p>
+ * Edits run live, as in the app (issue #702), unless {@code -Dunbbayes.eval.askFirst=true}
+ * runs the older propose-then-apply flow. Hands-on tasks (#719) grade work in the window:
+ * {@code show} checks the evidence the model showed with {@code show_in_window}, and
+ * {@code build} checks the network it built from an empty one, its tables and that it was shown
+ * working. The tools column also says when the model was sent back for guessed numbers or ran
+ * out of rounds.
  */
 public final class EvalRunner {
 
@@ -73,6 +80,9 @@ public final class EvalRunner {
 			return failure == null;
 		}
 	}
+
+	/** True to propose edits and apply them as a user would; false (the app's default) to run them live. */
+	static final boolean ASK_FIRST = Boolean.getBoolean("unbbayes.eval.askFirst");
 
 	private final ActionRegistry registry = ActionRegistry.standard();
 	private final AssistantSettings settings;
@@ -114,23 +124,37 @@ public final class EvalRunner {
 		String failure;
 		String answer = "";
 		try {
-			ProbabilisticNetwork net = load(task.getString("network"));
+			String network = task.getString("network");
+			ProbabilisticNetwork net = "empty".equals(network) ? empty() : load(network);
 			NetworkSession session = new NetworkSession(net, new UndoManager(), null);
 			Assistant assistant = new Assistant(new ChatClient(settings, transport),
-					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH);
+					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
 			Assistant.Turn turn = assistant.ask(task.getString("question"));
 			answer = turn.getText();
 			for (Assistant.Step step : turn.getSteps()) {
 				tools.add(step.getTool() + (step.isOk() ? "" : " (failed)"));
 			}
+			for (Assistant.Change change : turn.getChanges()) {
+				tools.add("change: " + change.getCalls().size() + " edit(s)");
+			}
+			for (Assistant.Shown shown : turn.getShown()) {
+				tools.add("shown " + shown.getEvidence());
+			}
+			tools.addAll(notes(assistant.getMessages()));
 			if ("number".equals(kind)) {
 				failure = EvalGrader.number(turn, truth(task.getString("network"), expect));
 			} else if ("dsep".equals(kind)) {
 				failure = EvalGrader.dsep(turn, expect, dSeparated(task.getString("network"), expect));
 			} else if ("docs".equals(kind)) {
 				failure = EvalGrader.docs(turn, expect.getJSONArray("anyUrl"));
+			} else if ("show".equals(kind)) {
+				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
+			} else if ("build".equals(kind)) {
+				failure = EvalGrader.build(net, turn, expect);
 			} else if ("edit".equals(kind)) {
-				if (turn.getProposal() == null) {
+				if (!ASK_FIRST) {
+					failure = EvalGrader.edit(net, expect); // the edits already ran, as in the app
+				} else if (turn.getProposal() == null) {
 					failure = "no proposal";
 				} else {
 					// apply as a user would: the model may finish in a follow-up proposal
@@ -149,6 +173,32 @@ public final class EvalRunner {
 			failure = "error: " + e.getMessage();
 		}
 		return new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+	}
+
+	/** A new, empty network, for tasks that build one from nothing (#719). */
+	private static ProbabilisticNetwork empty() {
+		return new ProbabilisticNetwork("NewBN");
+	}
+
+	/**
+	 * What the conversation says about how it went: the model was sent back for numbers no
+	 * tool gave ({@link Assistant#TOOLS_NOTE}), or it reached the round limit.
+	 */
+	static List<String> notes(List<JSONObject> messages) {
+		List<String> ret = new ArrayList<String>();
+		int rounds = 0;
+		for (JSONObject m : messages) {
+			String content = m.optString("content", "");
+			if ("assistant".equals(m.optString("role"))) {
+				rounds++;
+			} else if (content.startsWith("(UnBBayes: your reply was not shown")) {
+				ret.add("sent back for guessed numbers");
+			} else if (content.equals(Assistant.LIMIT_NOTE)) {
+				ret.add("round limit reached");
+			}
+		}
+		ret.add(rounds + " model calls");
+		return ret;
 	}
 
 	/** The true probability, from the query action on a fresh copy. */
