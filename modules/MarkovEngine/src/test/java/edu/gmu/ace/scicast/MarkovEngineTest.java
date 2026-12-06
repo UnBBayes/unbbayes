@@ -21804,6 +21804,8 @@ public class MarkovEngineTest extends TestCase {
 	 * only on first edit)
 	 */
 	public final void testLazyUserCreation()  {
+		// seeded, so a failure can be replayed; -DlazyUserCreationSeed=n picks another seed (#787)
+		Random random = new Random(Long.getLong("lazyUserCreationSeed", 787L));
 		// backup config
 		boolean isToAddArcsOnlyToProbabilisticNetwork = engine.isToAddArcsOnlyToProbabilisticNetwork();
 		boolean isToAddArcsWithoutReboot = engine.isToAddArcsWithoutReboot();
@@ -21816,10 +21818,10 @@ public class MarkovEngineTest extends TestCase {
 		engine.setToLazyInitializeUsers(true);
 		
 		// decide what will be the initial assets of every user
-		float initialAssets = (float) (100+Math.random()*1000);
+		float initialAssets = (float) (100+random.nextDouble()*1000);
 		
 		// decide what will be the manna
-		float manna = (float) (100+Math.random()*1000);
+		float manna = (float) (100+random.nextDouble()*1000);
 		
 		// set the initial assets of users to the generated value
 		engine.setDefaultInitialAssetTableValue(initialAssets);
@@ -21882,25 +21884,25 @@ public class MarkovEngineTest extends TestCase {
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
@@ -21949,25 +21951,25 @@ public class MarkovEngineTest extends TestCase {
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
@@ -22017,91 +22019,91 @@ public class MarkovEngineTest extends TestCase {
 			assertEquals(initialAssets, asset);
 		}
 		
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, null, null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, null, null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, null, null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, null, null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, null, null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, null, null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
@@ -22113,22 +22115,22 @@ public class MarkovEngineTest extends TestCase {
 		// generate a random trade
 		
 		List<Float> newValues = new ArrayList<Float>();
-		newValues.add((float) Math.random());
+		newValues.add((float) random.nextDouble());
 		newValues.add(1-newValues.get(0));
 		
 		// pick question to trade
-		long questionId = (Math.random()<.34)?0x0DL:(Math.random()<.5)?0x0EL:0x0FL;
+		long questionId = (random.nextDouble()<.34)?0x0DL:(random.nextDouble()<.5)?0x0EL:0x0FL;
 		
 		// generate random assumption
 		List<Long> assumptionIds = new ArrayList<Long>();
 		if (questionId == 0x0DL) {
-			if (Math.random() < .5) {
+			if (random.nextDouble() < .5) {
 				// eventually add E or F as asssumption
-				assumptionIds.add((Math.random() < .5)?0x0EL:0x0FL);
+				assumptionIds.add((random.nextDouble() < .5)?0x0EL:0x0FL);
 			} // else, do not add assumption
 		} else {
 			// this is either E or F, so the only possible assumption is D
-			if (Math.random() < .5) {
+			if (random.nextDouble() < .5) {
 				assumptionIds.add(0x0DL);
 			} // else, do not add assumption
 		}
@@ -22136,18 +22138,18 @@ public class MarkovEngineTest extends TestCase {
 		// randomly set assumed states
 		List<Integer> assumedStates = new ArrayList<Integer>();
 		for (int i = 0; i < assumptionIds.size(); i++) {
-			assumedStates.add((int) Math.round(Math.random()));
+			assumedStates.add((int) Math.round(random.nextDouble()));
 		}
 		
 		// eventually test null assumption
-		if (assumptionIds.isEmpty() && Math.random() < .5) {
+		if (assumptionIds.isEmpty() && random.nextDouble() < .5) {
 			assumptionIds = null;
 			assumedStates = null;
 		}
 		
 
 		// make sure the calculation of edit limits is OK.
-		List<Float> probList = engine.getEditLimits(1L, questionId, (int) Math.round(Math.random()), assumptionIds, assumedStates);
+		List<Float> probList = engine.getEditLimits(1L, questionId, (int) Math.round(random.nextDouble()), assumptionIds, assumedStates);
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, probList.size());
 		assertTrue(Math.abs(probList.get(0) - probList.get(1)) > PROB_ERROR_MARGIN); // this fails if cash == 0
@@ -22184,12 +22186,12 @@ public class MarkovEngineTest extends TestCase {
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		
 		assumptionIds = new ArrayList<Long>(3);
-		if (Math.random() < .5) { assumptionIds.add(0x0DL); }
-		if (Math.random() < .5) { assumptionIds.add(0x0EL); }
-		if (Math.random() < .5) { assumptionIds.add(0x0FL); }
+		if (random.nextDouble() < .5) { assumptionIds.add(0x0DL); }
+		if (random.nextDouble() < .5) { assumptionIds.add(0x0EL); }
+		if (random.nextDouble() < .5) { assumptionIds.add(0x0FL); }
 		assumedStates = new ArrayList<Integer>();
 		for (int i = 0; i < assumptionIds.size(); i++) {
-			assumedStates.add((int) Math.round(Math.random()));
+			assumedStates.add((int) Math.round(random.nextDouble()));
 		}
 		assertEquals(initialAssets, engine.getCash(1L, assumptionIds, assumedStates));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
@@ -22332,25 +22334,25 @@ public class MarkovEngineTest extends TestCase {
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getAssetsIfStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getAssetsIfStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
@@ -22399,25 +22401,25 @@ public class MarkovEngineTest extends TestCase {
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.getCashPerStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.getCashPerStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
@@ -22467,91 +22469,91 @@ public class MarkovEngineTest extends TestCase {
 			assertEquals(initialAssets + manna, asset);
 		}
 		
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, null, null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, null, null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, null, null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, null, null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, null, null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, null, null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), null, (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), null, (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(4, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0EL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0DL, Collections.singletonList(0x0FL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0EL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
 			assertEquals(initialAssets + manna, asset);
 		}
-		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(Math.random())), (Math.random()<.5));
+		returnedValues = engine.scoreUserQuestionEvStates(1L, 0x0FL, Collections.singletonList(0x0DL), Collections.singletonList((int)Math.round(random.nextDouble())), (random.nextDouble()<.5));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		assertEquals(2, returnedValues.size());
 		for (Float asset : returnedValues) {
@@ -22653,12 +22655,12 @@ public class MarkovEngineTest extends TestCase {
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
 		
 		assumptionIds = new ArrayList<Long>(3);
-		if (Math.random() < .5) { assumptionIds.add(0x0DL); }
-		if (Math.random() < .5) { assumptionIds.add(0x0EL); }
-		if (Math.random() < .5) { assumptionIds.add(0x0FL); }
+		if (random.nextDouble() < .5) { assumptionIds.add(0x0DL); }
+		if (random.nextDouble() < .5) { assumptionIds.add(0x0EL); }
+		if (random.nextDouble() < .5) { assumptionIds.add(0x0FL); }
 		assumedStates = new ArrayList<Integer>();
 		for (int i = 0; i < assumptionIds.size(); i++) {
-			assumedStates.add((int) Math.round(Math.random()));
+			assumedStates.add((int) Math.round(random.nextDouble()));
 		}
 		assertEquals(initialAssets + manna, engine.getCash(1L, assumptionIds, assumedStates));
 		assertNull(engine.getUserToAssetAwareAlgorithmMap().get(1L)); // assert that user was not created
@@ -22668,22 +22670,22 @@ public class MarkovEngineTest extends TestCase {
 		// preview trade shall return OK for uninitialized users, after adding cash
 		// generate a random trade
 		newValues = new ArrayList<Float>();
-		newValues.add((float) Math.random());
+		newValues.add((float) random.nextDouble());
 		newValues.add(1-newValues.get(0));
 		
 		// pick question to trade
-		questionId = (Math.random()<.34)?0x0DL:(Math.random()<.5)?0x0EL:0x0FL;
+		questionId = (random.nextDouble()<.34)?0x0DL:(random.nextDouble()<.5)?0x0EL:0x0FL;
 		
 		// generate random assumption
 		assumptionIds = new ArrayList<Long>();
 		if (questionId == 0x0DL) {
-			if (Math.random() < .5) {
+			if (random.nextDouble() < .5) {
 				// eventually add E or F as asssumption
-				assumptionIds.add((Math.random() < .5)?0x0EL:0x0FL);
+				assumptionIds.add((random.nextDouble() < .5)?0x0EL:0x0FL);
 			} // else, do not add assumption
 		} else {
 			// this is either E or F, so the only possible assumption is D
-			if (Math.random() < .5) {
+			if (random.nextDouble() < .5) {
 				assumptionIds.add(0x0DL);
 			} // else, do not add assumption
 		}
@@ -22691,11 +22693,11 @@ public class MarkovEngineTest extends TestCase {
 		// randomly set assumed states
 		assumedStates = new ArrayList<Integer>();
 		for (int i = 0; i < assumptionIds.size(); i++) {
-			assumedStates.add((int) Math.round(Math.random()));
+			assumedStates.add((int) Math.round(random.nextDouble()));
 		}
 		
 		// eventually test null assumption
-		if (assumptionIds.isEmpty() && Math.random() < .5) {
+		if (assumptionIds.isEmpty() && random.nextDouble() < .5) {
 			assumptionIds = null;
 			assumedStates = null;
 		}
@@ -22719,9 +22721,20 @@ public class MarkovEngineTest extends TestCase {
 		
 		/******************************************************************************************************************/
 		
-		questionId = ((Math.random()<.34)?0x0DL:(Math.random()<.5)?0x0EL:0x0FL);
-		if (assumptionIds != null && assumptionIds.remove(questionId)){ // make sure assumptionIds does not contain questionId
-			assumedStates.remove(0);  // make sure the size of the 2 lists remains the same
+		questionId = ((random.nextDouble()<.34)?0x0DL:(random.nextDouble()<.5)?0x0EL:0x0FL);
+		// new assumptions valid for the new question: the ones drawn for the previous question may
+		// not be (E and F share no clique, so "F given E" is refused; #787)
+		assumptionIds = new ArrayList<Long>();
+		if (questionId == 0x0DL) {
+			if (random.nextDouble() < .5) {
+				assumptionIds.add((random.nextDouble() < .5)?0x0EL:0x0FL);
+			}
+		} else if (random.nextDouble() < .5) {
+			assumptionIds.add(0x0DL);
+		}
+		assumedStates = new ArrayList<Integer>();
+		for (int i = 0; i < assumptionIds.size(); i++) {
+			assumedStates.add((int) Math.round(random.nextDouble()));
 		}
 		
 		// assert that user is created by adding a trade
