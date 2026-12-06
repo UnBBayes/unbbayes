@@ -1,0 +1,55 @@
+# Research Corner
+
+Longer notes about how UnBBayes works and why. They sit between the reference pages (what the code
+does) and the design docs (what we plan to build): each note explains something that already
+exists, in depth, with the evidence behind it. Some may later grow into papers.
+
+There are three series.
+
+| Series | Each note covers | Reviewed by |
+|---|---|---|
+| **[Design deep dives](#design-deep-dives)** | One key design decision in the core or a plug-in: what we built, why, the alternatives, the trade-offs, and what we would improve | The Uber TL persona ([`uber-tl`](https://github.com/UnBBayes/unbbayes/blob/main/.claude/agents/uber-tl.md)) |
+| **[Algorithm notes](#algorithm-notes)** | One algorithm, from theory to code: the method, a worked example, then how UnBBayes implements it, class by class | The research scientist persona ([`research-scientist`](https://github.com/UnBBayes/unbbayes/blob/main/.claude/agents/research-scientist.md)) |
+| **[Performance studies](#performance-studies)** | Where an algorithm spends its time, measured, and which optimisations (threads, SIMD, GPU) are worth building | Both |
+
+Notes are announced in the weekly news, in a *Research Corner* section with a short summary.
+The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issues/804).
+
+## Design deep dives
+
+| Note | Status | Issue |
+|---|---|---|
+| *The action layer* | Draft | [#806](https://github.com/UnBBayes/unbbayes/issues/806) |
+
+## Algorithm notes
+
+| Note | Status | Issue |
+|---|---|---|
+| *The junction tree, from theory to code* | Draft | [#805](https://github.com/UnBBayes/unbbayes/issues/805) |
+
+## Performance studies
+
+| Note | Status | Issue |
+|---|---|---|
+| *Where inference spends its time, and what a GPU would buy* | Draft | [#807](https://github.com/UnBBayes/unbbayes/issues/807) |
+
+## How a note is written
+
+1. **Issue first**, linked to #804, claimed like any other work.
+2. **Copy a template:** [design deep dive](template-design.md) or [algorithm note](template-algorithm.md).
+   A performance study follows the algorithm template, with *Measurements* in place of the worked example.
+3. **Every number is reproduced.** A probability, a timing or a count in a note comes from a run
+   whose command or test is named in the note. Claims about other tools or papers carry a citation.
+4. **Every code reference is a link** to a file on `main`, so a note can be checked against the code
+   and goes stale visibly when the code moves.
+5. **Review.** The persona for the series reviews the pull request; its findings and the author's
+   answers stay in the PR. A note is *Reviewed* once the persona approves, *Published* once it is in
+   a news post.
+6. **Change log.** A note that changes after publication says so at the end, with the date and reason.
+
+## Status
+
+- **Draft:** written, not reviewed.
+- **Reviewed:** the persona approved it.
+- **Published:** announced in the weekly news.
+- **Paper candidate:** the reviewer thinks it could become a paper; the note lists what is missing.
