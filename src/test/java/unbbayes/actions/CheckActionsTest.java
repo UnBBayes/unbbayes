@@ -49,6 +49,13 @@ public class CheckActionsTest extends ActionTestSupport {
 		assertEquals("No problems found.", actions.run(session, "check_network", null).getSummary());
 	}
 
+	/** Decision and utility nodes of an influence diagram are not flagged for their tables or states. */
+	@Test
+	public void influenceDiagramHasNoProblems() {
+		ok("open_network", "{'path': '" + new File("examples/bn/net/car_buyer.net").getAbsolutePath() + "'}");
+		assertEquals(list(), problems());
+	}
+
 	/** The check is read-only: the network, its undo history and its compiled state are untouched. */
 	@Test
 	public void changesNothing() {

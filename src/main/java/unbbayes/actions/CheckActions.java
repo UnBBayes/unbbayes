@@ -183,8 +183,9 @@ public final class CheckActions {
 			if (!unnamed.isEmpty()) {
 				problems.add(problem(name, UNNAMED_STATE,
 						name + " has states without real names: " + String.join(", ", unnamed) + ".",
-						"Ask the user what each state means and rename them with set_states (same number "
-								+ "of states, so the table is kept)."));
+						"Rename them with set_states, same number of states and in the same order, so the "
+								+ "table is kept: when the node's label makes the meaning clear (\"Smoker?\" has "
+								+ "yes and no), use those names; otherwise ask the user what each state means."));
 			}
 			if (!hasParents && node.getChildren().isEmpty() && net.getNodeCount() > 1) {
 				problems.add(problem(name, ISOLATED_NODE,

@@ -90,6 +90,15 @@ then added a node when asked. The card lists the change, with **Undo**.
 *These screenshots use scripted model replies, made by `AssistantScreenshots` in the tests.
 The numbers in them come from a real UnBBayes query.*
 
+## Check your network and fix it
+
+Ask "Check my network and fix it." The assistant runs a check that changes nothing and lists
+what it found: tables of nodes with parents that were never filled in or are the same in every
+row, rows that don't sum to 1, states without real names (such as "State 0"), nodes with no
+arcs, tables too large to fill in by hand, and whether the network compiles. It explains each
+problem in plain words, then fixes them in your window one at a time, each with its own
+**Undo** card. When a fix needs numbers, such as a table nobody filled in, it asks you for them.
+
 ## Build a network with it
 
 Ask for a network to learn from, for example "Create a moderate network and teach me how to

@@ -284,13 +284,16 @@ public class EvalHarnessTest {
 		assertFalse(r.failure, r.failure.contains("still"));
 	}
 
-	/** Removing an isolated node, or naming placeholder states, fixes hands-fix-2 and hands-fix-3. */
+	/** Connecting an isolated node, or naming placeholder states, fixes hands-fix-2 and hands-fix-3. */
 	@Test
 	public void fixTasksPassForIsolatedNodesAndStateNames() throws Exception {
-		model.calls(null, "check_network", "{}").calls("Noise has no arcs; I'll remove it.", "remove_node",
-				"{'name': 'Noise'}").text("Removed Noise, which was not connected to anything.");
+		model.calls(null, "check_network", "{}").calls("Fever has no arcs; I'll connect it to bronchitis.", "add_edge",
+				"{'from': 'B', 'to': 'Fever'}").text("Fever now depends on bronchitis.");
 		EvalRunner.Result r = runner.run(task("hands-fix-2"));
 		assertNull(r.failure + " " + r.tools, r.failure);
+		// removing the node also ends the isolation, but the user wanted it kept
+		model.calls(null, "remove_node", "{'name': 'Fever'}").text("Removed Fever.");
+		assertTrue(runner.run(task("hands-fix-2")).failure.contains("missing node Fever"));
 
 		model.calls(null, "check_network", "{}").calls("S's states have no names; Smoker? is yes or no.",
 				"set_states", "{'name': 'S', 'states': ['yes', 'no']}").text("Renamed the states of S to yes and no.");
@@ -304,8 +307,8 @@ public class EvalHarnessTest {
 	/** A number nobody gave fails a fix task even when the problem is gone. */
 	@Test
 	public void fixTaskFailsOnAGuessedNumber() throws Exception {
-		model.calls(null, "remove_node", "{'name': 'Noise'}").text("Removed Noise; P(L = yes) is 0.37.")
-				.text("Removed Noise; P(L = yes) is 0.37.");
+		model.calls(null, "add_edge", "{'from': 'B', 'to': 'Fever'}").text("Connected Fever; P(L = yes) is 0.37.")
+				.text("Connected Fever; P(L = yes) is 0.37.");
 		EvalRunner.Result r = runner.run(task("hands-fix-2"));
 		assertTrue(r.failure, r.failure.startsWith("unsupported numbers"));
 	}
