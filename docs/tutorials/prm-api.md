@@ -2,7 +2,8 @@
 
 This is [Try probabilistic relational models (PRM)](prm.md) without the editor: a Java program that opens the
 same family tree, asks for George Washington's blood type, then gives Mary's blood type as evidence and asks
-again. Use it to query PRMs from your own programs.
+again. Use it to query PRMs from your own programs. A second program, at the end, opens the database of the
+other PRM plug-in, [PRM - RU](#the-other-prm-plug-in-prm---ru).
 
 !!! warning "Experimental"
     The PRM plug-in is experimental: its classes and file format may change. See the
@@ -15,7 +16,8 @@ again. Use it to query PRMs from your own programs.
 !!! success "Checked by a test"
     On each build, [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) installs the PRM
     plug-in's ZIP into a fresh UnBBayes download, compiles the program on this page against it, runs it and
-    checks that it prints exactly the output shown here. See [Tutorials](index.md) for the others.
+    checks that it prints exactly the output shown here; the same for the PRM - RU program, on its own ZIP.
+    See [Tutorials](index.md) for the others.
 
 ## What you need
 
@@ -146,6 +148,132 @@ These are the numbers of steps 2 and 3 of [the GUI tutorial](prm.md).
    program loads the file again so that the first query stays without evidence.
 5. **Read the result.** Each node is a `TreeVariable`: `getMarginalAt(state)` is the probability of a state.
    The compiler adds the nodes in no fixed order, so the program sorts them by name.
+
+## The other PRM plug-in: PRM - RU
+
+This is [The other PRM plug-in: PRM - RU](prm.md#the-other-prm-plug-in-prm---ru) without the window: a program
+that opens the plug-in's example database, `BloodType.db`, and prints what the PRM - RU window draws, the table
+`PERSON` with its columns and its two foreign keys, and the rows. Like the GUI page, it stops at the schema.
+
+<!-- api-tutorial: plugin=unbbayes.prs.prm2 main=PrmRuSchema args=modules/unbbayes.prs.prm.ru/examples/bloodType/BloodType.db -->
+<!-- run-api-tutorials.sh runs this program on the installed PRM - RU ZIP (#691). -->
+
+You need the PRM - RU plug-in, `unbbayes.prs.prm2-<version>-dist.zip`, unzipped into `plugins/`. Its folder has
+the classes in `unbbayes.prs.prm2-<version>.jar`, the libraries they need (Derby, DdlUtils...) in `lib/`, and the
+example database, a [Derby](https://db.apache.org/derby/) folder, in `examples/bloodType/BloodType.db/`. Save
+the program as `PrmRuSchema.java`.
+
+```java title="PrmRuSchema.java"
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Iterator;
+import java.util.stream.Stream;
+
+import org.apache.commons.beanutils.DynaBean;
+import org.apache.ddlutils.model.Column;
+import org.apache.ddlutils.model.ForeignKey;
+import org.apache.ddlutils.model.Reference;
+import org.apache.ddlutils.model.Table;
+
+import unbbayes.prm.controller.dao.IDBController;
+import unbbayes.prm.controller.dao.imp.DBControllerImp;
+
+/** Opens the BloodType Derby database with the PRM - RU plug-in and prints its schema and its rows. */
+public class PrmRuSchema {
+
+    public static void main(String[] args) throws Exception {
+        // 1. Derby writes into the database it opens: work on a copy, in a temporary folder
+        Path copy = Files.createTempDirectory("prm-ru").resolve("BloodType.db");
+        copyFolder(new File(args[0]).toPath(), copy);
+        System.setProperty("derby.stream.error.file", copy.getParent().resolve("derby.log").toString());
+
+        // 2. Connect, as the New data source dialog does with its JDBC URL
+        IDBController db = new DBControllerImp();
+        db.init("jdbc:derby:" + copy);
+        try {
+            // 3. The schema the window draws: tables, columns and foreign keys
+            for (Table table : db.getRelSchema().getTables()) {
+                System.out.println("Table " + table.getName() + ":");
+                for (Column column : table.getColumns()) {
+                    System.out.println("  " + column.getName() + " " + column.getType()
+                            + (column.isPrimaryKey() ? " (primary key)" : ""));
+                }
+                for (ForeignKey key : table.getForeignKeys()) {
+                    for (Reference reference : key.getReferences()) {
+                        System.out.println("  " + reference.getLocalColumnName() + " -> "
+                                + key.getForeignTableName() + "." + reference.getForeignColumnName());
+                    }
+                }
+                // 4. The rows
+                System.out.println("  Rows:");
+                for (Iterator<DynaBean> rows = db.getTableValues(table); rows.hasNext();) {
+                    DynaBean row = rows.next();
+                    StringBuilder line = new StringBuilder("   ");
+                    for (Column column : table.getColumns()) {
+                        line.append(' ').append(column.getName()).append('=').append(row.get(column.getName()));
+                    }
+                    System.out.println(line);
+                }
+            }
+        } finally {
+            db.end();
+        }
+    }
+
+    private static void copyFolder(Path from, Path to) throws IOException {
+        try (Stream<Path> paths = Files.walk(from)) {
+            for (Path path : (Iterable<Path>) paths::iterator) {
+                Files.copy(path, to.resolve(from.relativize(path).toString()), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+    }
+}
+```
+
+Compile and run it in your UnBBayes folder:
+
+```sh
+P=plugins/unbbayes.prs.prm2-<version>
+javac -cp "unbbayes.jar:lib/*:$P/*:$P/lib/*" PrmRuSchema.java
+java -cp ".:unbbayes.jar:lib/*:$P/*:$P/lib/*" PrmRuSchema $P/examples/bloodType/BloodType.db
+```
+
+```text title="Output"
+Table PERSON:
+  ID INTEGER (primary key)
+  FATHER INTEGER
+  MOTHER INTEGER
+  NAME VARCHAR
+  BLOODTYPE VARCHAR
+  MOTHER -> PERSON.ID
+  FATHER -> PERSON.ID
+  Rows:
+    ID=1 FATHER=null MOTHER=null NAME=Pedro BLOODTYPE=null
+    ID=2 FATHER=null MOTHER=null NAME=Vilma BLOODTYPE=null
+    ID=3 FATHER=1 MOTHER=2 NAME=Pebles BLOODTYPE=null
+    ID=10 FATHER=11 MOTHER=12 NAME=bacteria cabeluda BLOODTYPE=O
+    ID=11 FATHER=null MOTHER=null NAME=bicho BLOODTYPE=A
+    ID=12 FATHER=null MOTHER=null NAME=baraja BLOODTYPE=B
+    ID=13 FATHER=12 MOTHER=14 NAME=uruguaya BLOODTYPE=AB
+    ID=14 FATHER=null MOTHER=null NAME=samara BLOODTYPE=O
+    ID=34 FATHER=null MOTHER=12 NAME=XX BLOODTYPE=null
+```
+
+The table is the one of the [GUI page](prm.md#the-other-prm-plug-in-prm---ru)'s last screenshot.
+
+1. **A copy.** Derby writes into the database folder it opens (its log, its transaction files), so the program
+   copies the folder to a temporary one first and sends Derby's log, `derby.log`, there too.
+2. **Connect.** `DBControllerImp.init(url)` opens a JDBC URL, as the **New data source** dialog does. It takes Derby
+   and MySQL URLs: `jdbc:derby:<folder>` opens an embedded Derby database, with no server;
+   `jdbc:mysql://<host>:<port>/<database>?user=...` a MySQL one. `end()` closes it.
+3. **The schema.** `getRelSchema()` reads the database's tables into an Apache DdlUtils `Database`: each
+   `Table` has its `Column`s and its `ForeignKey`s. The window draws a foreign key as an arrow from the column
+   to the column it references.
+4. **The rows.** `getTableValues(table)` reads a table's rows as `DynaBean`s, one value per column name. An
+   empty cell (`null`) is what the PRM would estimate.
 
 ## Next steps
 

@@ -44,6 +44,9 @@ class SBNRestControllerTest {
 	@Autowired
 	private MockMvc mvc;
 
+	@Autowired
+	private SBNRestController controller;
+
 	/**
 	 * Tests the access to the root index.
 	 * 
@@ -169,6 +172,74 @@ class SBNRestControllerTest {
 		mvc.perform(MockMvcRequestBuilders
 				.get("/compile?netID=" + netID + "&algorithmClass=" + IterativeJunctionTreeSBNAlgorithm.class.getName())
 				.accept(MediaType.TEXT_PLAIN_VALUE)).andExpect(status().isOk());
+	}
+
+	/**
+	 * /compile with a non-default algorithmClass must store that algorithm.
+	 */
+	@Test
+	void testCompileStoresChosenAlgorithm() throws Exception {
+		String netString = UriUtils.encode(Files.readString(Path.of(getClass().getResource("/DEF.net").toURI())),
+				StandardCharsets.UTF_8);
+		String netID = mvc.perform(MockMvcRequestBuilders.get("/load?net=" + netString)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertEquals(unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithm.class,
+				controller.getAlgorithmMap().get(netID).getKey().getClass());
+
+		String clz = unbbayes.prs.sbn.IterativeJunctionTreeStateAppendSBNAlgorithm.class.getName();
+		mvc.perform(MockMvcRequestBuilders.get("/compile?netID=" + netID + "&algorithmClass=" + clz))
+				.andExpect(status().isOk());
+
+		assertEquals(unbbayes.prs.sbn.IterativeJunctionTreeStateAppendSBNAlgorithm.class,
+				controller.getAlgorithmMap().get(netID).getKey().getClass());
+		assertEquals(Boolean.TRUE, controller.getAlgorithmMap().get(netID).getValue());
+	}
+
+	/**
+	 * Concurrent /load requests with different networks must each get back their
+	 * own network (#315).
+	 * 
+	 * @throws Exception
+	 */
+	@Test
+	void testConcurrentLoad() throws Exception {
+		final String base = Files.readString(Path.of(getClass().getResource("/DEF.net").toURI()));
+		final int n = 16;
+		java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(n);
+		try {
+			java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+			List<java.util.concurrent.Future<String>> futures = new java.util.ArrayList<>();
+			for (int i = 0; i < n; i++) {
+				final int idx = i;
+				futures.add(pool.submit(() -> {
+					// rename nodes D, E, F to D<idx>, E<idx>, F<idx>
+					String net = base.replaceAll("\\b([DEF])\\b", "$1" + idx);
+					start.await();
+					String netID = mvc
+							.perform(MockMvcRequestBuilders
+									.post("/load").param("net", UriUtils.encode(net, StandardCharsets.UTF_8))
+									.accept(MediaType.APPLICATION_JSON))
+							.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+					return mvc.perform(MockMvcRequestBuilders.get("/marginals?netID=" + netID)
+							.accept(MediaType.TEXT_PLAIN_VALUE)).andExpect(status().isOk()).andReturn().getResponse()
+							.getContentAsString();
+				}));
+			}
+			start.countDown();
+			for (int i = 0; i < n; i++) {
+				String marginals = futures.get(i).get(60, java.util.concurrent.TimeUnit.SECONDS);
+				// every line is "<node>,<state>,<probability>" and node names end with the index
+				for (String line : marginals.split("\\R")) {
+					if (!line.isBlank()) {
+						String node = line.split(",")[0];
+						org.junit.jupiter.api.Assertions.assertTrue(node.matches("[DEF]" + i),
+								"Network " + i + " was mixed up with another one: " + marginals);
+					}
+				}
+			}
+		} finally {
+			pool.shutdownNow();
+		}
 	}
 
 }

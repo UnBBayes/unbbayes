@@ -20,6 +20,17 @@ Each run writes `light/` and `dark/` folders. Pages show the one that matches th
 
 - `Shots.java`: start UnBBayes at a fixed window size, open a network, paint the window at 2x.
 - `FirstNetworkTutorial.java`: the scenario for "Your first Bayesian network".
+- `HelpMenuShots.java`: the Help menu (#449).
+- `NewsPostShots.java`: the before/after pictures of the release announcement (#406) and the What's new pages. It only uses API the
+  SVN import already had, so it runs on old builds too.
+- `capture-before.sh`: the same as `capture.sh`, but builds and runs an old commit (default `eeaad58b0`,
+  the SVN import, 4.22.18) in a worktree under `target/`, for "before" pictures. Old builds have no dark
+  theme, so it writes `light/` only:
+
+  ```sh
+  tools/docs-screenshots/capture-before.sh NewsPostShots examples/bn/net/asia.net <home-site>/public/news/2026-12-new-editor/before
+  ```
+
 - `capture.sh`: builds the core, runs a scenario in both themes (English or Portuguese interface), and
   compresses the PNGs with `pngquant` if it is installed (`brew install pngquant`).
 

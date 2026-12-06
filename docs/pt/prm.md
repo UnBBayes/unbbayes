@@ -1,4 +1,4 @@
-# Experimente os modelos relacionais probabilísticos (PRM)
+# Experimentar os modelos relacionais probabilísticos (PRM)
 
 Um *modelo relacional probabilístico* (PRM) acrescenta probabilidades a um banco de dados relacional. Cada
 tabela é uma classe, cada linha um objeto, e um atributo pode depender de atributos de linhas relacionadas,
