@@ -4,8 +4,8 @@ The junction tree that UnBBayes uses by default gives *exact* probabilities. On 
 networks it can need too much memory. Sampling algorithms trade exactness for size: they simulate many cases
 from the network and *estimate* each probability by counting. This tutorial runs the three sampling plug-ins
 on the *Asia* network and compares every estimate with the exact value: **logic sampling** simulates cases,
-**likelihood weighting** answers a question with evidence, and **Gibbs sampling** shows how a sampler can be
-badly wrong. It takes about fifteen minutes.
+**likelihood weighting** answers a question with evidence, and **Gibbs sampling** answers it with Markov
+chains, and checks its own answer. It takes about fifteen minutes.
 
 *Em português: [Inferência aproximada](../pt/inferencia-aproximada.md).
 Without the editor, from Java code: [Approximate inference with the API](approximate-inference-api.md).*
@@ -143,62 +143,77 @@ The probability of `yes` of each node given `X = yes`:
 estimate noisier than 100,000 unweighted cases would be, because a few heavy cases count more than many
 light ones; the rarer the evidence, the noisier.
 
-## 3. Gibbs sampling, and why it fails here
+## 3. Gibbs sampling
 
 Gibbs sampling is a Markov chain: it starts from one case that agrees with the evidence and then changes one
 node at a time, drawing its new state given the current states of its *Markov blanket* (its parents, its
 children and their other parents). After many steps, the chain visits each case about as often as its
 probability, if it can reach every case.
 
-1. Click **Return to edit mode** (the pencil in the toolbar).
-2. Click **Global Option**, choose **Gibbs**, keep 100000 and click **Confirm**.
+*Asia* has a trap for such a chain. Node **E**, *Tuberculosis or cancer*, is `yes` exactly when T or L is
+`yes`: a *deterministic* node, with probabilities 0 and 1. From a case with `T = no`, `L = no` and `E = no`, the
+chain can't change L alone (given `E = no`, L must be `no`), and it can't change E while T and L are `no`. A
+chain that changes one node at a time stays where it started, whatever the sample size. Before version 1.3 of
+the plug-in that is what happened: lung cancer came out at 0 % in most runs, without a warning
+([#550](https://github.com/UnBBayes/unbbayes/issues/550)).
 
-![The Global Option dialog: Gibbs chosen, sample size 100000](../assets/tutorials/approximate-inference/light/05-options-gibbs.png#only-light)
-![The Global Option dialog: Gibbs chosen, sample size 100000](../assets/tutorials/approximate-inference/dark/05-options-gibbs.png#only-dark)
+UnBBayes now avoids the trap in three ways:
+
+- **Blocks.** Each step draws a node *together with* its children without evidence, and with the other parents
+  of its children with evidence, from their joint distribution. L and E change together, so the chain can move
+  from `L = no, E = no` to `L = yes, E = yes` in one step.
+- **Several chains.** Four chains start from different cases that agree with the evidence. The first half of
+  each chain is thrown away (the *burn-in*), as it still remembers its start.
+- **A check.** The chains must agree. UnBBayes compares them with the *R-hat* statistic (1 when they agree,
+  larger when they don't) and measures the *standard error* of every estimate. It stops sampling once R-hat is
+  at most 1.01 and every standard error is at most half a point, or at the sample size, an upper limit.
+
+1. Click **Return to edit mode** (the pencil in the toolbar).
+2. Click **Global Option** and choose **Gibbs**. Keep the defaults: sample size 1000000 (an upper limit) and 4
+   chains. Click **Confirm**.
+
+![The Global Option dialog: Gibbs chosen, sample size 1000000, 4 chains](../assets/tutorials/approximate-inference/light/05-options-gibbs.png#only-light)
+![The Global Option dialog: Gibbs chosen, sample size 1000000, 4 chains](../assets/tutorials/approximate-inference/dark/05-options-gibbs.png#only-dark)
 
 3. Click **Compile**, then double-click **yes** under **X** and click **Propagate evidence**.
 
-![After X = yes and Propagate evidence with Gibbs: L, T and E are yes with 0%](../assets/tutorials/approximate-inference/light/06-gibbs.png#only-light)
-![After X = yes and Propagate evidence with Gibbs: L, T and E are yes with 0%](../assets/tutorials/approximate-inference/dark/06-gibbs.png#only-dark)
+![After X = yes and Propagate evidence with Gibbs: L is yes with 48.7%](../assets/tutorials/approximate-inference/light/06-gibbs.png#only-light)
+![After X = yes and Propagate evidence with Gibbs: L is yes with 48.7%](../assets/tutorials/approximate-inference/dark/06-gibbs.png#only-dark)
 
-Lung cancer is now 0 %, not 48.87 %:
+The probability of `yes` of each node given `X = yes`:
 
-| Node | Exact | Gibbs | Exact given E = no |
-|---|---|---|---|
-| A | 1.32 % | 0.96 % | 0.96 % |
-| S | 68.78 % | 47.53 % | 47.62 % |
-| T | 9.24 % | 0.00 % | 0.00 % |
-| L | 48.87 % | **0.00 %** | 0.00 % |
-| B | 50.63 % | 44.08 % | 44.29 % |
-| E | 57.60 % | 0.00 % | 0.00 % |
-| D | 64.08 % | 40.80 % | 41.00 % |
+| Node | Exact | Gibbs |
+|---|---|---|
+| A | 1.32 % | 1.31 % |
+| S | 68.78 % | 68.75 % |
+| T | 9.24 % | 9.06 % |
+| L | 48.87 % | **48.70 %** |
+| B | 50.63 % | 50.67 % |
+| E | 57.60 % | 57.50 % |
+| D | 64.08 % | 63.97 % |
 
-More samples don't help. The reason is node **E**, *Tuberculosis or cancer*: it is `yes` exactly when T or L
-is `yes`, a *deterministic* node with probabilities 0 and 1. The chain started from a case with `T = no`,
-`L = no` and `E = no`. To reach `L = yes` it would have to change L, but given `E = no` the only possible
-state of L is `no`; and E cannot change while T and L are `no`. The chain is stuck where it started, and its
-estimates are those of a different question: the probabilities given `X = yes` **and** `E = no`, the last
-column. Compare the Gibbs column with that one: **tolerance 4 points** (in the 200 runs the largest
-difference was 3.11; successive cases of a chain are alike, so they carry less information than independent
-ones).
+**Tolerance: 2 points.** In the 200 runs the largest difference was 1.49 points, and the chains agreed in every
+run. On *Asia* they stop long before the upper limit, in a few hundredths of a second.
 
-In about 6 runs out of 100 the first case has `E = yes` instead, and the chain is stuck on the other side:
-`E = yes` 100 % and lung cancer about 85 %. Either way the answer is wrong, and UnBBayes gives no warning
-([#550](https://github.com/UnBBayes/unbbayes/issues/550)).
+If the chains don't agree, or an estimate is still too uncertain when the sample size runs out, UnBBayes shows
+a warning, *Gibbs sampling did not converge: these probabilities may be wrong*, with the largest R-hat and
+standard error. Then raise the sample size, or use the junction tree.
+
+The **Chains** field of **Global Option** can also be set to 1: that runs the single chain of the old plug-in,
+one node at a time, without blocks or a check. Try it on *Asia*: lung cancer goes back to 0 %, and no warning
+says so.
 
 ## Which one to use
 
 - **Junction tree** whenever it fits in memory: it is exact, and on *Asia* it is instant.
 - **Likelihood weighting** for large networks where the evidence is not too unlikely. Raise the sample size
   until the numbers stop moving.
-- **Gibbs** only on networks without zeros in their tables. A deterministic node, or any 0 probability that
-  cuts the cases in separate groups, can trap the chain. Check its answers against another algorithm.
+- **Gibbs** for large networks, also with deterministic nodes or unlikely evidence. If it warns that it did not
+  converge, raise the sample size.
 - **Logic sampling** to make data from a network, for tests or for learning.
 
 ## Known issues
 
-- [#550](https://github.com/UnBBayes/unbbayes/issues/550): Gibbs sampling gives wrong probabilities on networks
-  with deterministic nodes, such as *Asia*, without a warning.
 - [#551](https://github.com/UnBBayes/unbbayes/issues/551): the GUI has no seed option, so runs can't be
   repeated.
 - [#552](https://github.com/UnBBayes/unbbayes/issues/552): in Portuguese the **Amostragem** menu items are in

@@ -32,6 +32,8 @@ public class Resources_pt extends unbbayes.gui.mebn.resources.Resources {
 		
 		{"ConnectionError" , "Erro ao tentar conexão à triplestore."},
 		{"ConnectionSuccessfull" , "Conexão feita com sucesso."},
+		// #606: a query before Connect
+		{"NotConnected" , "Conecte-se primeiro a uma triplestore: em Opções para MEBN, aba Base de Conhecimento, escolha Triplestore Reasoner, informe a URL do banco de dados e o nome do repositório e clique em Connect."},
 		
 	};
 }

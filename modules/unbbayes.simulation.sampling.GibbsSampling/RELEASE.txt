@@ -1,3 +1,29 @@
+UNBBAYES PLUGIN - GIBBS SIMULATION VERSION 1.3.3
+----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
+
+FEATURE LIST
+Number	Request ID	Summary
+3	550		Four block-Gibbs chains by default (setChains; 1 runs the single chain of 1.1.0), from starts that agree with the evidence, with split R-hat and batch-means standard errors; inference stops at a standard error of 0.5 points; a Chains field in Global Option; a warning in the editor, in English and Portuguese, when the chains did not converge.
+
+BUG LIST
+Number	Request ID	Summary
+2	550		Wrong posteriors with deterministic nodes and no warning by default (Asia: P(L | X = yes) = 0 % instead of 48.87 %).
+3	675		The weighted restarts of 1.2.1 degenerated when the evidence is unlikely a priori (MEBN Starship query 76-79 % instead of 74.58 %); they are replaced by the chains.
+
+
+UNBBAYES PLUGIN - GIBBS SIMULATION VERSION 1.2.1
+----------------------------
+
+FEATURE LIST
+Number	Request ID	Summary
+2	556		Optional restarts (setSweepsPerChain): many short chains from importance-weighted starts, right on networks with deterministic nodes, with a between-chain standard error and an effective number of chains.
+
+BUG LIST
+Number	Request ID	Summary
+1	556		A start that contradicted the evidence made a Markov-blanket distribution all zeros and the next table lookup fail with a negative index; the start is now drawn again.
+
+
 UNBBAYES PLUGIN - GIBBS SIMULATION VERSION 1.1.0
 ----------------------------
 FEATURE LIST		
