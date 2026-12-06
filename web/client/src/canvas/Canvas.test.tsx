@@ -158,4 +158,109 @@ describe('Canvas', () => {
     expect(screen.getByTestId('node-WetGrass')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('The service refused remove_node: no');
   });
+
+  // React Flow keeps nodes hidden until it has measured them, which jsdom never does, so the
+  // state buttons are found by their labels rather than by role.
+  function accept(op: Record<string, unknown>, version: number) {
+    socket.push({ type: 'accepted', networkId: 'n1', version, clientOpId: op.clientOpId, logged: true, duplicate: false });
+  }
+
+  it('observes a clicked state at once, and clears it when clicked again', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+
+    const wet = screen.getByLabelText('Observe WetGrass = wet');
+    expect(wet.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(wet);
+    const [set] = socket.ops();
+    expect(set).toMatchObject({ action: 'set_evidence', args: { evidence: { WetGrass: 'wet' } } });
+    // shown before the service answers, with the old bars marked as updating
+    const observed = screen.getByLabelText('WetGrass = wet is observed. Click to clear it.');
+    expect(observed.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('node-WetGrass').getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByText('Updating beliefs…')).toBeTruthy();
+
+    accept(set, 4);
+    socket.push({
+      type: 'beliefs',
+      networkId: 'n1',
+      version: 4,
+      probabilityOfEvidence: 0.35,
+      posteriors: [
+        { node: 'Rain', states: ['yes', 'no'], probabilities: [0.4571, 0.5429] },
+        { node: 'WetGrass', states: ['wet', 'dry'], probabilities: [1, 0] },
+      ],
+    });
+    expect(screen.getByTestId('node-WetGrass').getAttribute('aria-busy')).toBe('false');
+    expect(screen.getByTestId('node-Rain').textContent).toContain('45.7%');
+    expect(screen.getByText('P(evidence) = 0.35')).toBeTruthy();
+    expect(screen.queryByText('Updating beliefs…')).toBeNull();
+
+    fireEvent.click(screen.getByLabelText('WetGrass = wet is observed. Click to clear it.'));
+    expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['WetGrass'] } });
+    expect(screen.getByLabelText('Observe WetGrass = wet')).toBeTruthy();
+  });
+
+  it('clears all evidence with one op, and is disabled when there is none', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    socket.push({ type: 'state', ...garden, evidence: { Rain: 'yes', WetGrass: { not: 'dry' } } });
+    socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+
+    expect(screen.getByLabelText('Rain = yes is observed. Click to clear it.')).toBeTruthy();
+    expect(screen.getByLabelText('WetGrass = dry is ruled out. Click to observe it instead.')).toBeTruthy();
+    const clear = screen.getByRole('button', { name: 'Clear evidence' }) as HTMLButtonElement;
+    expect(clear.disabled).toBe(false);
+    fireEvent.click(clear);
+    expect(socket.ops()).toEqual([expect.objectContaining({ action: 'clear_evidence', args: {} })]);
+    expect(clear.disabled).toBe(true);
+    expect(screen.getByLabelText('Observe Rain = yes')).toBeTruthy();
+  });
+
+  it('rolls back refused evidence and says why', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+
+    fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
+    const [op] = socket.ops();
+    socket.push({
+      type: 'rejected',
+      networkId: 'n1',
+      version: 3,
+      clientOpId: op.clientOpId,
+      logged: false,
+      duplicate: false,
+      error: { code: 'impossible_evidence', message: 'this evidence is impossible', hint: null },
+    });
+    expect(screen.getByLabelText('Observe Rain = yes').getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('alert').textContent).toBe('The service refused set_evidence: this evidence is impossible');
+  });
+
+  it('shows an error the beliefs carry, only while they are for the network shown', () => {
+    render(<Canvas store={store} messages={messagesFor('pt')} />);
+    socket.push({ type: 'state', ...garden });
+    socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+    socket.push({
+      type: 'beliefs',
+      networkId: 'n1',
+      version: 3,
+      error: { code: 'compile_failed', message: 'a table is empty', hint: null },
+    });
+    expect(screen.getByRole('alert').textContent).toBe('Não foi possível calcular as crenças: a table is empty');
+
+    fireEvent.click(screen.getByLabelText('Observar Rain = yes'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Atualizando crenças…')).toBeTruthy();
+  });
+
+  it('offers no state buttons on a utility node', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    socket.push({
+      type: 'state',
+      ...garden,
+      nodes: [...garden.nodes, { name: 'Cost', type: 'utility', states: ['utility'], parents: [], children: [], x: 300, y: 80 }],
+    });
+    socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+    expect(screen.queryByLabelText(/Cost/)).toBeNull();
+    expect(screen.getAllByLabelText(/^Observe /)).toHaveLength(4);
+  });
 });

@@ -1,6 +1,6 @@
 // The network canvas (issue #795, phase 2 slice 4 of #764). It draws the store's view of the
 // network with React Flow and turns gestures into ops sent through NetworkStore.edit, so they
-// show at once and roll back if the service refuses them.
+// show at once and roll back if the service refuses them. Clicking a state enters evidence (#798).
 
 import '@xyflow/react/style.css';
 import './canvas.css';
@@ -18,12 +18,25 @@ import {
   type OnDelete,
   type OnNodeDrag,
 } from '@xyflow/react';
-import { useCallback, useEffect, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
 
 import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
 import { BeliefNode } from './BeliefNode';
-import { asOne, deleteOps, freeName, moveOps, toFlowEdges, toFlowNodes, wouldCycle, type BeliefFlowNode, type CanvasOp } from './graph';
+import { EvidenceContext, type EvidenceHandler } from './evidence';
+import {
+  asOne,
+  clearAllOp,
+  deleteOps,
+  evidenceOp,
+  freeName,
+  moveOps,
+  toFlowEdges,
+  toFlowNodes,
+  wouldCycle,
+  type BeliefFlowNode,
+  type CanvasOp,
+} from './graph';
 import { useNetwork } from './useNetwork';
 
 const nodeTypes = { belief: BeliefNode };
@@ -133,6 +146,28 @@ function Flow({ store, messages }: CanvasProps) {
     [doc, flow, messages, send],
   );
 
+  const onState = useCallback(
+    (node: string, state: string) => {
+      if (doc) {
+        send(evidenceOp(doc, node, state));
+      }
+    },
+    [doc, send],
+  );
+
+  const evidence: EvidenceHandler = useMemo(
+    () => ({ onState, enabled: status !== 'closed', messages }),
+    [onState, status, messages],
+  );
+
+  const clearAll = doc ? clearAllOp(doc) : null;
+  // what the beliefs say about the evidence, only when they are for the network shown
+  const beliefsError = !stale && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
+  const pEvidence =
+    !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
+      ? messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
+      : null;
+
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
   return (
@@ -141,31 +176,38 @@ function Flow({ store, messages }: CanvasProps) {
         <h1>{doc?.name ?? messages.title}</h1>
         <span role="status">{statusText}</span>
         <span className="editor-hint">{messages.canvasHint}</span>
-        {notice && (
+        {pEvidence && <span className="editor-pe">{pEvidence}</span>}
+        {stale && doc && <span className="editor-updating">{messages.updating}</span>}
+        <button type="button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
+          {messages.clearEvidence}
+        </button>
+        {(notice ?? beliefsError) && (
           <span role="alert" className="editor-notice">
-            {notice}
+            {notice ?? beliefsError}
           </span>
         )}
       </div>
       <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
-        <ReactFlow<BeliefFlowNode, FlowEdge>
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          isValidConnection={isValidConnection}
-          onDelete={onDelete}
-          onNodeDragStop={onNodeDragStop}
-          deleteKeyCode={deleteKeys}
-          zoomOnDoubleClick={false}
-          nodesConnectable={status !== 'closed'}
-          fitView
-        >
-          <Background />
-          <Controls />
-        </ReactFlow>
+        <EvidenceContext value={evidence}>
+          <ReactFlow<BeliefFlowNode, FlowEdge>
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            isValidConnection={isValidConnection}
+            onDelete={onDelete}
+            onNodeDragStop={onNodeDragStop}
+            deleteKeyCode={deleteKeys}
+            zoomOnDoubleClick={false}
+            nodesConnectable={status !== 'closed'}
+            fitView
+          >
+            <Background />
+            <Controls />
+          </ReactFlow>
+        </EvidenceContext>
       </div>
     </div>
   );

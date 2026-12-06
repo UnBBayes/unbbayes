@@ -23,6 +23,20 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  /** Evidence (#798). */
+  observe: (node: string, state: string) => string;
+  clearFinding: (node: string, state: string) => string;
+  ruledOut: (node: string, state: string) => string;
+  softEvidence: string;
+  clearEvidence: string;
+  updating: string;
+  probabilityOfEvidence: (p: number) => string;
+  beliefsError: (message: string) => string;
+}
+
+/** A probability with four significant digits, in the locale's number format. */
+function formatProbability(p: number, locale: Locale): string {
+  return p.toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumSignificantDigits: 4 });
 }
 
 const messages: Record<Locale, Messages> = {
@@ -43,6 +57,14 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    observe: (node: string, state: string) => `Observe ${node} = ${state}`,
+    clearFinding: (node: string, state: string) => `${node} = ${state} is observed. Click to clear it.`,
+    ruledOut: (node: string, state: string) => `${node} = ${state} is ruled out. Click to observe it instead.`,
+    softEvidence: 'soft evidence',
+    clearEvidence: 'Clear evidence',
+    updating: 'Updating beliefs…',
+    probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
+    beliefsError: (message: string) => `Beliefs could not be computed: ${message}`,
   },
   pt: {
     title: 'UnBBayes',
@@ -61,6 +83,14 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    observe: (node: string, state: string) => `Observar ${node} = ${state}`,
+    clearFinding: (node: string, state: string) => `${node} = ${state} está observado. Clique para limpar.`,
+    ruledOut: (node: string, state: string) => `${node} = ${state} está descartado. Clique para observá-lo.`,
+    softEvidence: 'evidência suave',
+    clearEvidence: 'Limpar evidências',
+    updating: 'Atualizando crenças…',
+    probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
+    beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
   },
 };
 
