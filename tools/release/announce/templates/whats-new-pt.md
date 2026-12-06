@@ -81,7 +81,7 @@ experimentar.
 | Amostragem de Gibbs para MEBN | {{plugin:unbbayes.prs.mebn.simulation.sampling.GibbsSampling}} | Tem um ZIP pela primeira vez. |
 | Árvore de junção LPE | {{plugin:unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}} | Força das arestas por fator de Bayes estável; evidência permanente corrigida. |
 | Amostragem Monte Carlo | {{plugin:unbbayes.simulation.montecarlo.sampling}} | Cancelar a escolha do arquivo da rede não gera mais uma exceção (vale também para ponderação de verossimilhança e Gibbs). |
-| Mineração de dados (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Janelas em português e em inglês; a correção de Laplace do Bayes ingênuo é somada uma vez por valor. |
+| Mineração de dados (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Janelas em português e em inglês; as probabilidades do Bayes ingênuo voltam a somar 1 (a correção de Laplace era somada uma vez por valor). |
 | Noisy-MAX | {{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}} | Pesos e épsilon aceitam vírgula decimal. |
 | OOBN | {{plugin:unbbayes.prs.oobn}} | Compilar dá as seções sempre na mesma ordem; textos em inglês corrigidos. |
 | MEDG (grafos de decisão multi-entidade, experimental) | {{plugin:unbbayes.prs.medg}} | Abre o exemplo sem internet; um tutorial testado para experimentar. |

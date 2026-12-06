@@ -79,7 +79,7 @@ into a fresh download and checks that it loads. The **supported** plug-ins each 
 | MEBN Gibbs sampling | {{plugin:unbbayes.prs.mebn.simulation.sampling.GibbsSampling}} | Has a ZIP for the first time. |
 | LPE junction tree | {{plugin:unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}} | Stable Bayes-factor edge strength; permanent evidence fixed. |
 | Monte Carlo sampling | {{plugin:unbbayes.simulation.montecarlo.sampling}} | Cancelling the network file chooser no longer throws an exception (also for likelihood weighting and Gibbs sampling). |
-| Data mining (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Windows in English and Portuguese; the naive Bayes Laplace correction is added once per value. |
+| Data mining (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Windows in English and Portuguese; naive Bayes probabilities add up to 1 again (the Laplace correction was added once per value). |
 | Noisy-MAX | {{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}} | Weights and epsilon accept a decimal comma. |
 | OOBN | {{plugin:unbbayes.prs.oobn}} | Compiling gives the sections in the same order every time; English texts fixed. |
 | MEDG (multi-entity decision graphs, experimental) | {{plugin:unbbayes.prs.medg}} | Opens its example offline; a tested try-it tutorial. |

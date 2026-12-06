@@ -44,7 +44,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 - MEBN / PR-OWL: a GUI-free query service (#346), clearer SSBN errors and warnings (#339–#341), PR-OWL 2 ontologies resolved from local copies (#164), and the PR-OWL 2 plug-in loads from its ZIP (#453).
 - Sampling: cancelling the network file chooser no longer throws an exception (Monte Carlo, likelihood weighting, Gibbs; #477).
 - MEDG (experimental): opens its example offline, and has a tested try-it tutorial (#681).
-- Data mining (UnBMiner): windows in English and Portuguese (#517); the naive Bayes Laplace correction is added once per value (#516).
+- Data mining (UnBMiner): windows in English and Portuguese (#517); naive Bayes probabilities add up to 1 again; the Laplace correction was added once per value (#516).
 - OOBN: compiling gives the sections in the same order every time (#522); English tooltip and status texts fixed (#518).
 - Noisy-MAX: weights and epsilon accept a decimal comma (#553). MSBN: a folder's sections load in file-name order (#549). MEBN: SSBN generation no longer prints to standard output (#557). Medical metaphor: texts in English and Portuguese (#539). MLN: its own toolbar icon (#334).
 - SBN REST server: only algorithms are accepted, the chosen one is stored, and concurrent requests are safe (#313–#315).
