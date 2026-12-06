@@ -127,7 +127,7 @@ mistake there ships silently.
 
 | # | Place | Checked by |
 |---|---|---|
-| 1 | The class, and its line in its group's `all()` (e.g. `StructureActions.all()`) | `ActionRegistryTest.toolDefinitions` lists every name |
+| 1 | The class, and its line in its group's `all()` (e.g. `StructureActions.all()`) | `ActionRegistryTest.toolDefinitions`, if the author adds the name to its hard-coded list |
 | 2 | Validate every argument before the first change | Nothing (review) |
 | 3 | Record the change with `session.record(edit)`, so the tree is dropped and undo works | Nothing; a missing call leaves a stale compiled tree |
 | 4 | Session bookkeeping: `markDefaultTable`/`markTableSet`, `pruneEvidence`, `renameEvidence` | Nothing ([#810](https://github.com/UnBBayes/unbbayes/issues/810)) |
