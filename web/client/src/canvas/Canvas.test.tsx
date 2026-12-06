@@ -321,4 +321,14 @@ describe('Canvas', () => {
     expect(screen.queryByLabelText(/Cost/)).toBeNull();
     expect(screen.getAllByLabelText(/^Observe /)).toHaveLength(4);
   });
+
+  it('links to the export of the network as .net and .xml', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+
+    const net = screen.getByRole('link', { name: 'Export .net' });
+    expect(net.getAttribute('href')).toBe('/api/networks/n1/export?format=net');
+    expect(net.hasAttribute('download')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Export .xml' }).getAttribute('href')).toBe('/api/networks/n1/export?format=xml');
+  });
 });

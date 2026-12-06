@@ -32,6 +32,20 @@ export interface Messages {
   updating: string;
   probabilityOfEvidence: (p: number) => string;
   beliefsError: (message: string) => string;
+  /** New network, open a file, export (#800). */
+  newNetwork: string;
+  newNetworkName: string;
+  openFile: string;
+  openFileHint: string;
+  working: string;
+  unsupportedFile: (name: string) => string;
+  fileTooLarge: string;
+  serviceRefused: (message: string, hint: string | null) => string;
+  importWarnings: (fileName: string) => string;
+  openNetwork: string;
+  exportNet: string;
+  exportXml: string;
+  exportHint: string;
 }
 
 /** A probability with four significant digits, in the locale's number format. */
@@ -65,6 +79,19 @@ const messages: Record<Locale, Messages> = {
     updating: 'Updating beliefs…',
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
     beliefsError: (message: string) => `Beliefs could not be computed: ${message}`,
+    newNetwork: 'New network',
+    newNetworkName: 'Untitled',
+    openFile: 'Open a file…',
+    openFileHint: 'Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to 5 MB as a new network.',
+    working: 'Working…',
+    unsupportedFile: (name: string) => `${name} is not a .net, .dne or .xml file.`,
+    fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
+    serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
+    importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
+    openNetwork: 'Open the network',
+    exportNet: 'Export .net',
+    exportXml: 'Export .xml',
+    exportHint: 'Downloads the network as the service has it, without evidence.',
   },
   pt: {
     title: 'UnBBayes',
@@ -91,6 +118,19 @@ const messages: Record<Locale, Messages> = {
     updating: 'Atualizando crenças…',
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
+    newNetwork: 'Nova rede',
+    newNetworkName: 'Sem título',
+    openFile: 'Abrir um arquivo…',
+    openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
+    working: 'Processando…',
+    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .dne ou .xml.`,
+    fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
+    serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
+    importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
+    openNetwork: 'Abrir a rede',
+    exportNet: 'Exportar .net',
+    exportXml: 'Exportar .xml',
+    exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
   },
 };
 
