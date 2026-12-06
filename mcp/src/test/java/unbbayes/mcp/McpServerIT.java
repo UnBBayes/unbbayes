@@ -196,6 +196,16 @@ public class McpServerIT {
 				.getBoolean("isError"));
 		JSONObject rainQuery = tool("query", new JSONObject());
 		assertTrue(rainQuery.toString(), rainQuery.toString().contains("still defaults"));
+		// a table from counts, with its provenance (#735)
+		JSONObject fromCounts = tool("set_cpt_from_counts", new JSONObject().put("node", "Rain").put("reference", "SELECT rain, COUNT(*)")
+				.put("counts", new JSONArray().put(new JSONObject().put("state", "yes").put("count", 25))
+						.put(new JSONObject().put("state", "no").put("count", 75))));
+		assertFalse(fromCounts.toString(), fromCounts.getBoolean("isError"));
+		JSONObject rainTable = tool("get_cpt", new JSONObject().put("node", "Rain")).getJSONObject("structuredContent")
+				.getJSONObject("data");
+		assertEquals(0.25, rainTable.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertEquals("data", rainTable.getJSONObject("provenance").getString("source"));
+		assertEquals(100, rainTable.getJSONArray("rows").getJSONObject(0).getJSONObject("provenance").getDouble("total"), 0);
 
 		JSONArray resources = request("resources/list", null).getJSONObject("result").getJSONArray("resources");
 		assertTrue(resources.toString(), resources.length() >= 4);

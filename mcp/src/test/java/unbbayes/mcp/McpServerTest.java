@@ -74,7 +74,15 @@ public class McpServerTest {
 		}
 		assertTrue(names.toString(), names.containsAll(java.util.Arrays.asList("open_network", "query", "get_cpt",
 				"expected_utilities", "d_separated", "new_network", "add_node", "add_edge", "set_cpt", "save_network",
-				"batch")));
+				"batch", "set_cpt_from_counts")));
+		// set_cpt takes provenance (#735)
+		for (int i = 0; i < tools.length(); i++) {
+			if (tools.getJSONObject(i).getString("name").equals("set_cpt")) {
+				JSONObject source = tools.getJSONObject(i).getJSONObject("inputSchema").getJSONObject("properties")
+						.getJSONObject("source");
+				assertEquals("[\"data\",\"literature\",\"llm\",\"user\"]", source.getJSONArray("enum").toString());
+			}
+		}
 	}
 
 	/** --read-only offers no tool that edits a network or writes a file. */
@@ -156,6 +164,60 @@ public class McpServerTest {
 			saved.delete();
 		}
 		assertEquals(McpTools.UNKNOWN_NETWORK, errorCode(call(7, "query", new JSONObject().put("network", "n99"))));
+	}
+
+	/**
+	 * Provenance through tools/call (#735): set_cpt with a source, set_cpt_from_counts, get_cpt
+	 * and describe_network report it, and save_network and open_network keep it.
+	 */
+	@Test
+	public void testProvenanceAndCounts() throws Exception {
+		String id = call(1, "new_network", new JSONObject().put("name", "Ads")).getJSONObject("result")
+				.getJSONObject("structuredContent").getString("network");
+		JSONObject batch = call(2, "batch", new JSONObject().put("network", id).put("actions", new JSONArray(
+				"[{\"action\":\"add_node\",\"args\":{\"name\":\"Mobile\",\"states\":[\"yes\",\"no\"]}},"
+				+ "{\"action\":\"add_node\",\"args\":{\"name\":\"Click\",\"states\":[\"yes\",\"no\"]}},"
+				+ "{\"action\":\"add_edge\",\"args\":{\"from\":\"Mobile\",\"to\":\"Click\"}},"
+				+ "{\"action\":\"set_cpt\",\"args\":{\"node\":\"Mobile\",\"probabilities\":[0.6,0.4],"
+				+ "\"source\":\"literature\",\"reference\":\"https://example.org/report\",\"range\":[0.55,0.65]}}]")))
+				.getJSONObject("result");
+		assertFalse(batch.toString(), batch.getBoolean("isError"));
+		JSONObject counts = call(3, "set_cpt_from_counts", new JSONObject().put("node", "Click")
+				.put("reference", "SELECT mobile, click, COUNT(*) FROM visits GROUP BY 1, 2")
+				.put("counts", new JSONArray("[{\"given\":{\"Mobile\":\"yes\"},\"state\":\"yes\",\"count\":30},"
+						+ "{\"given\":{\"Mobile\":\"yes\"},\"state\":\"no\",\"count\":970}]")))
+				.getJSONObject("result");
+		assertFalse(counts.toString(), counts.getBoolean("isError"));
+		JSONObject data = counts.getJSONObject("structuredContent").getJSONObject("data");
+		assertEquals(0.03, data.getJSONArray("rows").getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertEquals(1, data.getJSONArray("rowsWithoutCounts").length());
+
+		JSONObject described = call(4, "describe_network", new JSONObject()).getJSONObject("result")
+				.getJSONObject("structuredContent").getJSONObject("data");
+		assertEquals(1, described.getJSONArray("nodes").getJSONObject(0).getJSONObject("provenance").getInt("literature"));
+
+		java.io.File saved = new java.io.File(Fixtures.root().toFile(), "mcp-test-provenance.net");
+		java.io.File side = new java.io.File(saved.getPath() + ".provenance.json");
+		try {
+			JSONObject save = call(5, "save_network", new JSONObject().put("path", saved.getName())).getJSONObject("result");
+			assertFalse(save.toString(), save.getBoolean("isError"));
+			assertTrue(side.isFile());
+			call(6, "open_network", new JSONObject().put("path", saved.getName()));
+			JSONObject table = call(7, "get_cpt", new JSONObject().put("node", "Click")).getJSONObject("result")
+					.getJSONObject("structuredContent").getJSONObject("data");
+			assertEquals("data", table.getJSONObject("provenance").getString("source"));
+			JSONObject first = table.getJSONArray("rows").getJSONObject(0).getJSONObject("provenance");
+			assertEquals(1000, first.getDouble("total"), 0);
+			assertTrue(table.getJSONArray("rows").getJSONObject(1).isNull("provenance"));
+			JSONObject mobile = call(8, "get_cpt", new JSONObject().put("node", "Mobile")).getJSONObject("result")
+					.getJSONObject("structuredContent").getJSONObject("data");
+			assertEquals("https://example.org/report", mobile.getJSONObject("provenance").getString("reference"));
+		} finally {
+			saved.delete();
+			side.delete();
+		}
+		assertEquals("invalid_arguments", errorCode(call(9, "set_cpt", new JSONObject().put("node", "Mobile")
+				.put("probabilities", new JSONArray().put(0.5).put(0.5)).put("source", "guess"))));
 	}
 
 	/** The analyses through tools/call. */
