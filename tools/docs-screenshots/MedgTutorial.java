@@ -146,13 +146,11 @@ public final class MedgTutorial {
 		});
 		Shots.settle();
 		// what the page reads: the 2015 decision and the fish that year. The tree lists every node, open; close
-		// them and open these two. The generator draws the nodes far from the corner (x 100 to 3100, y 850 to
-		// 1900), so the drawing starts empty: scroll it to the 2015 column, as a reader does (Known issues)
+		// them and open these two. The generator scrolls the drawing to the decision asked about (#687)
 		Shots.onEdt(() -> {
 			diagram.getEvidenceTree().collapseTree();
 			diagram.getEvidenceTree().selectTreeItemByNode(diagram.getNet().getNode("ActualFishVolume__NORTHSEA_YEAR2015"));
 			diagram.getEvidenceTree().selectTreeItemByNode(diagram.getNet().getNode("AllowableCatchVolume__NORTHSEA_YEAR2015"));
-			diagram.getJspGraph().getViewport().setViewPosition(new java.awt.Point(750, 1450));
 		});
 		Shots.settle();
 		Shots.shoot(frame, out, "04-ssid.png");
@@ -175,7 +173,7 @@ public final class MedgTutorial {
 	/** Prints the size of the diagram and each node's values (utilities or probabilities), to compare. */
 	private static void print(NetworkWindow diagram) {
 		List<Node> nodes = diagram.getNet().getNodes();
-		System.out.println("SSID: " + nodes.size() + " nodes");
+		System.out.println(diagram.getTitle() + ": " + nodes.size() + " nodes");
 		for (Node node : nodes) {
 			if (!(node instanceof TreeVariable)) {
 				continue;

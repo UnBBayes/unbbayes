@@ -6,7 +6,7 @@ Here a person's blood type depends on the blood types of the father and the moth
 tree, ask for George Washington's blood type, then tell UnBBayes his mother's and ask again. It takes about
 five minutes.
 
-*Em português: [Experimente os modelos relacionais probabilísticos (PRM)](../pt/prm.md).
+*Em português: [Experimentar os modelos relacionais probabilísticos (PRM)](../pt/prm.md).
 Without the editor, from Java code: [Try PRM with the API](prm-api.md).*
 
 !!! warning "Experimental"

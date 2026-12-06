@@ -14,7 +14,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -28,6 +30,8 @@ import org.junit.Test;
  * <li>Every page with a {@code <!-- tutorial-test: a.b.C -->} marker names a test class that exists and has
  * at least one {@code @Test} method, and shows the reader a {@code !!! success} box that names that test.</li>
  * <li>Every tutorial that {@code docs/tutorials/index.md} lists as verified carries such a marker.</li>
+ * <li>The site's left pane (the {@code Tutorials} and {@code Português} sections of {@code mkdocs.yml})
+ * lists the tutorials in the order of the index's tables, under page titles that match the pages (#691).</li>
  * </ul>
  * The tutorial test itself (e.g. {@link FirstNetworkPageTest}) checks the page's numbers.
  */
@@ -197,5 +201,160 @@ public class TutorialPagesTest {
 		Matcher m = LINK.matcher("[Your first network](../get-started/first-network.md#3-compile)");
 		assertTrue(m.find());
 		assertEquals("../get-started/first-network.md", m.group(1));
+	}
+
+	/** The site's configuration, whose {@code nav} is the left pane. */
+	private static final String MKDOCS = "mkdocs.yml";
+
+	/** A page in a {@code nav} list: {@code - Title: tutorials/page.md}, or {@code - tutorials/index.md}. */
+	private static final Pattern NAV_PAGE = Pattern.compile("^(\\s*)- (?:(.+): )?(\\S+\\.md)$");
+
+	/**
+	 * The left pane lists the English tutorials in the order of the index's tables: the first table's pages
+	 * under {@code Tutorials}, the experimental table's under its {@code Experimental} sub-section, each
+	 * editor tutorial followed by its API tutorial, as the rows link them (#691). Add a tutorial to the table
+	 * and to {@code mkdocs.yml} at the same place.
+	 */
+	@Test
+	public void theLeftPaneListsTheTutorialsInTheOrderOfTheTables() throws IOException {
+		List<TutorialPage.Table> tables = TutorialPage.read(INDEX).tables();
+		assertEquals(INDEX + ": a table of tutorials and one of experimental plug-ins", 2, tables.size());
+		List<String[]> nav = navSection("Tutorials");
+		List<String> main = new ArrayList<String>();
+		List<String> experimental = new ArrayList<String>();
+		for (String[] entry : nav) {
+			if (entry[2].equals("tutorials/index.md")) {
+				continue;
+			}
+			(entry[0].equals("Experimental") ? experimental : main).add(entry[2].substring("tutorials/".length()));
+		}
+		assertEquals(MKDOCS + ": the Tutorials pages, in the order of the first table of " + INDEX,
+				tablePages(tables.get(0), ""), main);
+		assertEquals(MKDOCS + ": the Experimental pages, in the order of the experimental table of " + INDEX,
+				tablePages(tables.get(1), ""), experimental);
+	}
+
+	/**
+	 * The Portuguese section of the left pane lists the Portuguese tutorials (the rows' "português" links) in
+	 * the order of the index's tables, too.
+	 */
+	@Test
+	public void theLeftPaneListsThePortugueseTutorialsInTheOrderOfTheTables() throws IOException {
+		List<String> expected = new ArrayList<String>();
+		for (TutorialPage.Table table : TutorialPage.read(INDEX).tables()) {
+			expected.addAll(tablePages(table, "../pt/"));
+		}
+		List<String> listed = new ArrayList<String>();
+		for (String[] entry : navSection("Português")) {
+			String page = entry[2].substring("pt/".length());
+			if (expected.contains(page)) {
+				listed.add(page);
+			}
+		}
+		assertEquals(MKDOCS + ": the Português tutorials, in the order of the tables of " + INDEX, expected, listed);
+	}
+
+	/**
+	 * Every title in the tutorial sections of the left pane is its page's short title: the page's heading up
+	 * to a colon or a parenthesis, as in "Approximate inference" for "Approximate inference: logic sampling,
+	 * ...". An API tutorial's title ends with "with the API", so the pane pairs it with its editor tutorial.
+	 */
+	@Test
+	public void theLeftPaneShowsEachTutorialUnderItsOwnTitle() throws IOException {
+		List<String[]> entries = new ArrayList<String[]>(navSection("Tutorials"));
+		entries.addAll(navSection("Português"));
+		for (String[] entry : entries) {
+			if (entry[1] == null) {
+				continue;	// a section's index page: the pane shows its heading
+			}
+			String path = "docs/" + entry[2];
+			assertEquals(MKDOCS + ": the title of " + entry[2] + " must be its page's short title",
+					shortTitle(TutorialPage.read(path)), entry[1]);
+			if (entry[2].endsWith("-api.md")) {
+				assertTrue(path + ": an API tutorial's title ends with 'with the API': " + entry[1],
+						entry[1].endsWith("with the API"));
+			}
+		}
+	}
+
+	/**
+	 * The pages a table's Tutorial column links to, in order and once each, that start with {@code prefix}
+	 * and stay in that folder ({@code ""}: the tutorials' own folder; {@code "../pt/"}: the Portuguese pages).
+	 */
+	private static List<String> tablePages(TutorialPage.Table table, String prefix) {
+		Set<String> pages = new LinkedHashSet<String>();
+		int tutorial = table.column("Tutorial");
+		for (List<String> row : table.rows()) {
+			Matcher link = LINK.matcher(row.get(tutorial));
+			while (link.find()) {
+				String target = link.group(1);
+				if (target.startsWith(prefix) && target.indexOf('/', prefix.length()) < 0) {
+					pages.add(target.substring(prefix.length()));
+				}
+			}
+		}
+		return new ArrayList<String>(pages);
+	}
+
+	/**
+	 * Reads one section of the {@code nav} in {@code mkdocs.yml}, wherever it is nested.
+	 *
+	 * @param name the section's title, e.g. {@code Tutorials}
+	 * @return its pages, in order: {sub-section title or the section's own, page title or null, page path}
+	 */
+	static List<String[]> navSection(String name) throws IOException {
+		List<String> lines = Files.readAllLines(TutorialPage.projectFile(MKDOCS).toPath(), StandardCharsets.UTF_8);
+		List<String[]> pages = new ArrayList<String[]>();
+		int indent = -1;
+		String sub = name;
+		int subIndent = -1;
+		for (String line : lines) {
+			int lead = line.length() - line.replaceAll("^\\s+", "").length();
+			if (indent < 0) {
+				if (line.trim().equals("- " + name + ":")) {
+					indent = lead;
+				}
+				continue;
+			}
+			if (line.trim().isEmpty()) {
+				continue;
+			}
+			if (lead <= indent) {
+				break;	// the next section
+			}
+			if (subIndent >= 0 && lead <= subIndent) {
+				sub = name;
+				subIndent = -1;
+			}
+			Matcher page = NAV_PAGE.matcher(line);
+			if (page.matches()) {
+				pages.add(new String[] { sub, page.group(2), page.group(3) });
+			} else if (line.trim().startsWith("- ") && line.trim().endsWith(":")) {
+				sub = line.trim().substring(2, line.trim().length() - 1);
+				subIndent = lead;
+			}
+		}
+		assertFalse(MKDOCS + " has no nav section " + name, pages.isEmpty());
+		return pages;
+	}
+
+	/** @return the page's heading ({@code # ...}) up to a colon or a parenthesis */
+	static String shortTitle(TutorialPage page) {
+		for (String line : page.lines()) {
+			if (line.startsWith("# ")) {
+				return line.substring(2).replaceAll("(:| \\().*$", "").trim();
+			}
+		}
+		fail(page.path() + " has no '# ' heading");
+		return null;
+	}
+
+	/** The nav reader finds a section's pages and its sub-sections. */
+	@Test
+	public void navSectionReadsPagesAndSubSections() throws IOException {
+		List<String[]> tutorials = navSection("Tutorials");
+		assertEquals("tutorials/index.md", tutorials.get(0)[2]);
+		assertNull(tutorials.get(0)[1]);
+		assertEquals("Experimental", tutorials.get(tutorials.size() - 1)[0]);
 	}
 }

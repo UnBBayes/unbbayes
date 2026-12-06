@@ -12,9 +12,20 @@
 # and shows the program and its output in two fenced blocks:
 #   ```java title="LearnFromData.java"      (the whole program, in the default package)
 #   ```text title="Output"                  (exactly what it prints on standard output)
+# A page may show several programs (#691): one marker per program, each followed somewhere below by its
+# ```java title="<Main>.java" block, and the first ```text title="Output" block after that is its output.
+# Options a marker may give, before args= (#691):
+#   jvm=<option>,<option>  Java options, separated by commas, e.g. jvm=--add-opens=java.base/java.net=ALL-UNNAMED
+#   display=yes            the program needs a display (the Protégé plug-in's editor kit): it runs without
+#                          java.awt.headless, under xvfb-run where there is no display (Linux CI)
+#   dir=download           the program runs in the installed download's folder, as the page tells readers to,
+#                          and args= are paths in that folder; a * in them matches the plug-in's version
+#   skip=<reason>          last, instead of args=: the program is compiled but not run (for example, it needs
+#                          a server, or a bug stops it); the script prints the reason, and the page says it too
 # The program is compiled and run against that plug-in's installed download, with the download's jar, its
-# lib/ folder and every plug-in jar in its plugins/ folder on the class path, the way the page tells readers
-# to run it. Arguments are paths from the repository root, where the program runs.
+# lib/ folder, every plug-in jar in its plugins/ folder and every folder a plugin.xml declares as a resource
+# library (the plug-in loader puts those on the class path too) on the class path, the way the page tells
+# readers to run it. Arguments are paths from the repository root, where the program runs.
 # A page that uses several plug-ins names them all, separated by commas (no spaces), e.g.
 #   plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference
 # The program then runs on the first one's installed download, with the plug-in jars of the others' installed
@@ -22,7 +33,7 @@
 # A page about the core's own plug-ins (the readers and writers in the download's plugins/ folder, #412) or a
 # core feature (influence diagrams, #413) says plugin=core: the program then runs on the plain download,
 # without any ZIP.
-# Prints OK or FAIL (with a diff) per page; exits 1 if any page fails.
+# Prints OK, FAIL (with a diff) or SKIP per program; exits 1 if any program fails.
 set -eo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,17 +44,21 @@ cd "$ROOT"
 rm -rf "$WORK"; mkdir -p "$WORK"
 
 FENCE='```'
-ok=0; failed=0
-for page in docs/tutorials/*-api.md; do
-	[ -f "$page" ] || continue
-	case "$page" in *"${1:-}"*) ;; *) continue ;; esac
-	name="$(basename "$page" .md)"
-	marker="$(grep -oE '<!--[[:space:]]*api-tutorial:[^>]*-->' "$page" | head -1)"
+ok=0; failed=0; skipped=0
+
+# Runs one program of a page. $1 page, $2 its marker, $3 the folder for the program's files.
+run_program() {
+	local page="$1" marker="$2" dir="$3" plugin main args jvm display rundir skip home homes p h cp start
+	local headless=true wrap=""
 	plugin="$(echo "$marker" | sed -nE 's/.*plugin=([^[:space:]]+).*/\1/p')"
 	main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
 	args="$(echo "$marker" | sed -nE 's/.*args=(.*[^[:space:]])[[:space:]]*-->.*/\1/p')"
+	jvm="$(echo "$marker" | sed -nE 's/.* jvm=([^[:space:]]+).*/\1/p' | tr ',' ' ')"
+	display="$(echo "$marker" | sed -nE 's/.* display=([^[:space:]]+).*/\1/p')"
+	rundir="$(echo "$marker" | sed -nE 's/.* dir=([^[:space:]]+).*/\1/p')"
+	skip="$(echo "$marker" | sed -nE 's/.* skip=(.*[^[:space:]])[[:space:]]*-->.*/\1/p')"
 	if [ -z "$plugin" ] || [ -z "$main" ]; then
-		echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1)); continue
+		echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1)); return
 	fi
 	# the installed download of each plug-in's ZIP: <plugin>-<version>-dist; the first one is the base
 	home=""; homes=""
@@ -58,34 +73,87 @@ for page in docs/tutorials/*-api.md; do
 		homes="$homes $h"
 	done
 	if [ -z "$home" ]; then
-		echo "FAIL $page: no installed download for $plugin in $CHECK"; failed=$((failed + 1)); continue
+		echo "FAIL $page ($main): no installed download for $plugin in $CHECK"; failed=$((failed + 1)); return
 	fi
-	dir="$WORK/$name"; mkdir -p "$dir/src" "$dir/classes"
+	mkdir -p "$dir/src" "$dir/classes"
 	# the program: the lines between ```java title="<Main>.java" and the next ```
 	awk -v open="^${FENCE}java title=\"$main.java\"" '$0 ~ open { on = 1; next } on && /^```/ { exit } on { print }' \
 		"$page" > "$dir/src/$main.java"
-	awk '/^```text title="Output"/ { on = 1; next } on && /^```/ { exit } on { print }' "$page" > "$dir/expected.txt"
-	if [ ! -s "$dir/src/$main.java" ] || [ ! -s "$dir/expected.txt" ]; then
-		echo "FAIL $page: needs a ${FENCE}java title=\"$main.java\" block and a ${FENCE}text title=\"Output\" block"
-		failed=$((failed + 1)); continue
+	# its output: the first ```text title="Output" block after the program
+	start="$(grep -nE "^${FENCE}java title=\"$main.java\"" "$page" | head -1 | cut -d: -f1)"
+	awk -v start="${start:-0}" 'NR > start && /^```text title="Output"/ { on = 1; next } on && /^```/ { exit } on { print }' \
+		"$page" > "$dir/expected.txt"
+	if [ ! -s "$dir/src/$main.java" ] || { [ -z "$skip" ] && [ ! -s "$dir/expected.txt" ]; }; then
+		echo "FAIL $page: needs a ${FENCE}java title=\"$main.java\" block and a ${FENCE}text title=\"Output\" block after it"
+		failed=$((failed + 1)); return
 	fi
+	# each plug-in's own jar before its lib/ (a plug-in jar may replace classes of its libraries: the Protégé
+	# plug-in's does, #691), then its other jars and its resource folders
 	# shellcheck disable=SC2086 # homes are paths without spaces
-	cp="$(ls "$home"/unbbayes-*.jar | head -1):$home/lib/*:$(for h in $homes; do find "$h/plugins" -name '*.jar'; done \
-		| sort -u | tr '\n' ':')"
+	cp="$(ls "$home"/unbbayes-*.jar | head -1):$home/lib/*:$(for h in $homes; do for pd in "$h"/plugins/*/; do
+		pd="${pd%/}"; find "$pd" -maxdepth 1 -name '*.jar' | sort; find "$pd/lib" -name '*.jar' 2>/dev/null | sort
+		find "$pd" -mindepth 2 -name '*.jar' -not -path "$pd/lib/*" | sort
+		# the folders plugin.xml declares as resource libraries (resources/, or the plug-in folder itself for
+		# PR-OWL 2 RL, whose pr-owl/pr-owl2rl.owl is then found locally instead of on the web, #695)
+		if [ -f "$pd/plugin.xml" ]; then { grep -o '<library[^>]*type="resources"[^>]*>' "$pd/plugin.xml" || true; } \
+			| sed -n 's/.* path="\([^"]*\)".*/\1/p' | while IFS= read -r rp; do
+				rp="${rp%/}"; rp="${rp#./}"; rp="${rp#.}"; if [ -d "$pd/$rp" ]; then echo "$pd${rp:+/$rp}"; fi
+			done; fi
+	done; done | awk '!seen[$0]++' | tr '\n' ':')"
 	if ! javac -nowarn -encoding UTF-8 -d "$dir/classes" -cp "$cp" "$dir/src/$main.java" 2> "$dir/javac.err"; then
-		echo "FAIL $page: does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20; failed=$((failed + 1)); continue
+		echo "FAIL $page ($main): does not compile"; sed 's/^/   /' "$dir/javac.err" | head -20
+		failed=$((failed + 1)); return
 	fi
-	# shellcheck disable=SC2086 # args are space-separated paths without spaces
-	if ! java -Djava.awt.headless=true -Dlog4j.configuration=file:/dev/null -cp "$dir/classes:$cp" "$main" $args \
-		> "$dir/actual.txt" 2> "$dir/java.err"; then
-		echo "FAIL $page: the program failed"; tail -20 "$dir/java.err" | sed 's/^/   /'; failed=$((failed + 1)); continue
+	# a skipped program is still compiled, so that it keeps up with the API
+	if [ -n "$skip" ]; then
+		echo "SKIP $page ($main): $skip"; skipped=$((skipped + 1)); return
+	fi
+	if [ "$display" = yes ]; then
+		headless=false
+		# no display (a CI machine): a virtual one; apple.awt.UIElement keeps a Mac's Dock and focus untouched
+		if [ "$(uname)" != Darwin ] && [ -z "${DISPLAY:-}" ]; then
+			if command -v xvfb-run > /dev/null; then wrap="xvfb-run -a"; else
+				echo "SKIP $page ($main): needs a display, and there is no xvfb-run"; skipped=$((skipped + 1)); return
+			fi
+		fi
+		jvm="$jvm -Dapple.awt.UIElement=true"
+	fi
+	# a program that waits for a dialog nobody sees must not hang the build
+	command -v timeout > /dev/null && wrap="timeout ${API_TUTORIAL_TIMEOUT:-600} $wrap"
+	if [ "$rundir" = download ]; then
+		rundir="$home"
+		# shellcheck disable=SC2086 # the * in args matches the plug-in's version
+		args="$(cd "$home" && echo $args)"
+	else
+		rundir="$ROOT"
+	fi
+	# shellcheck disable=SC2086 # args, jvm and wrap are space-separated words without spaces
+	if ! (cd "$rundir" && $wrap java $jvm -Djava.awt.headless=$headless -Dlog4j.configuration=file:/dev/null \
+		-cp "$dir/classes:$cp" "$main" $args > "$dir/actual.txt" 2> "$dir/java.err"); then
+		echo "FAIL $page ($main): the program failed"; tail -20 "$dir/java.err" | sed 's/^/   /'
+		failed=$((failed + 1)); return
 	fi
 	if diff -u "$dir/expected.txt" "$dir/actual.txt" > "$dir/diff.txt"; then
-		echo "OK   $page ($plugin)"; ok=$((ok + 1))
+		echo "OK   $page ($main, $plugin)"; ok=$((ok + 1))
 	else
-		echo "FAIL $page: the output differs from the page (- page, + program)"; sed 's/^/   /' "$dir/diff.txt"
+		echo "FAIL $page ($main): the output differs from the page (- page, + program)"; sed 's/^/   /' "$dir/diff.txt"
 		failed=$((failed + 1))
 	fi
+}
+
+for page in docs/tutorials/*-api.md; do
+	[ -f "$page" ] || continue
+	case "$page" in *"${1:-}"*) ;; *) continue ;; esac
+	name="$(basename "$page" .md)"
+	markers="$(grep -oE '<!--[[:space:]]*api-tutorial:[^>]*-->' "$page" || true)"
+	if [ -z "$markers" ]; then
+		echo "FAIL $page: no <!-- api-tutorial: plugin=... main=... --> marker"; failed=$((failed + 1)); continue
+	fi
+	# a page may show several programs, one marker each (#691); each runs in its own folder
+	while IFS= read -r marker; do
+		main="$(echo "$marker" | sed -nE 's/.*main=([A-Za-z0-9_]+).*/\1/p')"
+		run_program "$page" "$marker" "$WORK/$name/${main:-unnamed}" < /dev/null
+	done <<< "$markers"
 done
-echo "ok=$ok failed=$failed"
+echo "ok=$ok failed=$failed skipped=$skipped"
 [ $failed -eq 0 ]

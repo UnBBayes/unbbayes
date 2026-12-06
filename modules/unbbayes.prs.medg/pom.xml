@@ -4,7 +4,7 @@
 	<groupId>edu.gmu</groupId>
 	<artifactId>unbbayes.prs.medg</artifactId>
 	<name>Multi-Entity Decision Graph</name>
-	<version>0.0.3</version>
+	<version>0.0.5-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net</url>
 	<licenses>
 		<license>
@@ -201,7 +201,7 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.gui.mebn.ontology.protege</artifactId>
-				<version>1.2.11</version>
+				<version>1.2.12-SNAPSHOT</version>
 				<optional>false</optional>
 			</dependency>
 			<!-- The core is "provided" in unbbayes.gui.mebn.ontology.protege, so it is not inherited (#156) -->
