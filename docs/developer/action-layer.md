@@ -89,8 +89,9 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_states` | `name`, `states` | Replaces the states by position: renames keep the tables; adding or removing resizes and flags them. | yes |
 | `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates. The child's table grows and is flagged. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
-| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`. | read-only |
-| `set_cpt` | `node`, `probabilities` or `rows`, `normalize` | Sets the whole table. Rows must sum to 1 unless `normalize`. | yes |
+| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. | read-only |
+| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `source`, `reference`, `range` | Sets the whole table. Rows must sum to 1 unless `normalize`. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
+| `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
@@ -108,6 +109,27 @@ names are any text up to 64 characters without double quotes.
 parents so that the **last listed parent varies fastest**, the order of Hugin `.net` files.
 `set_cpt` accepts the same order (`probabilities`: one list per row; a flat list for a node
 without parents) or rows keyed by the parents' states (`rows`), in any order.
+
+**Provenance** (issue #735): where a table's numbers came from. `source` is `data` (counts or
+rates from the user's data), `literature` (published research), `llm` (the model's own
+judgement) or `user` (numbers the user gave); `reference` is a query, a citation or a URL;
+`range` is `[low, high]` for the probability of the node's first state, or one `[low, high]` per
+state, and must contain the numbers. Given at the top level of `set_cpt`, it covers the whole
+table; given in a row of `rows`, it overrides the table for that row (a row that gives only a
+`range` or `reference` keeps the table's `source`). New numbers without a source drop the old
+source, and undo restores it. `set_cpt_from_counts` computes each row as
+`(count(s) + w * current(s)) / (total + w)`, with `w` = `prior_weight` (default 0); rows without
+counts keep their numbers and their earlier source (`"provenance": null` in `get_cpt` if they had
+none). `describe_network` counts the rows per source for each node (`{"data": 3, "none": 1}`).
+After an arc or a state is added or removed, the rows mean something else, so the provenance is
+no longer reported or saved (undoing the change brings it back).
+
+`save_network` writes the provenance next to the network, in `<file>.provenance.json` (for
+example `asia.net.provenance.json`), keyed by node name and by the parents' states; the network
+file itself does not change, so other tools read it as before. `open_network` reads the side file
+when it is there and reports parts that no longer fit as warnings with the code `provenance`. A
+save without any provenance removes an earlier side file, which would describe old numbers. The
+editor does not read or write the side file yet.
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
 out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).

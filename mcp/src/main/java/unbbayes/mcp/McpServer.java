@@ -47,7 +47,9 @@ public class McpServer {
 			+ " inference. Use it whenever a question needs a probability: diagnosis, base rates, explaining away,"
 			+ " decisions under uncertainty. Open a .net, .dne or .xml file inside the allowed folders with"
 			+ " open_network, or build one: new_network, add_node, add_edge, set_cpt (ask the user for numbers you"
-			+ " do not have; never invent them), then query with evidence. describe_network shows what is there;"
+			+ " do not have; never invent them), then query with evidence. Say where each table's numbers come from"
+			+ " with set_cpt's source (data, literature, llm, user), reference and range; set_cpt_from_counts takes"
+			+ " counts such as a SQL GROUP BY. describe_network shows what is there;"
 			+ " batch runs several build steps as one. Every number comes from UnBBayes: quote the numbers the"
 			+ " tools return and do not compute your own. " + McpTools.DATA_NOTICE;
 

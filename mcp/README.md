@@ -15,7 +15,7 @@ actions the UnBBayes Assistant uses, documented in
 
 Every action is a tool: `new_network`, `open_network`, `save_network`, `describe_network`,
 `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`, `remove_edge`, `get_cpt`,
-`set_cpt`, `compile`, `set_evidence`, `clear_evidence`, `query`, `d_separated`,
+`set_cpt`, `set_cpt_from_counts`, `compile`, `set_evidence`, `clear_evidence`, `query`, `d_separated`,
 `expected_utilities`, `undo`, `redo`, `batch`.
 
 - **Several networks at once.** `new_network` and `open_network` return the network's id as

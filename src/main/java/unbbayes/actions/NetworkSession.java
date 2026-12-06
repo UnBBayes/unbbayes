@@ -16,6 +16,8 @@ import javax.swing.undo.CompoundEdit;
 import javax.swing.undo.UndoManager;
 import javax.swing.undo.UndoableEdit;
 
+import org.json.JSONObject;
+
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
@@ -67,6 +69,8 @@ public class NetworkSession {
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
 	private final Set<Node> defaultTables = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
+	/** Where the numbers of each chance node's table came from (#735); kept by node identity. */
+	private final Map<Node, Provenance> provenance = new IdentityHashMap<Node, Provenance>();
 
 	private JunctionTreeAlgorithm algorithm;
 	private String compiledFingerprint;
@@ -211,6 +215,7 @@ public class NetworkSession {
 		this.file = file;
 		evidence.clear();
 		defaultTables.clear();
+		provenance.clear();
 		invalidate();
 		undoManager.discardAllEdits();
 		group = null;
@@ -329,6 +334,43 @@ public class NetworkSession {
 			}
 		}
 		return ret;
+	}
+
+	// ------------------------------------------------------------------------------------
+	// provenance (#735)
+
+	/** The provenance kept for a node, whether or not it fits its table now; null if none. */
+	Provenance getProvenance(Node node) {
+		return provenance.get(node);
+	}
+
+	/**
+	 * The provenance of a table as it is laid out now; null if it has none, or if it was
+	 * recorded for another layout (an arc or a state was added or removed since).
+	 */
+	Provenance provenance(CptLayout layout) {
+		Provenance ret = provenance.get(layout.getNode());
+		return ret != null && ret.fits(layout) ? ret : null;
+	}
+
+	/**
+	 * Sets a node's provenance; null removes it. Actions record a {@link Provenance.Edit} so
+	 * undo restores the earlier one.
+	 *
+	 * @return the provenance it had before, or null
+	 */
+	Provenance putProvenance(Node node, Provenance value) {
+		return value == null ? provenance.remove(node) : provenance.put(node, value);
+	}
+
+	/**
+	 * The provenance summary of a node, as describe_network shows it: how many rows have each
+	 * source ({@code {"data": 3, "none": 1}}); null if its table has no provenance.
+	 */
+	public JSONObject provenanceSummary(Node node) {
+		CptLayout layout = Provenance.layoutOrNull(node);
+		Provenance kept = layout == null ? null : provenance(layout);
+		return kept == null ? null : kept.summary();
 	}
 
 	// ------------------------------------------------------------------------------------

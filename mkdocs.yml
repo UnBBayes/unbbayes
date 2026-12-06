@@ -128,6 +128,7 @@ nav:
           - Experimentar os grafos de decisão multi-entidade: pt/medg.md
           - O Assistente UnBBayes: pt/assistente.md
           - Novidades: pt/novidades.md
+          - De onde vêm os números (servidor MCP): pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md
