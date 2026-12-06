@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -82,7 +84,8 @@ public class NetworkService {
 	/** How many rejected ops each network remembers for resends. */
 	static final int REMEMBERED_REJECTIONS = 1000;
 
-	private final OpLog log;
+	private final OpLog oplog;
+	private static final Logger log = LoggerFactory.getLogger(NetworkService.class);
 	private final ActionRegistry actions = ActionRegistry.standard();
 	private final int queueCapacity;
 	private final FileAccess noFiles;
@@ -136,7 +139,7 @@ public class NetworkService {
 		if (queueCapacity < 1) {
 			throw new IllegalArgumentException("queueCapacity must be at least 1");
 		}
-		this.log = log;
+		this.oplog = log;
 		this.queueCapacity = queueCapacity;
 		this.noFiles = emptyFolder();
 	}
@@ -162,7 +165,7 @@ public class NetworkService {
 	/** Creates an empty network at version 0 and returns its id. Its first op is usually {@code new_network}. */
 	public String create() {
 		String id = UUID.randomUUID().toString();
-		log.create(id);
+		oplog.create(id);
 		return id;
 	}
 
@@ -199,12 +202,12 @@ public class NetworkService {
 
 	/** The accepted ops after {@code version}, in order; empty for an unknown network. */
 	public List<OpRecord> opsAfter(String networkId, long version) {
-		return log.read(networkId, version);
+		return oplog.read(networkId, version);
 	}
 
 	/** The network's latest version, from the log; 0 for an unknown network. */
 	public long version(String networkId) {
-		return log.latestVersion(networkId);
+		return oplog.latestVersion(networkId);
 	}
 
 	/** True if the network is open (loaded in memory). */
@@ -279,13 +282,14 @@ public class NetworkService {
 			return OpResult.rejected(net.id, -1, clientOpId, LOAD_FAILED, e.getMessage(), null);
 		} catch (RuntimeException e) {
 			net.session = null; // the next op reloads from the log
+			log.warn("network {}: op failed unexpectedly", net.id, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, "internal",
-					e.getClass().getSimpleName() + ": " + e.getMessage(), null);
+					"the server failed to run the op", "Send it again; if it keeps failing, report it.");
 		}
 	}
 
 	private OpenNetwork openOrNull(String networkId) {
-		return log.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
+		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
 	}
 
 	private static void stop(OpenNetwork net) {
@@ -321,7 +325,7 @@ public class NetworkService {
 	/** A new session with the log's ops up to {@code version} applied. */
 	private NetworkSession replay(String networkId, long version) throws LoadException {
 		NetworkSession session = newSession();
-		for (OpRecord record : log.read(networkId, 0)) {
+		for (OpRecord record : oplog.read(networkId, 0)) {
 			if (record.version() > version) {
 				break;
 			}
@@ -337,7 +341,7 @@ public class NetworkService {
 
 	private void ensureLoaded(OpenNetwork net) throws LoadException {
 		if (net.session == null) {
-			long latest = log.latestVersion(net.id);
+			long latest = oplog.latestVersion(net.id);
 			net.session = replay(net.id, latest);
 			net.version = latest;
 		}
@@ -353,6 +357,13 @@ public class NetworkService {
 					"the op names no action", null);
 		}
 		String clientOpId = op.clientOpId();
+		if ("batch".equals(op.action()) && op.args() != null && op.args().has("actions")
+				&& !(op.args().opt("actions") instanceof JSONArray)) {
+			// the core may accept other forms, such as the list as JSON text (#656); refusing
+			// them keeps the check below in step with what the batch actually runs
+			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
+					"a batch's 'actions' must be a JSON array", "Send the calls as an array of objects.");
+		}
 		String refused = refusedAction(op);
 		if (refused != null) {
 			return OpResult.rejected(net.id, net.version, clientOpId, NOT_ALLOWED,
@@ -373,7 +384,7 @@ public class NetworkService {
 					"Give each op a new id, e.g. a UUID, and reuse it only to resend that op.");
 		}
 		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
-		Optional<OpRecord> logged = log.find(net.id, author, clientOpId);
+		Optional<OpRecord> logged = oplog.find(net.id, author, clientOpId);
 		if (logged.isPresent()) {
 			OpRecord record = logged.get();
 			return OpResult.accepted(net.id, record.version(), clientOpId, true, new JSONObject(record.result()))
@@ -400,12 +411,13 @@ public class NetworkService {
 		OpRecord record = new OpRecord(net.id, version, author, clientOpId, op.baseVersion(), op.action(),
 				op.args() == null ? null : op.args().toString(), resultJson.toString(), Instant.now());
 		try {
-			log.append(record);
+			oplog.append(record);
 		} catch (RuntimeException e) {
 			// the session has an edit the log does not: drop it, the next op reloads from the log
 			net.session = null;
+			log.warn("network {}: op {} could not be logged", net.id, version, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED,
-					"the op could not be saved, so it was not applied: " + e.getMessage(), "Send the op again.");
+					"the op could not be saved, so it was not applied", "Send the op again.");
 		}
 		net.version = version;
 		return OpResult.accepted(net.id, version, clientOpId, true, resultJson);

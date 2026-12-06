@@ -184,6 +184,10 @@ class NetworkServiceTest {
 		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "save_network", "{\"path\":\"/tmp/x.net\"}").code());
 		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "batch",
 				"{\"actions\":[{\"action\":\"save_network\",\"args\":{\"path\":\"/tmp/x.net\"}}]}").code());
+		// the list as JSON text, which the core's Args may accept (#656), is refused outright
+		OpResult asText = edit(service, id, "batch", new JSONObject().put("actions",
+				"[{\"action\":\"undo\"}]").toString());
+		assertEquals(NetworkService.INVALID_OP, asText.code());
 		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "undo", null).code());
 		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "redo", null).code());
 		assertEquals(4, service.version(id));
