@@ -102,6 +102,30 @@ illustrative; change them in the table editor.
 ![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-light.png#only-light)
 ![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-dark.png#only-dark)
 
+## Fill in a table with your numbers
+
+For your own model, the assistant doesn't make up numbers: it asks you. Say "Help me fill in the
+table of WetGrass" and it asks one plain question at a time, for example "Out of 100 days with
+rain, on how many is the grass wet?". It writes each answer into the table at once, so you see
+the row fill in, then asks about the next row.
+
+A node with many parents has many rows: three yes/no causes already make eight. For a node with
+three or more parents, the assistant offers a shortcut first:
+
+- **Noisy-OR**: one number per cause, "out of 100 cases with only this cause, how many have the
+  effect?", and one for none of them (the *leak*). UnBBayes works out every other row: the
+  causes act independently, so two causes together make the effect more likely than either
+  alone.
+- **A usual row plus exceptions**: "usually 2 in 100; with a burglary, 95 in 100", and the
+  assistant writes every row from that.
+
+![The assistant offers noisy-OR for Fever's three causes, asks four questions, and fills in the table](../assets/user-guide/assistant-elicit-light.png#only-light)
+![The assistant offers noisy-OR for Fever's three causes, asks four questions, and fills in the table](../assets/user-guide/assistant-elicit-dark.png#only-dark)
+
+Either way, the numbers in the table are yours, and you can change any of them in the table
+editor. For effects with more than two states, use the
+[Noisy-MAX plug-in](../tutorials/noisy-max.md).
+
 The message box grows as you type, up to ten lines. **Enter** sends; **Shift+Enter** adds a
 line.
 

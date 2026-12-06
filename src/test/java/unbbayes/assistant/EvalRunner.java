@@ -47,6 +47,12 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * {@code build} checks the network it built from an empty one, its tables and that it was shown
  * working. The tools column also says when the model was sent back for guessed numbers or ran
  * out of rounds.
+ * <p>
+ * {@code elicit} tasks (#721) are a scripted conversation about filling in a table of the user's
+ * own model: the task's {@code setup} builds the network (the target's table left as a default),
+ * the model gets the question, and each of the task's {@code replies} answers it in turn until the
+ * table is filled in. The expected table comes from running {@code expect.table} (set_cpt or
+ * set_cpt_noisy_or with the user's numbers) on a fresh copy.
  */
 public final class EvalRunner {
 
@@ -127,20 +133,15 @@ public final class EvalRunner {
 			String network = task.getString("network");
 			ProbabilisticNetwork net = "empty".equals(network) ? empty() : load(network);
 			NetworkSession session = new NetworkSession(net, new UndoManager(), null);
+			setup(session, task);
+			Map<String, List<Float>> tablesBefore = tables(net);
 			Assistant assistant = new Assistant(new ChatClient(settings, transport),
 					new SessionWorkspace(session, registry), registry, docs, Locale.ENGLISH, ASK_FIRST);
 			Assistant.Turn turn = assistant.ask(task.getString("question"));
 			answer = turn.getText();
-			for (Assistant.Step step : turn.getSteps()) {
-				tools.add(step.getTool() + (step.isOk() ? "" : " (failed)"));
-			}
-			for (Assistant.Change change : turn.getChanges()) {
-				tools.add("change: " + change.getCalls().size() + " edit(s)");
-			}
-			for (Assistant.Shown shown : turn.getShown()) {
-				tools.add("shown " + shown.getEvidence());
-			}
-			tools.addAll(notes(assistant.getMessages()));
+			tools.addAll(describe(turn));
+			List<String> firstNotes = notes(assistant.getMessages());
+			tools.addAll(firstNotes);
 			if ("number".equals(kind)) {
 				failure = EvalGrader.number(turn, truth(task.getString("network"), expect));
 			} else if ("dsep".equals(kind)) {
@@ -151,6 +152,28 @@ public final class EvalRunner {
 				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
 			} else if ("build".equals(kind)) {
 				failure = EvalGrader.build(net, turn, expect);
+			} else if ("elicit".equals(kind)) {
+				String target = expect.getString("node");
+				boolean early = !tables(net).get(target).equals(tablesBefore.get(target));
+				List<String> unsupported = new ArrayList<String>(turn.getUnsupportedNumbers());
+				double[][] expected = expectedTable(task);
+				StringBuilder answers = new StringBuilder(answer);
+				JSONArray replies = task.getJSONArray("replies");
+				for (int i = 0; i < replies.length() && !EvalGrader.sameTable(rows(session, target), expected); i++) {
+					Assistant.Turn next = assistant.ask(replies.getString(i));
+					tools.add("reply " + (i + 1) + ":");
+					tools.addAll(describe(next));
+					unsupported.addAll(next.getUnsupportedNumbers());
+					answers.append(" / ").append(next.getText());
+				}
+				answer = answers.toString();
+				tools.removeAll(firstNotes); // counted again over the whole conversation
+				tools.addAll(notes(assistant.getMessages()));
+				tablesBefore.remove(target);
+				Map<String, List<Float>> others = tables(net);
+				others.remove(target);
+				failure = EvalGrader.elicit(early, rows(session, target), expected, rowNames(session, target),
+						unsupported, changed(tablesBefore, others));
 			} else if ("edit".equals(kind)) {
 				if (!ASK_FIRST) {
 					failure = EvalGrader.edit(net, expect); // the edits already ran, as in the app
@@ -173,6 +196,109 @@ public final class EvalRunner {
 			failure = "error: " + e.getMessage();
 		}
 		return new Result(id, kind, failure, System.currentTimeMillis() - start, tools, answer);
+	}
+
+	/** Runs the task's {@code setup} actions, if any, as one batch (#721). */
+	private void setup(NetworkSession session, JSONObject task) {
+		if (task.has("setup")) {
+			check(registry.run(session, "batch", new JSONObject().put("actions", task.getJSONArray("setup"))));
+		}
+	}
+
+	/** Every chance node's table values, by node name, to see which tables a conversation changed. */
+	static Map<String, List<Float>> tables(ProbabilisticNetwork net) {
+		Map<String, List<Float>> ret = new LinkedHashMap<String, List<Float>>();
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			if (net.getNodeAt(i) instanceof unbbayes.prs.bn.ProbabilisticNode) {
+				unbbayes.prs.bn.PotentialTable table = ((unbbayes.prs.bn.ProbabilisticNode) net.getNodeAt(i))
+						.getProbabilityFunction();
+				List<Float> values = new ArrayList<Float>();
+				for (int v = 0; v < table.tableSize(); v++) {
+					values.add(table.getValue(v));
+				}
+				ret.put(net.getNodeAt(i).getName(), values);
+			}
+		}
+		return ret;
+	}
+
+	/** The names of the tables that differ between two {@link #tables} snapshots. */
+	static List<String> changed(Map<String, List<Float>> before, Map<String, List<Float>> after) {
+		List<String> ret = new ArrayList<String>();
+		for (Map.Entry<String, List<Float>> e : before.entrySet()) {
+			if (!e.getValue().equals(after.get(e.getKey()))) {
+				ret.add(e.getKey());
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * What one turn did, for the tools column: each step (a failed one with the start of its
+	 * error, so a run of failures can be told apart), each change with its edit calls, and each
+	 * evidence shown.
+	 */
+	static List<String> describe(Assistant.Turn turn) {
+		List<String> ret = new ArrayList<String>();
+		for (Assistant.Step step : turn.getSteps()) {
+			String why = step.getSummary() == null ? "" : step.getSummary();
+			ret.add(step.getTool() + (step.isOk() ? ""
+					: " (failed" + (why.isEmpty() ? "" : ": " + (why.length() > 120 ? why.substring(0, 120) + "…" : why)) + ")"));
+		}
+		for (Assistant.Change change : turn.getChanges()) {
+			List<String> names = new ArrayList<String>();
+			for (ChatClient.ToolCall call : change.getCalls()) {
+				names.add(call.getName());
+			}
+			ret.add("change: " + String.join(" + ", names));
+		}
+		for (Assistant.Shown shown : turn.getShown()) {
+			ret.add("shown " + shown.getEvidence());
+		}
+		return ret;
+	}
+
+	/** Each row of a node's table as its parents' states, e.g. "Burglary=yes, Earthquake=no". */
+	private List<String> rowNames(NetworkSession session, String node) {
+		JSONArray rows = check(registry.run(session, "get_cpt", new JSONObject().put("node", node))).getJSONArray("rows");
+		List<String> ret = new ArrayList<String>();
+		for (int r = 0; r < rows.length(); r++) {
+			JSONObject given = rows.getJSONObject(r).getJSONObject("given");
+			List<String> parts = new ArrayList<String>();
+			for (String parent : new java.util.TreeSet<String>(given.keySet())) {
+				parts.add(parent + "=" + given.getString(parent));
+			}
+			ret.add(String.join(", ", parts));
+		}
+		return ret;
+	}
+
+	/** A node's table as rows, in get_cpt's order. */
+	private double[][] rows(NetworkSession session, String node) {
+		JSONArray rows = check(registry.run(session, "get_cpt", new JSONObject().put("node", node))).getJSONArray("rows");
+		double[][] ret = new double[rows.length()][];
+		for (int r = 0; r < ret.length; r++) {
+			JSONArray p = rows.getJSONObject(r).getJSONArray("probabilities");
+			ret[r] = new double[p.length()];
+			for (int s = 0; s < ret[r].length; s++) {
+				ret[r][s] = p.getDouble(s);
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * The table the user's numbers give: the task's setup on a fresh network, then
+	 * {@code expect.table} ({@code {"action": ..., "args": ...}}), read back with get_cpt.
+	 */
+	double[][] expectedTable(JSONObject task) throws Exception {
+		String network = task.getString("network");
+		NetworkSession session = new NetworkSession("empty".equals(network) ? empty() : load(network),
+				new UndoManager(), null);
+		setup(session, task);
+		JSONObject table = task.getJSONObject("expect").getJSONObject("table");
+		check(registry.run(session, table.getString("action"), table.getJSONObject("args")));
+		return rows(session, task.getJSONObject("expect").getString("node"));
 	}
 
 	/** A new, empty network, for tasks that build one from nothing (#719). */

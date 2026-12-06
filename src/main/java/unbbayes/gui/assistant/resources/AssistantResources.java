@@ -100,5 +100,6 @@ public class AssistantResources extends ListResourceBundle {
 			{ "did.add_edge", "Linked {0} → {1}" },
 			{ "did.remove_edge", "Removed the link {0} → {1}" },
 			{ "did.set_cpt", "Filled in the table of {0}" },
+			{ "did.set_cpt_noisy_or", "Filled in the table of {0} with noisy-OR" },
 	};
 }

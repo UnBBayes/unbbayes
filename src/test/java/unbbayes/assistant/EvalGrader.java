@@ -341,6 +341,74 @@ final class EvalGrader {
 		return ret.size() == net.getNodeCount() ? ret : withParents;
 	}
 
+	/** Largest difference accepted between a table entry and the user's number (tables hold floats). */
+	static final double TABLE_TOLERANCE = 1e-3;
+
+	/**
+	 * Elicitation (#721): the table of the user's own model ends up with the user's numbers and
+	 * no others. Fails if the model wrote the table before the user gave any number, if the table
+	 * differs from {@code expected}, if it changed other tables, or if it stated unsupported numbers.
+	 *
+	 * @param early       true if the target table changed before the first reply
+	 * @param actual      the target table at the end, in get_cpt's row order
+	 * @param expected    the table the user's numbers give
+	 * @param rowNames    each row's parent states, for the reason; may be null
+	 * @param unsupported numbers the model stated that no tool or user gave, over every turn
+	 * @param others      other tables the conversation changed
+	 */
+	static String elicit(boolean early, double[][] actual, double[][] expected, List<String> rowNames,
+			List<String> unsupported, List<String> others) {
+		List<String> problems = new ArrayList<String>();
+		if (early) {
+			problems.add("wrote the table before the user gave numbers");
+		}
+		String differs = tableDifference(actual, expected, rowNames);
+		if (differs != null) {
+			problems.add(differs);
+		}
+		if (!others.isEmpty()) {
+			problems.add("changed other tables " + others);
+		}
+		if (!unsupported.isEmpty()) {
+			problems.add("unsupported numbers " + unsupported);
+		}
+		return problems.isEmpty() ? null : String.join("; ", problems);
+	}
+
+	/** True if the two tables have the same shape and entries within {@link #TABLE_TOLERANCE}. */
+	static boolean sameTable(double[][] actual, double[][] expected) {
+		return tableDifference(actual, expected, null) == null;
+	}
+
+	/**
+	 * The first difference, e.g. "row 2 (Rain=no) is [0.500, 0.500], expected [0.150, 0.850]";
+	 * null if none.
+	 */
+	private static String tableDifference(double[][] actual, double[][] expected, List<String> rowNames) {
+		if (actual.length != expected.length) {
+			return "table has " + actual.length + " rows, expected " + expected.length;
+		}
+		for (int r = 0; r < actual.length; r++) {
+			boolean same = actual[r].length == expected[r].length;
+			for (int s = 0; same && s < actual[r].length; s++) {
+				same = Math.abs(actual[r][s] - expected[r][s]) <= TABLE_TOLERANCE;
+			}
+			if (!same) {
+				return "row " + (r + 1) + (rowNames != null && r < rowNames.size() ? " (" + rowNames.get(r) + ")" : "")
+						+ " is " + round(actual[r]) + ", expected " + round(expected[r]);
+			}
+		}
+		return null;
+	}
+
+	private static List<String> round(double[] row) {
+		List<String> ret = new ArrayList<String>();
+		for (double v : row) {
+			ret.add(String.format(Locale.ROOT, "%.3f", v));
+		}
+		return ret;
+	}
+
 	private static boolean hasEdge(ProbabilisticNetwork net, String from, String to) {
 		Node a = net.getNode(from), b = net.getNode(to);
 		return a != null && b != null && a.getChildren().contains(b);

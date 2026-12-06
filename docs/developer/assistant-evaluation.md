@@ -18,6 +18,7 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
 | `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
+| `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
 
 The `show` and `build` kinds are hands-on (issue #719). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
@@ -25,9 +26,15 @@ window, which is its job, not only the final text. Edits run live, as in the app
 afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
 when it reached the round limit, and how many model calls the task took.
 
-There are 30 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows and
-3 builds. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
-ones. All but the builds use `examples/bn/net/asia.net`; the builds start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
+The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,
+with every table set except the target's. The model gets the question, then each of the task's `replies`
+in turn (the user's numbers, then "Yes, go ahead."), until the table is filled in. The expected table
+comes from running `expect.table` (`set_cpt`, or `set_cpt_noisy_or` for the three-cause task) on a fresh
+copy. The tools column shows where each reply came in (`reply 1:`).
+
+There are 33 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
+3 builds and 3 elicitations. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
+ones. All but the builds and elicitations use `examples/bn/net/asia.net`; those start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
 tutorials and from other textbook networks.
 
 ## Run it
@@ -125,3 +132,27 @@ What is left:
 The setup screen's order of local models follows these results (`LocalModels`): nemotron when installed,
 then qwen3.5:9b, which is also the model it suggests installing because it fits a 16 GB Mac.
 
+### Elicitation (#721)
+
+The three `elicit` tasks, 3 runs each, on 2026-12-06, on an Apple-silicon Mac (Ollama, shared with other
+evaluations running at the same time, so the times are only rough). A first set of 3 runs, before the
+report named the edits, gave qwen3.5:9b 6 / 9 and nemotron 7 / 9.
+
+| Model | elicit-1 (2 rows) | elicit-2 (noisy-OR) | elicit-3 (usual row and exceptions) | All | Median time per task |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 2 / 3 | 3 / 3 | 2 / 3 | **7 / 9** | 30 s |
+| nemotron-3.5-lightning:30b | 2 / 3 | 3 / 3 | 1 / 3 | **6 / 9** | 53 s |
+
+What the runs show:
+
+- **Noisy-OR works.** Both models passed the three-cause task in every run of the final set: they asked
+  for the numbers, then called `set_cpt_noisy_or` with the user's four numbers. Nemotron sometimes sent
+  `causes` as a JSON string, was told so, and called it again correctly.
+- **Writing before asking.** qwen3.5:9b once wrote WetGrass's table in its first reply, before the user
+  gave a number (in the first set, it did so on the alarm task in every run). The grader fails it even
+  though the user's numbers replace the table later.
+- **Rows mixed up.** Nemotron twice put the burglary number (0.95) in the row for an earthquake alone.
+  It listed the rows by position and misread which parent varies fastest. Rows written with their
+  parents' states (`rows` with `given`) avoid this.
+- **Numbers no tool gave.** Some failures are the number check: an example ("e.g. 0.3") in a question, or
+  a combined value the model worked out itself.
