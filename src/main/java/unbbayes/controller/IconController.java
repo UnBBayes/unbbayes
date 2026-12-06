@@ -500,6 +500,19 @@ public class IconController implements Serializable {
 	 *
 	 * @return a 16 px icon that follows the light/dark theme
 	 */
+	/**
+	 * The UnBBayes Assistant's toolbar icon, a sparkle (issue #711); a text button if SVG
+	 * icons are unavailable.
+	 */
+	public ImageIcon getAssistantIcon() {
+		if (assistantIcon == null) {
+			assistantIcon = SvgIcons.unbbayes("assistant");
+		}
+		return assistantIcon;
+	}
+
+	private ImageIcon assistantIcon;
+
 	public ImageIcon getHelpIcon() {
 		if (helpIcon == null) {
 			helpIcon = svgOrBitmap(SvgIcons.lucide("circle-question-mark"), "/icons/help.gif");
