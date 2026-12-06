@@ -80,6 +80,17 @@ what changed, with numbers from UnBBayes.
 ![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-light.png#only-light)
 ![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-dark.png#only-dark)
 
+## Ask why
+
+After a walkthrough, ask why, for example "Why did lung cancer go up so much?" The assistant
+asks UnBBayes what each finding did: the probability with all the evidence, without that one
+finding, and the difference. It names the finding that moved it most and the path it acts
+along, such as X <- E <- L (an abnormal X-ray points to "tuberculosis or cancer", and through
+it to cancer). The nodes on that path are selected in your window. Your evidence stays as it was.
+
+![The assistant explains that the X-ray moved lung cancer most, along X <- E <- L, selected on the canvas](../assets/user-guide/assistant-explain-light.png#only-light)
+![The assistant explains that the X-ray moved lung cancer most, along X <- E <- L, selected on the canvas](../assets/user-guide/assistant-explain-dark.png#only-dark)
+
 ## Ask and change
 
 In the example below, the assistant answered from two queries on `asia.net`, with a table,

@@ -18,15 +18,21 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
 | `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
+| `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact`, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
 
-The `show` and `build` kinds are hands-on (issue #719). They grade the work the assistant does in the
+The `show`, `build` and `explain` kinds are hands-on (issues #719 and #722). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
 `-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
 afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
 when it reached the round limit, and how many model calls the task took.
 
-There are 30 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows and
-3 builds. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
+An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
+first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
+named nearest to that word is the one the answer says mattered most. The node's name also counts when
+written as `(X)` or `X =`.
+
+There are 33 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows,
+3 builds and 3 explanations. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
 ones. All but the builds use `examples/bn/net/asia.net`; the builds start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
 tutorials and from other textbook networks.
 
@@ -125,3 +131,20 @@ What is left:
 The setup screen's order of local models follows these results (`LocalModels`): nemotron when installed,
 then qwen3.5:9b, which is also the model it suggests installing because it fits a 16 GB Mac.
 
+### Explanations (#722)
+
+The three `explain` tasks, three runs each, locally on Ollama on 2026-12-06:
+
+| Model | Passed per run | All runs | Median time per task |
+|---|---|---|---|
+| qwen3.5:9b | 3, 2, 3 of 3 | **8 / 9** | 43 s |
+| nemotron-3.5-lightning:30b | 3, 3, 2 of 3 | **8 / 9** | 48 s |
+
+- Both models called `evidence_impact` after showing the evidence, and quoted its numbers without
+  being flagged.
+- **qwen3.5:9b** once answered hands-explain-3 (tuberculosis; the X-ray just ahead of the Asia
+  visit) without calling `evidence_impact`.
+- **nemotron-3.5-lightning:30b** once rebuilt nodes it did not need before answering
+  hands-explain-1, then named smoking instead of the X-ray. It writes "X‑ray" with a
+  non-breaking hyphen. A first run graded that as naming no finding, so the grader now reads
+  every dash as "-"; the results above are with that fix.

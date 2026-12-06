@@ -45,8 +45,9 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * runs the older propose-then-apply flow. Hands-on tasks (#719) grade work in the window:
  * {@code show} checks the evidence the model showed with {@code show_in_window}, and
  * {@code build} checks the network it built from an empty one, its tables and that it was shown
- * working. The tools column also says when the model was sent back for guessed numbers or ran
- * out of rounds.
+ * working; {@code explain} (#722) checks that the model called {@code evidence_impact} and named
+ * the finding UnBBayes finds moved the target most. The tools column also says when the model
+ * was sent back for guessed numbers or ran out of rounds.
  */
 public final class EvalRunner {
 
@@ -149,6 +150,8 @@ public final class EvalRunner {
 				failure = EvalGrader.docs(turn, expect.getJSONArray("anyUrl"));
 			} else if ("show".equals(kind)) {
 				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
+			} else if ("explain".equals(kind)) {
+				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"));
 			} else if ("build".equals(kind)) {
 				failure = EvalGrader.build(net, turn, expect);
 			} else if ("edit".equals(kind)) {
@@ -214,6 +217,20 @@ public final class EvalRunner {
 			}
 		}
 		throw new IllegalArgumentException("no state " + expect.getString("state"));
+	}
+
+	/**
+	 * The finding with the largest impact on the target (#722), from the evidence_impact action
+	 * on a fresh copy; fails if no finding moves it.
+	 */
+	String biggest(String network, JSONObject expect) throws Exception {
+		JSONObject args = new JSONObject().put("target", expect.getString("node")).put("state", expect.getString("state"))
+				.put("evidence", expect.getJSONObject("evidence"));
+		Object biggest = check(registry.run(session(network), "evidence_impact", args)).get("biggest");
+		if (!(biggest instanceof String)) {
+			throw new IllegalStateException("no finding moves " + expect.getString("node"));
+		}
+		return (String) biggest;
 	}
 
 	/** The true d-separation verdict, from the d_separated action on a fresh copy. */
