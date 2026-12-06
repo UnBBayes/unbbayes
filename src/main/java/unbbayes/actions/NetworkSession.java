@@ -63,6 +63,7 @@ public class NetworkSession {
 	private int maxNodes = DEFAULT_MAX_NODES;
 	private int maxStates = DEFAULT_MAX_STATES;
 	private long maxCliqueEntries = DEFAULT_MAX_CLIQUE_ENTRIES;
+	private boolean exactNodeNames;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
@@ -173,6 +174,20 @@ public class NetworkSession {
 	/** Sets the largest junction tree allowed, in clique table entries. */
 	public void setMaxCliqueEntries(long maxCliqueEntries) {
 		this.maxCliqueEntries = maxCliqueEntries;
+	}
+
+	/**
+	 * True if actions find nodes by their exact name only. A session whose calls are logged
+	 * and replayed later (the web service, #749) sets it, so a replay under newer code finds
+	 * the same nodes: any looser lookup, such as by label, must not apply when this is true.
+	 */
+	public boolean isExactNodeNames() {
+		return exactNodeNames;
+	}
+
+	/** @see #isExactNodeNames() */
+	public void setExactNodeNames(boolean exactNodeNames) {
+		this.exactNodeNames = exactNodeNames;
 	}
 
 	/** Sets what runs after each edit and undo/redo; may be null. */
