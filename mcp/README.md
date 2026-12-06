@@ -14,7 +14,7 @@ actions the UnBBayes Assistant uses, documented in
 ## Tools
 
 Every action is a tool: `new_network`, `open_network`, `save_network`, `describe_network`,
-`add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`, `remove_edge`, `get_cpt`,
+`add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`, `remove_edge`, `move_node`, `get_cpt`,
 `set_cpt`, `compile`, `set_evidence`, `clear_evidence`, `query`, `d_separated`,
 `expected_utilities`, `undo`, `redo`, `batch`.
 
@@ -45,6 +45,19 @@ root pom.
 
 The jar needs the `lib/` folder next to it (the core and its dependencies). To install it somewhere
 else, copy `target/unbbayes-mcp.jar` together with `target/lib/`.
+
+## Claude Desktop extension
+
+`extension/` packs the server as a Claude Desktop extension (`.mcpb`, issue #679):
+`manifest.json`, a launcher that finds Java 17+ (`server/unbbayes-mcp`, `.cmd` on Windows) and
+`build.sh`, which stages the jar and `lib/` and runs the MCPB tool (needs Node.js):
+
+```sh
+mvn verify && extension/build.sh   # writes target/unbbayes.mcpb
+```
+
+`ExtensionManifestTest` checks that the manifest lists the server's tools and the pom's version;
+`ExtensionLauncherIT` tests the launcher's Java search with a fake `java`, and starts the real jar.
 
 ## Run
 

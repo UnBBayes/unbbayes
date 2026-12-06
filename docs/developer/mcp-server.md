@@ -46,7 +46,26 @@ claude mcp add unbbayes -- java -Djava.awt.headless=true \
   --root /absolute/path/to/bayes-networks
 ```
 
-**Claude Desktop and other clients** take a JSON entry like this one, in their MCP settings file
+**Claude Desktop, as an extension (one click).** Build the extension file, then open it:
+
+```sh
+cd mcp
+mvn -q verify            # builds the server and runs its tests
+extension/build.sh       # needs Node.js; writes target/unbbayes.mcpb
+open target/unbbayes.mcpb   # macOS; on Windows or Linux, double-click the file
+```
+
+Claude Desktop shows an install dialog. Pick your networks folder there (the default is
+`Documents`), and turn on **Read-only** if the model should never edit or save a network. You
+change both later under Settings → Extensions → UnBBayes. The extension uses the Claude plan you
+are signed in with: no API key.
+
+It still needs Java 17 or later on your computer (it does not ship one). Its launcher looks in
+`UNBBAYES_JAVA`, `JAVA_HOME`, `/usr/libexec/java_home` (macOS), SDKMAN, Homebrew and the `PATH`, in
+that order; if it finds none, the extension's log says what to install. To use a particular Java,
+set `UNBBAYES_JAVA` to its `java` program.
+
+**Claude Desktop by hand, and other clients,** take a JSON entry like this one, in their MCP settings file
 (see the client's documentation for where it goes):
 
 ```json
@@ -97,6 +116,10 @@ limits and protocol details.
 
 - **The client says the server failed to start.** Run the `java ... --root ...` command yourself in
   a terminal: errors (a wrong path, a missing `lib/` folder, an old Java) are printed on stderr.
+- **The extension does not start in Claude Desktop.** Open Settings → Extensions → UnBBayes and
+  read its log. "no Java 17 or later found" means the launcher found no Java; install one or set
+  `UNBBAYES_JAVA`. To try the launcher yourself, unzip the `.mcpb` file and run
+  `server/unbbayes-mcp --help`.
 - **`path_not_allowed`.** The file is outside the `--root` folders. Move it in, or add another
   `--root`.
 - **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default).

@@ -15,6 +15,7 @@ import org.json.JSONObject;
 
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
+import unbbayes.prs.undo.NodePositionEdit;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
@@ -47,6 +48,7 @@ public final class StructureActions {
 		ret.add(new SetStates());
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
+		ret.add(new MoveNode());
 		return ret;
 	}
 
@@ -423,6 +425,42 @@ public final class StructureActions {
 					session.refreshHook()));
 			return ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
 					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+		}
+	}
+
+	/** {@code move_node}. */
+	static final class MoveNode extends AbstractAction {
+		MoveNode() {
+			super("move_node",
+					"Moves a node to a new position on the canvas, in pixels. Nothing else about the node "
+							+ "changes. Undo moves it back.",
+					Schema.object().required("name", Schema.string("The node to move"))
+							.required("x", Schema.number("New horizontal position, in pixels"))
+							.required("y", Schema.number("New vertical position, in pixels")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			session.requireNetwork();
+			Node node = session.node(args.string("name"));
+			double x = args.optNumber("x", Double.NaN);
+			double y = args.optNumber("y", Double.NaN);
+			if (!args.has("x") || !args.has("y") || Double.isNaN(x) || Double.isNaN(y)
+					|| Double.isInfinite(x) || Double.isInfinite(y)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "move_node needs a finite x and y",
+						"Give both x and y, in pixels.");
+			}
+			double oldX = node.getPosition().getX();
+			double oldY = node.getPosition().getY();
+			node.setPosition(x, y);
+			NodePositionEdit edit = NodePositionEdit.between(node, oldX, oldY, RESOURCES.getString("moveNodeEdit"),
+					session.refreshHook());
+			if (edit != null) {
+				session.record(edit);
+			}
+			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
+					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null);
 		}
 	}
 }

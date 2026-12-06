@@ -360,4 +360,43 @@ public class IterativeSecondOrderJunctionTreeAlgorithmTest {
 			}
 		}
 	}
+
+	/** With a seed, repeated propagations of the same net and evidence give the same marginals (#561). */
+	@Test
+	public void testSeedMakesPropagationReproducible() throws Exception {
+		URL url = getClass().getResource("/N1N2N3_counts.net");
+		ProbabilisticNetwork net = (ProbabilisticNetwork) new CountCompatibleNetIO()
+				.load(new File(url.toURI()));
+		IterativeSecondOrderJunctionTreeAlgorithm alg = new IterativeSecondOrderJunctionTreeAlgorithm();
+		alg.setNet(net);
+		alg.run();
+		ProbabilisticNode node3 = (ProbabilisticNode) net.getNode("N3");
+		alg.setSeed(Integer.valueOf(42));
+		assertEquals(Integer.valueOf(42), alg.getSeed());
+
+		node3.addFinding(0);
+		alg.propagate();
+		double first = sampledMean(net);
+		for (int i = 0; i < 3; i++) {
+			alg.propagate();
+			assertEquals(first, sampledMean(net), 0d);
+		}
+
+		// without a seed, results differ between runs
+		alg.setSeed(null);
+		boolean differs = false;
+		for (int i = 0; i < 5 && !differs; i++) {
+			alg.propagate();
+			differs = sampledMean(net) != first;
+		}
+		assertTrue(differs);
+	}
+
+	/** Mean, over the sampled CPTs, of P(N1 = first state). */
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private double sampledMean(ProbabilisticNetwork net) {
+		Map<ProbabilisticNode, List<StatisticalSummary>> statMap = (Map) net
+				.getProperty(IterativeSecondOrderJunctionTreeAlgorithm.STATE_SUMMARY_STATISTICS_PROPERTY_NAME);
+		return statMap.get(net.getNode("N1")).get(0).getMean();
+	}
 }
