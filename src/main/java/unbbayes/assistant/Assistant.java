@@ -170,8 +170,6 @@ public class Assistant {
 	private Proposal pending;
 	/** Tool calls of the pending reply that ran at once: their results wait for the proposal's. */
 	private final List<JSONObject> pendingResults = new ArrayList<JSONObject>();
-	/** Docs searches run before the model was asked, for unique tool-call ids. */
-	private int prefetches;
 
 	/**
 	 * @param client    the model
@@ -255,40 +253,43 @@ public class Assistant {
 		if (pending != null) {
 			throw new IllegalStateException("a proposal is waiting: apply or reject it first");
 		}
-		messages.add(new JSONObject().put("role", "user").put("content", text));
 		knownText.add(text);
 		List<Step> steps = new ArrayList<Step>();
 		Set<String> sources = new LinkedHashSet<String>();
-		if (docs != null && !mentionsNetwork(text)) {
-			prefetchDocs(text, steps, sources);
-		}
+		String content = docs != null && !mentionsNetwork(text) ? withDocs(text, steps, sources) : text;
+		messages.add(new JSONObject().put("role", "user").put("content", content));
 		return run(steps, sources);
 	}
 
 	/**
-	 * Searches the docs for a question about UnBBayes itself before the model sees it, and puts the
-	 * results in the conversation as if the model had called {@code search_docs}. The evaluation
-	 * of #661 found small models answering such questions from memory, wrongly, instead of
-	 * searching. Nothing is added if the search fails (e.g. offline) or finds nothing.
+	 * Searches the docs for a question about UnBBayes itself before the model sees it, and adds
+	 * the results to the user's message. The evaluation of #661 found small models answering such
+	 * questions from memory, wrongly, instead of searching. (A made-up search_docs call in the
+	 * history would be simpler, but Gemini refuses tool calls it did not make, with a 400.)
+	 * Nothing is added if the search fails (e.g. offline) or finds nothing.
+	 *
+	 * @return the text to send: the question, then the docs found for it
 	 */
-	private void prefetchDocs(String question, List<Step> steps, Set<String> sources) {
+	private String withDocs(String question, List<Step> steps, Set<String> sources) {
 		List<DocsSearch.Hit> hits;
 		try {
 			hits = docs.search(question, DOCS_HITS, locale);
 		} catch (IOException e) {
-			return;
+			return question;
 		}
 		if (hits.isEmpty()) {
-			return;
+			return question;
 		}
-		JSONObject arguments = new JSONObject().put("query", question);
-		ChatClient.ToolCall call = new ChatClient.ToolCall("docs_" + (++prefetches), SEARCH_DOCS, arguments);
-		JSONObject function = new JSONObject().put("name", SEARCH_DOCS).put("arguments", arguments.toString());
-		messages.add(new JSONObject().put("role", "assistant").put("content", "").put("tool_calls",
-				new JSONArray().put(new JSONObject().put("id", call.getId()).put("type", "function").put("function",
-						function))));
-		messages.add(docsResult(call, hits, steps, sources));
+		JSONArray results = docsResults(hits, sources);
+		knownText.add(results.toString());
+		steps.add(new Step(SEARCH_DOCS, new JSONObject().put("query", question), true,
+				hits.size() + " docs sections for \"" + question + "\""));
+		return question + "\n\n" + DOCS_NOTE + results;
 	}
+
+	/** Introduces the docs added to a question by {@link #withDocs}. */
+	static final String DOCS_NOTE = "(UnBBayes searched its documentation for this question. Use these "
+			+ "sections, cite the pages you use, and call search_docs if they don't answer it.)\n";
 
 	/**
 	 * True if the question names a node of the open network, by name or by description ("lung
@@ -467,19 +468,25 @@ public class Assistant {
 		return toolMessage(call, content);
 	}
 
-	/** The tool message for a docs search, recorded as a step; its pages become the answer's sources. */
+	/** The tool message for a docs search the model asked for, recorded as a step. */
 	private JSONObject docsResult(ChatClient.ToolCall call, List<DocsSearch.Hit> found, List<Step> steps,
 			Set<String> sources) {
-		JSONArray hits = new JSONArray();
-		for (DocsSearch.Hit hit : found) {
-			hits.put(new JSONObject().put("title", hit.getTitle()).put("url", hit.getUrl()).put("text", hit.getText()));
-			sources.add(hit.getUrl());
-		}
+		JSONArray hits = docsResults(found, sources);
 		String content = new JSONObject().put("ok", true).put("results", hits).toString();
 		String query = call.getArguments().optString("query", "");
 		steps.add(new Step(call.getName(), call.getArguments(), true, hits.length() + " docs sections for \"" + query + "\""));
 		knownText.add(content);
 		return toolMessage(call, content);
+	}
+
+	/** The hits as JSON (title, url, text); their pages become the answer's sources. */
+	private static JSONArray docsResults(List<DocsSearch.Hit> found, Set<String> sources) {
+		JSONArray hits = new JSONArray();
+		for (DocsSearch.Hit hit : found) {
+			hits.put(new JSONObject().put("title", hit.getTitle()).put("url", hit.getUrl()).put("text", hit.getText()));
+			sources.add(hit.getUrl());
+		}
+		return hits;
 	}
 
 	private static String error(String code, String message) {

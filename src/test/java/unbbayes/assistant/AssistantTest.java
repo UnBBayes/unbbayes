@@ -217,7 +217,7 @@ public class AssistantTest {
 
 	/**
 	 * A question that names no node is about UnBBayes itself: the docs are searched before the
-	 * model is asked, and the results reach it as a search_docs result (#661: small models
+	 * model is asked, and the results reach it with the question (#661: small models
 	 * answered such questions from memory).
 	 */
 	@Test
@@ -231,8 +231,12 @@ public class AssistantTest {
 		assertEquals("https://example.org/docs/plugins/learning/", turn.getSources().get(0));
 		assertEquals(Assistant.SEARCH_DOCS, turn.getSteps().get(0).getTool());
 		assertTrue(turn.getSteps().get(0).isOk());
-		// the model saw the search as its own call and its result
-		assertTrue(toolMessage("docs_1").getString("content").contains("plugins/learning/"));
+		// the model got the sections with the question, as plain text every provider accepts
+		JSONArray sent = model.lastMessages();
+		String question = sent.getJSONObject(sent.length() - 1).getString("content");
+		assertTrue(question, question.startsWith("How do I learn a network from data?\n\n" + Assistant.DOCS_NOTE));
+		assertTrue(question, question.contains("plugins/learning/"));
+		assertFalse(sent.toString(), sent.toString().contains("tool_calls"));
 		assertEquals(2, model.requests.size()); // the index, then one model call
 	}
 
