@@ -54,8 +54,12 @@ public class Assistant {
 			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt")));
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
-	/** Most model calls for one user message, so a confused model cannot loop forever. */
-	public static final int MAX_ROUNDS = 24;
+	/**
+	 * Most model calls for one user message, so a confused model cannot loop forever. Some local
+	 * models make one edit per reply despite the prompt, and a "more complex network" took 22
+	 * edits with qwen3.5:9b and ran out at 24 before showing it (#711), hence 40.
+	 */
+	public static final int MAX_ROUNDS = 40;
 	/**
 	 * Sent when {@link #MAX_ROUNDS} is reached. The model answers without tools, so it must not
 	 * work out probabilities itself (a model that builds one edit per reply ran out mid-build
@@ -64,6 +68,17 @@ public class Assistant {
 	static final String LIMIT_NOTE = "(UnBBayes: the tool limit for this message was reached. Say briefly what "
 			+ "you did and what is left, and that the user can say \"continue\". Do not state any probability or "
 			+ "number that a tool did not give you.)";
+	/**
+	 * Sent once per message when the model answers in text alone with numbers no tool gave it
+	 * (#711). A local model asked for "a more complex network" wrote the whole network and its
+	 * probabilities as text in one reply: nothing happened in the window and every number was
+	 * flagged. The note sends it back to the tools; {@code %s} is the list of numbers.
+	 */
+	static final String TOOLS_NOTE = "(UnBBayes: your reply was not shown to the user. It states numbers that no "
+			+ "tool returned: %s. Do not answer in text alone: do the work in the user's window with the tools, "
+			+ "one step at a time. Build or change the network with the edit tools (put table values in with "
+			+ "set_cpt, not in your text), show results with show_in_window, and quote only numbers the tools "
+			+ "return. If no tool can answer, say so briefly without those numbers.)";
 	/** What {@link Workspace#SHOW} does, for the model. */
 	static final String SHOW_DESCRIPTION = "Works in the user's window, so they watch it happen: compiles the "
 			+ "network if needed (the window switches to run mode with probability bars), removes the evidence in "
@@ -748,10 +763,19 @@ public class Assistant {
 		List<Change> made = new ArrayList<Change>();
 		turnShown = new ArrayList<Shown>();
 		turnNotes = new ArrayList<String>();
+		boolean sentBack = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			ChatClient.Reply reply = client.complete(messages, tools);
 			messages.add(reply.getMessage());
 			if (reply.getToolCalls().isEmpty()) {
+				List<String> guessed = NumberCheck.unsupported(reply.getText(), knownText);
+				if (!sentBack && !guessed.isEmpty() && round < MAX_ROUNDS - 1) {
+					// a text-only answer with made-up numbers: once per message, back to the tools
+					sentBack = true;
+					messages.add(new JSONObject().put("role", "user")
+							.put("content", String.format(TOOLS_NOTE, String.join(", ", guessed))));
+					continue;
+				}
 				return finish(reply.getText(), steps, null, made, sources);
 			}
 			String note = reply.getText() == null ? "" : reply.getText().trim();

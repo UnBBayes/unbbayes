@@ -154,7 +154,8 @@ public class AssistantPanelTest {
 	@Test
 	public void answersShowStepsMarkdownAndFlags() throws Exception {
 		AssistantPanel panel = fluPanel(false);
-		model.calls(null, "query", "{'targets': ['Flu']}").text("P(Flu = yes) is **0.1**; I made up 0.37.");
+		model.calls(null, "query", "{'targets': ['Flu']}").text("I made up 0.37.") // sent back once (#711)
+				.text("P(Flu = yes) is **0.1**; I made up 0.37.");
 		SwingUtilities.invokeAndWait(() -> panel.sendForTest("How likely is flu?"));
 		settle(panel);
 		String html = panel.getConversationHtml();
@@ -262,7 +263,7 @@ public class AssistantPanelTest {
 	public void exampleQuestionsSend() throws Exception {
 		AssistantPanel panel = fluPanel(false);
 		assertTrue(panel.getConversationHtml().contains(AssistantPanel.LINK + "ask/1"));
-		model.text("About 49%.");
+		model.text("About 49%.").text("About 49%."); // the guess is sent back once (#711)
 		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "ask/1"));
 		settle(panel);
 		assertTrue(panel.getConversationHtml().contains("Show me how evidence changes the probabilities in this network."));

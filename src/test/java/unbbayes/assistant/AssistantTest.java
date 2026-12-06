@@ -104,7 +104,8 @@ public class AssistantTest {
 
 	@Test
 	public void flagsANumberNoToolProduced() throws Exception {
-		model.text("It is about 0.9, since the test is 90% accurate.");
+		// sent back once (#711), then the second guess is shown and flagged
+		model.text("It is about 0.9.").text("It is about 0.9, since the test is 90% accurate.");
 		Assistant.Turn turn = assistant.ask("If the test is positive, how likely is the disease?");
 		// 90% is not in any tool result or user message yet: both are flagged
 		assertEquals(java.util.Arrays.asList("0.9", "90%"), turn.getUnsupportedNumbers());
@@ -200,6 +201,44 @@ public class AssistantTest {
 		assertFalse(turn.getSteps().get(1).isOk());
 		assertTrue(toolMessage("call_0_1").getString("content").contains("unknown_tool"));
 		assertTrue(toolMessage("call_0_2").getString("content").contains("unknown_node"));
+	}
+
+	/**
+	 * A text-only answer with numbers no tool gave is not shown: the model is sent back to the
+	 * tools once, with the numbers named (#711, a local model wrote a whole network as text).
+	 */
+	@Test
+	public void aTextOnlyAnswerWithGuessedNumbersGoesBackToTheTools() throws Exception {
+		model.text("Rain has P = 0.22 and the sprinkler 0.18.")
+				.calls(null, "describe_network", "{}")
+				.text("Done in your window.");
+		Assistant.Turn turn = assistant.ask("Build me a more complex network.");
+		assertEquals("Done in your window.", turn.getText());
+		assertTrue(turn.getUnsupportedNumbers().isEmpty());
+		assertEquals(3, model.requests.size());
+		org.json.JSONArray second = model.requests.get(1).json().getJSONArray("messages");
+		String note = second.getJSONObject(second.length() - 1).getString("content");
+		assertTrue(note, note.startsWith("(UnBBayes: your reply was not shown"));
+		assertTrue(note, note.contains("0.22, 0.18"));
+		assertTrue("tools are still offered", model.requests.get(1).json().has("tools"));
+	}
+
+	/** Only once per message: a second guess is shown, with its numbers flagged. */
+	@Test
+	public void theModelIsSentBackOnlyOnce() throws Exception {
+		model.text("It is 0.22.").text("Still 0.22.");
+		Assistant.Turn turn = assistant.ask("How likely is rain?");
+		assertEquals("Still 0.22.", turn.getText());
+		assertEquals(java.util.Arrays.asList("0.22"), turn.getUnsupportedNumbers());
+		assertEquals(2, model.requests.size());
+	}
+
+	/** An answer without numbers, or with numbers a tool gave, is shown at once. */
+	@Test
+	public void aPlainAnswerIsNotSentBack() throws Exception {
+		model.text("Arrows point from cause to effect.");
+		assertEquals("Arrows point from cause to effect.", assistant.ask("Why that direction?").getText());
+		assertEquals(1, model.requests.size());
 	}
 
 	@Test
