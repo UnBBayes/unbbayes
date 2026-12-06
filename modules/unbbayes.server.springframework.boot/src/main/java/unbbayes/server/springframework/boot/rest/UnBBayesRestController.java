@@ -7,7 +7,10 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import unbbayes.io.NetIO;
+import unbbayes.prs.Graph;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.server.springframework.boot.rest.annotations.StringRequestParamOrBody;
 
 /**
@@ -40,6 +46,25 @@ public class UnBBayesRestController {
 	 * Default JSON message that indicates a failure.
 	 */
 	private static final String DEFAULT_FAILURE_MESSAGE_JSON = "{\"success\" : \"false\"}";
+
+	/**
+	 * The networks created by {@link #initialize(Optional)}, by identifier.
+	 */
+	private final Map<String, ProbabilisticNetwork> networks = new ConcurrentHashMap<>();
+
+	/**
+	 * Source of network identifiers: the creation time, made unique if two networks are created in the same
+	 * millisecond.
+	 */
+	private final AtomicLong lastNetworkID = new AtomicLong();
+
+	/**
+	 * @param id : a network identifier returned by {@link #initialize(Optional)}
+	 * @return the network with that identifier, or null if there is none (for example, it was disposed)
+	 */
+	public ProbabilisticNetwork getNetwork(String id) {
+		return id == null ? null : networks.get(id.trim());
+	}
 
 	/****************************************************************************************************************
 	 * Misc API methods
@@ -88,9 +113,22 @@ public class UnBBayesRestController {
 
 		logger.info("Creating new network... Parameters = {}", input);
 
-		logger.error("'initialize' not implemented yet...");
+		long now = System.currentTimeMillis();
+		String networkID = String.valueOf(lastNetworkID.accumulateAndGet(now, (last, time) -> Math.max(last + 1, time)));
 
-		String networkID = String.valueOf(System.currentTimeMillis());
+		ProbabilisticNetwork network;
+		if (input.isPresent() && !input.get().trim().isEmpty()) {
+			try {
+				network = loadNet(input.get());
+			} catch (Exception e) {
+				logger.warn("Could not read the NET specification given to 'initialize'", e);
+				return DEFAULT_FAILURE_MESSAGE_JSON;
+			}
+		} else {
+			network = new ProbabilisticNetwork(networkID);
+		}
+		networks.put(networkID, network);
+		logger.debug("Created network {} ({} nodes).", networkID, network.getNodeCount());
 
 		return "{\"id\" : " + networkID + "}";
 	}
@@ -108,8 +146,14 @@ public class UnBBayesRestController {
 
 		logger.info("Disposing network '{}'...", id);
 
-		logger.error("Not implemented yet...");
-
+		if (!id.isPresent() || id.get().trim().isEmpty()) {
+			networks.clear();
+			return DEFAULT_SUCCESS_MESSAGE_JSON;
+		}
+		if (networks.remove(id.get().trim()) == null) {
+			logger.warn("No network with id '{}' to dispose.", id.get());
+			return DEFAULT_FAILURE_MESSAGE_JSON;
+		}
 		return DEFAULT_SUCCESS_MESSAGE_JSON;
 	}
 
@@ -598,6 +642,25 @@ public class UnBBayesRestController {
 			@StringRequestParamOrBody Optional<String> evidence) {
 		logger.error("Not implemented yet");
 		return DEFAULT_FAILURE_MESSAGE_JSON;
+	}
+
+	/**
+	 * @param netSpecification : a network in NET format
+	 * @return the network it describes
+	 * @throws IOException if the text cannot be read as a NET file
+	 */
+	private ProbabilisticNetwork loadNet(String netSpecification) throws IOException {
+		Path file = Files.createTempFile("unbbayes-rest-", ".net");
+		try {
+			Files.writeString(file, netSpecification);
+			Graph graph = new NetIO().load(file.toFile());
+			if (!(graph instanceof ProbabilisticNetwork)) {
+				throw new IOException("Not a Bayes net: " + graph);
+			}
+			return (ProbabilisticNetwork) graph;
+		} finally {
+			Files.deleteIfExists(file);
+		}
 	}
 
 }
