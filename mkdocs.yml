@@ -125,6 +125,7 @@ nav:
           - Experimentar os plug-ins de metáfora: pt/metafora.md
           - Escrever os requisitos de um modelo com o UMP-ST: pt/umpst.md
           - Aprender uma árvore de decisão com o UnBMiner: pt/mineracao-de-dados.md
+          - Experimentar os grafos de decisão multi-entidade: pt/medg.md
           - O Assistente UnBBayes: pt/assistente.md
   - Tutorials:
       - tutorials/index.md
@@ -165,6 +166,8 @@ nav:
           - Write the requirements of a model with the API: tutorials/umpst-api.md
           - Learn a decision tree with UnBMiner: tutorials/data-mining.md
           - Learn a decision tree with the API: tutorials/data-mining-api.md
+          - Try multi-entity decision graphs: tutorials/medg.md
+          - Try MEDG with the API: tutorials/medg-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md

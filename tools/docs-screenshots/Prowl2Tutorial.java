@@ -214,7 +214,7 @@ public class Prowl2Tutorial {
 	}
 
 	/** Waits for the "I/O extension conflict" question: a dialog whose list offers this reader. */
-	private static JDialog waitForReaderQuestion(String reader) throws Exception {
+	static JDialog waitForReaderQuestion(String reader) throws Exception {
 		long end = System.currentTimeMillis() + 60000;
 		while (System.currentTimeMillis() < end) {
 			for (Window w : Window.getWindows()) {

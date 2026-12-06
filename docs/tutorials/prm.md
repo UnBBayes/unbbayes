@@ -140,9 +140,8 @@ stops at the schema.
 
 ## Known issues
 
-- [#533](https://github.com/UnBBayes/unbbayes/issues/533): the other example, `BloodType.sql`, does not load
-  (a misspelt column) and, fixed, cannot be compiled: the plug-in allows only one dependency on the same
-  attribute. Use `BloodType_AUX.sql`.
+- [#533](https://github.com/UnBBayes/unbbayes/issues/533): the other example, `BloodType.sql`, opens but cannot be
+  compiled: the plug-in allows only one dependency on the same attribute. Use `BloodType_AUX.sql`.
 - [#535](https://github.com/UnBBayes/unbbayes/issues/535): a person whose parents are unknown gets the first
   column of the table (B and AB impossible), and impossible evidence gives 0 % everywhere without a message.
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): the compiled network places its nodes at random.

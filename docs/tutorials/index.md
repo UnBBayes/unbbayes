@@ -45,6 +45,7 @@ Short "try it" pages, labelled experimental, tested like the others ([#422](http
 | Metaphor, AFIN metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) (and [AFIN](metaphor-api.md#the-afin-metaphor)) | Verified |
 | UMP-ST / POMC | [Write the requirements of a model with UMP-ST](umpst.md) ([português](../pt/umpst.md)); [with the API](umpst-api.md) | Verified |
 | Data mining | [Learn a decision tree with UnBMiner](data-mining.md) ([português](../pt/mineracao-de-dados.md)); [with the API](data-mining-api.md) | Verified |
+| MEDG (multi-entity decision graphs) | [Try multi-entity decision graphs](medg.md) ([português](../pt/medg.md)); [with the API](medg-api.md) | Verified |
 
 ## Writing a verified tutorial
 

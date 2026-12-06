@@ -79,6 +79,18 @@ UNBBAYES_HOME=target/plugin-check/check/unbbayes.learning-1.3.9-SNAPSHOT-dist \
       $D/plugins/unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT/examples/FraudInPublicProcurement.ubf \
       docs/assets/tutorials/prowl2-rl
     ```
+- `MedgTutorial.java`: the scenario for "Try multi-entity decision graphs" (#681). It answers the "I/O extension
+  conflict" question with **PR-OWL 2 Decision**, loads `fisher.plm`, picks the **SSID generator** in MEBN
+  Options and queries AllowableCatchVolume(NORTHSEA, YEAR2015). The SSID opens in a window of its own; the
+  scenario closes all but two nodes of its evidence tree and scrolls the drawing to them (#687). Run it with
+  `UNBBAYES_HOME` set to the MEDG download (it includes the MEBN and Protégé plug-ins), in English and
+  Portuguese (`docs/assets/tutorials/medg-pt`, with `pt`):
+
+    ```sh
+    D=target/plugin-check/check/unbbayes.prs.medg-0.0.1-SNAPSHOT-dist
+    UNBBAYES_HOME=$D tools/docs-screenshots/capture.sh MedgTutorial \
+      $D/plugins/unbbayes.prs.medg-0.0.1-SNAPSHOT/examples/fisher/fisher.ubf docs/assets/tutorials/medg
+    ```
 - `MetaphorTutorial.java`: the scenario for "Try the metaphor plug-ins" (#505). It needs both metaphor
   plug-ins in one download: copy `target/plugin-check/check/unbbayes.metaphor-*-dist` and add the folder
   `plugins/unbbayes.metaphor.afin-*` of the AFIN download to its `plugins/`. Pass that download's
