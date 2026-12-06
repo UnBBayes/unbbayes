@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.prefs.Preferences;
 
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JInternalFrame;
 import javax.swing.JMenuItem;
@@ -150,6 +151,19 @@ public class AssistantWindow {
 		JMenuItem item = new JMenuItem(text().getString("menuItem"));
 		item.addActionListener(e -> open(frame));
 		return item;
+	}
+
+	/**
+	 * The toolbar button that opens the assistant, placed beside Help (issue #711). It shows the
+	 * sparkle icon, or the word "Assistant" if the icon cannot be loaded.
+	 */
+	public static JButton toolbarButton(final UnBBayesFrame frame) {
+		javax.swing.ImageIcon icon = unbbayes.controller.IconController.getInstance().getAssistantIcon();
+		JButton ret = icon == null ? new JButton(text().getString("toolbarText")) : new JButton(icon);
+		ret.setToolTipText(text().getString("toolbarTip"));
+		ret.getAccessibleContext().setAccessibleName(text().getString("toolbarText"));
+		ret.addActionListener(e -> open(frame));
+		return ret;
 	}
 
 	/** Shows the panel docked or floating, taking it out of where it was. */

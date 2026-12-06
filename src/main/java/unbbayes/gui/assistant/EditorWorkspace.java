@@ -1,9 +1,14 @@
 package unbbayes.gui.assistant;
 
+import java.awt.Cursor;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
@@ -25,7 +30,9 @@ import unbbayes.assistant.Workspace;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
+import unbbayes.controller.SENController;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TreeVariable;
 
 /**
  * The assistant's tools on the network open in an editor window (issue #489).
@@ -38,6 +45,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * </ul>
  */
 public class EditorWorkspace implements Workspace {
+
+	private static final String SHOW = Workspace.SHOW;
 
 	private final NetworkWindow window;
 	private final ActionRegistry registry;
@@ -63,9 +72,12 @@ public class EditorWorkspace implements Workspace {
 		return window;
 	}
 
-	/** True if the window is in edit mode, where applied changes are allowed. */
+	/**
+	 * True: changes are always allowed. In run mode, an edit or an undo first switches the window
+	 * back to edit mode (issue #711).
+	 */
 	public boolean isEditable() {
-		return !window.isCompiled();
+		return true;
 	}
 
 	public ActionResult read(String action, JSONObject args) {
@@ -87,10 +99,8 @@ public class EditorWorkspace implements Workspace {
 		try {
 			return onSwingThread(new Callable<ActionResult>() {
 				public ActionResult call() {
-					if (!isEditable()) {
-						return ActionResult.failed("batch", new ActionException(ActionException.INVALID_ARGUMENTS,
-								"the network is compiled; switch to edit mode to change it"));
-					}
+					// hands-on (#711): an edit after a walkthrough takes the window back to edit mode
+					editMode();
 					final GraphPane canvas = window.getGraphPane();
 					Runnable redraw = new Runnable() {
 						public void run() {
@@ -119,6 +129,177 @@ public class EditorWorkspace implements Workspace {
 		}
 	}
 
+	/**
+	 * Shows evidence and its effect in the user's window (issue #711): compiles the window if it
+	 * is in edit mode (as its Compile button does, without the error dialog: a failure is the
+	 * result), then rebuilds the evidence (what was there, minus what is cleared, plus the new
+	 * findings), propagates, and redraws the evidence tree and the canvas. Hard evidence only;
+	 * soft evidence already in the window is dropped when the evidence is rebuilt.
+	 */
+	public ActionResult show(final JSONObject args) {
+		final SENController sen = window.getNetworkController().getSENController();
+		if (sen == null) {
+			return ActionResult.failed(SHOW, new ActionException(ActionException.INVALID_ARGUMENTS,
+					"this window cannot run inference"));
+		}
+		try {
+			boolean compiledNow = false;
+			if (!onSwingThread(() -> window.isCompiled())) {
+				ActionResult failed = compile(sen);
+				if (failed != null) {
+					return failed;
+				}
+				compiledNow = true;
+			}
+			final boolean compiled = compiledNow;
+			return onSwingThread(() -> evidence(sen, args, compiled));
+		} catch (ActionException e) {
+			return ActionResult.failed(SHOW, e);
+		} catch (Exception e) {
+			return ActionResult.failed(SHOW,
+					new ActionException(ActionException.INTERNAL, "could not show it: " + e.getMessage(), null, e));
+		}
+	}
+
+	/**
+	 * Compiles the window's network and switches it to run mode: the steps of the Compile
+	 * button's {@link unbbayes.controller.CompilationThread}, with the junction tree built on
+	 * the calling thread and Swing work on the Swing thread.
+	 *
+	 * @return null if it worked, else the failure
+	 */
+	private ActionResult compile(final SENController sen) throws Exception {
+		boolean busy = onSwingThread(() -> {
+			if (window.isCompiling()) {
+				return true;
+			}
+			window.setCompiling(true);
+			sen.prepareCompilation();
+			return false;
+		});
+		if (busy) {
+			return ActionResult.failed(SHOW, new ActionException(ActionException.INVALID_ARGUMENTS,
+					"the window is already compiling; try again when it is done"));
+		}
+		final long start = System.currentTimeMillis();
+		try {
+			sen.runCompilation();
+		} catch (final Exception e) {
+			onSwingThread(() -> {
+				window.setCursor(Cursor.getDefaultCursor());
+				window.setCompiling(false);
+				return null;
+			});
+			return ActionResult.failed(SHOW, new ActionException(ActionException.INVALID_ARGUMENTS,
+					"the network does not compile: " + e.getMessage(),
+					"Fix the network first (for example a cycle or a table that does not sum to 1).", e));
+		}
+		onSwingThread(() -> {
+			sen.compilationSucceeded(start);
+			window.changeToPNCompilationPane();
+			window.setCompiling(false);
+			return null;
+		});
+		return null;
+	}
+
+	/** The evidence step of {@link #show}, on the Swing thread, in run mode. */
+	private ActionResult evidence(SENController sen, JSONObject args, boolean compiledNow) throws ActionException {
+		ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
+		NetworkSession names = new NetworkSession(net, new UndoManager(), null); // label and case resolution
+		Map<Node, Integer> findings = new LinkedHashMap<Node, Integer>();
+		for (Node node : net.getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()
+					&& !((TreeVariable) node).hasLikelihood()) {
+				findings.put(node, ((TreeVariable) node).getEvidence());
+			}
+		}
+		List<String> cleared = new ArrayList<String>();
+		if (args.optBoolean("clear_all")) {
+			for (Node node : findings.keySet()) {
+				cleared.add(node.getName());
+			}
+			findings.clear();
+		}
+		JSONArray clear = args.optJSONArray("clear");
+		for (int i = 0; clear != null && i < clear.length(); i++) {
+			Node node = names.node(clear.getString(i));
+			if (findings.remove(node) != null) {
+				cleared.add(node.getName());
+			}
+		}
+		JSONObject evidence = args.optJSONObject("evidence");
+		if (evidence != null) {
+			for (String key : evidence.keySet()) {
+				Node node = names.node(key);
+				if (!(node instanceof TreeVariable)) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS, node.getName() + " cannot take evidence");
+				}
+				findings.put(node, state(node, String.valueOf(evidence.get(key))));
+			}
+		}
+		// rebuild: back to the priors, then every finding, then one propagation
+		sen.getInferenceAlgorithm().reset();
+		for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
+			((TreeVariable) finding.getKey()).addFinding(finding.getValue());
+		}
+		try {
+			sen.getInferenceAlgorithm().propagate();
+		} catch (Exception e) {
+			sen.getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
+			window.getEvidenceTree().updateTree(true);
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"this evidence is impossible in the network: " + e.getMessage(),
+					"Its probability is 0; choose other states.", e);
+		}
+		window.getEvidenceTree().updateTree(false);
+		window.getGraphPane().repaint();
+
+		JSONObject shown = new JSONObject();
+		StringBuilder summary = new StringBuilder();
+		for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
+			String state = finding.getKey().getStateAt(finding.getValue());
+			shown.put(finding.getKey().getName(), state);
+			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(" = ").append(state);
+		}
+		JSONArray posteriors = new JSONArray();
+		JSONArray targets = args.optJSONArray("targets");
+		List<Node> nodes = new ArrayList<Node>();
+		if (targets != null && targets.length() > 0) {
+			for (int i = 0; i < targets.length(); i++) {
+				nodes.add(names.node(targets.getString(i)));
+			}
+		} else {
+			nodes.addAll(net.getNodes());
+		}
+		for (Node node : nodes) {
+			if (!(node instanceof TreeVariable)) {
+				continue;
+			}
+			JSONArray p = new JSONArray();
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				p.put(((TreeVariable) node).getMarginalAt(i));
+			}
+			posteriors.put(new JSONObject().put("node", node.getName())
+					.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", p));
+		}
+		return ActionResult.ok(SHOW,
+				(summary.length() == 0 ? "No evidence" : "Evidence " + summary) + " shown in the window, propagated.",
+				new JSONObject().put("evidence", shown).put("cleared", new JSONArray(cleared))
+						.put("posteriors", posteriors).put("compiledNow", compiledNow),
+				false);
+	}
+
+	/** The index of a state by name, ignoring case if no state matches exactly. */
+	private static int state(Node node, String state) throws ActionException {
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			if (node.getStateAt(i).equalsIgnoreCase(state.trim())) {
+				return i;
+			}
+		}
+		return NetworkSession.stateIndex(node, state); // throws, listing the states
+	}
+
 	public UndoableEdit lastApplied() {
 		return lastApplied;
 	}
@@ -136,9 +317,7 @@ public class EditorWorkspace implements Workspace {
 		try {
 			return onSwingThread(new Callable<Boolean>() {
 				public Boolean call() {
-					if (!isEditable()) {
-						return false; // the canvas's history belongs to edit mode
-					}
+					editMode(); // the canvas's history belongs to edit mode
 					GraphPane canvas = window.getGraphPane();
 					boolean ret = undo ? StepUndo.undo(canvas.getUndoManager(), step)
 							: StepUndo.redo(canvas.getUndoManager(), step);
@@ -149,6 +328,16 @@ public class EditorWorkspace implements Workspace {
 			});
 		} catch (Exception e) {
 			return false;
+		}
+	}
+
+	/**
+	 * Switches the window to edit mode if it is compiled, as its Edit button does; the evidence
+	 * shown in run mode goes with it. Must run on the Swing thread.
+	 */
+	private void editMode() {
+		if (window.isCompiled()) {
+			window.changeToPNEditionPane();
 		}
 	}
 

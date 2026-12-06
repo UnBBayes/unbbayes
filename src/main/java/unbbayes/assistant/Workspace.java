@@ -16,6 +16,9 @@ import unbbayes.actions.ActionResult;
  */
 public interface Workspace {
 
+	/** The assistant's name for {@link #show}, the tool that works in the user's window. */
+	String SHOW = "show_in_window";
+
 	/**
 	 * Runs a read-only action ({@code describe_network}, {@code query}, ...). It must not change
 	 * the user's network, evidence or undo history.
@@ -42,6 +45,19 @@ public interface Workspace {
 	 * @return true if it is now undone
 	 */
 	boolean undo(UndoableEdit step);
+
+	/**
+	 * Shows a step of inference to the user, in their own network (issue #711: the assistant is
+	 * hands-on): compiles it if needed, then clears the evidence of the nodes in {@code clear}
+	 * (all of it with {@code clear_all}), enters {@code evidence} (node to observed state) and
+	 * propagates. Evidence already there and not cleared stays. In the editor, the window
+	 * switches to run mode and its probability bars move.
+	 *
+	 * @param args {@code {"evidence": {...}, "clear": [...], "clear_all": bool, "targets": [...]}}
+	 * @return the evidence now in the network and the posteriors of {@code targets} (all nodes
+	 *         if none), as {@code data.evidence} and {@code data.posteriors}
+	 */
+	ActionResult show(JSONObject args);
 
 	/**
 	 * Redoes {@code step} if it is the next edit the history would redo.

@@ -46,6 +46,48 @@ public class SessionWorkspace implements Workspace {
 		return result;
 	}
 
+	/**
+	 * Runs {@link Workspace#show} with the core's actions on the session: clear_evidence,
+	 * set_evidence, then query. The session keeps the evidence, as a window would.
+	 */
+	public ActionResult show(JSONObject args) {
+		if (args.optBoolean("clear_all")) {
+			ActionResult r = registry.run(session, "clear_evidence", new JSONObject());
+			if (!r.isOk()) {
+				return relabel(r);
+			}
+		} else if (args.optJSONArray("clear") != null && args.optJSONArray("clear").length() > 0) {
+			ActionResult r = registry.run(session, "clear_evidence", new JSONObject().put("nodes", args.getJSONArray("clear")));
+			if (!r.isOk()) {
+				return relabel(r);
+			}
+		}
+		JSONObject evidence = args.optJSONObject("evidence");
+		if (evidence != null && evidence.length() > 0) {
+			ActionResult r = registry.run(session, "set_evidence", new JSONObject().put("evidence", evidence));
+			if (!r.isOk()) {
+				return relabel(r);
+			}
+		}
+		JSONObject query = new JSONObject();
+		if (args.optJSONArray("targets") != null && args.getJSONArray("targets").length() > 0) {
+			query.put("targets", args.getJSONArray("targets"));
+		}
+		ActionResult r = registry.run(session, "query", query);
+		if (!r.isOk()) {
+			return relabel(r);
+		}
+		JSONObject data = r.getData();
+		return ActionResult.ok(Workspace.SHOW, "Shown: " + r.getSummary(), new JSONObject()
+				.put("evidence", data.optJSONObject("evidence")).put("posteriors", data.optJSONArray("posteriors"))
+				.put("compiledNow", data.optBoolean("compiledNow")), false);
+	}
+
+	/** A failed core action, reported as the show step's failure. */
+	private static ActionResult relabel(ActionResult failed) {
+		return ActionResult.failed(Workspace.SHOW, failed.getError());
+	}
+
 	public UndoableEdit lastApplied() {
 		return lastApplied;
 	}

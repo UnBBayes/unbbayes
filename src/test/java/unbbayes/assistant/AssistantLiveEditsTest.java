@@ -1,5 +1,7 @@
 package unbbayes.assistant;
 
+import java.util.List;
+import java.util.ArrayList;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -113,6 +115,42 @@ public class AssistantLiveEditsTest {
 		assertEquals("Step 2: the arrow, about 0.37 strong.", turn.getChanges().get(1).getNote());
 		assertEquals("Done.", turn.getText());
 		assertTrue(turn.getUnsupportedNumbers().toString(), turn.getUnsupportedNumbers().contains("0.37"));
+	}
+
+	/**
+	 * Hands-on (#711): show_in_window enters the evidence in the user's network and is reported
+	 * as it happens, in order, after the note that announced it; its numbers count as known.
+	 */
+	@Test
+	public void showInWindowIsStreamedAndItsNumbersAreKnown() throws Exception {
+		final List<String> order = new ArrayList<String>();
+		assistant.setListener(new Assistant.Listener() {
+			public void note(String text) {
+				order.add("note:" + text);
+			}
+
+			public void shown(Assistant.Shown shown) {
+				order.add("shown:" + shown.getEvidence());
+			}
+		});
+		ActionResult expected = registry.run(session, "query", new JSONObject().put("targets", new JSONArray().put("Disease"))
+				.put("evidence", new JSONObject().put("Test", "positive")));
+		double p = expected.getData().getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
+		model.calls("First, a positive test.", "show_in_window", "{'evidence': {'Test': 'positive'}}")
+				.text(String.format(java.util.Locale.ROOT, "Disease rose to %.3f.", p));
+		Assistant.Turn turn = assistant.ask("Walk me through a positive test.");
+		assertEquals("[note:First, a positive test., shown:{\"Test\":\"positive\"}]", order.toString());
+		assertEquals(1, turn.getShown().size());
+		assertTrue("the evidence stays in the network", session.getEvidence().containsKey("Test"));
+		assertTrue(turn.getUnsupportedNumbers().toString(), turn.getUnsupportedNumbers().isEmpty());
+		assertEquals("no 'ran' line for a shown step", 0, turn.getSteps().size());
+
+		// Clear from the card; the model hears of it next time
+		assertTrue(assistant.clearShown());
+		assertTrue(session.getEvidence().isEmpty());
+		model.text("OK.");
+		assistant.ask("And now?");
+		assertTrue(lastUserMessage(), lastUserMessage().contains("the user cleared the evidence"));
 	}
 
 	/** A failing edit changes nothing; the model gets the error and can fix it in the same turn. */

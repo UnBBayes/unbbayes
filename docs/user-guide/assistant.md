@@ -6,13 +6,19 @@
     UnBBayes computes every number. If the assistant states a number that no UnBBayes tool
     produced, the panel flags it in red.
 
-The assistant is a tutor that sits beside the editor. Ask it about the network that's open
-("How likely is lung cancer if the X-ray is abnormal?", "Why are these two nodes
-independent?") or about UnBBayes itself ("How do I learn a network from data?").
+The assistant is a hands-on helper that sits beside the editor and works in your window. It
+builds or fixes your network, fills in tables, and shows how evidence changes the
+probabilities, one step at a time, explaining each step as it does it. Ask "If the X-ray is
+abnormal, how likely is lung cancer? Show me." and it sets the evidence in your window,
+propagates, and tells you what moved. General questions belong in your usual chat tool; this
+one is for doing the work in UnBBayes.
 
 - **Numbers come from UnBBayes.** To answer, it runs the same operations you would: queries,
   conditional probability tables, d-separation and expected utilities. Under each answer it
   lists what it ran.
+- **It shows, not just tells.** To show the effect of evidence, it compiles the network, sets
+  the evidence in your window and propagates, so you watch the bars move. A blue card says
+  what it set, and **Clear** on the card puts the network back to its prior probabilities.
 - **Changes happen in your network, and one click takes them back.** When you ask for a
   change, the assistant makes it right away. A card in the chat says what changed, in plain
   words ("Added node Fever", "Linked B → Fever"), and the changed nodes are selected in the
@@ -25,13 +31,14 @@ independent?") or about UnBBayes itself ("How do I learn a network from data?").
 
 ## Open it
 
-Choose **Help > UnBBayes Assistant...**. It opens as a panel on the right of the main window;
+Click the sparkle button next to Help in the toolbar, or choose **Help > UnBBayes
+Assistant...**. It opens as a panel on the right of the main window;
 drag its edge to resize it. **Float** in its header moves it to a window of its own, and
 **Dock** puts it back. UnBBayes remembers your choice.
 
 The assistant works on whichever network window is selected when you send a message. It
 handles Bayesian networks and influence diagrams for now. To change the network, it must be in
-edit mode, not compiled.
+edit mode; if it's compiled, the assistant switches it back to edit mode first.
 
 If no network is open, the assistant starts a new one when you send a message, so you can ask
 it to build one with you. The note it shows has an **Open a file...** link if you meant to work
@@ -49,7 +56,11 @@ The first time, pick the model service:
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
-`ollama pull llama3.2` in a terminal. Without a model, Gemini is selected; click **Get a key**
+`ollama pull qwen3.5:9b` in a terminal. It's the default because, in our tests on hands-on
+tasks, it was the model that most often showed results in the window and built complete
+networks, at a few seconds per answer. If several models are installed, UnBBayes picks the
+first of qwen3.5:9b, gemma4:12b, nemotron-3.5-lightning:30b, gpt-oss:20b, qwen3:8b and
+llama3.2. Without a model, Gemini is selected; click **Get a key**
 to get a free one.
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you
@@ -57,6 +68,16 @@ can read that file. UnBBayes ships with no key and sends nothing until you send 
 
 ![Setting up the assistant](../assets/user-guide/assistant-setup-light.png#only-light)
 ![Setting up the assistant](../assets/user-guide/assistant-setup-dark.png#only-dark)
+
+## Watch it in your window
+
+Ask it to show you something, for example "If the X-ray is abnormal, how likely is lung cancer?
+Show me." The assistant says what it's about to do, sets the evidence in your window and
+propagates. The blue card lists the evidence it set; **Clear** removes it. Then it explains
+what changed, with numbers from UnBBayes.
+
+![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-light.png#only-light)
+![The assistant set X = yes in the window and explains how lung cancer and tuberculosis moved](../assets/user-guide/assistant-walkthrough-dark.png#only-dark)
 
 ## Ask and change
 
@@ -88,8 +109,9 @@ line.
 - The card's **Undo** takes back only its own change. If you edited the network after it,
   the card says so: use **Edit > Undo** to step back through your edits first.
 - Answers can include tables, lists and headings.
-- Queries run on a copy of the network. Asking a question never compiles, resets or clears
-  the evidence in your window.
+- When it shows evidence, the assistant compiles your network and changes the evidence in
+  your window; that's the point. When it only needs a number for itself, it queries a copy,
+  which leaves your window alone.
 - **New chat** forgets the conversation. **Settings** changes the service, model or key.
 - Developers: the assistant's engine is GUI-free (`unbbayes.assistant`). It is built on the
   [action layer](../developer/action-layer.md), which the MCP server (in review) uses too.

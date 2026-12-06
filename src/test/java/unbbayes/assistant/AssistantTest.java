@@ -302,6 +302,9 @@ public class AssistantTest {
 		// issue #664: query for probabilities; ask only for tables listed as defaults
 		String prompt = Assistant.systemPrompt(Locale.ENGLISH);
 		assertTrue(prompt, prompt.contains("call query"));
+		// issue #711: hands-on, evidence questions are shown in the window
+		assertTrue(prompt, prompt.contains("call show_in_window"));
+		assertTrue(prompt, prompt.contains("not a general chatbot"));
 		assertTrue(prompt, prompt.contains("defaultTables"));
 	}
 }

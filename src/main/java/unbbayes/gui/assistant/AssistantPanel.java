@@ -345,7 +345,7 @@ public class AssistantPanel extends JPanel {
 		Provider provider = (Provider) providerBox.getSelectedItem();
 		String model = provider.getDefaultModel();
 		if (provider == Provider.OLLAMA && ollamaModels != null && !ollamaModels.isEmpty()) {
-			model = ollamaModels.get(0);
+			model = unbbayes.assistant.LocalModels.pick(ollamaModels); // the best installed one (#711)
 		}
 		modelField.setText(model);
 		urlField.setText(provider.getBaseUrl());
@@ -655,6 +655,12 @@ public class AssistantPanel extends JPanel {
 			}
 			return;
 		}
+		if ("clear".equals(what[0])) {
+			if (!busy && assistant != null) {
+				status.setText(text(assistant.clearShown() ? "evidenceCleared" : "clearFailed"));
+			}
+			return;
+		}
 		if ("open".equals(what[0])) {
 			if (!busy) {
 				targets.open();
@@ -710,6 +716,9 @@ public class AssistantPanel extends JPanel {
 
 	private void run(final Work work) {
 		setBusy(true);
+		if (assistant != null) {
+			assistant.setListener(live());
+		}
 		new SwingWorker<Assistant.Turn, Void>() {
 			private ChatClient.ChatException error;
 
@@ -750,26 +759,49 @@ public class AssistantPanel extends JPanel {
 		status.setText(busy ? text("thinking") : " ");
 	}
 
-	/** Shows a turn: what ran, the answer, flags, sources, the changes made and any proposal. */
-	void show(Assistant.Turn turn) {
-		// what ran, then the changes made, then the answer that talks about them
-		StringBuilder ran = new StringBuilder();
-		for (Assistant.Step step : turn.getSteps()) {
-			ran.append("<div class='step'>").append(step.isOk() ? "&#10003; " : "&#10007; ")
-					.append(escape(step.isOk() ? text("ran", step.getTool()) : text("failed", step.getTool())))
-					.append(" &middot; ").append(escape(step.getSummary())).append("</div>");
-		}
-		if (ran.length() > 0) {
-			parts.add("<div class='steps'>" + ran + "</div>");
-		}
-		for (Assistant.Change change : turn.getChanges()) {
-			changes.put(change.getId(), change);
-			if (!change.getNote().trim().isEmpty()) {
-				// why and how, before the change it explains (a step of a live tutorial, #711)
-				parts.add("<div class='msg'>" + markdown(change.getNote()) + "</div>");
+	/**
+	 * The listener that puts each part of a turn in the conversation as it happens (issue #711):
+	 * what the model says it is about to do, each tool that ran, each change and each piece of
+	 * evidence shown in the window. A walkthrough reads step by step, in time with the window.
+	 */
+	private Assistant.Listener live() {
+		return new Assistant.Listener() {
+			public void note(final String text) {
+				later(() -> parts.add("<div class='msg'>" + markdown(text) + "</div>"));
 			}
-			parts.add(change);
-		}
+
+			public void step(final Assistant.Step step) {
+				later(() -> parts.add("<div class='steps'><div class='step'>" + (step.isOk() ? "&#10003; " : "&#10007; ")
+						+ escape(step.isOk() ? text("ran", step.getTool()) : text("failed", step.getTool()))
+						+ " &middot; " + escape(step.getSummary()) + "</div></div>"));
+			}
+
+			public void change(final Assistant.Change change) {
+				later(() -> {
+					changes.put(change.getId(), change);
+					parts.add(change);
+				});
+			}
+
+			public void shown(final Assistant.Shown shown) {
+				later(() -> parts.add(shown));
+			}
+
+			/** Adds on the Swing thread, then redraws. */
+			private void later(final Runnable add) {
+				SwingUtilities.invokeLater(() -> {
+					add.run();
+					render();
+				});
+			}
+		};
+	}
+
+	/**
+	 * Ends a turn: the answer, its flags and sources, and any proposal. What ran, the changes and
+	 * the evidence shown are already in the conversation (see {@link #live()}).
+	 */
+	void show(Assistant.Turn turn) {
 		StringBuilder body = new StringBuilder("<div class='msg'>");
 		if (!turn.getText().trim().isEmpty()) {
 			body.append(markdown(turn.getText()));
@@ -835,14 +867,45 @@ public class AssistantPanel extends JPanel {
 		return ret.toString();
 	}
 
-	/** A card's background and text colours: green for a change, red for a removal, grey when undone. */
+	/**
+	 * Evidence shown in the window, as a blue card (issue #711): what was observed and cleared,
+	 * with a Clear link that takes the window back to the priors.
+	 */
+	String shownCard(Assistant.Shown shown) {
+		StringBuilder lines = new StringBuilder();
+		JSONObject evidence = shown.getEvidence();
+		for (String node : new java.util.TreeSet<String>(evidence.keySet())) {
+			lines.append("&#9679; ").append(escape(text("evidenceLine", node, evidence.getString(node)))).append("<br>");
+		}
+		for (String node : shown.getCleared()) {
+			lines.append("&#9675; ").append(escape(text("clearedLine", node))).append("<br>");
+		}
+		if (lines.length() == 0) {
+			lines.append(escape(text("noEvidence"))).append("<br>");
+		}
+		Color[] colours = cardColours("shown");
+		String style = " style='color: " + hex(colours[1], "#000000") + "'";
+		StringBuilder ret = new StringBuilder("<table class='card' data-kind='shown' width='100%' cellspacing='0' "
+				+ "cellpadding='6' bgcolor='").append(hex(colours[0], "#eeeeee")).append("'><tr><td").append(style)
+				.append("><b>&#9673; ").append(escape(text("shown"))).append("</b></td><td align='right'>");
+		if (evidence.length() > 0) {
+			ret.append("<a href='").append(LINK).append("clear/").append(shown.getId()).append("'>")
+					.append(escape(text("clearEvidence"))).append("</a>");
+		}
+		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
+				.append("</td></tr></table>");
+		return ret.toString();
+	}
+
+	/** A card's background and text colours: green for a change, red for a removal, grey when undone, blue when shown. */
 	private static Color[] cardColours(String kind) {
 		Color fg = UIManager.getColor("Label.foreground");
 		Color bg = panelBackground();
 		if ("undone".equals(kind)) {
 			return new Color[] { mix(bg, fg, 0.06), UIManager.getColor("Label.disabledForeground") };
 		}
-		Color hue = "removed".equals(kind) ? new Color(0xd0, 0x3e, 0x3e) : new Color(0x2e, 0x9d, 0x5b);
+		Color hue = "removed".equals(kind) ? new Color(0xd0, 0x3e, 0x3e)
+				: "shown".equals(kind) ? new Color(0x2f, 0x6f, 0xd6) : new Color(0x2e, 0x9d, 0x5b);
 		return new Color[] { mix(bg, hue, 0.14), mix(fg, hue, 0.55) };
 	}
 
@@ -951,7 +1014,8 @@ public class AssistantPanel extends JPanel {
 	private String body() {
 		StringBuilder ret = new StringBuilder();
 		for (Object part : parts) {
-			ret.append(part instanceof Assistant.Change ? card((Assistant.Change) part) : part);
+			ret.append(part instanceof Assistant.Change ? card((Assistant.Change) part)
+					: part instanceof Assistant.Shown ? shownCard((Assistant.Shown) part) : part);
 		}
 		return ret.toString();
 	}

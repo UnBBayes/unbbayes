@@ -6,12 +6,18 @@
     números são todos calculados pelo UnBBayes. Se o assistente citar um número que nenhuma
     ferramenta do UnBBayes produziu, o painel marca o número em vermelho.
 
-O assistente é um tutor ao lado do editor. Pergunte sobre a rede aberta ("Qual a chance de
-câncer de pulmão se o raio X for anormal?") ou sobre o UnBBayes ("Como aprendo uma rede a
-partir de dados?").
+O assistente é um ajudante prático ao lado do editor, que trabalha na sua janela. Ele monta
+ou corrige a sua rede, preenche tabelas e mostra como as evidências mudam as probabilidades,
+um passo de cada vez, explicando cada passo. Peça "Se o raio X for anormal, qual a chance de
+câncer de pulmão? Me mostre." e ele marca a evidência na sua janela, propaga e explica o que
+mudou. Perguntas gerais ficam para o seu chat de costume; este é para fazer o trabalho no
+UnBBayes.
 
 - **Os números vêm do UnBBayes.** Para responder, ele faz consultas, lê tabelas e calcula
   d-separação e utilidades esperadas, e mostra o que executou.
+- **Ele mostra, não só conta.** Para mostrar o efeito de uma evidência, ele compila a rede,
+  marca a evidência na sua janela e propaga. Um cartão azul diz o que ele marcou, e **Limpar**
+  no cartão volta às probabilidades a priori.
 - **As mudanças acontecem na sua rede, e um clique desfaz.** Quando você pede uma mudança, o
   assistente faz na hora. Um cartão na conversa diz o que mudou ("Nó Fever adicionado",
   "Ligação B → Fever criada") e os nós alterados ficam selecionados no grafo. **Desfazer** no
@@ -21,7 +27,8 @@ partir de dados?").
   **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
 - **Ele cita a documentação** deste site.
 
-Para abrir, use **Ajuda > Assistente UnBBayes...**. Ele abre como um painel à direita da
+Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas, ou use
+**Ajuda > Assistente UnBBayes...**. Ele abre como um painel à direita da
 janela principal. **Soltar**, no topo do painel, leva o assistente para uma janela própria, e
 **Fixar** o traz de volta.
 
@@ -34,7 +41,8 @@ explica antes de cada passo por que e como fazer à mão. Cada passo tem seu car
 
 Na primeira vez, escolha o serviço:
 
-- o **Ollama** neste computador, gratuito, e a rede não sai do computador;
+- o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
+  modelo padrão: `ollama pull qwen3.5:9b`);
 - o **Google Gemini**, com uma chave gratuita;
 - o **GitHub Models**;
 - uma chave paga.

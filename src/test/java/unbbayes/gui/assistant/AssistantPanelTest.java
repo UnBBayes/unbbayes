@@ -115,17 +115,17 @@ public class AssistantPanelTest {
 	@Test
 	public void setupSavesSettingsAndThenChats() throws Exception {
 		File settings = folder.newFolder();
-		model.ollamaModels = Arrays.asList("llama3.2:latest");
+		model.ollamaModels = Arrays.asList("llama3.2:latest", "qwen3.5:9b");
 		AssistantPanel panel = panel(settings);
 		assertTrue("no settings yet: the setup screen", panel.getConversationHtml().isEmpty());
 
-		// with a running Ollama that has a model, Ollama and its model are the default
+		// with a running Ollama that has models, Ollama and the best of them are the default (#711)
 		SwingUtilities.invokeAndWait(() -> panel.saveSetupForTest());
 		AssistantSettings saved = AssistantSettings.load(settings);
 		assertEquals(Provider.OLLAMA, saved.getProvider());
-		assertEquals("llama3.2:latest", saved.getModel());
+		assertEquals("qwen3.5:9b", saved.getModel());
 		assertNull(saved.getApiKey());
-		assertTrue(panel.getConversationHtml().contains("I take every number from UnBBayes"));
+		assertTrue(panel.getConversationHtml().contains("Every number comes from UnBBayes"));
 	}
 
 	@Test
@@ -265,7 +265,7 @@ public class AssistantPanelTest {
 		model.text("About 49%.");
 		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "ask/1"));
 		settle(panel);
-		assertTrue(panel.getConversationHtml().contains("How likely is lung cancer if the X-ray is abnormal?"));
+		assertTrue(panel.getConversationHtml().contains("Show me how evidence changes the probabilities in this network."));
 		assertTrue(panel.getConversationHtml().contains("About 49%."));
 	}
 
@@ -378,6 +378,59 @@ public class AssistantPanelTest {
 		assertEquals("empty: the minimum", AssistantPanel.MIN_INPUT_ROWS, heights[0]);
 		assertEquals("five lines", 5, heights[1]);
 		assertEquals("capped", AssistantPanel.MAX_INPUT_ROWS, heights[2]);
+	}
+
+	/**
+	 * A walkthrough (#711): the note, the blue evidence card and the answer appear in order; the
+	 * card's Clear link takes the evidence out.
+	 */
+	@Test
+	public void evidenceShowsAsACardWithClear() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls("Let's say we know it is flu.", "show_in_window", "{'evidence': {'Flu': 'yes'}}")
+				.text("Now Flu is certain.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Show me flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		int note = html.indexOf("Let's say we know it is flu.");
+		int card = html.indexOf("Shown in your window");
+		int answer = html.indexOf("Now Flu is certain.");
+		assertTrue(html, note >= 0 && card > note && answer > card);
+		assertTrue(html, html.contains("Flu = yes"));
+		assertTrue(html, html.contains("data-kind='shown'"));
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "clear/1'"));
+		assertTrue(session.getEvidence().containsKey("Flu"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "clear/1"));
+		assertTrue(session.getEvidence().isEmpty());
+		assertEquals("Evidence cleared; the window shows the priors.", panel.getStatusForTest());
+	}
+
+	/**
+	 * The same walkthrough on a real editor window (its show compiles on the Swing thread): the
+	 * card still comes before the answer.
+	 */
+	@Test
+	public void evidenceCardOrderInTheEditor() throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final unbbayes.prs.bn.ProbabilisticNetwork net = (unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO()
+				.load(new File(getClass().getResource("/ChestClinic2.net").toURI()));
+		final unbbayes.gui.NetworkWindow[] window = new unbbayes.gui.NetworkWindow[1];
+		SwingUtilities.invokeAndWait(() -> window[0] = new unbbayes.gui.NetworkWindow(net));
+		final AssistantPanel.Target target = AssistantWindow.target(new EditorWorkspace(window[0], registry));
+		final AssistantPanel[] panel = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> panel[0] = new AssistantPanel(() -> target, settings, model, Locale.ENGLISH));
+		String node = net.getNodes().get(0).getName();
+		String state = net.getNodes().get(0).getStateAt(0);
+		model.calls("First the finding.", "query", "{'targets': ['" + node + "']}", "show_in_window",
+				"{'evidence': {'" + node + "': '" + state + "'}}")
+				.text("The answer.");
+		SwingUtilities.invokeAndWait(() -> panel[0].sendForTest("Show me."));
+		settle(panel[0]);
+		String html = panel[0].getConversationHtml();
+		int card = html.indexOf("Shown in your window");
+		int answer = html.indexOf("The answer.");
+		assertTrue(html, card >= 0 && answer > card);
 	}
 
 	/** The header's Dock/Float button follows the host; the close button shows only when docked. */

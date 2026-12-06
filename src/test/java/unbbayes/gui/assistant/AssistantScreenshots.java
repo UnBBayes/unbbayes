@@ -46,6 +46,9 @@ public class AssistantScreenshots {
 			docked(theme, Locale.ENGLISH, new File(out, "assistant-docked-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
 		docked(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-docked-pt-light.png"));
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			walkthrough(theme, new File(out, "assistant-walkthrough-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -236,6 +239,85 @@ public class AssistantScreenshots {
 			}
 			frame[0].dispose();
 			Locale.setDefault(previous);
+		});
+	}
+
+	/**
+	 * A walkthrough in the user's window (issue #711): asia is open, the user asks about an
+	 * abnormal X-ray, and the assistant enters the evidence in the window, which compiles and
+	 * shows its probability bars, with a blue card in the chat. The numbers are UnBBayes's.
+	 */
+	private static void walkthrough(Theme theme, File file) throws Exception {
+		final ActionRegistry registry = ActionRegistry.standard();
+		final NetworkSession session = new NetworkSession();
+		registry.run(session, "open_network", new JSONObject().put("path", new File("examples/bn/net/asia.net").getAbsolutePath()));
+		JSONObject prior = registry.run(session, "query", new JSONObject().put("targets", new JSONArray().put("L"))).getData();
+		JSONObject after = registry.run(session, "query", new JSONObject().put("targets", new JSONArray().put("L").put("T"))
+				.put("evidence", new JSONObject().put("X", "yes"))).getData();
+		double l0 = prior.getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
+		double l1 = after.getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
+		double t1 = after.getJSONArray("posteriors").getJSONObject(1).getJSONArray("probabilities").getDouble(0);
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls("I'll mark the X-ray as abnormal in your window and propagate, so you can watch the bars move.",
+				"query", "{'targets': ['L', 'T']}", "show_in_window", "{'evidence': {'X': 'yes'}, 'targets': ['L', 'T']}");
+		model.text(String.format(Locale.ROOT, "Lung cancer went from %.1f%% to **%.1f%%**, and tuberculosis to %.1f%%. "
+				+ "The X-ray is positive with either disease, so both rise. Next, want to add that the patient smokes "
+				+ "and see which explanation wins?", l0 * 100, l1 * 100, t1 * 100));
+
+		File home = Files.createTempDirectory("assistant-shots").toFile();
+		System.setProperty("user.home", home.getPath());
+		File settings = new File(home, ".unbbayes");
+		AssistantSettings ollama = AssistantSettings.of(Provider.OLLAMA, null);
+		ollama.setModel("qwen3.5:9b");
+		ollama.save(settings);
+		final unbbayes.gui.UnBBayesFrame[] frame = new unbbayes.gui.UnBBayesFrame[1];
+		final AssistantWindow[] assistant = new AssistantWindow[1];
+		SwingUtilities.invokeAndWait(() -> {
+			theme.apply();
+			frame[0] = new unbbayes.controller.MainController().getScreen();
+			frame[0].setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			frame[0].setExtendedState(JFrame.NORMAL);
+			try {
+				unbbayes.gui.NetworkWindow window = new unbbayes.gui.NetworkWindow(
+						(unbbayes.prs.bn.ProbabilisticNetwork) new unbbayes.io.NetIO().load(new File("examples/bn/net/asia.net")));
+				frame[0].addWindow(window);
+				window.setVisible(true);
+				window.setSelected(true);
+				window.setMaximum(true);
+			} catch (Exception e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0] = new AssistantWindow(frame[0], settings, model, Locale.ENGLISH);
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			frame[0].setBounds(frame[0].getX(), frame[0].getY(), 1360, 820);
+			frame[0].validate();
+			assistant[0].place(true);
+		});
+		Thread.sleep(300);
+		ask(assistant[0].getPanel(), "If the X-ray is abnormal, how likely is lung cancer? Show me.");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			assistant[0].getPanel().scrollToEnd();
+			java.awt.Container content = frame[0].getContentPane();
+			content.validate();
+			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2, BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			content.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0].hide();
+			for (javax.swing.JInternalFrame w : frame[0].getDesktop().getAllFrames()) {
+				w.dispose();
+			}
+			frame[0].dispose();
 		});
 	}
 

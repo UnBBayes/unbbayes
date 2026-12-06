@@ -1866,6 +1866,8 @@ public class UnBBayesFrame extends JFrame {
 		jtbWindow.add(tile);
 		jtbWindow.add(tileHorizontally);
 		jtbHelp.add(help);
+		// the assistant, beside help, so it is easy to find (issue #711)
+		jtbHelp.add(unbbayes.gui.assistant.AssistantWindow.toolbarButton(this));
 
 		// add the tool bars to the topPanel
 		topPanel.add(jtbNew);
