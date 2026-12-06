@@ -8,29 +8,35 @@ Correct = every state within 0.01 of UnBBayes's exact posterior. Error = mean of
 
 | Model | Arm | Questions | Correct | Mean error | Input tokens | Output tokens | Seconds | Tool calls | Cost (USD) |
 |---|---|---|---|---|---|---|---|---|---|
-| claude:sonnet | code | 17 | 17 (100%) | 0.000 | 8854 | 2540 | 17.4 | 0.0 | 0.0511 |
-| claude:sonnet | direct | 17 | 17 (100%) | 0.000 | 8854 | 2799 | 20.6 | 0.0 | 0.0541 |
-| claude:sonnet | tool | 17 | 17 (100%) | 0.000 | 31925 | 260 | 6.7 | 2.0 | 0.0217 |
-| ollama:gpt-oss:20b | code | 6 | 4 (67%) | 0.116 | 2166 | 4630 | 71.3 | 0.0 | - |
-| ollama:gpt-oss:20b | direct | 7 | 4 (57%) | 0.196 | 3180 | 3441 | 65.5 | 0.0 | - |
-| ollama:gpt-oss:20b | tool | 6 | 5 (83%) | 0.073 | 11897 | 1604 | 36.4 | 2.2 | - |
+| claude:haiku | code | 7 | 7 (100%) | 0.000 | 8539 | 10677 | 38.8 | 0.0 | 0.0064 |
+| claude:haiku | direct | 7 | 7 (100%) | 0.000 | 8543 | 7641 | 31.2 | 0.0 | 0.0050 |
+| claude:haiku | tool | 7 | 7 (100%) | 0.000 | 33785 | 328 | 6.5 | 2.0 | 0.0014 |
+| claude:sonnet | code | 20 | 20 (100%) | 0.000 | 9497 | 2450 | 16.9 | 0.0 | 0.0528 |
+| claude:sonnet | direct | 20 | 20 (100%) | 0.000 | 9505 | 2866 | 21.2 | 0.0 | 0.0573 |
+| claude:sonnet | tool | 20 | 20 (100%) | 0.000 | 32448 | 263 | 6.7 | 2.0 | 0.0226 |
+| ollama:gpt-oss:20b | code | 7 | 4 (57%) | 0.242 | 4675 | 7397 | 124.6 | 0.0 | - |
+| ollama:gpt-oss:20b | direct | 8 | 4 (50%) | 0.296 | 4013 | 4511 | 93.3 | 0.0 | - |
+| ollama:gpt-oss:20b | tool | 7 | 6 (86%) | 0.063 | 12042 | 1396 | 31.7 | 2.1 | - |
 | ollama:qwen3:8b | code | 1 | 1 (100%) | 0.000 | 158 | 1731 | 35.9 | 0.0 | - |
 | ollama:qwen3:8b | direct | 2 | 2 (100%) | 0.000 | 352 | 5754 | 130.9 | 0.0 | - |
 | ollama:qwen3:8b | tool | 1 | 1 (100%) | 0.000 | 11270 | 1215 | 28.8 | 5.0 | - |
 
 Correct answers by network (nodes):
 
-| Model | Arm | disease (2) | asia (8) | random10 (10) | random20 (20) | random35 (35) | alarm (37) |
-|---|---|---|---|---|---|---|---|
-| claude:sonnet | code | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 |
-| claude:sonnet | direct | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 |
-| claude:sonnet | tool | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 |
-| ollama:gpt-oss:20b | code | 1/1 | 2/4 | - | - | - | 1/1 |
-| ollama:gpt-oss:20b | direct | 1/1 | 3/4 | - | - | - | 0/2 |
-| ollama:gpt-oss:20b | tool | 1/1 | 3/4 | - | - | - | 1/1 |
-| ollama:qwen3:8b | code | 1/1 | - | - | - | - | - |
-| ollama:qwen3:8b | direct | 1/1 | 1/1 | - | - | - | - |
-| ollama:qwen3:8b | tool | 1/1 | - | - | - | - | - |
+| Model | Arm | disease (2) | asia (8) | random10 (10) | random20 (20) | random35 (35) | alarm (37) | random50 (50) |
+|---|---|---|---|---|---|---|---|---|
+| claude:haiku | code | 1/1 | 4/4 | - | - | - | 2/2 | - |
+| claude:haiku | direct | 1/1 | 4/4 | - | - | - | 2/2 | - |
+| claude:haiku | tool | 1/1 | 4/4 | - | - | - | 2/2 | - |
+| claude:sonnet | code | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| claude:sonnet | direct | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| claude:sonnet | tool | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| ollama:gpt-oss:20b | code | 1/1 | 2/4 | - | - | - | 1/2 | - |
+| ollama:gpt-oss:20b | direct | 1/1 | 3/4 | - | - | - | 0/3 | - |
+| ollama:gpt-oss:20b | tool | 1/1 | 3/4 | - | - | - | 2/2 | - |
+| ollama:qwen3:8b | code | 1/1 | - | - | - | - | - | - |
+| ollama:qwen3:8b | direct | 1/1 | 1/1 | - | - | - | - | - |
+| ollama:qwen3:8b | tool | 1/1 | - | - | - | - | - | - |
 
 ## Experiment 2: build on the fly (only variable names, states and descriptions)
 

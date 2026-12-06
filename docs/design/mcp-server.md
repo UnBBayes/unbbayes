@@ -692,7 +692,7 @@ asks what the MCP use cases need from it, and in what order.
 | Hybrid | none | MMHC, H2PC |
 | Continuous optimization | none | NOTEARS, DAGMA and successors (their benchmark gains are debated, so they are not a priority here) |
 | Classifiers | TAN (Chow–Liu), BAN | the same, plus many others |
-| Parameters | counts with add-one smoothing; virtual (likelihood) evidence | Dirichlet/BDeu priors; **EM for missing values and latent variables** |
+| Parameters | counts with add-one smoothing; EM for missing values in parameter learning (`LearningToolkit`, fixed in #363); virtual (likelihood) evidence | Dirichlet/BDeu priors; **EM for missing values and latent variables** |
 | Background knowledge | the K2 order | required and forbidden arcs, tiers, partial orders: **exactly how LLM knowledge enters** |
 | Data types | discrete only | discrete, Gaussian, mixed |
 | Known problems | incremental structure learning does nothing; TAN's search is exponential | — |
@@ -703,8 +703,9 @@ asks what the MCP use cases need from it, and in what order.
    climbing; Dirichlet priors taken from the current CPTs (the `fit_cpts` of §6.3). This is small
    work in Java (days) and has the most leverage: the literature (§3, findings 5 and 7) and our
    pilot (§5) point to hybrid as the best route.
-2. **Learning from counts and partial tables:** CPTs from aggregate counts (trivial), and EM for
-   rows with missing values (one to two weeks).
+2. **Learning from counts and partial tables:** CPTs from aggregate counts (trivial). EM for rows
+   with missing values already exists in parameter learning (#363); the work is to expose it
+   through `fit_cpts` and test it on partial business tables (days, not weeks).
 3. **Better search** (tabu, restarts, PC-stable, GES): weeks each. They matter for "learn the
    whole structure from a clean data set", which is not the main scenario here.
 
@@ -764,7 +765,7 @@ this design.
 |---|---|---|
 | 0. Land what exists | `.mcpb` extension (PR #680), HTTP transport (PR #725), this design (#730) | #679, #724, #730 |
 | 1. Build on the fly | `create_network` and `check_network`; provenance and counts; the medical demo | #734, #735, #741 |
-| 2. Data and hybrid | Learning constraints, priors and EM; `load_data`, `learn_network`, `fit_cpts`; `sensitivity`; "why" tools | #737, #736, #738, #729 |
+| 2. Data and hybrid | Learning constraints and priors, EM exposed; `load_data`, `learn_network`, `fit_cpts`; `sensitivity`; "why" tools | #737, #736, #738, #729 |
 | 3. Reach | install without Maven or Java; ChatGPT and claude.ai guide; protocol 2026-07-28; SDK decision | #739, #727, #726, #728 |
 | 4. Headline study | coherent networks over prediction markets, Brier evaluation | #740 |
 | Throughout | finish and repeat the evaluation runs | #742 |
