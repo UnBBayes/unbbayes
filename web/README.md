@@ -11,7 +11,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
-    args}`, get `accepted` / `rejected` / `busy`; other clients' accepted ops arrive as `op`, and
+    args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
+    whole `state`; other clients' accepted ops arrive as `op`, and
     beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
     server's own origin unless `unbbayes.web.allowed-origins` lists others.
 

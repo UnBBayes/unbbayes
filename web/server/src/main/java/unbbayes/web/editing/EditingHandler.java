@@ -32,8 +32,10 @@ import unbbayes.web.network.OpResult;
  * <p>
  * Server to client, all JSON with a {@code type}:
  * <ul>
+ * <li>{@code state}: the network's whole state at {@code version} (see
+ * {@code NetworkService.state}), sent on connect when {@code since} is 0 or missing.</li>
  * <li>{@code op}: an accepted op, {@code {version, author, clientOpId, action, args}}. Sent for
- * the ops after {@code since} on connect, then for every op another client (or REST, or MCP)
+ * the ops after {@code since} on connect when {@code since} is above 0, then for every op another client (or REST, or MCP)
  * gets accepted, each once and in version order: the replay and the join run on the network's
  * executor, between two ops.</li>
  * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment.</li>
@@ -134,12 +136,17 @@ public class EditingHandler extends TextWebSocketHandler {
 		}
 		// replay and join on the network's executor, between two ops: no op is missed or sent twice
 		long from = since;
-		OpResult joined = service.atCurrentVersion(networkId, version -> {
-			for (OpRecord record : service.opsAfter(networkId, from)) {
-				if (record.version() > version) {
-					break;
+		OpResult joined = service.atCurrentVersion(networkId, (version, state) -> {
+			if (from == 0) {
+				// a client starting from scratch gets the state, not every op since the start
+				send(out, state.get().put("type", "state"));
+			} else {
+				for (OpRecord record : service.opsAfter(networkId, from)) {
+					if (record.version() > version) {
+						break;
+					}
+					send(out, opMessage(record));
 				}
-				send(out, opMessage(record));
 			}
 			rooms.compute(networkId, (id, room) -> {
 				Set<Outbox> ret = room == null ? ConcurrentHashMap.newKeySet() : room;
