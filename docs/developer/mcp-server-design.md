@@ -1,6 +1,7 @@
 # MCP server: design
 
-Status: **proposed** (issue #724), written 2026-12-05. Builds on the [LLM plan](../project/llm-plan.md)
+Status: **superseded** by the [MCP server design](../design/mcp-server.md) (#730), which keeps its
+decisions and adds the case for the server and an evaluation. Written 2026-12-05 for #724. Builds on the [LLM plan](../project/llm-plan.md)
 (direction B, decision 7) and on what is already merged: the stdio server (#139, #186) and its
 action-layer tools (#487). The user guide is [MCP server](mcp-server.md).
 
