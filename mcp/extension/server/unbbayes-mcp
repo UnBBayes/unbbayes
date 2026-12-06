@@ -6,10 +6,12 @@
 # Claude Desktop starts extensions with a short PATH and often without JAVA_HOME, so this
 # script looks for Java 17 or later itself, in this order:
 #   1. UNBBAYES_JAVA (a java program). When it is set, it is the only one tried.
-#   2. JAVA_HOME/bin/java
-#   3. /usr/libexec/java_home -v 17+ (macOS)
-#   4. SDKMAN (~/.sdkman/candidates/java/current), Homebrew (/opt/homebrew, /usr/local)
-#   5. java on the PATH
+#   2. runtime/bin/java next to this script: the Java runtime bundled in the release zips that
+#      carry their own Java (jlink, issue #739)
+#   3. JAVA_HOME/bin/java
+#   4. /usr/libexec/java_home -v 17+ (macOS)
+#   5. SDKMAN (~/.sdkman/candidates/java/current), Homebrew (/opt/homebrew, /usr/local)
+#   6. java on the PATH
 # stdout is the MCP protocol stream: this script writes only to stderr.
 #
 # UNBBAYES_MCP_READ_ONLY=true adds --read-only (the extension's "Read-only" setting).
@@ -45,6 +47,7 @@ if [ -n "$UNBBAYES_JAVA" ]; then
 	JAVA="$UNBBAYES_JAVA"
 else
 	for candidate in \
+		"$DIR/runtime/bin/java" \
 		"${JAVA_HOME:+$JAVA_HOME/bin/java}" \
 		"$( [ -x /usr/libexec/java_home ] && /usr/libexec/java_home -v "$MIN_JAVA+" 2>/dev/null | sed 's|$|/bin/java|')" \
 		"$HOME/.sdkman/candidates/java/current/bin/java" \
@@ -59,7 +62,7 @@ else
 	[ -n "$JAVA" ] || fail "no Java $MIN_JAVA or later found."
 fi
 
-[ -f "$JAR" ] || fail "$JAR is missing; reinstall the extension."
+[ -f "$JAR" ] || fail "$JAR is missing; reinstall the extension or unzip the download again."
 
 if [ "$UNBBAYES_MCP_READ_ONLY" = "true" ]; then
 	set -- "$@" --read-only
