@@ -38,6 +38,7 @@ plug-in has its own number and `RELEASE.txt` in its module. "Names and versions"
 | The **evidence tree** drawn like the canvas, in the order you choose: graph position, alphabetical, evidence first or file order. Its numbers use the decimal separator of the interface language. | [Your first Bayesian network](../get-started/first-network.md) |
 | **Help → User guide** opens this site, in Portuguese when the interface is in Portuguese. The old built-in help is gone. | |
 | Settings are saved per user, in `~/.unbbayes/config.cfg`. | |
+| **Global Options** lists one algorithm per row, sorted by name, with its whole name. | |
 
 ## Files
 
@@ -71,21 +72,27 @@ into a fresh download and checks that it loads. The **supported** plug-ins each 
 | Plug-in | Version | Main changes |
 |---|---|---|
 | MEBN / PR-OWL (`unbbayes.prs.mebn`) | 1.20.19 | A query service that runs without the GUI; clearer SSBN errors and warnings. |
-| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.10 | The ZIP loads again. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.11 | The ZIP loads again. |
 | PR-OWL 2 text mode | 1.0.3 | Imported ontologies are resolved from local copies. |
 | Learning (`unbbayes.learning`) | 1.3.9 | Fixes to TAN, EM with missing data, weighted rows and parameter learning; data-loading errors are reported. |
 | Incremental learning | 1.2.5 | The new data set is used in the structure search. |
 | MSBN | 1.1.3 | Folders with extension-less files load; saving as XMLBIF works. |
-| MEBN Gibbs sampling | 0.0.2 | Has a ZIP for the first time. |
+| MEBN Gibbs sampling | 0.1.4 | Has a ZIP for the first time. |
 | LPE junction tree | 2.0.2 | Stable Bayes-factor edge strength; permanent evidence fixed. |
 | Monte Carlo sampling | 1.1.2 | Cancelling the network file chooser no longer throws an exception (also for likelihood weighting and Gibbs sampling). |
-| MLN, SBN, PRM, metaphor, data mining, UMP-ST (experimental) | see the release notes | Their ZIPs load; fixes listed in each `RELEASE.txt`. |
+| Data mining (UnBMiner, experimental) | 1.1.5 | Windows in English and Portuguese; the naive Bayes Laplace correction is added once per value. |
+| Noisy-MAX | 0.1.2 | Weights and epsilon accept a decimal comma. |
+| OOBN | 1.3.3 | Compiling gives the sections in the same order every time; English texts fixed. |
+| MEDG (multi-entity decision graphs, experimental) | 0.0.1 | Opens its example offline; a tested try-it tutorial. |
+| MLN, SBN, PRM, metaphor, UMP-ST (experimental) | see the release notes | Their ZIPs load; fixes listed in each `RELEASE.txt`. |
 
 The complete table of plug-in ZIPs, with the plug-ins each one needs, is in the
 [release notes](https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.62).
 
 ## For developers
 
+- An **action layer**: a Java API to build, edit and query Bayesian networks without the GUI. See
+  [Action layer](../developer/action-layer.md).
 - Java 21 and Maven; one command builds the core (`mvn package`) and an aggregator builds every module.
 - GitHub Actions CI with about 850 tests that run headless, plus the plug-in ZIP check and the tutorial tests.
 - The tutorials on this site are tested: CI repeats each tutorial's steps through the API and checks every

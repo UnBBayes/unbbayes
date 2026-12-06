@@ -37,6 +37,7 @@ plug-in has its own number and `RELEASE.txt` in its module. "Names and versions"
 | The **evidence tree** drawn like the canvas, in the order you choose: graph position, alphabetical, evidence first or file order. Its numbers use the decimal separator of the interface language. | [Your first Bayesian network](../get-started/first-network.md) |
 | **Help → User guide** opens this site, in Portuguese when the interface is in Portuguese. The old built-in help is gone. | |
 | Settings are saved per user, in `~/.unbbayes/config.cfg`. | |
+| **Global Options** lists one algorithm per row, sorted by name, with its whole name. | |
 
 ## Files
 
@@ -78,13 +79,19 @@ into a fresh download and checks that it loads. The **supported** plug-ins each 
 | MEBN Gibbs sampling | {{plugin:unbbayes.prs.mebn.simulation.sampling.GibbsSampling}} | Has a ZIP for the first time. |
 | LPE junction tree | {{plugin:unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}} | Stable Bayes-factor edge strength; permanent evidence fixed. |
 | Monte Carlo sampling | {{plugin:unbbayes.simulation.montecarlo.sampling}} | Cancelling the network file chooser no longer throws an exception (also for likelihood weighting and Gibbs sampling). |
-| MLN, SBN, PRM, metaphor, data mining, UMP-ST (experimental) | see the release notes | Their ZIPs load; fixes listed in each `RELEASE.txt`. |
+| Data mining (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Windows in English and Portuguese; the naive Bayes Laplace correction is added once per value. |
+| Noisy-MAX | {{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}} | Weights and epsilon accept a decimal comma. |
+| OOBN | {{plugin:unbbayes.prs.oobn}} | Compiling gives the sections in the same order every time; English texts fixed. |
+| MEDG (multi-entity decision graphs, experimental) | {{plugin:unbbayes.prs.medg}} | Opens its example offline; a tested try-it tutorial. |
+| MLN, SBN, PRM, metaphor, UMP-ST (experimental) | see the release notes | Their ZIPs load; fixes listed in each `RELEASE.txt`. |
 
 The complete table of plug-in ZIPs, with the plug-ins each one needs, is in the
 [release notes](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}).
 
 ## For developers
 
+- An **action layer**: a Java API to build, edit and query Bayesian networks without the GUI. See
+  [Action layer](../developer/action-layer.md).
 - Java 21 and Maven; one command builds the core (`mvn package`) and an aggregator builds every module.
 - GitHub Actions CI with about 850 tests that run headless, plus the plug-in ZIP check and the tutorial tests.
 - The tutorials on this site are tested: CI repeats each tutorial's steps through the API and checks every

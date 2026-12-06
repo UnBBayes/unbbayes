@@ -28,6 +28,7 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 - The evidence tree in the style of the canvas, with a choice of order: graph position, alphabetical, evidence first or file order (#33, #57); its numbers follow the interface language's decimal separator (#438).
 - **Help → User guide** opens the [documentation site](https://unbbayes.github.io/unbbayes/), in Portuguese when the interface is in Portuguese. The old built-in help is gone (#449).
 - Settings are saved per user (`~/.unbbayes/config.cfg`); the copy in the installation folder is read as defaults (#45).
+- Global Options lists one algorithm per row, sorted by name, with whole names (#532).
 
 **Files**
 - Netica `.dne` for influence diagrams (#85), and many `.dne`, `.net` and XMLBIF fixes, with round-trip tests for every format.
@@ -43,9 +44,15 @@ UnBBayes numbers each component `major.features.bugs`, counted since its first r
 - Learning: fixes to TAN, EM with missing data, parameter learning and incremental learning; saved models are read with a class allow-list (#359–#365, #369).
 - MEBN / PR-OWL: a GUI-free query service (#346), clearer SSBN errors and warnings (#339–#341), PR-OWL 2 ontologies resolved from local copies (#164), and the PR-OWL 2 plug-in loads from its ZIP (#453).
 - Sampling: cancelling the network file chooser no longer throws an exception (Monte Carlo, likelihood weighting, Gibbs; #477).
-- MSBN, MLN, SBN, PRM, metaphor and data-mining fixes: see each plug-in's `RELEASE.txt`.
+- MEDG (experimental): opens its example offline, and has a tested try-it tutorial (#681).
+- Data mining (UnBMiner): windows in English and Portuguese (#517); the naive Bayes Laplace correction is added once per value (#516).
+- OOBN: compiling gives the sections in the same order every time (#522); English tooltip and status texts fixed (#518).
+- Noisy-MAX: weights and epsilon accept a decimal comma (#553). MSBN: a folder's sections load in file-name order (#549). MEBN: SSBN generation no longer prints to standard output (#557). Medical metaphor: texts in English and Portuguese (#539). MLN: its own toolbar icon (#334).
+- SBN REST server: only algorithms are accepted, the chosen one is stored, and concurrent requests are safe (#313–#315).
+- Other MSBN, MLN, SBN, PRM, metaphor and data-mining fixes: see each plug-in's `RELEASE.txt`.
 
 **Under the hood**
+- An action layer: a Java API to build, edit and query Bayesian networks without the GUI (#486; [Action layer](https://unbbayes.github.io/unbbayes/developer/action-layer/)).
 - Java 21, Maven, GitHub Actions CI, and a test suite of about 850 tests that runs headless.
 - The documentation moved from the SourceForge wiki to [unbbayes.github.io/unbbayes](https://unbbayes.github.io/unbbayes/). Its tutorials are tested: CI repeats each tutorial's steps and checks every number the page shows.
 
@@ -56,15 +63,15 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 | Plug-in ZIP | Tier | Also install |
 |---|---|---|
 | `unbbayes.prs.mebn-1.20.19-dist.zip` (MEBN / PR-OWL) | supported | — |
-| `unbbayes.gui.mebn.ontology.protege-1.2.10-dist.zip` (PR-OWL 2) | supported | `unbbayes.prs.mebn` |
+| `unbbayes.gui.mebn.ontology.protege-1.2.11-dist.zip` (PR-OWL 2) | supported | `unbbayes.prs.mebn` |
 | `unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.3-dist.zip` | supported | `unbbayes.prs.mebn` |
-| `unbbayes.prs.mebn.simulation.sampling.GibbsSampling-0.0.2-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.simulation.sampling.GibbsSampling`, `unbbayes.simulation.montecarlo.sampling` |
+| `unbbayes.prs.mebn.simulation.sampling.GibbsSampling-0.1.4-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.simulation.sampling.GibbsSampling`, `unbbayes.simulation.montecarlo.sampling` |
 | `unbbayes.prs.mebn.ssbn.noisymax-0.0.2-dist.zip` | supported | `unbbayes.prs.mebn`, `unbbayes.prs.bn.inference.extension.NoisyMax` |
 | `unbbayes.learning-1.3.9-dist.zip` | supported | — |
 | `unbbayes.learning.incrementalLearning-1.2.5-dist.zip` | supported | `unbbayes.learning` |
 | `unbbayes.simulation.montecarlo.sampling-1.1.2-dist.zip` | supported | — |
 | `unbbayes.simulation.likelihoodweighting.inference-1.2.0-dist.zip` | supported | `unbbayes.simulation.montecarlo.sampling` |
-| `unbbayes.simulation.sampling.GibbsSampling-1.1.0-dist.zip` | supported | `unbbayes.simulation.montecarlo.sampling` |
+| `unbbayes.simulation.sampling.GibbsSampling-1.3.3-dist.zip` | supported | `unbbayes.simulation.montecarlo.sampling` |
 | `unbbayes.prs.msbn-1.1.3-dist.zip` | supported | — |
 | `unbbayes.prs.oobn-1.3.3-dist.zip` | supported | `unbbayes.prs.msbn` |
 | `unbbayes.oobn.resources.ja-1.1.0-dist.zip` | supported | `unbbayes.prs.oobn`, `unbbayes.prs.msbn` |
@@ -72,12 +79,12 @@ Each plug-in ZIP below was installed into a fresh copy of this download and chec
 | `unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.2-dist.zip` | supported | `unbbayes.prs.bn.incrementalJT` |
 | `unbbayes.prs.bn.inference.extension.NoisyMax-0.1.2-dist.zip` | supported | — |
 | `unbbayes.datamining-1.1.5-dist.zip` | experimental | `unbbayes.learning` |
-| `unbbayes.gui.mebn.prowl2rl-1.0.4-dist.zip` | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
+| `unbbayes.gui.mebn.prowl2rl-1.0.8-dist.zip` | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
 | `unbbayes.prs.medg-0.0.1-dist.zip` | experimental | `unbbayes.prs.mebn`, `unbbayes.gui.mebn.ontology.protege` |
 | `unbbayes.metaphor-1.1.2-dist.zip` | experimental | — |
 | `unbbayes.metaphor.afin-1.2.1-dist.zip` | experimental | — |
 | `unbbayes.model.umpst-1.1.6-dist.zip` | experimental | — |
-| `unbbayes.prs.mln-1.0.1-dist.zip` | experimental | — |
+| `unbbayes.prs.mln-1.0.6-dist.zip` | experimental | — |
 | `unbbayes.prs.prm-0.1.1-dist.zip` | experimental | — |
 | `unbbayes.prs.prm2-0.2.4-dist.zip` | experimental | — |
 | `unbbayes.prs.sbn.plugin-0.1.3-dist.zip` | experimental | `unbbayes.learning` |

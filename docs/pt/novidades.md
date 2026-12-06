@@ -44,6 +44,7 @@ correções de erros desde a primeira versão dele. Da 4.22.18 à 4.37.62 o núc
 - **Ajuda → Guia do usuário** abre este site, em português quando a interface está em português. A antiga
   ajuda embutida foi removida.
 - As configurações são salvas por usuário, em `~/.unbbayes/config.cfg`.
+- As **Opções Globais** listam um algoritmo por linha, em ordem alfabética, com o nome inteiro.
 
 ## Arquivos
 
@@ -73,21 +74,27 @@ experimentar.
 | Plug-in | Versão | Principais mudanças |
 |---|---|---|
 | MEBN / PR-OWL (`unbbayes.prs.mebn`) | 1.20.19 | Um serviço de consultas que roda sem a interface; erros e avisos de SSBN mais claros. |
-| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.10 | O ZIP volta a carregar. |
+| PR-OWL 2 (`unbbayes.gui.mebn.ontology.protege`) | 1.2.11 | O ZIP volta a carregar. |
 | PR-OWL 2 em modo texto | 1.0.3 | Ontologias importadas são lidas de cópias locais. |
 | Aprendizagem (`unbbayes.learning`) | 1.3.9 | Correções no TAN, no EM com dados faltantes, nas linhas com peso e na aprendizagem de parâmetros; erros ao ler os dados são informados. |
 | Aprendizagem incremental | 1.2.5 | O novo conjunto de dados é usado na busca da estrutura. |
 | MSBN | 1.1.3 | Pastas com arquivos sem extensão abrem; salvar como XMLBIF funciona. |
-| Amostragem de Gibbs para MEBN | 0.0.2 | Tem um ZIP pela primeira vez. |
+| Amostragem de Gibbs para MEBN | 0.1.4 | Tem um ZIP pela primeira vez. |
 | Árvore de junção LPE | 2.0.2 | Força das arestas por fator de Bayes estável; evidência permanente corrigida. |
 | Amostragem Monte Carlo | 1.1.2 | Cancelar a escolha do arquivo da rede não gera mais uma exceção (vale também para ponderação de verossimilhança e Gibbs). |
-| MLN, SBN, PRM, metáfora, mineração de dados, UMP-ST (experimentais) | veja as notas da versão | Os ZIPs carregam; as correções estão no `RELEASE.txt` de cada um. |
+| Mineração de dados (UnBMiner, experimental) | 1.1.5 | Janelas em português e em inglês; a correção de Laplace do Bayes ingênuo é somada uma vez por valor. |
+| Noisy-MAX | 0.1.2 | Pesos e épsilon aceitam vírgula decimal. |
+| OOBN | 1.3.3 | Compilar dá as seções sempre na mesma ordem; textos em inglês corrigidos. |
+| MEDG (grafos de decisão multi-entidade, experimental) | 0.0.1 | Abre o exemplo sem internet; um tutorial testado para experimentar. |
+| MLN, SBN, PRM, metáfora, UMP-ST (experimentais) | veja as notas da versão | Os ZIPs carregam; as correções estão no `RELEASE.txt` de cada um. |
 
 A tabela completa dos ZIPs, com os plug-ins de que cada um precisa, está nas
 [notas da versão](https://github.com/UnBBayes/unbbayes/releases/tag/v4.37.62) (em inglês).
 
 ## Para desenvolvedores
 
+- Uma **camada de ações**: uma API Java para montar, editar e consultar redes bayesianas sem a interface. Veja
+  [Action layer](../developer/action-layer.md) (em inglês).
 - Java 21 e Maven; um comando compila o núcleo (`mvn package`) e um agregador compila todos os módulos.
 - Integração contínua no GitHub Actions com cerca de 850 testes que rodam sem tela, mais a verificação dos ZIPs
   dos plug-ins e os testes dos tutoriais.

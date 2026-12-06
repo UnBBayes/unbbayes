@@ -43,6 +43,7 @@ correções de erros desde a primeira versão dele. Da 4.22.18 à {{core}} o nú
 - **Ajuda → Guia do usuário** abre este site, em português quando a interface está em português. A antiga
   ajuda embutida foi removida.
 - As configurações são salvas por usuário, em `~/.unbbayes/config.cfg`.
+- As **Opções Globais** listam um algoritmo por linha, em ordem alfabética, com o nome inteiro.
 
 ## Arquivos
 
@@ -80,13 +81,19 @@ experimentar.
 | Amostragem de Gibbs para MEBN | {{plugin:unbbayes.prs.mebn.simulation.sampling.GibbsSampling}} | Tem um ZIP pela primeira vez. |
 | Árvore de junção LPE | {{plugin:unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm}} | Força das arestas por fator de Bayes estável; evidência permanente corrigida. |
 | Amostragem Monte Carlo | {{plugin:unbbayes.simulation.montecarlo.sampling}} | Cancelar a escolha do arquivo da rede não gera mais uma exceção (vale também para ponderação de verossimilhança e Gibbs). |
-| MLN, SBN, PRM, metáfora, mineração de dados, UMP-ST (experimentais) | veja as notas da versão | Os ZIPs carregam; as correções estão no `RELEASE.txt` de cada um. |
+| Mineração de dados (UnBMiner, experimental) | {{plugin:unbbayes.datamining}} | Janelas em português e em inglês; a correção de Laplace do Bayes ingênuo é somada uma vez por valor. |
+| Noisy-MAX | {{plugin:unbbayes.prs.bn.inference.extension.NoisyMax}} | Pesos e épsilon aceitam vírgula decimal. |
+| OOBN | {{plugin:unbbayes.prs.oobn}} | Compilar dá as seções sempre na mesma ordem; textos em inglês corrigidos. |
+| MEDG (grafos de decisão multi-entidade, experimental) | {{plugin:unbbayes.prs.medg}} | Abre o exemplo sem internet; um tutorial testado para experimentar. |
+| MLN, SBN, PRM, metáfora, UMP-ST (experimentais) | veja as notas da versão | Os ZIPs carregam; as correções estão no `RELEASE.txt` de cada um. |
 
 A tabela completa dos ZIPs, com os plug-ins de que cada um precisa, está nas
 [notas da versão](https://github.com/UnBBayes/unbbayes/releases/tag/v{{core}}) (em inglês).
 
 ## Para desenvolvedores
 
+- Uma **camada de ações**: uma API Java para montar, editar e consultar redes bayesianas sem a interface. Veja
+  [Action layer](../developer/action-layer.md) (em inglês).
 - Java 21 e Maven; um comando compila o núcleo (`mvn package`) e um agregador compila todos os módulos.
 - Integração contínua no GitHub Actions com cerca de 850 testes que rodam sem tela, mais a verificação dos ZIPs
   dos plug-ins e os testes dos tutoriais.
