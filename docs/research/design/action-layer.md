@@ -1,6 +1,6 @@
 # The action layer: one set of operations behind every front end
 
-**Status:** Draft — **Issue:** [#806](https://github.com/UnBBayes/unbbayes/issues/806) (part of
+**Status:** Reviewed — **Issue:** [#806](https://github.com/UnBBayes/unbbayes/issues/806) (part of
 [#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-06 —
 **Code:** [`ActionRegistry`](../../../src/main/java/unbbayes/actions/ActionRegistry.java),
 [`NetworkSession`](../../../src/main/java/unbbayes/actions/NetworkSession.java),
