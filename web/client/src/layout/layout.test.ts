@@ -1,5 +1,6 @@
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { describe, expect, it } from 'vitest';
+import type { ELK as ElkApi, ElkNode } from 'elkjs/lib/elk-api';
 import {
   NODE_HEIGHT,
   NODE_WIDTH,
@@ -65,6 +66,29 @@ describe('computeLayout', () => {
       expect(Number.isInteger(p.x) && Number.isInteger(p.y)).toBe(true);
       expect(p.x).toBeGreaterThanOrEqual(0);
       expect(p.y).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('returns node centres, as move_node expects, not the top-left corners ELK gives', async () => {
+    const fakeElk = {
+      layout: async (graph: ElkNode) => ({
+        ...graph,
+        children: (graph.children ?? []).map((c, i) => ({ ...c, x: 100 * i, y: 10 })),
+      }),
+    } as unknown as Pick<ElkApi, 'layout'>;
+    const at = await computeLayout(fakeElk, [{ name: 'A' }, { name: 'B', width: 50, height: 30 }], []);
+    expect(at.get('A')).toEqual({ x: NODE_WIDTH / 2, y: 10 + NODE_HEIGHT / 2 });
+    expect(at.get('B')).toEqual({ x: 100 + 25, y: 10 + 15 });
+  });
+
+  it('puts each centre half a node inside ELK\'s box for that node', async () => {
+    const graph = await elk.layout(toElkGraph(asiaNodes, asiaEdges));
+    const at = await computeLayout(elk, asiaNodes, asiaEdges);
+    for (const c of graph.children ?? []) {
+      expect(at.get(c.id)).toEqual({
+        x: Math.round(c.x! + NODE_WIDTH / 2),
+        y: Math.round(c.y! + NODE_HEIGHT / 2),
+      });
     }
   });
 

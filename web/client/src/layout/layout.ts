@@ -4,7 +4,11 @@
 
 import type { ELK, ElkNode } from 'elkjs/lib/elk-api';
 
-/** A node to lay out: its name, its current position if any, and its size on the canvas. */
+/**
+ * A node to lay out: its name, its current position if any, and its size on the canvas. A position
+ * is the node's centre, as in the core (`Node.getPosition`, `move_node`); the desktop draws a node's
+ * shape from its position minus half its width and height.
+ */
 export interface LayoutNode {
   name: string;
   x?: number;
@@ -65,7 +69,10 @@ export function toElkGraph(nodes: LayoutNode[], edges: LayoutEdge[]): ElkNode {
   };
 }
 
-/** The new position of every node, rounded to whole pixels. */
+/**
+ * The new position of every node: its centre, rounded to whole pixels. ELK gives each node's
+ * top-left corner, so half the node's size is added to it.
+ */
 export async function computeLayout(
   elk: Pick<ELK, 'layout'>,
   nodes: LayoutNode[],
@@ -77,7 +84,9 @@ export async function computeLayout(
   }
   const result = await elk.layout(toElkGraph(nodes, edges));
   for (const child of result.children ?? []) {
-    positions.set(child.id, { x: Math.round(child.x ?? 0), y: Math.round(child.y ?? 0) });
+    const x = (child.x ?? 0) + (child.width ?? NODE_WIDTH) / 2;
+    const y = (child.y ?? 0) + (child.height ?? NODE_HEIGHT) / 2;
+    positions.set(child.id, { x: Math.round(x), y: Math.round(y) });
   }
   return positions;
 }
