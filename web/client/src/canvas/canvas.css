@@ -139,3 +139,9 @@
 .belief-node.stale .belief-value {
   color: #888;
 }
+
+/* export (#800) */
+.editor-export {
+  display: inline-flex;
+  gap: 0.75rem;
+}

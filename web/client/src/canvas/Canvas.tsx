@@ -20,6 +20,7 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
 
+import { exportUrl } from '../api';
 import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
 import { BeliefNode } from './BeliefNode';
@@ -188,6 +189,16 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
         <button type="button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
           {messages.clearEvidence}
         </button>
+        {doc && (
+          <span className="editor-export" title={messages.exportHint}>
+            <a href={exportUrl(doc.networkId, 'net')} download>
+              {messages.exportNet}
+            </a>
+            <a href={exportUrl(doc.networkId, 'xml')} download>
+              {messages.exportXml}
+            </a>
+          </span>
+        )}
         {(notice ?? beliefsError) && (
           <span role="alert" className="editor-notice">
             {notice ?? beliefsError}
