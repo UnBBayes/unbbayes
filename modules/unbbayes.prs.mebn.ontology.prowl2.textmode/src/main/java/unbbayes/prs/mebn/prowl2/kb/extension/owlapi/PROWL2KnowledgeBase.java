@@ -21,6 +21,7 @@ import unbbayes.io.mebn.prowl2.owlapi.IOWLAPIStorageImplementorDecorator;
 import unbbayes.io.mebn.prowl2.owlapi.ManchesterOWLExpressionParserFacade;
 import unbbayes.io.mebn.prowl2.owlapi.OWLAPICompatiblePROWL2IO;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -56,6 +57,43 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	/**
 	 * This is just a call to {@link #getInstance(null, MultiEntityBayesianNetwork, IMEBNMediator)}
 	 */
+	/**
+	 * The MTheory whose findings were last copied from its ontology by
+	 * {@link #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)}, so they are copied once.
+	 */
+	private MultiEntityBayesianNetwork mtheoryWithOntologyFindings;
+
+	/**
+	 * Loads the generative MTheory, then, the first time for a given MTheory, copies the findings its
+	 * ontology asserts (e.g. the sensor reports of an ABox) into the MTheory's resident nodes.
+	 * <p>
+	 * The GUI's Execute Query ({@code MEBNQueryService#fillKnowledgeBase}) clears the knowledge base,
+	 * calls this method, and then inserts the findings the MTheory holds; without the copy, findings that
+	 * exist only in the ontology were lost, and the GUI answered a different question than
+	 * {@code PROWL2TextModeRunner}, which copies them the same way before querying (issue #586).
+	 * Copying only once keeps findings the user deletes in the GUI deleted, and doing it here rather
+	 * than when the knowledge base is built keeps the Options dialog, which builds every knowledge base
+	 * to list it, from changing the MTheory. Resident nodes skip findings they already have.
+	 *
+	 * @see OWL2KnowledgeBase#createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)
+	 */
+	@Override
+	public void createGenerativeKnowledgeBase(MultiEntityBayesianNetwork mebn) {
+		super.createGenerativeKnowledgeBase(mebn);
+		if (mebn == null || mebn == mtheoryWithOntologyFindings) {
+			return;
+		}
+		mtheoryWithOntologyFindings = mebn;
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			try {
+				fillFindings(resident);
+			} catch (Exception e) {
+				// one node whose findings cannot be read must not stop the others (as in TextModeRunner)
+				Debug.println(getClass(), "Could not read the findings of " + resident + " from the ontology", e);
+			}
+		}
+	}
+
 	public static KnowledgeBase getInstance(MultiEntityBayesianNetwork mebn, IMEBNMediator mediator) {
 		OWLReasoner reasoner = null;
 		if (mebn.getStorageImplementor() instanceof IOWLAPIStorageImplementorDecorator) {
@@ -338,6 +376,11 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 			
 			// force this KB to use a class expression parser which is linked to finding ontology
 			this.setOwlClassExpressionParserDelegator(ManchesterOWLExpressionParserFacade.getInstance(((IOWLAPIStorageImplementorDecorator)findingMEBN.getStorageImplementor()).getAdaptee()));
+
+			// answers cached for the previous ontology (findings per node, class expressions, individuals
+			// per type) are stale now: e.g. a node filled while only the TBox was loaded would keep
+			// reporting no findings (issue #586)
+			this.resetCache();
 			
 		} catch (IOException e) {
 			throw new UBIOException(e);

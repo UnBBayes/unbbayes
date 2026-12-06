@@ -2,6 +2,8 @@ package unbbayes.tools;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +20,7 @@ import java.util.stream.Stream;
 import org.java.plugin.PluginManager;
 import org.java.plugin.registry.Extension;
 import org.java.plugin.registry.IntegrityCheckReport;
+import org.java.plugin.registry.Library;
 import org.java.plugin.registry.PluginDescriptor;
 import org.java.plugin.registry.PluginRegistry;
 
@@ -34,7 +37,10 @@ import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
  * expected plug-in id:
  * <ol>
  * <li>the plug-in is registered (not dropped as a duplicate or for a bad descriptor);</li>
- * <li>JPF's integrity check reports no error for it (library paths exist, imports resolve);</li>
+ * <li>JPF's integrity check reports no error for it (imports resolve);</li>
+ * <li>every jar library its {@code plugin.xml} declares exists in the installed folder. JPF's integrity
+ * check does not report a missing {@code code} library, so a {@code plugin.xml} naming jars the ZIP
+ * does not ship still loaded here and then failed with {@code NoClassDefFoundError} in use (#585);</li>
  * <li>every class named by a parameter of its extensions (e.g. {@code class}, {@code builder}) loads
  * through the plug-in's own class loader. Classes are loaded without being initialized, so the check
  * needs no display.</li>
@@ -89,6 +95,13 @@ public final class PluginLoadCheck {
 				continue;
 			}
 			PluginDescriptor descriptor = registry.getPluginDescriptor(id);
+			for (Library library : descriptor.getLibraries()) {
+				String problem = missingLibrary(id, library.getPath(),
+						manager.getPathResolver().resolvePath(library, library.getPath()));
+				if (problem != null) {
+					problems.add(problem);
+				}
+			}
 			ClassLoader loader;
 			try {
 				manager.activatePlugin(id);
@@ -113,6 +126,34 @@ public final class PluginLoadCheck {
 			}
 		}
 		return problems;
+	}
+
+	/**
+	 * Whether a library a {@code plugin.xml} declares is missing from the installed plug-in (#585).
+	 *
+	 * @param pluginId the plug-in declaring the library, for the message
+	 * @param path the library path as written in {@code plugin.xml}, e.g. {@code lib/foo-1.0.jar}
+	 * @param resolved where JPF resolved that path; only {@code file:} locations (an unpacked plug-in, as
+	 *        users install them) can be checked, other locations are accepted
+	 * @return a problem line if a jar (a path not ending in {@code /}) does not exist, else {@code null}
+	 */
+	static String missingLibrary(String pluginId, String path, URL resolved) {
+		if (resolved == null) {
+			return pluginId + ": library " + path + " cannot be resolved";
+		}
+		// A folder library (lib/, icons/, conf/) that is missing only adds nothing to the class path; many
+		// plugin.xml files name such folders and work. A missing jar loses classes, so only files count.
+		if (!"file".equals(resolved.getProtocol()) || path.endsWith("/")) {
+			return null;
+		}
+		File file;
+		try {
+			file = new File(resolved.toURI());
+		} catch (URISyntaxException | IllegalArgumentException e) {
+			file = new File(resolved.getPath());
+		}
+		return file.exists() ? null
+				: pluginId + ": library " + path + " is not in the plug-in (plugin.xml names a file its ZIP does not ship)";
 	}
 
 	/**

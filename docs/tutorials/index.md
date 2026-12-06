@@ -11,13 +11,17 @@ one in the editor (GUI), in English and Portuguese, and one with the API, a comp
 the plug-in installed from its ZIP, as you install it.
 
 <!-- docs check: src/test/java/unbbayes/docs/TutorialPagesTest.java reads this table. A row whose Status
-     starts with "Verified" must link to a page that has a tutorial-test marker. -->
+     starts with "Verified" must link to a page that has a tutorial-test marker. It also checks the site's left
+     pane (#691): the Tutorials and Português sections of mkdocs.yml list the pages in the order of these
+     tables (editor tutorial, then its API tutorial), each under its page's heading up to a colon or "(",
+     and every API tutorial's title ends with "with the API". Adding a tutorial: add its row here and its
+     pages to mkdocs.yml at the same place. -->
 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
 | Core: Bayesian networks | [Your first Bayesian network](../get-started/first-network.md) ([português](../pt/primeira-rede.md)) | Verified |
-| Core: file formats (Netica, XMLBIF, GZIP) | Open and save other formats | Planned ([#412](https://github.com/UnBBayes/unbbayes/issues/412)) |
-| Core: influence diagrams | Make a decision | Planned ([#413](https://github.com/UnBBayes/unbbayes/issues/413)) |
+| Core: file formats (Netica, XMLBIF, GZIP) | [Open and save other formats](file-formats-tutorial.md) ([português](../pt/formatos-de-arquivo.md)); [with the API](file-formats-tutorial-api.md) | Verified |
+| Core: influence diagrams | [Make a decision with an influence diagram](influence-diagrams.md) ([português](../pt/diagramas-de-influencia.md)); [with the API](influence-diagrams-api.md) | Verified |
 | Learning | [Learn a network from data](learning.md) ([português](../pt/aprendizagem.md)); [with the API](learning-api.md) | Verified |
 | Incremental learning | [Update a network with new data](incremental-learning.md) ([português](../pt/aprendizagem-incremental.md)); [with the API](incremental-learning-api.md) | Verified |
 | Sampling: Monte Carlo, likelihood weighting, Gibbs | [Approximate inference](approximate-inference.md) ([português](../pt/inferencia-aproximada.md)); [with the API](approximate-inference-api.md) | Verified |
@@ -26,8 +30,8 @@ the plug-in installed from its ZIP, as you install it.
 | Most and least probable explanation (JunctionTreeLPEAlgorithm) | [Find the most probable explanation](most-probable-explanation.md) ([português](../pt/explicacao-mais-provavel.md)); [with the API](most-probable-explanation-api.md) | Verified |
 | Noisy-MAX tables | [Fill a table with Noisy-MAX](noisy-max.md) ([português](../pt/tabela-noisy-max.md)); [with the API](noisy-max-api.md) | Verified |
 | Incremental junction tree | [Choose the incremental junction tree](incremental-junction-tree.md) ([português](../pt/arvore-de-juncao-incremental.md)); [with the API](incremental-junction-tree-api.md) | Verified |
-| MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) | Verified (Gibbs: not verified, [#556](https://github.com/UnBBayes/unbbayes/issues/556)) |
-| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in text mode](prowl2-api.md) | Verified (API). Editors not verified: [#586](https://github.com/UnBBayes/unbbayes/issues/586), [#585](https://github.com/UnBBayes/unbbayes/issues/585) |
+| MEBN / PR-OWL, MEBN Noisy-MAX, MEBN Gibbs | [A first MEBN model and query](mebn.md) ([português](../pt/mebn.md)); [with the API](mebn-api.md) (and [Noisy-MAX](mebn-api.md#another-ssbn-algorithm-noisy-max), [Gibbs](mebn-api.md#another-ssbn-algorithm-gibbs-sampling)) | Verified |
+| PR-OWL 2 (text mode; Protégé editor, PR-OWL 2 RL) | [A PR-OWL 2 ontology in the MEBN editor](prowl2.md) ([português](../pt/prowl2.md)); [in text mode](prowl2-api.md), [with the Protégé plug-in](prowl2-api.md#with-the-protégé-plug-in), [with the PR-OWL 2 RL plug-in](prowl2-api.md#with-the-pr-owl-2-rl-plug-in) | Verified (PR-OWL 2 RL with GraphDB 10.8, [#606](https://github.com/UnBBayes/unbbayes/issues/606)) |
 
 ### Experimental plug-ins
 
@@ -35,12 +39,13 @@ Short "try it" pages, labelled experimental, tested like the others ([#422](http
 
 | Plug-in or feature | Tutorial | Status |
 |---|---|---|
-| PRM | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) | Verified |
-| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) | Verified (partial: inference needs PostgreSQL, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
+| PRM, PRM - RU | [Try probabilistic relational models](prm.md) ([português](../pt/prm.md)); [with the API](prm-api.md) (and [PRM - RU](prm-api.md#the-other-prm-plug-in-prm---ru)) | Verified |
+| MLN | [Try Markov logic networks](mln.md) ([português](../pt/mln.md)); [with the API](mln-api.md) | Verified (inference needs a PostgreSQL server; the page shows how, [#511](https://github.com/UnBBayes/unbbayes/issues/511)) |
 | SBN | [Try subjective Bayesian networks](sbn.md) ([português](../pt/sbn.md)); [with the API](sbn-api.md) | Verified |
-| Metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) | Verified |
+| Metaphor, AFIN metaphor | [Try the metaphor plug-ins](metaphor.md) ([português](../pt/metafora.md)); [with the API](metaphor-api.md) (and [AFIN](metaphor-api.md#the-afin-metaphor)) | Verified |
 | UMP-ST / POMC | [Write the requirements of a model with UMP-ST](umpst.md) ([português](../pt/umpst.md)); [with the API](umpst-api.md) | Verified |
 | Data mining | [Learn a decision tree with UnBMiner](data-mining.md) ([português](../pt/mineracao-de-dados.md)); [with the API](data-mining-api.md) | Verified |
+| MEDG (multi-entity decision graphs) | [Try multi-entity decision graphs](medg.md) ([português](../pt/medg.md)); [with the API](medg-api.md) | Verified |
 
 ## Writing a verified tutorial
 
@@ -67,4 +72,12 @@ A plug-in tutorial ([#443](https://github.com/UnBBayes/unbbayes/issues/443)) has
   [`run-api-tutorials.sh`](../../tools/plugin-check/run-api-tutorials.sh) compiles and runs the program on the
   plug-in's ZIP installed into a fresh download, and fails if the output differs from the page.
   A program that needs several plug-ins names them all, separated by commas: `plugin=<first>,<second>`.
+  A program that needs no plug-in (a core feature, such as [influence diagrams](influence-diagrams-api.md)) says
+  `plugin=core` and runs on the UnBBayes download alone.
+  A page may show several programs, one marker each, for plug-ins that extend the same feature (the MEBN
+  page has the Noisy-MAX and Gibbs SSBN algorithms, [#691](https://github.com/UnBBayes/unbbayes/issues/691)).
+  Before `args=`, a marker may add `jvm=<option>,<option>`, `display=yes` (the program needs a display; CI
+  runs it under `xvfb-run`) and `dir=download` (it runs in the installed download's folder, and its arguments
+  are paths there). A program that cannot run on the build says `skip=<reason, with the issue>` instead of
+  `args=`: the script still compiles it, and the page says why it is not run.
 - Bugs a tutorial finds are filed as issues; a bug that blocks a step goes in the page's **Known issues**.

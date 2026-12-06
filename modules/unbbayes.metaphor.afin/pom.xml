@@ -244,20 +244,20 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.57-SNAPSHOT</version>
+				<version>4.38.64-SNAPSHOT</version>
 			</dependency>
 			<!-- The tree and report are the medical metaphor's (#382); dist.xml puts its jar in lib/ -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.metaphor</artifactId>
-				<version>1.1.2-SNAPSHOT</version>
+				<version>1.2.2-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- TutorialPage, to check the AFIN metaphor's numbers in docs/tutorials/metaphor.md (#505, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.57-SNAPSHOT</version>
+			<version>4.38.64-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

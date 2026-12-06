@@ -31,6 +31,7 @@ import unbbayes.io.mebn.protege.Protege41CompatiblePROWL2IO;
 import unbbayes.io.mebn.protege.ProtegeStorageImplementorDecorator;
 import unbbayes.prs.mebn.IRIAwareMultiEntityBayesianNetwork;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
+import unbbayes.prs.mebn.ResidentNode;
 import unbbayes.prs.mebn.entity.ObjectEntity;
 import unbbayes.prs.mebn.entity.ObjectEntityContainer;
 import unbbayes.prs.mebn.entity.ObjectEntityInstance;
@@ -57,6 +58,12 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 	private MultiEntityBayesianNetwork lastLoadedOntologyAsMEBNInstance;
 
 	/**
+	 * The MTheory whose resident nodes already hold the findings stored in the ontology, so that
+	 * {@link #createGenerativeKnowledgeBase(MultiEntityBayesianNetwork)} copies them only once (#600).
+	 */
+	private MultiEntityBayesianNetwork mtheoryWithOntologyFindings;
+
+	/**
 	 * @deprecated use {@link #getInstance(MultiEntityBayesianNetwork, IMEBNMediator)} instead
 	 */
 	public PROWL2KnowledgeBase() {
@@ -64,6 +71,36 @@ public class PROWL2KnowledgeBase extends OWL2KnowledgeBase {
 		// change prowl class extractor so that it uses PROWL2-specific routines
 		this.setNonPROWLClassExtractor(DefaultNonPROWL2ClassExtractor.getInstance());
 	}
+	/**
+	 * Loads the generative MTheory, then copies the findings stored in the ontology into its
+	 * resident nodes, as the text mode does with {@code TextModeRunner#fillFindings} (#600).
+	 * <p>
+	 * The MEBN window queries through {@code MEBNQueryService#fillKnowledgeBase}, which calls this
+	 * method and then inserts the findings the resident nodes hold; nothing on that path asked the
+	 * ontology for its findings, so a query ignored them (2 nodes and P(Tracked) = 80 % instead of
+	 * 7 nodes and 96.84 % on VehicleIdentification). The copy is made once per MTheory, so a second
+	 * query does not add the findings again and a finding the user deleted stays deleted. This is
+	 * the same fix as #586 for the text-mode plug-in's knowledge base.
+	 *
+	 * @param mebn the MTheory to load; may be {@code null}, as in the superclass
+	 */
+	@Override
+	public void createGenerativeKnowledgeBase(MultiEntityBayesianNetwork mebn) {
+		super.createGenerativeKnowledgeBase(mebn);
+		if (mebn == null || mebn == mtheoryWithOntologyFindings) {
+			return;
+		}
+		mtheoryWithOntologyFindings = mebn;
+		for (ResidentNode resident : mebn.getDomainResidentNodes()) {
+			try {
+				fillFindings(resident);
+			} catch (Exception e) {
+				// one unreadable property must not stop the other findings
+				Debug.println(getClass(), "Could not read the findings of " + resident + " from the ontology", e);
+			}
+		}
+	}
+
 	/**
 	 * This is just a call to {@link #getInstance(null, MultiEntityBayesianNetwork, IMEBNMediator)}
 	 */

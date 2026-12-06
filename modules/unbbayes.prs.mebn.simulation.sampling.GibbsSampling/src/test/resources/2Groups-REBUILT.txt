@@ -1,0 +1,11 @@
+2Groups.owl was lost (it is in neither Git nor the SourceForge SVN; only 2Groups.ubf was
+committed). In 2026 both files were rebuilt for GibbsSamplingSSBNGeneratorTest (issue #500),
+starting from unbbayes.prs.mebn's staticExplanationTest MEBN and saved with UbfIO:
+
+- entity MyEntity, categorical states State0 and State1;
+- ParentMFrag: Parent(x), no parents, uniform;
+- DMFrag1: Child(x) with the input Parent(y) and the context NOT(x = y), LPD
+  if any y have (Parent = State0) [State0 = 0.8, State1 = 0.2] else [State0 = 0.3, State1 = 0.7].
+
+So a query on Child(a) with N entities builds N nodes (Child(a) and Parent(e) for every e != a),
+which is what the test asserts.

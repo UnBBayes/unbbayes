@@ -135,10 +135,10 @@ public class NaiveBayes extends DistributionClassifier implements Serializable {
 				sum = Utils.sum(nominalCounts[k][att]);
 				
 				numValues = nominalCounts[k][att].length;
+				/* Laplace estimator: ensures always Prob > 0 (added once per distribution) */
+				sum += numValues;
 				for (int i = 0; i < numValues; i++) {
-					/* Laplace estimator: ensures always Prob > 0 */
 					++nominalCounts[k][att][i];
-					sum += numValues;
 					
 					/* Normalize */
 					nominalCounts[k][att][i] /= sum ;
@@ -149,10 +149,10 @@ public class NaiveBayes extends DistributionClassifier implements Serializable {
 		/* Normalize class priors */
 		sum = Utils.sum(priors);
 		double aux;
+		/* Laplace estimator: ensures always Prob > 0 (added once per distribution) */
+		sum += numClasses;
 		for (int k = 0; k < numClasses; k++) {
-			/* Laplace estimator: ensures always Prob > 0 */
 			++priors[k];
-			sum += numClasses;
 
 			/* Normalize */
 			aux = priors[k];

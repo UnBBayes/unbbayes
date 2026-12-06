@@ -34,12 +34,11 @@
 			<directory>target</directory>
 			<outputDirectory></outputDirectory>
 			<includes>
-				<include>*.jar</include>
+				<!-- only this build's jar: target/ can still hold the jars of earlier versions, and a download
+				     with several core jars runs whichever one the launcher finds first (#601). This also leaves
+				     out the tutorial-test helpers for plug-in modules, *-tests.jar (#443). -->
+				<include>${project.build.finalName}.jar</include>
 			</includes>
-			<excludes>
-				<!-- the tutorial-test helpers for plug-in modules (#443) are not part of the program -->
-				<exclude>*-tests.jar</exclude>
-			</excludes>
 		</fileSet>
 		<!-- launchers (#41). Both find the jar and the plug-ins in their own folder, wherever they are started from (#34) -->
 		<fileSet>

@@ -436,7 +436,7 @@ public final class MebnTutorial {
 	 * Double-clicks the tree node with that text in the tree of the given class. The MTheory tree reacts to
 	 * mouse presses, not to selection, so two clicks are sent at the node's place.
 	 */
-	private static void selectInTree(Container root, String treeClass, String text) throws Exception {
+	static void selectInTree(Container root, String treeClass, String text) throws Exception {
 		JTree tree = (JTree) find(root, treeClass);
 		Shots.onEdt(() -> {
 			TreeNode top = (TreeNode) tree.getModel().getRoot();

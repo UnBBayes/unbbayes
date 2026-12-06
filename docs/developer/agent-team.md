@@ -12,7 +12,7 @@ definitions live in
 
 | Role | Runs as | Does | Hands off to |
 |---|---|---|---|
-| **Coordinator** | The scheduled "review and merge" and "digest" tasks, plus the long-running cloud session for planning | Merges what the gates allow, writes the daily digest on #590, plans the next work | everyone |
+| **Coordinator** | The scheduled "review and merge" and "digest" tasks, plus the Claude Code Project coordinator for planning | Merges what the gates allow, writes the daily digest on #590, plans the next work | everyone |
 | **Hunter** | A scheduled cloud task, nightly | Looks for bugs in one area and proves each with a failing test | triager |
 | **Triager** | Runs right after the hunter | Reruns the tests, drops false positives and duplicates, files the best findings (at most 3) as `bot-found` issues | implementers |
 | **Implementer** | The "implement" task, up to 3 in parallel per run, each on its own branch | Fixes one issue in one small PR | reviewer |
@@ -76,6 +76,25 @@ SVN.
 
 Every agent PR body has a line `Agent-Role: <role>`, so work can be counted per role.
 
+### Claiming an issue
+
+A comment alone is not a claim: on 2026-12-04 two implementers took #517 within 14 seconds
+(PRs #609 and #610). Before starting an issue, an implementer does this:
+
+1. Add the `status:claimed` label and your session label (`claude-cloud` or `claude-mac`),
+   then post a comment `Claiming #N — <session>`.
+2. Re-read the issue. If another claim comment landed first, the earliest comment wins. The
+   later agent leaves the labels alone (they belong to the issue, and the winner needs them),
+   replies "Backing off, #N claimed earlier" or deletes its own claim comment, and picks
+   another issue.
+3. Keep `status:claimed` until the PR that closes the issue merges or is closed. Remove it at
+   once if you release the claim. While the PR is open the issue carries both `status:claimed`
+   and `status:in-review`, so the implement job keeps skipping it.
+
+Never claim an issue that already has `status:claimed`. The Spring Boot REST server module
+(`modules/unbbayes.server.springframework.boot`) stays off-limits, so its issues are not
+claimed either.
+
 ## Known failures
 
 These fail or flake on `main` for reasons unrelated to most changes. Don't "fix" them by changing
@@ -84,14 +103,7 @@ the test, and don't count them against a PR.
 | Where | What | Tracked in |
 |---|---|---|
 | core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
-| MarkovEngine | 10 failures | — |
-| OptimizerUtils | 7 failures, 2 errors | — |
-| prm.ru | 13 errors (need a MySQL database) | — |
-| Protege | 7 errors | — |
 | MEDG | `PROWL2DecisionIOTest`: 1 error | — |
-| Gibbs | 2Groups test: 1 error | — |
-| Spring Boot server | 3 failures (placeholder tests) | — |
-| datamining | `Batch3aSampleNA` | — |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 

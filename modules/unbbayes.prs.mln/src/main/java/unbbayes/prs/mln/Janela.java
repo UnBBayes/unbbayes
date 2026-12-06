@@ -28,6 +28,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
@@ -54,6 +55,7 @@ import tuffy.learn.DNLearner;
 import tuffy.main.NonPartInfer;
 import tuffy.parse.CommandOptions;
 import tuffy.util.Config;
+import unbbayes.util.ResourceController;
 
 public class Janela extends JPanel implements KeyListener{
 	
@@ -663,12 +665,15 @@ public class Janela extends JPanel implements KeyListener{
 				
 				//Configurations da base de dados Postgresql: 
 				
+				// Tuffy needs a PostgreSQL server: say so, and where its settings are, if it can't be reached (#511)
+				Locale locale = ResourceController.newInstance().getDefaultLocale();
+				DatabaseConfiguration databaseConfiguration;
 				try {
-					getDataBaseConfiguration();
+					databaseConfiguration = getDataBaseConfiguration();
 				} catch (IOException e2) {
 					e2.printStackTrace(); 
-					JOptionPane.showMessageDialog(jpanel, "Operation Error. Verify the configuration.properties file.", 
-							"Operation Error",
+					JOptionPane.showMessageDialog(jpanel, DatabaseErrors.settingsError(e2, locale), 
+							DatabaseErrors.settingsErrorTitle(locale),
 							JOptionPane.ERROR_MESSAGE);
 					return; 
 				}
@@ -679,11 +684,14 @@ public class Janela extends JPanel implements KeyListener{
 									Config.db_password );
 					con.close();
 				} catch (SQLException ex) {
-					JOptionPane.showMessageDialog(jpanel, "Connection to the database fail! Verify the configuration.properties file.", 
-							"Operation Error",
+					JOptionPane.showMessageDialog(jpanel, DatabaseErrors.connectionError(databaseConfiguration, ex, locale), 
+							DatabaseErrors.connectionErrorTitle(locale),
 							JOptionPane.ERROR_MESSAGE);
 					return; 
 				}
+				
+				// Tuffy's schema set-up must work on PostgreSQL 14 or later (#652); NonPartInfer doesn't load NewInfer
+				TuffyCompatibility.install();
 				
 				
 				if(jCB.getSelectedItem().equals("Marginal")){
@@ -705,14 +713,16 @@ public class Janela extends JPanel implements KeyListener{
 					options.fquery = QryFile;
 				}
 				
-				options.fout = "out.txt";
+				// Tuffy also writes its answer to files (out.txt.map, out.txt.marginal): not in the working folder (#657)
+				options.fout = new File(System.getProperty("java.io.tmpdir"), "unbbayes-mln-out.txt").getPath();
 				
 				if(!options.isDLearningMode){
 					System.out.println("disablePartition" + options.disablePartition);
 					// INFERENCE
 					if(!options.disablePartition){
 						System.out.println("Run non Par Infer 1");
-						result += (String) new NewPartInfer().run(options);
+						// only this run's answer (#657)
+						result = (String) new NewPartInfer().run(options);
 						System.out.println("Back to code");
 					}else{
 						System.out.println("Run Non Part Infer 2");
@@ -760,7 +770,8 @@ public class Janela extends JPanel implements KeyListener{
 				
 				String prod = Config.product_line;
 				
-				Config.db_schema += prod + "_" + machine + "_" + user + "_" + pid;
+				// the same name on every run, not one that grows (#657)
+				Config.db_schema = prod + "_" + machine + "_" + user + "_" + pid;
 				
 				return databaseConfiguration; 
 			}
