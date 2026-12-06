@@ -5,7 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -209,6 +213,56 @@ public class HttpTransportTest {
 		}
 		big.append("\"}}");
 		assertEquals(413, send(post(big.toString())).statusCode());
+	}
+
+	@Test
+	public void testReadBodyStopsAtTheLimit() throws Exception {
+		// a body that never ends: readBody must give up after the limit, not read forever
+		final long[] served = {0};
+		InputStream endless = new InputStream() {
+			@Override
+			public int read() {
+				served[0]++;
+				return 'x';
+			}
+
+			@Override
+			public int read(byte[] b, int off, int len) {
+				java.util.Arrays.fill(b, off, off + len, (byte) 'x');
+				served[0] += len;
+				return len;
+			}
+		};
+		assertEquals(null, HttpTransport.readBody(endless));
+		assertTrue("read " + served[0], served[0] <= HttpTransport.MAX_BODY_BYTES + 8192);
+	}
+
+	@Test(timeout = 30000)
+	public void testEndlessBodyGets413AndTheConnectionCloses() throws Exception {
+		start("--no-auth");
+		try (Socket socket = new Socket(endpoint.getHost(), endpoint.getPort())) {
+			socket.setSoTimeout(20000);
+			OutputStream out = socket.getOutputStream();
+			out.write(("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+					+ "Transfer-Encoding: chunked\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+			byte[] chunk = new byte[8192];
+			java.util.Arrays.fill(chunk, (byte) 'x');
+			byte[] header = (Integer.toHexString(chunk.length) + "\r\n").getBytes(StandardCharsets.US_ASCII);
+			long sent = 0;
+			try {
+				// keep sending well past the limit; the server stops reading and closes the connection
+				while (sent < 4L * HttpTransport.MAX_BODY_BYTES) {
+					out.write(header);
+					out.write(chunk);
+					out.write("\r\n".getBytes(StandardCharsets.US_ASCII));
+					sent += chunk.length;
+				}
+			} catch (java.io.IOException closed) {
+				// expected once the server has closed the connection
+			}
+			String status = new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII);
+			assertEquals("HTTP/1.1 413", status);
+		}
 	}
 
 	@Test

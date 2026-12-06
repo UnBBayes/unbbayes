@@ -164,8 +164,9 @@ public class McpServer {
 				return error(id, METHOD_NOT_FOUND, "method not found: " + method);
 			}
 		} catch (RuntimeException e) {
+			// details on stderr only; the message the client gets names no class or stack
 			e.printStackTrace();
-			return error(id, INTERNAL_ERROR, "internal error: " + e);
+			return error(id, INTERNAL_ERROR, "internal error (details on the server's stderr)");
 		}
 	}
 

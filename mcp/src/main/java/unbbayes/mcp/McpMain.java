@@ -80,7 +80,8 @@ public final class McpMain {
 		System.err.println("unbbayes-mcp " + McpServer.SERVER_VERSION + ": serving Streamable HTTP at "
 				+ transport.endpoint() + "; allowed folders " + config.getRoots());
 		if (config.getToken() == null) {
-			System.err.println("unbbayes-mcp: no token required (--no-auth); only this computer can connect");
+			System.err.println("unbbayes-mcp: no token required (--no-auth): anything that can reach this port can use the server;"
+					+ " never put a tunnel or proxy in front of it");
 		} else if (config.isTokenGenerated()) {
 			System.err.println("unbbayes-mcp: clients must send the header  Authorization: Bearer " + config.getToken());
 			System.err.println("unbbayes-mcp: (made at start-up; set " + ServerConfig.TOKEN_ENV
