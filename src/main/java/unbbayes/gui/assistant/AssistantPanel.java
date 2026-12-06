@@ -43,6 +43,8 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.event.HyperlinkEvent;
@@ -99,6 +101,38 @@ public class AssistantPanel extends JPanel {
 	/** Supplies the current target, or null if no supported network is selected. */
 	public interface Targets {
 		Target current();
+
+		/**
+		 * Starts a new, empty Bayesian network in the editor and selects it (issue #711), so a
+		 * user with nothing open can ask the assistant to build one.
+		 *
+		 * @return the new network as a target, or null if this host cannot create one
+		 */
+		default Target create() {
+			return null;
+		}
+
+		/**
+		 * Shows the editor's File &gt; Open dialog. The network the user opens becomes the
+		 * selected window, and so the next message's target.
+		 *
+		 * @return false if this host cannot open files
+		 */
+		default boolean open() {
+			return false;
+		}
+	}
+
+	/** Moves the assistant between a side panel of the main window and a window of its own. */
+	public interface Dock {
+		/** True if the assistant is now a side panel. */
+		boolean isDocked();
+
+		/** Docks it if it floats, floats it if it is docked. */
+		void toggle();
+
+		/** Hides the assistant; Help &gt; UnBBayes Assistant shows it again. */
+		void close();
 	}
 
 	private static final String SETUP = "setup";
@@ -107,6 +141,8 @@ public class AssistantPanel extends JPanel {
 	static final String LINK = "unbbayes-assistant:";
 	/** How many example questions the welcome note offers ({@code example1} ...). */
 	private static final int EXAMPLES = 3;
+	/** The message box's height in lines when empty, and the most it grows to before scrolling. */
+	static final int MIN_INPUT_ROWS = 3, MAX_INPUT_ROWS = 10;
 
 	private final ResourceBundle text;
 	private final Locale locale;
@@ -148,6 +184,9 @@ public class AssistantPanel extends JPanel {
 	private final JButton rejectButton = new JButton();
 	private final JTextArea input = new PlaceholderTextArea();
 	private final JButton sendButton = new JButton();
+	private final JButton dockButton = quietButton("");
+	private final JButton closeButton = quietButton("✕");
+	private Dock dock;
 	private final JLabel status = new JLabel(" ");
 
 	/**
@@ -372,8 +411,25 @@ public class AssistantPanel extends JPanel {
 		newChat.addActionListener(e -> newChat());
 		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
+		dockButton.addActionListener(e -> {
+			if (dock != null) {
+				dock.toggle();
+				updateDockButton();
+			}
+		});
+		dockButton.setVisible(false);
+		closeButton.setToolTipText(text("close"));
+		closeButton.getAccessibleContext().setAccessibleName(text("close"));
+		closeButton.addActionListener(e -> {
+			if (dock != null) {
+				dock.close();
+			}
+		});
+		closeButton.setVisible(false);
 		headerButtons.add(newChat);
+		headerButtons.add(dockButton);
 		headerButtons.add(setup);
+		headerButtons.add(closeButton);
 		header.add(headerButtons, BorderLayout.EAST);
 		panel.add(header, BorderLayout.NORTH);
 
@@ -415,7 +471,7 @@ public class AssistantPanel extends JPanel {
 		inputBox.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(borderColor(), 16),
 				BorderFactory.createEmptyBorder(6, 10, 6, 6)));
 		inputBox.setBackground(fieldBackground());
-		input.setRows(2);
+		input.setRows(MIN_INPUT_ROWS);
 		input.setLineWrap(true);
 		input.setWrapStyleWord(true);
 		input.setOpaque(false);
@@ -438,7 +494,28 @@ public class AssistantPanel extends JPanel {
 				input.replaceSelection("\n");
 			}
 		});
-		JScrollPane inputScroll = new JScrollPane(input);
+		JScrollPane inputScroll = new GrowingScroll(input);
+		input.getDocument().addDocumentListener(new DocumentListener() {
+			public void insertUpdate(DocumentEvent e) {
+				grow();
+			}
+
+			public void removeUpdate(DocumentEvent e) {
+				grow();
+			}
+
+			public void changedUpdate(DocumentEvent e) {
+				grow();
+			}
+
+			/** The box grows with the text, after the text area has re-wrapped it. */
+			private void grow() {
+				SwingUtilities.invokeLater(() -> {
+					inputScroll.revalidate();
+					inputScroll.repaint();
+				});
+			}
+		});
 		inputScroll.setBorder(BorderFactory.createEmptyBorder());
 		inputScroll.setOpaque(false);
 		inputScroll.getViewport().setOpaque(false);
@@ -516,11 +593,18 @@ public class AssistantPanel extends JPanel {
 		}
 		Target current = targets.current();
 		if (current == null) {
-			note(text("noNetwork"));
-			return;
+			current = targets.create();
+			if (current == null) {
+				noNetwork();
+				return;
+			}
+			target = null; // a new network: a new conversation with it
+			assistant = null;
+			append("<div class='note'>" + escape(text("startedNew", current.getName())) + " "
+					+ openLink() + "</div>");
 		}
 		if (assistant == null || target == null || !target.getKey().equals(current.getKey())) {
-			if (target != null) {
+			if (target != null && assistant != null) {
 				note(text("switched", current.getName()));
 			}
 			target = current;
@@ -565,6 +649,18 @@ public class AssistantPanel extends JPanel {
 			return;
 		}
 		String[] what = href.substring(LINK.length()).split("/", 2);
+		if ("new".equals(what[0])) {
+			if (!busy && targets.create() != null) {
+				status.setText(text("newReady"));
+			}
+			return;
+		}
+		if ("open".equals(what[0])) {
+			if (!busy) {
+				targets.open();
+			}
+			return;
+		}
 		if (what.length < 2) {
 			return;
 		}
@@ -668,6 +764,10 @@ public class AssistantPanel extends JPanel {
 		}
 		for (Assistant.Change change : turn.getChanges()) {
 			changes.put(change.getId(), change);
+			if (!change.getNote().trim().isEmpty()) {
+				// why and how, before the change it explains (a step of a live tutorial, #711)
+				parts.add("<div class='msg'>" + markdown(change.getNote()) + "</div>");
+			}
 			parts.add(change);
 		}
 		StringBuilder body = new StringBuilder("<div class='msg'>");
@@ -802,6 +902,37 @@ public class AssistantPanel extends JPanel {
 				+ escape(body).replace("\n", "<br>") + "</td></tr></table></td></tr></table>");
 	}
 
+	/** Says no network is open, with links to start one or open a file. */
+	private void noNetwork() {
+		append("<div class='note'>" + escape(text("noNetwork")) + "<br><a href='" + LINK + "new'>"
+				+ escape(text("newNetwork")) + "</a> &nbsp; " + openLink() + "</div>");
+	}
+
+	/** The "Open a file..." link. */
+	private String openLink() {
+		return "<a href='" + LINK + "open'>" + escape(text("openNetwork")) + "</a>";
+	}
+
+	/**
+	 * Lets the user dock or float the assistant from its header (issue #711); null hides the
+	 * button.
+	 */
+	public void setDock(Dock dock) {
+		this.dock = dock;
+		updateDockButton();
+	}
+
+	/** Shows the dock button's label for where the assistant is now. */
+	void updateDockButton() {
+		dockButton.setVisible(dock != null);
+		// a window has its own close button; a side panel needs one
+		closeButton.setVisible(dock != null && dock.isDocked());
+		if (dock != null) {
+			dockButton.setText(text(dock.isDocked() ? "float" : "dock"));
+			dockButton.setToolTipText(text(dock.isDocked() ? "floatHint" : "dockHint"));
+		}
+	}
+
 	private void note(String s) {
 		append("<div class='note'>" + escape(s) + "</div>");
 	}
@@ -870,6 +1001,32 @@ public class AssistantPanel extends JPanel {
 	}
 
 	/** A text area that shows its placeholder (FlatLaf's client property) in grey while empty. */
+	/**
+	 * The message box's scroll pane: as tall as its text, between {@link #MIN_INPUT_ROWS} and
+	 * {@link #MAX_INPUT_ROWS} lines, then it scrolls (issue #711).
+	 */
+	static final class GrowingScroll extends JScrollPane {
+		private static final long serialVersionUID = 1L;
+		private final JTextArea area;
+
+		GrowingScroll(JTextArea area) {
+			super(area, VERTICAL_SCROLLBAR_AS_NEEDED, HORIZONTAL_SCROLLBAR_NEVER);
+			this.area = area;
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension ret = super.getPreferredSize();
+			int line = area.getFontMetrics(area.getFont()).getHeight();
+			Insets in = area.getInsets();
+			int text = area.getWidth() > 0 ? area.getUI().getPreferredSize(area).height - in.top - in.bottom
+					: line * MIN_INPUT_ROWS;
+			int rows = Math.max(MIN_INPUT_ROWS, Math.min(MAX_INPUT_ROWS, (text + line - 1) / line));
+			ret.height = rows * line + in.top + in.bottom + getInsets().top + getInsets().bottom;
+			return ret;
+		}
+	}
+
 	private static final class PlaceholderTextArea extends JTextArea {
 		private static final long serialVersionUID = 1L;
 
@@ -1118,6 +1275,20 @@ public class AssistantPanel extends JPanel {
 	}
 
 	/** For tests: the "Ask before changing my network" box on the setup screen. */
+	/** For screenshots: puts text in the message box without sending it. */
+	void typeForTest(String text) {
+		input.setText(text);
+	}
+
+	/** For tests: the header's Dock/Float button and its close button. */
+	JButton dockButtonForTest() {
+		return dockButton;
+	}
+
+	JButton closeButtonForTest() {
+		return closeButton;
+	}
+
 	JCheckBox askFirstBoxForTest() {
 		return askFirstBox;
 	}

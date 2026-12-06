@@ -269,6 +269,149 @@ public class AssistantPanelTest {
 		assertTrue(panel.getConversationHtml().contains("About 49%."));
 	}
 
+	/** A host where no network is open until {@link AssistantPanel.Targets#create()} starts one (#711). */
+	private final class EmptyEditor implements AssistantPanel.Targets {
+		boolean created;
+		int opened;
+		final boolean canCreate;
+
+		EmptyEditor(boolean canCreate) {
+			this.canCreate = canCreate;
+		}
+
+		public AssistantPanel.Target current() {
+			return created ? sessionTarget().current() : null;
+		}
+
+		public AssistantPanel.Target create() {
+			if (!canCreate) {
+				return null;
+			}
+			run("new_network", "{'name': 'Untitled'}");
+			session.getUndoManager().discardAllEdits();
+			created = true;
+			return current();
+		}
+
+		public boolean open() {
+			opened++;
+			return true;
+		}
+	}
+
+	private AssistantPanel emptyPanel(final EmptyEditor editor) throws Exception {
+		File settings = folder.newFolder();
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final AssistantPanel[] ret = new AssistantPanel[1];
+		SwingUtilities.invokeAndWait(() -> ret[0] = new AssistantPanel(editor, settings, model, Locale.ENGLISH));
+		return ret[0];
+	}
+
+	/** Nothing open: the assistant starts a new network and builds in it (#711). */
+	@Test
+	public void withNothingOpenItStartsANetworkAndBuilds() throws Exception {
+		EmptyEditor editor = new EmptyEditor(true);
+		AssistantPanel panel = emptyPanel(editor);
+		model.calls(null, "add_node", "{'name': 'Rain', 'states': ['yes', 'no']}").text("Rain added.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build me a small network."));
+		settle(panel);
+		assertTrue(editor.created);
+		assertNotNull(session.getNetwork().getNode("Rain"));
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("No network was open, so I started a new one, Flu."));
+		assertTrue("offers a file instead", html.contains("href='" + AssistantPanel.LINK + "open'"));
+		assertFalse("no 'Now working on' for the first network", html.contains("Now working on"));
+		assertTrue(html, html.contains("Added node Rain (yes, no)"));
+	}
+
+	/** A host that cannot create one: the note links to New network and Open a file. */
+	@Test
+	public void withNothingOpenTheNoteOffersNewAndOpen() throws Exception {
+		EmptyEditor editor = new EmptyEditor(false);
+		AssistantPanel panel = emptyPanel(editor);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Hello"));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "new'"));
+		assertTrue(html, html.contains("href='" + AssistantPanel.LINK + "open'"));
+		assertFalse("nothing was sent to the model", html.contains("Hello"));
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "open"));
+		assertEquals(1, editor.opened);
+	}
+
+	/** The New network link starts one without sending anything. */
+	@Test
+	public void newNetworkLinkStartsOne() throws Exception {
+		EmptyEditor editor = new EmptyEditor(true);
+		AssistantPanel panel = emptyPanel(editor);
+		SwingUtilities.invokeAndWait(() -> panel.clickLinkForTest(AssistantPanel.LINK + "new"));
+		assertTrue(editor.created);
+		assertEquals("New network ready. Ask me to build it.", panel.getStatusForTest());
+	}
+
+	/** The message box is 3 lines when short and grows to 10, then scrolls (#711). */
+	@Test
+	public void messageBoxGrowsWithItsText() throws Exception {
+		final int[] heights = new int[3];
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JTextArea area = new javax.swing.JTextArea();
+			area.setLineWrap(true);
+			area.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+			AssistantPanel.GrowingScroll scroll = new AssistantPanel.GrowingScroll(area);
+			scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+			scroll.setSize(300, 100);
+			scroll.doLayout();
+			scroll.getViewport().doLayout();
+			int line = area.getFontMetrics(area.getFont()).getHeight();
+			heights[0] = scroll.getPreferredSize().height / line;
+			area.setText("one\ntwo\nthree\nfour\nfive");
+			area.setSize(300, area.getHeight());
+			heights[1] = scroll.getPreferredSize().height / line;
+			StringBuilder many = new StringBuilder();
+			for (int i = 0; i < 30; i++) {
+				many.append("line ").append(i).append('\n');
+			}
+			area.setText(many.toString());
+			area.setSize(300, area.getHeight());
+			heights[2] = scroll.getPreferredSize().height / line;
+		});
+		assertEquals("empty: the minimum", AssistantPanel.MIN_INPUT_ROWS, heights[0]);
+		assertEquals("five lines", 5, heights[1]);
+		assertEquals("capped", AssistantPanel.MAX_INPUT_ROWS, heights[2]);
+	}
+
+	/** The header's Dock/Float button follows the host; the close button shows only when docked. */
+	@Test
+	public void dockButtonFollowsTheHost() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		final boolean[] docked = { false };
+		final int[] closed = { 0 };
+		SwingUtilities.invokeAndWait(() -> {
+			assertFalse("no host, no button", panel.dockButtonForTest().isVisible());
+			panel.setDock(new AssistantPanel.Dock() {
+				public boolean isDocked() {
+					return docked[0];
+				}
+
+				public void toggle() {
+					docked[0] = !docked[0];
+				}
+
+				public void close() {
+					closed[0]++;
+				}
+			});
+			assertEquals("Dock", panel.dockButtonForTest().getText());
+			assertFalse(panel.closeButtonForTest().isVisible());
+			panel.dockButtonForTest().doClick();
+			assertTrue(docked[0]);
+			assertEquals("Float", panel.dockButtonForTest().getText());
+			assertTrue(panel.closeButtonForTest().isVisible());
+			panel.closeButtonForTest().doClick();
+		});
+		assertEquals(1, closed[0]);
+	}
+
 	@Test
 	public void markdownEscapesHtmlAndKeepsTheBasics() {
 		assertEquals("<p><b>bold</b> &lt;script&gt; <code>x</code></p>\n<ul>\n<li>item</li>\n</ul>",

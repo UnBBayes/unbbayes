@@ -55,7 +55,7 @@ public class Assistant {
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
 	/** Most model calls for one user message, so a confused model cannot loop forever. */
-	public static final int MAX_ROUNDS = 6;
+	public static final int MAX_ROUNDS = 10;
 	/** Docs sections returned per search. */
 	static final int DOCS_HITS = 3;
 
@@ -132,14 +132,24 @@ public class Assistant {
 		private final List<ChatClient.ToolCall> calls;
 		private final ActionResult result;
 		private final UndoableEdit step;
+		private final String note;
 		/** Whether the model was last told this change is undone. */
 		private boolean reportedUndone;
 
-		Change(int id, List<ChatClient.ToolCall> calls, ActionResult result, UndoableEdit step) {
+		Change(int id, List<ChatClient.ToolCall> calls, ActionResult result, UndoableEdit step, String note) {
 			this.id = id;
+			this.note = note == null ? "" : note;
 			this.calls = Collections.unmodifiableList(new ArrayList<ChatClient.ToolCall>(calls));
 			this.result = result;
 			this.step = step;
+		}
+
+		/**
+		 * What the model wrote in the reply that made this change, usually why and how (issue
+		 * #711: a step of a live tutorial); empty if it wrote nothing. Shown before the card.
+		 */
+		public String getNote() {
+			return note;
 		}
 
 		/** A number unique in this conversation, for the panel's links. */
@@ -313,7 +323,8 @@ public class Assistant {
 				+ "2. When the user is learning, explain the idea with their network as the example, and "
 				+ "give a hint before giving away an answer to an exercise.\n"
 				+ "3. Tables loaded with the network are set. Ask the user for numbers only for the tables "
-				+ "describe_network lists in defaultTables, never invent them.\n"
+				+ "describe_network lists in defaultTables, never invent them, unless the user asked you to "
+				+ "build the network for them (see below).\n"
 				+ (askFirst
 						? "4. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
 								+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "
@@ -324,6 +335,12 @@ public class Assistant {
 								+ "changed. Change only what the user asked for; never remove nodes or overwrite tables "
 								+ "they did not ask to change. If an edit fails, nothing changed: fix it and try again. ")
 				+ "When the user names a new node, use exactly that name.\n"
+				+ "If the network is empty and the user wants one built, build it in a few steps they can "
+				+ "follow: first the nodes with their states, then the edges, then the tables (realistic "
+				+ "numbers you say are illustrative, which they can change). Give each node x and y so causes "
+				+ "sit above their effects, about 150 pixels apart, and no arrow passes behind a node. "
+				+ "Before each step, explain in "
+				+ "plain words why, and how they would do the same by hand in UnBBayes.\n"
 				+ "5. For questions about UnBBayes itself (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				+ "6. Be brief. Answer in the user's language (their interface language is "
@@ -586,7 +603,7 @@ public class Assistant {
 				return finish(reply.getText(), steps, null, made, sources);
 			}
 			if (!askFirst) {
-				messages.addAll(runAll(reply.getToolCalls(), steps, sources, made));
+				messages.addAll(runAll(reply.getText(), reply.getToolCalls(), steps, sources, made));
 				continue;
 			}
 			List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
@@ -620,9 +637,10 @@ public class Assistant {
 	 * all its edits together as one undo step, all or nothing. A change that worked is added to
 	 * {@code made}; one that failed is a failed step, and the model gets the error.
 	 *
+	 * @param text what the model wrote with the calls; kept as the change's note
 	 * @return the tool messages, in the order of the calls
 	 */
-	private List<JSONObject> runAll(List<ChatClient.ToolCall> calls, List<Step> steps, Set<String> sources,
+	private List<JSONObject> runAll(String text, List<ChatClient.ToolCall> calls, List<Step> steps, Set<String> sources,
 			List<Change> made) {
 		List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
 		for (ChatClient.ToolCall call : calls) {
@@ -635,7 +653,7 @@ public class Assistant {
 			JSONArray batch = new Proposal(edits).toBatch();
 			ActionResult result = workspace.apply(batch, stepName);
 			if (result.isOk()) {
-				Change change = new Change(changes.size() + 1, edits, result, workspace.lastApplied());
+				Change change = new Change(changes.size() + 1, edits, result, workspace.lastApplied(), text);
 				changes.add(change);
 				made.add(change);
 				editOutcome = "Done (with the other edits of this reply, as one step the user can undo): "
@@ -718,7 +736,12 @@ public class Assistant {
 	}
 
 	private Turn finish(String text, List<Step> steps, Proposal proposal, List<Change> made, Set<String> sources) {
-		List<String> unsupported = NumberCheck.unsupported(text, knownText);
+		List<String> unsupported = new ArrayList<String>();
+		for (Change change : made) {
+			// the notes are shown too, so their numbers are checked like the answer's
+			unsupported.addAll(NumberCheck.unsupported(change.getNote(), knownText));
+		}
+		unsupported.addAll(NumberCheck.unsupported(text, knownText));
 		return new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
 				new ArrayList<String>(sources));
 	}

@@ -21,7 +21,18 @@ partir de dados?").
   **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
 - **Ele cita a documentação** deste site.
 
-Para abrir, use **Ajuda > Assistente UnBBayes...**. Na primeira vez, escolha o serviço:
+Para abrir, use **Ajuda > Assistente UnBBayes...**. Ele abre como um painel à direita da
+janela principal. **Soltar**, no topo do painel, leva o assistente para uma janela própria, e
+**Fixar** o traz de volta.
+
+Se nenhuma rede estiver aberta, o assistente começa uma nova. Peça, por exemplo: "Crie uma rede
+média e me ensine a montá-la." Ele monta a rede em passos: os nós, as setas e as tabelas, e
+explica antes de cada passo por que e como fazer à mão. Cada passo tem seu cartão com
+**Desfazer**. Os números das tabelas são ilustrativos.
+
+![O assistente fixado à direita, depois de montar a rede do gramado molhado](../assets/user-guide/assistant-docked-pt-light.png)
+
+Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador;
 - o **Google Gemini**, com uma chave gratuita;

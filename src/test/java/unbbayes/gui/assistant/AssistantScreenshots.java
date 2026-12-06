@@ -42,6 +42,10 @@ public class AssistantScreenshots {
 			shoot(theme, Locale.ENGLISH, true, new File(out, "assistant-chat-" + suffix + ".png"));
 		}
 		shoot(Theme.LIGHT, new Locale("pt", "BR"), true, new File(out, "assistant-chat-pt-light.png"));
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			docked(theme, Locale.ENGLISH, new File(out, "assistant-docked-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		docked(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-docked-pt-light.png"));
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -143,6 +147,95 @@ public class AssistantScreenshots {
 				throw new RuntimeException(e);
 			}
 			frame[0].dispose();
+		});
+	}
+
+	/**
+	 * The main window with the assistant docked on the right (issue #711): nothing is open, the
+	 * user asks for a network to learn from, and the assistant starts one and builds it live, in
+	 * three explained steps. A second question waits, typed over several lines, in the taller
+	 * message box.
+	 */
+	private static void docked(Theme theme, Locale locale, File file) throws Exception {
+		boolean pt = "pt".equals(locale.getLanguage());
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls(pt ? "Vamos montar a rede do **gramado molhado**. Passo 1: os nós, cada um uma pergunta sim/não. "
+				+ "Na mão: clique na ferramenta de nó e depois no fundo." : "Let's build the **wet grass** network. "
+				+ "Step 1: the nodes, each a yes/no question. By hand: pick the node tool, then click the canvas.",
+				"add_node", "{'name': 'Rain', 'states': ['yes', 'no'], 'x': 260, 'y': 90}",
+				"add_node", "{'name': 'Sprinkler', 'states': ['on', 'off'], 'x': 110, 'y': 230}",
+				"add_node", "{'name': 'WetGrass', 'states': ['yes', 'no'], 'x': 260, 'y': 370}");
+		model.calls(pt ? "Passo 2: as setas vão da causa para o efeito." : "Step 2: arrows go from cause to effect.",
+				"add_edge", "{'from': 'Rain', 'to': 'Sprinkler'}",
+				"add_edge", "{'from': 'Rain', 'to': 'WetGrass'}",
+				"add_edge", "{'from': 'Sprinkler', 'to': 'WetGrass'}");
+		model.calls(pt ? "Passo 3: as tabelas, com números ilustrativos." : "Step 3: the tables, with illustrative numbers.",
+				"set_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}",
+				"set_cpt", "{'node': 'Sprinkler', 'probabilities': [[0.01, 0.99], [0.4, 0.6]]}",
+				"set_cpt", "{'node': 'WetGrass', 'probabilities': [[0.99, 0.01], [0.8, 0.2], [0.9, 0.1], [0.0, 1.0]]}");
+		model.text(pt ? "Pronto: **Rain** causa **Sprinkler** (quem rega menos quando chove) e as duas molham a grama. "
+				+ "Os números são ilustrativos; mude-os no editor de tabelas. Quer perguntar algo à rede?"
+				: "Done: **Rain** affects **Sprinkler** (people water less when it rains) and both wet the grass. "
+						+ "The numbers are illustrative; change them in the table editor. Want to ask the network something?");
+
+		File home = Files.createTempDirectory("assistant-shots").toFile();
+		System.setProperty("user.home", home.getPath());
+		File settings = new File(home, ".unbbayes");
+		AssistantSettings.of(Provider.OLLAMA, null).save(settings);
+		final Locale previous = Locale.getDefault();
+		final unbbayes.gui.UnBBayesFrame[] frame = new unbbayes.gui.UnBBayesFrame[1];
+		final AssistantWindow[] assistant = new AssistantWindow[1];
+		SwingUtilities.invokeAndWait(() -> {
+			theme.apply();
+			Locale.setDefault(locale); // the main window's menus follow the default locale
+			frame[0] = new unbbayes.controller.MainController().getScreen();
+			frame[0].setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			frame[0].setExtendedState(JFrame.NORMAL);
+			frame[0].setSize(1360, 820);
+			frame[0].validate();
+			assistant[0] = new AssistantWindow(frame[0], settings, model, locale);
+			assistant[0].place(true);
+		});
+		Thread.sleep(300); // the divider is placed after the layout
+		ask(assistant[0].getPanel(), pt ? "Você pode criar uma rede média para mim e me ensinar a fazer isso? Explique como para uma criança de 5 anos."
+				: "Can you create a moderate BN for me and help me understand how to do it? ELI5, like a live tutorial.");
+		SwingUtilities.invokeAndWait(() -> {
+			javax.swing.JInternalFrame window = frame[0].getSelectedWindow();
+			try {
+				window.setMaximum(true);
+			} catch (java.beans.PropertyVetoException e) {
+				// leave it as it is
+			}
+			frame[0].setBounds(frame[0].getX(), frame[0].getY(), 1360, 820); // after the window agent moved it
+			frame[0].validate();
+			assistant[0].place(true); // the divider follows the new width
+			assistant[0].getPanel().typeForTest(pt ? "E se a grama estiver molhada:\nqual a chance de ter chovido?\nMostre numa tabela."
+					: "And if the grass is wet:\nhow likely is it that it rained?\nShow it in a table.");
+			frame[0].validate();
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			assistant[0].getPanel().scrollToEnd();
+			java.awt.Container content = frame[0].getContentPane();
+			content.validate();
+			BufferedImage image = new BufferedImage(content.getWidth() * 2, content.getHeight() * 2,
+					BufferedImage.TYPE_INT_RGB);
+			Graphics2D g = image.createGraphics();
+			g.scale(2, 2);
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			content.printAll(g);
+			g.dispose();
+			try {
+				ImageIO.write(image, "png", file);
+			} catch (java.io.IOException e) {
+				throw new RuntimeException(e);
+			}
+			assistant[0].hide();
+			for (javax.swing.JInternalFrame w : frame[0].getDesktop().getAllFrames()) {
+				w.dispose();
+			}
+			frame[0].dispose();
+			Locale.setDefault(previous);
 		});
 	}
 

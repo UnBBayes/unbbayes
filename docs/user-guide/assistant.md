@@ -25,9 +25,17 @@ independent?") or about UnBBayes itself ("How do I learn a network from data?").
 
 ## Open it
 
-Choose **Help > UnBBayes Assistant...**. The assistant works on whichever network window is
-selected when you send a message. It handles Bayesian networks and influence diagrams for now.
-To change the network, it must be in edit mode, not compiled.
+Choose **Help > UnBBayes Assistant...**. It opens as a panel on the right of the main window;
+drag its edge to resize it. **Float** in its header moves it to a window of its own, and
+**Dock** puts it back. UnBBayes remembers your choice.
+
+The assistant works on whichever network window is selected when you send a message. It
+handles Bayesian networks and influence diagrams for now. To change the network, it must be in
+edit mode, not compiled.
+
+If no network is open, the assistant starts a new one when you send a message, so you can ask
+it to build one with you. The note it shows has an **Open a file...** link if you meant to work
+on a saved network.
 
 ## Set it up
 
@@ -60,6 +68,20 @@ then added a node when asked. The card lists the change, with **Undo**.
 
 *These screenshots use scripted model replies, made by `AssistantScreenshots` in the tests.
 The numbers in them come from a real UnBBayes query.*
+
+## Build a network with it
+
+Ask for a network to learn from, for example "Create a moderate network and teach me how to
+build it." The assistant builds it in steps you can follow: the nodes, then the arrows, then the
+tables. Before each step it explains why, and how you would do the same by hand. Each step has
+its own card, so you can undo the arrows and keep the nodes. The numbers in the tables are
+illustrative; change them in the table editor.
+
+![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-light.png#only-light)
+![The assistant docked on the right, after building a wet-grass network step by step](../assets/user-guide/assistant-docked-dark.png#only-dark)
+
+The message box grows as you type, up to ten lines. **Enter** sends; **Shift+Enter** adds a
+line.
 
 ## Good to know
 

@@ -97,6 +97,24 @@ public class AssistantLiveEditsTest {
 		assertNotNull(session.getNetwork().getNode("Fever"));
 	}
 
+	/**
+	 * Building step by step (#711): what the model writes with each reply's edits is kept as that
+	 * change's note, and a number in a note that UnBBayes never produced is flagged like one in
+	 * the answer.
+	 */
+	@Test
+	public void eachChangeKeepsTheTextWrittenWithIt() throws Exception {
+		model.calls("Step 1: the node.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls("Step 2: the arrow, about 0.37 strong.", "add_edge", "{'from': 'Disease', 'to': 'Fever'}")
+				.text("Done.");
+		Assistant.Turn turn = assistant.ask("Build it step by step.");
+		assertEquals(2, turn.getChanges().size());
+		assertEquals("Step 1: the node.", turn.getChanges().get(0).getNote());
+		assertEquals("Step 2: the arrow, about 0.37 strong.", turn.getChanges().get(1).getNote());
+		assertEquals("Done.", turn.getText());
+		assertTrue(turn.getUnsupportedNumbers().toString(), turn.getUnsupportedNumbers().contains("0.37"));
+	}
+
 	/** A failing edit changes nothing; the model gets the error and can fix it in the same turn. */
 	@Test
 	public void aFailedEditChangesNothingAndTheModelCanRetry() throws Exception {
