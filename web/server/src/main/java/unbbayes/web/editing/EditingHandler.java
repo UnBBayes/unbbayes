@@ -139,7 +139,8 @@ public class EditingHandler extends TextWebSocketHandler {
 		OpResult joined = service.atCurrentVersion(networkId, (version, state) -> {
 			if (from == 0) {
 				// a client starting from scratch gets the state, not every op since the start
-				send(out, state.get().put("type", "state"));
+				// it may be bigger than the outbound limit on its own, so it is not counted
+				out.send(state.get().put("type", "state").toString(), true);
 			} else {
 				for (OpRecord record : service.opsAfter(networkId, from)) {
 					if (record.version() > version) {
