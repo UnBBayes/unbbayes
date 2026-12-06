@@ -106,9 +106,10 @@ for zipdir in "$ZIPS"/*/; do
 		skipped=$((skipped + 1)); summary+=("SKIP $name (no plugin.xml: not a plug-in)")
 		continue
 	fi
-	# A packaging fault, not a load failure: known-failures.txt does not cover it. Two versions of an
-	# UnBBayes jar (a module of this repository) fail the check; two versions of a third-party library in
-	# lib/ are only reported (#685), since a plug-in may need them as they are
+	# A packaging fault, not a load failure: known-failures.txt does not cover it. Any jar in two versions
+	# fails the check. An UnBBayes jar (a module of this repository) means old builds were packed (#684);
+	# a third-party library means two dependencies bring different versions of it, and the module's pom
+	# must keep one (#685)
 	dups="$(duplicate_jars "$zipdir")"
 	own="$(echo "$dups" | grep -E "/($OWN_JARS)$" || true)"
 	if [ -n "$own" ]; then
@@ -118,7 +119,12 @@ for zipdir in "$ZIPS"/*/; do
 		continue
 	fi
 	others="$(echo "$dups" | grep -vE "/($OWN_JARS)$" | grep . || true)"
-	[ -n "$others" ] && echo "-- WARN $name: two versions of a library (#685):" && echo "$others" | sed 's/^/   /'
+	if [ -n "$others" ]; then
+		failed=$((failed + 1)); summary+=("FAIL $name: two versions of a library (#685)")
+		echo "-- FAIL $name: two versions of a library in one folder (#685); exclude one in the module's pom"
+		echo "$others" | sed 's/^/   /'
+		continue
+	fi
 	home="$WORK/check/$name"; mkdir -p "$WORK/check"
 	cp -R "$BASE" "$home"
 	folders=()
