@@ -53,7 +53,7 @@ public class DirichletUserSimulatorTest extends TestCase {
 	 * @throws LoadException 
 	 */
 	public final void testLoadConditionals() throws LoadException, IOException {
-		String conditionalProbabilityFileName = getClass().getResource("../conditionalsSimple.net").getPath();
+		String conditionalProbabilityFileName = getClass().getResource("../conditionalsSizes.net").getPath();
 		List<PotentialTable> conditionals = sim.loadConditionals(conditionalProbabilityFileName);
 		
 		assertNotNull(conditionals);

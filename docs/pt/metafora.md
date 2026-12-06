@@ -18,7 +18,7 @@ Nesta página, os achados de uma criança apontam, passo a passo, para uma cardi
 a rede *Asia*. Leva uns cinco minutos.
 
 *In English: [Try the metaphor plug-ins](../tutorials/metaphor.md).
-Sem a janela, em código Java (em inglês): [Diagnose with the metaphor API](../tutorials/metaphor-api.md).*
+Sem a janela, em código Java (em inglês): [The metaphor plug-ins with the API](../tutorials/metaphor-api.md).*
 
 Antes de começar, [instale e execute o UnBBayes](instalar.md). A parte AFIN usa a rede *Asia* de
 [Sua primeira rede bayesiana](primeira-rede.md). Os nomes de menus e botões abaixo são os da interface em
@@ -170,6 +170,6 @@ o sexo e a idade de um indivíduo a partir de traços do crânio. Essa rede aind
 
 ## Próximos passos
 
-- [Diagnose with the metaphor API](../tutorials/metaphor-api.md) (em inglês): os mesmos achados e diagnósticos
+- [The metaphor plug-ins with the API](../tutorials/metaphor-api.md) (em inglês): os mesmos achados e diagnósticos
   em código Java.
 - [Sua primeira rede bayesiana](primeira-rede.md): a rede *Asia* no editor.

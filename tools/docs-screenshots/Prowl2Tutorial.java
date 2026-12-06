@@ -12,6 +12,7 @@ import javax.swing.JInternalFrame;
 import javax.swing.JRadioButton;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 
 import unbbayes.gui.UnBBayesFrame;
 
@@ -69,6 +70,11 @@ public class Prowl2Tutorial {
 		String[] arguments = { "Obj1" };
 		/** {@code false}: stop at MEBN Options and cancel it, without a query. */
 		boolean query = true;
+		/**
+		 * For the Triplestore Reasoner (PR-OWL 2 RL): the Database URL and the Repository Name to type in MEBN
+		 * Options before clicking Connect, or null for knowledge bases with nothing to connect.
+		 */
+		String databaseUrl, repository;
 		/** The images. */
 		String readerImage = "01-reader.png", mtheoryImage = "02-mtheory.png",
 				knowledgeBaseImage = "03-knowledge-base.png", queryImage = "04-query.png", ssbnImage = "05-ssbn.png";
@@ -133,6 +139,9 @@ public class Prowl2Tutorial {
 			chosen.scrollRectToVisible(new java.awt.Rectangle(chosen.getSize()));
 		});
 		Shots.settle();
+		if (steps.databaseUrl != null) {
+			connect(options, steps.databaseUrl, steps.repository);
+		}
 		if (steps.knowledgeBaseImage != null) {
 			Dialogs.shootWithDialog(frame, options, out, steps.knowledgeBaseImage);
 		}
@@ -152,8 +161,60 @@ public class Prowl2Tutorial {
 		Shots.shoot(frame, out, steps.ssbnImage);
 	}
 
+	/**
+	 * Fills the Triplestore Reasoner's Connection Configuration (its two text fields: Database URL, then
+	 * Repository Name), clicks Connect and closes the "Connection sucessfull." message (#606).
+	 *
+	 * @param options the MEBN Options dialog, with the Triplestore Reasoner selected
+	 * @param url the server's address, e.g. {@code http://localhost:7200/}
+	 * @param repository the repository's ID
+	 */
+	private static void connect(JDialog options, String url, String repository) throws Exception {
+		List<JTextField> fields = new ArrayList<JTextField>();
+		collect(options.getContentPane(), JTextField.class, fields);
+		if (fields.size() < 2) {
+			throw new IllegalStateException("No Database URL and Repository Name fields in MEBN Options");
+		}
+		Shots.onEdt(() -> {
+			fields.get(0).setText(url);
+			fields.get(1).setText(repository);
+		});
+		Dialogs.clickLater(Dialogs.button(options, "Connect"));
+		JDialog message;
+		try {
+			message = MebnTutorial.waitForMessage("Connection sucessfull.", "Conexão feita com sucesso.");
+		} catch (IllegalStateException e) {
+			// say what showed instead (an error message from the server, usually)
+			List<javax.swing.JLabel> labels = new ArrayList<javax.swing.JLabel>();
+			for (Window w : Window.getWindows()) {
+				if (w instanceof JDialog && w.isShowing()) {
+					collect(((JDialog) w).getContentPane(), javax.swing.JLabel.class, labels);
+				}
+			}
+			StringBuilder texts = new StringBuilder();
+			for (javax.swing.JLabel l : labels) {
+				texts.append(" | ").append(l.getText());
+			}
+			throw new IllegalStateException("Connect gave no success message; dialogs show:" + texts, e);
+		}
+		Dialogs.clickLater(Dialogs.button(message, "OK"));
+		Shots.settle();
+	}
+
+	/** Adds every showing component of that class under {@code root} to {@code found}, in layout order. */
+	private static <T> void collect(Container root, Class<T> type, List<T> found) {
+		for (Component c : root.getComponents()) {
+			if (type.isInstance(c) && c.isShowing()) {
+				found.add(type.cast(c));
+			}
+			if (c instanceof Container) {
+				collect((Container) c, type, found);
+			}
+		}
+	}
+
 	/** Waits for the "I/O extension conflict" question: a dialog whose list offers this reader. */
-	private static JDialog waitForReaderQuestion(String reader) throws Exception {
+	static JDialog waitForReaderQuestion(String reader) throws Exception {
 		long end = System.currentTimeMillis() + 60000;
 		while (System.currentTimeMillis() < end) {
 			for (Window w : Window.getWindows()) {

@@ -131,7 +131,9 @@ public class CSVHipothesysLikelihoodRatioTest extends TestCase {
 		
 		// object to convert string to date
 //		DateFormat dateFormat = new SimpleDateFormat("MM/dd/yy");
-		DateFormat dateFormat = DateFormat.getDateInstance();
+		// The CSV dates are "yyyy/MM/dd HH:mm:ss"; the default locale's date format
+		// only matched them in a Japanese locale (#500).
+		DateFormat dateFormat = new SimpleDateFormat("yyyy/MM/dd");
 		
 		// treat each line
 		for (int iteration = 0; iteration < Integer.MAX_VALUE; iteration++) {
@@ -246,6 +248,8 @@ public class CSVHipothesysLikelihoodRatioTest extends TestCase {
 	 * Write the differences in a new gap.csv file (date, gap) (should have all dates from both files). 
 	 */
 	public final void testWriteGapCSV() {
+		// reads the file testWriteHypothesisCSV() writes: don't depend on the test order (#500)
+		testWriteHypothesisCSV();
 		System.out.println("\n\n[Writing gapLikelihood.csv]");
 		
 		// load the main bayes net
@@ -490,7 +494,9 @@ public class CSVHipothesysLikelihoodRatioTest extends TestCase {
 		
 		// object to convert string to date
 //		DateFormat dateFormat = new SimpleDateFormat("MM/dd/yy");
-		DateFormat dateFormat = DateFormat.getDateInstance();
+		// The CSV dates are "yyyy/MM/dd HH:mm:ss"; the default locale's date format
+		// only matched them in a Japanese locale (#500).
+		DateFormat dateFormat = new SimpleDateFormat("yyyy/MM/dd");
 		
 		// fixed likelihood ratio
 		float[] likelihood = {(float) (2.0/3.0), (float) (1.0/3.0)};
@@ -603,6 +609,8 @@ public class CSVHipothesysLikelihoodRatioTest extends TestCase {
 	 * Write the differences in a new gap.csv file (date, gap) (should have all dates from both files). 
 	 */
 	public final void testWriteGapCSV21True() {
+		// reads the file testWriteHypothesisCSV21True() writes: don't depend on the test order (#500)
+		testWriteHypothesisCSV21True();
 		System.out.println("\n\n[Writing gapLikelihood21True.csv]");
 		
 		// load the main bayes net
@@ -848,7 +856,9 @@ public class CSVHipothesysLikelihoodRatioTest extends TestCase {
 		
 		// object to convert string to date
 //		DateFormat dateFormat = new SimpleDateFormat("MM/dd/yy");
-		DateFormat dateFormat = DateFormat.getDateInstance();
+		// The CSV dates are "yyyy/MM/dd HH:mm:ss"; the default locale's date format
+		// only matched them in a Japanese locale (#500).
+		DateFormat dateFormat = new SimpleDateFormat("yyyy/MM/dd");
 		
 		// treat each line
 		for (int iteration = 0; iteration < Integer.MAX_VALUE; iteration++) {
@@ -985,6 +995,8 @@ public class CSVHipothesysLikelihoodRatioTest extends TestCase {
 	 * Write the differences in a new gap.csv file (date, gap) (should have all dates from both files). 
 	 */
 	public final void testWriteGapCSV21OscilatingLikelihood() {
+		// reads the file testWriteHypothesisCSV21OscilatingLikelihood() writes: don't depend on the test order (#500)
+		testWriteHypothesisCSV21OscilatingLikelihood();
 		System.out.println("\n\n[Writing gapLikelihood21OscilatingLikelihood.csv]");
 		
 		// load the main bayes net

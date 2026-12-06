@@ -961,7 +961,7 @@ public class UnBBayesFrame extends JFrame {
 	 */
 	protected void showSavedFileName(UnBBayesModule savedWindow, File file) {
 		if (savedWindow instanceof NetworkWindow && file != null) {
-			((NetworkWindow) savedWindow).setFileName(file.getName().toLowerCase());
+			((NetworkWindow) savedWindow).setFileName(file.getName()); // as on disk (#622)
 		}
 	}
 
@@ -1256,8 +1256,10 @@ public class UnBBayesFrame extends JFrame {
 		windowMenu.add(tileItem);
 		windowMenu.add(tileHorizontallyItem);
 		helpMenu.add(helpItem);
-		// the UnBBayes Assistant (issue #489)
-		helpMenu.add(unbbayes.gui.assistant.AssistantWindow.menuItem(this));
+		// the UnBBayes Assistant (issue #489): development builds only, until it is ready for a release
+		if (unbbayes.gui.assistant.AssistantWindow.isOffered()) {
+			helpMenu.add(unbbayes.gui.assistant.AssistantWindow.menuItem(this));
+		}
 		helpMenu.add(aboutItem);
 
 		menu.add(fileMenu);

@@ -129,22 +129,27 @@ public class MetaphorResult extends JPanel {
 		jScrollPane3.getViewport().add(jTextArea3, null);
 	}
 
-	// Texts and report layout. The medical metaphor keeps its Portuguese texts; the AFIN metaphor
-	// overrides these to use its resource bundle (issue #382).
+	// Texts and report layout, from the medical metaphor bundle (issue #539); the AFIN metaphor
+	// overrides these to use its own resource bundle (issue #382).
+
+	private static String text(String key) {
+		return unbbayes.util.ResourceController.newInstance().getBundle(
+				unbbayes.metaphor.resources.Resources.class.getName()).getString(key);
+	}
 
 	/** @return the title above the list of likely states (marginal of at least 50%). */
 	protected String getLikelyListTitle() {
-		return "Prováveis Diagnósticos:";
+		return text("likelyList");
 	}
 
 	/** @return the title above the list of unlikely states. */
 	protected String getUnlikelyListTitle() {
-		return "Diagnósticos Não Prováveis:";
+		return text("unlikelyList");
 	}
 
 	/** @return the title of the tab with the variable's description. */
 	protected String getDescriptionTabTitle() {
-		return "Descrição do Diagnóstico:";
+		return text("diagnosisDescription");
 	}
 
 	/**
@@ -152,7 +157,7 @@ public class MetaphorResult extends JPanel {
 	 * @return the title of the tab with the report (the explanation phrases)
 	 */
 	protected String getReportTabTitle(boolean likely) {
-		return likely ? "Laudo" : "Por que não?";
+		return text(likely ? "tabReport" : "tabWhyNot");
 	}
 
 	/**
@@ -262,11 +267,11 @@ public class MetaphorResult extends JPanel {
 				}
 			}
 			StringBuffer sb = new StringBuffer();
-			appendHeader(sb, "(Frase Trigger)");
+			appendHeader(sb, text("triggerPhrase"));
 			addPhrases(sb, trigger);
-			appendHeader(sb, "(Frase Essencial)");
+			appendHeader(sb, text("essentialPhrase"));
 			addPhrases(sb, necessary);
-			appendHeader(sb, "(Frase Complementar)");
+			appendHeader(sb, text("complementaryPhrase"));
 			addPhrases(sb, complementary);
 			diagnostic = sb.toString();
 		}
@@ -294,7 +299,7 @@ public class MetaphorResult extends JPanel {
 				}
 			}
 			StringBuffer sb = new StringBuffer();
-			appendHeader(sb, "(Frase Excludente)");
+			appendHeader(sb, text("exclusionPhrase"));
 			addPhrases(sb, exclusive);
 			diagnostic = sb.toString();
 		}

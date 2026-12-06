@@ -1,7 +1,5 @@
 package unbbayes.datamining.evaluation;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.ResourceBundle;
 
 import unbbayes.controller.IProgress;
@@ -120,10 +118,6 @@ public class Evaluation implements IProgress {
 //			propagation = new byte[numInstances][2];
 //		}	
 		for	(int i = 0; i < numInstances; i++) {
-			if ((i%50000)==0) {
-				String currentHour = (new SimpleDateFormat("HH:mm:ss - ")).format(new Date());
-				System.out.println("inst�ncia = "+i+" hora = "+currentHour);
-			}
 			evaluateModelOnce(classifier, instanceSet.getInstance(i));
 		}
 	}

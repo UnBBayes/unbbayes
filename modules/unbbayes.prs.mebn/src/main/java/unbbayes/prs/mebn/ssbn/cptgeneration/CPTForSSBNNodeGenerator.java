@@ -355,8 +355,8 @@ public class CPTForSSBNNodeGenerator {
 			if(!firstEvaluateOK) {
 
 				if(debugMethod) {
-					System.out.println(" ");
-					System.out.println("Generate table of positions: ");
+					Debug.println(" ");
+					Debug.println("Generate table of positions: ");
 				}
 
 				sizeVariable = new int[parentsForEntityList.size()]; 
@@ -376,8 +376,8 @@ public class CPTForSSBNNodeGenerator {
 					multiplier[i] = m; 
 					
 					if(debugMethod) {
-						System.out.print("Index = " + i + " " + parentsForEntityList.get(i).getName() + " ");
-						System.out.println("Size = " + sizeVariable[i] + " Multiplier = " + multiplier[i] );
+						Debug.print("Index = " + i + " " + parentsForEntityList.get(i).getName() + " ");
+						Debug.println("Size = " + sizeVariable[i] + " Multiplier = " + multiplier[i] );
 					}
 				}
 
@@ -389,7 +389,7 @@ public class CPTForSSBNNodeGenerator {
 		if(debugMethod) {
 			for(int i = 0; i < contextFather.getPossibleValues().size(); i ++) {
 				for(int j = 0; j < ssbnNode.getParents().size(); j++) {
-					System.out.println("ColumnValid[" + i + "," + j + "]= " + parentValidForEntity[i][j]);
+					Debug.println("ColumnValid[" + i + "," + j + "]= " + parentValidForEntity[i][j]);
 				}
 			}
 		}
@@ -434,7 +434,7 @@ public class CPTForSSBNNodeGenerator {
 		}
 
 		if(debugMethod) {
-			System.out.println("Num Columns = " + numColumns + " Num Lines = " + numLines);
+			Debug.println("Num Columns = " + numColumns + " Num Lines = " + numLines);
 		}
 		
 		int[][] indexTable = new int[numLines][numColumns]; 
@@ -445,8 +445,8 @@ public class CPTForSSBNNodeGenerator {
 		for(int i=0; i < numLines; i++){
 
 			if(debugMethod) {
-				System.out.println("Evaluate node " + (i+1) + " - " + cptResidentNode.getVariableAt(i+1));
-				System.out.println("MultiplierFull = " + multiplierFull);
+				Debug.println("Evaluate node " + (i+1) + " - " + cptResidentNode.getVariableAt(i+1));
+				Debug.println("MultiplierFull = " + multiplierFull);
 			}
 			
 			int j = 0; 
@@ -478,9 +478,9 @@ public class CPTForSSBNNodeGenerator {
 		if(debugMethod) {
 			for (int i = 0; i < numLines; i ++) {
 				for (int j=0; j < numColumns; j++) {
-					System.out.print(indexTable[i][j] + " ");
+					Debug.print(indexTable[i][j] + " ");
 				}
-				System.out.println();
+				Debug.println("");
 			}
 		}
 
@@ -494,8 +494,8 @@ public class CPTForSSBNNodeGenerator {
 		int columnsByEntity = numColumns/numEntities; 
 
 		if(debugMethod) {
-			System.out.println("Num Entities = " + numEntities);
-			System.out.println("Columns By Entity = " + columnsByEntity);
+			Debug.println("Num Entities = " + numEntities);
+			Debug.println("Columns By Entity = " + columnsByEntity);
 		}
 		
 		int columnIndex              = 0; 
@@ -507,7 +507,7 @@ public class CPTForSSBNNodeGenerator {
 		for(int entityIndex = 0; entityIndex < numEntities; entityIndex++) {
 
 			if(debugMethod) {
-				System.out.println("EntityIndex= " + entityIndex);
+				Debug.println("EntityIndex= " + entityIndex);
 			}
 			
 			String entity = contextFather.getProbNode().getStateAt(entityIndex);
@@ -516,7 +516,7 @@ public class CPTForSSBNNodeGenerator {
 			for(int columnOfEntity = 0; columnOfEntity < columnsByEntity; columnOfEntity++) {
 
 				if(debugMethod) {
-					System.out.println("ColumnOfEntity= " + columnOfEntity);
+					Debug.println("ColumnOfEntity= " + columnOfEntity);
 				}
 				
 				positionColOriginTable = 0; 
@@ -536,8 +536,8 @@ public class CPTForSSBNNodeGenerator {
 					}
 					
 					if(debugMethod) {
-						System.out.print("Line= " + line + " ");
-						System.out.println("Multiplier= " + multiplierPosition);
+						Debug.print("Line= " + line + " ");
+						Debug.println("Multiplier= " + multiplierPosition);
 					}
 
 					positionColOriginTable += indexTable[line][columnIndex]*multiplierPosition*parentValidForEntity[entityIndex][line];
@@ -549,7 +549,7 @@ public class CPTForSSBNNodeGenerator {
 				for(int stateIndex = 0; stateIndex < cptResidentNode.getVariableAt(0).getStatesSize(); stateIndex++) {
 					
 					if(debugMethod) {
-						System.out.println("State Index = " + stateIndex + " Pos Dest = " + positionCellDestTable + 
+						Debug.println("State Index = " + stateIndex + " Pos Dest = " + positionCellDestTable + 
 								" Pos Org = " + (positionCellTableOrigin + stateIndex));
 					}
 
@@ -771,11 +771,11 @@ public class CPTForSSBNNodeGenerator {
 			}
 			
 			Debug.println("Index = " + indexEntityInCptResidentNode);
-			Debug.println("RepetiÃ§Ãµes = " + repColum);
-			Debug.println("PosiÃ§Ã£o na tabela do residente = " + positionTableResident);
-			Debug.println("PosiÃ§Ã£o na tabela da entidade = " + positionTableEntity);
+			Debug.println("Repetições = " + repColum);
+			Debug.println("Posição na tabela do residente = " + positionTableResident);
+			Debug.println("Posição na tabela da entidade = " + positionTableEntity);
 			Debug.println("Linhas = " + rows);
-			Debug.println("RepitiÃ§Ãµes de tudo = " + repAll);
+			Debug.println("Repitições de tudo = " + repAll);
 			Debug.println("Em Ordem = " + inOrder);
 			
 			while(positionTableEntity < cptEntity.tableSize() - 1){
