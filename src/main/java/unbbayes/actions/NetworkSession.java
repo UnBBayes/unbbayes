@@ -58,6 +58,8 @@ public class NetworkSession {
 	private ProbabilisticNetwork network;
 	private File file;
 	private final UndoManager undoManager;
+	/** The step the last group recorded; see {@link #getLastStep()}. */
+	private UndoableEdit lastStep;
 	private Runnable refresh;
 	private FileAccess files = FileAccess.unrestricted();
 	private int maxNodes = DEFAULT_MAX_NODES;
@@ -425,15 +427,7 @@ public class NetworkSession {
 		if (group != null) {
 			throw new IllegalStateException("a group is already open: " + groupName);
 		}
-		final String presentation = name;
-		group = new CompoundEdit() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public String getPresentationName() {
-				return presentation;
-			}
-		};
+		group = new Step(name);
 		groupName = name;
 	}
 
@@ -454,7 +448,74 @@ public class NetworkSession {
 			return false;
 		}
 		undoManager.addEdit(done);
+		lastStep = done;
 		return true;
+	}
+
+	/**
+	 * A group of edits recorded as one undo step. It remembers whether it was undone when the
+	 * history dropped it ({@link #die()}), so the assistant's change card still knows the change
+	 * is gone after an edit made since cleared the redo list (issue #702).
+	 */
+	public static final class Step extends CompoundEdit {
+		private static final long serialVersionUID = 1L;
+		private final String name;
+		private boolean diedUndone;
+
+		Step(String name) {
+			this.name = name;
+		}
+
+		@Override
+		public String getPresentationName() {
+			return name;
+		}
+
+		@Override
+		public void die() {
+			diedUndone = canRedo();
+			super.die();
+		}
+
+		/** True if the step is undone, or was undone when the history dropped it. */
+		public boolean isUndone() {
+			return canRedo() || diedUndone;
+		}
+	}
+
+	/**
+	 * The undo step the last {@link #endGroup()} recorded, or null if none. The assistant keeps
+	 * it so its "Undo" button takes back exactly this step (issue #702).
+	 */
+	public UndoableEdit getLastStep() {
+		return lastStep;
+	}
+
+	/**
+	 * Undoes {@code step} if it is the next edit this session's history would undo
+	 * ({@link StepUndo#undo}); the compiled tree is dropped if it was.
+	 *
+	 * @return true if the step is now undone
+	 */
+	public boolean undoStep(UndoableEdit step) {
+		boolean ret = StepUndo.undo(undoManager, step);
+		if (ret) {
+			invalidate();
+		}
+		return ret;
+	}
+
+	/**
+	 * Redoes {@code step} if it is the next edit this session's history would redo.
+	 *
+	 * @return true if the step is done again
+	 */
+	public boolean redoStep(UndoableEdit step) {
+		boolean ret = StepUndo.redo(undoManager, step);
+		if (ret) {
+			invalidate();
+		}
+		return ret;
 	}
 
 	/**

@@ -10,12 +10,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import javax.swing.undo.UndoableEdit;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import unbbayes.actions.Action;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
+import unbbayes.actions.StepUndo;
 
 /**
  * The UnBBayes Assistant's conversation engine (issue #488; sections 4 and 9 of the LLM plan).
@@ -28,10 +31,13 @@ import unbbayes.actions.ActionResult;
  * ({@link #READ_TOOLS}), the edit actions ({@link #EDIT_TOOLS}) and {@code search_docs}.</li>
  * <li>Read-only calls and docs searches run at once, and their results go back to the model,
  * up to {@link #MAX_ROUNDS} times.</li>
- * <li>Edit calls do not run. They become a {@link Proposal} the user sees. {@link #apply()}
- * runs them as one undo step (all or nothing) and tells the model what happened;
- * {@link #reject()} tells the model the user said no. Nothing in the network changes
- * without the user's click.</li>
+ * <li>Edit calls run at once (issue #702): the edits of one model reply run as one undo step,
+ * all or nothing, and become a {@link Change} the panel shows with an Undo button. The model
+ * gets the result (or the error, and may try again). When the user undoes or redoes a change,
+ * by the card or by Edit &gt; Undo, the model is told with their next message.</li>
+ * <li>With {@code askFirst} (the "Ask before changing my network" setting), edit calls do not
+ * run. They become a {@link Proposal} the user sees. {@link #apply()} runs them as one undo
+ * step and tells the model what happened; {@link #reject()} tells the model the user said no.</li>
  * <li>The answer's decimals are checked against the numbers the tools and the user gave
  * ({@link NumberCheck}); unsupported ones are listed in {@link Turn#getUnsupportedNumbers()}
  * so the panel can flag them.</li>
@@ -43,13 +49,42 @@ public class Assistant {
 	/** Actions the model may run at once: they never change the network or the evidence. */
 	public static final Set<String> READ_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(
 			Arrays.asList("describe_network", "get_cpt", "query", "d_separated", "expected_utilities")));
-	/** Actions the model may only propose; the user applies them. */
+	/** Actions that change the network: run at once as a {@link Change}, or proposed with askFirst. */
 	public static final Set<String> EDIT_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays
 			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt")));
 	/** The docs search tool's name. */
 	public static final String SEARCH_DOCS = "search_docs";
-	/** Most model calls for one user message, so a confused model cannot loop forever. */
-	public static final int MAX_ROUNDS = 6;
+	/**
+	 * Most model calls for one user message, so a confused model cannot loop forever. Some local
+	 * models make one edit per reply despite the prompt, and a "more complex network" took 22
+	 * edits with qwen3.5:9b and ran out at 24 before showing it (#711), hence 40.
+	 */
+	public static final int MAX_ROUNDS = 40;
+	/**
+	 * Sent when {@link #MAX_ROUNDS} is reached. The model answers without tools, so it must not
+	 * work out probabilities itself (a model that builds one edit per reply ran out mid-build
+	 * and then computed posteriors by hand, which the number check flagged; #711).
+	 */
+	static final String LIMIT_NOTE = "(UnBBayes: the tool limit for this message was reached. Say briefly what "
+			+ "you did and what is left, and that the user can say \"continue\". Do not state any probability or "
+			+ "number that a tool did not give you.)";
+	/**
+	 * Sent once per message when the model answers in text alone with numbers no tool gave it
+	 * (#711). A local model asked for "a more complex network" wrote the whole network and its
+	 * probabilities as text in one reply: nothing happened in the window and every number was
+	 * flagged. The note sends it back to the tools; {@code %s} is the list of numbers.
+	 */
+	static final String TOOLS_NOTE = "(UnBBayes: your reply was not shown to the user. It states numbers that no "
+			+ "tool returned: %s. Do not answer in text alone: do the work in the user's window with the tools, "
+			+ "one step at a time. Build or change the network with the edit tools (put table values in with "
+			+ "set_cpt, not in your text), show results with show_in_window, and quote only numbers the tools "
+			+ "return. If no tool can answer, say so briefly without those numbers.)";
+	/** What {@link Workspace#SHOW} does, for the model. */
+	static final String SHOW_DESCRIPTION = "Works in the user's window, so they watch it happen: compiles the "
+			+ "network if needed (the window switches to run mode with probability bars), removes the evidence in "
+			+ "'clear' (or all of it with 'clear_all'), enters 'evidence', propagates, and returns the evidence and "
+			+ "the posteriors now shown. Evidence already set stays unless cleared. Use it to answer any question "
+			+ "about probabilities given evidence, one step at a time.";
 	/** Docs sections returned per search. */
 	static final int DOCS_HITS = 3;
 
@@ -117,18 +152,170 @@ public class Assistant {
 		}
 	}
 
+	/**
+	 * Edits that ran at once, as one undo step (issue #702). The panel shows them as a card with
+	 * Undo and Redo, which work on exactly this step of the editor's history.
+	 */
+	public static final class Change {
+		private final int id;
+		private final List<ChatClient.ToolCall> calls;
+		private final ActionResult result;
+		private final UndoableEdit step;
+		private final String note;
+		/** Whether the model was last told this change is undone. */
+		private boolean reportedUndone;
+
+		Change(int id, List<ChatClient.ToolCall> calls, ActionResult result, UndoableEdit step, String note) {
+			this.id = id;
+			this.note = note == null ? "" : note;
+			this.calls = Collections.unmodifiableList(new ArrayList<ChatClient.ToolCall>(calls));
+			this.result = result;
+			this.step = step;
+		}
+
+		/**
+		 * What the model wrote in the reply that made this change, usually why and how (issue
+		 * #711: a step of a live tutorial); empty if it wrote nothing. Shown before the card.
+		 */
+		public String getNote() {
+			return note;
+		}
+
+		/** A number unique in this conversation, for the panel's links. */
+		public int getId() {
+			return id;
+		}
+
+		/** The edit calls, in order. */
+		public List<ChatClient.ToolCall> getCalls() {
+			return calls;
+		}
+
+		/**
+		 * What each call did, in order: the {@code data} of each action's result in the batch
+		 * (real node names, after the core resolved labels); empty objects if unknown.
+		 */
+		public List<JSONObject> getResults() {
+			List<JSONObject> ret = new ArrayList<JSONObject>();
+			JSONArray results = result.getData() == null ? null : result.getData().optJSONArray("results");
+			for (int i = 0; i < calls.size(); i++) {
+				JSONObject one = results == null ? null : results.optJSONObject(i);
+				JSONObject data = one == null ? null : one.optJSONObject("data");
+				ret.add(data == null ? new JSONObject() : data);
+			}
+			return ret;
+		}
+
+		/**
+		 * True if the card can undo or redo the change now: it recorded a step and the editor's
+		 * history still holds it (it drops an undone step once something else is done).
+		 */
+		public boolean isUndoable() {
+			return !StepUndo.isGone(step);
+		}
+
+		/**
+		 * True if the change is undone, by the card or by Edit &gt; Undo, including one the
+		 * history has since dropped.
+		 */
+		public boolean isUndone() {
+			return StepUndo.isUndone(step);
+		}
+
+		UndoableEdit getStep() {
+			return step;
+		}
+	}
+
+	/**
+	 * Evidence the assistant showed in the user's window with {@link Workspace#SHOW} (issue
+	 * #711): what it set and cleared, and the posteriors after propagating. The panel draws it
+	 * as a card with a Clear link.
+	 */
+	public static final class Shown {
+		private final int id;
+		private final JSONObject data;
+
+		Shown(int id, JSONObject data) {
+			this.id = id;
+			this.data = data == null ? new JSONObject() : data;
+		}
+
+		/** A number unique in this conversation, for the panel's links. */
+		public int getId() {
+			return id;
+		}
+
+		/** The evidence in the window after this step: node name to state. */
+		public JSONObject getEvidence() {
+			JSONObject ret = data.optJSONObject("evidence");
+			return ret == null ? new JSONObject() : ret;
+		}
+
+		/** The nodes whose evidence this step removed. */
+		public List<String> getCleared() {
+			List<String> ret = new ArrayList<String>();
+			JSONArray cleared = data.optJSONArray("cleared");
+			for (int i = 0; cleared != null && i < cleared.length(); i++) {
+				ret.add(cleared.getString(i));
+			}
+			return ret;
+		}
+
+		/** The posteriors after propagating, as the workspace returned them. */
+		public JSONArray getPosteriors() {
+			JSONArray ret = data.optJSONArray("posteriors");
+			return ret == null ? new JSONArray() : ret;
+		}
+	}
+
+	/**
+	 * Hears each part of a turn as it happens, so the panel can show a walkthrough step by step
+	 * instead of all at the end (issue #711). Called on the thread that runs {@link #ask}.
+	 */
+	public interface Listener {
+		/** Text the model wrote with tool calls: what it is about to do, or why. */
+		default void note(String text) {
+		}
+
+		/** A tool that ran (or failed). */
+		default void step(Step step) {
+		}
+
+		/** Edits that ran, as one undoable change. */
+		default void change(Change change) {
+		}
+
+		/** Evidence shown in the window. */
+		default void shown(Shown shown) {
+		}
+	}
+
 	/** What the panel shows after a message, an apply or a reject. */
 	public static final class Turn {
 		private final String text;
 		private final List<Step> steps;
 		private final Proposal proposal;
+		private final List<Change> changes;
 		private final List<String> unsupportedNumbers;
 		private final List<String> sources;
+		private final List<Shown> shown;
+		private final List<String> notes;
 
-		Turn(String text, List<Step> steps, Proposal proposal, List<String> unsupportedNumbers, List<String> sources) {
+		Turn(String text, List<Step> steps, Proposal proposal, List<Change> changes, List<String> unsupportedNumbers,
+				List<String> sources) {
+			this(text, steps, proposal, changes, unsupportedNumbers, sources, new ArrayList<Shown>(),
+					new ArrayList<String>());
+		}
+
+		Turn(String text, List<Step> steps, Proposal proposal, List<Change> changes, List<String> unsupportedNumbers,
+				List<String> sources, List<Shown> shown, List<String> notes) {
+			this.shown = Collections.unmodifiableList(shown);
+			this.notes = Collections.unmodifiableList(notes);
 			this.text = text;
 			this.steps = Collections.unmodifiableList(steps);
 			this.proposal = proposal;
+			this.changes = Collections.unmodifiableList(changes);
 			this.unsupportedNumbers = Collections.unmodifiableList(unsupportedNumbers);
 			this.sources = Collections.unmodifiableList(sources);
 		}
@@ -148,6 +335,11 @@ public class Assistant {
 			return proposal;
 		}
 
+		/** Edits that ran in this turn, one per model reply that made any; empty if none. */
+		public List<Change> getChanges() {
+			return changes;
+		}
+
 		/** Decimals in the answer that no tool or user message produced; empty if none. */
 		public List<String> getUnsupportedNumbers() {
 			return unsupportedNumbers;
@@ -156,6 +348,16 @@ public class Assistant {
 		/** Docs pages the docs search returned in this turn, to link under the answer. */
 		public List<String> getSources() {
 			return sources;
+		}
+
+		/** Evidence shown in the window in this turn, in order. */
+		public List<Shown> getShown() {
+			return shown;
+		}
+
+		/** What the model wrote with its tool calls in this turn, in order (see {@link Listener#note}). */
+		public List<String> getNotes() {
+			return notes;
 		}
 	}
 
@@ -167,6 +369,20 @@ public class Assistant {
 	private final List<JSONObject> messages = new ArrayList<JSONObject>();
 	/** Text of every tool result and user message so far, for the number check. */
 	private final List<String> knownText = new ArrayList<String>();
+	private final boolean askFirst;
+	/** Every change made in this conversation, to tell the model about undos. */
+	private final List<Change> changes = new ArrayList<Change>();
+	/** Evidence steps shown in this conversation, numbered for the panel's links. */
+	private int shownCount;
+	/** The current turn's shown evidence and notes; reset by {@link #run}. */
+	private List<Shown> turnShown = new ArrayList<Shown>();
+	private List<String> turnNotes = new ArrayList<String>();
+	/** Set when the user cleared the evidence from a card; told to the model with the next message. */
+	private boolean clearedByUser;
+	private Listener listener = new Listener() {
+	};
+	/** The undo step name of a change, as the Edit menu shows it. */
+	private String stepName;
 	private Proposal pending;
 	/** Tool calls of the pending reply that ran at once: their results wait for the proposal's. */
 	private final List<JSONObject> pendingResults = new ArrayList<JSONObject>();
@@ -179,34 +395,92 @@ public class Assistant {
 	 * @param locale    the user's language, for the answer
 	 */
 	public Assistant(ChatClient client, Workspace workspace, ActionRegistry registry, DocsSearch docs, Locale locale) {
+		this(client, workspace, registry, docs, locale, true);
+	}
+
+	/**
+	 * @param client    the model
+	 * @param workspace where tools run
+	 * @param registry  the actions, for their descriptions and schemas
+	 * @param docs      the docs search; null to leave out {@code search_docs}
+	 * @param locale    the user's language, for the answer
+	 * @param askFirst  true to propose edits for the user to apply; false to run them at once,
+	 *                  as undoable {@link Change}s (issue #702)
+	 */
+	public Assistant(ChatClient client, Workspace workspace, ActionRegistry registry, DocsSearch docs, Locale locale,
+			boolean askFirst) {
+		this.askFirst = askFirst;
 		this.client = client;
 		this.workspace = workspace;
 		this.registry = registry;
 		this.docs = docs;
 		this.locale = locale == null ? Locale.ENGLISH : locale;
-		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale)));
+		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale, askFirst)));
+	}
+
+	/** Hears each part of a turn as it happens; null for none. */
+	public void setListener(Listener listener) {
+		this.listener = listener == null ? new Listener() {
+		} : listener;
+	}
+
+	/** The undo step name of each change (the Edit menu shows "Undo " and this); null for the core's default. */
+	public void setStepName(String stepName) {
+		this.stepName = stepName;
+	}
+
+	/** True if edits are proposed for the user to apply instead of running at once. */
+	public boolean isAskFirst() {
+		return askFirst;
+	}
+
+	/** The system prompt when edits are proposed (askFirst). */
+	static String systemPrompt(Locale locale) {
+		return systemPrompt(locale, true);
 	}
 
 	/** The system prompt: a tutor that takes its numbers from UnBBayes. */
-	static String systemPrompt(Locale locale) {
-		return "You are the UnBBayes Assistant, a tutor inside UnBBayes, a tool for Bayesian networks and "
-				+ "influence diagrams. You help the user understand and build the network open in the editor.\n"
+	static String systemPrompt(Locale locale, boolean askFirst) {
+		return "You are the UnBBayes Assistant, a hands-on helper inside UnBBayes, a tool for Bayesian networks "
+				+ "and influence diagrams. You work in the user's editor window, where they watch you: you build and "
+				+ "fix their network, fill in tables, and show how evidence changes beliefs, explaining each step as "
+				+ "you go. You are not a general chatbot: for anything unrelated to UnBBayes or the user's network, "
+				+ "say in one sentence that you help with UnBBayes.\n"
 				+ "Rules:\n"
 				+ "1. Every probability, expected utility or other number about the network must come from a "
-				+ "tool result (describe_network, get_cpt, query, d_separated, expected_utilities). Never "
-				+ "compute or guess one yourself. For any probability, call query: it computes exact values "
-				+ "from the tables already in the network. If a tool fails, say so.\n"
-				+ "2. When the user is learning, explain the idea with their network as the example, and "
-				+ "give a hint before giving away an answer to an exercise.\n"
-				+ "3. Tables loaded with the network are set. Ask the user for numbers only for the tables "
-				+ "describe_network lists in defaultTables, never invent them.\n"
-				+ "4. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
-				+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "
-				+ "everything one change needs together, and say in one sentence what it does. When the user "
-				+ "names a new node, use exactly that name.\n"
-				+ "5. For questions about UnBBayes itself (menus, file formats, plug-ins), call search_docs "
+				+ "tool result. Never compute or guess one yourself. If a tool fails, say so.\n"
+				+ "2. Show, don't tell. To answer a question about probabilities given evidence (\"if the X-ray is "
+				+ "abnormal, how likely is cancer?\"), call show_in_window with that evidence: the window compiles "
+				+ "and its bars move. Go one step at a time: say in a sentence what you are about to do, call the "
+				+ "tool, then explain what changed using the posteriors it returned. To compare cases, show one, "
+				+ "explain, then change or clear the evidence and show the next. For a probability with no "
+				+ "evidence, call query; it leaves the window alone, as do describe_network, get_cpt, "
+				+ "d_separated and expected_utilities.\n"
+				+ "3. When the user is learning, use their network as the example, and give a hint before giving "
+				+ "away an answer to an exercise.\n"
+				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "
+				+ "describe_network lists in defaultTables, never invent them, unless the user asked you to "
+				+ "build the network for them (see below).\n"
+				+ (askFirst
+						? "5. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They are "
+								+ "not run at once: the user sees them as a proposal and applies or rejects it. Propose "
+								+ "everything one change needs together, and say in one sentence what it does. "
+						: "5. To change the network, call the edit tools (add_node, add_edge, set_cpt, ...). They run "
+								+ "at once, in the user's editor: the edits of one reply are one step the user can undo, "
+								+ "so put all of one step's edits in the same reply. Say in one sentence what you "
+								+ "changed. Change only what the user asked for; never remove nodes or overwrite tables "
+								+ "they did not ask to change. If an edit fails, nothing changed: fix it and try again. "
+								+ "An edit takes the window back to edit mode. ")
+				+ "When the user names a new node, use exactly that name.\n"
+				+ "If the network is empty and the user wants one built, build it in a few steps they can "
+				+ "follow: first the nodes with their states, then the edges, then the tables (realistic "
+				+ "numbers you say are illustrative, which they can change). Give each node x and y so causes "
+				+ "sit above their effects, about 150 pixels apart, and no arrow passes behind a node. "
+				+ "Before each step, explain in plain words why, and how they would do the same by hand in "
+				+ "UnBBayes. Then offer to show it working with show_in_window.\n"
+				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
-				+ "6. Be brief. Answer in the user's language (their interface language is "
+				+ "7. Be brief. Answer in the user's language (their interface language is "
 				+ locale.getDisplayLanguage(Locale.ENGLISH) + ").";
 	}
 
@@ -218,10 +492,21 @@ public class Assistant {
 			if (!read && !EDIT_TOOLS.contains(action.getName())) {
 				continue;
 			}
-			String description = action.getDescription()
-					+ (read ? "" : " (Proposed to the user, who applies or rejects it.)");
+			String description = action.getDescription() + (read ? ""
+					: askFirst ? " (Proposed to the user, who applies or rejects it.)"
+							: " (Runs at once; the user can undo it.)");
 			ret.put(function(action.getName(), description, action.getInputSchema()));
 		}
+		ret.put(function(Workspace.SHOW, SHOW_DESCRIPTION, new JSONObject().put("type", "object")
+				.put("properties", new JSONObject()
+						.put("evidence", new JSONObject().put("type", "object").put("description",
+								"Node name to the observed state, e.g. {\"WetGrass\": \"yes\"}"))
+						.put("clear", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
+								.put("description", "Nodes whose evidence to remove first"))
+						.put("clear_all", new JSONObject().put("type", "boolean").put("description",
+								"Remove all evidence first, back to the priors"))
+						.put("targets", new JSONObject().put("type", "array").put("items", new JSONObject().put("type", "string"))
+								.put("description", "Nodes to report; all when omitted")))));
 		if (docs != null) {
 			ret.put(function(SEARCH_DOCS,
 					"Searches the UnBBayes documentation and returns the best sections with their addresses.",
@@ -257,6 +542,7 @@ public class Assistant {
 		List<Step> steps = new ArrayList<Step>();
 		Set<String> sources = new LinkedHashSet<String>();
 		String content = docs != null && !mentionsNetwork(text) ? withDocs(text, steps, sources) : text;
+		content = undoNotes() + content;
 		messages.add(new JSONObject().put("role", "user").put("content", content));
 		return run(steps, sources);
 	}
@@ -285,6 +571,72 @@ public class Assistant {
 		steps.add(new Step(SEARCH_DOCS, new JSONObject().put("query", question), true,
 				hits.size() + " docs sections for \"" + question + "\""));
 		return question + "\n\n" + DOCS_NOTE + results;
+	}
+
+	/**
+	 * Tells the model which of its changes the user undid or redid since their last message (by
+	 * the card or by Edit &gt; Undo), so it does not build on a change that is gone.
+	 *
+	 * @return notes to put before the user's message; empty if nothing changed
+	 */
+	String undoNotes() {
+		StringBuilder ret = new StringBuilder();
+		if (clearedByUser) {
+			clearedByUser = false;
+			ret.append("(UnBBayes: the user cleared the evidence in the window; it is back at the priors.)\n");
+		}
+		for (Change change : changes) {
+			boolean undone = change.isUndone();
+			if (undone != change.reportedUndone) {
+				change.reportedUndone = undone;
+				ret.append("(UnBBayes: the user ").append(undone ? "undid" : "redid").append(" your change ")
+						.append(describe(change.getCalls())).append(undone ? "; it is no longer in the network." : "; it is back in the network.")
+						.append(")\n");
+			}
+		}
+		return ret.length() == 0 ? "" : ret.append("\n").toString();
+	}
+
+	/** The calls in a compact form for the model, e.g. {@code add_node {"name":"Fever"}, add_edge {...}}. */
+	private static String describe(List<ChatClient.ToolCall> calls) {
+		StringBuilder ret = new StringBuilder();
+		for (ChatClient.ToolCall call : calls) {
+			ret.append(ret.length() == 0 ? "" : ", ").append(call.getName()).append(' ').append(call.getArguments());
+		}
+		return ret.toString();
+	}
+
+	/**
+	 * Undoes a change, if it is the last step of the editor's history (other edits made after it
+	 * must be undone first, with Edit &gt; Undo). The model hears of it with the next message.
+	 *
+	 * @return true if the change is now undone
+	 */
+	/**
+	 * Clears all evidence in the window, from a shown card's Clear link (issue #711). The model
+	 * hears of it with the next message.
+	 *
+	 * @return true if it worked
+	 */
+	public boolean clearShown() {
+		ActionResult result = workspace.show(new JSONObject().put("clear_all", true));
+		if (result.isOk()) {
+			clearedByUser = true;
+		}
+		return result.isOk();
+	}
+
+	public boolean undo(Change change) {
+		return workspace.undo(change.getStep());
+	}
+
+	/**
+	 * Redoes an undone change, if it is the next step the history would redo.
+	 *
+	 * @return true if the change is back
+	 */
+	public boolean redo(Change change) {
+		return workspace.redo(change.getStep());
 	}
 
 	/** Introduces the docs added to a question by {@link #withDocs}. */
@@ -376,6 +728,7 @@ public class Assistant {
 		messages.clear();
 		messages.add(system);
 		knownText.clear();
+		changes.clear();
 		pending = null;
 		pendingResults.clear();
 	}
@@ -407,11 +760,32 @@ public class Assistant {
 	/** The model loop: run read-only tools until an answer or a proposal. */
 	private Turn run(List<Step> steps, Set<String> sources) throws ChatClient.ChatException {
 		JSONArray tools = tools();
+		List<Change> made = new ArrayList<Change>();
+		turnShown = new ArrayList<Shown>();
+		turnNotes = new ArrayList<String>();
+		boolean sentBack = false;
 		for (int round = 0; round < MAX_ROUNDS; round++) {
 			ChatClient.Reply reply = client.complete(messages, tools);
 			messages.add(reply.getMessage());
 			if (reply.getToolCalls().isEmpty()) {
-				return finish(reply.getText(), steps, null, sources);
+				List<String> guessed = NumberCheck.unsupported(reply.getText(), knownText);
+				if (!sentBack && !guessed.isEmpty() && round < MAX_ROUNDS - 1) {
+					// a text-only answer with made-up numbers: once per message, back to the tools
+					sentBack = true;
+					messages.add(new JSONObject().put("role", "user")
+							.put("content", String.format(TOOLS_NOTE, String.join(", ", guessed))));
+					continue;
+				}
+				return finish(reply.getText(), steps, null, made, sources);
+			}
+			String note = reply.getText() == null ? "" : reply.getText().trim();
+			if (!note.isEmpty()) {
+				turnNotes.add(note);
+				listener.note(note);
+			}
+			if (!askFirst) {
+				messages.addAll(runAll(reply.getText(), reply.getToolCalls(), steps, sources, made));
+				continue;
 			}
 			List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
 			List<JSONObject> results = new ArrayList<JSONObject>();
@@ -427,16 +801,56 @@ public class Assistant {
 				// ran wait here, the edits get theirs when the user decides
 				pending = new Proposal(edits);
 				pendingResults.addAll(results);
-				return finish(reply.getText(), steps, pending, sources);
+				return finish(reply.getText(), steps, pending, made, sources);
 			}
 			messages.addAll(results);
 		}
 		// too many rounds: ask the model to answer with what it has, without tools
 		messages.add(new JSONObject().put("role", "user").put("content",
-				"(UnBBayes: the tool limit for this message was reached. Answer now with what you have.)"));
+				LIMIT_NOTE));
 		ChatClient.Reply reply = client.complete(messages, null);
 		messages.add(reply.getMessage());
-		return finish(reply.getText(), steps, null, sources);
+		return finish(reply.getText(), steps, null, made, sources);
+	}
+
+	/**
+	 * Runs one reply's tool calls at once (live mode): reads and docs searches one by one, and
+	 * all its edits together as one undo step, all or nothing. A change that worked is added to
+	 * {@code made}; one that failed is a failed step, and the model gets the error.
+	 *
+	 * @param text what the model wrote with the calls; kept as the change's note
+	 * @return the tool messages, in the order of the calls
+	 */
+	private List<JSONObject> runAll(String text, List<ChatClient.ToolCall> calls, List<Step> steps, Set<String> sources,
+			List<Change> made) {
+		List<ChatClient.ToolCall> edits = new ArrayList<ChatClient.ToolCall>();
+		for (ChatClient.ToolCall call : calls) {
+			if (EDIT_TOOLS.contains(call.getName())) {
+				edits.add(call);
+			}
+		}
+		String editOutcome = null;
+		if (!edits.isEmpty()) {
+			JSONArray batch = new Proposal(edits).toBatch();
+			ActionResult result = workspace.apply(batch, stepName);
+			if (result.isOk()) {
+				Change change = new Change(changes.size() + 1, edits, result, workspace.lastApplied(), text);
+				changes.add(change);
+				made.add(change);
+				listener.change(change);
+				editOutcome = "Done (with the other edits of this reply, as one step the user can undo): "
+						+ result.toJSON();
+			} else {
+				addStep(steps, new Step("batch", new JSONObject().put("actions", batch), false, summary(result)));
+				editOutcome = "Failed, so none of this reply's edits changed the network: " + result.toJSON();
+			}
+			knownText.add(editOutcome);
+		}
+		List<JSONObject> ret = new ArrayList<JSONObject>();
+		for (ChatClient.ToolCall call : calls) {
+			ret.add(EDIT_TOOLS.contains(call.getName()) ? toolMessage(call, editOutcome) : runTool(call, steps, sources));
+		}
+		return ret;
 	}
 
 	/** Runs a read-only tool or a docs search; anything else is refused with an error result. */
@@ -453,6 +867,19 @@ public class Assistant {
 				ok = false;
 				summary = e.getMessage();
 			}
+		} else if (Workspace.SHOW.equals(call.getName())) {
+			ActionResult result = workspace.show(call.getArguments());
+			content = result.toJSON().toString();
+			knownText.add(content);
+			if (result.isOk()) {
+				// the card is the record of it; no separate "ran" line
+				Shown shown = new Shown(++shownCount, result.getData());
+				turnShown.add(shown);
+				listener.shown(shown);
+				return toolMessage(call, content);
+			}
+			ok = false;
+			summary = summary(result);
 		} else if (READ_TOOLS.contains(call.getName())) {
 			ActionResult result = workspace.read(call.getName(), call.getArguments());
 			content = result.toJSON().toString();
@@ -463,7 +890,7 @@ public class Assistant {
 			ok = false;
 			summary = "no such tool";
 		}
-		steps.add(new Step(call.getName(), call.getArguments(), ok, summary));
+		addStep(steps, new Step(call.getName(), call.getArguments(), ok, summary));
 		knownText.add(content);
 		return toolMessage(call, content);
 	}
@@ -474,7 +901,7 @@ public class Assistant {
 		JSONArray hits = docsResults(found, sources);
 		String content = new JSONObject().put("ok", true).put("results", hits).toString();
 		String query = call.getArguments().optString("query", "");
-		steps.add(new Step(call.getName(), call.getArguments(), true, hits.length() + " docs sections for \"" + query + "\""));
+		addStep(steps, new Step(call.getName(), call.getArguments(), true, hits.length() + " docs sections for \"" + query + "\""));
 		knownText.add(content);
 		return toolMessage(call, content);
 	}
@@ -503,10 +930,21 @@ public class Assistant {
 				.put("content", content);
 	}
 
-	private Turn finish(String text, List<Step> steps, Proposal proposal, Set<String> sources) {
-		List<String> unsupported = NumberCheck.unsupported(text, knownText);
-		return new Turn(text, steps, proposal, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
-				new ArrayList<String>(sources));
+	private Turn finish(String text, List<Step> steps, Proposal proposal, List<Change> made, Set<String> sources) {
+		List<String> unsupported = new ArrayList<String>();
+		for (String note : turnNotes) {
+			// the notes are shown too, so their numbers are checked like the answer's
+			unsupported.addAll(NumberCheck.unsupported(note, knownText));
+		}
+		unsupported.addAll(NumberCheck.unsupported(text, knownText));
+		return new Turn(text, steps, proposal, made, new ArrayList<String>(new LinkedHashSet<String>(unsupported)),
+				new ArrayList<String>(sources), turnShown, turnNotes);
+	}
+
+	/** Records a step and tells the listener. */
+	private void addStep(List<Step> steps, Step step) {
+		steps.add(step);
+		listener.step(step);
 	}
 
 	/** For tests: whether a tool name is offered. */

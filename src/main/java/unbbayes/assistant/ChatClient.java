@@ -194,7 +194,7 @@ public class ChatClient {
 	/**
 	 * The models of a running Ollama, or null if Ollama does not answer at {@code baseUrl}
 	 * (e.g. {@code http://localhost:11434}). An empty list means Ollama runs but has no model
-	 * yet ({@code ollama pull llama3.2}).
+	 * yet ({@code ollama pull qwen3.5:9b}).
 	 */
 	public static List<String> detectOllamaModels(Transport transport, String baseUrl) {
 		try {

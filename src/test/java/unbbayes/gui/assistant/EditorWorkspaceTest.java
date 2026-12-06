@@ -1,5 +1,7 @@
 package unbbayes.gui.assistant;
 
+import unbbayes.actions.ActionException;
+import unbbayes.prs.bn.TreeVariable;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -48,6 +50,68 @@ public class EditorWorkspaceTest {
 		assertTrue(EditorWorkspace.supports(window));
 		assertFalse(EditorWorkspace.supports(null));
 		assertTrue(workspace.isEditable());
+	}
+
+	/** The posterior of a node's first state in a show or query result. */
+	private static double first(ActionResult result, String node) {
+		JSONArray posteriors = result.getData().getJSONArray("posteriors");
+		for (int i = 0; i < posteriors.length(); i++) {
+			if (posteriors.getJSONObject(i).getString("node").equals(node)) {
+				return posteriors.getJSONObject(i).getJSONArray("probabilities").getDouble(0);
+			}
+		}
+		throw new AssertionError(node + " not in " + posteriors);
+	}
+
+	/**
+	 * Hands-on (#711): show compiles the window, enters the evidence in it and propagates, with
+	 * the same numbers as a query; evidence stays until cleared; clear_all goes back to the priors.
+	 */
+	@Test
+	public void showWorksInTheWindow() throws Exception {
+		String a = net.getNodes().get(0).getName();
+		String b = net.getNodes().get(net.getNodeCount() - 1).getName();
+		String state = net.getNodes().get(net.getNodeCount() - 1).getStateAt(0);
+		ActionResult expected = workspace.read("query", new JSONObject().put("targets", new JSONArray().put(a))
+				.put("evidence", new JSONObject().put(b, state)));
+		ActionResult shown = workspace.show(new JSONObject().put("evidence", new JSONObject().put(b, state.toUpperCase())));
+		assertTrue(shown.toString(), shown.isOk());
+		assertTrue("the window is in run mode", window.isCompiled());
+		assertTrue(shown.getData().getBoolean("compiledNow"));
+		assertEquals(first(expected, a), first(shown, a), 1e-4);
+		assertEquals(state, shown.getData().getJSONObject("evidence").getString(b));
+		assertTrue("the finding is in the window's node", ((TreeVariable) net.getNode(b)).hasEvidence());
+
+		// no new evidence: it stays, and no second compilation
+		ActionResult again = workspace.show(new JSONObject());
+		assertFalse(again.getData().getBoolean("compiledNow"));
+		assertEquals(state, again.getData().getJSONObject("evidence").getString(b));
+
+		ActionResult cleared = workspace.show(new JSONObject().put("clear_all", true));
+		assertEquals(0, cleared.getData().getJSONObject("evidence").length());
+		assertEquals("[\"" + b + "\"]", cleared.getData().getJSONArray("cleared").toString());
+		ActionResult prior = workspace.read("query", new JSONObject().put("targets", new JSONArray().put(a)));
+		assertEquals(first(prior, a), first(cleared, a), 1e-4);
+	}
+
+	/** An unknown state is refused with the node's states; the window keeps its evidence. */
+	@Test
+	public void showRefusesAnUnknownState() throws Exception {
+		String b = net.getNodes().get(0).getName();
+		ActionResult r = workspace.show(new JSONObject().put("evidence", new JSONObject().put(b, "nonsense")));
+		assertFalse(r.isOk());
+		assertEquals(ActionException.UNKNOWN_STATE, r.getError().getCode());
+	}
+
+	/** An edit after a walkthrough takes the window back to edit mode, and works. */
+	@Test
+	public void anEditInRunModeGoesBackToEditMode() throws Exception {
+		workspace.show(new JSONObject());
+		assertTrue(window.isCompiled());
+		ActionResult r = workspace.apply(new JSONArray().put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}")), null);
+		assertTrue(r.toString(), r.isOk());
+		assertFalse(window.isCompiled());
+		assertNotNull(net.getNode("Fever"));
 	}
 
 	@Test
@@ -100,5 +164,43 @@ public class EditorWorkspaceTest {
 		assertFalse(result.isOk());
 		assertEquals(before, net.getNodeCount());
 		assertFalse(window.getGraphPane().getUndoManager().canUndo());
+	}
+
+	/** Live edits (#702): the changed nodes are selected, and the card's undo works on the canvas history. */
+	@Test
+	public void changedNodesAreSelectedAndTheStepUndoes() throws Exception {
+		String parent = net.getNodes().get(0).getName();
+		ActionResult result = workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}"))
+				.put(json("{'action': 'add_edge', 'args': {'from': '" + parent + "', 'to': 'Fever'}}")),
+				"Assistant change");
+		assertTrue(result.toString(), result.isOk());
+		assertEquals(new java.util.LinkedHashSet<String>(java.util.Arrays.asList("Fever", parent)),
+				EditorWorkspace.touchedNodes(result));
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals(unbbayes.draw.UShape.STATE_SELECTED,
+					window.getGraphPane().getNodeUShape(net.getNode("Fever")).getState());
+			assertEquals(unbbayes.draw.UShape.STATE_SELECTED,
+					window.getGraphPane().getNodeUShape(net.getNode(parent)).getState());
+		});
+		javax.swing.undo.UndoableEdit step = workspace.lastApplied();
+		assertNotNull(step);
+		assertTrue(workspace.undo(step));
+		assertNull(net.getNode("Fever"));
+		assertTrue(workspace.redo(step));
+		assertNotNull(net.getNode("Fever"));
+	}
+
+	/** The user's own edit came after: the card's undo refuses and leaves both. */
+	@Test
+	public void theStepDoesNotUndoTheUsersLaterEdit() throws Exception {
+		workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}")), null);
+		javax.swing.undo.UndoableEdit step = workspace.lastApplied();
+		workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Cough', 'states': ['yes', 'no']}}")), null);
+		assertFalse(workspace.undo(step));
+		assertNotNull(net.getNode("Fever"));
+		assertNotNull(net.getNode("Cough"));
 	}
 }

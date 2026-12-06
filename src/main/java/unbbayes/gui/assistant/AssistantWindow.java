@@ -1,14 +1,24 @@
 package unbbayes.gui.assistant;
 
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Rectangle;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.File;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.prefs.Preferences;
 
+import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JInternalFrame;
 import javax.swing.JMenuItem;
+import javax.swing.JSplitPane;
+import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
 import unbbayes.actions.ActionRegistry;
@@ -19,32 +29,85 @@ import unbbayes.gui.NetworkWindow;
 import unbbayes.gui.UnBBayesFrame;
 
 /**
- * The window that holds the {@link AssistantPanel} (issue #489): a non-modal window beside the
- * main one, opened from Help &gt; UnBBayes Assistant. It works on whichever network window is
- * selected when a message is sent.
+ * Shows the {@link AssistantPanel} for the main window (issue #489), opened from Help &gt;
+ * UnBBayes Assistant. It works on whichever network window is selected when a message is sent.
+ * <p>
+ * The assistant is either <b>docked</b>, a side panel on the right of the main window, in a
+ * split pane the user can resize (the default, issue #711), or <b>floating</b>, a non-modal
+ * window of its own. The header's Dock/Float button switches, and the choice is remembered.
+ * </p>
  */
-public class AssistantWindow extends JDialog {
+public class AssistantWindow {
 
-	private static final long serialVersionUID = 1L;
+	/** The width of the side panel when first docked. */
+	static final int DOCKED_WIDTH = 440;
+	/** The preference key for docked (true) or floating (false). */
+	static final String DOCKED_KEY = "assistant.docked";
 
 	private static AssistantWindow instance;
+	/** Where the dock choice is kept; tests use their own node. */
+	static Preferences preferences = Preferences.userNodeForPackage(AssistantWindow.class);
 
-	private AssistantWindow(final UnBBayesFrame frame) {
-		super(frame, text().getString("title"), false);
+	private final UnBBayesFrame frame;
+	private final AssistantPanel.Targets targets;
+	private final AssistantPanel panel;
+	private JDialog dialog;
+	private JSplitPane split;
+	private boolean docked;
+
+	AssistantWindow(UnBBayesFrame frame) {
+		this(frame, AssistantSettings.defaultFolder(), Transport.DEFAULT, Locale.getDefault());
+	}
+
+	/**
+	 * @param frame          the main window
+	 * @param settingsFolder where the assistant's settings are kept
+	 * @param transport      HTTP; a scripted one in screenshots and tests
+	 * @param locale         the interface language
+	 */
+	AssistantWindow(final UnBBayesFrame frame, File settingsFolder, Transport transport, Locale locale) {
+		this.frame = frame;
 		final ActionRegistry registry = ActionRegistry.standard();
-		AssistantPanel panel = new AssistantPanel(new AssistantPanel.Targets() {
+		targets = new AssistantPanel.Targets() {
 			public AssistantPanel.Target current() {
-				JInternalFrame selected = frame.getSelectedWindow();
-				if (!(selected instanceof NetworkWindow) || !EditorWorkspace.supports((NetworkWindow) selected)) {
-					return null;
-				}
-				return target(new EditorWorkspace((NetworkWindow) selected, registry));
+				return selected(frame, registry);
 			}
-		}, AssistantSettings.defaultFolder(), Transport.DEFAULT, Locale.getDefault());
-		setContentPane(panel);
-		setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
-		setMinimumSize(new Dimension(380, 420));
-		setSize(460, Math.max(560, frame.getHeight() - 80));
+
+			public AssistantPanel.Target create() {
+				frame.getController().newPN(); // adds and selects a new network window
+				return selected(frame, registry);
+			}
+
+			public boolean open() {
+				frame.new OpenFileUsingModulesActionListener(null).actionPerformed(null);
+				return true;
+			}
+		};
+		panel = new AssistantPanel(targets, settingsFolder, transport, locale);
+		panel.setMinimumSize(new Dimension(320, 300));
+		panel.setDock(new AssistantPanel.Dock() {
+			public boolean isDocked() {
+				return docked;
+			}
+
+			public void toggle() {
+				place(!docked);
+				preferences.putBoolean(DOCKED_KEY, docked);
+			}
+
+			public void close() {
+				hide();
+			}
+		});
+	}
+
+	/** The selected editor window as a target, or null if it is not a supported network. */
+	private static AssistantPanel.Target selected(UnBBayesFrame frame, ActionRegistry registry) {
+		JInternalFrame selected = frame.getSelectedWindow();
+		if (!(selected instanceof NetworkWindow) || !EditorWorkspace.supports((NetworkWindow) selected)) {
+			return null;
+		}
+		return target(new EditorWorkspace((NetworkWindow) selected, registry));
 	}
 
 	/** The editor window as an assistant target. */
@@ -72,15 +135,15 @@ public class AssistantWindow extends JDialog {
 		return ResourceBundle.getBundle("unbbayes.gui.assistant.resources.AssistantResources");
 	}
 
-	/** Shows the assistant beside {@code frame}, creating it the first time. */
+	/** Shows the assistant for {@code frame}, docked or floating as last chosen. */
 	public static void open(UnBBayesFrame frame) {
-		if (instance == null || instance.getOwner() != frame) {
+		if (instance == null || instance.frame != frame) {
+			if (instance != null) {
+				instance.hide();
+			}
 			instance = new AssistantWindow(frame);
-			Rectangle bounds = frame.getBounds();
-			instance.setLocation(Math.max(0, bounds.x + bounds.width - instance.getWidth() - 20), bounds.y + 60);
 		}
-		instance.setVisible(true);
-		instance.toFront();
+		instance.place(preferences.getBoolean(DOCKED_KEY, true));
 	}
 
 	/** The Help menu item that opens the assistant. */
@@ -90,8 +153,115 @@ public class AssistantWindow extends JDialog {
 		return item;
 	}
 
+	/**
+	 * The toolbar button that opens the assistant, placed beside Help (issue #711). It shows the
+	 * sparkle icon, or the word "Assistant" if the icon cannot be loaded.
+	 */
+	public static JButton toolbarButton(final UnBBayesFrame frame) {
+		javax.swing.ImageIcon icon = unbbayes.controller.IconController.getInstance().getAssistantIcon();
+		JButton ret = icon == null ? new JButton(text().getString("toolbarText")) : new JButton(icon);
+		ret.setToolTipText(text().getString("toolbarTip"));
+		ret.getAccessibleContext().setAccessibleName(text().getString("toolbarText"));
+		ret.addActionListener(e -> open(frame));
+		return ret;
+	}
+
+	/** Shows the panel docked or floating, taking it out of where it was. */
+	void place(boolean dock) {
+		hide();
+		docked = dock;
+		if (dock) {
+			dock();
+		} else {
+			floating();
+		}
+		panel.updateDockButton();
+	}
+
+	/** Puts the panel on the right of the main window's desktop, in a split pane. */
+	private void dock() {
+		Container content = frame.getContentPane();
+		BorderLayout layout = (BorderLayout) content.getLayout();
+		Component center = layout.getLayoutComponent(BorderLayout.CENTER);
+		content.remove(center);
+		split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, center, panel);
+		split.setResizeWeight(1); // the desktop takes the extra space when the frame grows
+		split.setContinuousLayout(true);
+		split.setBorder(null);
+		content.add(split, BorderLayout.CENTER);
+		content.revalidate();
+		final int width = content.getWidth();
+		SwingUtilities.invokeLater(() -> split.setDividerLocation(Math.max(200, width - DOCKED_WIDTH)));
+	}
+
+	/** Shows the panel in a window of its own beside the main one. */
+	private void floating() {
+		dialog = new JDialog(frame, text().getString("title"), false);
+		dialog.setContentPane(panel);
+		dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+		dialog.addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowClosed(WindowEvent e) {
+				if (dialog == e.getWindow()) {
+					dialog = null;
+				}
+			}
+		});
+		dialog.setMinimumSize(new Dimension(380, 420));
+		dialog.setSize(460, Math.max(560, frame.getHeight() - 80));
+		Rectangle bounds = frame.getBounds();
+		dialog.setLocation(Math.max(0, bounds.x + bounds.width - dialog.getWidth() - 20), bounds.y + 60);
+		dialog.setVisible(true);
+		dialog.toFront();
+	}
+
+	/** Takes the panel out of the split pane or the window; the conversation is kept. */
+	void hide() {
+		if (split != null) {
+			Container content = frame.getContentPane();
+			Component center = split.getLeftComponent();
+			split.remove(panel);
+			content.remove(split);
+			content.add(center, BorderLayout.CENTER);
+			content.revalidate();
+			content.repaint();
+			split = null;
+		}
+		if (dialog != null) {
+			JDialog old = dialog;
+			dialog = null;
+			old.setContentPane(new javax.swing.JPanel());
+			old.dispose();
+		}
+	}
+
+	/** For tests: the selected network, and new or opened ones. */
+	AssistantPanel.Targets targets() {
+		return targets;
+	}
+
+	/** For tests: the panel. */
+	AssistantPanel getPanel() {
+		return panel;
+	}
+
+	/** For tests: true if docked and showing in the main window. */
+	boolean isDocked() {
+		return docked && split != null;
+	}
+
+	/** For tests: the floating window, or null. */
+	JDialog getDialog() {
+		return dialog;
+	}
+
 	/** For tests: whether {@code owner} is this window's frame. */
 	boolean isOwnedBy(Frame owner) {
-		return getOwner() == owner;
+		return frame == owner;
+	}
+
+	/** For tests: the assistant shown for the last frame, or null. */
+	static AssistantWindow current() {
+		return instance;
 	}
 }
