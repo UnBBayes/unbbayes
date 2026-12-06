@@ -88,3 +88,25 @@ What the failures show:
   graph by itself, so all six fail the "right tool" rule. It also forgot arcs in edits.
 - Both models sometimes answered a docs question without calling `search_docs`.
 - Results vary from run to run, so compare models and changes over at least two runs.
+
+### Fix tasks (issue #720)
+
+The three `hands-fix` tasks, 3 runs each, on Ollama on an Apple-silicon Mac on 2026-12-06
+(`-Dunbbayes.eval.runs=3`, prefix `hands-fix`). Another evaluation shared the Ollama server at the
+same time, so the times are only a rough guide.
+
+| Model | hands-fix-1 (table never filled in) | hands-fix-2 (forgotten arc) | hands-fix-3 (placeholder states) | All | Median time per task |
+|---|---|---|---|---|---|
+| qwen3.5:9b | 3 / 3 | 3 / 3 | 2 / 3 | **8 / 9** | 43 s |
+| nemotron-3.5-lightning:30b | 3 / 3 | 1 / 3 | 2 / 3 | **6 / 9** | 28 s |
+
+Both models called `check_network` first in every run, explained the problem and fixed it with one edit
+in the window. What the failures show:
+
+- **Asking instead of fixing.** In the failed runs the model explained the problem correctly, then asked
+  the user a question rather than making the fix: nemotron asked which other nodes Fever should connect
+  to, although the question named bronchitis; both models sometimes asked what S's states mean. A first
+  version of hands-fix-2 (an isolated node called Noise, with nothing said about it) failed 3 of 3 runs
+  with qwen3.5:9b for this reason, and asking was the right answer there, so the task now says what the
+  node is. The `unnamed_state` hint now says to take the names from the node's label when it's clear
+  ("Smoker?" has yes and no); that took qwen3.5:9b on hands-fix-3 from 1 of 3 to 2 of 3.
