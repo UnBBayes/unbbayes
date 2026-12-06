@@ -86,6 +86,19 @@ artifact_of() {
 	echo "$1" | sed -E 's/-[0-9][^-]*(-SNAPSHOT)?-dist$//'
 }
 
+# Jars that are in one folder of a ZIP in two versions (e.g. foo-1.2.1.jar and foo-1.3.3.jar): the ZIP
+# packed old builds left in target/, and which class wins depends on class-path order (#684)
+duplicate_jars() {
+	find "$1" -name '*.jar' | while read -r j; do
+		echo "$(dirname "$j")/$(basename "$j" | sed -E 's/-[0-9][^-]*(-SNAPSHOT)?\.jar$//')"
+	done | sort | uniq -d | sed "s:^$1::"
+}
+
+# The jar names of this repository's own artifacts (core and modules), as an extended regex alternation
+OWN_JARS="$( { echo unbbayes; for m in $MODULES; do
+	sed -n '/<parent>/,/<\/parent>/d; s:.*<artifactId>\(.*\)</artifactId>.*:\1:p' "modules/$m/pom.xml" | head -1
+done; } | sort -u | sed 's/\./\\./g' | paste -sd '|' -)"
+
 ok=0; failed=0; skipped=0; known=0; summary=()
 for zipdir in "$ZIPS"/*/; do
 	name="$(basename "$zipdir")"
@@ -93,6 +106,19 @@ for zipdir in "$ZIPS"/*/; do
 		skipped=$((skipped + 1)); summary+=("SKIP $name (no plugin.xml: not a plug-in)")
 		continue
 	fi
+	# A packaging fault, not a load failure: known-failures.txt does not cover it. Two versions of an
+	# UnBBayes jar (a module of this repository) fail the check; two versions of a third-party library in
+	# lib/ are only reported (#685), since a plug-in may need them as they are
+	dups="$(duplicate_jars "$zipdir")"
+	own="$(echo "$dups" | grep -E "/($OWN_JARS)$" || true)"
+	if [ -n "$own" ]; then
+		failed=$((failed + 1)); summary+=("FAIL $name: two versions of the same plug-in jar (#684)")
+		echo "-- FAIL $name: two versions of the same plug-in jar in one folder (#684); build with clean"
+		echo "$own" | sed 's/^/   /'
+		continue
+	fi
+	others="$(echo "$dups" | grep -vE "/($OWN_JARS)$" | grep . || true)"
+	[ -n "$others" ] && echo "-- WARN $name: two versions of a library (#685):" && echo "$others" | sed 's/^/   /'
 	home="$WORK/check/$name"; mkdir -p "$WORK/check"
 	cp -R "$BASE" "$home"
 	folders=()
