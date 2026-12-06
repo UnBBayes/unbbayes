@@ -121,7 +121,7 @@ suggested fix:
 | `default_table` | a node with parents whose table was never filled in (or only in part) |
 | `uniform_table` | every row of a table with parents is uniform, so the parents do nothing |
 | `rows_not_summing` | rows with a negative value or a sum other than 1 |
-| `duplicate_rows` | a parent that makes no difference (its states all give the same rows), or two rows that are copies of each other |
+| `duplicate_rows` | a parent that makes no difference: its states all give the same rows, as `add_edge` leaves them |
 | `extreme_probability` | probabilities within 0.001 of 0 or 1 (exact 0 and 1 are taken as deliberate) |
 | `unnamed_state` | states named "state0", "State 1" and the like |
 | `isolated_node` | a node with no arcs |

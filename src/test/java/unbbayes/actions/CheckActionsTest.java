@@ -49,6 +49,13 @@ public class CheckActionsTest extends ActionTestSupport {
 		assertEquals("No problems found.", actions.run(session, "check_network", null).getSummary());
 	}
 
+	/** Decision and utility nodes of an influence diagram are not flagged for their tables or states. */
+	@Test
+	public void influenceDiagramHasNoProblems() {
+		ok("open_network", "{'path': '" + new File("examples/bn/net/car_buyer.net").getAbsolutePath() + "'}");
+		assertEquals(list(), problems());
+	}
+
 	/** The check is read-only: the network, its undo history and its compiled state are untouched. */
 	@Test
 	public void changesNothing() {
@@ -218,20 +225,10 @@ public class CheckActionsTest extends ActionTestSupport {
 		String problem = r.getJSONArray("problems").getJSONObject(0).getString("problem");
 		assertTrue(problem, problem.contains("Age makes no difference to Test"));
 
-		// Age matters when Disease is no: no parent is useless, but two rows are still copies
+		// Age matters when Disease is no: two equal rows alone are not a problem
 		ok("set_cpt", "{'node': 'Test', 'rows': ["
 				+ "{'given': {'Disease': 'yes', 'Age': 'young'}, 'probabilities': [0.9, 0.1]},"
 				+ "{'given': {'Disease': 'yes', 'Age': 'old'}, 'probabilities': [0.9, 0.1]},"
-				+ "{'given': {'Disease': 'no', 'Age': 'young'}, 'probabilities': [0.05, 0.95]},"
-				+ "{'given': {'Disease': 'no', 'Age': 'old'}, 'probabilities': [0.1, 0.9]}]}");
-		r = ok("check_network", null);
-		assertEquals(list("duplicate_rows:Test"), problems());
-		problem = r.getJSONArray("problems").getJSONObject(0).getString("problem");
-		assertTrue(problem, problem.contains("are the same"));
-
-		ok("set_cpt", "{'node': 'Test', 'rows': ["
-				+ "{'given': {'Disease': 'yes', 'Age': 'young'}, 'probabilities': [0.9, 0.1]},"
-				+ "{'given': {'Disease': 'yes', 'Age': 'old'}, 'probabilities': [0.85, 0.15]},"
 				+ "{'given': {'Disease': 'no', 'Age': 'young'}, 'probabilities': [0.05, 0.95]},"
 				+ "{'given': {'Disease': 'no', 'Age': 'old'}, 'probabilities': [0.1, 0.9]}]}");
 		assertEquals(list(), problems());

@@ -48,7 +48,7 @@ um com uma sugestão de correção:
 | `default_table` | um nó com pais cuja tabela nunca foi preenchida (ou foi só em parte) |
 | `uniform_table` | todas as linhas de uma tabela com pais são uniformes, então os pais não fazem diferença |
 | `rows_not_summing` | linhas com um valor negativo ou que não somam 1 |
-| `duplicate_rows` | um pai que não faz diferença (todos os estados dele dão as mesmas linhas), ou duas linhas que são cópias uma da outra |
+| `duplicate_rows` | um pai que não faz diferença: todos os estados dele dão as mesmas linhas, como `add_edge` as deixa |
 | `extreme_probability` | probabilidades a menos de 0,001 de 0 ou de 1 (0 e 1 exatos são tomados como intencionais) |
 | `unnamed_state` | estados chamados "state0", "State 1" e parecidos |
 | `isolated_node` | um nó sem arcos |

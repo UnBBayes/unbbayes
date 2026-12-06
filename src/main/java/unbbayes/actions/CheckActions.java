@@ -45,8 +45,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * <li>{@code does_not_compile}: compiling a copy of the network fails (a cycle, no nodes, too
  * large), for a reason the other kinds don't already explain.</li>
  * <li>{@code duplicate_rows} (#734): a parent that makes no difference to its child (the rows
- * for each of its states are the same), or two identical rows that are not deterministic, as
- * {@code add_edge} leaves them when a row is copied and never changed.</li>
+ * for each of its states are the same), as {@code add_edge} leaves them when the copied rows
+ * are never changed.</li>
  * <li>{@code extreme_probability} (#734): entries near 0 or 1 but not exactly 0 or 1 (within
  * {@link #EXTREME} of them), which make the answers very sensitive to a guess. Exact 0s and 1s
  * are taken as deliberate (logical nodes such as asia's "either").</li>
@@ -75,7 +75,7 @@ public final class CheckActions {
 	public static final String LARGE_TABLE = "large_table";
 	/** Kind: the network does not compile. */
 	public static final String DOES_NOT_COMPILE = "does_not_compile";
-	/** Kind: a parent with no effect, or rows that are copies of each other. */
+	/** Kind: a parent with no effect: its rows are copies of each other. */
 	public static final String DUPLICATE_ROWS = "duplicate_rows";
 	/** Kind: entries close to, but not exactly, 0 or 1. */
 	public static final String EXTREME_PROBABILITY = "extreme_probability";
@@ -237,8 +237,9 @@ public final class CheckActions {
 			if (!unnamed.isEmpty()) {
 				problems.add(problem(name, UNNAMED_STATE,
 						name + " has states without real names: " + String.join(", ", unnamed) + ".",
-						"Ask the user what each state means and rename them with set_states (same number "
-								+ "of states, so the table is kept)."));
+						"Rename them with set_states, same number of states and in the same order, so the "
+								+ "table is kept: when the node's label makes the meaning clear (\"Smoker?\" has "
+								+ "yes and no), use those names; otherwise ask the user what each state means."));
 			}
 			if (!hasParents && node.getChildren().isEmpty() && net.getNodeCount() > 1) {
 				problems.add(problem(name, ISOLATED_NODE,
@@ -322,10 +323,10 @@ public final class CheckActions {
 		}
 
 		/**
-		 * A {@code duplicate_rows} problem for a node with parents, or null: first a parent that
+		 * A {@code duplicate_rows} problem for a node with parents, or null: the first parent that
 		 * makes no difference (for every state of the other parents, its states give the same
-		 * row), else the first two identical rows that are not deterministic (0s and 1s, as a
-		 * logical OR legitimately repeats).
+		 * row), as add_edge leaves a table whose copied rows were never changed. Two equal rows
+		 * alone are not flagged: two tests with the same accuracy (car_buyer.net) are legitimate.
 		 */
 		static JSONObject duplicateRows(CptLayout layout) {
 			List<Node> parents = layout.getParents();
@@ -355,20 +356,6 @@ public final class CheckActions {
 				}
 				stride *= size;
 			}
-			for (int a = 0; a < layout.getRowCount(); a++) {
-				if (isDeterministic(layout, a)) {
-					continue;
-				}
-				for (int b = a + 1; b < layout.getRowCount(); b++) {
-					if (sameRow(layout, a, b)) {
-						return problem(name, DUPLICATE_ROWS,
-								"In the table of " + name + ", " + layout.describeRow(a) + " and "
-										+ layout.describeRow(b).replaceFirst("^the row given ", "")
-										+ " are the same; a row copied and never changed often looks like this.",
-								"Check both rows with the user and set them with set_cpt if they should differ.");
-					}
-				}
-			}
 			return null;
 		}
 
@@ -376,17 +363,6 @@ public final class CheckActions {
 		private static boolean sameRow(CptLayout layout, int a, int b) {
 			for (int s = 0; s < layout.getStateCount(); s++) {
 				if (Math.abs(layout.get(a, s) - layout.get(b, s)) > SAME) {
-					return false;
-				}
-			}
-			return true;
-		}
-
-		/** True if every value of the row is 0 or 1. */
-		private static boolean isDeterministic(CptLayout layout, int row) {
-			for (int s = 0; s < layout.getStateCount(); s++) {
-				float value = layout.get(row, s);
-				if (value != 0f && value != 1f) {
 					return false;
 				}
 			}
