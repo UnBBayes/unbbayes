@@ -7,7 +7,7 @@ graph* (MEDG) also answers "what should I do?": it adds **decision** nodes (choi
 utility of each choice. In this tutorial you open a small fishery model, load four years of observations, and
 ask how much fish to allow caught in the North Sea in 2015. It takes about five minutes.
 
-*Em português: [Experimente os grafos de decisão multi-entidade](../pt/medg.md).
+*Em português: [Experimentar os grafos de decisão multi-entidade](../pt/medg.md).
 Without the editor, from Java code: [Try multi-entity decision graphs with the API](medg-api.md).*
 
 !!! warning "Experimental"

@@ -1,4 +1,4 @@
-# Experimente os grafos de decisão multi-entidade
+# Experimentar os grafos de decisão multi-entidade
 
 Um modelo MEBN (veja [Um primeiro modelo MEBN e uma consulta](mebn.md)) responde "o que é provável?". Um
 *grafo de decisão multi-entidade* (MEDG, *multi-entity decision graph*) responde também "o que devo fazer?": ele
