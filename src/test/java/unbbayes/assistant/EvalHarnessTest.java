@@ -148,6 +148,16 @@ public class EvalHarnessTest {
 		assertTrue(r.failure, r.failure.contains("missing arc B->Fever"));
 	}
 
+	/** A model that adds the node, then proposes the edge after the user applies, passes too. */
+	@Test
+	public void editTaskAppliesFollowUpProposals() throws Exception {
+		model.calls("First the node.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls("Now the edge.", "add_edge", "{'from': 'B', 'to': 'Fever'}").text("Done.");
+		EvalRunner.Result r = runner.run(task("edit-1"));
+		assertNull(r.failure, r.failure);
+		assertEquals(2, r.tools.size());
+	}
+
 	/** Keys come from the environment first, then from the provider's line in the keys file. */
 	@Test
 	public void keysFromEnvironmentOrFile() throws Exception {

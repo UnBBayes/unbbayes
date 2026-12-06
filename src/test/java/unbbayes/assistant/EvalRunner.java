@@ -133,8 +133,13 @@ public final class EvalRunner {
 				if (turn.getProposal() == null) {
 					failure = "no proposal";
 				} else {
-					tools.add("apply: " + turn.getProposal().describe());
-					assistant.apply();
+					// apply as a user would: the model may finish in a follow-up proposal
+					// (Haiku 5.5 sometimes adds the node first, then its edges)
+					Assistant.Turn next = turn;
+					for (int step = 0; step < MAX_PROPOSALS && next.getProposal() != null; step++) {
+						tools.add("apply: " + next.getProposal().describe());
+						next = assistant.apply();
+					}
 					failure = EvalGrader.edit(net, expect);
 				}
 			} else {
@@ -255,6 +260,9 @@ public final class EvalRunner {
 	 * {@code -Dunbbayes.eval.pauseSeconds=N} (default 0).
 	 */
 	static final int PAUSE_SECONDS = Integer.getInteger("unbbayes.eval.pauseSeconds", 0);
+
+	/** The most proposals of one edit task that are applied, one after the other. */
+	static final int MAX_PROPOSALS = 3;
 
 	/** How many times to run every task: {@code -Dunbbayes.eval.runs=N} (default 1). */
 	static final int RUNS = Math.max(1, Integer.getInteger("unbbayes.eval.runs", 1));
