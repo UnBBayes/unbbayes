@@ -50,7 +50,8 @@ public class PROWL2DecisionIOTest extends TestCase {
 		PROWL2DecisionIO io = (PROWL2DecisionIO) PROWL2DecisionIO.getInstance();
 		org.semanticweb.owlapi.model.OWLOntologyIRIMapper mapper = io.getPROWL2DecisionDefinitionIRIMapper();
 		for (String iri : new String[] { IPROWL2DecisionModelUser.PROWL2_DECISION_URI,
-				"http://www.pr-owl.org/pr-owl2-base.owl", "http://www.pr-owl.org/pr-owl-ssbn.owl" }) {
+				"http://www.pr-owl.org/pr-owl2.owl", "http://www.pr-owl.org/pr-owl2-base.owl",
+				"http://www.pr-owl.org/pr-owl-ssbn.owl" }) {
 			org.semanticweb.owlapi.model.IRI local = mapper.getDocumentIRI(org.semanticweb.owlapi.model.IRI.create(iri));
 			assertNotNull(iri, local);
 			assertEquals(iri, "file", local.getScheme());

@@ -147,14 +147,15 @@ public class PROWL2DecisionIO extends Protege41CompatiblePROWL2IO implements IPR
 	static {
 		LOCAL_FILE_NAMES.put(IRI.create(PROWL2_DECISION_URI), "pr-owl-decision.owl");
 		LOCAL_FILE_NAMES.put(IRI.create("http://www.pr-owl.org/pr-owl2-base.owl"), "pr-owl2-base.owl");
+		LOCAL_FILE_NAMES.put(IRI.create("http://www.pr-owl.org/pr-owl2.owl"), "pr-owl2.owl");
 		LOCAL_FILE_NAMES.put(IRI.create("http://www.pr-owl.org/pr-owl-ssbn.owl"), "pr-owl-ssbn.owl");
 	}
 
 	/**
-	 * Creates the mapper that resolves {@link #PROWL2_DECISION_URI}, and the {@code pr-owl2-base.owl} and
-	 * {@code pr-owl-ssbn.owl} it imports, to the copies the plug-in ships in {@code pr-owl/}: first as
-	 * resources of this class's loader (the plug-in's {@code resources/} folder), then as files relative to the
-	 * working directory (the module folder, in tests). pr-owl.org answers these IRIs with a redirect to an
+	 * Creates the mapper that resolves {@link #PROWL2_DECISION_URI}, and the {@code pr-owl2.owl},
+	 * {@code pr-owl2-base.owl} and {@code pr-owl-ssbn.owl} it imports, to the copies the plug-in ships in
+	 * {@code pr-owl/}: first as resources of this class's loader (the plug-in's jar, which packs them, or its
+	 * {@code resources/} folder), then as files relative to the working directory. pr-owl.org answers these IRIs with a redirect to an
 	 * HTML page, so the network copies can't be read.
 	 *
 	 * @return a mapper that answers {@code null} (read the IRI itself) for other IRIs or a missing copy
