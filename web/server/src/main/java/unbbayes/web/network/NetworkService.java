@@ -228,6 +228,20 @@ public class NetworkService {
 		listeners.add(listener);
 	}
 
+	/**
+	 * Runs {@code work} on the network's executor, between two ops, with the network's current
+	 * version. Nothing is accepted on the network while it runs, so work that reads the log up
+	 * to that version and then starts listening misses no op and sees none twice. It must be
+	 * quick and never block. Busy, unknown and closing networks come back as the {@link OpResult}
+	 * of a rejected or busy op; otherwise an accepted, unlogged result with the version.
+	 */
+	public CompletableFuture<OpResult> atCurrentVersion(String networkId, java.util.function.LongConsumer work) {
+		return onExecutor(networkId, null, net -> {
+			work.accept(net.version);
+			return OpResult.accepted(net.id, net.version, null, false, null);
+		});
+	}
+
 	/** True if the network is open (loaded in memory). */
 	public boolean isOpen(String networkId) {
 		return open.containsKey(networkId);

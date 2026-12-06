@@ -209,6 +209,34 @@ class EditingHandlerTest {
 	}
 
 	@Test
+	void aClientJoiningDuringEditsGetsEveryOpOnceAndInOrder() throws Exception {
+		String id = service.create();
+		edit(id, "new_network", "{\"name\":\"Busy\"}");
+		int edits = 120;
+		CompletableFuture<Void> writer = CompletableFuture.runAsync(() -> {
+			try {
+				for (int i = 0; i < edits; i++) {
+					edit(id, "add_node", "{\"name\":\"N" + i + "\",\"states\":[\"y\",\"n\"]}");
+				}
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		Thread.sleep(5);
+		Client client = connect(id, "since=0");
+		writer.get(60, TimeUnit.SECONDS);
+		long last = edits + 1;
+		while (client.opVersions().isEmpty() || client.opVersions().get(client.opVersions().size() - 1) < last) {
+			client.next("op");
+		}
+		List<Long> expected = new ArrayList<>();
+		for (long v = 1; v <= last; v++) {
+			expected.add(v);
+		}
+		assertEquals(expected, client.opVersions());
+	}
+
+	@Test
 	void aResentOpIsAnsweredAgainButNotBroadcastAgain() throws Exception {
 		String id = service.create();
 		Client ana = connect(id, "author=ana");

@@ -1,7 +1,6 @@
 package unbbayes.web.editing;
 
 import java.net.URI;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -35,7 +34,8 @@ import unbbayes.web.network.OpResult;
  * <ul>
  * <li>{@code op}: an accepted op, {@code {version, author, clientOpId, action, args}}. Sent for
  * the ops after {@code since} on connect, then for every op another client (or REST, or MCP)
- * gets accepted. Apply them in version order and skip versions already applied.</li>
+ * gets accepted, each once and in version order: the replay and the join run on the network's
+ * executor, between two ops.</li>
  * <li>{@code ready}: the replay is done; {@code version} is the latest at that moment.</li>
  * <li>{@code accepted}, {@code rejected} or {@code busy}: the answer to this client's own op,
  * {@link OpResult#toJSON()} plus the type. The client's own ops are not echoed as {@code op}.</li>
@@ -55,6 +55,8 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	/** Close code for an unknown network. */
 	public static final int UNKNOWN_NETWORK = 4404;
+	/** Close code when the network is busy or closing: reconnect in a moment. */
+	public static final int TRY_AGAIN_LATER = 1013;
 	/** Close code for a malformed connection URI. */
 	public static final int BAD_REQUEST = 4400;
 
@@ -130,15 +132,26 @@ public class EditingHandler extends TextWebSocketHandler {
 			session.close(new CloseStatus(BAD_REQUEST, "since must be between 0 and " + current));
 			return;
 		}
-		// join first, then replay: an op accepted in between may arrive twice, never not at all
-		rooms.computeIfAbsent(networkId, id -> ConcurrentHashMap.newKeySet()).add(out);
-		long version = since;
-		List<OpRecord> missed = service.opsAfter(networkId, Math.max(0, since));
-		for (OpRecord record : missed) {
-			send(out, opMessage(record));
-			version = record.version();
+		// replay and join on the network's executor, between two ops: no op is missed or sent twice
+		long from = since;
+		OpResult joined = service.atCurrentVersion(networkId, version -> {
+			for (OpRecord record : service.opsAfter(networkId, from)) {
+				if (record.version() > version) {
+					break;
+				}
+				send(out, opMessage(record));
+			}
+			rooms.compute(networkId, (id, room) -> {
+				Set<Outbox> ret = room == null ? ConcurrentHashMap.newKeySet() : room;
+				ret.add(out);
+				return ret;
+			});
+			send(out, new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version));
+		}).get(30, TimeUnit.SECONDS);
+		if (!joined.isAccepted()) {
+			session.close(new CloseStatus(TRY_AGAIN_LATER, joined.code()));
+			return;
 		}
-		send(out, new JSONObject().put("type", "ready").put("networkId", networkId).put("version", version));
 		sendBeliefs(networkId, out);
 	}
 
