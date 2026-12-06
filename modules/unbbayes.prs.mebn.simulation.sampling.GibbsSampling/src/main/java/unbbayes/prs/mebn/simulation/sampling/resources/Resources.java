@@ -11,8 +11,8 @@ public class Resources extends ListResourceBundle {
 	}
 
 	static final Object[][] contents = {
-		{ "gibbsUnreliable", "Gibbs sampling could not estimate these probabilities reliably.\n"
+		{ "gibbsUnreliable", "Gibbs sampling did not converge: these probabilities may be wrong.\n"
 				+ "Use the Default Algorithm (MEBN Options > SSBN Algorithm) for exact probabilities." },
-		{ "gibbsUnreliableDetails", "Chains: {0}; effective chains: {1}; largest standard error: {2} percentage points." },
+		{ "gibbsUnreliableDetails", "Chains: {0}; largest R-hat: {1} (reliable up to 1.05); largest standard error: {2} percentage points (reliable up to 2)." },
 	};
 }

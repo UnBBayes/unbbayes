@@ -21,17 +21,19 @@ import unbbayes.simulation.sampling.GibbsSampling;
  * SSBN algorithm "Grounded Gibbs Sampling": builds the SSBN like the default (Laskey) algorithm, then
  * estimates its probabilities with {@link GibbsSampling} instead of compiling a junction tree.
  * <p>
- * <b>Restarts (#556).</b> MEBN SSBNs are full of deterministic tables (an OR over the instances of an
- * entity, "absurd" states). One Gibbs chain cannot leave a state there, so before #556 the answer depended on
- * the first sample (P(OR = Yes) was 0 % or 100 % instead of 87.5 % on {@code or.ubf}). The sampler now runs
- * many short chains ({@link #DEFAULT_SWEEPS_PER_CHAIN} sweeps each), each from an importance-weighted start,
- * which is right whatever the structure, as the number of chains grows.
+ * <b>Chains (#556, #675).</b> MEBN SSBNs are full of deterministic tables (an OR over the instances of an
+ * entity, "absurd" states) and of findings that tie their parents together. One single-site Gibbs chain
+ * cannot leave a state there (P(OR = Yes) was 0 % or 100 % instead of 87.5 % on {@code or.ubf}), and
+ * importance-weighted restarts degenerated when the findings are unlikely a priori (the Starship situation:
+ * 76-79 % instead of 74.58 %). {@link GibbsSampling} now runs {@link GibbsSampling#DEFAULT_CHAINS} block-Gibbs
+ * chains from starts that agree with the findings, until they agree with each other (split R-hat) and every
+ * standard error is at most half a point, within {@link #DEFAULT_SAMPLE_SIZE} trials and
+ * {@link #DEFAULT_TIME_LIMIT_MILLIS}.
  * <p>
- * <b>Honest results (#556).</b> The chains are independent, so their spread measures the error. When the
- * effective number of chains is below {@link #MIN_EFFECTIVE_CHAINS} or a marginal's standard error is above
- * {@link #MAX_STANDARD_ERROR}, a {@link GibbsSamplingWarning} is added to the SSBN; the editor shows it in
- * its warning dialog. That happens when the findings are very unlikely a priori (the Starship situation): a
- * few starts then carry most of the weight.
+ * <b>Honest results (#556).</b> When the chains have not converged ({@link GibbsSampling#isReliable()} is
+ * false: R-hat above {@link GibbsSampling#MAX_RELIABLE_R_HAT} or a standard error above
+ * {@link GibbsSampling#MAX_RELIABLE_STANDARD_ERROR}), a {@link GibbsSamplingWarning} is added to the SSBN; the
+ * editor shows it in its warning dialog.
  * 
  * @author Shou Matsumoto
  *
@@ -39,24 +41,16 @@ import unbbayes.simulation.sampling.GibbsSampling;
 public class GibbsSamplingSSBNGenerator extends LaskeySSBNGenerator implements
 		ISSBNGeneratorBuilder {
 
-	/** Sweeps (one resampling of every node) per chain; short chains mean many independent restarts. */
-	public static final int DEFAULT_SWEEPS_PER_CHAIN = 5;
-
-	/** Trials (one resampled node each) per query. */
-	public static final int DEFAULT_SAMPLE_SIZE = 100000;
-
 	/**
-	 * Time limit per query, in milliseconds. 100000 trials of the 4-node {@code or.ubf} SSBN take about
-	 * 0.5 s; bigger SSBNs stop at this limit with fewer chains, and a larger standard error.
+	 * Largest number of trials (one resampled node each) per query, of all chains together. The chains stop
+	 * earlier once they have converged: the Starship query needs about 5000 sweeps of each of the 4 chains
+	 * (about 460000 trials, under 2 s on a 2025 laptop), the 4-node {@code or.ubf} SSBN a few hundred.
 	 */
-	public static final long DEFAULT_TIME_LIMIT_MILLIS = 3000;
+	public static final int DEFAULT_SAMPLE_SIZE = 2000000;
 
-	/** Below this effective number of chains the estimate (and its standard error) is not trusted. */
-	public static final double MIN_EFFECTIVE_CHAINS = 30;
+	/** Time limit per query, in milliseconds: a query that has not converged by then gets a warning. */
+	public static final long DEFAULT_TIME_LIMIT_MILLIS = 10000;
 
-	/** Above this standard error of any marginal (as a probability: 2 percentage points), the estimate is not trusted. */
-	public static final double MAX_STANDARD_ERROR = 0.02;
-	
 	private GibbsSampling gibbsSampler = null;
 
 	private String name = "SSBN Generator and Gibbs Sampler";
@@ -87,12 +81,11 @@ public class GibbsSamplingSSBNGenerator extends LaskeySSBNGenerator implements
 	}
 
 	/**
-	 * @return a Gibbs sampler with this algorithm's defaults: {@link #DEFAULT_SWEEPS_PER_CHAIN},
-	 * {@link #DEFAULT_SAMPLE_SIZE} and {@link #DEFAULT_TIME_LIMIT_MILLIS} (#556)
+	 * @return a Gibbs sampler with this algorithm's defaults: {@link GibbsSampling#DEFAULT_CHAINS} chains,
+	 * {@link #DEFAULT_SAMPLE_SIZE} and {@link #DEFAULT_TIME_LIMIT_MILLIS} (#556, #675)
 	 */
 	protected GibbsSampling newGibbsSampler() {
 		GibbsSampling sampler = new GibbsSampling();
-		sampler.setSweepsPerChain(DEFAULT_SWEEPS_PER_CHAIN);
 		sampler.setSampleSize(DEFAULT_SAMPLE_SIZE);
 		sampler.setElapsedTimeMillis(DEFAULT_TIME_LIMIT_MILLIS);
 		return sampler;
@@ -131,23 +124,18 @@ public class GibbsSamplingSSBNGenerator extends LaskeySSBNGenerator implements
 	}
 
 	/**
-	 * Says whether the sampled probabilities can be trusted (#556).
+	 * Says whether the sampled probabilities can be trusted (#556, #675).
 	 * @param sampler the sampler, after a run
-	 * @return a {@link GibbsSamplingWarning} if the run had restarts and fewer than
-	 * {@link #MIN_EFFECTIVE_CHAINS} effective chains, or a marginal's standard error above
-	 * {@link #MAX_STANDARD_ERROR}; null if the estimate is reliable, or if the sampler ran one chain (no
-	 * restarts: nothing to measure the error with)
+	 * @return a {@link GibbsSamplingWarning} if the run had several chains and they have not converged (see
+	 * {@link GibbsSampling#isReliable()}); null if the estimate is reliable, or if the sampler ran one chain
+	 * (nothing to measure the error with)
 	 */
 	protected SSBNWarning checkReliability(GibbsSampling sampler) {
-		if (sampler.getSweepsPerChain() <= 0) {
+		if (sampler.getChains() <= 1 || sampler.isReliable()) {
 			return null;
 		}
-		double effective = sampler.getEffectiveChainCount();
-		double error = sampler.getLargestStandardError();
-		if (effective < MIN_EFFECTIVE_CHAINS || !(error <= MAX_STANDARD_ERROR)) {
-			return new GibbsSamplingWarning(sampler.getChainCount(), effective, error);
-		}
-		return null;
+		return new GibbsSamplingWarning(sampler.getChains(), sampler.getLargestRHat(),
+				sampler.getLargestStandardError());
 	}
 	
 	/**

@@ -69,7 +69,7 @@ public class TemporalFactorizationInferenceAlgorithmOptionPanel extends Inferenc
 		// read value from text field
 		float error = inferenceAlgorithm.getProbErrorMargin();
 		try {
-			error = Float.parseFloat(textField.getText());
+			error = Float.parseFloat(textField.getText().trim().replace(',', '.'));
 		} catch (NullPointerException e){
 //			e.printStackTrace();
 //			JOptionPane.showMessageDialog(this, "Number must be specified." + e.getMessage(), getName(), JOptionPane.ERROR_MESSAGE);

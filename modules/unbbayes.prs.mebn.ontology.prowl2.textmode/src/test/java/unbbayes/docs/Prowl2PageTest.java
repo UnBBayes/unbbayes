@@ -31,7 +31,7 @@ import unbbayes.prs.mebn.prowl2.kb.extension.owlapi.PROWL2KnowledgeBaseBuilder;
 import unbbayes.util.Debug;
 
 /**
- * Tutorial test for "A PR-OWL 2 ontology in text mode" ({@code docs/tutorials/prowl2-api.md}) and "A PR-OWL 2
+ * Tutorial test for "A PR-OWL 2 ontology with the API" ({@code docs/tutorials/prowl2-api.md}) and "A PR-OWL 2
  * ontology in the MEBN editor" ({@code docs/tutorials/prowl2.md}, in Portuguese {@code docs/pt/prowl2.md}),
  * issues #421 and #443.
  * <p>
