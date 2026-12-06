@@ -6,7 +6,7 @@
 	<name>Noisy-Max feature</name>
 	<!-- If you change the below version, -->
 	<!-- change version and library settings on plugin.xml too, because this is included as library -->
-	<version>0.1.2-SNAPSHOT</version>
+	<version>0.1.3-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net
 	</url>
 	<licenses>
@@ -172,14 +172,14 @@
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.62-SNAPSHOT</version>
+			<version>4.38.64-SNAPSHOT</version>
 			<scope>compile</scope>
 		</dependency>
 		<!-- TutorialPage, to check the numbers of docs/tutorials/noisy-max.md (#419, #443) -->
 		<dependency>
 			<groupId>br.unb.cic</groupId>
 			<artifactId>unbbayes</artifactId>
-			<version>4.37.62-SNAPSHOT</version>
+			<version>4.38.64-SNAPSHOT</version>
 			<type>test-jar</type>
 			<scope>test</scope>
 		</dependency>

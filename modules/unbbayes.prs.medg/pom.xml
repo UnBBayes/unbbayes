@@ -4,7 +4,7 @@
 	<groupId>edu.gmu</groupId>
 	<artifactId>unbbayes.prs.medg</artifactId>
 	<name>Multi-Entity Decision Graph</name>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.0.3-SNAPSHOT</version>
 	<url>http://unbbayes.sourceforge.net</url>
 	<licenses>
 		<license>
@@ -208,14 +208,14 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.62-SNAPSHOT</version>
+				<version>4.38.64-SNAPSHOT</version>
 				<scope>provided</scope>
 			</dependency>
 			<!-- TutorialPage, for MedgPageTest (#681, #443) -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.62-SNAPSHOT</version>
+				<version>4.38.64-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
