@@ -87,9 +87,8 @@ public class NetworkService {
 	/** How many rejected ops each network remembers for resends. */
 	static final int REMEMBERED_REJECTIONS = 1000;
 
-	private static final Logger LOG = LoggerFactory.getLogger(NetworkService.class);
-
-	private final OpLog log;
+	private final OpLog oplog;
+	private static final Logger log = LoggerFactory.getLogger(NetworkService.class);
 	private final SnapshotStore snapshots;
 	private final NetworkSnapshots codec;
 	private final int snapshotEvery;
@@ -163,7 +162,7 @@ public class NetworkService {
 		if (snapshotEvery < 0) {
 			throw new IllegalArgumentException("snapshotEvery must be 0 (never) or more");
 		}
-		this.log = log;
+		this.oplog = log;
 		this.snapshots = snapshots;
 		this.codec = new NetworkSnapshots(actions);
 		this.snapshotEvery = snapshotEvery;
@@ -192,7 +191,7 @@ public class NetworkService {
 	/** Creates an empty network at version 0 and returns its id. Its first op is usually {@code new_network}. */
 	public String create() {
 		String id = UUID.randomUUID().toString();
-		log.create(id);
+		oplog.create(id);
 		return id;
 	}
 
@@ -229,12 +228,12 @@ public class NetworkService {
 
 	/** The accepted ops after {@code version}, in order; empty for an unknown network. */
 	public List<OpRecord> opsAfter(String networkId, long version) {
-		return log.read(networkId, version);
+		return oplog.read(networkId, version);
 	}
 
 	/** The network's latest version, from the log; 0 for an unknown network. */
 	public long version(String networkId) {
-		return log.latestVersion(networkId);
+		return oplog.latestVersion(networkId);
 	}
 
 	/** True if the network is open (loaded in memory). */
@@ -309,13 +308,14 @@ public class NetworkService {
 			return OpResult.rejected(net.id, -1, clientOpId, LOAD_FAILED, e.getMessage(), null);
 		} catch (RuntimeException e) {
 			net.session = null; // the next op reloads from the log
+			log.warn("network {}: op failed unexpectedly", net.id, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, "internal",
-					e.getClass().getSimpleName() + ": " + e.getMessage(), null);
+					"the server failed to run the op", "Send it again; if it keeps failing, report it.");
 		}
 	}
 
 	private OpenNetwork openOrNull(String networkId) {
-		return log.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
+		return oplog.exists(networkId) ? new OpenNetwork(networkId, queueCapacity) : null;
 	}
 
 	private static void stop(OpenNetwork net) {
@@ -358,14 +358,14 @@ public class NetworkService {
 			snapshot = snapshots.latestAtOrBefore(networkId, version)
 					.filter(s -> NetworkSnapshots.FORMAT.equals(s.format()));
 		} catch (RuntimeException e) {
-			LOG.warn("network {}: cannot read its snapshots, replaying its whole log: {}", networkId, e.getMessage());
+			log.warn("network {}: cannot read its snapshots, replaying its whole log: {}", networkId, e.getMessage());
 		}
 		if (snapshot.isPresent()) {
 			try {
 				NetworkSession session = codec.decode(snapshot.get().content(), newSession());
 				return replay(networkId, session, snapshot.get().version(), version);
 			} catch (NetworkSnapshots.SnapshotException | LoadException e) {
-				LOG.warn("network {}: snapshot at version {} did not load, replaying its whole log: {}", networkId,
+				log.warn("network {}: snapshot at version {} did not load, replaying its whole log: {}", networkId,
 						snapshot.get().version(), e.getMessage());
 			}
 		}
@@ -375,7 +375,7 @@ public class NetworkService {
 	/** Applies the logged ops after {@code from} and up to {@code version} to {@code session}. */
 	private NetworkSession replay(String networkId, NetworkSession session, long from, long version)
 			throws LoadException {
-		for (OpRecord record : log.read(networkId, from)) {
+		for (OpRecord record : oplog.read(networkId, from)) {
 			if (record.version() > version) {
 				break;
 			}
@@ -391,7 +391,7 @@ public class NetworkService {
 
 	private void ensureLoaded(OpenNetwork net) throws LoadException {
 		if (net.session == null) {
-			long latest = log.latestVersion(net.id);
+			long latest = oplog.latestVersion(net.id);
 			net.session = replay(net.id, latest);
 			net.version = latest;
 		}
@@ -407,6 +407,13 @@ public class NetworkService {
 					"the op names no action", null);
 		}
 		String clientOpId = op.clientOpId();
+		if ("batch".equals(op.action()) && op.args() != null && op.args().has("actions")
+				&& !(op.args().opt("actions") instanceof JSONArray)) {
+			// the core may accept other forms, such as the list as JSON text (#656); refusing
+			// them keeps the check below in step with what the batch actually runs
+			return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
+					"a batch's 'actions' must be a JSON array", "Send the calls as an array of objects.");
+		}
 		String refused = refusedAction(op);
 		if (refused != null) {
 			return OpResult.rejected(net.id, net.version, clientOpId, NOT_ALLOWED,
@@ -427,7 +434,7 @@ public class NetworkService {
 					"Give each op a new id, e.g. a UUID, and reuse it only to resend that op.");
 		}
 		String author = op.author() == null || op.author().isBlank() ? ANONYMOUS : op.author();
-		Optional<OpRecord> logged = log.find(net.id, author, clientOpId);
+		Optional<OpRecord> logged = oplog.find(net.id, author, clientOpId);
 		if (logged.isPresent()) {
 			OpRecord record = logged.get();
 			return OpResult.accepted(net.id, record.version(), clientOpId, true, new JSONObject(record.result()))
@@ -454,12 +461,13 @@ public class NetworkService {
 		OpRecord record = new OpRecord(net.id, version, author, clientOpId, op.baseVersion(), op.action(),
 				op.args() == null ? null : op.args().toString(), resultJson.toString(), Instant.now());
 		try {
-			log.append(record);
+			oplog.append(record);
 		} catch (RuntimeException e) {
 			// the session has an edit the log does not: drop it, the next op reloads from the log
 			net.session = null;
+			log.warn("network {}: op {} could not be logged", net.id, version, e);
 			return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED,
-					"the op could not be saved, so it was not applied: " + e.getMessage(), "Send the op again.");
+					"the op could not be saved, so it was not applied", "Send the op again.");
 		}
 		net.version = version;
 		if (snapshotEvery > 0 && version % snapshotEvery == 0) {
@@ -476,13 +484,13 @@ public class NetworkService {
 		try {
 			String content = codec.encode(net.session, this::newSession);
 			if (content == null) {
-				LOG.info("network {}: version {} does not survive a snapshot; it loads from its log", net.id,
+				log.info("network {}: version {} does not survive a snapshot; it loads from its log", net.id,
 						net.version);
 				return;
 			}
 			snapshots.save(new Snapshot(net.id, net.version, NetworkSnapshots.FORMAT, content, Instant.now()));
 		} catch (IOException | RuntimeException e) {
-			LOG.warn("network {}: no snapshot at version {}: {}", net.id, net.version, e.getMessage());
+			log.warn("network {}: no snapshot at version {}: {}", net.id, net.version, e.getMessage());
 		}
 	}
 
