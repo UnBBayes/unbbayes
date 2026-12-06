@@ -90,12 +90,12 @@ click **Continue**.
 
 ## 3. Check the learned structure
 
-UnBBayes learns the arcs and shows them in the **Net Learning Edition** dialog. You can still add arcs here
+UnBBayes learns the arcs and shows them in the **Edit the Learned Network** dialog. You can still add arcs here
 with the first toolbar button. Some nodes are out of sight to the right: scroll, or enlarge the dialog
 ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
-![The Net Learning Edition dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
-![The Net Learning Edition dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
+![The Edit the Learned Network dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/light/04-structure.png#only-light)
+![The Edit the Learned Network dialog: the learned nodes and arcs, with two toolbar buttons](../assets/tutorials/learning/dark/04-structure.png#only-dark)
 
 The learned arcs:
 
@@ -156,7 +156,7 @@ To keep the network, choose **File > Save as...** and save it as a `.net` file.
 
 ## Known issues
 
-- [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Net Learning Edition** dialog is too small for
+- [#491](https://github.com/UnBBayes/unbbayes/issues/491): the **Edit the Learned Network** dialog is too small for
   the network and cuts node names; scroll or enlarge it.
 - [#492](https://github.com/UnBBayes/unbbayes/issues/492): the Learning dialogs are in English in every
   language, and say *Ordenation* for the variable order.
