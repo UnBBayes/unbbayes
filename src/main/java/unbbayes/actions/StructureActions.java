@@ -1,6 +1,5 @@
 package unbbayes.actions;
 
-import java.awt.geom.Rectangle2D;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -8,16 +7,15 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import unbbayes.gui.undo.NodeBoundsEdit;
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
+import unbbayes.prs.undo.NodePositionEdit;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
@@ -453,10 +451,11 @@ public final class StructureActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS, "move_node needs a finite x and y",
 						"Give both x and y, in pixels.");
 			}
-			Map<Node, Rectangle2D.Double> before = NodeBoundsEdit.capture(Collections.singletonList(node));
+			double oldX = node.getPosition().getX();
+			double oldY = node.getPosition().getY();
 			node.setPosition(x, y);
-			NodeBoundsEdit edit = NodeBoundsEdit.between(before, Collections.singletonList(node),
-					RESOURCES.getString("moveNodeEdit"), RESOURCES.getString("moveNodeEdit"), session.refreshHook());
+			NodePositionEdit edit = NodePositionEdit.between(node, oldX, oldY, RESOURCES.getString("moveNodeEdit"),
+					session.refreshHook());
 			if (edit != null) {
 				session.record(edit);
 			}
