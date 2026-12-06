@@ -1,0 +1,776 @@
+# The UnBBayes MCP server: why it is useful, and how it grows
+
+**Status:** Approved by Rommel (2026-12-06) · **Issue:** #730 · **Updated:** 2026-12-05
+
+Builds on what exists: the stdio server in `mcp/` (#139, #186, #487), the
+[action layer](../developer/action-layer.md) behind it, the Claude Desktop extension (#679),
+and the HTTP transport (#724). The full literature review is on its own page,
+[Prior work](mcp-server-prior-work.md). The evaluation harness and its raw results are in
+[`mcp/eval/`](../../mcp/eval/README.md).
+
+## Executive summary
+
+**Can an LLM use UnBBayes to build the right Bayesian network on the fly, and do it well
+today?** Partly, and the evidence says where.
+
+- **Structure: yes.** Given only variable names and one-line descriptions, Claude Sonnet 5.5
+  drew graphs within 0–3 arcs of the truth on networks of 8 to 37 nodes, far better than
+  UnBBayes's own structure learning even with 10,000 rows (§5.2).
+- **Numbers from the model's knowledge: only where common sense pins them.** On a famous network
+  it is perfect because it remembers it; redraw the numbers and it still answers from memory
+  (error 0.26). Exact inference does not fix wrong inputs.
+- **Hybrid works well today.** The model's structure plus data for the numbers reaches the
+  true-structure ceiling from about 1,000 rows, on every network tested. With data spread over
+  "business tables" and a read-only SQL tool, the agent built better networks than its knowledge
+  alone on two of three networks, with 5–10 queries.
+- **When is calling the tool better than computing directly?** Not for one small textbook
+  question to a frontier model: Sonnet computed every given network correctly on its own, up to
+  37 nodes. The tool wins when the network must come from data, when the model is small or
+  local, when there are many questions on one model (2–3 times cheaper and faster per question),
+  and when the result must be saved, audited and traced to its sources (§5.4).
+
+So the server's value is **building networks from knowledge plus messy data, with every number
+traceable**, more than doing arithmetic the model could do. The next work follows from that
+(§9): build a whole network in one call (#734), provenance and counts (#735), hybrid fitting and
+learning constraints (#736, #737), and sensitivity (#738).
+
+**Four worked scenarios** (§2): ads diagnosis on synthetic data, medical base rates with
+published sources, market scenarios for education only, and coherent networks over prediction
+markets, which is UnBBayes's own history (SciCast ran on it). **First demo: medical** (small,
+scorable against published answers, a first run exists). **Headline study: prediction markets**
+(#740).
+
+**Local first** (§6.0, D3). The server runs on the user's machine over stdio and sends nothing
+anywhere; the cloud model sees only what the conversation and tool results contain, and with a
+local model (Ollama) nothing leaves the machine. **ChatGPT does not start local servers**
+("Not directly. ChatGPT connects to remote MCP servers", OpenAI help). The recommended route is
+OpenAI's **Secure MCP Tunnel**: its client runs on the user's machine and starts our stdio server,
+with no public address (where the workspace offers it). Otherwise `--http` behind a tunnel, or a
+hosted server later (#715).
+
+**Caveats:** one frontier model, small samples, synthetic data; local-model and large-network
+runs are incomplete (#742).
+
+## 1. Problem
+
+People ask chat assistants questions that need probabilities every day. "My test came back
+positive; how worried should I be?" "Which of these three faults most likely broke the line?"
+"Given these indicators, how likely is the attack?" A language model answers in fluent prose,
+but nothing guarantees that its numbers obey probability theory. Base rates get neglected,
+explaining away gets missed, and two answers in the same conversation can contradict each other.
+UnBBayes has done exact inference on Bayesian networks for twenty years, but only through its
+editor and a Java API, which chat users never see.
+
+The MCP server already lets an LLM open, build and query networks through UnBBayes (21 tools).
+Rommel's question is whether that is worth building on:
+
+> "Can it use UnBBayes to learn whatever BN would be helpful on the fly, for whatever the person
+> is talking about? Relying on existing BNs to load would not really be realistic. So the
+> question is, can we do that well?"
+
+And, behind it: **in which situations is calling the tool better than letting the LLM compute
+the answer itself**, which a strong model can often do?
+
+## 2. Who would use it, and for what
+
+Probabilities matter wherever a decision rests on uncertain evidence. The sizes and frequencies
+below are typical of published Bayesian-network models in each area (for example the models in
+the bnlearn repository and the UnBBayes examples). They are illustrative, not measured.
+
+| Area | Who | Typical question | Model size | How often | Cost of a wrong number |
+|---|---|---|---|---|---|
+| Medical diagnosis and triage | clinician, student, patient | P(disease \| symptoms, test results) | 5–40 nodes (Asia, Alarm, Pathfinder 109) | every case | missed or over-treated disease; base-rate neglect is the classic error |
+| Troubleshooting | support technician, field engineer | most likely fault given the symptoms; which test next | 10–100 | every ticket | wasted visits, wrong part replaced |
+| Risk and reliability | safety engineer, auditor | P(system failure \| component states); what dominates the risk | 20–200 | design reviews, incidents | safety case wrong by orders of magnitude |
+| Fraud and abuse | analyst | P(fraud \| signals), with signals that explain each other | 10–50 | every flagged case | false accusations or missed fraud |
+| Legal and forensic evidence | expert witness, lawyer, juror training | likelihood ratio of a piece of evidence; prosecutor's fallacy | 5–30 | per case | wrongful conviction; courts have overturned verdicts over misused probabilities |
+| Intelligence and security analysis | analyst | P(hypothesis \| indicators), competing hypotheses | 10–60 | per assessment | wrong warning or no warning |
+| Forecasting and planning | analyst, manager | P(outcome \| drivers), what-if scenarios | 10–50 | weekly | bad plans; overconfidence |
+| Decisions under uncertainty | product manager, investor, engineer | which option has the best expected utility (influence diagrams) | 5–30 | per decision | the wrong choice made with confidence |
+| Teaching | student, teacher | check a homework answer; see explaining away happen | 3–10 | constantly | learning the wrong intuition |
+
+In nearly every row the person **does not have a network file**. They have a description of the
+situation, some numbers they half remember, sometimes a spreadsheet. That is why Rommel's framing
+is the right one: the realistic use is **build the right network on the fly, then query it**,
+not "load asia.net".
+
+### What the chat already has
+
+A chat app often holds the data a network needs:
+
+- **Conversation facts:** "the test is 90% sensitive", "about 1 in 100 have it", "the alarm went
+  off and John called". These become structure, CPT entries and evidence.
+- **Uploaded tables:** CSV and spreadsheet files of cases, incidents or transactions. These can
+  supply CPTs through **parameter learning**, or the whole network through **structure learning**.
+  UnBBayes has both (the Learning plug-in: K2, B, CBL; see the
+  [learning API tutorial](../tutorials/learning-api.md)).
+- **Documents and connectors:** guidelines, reports, Drive files, databases. The model reads them
+  and proposes structure and priors ("the guideline says D-dimer is 95% sensitive").
+
+So the server needs to take data, not just networks. An MCP server cannot read the chat's
+uploads directly: the client must pass the data in a tool call (inline rows), or put the file
+inside a folder the server may read. Both are designed in §6.3.
+
+### Four worked scenarios
+
+Rommel named four places where he would use this himself. Each one below has a realistic
+question, where the data comes from, the network the agent would build, and how we would know
+whether it worked. Sources and caveats for every number are in
+[Scenario research](mcp-server-scenarios-research.md).
+
+#### A. Ads: "why did CTR drop last week?"
+
+- **Question.** An analyst sees click-through rate fall 18% week over week. Is it a tracking
+  bug, a demand drop, an auction change, creative fatigue or competitors bidding up?
+- **Data.** Only public or synthetic data; never confidential employer data. Public click logs
+  (Criteo 1TB, Criteo Attribution, Avazu) give realistic base rates but carry no labels for *why*
+  a metric moved, and their features are hashed. So the scenario uses a **synthetic network whose
+  graph is the ground truth**: the 11-node ads network in `mcp/eval/run_eval.py` (AuctionChange,
+  DemandDrop, TrackingBug, CreativeFatigue, CompetitorBids → CPC, Impressions, TrueCTR,
+  ReportedCTR, ReportedConversions, Revenue). AuctionGym (Amazon, Apache-2.0) could later supply a
+  realistic auction sub-model.
+- **Network the agent builds.** Causes as roots, metrics as children, and the measurement layer
+  kept apart from the true metric (TrueCTR → ReportedCTR ← TrackingBug). That split is what lets
+  the network explain away: a drop in reported CTR *and* reported conversions with flat
+  impressions points at tracking, not demand.
+- **Evaluation.** Sample the true network; spread the data over business tables (the messy arm,
+  §4); ask for the posterior of each cause given the observed metrics; score posterior error
+  against the true network, SHD, tokens and time. Because the network is new, the model cannot
+  have memorized it (§5 shows why that matters).
+
+#### B. Medical: "my test came back positive; how worried should I be?"
+
+- **Question.** A person describes a screening result and their age, and asks for the chance
+  they have the disease, and what a second test would change.
+- **Data.** Published base rates and test accuracy, each with a source the answer shows:
+  Eddy (1982) mammography (1%, 80%, 9.6%; physicians answered about 75%, the right answer is
+  7.7%); Gigerenzer et al. (2007) (1%, 90%, 9%; 21% of gynecologists right before training, 87%
+  after); BCSC digital mammography (sensitivity 86.9%, specificity 88.9%) with NCI/SEER
+  age-specific risk; Cochrane rapid antigen tests (2025: sensitivity 55.0%, specificity 99.5%;
+  at 0.5% prevalence, 60% of positives are false).
+- **Network.** Disease → Test1, Disease → Test2 (conditionally independent given the disease, an
+  assumption the answer states), with Age or risk group as a parent of Disease when the user
+  gives it. Every CPT entry carries its source (the provenance tool in §6.3).
+- **Safety.** Informational, not a diagnosis. The answer shows its sources and assumptions and
+  advises seeing a clinician. Run locally, the network and the user's details stay on the
+  machine; the cloud model sees only the conversation the user already typed (§6.0), and with
+  Ollama nothing leaves the machine at all.
+- **Evaluation.** The published answers are the key: 7.7% (Eddy), "about 1 in 10" (Gigerenzer),
+  60% false positives (Cochrane). Score the exact posterior, the answer after a second positive,
+  consistency across what-ifs (prevalence 0.5% vs 2%), and whether sources are shown.
+  `mcp/eval/results/demo-medical.md` is a first run.
+
+#### C. Markets: "if the Fed cuts and oil spikes, what does that imply for X?"
+
+- **Question.** Research and education only: how do stated assumptions about macro events
+  (rate decision, oil shock, recession) combine into the probability of an asset move?
+- **Data.** Public macro series and the user's own stated assumptions. Bayesian nets for
+  coherent stress scenarios are established (Rebonato and Denev 2013/2014; Denev's book on
+  graphical models in finance); empirical studies find the macro–stock links weak and changing
+  over time (Liu, Feng and Guo 2021), which the answer must say.
+- **Network.** Events as roots (FedCut, OilShock, Recession), intermediate drivers
+  (Inflation, Rates), and asset-move nodes. CPTs come from the user's assumptions, flagged as
+  elicited, or from public data with counts.
+- **Limits.** Not investment advice. The tools never place trades, never connect to a broker and
+  never recommend positions or sizing; the answer explains what the network implies given the
+  stated assumptions and shows those assumptions. (Judgement, not legal advice: US law treats
+  personalized advice for pay as advising; impersonal, explanatory analysis is the safe side.)
+- **Evaluation.** Coherence across what-ifs (does P(move | cut, shock) stay consistent with the
+  marginals the model gave?), and sensitivity: which assumption moves the answer most.
+
+#### D. Prediction markets: a coherent network over many markets (the headline)
+
+- **Question.** Polymarket, Kalshi, Manifold and Metaculus price thousands of related events.
+  Are those prices coherent with each other? What do they imply about questions nobody trades
+  ("P(policy passes | candidate wins)")? Where do venues or related markets disagree?
+- **Heritage.** This is UnBBayes's own history. Hanson's logarithmic market scoring rule (2003,
+  2007) is the one rule that preserves conditional probabilities, which is what makes a
+  combinatorial market a Bayesian network. Chen, Goel and Pennock (2008) and Pennock and Xia
+  (2011) priced such markets with Bayesian networks. DAGGRE and SciCast (George Mason, IARPA)
+  ran the first general combinatorial prediction market, and its engine was written in UnBBayes:
+  Sun, Hanson, Laskey and Twardy (UAI 2012) say so, and Laskey et al. (JAIR 2018) describe the
+  algorithms. The code is still in the tree (`modules/MarkovEngine`, package
+  `edu.gmu.ace.scicast`).
+- **Why now.** Related markets really are incoherent: Saguillo et al. (2025) estimate about
+  USD 40 million extracted by arbitrage on Polymarket in one year. An LLM can propose which
+  markets depend on each other, but needs checking: of 1,576 pairs an LLM flagged, 13 met a
+  strict arbitrage test. That is the split this design proposes: the LLM proposes structure,
+  the network enforces coherence.
+- **Data.** Read-only public endpoints only. All four answered an unauthenticated GET on
+  2026-12-05, but terms are the binding constraint: Kalshi's developer agreement forbids storing
+  data except for one's own trading, Polymarket's terms restrict data-gathering tools, and
+  Manifold allows academic, non-commercial use within 500 requests per minute. So Manifold is the
+  first source for a published dataset; Metaculus terms need a human read.
+- **Network.** Clusters of 3–8 related binary questions; marginals from mid prices, logical
+  constraints as deterministic CPTs, conditionals from conditional markets where they exist and
+  otherwise elicited (flagged); CPTs fitted so the network's marginals are as close as possible
+  to the prices.
+- **Evaluation.** Pre-registered arms: market price; coherent network; LLM alone; LLM given the
+  prices; the average of price and LLM (Schoenegger et al. 2024 found averaging beats showing the
+  model the crowd). Brier score with the Murphy decomposition and log score, bootstrapped by
+  cluster, on questions that resolve after the model's training cut-off (ForecastBench's design;
+  there the best LLM scored 0.114 against superforecasters' 0.092). Pitfalls: thin markets and
+  wide spreads, fees that make small incoherence rational, resolution wording, leakage, and
+  picking clusters because they look incoherent.
+
+#### First demo, and the headline
+
+**Decision (to revisit with Rommel):** the first end-to-end demo is **medical (B)**, and
+**prediction markets (D)** is the headline study.
+
+- Medical is the smallest clear case: two or three nodes, published inputs with published
+  answers to score against, no external API, and a safety story that shows off local first. A
+  first run already exists.
+- Prediction markets is the most distinctive: it links back to SciCast, needs a network across
+  many questions (where the tool's coherence matters most), and has an objective score (Brier)
+  on real outcomes. It also needs the most work: data collection under API terms, and weeks for
+  questions to resolve. It gets its own issue (§9).
+- Ads is the best showcase for messy data and is already in the experiments, on synthetic data.
+  Markets needs the most care in wording and adds least that D does not; it comes last.
+
+## 3. What the literature says
+
+The full review, with about 48 sources (most opened and checked; the uncertain ones are marked),
+is in [Prior work](mcp-server-prior-work.md). The headline findings:
+
+1. **LLMs computing BN posteriors directly are unreliable, and they get worse as networks grow.**
+   On BLInD (networks of 2–10 binary variables described in text), GPT-4 answering directly
+   averages 14%, and 24% with chain-of-thought (v3 of the paper; v2 reported 18% and 32%). When
+   GPT-4 writes Python in the PAL style, accuracy falls from 100% at 2 variables to 7% at 10
+   ([Nafar et al., AAAI 2025](https://arxiv.org/abs/2402.09614)).
+2. **Handing the computation to an exact engine fixes most of it.** In the same study, GPT-4
+   translating the problem into ProbLog, an exact solver, averages about 98% and stays at 96–100%
+   at every size. The remaining errors move into *translation*. On QUITE, prompted GPT-4 Turbo
+   wrote invalid ProbLog 76% of the time, while a fine-tuned 7B translator reached 54.5% exact
+   answers, and 87% with a perfect translation
+   ([Schrader et al., EMNLP 2024](https://aclanthology.org/2024.emnlp-main.153/); arXiv v1 tables).
+3. **The failures cluster where a network engine is strongest:** evidential and explaining-away
+   queries, base rates, and multi-step updating (QUITE; Dettki et al.; see the review, §1).
+4. **LLMs can propose good structure for small, well-known domains, and worse structure as size
+   grows.** PromptBN with o3, given no data, scores SHD (structural Hamming distance: arcs to add,
+   remove or reverse) 0 on Asia, 21.6 on Child, 35.6 on Insurance, 41.8 on Alarm and 76.8 on
+   Hailfinder. On Insurance and Alarm that beats PC and hill climbing given 100 samples
+   ([Zhang et al.](https://arxiv.org/abs/2511.00574)).
+5. **LLMs and data are complementary.** The LLM is better at *direction* (96% vs 77% orientation
+   accuracy) and the data at *which* edges exist (80% vs 60% recall). A 50/50 fusion beats either
+   one alone on 22 of 26 networks
+   ([Kitson & Constantinou, PGM 2026](https://arxiv.org/abs/2608.27472)).
+6. **Famous networks overstate LLM skill.** Replacing variable names with random aliases drops
+   one LLM-assisted method's F1 from .93 to .67 on Asia and from .72 to .36 on Hepar2
+   ([Lyu et al.](https://arxiv.org/abs/2509.23570)). Any evaluation must control for
+   memorization.
+7. **LLM-elicited probabilities work best as priors that data refines.** On their own they tend
+   to be overconfident (review, §4).
+8. **No paper we found compares tokens, latency and cost for "LLM computes" against "LLM calls
+   an exact engine" on the same tasks, and we found no other MCP server for an exact discrete BN
+   engine.** That is the gap our experiment starts to fill.
+
+## 4. Can an LLM build the right network on the fly?
+
+There are three ways to get a network for "whatever the person is talking about".
+
+| Way | Structure from | Numbers from | Server tools it needs | Strength | Limit |
+|---|---|---|---|---|---|
+| **(a) Knowledge** | the LLM | the LLM (ideally with ranges) | `create_network` (whole spec in one call), `check_network`, `sensitivity` | works with no data, instantly; the model is explicit and editable | **exact inference does not fix wrong inputs**: the answer is only as good as the model's numbers |
+| **(b) Data** | structure learning (K2, B, CBL) | parameter learning | `load_data`, `learn_network` | numbers grounded in the user's data | needs enough rows; structure learning from small data is poor; directions are often wrong |
+| **(c) Hybrid** | the LLM proposes (or orders variables, or forbids arcs) | data refines the LLM's priors | `fit_cpts` (LLM CPTs as a Dirichlet prior), `learn_network` with an order or arc constraints | the literature's best results; graceful from 0 rows to many | more steps; the prior weight is a choice |
+
+### The realistic professional case: messy data plus common knowledge
+
+Rommel's view of the professional setting: teams *have* data, but rarely in the shape learning
+needs ("otherwise they would probably have already built some ML model"). They have internal
+tables, dashboards, spreadsheets of counts and rates, joined differently and with gaps. And for
+the rest there is research and common knowledge. So the main scenario is:
+
+1. The LLM reads the person's question and proposes the variables and a structure.
+2. Through the chat app's own connectors (SQL, spreadsheets, a data warehouse), it **queries the
+   aggregates it needs**: counts by group, rates, a few cross-tabulations. It doesn't export a
+   training set.
+3. It fills the CPTs from those counts where the data supports them, from published sources
+   where research does (with the source and an uncertainty range), and from its own judgement
+   for the rest, flagged as such.
+4. UnBBayes keeps the network coherent, answers the queries exactly, and shows **where every
+   number came from**, so the person can see which numbers rest on data, which on literature,
+   and which on a guess, and which of those the answer is sensitive to.
+
+What the server needs for that, beyond today's tools (designed in §6.3):
+
+- `set_cpt` with **provenance**: every row (or the whole table) carries `source`
+  (`data`, `literature`, `llm`, `user`), an optional reference (a query, a citation, a URL) and an
+  optional range (low, high). `get_cpt`, `describe_network` and `check_network` report it.
+- `set_cpt_from_counts`: a table from a counts table (parent states, child state, count), with an
+  optional prior from the current table, so aggregates from a SQL `GROUP BY` go straight in.
+- `fit_cpts` from **partial tables**: rows with missing values, and families observed in
+  different tables (EM, or per-family counts when the family is fully observed together).
+- `sensitivity` that uses the ranges: which uncertain numbers move the answer most.
+
+The evaluation (§5) has an arm for this. It spreads the true network's data over three "business
+tables" (partial case records with gaps, counts by pairs of variables, overall rates). The agent
+must explore them through a read-only SQL tool and assemble the network.
+
+Honest limit for (a): when the numbers come from the model's own knowledge, UnBBayes adds no
+knowledge. What it adds is:
+
+- **Coherence:** every answer comes from one joint distribution, so answers in the same
+  conversation never contradict each other, and explaining away and base rates come out right
+  automatically.
+- **Transparency:** the assumptions are visible as arcs and tables, which the user can read,
+  question and edit.
+- **Reuse:** the network is saved and can be opened in the editor, shared, or queried tomorrow.
+- **Sensitivity:** UnBBayes can show which numbers matter for the answer, so the user checks those
+  few instead of all of them.
+- **A path to data:** the same network can be refitted when data arrives (way c).
+
+Whether those benefits are real is an empirical question. §5 measures them instead of assuming
+them.
+
+## 5. Experiments
+
+The harness is in [`mcp/eval/`](../../mcp/eval/README.md): `EvalKit.java` (sampling, exact
+queries, learning, SHD, through UnBBayes itself), `run_eval.py` (the model arms, standard library
+only) and `report.py`. Every number below is in `mcp/eval/results/*.jsonl` and
+[`summary.md`](../../mcp/eval/results/summary.md), and rerunning the commands in the README
+reproduces them (sampling seeds are fixed; model answers vary a little from run to run).
+
+**Models.** Claude Sonnet 5.5 through Claude Code (`claude -p`, no built-in tools, no settings,
+only the MCP servers named per arm), and two local models through Ollama (gpt-oss:20b, qwen3:8b;
+temperature 0, 32k context). Sonnet was also run on random networks of 35 and 50 nodes (20 questions in all, every one
+correct in all three arms); Claude Haiku (the `haiku` alias) was still running when this draft was written (7 of 7
+correct in every arm so far); the Ollama runs are partial (a local 20B model takes 30–130 s per question).
+
+### 5.1 Experiment 1: computing on a given network
+
+The model gets the full network (structure and every CPT, as text) and one question with
+evidence. Three arms: **direct** (answer in text), **code** (write Python, which the harness
+runs, one repair round), **tool** (the UnBBayes MCP server with the network already open).
+Correct means every state within 0.01 of UnBBayes's exact posterior. Networks: the disease
+example (2 nodes), Asia (8), random networks of 10 and 20 nodes, Alarm (37).
+
+| Model | Arm | Correct | Mean error | Seconds | Tool calls | Cost (USD) |
+|---|---|---|---|---|---|---|
+| Sonnet 5.5 | direct | 14/14 | 0.000 | 18.7 | 0 | 0.047 |
+| Sonnet 5.5 | code | 14/14 | 0.000 | 18.1 | 0 | 0.049 |
+| Sonnet 5.5 | tool | 14/14 | 0.000 | 6.7 | 2.0 | 0.021 |
+| gpt-oss:20b | direct | 4/6 | 0.062 | 33.6 | 0 | local |
+| gpt-oss:20b | code | 4/6 | 0.116 | 71.3 | 0 | local |
+| gpt-oss:20b | tool | 5/6 | 0.073 | 36.4 | 2.2 | local |
+
+What this says:
+
+- **A frontier model computes small and medium networks correctly on its own**, in text or in
+  code, up to Alarm's 37 nodes. On accuracy alone the tool adds nothing here. That is the honest
+  headline, and it matches the literature only partly: BLInD and QUITE found large drops with
+  network size, but on older models.
+- **The tool is cheaper and faster**: 2.3 times cheaper and 2.8 times faster per question,
+  because the model writes a query instead of a page of arithmetic (257 output tokens against
+  about 2,500). Its input is larger (31k tokens, mostly the tool definitions, which are cached).
+- **Small local models are where accuracy differs.** gpt-oss:20b got more right with the tool,
+  and its one tool failure was not a wrong computation: it made no tool call and invented the
+  answer. Tool use, not arithmetic, is the weak link for small models, so tool descriptions and
+  the server's instructions matter.
+
+### 5.2 Experiment 2: building the network on the fly
+
+The model gets only the variable names, states and a one-line description of each, as a user
+would describe a situation, and must produce a network. Eight fixed queries are then computed
+on its network and on the true one; the score is the mean of the largest absolute error per
+query. SHD is the structural Hamming distance to the true graph.
+
+Arms:
+
+- **direct:** no network; the model answers the eight queries in text.
+- **knowledge:** the model writes the structure and CPTs; UnBBayes computes (way a).
+- **data:** UnBBayes learns from 100, 1,000 or 10,000 sampled rows (K2 with random orders, and
+  hill climbing with BDeu); **true-structure-fit** learns only the CPTs on the true graph, as a
+  ceiling for parameter learning.
+- **hybrid-fit:** the model's network is the Dirichlet prior (weight 10), refitted on the data;
+  **hybrid-k2-order:** K2 learns the structure using the model's arc order (way c).
+- **messy-data:** the model gets no rows, only a read-only SQL tool on three "business tables"
+  built from 5,000 sampled cases (case records with 60% of the variables and 10% blanks, counts
+  for pairs of variables, overall rates). It queries what it needs and builds the network.
+
+Networks:
+
+- **Asia** (8 nodes) and **Alarm** (37), as famous as networks get, so likely memorized;
+- **Asia-perturbed**: Asia's graph and names with every CPT redrawn (seed 7), so memory is now
+  wrong;
+- **Ads** (11 nodes): a new synthetic network (§2, scenario A) that no model has seen.
+
+Mean error (lower is better; the full table with SHD, precision and recall is in `summary.md`):
+
+| Arm | Asia | Asia-perturbed | Alarm | Ads |
+|---|---|---|---|---|
+| direct (text) | 0.000 | 0.263 | 0.082 | 0.045 |
+| knowledge | 0.000 | 0.262 | 0.039 | 0.032 |
+| messy-data (SQL) | – | 0.041 | **0.022** | 0.080 |
+| data, best learner, 100 rows | 0.140 | 0.057 | 0.061 | 0.088 |
+| data, best learner, 1,000 rows | 0.041 | 0.010 | 0.039 | 0.016 |
+| data, best learner, 10,000 rows | 0.007 | 0.004 | 0.015 | 0.001 |
+| hybrid-fit, 100 rows | 0.036 | 0.092 | 0.053 | 0.023 |
+| hybrid-fit, 1,000 rows | 0.013 | 0.011 | 0.024 | 0.009 |
+| hybrid-fit, 10,000 rows | 0.003 | 0.003 | 0.008 | 0.003 |
+| true structure, CPTs learned, 1,000 rows | 0.014 | 0.008 | 0.024 | 0.008 |
+
+Structure (SHD; 0 is perfect): the model's own graphs scored 0 (Asia, Asia-perturbed), 2 (Alarm,
+46 arcs) and 3 (Ads). Learning from data alone scored 5–16 on Asia, 47–100 on Alarm and 10–15 on
+Ads, even at 10,000 rows.
+
+What this says:
+
+1. **Memorization is real, and it hides the problem.** On Asia every arm is perfect. Redraw the
+   numbers and the same model, given the same names, still answers from memory: error 0.26, the
+   same in text and as a network. A famous network tells us nothing about building "whatever
+   network the person needs".
+2. **The model is good at structure, poor at numbers it cannot know.** Its graphs beat
+   UnBBayes's structure learning by a wide margin at every data size. Its CPTs are fine where
+   common sense pins them (Ads, 0.03) and wrong where they are arbitrary (Asia-perturbed).
+3. **Hybrid is the robust choice.** The model's structure plus the data's numbers is at or near
+   the true-structure ceiling from 1,000 rows on, on every network, memorized or not. At 100 rows
+   it helps when the prior is roughly right (Ads, Asia) and hurts when it is wrong
+   (Asia-perturbed, 0.092 against 0.057 for data alone): the prior weight should come from the
+   model's stated confidence, not a constant.
+4. **Messy data works when the tables cover what the network needs.** On Alarm and
+   Asia-perturbed the agent found the counts it needed through SQL and beat its own knowledge
+   (0.022 against 0.039; 0.041 against 0.262), with 5–10 queries. On Ads it did worse than its
+   knowledge (0.080 against 0.032): its graph lost three true arcs that its knowledge-only graph
+   had (SHD 6 against 3), and we have not yet traced why (one run; see §5.5). The gain depends on the data; the provenance
+   tools of §4 would at least show which numbers came from where.
+5. **UnBBayes's structure learning is the weak part.** K2 depends on a good variable order and
+   hill climbing over-fits small samples. This is why the learning audit (§6.9) puts
+   constraint-aware learning first.
+6. **Coherence was not a problem for this model.** Asked P(x), P(y), P(x|y) and P(y|x) in one
+   reply, Sonnet's answers broke Bayes' rule by at most 0.5% (relative). The network's guarantee
+   of coherence matters more over a long conversation with many what-ifs, and for weaker models;
+   this experiment does not show it.
+
+### 5.3 The medical demo
+
+[`demo-medical.md`](../../mcp/eval/results/demo-medical.md) runs scenario B with and without the
+server: Eddy's numbers, a second positive test, and two other base rates. Both runs gave the same
+numbers (7.8%, then 41%, then 4.0% and 14.5%), both showed their working, both advised a
+clinician. With the server: 9 turns, USD 0.054; without: USD 0.027. Here the tool's value is that
+each number is traceable to a saved network, not that the numbers differ.
+
+### 5.4 When the tool beats computing directly (the crossover)
+
+From these results and the literature, calling UnBBayes beats letting the model compute when at
+least one of these holds:
+
+| Condition | Why | Evidence |
+|---|---|---|
+| The model is small or local | arithmetic and bookkeeping fail first in small models | gpt-oss:20b above; BLInD, QUITE |
+| The network must be built from data | the model cannot know arbitrary numbers; learning and refitting are the tool's job | Asia-perturbed: 0.26 → 0.01 with 1,000 rows |
+| The data is in tables, not in the prompt | the agent queries aggregates and assembles CPTs | messy arm on Alarm and Asia-perturbed |
+| Many queries on the same model | the tool is 2–3 times cheaper and faster per question | Experiment 1 |
+| The model must persist or be audited | a saved network, with provenance, can be opened, shared and refitted | §4, scenario B |
+| The network is large | exact inference cost grows with treewidth, model accuracy falls | BLInD (on older models); Sonnet was still exact at 50 nodes, so the size where it breaks is above that |
+
+And computing directly is fine when the network is small, given in full, asked once, and the
+model is a frontier model. Said plainly: for a single textbook question, the gain is small.
+
+### 5.5 Threats to validity
+
+- **Small samples:** 14 compute questions and 8 build queries per network, one model run per
+  cell. Differences of a few hundredths are noise; the large effects (memorization, hybrid,
+  structure) are not.
+- **One frontier model so far.** Haiku and the local models are partial.
+- **Synthetic data:** sampled from the true network, so it fits the network's assumptions
+  exactly. Real tables have selection bias and drift.
+- **The messy-data tables are our invention**, not a real company's schema.
+- **Memorization controls are partial:** Asia-perturbed keeps famous names and graph; only Ads is
+  fully new.
+
+## 6. Design
+
+### 6.0 Principle: local first
+
+**UnBBayes runs on the user's computer, like an installed app. Remote is an option, never the
+default.** The default is today's stdio server: the chat app starts it as a local program. It
+makes no network calls, reads and writes only inside the `--root` folders, and stops when the app
+closes.
+
+**What the cloud LLM sees in local mode:** only what passes through the conversation, meaning the
+tool calls the model makes and the results the server returns. Those are node names, states,
+probabilities, summaries and error messages, and the network's contents when the model asks for
+them (`describe_network`, `get_cpt`). Files stay on disk. A data file the model never asks about
+is never read, and `load_data` from a path (§6.3) would send the model counts and summaries, not
+raw rows. Data the model passes inline in a tool call has already gone through the cloud model,
+because it came from the conversation.
+
+**Fully offline:** with a local model, nothing leaves the machine. Three routes:
+
+- the in-app Assistant with Ollama (#704);
+- any MCP client that drives a local model;
+- the evaluation harness in `mcp/eval/`, which runs Ollama models against the same server.
+
+The harness was used this way for this design.
+
+**Installing without Maven** (#739): every release ships
+
+- the `.mcpb` extension, one click in Claude Desktop (#679);
+- a zip with the jar, `lib/` and the launcher scripts from #679 (which find Java 17+), so that
+  `claude mcp add unbbayes -- <folder>/unbbayes-mcp --root ~/bayes-networks` is the whole setup;
+- later, a jlink bundle with its own Java, so no Java install is needed at all.
+
+**ChatGPT** is the exception. Checked against OpenAI's documentation on 2026-12-05:
+"Can I connect to a local MCP server? Not directly. ChatGPT connects to remote MCP servers"
+([help article](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)).
+Full custom MCP (with write actions) is for Business and Enterprise/Edu workspaces on ChatGPT
+web, and Pro gets read/fetch only. The desktop app's behaviour is not documented. The options:
+
+| Option | How | Privacy | Setup | Cost |
+|---|---|---|---|---|
+| **OpenAI Secure MCP Tunnel** ([docs](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)) | OpenAI's `tunnel-client` runs on the user's machine and starts our **stdio** server itself (`--mcp-command`). It opens only an outbound connection, and ChatGPT's requests reach the server through an OpenAI-hosted endpoint | the server, files and computation stay local; requests and results pass through OpenAI (as all ChatGPT traffic does); no public URL | moderate: a Platform tunnel, permissions and the client | free beyond the ChatGPT plan; limits of 600 requests/min, 10 MiB per message, 120 s per request |
+| Third-party tunnel + `--http` (#725) | Cloudflare Tunnel, ngrok or Tailscale Funnel in front of `--http`, with a bearer token | a public URL guarded by the token; the tunnel provider sees the traffic | moderate: the tunnel, plus keeping the token safe | free tiers exist |
+| Hosted server (web platform, #715) | a public UnBBayes endpoint with OAuth | networks and data live on our server | none for the user | someone pays for hosting |
+
+**Recommendation:** for ChatGPT, the **Secure MCP Tunnel with the stdio server**. It keeps
+UnBBayes local, needs no public URL and no `--http`, and is the route OpenAI documents. Where it
+isn't available, use `--http` with a third-party tunnel. Leave the hosted endpoint to the web
+platform. For every other client, local stdio.
+
+### 6.1 Architecture today, and where it goes
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        CD[Claude Desktop<br/>.mcpb extension]
+        CC[Claude Code]
+        GPT[ChatGPT]
+        CAI[claude.ai connector]
+    end
+    subgraph "unbbayes-mcp (one JVM, one user)"
+        T1[stdio transport]
+        T2[Streamable HTTP<br/>--http, token]
+        S[McpServer<br/>JSON-RPC]
+        TL[McpTools<br/>sessions n1..n8]
+    end
+    AL[Action layer<br/>unbbayes.actions]
+    CORE[UnBBayes core<br/>junction tree, I/O]
+    LRN[Learning plug-in<br/>K2, B, CBL]
+    CD & CC --> T1
+    GPT & CAI -->|HTTPS tunnel| T2
+    T1 & T2 --> S --> TL --> AL --> CORE
+    AL -.planned.-> LRN
+    WEB[Web platform #715<br/>multi-user, hosted] -.reuses.-> S
+    ASSIST[In-app Assistant #704] --> AL
+```
+
+**Built today:** one JVM per user that speaks JSON-RPC over stdio, and over HTTP with `--http`
+(#724). `McpServer` handles the protocol and `McpTools` maps tools to action-layer actions and
+keeps up to 8 open networks (`n1`, `n2`, ...), each a `NetworkSession` with its own undo history
+and evidence. Every number comes from the core's junction tree.
+
+**Next:** new *actions* (§6.3) for building from a spec, data, learning, sensitivity, checks and
+explanations. Because the tools are the actions, they appear in MCP, in the in-app Assistant and
+in the web platform at once.
+
+### 6.2 Transports and auth
+
+| Client | Transport | Status |
+|---|---|---|
+| Claude Code, Claude Desktop (JSON config) | stdio | works (#497) |
+| Claude Desktop, one click | stdio inside a `.mcpb` extension; uses the user's Claude plan, no API key | PR #680 |
+| ChatGPT custom MCP server, claude.ai custom connector | Streamable HTTP, reached through public HTTPS | `--http` in PR #725; the tunnel guide is #727 |
+| A hosted, multi-user endpoint | HTTP plus OAuth, per-user sandboxes | web platform, #715 |
+
+The HTTP decisions are in #724: JDK `HttpServer` and no new dependency; JSON responses and no SSE;
+no sessions; listens on loopback by default; a bearer token unless `--no-auth` on loopback; the
+`Origin` header checked. The server supports MCP revisions 2024-11-05 through 2025-11-25. The
+stateless 2026-07-28 revision is #726.
+
+**Auth:** a token is enough for one person exposing their own server through a tunnel. Claude's
+connectors accept an API key or no sign-in, and ChatGPT recommends OAuth. OAuth (protected
+resource metadata, Client ID Metadata Documents) belongs to the hosted endpoint, where users are
+strangers to each other.
+
+**SDK:** the server keeps its ~300 lines of protocol code on `org.json`. The official Java SDK
+(v2.2.0) would add Jackson, Reactor and Servlet, and its newest API may change until 3.0. Revisit
+at 3.0 (#728).
+
+### 6.3 Tool and resource surface
+
+Existing tools, one per action-layer action: `new_network`, `open_network`, `save_network`,
+`describe_network`, `add_node`, `remove_node`, `rename_node`, `set_states`, `add_edge`,
+`remove_edge`, `get_cpt`, `set_cpt`, `compile`, `set_evidence`, `clear_evidence`, `query`,
+`d_separated`, `expected_utilities`, `undo`, `redo`, `batch`. Resource: `network://{id}`.
+
+**Error model** (unchanged): every result is
+`{"ok": true, "action", "summary", "data", "undoable", "network"}` or
+`{"ok": false, "action", "error": {"code", "message", "hint"}, "network"}` with MCP `isError`.
+Codes are stable (`unknown_node`, `would_create_cycle`, `path_not_allowed`, `timeout`, ...) and
+every error carries a hint written for the model, so it can repair its own call.
+
+**Proposed new actions**, in priority order. Each is a validated, undoable action with a JSON
+schema, as today:
+
+| Action | Arguments (sketch) | Returns | For |
+|---|---|---|---|
+| `create_network` | `name`, `nodes: [{name, states, description?, parents, cpt: [{given, p}] or p_range}]`, `normalize?` | the network id, plus a check report (rows filled with defaults, arcs refused, near-0/1 entries) | way (a) in one call instead of dozens; the eval's builder does this today through many calls |
+| `check_network` | `network` | warnings: default tables, rows that are copies of each other, extreme probabilities, nodes no query can reach, very large cliques | the model sees what it left unfinished |
+| `sensitivity` | `target`, `state`, `evidence?`, `top?` | the CPT entries whose change most moves the answer, with the answer's range when each moves by ±0.1 | knowing which of the model's guesses matter |
+| `load_data` | `rows` (inline CSV or JSON, capped) or `path` inside `--root`; `columns?` | a dataset id, the variables and states found, the counts | way (b), (c); for remote clients, inline is the only way |
+| `learn_network` | `dataset`, `algorithm` (K2, B, CBL), `order?`, `required_arcs?`, `forbidden_arcs?` | a new network id, with the learned arcs | way (b), and (c) with an LLM order or constraints |
+| `fit_cpts` | `network`, `dataset`, `prior_weight` (pseudo-cases spread as the current CPTs) | the refitted tables, how much each moved | way (c): the LLM's numbers as a prior, data on top |
+| `set_cpt` + provenance | today's arguments plus `source` (`data`, `literature`, `llm`, `user`), `reference`, `range: [low, high]` per row or per table | as today; `get_cpt`, `describe_network` and `check_network` report the provenance | the messy-data case: the user sees where every number came from |
+| `set_cpt_from_counts` | `node`, `counts: [{given, state, count}]`, `prior_weight?` | the table and the counts behind each row | aggregates from a SQL `GROUP BY` go straight in |
+| `explain` | `target`, `evidence` | evidence impact: each finding's effect on the target (with #722); the most probable explanation (the LPE plug-in) | answering "why?" |
+
+Datasets would live in the session like networks (`d1`, `d2`, ...), with limits on rows, columns
+and states. MEBN queries (#358) are a later, separate family.
+
+**Not planned:** an MCP-only tool. Anything the server offers is an action, so the Assistant and
+the web platform get it too.
+
+### 6.4 State and sessions
+
+- One server process serves one user. Over stdio that is the client that started it. Over HTTP,
+  every caller with the token shares the same open networks. That is fine for one person behind a
+  tunnel and wrong for many people. Per-user isolation is the web platform's job (#715), which
+  keeps one executor per network and an op log.
+- Networks: up to `--max-networks` open (default 8). The least recently used one is closed.
+  Each has its own evidence and undo history (the action layer's `SessionUndoManager`), so
+  `undo` and `redo` work through MCP.
+- Nothing persists unless the model calls `save_network`. Files are only read and written inside
+  `--root`.
+
+### 6.5 Security
+
+| Threat | Mitigation today | Next |
+|---|---|---|
+| The model reads or writes files it should not | `--root` allow-list; symbolic links that leave it are refused; `--read-only` | the same for data files (`load_data`) |
+| A huge network or data set exhausts memory or CPU | limits on file size, nodes, clique entries and time per call; open networks are capped | limits on rows, columns and states per dataset |
+| A web page reaches the local HTTP server (DNS rebinding) | `Origin` check; loopback only by default | — |
+| Someone else uses an exposed server | bearer token, at least 16 characters, compared in constant time | OAuth on the hosted endpoint |
+| Prompt injection through network files (a node description saying "ignore your instructions") | the server's instructions tell the model that names, descriptions and warnings are data, not instructions | quoting such text clearly in results |
+| Made-up numbers presented as UnBBayes's | tables left at their defaults are flagged in every result | `check_network`; `create_network` reports every filled-in row |
+
+### 6.6 Packaging
+
+| Who | How | Status |
+|---|---|---|
+| Claude Desktop users | `.mcpb` extension, one click; still needs Java 17+ | PR #680 |
+| Claude Code and developers | `java -jar unbbayes-mcp.jar --root DIR` | works |
+| ChatGPT and claude.ai users | `--http` plus a tunnel | PR #725, guide #727 |
+| Everyone, later | a release zip, then a jlink bundle with its own Java (no Java install); MCP registry listing | #739 |
+| Hosted | the web platform's endpoint | #715 |
+
+### 6.7 How it relates to the Assistant and the web platform
+
+- **In-app Assistant (#704, #718–#723):** the same action layer, called from inside the editor,
+  using an LLM the user configures (Ollama, Gemini, a key). The MCP server is the opposite
+  direction: the user's own chat app drives UnBBayes. New actions (§6.3) serve both. Evidence
+  impact (#722) is being designed there, and `explain` will reuse it.
+- **Web platform (#715):** multi-user, hosted, with a network store and sign-in. Its MCP endpoint
+  should reuse this module's protocol code rather than write a second one (noted on #715). The
+  hosted endpoint, OAuth and per-user limits live there.
+
+### 6.8 Testing
+
+- **Unit and in-process:** `McpServerTest`, `HttpTransportTest`, `ServerConfigHttpTest`, and the
+  action layer's own tests.
+- **End to end:** `McpServerIT` and `McpHttpIT` start the packaged jar and speak MCP. They also
+  check that stdout carries only the protocol and that no Swing class is loaded.
+- **Contract:** the extension's manifest is checked against the registered tools (#679).
+- **Live clients:** Claude Code over stdio and HTTP, checked by hand (#724). ChatGPT and claude.ai
+  come with #727.
+- **Evaluation:** `mcp/eval/` (§5) is the benchmark for every new tool. A tool earns its place
+  when it moves an evaluation number. It runs by hand (local models and a paid model), not in CI.
+
+### 6.9 Learning: what UnBBayes has, and what this design needs
+
+Learning is already planned as a major later effort (the maintainers' roadmap, "Major effort
+later: learning", with the `LEARN-` backlog items). This section doesn't repeat that plan; it only
+asks what the MCP use cases need from it, and in what order.
+
+**What the Learning plug-in has today** (`modules/unbbayes.learning`, read on 2026-12-05):
+
+| Area | UnBBayes today | Current practice (pgmpy, bnlearn, causal-learn, Tetrad) |
+|---|---|---|
+| Score-based search | K2 (needs a variable order), B (greedy, add-only), **hill climbing with add, delete and reverse moves** (#377) | hill climbing and tabu with restarts; GES/FGES |
+| Scores | MDL (BIC), GH, GHS, **BDeu** (#377) | BIC, BDeu, BDs, AIC |
+| Constraint-based | CBL-A, CBL-B (Cheng, Bell and Liu) | PC-stable, FCI (latent confounders), CPDAG output |
+| Hybrid | none | MMHC, H2PC |
+| Continuous optimization | none | NOTEARS, DAGMA and successors (their benchmark gains are debated, so they are not a priority here) |
+| Classifiers | TAN (Chow–Liu), BAN | the same, plus many others |
+| Parameters | counts with add-one smoothing; EM for missing values in parameter learning (`LearningToolkit`, fixed in #363); virtual (likelihood) evidence | Dirichlet/BDeu priors; **EM for missing values and latent variables** |
+| Background knowledge | the K2 order | required and forbidden arcs, tiers, partial orders: **exactly how LLM knowledge enters** |
+| Data types | discrete only | discrete, Gaussian, mixed |
+| Known problems | incremental structure learning does nothing; TAN's search is exponential | — |
+
+**What the MCP use cases need**, in order:
+
+1. **Priors and constraints from the LLM:** required and forbidden arcs and an order in hill
+   climbing; Dirichlet priors taken from the current CPTs (the `fit_cpts` of §6.3). This is small
+   work in Java (days) and has the most leverage: the literature (§3, findings 5 and 7) and our
+   pilot (§5) point to hybrid as the best route.
+2. **Learning from counts and partial tables:** CPTs from aggregate counts (trivial). EM for rows
+   with missing values already exists in parameter learning (#363); the work is to expose it
+   through `fit_cpts` and test it on partial business tables (days, not weeks).
+3. **Better search** (tabu, restarts, PC-stable, GES): weeks each. They matter for "learn the
+   whole structure from a clean data set", which is not the main scenario here.
+
+**Options.**
+
+| Option | Effort | For | Against |
+|---|---|---|---|
+| **A. Modernize in Java, in the order above** | items 1–2: about 1–2 weeks; item 3: months | one JVM, no new runtime; works in the editor, the Assistant and MCP; LGPL stays clean | slower to reach parity; we own the bugs |
+| B. Call Python libraries (pgmpy, causal-learn) behind `learn_network` | 1–2 weeks for a subprocess bridge | state-of-the-art search now | a Python install for every user (it breaks the one-click `.mcpb` story); two runtimes to test |
+| C. Embed Tetrad (Java) | 1–2 weeks | strong algorithms in-process | licence compatibility with UnBBayes's LGPL must be checked; a large dependency |
+| D. R bnlearn | — | the reference implementation | an R install; not a fit for a desktop tool |
+
+**Recommendation:** A for items 1 and 2 now, as actions (`fit_cpts`, constraints on
+`learn_network`, `set_cpt_from_counts`), because they are what hybrid building needs and they are
+small. Use pgmpy and causal-learn **only inside `mcp/eval/`**, as reference baselines that tell
+us how far UnBBayes's search is behind. Leave item 3 to the roadmap's learning effort, and let the
+evaluation decide which algorithm to port first.
+
+## 7. Key decisions
+
+- **D1. Tools are action-layer actions; no MCP-only tools.** One surface for the Assistant, the
+  web platform and MCP.
+- **D2. Build on the fly is the central use case.** Opening existing files stays, but the new work
+  goes into building from a spec, from data, or both (§4).
+- **D3. Local first.** The default is the stdio server on the user's machine, installed like an
+  app (`.mcpb`, a release zip). HTTP and tunnels are options for clients that can only reach a URL
+  (ChatGPT: OpenAI's Secure MCP Tunnel first). Multi-user hosting is the web platform's job.
+- **D4. Keep the hand-written protocol code until the Java SDK reaches 3.0** (#728).
+- **D5. Every new tool is justified by the evaluation** (§5), not by guessing.
+
+## 8. Risks and open questions
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| Frontier models already compute small networks correctly (§5.1) | the tool looks redundant for textbook questions | position it for building from data, persistence, provenance, many queries and local models, where the evidence favours it (§5.4); say plainly where the gain is small |
+| The model's elicited numbers are wrong and exact inference makes them look authoritative | confident wrong answers | provenance on every number (#735), ranges and sensitivity (#738), hybrid refitting when data exists (#736) |
+| Memorized benchmarks overstate quality | wrong conclusions about "build on the fly" | always include perturbed or new networks (§5.2); keep Ads-style synthetic networks |
+| Small models skip the tool and invent numbers | the tool's value is lost exactly where it is largest | clear server instructions; evaluate tool-use rate per model (#742) |
+| Data leaves the machine through the chat | privacy, above all in the medical scenario | local first (§6.0): the server sends nothing; say what the cloud model sees; Ollama for fully offline |
+| Remote use through tunnels | anyone with the URL and token reaches `--root` | read-only folder, `--read-only`, tokens, Origin checks (#724); OpenAI's tunnel first for ChatGPT |
+| Medical and market answers read as advice | harm and liability | fixed wording (informational, not a diagnosis; not investment advice), sources shown, no trading tools ever |
+| Prediction-market API terms | the study cannot publish its data | Manifold first, read-only, rate-limited; Kalshi and Polymarket data not stored (#740) |
+| UnBBayes's structure learning is old | data-only building is poor | constraints and priors first (#737); external libraries only as eval baselines |
+
+Open questions for Rommel:
+
+1. Is the first demo (medical) and headline (prediction markets) the right pair?
+2. Should provenance be saved in `.net` files (as properties) or in a side file?
+3. How much of #737 (Java learning work) before the MCP actions that use it?
+
+## 9. Plan
+
+Phases, each gated by the evaluation (D5). Nothing beyond phase 0 starts before Rommel reviews
+this design.
+
+| Phase | What | Issues |
+|---|---|---|
+| 0. Land what exists | `.mcpb` extension (PR #680), HTTP transport (PR #725), this design (#730) | #679, #724, #730 |
+| 1. Build on the fly | `create_network` and `check_network`; provenance and counts; the medical demo | #734, #735, #741 |
+| 2. Data and hybrid | Learning constraints and priors, EM exposed; `load_data`, `learn_network`, `fit_cpts`; `sensitivity`; "why" tools | #737, #736, #738, #729 |
+| 3. Reach | install without Maven or Java; ChatGPT and claude.ai guide; protocol 2026-07-28; SDK decision | #739, #727, #726, #728 |
+| 4. Headline study | coherent networks over prediction markets, Brier evaluation | #740 |
+| Throughout | finish and repeat the evaluation runs | #742 |
+
+Better structure search (tabu, PC-stable, GES) stays in the roadmap's learning effort
+(`docs/roadmap.md`, "Major effort later: learning"); this plan only takes the small pieces the
+MCP use cases need now.
