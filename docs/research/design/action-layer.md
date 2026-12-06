@@ -20,8 +20,10 @@ they change anything, recorded as the editor's own undoable edits. The main trad
 state lives *beside* the model, in the session (evidence, "default table" flags, the compiled
 junction tree), and every path that changes the model without going through an action must
 reconcile it by hand. Bug [#789](https://github.com/UnBBayes/unbbayes/issues/789) is one case of
-that. The first improvement we would make is a round-trip property test: random action sequences,
-each followed by undo and redo, checked against the session's full state.
+that; the drifts in [#810](https://github.com/UnBBayes/unbbayes/issues/810) are others. The first
+improvement we would make is to fix those drifts, then guard them with invariant tests over random
+action sequences: a failed call changes nothing, edit + undo gives the state before, undo + redo
+gives the state after, and no call returns `internal`.
 
 ## Context
 
@@ -47,9 +49,8 @@ one action-layer action", stored in an op log and replayed.
   many places, by the core and by plug-ins. The editor's controllers, such as
   [`SENController`](../../../src/main/java/unbbayes/controller/SENController.java), mix model
   changes with Swing dialogs (`insertEdge` shows a `JOptionPane` on an invalid parent).
-- **Plug-ins** load through the Java Plug-in Framework (JPF). Anything that loads plug-ins or reads
-  files may touch Swing classes; headless use was unverified when the layer started
-  ([`web-platform.md`, "Findings in the core"](../../design/web-platform.md#findings-in-the-core)).
+- **Plug-ins** load through the Java Plug-in Framework (JPF), and headless use of the core was
+  unverified when the layer started.
 - **Java 8 target, no new dependency.** The core compiles for Java 8 and builds with JDK 21
   ([`AGENTS.md`](../../../AGENTS.md)). `org.json` was already a core dependency, so the layer uses it.
 - **Undo had just landed.** ADR-002 (the undo/redo design of the editor, issue #12) chose one
@@ -62,12 +63,8 @@ one action-layer action", stored in an op log and replayed.
   [#497](https://github.com/UnBBayes/unbbayes/pull/497)) and the assistant (PRs
   [#499](https://github.com/UnBBayes/unbbayes/pull/499),
   [#508](https://github.com/UnBBayes/unbbayes/pull/508)) were written and reviewed by AI agents in
-  one stack, with a maintainer directing, and merged on 2026-12-04. Later
-  additions came as small PRs: the GUI-free undo package
-  ([#592](https://github.com/UnBBayes/unbbayes/pull/592)), `move_node`
-  ([#615](https://github.com/UnBBayes/unbbayes/pull/615)), canonical JSON
-  ([#624](https://github.com/UnBBayes/unbbayes/pull/624)) and the fix for #789
-  ([#794](https://github.com/UnBBayes/unbbayes/pull/794)).
+  one stack, with a maintainer directing, and merged on 2026-12-04. Later additions came as
+  small PRs (#592, #615, #624, #794).
 
 ## The design
 
@@ -111,9 +108,9 @@ record the same `UndoableEdit` types (see [Key decision 1](#1-command-objects-or
 | Part | Owns | Code |
 |---|---|---|
 | `Action`, `AbstractAction` | A name, a one-paragraph description written for an LLM, a JSON Schema for the arguments, a read-only flag. `execute` rejects unknown argument names, then calls `run`. | [`Action.java`](../../../src/main/java/unbbayes/actions/Action.java), [`AbstractAction.java`](../../../src/main/java/unbbayes/actions/AbstractAction.java) |
-| `ActionRegistry` | The actions by name; `standard()` registers the 22 core ones; `run(session, name, args)` synchronises on the session, catches everything and returns a result; `toolDefinitions()` gives MCP's `tools/list`. Also the `batch` action. | [`ActionRegistry.java`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) |
+| `ActionRegistry` | The actions by name; `standard()` registers all 22, `batch` included (it is defined here); `run(session, name, args)` synchronises on the session, catches everything and returns a result; `toolDefinitions()` gives MCP's `tools/list`. | [`ActionRegistry.java`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) |
 | `NetworkSession` | One network, its file, the evidence (by node name), the default-table flags, the compiled junction tree (a cache keyed by a fingerprint), the undo manager and an open undo group, the limits and the file sandbox. | [`NetworkSession.java`](../../../src/main/java/unbbayes/actions/NetworkSession.java) |
-| Action groups | `NetworkActions` (new, open, save, describe), `StructureActions` (nodes, states, arcs, moves), `TableActions` (`get_cpt`, `set_cpt`), `InferenceActions` (compile, evidence, query), `AnalysisActions` (d-separation, expected utilities), `HistoryActions` (undo, redo). | [`unbbayes/actions/`](../../../src/main/java/unbbayes/actions/) |
+| Action groups | `NetworkActions` (new, open, save, describe), `StructureActions` (nodes, states, arcs, moves), `TableActions` (`get_cpt`, `set_cpt`), `InferenceActions` (compile, evidence, query), `AnalysisActions` (d-separation, expected utilities), [`HistoryActions`](../../../src/main/java/unbbayes/actions/HistoryActions.java) (undo, redo). | [`unbbayes/actions/`](../../../src/main/java/unbbayes/actions/) |
 | `ActionResult`, `ActionException` | The wire form: `{ok, action, summary, data, undoable}` or `{ok: false, action, error: {code, message, hint}}`. Twenty stable error codes. | [`ActionResult.java`](../../../src/main/java/unbbayes/actions/ActionResult.java), [`ActionException.java`](../../../src/main/java/unbbayes/actions/ActionException.java) |
 | `CanonicalJson` | One text per action call (RFC 8785, narrowed to doubles up to 2^53), so the web server can hash and replay ops byte for byte. | [`CanonicalJson.java`](../../../src/main/java/unbbayes/actions/CanonicalJson.java) |
 | Undo backend | `NodeEdit`, `NodeGroupEdit`, `NodePositionEdit`: model-only edits that redraw through a `Runnable` hook. Moved out of `unbbayes.gui.undo` by #592 so the layer has no GUI import. | [`unbbayes/prs/undo/`](../../../src/main/java/unbbayes/prs/undo/) |
@@ -123,21 +120,44 @@ Size, from `wc -l src/main/java/unbbayes/actions/*.java src/test/java/unbbayes/a
 1,240 lines of tests with 62 test methods. All 62 pass
 (`mvn -q test -Dtest='unbbayes.actions.*Test'`, JDK 21, headless).
 
+### Adding an action
+
+What a contributor touches today to add one editing action, and what checks it. "Nothing" means a
+mistake there ships silently.
+
+| # | Place | Checked by |
+|---|---|---|
+| 1 | The class, and its line in its group's `all()` (e.g. `StructureActions.all()`) | `ActionRegistryTest.toolDefinitions` lists every name |
+| 2 | Validate every argument before the first change | Nothing (review) |
+| 3 | Record the change with `session.record(edit)`, so the tree is dropped and undo works | Nothing; a missing call leaves a stale compiled tree |
+| 4 | Session bookkeeping: `markDefaultTable`/`markTableSet`, `pruneEvidence`, `renameEvidence` | Nothing ([#810](https://github.com/UnBBayes/unbbayes/issues/810)) |
+| 5 | Return `ok(..., edit != null)`, so `undoable` is true only if a step was recorded | A test per action, if written (PR #615 forgot it) |
+| 6 | The undo step's name in `ActionResources` and `ActionResources_pt` | Nothing; a missing key fails only when the action runs |
+| 7 | [`Assistant.READ_TOOLS` or `EDIT_TOOLS`](../../../src/main/java/unbbayes/assistant/Assistant.java) | Nothing; an action in neither is invisible to the assistant |
+| 8 | `McpTools.READ_ONLY_EXTRAS`, if it should run under `--read-only` | Nothing |
+| 9 | `ActionRegistry.Batch`'s exclusion list (`new_network`, `open_network`, `undo`, `redo`), if it must not run in a batch | Nothing |
+| 10 | The MCP extension's `manifest.json` | `ExtensionManifestTest` |
+| 11 | The table in [`action-layer.md`](../../developer/action-layer.md) and the list in [`mcp/README.md`](../../../mcp/README.md) | Nothing |
+
+Two of the eleven are enforced by a shared test, and a third only if the author writes one. The
+rest depend on the author knowing the list.
+
 ### One request, end to end: an LLM adds a node and sets its table
 
 The user asks Claude, through the MCP server, to model a disease test. The model sends
 `tools/call` for `add_node` with `{"name": "Disease", "states": ["yes", "no"]}`.
 
-1. **Transport.** [`McpServer.handleLine`](../../../mcp/src/main/java/unbbayes/mcp/McpServer.java)
-   reads one JSON-RPC line from stdin and dispatches `tools/call` to `callTool`, which calls
-   `McpTools.call("add_node", args)`.
-2. **Session by id.** [`McpTools.call`](../../../mcp/src/main/java/unbbayes/mcp/McpTools.java) is
-   `synchronized`. It removes the optional `network` argument (an id like `n1`; without it, the
-   network used last) and finds that `NetworkSession`. The MCP server, not the layer, owns
-   several sessions and closes the least recently used one past `--max-networks`.
+1. **Transport.** [`McpServer.serve`](../../../mcp/src/main/java/unbbayes/mcp/McpServer.java)
+   reads stdin one line at a time and answers each before reading the next. `handleLine`
+   dispatches `tools/call` to `callTool`, which calls `McpTools.call("add_node", args)`.
+2. **Session by id.** [`McpTools.call`](../../../mcp/src/main/java/unbbayes/mcp/McpTools.java)
+   removes the optional `network` argument (an id like `n1`; without it, the network used last)
+   and finds that `NetworkSession`. The MCP server, not the layer, owns several sessions and closes
+   the least recently used one past `--max-networks`.
 3. **Time limit.** `McpTools.run` submits the call to a single worker thread and waits up to
-   `--timeout-seconds`. On a timeout it abandons the thread, closes that network and starts a new
-   worker: the core cannot be interrupted safely.
+   `--timeout-seconds`, for every tool. On a timeout it calls `shutdownNow`, closes that network and
+   starts a new worker. The old thread is not stopped: the core's inference does not check for
+   interruption.
 4. **Registry.** `ActionRegistry.run(session, "add_node", args)` finds the action, takes the
    session's lock, wraps the arguments in [`Args`](../../../src/main/java/unbbayes/actions/Args.java)
    and calls `execute`.
@@ -162,17 +182,12 @@ The user asks Claude, through the MCP server, to model a disease test. The model
     [MCP tools specification](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
     asks for tool execution errors.
 
-Then `set_cpt` with `{"node": "Disease", "probabilities": [0.01, 0.99]}` takes the same path into
-`TableActions.SetCpt.run`. It parses the rows against a
+Then `set_cpt` takes the same path into `TableActions.SetCpt.run`: it parses the rows against a
 [`CptLayout`](../../../src/main/java/unbbayes/actions/CptLayout.java) (last listed parent varies
-fastest, as in Hugin `.net` files), checks that every row sums to 1 (or normalises when asked),
-captures `NodeEdit.capture` *before* writing, writes the cells as floats, clears the default flag
-with `markTableSet`, and records `NodeEdit.between(before, ...)`.
-
-A later `query` calls `session.withEvidence`, which calls `ensureCompiled()`. The fingerprint
-differs from the cached one, so the session compiles a new `JunctionTreeAlgorithm`, resets,
-enters the session's findings and any what-if findings, propagates, reads the posteriors and
-resets again. Evidence never stays in the nodes between calls.
+fastest, as in Hugin `.net` files), checks the sums, captures `NodeEdit.capture` before writing,
+clears the default flag and records `NodeEdit.between`. A later `query` compiles through
+`ensureCompiled()`, enters the session's findings plus any what-if ones, propagates, reads and
+resets, so evidence never stays in the nodes between calls.
 
 ### The same request from the editor
 
@@ -189,7 +204,7 @@ There are two editor paths, and only one uses the layer.
   temporary `.net` file, so a query never resets the user's window.
 - **The mouse.** Clicking with the node tool runs `SENController.insertProbabilisticNode`, which
   makes a node with two default states and writes 1 into the first table cell, then
-  `GraphPane.recordAddedNode` records the same `NodeGroupEdit` type that `add_node` records. Drawing
+  [`GraphPane`](../../../src/main/java/unbbayes/gui/GraphPane.java)`.recordAddedNode` records the same `NodeGroupEdit` type that `add_node` records. Drawing
   an arc runs `GraphPane.onDrawConnectLineReleased` → `insertEdge` → `recordAddedArc`. So the
   undo records are shared, but the validation, the defaults and the messages are not.
 
@@ -241,10 +256,9 @@ flag, and on failure a stable `code`, a `message` and a `hint`.
 | Java exceptions to the caller | Idiomatic Java. | Every client writes the same catch-and-convert code; MCP needs a result, not a stack trace. |
 | Prose only | Simple. | Breaks principle 1: numbers must be read from data, not from text. |
 
-**Evidence that the flag matters:** in PR #615 the reviewer found that a no-op `move_node` said
-`undoable: true` but recorded nothing, so an agent that trusted the flag and called `undo` would
-have deleted the node added before. It was fixed before merge, with a test
-(`moveNodeToTheSameSpot`).
+**Evidence that the flag matters:** in PR #615 a no-op `move_node` said `undoable: true` but
+recorded nothing, so an agent trusting it and calling `undo` would have deleted the previous node.
+It was fixed before merge.
 
 ### 4. Synchronous or asynchronous
 
@@ -253,7 +267,7 @@ belong to the host.
 
 | Option | For | Against |
 |---|---|---|
-| **Synchronous core; host adds threads and time limits** | Simple to test; the core's inference is not interruptible anyway. Each host picks its model: the Swing thread in the editor, one worker with a timeout in MCP, one executor per network on the web (design D8). | A slow query blocks its caller. In MCP, `McpTools.call` is `synchronized`, so one slow network blocks calls to all the others. A timed-out thread keeps running; the server can only abandon it and close the network. |
+| **Synchronous core; host adds threads and time limits** | Simple to test; the core's inference is not interruptible anyway. Each host picks its model: the Swing thread in the editor, one worker with a timeout in MCP, one executor per network on the web (design D8). | A slow query blocks its caller. In MCP, calls are serial because stdio is read one line at a time with one worker, so a slow query on one network delays calls on all the others (`McpTools.call` is also `synchronized`, which only matters with a concurrent transport such as HTTP, #724). A timed-out thread keeps running; the server can only abandon it (#812). |
 | Async API (futures, callbacks) | Natural for servers. | Java 8 core, Swing editor, and nothing to gain while the inference itself cannot be cancelled. |
 | Cooperative cancellation inside inference | True time limits. | Changes the junction-tree code; out of scope for the layer. |
 
@@ -261,7 +275,7 @@ The core also has shared static buffers that make two networks propagating at on
 ([`web-platform.md`, "Findings in the core"](../../design/web-platform.md#findings-in-the-core)).
 So "synchronous per session" is also "one propagation at a time per process" until the web work
 (open PR [#713](https://github.com/UnBBayes/unbbayes/pull/713)) proves the buffers can be turned
-off safely.
+off safely. The MCP timeout breaks that rule today: see trade-off 6.
 
 ### 5. How undo is integrated
 
@@ -278,8 +292,7 @@ and mouse edits share one history. `batch` and `beginGroup`/`endGroup` wrap seve
 
 **Why:** it was there, tested, and the editor needed a shared history. **Cost:** two undo models
 are now growing in parallel: `UndoableEdit` for the desktop and MCP, inverse actions for the web
-(#623). The `unbbayes.prs.undo` split (#592) kept the first one GUI-free; its own Revisit note says
-to replace `javax.swing.undo` with a small interface if a non-Java client ever needs it.
+(#623). The #592 split kept the first one GUI-free.
 
 ### 6. Compiled state: a cache, invalidated on every edit
 
@@ -309,12 +322,10 @@ causes, both stale compiled state:
    plain `query` → `set_states` → `query`. The fix calls `net.setFirstInitialization(true)`, as the
    desktop does when it compiles.
 
-The lesson is the trade-off itself. The desktop never hit this because leaving compiled mode
-resets everything; the action layer was the first caller to keep a tree *across* edits. The core
-keeps compiled state in several places (`JunctionTreeAlgorithm`, the network's junction tree, the
-nodes' saved marginals), and the session's cache only covers what it knows about. The PR's Revisit
-note names the deeper fix (`removeNode` checking the tree's sizes itself) and leaves it for later,
-because the desktop relies on that method.
+The desktop never hit this, because leaving compiled mode resets everything; the action layer
+was the first caller to keep a tree *across* edits. The core keeps compiled state in several places
+(the algorithm, the network's tree, the nodes' saved marginals), and the session's cache only
+covers what it knows about.
 
 ### 7. Evidence and default flags live in the session
 
@@ -324,6 +335,7 @@ query and reset after. Default-table flags are an identity set of nodes in the s
 | Option | For | Against |
 |---|---|---|
 | **In the session, beside the model** | Editing never leaves stale findings in nodes. What-if evidence per query is easy. Flags need no file format change. | Not part of undo records or saved files. Each path that changes the model outside an action must reconcile them: `pruneEvidence()` after undo, `renameEvidence()` after a rename. Nothing reconciles the flags. |
+| In the undo record, or a transient field on the node | Undo, redo and `cancelGroup()` restore flags and evidence for free, because they travel with the edit or the node object. No file format change. | Every edit type must capture the extra state; a transient node field is invisible to the fingerprint and lost by the assistant's `.net` copies. |
 | In the nodes, as the desktop does | One source of truth; survives a new session. | Edits must clear and re-enter findings; the session could not offer what-if queries without side effects. |
 | Flags in the file (provenance) | Survive save and load; visible in every client. | A file format change; proposed for provenance in [#735](https://github.com/UnBBayes/unbbayes/issues/735) (open PR [#772](https://github.com/UnBBayes/unbbayes/pull/772)). |
 
@@ -331,9 +343,9 @@ query and reset after. Default-table flags are an identity set of nodes in the s
 
 Facts are linked or reproduced. Opinions are marked *(opinion)*.
 
-**1. The editor is a second path.** Fact: no file under `src/main/java/unbbayes/gui` except the
-assistant's `EditorWorkspace` calls `unbbayes.actions` (`grep -rln "unbbayes\.actions"
-src/main/java`). Mouse edits run `SENController` and `GraphPane` code and record the same edit
+**1. The editor is a second path.** Fact: under `src/main/java/unbbayes/gui`, only the assistant's
+classes (`EditorWorkspace`, `AssistantPanel`, `AssistantWindow`) use `unbbayes.actions`
+(`grep -rln "unbbayes\.actions" src/main/java`). Mouse edits run `SENController` and `GraphPane` code and record the same edit
 types. The two paths differ in validation (the editor shows a `JOptionPane` for an invalid parent;
 `add_edge` returns `would_create_cycle` with a hint) and in defaults (a node added with the mouse
 gets 1 in its first table cell; `add_node` gets a uniform, flagged table). The strategy page says
@@ -342,14 +354,16 @@ gets 1 in its first table cell; `add_node` gets a uniform, flagged table). The s
 code. *(Opinion: this is the right order — prove the layer on new clients first — but the gap
 should be written down where readers of the strategy will see it.)*
 
-**2. Session state drifts on undo, redo and failed batches.** Reproduced on `main` at
-`1efe0a42d` with `ActionRegistry.standard()` on a fresh `NetworkSession`:
+**2. Session state drifts on undo, redo and failed batches**
+([#810](https://github.com/UnBBayes/unbbayes/issues/810)). Reproduced on `main` at `1efe0a42d`
+with `ActionRegistry.standard()` on a fresh `NetworkSession`:
 
 | Sequence | Result | Expected |
 |---|---|---|
 | `add_node A` → `batch [set_cpt A [0.3, 0.7], add_edge A→Nope]` → `get_cpt A` | The batch fails and the table goes back to [0.5, 0.5], but `defaultTable: false` | `defaultTable: true` |
 | `add_node A` → `remove_node A` → `undo` → `get_cpt A` | Uniform table, `defaultTable: false` | `defaultTable: true` |
-| `add_node A`, `set_cpt`, `set_evidence {A: yes}` → `rename_node A→B` → `undo` | "Undid Rename Node. Removed the evidence on B (the node is gone)." | Evidence back on A |
+| `add_node A`, `set_cpt`, `set_evidence {A: yes}` → `rename_node A→B` → `undo` | "Undid Rename Node. Removed the evidence on B (the node is gone)." The node is not gone, and `redo` does not bring the evidence back | Evidence back on A |
+| `add_node A`, `set_cpt`, `set_evidence {A: yes}` → `remove_node A` → `undo` | A is back; `evidence: {}` | Evidence back on A: the tool description an LLM reads says "Undo puts it all back" |
 
 The first two break principle 4 silently: a table nobody set is reported as set. PR #495's Revisit
 note already said undo does not re-flag tables ("the flag is advisory"), and the review of PR #623
@@ -374,28 +388,35 @@ of a web network is a batch of moves and then a full recompile. Filed as
 **5. Tool lists are copied by hand.** Fact: `Assistant.READ_TOOLS` and `EDIT_TOOLS` are fixed
 lists, not derived from `Action.isReadOnly()`. `move_node` (added in #615) is in neither, so the
 assistant cannot move nodes. The MCP server derives its list from the registry, with a hand-made
-`READ_ONLY_EXTRAS` set for `--read-only`. *(Opinion: a second hand list will drift again with the
+`READ_ONLY_EXTRAS` set for `--read-only`. More broadly, the [checklist above](#adding-an-action) has
+eleven places to touch and shared tests for two. *(Opinion: the hand lists will drift again with the
 next action, e.g. `create_network` in open PR [#773](https://github.com/UnBBayes/unbbayes/pull/773).)*
 
-**6. Hints are text, and text drifts.** Fact: `NetworkSession.compile()` tells the caller to
-"Remove one of the arcs of the cycle with remove_arc", but the action is `remove_edge`. No test
+**6. A timed-out MCP call keeps running**
+([#812](https://github.com/UnBBayes/unbbayes/issues/812), found by code reading, not reproduced).
+`McpTools.run` calls `shutdownNow` and starts a new worker, but inference ignores interrupts. The
+next call, perhaps on another network, can propagate while the old thread still does, which the
+static buffers do not allow (decision 4). Also, `ServerConfig`'s help says `--timeout-seconds` is
+the "time limit of open_network and query", but `run` applies it to every tool.
+
+**7. Hints are text, and text drifts.** Fact: `NetworkSession.compile()` tells the caller to
+"Remove one of the arcs of the cycle with remove_arc", but the action is `remove_edge`
+([#811](https://github.com/UnBBayes/unbbayes/issues/811)). No test
 reads the hints, so this cannot fail a build. (Only a cyclic network opened from a file reaches it,
 because `add_edge` refuses cycles.)
 
-**7. Plug-ins don't bring actions yet.** The plan says plug-ins register actions through JPF
+**8. Plug-ins don't bring actions yet.** The plan says plug-ins register actions through JPF
 extension points ([`llm-plan.md`, section 3](../../project/llm-plan.md#3-the-shared-foundation-an-action-layer)).
 `ActionRegistry.register` exists, but nothing outside the core calls it, and there is no JPF
 extension point for actions (`grep -rn "\.register(" src/main/java mcp/src/main`; no hit in
 `modules/` or `plugins/`). MEBN, learning and sampling are not reachable from MCP or the assistant.
 
-**8. What worked.** The layer did what it was built for:
+**9. What worked.** The layer did what it was built for:
 
 - One schema serves MCP and the assistant; the MCP server is 841 lines of Java around it
   (`wc -l mcp/src/main/java/unbbayes/mcp/*.java`).
 - Bugs found by one client were fixed once for all: #789 was found by the web client's fixtures and
   fixed in `NetworkSession`, which MCP and the assistant share.
-- Reviews could reason about contracts (the `undoable` flag in #615, "exact inverse" in #623,
-  round trips through org.json in #624) because the contracts are written down.
 - The `internal` catch-all turned the #789 crash into a clean error for the client instead of a
   dead MCP server.
 
@@ -436,49 +457,47 @@ The actions themselves are *not* the commands that get undone; the `UndoableEdit
 is why an action and its undo can disagree about session state (trade-off 2): the command that
 knows about flags and evidence is not the one stored in the history.
 
-**MCP's own guidance.** The MCP specification says clients "MUST consider tool annotations to be
-untrusted unless they come from trusted servers", and separates protocol errors from tool execution
-errors reported with `isError: true`
-([MCP tools, 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)). The
-server follows the second rule. For the first, `readOnlyHint` is advisory to the client; our
-`--read-only` mode enforces read-only on the server side, which is the stronger choice.
-
 ## Improvements
 
 Ranked by value for cost. Each has a check that would show it worked.
 
-1. **A round-trip property test for the whole layer.** Generate random sequences of actions on
-   small networks (with evidence, compiles and `set_states`), and after each edit check that
-   `undo` then `redo` gives the same `describe_network`, `get_cpt` of every node, evidence and
-   default flags as before. It would have found #789 and the three drifts in trade-off 2.
-   *Cost:* 2–3 days. *Risk:* low (test only), some flakiness if seeds aren't fixed.
-   *Check:* it reproduces #789 when PR #794's two lines are reverted, and fails today on the three
-   sequences above; then it runs in CI with a fixed seed set.
-2. **Make session state part of the edit, or reconcile it in one place.** Wrap each recorded edit
-   so that undo and redo also restore the default flags and evidence keys of the nodes it touches,
-   and make `cancelGroup()` restore the flags as `batch` already restores evidence. *Fixes:*
-   trade-off 2. *Cost:* 1–2 days. *Risk:* medium, because the editor shares the history; edits
-   recorded by the mouse must keep working. *Check:* the three sequences above return the expected
-   column; improvement 1 passes.
-3. **One session per editor window for the assistant.** Keep a `NetworkSession` per
+1. **Fix the drifts and the hint, and test the names** ([#810](https://github.com/UnBBayes/unbbayes/issues/810),
+   [#811](https://github.com/UnBBayes/unbbayes/issues/811)). Capture the default flags and evidence
+   of the touched nodes with each recorded edit, so undo, redo and `cancelGroup()` restore them;
+   stop `remove_node` from clearing the flag of the node it removes; fix the `remove_arc` hint; add
+   a test that every action name in a hint or description is registered; derive the assistant's
+   tool lists from `isReadOnly()` plus a deny list. *Cost:* hours to a day. *Risk:* medium for the
+   edit change, since the editor shares the history. *Check:* the four sequences in trade-off 2
+   give the expected column; the name test fails on today's hint; `move_node` appears in the
+   assistant's tools.
+2. **Invariant tests over random action sequences.** Seeded sequences on small networks (with
+   evidence, compiles and `set_states`), checking after every call, against `describe_network`,
+   `get_cpt` of every node, evidence and default flags:
+   - **(a)** a failed call changes nothing: catches the failed-batch flag drift;
+   - **(b)** edit + undo gives the state before: catches remove + undo (flag and evidence) and
+     rename + undo;
+   - **(c)** undo + redo gives the state after the edit: catches rename + redo;
+   - **(d)** no call returns `internal`: catches #789, a forward crash no undo check would see.
+
+   *Cost:* 2–3 days. *Risk:* low (tests only). *Check:* with PR #794 reverted, (d) fails; on
+   today's `main`, (a)–(c) fail on the sequences of trade-off 2, and pass after improvement 1.
+3. **Make an MCP timeout safe** ([#812](https://github.com/UnBBayes/unbbayes/issues/812)). Refuse
+   new propagations while an abandoned worker is alive, or restart the process after a timeout; fix
+   the `--timeout-seconds` help text. *Cost:* a day. *Risk:* low. *Check:* a test with a slow
+   network shows no second propagation starts before the first thread ends.
+4. **One session per editor window for the assistant.** Keep a `NetworkSession` per
    `NetworkWindow` (on the window's network and undo manager) and run reads on a copy that carries
    the flags. *Fixes:* trade-off 3, and the per-read save, load and compile. *Cost:* 1–2 days.
    *Risk:* medium (Swing thread, copies). *Check:* after Apply of an `add_node`, the assistant's
-   next `describe_network` lists the node in `defaultTables`; time per read on `asia.net` drops
-   (measure before and after).
-4. **Layout-only edits keep the compiled tree** ([#633](https://github.com/UnBBayes/unbbayes/issues/633)).
+   next `describe_network` lists the node in `defaultTables`; time per read on `asia.net` drops.
+5. **Layout-only edits keep the compiled tree** ([#633](https://github.com/UnBBayes/unbbayes/issues/633)).
    A `record` path that does not call `invalidate()` for `NodePositionEdit`. *Cost:* hours.
    *Risk:* low. *Check:* after `query` → `move_node`, `isCompiled()` stays true and the next query
    reports `compiledNow: false`.
-5. **Small fixes that stop drift.** Derive the assistant's tool lists from `isReadOnly()` plus an
-   explicit deny list; fix the `remove_arc` hint; add a test that every action name mentioned in a
-   hint or description is registered. *Cost:* hours. *Risk:* low. *Check:* the test fails on today's
-   hint and passes after the fix; `move_node` appears in the assistant's tools.
 6. **Settle one undo model for the web.** Finish inverse actions (#623) with a `restore` action for
    the destructive ones, or decide that the web uses snapshots for those. *Cost:* days. *Risk:*
-   medium; it is the base of per-author undo (design D4). *Check:* every mutating action either
-   returns an exact inverse (tested by improvement 1's harness, comparing full state) or says it has
-   none.
+   medium; it is the base of per-author undo (design D4). *Check:* invariant (b) of improvement 2,
+   run with the inverse in place of `undo`, passes for every action that claims an inverse.
 7. **Move the editor's menus and tools onto the actions**, one operation at a time (add node, add
    arc, delete). *Fixes:* trade-off 1 and principle 3 for the desktop. *Cost:* weeks. *Risk:* high:
    `GraphPane` is 3,182 lines and plug-ins extend it. *Check:* per operation, the editor and the
