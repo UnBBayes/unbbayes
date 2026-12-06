@@ -44,6 +44,9 @@ class SBNRestControllerTest {
 	@Autowired
 	private MockMvc mvc;
 
+	@Autowired
+	private SBNRestController controller;
+
 	/**
 	 * Tests the access to the root index.
 	 * 
@@ -169,6 +172,27 @@ class SBNRestControllerTest {
 		mvc.perform(MockMvcRequestBuilders
 				.get("/compile?netID=" + netID + "&algorithmClass=" + IterativeJunctionTreeSBNAlgorithm.class.getName())
 				.accept(MediaType.TEXT_PLAIN_VALUE)).andExpect(status().isOk());
+	}
+
+	/**
+	 * /compile with a non-default algorithmClass must store that algorithm.
+	 */
+	@Test
+	void testCompileStoresChosenAlgorithm() throws Exception {
+		String netString = UriUtils.encode(Files.readString(Path.of(getClass().getResource("/DEF.net").toURI())),
+				StandardCharsets.UTF_8);
+		String netID = mvc.perform(MockMvcRequestBuilders.get("/load?net=" + netString)).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		assertEquals(unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithm.class,
+				controller.getAlgorithmMap().get(netID).getKey().getClass());
+
+		String clz = unbbayes.prs.sbn.IterativeJunctionTreeStateAppendSBNAlgorithm.class.getName();
+		mvc.perform(MockMvcRequestBuilders.get("/compile?netID=" + netID + "&algorithmClass=" + clz))
+				.andExpect(status().isOk());
+
+		assertEquals(unbbayes.prs.sbn.IterativeJunctionTreeStateAppendSBNAlgorithm.class,
+				controller.getAlgorithmMap().get(netID).getKey().getClass());
+		assertEquals(Boolean.TRUE, controller.getAlgorithmMap().get(netID).getValue());
 	}
 
 }
