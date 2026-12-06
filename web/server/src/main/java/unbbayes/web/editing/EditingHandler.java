@@ -1,6 +1,5 @@
 package unbbayes.web.editing;
 
-import java.io.IOException;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -13,15 +12,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
-import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -50,13 +46,12 @@ import unbbayes.web.network.OpResult;
  * </ul>
  * Client to server: {@code {type: "op", clientOpId, baseVersion, action, args}}.
  * <p>
- * Each client's outbound buffer is bounded; a client too slow to drain it is disconnected and
- * catches up by reconnecting with its last version.
+ * Each client has its own outbound queue and sending thread ({@link Outbox}), so a client that
+ * stops reading never holds up the network's executor. The queue is bounded; a client too slow
+ * to drain it is disconnected and catches up by reconnecting with its last version.
  */
 @Component
 public class EditingHandler extends TextWebSocketHandler {
-
-	private static final Logger log = LoggerFactory.getLogger(EditingHandler.class);
 
 	/** Close code for an unknown network. */
 	public static final int UNKNOWN_NETWORK = 4404;
@@ -72,7 +67,7 @@ public class EditingHandler extends TextWebSocketHandler {
 	private final long debounceMillis;
 	private final int sendTimeLimitMillis;
 	private final int bufferSizeLimit;
-	private final Map<String, Set<WebSocketSession>> rooms = new ConcurrentHashMap<>();
+	private final Map<String, Set<Outbox>> rooms = new ConcurrentHashMap<>();
 	private final Map<String, AtomicBoolean> beliefsPending = new ConcurrentHashMap<>();
 	private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "beliefs-debounce");
@@ -124,15 +119,20 @@ public class EditingHandler extends TextWebSocketHandler {
 			return;
 		}
 		String author = query.getFirst(AUTHOR);
-		WebSocketSession out = new ConcurrentWebSocketSessionDecorator(session, sendTimeLimitMillis, bufferSizeLimit);
+		Outbox out = new Outbox(session, sendTimeLimitMillis, bufferSizeLimit);
 		session.getAttributes().put(OUT, out);
 		session.getAttributes().put(NETWORK, networkId);
 		session.getAttributes().put(AUTHOR, author == null || author.isBlank() ? NetworkService.ANONYMOUS : author);
 		session.getAttributes().put(PENDING, ConcurrentHashMap.newKeySet());
 
+		long current = service.version(networkId);
+		if (since < 0 || since > current) {
+			session.close(new CloseStatus(BAD_REQUEST, "since must be between 0 and " + current));
+			return;
+		}
 		// join first, then replay: an op accepted in between may arrive twice, never not at all
 		rooms.computeIfAbsent(networkId, id -> ConcurrentHashMap.newKeySet()).add(out);
-		long version = Math.max(0, since);
+		long version = since;
 		List<OpRecord> missed = service.opsAfter(networkId, Math.max(0, since));
 		for (OpRecord record : missed) {
 			send(out, opMessage(record));
@@ -144,8 +144,11 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-		Object out = session.getAttributes().get(OUT);
+		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		Object networkId = session.getAttributes().get(NETWORK);
+		if (out != null) {
+			out.dispose();
+		}
 		if (out != null && networkId != null) {
 			rooms.computeIfPresent((String) networkId, (id, room) -> {
 				room.remove(out);
@@ -156,7 +159,7 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	@Override
 	protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-		WebSocketSession out = (WebSocketSession) session.getAttributes().get(OUT);
+		Outbox out = (Outbox) session.getAttributes().get(OUT);
 		if (out == null) {
 			return;
 		}
@@ -176,6 +179,13 @@ public class EditingHandler extends TextWebSocketHandler {
 		@SuppressWarnings("unchecked")
 		Set<String> pending = (Set<String>) session.getAttributes().get(PENDING);
 		String clientOpId = json.optString("clientOpId", null);
+		if (json.has("args") && !json.isNull("args") && json.optJSONObject("args") == null) {
+			send(out, new JSONObject().put("type", "rejected").put("status", "rejected").put("clientOpId",
+					clientOpId == null ? JSONObject.NULL : clientOpId).put("error", new JSONObject()
+							.put("code", NetworkService.INVALID_OP).put("message", "args must be a JSON object")
+							.put("hint", JSONObject.NULL)));
+			return;
+		}
 		Op op = new Op(author, clientOpId, json.optLong("baseVersion", 0), json.optString("action", null),
 				json.optJSONObject("args"));
 		if (clientOpId != null) {
@@ -198,12 +208,12 @@ public class EditingHandler extends TextWebSocketHandler {
 
 	/** Called on the network's executor after each accepted op, in version order. */
 	private void accepted(OpRecord record) {
-		Set<WebSocketSession> room = rooms.get(record.networkId());
+		Set<Outbox> room = rooms.get(record.networkId());
 		if (room == null || room.isEmpty()) {
 			return;
 		}
 		JSONObject message = opMessage(record);
-		for (WebSocketSession out : room) {
+		for (Outbox out : room) {
 			if (!isSender(out, record)) {
 				send(out, message);
 			}
@@ -212,10 +222,11 @@ public class EditingHandler extends TextWebSocketHandler {
 	}
 
 	/** True if {@code out} sent this op and is waiting for its answer, which tells it instead. */
-	private static boolean isSender(WebSocketSession out, OpRecord record) {
+	private static boolean isSender(Outbox out, OpRecord record) {
+		Map<String, Object> attributes = out.session().getAttributes();
 		@SuppressWarnings("unchecked")
-		Set<String> pending = (Set<String>) out.getAttributes().get(PENDING);
-		return record.author().equals(out.getAttributes().get(AUTHOR)) && pending != null
+		Set<String> pending = (Set<String>) attributes.get(PENDING);
+		return record.author().equals(attributes.get(AUTHOR)) && pending != null
 				&& pending.contains(record.clientOpId());
 	}
 
@@ -230,7 +241,7 @@ public class EditingHandler extends TextWebSocketHandler {
 	}
 
 	/** Queries every chance node on the network's executor and sends the beliefs to {@code only}, or to all. */
-	private void sendBeliefs(String networkId, WebSocketSession only) {
+	private void sendBeliefs(String networkId, Outbox only) {
 		service.submit(networkId, new Op(null, null, 0, "query", null)).thenAccept(result -> {
 			if (result.status() == OpResult.Status.BUSY) {
 				scheduleBeliefs(networkId); // try again once the queue drains
@@ -251,7 +262,7 @@ public class EditingHandler extends TextWebSocketHandler {
 			if (only != null) {
 				send(only, message);
 			} else {
-				Set<WebSocketSession> room = rooms.get(networkId);
+				Set<Outbox> room = rooms.get(networkId);
 				if (room != null) {
 					room.forEach(out -> send(out, message));
 				}
@@ -281,20 +292,8 @@ public class EditingHandler extends TextWebSocketHandler {
 		return ret.isEmpty() ? null : ret;
 	}
 
-	/** Sends, or disconnects a client that is gone or too slow (it catches up on reconnect). */
-	private static void send(WebSocketSession out, JSONObject message) {
-		if (!out.isOpen()) {
-			return;
-		}
-		try {
-			out.sendMessage(new TextMessage(message.toString()));
-		} catch (IOException | RuntimeException e) {
-			log.debug("closing a client that could not be sent to: {}", e.toString());
-			try {
-				out.close(CloseStatus.SESSION_NOT_RELIABLE);
-			} catch (IOException ignored) {
-				// it is gone already
-			}
-		}
+	/** Queues a message for a client; never blocks the calling thread. */
+	private static void send(Outbox out, JSONObject message) {
+		out.send(message.toString());
 	}
 }

@@ -28,7 +28,8 @@ import unbbayes.web.network.Op;
 
 /** The WebSocket editing protocol with real clients (#755). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-		properties = "unbbayes.web.beliefs-debounce-ms=20")
+		// a long send limit: a stuck client must be cut off by its queue size, not by a timeout
+		properties = { "unbbayes.web.beliefs-debounce-ms=20", "unbbayes.web.ws-send-time-limit-ms=120000" })
 class EditingHandlerTest {
 
 	@Autowired
@@ -229,6 +230,41 @@ class EditingHandlerTest {
 		assertEquals(List.of(1L, 2L), bob.opVersions());
 	}
 
+	/** A client that connects and never reads. */
+	static final class Stuck implements WebSocket.Listener {
+		@Override
+		public void onOpen(WebSocket webSocket) {
+			// no request(): the client never takes a message, so the socket fills up
+		}
+	}
+
+	@Test
+	void aClientThatStopsReadingDoesNotHoldUpEditing() throws Exception {
+		String id = service.create();
+		String port = environment.getRequiredProperty("local.server.port");
+		WebSocket stuck = HttpClient.newHttpClient().newWebSocketBuilder()
+				.buildAsync(URI.create("ws://localhost:" + port + "/ws/networks/" + id), new Stuck())
+				.get(30, TimeUnit.SECONDS);
+		try {
+			Client ana = connect(id, "author=ana");
+			ana.next("ready");
+			ana.send(op("a0", 0, "new_network", "{\"name\":\"Big\"}"));
+			ana.next("accepted");
+			// about 6 MB of broadcasts for the stuck client, far more than socket buffers hold
+			String description = "x".repeat(40_000);
+			long start = System.nanoTime();
+			for (int i = 1; i <= 150; i++) {
+				ana.send(op("a" + i, i, "add_node", new JSONObject().put("name", "N" + i)
+						.put("states", new JSONArray().put("y").put("n")).put("description", description).toString()));
+				JSONObject accepted = ana.next("accepted");
+				assertEquals(i + 1, accepted.getLong("version"));
+			}
+			assertTrue(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(15), "editing was held up");
+		} finally {
+			stuck.abort();
+		}
+	}
+
 	@Test
 	void badMessagesGetAnErrorAndUnknownNetworksAreClosed() throws Exception {
 		String id = service.create();
@@ -242,6 +278,14 @@ class EditingHandlerTest {
 		client.send(new JSONObject().put("type", "op").put("action", "new_network")
 				.put("args", new JSONObject().put("name", "X")));
 		assertEquals("invalid_op", client.next("rejected").getJSONObject("error").getString("code"));
+
+		// args that are not an object are refused, not dropped
+		client.send(new JSONObject().put("type", "op").put("clientOpId", "s1").put("action", "new_network")
+				.put("args", "{\"name\":\"X\"}"));
+		assertEquals("invalid_op", client.next("rejected").getJSONObject("error").getString("code"));
+
+		Client ahead = connect(id, "since=99");
+		assertEquals(EditingHandler.BAD_REQUEST, ahead.closed.get(30, TimeUnit.SECONDS).intValue());
 
 		Client lost = connect("no-such-network", null);
 		Integer code = lost.closed.get(30, TimeUnit.SECONDS);
