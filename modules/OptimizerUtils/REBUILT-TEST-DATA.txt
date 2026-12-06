@@ -1,0 +1,24 @@
+Rebuilt test data for UserActivitySimulatorTest (issue #608)
+
+The original inputs of UserActivitySimulatorTest were lost: they are in neither Git nor the
+SourceForge SVN trunk. The project lead decided to rebuild them. These files are
+reconstructions: they have the formats the code reads, but their values are synthetic, not
+the original project data.
+
+- Testdata1.csv, userActivity_extended.csv: raw user activity in the long format that
+  PCA_DownSelect.r (ReadRawScores) reads: grpid, userid, dayid, timeid, type (1 = training
+  day, 2 = test day), det1..det12. Made by src/test/scripts/generate_raw_activity.py:
+    python3 generate_raw_activity.py 1 3 4 30 10 Testdata1.csv
+    python3 generate_raw_activity.py 4 4 8 30 10 userActivity_extended.csv
+  (arguments: seed, groups, users per group, training days, test days, output)
+- detectorsDays.csv: the alert days PCA_DownSelect_Driver.r computes from Testdata1.csv:
+    Rscript PCA_DownSelect_Driver.r Testdata1.csv detectorsDays.csv
+- CorrelationData/RCP8_AlertPairs_MAR.csv and RCP8_AlertPairs_APR.csv: detector correlation
+  tables (all 276 pairs of the 24 detectors) in the format CSVTableMarginalConsistencyChecker
+  reads, made by src/test/scripts/alert_pairs.py from the alert days of two more raw data sets:
+    python3 generate_raw_activity.py 2 4 10 30 10 mar_raw.csv
+    Rscript PCA_DownSelect_Driver.r mar_raw.csv mar_add.csv
+    python3 alert_pairs.py mar_add.csv CorrelationData/RCP8_AlertPairs_MAR.csv
+  and the same with seed 3 for APR.
+
+The tests need R (Rscript on the PATH) with the reshape2 package.
