@@ -8,7 +8,7 @@ the *Vehicle identification* ontology in the MEBN editor, choose the PR-OWL 2 kn
 of object a sensor saw. It takes about fifteen minutes.
 
 *Em português: [Uma ontologia PR-OWL 2 no editor MEBN](../pt/prowl2.md).
-Without the editor, from Java code or a command: [A PR-OWL 2 ontology in text mode](prowl2-api.md).*
+Without the editor, from Java code or a command: [A PR-OWL 2 ontology with the API](prowl2-api.md).*
 
 Before you start, do [A first MEBN model and query](mebn.md): this page uses the same editor, the same Query
 dialog and the same kind of SSBN.
@@ -279,7 +279,7 @@ reasons for suspicion stay unlikely, because the data says nothing about them:
 
 ## Next steps
 
-- [A PR-OWL 2 ontology in text mode](prowl2-api.md): the same query from Java code, or with one command.
+- [A PR-OWL 2 ontology with the API](prowl2-api.md): the same query from Java code, or with one command.
 - [A first MEBN model and query](mebn.md): MEBN with a PR-OWL 1 MTheory and a PowerLoom situation.
 - [The PR-OWL 2 text-mode plug-in](../wiki/the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md): the
   older notes on the plug-in's editor features.

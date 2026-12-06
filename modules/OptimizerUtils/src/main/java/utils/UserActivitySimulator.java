@@ -63,7 +63,7 @@ public class UserActivitySimulator {
 	private int numDetectors = 24;
 	private String rScriptName = "PCA_DownSelect_Driver.r";
 	private String correlationDataFileFolder = "CorrelationData";
-	private String rscriptProgramName = "RScript";
+	private String rscriptProgramName = "Rscript";
 	private String distanceMetricFileName = "UserActivitySimulator.out";
 	private int daysToRedrawUserAttitude = 20;
 	private boolean isToAdd1ToCounts = true;

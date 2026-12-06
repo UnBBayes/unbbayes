@@ -25,7 +25,8 @@ public class MetaphorFrame extends JFrame{
   private void jbInit() throws Exception {
     Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
     this.setSize(screenSize);
-    this.setTitle("Metáfora Médica");
+    this.setTitle(unbbayes.util.ResourceController.newInstance().getBundle(
+        unbbayes.metaphor.resources.Resources.class.getName()).getString("frameTitle"));
 
     this.getContentPane().setLayout(borderLayout1);
     this.getContentPane().add(mainPanel, BorderLayout.CENTER);

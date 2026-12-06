@@ -194,11 +194,15 @@ exponentially, while the Noisy-MAX chain grows linearly; that is when this algor
 ## 6. Another SSBN algorithm: Gibbs sampling
 
 The **MEBN Gibbs** plug-in adds the SSBN algorithm **Grounded Gibbs Sampling**: it builds the same SSBN, then
-*estimates* the probabilities by sampling instead of computing them exactly. Gibbs sampling changes one node at
-a time, so it cannot leave a state when a node is a deterministic function of its parents, like OR. The
-plug-in therefore runs many short chains (5 sweeps each, 100,000 steps in all, at most 3 seconds), each from
-its own weighted starting sample, and measures how much the chains disagree. It needs the Gibbs plug-in
-installed (see [Install the MEBN plug-in](#install-the-mebn-plug-in)).
+*estimates* the probabilities by sampling instead of computing them exactly. Gibbs sampling redraws part of the
+network at a time, given the rest. When a node is a deterministic function of its parents, like OR, redrawing
+one node at a time cannot leave a state, so the plug-in redraws a node together with the nodes it is tied to
+(*block* moves). It runs **4 chains** from different starting states that agree with the findings, drops the
+first half of each chain (*burn-in*), and stops when the chains agree (*R-hat*) and the estimates are precise
+enough, after at most 2,000,000 steps or 10 seconds. If that is not enough, it warns that the probabilities
+may be wrong. It needs the Gibbs plug-in installed (see [Install the MEBN plug-in](#install-the-mebn-plug-in));
+the [approximate inference tutorial](approximate-inference.md#3-gibbs-sampling) explains the method on a
+Bayesian network.
 
 1. Open `or.ubf`. Click **Open MEBN Options**; in the tab **SSBN Algorithm**, select
    **Grounded Gibbs Sampling** and click **Confirm**.
@@ -207,32 +211,32 @@ installed (see [Install the MEBN plug-in](#install-the-mebn-plug-in)).
     ![The MEBN Options dialog, SSBN Algorithm tab: the algorithms in one row, Grounded Gibbs Sampling selected; Confirm and Cancel](../assets/tutorials/mebn-gibbs/dark/01-options.png#only-dark)
 
 2. Click **Execute Query**, select **OR(x)**, choose **a** and execute. The SSBN is the one of the default
-   algorithm, and the probabilities are close to the exact ones.
+   algorithm, and the probabilities are close to the exact ones. The parents show exactly 50 %: Gibbs redraws
+   each parent together with OR, and averages the probabilities of each draw rather than counting states.
 
-    ![The SSBN of OR(a) with Gibbs sampling: Parent__A, Parent__B and Parent__C near 50%, OR__a Yes 87.82%](../assets/tutorials/mebn-gibbs/light/02-or-gibbs.png#only-light)
-    ![The SSBN of OR(a) with Gibbs sampling: Parent__A, Parent__B and Parent__C near 50%, OR__a Yes 87.82%](../assets/tutorials/mebn-gibbs/dark/02-or-gibbs.png#only-dark)
+    ![The SSBN of OR(a) with Gibbs sampling: Parent__A, Parent__B and Parent__C 50%, OR__a Yes 87.62%](../assets/tutorials/mebn-gibbs/light/02-or-gibbs.png#only-light)
+    ![The SSBN of OR(a) with Gibbs sampling: Parent__A, Parent__B and Parent__C 50%, OR__a Yes 87.62%](../assets/tutorials/mebn-gibbs/dark/02-or-gibbs.png#only-dark)
 
 3. Open `StarTrek.ubf`, load `KnowledgeBase_Situation1.plm` as in step 2, choose **Grounded Gibbs Sampling**
    again (each MTheory window keeps its own algorithm) and ask the question of step 3, **DangerToSelf** with
-   **ST0** and **T0**. The SSBN appears, and with it a warning: Gibbs sampling could not estimate these
-   probabilities reliably.
+   **ST0** and **T0**. After a few seconds the SSBN appears, with no warning, and **DangerToSelf__ST0_T0** is
+   close to the exact answer of step 3.
 
-    ![The Starship SSBN with Gibbs sampling and the Result dialog: Gibbs sampling could not estimate these probabilities reliably; use the Default Algorithm; chains 488, effective chains 10.9, largest standard error 15.5 percentage points](../assets/tutorials/mebn-gibbs/light/03-starship-warning.png#only-light)
-    ![The Starship SSBN with Gibbs sampling and the Result dialog: Gibbs sampling could not estimate these probabilities reliably; use the Default Algorithm; chains 488, effective chains 10.9, largest standard error 15.5 percentage points](../assets/tutorials/mebn-gibbs/dark/03-starship-warning.png#only-dark)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.92%, Low 4.52%, Medium 7.15%, Un 74.4%; no warning](../assets/tutorials/mebn-gibbs/light/03-starship.png#only-light)
+    ![The Starship SSBN with Gibbs sampling: in the list, DangerToSelf__ST0_T0 Hi 13.92%, Low 4.52%, Medium 7.15%, Un 74.4%; no warning](../assets/tutorials/mebn-gibbs/dark/03-starship.png#only-dark)
 
 | Query | Node = state | Gibbs | Exact | Gibbs warns |
 |---|---|---|---|---|
-| OR(a) | OR__a = Yes | 87.82 % | 87.50 % | no |
-| OR(a) | Parent__A = Yes | 50.24 % | 50.00 % | no |
-| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 76.55 % | 74.58 % | yes |
+| OR(a) | OR__a = Yes | 87.62 % | 87.50 % | no |
+| OR(a) | Parent__A = Yes | 50.00 % | 50.00 % | no |
+| DangerToSelf(ST0, T0) | DangerToSelf__ST0_T0 = Un | 74.40 % | 74.58 % | no |
 
-*Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little. On `or.ubf`, a run
-without a warning is within **2 percentage points** of the exact value (over 20 runs the largest difference was
-1.1 points). On the Starship situation, the findings are so unlikely before they are known that a few of the
-488 chains carry almost all the weight (10.9 *effective* chains), and the chains disagree by up to 15.5
-points: Gibbs says so instead of showing a confident answer. Use the Default Algorithm there; it is exact and
-fast on SSBNs of this size. Gibbs sampling pays off only when the SSBN is too large for exact inference and the
-findings are not too unlikely.
+*Exact* is the Default Algorithm. Sampling is random, so your numbers will differ a little; a run without a
+warning is within **2 percentage points** of the exact value. Over 20 runs the largest difference was 0.8
+points on `or.ubf` and 0.3 points on the Starship query, which took 2 to 8 seconds. The Default Algorithm is
+exact and fast on SSBNs of this size; Gibbs sampling pays off when the SSBN is too large for exact inference.
+If Gibbs does warn (for example, when it hits the 10-second limit before the chains agree), the warning gives
+the largest R-hat and standard error, and the probabilities may be off by more than 2 points.
 
 ## Known issues
 
@@ -242,7 +246,9 @@ findings are not too unlikely.
   dialog is white and **Close** is hard to read.
 - MEBN Gibbs plug-in versions up to 0.0.2 give wrong probabilities when a node is a deterministic function
   of its parents (0 % or 100 % on `or.ubf`), and fail on the Starship query
-  ([#556](https://github.com/UnBBayes/unbbayes/issues/556)); 0.1.3 fixes both.
+  ([#556](https://github.com/UnBBayes/unbbayes/issues/556)). Version 0.1.3 answers the Starship query
+  76 % to 79 % with a warning that the estimate is not reliable
+  ([#675](https://github.com/UnBBayes/unbbayes/issues/675)); 0.1.4 fixes both.
 - The Gibbs sampler has no seed option, so its numbers change from run to run
   ([#551](https://github.com/UnBBayes/unbbayes/issues/551)).
 - [#558](https://github.com/UnBBayes/unbbayes/issues/558): SSBN node names spell some entities in lower case

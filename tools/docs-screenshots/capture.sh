@@ -15,11 +15,20 @@
 #     tools/docs-screenshots/capture.sh LearningTutorial modules/unbbayes.learning/examples/Chest_Clinic.txt \
 #     docs/assets/tutorials/learning
 # The scenario then runs on that download's jar and finds the plug-in through its plugins folder only.
+#
+# Other environment variables (optional):
+#   UNBBAYES_SRC  another checkout to build and run instead of this one, e.g. an old commit for
+#                 "before" shots (capture-before.sh sets it). The scenarios still come from this folder.
+#   THEMES        the themes to shoot, default "light dark". Builds older than the themes (#7) take "light".
 set -eo pipefail
 SCENARIO="${1:?scenario class, e.g. FirstNetworkTutorial}"; NET="${2:?network file}"; OUT="${3:?image folder}"
 case "${4:-en}" in en) LOCALE="-Duser.language=en -Duser.country=US" ;; pt) LOCALE="-Duser.language=pt -Duser.country=BR" ;;
 	*) echo "language must be en or pt"; exit 2 ;; esac
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; HERE="$ROOT/tools/docs-screenshots"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
+case "$NET" in /*) ;; *) NET="$PWD/$NET" ;; esac
+if [ -n "$UNBBAYES_HOME" ]; then UNBBAYES_HOME="$(cd "$UNBBAYES_HOME" && pwd)"; fi
+ROOT="${UNBBAYES_SRC:-$(cd "$HERE/../.." && pwd)}"
 cd "$ROOT"
 
 if [ -n "$UNBBAYES_HOME" ]; then
@@ -29,7 +38,9 @@ else
 	HOME_DIR="$ROOT"
 	mvn -B -q -DskipTests package
 	mvn -B -q dependency:build-classpath -Dmdep.outputFile=target/screenshots-cp.txt >/dev/null
-	CP="$(ls target/unbbayes-*.jar | grep -v -- '-dist' | head -1):$(cat target/screenshots-cp.txt)"
+	# the jar just built: target/ can also hold jars of earlier versions (e.g. after a version bump)
+	JAR="$(ls -t target/unbbayes-*.jar | grep -v -e '-dist' -e '-sources' -e '-javadoc' -e '-tests' | head -1)"
+	CP="$JAR:$(cat target/screenshots-cp.txt)"
 fi
 # java -jar opens the packages the jar's manifest lists in Add-Opens (the Protégé plug-in needs them); -cp
 # does not, so pass them on
@@ -40,7 +51,7 @@ done
 CLASSES="$(mktemp -d)"
 javac -nowarn -d "$CLASSES" -cp "$CP" "$HERE"/*.java
 
-for theme in light dark; do
+for theme in ${THEMES:-light dark}; do
 	rm -rf "$OUT/$theme"
 	# plug-ins and config are read from the repository folder, or from UNBBAYES_HOME
 	java $OPENS -Dunbbayes.theme=$theme $LOCALE -Dunbbayes.home="$HOME_DIR" \
@@ -50,4 +61,4 @@ done
 if command -v pngquant >/dev/null; then
 	pngquant --force --skip-if-larger --ext .png --quality 80-95 "$OUT"/*/*.png || true
 fi
-du -sh "$OUT"/light "$OUT"/dark
+for theme in ${THEMES:-light dark}; do du -sh "$OUT/$theme"; done
