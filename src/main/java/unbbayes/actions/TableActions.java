@@ -9,7 +9,7 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import unbbayes.gui.undo.NodeEdit;
+import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.ProbabilisticNode;
 

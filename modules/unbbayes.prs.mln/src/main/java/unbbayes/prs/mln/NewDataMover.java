@@ -21,8 +21,6 @@ public class NewDataMover extends DataMover{
 
 	RDB db;
 	MarkovLogicNetwork mln;
-	Janela janela = new Janela();
-	String result = "";
 	
 	public NewDataMover(MarkovLogicNetwork mln){
 		super(mln);
@@ -52,9 +50,13 @@ public class NewDataMover extends DataMover{
 		return line;
 	}
 	
+	/**
+	 * Writes the MAP answer (the true query atoms) to a file.
+	 * @return the same answer as text, headed "MAP Inference:"; only this call's answer (#657)
+	 */
 	public String newDumpTruthToFile(String relAtoms, String fout){
 		HashMap<Integer,String> cmap = db.loadIdSymbolMapFromTable();
-		result += "MAP Inference:\n\n";
+		String result = "MAP Inference:\n\n";
 		try {
 			String sql;
 			BufferedWriter bufferedWriter = FileMan.getBufferedWriterMaybeGZ(fout);
@@ -90,12 +92,16 @@ public class NewDataMover extends DataMover{
 		return result;
 	}
 	
+	/**
+	 * Writes the marginal probabilities of the query atoms to a file.
+	 * @return the same probabilities as text, headed "Marginal:"; only this call's (#657)
+	 */
 	public String newDumpProbsToFile(String relAtoms, String fout){
 		BufferedWriter bufferedWriter = FileMan.getBufferedWriterMaybeGZ(fout);
 		HashMap<Integer,String> cmap = db.loadIdSymbolMapFromTable();
 		int digits = 4;
 		String sql;
-		result += "Marginal:\n\n";
+		String result = "Marginal:\n\n";
 		try {
 			for(Predicate p : mln.getAllPredOrderByName()){			
 				if(p.isImmutable()) continue;

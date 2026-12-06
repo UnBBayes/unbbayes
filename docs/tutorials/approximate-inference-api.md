@@ -2,8 +2,8 @@
 
 This is [Approximate inference](approximate-inference.md) without the editor: a Java program that draws
 10,000 cases from the *Asia* network by logic sampling, then estimates the probabilities given a positive
-X-ray (`X = yes`) by likelihood weighting and by Gibbs sampling, and prints each estimate next to the exact
-value of the junction tree. Unlike the editor, the API lets you fix the random seed, so the program prints the
+X-ray (`X = yes`) by likelihood weighting and by Gibbs sampling, prints each estimate next to the exact
+value of the junction tree, and prints the check of the Gibbs chains. Unlike the editor, the API lets you fix the random seed, so the program prints the
 same numbers on every run: the numbers of [the GUI tutorial](approximate-inference.md), whose screenshots use
 the same seed.
 
@@ -79,7 +79,7 @@ public class ApproximateInference {
                     100 * yes(exactPrior, node.getName()), 100.0 * yes / cases.length));
         }
 
-        // 2. P(yes | X = yes): exact, by likelihood weighting and by Gibbs sampling, 100,000 trials each
+        // 2. P(yes | X = yes): exact, by likelihood weighting (100,000 trials) and by Gibbs sampling (defaults)
         ProbabilisticNetwork exact = load(file);
         JunctionTreeAlgorithm junctionTree = new JunctionTreeAlgorithm(exact);
         junctionTree.run();
@@ -93,8 +93,7 @@ public class ApproximateInference {
         likelihoodWeighting.setLikelihoodWeightingSampler(sampler);
         ProbabilisticNetwork byLikelihoodWeighting = compileAndEnterXRay(file, likelihoodWeighting);
 
-        GibbsSampling gibbs = new GibbsSampling();
-        gibbs.setSampleSize(100000);
+        GibbsSampling gibbs = new GibbsSampling(); // 4 chains, at most 1,000,000 trials
         gibbs.setRandom(new Random(SEED));
         ProbabilisticNetwork byGibbs = compileAndEnterXRay(file, gibbs);
 
@@ -108,6 +107,13 @@ public class ApproximateInference {
                         100 * yes(byGibbs, node.getName())));
             }
         }
+
+        // 3. The check of the Gibbs chains: do they agree, and how precise is the estimate?
+        System.out.println();
+        System.out.println(String.format(Locale.ROOT, "Gibbs: %d chains of %d sweeps, largest R-hat %.3f,",
+                gibbs.getChains(), gibbs.getSweepsPerChain(), gibbs.getLargestRHat()));
+        System.out.println(String.format(Locale.ROOT, "largest standard error %.2f points, reliable: %b",
+                100 * gibbs.getLargestStandardError(), gibbs.isReliable()));
     }
 
     /** What the editor does: Compile runs the algorithm, Propagate evidence runs it again with X = yes. */
@@ -164,17 +170,20 @@ D      43.60 %       43.52 %
 
 P(yes | X = yes)
 Node     Exact Likelihood w.    Gibbs
-B      50.63 %       50.34 %  44.08 %
-D      64.08 %       63.57 %  40.80 %
-A       1.32 %        1.38 %   0.96 %
-S      68.78 %       69.25 %  47.53 %
-L      48.87 %       48.82 %   0.00 %
-T       9.24 %        9.29 %   0.00 %
-E      57.60 %       57.63 %   0.00 %
+B      50.63 %       50.34 %  50.67 %
+D      64.08 %       63.57 %  63.97 %
+A       1.32 %        1.38 %   1.31 %
+S      68.78 %       69.25 %  68.75 %
+L      48.87 %       48.82 %  48.70 %
+T       9.24 %        9.29 %   9.06 %
+E      57.60 %       57.63 %  57.50 %
+
+Gibbs: 4 chains of 8448 sweeps, largest R-hat 1.000,
+largest standard error 0.49 points, reliable: true
 ```
 
 The first table is step 1 of [the GUI tutorial](approximate-inference.md); the second has its likelihood
-weighting and Gibbs columns. The nodes come in a different order: the order of each sampler, or of the network
+weighting and Gibbs columns; the last two lines are the check of the Gibbs chains. The nodes come in a different order: the order of each sampler, or of the network
 file.
 
 ## How it works
@@ -189,18 +198,28 @@ file.
 3. **Likelihood weighting.** `LikelihoodWeightingInference` is the algorithm the editor runs when you choose
    **Likelihood weighting** in **Global Option**. `setNTrials` is the sample size of that dialog; the sampler
    that draws the cases is a `LikelihoodWeightingSampling`, set with `setLikelihoodWeightingSampler`.
-4. **Gibbs.** `GibbsSampling` is both the sampler and the algorithm; `setSampleSize` is the number of steps
-   of the chain (each step changes one node). Its first state is one likelihood weighting case, drawn from the
-   same generator.
+4. **Gibbs.** `GibbsSampling` is both the sampler and the algorithm. By default it runs four chains
+   (`setChains`), each started from a case that agrees with the evidence; each step draws a node together
+   with its block (its children without evidence, and the other parents of its children with evidence). The
+   first half of each chain is burn-in. `setSampleSize` is an upper limit on the steps of all chains together
+   (1,000,000 by default): sampling stops earlier once the chains agree (largest R-hat at most 1.01) and every
+   standard error is at most `getTargetStandardError()`, half a point. A sweep changes every node once.
 5. **Compile and propagate.** Both are `IInferenceAlgorithm`s, used as the editor uses them: `setNetwork` and
    `run()` when you click **Compile**, then `addFinding` and `propagate()` when you enter `X = yes` and click
    **Propagate evidence**. Each call samples again; the marginals, `getMarginalAt(state)`, are the estimates.
+6. **Is the answer reliable?** `isReliable()` is true when the largest R-hat is at most 1.05 and every
+   standard error at most 2 points; `getLargestRHat()`, `getLargestStandardError()` and
+   `getSweepsPerChain()` give the numbers. In the editor, an unreliable run shows a warning.
+   `setChains(1)` runs the single chain of the old plug-in, which has no such check: on *Asia* it gives
+   `L` 0 %, as its chain cannot leave `E = no` (#550).
 
-Gibbs prints 0 % for `L`, `T` and `E`: its chain is stuck in `E = no`, because `E` is a deterministic node.
-[The GUI tutorial](approximate-inference.md#3-gibbs-sampling-and-why-it-fails-here) explains why
+The Gibbs column is within the tolerance of the exact one, and the chains agree. Why a single chain gets stuck
+on *Asia*, and how the blocks and the check avoid it, is in
+[the GUI tutorial](approximate-inference.md#3-gibbs-sampling)
 ([#550](https://github.com/UnBBayes/unbbayes/issues/550)).
 
 ## Next steps
 
 - [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md): open, edit and save networks from Java.
-- Change `SEED`, or the sample sizes, and watch the estimates move around the exact values.
+- Change `SEED`, or the sample sizes, and watch the estimates move around the exact values. Try
+  `gibbs.setChains(1)` and watch `L` drop to 0 %.

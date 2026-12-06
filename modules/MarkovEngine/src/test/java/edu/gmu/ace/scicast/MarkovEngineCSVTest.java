@@ -57,7 +57,16 @@ public class MarkovEngineCSVTest extends TestCase {
 	private double probabilityToPickCSVLine = 0.00055d;
 	
 	
-	private File csvFile = new File("examples/DAGGRE.csv");;
+	// DAGGRE.csv and the two networks are test resources; there is no examples/ folder (#500)
+	private File csvFile = getTestResource("DAGGRE.csv");
+
+	private static File getTestResource(String name) {
+		try {
+			return new File(MarkovEngineCSVTest.class.getClassLoader().getResource(name).toURI());
+		} catch (Exception e) {
+			throw new IllegalStateException("Test resource not found: " + name, e);
+		}
+	}
 
 //	private File[] netFilesToTest = new File[] {new File(csvFile.getParent(),"DAGGRE1.net"), new File(csvFile.getParent(),"DAGGRE5p5.net")  };
 	private File[] netFilesToTest = new File[] { new File(csvFile.getParent(),"DAGGRE5p5.net"),new File(csvFile.getParent(),"DAGGRE1.net")  };

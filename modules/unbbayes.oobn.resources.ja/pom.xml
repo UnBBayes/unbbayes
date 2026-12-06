@@ -238,21 +238,21 @@
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.37.57-SNAPSHOT</version>
+				<version>4.38.64-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- This plugin has a dependency to, unbbayes.prs.oobn plugin -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.oobn</artifactId>
-				<version>1.3.3-SNAPSHOT</version>
+				<version>1.3.5-SNAPSHOT</version>
 			</dependency>
 			
 			<!-- unbbayes.prs.oobn plugin has a dependency to, unbbayes.prs.msbn plugin -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.prs.msbn</artifactId>
-				<version>1.1.3-SNAPSHOT</version>
+				<version>1.1.4-SNAPSHOT</version>
 			</dependency>
 			
 		<!-- JUnit 4.12+ for Surefire 3; the core only passes on mallet's 4.10 (#338) -->

@@ -39,7 +39,9 @@ if [ "$1" != "--no-build" ]; then
 			|| echo "  no ZIP for $1: $(grep -m1 "ERROR" "modules/$1/target/assembly.log" | sed -E "s/^\[ERROR\] //; s/.*(Error reading assemblies|Could not resolve dependencies|No assembly descriptors found)/\1/" | cut -c1-160)"' _
 fi
 
-CORE_ZIP="$(ls target/unbbayes-*-dist.zip | head -1)"
+# the newest version: target/ may still hold downloads of earlier versions, and checking against one
+# of those hides fixes in the core (#601)
+CORE_ZIP="$(ls target/unbbayes-*-dist.zip | sort -V | tail -1)"
 [ -f "$CORE_ZIP" ] || { echo "No core download in target/; run without --no-build"; exit 2; }
 
 rm -rf "$WORK"; mkdir -p "$WORK/base"
@@ -84,11 +86,43 @@ artifact_of() {
 	echo "$1" | sed -E 's/-[0-9][^-]*(-SNAPSHOT)?-dist$//'
 }
 
+# Jars that are in one folder of a ZIP in two versions (e.g. foo-1.2.1.jar and foo-1.3.3.jar): the ZIP
+# packed old builds left in target/, and which class wins depends on class-path order (#684)
+duplicate_jars() {
+	find "$1" -name '*.jar' | while read -r j; do
+		echo "$(dirname "$j")/$(basename "$j" | sed -E 's/-[0-9][^-]*(-SNAPSHOT)?\.jar$//')"
+	done | sort | uniq -d | sed "s:^$1::"
+}
+
+# The jar names of this repository's own artifacts (core and modules), as an extended regex alternation
+OWN_JARS="$( { echo unbbayes; for m in $MODULES; do
+	sed -n '/<parent>/,/<\/parent>/d; s:.*<artifactId>\(.*\)</artifactId>.*:\1:p' "modules/$m/pom.xml" | head -1
+done; } | sort -u | sed 's/\./\\./g' | paste -sd '|' -)"
+
 ok=0; failed=0; skipped=0; known=0; summary=()
 for zipdir in "$ZIPS"/*/; do
 	name="$(basename "$zipdir")"
 	if ! find "$zipdir" -name plugin.xml | grep -q .; then
 		skipped=$((skipped + 1)); summary+=("SKIP $name (no plugin.xml: not a plug-in)")
+		continue
+	fi
+	# A packaging fault, not a load failure: known-failures.txt does not cover it. Any jar in two versions
+	# fails the check. An UnBBayes jar (a module of this repository) means old builds were packed (#684);
+	# a third-party library means two dependencies bring different versions of it, and the module's pom
+	# must keep one (#685)
+	dups="$(duplicate_jars "$zipdir")"
+	own="$(echo "$dups" | grep -E "/($OWN_JARS)$" || true)"
+	if [ -n "$own" ]; then
+		failed=$((failed + 1)); summary+=("FAIL $name: two versions of the same plug-in jar (#684)")
+		echo "-- FAIL $name: two versions of the same plug-in jar in one folder (#684); build with clean"
+		echo "$own" | sed 's/^/   /'
+		continue
+	fi
+	others="$(echo "$dups" | grep -vE "/($OWN_JARS)$" | grep . || true)"
+	if [ -n "$others" ]; then
+		failed=$((failed + 1)); summary+=("FAIL $name: two versions of a library (#685)")
+		echo "-- FAIL $name: two versions of a library in one folder (#685); exclude one in the module's pom"
+		echo "$others" | sed 's/^/   /'
 		continue
 	fi
 	home="$WORK/check/$name"; mkdir -p "$WORK/check"

@@ -1,0 +1,53 @@
+package unbbayes.gui.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import unbbayes.util.ApplicationPropertyHolder;
+
+/**
+ * The switch that keeps Help &gt; UnBBayes Assistant out of release builds (issues #488, #489):
+ * shown in -SNAPSHOT builds, hidden in releases, and the {@code unbbayes.assistant} system
+ * property overrides both. Headless: it tests the rule, not the menu.
+ */
+public class AssistantReleaseSwitchTest {
+
+	@Test
+	public void snapshotsShowItReleasesDont() {
+		assertTrue(AssistantWindow.isOffered("4.37.62-SNAPSHOT", null));
+		assertFalse(AssistantWindow.isOffered("4.37.52", null));
+		assertFalse(AssistantWindow.isOffered("4.37.52-rc1", null));
+		assertFalse(AssistantWindow.isOffered(null, null));
+	}
+
+	@Test
+	public void propertyOverridesTheVersion() {
+		assertTrue(AssistantWindow.isOffered("4.37.52", "true"));
+		assertTrue(AssistantWindow.isOffered("4.37.52", " TRUE "));
+		assertFalse(AssistantWindow.isOffered("4.37.62-SNAPSHOT", "false"));
+		// blank means not set
+		assertTrue(AssistantWindow.isOffered("4.37.62-SNAPSHOT", "  "));
+		assertEquals("unbbayes.assistant", AssistantWindow.ENABLED_PROPERTY);
+	}
+
+	/** This checkout is a development build, so the app shows the item (main keeps it visible). */
+	@Test
+	public void thisBuildFollowsApplicationProperties() {
+		String version = ApplicationPropertyHolder.getProperty().getProperty("version");
+		String before = System.clearProperty(AssistantWindow.ENABLED_PROPERTY);
+		try {
+			assertEquals(version.endsWith("-SNAPSHOT"), AssistantWindow.isOffered());
+			System.setProperty(AssistantWindow.ENABLED_PROPERTY, "false");
+			assertFalse(AssistantWindow.isOffered());
+		} finally {
+			if (before == null) {
+				System.clearProperty(AssistantWindow.ENABLED_PROPERTY);
+			} else {
+				System.setProperty(AssistantWindow.ENABLED_PROPERTY, before);
+			}
+		}
+	}
+}

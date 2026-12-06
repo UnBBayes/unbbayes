@@ -11,7 +11,13 @@
     
     <runtime>
        	<!-- Because dist.xml creates the resources folder, we must include it -->
-        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.2-SNAPSHOT.jar" type="code" >
+        <!-- dist.xml ships the PR-OWL 2 RL definitions as pr-owl/pr-owl2rl.owl in the plug-in folder. Without
+             this library OWLAPICompatiblePROWL2RLIO cannot find them, fetches http://www.pr-owl.org/pr-owl2rl.owl,
+             which now redirects to https, and opening a file fails (#601). -->
+        <library type="resources" path="./" id="prowl2rl-definitions">
+        	<export prefix="*"/>
+        </library>
+        <library id="unbbayes.gui.mebn.prowl2rl" path="unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT.jar" type="code" >
         	<export prefix="*"/>
         </library>        
         <library type="code" path="lib/" id="lib">
@@ -48,16 +54,16 @@
         <library id="sesame-queryparser-api-2.7.14" path="lib/sesame-queryparser-api-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>   
-        <library id="sesame-queryparser-serql-2.7.14" path="lib/sesame-queryparser-serql-2.7.14.jar" type="code" >
+        <library id="sesame-queryparser-serql-2.7.14" path="lib/sesame-queryparser-serql-2.7.1.jar" type="code" >
         	<export prefix="*"/>
         </library>                    
-        <library id="sesame-queryparser-sparql-2.7.14" path="lib/sesame-queryparser-sparql-2.7.14.jar" type="code" >
+        <library id="sesame-queryparser-sparql-2.7.14" path="lib/sesame-queryparser-sparql-2.7.1.jar" type="code" >
         	<export prefix="*"/>
         </library>          
         <library id="sesame-queryresultio-api-2.7.14" path="lib/sesame-queryresultio-api-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>                              
-        <library id="sesame-queryresultio-sparqlxml-2.7.14" path="lib/sesame-queryresultio-sparqlxml-2.7.14.jar" type="code" >
+        <library id="sesame-queryresultio-sparqlxml-2.7.14" path="lib/sesame-queryresultio-sparqlxml-2.7.1.jar" type="code" >
         	<export prefix="*"/>
         </library>        
         <library id="sesame-repository-api-2.7.14" path="lib/sesame-repository-api-2.7.14.jar" type="code" >
@@ -87,12 +93,20 @@
         <library id="sesame-rio-languages-2.7.14" path="lib/sesame-rio-languages-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>   
-        <library id="sesame-rio-ntriples-2.7.14" path="lib/sesame-rio-ntriples-2.7.14.jar" type="code" >
+        <library id="sesame-rio-ntriples-2.7.14" path="lib/sesame-rio-ntriples-2.7.1.jar" type="code" >
         	<export prefix="*"/>
         </library>                                               
         <library id="sesame-rio-rdfxml-2.7.14" path="lib/sesame-rio-rdfxml-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>                                   
+        <!-- Formats with contexts, for getStatements (#606): GraphDB 10 answers a TriG request (application/x-trig) as
+             application/trig, which Sesame 2.7 does not match, so the client must also accept binary RDF or TriX. -->
+        <library id="sesame-rio-binary-2.7.1" path="lib/sesame-rio-binary-2.7.1.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
+        <library id="sesame-rio-trix-2.7.1" path="lib/sesame-rio-trix-2.7.1.jar" type="code" >
+        	<export prefix="*"/>
+        </library>
         <library id="sesame-rio-trig-2.7.14" path="lib/sesame-rio-trig-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>   
@@ -102,16 +116,16 @@
         <library id="sesame-sail-api-2.7.14" path="lib/sesame-sail-api-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>   
-        <library id="sesame-inferencer-api-2.7.14" path="lib/sesame-inferencer-api-2.7.14.jar" type="code" >
+        <library id="sesame-inferencer-api-2.7.14" path="lib/sesame-sail-inferencer-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>                           
-        <library id="sesame-memory-api-2.7.14" path="lib/sesame-memory-api-2.7.14.jar" type="code" >
+        <library id="sesame-memory-api-2.7.14" path="lib/sesame-sail-memory-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>  
         <library id="sesame-util-2.7.14-2.7.14" path="lib/sesame-util-2.7.14.jar" type="code" >
         	<export prefix="*"/>
         </library>
-        <library id="slf4j-api-1.6.1" path="lib/slf4j-api-1.6.1.jar" type="code" >
+        <library id="slf4j-api-1.6.1" path="lib/slf4j-api-1.7.5.jar" type="code" >
         	<export prefix="*"/>
         </library>                          
     </runtime>
