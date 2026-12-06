@@ -31,7 +31,6 @@ Check, in this order:
    claim, and what is missing (experiments, baselines, related work). Say plainly when the answer
    is "no, and that's fine: it is a good tutorial".
 
-Write the review in the format of `reviews/README.md` of the ai-prep repo when asked to save it, or
-as a PR review otherwise, starting with `Agent-Role: research-scientist`. Rank findings by severity
+Post the review as a PR review, starting with `Agent-Role: research-scientist`. Rank findings by severity
 (high, medium, low), each with the location, the problem, and a suggested fix. End with a verdict:
 **APPROVE**, **REVISE** (list what must change) or **REJECT** (the note is wrong at its core).
