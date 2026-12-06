@@ -583,7 +583,7 @@ public class NetworkSession {
 				if (row >= 0) {
 					throw new ActionException(ActionException.INVALID_TABLE,
 							"the table of " + node.getName() + " is not a distribution in "
-									+ layout.describeRow(row) + " (it sums to " + round(layout.rowSum(row)) + ")",
+									+ layout.describeRow(row) + " (" + layout.describeProblem(row) + ")",
 							"Set the table with set_cpt; every row must sum to 1.");
 				}
 			}
