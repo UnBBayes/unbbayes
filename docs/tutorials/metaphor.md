@@ -16,7 +16,7 @@ In this page a child's findings point to a heart defect, step by step, then the 
 *Asia* network. It takes about five minutes.
 
 *Em português: [Experimentar os plug-ins de metáfora](../pt/metafora.md).
-Without the window, from Java code: [Diagnose with the metaphor API](metaphor-api.md).*
+Without the window, from Java code: [The metaphor plug-ins with the API](metaphor-api.md).*
 
 Before you start, [install and run UnBBayes](../get-started/install.md). The AFIN part uses the *Asia* network of
 [Your first Bayesian network](../get-started/first-network.md).
@@ -169,5 +169,5 @@ guesses an individual's sex and age from features of the skull. That network doe
 
 ## Next steps
 
-- [Diagnose with the metaphor API](metaphor-api.md): the same findings and diagnoses from Java code.
+- [The metaphor plug-ins with the API](metaphor-api.md): the same findings and diagnoses from Java code.
 - [Your first Bayesian network](../get-started/first-network.md): the *Asia* network in the editor.

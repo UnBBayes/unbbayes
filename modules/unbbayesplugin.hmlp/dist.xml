@@ -44,7 +44,7 @@
       <directory>target/</directory>
       <outputDirectory>${artifactId}-${version}/</outputDirectory>
       <includes>
-        <include>*.jar</include>
+        <include>${project.build.finalName}.jar</include>
       </includes>
     </fileSet>
     <fileSet>

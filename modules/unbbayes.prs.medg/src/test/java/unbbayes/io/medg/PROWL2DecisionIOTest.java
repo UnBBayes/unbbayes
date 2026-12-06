@@ -9,6 +9,7 @@ import java.net.URISyntaxException;
 
 import junit.framework.TestCase;
 import unbbayes.io.exception.LoadException;
+import unbbayes.io.medg.owlapi.IPROWL2DecisionModelUser;
 import unbbayes.prs.mebn.MultiEntityBayesianNetwork;
 
 /**
@@ -34,6 +35,24 @@ public class PROWL2DecisionIOTest extends TestCase {
 	}
 
 	
+	/**
+	 * The PR-OWL 2 Decision definitions and the ontologies they import resolve to the copies the plug-in ships,
+	 * so loading a MEDG file needs no network: pr-owl.org answers these IRIs with an HTML redirect (#681).
+	 */
+	public final void testImportsResolveToLocalCopies() {
+		PROWL2DecisionIO io = (PROWL2DecisionIO) PROWL2DecisionIO.getInstance();
+		org.semanticweb.owlapi.model.OWLOntologyIRIMapper mapper = io.getPROWL2DecisionDefinitionIRIMapper();
+		for (String iri : new String[] { IPROWL2DecisionModelUser.PROWL2_DECISION_URI,
+				"http://www.pr-owl.org/pr-owl2.owl", "http://www.pr-owl.org/pr-owl2-base.owl",
+				"http://www.pr-owl.org/pr-owl-ssbn.owl" }) {
+			org.semanticweb.owlapi.model.IRI local = mapper.getDocumentIRI(org.semanticweb.owlapi.model.IRI.create(iri));
+			assertNotNull(iri, local);
+			assertEquals(iri, "file", local.getScheme());
+		}
+		assertNull("other IRIs are left to the OWL API",
+				mapper.getDocumentIRI(org.semanticweb.owlapi.model.IRI.create("http://example.org/other.owl")));
+	}
+
 	/**
 	 * Test method for {@link PROWL2DecisionIO#load(File)}, to check that punning individuals (individuals with
 	 * same URI of the class it belongs to) is supported.

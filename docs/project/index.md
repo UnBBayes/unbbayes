@@ -4,6 +4,8 @@ UnBBayes was created at the University of Brasília (UnB). Its authors include r
 George Mason University (see [`paper.md`](../../paper.md)). It is free software under the GNU Lesser General Public License v3
 (see [`LICENSE.txt`](../../LICENSE.txt)).
 
+- [What's new](whats-new.md): the changes since 4.22.18; release news is on the
+  [home site's News page](https://unbbayes.github.io/news/).
 - [Wiki home page](../wiki/home.md): the project overview from the SourceForge wiki, with related
   projects.
 - [License](../wiki/license.md)

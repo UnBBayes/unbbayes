@@ -652,12 +652,12 @@ public class UnBMinerFrame extends JFrame {
 				.getString("evaluation")/* , icon */);
 		optionsItem = new JMenuItem(
 				resource.getString("preferences"), opcaoglobalIcon);
-		JMenuItem discretizeItem = new JMenuItem("Discretizar");
+		JMenuItem discretizeItem = new JMenuItem(resource.getString("discretize"));
 		// ///////////
-		JMenuItem cnmItem = new JMenuItem("Combinatorial Neural Model"/* , icon */);
-		JMenuItem c45Item = new JMenuItem("C4.5 Classifier"/* , icon */);
-		JMenuItem bayesianItem = new JMenuItem("Bayesian Learning"/* , icon */);
-		JMenuItem neuralNetworkItem = new JMenuItem("Neural Network"/* , icon */);
+		JMenuItem cnmItem = new JMenuItem(resource.getString("cnmClassifier")/* , icon */);
+		JMenuItem c45Item = new JMenuItem(resource.getString("c45Classifier")/* , icon */);
+		JMenuItem bayesianItem = new JMenuItem(resource.getString("bayesianLearning")/* , icon */);
+		JMenuItem neuralNetworkItem = new JMenuItem(resource.getString("neuralNetwork")/* , icon */);
 
 		JMenuItem batchEvaluationItem;
 		batchEvaluationItem = new JMenuItem(resource
