@@ -167,7 +167,7 @@ nav:
           - Learn a decision tree with UnBMiner: tutorials/data-mining.md
           - Learn a decision tree with the API: tutorials/data-mining-api.md
           - Try multi-entity decision graphs: tutorials/medg.md
-          - Try MEDG with the API: tutorials/medg-api.md
+          - Try multi-entity decision graphs with the API: tutorials/medg-api.md
   - User guide:
       - user-guide/index.md
       - The Bayesian network editor: user-guide/editor.md

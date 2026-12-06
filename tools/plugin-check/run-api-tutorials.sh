@@ -24,7 +24,8 @@
 #                          a server, or a bug stops it); the script prints the reason, and the page says it too
 # The program is compiled and run against that plug-in's installed download, with the download's jar, its
 # lib/ folder, every plug-in jar in its plugins/ folder and every folder a plugin.xml declares as a resource
-# library (the plug-in loader puts those on the class path too) on the class path, the way the page tells readers to run it. Arguments are paths from the repository root, where the program runs.
+# library (the plug-in loader puts those on the class path too) on the class path, the way the page tells
+# readers to run it. Arguments are paths from the repository root, where the program runs.
 # A page that uses several plug-ins names them all, separated by commas (no spaces), e.g.
 #   plugin=unbbayes.simulation.sampling.GibbsSampling,unbbayes.simulation.likelihoodweighting.inference
 # The program then runs on the first one's installed download, with the plug-in jars of the others' installed
