@@ -16,7 +16,11 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -26,6 +30,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
@@ -42,6 +47,14 @@ import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.event.HyperlinkEvent;
 
+import org.commonmark.ext.gfm.tables.TablesExtension;
+import org.commonmark.parser.Parser;
+import org.commonmark.renderer.html.HtmlRenderer;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import com.formdev.flatlaf.FlatClientProperties;
+
 import unbbayes.actions.ActionRegistry;
 import unbbayes.assistant.Assistant;
 import unbbayes.assistant.AssistantSettings;
@@ -57,9 +70,12 @@ import unbbayes.util.DocsLinks;
  * the model service, and a chat about the network open in the editor. The engine is
  * {@link Assistant}; this class only shows its turns and runs it off the Swing thread.
  * <p>
- * Changes the model proposes are listed with Apply and Reject buttons; the network changes
- * only on Apply, as one undo step. Numbers in an answer that no tool produced are flagged
- * under it.
+ * Changes the model makes run at once, in the editor, and show as a card listing them in plain
+ * words with an Undo link (issue #702); the changed nodes are selected on the canvas. With "Ask
+ * before changing my network" set, they are listed with Apply and Reject buttons instead, and
+ * the network changes only on Apply. Either way a change is one step of the editor's undo
+ * history. Answers are Markdown, tables included. Numbers in an answer that no tool produced
+ * are flagged under it.
  */
 public class AssistantPanel extends JPanel {
 
@@ -87,6 +103,10 @@ public class AssistantPanel extends JPanel {
 
 	private static final String SETUP = "setup";
 	private static final String CHAT = "chat";
+	/** Links the conversation handles itself: {@code undo/ID}, {@code redo/ID}, {@code ask/N}. */
+	static final String LINK = "unbbayes-assistant:";
+	/** How many example questions the welcome note offers ({@code example1} ...). */
+	private static final int EXAMPLES = 3;
 
 	private final ResourceBundle text;
 	private final Locale locale;
@@ -114,16 +134,19 @@ public class AssistantPanel extends JPanel {
 	private List<String> ollamaModels;
 
 	// chat card
-	private final JLabel providerLabel = new JLabel();
+	private final JCheckBox askFirstBox = new JCheckBox();
 	private final JLabel modelLabel = new JLabel();
 	private final JEditorPane conversation = new JEditorPane();
 	private final JScrollPane conversationScroll = new JScrollPane(conversation);
-	private final StringBuilder html = new StringBuilder();
+	/** The conversation: HTML fragments, and changes, whose cards are drawn as they are now. */
+	private final List<Object> parts = new ArrayList<Object>();
+	/** The changes shown, by id, for their Undo and Redo links. */
+	private final Map<Integer, Assistant.Change> changes = new HashMap<Integer, Assistant.Change>();
 	private final JPanel proposalPanel = new JPanel(new BorderLayout(4, 4));
 	private final JLabel proposalList = new JLabel();
 	private final JButton applyButton = new JButton();
 	private final JButton rejectButton = new JButton();
-	private final JTextArea input = new JTextArea(3, 30);
+	private final JTextArea input = new PlaceholderTextArea();
 	private final JButton sendButton = new JButton();
 	private final JLabel status = new JLabel(" ");
 
@@ -211,6 +234,10 @@ public class AssistantPanel extends JPanel {
 		c.gridx = 0;
 		c.gridwidth = 2;
 		c.gridy++;
+		askFirstBox.setText(text("askFirst"));
+		askFirstBox.setToolTipText(text("askFirstNote"));
+		form.add(askFirstBox, c);
+		c.gridy++;
 		form.add(privacyNote, c);
 		c.gridy++;
 		form.add(ollamaNote, c);
@@ -270,6 +297,7 @@ public class AssistantPanel extends JPanel {
 			urlField.setText(settings.getBaseUrl());
 			keyField.setText(settings.getApiKey() == null ? "" : settings.getApiKey());
 		}
+		askFirstBox.setSelected(settings.isAskFirst());
 		setupMessage.setText(" ");
 		cards.show(this, SETUP);
 	}
@@ -307,6 +335,8 @@ public class AssistantPanel extends JPanel {
 		next.setBaseUrl(urlField.getText().trim());
 		String key = new String(keyField.getPassword()).trim();
 		next.setApiKey(key.isEmpty() ? null : key);
+		next.setAskFirst(askFirstBox.isSelected());
+		next.setReasoningEffort(settings.getReasoningEffort()); // not on this screen: keep it
 		if (!next.isComplete()) {
 			setupMessage.setText(text("incomplete"));
 			return;
@@ -326,46 +356,51 @@ public class AssistantPanel extends JPanel {
 	// chat
 
 	private JComponent buildChat() {
-		JPanel panel = new JPanel(new BorderLayout(0, 6));
-		panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+		JPanel panel = new JPanel(new BorderLayout(0, 8));
+		panel.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
 
-		// two rows: the service, then the model with the buttons, so long names never clip
-		JPanel header = new JPanel(new BorderLayout(0, 2));
-		providerLabel.setFont(providerLabel.getFont().deriveFont(Font.BOLD));
-		header.add(providerLabel, BorderLayout.NORTH);
-		JPanel subRow = new JPanel(new BorderLayout());
-		subRow.add(modelLabel, BorderLayout.CENTER);
-		header.add(subRow, BorderLayout.CENTER);
-		JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-		JButton newChat = new JButton(text("newChat"));
+		// one compact row: the model as a pill (the service in its tooltip), then two quiet buttons
+		JPanel header = new JPanel(new BorderLayout(6, 0));
+		modelLabel.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
+		modelLabel.setOpaque(true);
+		modelLabel.putClientProperty(FlatClientProperties.STYLE, "arc: 999");
+		JPanel pill = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		pill.add(new RoundedLabelHolder(modelLabel));
+		header.add(pill, BorderLayout.CENTER);
+		JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+		JButton newChat = quietButton(text("newChat"));
 		newChat.addActionListener(e -> newChat());
-		JButton setup = new JButton(text("settings"));
+		JButton setup = quietButton(text("settings"));
 		setup.addActionListener(e -> showSetup());
 		headerButtons.add(newChat);
 		headerButtons.add(setup);
-		subRow.add(headerButtons, BorderLayout.EAST);
+		header.add(headerButtons, BorderLayout.EAST);
 		panel.add(header, BorderLayout.NORTH);
 
 		conversation.setContentType("text/html");
 		conversation.setEditable(false);
+		conversation.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
 		conversation.addHyperlinkListener(e -> {
-			if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED && e.getURL() != null) {
-				browse(e.getURL().toString());
+			if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
+				link(e.getDescription());
 			}
 		});
+		conversationScroll.setBorder(BorderFactory.createEmptyBorder());
 		panel.add(conversationScroll, BorderLayout.CENTER);
 
 		JPanel south = new JPanel();
 		south.setLayout(new BoxLayout(south, BoxLayout.Y_AXIS));
-		proposalPanel.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createLineBorder(accentColor()), BorderFactory.createEmptyBorder(6, 6, 6, 6)));
+		proposalPanel.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(accentColor(), 12),
+				BorderFactory.createEmptyBorder(8, 10, 8, 10)));
 		JLabel proposalTitle = new JLabel(text("proposalTitle"));
 		proposalTitle.setFont(proposalTitle.getFont().deriveFont(Font.BOLD));
 		proposalPanel.add(proposalTitle, BorderLayout.NORTH);
 		proposalPanel.add(proposalList, BorderLayout.CENTER);
 		JPanel decide = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+		decide.setOpaque(false);
 		applyButton.setText(text("apply"));
 		rejectButton.setText(text("reject"));
+		applyButton.putClientProperty(FlatClientProperties.STYLE, "font: bold");
 		applyButton.addActionListener(e -> decide(true));
 		rejectButton.addActionListener(e -> decide(false));
 		decide.add(rejectButton);
@@ -375,10 +410,18 @@ public class AssistantPanel extends JPanel {
 		proposalPanel.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(proposalPanel);
 
-		JPanel inputRow = new JPanel(new BorderLayout(6, 0));
+		// the message box: a rounded field with the send button inside it
+		JPanel inputBox = new JPanel(new BorderLayout(6, 0));
+		inputBox.setBorder(BorderFactory.createCompoundBorder(new RoundedBorder(borderColor(), 16),
+				BorderFactory.createEmptyBorder(6, 10, 6, 6)));
+		inputBox.setBackground(fieldBackground());
+		input.setRows(2);
 		input.setLineWrap(true);
 		input.setWrapStyleWord(true);
+		input.setOpaque(false);
+		input.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
 		input.setToolTipText(text("inputHint"));
+		input.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, text("inputPlaceholder"));
 		input.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "send");
 		input.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, KeyEvent.SHIFT_DOWN_MASK), "newline");
 		input.getActionMap().put("send", new AbstractAction() {
@@ -395,29 +438,62 @@ public class AssistantPanel extends JPanel {
 				input.replaceSelection("\n");
 			}
 		});
-		inputRow.add(new JScrollPane(input), BorderLayout.CENTER);
-		sendButton.setText(text("send"));
+		JScrollPane inputScroll = new JScrollPane(input);
+		inputScroll.setBorder(BorderFactory.createEmptyBorder());
+		inputScroll.setOpaque(false);
+		inputScroll.getViewport().setOpaque(false);
+		inputBox.add(inputScroll, BorderLayout.CENTER);
+		sendButton.setText("↑"); // an up arrow, as in most chat apps; the name is the tooltip
+		sendButton.setToolTipText(text("send"));
+		sendButton.getAccessibleContext().setAccessibleName(text("send"));
+		sendButton.setFont(sendButton.getFont().deriveFont(Font.BOLD, sendButton.getFont().getSize2D() + 2f));
+		sendButton.putClientProperty(FlatClientProperties.STYLE, "arc: 999; borderWidth: 0; focusWidth: 0; "
+				+ "innerFocusWidth: 0; margin: 2,8,2,8; background: $Component.accentColor; foreground: #ffffff");
 		sendButton.addActionListener(e -> send());
-		inputRow.add(sendButton, BorderLayout.EAST);
-		inputRow.setAlignmentX(LEFT_ALIGNMENT);
+		JPanel sendHolder = new JPanel(new BorderLayout());
+		sendHolder.setOpaque(false);
+		sendHolder.add(sendButton, BorderLayout.SOUTH);
+		inputBox.add(sendHolder, BorderLayout.EAST);
+		inputBox.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(Box.createVerticalStrut(6));
-		south.add(inputRow);
+		south.add(inputBox);
 		status.setForeground(UIManager.getColor("Label.disabledForeground"));
+		status.setFont(status.getFont().deriveFont(status.getFont().getSize2D() - 1f));
+		status.setBorder(BorderFactory.createEmptyBorder(4, 4, 0, 0));
 		status.setAlignmentX(LEFT_ALIGNMENT);
 		south.add(status);
 		panel.add(south, BorderLayout.SOUTH);
 		return panel;
 	}
 
+	/** A borderless toolbar-style button, for the header. */
+	private static JButton quietButton(String label) {
+		JButton ret = new JButton(label);
+		ret.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+		return ret;
+	}
+
 	private void showChat() {
 		Provider provider = settings.getProvider();
-		providerLabel.setText(text("provider." + provider.name()));
-		modelLabel.setText(settings.getModel() + " \u00b7 " + (provider.isLocal() ? text("local") : text("cloud")));
-		if (html.length() == 0) {
-			note(text("welcome"));
+		modelLabel.setText(settings.getModel() + " · " + (provider.isLocal() ? text("local") : text("cloud")));
+		modelLabel.setToolTipText(text("provider." + provider.name()));
+		modelLabel.setBackground(mix(panelBackground(), UIManager.getColor("Label.foreground"), 0.08));
+		if (parts.isEmpty()) {
+			welcome();
 		}
 		cards.show(this, CHAT);
 		input.requestFocusInWindow();
+	}
+
+	/** The welcome note and a few example questions, which send themselves when clicked. */
+	private void welcome() {
+		note(text(settings.isAskFirst() ? "welcomeAskFirst" : "welcome"));
+		StringBuilder examples = new StringBuilder("<div class='examples'>");
+		for (int i = 1; i <= EXAMPLES; i++) {
+			examples.append("<a href='" + LINK + "ask/" + i + "'>").append(escape(text("example" + i)))
+					.append("</a><br>");
+		}
+		append(examples.append("</div>").toString());
 	}
 
 	/** Forgets the conversation; the network is unchanged. */
@@ -427,9 +503,9 @@ public class AssistantPanel extends JPanel {
 		}
 		assistant = null;
 		target = null;
-		html.setLength(0);
+		parts.clear();
 		hideProposal();
-		note(text("welcome"));
+		welcome();
 	}
 
 	/** Sends the input box's text. */
@@ -449,10 +525,11 @@ public class AssistantPanel extends JPanel {
 			}
 			target = current;
 			assistant = new Assistant(new ChatClient(settings, transport), current.getWorkspace(), registry,
-					new DocsSearch(DocsLinks.base(), transport), locale);
+					new DocsSearch(DocsLinks.base(), transport), locale, settings.isAskFirst());
+			assistant.setStepName(text("stepName"));
 		}
 		input.setText("");
-		message(text("you"), question, false);
+		userMessage(question);
 		run(new Work() {
 			public Assistant.Turn call() throws ChatClient.ChatException {
 				return assistant.ask(question);
@@ -460,7 +537,7 @@ public class AssistantPanel extends JPanel {
 		});
 	}
 
-	/** Applies or rejects the pending proposal. */
+	/** Applies or rejects the pending proposal (the "Ask before changing" mode). */
 	private void decide(final boolean apply) {
 		if (busy || assistant == null || assistant.getPending() == null) {
 			return;
@@ -476,6 +553,58 @@ public class AssistantPanel extends JPanel {
 				return apply ? assistant.apply() : assistant.reject(null);
 			}
 		});
+	}
+
+	/** Follows a link in the conversation: undo, redo, an example question, or a web page. */
+	private void link(String href) {
+		if (href == null) {
+			return;
+		}
+		if (!href.startsWith(LINK)) {
+			browse(href);
+			return;
+		}
+		String[] what = href.substring(LINK.length()).split("/", 2);
+		if (what.length < 2) {
+			return;
+		}
+		if ("ask".equals(what[0])) {
+			input.setText(text("example" + what[1]));
+			send();
+			return;
+		}
+		Assistant.Change change = changes.get(Integer.valueOf(what[1]));
+		if (change == null || busy || assistant == null) {
+			return;
+		}
+		if ("undo".equals(what[0])) {
+			undo(change);
+		} else if ("redo".equals(what[0])) {
+			redo(change);
+		}
+	}
+
+	/**
+	 * Takes back a change. If the user changed the network after it, the card cannot take it
+	 * back alone (it would take their edit too): the status line says to use Edit &gt; Undo.
+	 */
+	void undo(Assistant.Change change) {
+		if (!change.isUndone() && !assistant.undo(change)) {
+			status.setText(text(target != null && !target.isEditable() ? "compiledMode" : "undoBlocked"));
+		} else {
+			status.setText(" ");
+		}
+		render();
+	}
+
+	/** Puts back an undone change, if nothing was done after the undo. */
+	void redo(Assistant.Change change) {
+		if (change.isUndone() && !assistant.redo(change)) {
+			status.setText(text(target != null && !target.isEditable() ? "compiledMode" : "redoBlocked"));
+		} else {
+			status.setText(" ");
+		}
+		render();
 	}
 
 	/** One call to the engine, off the Swing thread. */
@@ -525,13 +654,23 @@ public class AssistantPanel extends JPanel {
 		status.setText(busy ? text("thinking") : " ");
 	}
 
-	/** Shows a turn: what ran, the answer, flags, sources and any proposal. */
+	/** Shows a turn: what ran, the answer, flags, sources, the changes made and any proposal. */
 	void show(Assistant.Turn turn) {
-		StringBuilder body = new StringBuilder();
+		// what ran, then the changes made, then the answer that talks about them
+		StringBuilder ran = new StringBuilder();
 		for (Assistant.Step step : turn.getSteps()) {
-			body.append("<div class='step'>").append(escape(step.isOk() ? text("ran", step.getTool())
-					: text("failed", step.getTool()))).append(": ").append(escape(step.getSummary())).append("</div>");
+			ran.append("<div class='step'>").append(step.isOk() ? "&#10003; " : "&#10007; ")
+					.append(escape(step.isOk() ? text("ran", step.getTool()) : text("failed", step.getTool())))
+					.append(" &middot; ").append(escape(step.getSummary())).append("</div>");
 		}
+		if (ran.length() > 0) {
+			parts.add("<div class='steps'>" + ran + "</div>");
+		}
+		for (Assistant.Change change : turn.getChanges()) {
+			changes.put(change.getId(), change);
+			parts.add(change);
+		}
+		StringBuilder body = new StringBuilder("<div class='msg'>");
 		if (!turn.getText().trim().isEmpty()) {
 			body.append(markdown(turn.getText()));
 		}
@@ -547,11 +686,12 @@ public class AssistantPanel extends JPanel {
 			}
 			body.append("</div>");
 		}
-		append("<div class='msg'><b>" + escape(text("assistant")) + "</b><br>" + body + "</div>");
+		parts.add(body.append("</div>").toString());
+		render();
 		if (turn.getProposal() != null) {
 			StringBuilder list = new StringBuilder("<html>");
-			for (String line : turn.getProposal().describe()) {
-				list.append("&bull; <code>").append(escape(line)).append("</code><br>");
+			for (ChatClient.ToolCall call : turn.getProposal().getCalls()) {
+				list.append("&bull; ").append(escape(describe(call, null))).append("<br>");
 			}
 			proposalList.setText(list.append("</html>").toString());
 			applyButton.setToolTipText(target.isEditable() ? null : text("compiledMode"));
@@ -562,14 +702,104 @@ public class AssistantPanel extends JPanel {
 		revalidate();
 	}
 
+	/**
+	 * A change, as a card: what changed in plain words, with Undo (or Redo once undone). Shown in
+	 * red if it removed something, so a deleted node is hard to miss; greyed when undone.
+	 */
+	String card(Assistant.Change change) {
+		boolean undone = change.isUndone();
+		boolean removes = false;
+		StringBuilder lines = new StringBuilder();
+		List<JSONObject> results = change.getResults();
+		for (int i = 0; i < change.getCalls().size(); i++) {
+			ChatClient.ToolCall call = change.getCalls().get(i);
+			boolean removal = call.getName().startsWith("remove_");
+			removes |= removal;
+			lines.append(removal ? "&minus; " : "+ ").append(escape(describe(call, results.get(i)))).append("<br>");
+		}
+		String kind = undone ? "undone" : removes ? "removed" : "changed";
+		Color[] colours = cardColours(kind);
+		// Swing's HTML view ignores CSS padding and multiple classes on tables: attributes it is
+		String style = " style='color: " + hex(colours[1], "#000000") + "'";
+		StringBuilder ret = new StringBuilder("<table class='card' data-kind='").append(kind)
+				.append("' width='100%' cellspacing='0' cellpadding='6' bgcolor='").append(hex(colours[0], "#eeeeee"))
+				.append("'><tr><td").append(style).append("><b>").append(undone ? "&#8630; " : "&#10022; ")
+				.append(escape(text(undone ? "changeUndone" : "changed"))).append("</b></td><td align='right'>");
+		if (change.isUndoable()) {
+			String action = undone ? "redo" : "undo";
+			ret.append("<a href='").append(LINK).append(action).append('/').append(change.getId()).append("'>")
+					.append(escape(text(action))).append("</a>");
+		}
+		ret.append("</td></tr><tr><td colspan='2' class='cardbody'").append(style).append(">").append(lines)
+				.append("</td></tr></table>");
+		return ret.toString();
+	}
+
+	/** A card's background and text colours: green for a change, red for a removal, grey when undone. */
+	private static Color[] cardColours(String kind) {
+		Color fg = UIManager.getColor("Label.foreground");
+		Color bg = panelBackground();
+		if ("undone".equals(kind)) {
+			return new Color[] { mix(bg, fg, 0.06), UIManager.getColor("Label.disabledForeground") };
+		}
+		Color hue = "removed".equals(kind) ? new Color(0xd0, 0x3e, 0x3e) : new Color(0x2e, 0x9d, 0x5b);
+		return new Color[] { mix(bg, hue, 0.14), mix(fg, hue, 0.55) };
+	}
+
+	/**
+	 * One edit in plain words, e.g. "Added node Fever (yes, no)" or "Linked B → Fever". Uses the
+	 * result's real names when there is one (the core resolves labels such as "bronchitis").
+	 */
+	String describe(ChatClient.ToolCall call, JSONObject result) {
+		JSONObject args = call.getArguments();
+		JSONObject data = result == null ? new JSONObject() : result;
+		String name = data.optString("name", args.optString("name", ""));
+		String from = data.optString("from", args.optString("from", ""));
+		String to = data.optString("to", args.optString("to", ""));
+		String node = data.optString("node", args.optString("node", name));
+		JSONArray states = data.has("states") ? data.optJSONArray("states") : args.optJSONArray("states");
+		String stateList = states == null ? "" : join(states);
+		switch (call.getName()) {
+		case "add_node":
+			return text("did.add_node", name, stateList);
+		case "remove_node":
+			return text("did.remove_node", args.optString("name", name));
+		case "rename_node":
+			return text("did.rename_node", data.optString("oldName", args.optString("name", "")),
+					data.optString("name", args.optString("new_name", "")));
+		case "set_states":
+			return text("did.set_states", name, stateList);
+		case "add_edge":
+			return text("did.add_edge", from, to);
+		case "remove_edge":
+			return text("did.remove_edge", from, to);
+		case "set_cpt":
+			return text("did.set_cpt", node);
+		default:
+			return call.getName() + " " + args;
+		}
+	}
+
+	private static String join(JSONArray values) {
+		StringBuilder ret = new StringBuilder();
+		for (int i = 0; i < values.length(); i++) {
+			ret.append(i == 0 ? "" : ", ").append(values.opt(i));
+		}
+		return ret.toString();
+	}
+
 	private void hideProposal() {
 		proposalPanel.setVisible(false);
 		input.setEnabled(true);
 		sendButton.setEnabled(true);
 	}
 
-	private void message(String who, String body, boolean html) {
-		append("<div class='msg'><b>" + escape(who) + "</b><br>" + (html ? body : markdown(body)) + "</div>");
+	/** The user's message, as a tinted bubble on the right. */
+	private void userMessage(String body) {
+		append("<table width='100%' cellspacing='0' cellpadding='0' class='row'><tr><td width='18%'></td><td>"
+				+ "<table width='100%' cellspacing='0' cellpadding='8' bgcolor='"
+				+ hex(mix(panelBackground(), accentColor(), 0.16), "#e3ecff") + "'><tr><td>"
+				+ escape(body).replace("\n", "<br>") + "</td></tr></table></td></tr></table>");
 	}
 
 	private void note(String s) {
@@ -577,9 +807,22 @@ public class AssistantPanel extends JPanel {
 	}
 
 	private void append(String fragment) {
-		html.append(fragment);
-		conversation.setText("<html><head><style>" + css() + "</style></head><body>" + html + "</body></html>");
+		parts.add(fragment);
+		render();
+	}
+
+	/** Redraws the conversation; change cards are drawn as they are now (undone or not). */
+	void render() {
+		conversation.setText("<html><head><style>" + css() + "</style></head><body>" + body() + "</body></html>");
 		SwingUtilities.invokeLater(this::scrollToEnd);
+	}
+
+	private String body() {
+		StringBuilder ret = new StringBuilder();
+		for (Object part : parts) {
+			ret.append(part instanceof Assistant.Change ? card((Assistant.Change) part) : part);
+		}
+		return ret.toString();
 	}
 
 	/** Shows the end of the conversation. */
@@ -626,33 +869,129 @@ public class AssistantPanel extends JPanel {
 		}
 	}
 
+	/** A text area that shows its placeholder (FlatLaf's client property) in grey while empty. */
+	private static final class PlaceholderTextArea extends JTextArea {
+		private static final long serialVersionUID = 1L;
+
+		PlaceholderTextArea() {
+			super(2, 30);
+		}
+
+		@Override
+		protected void paintComponent(java.awt.Graphics g) {
+			super.paintComponent(g);
+			Object placeholder = getClientProperty(FlatClientProperties.PLACEHOLDER_TEXT);
+			if (getDocument().getLength() == 0 && placeholder != null) {
+				java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+				g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+						java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+				g2.setColor(UIManager.getColor("Label.disabledForeground"));
+				g2.setFont(getFont());
+				Insets in = getInsets();
+				g2.drawString(placeholder.toString(), in.left, in.top + g2.getFontMetrics().getAscent());
+				g2.dispose();
+			}
+		}
+	}
+
+	/** A rounded outline; the component's background is painted inside it with the same corners. */
+	static final class RoundedBorder extends javax.swing.border.AbstractBorder {
+		private static final long serialVersionUID = 1L;
+		private final Color color;
+		private final int arc;
+
+		RoundedBorder(Color color, int arc) {
+			this.color = color;
+			this.arc = arc;
+		}
+
+		@Override
+		public void paintBorder(java.awt.Component c, java.awt.Graphics g, int x, int y, int width, int height) {
+			java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+			g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			// clear the square corners outside the curve to the parent's colour, then the outline
+			if (c.getParent() != null) {
+				java.awt.geom.Area corners = new java.awt.geom.Area(new java.awt.Rectangle(x, y, width, height));
+				corners.subtract(new java.awt.geom.Area(
+						new java.awt.geom.RoundRectangle2D.Float(x, y, width - 1, height - 1, arc, arc)));
+				g2.setColor(c.getParent().getBackground());
+				g2.fill(corners);
+			}
+			g2.setColor(color);
+			g2.draw(new java.awt.geom.RoundRectangle2D.Float(x, y, width - 1, height - 1, arc, arc));
+			g2.dispose();
+		}
+
+		@Override
+		public Insets getBorderInsets(java.awt.Component c) {
+			return new Insets(1, 1, 1, 1);
+		}
+	}
+
+	/** Paints a label's background as a pill (outside FlatLaf, labels have square corners). */
+	private static final class RoundedLabelHolder extends JPanel {
+		private static final long serialVersionUID = 1L;
+		private final JLabel label;
+
+		RoundedLabelHolder(JLabel label) {
+			super(new BorderLayout());
+			this.label = label;
+			label.setOpaque(false);
+			setOpaque(false);
+			add(label);
+		}
+
+		@Override
+		protected void paintComponent(java.awt.Graphics g) {
+			java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+			g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+			g2.setColor(label.getBackground());
+			g2.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+			g2.dispose();
+		}
+	}
+
 	/** Colours from the look and feel, so the panel follows the light and dark themes. */
 	private String css() {
 		Font font = UIManager.getFont("Label.font");
 		int size = font == null ? 13 : font.getSize();
 		String family = font == null ? "SansSerif" : font.getFamily();
-		return "body { font-family: '" + family + "'; font-size: " + size + "pt; color: "
-				+ hex(UIManager.getColor("Label.foreground"), "#000000") + "; background: "
-				+ hex(UIManager.getColor("TextPane.background"), "#ffffff") + "; margin: 6px; }"
-				+ " .msg { margin-bottom: 8px; } .note { color: "
-				+ hex(UIManager.getColor("Label.disabledForeground"), "#777777") + "; margin-bottom: 8px; }"
-				+ " .step { color: " + hex(UIManager.getColor("Label.disabledForeground"), "#777777")
-				+ "; font-size: " + (size - 1) + "pt; }" + " .flag { color: " + hex(errorColor(), "#b00020") + "; }"
-				+ " a { color: " + hex(linkColor(), "#2962ff") + "; }"
+		Color fg = UIManager.getColor("Label.foreground");
+		Color bg = panelBackground();
+		Color muted = UIManager.getColor("Label.disabledForeground");
+		Color line = borderColor();
+		return "body { font-family: '" + family + "'; font-size: " + size + "pt; color: " + hex(fg, "#000000")
+				+ "; background: " + hex(bg, "#ffffff") + "; margin: 4px 6px 4px 2px; }"
+				+ " p { margin-top: 0; margin-bottom: 6px; } ul, ol { margin-top: 0; margin-bottom: 6px; margin-left: 18px; }"
+				+ " h1, h2, h3, h4 { font-size: " + (size + 1) + "pt; margin-top: 4px; margin-bottom: 4px; }"
+				+ " .steps { margin-bottom: 6px; } .msg { margin-bottom: 10px; } .row { margin-bottom: 10px; }"
+				+ " .note { color: " + hex(muted, "#777777") + "; margin-bottom: 8px; }"
+				+ " .examples { margin-bottom: 12px; }"
+				+ " .step { color: " + hex(muted, "#777777") + "; font-size: " + (size - 1) + "pt; margin-bottom: 3px; }"
+				+ " .flag { color: " + hex(errorColor(), "#b00020") + "; }"
+				+ " .card { margin-bottom: 12px; } .cardbody { font-size: " + (size - 1) + "pt; }"
+				+ " table.md { margin-bottom: 6px; } table.md th { text-align: left; font-weight: bold;"
+				+ " border-bottom: 1px solid " + hex(line, "#cccccc") + "; }"
+				+ " a { color: " + hex(linkColor(), "#2962ff") + "; text-decoration: none; }"
 				+ " code { font-family: Monospaced; }";
 	}
 
-	/** A little Markdown: bold, inline code, bullets and line breaks; everything else escaped. */
+	/** Markdown with tables (GitHub style); raw HTML from the model is shown as text. */
+	private static final Parser MARKDOWN = Parser.builder().extensions(Collections.singletonList(TablesExtension.create()))
+			.build();
+	private static final HtmlRenderer HTML = HtmlRenderer.builder()
+			.extensions(Collections.singletonList(TablesExtension.create())).escapeHtml(true).softbreak("<br>").build();
+
+	/**
+	 * The model's Markdown as HTML that Swing's HTML 3.2 view shows well: paragraphs, bold,
+	 * italics, code, lists, headings, links and tables (issue #702). Raw HTML is escaped.
+	 */
 	static String markdown(String s) {
-		StringBuilder ret = new StringBuilder();
-		for (String line : escape(s).split("\n", -1)) {
-			String l = line.replaceAll("\\*\\*(.+?)\\*\\*", "<b>$1</b>").replaceAll("`([^`]+)`", "<code>$1</code>");
-			if (l.matches("^\\s*[-*] .*")) {
-				l = "&bull; " + l.replaceFirst("^\\s*[-*] ", "");
-			}
-			ret.append(l).append("<br>");
-		}
-		return ret.toString();
+		String html = HTML.render(MARKDOWN.parse(s == null ? "" : s));
+		return html.replace("<strong>", "<b>").replace("</strong>", "</b>").replace("<em>", "<i>")
+				.replace("</em>", "</i>").replace("<table>", "<table class='md' cellspacing='0' cellpadding='3'>")
+				.replace("<thead>", "").replace("</thead>", "").replace("<tbody>", "").replace("</tbody>", "")
+				.replaceAll("<(th|td) align=\"(left|right|center)\">", "<$1 align='$2'>").trim();
 	}
 
 	/** HTML escaping for text shown in the conversation. */
@@ -676,6 +1015,34 @@ public class AssistantPanel extends JPanel {
 
 	private static String hex(Color c, String fallback) {
 		return c == null ? fallback : String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
+	}
+
+	/** {@code a} moved {@code t} of the way to {@code b} (0 is a, 1 is b), for tints that suit both themes. */
+	static Color mix(Color a, Color b, double t) {
+		if (a == null) {
+			return b;
+		}
+		if (b == null) {
+			return a;
+		}
+		return new Color((int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+				(int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+				(int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+	}
+
+	private static Color panelBackground() {
+		Color c = UIManager.getColor("Panel.background");
+		return c != null ? c : Color.WHITE;
+	}
+
+	private static Color fieldBackground() {
+		Color c = UIManager.getColor("TextArea.background");
+		return c != null ? c : Color.WHITE;
+	}
+
+	private static Color borderColor() {
+		Color c = UIManager.getColor("Component.borderColor");
+		return c != null ? c : Color.GRAY;
 	}
 
 	private static Color linkColor() {
@@ -704,9 +1071,9 @@ public class AssistantPanel extends JPanel {
 		}
 	}
 
-	/** For tests and screenshots: the conversation as HTML. */
+	/** For tests and screenshots: the conversation as HTML, change cards as they are now. */
 	String getConversationHtml() {
-		return html.toString();
+		return body();
 	}
 
 	/** For tests: whether a proposal is shown. */
@@ -738,5 +1105,20 @@ public class AssistantPanel extends JPanel {
 	/** For tests: applies or rejects. */
 	void decideForTest(boolean apply) {
 		decide(apply);
+	}
+
+	/** For tests: follows a link in the conversation, as a click would. */
+	void clickLinkForTest(String href) {
+		link(href);
+	}
+
+	/** For tests: the status line. */
+	String getStatusForTest() {
+		return status.getText();
+	}
+
+	/** For tests: the "Ask before changing my network" box on the setup screen. */
+	JCheckBox askFirstBoxForTest() {
+		return askFirstBox;
 	}
 }

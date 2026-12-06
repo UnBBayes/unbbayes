@@ -34,6 +34,8 @@ public class AssistantSettings {
 	 * thinking made a one-sentence answer 15 times slower (390 hidden tokens instead of 26).
 	 */
 	private String reasoningEffort;
+	/** Propose edits for the user to apply, instead of running them at once (issue #702). */
+	private boolean askFirst;
 
 	/** Settings with no provider chosen. */
 	public AssistantSettings() {
@@ -92,6 +94,19 @@ public class AssistantSettings {
 
 	/** True if a provider, URL and model are set, and a key where the provider needs one. */
 	/** The reasoning effort sent to the model, or null for the model's default. */
+	/**
+	 * True if the assistant proposes edits and waits for Apply ("Ask before changing my
+	 * network"); false, the default, if it changes the network at once, with an Undo button.
+	 */
+	public boolean isAskFirst() {
+		return askFirst;
+	}
+
+	/** See {@link #isAskFirst()}. */
+	public void setAskFirst(boolean askFirst) {
+		this.askFirst = askFirst;
+	}
+
 	public String getReasoningEffort() {
 		return reasoningEffort;
 	}
@@ -137,6 +152,7 @@ public class AssistantSettings {
 		ret.model = properties.getProperty("model");
 		ret.apiKey = properties.getProperty("apiKey");
 		ret.setReasoningEffort(properties.getProperty("reasoningEffort"));
+		ret.askFirst = Boolean.parseBoolean(properties.getProperty("askFirst"));
 		return ret;
 	}
 
@@ -160,6 +176,7 @@ public class AssistantSettings {
 		put(properties, "model", model);
 		put(properties, "apiKey", apiKey);
 		put(properties, "reasoningEffort", reasoningEffort);
+		put(properties, "askFirst", askFirst ? "true" : null);
 		OutputStream out = new FileOutputStream(file);
 		try {
 			properties.store(out, "UnBBayes Assistant settings. Holds your API key: do not share or commit this file.");

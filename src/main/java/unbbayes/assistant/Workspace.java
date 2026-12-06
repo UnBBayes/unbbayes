@@ -1,5 +1,7 @@
 package unbbayes.assistant;
 
+import javax.swing.undo.UndoableEdit;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -27,4 +29,24 @@ public interface Workspace {
 	 * @param calls {@code [{"action": ..., "args": {...}}, ...]}
 	 */
 	ActionResult apply(JSONArray calls, String stepName);
+
+	/**
+	 * The undo step the last successful {@link #apply} recorded, or null (nothing was recorded,
+	 * e.g. the edits changed nothing). The assistant's change card keeps it (issue #702).
+	 */
+	UndoableEdit lastApplied();
+
+	/**
+	 * Undoes {@code step} if it is the next edit the history would undo; see {@link unbbayes.actions.StepUndo}.
+	 *
+	 * @return true if it is now undone
+	 */
+	boolean undo(UndoableEdit step);
+
+	/**
+	 * Redoes {@code step} if it is the next edit the history would redo.
+	 *
+	 * @return true if it is done again
+	 */
+	boolean redo(UndoableEdit step);
 }

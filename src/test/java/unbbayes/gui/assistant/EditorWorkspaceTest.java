@@ -101,4 +101,42 @@ public class EditorWorkspaceTest {
 		assertEquals(before, net.getNodeCount());
 		assertFalse(window.getGraphPane().getUndoManager().canUndo());
 	}
+
+	/** Live edits (#702): the changed nodes are selected, and the card's undo works on the canvas history. */
+	@Test
+	public void changedNodesAreSelectedAndTheStepUndoes() throws Exception {
+		String parent = net.getNodes().get(0).getName();
+		ActionResult result = workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}"))
+				.put(json("{'action': 'add_edge', 'args': {'from': '" + parent + "', 'to': 'Fever'}}")),
+				"Assistant change");
+		assertTrue(result.toString(), result.isOk());
+		assertEquals(new java.util.LinkedHashSet<String>(java.util.Arrays.asList("Fever", parent)),
+				EditorWorkspace.touchedNodes(result));
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals(unbbayes.draw.UShape.STATE_SELECTED,
+					window.getGraphPane().getNodeUShape(net.getNode("Fever")).getState());
+			assertEquals(unbbayes.draw.UShape.STATE_SELECTED,
+					window.getGraphPane().getNodeUShape(net.getNode(parent)).getState());
+		});
+		javax.swing.undo.UndoableEdit step = workspace.lastApplied();
+		assertNotNull(step);
+		assertTrue(workspace.undo(step));
+		assertNull(net.getNode("Fever"));
+		assertTrue(workspace.redo(step));
+		assertNotNull(net.getNode("Fever"));
+	}
+
+	/** The user's own edit came after: the card's undo refuses and leaves both. */
+	@Test
+	public void theStepDoesNotUndoTheUsersLaterEdit() throws Exception {
+		workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Fever', 'states': ['yes', 'no']}}")), null);
+		javax.swing.undo.UndoableEdit step = workspace.lastApplied();
+		workspace.apply(new JSONArray()
+				.put(json("{'action': 'add_node', 'args': {'name': 'Cough', 'states': ['yes', 'no']}}")), null);
+		assertFalse(workspace.undo(step));
+		assertNotNull(net.getNode("Fever"));
+		assertNotNull(net.getNode("Cough"));
+	}
 }

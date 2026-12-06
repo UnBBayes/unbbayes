@@ -3,11 +3,14 @@ package unbbayes.gui.assistant;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.SwingUtilities;
 import javax.swing.undo.UndoManager;
+import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,6 +19,8 @@ import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.NetworkSession;
+import unbbayes.actions.StepUndo;
+import unbbayes.prs.Node;
 import unbbayes.assistant.Workspace;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
@@ -36,6 +41,7 @@ public class EditorWorkspace implements Workspace {
 
 	private final NetworkWindow window;
 	private final ActionRegistry registry;
+	private UndoableEdit lastApplied;
 
 	/**
 	 * @param window   the editor window; its network must be a {@link ProbabilisticNetwork}
@@ -99,13 +105,89 @@ public class EditorWorkspace implements Workspace {
 					if (stepName != null) {
 						args.put("name", stepName);
 					}
-					return registry.run(session, "batch", args);
+					ActionResult result = registry.run(session, "batch", args);
+					lastApplied = result.isOk() ? session.getLastStep() : null;
+					if (result.isOk()) {
+						select(touchedNodes(result));
+					}
+					return result;
 				}
 			});
 		} catch (Exception e) {
 			return ActionResult.failed("batch",
 					new ActionException(ActionException.INTERNAL, "could not apply: " + e.getMessage(), null, e));
 		}
+	}
+
+	public UndoableEdit lastApplied() {
+		return lastApplied;
+	}
+
+	public boolean undo(final UndoableEdit step) {
+		return history(step, true);
+	}
+
+	public boolean redo(final UndoableEdit step) {
+		return history(step, false);
+	}
+
+	/** Undoes or redoes {@code step} in the canvas's history, on the Swing thread, and redraws. */
+	private boolean history(final UndoableEdit step, final boolean undo) {
+		try {
+			return onSwingThread(new Callable<Boolean>() {
+				public Boolean call() {
+					if (!isEditable()) {
+						return false; // the canvas's history belongs to edit mode
+					}
+					GraphPane canvas = window.getGraphPane();
+					boolean ret = undo ? StepUndo.undo(canvas.getUndoManager(), step)
+							: StepUndo.redo(canvas.getUndoManager(), step);
+					canvas.update();
+					canvas.repaint();
+					return ret;
+				}
+			});
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	/**
+	 * The nodes a batch created or changed, by their real names, from its results: a node's
+	 * {@code name}, an edge's {@code from} and {@code to}, a table's {@code node}. Removed nodes
+	 * are gone, so they are left out by {@link #select}.
+	 */
+	static Set<String> touchedNodes(ActionResult batch) {
+		Set<String> ret = new LinkedHashSet<String>();
+		JSONArray results = batch.getData() == null ? null : batch.getData().optJSONArray("results");
+		for (int i = 0; results != null && i < results.length(); i++) {
+			JSONObject data = results.getJSONObject(i).optJSONObject("data");
+			if (data == null) {
+				continue;
+			}
+			for (String key : new String[] { "name", "from", "to", "node" }) {
+				Object value = data.opt(key);
+				if (value instanceof String) {
+					ret.add((String) value);
+				}
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * Selects the named nodes on the canvas, so the user sees what the assistant changed (issue
+	 * #702). Must run on the Swing thread, after the canvas has its shapes.
+	 */
+	private void select(Set<String> names) {
+		GraphPane canvas = window.getGraphPane();
+		for (String name : names) {
+			Node node = window.getNet().getNode(name);
+			if (node != null && canvas.getNodeUShape(node) != null) {
+				canvas.selectNode(node);
+			}
+		}
+		canvas.repaint();
 	}
 
 	/** A copy of {@code network}, through a temporary Hugin .net file (names, states, tables). */

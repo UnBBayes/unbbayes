@@ -12,8 +12,13 @@ partir de dados?").
 
 - **Os números vêm do UnBBayes.** Para responder, ele faz consultas, lê tabelas e calcula
   d-separação e utilidades esperadas, e mostra o que executou.
-- **Você aprova cada mudança.** As mudanças sugeridas só acontecem quando você clica em
-  **Aplicar**. Elas formam um passo só, e **Editar > Desfazer** desfaz tudo.
+- **As mudanças acontecem na sua rede, e um clique desfaz.** Quando você pede uma mudança, o
+  assistente faz na hora. Um cartão na conversa diz o que mudou ("Nó Fever adicionado",
+  "Ligação B → Fever criada") e os nós alterados ficam selecionados no grafo. **Desfazer** no
+  cartão volta atrás; **Editar > Desfazer** faz o mesmo. Um cartão que removeu algo fica
+  vermelho.
+- **Prefere aprovar antes?** Marque **Perguntar antes de mudar a minha rede** em
+  **Configurar**: as mudanças só acontecem quando você clica em **Aplicar**.
 - **Ele cita a documentação** deste site.
 
 Para abrir, use **Ajuda > Assistente UnBBayes...**. Na primeira vez, escolha o serviço:
@@ -27,6 +32,6 @@ A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`.
 
 ![Conversa com o assistente](../assets/user-guide/assistant-chat-pt-light.png)
 
-*Captura com respostas de modelo roteirizadas. O número vem de uma consulta real do UnBBayes.*
+*Captura com respostas de modelo roteirizadas. Os números vêm de consultas reais do UnBBayes.*
 
 Mais detalhes na [página em inglês](../user-guide/assistant.md).

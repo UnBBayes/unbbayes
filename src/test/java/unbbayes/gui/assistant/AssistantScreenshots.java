@@ -54,28 +54,35 @@ public class AssistantScreenshots {
 		if (!opened.isOk()) {
 			throw new IllegalStateException(opened.toString());
 		}
-		// the real posterior the scripted reply quotes
+		// the real posteriors the scripted reply quotes: before and after an abnormal X-ray
 		JSONObject query = registry.run(session, "query", new JSONObject().put("targets", new JSONArray().put("L"))
 				.put("evidence", new JSONObject().put("X", "yes"))).getData();
 		double lung = query.getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
+		JSONObject prior = registry.run(session, "query", new JSONObject().put("targets", new JSONArray().put("L")))
+				.getData();
+		double before = prior.getJSONArray("posteriors").getJSONObject(0).getJSONArray("probabilities").getDouble(0);
 		boolean pt = "pt".equals(locale.getLanguage());
+		Locale numbers = pt ? new Locale("pt", "BR") : Locale.ROOT;
 
 		ScriptedTransport model = new ScriptedTransport();
 		model.ollamaModels = java.util.Collections.emptyList(); // Ollama runs but has no model, as on the Mac
-		model.calls(null, "query", "{'targets': ['L'], 'evidence': {'X': 'yes'}}");
+		model.calls(null, "query", "{'targets': ['L']}", "query", "{'targets': ['L'], 'evidence': {'X': 'yes'}}");
 		model.text(pt
-				? String.format(new Locale("pt", "BR"), "Com o raio X anormal, P(L = yes | X = yes) = **%.4f** (cerca de %.1f%%)."
-						+ "%nO raio X é positivo também na tuberculose, então "
-						+ "o aumento é grande mas não decisivo. Quer ver o efeito de saber que a pessoa fuma?",
-						lung, lung * 100)
-				: String.format(Locale.ROOT, "With an abnormal X-ray, P(L = yes | X = yes) = **%.4f** (about %.1f%%)."
-						+ "%nThe X-ray is also positive with tuberculosis, so "
-						+ "the rise is large but not conclusive. Want to see what knowing the person smokes adds?",
-						lung, lung * 100));
-		model.calls(pt ? "Vou adicionar o nó Fever (febre) com Bronchitis (B) como causa. A tabela fica uniforme "
-				+ "até você me dar P(Fever | B)." : "I'll add a Fever node with Bronchitis (B) as its cause. Its "
-				+ "table stays uniform until you give me P(Fever | B).",
-				"add_node", "{'name': 'Fever', 'states': ['yes', 'no']}", "add_edge", "{'from': 'B', 'to': 'Fever'}");
+				? String.format(numbers, "Com o raio X anormal, a chance de câncer de pulmão sobe de %.1f%% para **%.1f%%**.%n%n"
+						+ "| Câncer de pulmão | Antes | Raio X anormal |%n|---|---:|---:|%n| yes | %.1f%% | %.1f%% |%n"
+						+ "| no | %.1f%% | %.1f%% |%n%nO raio X também é positivo na tuberculose, então o aumento é "
+						+ "grande mas não decisivo.", before * 100, lung * 100, before * 100, lung * 100,
+						(1 - before) * 100, (1 - lung) * 100)
+				: String.format(numbers, "With an abnormal X-ray, lung cancer rises from %.1f%% to **%.1f%%**.%n%n"
+						+ "| Lung cancer | Before | X-ray abnormal |%n|---|---:|---:|%n| yes | %.1f%% | %.1f%% |%n"
+						+ "| no | %.1f%% | %.1f%% |%n%nThe X-ray is also positive with tuberculosis, so the rise is "
+						+ "large but not conclusive.", before * 100, lung * 100, before * 100, lung * 100,
+						(1 - before) * 100, (1 - lung) * 100));
+		// the edit runs at once (issue #702), then the model says what it did
+		model.calls(null, "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}", "add_edge",
+				"{'from': 'bronchitis', 'to': 'Fever'}");
+		model.text(pt ? "Pronto. A tabela de Fever começa uniforme; me diga P(Fever | B) e eu preencho."
+				: "Done. Fever's table starts uniform; tell me P(Fever | B) and I'll fill it in.");
 
 		// a throwaway home, so the setup screen shows ~/.unbbayes as it does for a user
 		File home = Files.createTempDirectory("assistant-shots").toFile();
@@ -109,7 +116,7 @@ public class AssistantScreenshots {
 			frame[0] = new JFrame();
 			frame[0].setContentPane(panel[0]);
 			frame[0].pack(); // displayable, not shown
-			frame[0].setSize(460, 640);
+			frame[0].setSize(460, 720);
 			frame[0].validate();
 		});
 		if (chat) {
@@ -119,7 +126,7 @@ public class AssistantScreenshots {
 		}
 		SwingUtilities.invokeAndWait(() -> {
 			frame[0].validate();
-			frame[0].setSize(460, 640);
+			frame[0].setSize(460, 720);
 			frame[0].validate();
 			panel[0].scrollToEnd();
 			frame[0].validate();

@@ -1,5 +1,7 @@
 package unbbayes.assistant;
 
+import javax.swing.undo.UndoableEdit;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -15,6 +17,7 @@ public class SessionWorkspace implements Workspace {
 
 	private final NetworkSession session;
 	private final ActionRegistry registry;
+	private UndoableEdit lastApplied;
 
 	/**
 	 * @param session  the session, with a network
@@ -38,6 +41,20 @@ public class SessionWorkspace implements Workspace {
 		if (stepName != null) {
 			args.put("name", stepName);
 		}
-		return registry.run(session, "batch", args);
+		ActionResult result = registry.run(session, "batch", args);
+		lastApplied = result.isOk() ? session.getLastStep() : null;
+		return result;
+	}
+
+	public UndoableEdit lastApplied() {
+		return lastApplied;
+	}
+
+	public boolean undo(UndoableEdit step) {
+		return session.undoStep(step);
+	}
+
+	public boolean redo(UndoableEdit step) {
+		return session.redoStep(step);
 	}
 }
