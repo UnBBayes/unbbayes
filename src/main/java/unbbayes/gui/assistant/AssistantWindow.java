@@ -83,6 +83,37 @@ public class AssistantWindow extends JDialog {
 		instance.toFront();
 	}
 
+	/**
+	 * System property that shows ({@code true}) or hides ({@code false}) Help &gt; UnBBayes
+	 * Assistant, whatever the version: {@code -Dunbbayes.assistant=true}.
+	 */
+	public static final String ENABLED_PROPERTY = "unbbayes.assistant";
+
+	/**
+	 * Whether the Help menu offers the assistant. It is left out of releases until it works well
+	 * enough (Rommel's decision of 2026-12-05, issues #488 and #489): development builds, whose
+	 * version ends in {@code -SNAPSHOT}, show it; release builds don't, unless
+	 * {@link #ENABLED_PROPERTY} turns it on.
+	 */
+	public static boolean isOffered() {
+		return isOffered(unbbayes.util.ApplicationPropertyHolder.getProperty().getProperty("version"),
+				System.getProperty(ENABLED_PROPERTY));
+	}
+
+	/**
+	 * The rule of {@link #isOffered()}, for tests.
+	 *
+	 * @param version the core's version, from application.properties (may be null)
+	 * @param property the value of {@link #ENABLED_PROPERTY}; null or blank when not set
+	 * @return the property's value when it is set, otherwise whether {@code version} is a snapshot
+	 */
+	static boolean isOffered(String version, String property) {
+		if (property != null && !property.trim().isEmpty()) {
+			return Boolean.parseBoolean(property.trim());
+		}
+		return version != null && version.trim().endsWith("-SNAPSHOT");
+	}
+
 	/** The Help menu item that opens the assistant. */
 	public static JMenuItem menuItem(final UnBBayesFrame frame) {
 		JMenuItem item = new JMenuItem(text().getString("menuItem"));

@@ -6,7 +6,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.PrintStream;
 import java.util.Collections;
 import java.util.List;
 
@@ -21,6 +23,7 @@ import unbbayes.prs.mebn.kb.powerloom.PowerLoomKB;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeyAlgorithmParameters;
 import unbbayes.prs.mebn.ssbn.laskeyalgorithm.LaskeySSBNGenerator;
 import unbbayes.prs.mebn.ssbn.polymorphism.AliasNodeBuilderStructure;
+import unbbayes.util.Debug;
 
 /**
  * Issue #346: MEBN queries run through {@link MEBNQueryService}, without a GUI (no window,
@@ -62,6 +65,31 @@ public class MEBNQueryServiceTest {
 		int stateIndex = node.getStateIndex("true");
 		assertTrue(stateIndex >= 0);
 		assertEquals(1f, node.getMarginalAt(stateIndex), 0.00005f);
+	}
+
+	/** Issue #557: with debug off, generating an SSBN must not write to standard output. */
+	@Test
+	public void generationIsQuietOnStandardOutput() throws Exception {
+		File mebnFile = new File(getClass().getResource("/SingleNodeWithFindings.owl").toURI());
+		File kbFile = new File(getClass().getResource("/SingleNodeWithFindings.plm").toURI());
+		MultiEntityBayesianNetwork mebn = (MultiEntityBayesianNetwork) UbfIO.getInstance().load(mebnFile);
+		MEBNQueryService service = new MEBNQueryService();
+		KnowledgeBase kb = service.fillKnowledgeBase(mebn, PowerLoomKB.getNewInstanceKB());
+		kb.loadModule(kbFile, true);
+		Query query = service.createQuery(mebn, "RX1", "a", "b", "c");
+
+		boolean oldDebug = Debug.isDebugMode();
+		PrintStream oldOut = System.out;
+		ByteArrayOutputStream captured = new ByteArrayOutputStream();
+		Debug.setDebug(false);
+		System.setOut(new PrintStream(captured, true));
+		try {
+			service.generateSSBN(Collections.singletonList(query), kb, newGenerator());
+		} finally {
+			System.setOut(oldOut);
+			Debug.setDebug(oldDebug);
+		}
+		assertEquals("Unexpected output: " + captured, 0, captured.size());
 	}
 
 	@Test

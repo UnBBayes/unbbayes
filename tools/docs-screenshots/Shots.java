@@ -55,12 +55,20 @@ final class Shots {
 			throw new IllegalStateException("the UnBBayes window did not appear");
 		}
 		final UnBBayesFrame shown = frame;
-		onEdt(() -> {
-			shown.setExtendedState(JFrame.NORMAL);
-			shown.setBounds(40, 40, WIDTH, HEIGHT);
-			shown.validate();
-		});
-		settle();
+		// On macOS, leaving the maximized state completes asynchronously and can undo setBounds when the screen is
+		// large (e.g. a 5120-pixel monitor), so set the size again until it sticks
+		for (int attempt = 0; attempt < 10; attempt++) {
+			onEdt(() -> {
+				shown.setExtendedState(JFrame.NORMAL);
+				shown.setSize(WIDTH, HEIGHT);
+				shown.setLocation(40, 40);
+				shown.validate();
+			});
+			settle();
+			if (shown.getWidth() == WIDTH && shown.getHeight() == HEIGHT) {
+				break;
+			}
+		}
 		return frame;
 	}
 

@@ -13,9 +13,17 @@ import java.util.Properties;
 import unbbayes.util.extension.manager.UnBBayesPluginContextHolder;
 
 /**
- * Database settings of the MLN plug-in, read from {@value #CONFIGURATION_FILE_NAME} in the plug-in's folder.
+ * Database settings of the MLN plug-in: where Tuffy's PostgreSQL server is ({@code jdbc}), and its {@code user}
+ * and {@code password}.
  * <p>
- * The folder is found (issue #320) as:
+ * They are read from the first file that exists (issue #318):
+ * <ol>
+ * <li>{@value #USER_CONFIGURATION_FILE_NAME} in the user's UnBBayes folder, {@code ~/.unbbayes}
+ * ({@link #userConfigurationFile()}): each user keeps their own password there, outside the plug-in;</li>
+ * <li>{@value #CONFIGURATION_FILE_NAME} in the plug-in's folder, which the plug-in ZIP ships without a
+ * password.</li>
+ * </ol>
+ * The plug-in's folder is found (issue #320) as:
  * <ol>
  * <li>the folder of the jar this class was loaded from, when it has {@value #CONFIGURATION_FILE_NAME}
  * (the plug-in installed from its ZIP);</li>
@@ -30,6 +38,9 @@ public class DatabaseConfiguration {
 	/** Name of the settings file in the plug-in folder */
 	public static final String CONFIGURATION_FILE_NAME = "configuration.properties";
 
+	/** Name of the per-user settings file in {@code ~/.unbbayes}, read before the plug-in's own (#318) */
+	public static final String USER_CONFIGURATION_FILE_NAME = "mln.properties";
+
 	/** Part of the name of the plug-in folder (e.g. unbbayes.prs.mln-1.1.0) */
 	public static final String PLUGIN_FOLDER_PREFIX = "unbbayes.prs.mln";
 
@@ -40,8 +51,9 @@ public class DatabaseConfiguration {
 	private String configFileName = "";
 
 	/**
-	 * Reads the settings from the plug-in folder (see the class description).
-	 * @throws IOException if the plug-in folder or its settings file cannot be found or read
+	 * Reads the settings from the per-user file, or else from the plug-in folder (see the class description).
+	 * @throws IOException if neither the per-user file nor the plug-in folder's settings file can be found or
+	 *         read
 	 */
 	public DatabaseConfiguration() throws IOException {
 		this(findConfigurationFile());
@@ -63,10 +75,31 @@ public class DatabaseConfiguration {
 	}
 
 	/**
-	 * @return the settings file of the installed plug-in (see the class description)
-	 * @throws IOException if it cannot be found
+	 * @return the per-user settings file, {@code ~/.unbbayes/}{@value #USER_CONFIGURATION_FILE_NAME} (from the
+	 *         {@code user.home} system property), whether or not it exists
+	 */
+	public static File userConfigurationFile() {
+		return new File(new File(System.getProperty("user.home"), ".unbbayes"), USER_CONFIGURATION_FILE_NAME);
+	}
+
+	/**
+	 * @return the per-user settings file if it exists, or else the settings file of the installed plug-in (see the
+	 *         class description)
+	 * @throws IOException if neither can be found
 	 */
 	static File findConfigurationFile() throws IOException {
+		File userFile = userConfigurationFile();
+		if (userFile.isFile()) {
+			return userFile;
+		}
+		return findPluginConfigurationFile();
+	}
+
+	/**
+	 * @return the settings file of the installed plug-in, in its folder (see the class description)
+	 * @throws IOException if it cannot be found
+	 */
+	static File findPluginConfigurationFile() throws IOException {
 		File jarFolder = codeSourceFolder();
 		if (jarFolder != null && new File(jarFolder, CONFIGURATION_FILE_NAME).isFile()) {
 			return new File(jarFolder, CONFIGURATION_FILE_NAME);
