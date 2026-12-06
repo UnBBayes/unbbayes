@@ -140,9 +140,12 @@ public class ChatClient {
 			// keep only what the API accepts back in the history
 			JSONObject kept = new JSONObject().put("role", "assistant");
 			String text = message.isNull("content") ? "" : message.optString("content", "");
+			JSONArray rawCalls = message.optJSONArray("tool_calls");
+			if (text.trim().isEmpty() && (rawCalls == null || rawCalls.length() == 0)) {
+				text = reasoningAnswer(message);
+			}
 			kept.put("content", text);
 			List<ToolCall> calls = new ArrayList<ToolCall>();
-			JSONArray rawCalls = message.optJSONArray("tool_calls");
 			if (rawCalls != null && rawCalls.length() > 0) {
 				kept.put("tool_calls", rawCalls);
 				for (int i = 0; i < rawCalls.length(); i++) {
@@ -166,6 +169,26 @@ public class ChatClient {
 		} catch (JSONException e) {
 			throw new ChatException("could not read the reply of " + host() + ": " + e.getMessage(), response.getStatus(), e);
 		}
+	}
+
+	/**
+	 * The answer of a thinking model that wrote it in its reasoning and left the content empty.
+	 * qwen3.5 on Ollama does this with thinking on: after a tool result it ends its turn with the
+	 * whole answer in {@code reasoning} (issue #698; the evaluation saw empty answers on 11 of 24
+	 * tasks). Ollama and OpenRouter call the field {@code reasoning}; DeepSeek and vLLM call it
+	 * {@code reasoning_content}. Used only when the reply has no content and no tool calls, so
+	 * an ordinary answer never shows the model's thinking.
+	 *
+	 * @return the reasoning, trimmed, or "" if there is none
+	 */
+	static String reasoningAnswer(JSONObject message) {
+		for (String field : new String[] { "reasoning", "reasoning_content" }) {
+			Object value = message.opt(field);
+			if (value instanceof String && !((String) value).trim().isEmpty()) {
+				return ((String) value).trim();
+			}
+		}
+		return "";
 	}
 
 	/**
