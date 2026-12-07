@@ -45,6 +45,7 @@ public class IoResources_pt extends ListResourceBundle {
 		{"errorNet","Esse arquivo não está de acordo com a especificação do NET."},
 		{"errorDne","Esse arquivo não está de acordo com a especificação do DNE."},
 		{"LoadException"," Falta 'net'"},
+		{"netUnexpectedEof"," Fim de arquivo inesperado."},
 		{"LoadException2",": Sentença inválida: "},
 		{"LoadException3",": Falta '{'"},
 		{"LoadException4",": Variável de decisão não pode ter tabela"},
