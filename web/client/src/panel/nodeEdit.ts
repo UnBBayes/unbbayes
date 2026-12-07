@@ -11,20 +11,34 @@ export const SUM_TOLERANCE = 1e-4;
 /** A node or network name: letters, digits and _, starting with a letter or _, at most 64. */
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
-/** One row of the table being edited: the parents' states and the text in each cell. */
+/**
+ * One row of the table being edited: the parents' states, the text in each cell, and each
+ * cell's exact value while it still shows a value the grid computed (from the service or from
+ * Normalize). Typing in a cell clears its exact value, so the cell then means what was typed.
+ * Untouched cells keep their exact value, so applying a table does not round them.
+ */
 export interface DraftRow {
   given: Record<string, string>;
   cells: string[];
+  exact: (number | null)[];
 }
 
 /** The table as text cells, in the order the service sends its rows. */
 export function draftOf(table: NodeTable): DraftRow[] {
-  return table.rows.map((row) => ({ given: { ...row.given }, cells: row.probabilities.map(format) }));
+  return table.rows.map((row) => ({ given: { ...row.given }, cells: row.probabilities.map(format), exact: [...row.probabilities] }));
 }
 
-/** A probability as the grid shows it: at most 6 decimals, no trailing zeros. */
+/**
+ * A probability as the grid shows it: six significant digits, no trailing zeros. Small values
+ * keep their digits (1e-9, not 0), since rounding them away would hide them.
+ */
 export function format(p: number): string {
-  return String(Number(p.toFixed(6)));
+  return p === 0 ? '0' : String(Number(p.toPrecision(6)));
+}
+
+/** A cell's value: its exact value if it has one, else what was typed (null if not a probability). */
+export function cellValue(row: DraftRow, column: number): number | null {
+  return row.exact[column] ?? parseCell(row.cells[column]);
 }
 
 /** The cell's value if it is a number >= 0 (a decimal comma is fine), else null. */
@@ -46,8 +60,8 @@ export function parseCell(text: string): number | null {
 /** The row's sum, or null if a cell is not a probability. */
 export function rowSum(row: DraftRow): number | null {
   let sum = 0;
-  for (const cell of row.cells) {
-    const value = parseCell(cell);
+  for (let j = 0; j < row.cells.length; j++) {
+    const value = cellValue(row, j);
     if (value === null) {
       return null;
     }
@@ -67,7 +81,7 @@ export function rowOk(row: DraftRow): boolean {
  * and 0.75). Unchanged if a cell is not a number >= 0 or the sum is 0.
  */
 export function normalizeRow(row: DraftRow): DraftRow {
-  const weights = row.cells.map(parseWeight);
+  const weights = row.cells.map((cell, j) => row.exact[j] ?? parseWeight(cell));
   if (weights.some((w) => w === null)) {
     return row;
   }
@@ -75,33 +89,32 @@ export function normalizeRow(row: DraftRow): DraftRow {
   if (sum === 0) {
     return row;
   }
-  return { ...row, cells: (weights as number[]).map((w) => format(w / sum)) };
+  const values = (weights as number[]).map((w) => w / sum);
+  return { ...row, cells: values.map(format), exact: values };
 }
 
-/** The draft with one cell changed. */
+/** The draft with one cell typed in: that cell now means its text. */
 export function setCell(draft: DraftRow[], row: number, column: number, text: string): DraftRow[] {
-  return draft.map((r, i) => (i === row ? { ...r, cells: r.cells.map((c, j) => (j === column ? text : c)) } : r));
-}
-
-/** True if the draft differs from the table by more than the six-decimal rounding of format(). */
-export function changed(draft: DraftRow[], table: NodeTable): boolean {
-  return draft.some((row, i) =>
-    row.cells.some((cell, j) => {
-      const value = parseCell(cell);
-      const was = table.rows[i]?.probabilities[j];
-      return value === null || was === undefined || Math.abs(value - was) > 5e-7;
-    }),
+  return draft.map((r, i) =>
+    i === row
+      ? { ...r, cells: r.cells.map((c, j) => (j === column ? text : c)), exact: r.exact.map((e, j) => (j === column ? null : e)) }
+      : r,
   );
 }
 
+/** True if any cell's value differs from the table's. */
+export function changed(draft: DraftRow[], table: NodeTable): boolean {
+  return draft.some((row, i) => row.cells.some((_, j) => cellValue(row, j) !== table.rows[i]?.probabilities[j]));
+}
+
 /**
- * The set_cpt op for a draft whose rows all sum to 1. Rows go by their parents' states, and
- * `normalize` takes off the rounding left by six decimals (within the tolerance, nothing else).
+ * The set_cpt op for a draft whose rows all sum to 1, rows keyed by their parents' states.
+ * Untouched cells go with their exact values, so only what was typed changes.
  */
 export function setCptOp(node: string, draft: DraftRow[]): CanvasOp {
   return {
     action: 'set_cpt',
-    args: { node, rows: draft.map((r) => ({ given: r.given, probabilities: r.cells.map((c) => parseCell(c)!) })), normalize: true },
+    args: { node, rows: draft.map((r) => ({ given: r.given, probabilities: r.cells.map((_, j) => cellValue(r, j)!) })) },
   };
 }
 

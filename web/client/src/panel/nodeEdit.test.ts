@@ -1,5 +1,5 @@
 import type { NetworkNode } from '../protocol/types';
-import { changed, draftOf, format, normalizeRow, parseCell, renameOp, rowOk, rowSum, setCell, setCptOp, setStatesOp, statesProblem, validName } from './nodeEdit';
+import { cellValue, changed, draftOf, format, normalizeRow, parseCell, renameOp, rowOk, rowSum, setCell, setCptOp, setStatesOp, statesProblem, validName } from './nodeEdit';
 
 const table = {
   defaultTable: false,
@@ -9,16 +9,31 @@ const table = {
   ],
 };
 
+/** A row as if every cell had been typed. */
+function typed(cells: string[]) {
+  return { given: {}, cells, exact: cells.map(() => null) };
+}
+
 const wet: NetworkNode = { name: 'WetGrass', type: 'chance', states: ['wet', 'dry'], parents: ['Rain'], children: [], x: 0, y: 0, table };
 
 describe('table drafts', () => {
-  it('shows each probability with at most six decimals', () => {
+  it('shows each probability with six significant digits', () => {
     expect(draftOf(table)).toEqual([
-      { given: { Rain: 'yes' }, cells: ['0.9', '0.1'] },
-      { given: { Rain: 'no' }, cells: ['0.333333', '0.666667'] },
+      { given: { Rain: 'yes' }, cells: ['0.9', '0.1'], exact: [0.9, 0.1] },
+      { given: { Rain: 'no' }, cells: ['0.333333', '0.666667'], exact: [1 / 3, 2 / 3] },
     ]);
     expect(format(0.5)).toBe('0.5');
     expect(format(1)).toBe('1');
+    expect(format(0)).toBe('0');
+  });
+
+  it('shows small probabilities instead of rounding them to 0', () => {
+    expect(format(1e-9)).toBe('1e-9');
+    expect(format(2.5e-7)).toBe('2.5e-7');
+    expect(format(0.000012345678)).toBe('0.0000123457');
+    expect(format(1 - 1e-9)).toBe('1');
+    // and what is shown reads back as a probability
+    expect(parseCell(format(1e-9))).toBe(1e-9);
   });
 
   it('reads cells as probabilities, and nothing else', () => {
@@ -35,22 +50,22 @@ describe('table drafts', () => {
   it('checks that rows sum to 1 within the action layer tolerance', () => {
     const draft = draftOf(table);
     expect(draft.every(rowOk)).toBe(true); // 0.333333 + 0.666667
-    expect(rowSum({ given: {}, cells: ['0.2', '0.3'] })).toBeCloseTo(0.5);
-    expect(rowOk({ given: {}, cells: ['0.2', '0.3'] })).toBe(false);
-    expect(rowOk({ given: {}, cells: ['0.99995', '0'] })).toBe(true);
-    expect(rowOk({ given: {}, cells: ['0.9998', '0'] })).toBe(false);
-    expect(rowSum({ given: {}, cells: ['0.2', 'x'] })).toBeNull();
+    expect(rowSum(typed(['0.2', '0.3']))).toBeCloseTo(0.5);
+    expect(rowOk(typed(['0.2', '0.3']))).toBe(false);
+    expect(rowOk(typed(['0.99995', '0']))).toBe(true);
+    expect(rowOk(typed(['0.9998', '0']))).toBe(false);
+    expect(rowSum(typed(['0.2', 'x']))).toBeNull();
   });
 
   it('normalizes a row by its sum, and leaves rows it cannot', () => {
-    expect(normalizeRow({ given: {}, cells: ['1', '3'] }).cells).toEqual(['0.25', '0.75']);
-    expect(normalizeRow({ given: {}, cells: ['0.2', '0.3', '0.5'] }).cells).toEqual(['0.2', '0.3', '0.5']);
-    expect(normalizeRow({ given: {}, cells: ['1', '1', '1'] }).cells).toEqual(['0.333333', '0.333333', '0.333333']);
-    const zero = { given: {}, cells: ['0', '0'] };
+    expect(normalizeRow(typed(['1', '3'])).cells).toEqual(['0.25', '0.75']);
+    expect(normalizeRow(typed(['0.2', '0.3', '0.5'])).cells).toEqual(['0.2', '0.3', '0.5']);
+    expect(normalizeRow(typed(['1', '1', '1'])).cells).toEqual(['0.333333', '0.333333', '0.333333']);
+    const zero = typed(['0', '0']);
     expect(normalizeRow(zero)).toBe(zero);
-    const bad = { given: {}, cells: ['x', '1'] };
+    const bad = typed(['x', '1']);
     expect(normalizeRow(bad)).toBe(bad);
-    const negative = { given: {}, cells: ['-1', '2'] };
+    const negative = typed(['-1', '2']);
     expect(normalizeRow(negative)).toBe(negative);
   });
 
@@ -64,7 +79,42 @@ describe('table drafts', () => {
     expect(changed(setCell(edited, 0, 1, '0.1'), table)).toBe(false);
   });
 
-  it('sends set_cpt with rows keyed by the parents and normalize for the rounding', () => {
+  it('keeps exact values for cells nobody typed in', () => {
+    const exactTable = {
+      defaultTable: false,
+      rows: [
+        { given: { Rain: 'yes' }, probabilities: [1e-9, 1 - 1e-9] },
+        { given: { Rain: 'no' }, probabilities: [1 / 3, 2 / 3] },
+      ],
+    };
+    const draft = draftOf(exactTable);
+    expect(draft[0].cells).toEqual(['1e-9', '1']);
+    expect(changed(draft, exactTable)).toBe(false);
+    expect(draft.every(rowOk)).toBe(true);
+
+    // edit the second row only: the first goes back exactly as it was
+    const edited = setCell(setCell(draft, 1, 0, '0.25'), 1, 1, '0.75');
+    expect(setCptOp('WetGrass', edited).args.rows).toEqual([
+      { given: { Rain: 'yes' }, probabilities: [1e-9, 1 - 1e-9] },
+      { given: { Rain: 'no' }, probabilities: [0.25, 0.75] },
+    ]);
+
+    // typing in one cell of a row keeps the other cell exact
+    const one = setCell(draft, 1, 0, '0.5');
+    expect(cellValue(one[1], 0)).toBe(0.5);
+    expect(cellValue(one[1], 1)).toBe(2 / 3);
+  });
+
+  it('normalizes with exact values and keeps the result exact', () => {
+    const draft = draftOf({ defaultTable: false, rows: [{ given: {}, probabilities: [1 / 3, 2 / 3] }] });
+    const doubled = setCell(draft, 0, 1, '1.3333333333'); // 1/3 untouched, the other typed
+    const normalized = normalizeRow(doubled[0]);
+    expect(normalized.exact[0]).toBeCloseTo(1 / 3 / (1 / 3 + 1.3333333333), 15);
+    expect(normalized.exact[0]! + normalized.exact[1]!).toBeCloseTo(1, 15);
+    expect(normalizeRow(typed(['1', '1', '1'])).exact).toEqual([1 / 3, 1 / 3, 1 / 3]);
+  });
+
+  it('sends set_cpt with rows keyed by the parents, untouched values exact', () => {
     const draft = setCell(setCell(draftOf(table), 0, 0, '0.8'), 0, 1, '0.2');
     expect(setCptOp('WetGrass', draft)).toEqual({
       action: 'set_cpt',
@@ -72,9 +122,8 @@ describe('table drafts', () => {
         node: 'WetGrass',
         rows: [
           { given: { Rain: 'yes' }, probabilities: [0.8, 0.2] },
-          { given: { Rain: 'no' }, probabilities: [0.333333, 0.666667] },
+          { given: { Rain: 'no' }, probabilities: [1 / 3, 2 / 3] },
         ],
-        normalize: true,
       },
     });
   });

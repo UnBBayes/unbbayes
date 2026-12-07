@@ -74,12 +74,60 @@ describe('NodePanel', () => {
             { given: { Rain: 'yes' }, probabilities: [0.7, 0.3] },
             { given: { Rain: 'no' }, probabilities: [0.2, 0.8] },
           ],
-          normalize: true,
         },
       }),
     ]);
     // shown at once
     expect(store.view()?.nodes[1].table?.rows[0].probabilities).toEqual([0.7, 0.3]);
+  });
+
+  it('shows tiny probabilities and sends untouched cells exactly as they were', () => {
+    const exact = {
+      ...garden,
+      nodes: [
+        garden.nodes[0],
+        {
+          ...garden.nodes[1],
+          table: {
+            rows: [
+              { given: { Rain: 'yes' }, probabilities: [1e-9, 1 - 1e-9] },
+              { given: { Rain: 'no' }, probabilities: [1 / 3, 2 / 3] },
+            ],
+            defaultTable: false,
+          },
+        },
+      ],
+    };
+    const { socket } = setup(exact);
+    expect(cell('wet', 1).value).toBe('1e-9');
+    expect(cell('wet', 2).value).toBe('0.333333');
+
+    // change one cell of row 2 (and its partner so the row sums to 1): row 1 must not move
+    fireEvent.change(cell('wet', 2), { target: { value: '0.5' } });
+    fireEvent.change(cell('dry', 2), { target: { value: '0.5' } });
+    fireEvent.click(button('Apply table'));
+    expect(socket().ops()[0].args).toEqual({
+      node: 'WetGrass',
+      rows: [
+        { given: { Rain: 'yes' }, probabilities: [1e-9, 1 - 1e-9] },
+        { given: { Rain: 'no' }, probabilities: [0.5, 0.5] },
+      ],
+    });
+  });
+
+  it('sends the other cells of an edited row exactly', () => {
+    const exact = {
+      ...garden,
+      nodes: [
+        garden.nodes[0],
+        { ...garden.nodes[1], table: { rows: [{ given: { Rain: 'yes' }, probabilities: [0.9, 0.1] }, { given: { Rain: 'no' }, probabilities: [1 / 3, 2 / 3] }], defaultTable: false } },
+      ],
+    };
+    const { socket } = setup(exact);
+    fireEvent.change(cell('wet', 1), { target: { value: '0.8' } });
+    fireEvent.change(cell('dry', 1), { target: { value: '0.2' } });
+    fireEvent.click(button('Apply table'));
+    expect((socket().ops()[0].args as { rows: { probabilities: number[] }[] }).rows[1].probabilities).toEqual([1 / 3, 2 / 3]);
   });
 
   it('normalizes a row typed as weights', () => {
