@@ -24,10 +24,12 @@ today?** Partly, and the evidence says where.
   "business tables" and a read-only SQL tool, the agent built better networks than its knowledge
   alone on two of three networks, with 5–10 queries.
 - **When is calling the tool better than computing directly?** Not for one small textbook
-  question to a frontier model: Sonnet computed every given network correctly on its own, up to
-  37 nodes. The tool wins when the network must come from data, when the model is small or
-  local, when there are many questions on one model (2–3 times cheaper and faster per question),
-  and when the result must be saved, audited and traced to its sources (§5.4).
+  question to a frontier model: Sonnet and Haiku computed every given network correctly on
+  their own, up to 50 nodes. The tool wins clearly with **local models**: gpt-oss:20b and
+  qwen3:8b got 25–45% right alone and 95–100% with UnBBayes. It also wins when the network must
+  come from data, when there are many questions on one model (2.5–4 times cheaper and 3–5 times
+  faster per question), and when the result must be saved, audited and traced to its sources
+  (§5.4).
 
 So the server's value is **building networks from knowledge plus messy data, with every number
 traceable**, more than doing arithmetic the model could do. The next work follows from that
@@ -48,8 +50,8 @@ OpenAI's **Secure MCP Tunnel**: its client runs on the user's machine and starts
 with no public address (where the workspace offers it). Otherwise `--http` behind a tunnel, or a
 hosted server later (#715).
 
-**Caveats:** one frontier model, small samples, synthetic data; local-model and large-network
-runs are incomplete (#742).
+**Caveats:** small samples (one run per cell), synthetic data, and the build experiment mostly
+with one frontier model (#742).
 
 ## 1. Problem
 
@@ -334,9 +336,9 @@ reproduces them (sampling seeds are fixed; model answers vary a little from run 
 
 **Models.** Claude Sonnet 5.5 through Claude Code (`claude -p`, no built-in tools, no settings,
 only the MCP servers named per arm), and two local models through Ollama (gpt-oss:20b, qwen3:8b;
-temperature 0, 32k context). Sonnet was also run on random networks of 35 and 50 nodes (20 questions in all, every one
-correct in all three arms); Claude Haiku (the `haiku` alias) was still running when this draft was written (7 of 7
-correct in every arm so far); the Ollama runs are partial (a local 20B model takes 30–130 s per question).
+temperature 0, 32k context), and Claude Haiku (the `haiku` alias). All runs are complete: 20
+questions per arm on networks from 2 to 50 nodes (two random networks of 35 and 50 nodes were
+added to the five below).
 
 ### 5.1 Experiment 1: computing on a given network
 
@@ -344,30 +346,39 @@ The model gets the full network (structure and every CPT, as text) and one quest
 evidence. Three arms: **direct** (answer in text), **code** (write Python, which the harness
 runs, one repair round), **tool** (the UnBBayes MCP server with the network already open).
 Correct means every state within 0.01 of UnBBayes's exact posterior. Networks: the disease
-example (2 nodes), Asia (8), random networks of 10 and 20 nodes, Alarm (37).
+example (2 nodes), Asia (8), random networks of 10, 20, 35 and 50 nodes, Alarm (37).
 
 | Model | Arm | Correct | Mean error | Seconds | Tool calls | Cost (USD) |
 |---|---|---|---|---|---|---|
-| Sonnet 5.5 | direct | 14/14 | 0.000 | 18.7 | 0 | 0.047 |
-| Sonnet 5.5 | code | 14/14 | 0.000 | 18.1 | 0 | 0.049 |
-| Sonnet 5.5 | tool | 14/14 | 0.000 | 6.7 | 2.0 | 0.021 |
-| gpt-oss:20b | direct | 4/6 | 0.062 | 33.6 | 0 | local |
-| gpt-oss:20b | code | 4/6 | 0.116 | 71.3 | 0 | local |
-| gpt-oss:20b | tool | 5/6 | 0.073 | 36.4 | 2.2 | local |
+| Sonnet 5.5 | direct | 20/20 | 0.000 | 21.2 | 0 | 0.057 |
+| Sonnet 5.5 | code | 20/20 | 0.000 | 16.9 | 0 | 0.053 |
+| Sonnet 5.5 | tool | 20/20 | 0.000 | 6.7 | 2.0 | 0.023 |
+| Haiku | direct | 20/20 | 0.000 | 34.4 | 0 | 0.0057 |
+| Haiku | code | 20/20 | 0.000 | 53.2 | 0 | 0.0088 |
+| Haiku | tool | 20/20 | 0.000 | 6.7 | 2.1 | 0.0014 |
+| gpt-oss:20b (local) | direct | 9/20 | 0.426 | 133 | 0 | local |
+| gpt-oss:20b (local) | code | 9/20 | 0.411 | 224 | 0 | local |
+| gpt-oss:20b (local) | tool | **19/20** | 0.022 | 14 | 2.2 | local |
+| qwen3:8b (local) | direct | 8/20 | 0.534 | 156 | 0 | local |
+| qwen3:8b (local) | code | 5/20 | 0.750 | 327 | 0 | local |
+| qwen3:8b (local) | tool | **20/20** | 0.000 | 27 | 4.6 | local |
 
 What this says:
 
 - **A frontier model computes small and medium networks correctly on its own**, in text or in
-  code, up to Alarm's 37 nodes. On accuracy alone the tool adds nothing here. That is the honest
+  code, up to 50 nodes (Sonnet and Haiku alike). On accuracy alone the tool adds nothing here. That is the honest
   headline, and it matches the literature only partly: BLInD and QUITE found large drops with
   network size, but on older models.
-- **The tool is cheaper and faster**: 2.3 times cheaper and 2.8 times faster per question,
-  because the model writes a query instead of a page of arithmetic (257 output tokens against
-  about 2,500). Its input is larger (31k tokens, mostly the tool definitions, which are cached).
-- **Small local models are where accuracy differs.** gpt-oss:20b got more right with the tool,
-  and its one tool failure was not a wrong computation: it made no tool call and invented the
-  answer. Tool use, not arithmetic, is the weak link for small models, so tool descriptions and
-  the server's instructions matter.
+- **The tool is cheaper and faster**: with Sonnet 2.5 times cheaper and 3 times faster per
+  question, with Haiku 4 times cheaper and 5 times faster, because the model writes a query
+  instead of a page of arithmetic (about 300 output tokens against 2,500–8,000). Its input is larger (31k tokens, mostly the tool definitions, which are cached).
+- **Small local models are where accuracy differs, by a wide margin.** On their own, gpt-oss:20b
+  and qwen3:8b got 25–45% of the questions right; with the tool, 95–100%, and 5–20 times faster.
+  Writing code did not help them (worse for qwen3). gpt-oss:20b's one tool failure was not a wrong
+  computation: it made no tool call and invented the answer. Tool use, not arithmetic, is the
+  weak link left, so tool descriptions and the server's instructions matter. This is the
+  strongest result for local first (§6.0): a laptop model plus UnBBayes answers like a frontier
+  model.
 
 ### 5.2 Experiment 2: building the network on the fly
 
@@ -443,6 +454,12 @@ What this says:
    of coherence matters more over a long conversation with many what-ifs, and for weaker models;
    this experiment does not show it.
 
+**Local models building networks.** On Ads, the local models drew weaker graphs than Sonnet
+(SHD 7–10 against 3) and their tables were further off (knowledge error 0.08–0.20). Their messy
+SQL runs were poor (0.23–0.27). But their variable order was good: K2 with their order reached
+0.018 at 1,000 rows and 0.001 at 10,000, the same as with Sonnet's order. So for small models the
+useful division of labour is narrower: the model orders the variables, UnBBayes learns the rest.
+
 ### 5.3 The medical demo
 
 [`demo-medical.md`](../../mcp/eval/results/demo-medical.md) runs scenario B with and without the
@@ -458,7 +475,7 @@ least one of these holds:
 
 | Condition | Why | Evidence |
 |---|---|---|
-| The model is small or local | arithmetic and bookkeeping fail first in small models | gpt-oss:20b above; BLInD, QUITE |
+| The model is small or local | arithmetic and bookkeeping fail first in small models | local models: 25–45% alone, 95–100% with the tool (§5.1); BLInD, QUITE |
 | The network must be built from data | the model cannot know arbitrary numbers; learning and refitting are the tool's job | Asia-perturbed: 0.26 → 0.01 with 1,000 rows |
 | The data is in tables, not in the prompt | the agent queries aggregates and assembles CPTs | messy arm on Alarm and Asia-perturbed |
 | Many queries on the same model | the tool is 2–3 times cheaper and faster per question | Experiment 1 |
@@ -473,7 +490,8 @@ model is a frontier model. Said plainly: for a single textbook question, the gai
 - **Small samples:** 14 compute questions and 8 build queries per network, one model run per
   cell. Differences of a few hundredths are noise; the large effects (memorization, hybrid,
   structure) are not.
-- **One frontier model so far.** Haiku and the local models are partial.
+- **Few models.** Two Claude models and two local models; the build experiment has Sonnet on four
+  networks and the local models on Ads only.
 - **Synthetic data:** sampled from the true network, so it fits the network's assumptions
   exactly. Real tables have selection bias and drift.
 - **The messy-data tables are our invention**, not a real company's schema.

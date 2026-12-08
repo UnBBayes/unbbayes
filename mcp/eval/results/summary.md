@@ -8,35 +8,35 @@ Correct = every state within 0.01 of UnBBayes's exact posterior. Error = mean of
 
 | Model | Arm | Questions | Correct | Mean error | Input tokens | Output tokens | Seconds | Tool calls | Cost (USD) |
 |---|---|---|---|---|---|---|---|---|---|
-| claude:haiku | code | 7 | 7 (100%) | 0.000 | 8539 | 10677 | 38.8 | 0.0 | 0.0064 |
-| claude:haiku | direct | 7 | 7 (100%) | 0.000 | 8543 | 7641 | 31.2 | 0.0 | 0.0050 |
-| claude:haiku | tool | 7 | 7 (100%) | 0.000 | 33785 | 328 | 6.5 | 2.0 | 0.0014 |
+| claude:haiku | code | 20 | 20 (100%) | 0.000 | 10275 | 14713 | 53.2 | 0.0 | 0.0088 |
+| claude:haiku | direct | 20 | 20 (100%) | 0.000 | 10280 | 8392 | 34.4 | 0.0 | 0.0057 |
+| claude:haiku | tool | 20 | 20 (100%) | 0.000 | 34989 | 342 | 6.7 | 2.1 | 0.0014 |
 | claude:sonnet | code | 20 | 20 (100%) | 0.000 | 9497 | 2450 | 16.9 | 0.0 | 0.0528 |
 | claude:sonnet | direct | 20 | 20 (100%) | 0.000 | 9505 | 2866 | 21.2 | 0.0 | 0.0573 |
 | claude:sonnet | tool | 20 | 20 (100%) | 0.000 | 32448 | 263 | 6.7 | 2.0 | 0.0226 |
-| ollama:gpt-oss:20b | code | 7 | 4 (57%) | 0.242 | 4675 | 7397 | 124.6 | 0.0 | - |
-| ollama:gpt-oss:20b | direct | 8 | 4 (50%) | 0.296 | 4013 | 4511 | 93.3 | 0.0 | - |
-| ollama:gpt-oss:20b | tool | 7 | 6 (86%) | 0.063 | 12042 | 1396 | 31.7 | 2.1 | - |
-| ollama:qwen3:8b | code | 1 | 1 (100%) | 0.000 | 158 | 1731 | 35.9 | 0.0 | - |
-| ollama:qwen3:8b | direct | 2 | 2 (100%) | 0.000 | 352 | 5754 | 130.9 | 0.0 | - |
-| ollama:qwen3:8b | tool | 1 | 1 (100%) | 0.000 | 11270 | 1215 | 28.8 | 5.0 | - |
+| ollama:gpt-oss:20b | code | 20 | 9 (45%) | 0.411 | 9148 | 11837 | 223.7 | 0.0 | - |
+| ollama:gpt-oss:20b | direct | 20 | 9 (45%) | 0.426 | 4850 | 6442 | 133.4 | 0.0 | - |
+| ollama:gpt-oss:20b | tool | 20 | 19 (95%) | 0.022 | 13172 | 599 | 14.3 | 2.2 | - |
+| ollama:qwen3:8b | code | 20 | 5 (25%) | 0.750 | 9859 | 18415 | 327.0 | 0.0 | - |
+| ollama:qwen3:8b | direct | 20 | 8 (40%) | 0.534 | 5588 | 8603 | 155.9 | 0.0 | - |
+| ollama:qwen3:8b | tool | 20 | 20 (100%) | 0.000 | 16220 | 1544 | 27.0 | 4.6 | - |
 
 Correct answers by network (nodes):
 
 | Model | Arm | disease (2) | asia (8) | random10 (10) | random20 (20) | random35 (35) | alarm (37) | random50 (50) |
 |---|---|---|---|---|---|---|---|---|
-| claude:haiku | code | 1/1 | 4/4 | - | - | - | 2/2 | - |
-| claude:haiku | direct | 1/1 | 4/4 | - | - | - | 2/2 | - |
-| claude:haiku | tool | 1/1 | 4/4 | - | - | - | 2/2 | - |
+| claude:haiku | code | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| claude:haiku | direct | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| claude:haiku | tool | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
 | claude:sonnet | code | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
 | claude:sonnet | direct | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
 | claude:sonnet | tool | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
-| ollama:gpt-oss:20b | code | 1/1 | 2/4 | - | - | - | 1/2 | - |
-| ollama:gpt-oss:20b | direct | 1/1 | 3/4 | - | - | - | 0/3 | - |
-| ollama:gpt-oss:20b | tool | 1/1 | 3/4 | - | - | - | 2/2 | - |
-| ollama:qwen3:8b | code | 1/1 | - | - | - | - | - | - |
-| ollama:qwen3:8b | direct | 1/1 | 1/1 | - | - | - | - | - |
-| ollama:qwen3:8b | tool | 1/1 | - | - | - | - | - | - |
+| ollama:gpt-oss:20b | code | 1/1 | 2/4 | 3/3 | 0/3 | 1/3 | 1/3 | 1/3 |
+| ollama:gpt-oss:20b | direct | 1/1 | 3/4 | 0/3 | 3/3 | 1/3 | 0/3 | 1/3 |
+| ollama:gpt-oss:20b | tool | 1/1 | 3/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
+| ollama:qwen3:8b | code | 1/1 | 0/4 | 0/3 | 2/3 | 1/3 | 0/3 | 1/3 |
+| ollama:qwen3:8b | direct | 1/1 | 2/4 | 0/3 | 2/3 | 1/3 | 1/3 | 1/3 |
+| ollama:qwen3:8b | tool | 1/1 | 4/4 | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 |
 
 ## Experiment 2: build on the fly (only variable names, states and descriptions)
 
@@ -64,6 +64,24 @@ Error = mean over 8 fixed queries of the largest absolute error against the true
 | claude:sonnet | hybrid-k2-order | 10000 | 0.001 | 1.00 | 1.0 | 0.93 | 1.00 | - | - |
 | claude:sonnet | direct | - | 0.045 | 0.75 | - | - | - | 4332/1079 | 11 |
 | claude:sonnet | messy-data | - | 0.080 | 0.50 | 6.0 | 0.77 | 0.77 | 24651/4131 (5 tool calls) | 29 |
+| ollama:gpt-oss:20b | knowledge | - | 0.080 | 0.50 | 10.0 | 0.64 | 0.54 | 377/3992 | 39 |
+| ollama:gpt-oss:20b | hybrid-fit | 100 | 0.078 | 0.62 | 10.0 | 0.64 | 0.54 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 100 | 0.099 | 0.50 | 4.0 | 0.91 | 0.77 | - | - |
+| ollama:gpt-oss:20b | hybrid-fit | 1000 | 0.071 | 0.50 | 10.0 | 0.64 | 0.54 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 1000 | 0.018 | 0.88 | 1.0 | 0.93 | 1.00 | - | - |
+| ollama:gpt-oss:20b | hybrid-fit | 10000 | 0.069 | 0.50 | 10.0 | 0.64 | 0.54 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 10000 | 0.001 | 1.00 | 1.0 | 0.93 | 1.00 | - | - |
+| ollama:qwen3:8b | knowledge | - | 0.197 | 0.12 | 7.0 | 0.71 | 0.77 | 317/9128 | 130 |
+| ollama:qwen3:8b | hybrid-fit | 100 | 0.090 | 0.50 | 7.0 | 0.71 | 0.77 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 100 | 0.099 | 0.50 | 4.0 | 0.91 | 0.77 | - | - |
+| ollama:qwen3:8b | hybrid-fit | 1000 | 0.043 | 0.62 | 7.0 | 0.71 | 0.77 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 1000 | 0.018 | 0.88 | 1.0 | 0.93 | 1.00 | - | - |
+| ollama:qwen3:8b | hybrid-fit | 10000 | 0.032 | 0.75 | 7.0 | 0.71 | 0.77 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 10000 | 0.001 | 1.00 | 1.0 | 0.93 | 1.00 | - | - |
+| ollama:gpt-oss:20b | direct | - | 0.105 | 0.12 | - | - | - | 428/1152 | 11 |
+| ollama:gpt-oss:20b | messy-data | - | 0.228 | 0.25 | 11.0 | 0.75 | 0.23 | 18166/3364 (9 tool calls) | 34 |
+| ollama:qwen3:8b | direct | - | 0.262 | 0.12 | - | - | - | 373/963 | 12 |
+| ollama:qwen3:8b | messy-data | - | 0.274 | 0.00 | 10.0 | 0.62 | 0.62 | 542/2093 | 28 |
 
 ### alarm
 
@@ -87,6 +105,12 @@ Error = mean over 8 fixed queries of the largest absolute error against the true
 | claude:sonnet | hybrid-k2-order | 10000 | 0.010 | 1.00 | 3.0 | 0.98 | 0.96 | - | - |
 | claude:sonnet | messy-data | - | 0.022 | 1.00 | 2.0 | 1.00 | 0.96 | 62937/30338 (10 tool calls) | 188 |
 | claude:sonnet | direct | - | 0.082 | 0.38 | - | - | - | 5036/2084 | 19 |
+| ollama:gpt-oss:20b | knowledge | - | - | - | - | - | - | 813/12000 | 120 |
+| ollama:qwen3:8b | knowledge | - | - | - | - | - | - | 766/12000 | 180 |
+| ollama:gpt-oss:20b | direct | - | 0.302 | 0.25 | - | - | - | 892/1980 | 19 |
+| ollama:gpt-oss:20b | messy-data | - | 0.104 | 0.62 | 46.0 | 0.00 | 0.00 | 5056/3985 (2 tool calls) | 40 |
+| ollama:qwen3:8b | direct | - | 0.393 | 0.12 | - | - | - | 848/1664 | 22 |
+| ollama:qwen3:8b | messy-data | - | - | - | - | - | - | 991/12000 | 181 |
 
 ### asia
 
@@ -109,6 +133,22 @@ Error = mean over 8 fixed queries of the largest absolute error against the true
 | claude:sonnet | hybrid-fit | 10000 | 0.003 | 1.00 | 0.0 | 1.00 | 1.00 | - | - |
 | claude:sonnet | hybrid-k2-order | 10000 | 0.005 | 1.00 | 1.0 | 1.00 | 0.88 | - | - |
 | claude:sonnet | direct | - | 0.000 | 1.00 | - | - | - | 4107/2500 | 20 |
+| ollama:gpt-oss:20b | knowledge | - | 0.214 | 0.38 | 6.0 | 0.60 | 0.75 | 297/2978 | 30 |
+| ollama:gpt-oss:20b | hybrid-fit | 100 | 0.104 | 0.38 | 6.0 | 0.60 | 0.75 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 100 | 0.108 | 0.38 | 3.0 | 1.00 | 0.62 | - | - |
+| ollama:gpt-oss:20b | hybrid-fit | 1000 | 0.028 | 0.75 | 6.0 | 0.60 | 0.75 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 1000 | 0.027 | 0.75 | 1.0 | 1.00 | 0.88 | - | - |
+| ollama:gpt-oss:20b | hybrid-fit | 10000 | 0.010 | 1.00 | 6.0 | 0.60 | 0.75 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 10000 | 0.005 | 1.00 | 1.0 | 1.00 | 0.88 | - | - |
+| ollama:qwen3:8b | knowledge | - | 0.087 | 0.38 | 6.0 | 0.60 | 0.75 | 238/6053 | 82 |
+| ollama:qwen3:8b | hybrid-fit | 100 | 0.070 | 0.62 | 6.0 | 0.60 | 0.75 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 100 | 0.108 | 0.38 | 3.0 | 1.00 | 0.62 | - | - |
+| ollama:qwen3:8b | hybrid-fit | 1000 | 0.028 | 0.88 | 6.0 | 0.60 | 0.75 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 1000 | 0.027 | 0.75 | 1.0 | 1.00 | 0.88 | - | - |
+| ollama:qwen3:8b | hybrid-fit | 10000 | 0.009 | 1.00 | 6.0 | 0.60 | 0.75 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 10000 | 0.005 | 1.00 | 1.0 | 1.00 | 0.88 | - | - |
+| ollama:gpt-oss:20b | direct | - | 0.173 | 0.25 | - | - | - | 325/968 | 9 |
+| ollama:qwen3:8b | direct | - | 0.176 | 0.25 | - | - | - | 268/2224 | 29 |
 
 ### asia-perturbed
 
@@ -132,6 +172,24 @@ Error = mean over 8 fixed queries of the largest absolute error against the true
 | claude:sonnet | hybrid-k2-order | 10000 | 0.004 | 1.00 | 0.0 | 1.00 | 1.00 | - | - |
 | claude:sonnet | messy-data | - | 0.041 | 0.75 | 0.0 | 1.00 | 1.00 | 22555/2215 (5 tool calls) | 22 |
 | claude:sonnet | direct | - | 0.263 | 0.00 | - | - | - | 4066/2113 | 19 |
+| ollama:gpt-oss:20b | knowledge | - | 0.286 | 0.12 | 9.0 | 0.44 | 0.50 | 277/2058 | 20 |
+| ollama:gpt-oss:20b | hybrid-fit | 100 | 0.177 | 0.12 | 9.0 | 0.44 | 0.50 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 100 | 0.064 | 0.25 | 7.0 | 0.50 | 0.12 | - | - |
+| ollama:gpt-oss:20b | hybrid-fit | 1000 | 0.084 | 0.62 | 9.0 | 0.44 | 0.50 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 1000 | 0.011 | 1.00 | 3.0 | 0.71 | 0.62 | - | - |
+| ollama:gpt-oss:20b | hybrid-fit | 10000 | 0.078 | 0.62 | 9.0 | 0.44 | 0.50 | - | - |
+| ollama:gpt-oss:20b | hybrid-k2-order | 10000 | 0.005 | 1.00 | 7.0 | 0.45 | 0.62 | - | - |
+| ollama:qwen3:8b | knowledge | - | 0.246 | 0.00 | 13.0 | 0.25 | 0.38 | 217/4736 | 63 |
+| ollama:qwen3:8b | hybrid-fit | 100 | 0.101 | 0.25 | 13.0 | 0.25 | 0.38 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 100 | 0.064 | 0.25 | 7.0 | 0.50 | 0.12 | - | - |
+| ollama:qwen3:8b | hybrid-fit | 1000 | 0.022 | 0.88 | 13.0 | 0.25 | 0.38 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 1000 | 0.011 | 1.00 | 3.0 | 0.71 | 0.62 | - | - |
+| ollama:qwen3:8b | hybrid-fit | 10000 | 0.015 | 0.88 | 13.0 | 0.25 | 0.38 | - | - |
+| ollama:qwen3:8b | hybrid-k2-order | 10000 | 0.005 | 1.00 | 7.0 | 0.45 | 0.62 | - | - |
+| ollama:gpt-oss:20b | direct | - | 0.305 | 0.00 | - | - | - | 313/803 | 8 |
+| ollama:gpt-oss:20b | messy-data | - | 0.097 | 0.50 | 7.0 | 0.67 | 0.25 | 4720/2576 (4 tool calls) | 25 |
+| ollama:qwen3:8b | direct | - | 0.218 | 0.25 | - | - | - | 255/1304 | 17 |
+| ollama:qwen3:8b | messy-data | - | 0.206 | 0.38 | 12.0 | 0.30 | 0.38 | 442/2796 | 37 |
 
 ### Coherence of direct answers
 
@@ -143,4 +201,12 @@ The model gives P(x), P(y), P(x|y) and P(y|x) in one reply. Bayes' rule requires
 | claude:sonnet | alarm | [0.0545, 0.4, 0.061, 0.45] | 0.0051 |
 | claude:sonnet | asia-perturbed | [0.01, 0.45, 0.01, 0.45] | 0.0000 |
 | claude:sonnet | ads | [0.3, 0.25, 0.85, 0.71] | 0.0023 |
+| ollama:gpt-oss:20b | asia | [0.1, 0.01, 0.9, 0.09] | 0.0000 |
+| ollama:qwen3:8b | asia | [0.1, 0.01, 0.9, 0.09] | 0.0000 |
+| ollama:gpt-oss:20b | alarm | [0.07, 0.12, 0.18, 0.35] | 0.1184 |
+| ollama:qwen3:8b | alarm | [0.1, 0.15, 0.2, 0.3] | 0.0000 |
+| ollama:gpt-oss:20b | asia-perturbed | [0.5, 0.5, 0.5, 0.5] | 0.0000 |
+| ollama:qwen3:8b | asia-perturbed | [0.5, 0.5, 0.5, 0.5] | 0.0000 |
+| ollama:gpt-oss:20b | ads | [0.3, 0.2, 0.6, 0.4] | 0.0000 |
+| ollama:qwen3:8b | ads | [0.6, 0.3, 0.8, 0.5] | 0.2000 |
 
