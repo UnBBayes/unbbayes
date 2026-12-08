@@ -28,6 +28,13 @@ public class AlgorithmController{
 	public static final String INDEPENDENCE_ALGORITHM_CBLA = "CBL-A";  
 	/** IC algorithm available for pamp array at algorithm position (1) */
 	public static final String INDEPENDENCE_ALGORITHM_CBLB = "CBL-B";  
+	/**
+	 * IC algorithm: PC-stable with a G-squared test (#378). The parameter is the significance
+	 * level (blank for 0.05). Returns the CPDAG: undirected edges are mutual parents, as in CBL-B.
+	 */
+	public static final String INDEPENDENCE_ALGORITHM_PC_STABLE = "PC-stable";
+	/** IC algorithm: PC-stable, with the CPDAG extended to a DAG (every edge oriented) (#378). */
+	public static final String INDEPENDENCE_ALGORITHM_PC_STABLE_DAG = "PC-stable-DAG";
 	
 	/**
 	 * 
@@ -49,6 +56,11 @@ public class AlgorithmController{
 	        		CBLA cblA = new CBLA(variables,matrix,vector,caseNumber,pamp[3],compacted);	        		
 	        	} else if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLB)){
 	        		CBLB cblB = new CBLB(variables,matrix,vector,caseNumber,pamp[3],compacted);	        		
+	        	}
+	        	else if (pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_PC_STABLE)
+	        			|| pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_PC_STABLE_DAG)) {
+	        		unbbayes.learning.constraint.PCStable.learnInto(variables, matrix, vector, caseNumber, pamp[3],
+	        				compacted, pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_PC_STABLE_DAG));
 	        	}	        	
 	        }	        
 	} 
@@ -79,6 +91,12 @@ public class AlgorithmController{
 	        		new CBLA(variables,matrix,vector,caseNumber,pamp[3],compacted);	        		
 	        	} else if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLB)){
 	        		new CBLB(variables,matrix,vector,caseNumber,pamp[3],compacted,classex);	        		
+	        	}
+	        	else if (pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_PC_STABLE)
+	        			|| pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_PC_STABLE_DAG)) {
+	        		// the class arcs are added below, as for CBL-A and CBL-B
+	        		unbbayes.learning.constraint.PCStable.learnInto(variables, matrix, vector, caseNumber, pamp[3],
+	        				compacted, pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_PC_STABLE_DAG));
 	        	}	        	
 	        }
 	        

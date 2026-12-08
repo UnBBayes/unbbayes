@@ -157,7 +157,7 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    the states each variable may take.
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
-   (`Scoring` or `IC`), the algorithm (`K2` or `B`; `CBL-A` or `CBL-B` for IC), the metric (`MDL`, `GH` or
+   (`Scoring` or `IC`), the algorithm (`K2` or `B`; `CBL-A`, `CBL-B`, `PC-stable` or `PC-stable-DAG` for IC), the metric (`MDL`, `GH` or
    `GHS`) and a parameter (empty for the default). K2 follows the order of the columns.
    `buildNet(true)` adds the arcs to the learning nodes.
 3. **Learn the probabilities.** `runParameterLearning` fills each node's table from the counts in the data,
@@ -169,6 +169,23 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    marginals, as **Propagate evidence** does.
 
 To try another algorithm, change the four strings: for example `{ "Scoring", "B", "GHS", "" }`.
+
+## PC-stable without the toolkit
+
+The PC-stable learner (`unbbayes.learning.constraint`) also works on a plain matrix of state indexes, and
+returns the equivalence class (a CPDAG) instead of changing learning nodes:
+
+```java
+// rows[r][v] is the state index of variable v in row r (-1 if missing); arities[v] its number of states
+ContingencyTest test = new ContingencyTest(rows, arities, null, ContingencyTest.Statistic.G_SQUARED);
+PCStable pc = new PCStable(test, Arrays.asList(names)).setAlpha(0.01);
+Pdag cpdag = pc.learn();
+System.out.println(cpdag.getEdges());        // e.g. [A -- T, B -> D, ...]; "--" is undirected
+Pdag dag = cpdag.toDag().getDag();           // one DAG of the class, every edge directed
+```
+
+`ContingencyTest` is the G-squared or chi-squared test of conditional independence, with the degrees of
+freedom adjusted for empty cells; `pc.getSepset("A", "E")` gives the set that separated two variables.
 
 ## Next steps
 
