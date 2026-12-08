@@ -655,6 +655,10 @@ Twelve what-if questions about one situation, in one conversation. Five identiti
 | claude:sonnet | incident | given | tool | 3 | 12.0 (12.0-12.0) | 3/3 | 0.000 (0.000-0.000) | 0.000 (0.000-0.000) | 0.000 (0.000-0.000) | 12 | 45 |
 | claude:sonnet | incident | knowledge | direct | 3 | 12.0 (12.0-12.0) | 3/3 | 0.008 (0.001-0.018) | 0.004 (0.000-0.007) | 0.054 (0.045-0.059) | 0 | 52 |
 | claude:sonnet | incident | knowledge | tool | 3 | 12.0 (12.0-12.0) | 3/3 | 0.000 (0.000-0.000) | 0.000 (0.000-0.000) | 0.084 (0.047-0.139) | 14 | 84 |
+| ollama:gpt-oss:20b | ads | given | direct | 1 | 8.0 | 0/1 | - | - | 0.050 | 0 | 1200 |
+| ollama:gpt-oss:20b | ads | given | tool | 1 | 12.0 | 1/1 | 0.000 | 0.000 | 0.000 | 12 | 14 |
+| ollama:gpt-oss:20b | ads | knowledge | direct | 1 | 12.0 | 0/1 | 0.145 | 0.034 | 0.186 | 0 | 30 |
+| ollama:gpt-oss:20b | ads | knowledge | tool | 1 | 12.0 | 0/1 | 0.089 | 0.046 | 0.140 | 24 | 104 |
 | ollama:qwen3:8b | ads | given | direct | 1 | 11.0 | 0/1 | - | - | 0.424 | 0 | 3012 |
 | ollama:qwen3:8b | ads | given | tool | 1 | 12.0 | 1/1 | 0.000 | 0.000 | 0.000 | 12 | 651 |
 | ollama:qwen3:8b | ads | knowledge | direct | 1 | 12.0 | 1/1 | 0.000 | 0.000 | 0.223 | 0 | 278 |
@@ -668,5 +672,6 @@ Mean residual by identity (direct arm only; the tool arms are near 0 when the mo
 | claude:haiku | knowledge | 0.012 | 0.008 | 0.026 | 0.026 | 0.019 |
 | claude:sonnet | given | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
 | claude:sonnet | knowledge | 0.004 | 0.000 | 0.005 | 0.001 | 0.003 |
+| ollama:gpt-oss:20b | knowledge | 0.005 | 0.000 | 0.145 | 0.015 | 0.006 |
 | ollama:qwen3:8b | knowledge | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
 

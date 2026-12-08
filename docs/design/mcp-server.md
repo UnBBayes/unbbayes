@@ -531,10 +531,18 @@ across turns, as in a chat app. A run is **coherent** when all five identities h
 | Haiku | given | tool | 3/3 | 0.000 | 0.000 | 3/3 | 0.000 | 0.000 |
 | Haiku | knowledge | direct | 2/3 | 0.054 | 0.148 | **0/3** | 0.116 | 0.134 |
 | Haiku | knowledge | tool | 3/3 | 0.000 | 0.077 | 3/3 | 0.000 | 0.092 |
-{{LOCAL_CONVERSE_ROWS}}
+| gpt-oss:20b (local) | given | direct | 0/1 (8 of 12 answered) | – | 0.050 | | | |
+| gpt-oss:20b (local) | given | tool | 1/1 | 0.000 | 0.000 | | | |
+| gpt-oss:20b (local) | knowledge | direct | 0/1 | 0.145 | 0.186 | | | |
+| gpt-oss:20b (local) | knowledge | tool | 0/1 | 0.089 | 0.140 | | | |
+| qwen3:8b (local) | given | direct | 0/1 (11 of 12 answered) | – | 0.424 | | | |
+| qwen3:8b (local) | given | tool | 1/1 | 0.000 | 0.000 | | | |
+| qwen3:8b (local) | knowledge | direct | 1/1 (0.5 to every question) | 0.000 | 0.223 | | | |
+| qwen3:8b (local) | knowledge | tool | 0/1 | 0.070 | 0.371 | | | |
 
 Worst residual = the largest violation of any identity in any run; error = mean absolute error of
-the twelve answers against the true network, mean of the runs.
+the answers given against the true network, mean of the runs. The local models ran once, on Ads
+only (a conversation without the tool took them 20–50 minutes).
 
 What this says:
 
@@ -544,7 +552,13 @@ What this says:
   consistent (worst residual 0.018). Haiku did not: on Incident none of its three conversations
   was coherent, and its total-probability identities were off by 0.02–0.03 on average, up to 0.12.
   With the tool, every conversation of every Claude model was coherent, by construction.
-{{LOCAL_CONVERSE_TEXT}}
+- **For local models, the tool decides it, as long as the network is already there.** With the
+  network open in UnBBayes, gpt-oss:20b and qwen3:8b answered all twelve questions exactly and
+  coherently (in 14 s and 11 min); with the network in the prompt they left questions unanswered
+  and were off by 0.05 and 0.42. Asked to build the network themselves, both built a small one,
+  queried it for a few turns, then stopped calling the tool and answered from memory, so their
+  conversations broke the identities anyway (0.07–0.09). qwen3's one "coherent" run without the
+  tool answered 0.5 to every question.
 - **Coherent is not the same as right.** Building the network did not make Sonnet's answers more
   accurate (Ads 0.145 against 0.135; Incident 0.084 against 0.054); it made Haiku's better (0.077
   against 0.148; 0.092 against 0.134). The network fixes contradictions, not wrong beliefs; for
@@ -626,8 +640,10 @@ Ranked by the strength of the evidence, with the caveat that goes with each.
    where data is thin (the Ads trace), so provenance matters.
 7. **Over a long what-if conversation, the tool guarantees coherence; that matters for mid-size
    models, not for Sonnet.** Haiku from judgment: 2 of 6 conversations coherent; with the tool,
-   6 of 6. Sonnet was coherent either way (§5.3). *Caveat:* two situations, three runs, and
-   coherence did not make Sonnet's answers more accurate.
+   6 of 6. Sonnet was coherent either way; local models were exact over twelve turns with the
+   network open in UnBBayes (§5.3). *Caveat:* two situations, three runs, and coherence did not
+   make Sonnet's answers more accurate; local models that had to build the network themselves
+   stopped calling the tool halfway, which is the same weakness as in item 1.
 
 Not worth calling out: the first-run Ads result (it was variance), "3–5 times faster" for Sonnet
 (it is about 2 with three runs), and memorization on Child or Insurance (not separable from good
