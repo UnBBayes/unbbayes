@@ -50,7 +50,7 @@ the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often sna
 The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
-`web/`, the core's sources, the root `pom.xml` or the workflow itself. It does not build or test
-`web/client` yet: adding Node to that workflow waits for Rommel's go (#764).
+`web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of
+`web/client` (Rommel gave the go on 2026-12-08, #764).
 
 The licence of `web/` is not decided yet (see the design's open questions).
