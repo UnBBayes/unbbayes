@@ -1,0 +1,109 @@
+# web/
+
+The web version of UnBBayes (design: [docs/design/web-platform.md](../docs/design/web-platform.md),
+issue #525). Phase 1, the service, is tracked in #715.
+
+- `server/`: the service, Spring Boot on Java 21. It depends on the core only through its
+  Maven coordinates (decision D12), so it can move to its own repository later.
+- `client/`: the editor (phase 2, #764), Vite + React + TypeScript, tested with Vitest. Every
+  UI text is in English and Portuguese (`src/i18n.ts`). Built with `-Pclient`, it goes into the
+  server's jar under `static/`, so one jar serves both (D11); other paths without a file extension
+  get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
+  - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
+    (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
+    back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
+    `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
+  - `src/canvas/`: the network canvas on React Flow (#795). Nodes show belief bars; double-click
+    adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
+    selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
+  - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
+    open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
+    next version, resends answered from the log, `busy` when a network's queue is full
+    (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
+  - `unbbayes.web.rest` is the REST API (#747), documented by OpenAPI at `/v3/api-docs` and a
+    Swagger UI at `/swagger-ui.html`. Errors are `{code, message, hint}` with a matching status
+    (404 unknown network, 400 bad arguments, 422 impossible evidence, 503 busy).
+
+    | Call | What it does |
+    |------|--------------|
+    | `POST /api/networks` `{"name": "..."}` | create an empty network |
+    | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.dne` or `.xml` file |
+    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
+    | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
+    | `GET /api/networks/{id}/export?format=net\|xml` | download it; `X-Network-Version` says which version |
+  - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
+    (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
+    args}`, get `accepted` / `rejected` / `busy`; other clients' accepted ops arrive as `op`, and
+    beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
+    server's own origin unless `unbbayes.web.allowed-origins` lists others.
+
+## Build and run
+
+```sh
+mvn -q -DskipTests install          # the core, from the repository root
+cd web/server
+mvn -B test                         # the service's tests
+mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
+```
+
+The editor, on its own or inside the jar:
+
+```sh
+cd web/client
+npm ci && npm test                  # Node 20.19 or later
+npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
+cd ../server
+mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
+java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
+```
+
+The editor, on its own or inside the jar:
+
+```sh
+cd web/client
+npm ci && npm test                  # Node 20.19 or later
+npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
+cd ../server
+mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
+java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
+```
+
+### Storage
+
+By default the op log and snapshots live in memory, so no database is needed and a restart
+forgets every network. With the `postgres` profile they go to PostgreSQL (design D7): an op is
+acknowledged only after its insert commits, and a restart loses nothing. Flyway creates the
+schema (`server/src/main/resources/db/migration`).
+
+```sh
+docker run -d --name unbbayes-db -p 5432:5432 -e POSTGRES_DB=unbbayes \
+  -e POSTGRES_USER=unbbayes -e POSTGRES_PASSWORD=unbbayes postgres:17-alpine
+SPRING_DATASOURCE_USERNAME=unbbayes SPRING_DATASOURCE_PASSWORD=unbbayes \
+  mvn spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+
+Set `SPRING_DATASOURCE_URL` for another database. A network loads from its latest snapshot and
+the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often snapshots are taken.
+
+The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
+
+CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
+`web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of
+`web/client` (Rommel gave the go on 2026-12-08, #764).
+
+## Run everything with Docker
+
+To try the whole web version on one computer (the service, the editor and PostgreSQL), with
+only Docker installed:
+
+```sh
+cd web
+docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
+docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
+```
+
+`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
+with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
+local use, not for hosting (#825).
+
+The licence of `web/` is not decided yet (see the design's open questions).

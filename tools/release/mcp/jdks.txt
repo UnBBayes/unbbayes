@@ -1,0 +1,11 @@
+# The Temurin JDKs that package.sh jlink links the bundled runtimes from (issue #739), read by
+# fetch-jdk.sh. All rows must be the same release: jlink needs the host JDK and the target's jmods
+# at exactly the same version. The SHA-256 values were checked on 2026-12-07 against both the
+# Adoptium API and the .sha256.txt files on the GitHub release; to move to a new release, update
+# every row and check them the same way.
+#
+# os       arch     sha256                                                            url
+linux     x64      bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e  https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz
+mac       aarch64  48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14  https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_aarch64_mac_hotspot_21.0.13.1_2.tar.gz
+mac       x64      1b5eff1741bb83d32e2e19aade71452bb42e40f047c01d3e178d438304c9a26d  https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_mac_hotspot_21.0.13.1_2.tar.gz
+windows   x64      bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2  https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip

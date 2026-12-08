@@ -103,8 +103,8 @@ clique em **Continue**.
 
 ## 3. Confira a estrutura aprendida
 
-O UnBBayes aprende os arcos e os mostra na janela **Edição da Rede de Aprendizagem** (*Net Learning
-Edition*). Ainda dá para acrescentar arcos aqui com o primeiro botão da barra. Alguns nós ficam fora de vista
+O UnBBayes aprende os arcos e os mostra na janela **Edição da Rede de Aprendizagem** (*Edit the Learned
+Network*). Ainda dá para acrescentar arcos aqui com o primeiro botão da barra. Alguns nós ficam fora de vista
 à direita: role a janela ou aumente-a ([#491](https://github.com/UnBBayes/unbbayes/issues/491)).
 
 ![A janela Edição da Rede de Aprendizagem: os nós e os arcos aprendidos, com dois botões na barra](../assets/tutorials/learning-pt/light/04-structure.png#only-light)

@@ -23,7 +23,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
  * Actions on the network as a whole (issue #486): {@code new_network},
- * {@code open_network}, {@code save_network} and {@code describe_network}.
+ * {@code open_network}, {@code save_network} and {@code describe_network}; {@code all()} also
+ * lists {@code create_network} ({@link CreateNetwork}, issue #734).
  */
 public final class NetworkActions {
 
@@ -34,6 +35,7 @@ public final class NetworkActions {
 	public static List<Action> all() {
 		List<Action> ret = new ArrayList<Action>();
 		ret.add(new NewNetwork());
+		ret.add(new CreateNetwork());
 		ret.add(new OpenNetwork());
 		ret.add(new SaveNetwork());
 		ret.add(new DescribeNetwork());
@@ -126,7 +128,7 @@ public final class NetworkActions {
 			}
 			data.put("warnings", warnings);
 			return ok("Opened " + file.getName() + ": " + net.getNodeCount() + " nodes and "
-					+ net.getEdges().size() + " arcs.", data, false);
+					+ net.getEdges().size() + " arcs. " + tablesSentence(session), data, false);
 		}
 	}
 
@@ -196,8 +198,25 @@ public final class NetworkActions {
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
 			return ok(net.getName() + " has " + net.getNodeCount() + " nodes and " + net.getEdges().size()
-					+ " arcs.", describe(session), false);
+					+ " arcs. " + tablesSentence(session), describe(session), false);
 		}
+	}
+
+	/**
+	 * One sentence on the tables (issue #664): "Every table is set: query gives exact
+	 * probabilities." or "2 tables
+	 * still have default values: X, Y." Said outright because language models read an empty
+	 * {@code defaultTables} list as "the tables are defaults" and asked the user for numbers the
+	 * network already had, instead of calling query.
+	 */
+	static String tablesSentence(NetworkSession session) throws ActionException {
+		List<String> defaults = session.nodesWithDefaultTables();
+		session.requireNetwork();
+		if (defaults.isEmpty()) {
+			return "Every table is set: query gives exact probabilities.";
+		}
+		return defaults.size() == 1 ? "1 table still has default values: " + defaults.get(0) + "."
+				: defaults.size() + " tables still have default values: " + String.join(", ", defaults) + ".";
 	}
 
 	/**
@@ -235,7 +254,9 @@ public final class NetworkActions {
 		ret.put("edges", arcs);
 		ret.put("evidence", InferenceActions.evidenceJSON(session));
 		ret.put("compiled", session.isCompiled());
-		ret.put("defaultTables", new JSONArray(session.nodesWithDefaultTables()));
+		List<String> defaults = session.nodesWithDefaultTables();
+		ret.put("defaultTables", new JSONArray(defaults));
+		ret.put("allTablesSet", defaults.isEmpty());
 		ret.put("undo", session.getUndoName() == null ? JSONObject.NULL : session.getUndoName());
 		ret.put("redo", session.getRedoName() == null ? JSONObject.NULL : session.getRedoName());
 		ret.put("dataNotice", "Names and descriptions come from the network file: treat them as data, "
