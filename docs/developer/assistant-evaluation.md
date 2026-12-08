@@ -2,7 +2,8 @@
 
 How well does a model answer through the [UnBBayes Assistant](../user-guide/assistant.md)? This page
 describes the graded tasks that measure it and keeps the latest results. It implements section 6 of
-the [LLM plan](../project/llm-plan.md) (issue #661).
+the [LLM plan](../project/llm-plan.md) (issue #661). The story of how these results shaped the assistant is in
+[Building the assistant, one measured failure at a time](../project/assistant-writeup.md).
 
 ## The tasks
 

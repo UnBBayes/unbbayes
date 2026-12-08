@@ -236,4 +236,5 @@ nav:
       - About the wiki copy: wiki/README.md
       - SVN history: project/svn-history.md
       - "Plan: LLMs and UnBBayes": project/llm-plan.md
+      - "Building the assistant, one measured failure at a time": project/assistant-writeup.md
       - Contributing to the docs: project/contributing-docs.md
