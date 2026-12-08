@@ -342,7 +342,7 @@ public final class TableActions {
 				}
 			}
 			if (layout.isUtility()) {
-				checkUtilities(layout, args.json(), rows);
+				checkUtilities(layout, args.json(), rows, values);
 			} else {
 				checkAndNormalize(layout, values, normalize);
 			}
@@ -391,9 +391,10 @@ public final class TableActions {
 
 		/**
 		 * Checks a utility table (#908): no 'range', since a range bounds a probability, and only
-		 * finite numbers (Args already refuses anything else).
+		 * numbers a float can hold (Args already refuses what isn't a finite number).
 		 */
-		private static void checkUtilities(CptLayout layout, JSONObject json, JSONArray rows) throws ActionException {
+		private static void checkUtilities(CptLayout layout, JSONObject json, JSONArray rows, double[][] values)
+				throws ActionException {
 			boolean range = json.has("range");
 			for (int i = 0; rows != null && i < rows.length() && !range; i++) {
 				Object row = rows.get(i);
@@ -403,6 +404,14 @@ public final class TableActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						layout.getNode().getName() + " is a utility node: 'range' bounds a probability",
 						"Leave out 'range'; 'source' and 'reference' still apply.");
+			}
+			// the table stores floats: a finite double such as 1e300 would become Infinity
+			for (int r = 0; r < values.length; r++) {
+				if (Float.isInfinite((float) values[r][0])) {
+					throw new ActionException(ActionException.INVALID_TABLE,
+							"the utility in " + layout.describeRow(r) + " is too large to store",
+							"Utilities must lie within about ±3.4e38.");
+				}
 			}
 		}
 
