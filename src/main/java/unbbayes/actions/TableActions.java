@@ -76,13 +76,18 @@ public final class TableActions {
 		session.markTableSet(node);
 		javax.swing.undo.UndoableEdit edit = NodeEdit.between(before,
 				StructureActions.RESOURCES.getString("setTableEdit"), null, session.refreshHook());
-		session.record(edit == null ? null : new DefaultFlagEdit(edit, session, node, wasDefault));
+		if (edit != null || wasDefault) {
+			// a default table set to the values it already had changes only the flag: still a
+			// step, so undo (of it, or of a batch around it) flags the table again (#810)
+			session.record(new DefaultFlagEdit(edit, session, node, wasDefault));
+		}
 	}
 
 	/**
 	 * A table edit whose undo also gives back the node's "default table" flag, and whose redo
 	 * takes it away again (or keeps it, after a partial set_cpt that left rows nobody gave), so
-	 * describe_network and check_network still ask for a table put back by Undo.
+	 * describe_network and check_network still ask for a table put back by Undo. The table edit
+	 * is null when only the flag changed (the values written were the ones already there).
 	 */
 	static final class DefaultFlagEdit extends javax.swing.undo.AbstractUndoableEdit {
 		private static final long serialVersionUID = 1L;
@@ -103,14 +108,18 @@ public final class TableActions {
 		public void undo() {
 			super.undo();
 			defaultAfter = session.hasDefaultTable(node); // read now: a partial set_cpt may have kept it
-			table.undo();
+			if (table != null) {
+				table.undo();
+			}
 			flag(defaultBefore);
 		}
 
 		@Override
 		public void redo() {
 			super.redo();
-			table.redo();
+			if (table != null) {
+				table.redo();
+			}
 			flag(defaultAfter);
 		}
 
@@ -124,7 +133,8 @@ public final class TableActions {
 
 		@Override
 		public String getPresentationName() {
-			return table.getPresentationName();
+			return table != null ? table.getPresentationName()
+					: StructureActions.RESOURCES.getString("setTableEdit");
 		}
 	}
 

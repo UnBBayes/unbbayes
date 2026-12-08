@@ -133,15 +133,22 @@ public class ActionRegistry {
 					"no action named " + name, "The actions are " + actions.keySet() + "."));
 		}
 		synchronized (session) {
+			// the session gives back its flags and evidence if the call fails, and ties what a
+			// successful call did to them to its undo step (#810)
+			ActionResult ret = null;
+			session.beginCall();
 			try {
-				return action.execute(session, new Args(name, args));
+				ret = action.execute(session, new Args(name, args));
 			} catch (ActionException e) {
-				return ActionResult.failed(name, e);
+				ret = ActionResult.failed(name, e);
 			} catch (RuntimeException e) {
 				// a bug, or a core method that failed in a way the checks did not foresee
-				return ActionResult.failed(name, new ActionException(ActionException.INTERNAL,
+				ret = ActionResult.failed(name, new ActionException(ActionException.INTERNAL,
 						e.getClass().getSimpleName() + ": " + NetworkSession.describe(e), null, e));
+			} finally {
+				session.endCall(ret != null && ret.isOk());
 			}
+			return ret;
 		}
 	}
 
