@@ -4,17 +4,22 @@
 > **Source:** [Compatibility issue of OpenJDK and JPF](https://sourceforge.net/p/unbbayes/wiki/Compatibility%20issue%20of%20OpenJDK%20and%20JPF/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2021-04-09  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); checked ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
 
+!!! info "Checked on 2026-12-04"
+    Built `main` (2aa972a71, core 4.22.19-SNAPSHOT) with `mvn -DskipTests package assembly:single` and started it with Java 21 (Temurin 21.0.13) on macOS, with the UnBBayes-MEBN plug-in (1.19.15-SNAPSHOT, PR #161) and an example plug-in unzipped into `plugins/`. JPF started all nine plug-ins, including `unbbayes.io.mebn.UbfIO`, a plug-in of the UnBBayes-MEBN plug-in, and loaded classes from the plug-ins' jars and from UnBBayes-MEBN's `lib/protege-owl-3.2.jar`. Not checked: the two jars on SourceForge and the published releases.
+
 # Compatibility issue of OpenJDK and Java Plugin Framework
 
-!!! warning "Needs review"
-    This page was written in 2021 for the released jars. Two things were not checked for #150: whether the
-    JPF jar that the core now builds with (`net.sf.jpf:jpf:1.5-SNAPSHOT`, kept in `lib/repository/` of this
-    repository and copied to `lib/` of the distribution zip) already contains the fix below, and whether the
-    problem still happens on current JDKs. If it is fixed, this page can say so or be removed.
+!!! success "Fixed in current builds"
+    Current builds do not need the workaround below. The fix (retry a plug-in library's URL without `jar:file:` and
+    `!/`) is in the core since April 2021 (commit 43f6cdc56, a patched copy of JPF's `StandardPluginClassLoader` in
+    `src/main/java/org/java/plugin/standard/`), and the JPF jar the core builds with,
+    `lib/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/`, also has a patched
+    `StandardPluginClassLoader` (dated 2021-04-16; its other classes date from 2007). The workaround is only for older releases
+    (which releases have the fix was not checked).
 
 UnBBayes uses [Java Plugin Framework (JPF)](http://jpf.sourceforge.net/) to load plug-ins, but it has some incompatibilities with newer versions of OpenJDK, due to changes in the way URI/URLs of JAR files are handled.
 
@@ -24,5 +29,5 @@ This issue can cause UnBBayes to stop loading plug-ins of plug-ins when executed
 A workaround is available at <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/misc/jpf-1.5.jar/download>
 and <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/misc/older/jpf-1.5.jar/download> (please, try both and use the one that works in your environment).
 
-You can download the `jpf-1.5.jar` file from above link and use it to overwrite the JPF jar in the `lib/` folder of your UnBBayes installation, in order to fix the URI/URL incompatibility issue of JPF running on newer versions of OpenJDK. Keep the file name of the jar it replaces: the UnBBayes jar lists its libraries by file name in its manifest (for a build of `main`, `lib/jpf-1.5-SNAPSHOT.jar`).
-If you build UnBBayes from source (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)), the JPF jar comes from `lib/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/` in the repository.
+You can download the `jpf-1.5.jar` file from above link and use it to overwrite the JPF jar in the `lib/` folder of your UnBBayes installation, in order to fix the URI/URL incompatibility issue of JPF running on newer versions of OpenJDK. Keep the file name of the jar it replaces: the UnBBayes jar lists its libraries by file name in its manifest (for a build of `main`, `lib/jpf-1.5-20211106.193911-1.jar`, the snapshot's timestamped name, or `lib/jpf-1.5-SNAPSHOT.jar` if JPF was installed in the local Maven repository with `lib/install_repository.sh`; `ls lib/jpf*` shows it).
+If you build UnBBayes from source (see [Install and run](../get-started/install.md#option-b-build-from-the-source-code)), the JPF jar comes from `lib/repository/net/sf/jpf/jpf/1.5-SNAPSHOT/` in the repository and already has the fix.

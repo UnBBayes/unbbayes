@@ -49,6 +49,19 @@ public class ChatClientTest {
 		assertFalse(transport.requests.get(0).headers.containsKey("Authorization"));
 		assertFalse(transport.requests.get(0).json().has("tools"));
 		assertEquals("http://localhost:11434/v1/chat/completions", transport.requests.get(0).url);
+		assertFalse("the model's default unless set", transport.requests.get(0).json().has("reasoning_effort"));
+	}
+
+	/** A reasoning effort in the settings is sent, e.g. "none" to stop qwen3's slow thinking. */
+	@Test
+	public void sendsTheReasoningEffort() throws Exception {
+		FakeTransport transport = new FakeTransport().text("ok");
+		AssistantSettings settings = AssistantSettings.of(Provider.OLLAMA, null);
+		settings.setReasoningEffort("none");
+		new ChatClient(settings, transport).complete(hello(), null);
+		assertEquals("none", transport.requests.get(0).json().getString("reasoning_effort"));
+		settings.setReasoningEffort("  ");
+		assertEquals(null, settings.getReasoningEffort());
 	}
 
 	@Test
@@ -73,6 +86,39 @@ public class ChatClientTest {
 		// the kept message can be sent back as history
 		assertEquals("assistant", reply.getMessage().getString("role"));
 		assertEquals(2, reply.getMessage().getJSONArray("tool_calls").length());
+	}
+
+	/** A reply as qwen3.5 on Ollama sends it with thinking on: the answer only in reasoning (#698). */
+	private static ChatClient.Reply replyWith(JSONObject message) throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, new JSONObject()
+				.put("choices", new JSONArray().put(new JSONObject().put("message", message))).toString());
+		return new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport).complete(hello(), null);
+	}
+
+	@Test
+	public void anAnswerLeftInTheReasoningIsTheAnswer() throws Exception {
+		ChatClient.Reply reply = replyWith(new JSONObject().put("role", "assistant").put("content", "")
+				.put("reasoning", " P(L = yes | X = yes) is about 0.4887. "));
+		assertEquals("P(L = yes | X = yes) is about 0.4887.", reply.getText());
+		// kept in the history as the answer, so the model sees what it said
+		assertEquals("P(L = yes | X = yes) is about 0.4887.", reply.getMessage().getString("content"));
+		assertEquals("reasoning_content, as DeepSeek and vLLM name it", "Yes.",
+				replyWith(new JSONObject().put("role", "assistant").put("content", JSONObject.NULL)
+						.put("reasoning_content", "Yes.")).getText());
+	}
+
+	/** Thinking is never shown when there is an answer, or when the reply calls tools. */
+	@Test
+	public void reasoningStaysHiddenOtherwise() throws Exception {
+		assertEquals("The answer.", replyWith(new JSONObject().put("role", "assistant").put("content", "The answer.")
+				.put("reasoning", "Let me think...")).getText());
+		JSONObject withCall = new JSONObject().put("role", "assistant").put("content", "")
+				.put("reasoning", "I should query.").put("tool_calls", new JSONArray().put(new JSONObject().put("id", "a")
+						.put("function", new JSONObject().put("name", "query").put("arguments", "{}"))));
+		ChatClient.Reply reply = replyWith(withCall);
+		assertEquals("", reply.getText());
+		assertEquals(1, reply.getToolCalls().size());
+		assertEquals("", replyWith(new JSONObject().put("role", "assistant").put("content", "")).getText());
 	}
 
 	@Test
@@ -128,5 +174,195 @@ public class ChatClientTest {
 		assertTrue(ChatClient.detectOllamaModels(transport, "http://localhost:11434").isEmpty());
 		assertNull(ChatClient.detectOllamaModels(transport, "http://localhost:11434/v1/"));
 		assertNull(ChatClient.detectOllamaModels(transport, "http://localhost:11434/v1"));
+	}
+
+	// ---------------------------------------------------------------------------------------
+	// streaming (issue #723)
+
+	/** Server-sent events: each chunk (single quotes for double) as a {@code data:} line, then [DONE]. */
+	private static String sse(String... chunks) {
+		StringBuilder ret = new StringBuilder(": a comment line\n");
+		for (String chunk : chunks) {
+			ret.append("data: ").append(chunk.replace('\'', '"')).append("\n\n");
+		}
+		return ret.append("data: [DONE]\n\n").toString();
+	}
+
+	private static ChatClient streaming(FakeTransport transport) {
+		ChatClient client = new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), transport);
+		client.setStreaming(true);
+		return client;
+	}
+
+	@Test
+	public void streamsTextToTheProgress() throws Exception {
+		FakeTransport transport = new FakeTransport()
+				.reply(200, sse("{'choices': [{'index': 0, 'delta': {'role': 'assistant', 'content': ''}}]}",
+						"{'choices': [{'index': 0, 'delta': {'content': 'The '}}]}",
+						"{'choices': [{'index': 0, 'delta': {'content': 'answer.'}, 'finish_reason': 'stop'}]}"));
+		final List<String> seen = new ArrayList<String>();
+		ChatClient.Reply reply = streaming(transport).complete(hello(), null, new ChatClient.Progress() {
+			public void text(String soFar) {
+				seen.add(soFar);
+			}
+
+			public boolean isCancelled() {
+				return false;
+			}
+		});
+		assertEquals("The answer.", reply.getText());
+		assertEquals(Arrays.asList("The ", "The answer."), seen);
+		assertTrue(transport.requests.get(0).json().getBoolean("stream"));
+		assertEquals("assistant", reply.getMessage().getString("role"));
+		assertFalse(reply.getMessage().has("tool_calls"));
+	}
+
+	/** OpenAI sends a call's id and name first, then its arguments in pieces, by index. */
+	@Test
+	public void putsToolCallsTogetherFromPieces() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sse(
+				"{'choices': [{'delta': {'content': 'Adding.', 'tool_calls': [{'index': 0, 'id': 'call_a', 'type': "
+						+ "'function', 'function': {'name': 'add_node', 'arguments': ''}}]}}]}",
+				"{'choices': [{'delta': {'tool_calls': [{'index': 0, 'function': {'arguments': '{\\'name\\': '}}]}}]}",
+				"{'choices': [{'delta': {'tool_calls': [{'index': 0, 'function': {'arguments': '\\'Fever\\'}'}}]}}]}",
+				"{'choices': [{'delta': {'tool_calls': [{'index': 1, 'id': 'call_b', 'function': {'name': 'query', "
+						+ "'arguments': '{}'}}]}}]}"));
+		ChatClient.Reply reply = streaming(transport).complete(hello(), new JSONArray());
+		assertEquals("Adding.", reply.getText());
+		assertEquals(2, reply.getToolCalls().size());
+		assertEquals("call_a", reply.getToolCalls().get(0).getId());
+		assertEquals("add_node", reply.getToolCalls().get(0).getName());
+		assertEquals("Fever", reply.getToolCalls().get(0).getArguments().getString("name"));
+		assertEquals("query", reply.getToolCalls().get(1).getName());
+		// the history keeps the calls in the API's form, arguments as a string
+		JSONArray kept = reply.getMessage().getJSONArray("tool_calls");
+		assertEquals("{\"name\": \"Fever\"}", kept.getJSONObject(0).getJSONObject("function").getString("arguments"));
+	}
+
+	/**
+	 * A server that numbers calls per chunk sends two whole calls, both with index 0: two calls,
+	 * not one merged (review of #767).
+	 */
+	@Test
+	public void keepsWholeCallsApartWhenTheyShareAnIndex() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sse(
+				"{'choices': [{'delta': {'tool_calls': [{'index': 0, 'id': 'call_a', 'function': {'name': 'add_node', "
+						+ "'arguments': '{\\'name\\': \\'Fever\\'}'}}]}}]}",
+				"{'choices': [{'delta': {'tool_calls': [{'index': 0, 'id': 'call_b', 'function': {'name': 'add_edge', "
+						+ "'arguments': '{\\'from\\': \\'B\\', \\'to\\': \\'Fever\\'}'}}]}}]}"));
+		ChatClient.Reply reply = streaming(transport).complete(hello(), new JSONArray());
+		assertEquals(2, reply.getToolCalls().size());
+		assertEquals("add_node", reply.getToolCalls().get(0).getName());
+		assertEquals("Fever", reply.getToolCalls().get(0).getArguments().getString("name"));
+		assertEquals("call_b", reply.getToolCalls().get(1).getId());
+		assertEquals("add_edge", reply.getToolCalls().get(1).getName());
+		assertEquals("B", reply.getToolCalls().get(1).getArguments().getString("from"));
+	}
+
+	/** Some servers (Ollama, Gemini) send whole calls, possibly without an index. */
+	@Test
+	public void readsWholeToolCallsWithoutAnIndex() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sse(
+				"{'choices': [{'delta': {'tool_calls': [{'id': 'x', 'function': {'name': 'query', 'arguments': '{}'}}, "
+						+ "{'id': 'y', 'function': {'name': 'get_cpt', 'arguments': {'node': 'A'}}}]}}]}"));
+		ChatClient.Reply reply = streaming(transport).complete(hello(), new JSONArray());
+		assertEquals(2, reply.getToolCalls().size());
+		assertEquals("y", reply.getToolCalls().get(1).getId());
+		assertEquals("A", reply.getToolCalls().get(1).getArguments().getString("node"));
+	}
+
+	/** A thinking model that writes its answer in the reasoning only (#698), streamed. */
+	@Test
+	public void streamedReasoningIsTheAnswerWhenThereIsNoContent() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200,
+				sse("{'choices': [{'delta': {'reasoning': 'The answer '}}]}",
+						"{'choices': [{'delta': {'reasoning': 'is here.'}}]}"));
+		assertEquals("The answer is here.", streaming(transport).complete(hello(), null).getText());
+	}
+
+	@Test
+	public void cancellingAStreamThrowsCancelled() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200,
+				sse("{'choices': [{'delta': {'content': 'one'}}]}", "{'choices': [{'delta': {'content': 'two'}}]}"));
+		final List<String> seen = new ArrayList<String>();
+		try {
+			streaming(transport).complete(hello(), null, new ChatClient.Progress() {
+				public void text(String soFar) {
+					seen.add(soFar);
+				}
+
+				public boolean isCancelled() {
+					return !seen.isEmpty();
+				}
+			});
+			fail();
+		} catch (ChatClient.CancelledException e) {
+			assertEquals(Arrays.asList("one"), seen);
+		}
+	}
+
+	@Test
+	public void anErrorInTheStreamIsAChatException() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(200, sse("{'error': {'message': 'model overloaded'}}"));
+		try {
+			streaming(transport).complete(hello(), null);
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("model overloaded"));
+			assertFalse(e instanceof ChatClient.CancelledException);
+		}
+	}
+
+	/** A server that refuses streaming is asked again without it, and not asked to stream again. */
+	@Test
+	public void aRefusedStreamFallsBackToOneReply() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(400, "{\"error\": {\"message\": \"stream not supported\"}}")
+				.text("Hi.").text("Again.");
+		ChatClient client = streaming(transport);
+		assertEquals("Hi.", client.complete(hello(), null).getText());
+		assertFalse(client.isStreaming());
+		assertTrue(transport.requests.get(0).json().getBoolean("stream"));
+		assertFalse(transport.requests.get(1).json().has("stream"));
+		assertEquals("Again.", client.complete(hello(), null).getText());
+		assertFalse(transport.requests.get(2).json().has("stream"));
+	}
+
+	/**
+	 * A 400 that is not about streaming (a context too long) fails again without it: the error is
+	 * reported and streaming stays on for the next request (review of #767).
+	 */
+	@Test
+	public void anOtherBadRequestKeepsStreaming() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(400, "{\"error\": {\"message\": \"context too long\"}}")
+				.reply(400, "{\"error\": {\"message\": \"context too long\"}}");
+		ChatClient client = streaming(transport);
+		try {
+			client.complete(hello(), null);
+			fail("expected the error");
+		} catch (ChatClient.ChatException e) {
+			assertEquals(400, e.getStatus());
+		}
+		assertTrue("still streaming", client.isStreaming());
+		assertEquals(2, transport.requests.size());
+	}
+
+	/** A refused key is not a streaming problem: no second request. */
+	@Test
+	public void aRefusedKeyIsNotRetried() throws Exception {
+		FakeTransport transport = new FakeTransport().reply(401, "{\"error\": \"bad key\"}");
+		try {
+			streaming(transport).complete(hello(), null);
+			fail();
+		} catch (ChatClient.ChatException e) {
+			assertEquals(401, e.getStatus());
+		}
+		assertEquals(1, transport.requests.size());
+	}
+
+	/** A server that answers a streamed request with one JSON reply (no events) still works. */
+	@Test
+	public void aStreamedRequestMayGetAPlainReply() throws Exception {
+		FakeTransport transport = new FakeTransport().text("Plain.");
+		assertEquals("Plain.", streaming(transport).complete(hello(), null).getText());
 	}
 }
