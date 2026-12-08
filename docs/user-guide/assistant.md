@@ -48,7 +48,7 @@ If no network is open, the assistant starts a new one when you send a message, s
 it to build one with you. The note it shows has an **Open a file...** link if you meant to work
 on a saved network.
 
-The assistant is in development builds and alpha releases (such as 4.38.66-alpha1) for now:
+The assistant is in development builds and alpha releases (such as 4.46.66-alpha1) for now:
 final releases and release candidates don't show it yet. To try it in one of those, start UnBBayes
 with `-Dunbbayes.assistant=true`.
 

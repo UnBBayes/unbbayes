@@ -28,7 +28,7 @@ UnBBayes.
 - **Ele cita a documentação** deste site.
 
 Por enquanto, o assistente aparece nas versões de desenvolvimento e nas versões alfa (como a
-4.38.66-alpha1): as versões finais e as candidatas ainda não o mostram. Para testá-lo numa delas,
+4.46.66-alpha1): as versões finais e as candidatas ainda não o mostram. Para testá-lo numa delas,
 inicie o UnBBayes com `-Dunbbayes.assistant=true`.
 
 Para abrir, clique no botão de brilho ao lado da Ajuda na barra de ferramentas, ou use

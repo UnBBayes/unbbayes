@@ -26,12 +26,12 @@ public class AssistantReleaseSwitchTest {
 	/** The first alpha with the assistant (#918) shows it; a release candidate still doesn't. */
 	@Test
 	public void alphasShowIt() {
-		assertTrue(AssistantWindow.isOffered("4.38.66-alpha1", null));
-		assertTrue(AssistantWindow.isOffered("4.38.66-alpha", null));
-		assertTrue(AssistantWindow.isOffered(" 4.38.66-alpha.2 ", null));
-		assertFalse(AssistantWindow.isOffered("4.38.66-alphabet", null));
-		assertFalse(AssistantWindow.isOffered("4.38.66-rc1", null));
-		assertFalse(AssistantWindow.isOffered("4.38.66-alpha1", "false"));
+		assertTrue(AssistantWindow.isOffered("4.46.66-alpha1", null));
+		assertTrue(AssistantWindow.isOffered("4.46.66-alpha", null));
+		assertTrue(AssistantWindow.isOffered(" 4.46.66-alpha.2 ", null));
+		assertFalse(AssistantWindow.isOffered("4.46.66-alphabet", null));
+		assertFalse(AssistantWindow.isOffered("4.46.66-rc1", null));
+		assertFalse(AssistantWindow.isOffered("4.46.66-alpha1", "false"));
 	}
 
 	@Test

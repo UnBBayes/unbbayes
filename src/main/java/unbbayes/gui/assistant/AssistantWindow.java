@@ -205,7 +205,7 @@ public class AssistantWindow {
 	/**
 	 * Whether the Help menu offers the assistant. It is left out of releases until it works well
 	 * enough (Rommel's decision of 2026-12-05, issues #488 and #489): development builds, whose
-	 * version ends in {@code -SNAPSHOT}, and alpha builds, such as {@code 4.38.66-alpha1}
+	 * version ends in {@code -SNAPSHOT}, and alpha builds, such as {@code 4.46.66-alpha1}
 	 * (#918), show it; other releases (final and release candidates) don't, unless
 	 * {@link #ENABLED_PROPERTY} turns it on.
 	 */
