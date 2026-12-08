@@ -95,6 +95,8 @@ public final class CheckActions {
 	public static final double EXTREME = 0.001;
 	/** A clique with more entries than this (product of its nodes' state counts) is a {@code large_clique}. */
 	public static final long LARGE_CLIQUE_ENTRIES = 100000L;
+	/** How far a float may be from the double it stands for, when comparing with {@link #EXTREME}. */
+	private static final double FLOAT_SLACK = 1e-7;
 	/** Two values closer than this are the same, when comparing rows. */
 	private static final double SAME = 1e-6;
 
@@ -402,9 +404,14 @@ public final class CheckActions {
 							+ "extreme value with set_cpt, or 0 or 1 if the event is really impossible or certain.");
 		}
 
-		/** True if {@code value} is within {@link #EXTREME} of 0 or 1 but not 0 or 1. */
+		/**
+		 * True if {@code value} is within {@link #EXTREME} of 0 or 1 but not 0 or 1. Tables hold
+		 * floats and 0.001f is a little above 0.001, so the bounds allow {@link #FLOAT_SLACK}
+		 * (#881).
+		 */
 		static boolean isExtreme(float value) {
-			return value != 0f && value != 1f && (value <= EXTREME || value >= 1 - EXTREME);
+			double v = value;
+			return v != 0 && v != 1 && (v <= EXTREME + FLOAT_SLACK || v >= 1 - EXTREME - FLOAT_SLACK);
 		}
 
 		/**

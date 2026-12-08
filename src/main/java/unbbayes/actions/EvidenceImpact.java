@@ -47,13 +47,13 @@ final class EvidenceImpact extends AbstractAction {
 	/** Differences smaller than this are reported as no change (float noise). */
 	static final double NO_CHANGE = 1e-6;
 
-	/** The most paths listed per finding; the shortest are kept. */
+	/** The most paths listed per finding; the shortest, found first by iterative deepening. */
 	static final int MAX_PATHS = 3;
 
-	/** The most active paths collected before sorting, to bound the search in dense graphs. */
-	static final int MAX_FOUND = 50;
-
-	/** The most search steps per finding, to bound the search in dense graphs. */
+	/**
+	 * The most search steps per finding, over all depths, to bound the search in dense graphs.
+	 * A depth costs about as much as all the shallower ones together, so deepening repeats little.
+	 */
 	static final int MAX_STEPS = 200000;
 
 	EvidenceImpact() {
@@ -221,7 +221,7 @@ final class EvidenceImpact extends AbstractAction {
 	 *
 	 * @param observed  nodes with a hard finding: they block chains and open colliders
 	 * @param uncertain nodes with a soft finding: they only open colliders
-	 * @return true if there are more active paths than listed (or the search was cut short)
+	 * @return true if there are more active paths than listed (or the search ran out of steps)
 	 */
 	static boolean activePaths(Node from, Node to, Set<Node> observed, Set<Node> uncertain, List<List<Node>> out) {
 		Set<Node> opensColliders = new HashSet<Node>(); // a node with a finding, or an ancestor of one
@@ -231,18 +231,25 @@ final class EvidenceImpact extends AbstractAction {
 		for (Node node : uncertain) {
 			ancestors(node, opensColliders);
 		}
+		// iterative deepening (issue #913): look for paths of 1 arc, then 2, ..., so the first
+		// paths found are the shortest. A depth-first search that stops at a count and then sorts
+		// can miss a short path that lies behind long ones.
 		List<List<Node>> found = new ArrayList<List<Node>>();
-		List<Node> path = new ArrayList<Node>();
-		path.add(from);
 		int[] steps = { 0 };
-		boolean cut = search(path, to, observed, opensColliders, found, steps);
-		Collections.sort(found, new Comparator<List<Node>>() {
-			public int compare(List<Node> a, List<Node> b) {
-				return a.size() - b.size();
+		for (int length = 1; found.size() <= MAX_PATHS; length++) {
+			List<Node> path = new ArrayList<Node>();
+			path.add(from);
+			boolean[] deeper = { false };
+			if (search(path, to, length, observed, opensColliders, found, steps, deeper)) {
+				out.addAll(found.subList(0, Math.min(MAX_PATHS, found.size())));
+				return true; // out of steps: there may be more, or shorter ones unseen at this depth
 			}
-		});
+			if (!deeper[0]) {
+				break; // no open path was cut at this length: no longer path exists
+			}
+		}
 		out.addAll(found.subList(0, Math.min(MAX_PATHS, found.size())));
-		return cut || found.size() > MAX_PATHS;
+		return found.size() > MAX_PATHS;
 	}
 
 	/** {@code node} and every node it descends from, into {@code into}. */
@@ -255,17 +262,25 @@ final class EvidenceImpact extends AbstractAction {
 	}
 
 	/**
-	 * Depth-first search over simple paths, dropping a path as soon as an inner node blocks it.
+	 * Depth-first search for active simple paths of exactly {@code length} arcs, dropping a path
+	 * as soon as an inner node blocks it. Stops once {@link #MAX_PATHS} + 1 paths are found (one
+	 * more than listed, to know there are more).
 	 *
-	 * @return true if the search stopped early at {@link #MAX_FOUND} or {@link #MAX_STEPS}
+	 * @param length the number of arcs of the paths to find
+	 * @param deeper set to true if an open path reached {@code length} arcs without reaching
+	 *               {@code to}, so a longer path may exist
+	 * @return true if the search ran out of {@link #MAX_STEPS}
 	 */
-	private static boolean search(List<Node> path, Node to, Set<Node> observed, Set<Node> opensColliders,
-			List<List<Node>> found, int[] steps) {
+	private static boolean search(List<Node> path, Node to, int length, Set<Node> observed, Set<Node> opensColliders,
+			List<List<Node>> found, int[] steps, boolean[] deeper) {
 		Node last = path.get(path.size() - 1);
 		List<Node> neighbours = new ArrayList<Node>(last.getChildren());
 		neighbours.addAll(last.getParents());
 		for (Node next : neighbours) {
-			if (++steps[0] > MAX_STEPS || found.size() >= MAX_FOUND) {
+			if (found.size() > MAX_PATHS) {
+				return false;
+			}
+			if (++steps[0] > MAX_STEPS) {
 				return true;
 			}
 			if (path.contains(next)) {
@@ -274,14 +289,21 @@ final class EvidenceImpact extends AbstractAction {
 			if (path.size() >= 2 && !passes(path.get(path.size() - 2), last, next, observed, opensColliders)) {
 				continue;
 			}
+			boolean full = path.size() == length; // adding next makes a path of `length` arcs
 			if (next == to) {
-				List<Node> done = new ArrayList<Node>(path);
-				done.add(next);
-				found.add(done);
+				if (full) {
+					List<Node> done = new ArrayList<Node>(path);
+					done.add(next);
+					found.add(done);
+				}
+				continue; // a path can't go through the target and come back to it
+			}
+			if (full) {
+				deeper[0] = true;
 				continue;
 			}
 			path.add(next);
-			boolean cut = search(path, to, observed, opensColliders, found, steps);
+			boolean cut = search(path, to, length, observed, opensColliders, found, steps, deeper);
 			path.remove(path.size() - 1);
 			if (cut) {
 				return true;

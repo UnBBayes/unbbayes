@@ -101,6 +101,42 @@ public class CreateNetworkTest extends ActionTestSupport {
 		assertEquals("Add Node", session.getUndoName());
 	}
 
+	/**
+	 * If the real build fails although the scratch build passed (here the editor's refresh hook
+	 * throws once), the old network, its evidence and its undo history are put back (#881).
+	 */
+	@Test
+	public void aFailedSecondBuildKeepsTheOldNetwork() throws Exception {
+		ok("open_network", "{'path': '" + new File("examples/bn/net/asia.net").getAbsolutePath() + "'}");
+		ok("add_node", "{'name': 'Noise', 'states': ['yes', 'no']}");
+		ok("set_evidence", "{'evidence': {'A': 'yes'}}");
+		// the compiled tree is a cache, dropped on restore and rebuilt by the next query
+		JSONObject described = ok("describe_network", null);
+		described.remove("compiled");
+		String before = described.toString();
+		final boolean[] thrown = { false };
+		session.setRefresh(new Runnable() {
+			public void run() {
+				if (!thrown[0]) {
+					thrown[0] = true;
+					throw new IllegalStateException("refresh failed");
+				}
+			}
+		});
+
+		ActionException e = fails(ActionException.INTERNAL, "create_network", DISEASE_TEST);
+		assertTrue(e.getMessage(), e.getMessage().contains("refresh failed"));
+		assertTrue(thrown[0]);
+		JSONObject after = ok("describe_network", null);
+		after.remove("compiled");
+		assertEquals(before, after.toString());
+		assertEquals("Add Node", session.getUndoName());
+		assertTrue(session.hasDefaultTable(session.node("Noise")));
+		assertEquals("yes", session.getEvidence().get("A").toJSON());
+		ok("undo", null);
+		assertEquals(8, session.getNetwork().getNodeCount());
+	}
+
 	/** Errors found while reading the spec, before anything is built. */
 	@Test
 	public void malformedSpecs() {

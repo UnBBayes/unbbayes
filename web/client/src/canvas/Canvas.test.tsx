@@ -128,6 +128,19 @@ describe('Canvas', () => {
     expect(chance.getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('keeps the chance tool off without a network or a connection', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    const chance = screen.getByRole('button', { name: /^Chance node/ });
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+
+    join();
+    act(() => store.close());
+    fireEvent.keyDown(window, { key: 'n' });
+    expect(chance.getAttribute('aria-pressed')).toBe('false');
+    expect(socket.ops()).toHaveLength(0);
+  });
+
   it('names and fills new nodes in Portuguese', () => {
     const { container } = render(<Canvas store={store} messages={messagesFor('pt')} />);
     join();

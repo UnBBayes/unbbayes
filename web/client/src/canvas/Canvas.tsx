@@ -210,12 +210,17 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   const onPaneClick = useCallback(
     (event: MouseEvent) => {
       if (tool === 'chance') {
-        addNodeAt(event.clientX, event.clientY);
+        if (status !== 'closed') {
+          addNodeAt(event.clientX, event.clientY);
+        }
         setTool('select');
       }
     },
-    [tool, addNodeAt],
+    [tool, status, addNodeAt],
   );
+
+  // the chance tool needs a network and a connection, as its rail button does
+  const canPlace = !!doc && status !== 'closed';
 
   // V and N pick the tool, Escape goes back to select; not while typing
   useEffect(() => {
@@ -227,13 +232,13 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
       const key = event.key.toLowerCase();
       if (key === 'v' || key === 'escape') {
         setTool('select');
-      } else if (key === 'n') {
+      } else if (key === 'n' && canPlace) {
         setTool('chance');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [canPlace]);
 
   const selected = nodes.filter((n) => n.selected);
   const onRenamed = useCallback((name: string) => {
@@ -296,7 +301,7 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
               icon: 'bn-node-probabilistic',
               label: messages.toolChance,
               active: tool === 'chance',
-              disabled: !doc || status === 'closed',
+              disabled: !canPlace,
               onClick: () => setTool(tool === 'chance' ? 'select' : 'chance'),
             },
           ],
