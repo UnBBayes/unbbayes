@@ -27,6 +27,13 @@ final class CptLayout {
 	/** Rows that sum to within this of 1 are accepted (tables hold floats). */
 	static final double SUM_TOLERANCE = 1e-4;
 
+	/**
+	 * How far below 0 a stored value may be and still count as 0: float rounding noise that
+	 * other tools write, such as -1.1920929E-7 in Pathfinder.net, which the desktop app compiles
+	 * (#714). set_cpt still refuses any negative number it is given.
+	 */
+	static final double NEGATIVE_TOLERANCE = 1e-6;
+
 	private final Node node;
 	private final PotentialTable table;
 	private final List<Node> parents;
@@ -117,7 +124,10 @@ final class CptLayout {
 		return sum;
 	}
 
-	/** True if every value is &gt;= 0 and every row sums to 1 (within {@link #SUM_TOLERANCE}). */
+	/**
+	 * True if every value is &gt;= 0 (within {@link #NEGATIVE_TOLERANCE}) and every row sums to 1
+	 * (within {@link #SUM_TOLERANCE}).
+	 */
 	boolean isValid() {
 		return firstInvalidRow() < 0;
 	}
@@ -126,7 +136,7 @@ final class CptLayout {
 	int firstInvalidRow() {
 		for (int r = 0; r < rows; r++) {
 			for (int s = 0; s < getStateCount(); s++) {
-				if (!(get(r, s) >= 0)) {
+				if (!isProbability(get(r, s))) {
 					return r;
 				}
 			}
@@ -135,6 +145,25 @@ final class CptLayout {
 			}
 		}
 		return -1;
+	}
+
+	/** True if the value can stand in a distribution: a number not below -{@link #NEGATIVE_TOLERANCE}. */
+	static boolean isProbability(float value) {
+		return value >= -NEGATIVE_TOLERANCE && !Float.isInfinite(value);
+	}
+
+	/**
+	 * What is wrong with a row {@link #firstInvalidRow()} returned: the first value that is not a
+	 * probability, with its state, or else the row's sum, unrounded.
+	 */
+	String describeProblem(int row) {
+		for (int s = 0; s < getStateCount(); s++) {
+			float value = get(row, s);
+			if (!isProbability(value)) {
+				return "P(" + node.getStateAt(s) + ") is " + value;
+			}
+		}
+		return "it sums to " + rowSum(row);
 	}
 
 	/**
@@ -151,7 +180,7 @@ final class CptLayout {
 			boolean bad = false;
 			for (int s = 0; s < getStateCount(); s++) {
 				float value = get(r, s);
-				bad |= !(value >= 0) || Float.isInfinite(value);
+				bad |= !isProbability(value);
 				sum += value;
 			}
 			if (!bad && Math.abs(sum - 1) <= SUM_TOLERANCE) {

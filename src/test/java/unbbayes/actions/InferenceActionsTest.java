@@ -135,6 +135,48 @@ public class InferenceActionsTest extends ActionTestSupport {
 		fails(ActionException.INVALID_TABLE, "compile", null);
 	}
 
+	/**
+	 * Pathfinder.net holds float noise such as -1.1920929E-7 in FOLLICLE's table. The desktop app
+	 * compiles it, so the action layer does too (#714).
+	 */
+	@Test
+	public void pathfinderCompilesAsInTheDesktopApp() {
+		File pathfinder = new File("examples/bn/net/Pathfinder.net");
+		ok("open_network", "{'path': '" + pathfinder.getAbsolutePath() + "'}");
+		ok("compile", null);
+		double[] follicle = posterior(ok("query", "{'targets': ['FOLLICLE']}"), "FOLLICLE");
+		double sum = 0;
+		for (double p : follicle) {
+			sum += p;
+		}
+		assertEquals(1, sum, EPS);
+	}
+
+	/**
+	 * A value a little below 0 from float rounding is accepted; a real negative value is refused,
+	 * and the message names the cell and its value rather than a rounded sum (#714).
+	 */
+	@Test
+	public void tinyNegativeNoiseIsAcceptedButRealNegativesAreNamed() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'states': ['a1', 'a2']}");
+		CptLayoutAccess a = new CptLayoutAccess(session, "A");
+		a.set(0, 0, 1.0000001f);
+		a.set(0, 1, -1.1920929E-7f);
+		ok("compile", null);
+
+		a.set(0, 0, 1.01f);
+		a.set(0, 1, -0.01f);
+		ActionException negative = fails(ActionException.INVALID_TABLE, "compile", null);
+		assertTrue(negative.getMessage(), negative.getMessage().contains("a2"));
+		assertTrue(negative.getMessage(), negative.getMessage().contains("-0.01"));
+
+		a.set(0, 0, 0.5f);
+		a.set(0, 1, Float.NaN);
+		ActionException nan = fails(ActionException.INVALID_TABLE, "compile", null);
+		assertTrue(nan.getMessage(), nan.getMessage().contains("NaN"));
+	}
+
 	/** A disconnected network compiles and queries: each part on its own. */
 	@Test
 	public void disconnectedNetwork() {
