@@ -1,3 +1,13 @@
+UNBBAYES VERSION 4.38.66
+-----------------------------
+Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes.
+
+BUG LIST
+Number	Request ID	Summary
+65	245		The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network".
+66	242		Menus that plug-ins add for their own categories came after Help; Help is now always the last menu.
+
+
 UNBBAYES VERSION 4.38.64
 -----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes (PR n: a pull request with no issue).

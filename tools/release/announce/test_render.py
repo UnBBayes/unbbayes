@@ -140,6 +140,29 @@ class MainTest(unittest.TestCase):
         self.run_main()
         self.assertIn("# UnBBayes 4.37.58", self.out.read_text(encoding="utf-8"))
 
+    def test_released_versions_pin_the_pages_while_versions_txt_moves_on(self):
+        """#781: after a release, versions.txt holds the next release's numbers; the pages keep the
+        published ones, from released-versions.txt, until the next release copies it over."""
+        released = self.root / "tools/release/announce" / render.RELEASED_VERSIONS
+        released.write_text(VERSIONS, encoding="utf-8")
+        self.run_main()
+        (self.root / "tools/release/versions.txt").write_text(VERSIONS.replace("4.37.57", "4.37.59"),
+                                                              encoding="utf-8")
+        self.assertEqual((0, ""), self.run_main("--check"), "a bump in versions.txt alone changes no page")
+        self.assertIn("# UnBBayes 4.37.57", self.out.read_text(encoding="utf-8"))
+        # publishing the next release copies versions.txt over released-versions.txt
+        released.write_text(VERSIONS.replace("4.37.57", "4.37.59"), encoding="utf-8")
+        self.assertEqual(1, self.run_main("--check")[0])
+        self.run_main()
+        self.assertIn("# UnBBayes 4.37.59", self.out.read_text(encoding="utf-8"))
+
+    def test_versions_option_overrides_the_released_file(self):
+        (self.root / "tools/release/announce" / render.RELEASED_VERSIONS).write_text(VERSIONS, encoding="utf-8")
+        other = self.root / "other-versions.txt"
+        other.write_text(VERSIONS.replace("4.37.57", "4.37.60"), encoding="utf-8")
+        self.run_main("--versions", str(other))
+        self.assertIn("# UnBBayes 4.37.60", self.out.read_text(encoding="utf-8"))
+
     def test_a_hand_edit_of_the_rendered_file_is_reported(self):
         self.run_main()
         self.out.write_text(self.out.read_text(encoding="utf-8") + "edited\n", encoding="utf-8")

@@ -26,6 +26,7 @@ public class AssistantSettingsTest {
 		File settingsFolder = new File(folder.getRoot(), ".unbbayes");
 		AssistantSettings settings = AssistantSettings.of(Provider.GEMINI, "AIza-test");
 		settings.setModel("gemini-x");
+		settings.setReasoningEffort("low");
 		settings.save(settingsFolder);
 
 		AssistantSettings loaded = AssistantSettings.load(settingsFolder);
@@ -33,6 +34,7 @@ public class AssistantSettingsTest {
 		assertEquals(Provider.GEMINI.getBaseUrl(), loaded.getBaseUrl());
 		assertEquals("gemini-x", loaded.getModel());
 		assertEquals("AIza-test", loaded.getApiKey());
+		assertEquals("low", loaded.getReasoningEffort());
 		File file = new File(settingsFolder, AssistantSettings.FILE_NAME);
 		try {
 			assertEquals(EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),

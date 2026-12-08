@@ -476,7 +476,9 @@ public class DefaultOOBNIO extends NetIO implements IObjectOrientedBayesianNetwo
 
 		// treat body
 		
-		while (getNext(st) != StreamTokenizer.TT_EOF) {
+		// The end of the file is the normal end of this loop, so read with getNextOrEof: since #776
+		// getNext throws a LoadException at the end of the stream (it means a truncated declaration).
+		while (getNextOrEof(st) != StreamTokenizer.TT_EOF) {
 			
 			// if declaration is "instance" type, treat it
 			this.treatInstanceNodeDeclaration(input, st, net, (IOOBNClassBuilder)networkBuilder, networkBuilder, this.classNameToClassMap, instanceInputParentMap);

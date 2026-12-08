@@ -38,9 +38,9 @@ public class ActionRegistryTest extends ActionTestSupport {
 			assertEquals("object", schema.getString("type"));
 			assertFalse(schema.getBoolean("additionalProperties"));
 		}
-		for (String expected : new String[] { "new_network", "open_network", "save_network", "describe_network",
+		for (String expected : new String[] { "new_network", "create_network", "open_network", "save_network", "describe_network",
 				"add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "move_node", "get_cpt", "set_cpt",
-				"compile", "set_evidence", "clear_evidence", "query", "d_separated", "expected_utilities", "undo", "redo", "batch" }) {
+				"compile", "set_evidence", "clear_evidence", "query", "d_separated", "expected_utilities", "check_network", "undo", "redo", "batch" }) {
 			assertTrue(expected, names.contains(expected));
 		}
 		assertTrue(actions.get("query").isReadOnly());
@@ -150,5 +150,55 @@ public class ActionRegistryTest extends ActionTestSupport {
 			assertNotNull(key, pt.getString(key));
 		}
 		assertEquals("Adicionar Nó", pt.getString("addNodeEdit"));
+	}
+
+	/**
+	 * A registry without some actions has no way to reach them, not even inside a batch
+	 * (#749): the web service's fence for file and undo actions.
+	 */
+	@Test
+	public void standardWithoutLeavesActionsOutOfBatchesToo() {
+		Set<String> removed = new HashSet<String>();
+		removed.add("open_network");
+		removed.add("save_network");
+		removed.add("undo");
+		removed.add("not_an_action");
+		ActionRegistry fenced = ActionRegistry.standardWithout(removed);
+		assertNull(fenced.get("open_network"));
+		assertNull(fenced.get("undo"));
+		assertNotNull(fenced.get("redo"));
+		assertNotNull(fenced.get("batch"));
+		assertEquals(actions.getActions().size() - 3, fenced.getActions().size());
+
+		assertEquals(ActionException.UNKNOWN_ACTION, fenced.run(session, "undo", null).getError().getCode());
+		assertTrue(fenced.run(session, "new_network", json("{'name': 'N'}")).isOk());
+		ActionResult sneaked = fenced.run(session, "batch", json("{'actions': ["
+				+ "{'action': 'add_node', 'args': {'name': 'A', 'states': ['a', 'b']}},"
+				+ "{'action': 'save_network', 'args': {'path': 'x.net'}}]}"));
+		assertEquals(ActionException.INVALID_ARGUMENTS, sneaked.getError().getCode());
+		assertFalse(sneaked.getError().getHint(), sneaked.getError().getHint().contains("save_network"));
+		assertEquals(0, session.getNetwork().getNodeCount());
+
+		ActionResult allowed = fenced.run(session, "batch", json("{'actions': ["
+				+ "{'action': 'add_node', 'args': {'name': 'A', 'states': ['a', 'b']}}]}"));
+		assertTrue(allowed.toJSON().toString(), allowed.isOk());
+		assertEquals(1, session.getNetwork().getNodeCount());
+		// the standard registry is untouched
+		assertNotNull(actions.get("open_network"));
+	}
+
+	/**
+	 * With exact node names on, a node is found by its name only, never by its label (#749):
+	 * the web service replays logged calls and must find the same nodes under newer code.
+	 */
+	@Test
+	public void exactNodeNamesFindNodesByNameOnly() {
+		assertFalse(session.isExactNodeNames());
+		session.setExactNodeNames(true);
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'L', 'states': ['yes', 'no'], 'description': 'Has lung cancer'}");
+		ok("query", "{'targets': ['L']}");
+		fails(ActionException.UNKNOWN_NODE, "query", "{'targets': ['Has lung cancer']}");
+		fails(ActionException.UNKNOWN_NODE, "query", "{'targets': ['l']}");
 	}
 }

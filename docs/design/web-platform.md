@@ -141,6 +141,12 @@ latest snapshot and replaying the ops after it. This gives history, attribution 
 agent changed this CPT?") and version restore. The desktop formats (`.net`, `.xmlbif`)
 are used only for import and export.
 
+Ops are logged with their arguments as sent. So that a replay under newer code finds the same
+nodes, the service's sessions find nodes **by exact name only** (`NetworkSession.setExactNodeNames`,
+#749): looser lookups that help a model, such as by label (#693), never apply to logged ops.
+Clients take names from `describe_network`. The service's action registry also leaves out the
+actions it refuses (`ActionRegistry.standardWithout`), so not even a `batch` can reach them.
+
 ### Graph editor
 
 React Flow renders each node as an ordinary component, so the UnBBayes node with its
@@ -197,7 +203,7 @@ the op stream changes the network.
 
 - **D1. Use the Java core as the engine.** It gives identical numbers and keeps MEBN,
   which exists nowhere else. A port would take years.
-- **D2. One Spring Boot 3 service on Java 21.** The network lives in the same process as
+- **D2. One Spring Boot 4 service on Java 21.** (It said Spring Boot 3 until 2026-12-06; open-source support for 3.5, the last 3.x line, ended on 2026-06-30.) The network lives in the same process as
   the engine. Virtual threads keep blocking I/O cheap.
 - **D3. The server orders and validates every op; no CRDT.** A CRDT guarantees that copies
   converge, not that the merged network is valid. The cost is no offline editing.
