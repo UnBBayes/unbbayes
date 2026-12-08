@@ -61,13 +61,13 @@ public class IoOddStringHuntTest {
 	 * unquoted, so the .net file it just wrote cannot be loaded (NetIO name handling; only
 	 * parentheses were fixed, see NetNodeNameRoundTripTest).
 	 */
-	@Ignore("#775") @Test public void netNodeNameWithSpaceRoundTrips() throws Exception { one("net", "N a b", ""); }
+	@Test public void netNodeNameWithSpaceRoundTrips() throws Exception { one("net", "N a b", ""); }
 
 	/* Same as above for a comma in the name: expected same name back, actual LoadException. */
-	@Ignore("#775") @Test public void netNodeNameWithCommaRoundTrips() throws Exception { one("net", "N a,b", ""); }
+	@Test public void netNodeNameWithCommaRoundTrips() throws Exception { one("net", "N a,b", ""); }
 
 	/* Same for a quote in the name: expected same name back, actual LoadException. */
-	@Ignore("#775") @Test public void netNodeNameWithQuoteRoundTrips() throws Exception { one("net", "N a\"b", ""); }
+	@Test public void netNodeNameWithQuoteRoundTrips() throws Exception { one("net", "N a\"b", ""); }
 
 	/*
 	 * Expected: state "yes a<TAB>b" is read back unchanged. Actual: "yes a b" (tab became a
