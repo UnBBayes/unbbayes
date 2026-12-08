@@ -197,7 +197,7 @@ the op stream changes the network.
 
 - **D1. Use the Java core as the engine.** It gives identical numbers and keeps MEBN,
   which exists nowhere else. A port would take years.
-- **D2. One Spring Boot 3 service on Java 21.** The network lives in the same process as
+- **D2. One Spring Boot 4 service on Java 21.** (It said Spring Boot 3 until 2026-12-06; open-source support for 3.5, the last 3.x line, ended on 2026-06-30.) The network lives in the same process as
   the engine. Virtual threads keep blocking I/O cheap.
 - **D3. The server orders and validates every op; no CRDT.** A CRDT guarantees that copies
   converge, not that the merged network is valid. The cost is no offline editing.
@@ -258,8 +258,8 @@ the op stream changes the network.
 
 - **Risk: other shared static state** in the core or the plug-ins, especially MEBN. Test
   each feature for it before exposing it on the server.
-- **Risk: the action layer isn't merged yet (#495).** Agree the additions this design needs
-  with its author: `move_node`, inverse actions and the canonical JSON form.
+- **Risk: the action layer needs additions.** It is merged (#486, PR #495), but this design
+  needs `move_node`, inverse actions and the canonical JSON form. Phase 0 adds them.
 - **Risk: cost.** One busy network fans every op out to every client; batching broadcasts
   into frames helps. Recompute cost depends on clique size, so the action layer's
   `setMaxCliqueEntries` limit matters. These figures are estimates to measure in phase 1.
@@ -277,7 +277,13 @@ the op stream changes the network.
 - **Question:** does phase 1 also serve as the hosted MCP endpoint (#444 decision 7)?
 - **Question:** who is the first user? Learners in a classroom would match #444
   decision 1.
-- **Question:** which licence for `web/`, who hosts it, and who pays?
+- **Question:** which licence for `web/`, and who pays?
+- **Question: hosting is undecided** (Rommel approved the design for now, 2026-12-05). Options
+  for a Spring Boot service plus PostgreSQL, with rough monthly costs that are estimates:
+  one small VPS running Docker, about $5-15 (cheapest, but we run backups and updates);
+  a managed platform with managed Postgres, about $20-50 (less upkeep, cost grows with
+  traffic); or an institutional server, $0 in cash (needs an operator and an agreement).
+  One instance is enough for phase 1. Decide before the public deploy.
 - **Question:** how are old ops replayed after an action changes? Each op stores its
   action schema version.
 - **Question:** what happens to the old server module and its issues (#313, #314, #315,
