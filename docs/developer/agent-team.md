@@ -102,7 +102,7 @@ the test, and don't count them against a PR.
 
 | Where | What | Tracked in |
 |---|---|---|
-| core GUI tests | `CanvasZoomBehaviourTest.zoomKeepsTheModelPointUnderTheAnchorInAScrollPane` is flaky | #462 |
+| — | none at the moment (the MarkovEngine and canvas zoom flakes were fixed in #703, #707, #824, #462 and #591) | — |
 
 Each one should get its own issue. Until then, this list is the quarantine.
 
