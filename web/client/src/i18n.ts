@@ -23,6 +23,34 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  /** The node panel (#797). */
+  panelLabel: (node: string) => string;
+  nameLabel: string;
+  rename: string;
+  invalidName: string;
+  statesHeading: string;
+  stateLabel: (n: number) => string;
+  removeState: (state: string) => string;
+  addState: string;
+  applyStates: string;
+  /** New states are named newStateBase3, newStateBase4, ... */
+  newStateBase: string;
+  statesTooFew: string;
+  statesEmpty: string;
+  statesInvalid: string;
+  statesDuplicate: string;
+  statesResetTable: string;
+  tableHeading: string;
+  tableOnlyChance: string;
+  tableLoading: string;
+  tableDefault: string;
+  cellLabel: (state: string, row: number) => string;
+  sumHeading: string;
+  normalize: string;
+  normalizeRow: (row: number) => string;
+  applyTable: string;
+  resetTable: string;
+  rowsMustSumToOne: string;
   /** Evidence (#798). */
   observe: (node: string, state: string) => string;
   clearFinding: (node: string, state: string) => string;
@@ -57,6 +85,32 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    panelLabel: (node: string) => `Node ${node}`,
+    nameLabel: 'Name',
+    rename: 'Rename',
+    invalidName: 'Use letters, digits and _ only, starting with a letter or _, at most 64 characters.',
+    statesHeading: 'States',
+    stateLabel: (n: number) => `State ${n}`,
+    removeState: (state: string) => `Remove state ${state}`,
+    addState: 'Add state',
+    applyStates: 'Apply states',
+    newStateBase: 'state',
+    statesTooFew: 'A node needs at least two states.',
+    statesEmpty: 'A state needs a name.',
+    statesInvalid: 'State names have at most 64 characters, no double quotes, and no spaces at either end.',
+    statesDuplicate: 'Each state needs a different name.',
+    statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
+    tableHeading: 'Probability table',
+    tableOnlyChance: 'Only chance nodes have a probability table here.',
+    tableLoading: 'Loading the table…',
+    tableDefault: 'This is still the default table: every row is uniform.',
+    cellLabel: (state: string, row: number) => `P(${state}), row ${row}`,
+    sumHeading: 'Sum',
+    normalize: 'Normalize',
+    normalizeRow: (row: number) => `Normalize row ${row}`,
+    applyTable: 'Apply table',
+    resetTable: 'Reset',
+    rowsMustSumToOne: 'Each row must sum to 1 before the table can be applied.',
     observe: (node: string, state: string) => `Observe ${node} = ${state}`,
     clearFinding: (node: string, state: string) => `${node} = ${state} is observed. Click to clear it.`,
     ruledOut: (node: string, state: string) => `${node} = ${state} is ruled out. Click to observe it instead.`,
@@ -83,6 +137,32 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    panelLabel: (node: string) => `Nó ${node}`,
+    nameLabel: 'Nome',
+    rename: 'Renomear',
+    invalidName: 'Use apenas letras, dígitos e _, começando com letra ou _, com até 64 caracteres.',
+    statesHeading: 'Estados',
+    stateLabel: (n: number) => `Estado ${n}`,
+    removeState: (state: string) => `Remover o estado ${state}`,
+    addState: 'Adicionar estado',
+    applyStates: 'Aplicar estados',
+    newStateBase: 'estado',
+    statesTooFew: 'Um nó precisa de pelo menos dois estados.',
+    statesEmpty: 'Um estado precisa de um nome.',
+    statesInvalid: 'Nomes de estado têm até 64 caracteres, sem aspas duplas e sem espaços no início ou no fim.',
+    statesDuplicate: 'Cada estado precisa de um nome diferente.',
+    statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
+    tableHeading: 'Tabela de probabilidades',
+    tableOnlyChance: 'Aqui, só nós de chance têm tabela de probabilidades.',
+    tableLoading: 'Carregando a tabela…',
+    tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
+    cellLabel: (state: string, row: number) => `P(${state}), linha ${row}`,
+    sumHeading: 'Soma',
+    normalize: 'Normalizar',
+    normalizeRow: (row: number) => `Normalizar a linha ${row}`,
+    applyTable: 'Aplicar tabela',
+    resetTable: 'Desfazer',
+    rowsMustSumToOne: 'Cada linha precisa somar 1 para aplicar a tabela.',
     observe: (node: string, state: string) => `Observar ${node} = ${state}`,
     clearFinding: (node: string, state: string) => `${node} = ${state} está observado. Clique para limpar.`,
     ruledOut: (node: string, state: string) => `${node} = ${state} está descartado. Clique para observá-lo.`,

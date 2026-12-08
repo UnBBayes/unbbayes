@@ -91,6 +91,83 @@
   background: #b0b0b0;
 }
 
+.editor-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.node-panel {
+  width: 460px;
+  overflow-y: auto;
+  border-left: 1px solid #ddd;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+}
+
+.node-panel h2 {
+  font-size: 0.875rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.panel-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.25rem 0;
+}
+
+.panel-row label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.panel-states {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.panel-states li {
+  margin: 0.125rem 0;
+}
+
+.panel-problem {
+  color: #a40000;
+}
+
+.panel-note {
+  color: #555;
+}
+
+.cpt-scroll {
+  overflow-x: auto;
+}
+
+.cpt {
+  border-collapse: collapse;
+}
+
+.cpt th,
+.cpt td {
+  border: 1px solid #ddd;
+  padding: 2px 4px;
+  text-align: left;
+}
+
+.cpt tr.bad td {
+  background: #fdecea;
+}
+
+.cpt-cell {
+  width: 4.5em;
+}
+
+.cpt-sum.bad {
+  color: #a40000;
+  font-weight: 600;
+}
 /* evidence (#798) */
 .belief-bar:has(.belief-state-button) {
   display: block;

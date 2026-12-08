@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { messagesFor } from '../i18n';
-import { NetworkStore, type SocketLike } from '../protocol/store';
+import { NetworkStore } from '../protocol/store';
+import { FakeSocket } from '../test/fakeSocket';
 import type { NetworkDoc } from '../protocol/types';
 import { Canvas } from './Canvas';
 
@@ -24,27 +25,6 @@ beforeAll(() => {
   globalThis.ResizeObserver = NoResize as unknown as typeof ResizeObserver;
   globalThis.DOMMatrixReadOnly = Matrix as unknown as typeof DOMMatrixReadOnly;
 });
-
-class FakeSocket implements SocketLike {
-  sent: Record<string, unknown>[] = [];
-  onopen: ((event: unknown) => void) | null = null;
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: ((event: { code: number; reason?: string }) => void) | null = null;
-
-  send(data: string) {
-    this.sent.push(JSON.parse(data));
-  }
-
-  close() {}
-
-  push(message: Record<string, unknown>) {
-    act(() => this.onmessage?.({ data: JSON.stringify(message) }));
-  }
-
-  ops() {
-    return this.sent.filter((m) => m.type === 'op');
-  }
-}
 
 const table = { rows: [], defaultTable: true };
 
@@ -130,6 +110,20 @@ describe('Canvas', () => {
 
     fireEvent.doubleClick(screen.getByTestId('node-Rain'));
     expect(socket.ops()).toHaveLength(0);
+  });
+
+  it('opens the panel of the one selected node, and keeps it open across a rename', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    expect(screen.queryByRole('complementary')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('node-Rain'));
+    expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Storm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    expect(socket.ops()).toEqual([expect.objectContaining({ action: 'rename_node', args: { name: 'Rain', new_name: 'Storm' } })]);
+    expect(screen.getByRole('complementary', { name: 'Node Storm' })).toBeTruthy();
   });
 
   describe('with measured nodes (150 x 80)', () => {

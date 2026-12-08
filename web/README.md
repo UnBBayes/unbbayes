@@ -16,6 +16,9 @@ issue #525). Phase 1, the service, is tracked in #715.
   - `src/canvas/`: the network canvas on React Flow (#795). Nodes show belief bars; double-click
     adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
     selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
+  - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
+    probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
+    probabilities). Each Apply sends one op.
   - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
     open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
     next version, resends answered from the log, `busy` when a network's queue is full
