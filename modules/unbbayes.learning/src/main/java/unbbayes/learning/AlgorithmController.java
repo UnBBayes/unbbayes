@@ -33,16 +33,34 @@ public class AlgorithmController{
 	 * 
 	 */
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
-	        long caseNumber, String[] pamp, boolean compacted){	        	
+	        long caseNumber, String[] pamp, boolean compacted){
+		this(variables, matrix, vector, caseNumber, pamp, compacted, (StructureConstraints) null);
+	}
+
+	/**
+	 * Runs a structure search under background knowledge (issue #737).
+	 *
+	 * @param constraints required and forbidden arcs and an order. Only K2 and hill climbing use
+	 *        them; null or empty constraints are accepted by every algorithm.
+	 * @throws IllegalArgumentException if constraints are given to another algorithm, or are
+	 *         invalid (see {@link StructureConstraints#check}).
+	 * @see #AlgorithmController(List, int[][], int[], long, String[], boolean)
+	 */
+	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
+	        long caseNumber, String[] pamp, boolean compacted, StructureConstraints constraints){
+	        if (constraints != null && !constraints.isEmpty() && !supportsConstraints(pamp)) {
+	        	throw new IllegalArgumentException("Structure constraints are used by K2 and HillClimbing only, not by "
+	        			+ pamp[0] + " " + pamp[1]);
+	        }
 	        if(pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())){
 	        	if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.K2.name())){
-	        		K2 k2 = new K2(variables, matrix, vector, caseNumber,pamp[2],pamp[3],compacted);	        		
+	        		new K2(variables, matrix, vector, caseNumber,pamp[2],pamp[3],compacted, constraints);
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.B.name())){
 	        		B b = new B(variables, matrix, vector,caseNumber,pamp[2], pamp[3],compacted);	        			
 	        	}
 	        	else if(pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.HillClimbing.name())){
-	        		new HillClimbing(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted);
+	        		new HillClimbing(variables, matrix, vector, caseNumber, pamp[2], pamp[3], compacted, constraints);
 	        	}        		        		        	
 	        } else if (pamp[0].equalsIgnoreCase(PARADIGMS.IC.name())){ 
 	        	if(pamp[1].equalsIgnoreCase(INDEPENDENCE_ALGORITHM_CBLA)){
@@ -53,6 +71,16 @@ public class AlgorithmController{
 	        }	        
 	} 
 	
+	/**
+	 * @param pamp paradigm, algorithm, metric and parameter.
+	 * @return whether the algorithm applies {@link StructureConstraints}: K2 and hill climbing.
+	 */
+	public static boolean supportsConstraints(String[] pamp) {
+		return pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())
+				&& (pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.K2.name())
+						|| pamp[1].equalsIgnoreCase(SCORING_ALGORITHMS.HillClimbing.name()));
+	}
+
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
 	        long caseNumber, String[] pamp, boolean compacted, int classex){
 			if (pamp[0].equalsIgnoreCase(PARADIGMS.TreeAugmented.name())) {

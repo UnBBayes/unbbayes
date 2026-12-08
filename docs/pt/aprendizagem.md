@@ -173,6 +173,7 @@ Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) 
 ## Próximos passos
 
 - [Learn a network from data with the API](../tutorials/learning-api.md) (em inglês): os mesmos passos em
-  código Java.
+  código Java, e como acrescentar o que você sabe: arcos obrigatórios e proibidos, uma ordem das variáveis,
+  probabilidades *a priori* tiradas de uma rede, tabelas a partir de contagens e valores ausentes (EM).
 - [Learning](../wiki/unbbayes-learning.md) (em inglês): os outros algoritmos, TAN e BAN, valores ausentes e
   arquivos compactados.

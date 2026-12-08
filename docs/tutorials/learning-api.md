@@ -157,8 +157,8 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    the states each variable may take.
 2. **Learn the structure.** `TextModeLearningToolkit` is the learning code of **Tools > Learning** without
    its dialogs. `setParadigmAlgorithmMetricParam` takes the choices of the algorithm dialog: the paradigm
-   (`Scoring` or `IC`), the algorithm (`K2` or `B`; `CBL-A` or `CBL-B` for IC), the metric (`MDL`, `GH` or
-   `GHS`) and a parameter (empty for the default). K2 follows the order of the columns.
+   (`Scoring` or `IC`), the algorithm (`K2`, `B` or `HillClimbing`; `CBL-A` or `CBL-B` for IC), the metric
+   (`MDL`, `GH`, `GHS` or `BDEU`) and a parameter (empty for the default). K2 follows the order of the columns.
    `buildNet(true)` adds the arcs to the learning nodes.
 3. **Learn the probabilities.** `runParameterLearning` fills each node's table from the counts in the data,
    as the **Rebuild net structure and return to edit mode** button does. Until then every table is uniform.
@@ -169,6 +169,172 @@ These are the arcs of step 3 and the probabilities of step 4 of [the GUI tutoria
    marginals, as **Propagate evidence** does.
 
 To try another algorithm, change the four strings: for example `{ "Scoring", "B", "GHS", "" }`.
+
+## Add what you know: constraints, priors, counts and missing values
+
+Data alone often aren't enough: rare cases are missing, and a search can point arcs the wrong way. When you
+(or a language model) know something about the domain, give it to the learner. The second program learns from
+the same file with four kinds of knowledge (issue [#737](https://github.com/UnBBayes/unbbayes/issues/737)):
+
+- **Arc constraints.** `StructureConstraints` holds arcs the network must have (`require`), arcs it must not
+  have (`forbid`, or `forbidEither` for both directions) and an order of the variables, either total
+  (`setOrder`) or in tiers (`addTier`): no arc may go from a later tier to an earlier one. Hill climbing
+  applies all of them; K2 applies the arcs and takes its variable order from the tiers. Give them to
+  `TextModeLearningToolkit.setStructureConstraints`, or to `new HillClimbing(..., constraints)` and
+  `new K2(..., constraints)` directly. Other algorithms reject them.
+- **A prior from a network's tables.** `ParameterFitter` learns the tables of a fixed structure. With
+  `setPrior(network, weight)` each table column is a Dirichlet prior made of that network's numbers, worth
+  `weight` cases: the fitted probability is `(count + weight × prior) / (cases + weight)`. With few cases the
+  result stays near the prior; as cases grow, the data win. The prior network may be the network being fitted.
+  The default is add-one smoothing, as **Tools > Learning** does; `setUniformPrior(0)` gives plain frequencies.
+- **Counts.** `fitFromCounts(node, counts)` sets a table from a table of counts, one row per parent
+  configuration (the first parent's state changes fastest), with the same prior. `fit(columns, rows, counts)`
+  also takes a count per row, so the result of a `GROUP BY` query is data too.
+- **Missing values.** In `fit`, a missing value is `-1` in the matrix (`?`, empty or `null` in rows of state
+  names). Rows with missing values are filled in by EM: each round propagates every distinct incomplete row
+  through the network with its current tables and adds the expected counts, until the tables stop changing.
+  The report says how many rows had missing values and how many rounds EM took.
+
+<!-- api-tutorial: plugin=unbbayes.learning main=LearnWithKnowledge args=modules/unbbayes.learning/examples/Chest_Clinic.txt -->
+
+```java title="LearnWithKnowledge.java"
+import java.io.File;
+import java.util.Arrays;
+import java.util.Locale;
+
+import unbbayes.learning.ParameterFitter;
+import unbbayes.learning.StructureConstraints;
+import unbbayes.learning.TextModeConstructionController;
+import unbbayes.learning.TextModeLearningToolkit;
+import unbbayes.prs.Edge;
+import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.ProbabilisticNode;
+
+/** Learns Chest_Clinic.txt with what an expert knows: arc constraints, a prior, counts, missing values. */
+public class LearnWithKnowledge {
+
+    public static void main(String[] args) throws Exception {
+        File data = new File(args.length > 0 ? args[0] : "Chest_Clinic.txt");
+        TextModeConstructionController reader = new TextModeConstructionController(data, null);
+        int[] counts = reader.isCompacted() ? reader.getRepeatingRows() : null;
+
+        // 1. What we know before looking at the data: causes before effects, and two arcs
+        StructureConstraints knowledge = new StructureConstraints()
+                .addTier(Arrays.asList("Asia", "Fumante"))
+                .addTier(Arrays.asList("Tuberculose", "Cance", "Bronquite"))
+                .addTier(Arrays.asList("TbOrca"))
+                .addTier(Arrays.asList("XRay", "Dispneia"))
+                .require("Asia", "Tuberculose")    // too rare in the data to be found
+                .forbid("Cance", "Dispneia");      // breathlessness comes through TbOrca
+
+        // 2. Hill climbing with BDeu, under that knowledge, then the tables from the data
+        TextModeLearningToolkit learner = new TextModeLearningToolkit(null, reader.getVariablesList());
+        learner.setData(reader.getVariablesList(), reader.getMatrix(), reader.getRepeatingRows(),
+                reader.getCaseNumber(), reader.isCompacted());
+        learner.setParadigmAlgorithmMetricParam(new String[] { "Scoring", "HillClimbing", "BDEU", "" });
+        learner.setStructureConstraints(knowledge);
+        learner.buildNet(true);
+        learner.runParameterLearning(reader.getVariablesList(), reader.getMatrix(),
+                reader.getRepeatingRows(), reader.getCaseNumber());
+        ProbabilisticNetwork net = learner.getLearnedNet();
+        System.out.println("Learned arcs:");
+        for (Edge arc : net.getEdges()) {
+            System.out.println("  " + arc.getOriginNode().getName() + " -> " + arc.getDestinationNode().getName());
+        }
+
+        // 3. The data alone say little about tuberculosis after a visit to Asia: 10 visits, no case
+        ParameterFitter fitter = new ParameterFitter(net);
+        fitter.setUniformPrior(0);                 // maximum likelihood
+        fitter.fit(reader.getVariablesList(), reader.getMatrix(), counts);
+        print(net, "Data alone (maximum likelihood)");
+
+        // 4. An expert says 5% after a visit, and that this is worth 20 cases
+        ProbabilisticNode tb = (ProbabilisticNode) net.getNode("Tuberculose");
+        tb.getProbabilityFunction().setValue(new int[] { state(tb, "Present"), state(net, "Asia", "Visit") }, 0.05f);
+        tb.getProbabilityFunction().setValue(new int[] { state(tb, "Absent"), state(net, "Asia", "Visit") }, 0.95f);
+        fitter.setPrior(net, 20);                  // the network's current numbers are the prior
+        System.out.println(fitter.fit(reader.getVariablesList(), reader.getMatrix(), counts));
+        print(net, "Data with the expert's prior");
+
+        // 5. A published table of counts for XRay given TbOrca (False, then True; Normal before Abnormal)
+        fitter.setUniformPrior(1);
+        fitter.fitFromCounts("XRay", new double[][] { { 950, 50 }, { 2, 98 } });
+        ProbabilisticNode xray = (ProbabilisticNode) net.getNode("XRay");
+        System.out.println(String.format(Locale.ROOT, "P(XRay = Abnormal | TbOrca = True) = %.4f from counts",
+                xray.getProbabilityFunction().getValue(new int[] { state(xray, "Abnormal"), state(net, "TbOrca", "True") })));
+
+        // 6. Missing values: hide smoking in every third case; EM fills it in from the other columns
+        int[][] partial = new int[reader.getMatrix().length][];
+        int fumante = reader.getVariablesList().get(2).getPos();
+        for (int row = 0; row < partial.length; row++) {
+            partial[row] = reader.getMatrix()[row].clone();
+            if (row % 3 == 0) {
+                partial[row][fumante] = -1;
+            }
+        }
+        fitter.setUniformPrior(1);
+        System.out.println(fitter.fit(reader.getVariablesList(), partial, counts));
+        ProbabilisticNode smoker = (ProbabilisticNode) net.getNode("Fumante");
+        System.out.println(String.format(Locale.ROOT, "P(Fumante = Smoker) = %.4f with a third of it hidden",
+                smoker.getProbabilityFunction().getValue(new int[] { state(smoker, "Smoker") })));
+    }
+
+    private static void print(ProbabilisticNetwork net, String title) {
+        ProbabilisticNode tb = (ProbabilisticNode) net.getNode("Tuberculose");
+        float present = tb.getProbabilityFunction().getValue(
+                new int[] { state(tb, "Present"), state(net, "Asia", "Visit") });
+        System.out.println(String.format(Locale.ROOT, "%s: P(Tuberculose = Present | Asia = Visit) = %.4f",
+                title, present));
+    }
+
+    private static int state(ProbabilisticNetwork net, String node, String state) {
+        return state((ProbabilisticNode) net.getNode(node), state);
+    }
+
+    private static int state(ProbabilisticNode node, String state) {
+        for (int i = 0; i < node.getStatesSize(); i++) {
+            if (node.getStateAt(i).equals(state)) {
+                return i;
+            }
+        }
+        throw new IllegalArgumentException(node.getName() + " has no state " + state);
+    }
+}
+```
+
+Compile and run it as the first program, with `LearnWithKnowledge` in place of `LearnFromData`.
+
+```text title="Output"
+Learned arcs:
+  Asia -> Tuberculose
+  Fumante -> Cance
+  Cance -> TbOrca
+  Tuberculose -> TbOrca
+  TbOrca -> XRay
+  Fumante -> Bronquite
+  Bronquite -> Dispneia
+  TbOrca -> Dispneia
+Data alone (maximum likelihood): P(Tuberculose = Present | Asia = Visit) = 0.0000
+Fitted 8 tables from 1000 rows
+Data with the expert's prior: P(Tuberculose = Present | Asia = Visit) = 0.0333
+P(XRay = Abnormal | TbOrca = True) = 0.9706 from counts
+Fitted 8 tables from 1000 rows; 334 rows with missing values, EM converged in 6 iterations
+P(Fumante = Smoker) = 0.4952 with a third of it hidden
+```
+
+What the output shows:
+
+1. With the causal tiers, the arc from Asia and the forbidden arc from Cance to Dispneia, hill climbing learns
+   the eight arcs of the network the data came from. K2 without them, in the first program, missed
+   Asia -> Tuberculose and drew Cance -> Dispneia.
+2. Ten patients visited Asia and none had tuberculosis, so the data alone say 0%.
+3. The expert's 5%, worth 20 cases, against 0 of 10 cases: (0 + 20 × 0.05) / (10 + 20) = 3.33%.
+4. From the published counts, 98 of 100, with add-one smoothing: (98 + 1) / (100 + 2) = 97.06%.
+5. With smoking hidden in 334 cases, EM estimates 49.5% smokers; all 1,000 cases give 48.7%.
+
+`ParameterFitter` changes the network's tables in place, and leaves it compiled when EM ran. Its `Report`
+lists the nodes fitted, the columns that matched no node, and any node whose prior fell back to uniform
+because the prior network has other parents or states for it.
 
 ## Next steps
 
