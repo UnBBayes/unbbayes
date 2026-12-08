@@ -57,6 +57,28 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
+**Inverse.** `add_node`, `add_edge`, `rename_node` and `move_node` also return an `"inverse"`:
+`{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
+names, positions, structure and table values come back. Two things stay: a table that `add_edge`
+flagged as a default stays flagged, and a description that a rename set on a node that had none
+stays set. The inverse is exact only if it runs next; a later edit of the same node can make it
+fail or do more than it should. The other actions have no inverse yet: `remove_node`,
+`remove_edge`, `set_states` and `set_cpt` need the state from before the change, which is
+tracked under #613.
+
+**Canonical form (version 1).** `CanonicalJson.of(value)` and `CanonicalJson.call(action, args)` give one
+text for one value. It follows RFC 8785 (JSON Canonicalization Scheme), with a narrower number range:
+- no white space; object keys sorted by UTF-16 code unit; arrays keep their order;
+- strings escape only the double quote, the backslash and the characters below U+0020; a lone
+  surrogate is refused;
+- numbers are doubles written as ECMAScript's `Number.toString` does (`2.0` is `2`, `-0` is `0`,
+  `1e-7` below 1e-6); NaN, infinity, a `Float`, and any number above 2^53 in size are refused, so
+  every number reads back as a number in any parser.
+
+The web server uses it to compare, hash and replay operations byte for byte, and keeps
+`CanonicalJson.VERSION` next to the text. Any change to a rule is a new version. This covers action
+calls; the canonical form of a result (`ActionResult.toJSON`) is a later part of #613.
+
 ### In the editor
 
 Pass the editor's network, its undo manager and a refresh hook, and run actions on the event
@@ -89,6 +111,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_states` | `name`, `states` | Replaces the states by position: renames keep the tables; adding or removing resizes and flags them. | yes |
 | `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates. The child's table grows and is flagged. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
+| `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`. | read-only |
 | `set_cpt` | `node`, `probabilities` or `rows`, `normalize` | Sets the whole table. Rows must sum to 1 unless `normalize`. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
