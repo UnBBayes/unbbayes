@@ -102,6 +102,11 @@ export interface Messages {
   clearAll: string;
   evidenceHint: string;
   noMatch: string;
+  evidenceOrder: string;
+  orderGraph: string;
+  orderAlphabetical: string;
+  orderEvidenceFirst: string;
+  orderFile: string;
   showLeftPanel: string;
   hideLeftPanel: string;
   softEvidence: string;
@@ -382,6 +387,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Clear all',
     evidenceHint: 'Click a state to observe it, Alt-click to rule it out; click again to clear.',
     noMatch: 'No node matches the filter.',
+    evidenceOrder: 'Order',
+    orderGraph: 'Graph position',
+    orderAlphabetical: 'Alphabetical',
+    orderEvidenceFirst: 'Evidence first',
+    orderFile: 'File order',
     showLeftPanel: 'Show the evidence panel',
     hideLeftPanel: 'Hide the evidence panel',
     softEvidence: 'soft evidence',
@@ -641,6 +651,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Limpar tudo',
     evidenceHint: 'Clique num estado para observá-lo, Alt+clique para descartá-lo; clique de novo para limpar.',
     noMatch: 'Nenhum nó corresponde ao filtro.',
+    evidenceOrder: 'Ordem',
+    orderGraph: 'Posição no grafo',
+    orderAlphabetical: 'Alfabética',
+    orderEvidenceFirst: 'Evidências primeiro',
+    orderFile: 'Ordem do arquivo',
     showLeftPanel: 'Mostrar o painel de evidências',
     hideLeftPanel: 'Ocultar o painel de evidências',
     softEvidence: 'evidência suave',
