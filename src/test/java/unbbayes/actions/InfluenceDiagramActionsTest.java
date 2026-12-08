@@ -122,6 +122,10 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 				"{'node': 'U', 'probabilities': [1, 2], 'source': 'user', 'range': [0, 1]}");
 		fails(ActionException.INVALID_TABLE, "set_cpt", "{'node': 'U', 'probabilities': [[1, 2], [3, 4]]}");
 		ok("set_cpt", "{'node': 'U', 'probabilities': [1, 2], 'source': 'user'}");
+		// the table holds floats: a double too large for one is refused, not stored as Infinity
+		fails(ActionException.INVALID_TABLE, "set_cpt", "{'node': 'U', 'probabilities': [1e300, 1]}");
+		assertEquals(1, ok("get_cpt", "{'node': 'U'}").getJSONArray("rows").getJSONObject(0)
+				.getJSONArray("probabilities").getDouble(0), 0);
 		// a chance table still has to sum to 1
 		ok("add_node", "{'name': 'C', 'states': ['a', 'b']}");
 		fails(ActionException.INVALID_TABLE, "set_cpt", "{'node': 'C', 'probabilities': [3, 4]}");
@@ -137,7 +141,7 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		ok("add_edge", "{'from': 'A', 'to': 'U'}");
 		ok("add_edge", "{'from': 'B', 'to': 'U'}");
 		ActionException error = fails(ActionException.COMPILE_FAILED, "expected_utilities", null);
-		assertEquals("could not compile: the decisions are not in one order", error.getMessage());
+		assertEquals("could not compile: the decisions A and B are not in one order", error.getMessage());
 		assertTrue(error.getHint(), error.getHint().contains("informational arc"));
 		ok("add_edge", "{'from': 'A', 'to': 'B'}");
 		ok("expected_utilities", null);
