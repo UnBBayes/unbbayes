@@ -77,6 +77,18 @@ export interface Messages {
   observe: (node: string, state: string) => string;
   clearFinding: (node: string, state: string) => string;
   ruledOut: (node: string, state: string) => string;
+  /** Added to a state's tooltip: how to rule it out (#900). */
+  ruleOutHint: string;
+  leftPanelLabel: string;
+  evidenceTab: string;
+  nodesTab: string;
+  filterNodes: string;
+  noEvidence: string;
+  clearAll: string;
+  evidenceHint: string;
+  noMatch: string;
+  showLeftPanel: string;
+  hideLeftPanel: string;
   softEvidence: string;
   clearEvidence: string;
   undo: string;
@@ -238,6 +250,17 @@ const messages: Record<Locale, Messages> = {
     observe: (node: string, state: string) => `Observe ${node} = ${state}`,
     clearFinding: (node: string, state: string) => `${node} = ${state} is observed. Click to clear it.`,
     ruledOut: (node: string, state: string) => `${node} = ${state} is ruled out. Click to observe it instead.`,
+    ruleOutHint: '(Alt-click: rule it out)',
+    leftPanelLabel: 'Evidence and nodes',
+    evidenceTab: 'Evidence',
+    nodesTab: 'Nodes',
+    filterNodes: 'Filter nodes',
+    noEvidence: 'No evidence',
+    clearAll: 'Clear all',
+    evidenceHint: 'Click a state to observe it, Alt-click to rule it out; click again to clear.',
+    noMatch: 'No node matches the filter.',
+    showLeftPanel: 'Show the evidence panel',
+    hideLeftPanel: 'Hide the evidence panel',
     softEvidence: 'soft evidence',
     clearEvidence: 'Clear evidence',
     undo: 'Undo',
@@ -369,6 +392,17 @@ const messages: Record<Locale, Messages> = {
     observe: (node: string, state: string) => `Observar ${node} = ${state}`,
     clearFinding: (node: string, state: string) => `${node} = ${state} está observado. Clique para limpar.`,
     ruledOut: (node: string, state: string) => `${node} = ${state} está descartado. Clique para observá-lo.`,
+    ruleOutHint: '(Alt+clique: descartar)',
+    leftPanelLabel: 'Evidências e nós',
+    evidenceTab: 'Evidências',
+    nodesTab: 'Nós',
+    filterNodes: 'Filtrar nós',
+    noEvidence: 'Sem evidências',
+    clearAll: 'Limpar tudo',
+    evidenceHint: 'Clique num estado para observá-lo, Alt+clique para descartá-lo; clique de novo para limpar.',
+    noMatch: 'Nenhum nó corresponde ao filtro.',
+    showLeftPanel: 'Mostrar o painel de evidências',
+    hideLeftPanel: 'Ocultar o painel de evidências',
     softEvidence: 'evidência suave',
     clearEvidence: 'Limpar evidências',
     undo: 'Desfazer',

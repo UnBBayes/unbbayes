@@ -1,0 +1,168 @@
+/* The left panel (#900): the desktop's evidence tree in the editor's tokens. */
+.evidence-panel {
+  display: flex;
+  flex-direction: column;
+  width: 270px;
+  flex: none;
+  min-height: 0;
+  border-right: 1px solid var(--ub-divider);
+  background: var(--ub-surface);
+  font-size: 0.8125rem;
+}
+
+.evidence-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 6px 0 8px;
+  border-bottom: 1px solid var(--ub-divider);
+}
+
+.evidence-tabs [role='tab'] {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ub-muted);
+  padding: 6px 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.evidence-tabs [role='tab'][aria-selected='true'] {
+  color: var(--ub-text);
+  border-bottom-color: var(--ub-accent);
+}
+
+.evidence-filter {
+  margin: 8px 10px 4px;
+  font: inherit;
+}
+
+.evidence-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  color: var(--ub-muted);
+}
+
+.evidence-hint {
+  margin: 0 10px 6px;
+  font-size: 0.75rem;
+  color: var(--ub-muted);
+}
+
+.evidence-tree,
+.evidence-outline {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 6px 12px;
+  list-style: none;
+}
+
+.evidence-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence-node {
+  margin-top: 6px;
+}
+
+.evidence-node-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 4px;
+  font-weight: 600;
+}
+
+.evidence-node.observed > .evidence-node-name {
+  color: var(--ub-evidence);
+}
+
+.evidence-row > button,
+.evidence-row > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 46px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 4px 2px 22px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.evidence-row > button {
+  min-height: 0;
+  height: auto;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.evidence-row > button:hover {
+  background: var(--ub-hover);
+}
+
+.evidence-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidence-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ub-muted);
+}
+
+.evidence-row.observed > button {
+  background: var(--ub-evidence-tint);
+  font-weight: 600;
+}
+
+.evidence-row.observed .belief-fill {
+  background: var(--ub-evidence);
+}
+
+.evidence-row.ruledOut .evidence-state {
+  text-decoration: line-through;
+  color: var(--ub-muted);
+}
+
+.evidence-row.stale .belief-fill {
+  background: var(--ub-node-border);
+}
+
+.evidence-outline button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.evidence-outline button:hover {
+  background: var(--ub-hover);
+}
+
+.evidence-outline svg {
+  color: var(--ub-evidence);
+}

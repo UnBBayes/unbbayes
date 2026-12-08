@@ -1,4 +1,4 @@
-UNBBAYES PLUGIN - LEARNING VERSION 1.9.10
+UNBBAYES PLUGIN - LEARNING VERSION 1.10.10
 ----------------------------
 Request IDs are GitHub issues of https://github.com/UnBBayes/unbbayes. Changes to tests, the build or the docs are not counted.
 Base: 1.3.2, the version in the pom at the SVN import; its changes since 1.2.2 are not itemized.
@@ -11,6 +11,7 @@ Number	Request ID	Summary
 7	737		ParameterFitter: tables of a fixed structure from data or counts, with a Dirichlet prior from a network's tables and EM for missing values.
 8	829		BIC, AIC, BDeu and K2 scores behind one decomposable score interface with a per-family cache.
 9	829		Tabu search, and hill climbing with random restarts and perturbation, under the arc constraints and order of #737.
+10	378		PC-stable structure learning with G-squared or chi-squared tests; returns the equivalence class (CPDAG) or a DAG.
 
 BUG LIST
 Number	Request ID	Summary

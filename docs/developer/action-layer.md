@@ -113,10 +113,11 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates. The child's table grows and is flagged. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
 | `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
-| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`. | read-only |
-| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. | yes |
+| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. | read-only |
+| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
 | `suggest_cpt` | `node`, `probabilities` or `rows`, `normalize` | Checks a whole table like `set_cpt` and returns it marked `suggested`, without writing it: the assistant offers numbers this way before asking the user (#919). | read-only |
+| `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
@@ -146,6 +147,40 @@ the chance of the effect when that is the only cause present. `leak` is the chan
 `1 - (1 - leak) * product of q over C`, so the row with only one cause present gets exactly that cause's
 number (Henrion's form). A parent may list several states, but must keep one state that is not a cause.
 For effects with more than two states, use the Noisy-MAX plug-in ([tutorial](../tutorials/noisy-max.md)).
+
+**Provenance** (issue #735): where a table's numbers came from. `source` is `data` (counts or
+rates from the user's data), `literature` (published research), `llm` (the model's own
+judgement) or `user` (numbers the user gave); `reference` is a query, a citation or a URL;
+`range` is `[low, high]` for the probability of the node's first state, or one `[low, high]` per
+state, and must contain the numbers. Given at the top level of `set_cpt`, it covers the whole
+table; given in a row of `rows`, it overrides the table for that row (a row that gives only a
+`range` or `reference` keeps the table's `source`). New numbers without a source drop the old
+source, and undo restores it together with the numbers, as one step; `set_cpt_noisy_or` drops it the
+same way. With `partial`, the rows given get the new source and the others keep theirs. These
+actions have no `inverse` (see **Inverse**): they are taken back with `undo`. The `inverse` of
+`add_edge` (`remove_edge`) gives back the table's layout, and with it the provenance.
+`set_cpt_from_counts` computes each row as
+`(count(s) + w * current(s)) / (total + w)`, with `w` = `prior_weight` (default 0); rows without
+counts keep their numbers and their earlier source (`"provenance": null` in `get_cpt` if they had
+none). `describe_network` counts the rows per source for each node (`{"data": 3, "none": 1}`),
+and `check_network` adds the same counts as `provenance`, by node name.
+After an arc or a state is added or removed, the rows mean something else, so the provenance is
+no longer reported or saved (undoing the change brings it back).
+
+`save_network` writes the provenance next to the network, in `<file>.provenance.json` (for
+example `asia.net.provenance.json`), keyed by node name and by the parents' states; the network
+file itself does not change, so other tools read it as before. `open_network` reads the side file
+when it is there and reports parts that no longer fit as warnings with the code `provenance`. A
+save without any provenance removes an earlier side file, which would describe old numbers. The
+editor does not read or write the side file yet.
+
+The side file also keeps each table's numbers. If another program (the editor, Hugin, a text
+editor) changed a row since the save, `open_network` drops that row's source and says so, since a
+wrong record is worse than none. The side file must be a regular file inside the allowed folders:
+a symbolic link is never followed, so `save_network` refuses it (`path_not_allowed`, after the
+network itself was saved) and `open_network` skips it with a `provenance` warning. A side file
+over 8 MiB is not read. When an arc or a state changed since a table's provenance was recorded,
+`save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
 out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).

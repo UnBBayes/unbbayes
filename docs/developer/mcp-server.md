@@ -249,6 +249,31 @@ Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel'
 
 How it is built, and the decisions behind it, are in the [design](mcp-server-design.md).
 
+## Where the numbers come from
+
+When the model fills tables from several kinds of evidence (your data, published studies and its
+own judgement), it can record where each number came from, so you can see which rest on data,
+which on research and which on a guess:
+
+- `set_cpt` takes `source` (`data`, `literature`, `llm` or `user`), an optional `reference` (a
+  query, a citation or a URL) and an optional `range` (`[low, high]`), for the whole table or per
+  row.
+- `set_cpt_from_counts` builds a table from counts, such as the result of a SQL `GROUP BY` the
+  model ran through another connector: `counts: [{given, state, count}]`. With `prior_weight`, the
+  current table counts as that many pseudo-cases per row, so a handful of cases does not override a
+  sensible estimate. It records `source: data` and the counts behind each row, and lists the rows it
+  found no counts for.
+- `get_cpt` shows the provenance of the table and of each row that differs; `describe_network`
+  and `check_network` count the rows per source for each node.
+- `save_network` keeps it next to the network in `<file>.provenance.json`; `open_network` reads it
+  back. The `.net` file itself is unchanged.
+
+Try: "Build a network for click-through rate by device. Here are the counts by device and click:
+mobile/yes 30, mobile/no 970, desktop/yes 50, desktop/no 950. Use set_cpt_from_counts, then tell me
+where each number came from."
+
+The [action layer page](action-layer.md) has the details.
+
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional

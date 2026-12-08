@@ -84,7 +84,8 @@ A janela seguinte define como a estrutura é aprendida.
 ![A janela do algoritmo: a ordem das variáveis à esquerda; Scoring, K2 e MDL à direita; botões Up, Down, Relations e Continue](../assets/tutorials/learning-pt/dark/03-algorithm.png#only-dark)
 
 - **Paradigm** (paradigma): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
-  independência condicional (algoritmos CBL-A e CBL-B).
+  independência condicional (algoritmos CBL-A, CBL-B, PC-stable e PC-stable-DAG; veja
+  [PC-stable](#pc-stable) abaixo).
 - **Algorithm** (algoritmo): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
   melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede. O *HillClimbing* também
   apaga e inverte arcos e não precisa de ordem; o *Tabu* continua depois do ponto em que o hill climbing
@@ -169,6 +170,18 @@ que dá 48,87 % para câncer de pulmão depois de um raio X positivo. Já a visi
 `Asia → Tuberculose`, a rede aprendida não consegue raciocinar da tuberculose de volta para a visita.
 
 Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) e salve-a como `.net`.
+
+## PC-stable
+
+O *PC-stable* (paradigma *IC*) remove o arco entre duas variáveis quando um teste G-quadrado as acha
+independentes dados alguns dos seus vizinhos; depois orienta os arcos só onde os dados decidem a direção
+(estruturas em V e regras de Meek). A caixa **Parameter** (parâmetro) é o nível de significância: deixe-a
+vazia para 0,05, ou digite um valor menor, como 0.01 (com ponto decimal), para manter mais arcos. O resultado é a
+*classe de equivalência*: um arco cuja direção os dados não decidem aparece sem direção, como no CBL-B, e
+você deve orientá-lo antes de compilar. O *PC-stable-DAG* orienta esses arcos por você, escolhendo uma rede da
+classe. O resultado não depende da ordem das variáveis. O PC-stable precisa de mais dados que as pontuações:
+neste exemplo da Ásia ele só acha a estrutura verdadeira a partir de cerca de 100.000 linhas, porque a visita
+à Ásia muda pouco a tuberculose, e a tuberculose muda pouco o "either".
 
 ## Problemas conhecidos
 
