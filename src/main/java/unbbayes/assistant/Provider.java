@@ -6,25 +6,28 @@ package unbbayes.assistant;
  * one client covers them all.
  * <p>
  * The setup order is: {@link #OLLAMA} if it is running on this machine, else a free
- * {@link #GEMINI} key the user pastes, else {@link #GITHUB} Models or a paid key
- * ({@link #OPENAI}, {@link #ANTHROPIC}, or any {@link #CUSTOM} compatible endpoint).
+ * {@link #GEMINI} key the user pastes, else a paid key ({@link #OPENAI}, {@link #ANTHROPIC},
+ * or any {@link #CUSTOM} compatible endpoint).
  * <p>
- * The endpoints and default models are <em>unverified</em> against each provider's current
- * documentation (they change often); the user can change both in the setup screen.
+ * Endpoints and default models were checked against each provider's documentation on
+ * 2026-12-05 (issue #658); GitHub Models was retired in July 2026 and removed. Whether
+ * Gemini's free tier covers the default model was not stated there. Providers change
+ * models often, so the user can change both in the setup screen.
+ * <p>
+ * The Ollama default, {@code qwen3:8b}, answered 4 of 4 test questions on asia.net
+ * correctly in a live run (38-84 s each on an Apple-silicon Mac); {@code llama3.2} (3B) was
+ * faster but answered 1-2 of 4, misusing the tools.
  */
 public enum Provider {
 
 	/** A local model through Ollama: nothing leaves the machine, no key. */
-	OLLAMA("Ollama (on this computer)", "http://localhost:11434/v1", "llama3.2", false, true,
+	OLLAMA("Ollama (on this computer)", "http://localhost:11434/v1", "qwen3:8b", false, true,
 			"https://ollama.com/download"),
 	/** Google Gemini through its OpenAI-compatible endpoint; a free key from AI Studio. */
-	GEMINI("Google Gemini (free key)", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash",
+	GEMINI("Google Gemini (free key)", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite",
 			true, false, "https://aistudio.google.com/apikey"),
-	/** GitHub Models; a GitHub token with the models permission. Free but rate-limited. */
-	GITHUB("GitHub Models", "https://models.github.ai/inference", "openai/gpt-4.1-mini", true, false,
-			"https://github.com/settings/personal-access-tokens"),
 	/** OpenAI, with the user's paid key. */
-	OPENAI("OpenAI (paid key)", "https://api.openai.com/v1", "gpt-4.1-mini", true, false,
+	OPENAI("OpenAI (paid key)", "https://api.openai.com/v1", "gpt-6-luna", true, false,
 			"https://platform.openai.com/api-keys"),
 	/** Anthropic Claude, with the user's paid key, through its OpenAI-compatible endpoint. */
 	ANTHROPIC("Anthropic Claude (paid key)", "https://api.anthropic.com/v1", "claude-haiku-5-5", true, false,

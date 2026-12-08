@@ -788,7 +788,11 @@ public class OWLAPICompatiblePROWL2IO extends OWLAPICompatiblePROWLIO implements
 					//query: DomainMFrag and inverse hasMFrag value <NAME OF THE MTHEORY>
 					ret.addAll(this.getLastOWLReasoner().getInstances(this.parseExpression(IPROWL2ModelUser.DOMAINMFRAG + " and inverse " + this.getHasMFragObjectProperty() + " value " + this.extractName(mTheoryObject)), false).getFlattened());
 				} catch (Exception e) {
-					e.printStackTrace();
+					// The query can't always be parsed: in a PR-OWL 2 Decision (MEDG) file the parser does not
+					// know DomainMFrag (#681). Read the MTheory's hasMFrag links instead, as without a reasoner.
+					Debug.println(this.getClass(), "Could not query the MFrags of " + mTheoryObject
+							+ " with the reasoner; reading its " + getHasMFragObjectProperty() + " links instead", e);
+					ret.addAll(this.getObjectPropertyValues((OWLIndividual)mTheoryObject, ontology.getOWLOntologyManager().getOWLDataFactory().getOWLObjectProperty(getHasMFragObjectProperty(), getDefaultPrefixManager()), ontology));
 				}
 			} 
 		} else {

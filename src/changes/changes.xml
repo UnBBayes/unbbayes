@@ -8,7 +8,16 @@
 	</properties>
 	<body>
 	
-		<release version="4.37.62" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+		<release version="4.38.66" date="unreleased" description="Bug fixes after 4.38.64. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
+			<action dev="Rommel Carvalho" type="fix" issue="245">
+				The learning dialog's English title said "Net Learning Edition"; it is now "Edit the Learned Network". (245)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="242">
+				Menus that plug-ins add for their own categories came after Help; Help is now always the last menu. (242)
+			</action>
+		</release>
+
+		<release version="4.38.64" date="unreleased" description="First release from GitHub: new editor, Java 21, plug-ins built from one repository. Issues refer to https://github.com/UnBBayes/unbbayes/issues">
 			<action dev="Rommel Carvalho" type="add">
 				New look (FlatLaf) with light, dark and system themes; the canvas and probability table editor follow the theme. (PR 15, 7)
 			</action>
@@ -53,6 +62,9 @@
 			</action>
 			<action dev="Rommel Carvalho" type="add" issue="449">
 				Help &gt; User guide opens the documentation site (in Portuguese when the interface is); the old JavaHelp help is removed. (449)
+			</action>
+			<action dev="Rommel Carvalho" type="add" issue="486">
+				Action layer: a GUI-free Java API to build, edit and query networks. (486)
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="3">
 				Node labels used a misspelled font name ("SanSerif"). (3)
@@ -185,6 +197,12 @@
 			</action>
 			<action dev="Rommel Carvalho" type="fix" issue="630">
 				Two Portuguese tooltips were wrong: "Inserir variavel de decisao" and "Remove evidencia do no selecionado". (630)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="532">
+				The Global Option dialog cut algorithm names and listed the algorithms in a random order. (532)
+			</action>
+			<action dev="Rommel Carvalho" type="fix" issue="334">
+				The MLN plug-in had no toolbar icon of its own. (334)
 			</action>
 		</release>
 

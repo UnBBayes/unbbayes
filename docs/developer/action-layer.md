@@ -57,6 +57,28 @@ System.out.println(result.getSummary());
            "hint": "A Bayesian network has no cycles. Reverse the arc, or remove another arc first."}}
 ```
 
+**Inverse.** `add_node`, `add_edge`, `rename_node` and `move_node` also return an `"inverse"`:
+`{"action": "remove_node", "args": {"name": "Disease"}}`. Run next, it takes the action back:
+names, positions, structure and table values come back. Two things stay: a table that `add_edge`
+flagged as a default stays flagged, and a description that a rename set on a node that had none
+stays set. The inverse is exact only if it runs next; a later edit of the same node can make it
+fail or do more than it should. The other actions have no inverse yet: `remove_node`,
+`remove_edge`, `set_states` and `set_cpt` need the state from before the change, which is
+tracked under #613.
+
+**Canonical form (version 1).** `CanonicalJson.of(value)` and `CanonicalJson.call(action, args)` give one
+text for one value. It follows RFC 8785 (JSON Canonicalization Scheme), with a narrower number range:
+- no white space; object keys sorted by UTF-16 code unit; arrays keep their order;
+- strings escape only the double quote, the backslash and the characters below U+0020; a lone
+  surrogate is refused;
+- numbers are doubles written as ECMAScript's `Number.toString` does (`2.0` is `2`, `-0` is `0`,
+  `1e-7` below 1e-6); NaN, infinity, a `Float`, and any number above 2^53 in size are refused, so
+  every number reads back as a number in any parser.
+
+The web server uses it to compare, hash and replay operations byte for byte, and keeps
+`CanonicalJson.VERSION` next to the text. Any change to a rule is a new version. This covers action
+calls; the canonical form of a result (`ActionResult.toJSON`) is a later part of #613.
+
 ### In the editor
 
 Pass the editor's network, its undo manager and a refresh hook, and run actions on the event
@@ -80,6 +102,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | Action | Arguments | Does | Undo |
 |---|---|---|---|
 | `new_network` | `name` | Starts an empty network, replacing the session's (and its evidence and undo history). | — |
+| `create_network` | `name`, `nodes`, `normalize` | Builds a whole network from one spec (each node: `name`, `states`, `description`, `parents`, `cpt` as `set_cpt` rows), replacing the session's. All or nothing; arcs that would make a cycle are refused and reported, missing tables and rows stay uniform and are listed; ends with a `check_network` report. | one step |
 | `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Returns the overview and any load warnings. | — |
 | `save_network` | `path` (optional) | Saves as `.net` or `.xml`, by extension; without a path, to the last file. | — |
 | `describe_network` | — | Nodes (type, states, parents, children), arcs, evidence, default tables, compiled or not, what undo/redo would do. | read-only |
@@ -89,14 +112,18 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `set_states` | `name`, `states` | Replaces the states by position: renames keep the tables; adding or removing resizes and flags them. | yes |
 | `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates. The child's table grows and is flagged. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
+| `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`. | read-only |
-| `set_cpt` | `node`, `probabilities` or `rows`, `normalize` | Sets the whole table. Rows must sum to 1 unless `normalize`. | yes |
+| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. | yes |
+| `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
 | `clear_evidence` | `nodes` (optional) | Removes findings from the listed nodes, or all. | — |
 | `query` | `targets`, `evidence` | Posteriors of chance nodes and the probability of the evidence; `evidence` here is a what-if for this query only. | read-only |
+| `evidence_impact` | `target`, `state`, `evidence` | Why a probability changed (#722): for each finding, the target's probability with all the evidence, without that finding and the difference, biggest first, and the active paths from the finding to the target given the other findings. | read-only |
 | `d_separated` | `x`, `y`, `z` | Whether `x` and `y` are d-separated given `z`, from the graph alone, and every node d-separated from `x`. | read-only |
 | `expected_utilities` | `evidence` | For an influence diagram: the expected utility of each option of each decision, and the best one. | read-only |
+| `check_network` | — | Lists problems, each with a suggested fix: default, uniform or invalid tables, parents with no effect, probabilities near 0 or 1, unnamed states, isolated or cut-off nodes, large tables or cliques, compile failures. | read-only |
 | `undo`, `redo` | — | The session's undo history (in the editor, the editor's). | — |
 | `batch` | `actions`, `name` | Runs several actions as one undo step; if one fails, nothing changes. | yes |
 
@@ -107,7 +134,17 @@ names are any text up to 64 characters without double quotes.
 **Tables.** A table has one row per combination of the parents' states. `get_cpt` lists the
 parents so that the **last listed parent varies fastest**, the order of Hugin `.net` files.
 `set_cpt` accepts the same order (`probabilities`: one list per row; a flat list for a node
-without parents) or rows keyed by the parents' states (`rows`), in any order.
+without parents) or rows keyed by the parents' states (`rows`), in any order. With `partial: true`,
+`rows` may give only some rows and the others keep their values, so a table can be filled one row at a
+time; it stays flagged as a default while a row not yet given is still uniform (#721).
+
+**Noisy-OR** (`set_cpt_noisy_or`, #721) fills a big table from a few numbers. `state` is the node's state
+that means the effect is present. Each cause is `{"parent": "Flu", "state": "yes", "probability": 0.8}`:
+the chance of the effect when that is the only cause present. `leak` is the chance with no cause
+(default 0). With `q = (1 - probability) / (1 - leak)` for each cause, a row with causes `C` present gets
+`1 - (1 - leak) * product of q over C`, so the row with only one cause present gets exactly that cause's
+number (Henrion's form). A parent may list several states, but must keep one state that is not a cause.
+For effects with more than two states, use the Noisy-MAX plug-in ([tutorial](../tutorials/noisy-max.md)).
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
 out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).

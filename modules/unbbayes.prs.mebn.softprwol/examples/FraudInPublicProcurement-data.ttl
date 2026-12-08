@@ -1,0 +1,24 @@
+# Facts for the example FraudInPublicProcurement.ubf, for the PR-OWL 2 RL "Triplestore Reasoner" (#606).
+#
+# Load this file into a GraphDB (or Sesame/RDF4J) repository together with FraudInPublicProcurement.owl and
+# ../pr-owl/pr-owl2rl.owl, then query isSuspiciousProcurement(procurement1). The individuals (procurement1,
+# enterprise1-3, person1-3, member1) are declared in FraudInPublicProcurement.owl; this file adds what is
+# known about them.
+#
+# The story: two enterprises bid in procurement1. person1 runs enterprise1 and also enterprise3, which is
+# suspended; person2 runs enterprise2. member1 sits on the procurement's committee.
+#
+# The original data set of the plug-in's tutorial (base15.ttl) is not in the repository; this one is new and
+# minimal, written for the tutorial docs/tutorials/prowl2.md.
+
+@prefix : <http://www.pr-owl.org/examples/pr-owl2/ProcurementFraud/ProcurementFraud.owl#> .
+
+:enterprise1 :isParticipantIn :procurement1 .
+:enterprise2 :isParticipantIn :procurement1 .
+
+:person1 :isResponsibleFor :enterprise1 , :enterprise3 .
+:person2 :isResponsibleFor :enterprise2 .
+
+:enterprise3 :isSuspended true .
+
+:member1 :isMemberOfCommittee :procurement1 .

@@ -4,9 +4,12 @@
 > **Source:** [Building a plug-in with Eclipse](https://sourceforge.net/p/unbbayes/wiki/Building%20a%20plug-in%20with%20Eclipse/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-27  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); checked ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Followed this page on a fresh `git clone`, branch `build/148-modules-aggregator` (c7e9c3f53, PR #161: core 4.22.19-SNAPSHOT, UnBBayes-MEBN 1.19.15-SNAPSHOT), with an empty local Maven repository, Java 21 (Temurin 21.0.13), Maven 3.10.2, macOS. Every command ran; `modules/pom.xml` needed `lib/install_repository.sh` first (see below). The zip, unzipped into `plugins/` of a build of `main`, loads, and `mvn exec:java` starts UnBBayes with the plug-in (`plug-in started - unbbayes.prs.mebn@1.19.15` in the log). The **File > New > MEBN** menu and the IDE section were not checked.
 
 **Contents**
 
@@ -66,15 +69,23 @@ depends on `unbbayes.prs.mebn`): install the plug-in they depend on first, with 
 
 ```sh
 mvn -DskipTests install                      # the core
+(cd lib && sh install_repository.sh)         # JPF, see below
 mvn -DskipTests install -f modules/pom.xml   # the modules that build
 ```
+
+Without the second command, Maven 3.10.2 stops at `unbbayes.prs.mln` with `Could not find artifact
+net.sf.jpf:jpf:jar:1.5-SNAPSHOT`: Maven reuses a jar from its local repository only for projects that declare the
+repository it came from, and the core's JPF jar came from the core's `lib/repository`. `install_repository.sh`
+installs that jar as a local one, which every project can use. (`modules/README.md` reports the same build without
+this step on Maven 3.9.11.)
 
 ## Libraries that are not in Maven Central
 
 Some libraries (for example JPF, PowerLoom, Protégé 3.2) are not available in Maven repositories on the internet.
 The core and the plug-ins keep them in an in-project Maven repository, `lib/repository/`, declared in their `pom.xml`
 (`<repositories>`), so Maven finds them without any manual step. `lib/install_repository.sh` and `lib/install_repository.bat`
-copy them into your local Maven repository, if you need that.
+install them into your local Maven repository (run them from the `lib/` folder), which modules that use JPF without
+keeping a copy need (see above).
 
 ??? note "Older versions: `mvn install:install-file`"
     **Older versions** of the plug-ins kept these jars in a `mvn_lib/` folder and needed them installed by hand,
@@ -132,7 +143,10 @@ cd modules/unbbayes.prs.mebn
 mvn test-compile exec:java -Dexec.mainClass=UnBBayesMainDelegator -Dexec.classpathScope=test
 ```
 
-The UnBBayes window opens with the plug-in loaded (for UnBBayes-MEBN, **File > New > MEBN**).
+The UnBBayes window opens with the plug-in loaded (for UnBBayes-MEBN, **File > New > MEBN**). With debug mode on,
+the console shows `[DEBUG]` lines; the plug-ins that JPF starts (`plug-in started - unbbayes.prs.mebn@1.19.15`)
+appear when Log4j finds a configuration (for `unbbayes.prs.mebn`, a `log4j.properties` inside its Jena 2.4 jar; see
+[Running UnBBayes in debug mode](running-unbbayes-in-debug-mode.md#log4j)).
 
 ## Using an IDE
 

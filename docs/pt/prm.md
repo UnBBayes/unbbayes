@@ -1,4 +1,4 @@
-# Experimente os modelos relacionais probabilísticos (PRM)
+# Experimentar os modelos relacionais probabilísticos (PRM)
 
 Um *modelo relacional probabilístico* (PRM) acrescenta probabilidades a um banco de dados relacional. Cada
 tabela é uma classe, cada linha um objeto, e um atributo pode depender de atributos de linhas relacionadas,
@@ -145,9 +145,8 @@ esta página para no esquema.
 
 ## Problemas conhecidos
 
-- [#533](https://github.com/UnBBayes/unbbayes/issues/533): o outro exemplo, `BloodType.sql`, não abre (uma
-  coluna com o nome errado) e, corrigido, não compila: o plug-in só aceita uma dependência do mesmo atributo.
-  Use `BloodType_AUX.sql`.
+- [#533](https://github.com/UnBBayes/unbbayes/issues/533): o outro exemplo, `BloodType.sql`, abre, mas não
+  compila: o plug-in só aceita uma dependência do mesmo atributo. Use `BloodType_AUX.sql`.
 - [#535](https://github.com/UnBBayes/unbbayes/issues/535): uma pessoa de pais desconhecidos recebe a primeira
   coluna da tabela (B e AB impossíveis), e uma evidência impossível dá 0 % em tudo, sem mensagem.
 - [#536](https://github.com/UnBBayes/unbbayes/issues/536): a rede compilada posiciona os nós ao acaso.

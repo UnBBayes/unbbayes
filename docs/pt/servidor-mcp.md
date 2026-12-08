@@ -1,0 +1,198 @@
+# Usar o UnBBayes a partir de um chat com IA (servidor MCP)
+
+O **servidor MCP do UnBBayes** deixa um aplicativo de IA que fala o
+[Model Context Protocol](https://modelcontextprotocol.io) (Claude Desktop, Claude Code, assistentes
+de IDE, agentes) montar e consultar redes bayesianas com o UnBBayes. Quando uma pergunta precisa de
+uma probabilidade ("deu positivo no exame; qual a chance da doença?"), o modelo cria ou abre uma
+rede, entra com as evidências e cita os números que o UnBBayes calcula, em vez de adivinhá-los.
+
+Ele roda no seu computador, lê e grava arquivos só nas pastas que você indicar e não envia nada
+para lugar nenhum. Esta página mostra como instalar e registrar o servidor e explica as duas
+ferramentas para montar e conferir uma rede inteira. Compilar a partir do código, as outras
+ferramentas e mais soluções de problemas estão no guia em inglês,
+[UnBBayes MCP server](../developer/mcp-server.md).
+
+## 1. Baixe
+
+Cada versão na [página de releases](https://github.com/UnBBayes/unbbayes/releases) tem estes
+arquivos zip:
+
+| Arquivo | Para | Precisa de Java? |
+|---|---|---|
+| `unbbayes-mcp-<versão>-macos-aarch64.zip` | Mac com Apple silicon (M1 em diante) | não, o Java vem junto |
+| `unbbayes-mcp-<versão>-macos-x64.zip` | Mac com Intel | não |
+| `unbbayes-mcp-<versão>-linux-x64.zip` | Linux, 64 bits Intel/AMD | não |
+| `unbbayes-mcp-<versão>-windows-x64.zip` | Windows, 64 bits | não |
+| `unbbayes-mcp-<versão>.zip` | qualquer sistema com Java 17 ou mais novo | sim |
+
+Descompacte numa pasta que vai ficar (por exemplo `~/Applications/unbbayes-mcp` ou
+`C:\Program Files\unbbayes-mcp`). A pasta tem o lançador (`unbbayes-mcp` no macOS e no Linux,
+`unbbayes-mcp.cmd` no Windows), o servidor (`unbbayes-mcp.jar` e `lib/`), um `README.txt` e,
+nos zips de cada sistema, `runtime/`, o Java em que o servidor roda. Confira se ele inicia:
+
+```sh
+~/Applications/unbbayes-mcp/unbbayes-mcp --help
+```
+
+No macOS, se o sistema recusar executar o lançador porque ele veio da internet, rode uma vez
+`xattr -dr com.apple.quarantine ~/Applications/unbbayes-mcp`.
+
+Para usar o zip que precisa de Java, instale o Java 17 ou mais novo (por exemplo o
+[Temurin](https://adoptium.net)). O lançador procura o Java em `UNBBAYES_JAVA`, na pasta
+`runtime/` ao lado dele, em `JAVA_HOME`, nos lugares de instalação comuns e no `PATH`, nessa ordem.
+
+## 2. Escolha uma pasta para as redes
+
+O servidor só abre e salva arquivos dentro das pastas que você indicar com `--root`. Crie uma,
+por exemplo `~/redes-bayesianas`, e copie para ela as redes que quiser usar.
+
+## 3. Registre o servidor no seu aplicativo
+
+**Claude Code.** Use caminhos absolutos:
+
+```sh
+claude mcp add unbbayes -- ~/Applications/unbbayes-mcp/unbbayes-mcp --root ~/redes-bayesianas
+```
+
+No Windows: `claude mcp add unbbayes -- C:\caminho\para\unbbayes-mcp\unbbayes-mcp.cmd --root C:\Users\voce\redes-bayesianas`.
+
+**Claude Desktop.** Abra **Settings → Developer → Edit Config**, que abre o arquivo
+`claude_desktop_config.json`, e acrescente:
+
+```json
+{
+  "mcpServers": {
+    "unbbayes": {
+      "command": "/Users/voce/Applications/unbbayes-mcp/unbbayes-mcp",
+      "args": ["--root", "/Users/voce/redes-bayesianas"]
+    }
+  }
+}
+```
+
+No Windows, `"command"` é o arquivo `.cmd`, com as barras invertidas dobradas no JSON
+(`"C:\\Program Files\\unbbayes-mcp\\unbbayes-mcp.cmd"`). Depois, reinicie o Claude Desktop.
+
+O Claude Desktop também instala o servidor como extensão (arquivo `.mcpb`), com um clique; veja a
+[página em inglês](../developer/mcp-server.md).
+
+Acrescente `--read-only` aos argumentos se o modelo só puder abrir e consultar redes, nunca
+editá-las ou salvá-las.
+
+## 4. Pergunte
+
+Algumas ideias:
+
+- "1% das pessoas têm a doença. O exame detecta 90% dos casos e dá falso positivo em 5%. Meu
+  exame deu positivo: qual a chance de eu ter a doença? Monte a rede no UnBBayes." (cerca de 15,4%)
+- "Abra asia.net. Qual a probabilidade de tuberculose para quem visitou a Ásia?" (5%)
+- "Salve a rede como doenca.net." Depois abra o arquivo no editor do UnBBayes.
+
+## Montar uma rede inteira de uma vez
+
+Um modelo que conhece o assunto consegue desenhar a rede toda de uma vez. A ferramenta
+`create_network` recebe a rede numa única especificação, e o modelo não precisa de dezenas de
+chamadas a `add_node`, `add_edge` e `set_cpt`:
+
+```json
+{"name": "Exame", "nodes": [
+  {"name": "Doenca", "states": ["sim", "nao"], "cpt": [{"probabilities": [0.01, 0.99]}]},
+  {"name": "Teste", "states": ["positivo", "negativo"], "parents": ["Doenca"],
+   "description": "Resultado do exame de triagem",
+   "cpt": [{"given": {"Doenca": "sim"}, "probabilities": [0.9, 0.1]},
+           {"given": {"Doenca": "nao"}, "probabilities": [0.05, 0.95]}]}]}
+```
+
+- Ela começa uma rede nova e devolve o identificador dela em `network`, como `new_network`.
+- Os nós, arcos e tabelas são criados pelas mesmas ações usadas uma de cada vez, com as mesmas
+  verificações. Se algo na especificação estiver errado (um pai que não é nó da rede, uma linha que
+  não soma 1, um estado que o nó não tem), nada é criado e o erro diz em qual nó está, por exemplo
+  `nodes[1] (Teste): the row given Doenca=nao sums to 0.95, not 1`. Com `"normalize": true`, cada
+  linha é dividida pela própria soma em vez de ser recusada.
+- Algumas coisas são relatadas em vez de recusadas, para o modelo saber o que falta:
+  - `refusedArcs`: arcos que formariam um ciclo. A tabela do filho fica com o valor padrão.
+  - `defaultTables`: nós sem `cpt`. As tabelas deles ficam uniformes.
+  - `defaultRows`: tabelas em que algumas linhas foram omitidas. Essas linhas ficam uniformes e
+    aparecem na lista.
+- O resultado termina com o relatório de `check_network` sobre a rede nova (`check`).
+- Um único `undo` desfaz a montagem inteira.
+
+Use só números que você deu ou com que concordou. Quando o relatório listar tabelas ou linhas com
+valores padrão, o modelo deve perguntar esses números a você.
+
+## Conferir uma rede
+
+`check_network` pode ser chamada a qualquer momento. Ela não muda nada e lista os problemas, cada
+um com uma sugestão de correção:
+
+| Tipo | Significa |
+|---|---|
+| `default_table` | um nó com pais cuja tabela nunca foi preenchida (ou foi só em parte) |
+| `uniform_table` | todas as linhas de uma tabela com pais são uniformes, então os pais não fazem diferença |
+| `rows_not_summing` | linhas com um valor negativo ou que não somam 1 |
+| `duplicate_rows` | um pai que não faz diferença: todos os estados dele dão as mesmas linhas, como `add_edge` as deixa |
+| `extreme_probability` | probabilidades a menos de 0,001 de 0 ou de 1 (0 e 1 exatos são tomados como intencionais) |
+| `unnamed_state` | estados chamados "state0", "State 1" e parecidos |
+| `isolated_node` | um nó sem arcos |
+| `large_table` | cinco pais ou mais, ou mais de 64 linhas |
+| `unreachable_nodes` | um grupo de nós separado do resto: evidências de um lado nunca mudam o outro |
+| `does_not_compile` | a rede não compila, por um motivo que não está acima |
+| `large_clique` | a rede compilada tem um clique com mais de 100.000 entradas, e as consultas ficam lentas |
+
+O Assistente do UnBBayes usa a mesma verificação (#720).
+
+## 5. Por HTTP: ChatGPT, claude.ai e outros aplicativos remotos
+
+Alguns aplicativos não iniciam um programa no seu computador: eles se conectam a um endereço. O
+ChatGPT ("Add custom MCP server") e os conectores personalizados do claude.ai funcionam assim.
+Para eles, inicie o servidor com `--http`: ele passa a atender o transporte Streamable HTTP do MCP
+em `http://127.0.0.1:PORTA/mcp`, em vez do stdio.
+
+```sh
+export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"   # um token longo e aleatório; guarde em segredo
+~/Applications/unbbayes-mcp/unbbayes-mcp --root ~/redes-bayesianas --http 8765
+```
+
+O servidor mostra o endereço na saída de erro (stderr). Toda requisição precisa do cabeçalho
+`Authorization: Bearer <token>`. Sem `UNBBAYES_MCP_TOKEN` nem `--token`, o servidor cria um token e
+o mostra. Ele só aceita conexões deste computador (`127.0.0.1`), a menos que você use `--host`.
+
+O **Claude Code** pode usá-lo diretamente:
+
+```sh
+claude mcp add --transport http unbbayes http://127.0.0.1:8765/mcp \
+  --header "Authorization: Bearer $UNBBAYES_MCP_TOKEN"
+```
+
+O **ChatGPT** e o **claude.ai** acessam o servidor a partir dos computadores deles, então ele
+precisa de um endereço **HTTPS** público. Coloque um túnel na frente (por exemplo Cloudflare Tunnel,
+ngrok ou Tailscale Funnel; o ChatGPT também oferece um túnel próprio) e informe ao aplicativo o
+endereço do túnel terminado em `/mcp` e o token. Antes disso:
+
+- Use como `--root` uma pasta só com as redes que você quer compartilhar: quem tiver o endereço e o
+  token pode abrir qualquer rede dela.
+- Acrescente `--read-only`, a menos que o modelo precise montar ou salvar redes.
+- Pare o servidor (Ctrl-C) quando terminar.
+
+| Opção | Padrão | Significado |
+|---|---|---|
+| `--http PORTA` | desligado (stdio) | atende Streamable HTTP nesta porta; `0` escolhe uma livre |
+| `--host HOST` | `127.0.0.1` | endereço em que escuta; `0.0.0.0` deixa outros computadores conectarem |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, senão um novo | token de acesso, com pelo menos 16 caracteres |
+| `--no-auth` | desligado | sem token; só permitido com um endereço de loopback. Nunca use com um túnel: o túnel encaminha para `127.0.0.1`, e qualquer pessoa com o endereço dele poderia usar o servidor |
+| `--allow-origin ORIGEM` | só origens de loopback | uma origem de navegador a aceitar (repetível); as outras recebem 403 |
+
+## Se não funcionar
+
+- **O aplicativo diz que o servidor não iniciou.** Rode o mesmo comando (o lançador com
+  `--root ...`) num terminal: os erros (caminho errado, pasta `lib/` faltando, Java antigo)
+  aparecem na saída de erro.
+- **`no Java 17 or later found`.** Você baixou o zip que precisa de Java: instale um, defina
+  `UNBBAYES_JAVA`, ou baixe o zip do seu sistema, que já traz o Java.
+- **`path_not_allowed`.** O arquivo está fora das pastas `--root`. Mova-o para dentro ou
+  acrescente outro `--root`.
+- **`401` por HTTP.** O token falta ou está errado: o cabeçalho deve ser exatamente
+  `Authorization: Bearer <token>`.
+- **`403` por HTTP.** A requisição veio de uma página de outro site (cabeçalho `Origin`).
+  Acrescente essa origem com `--allow-origin` se confiar nela.
+- **`timeout`.** A rede é grande demais para o limite de tempo (`--timeout-seconds`, 30 por padrão).

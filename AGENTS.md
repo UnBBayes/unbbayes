@@ -34,7 +34,19 @@ flaky: see "Known failures" in the agent-team page. Don't "fix" those by changin
 7. **English** for code, docs, issues and PRs. User-visible strings go in the EN and PT resource
    bundles.
 8. **Claim before you start:** put the `status:claimed` label on the issue and your session
-   label (`claude-cloud` or `claude-mac`). Skip issues claimed by someone else.
+   label (`claude-cloud` or `claude-mac`), add a claim comment, then re-read the issue. If an
+   earlier claim comment exists, back off: leave the labels alone and pick another issue. Skip
+   issues claimed by someone else. Keep `status:claimed` until the PR that closes the issue
+   merges or is closed; remove it only if you release the claim. Details in the agent-team
+   page.
 9. **Keep each file's line endings** (CRLF or LF); see CONTRIBUTING.md.
 10. Don't change `modules/unbbayes.server.springframework.boot` (its owner is working on it) or
     SVN.
+11. **Call the review when a PR is ready; don't wait for the hourly slot.** A PR is ready when CI
+    is green, the body is complete (rule 4) and nothing is left to push. Its author, or the session
+    coordinating it, may then start the "review and merge" task straight away (run the scheduled
+    task now, e.g. `RemoteTrigger` `run` or `/schedule`). That run's reviewer and Uber TL review
+    every ready PR, including `gate:tl` ones. Rules: say so in a PR comment ("Review run requested
+    — <session>"); don't start one while another run is going or within 15 minutes of the next
+    hourly slot; batch PRs that are ready together into one run; never review your own PR
+    yourself, as the Uber TL or otherwise. Details in the agent-team page.
