@@ -71,7 +71,18 @@ export function rowOrder(doc: NetworkDoc, target: NetworkNode): Record<string, s
   return configurations(doc, [...target.parents].reverse());
 }
 
+/** True for the nodes that have a table: chance and utility nodes (#908). */
+export function hasTable(type: string): boolean {
+  return type === 'chance' || type === 'utility';
+}
+
+/** The one state the core gives a utility node (UtilityNode's "utilityName" in English). */
+export const UTILITY_STATE = 'Utility';
+
 function uniformTable(doc: NetworkDoc, target: NetworkNode): TableRow[] {
+  if (target.type === 'utility') {
+    return rowOrder(doc, target).map((given) => ({ given, probabilities: [0] }));
+  }
   const p = 1 / target.states.length;
   return rowOrder(doc, target).map((given) => ({ given, probabilities: target.states.map(() => p) }));
 }
@@ -134,7 +145,7 @@ function listDefaults(doc: NetworkDoc) {
 }
 
 function stale(target: NetworkNode, out: string[]) {
-  if (target.type === 'chance') {
+  if (hasTable(target.type)) {
     target.table = null;
     out.push(target.name);
   }
@@ -165,19 +176,26 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
   }
   switch (action) {
     case 'add_node': {
-      const states = strings(args.states);
-      if (typeof args.name !== 'string' || node(next, args.name) || !states || states.length < 2) {
+      // a decision has options and no table; a utility node has one built-in state (#908)
+      const type = args.type === undefined ? 'chance' : args.type;
+      if (type !== 'chance' && type !== 'decision' && type !== 'utility') {
+        return fail(doc);
+      }
+      const states = type === 'utility' ? (args.states === undefined ? [UTILITY_STATE] : undefined) : strings(args.states);
+      if (typeof args.name !== 'string' || node(next, args.name) || !states || (type !== 'utility' && states.length < 2)) {
         return fail(doc);
       }
       const given = num(args.x) !== undefined || num(args.y) !== undefined;
       const position = given ? { x: num(args.x) ?? 100, y: num(args.y) ?? 100 } : freePosition(next);
-      const added: NetworkNode = { name: args.name, type: 'chance', states, parents: [], children: [], ...position };
+      const added: NetworkNode = { name: args.name, type, states, parents: [], children: [], ...position };
       if (typeof args.description === 'string' && args.description !== args.name) {
         added.description = args.description;
       }
-      added.table = { rows: uniformTable(next, added), defaultTable: true };
       next.nodes.push(added);
-      markDefault(next, added.name, true);
+      if (hasTable(type)) {
+        added.table = { rows: uniformTable(next, added), defaultTable: true };
+        markDefault(next, added.name, true);
+      }
       return ok();
     }
     case 'remove_node': {
@@ -236,15 +254,18 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
     case 'add_edge': {
       const parent = node(next, args.from);
       const child = node(next, args.to);
-      if (!parent || !child || parent === child || child.parents.includes(parent.name) || reaches(next, child.name, parent.name)) {
+      if (!parent || !child || parent === child || parent.type === 'utility' || child.parents.includes(parent.name) || reaches(next, child.name, parent.name)) {
         return fail(doc);
       }
       child.parents.push(parent.name);
       parent.children.push(child.name);
       next.edges.push({ from: parent.name, to: child.name } satisfies Edge);
-      // the server copies the old rows for each state of the new parent and flags the table as default
-      stale(child, out);
-      markDefault(next, child.name, true);
+      // the server copies the old rows for each state of the new parent and flags the table as
+      // default; an arc into a decision is informational and touches no table
+      if (hasTable(child.type)) {
+        stale(child, out);
+        markDefault(next, child.name, true);
+      }
       return ok();
     }
     case 'remove_edge': {
@@ -262,7 +283,7 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
     case 'set_states': {
       const target = node(next, args.name);
       const states = strings(args.states);
-      if (!target || !states || states.length < 2) {
+      if (!target || target.type === 'utility' || !states || states.length < 2) {
         return fail(doc);
       }
       target.states = states;
@@ -282,9 +303,10 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
     }
     case 'set_cpt': {
       const target = node(next, args.node);
-      if (!target || target.type !== 'chance') {
+      if (!target || !hasTable(target.type) || (target.type === 'utility' && args.normalize === true)) {
         return fail(doc);
       }
+      const utility = target.type === 'utility';
       const configs = rowOrder(next, target);
       let rows: TableRow[] | undefined;
       if (Array.isArray(args.rows)) {
@@ -296,13 +318,21 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
         });
       } else if (Array.isArray(args.probabilities)) {
         const values = args.probabilities as unknown[];
-        const perRow = target.parents.length === 0 && values.every((v) => typeof v === 'number') ? [values] : values;
+        const flat = values.every((v) => typeof v === 'number');
+        // a utility table may be one flat list, one utility per row
+        const perRow = utility && flat && configs.length > 1 ? values.map((v) => [v]) : target.parents.length === 0 && flat ? [values] : values;
         rows = configs.map((given, i) => ({ given, probabilities: (perRow[i] as number[]) ?? [] }));
       }
       if (!rows || rows.some((r) => !Array.isArray(r.probabilities) || r.probabilities.length !== target.states.length)) {
         return fail(doc);
       }
       for (const row of rows) {
+        if (utility) {
+          if (!row.probabilities.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+            return fail(doc);
+          }
+          continue;
+        }
         const sum = row.probabilities.reduce((a, b) => a + b, 0);
         if (args.normalize === true && sum > 0) {
           row.probabilities = row.probabilities.map((p) => p / sum);

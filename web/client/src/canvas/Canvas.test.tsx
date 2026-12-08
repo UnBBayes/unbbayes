@@ -144,6 +144,114 @@ describe('Canvas', () => {
     expect(socket.ops()).toHaveLength(0);
   });
 
+  describe('influence diagrams (#908)', () => {
+    const oil: NetworkDoc = {
+      networkId: 'n1',
+      version: 3,
+      name: 'Oil',
+      nodes: [
+        { name: 'Oil', type: 'chance', states: ['dry', 'wet'], parents: [], children: ['Pay'], x: 100, y: 80, table: { rows: [{ given: {}, probabilities: [0.6, 0.4] }], defaultTable: false } },
+        { name: 'Drill', type: 'decision', states: ['yes', 'no'], parents: [], children: ['Pay'], x: 300, y: 80 },
+        {
+          name: 'Pay', type: 'utility', states: ['Utility'], parents: ['Drill', 'Oil'], children: [], x: 200, y: 240,
+          table: { rows: [{ given: { Drill: 'yes', Oil: 'dry' }, probabilities: [-70] }, { given: { Drill: 'yes', Oil: 'wet' }, probabilities: [150] }, { given: { Drill: 'no', Oil: 'dry' }, probabilities: [0] }, { given: { Drill: 'no', Oil: 'wet' }, probabilities: [0] }], defaultTable: false },
+        },
+      ],
+      edges: [{ from: 'Oil', to: 'Pay' }, { from: 'Drill', to: 'Pay' }],
+      evidence: {},
+      defaultTables: [],
+    };
+
+    function joinOil() {
+      socket.push({ type: 'state', ...oil });
+      socket.push({ type: 'ready', networkId: 'n1', version: 3 });
+    }
+
+    it('places decision and utility nodes from the rail and with D and U', () => {
+      const { container } = render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const pane = container.querySelector('.react-flow__pane')!;
+      fireEvent.click(screen.getByRole('button', { name: /^Decision node/ }));
+      fireEvent.click(pane, { clientX: 300, clientY: 200 });
+      const adds = () => socket.ops().filter((o) => o.action === 'add_node');
+      expect(adds().at(-1)).toMatchObject({ action: 'add_node', args: { name: 'Decision1', type: 'decision', states: ['yes', 'no'] } });
+      fireEvent.keyDown(window, { key: 'u' });
+      expect(screen.getByRole('button', { name: /^Utility node/ }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(pane, { clientX: 300, clientY: 300 });
+      const added = adds().at(-1)!;
+      expect(added).toMatchObject({ action: 'add_node', args: { name: 'Utility1', type: 'utility' } });
+      expect(added.args).not.toHaveProperty('states');
+      fireEvent.keyDown(window, { key: 'd' });
+      expect(screen.getByRole('button', { name: /^Decision node/ }).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('shows each option\'s expected utility on the decision card, the best one marked, and no bars on a utility card', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      expect(read).toBeTruthy();
+      await act(async () =>
+        socket.answer('accepted', read, 3, { logged: false, result: { ok: true, action: 'expected_utilities', data: { decisions: [{ node: 'Drill', options: ['yes', 'no'], expectedUtilities: [18, 0], best: 'yes', fixedByEvidence: false }] } } }),
+      );
+      const drill = screen.getByTestId('node-Drill');
+      const rows = drill.querySelectorAll('.belief-bar');
+      expect(rows[0].className).toContain('best');
+      expect(rows[0].querySelector('.belief-value')!.textContent).toBe('18');
+      expect(rows[1].querySelector('.belief-value')!.textContent).toBe('0');
+      expect(rows[1].className).not.toContain('best');
+      expect(screen.getByTestId('node-Pay').querySelector('.belief-bars')).toBeNull();
+      // nothing leaves a utility node
+      expect(screen.getByTestId('node-Pay').querySelector('.react-flow__handle.source')).toBeNull();
+    });
+
+    it('says why there are no expected utilities when the read fails', async () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      const read = socket.sent.filter((m) => m.action === 'expected_utilities').at(-1)!;
+      await act(async () => socket.answer('rejected', read, 3, { error: { code: 'unsupported_node', message: 'no utility node' } }));
+      expect(screen.getByText('No expected utilities yet: no utility node')).toBeTruthy();
+    });
+
+    it('edits a utility table: one number per row, negative values fine', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      fireEvent.click(screen.getByTestId('node-Pay').querySelector('.belief-title')!);
+      const panel = within(screen.getByRole('complementary', { name: 'Node Pay' }));
+      expect(panel.getByRole('heading', { name: 'Utility table' })).toBeTruthy();
+      expect(panel.queryByRole('heading', { name: 'States' })).toBeNull();
+      const cell = panel.getByLabelText('Utility, row 2');
+      fireEvent.change(cell, { target: { value: 'x' } });
+      expect(panel.getByText('Each utility must be a number (negative values are fine).')).toBeTruthy();
+      expect((panel.getByRole('button', { name: 'Apply table' }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(cell, { target: { value: '-12,5' } });
+      fireEvent.click(panel.getByRole('button', { name: 'Apply table' }));
+      expect(socket.ops().filter((o) => o.action === 'set_cpt').at(-1)).toEqual(
+        expect.objectContaining({
+          action: 'set_cpt',
+          args: {
+            node: 'Pay',
+            rows: [
+              { given: { Drill: 'yes', Oil: 'dry' }, probabilities: [-70] },
+              { given: { Drill: 'yes', Oil: 'wet' }, probabilities: [-12.5] },
+              { given: { Drill: 'no', Oil: 'dry' }, probabilities: [0] },
+              { given: { Drill: 'no', Oil: 'wet' }, probabilities: [0] },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('shows a decision\'s options and says it has no table', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      joinOil();
+      expect(screen.getByTestId('node-Drill').querySelector('.react-flow__handle.source')).not.toBeNull();
+      fireEvent.click(screen.getByTestId('node-Drill').querySelector('.belief-title')!);
+      const panel = within(screen.getByRole('complementary', { name: 'Node Drill' }));
+      expect(panel.getByRole('heading', { name: 'Options' })).toBeTruthy();
+      expect(panel.getByText(/A decision has no table/)).toBeTruthy();
+    });
+  });
+
   it('lays the network out as one step with the Auto layout button and L (#903)', async () => {
     const layouter = vi.fn(async (nodes: { name: string }[], _edges: unknown) => new Map(nodes.map((n, i) => [n.name, { x: 100 * i, y: 500 }])));
     render(<Canvas store={store} messages={messagesFor('en')} layouter={layouter} />);
