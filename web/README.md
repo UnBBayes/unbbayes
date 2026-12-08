@@ -5,10 +5,25 @@ issue #525). Phase 1, the service, is tracked in #715.
 
 - `server/`: the service, Spring Boot on Java 21. It depends on the core only through its
   Maven coordinates (decision D12), so it can move to its own repository later.
+- `client/`: the editor (phase 2, #764), Vite + React + TypeScript, tested with Vitest. Every
+  UI text is in English and Portuguese (`src/i18n.ts`). Built with `-Pclient`, it goes into the
+  server's jar under `static/`, so one jar serves both (D11); other paths without a file extension
+  get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
   - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
     open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
     next version, resends answered from the log, `busy` when a network's queue is full
     (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
+  - `unbbayes.web.rest` is the REST API (#747), documented by OpenAPI at `/v3/api-docs` and a
+    Swagger UI at `/swagger-ui.html`. Errors are `{code, message, hint}` with a matching status
+    (404 unknown network, 400 bad arguments, 422 impossible evidence, 503 busy).
+
+    | Call | What it does |
+    |------|--------------|
+    | `POST /api/networks` `{"name": "..."}` | create an empty network |
+    | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.dne` or `.xml` file |
+    | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
+    | `POST /api/networks/{id}/query[?version=v]` `{"targets": [...], "evidence": {...}}` | posteriors |
+    | `GET /api/networks/{id}/export?format=net\|xml` | download it; `X-Network-Version` says which version |
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
     args}`, get `accepted` / `rejected` / `busy`; other clients' accepted ops arrive as `op`, and
@@ -21,7 +36,18 @@ issue #525). Phase 1, the service, is tracked in #715.
 mvn -q -DskipTests install          # the core, from the repository root
 cd web/server
 mvn -B test                         # the service's tests
-mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info
+mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
+```
+
+The editor, on its own or inside the jar:
+
+```sh
+cd web/client
+npm ci && npm test                  # Node 20.19 or later
+npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
+cd ../server
+mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
+java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
 ### Storage
@@ -44,7 +70,8 @@ the ops after it; `unbbayes.web.snapshot-every` (default 100) sets how often sna
 The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
-`web/`, the core's sources, the root `pom.xml` or the workflow itself.
+`web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of
+`web/client` (Rommel gave the go on 2026-12-08, #764).
 
 ## Run everything with Docker
 
