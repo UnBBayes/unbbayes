@@ -112,5 +112,6 @@ public class AssistantResources extends ListResourceBundle {
 			{ "nextHint", "Go on with the next step" },
 			{ "writing", "Writing..." },
 			{ "did.set_cpt_noisy_or", "Filled in the table of {0} with noisy-OR" },
+			{ "did.move_node", "Moved node {0}" },
 	};
 }
