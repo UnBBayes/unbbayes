@@ -674,6 +674,10 @@ public abstract class LearningToolkit{
 	 * missing value are spread over the states in proportion to the current estimate of their
 	 * probability, until no state's probability changes by more than {@link #EM_CONVERGENCE_DELTA}
 	 * (LEARN-05, issue #363).
+	 * <p>
+	 * Only the structure scores use this per-family EM now (through
+	 * {@link #getFrequencies(LearningNode, List)}). Parameter learning takes its counts from the EM
+	 * over the whole network of {@link #getExpectedCounts(List)} (issue #803).
 	 */
 	protected float[][] getProbability(float[][] arrayNijkMissing, float[][] arrayNijk, LearningNode variable) {
 		float nij;
