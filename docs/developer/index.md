@@ -13,7 +13,8 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 - [Using UnBBayes as API](../wiki/using-unbbayes-as-api.md): load a network, compile it, enter evidence.
 - [Action layer](action-layer.md): build, edit and query networks through named, validated, undoable
   actions with JSON in and out; the API behind the UnBBayes Assistant and the MCP server.
-- [MCP server](mcp-server.md): use UnBBayes from Claude Code, Claude Desktop and other MCP clients.
+- [MCP server](mcp-server.md): use UnBBayes from Claude Code, Claude Desktop, ChatGPT, claude.ai and
+  other MCP clients ([em português](../pt/servidor-mcp.md)); its [design](mcp-server-design.md).
 - [Assistant evaluation](assistant-evaluation.md): graded tasks that measure how well a model answers
   through the UnBBayes Assistant, and the latest results.
 - [Learning benchmark](learning-benchmark.md): structure learning measured on known networks against

@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { applyOp, configurations, freePosition } from './reducers';
+import type { NetworkDoc } from './types';
+import steps from './fixtures/garden-steps.json';
+
+// garden-steps.json was recorded from the real server (NetworkService.state after each op of a
+// session that uses every action the reducers know); see the PR for #786.
+interface Step {
+  action: string | null;
+  args?: Record<string, unknown>;
+  state: NetworkDoc;
+}
+const recorded = steps as unknown as Step[];
+
+/** The document without what the reducers don't track (version, notices), numbers rounded. */
+function comparable(doc: NetworkDoc, skipTables: string[]) {
+  const { version: _version, dataNotice: _notice, ...rest } = doc;
+  return JSON.parse(
+    JSON.stringify({
+      ...rest,
+      nodes: rest.nodes.map((n) => (skipTables.includes(n.name) ? { ...n, table: 'stale' } : n)),
+    }),
+    (_key, value) => (typeof value === 'number' ? Math.round(value * 1e6) / 1e6 : value),
+  );
+}
+
+describe('reducers against states recorded from the server', () => {
+  for (let i = 1; i < recorded.length; i++) {
+    const step = recorded[i];
+    it(`step ${i}: ${step.action}`, () => {
+      const applied = applyOp(recorded[i - 1].state, step.action!, step.args);
+      expect(applied.ok).toBe(true);
+      // a stale table must be one the server really holds: compare everything but its values
+      expect(comparable(applied.doc, applied.stale)).toEqual(comparable(step.state, applied.stale));
+      for (const name of applied.stale) {
+        expect(applied.doc.nodes.find((n) => n.name === name)?.table).toBeNull();
+      }
+    });
+  }
+
+  it('marks tables stale only where the server changes them in a way the op does not say', () => {
+    const staleByAction = new Map<string, string[]>();
+    for (let i = 1; i < recorded.length; i++) {
+      staleByAction.set(`${i}:${recorded[i].action}`, applyOp(recorded[i - 1].state, recorded[i].action!, recorded[i].args).stale);
+    }
+    expect(staleByAction.get('7:set_cpt') ?? []).toEqual([]);
+    expect(staleByAction.get('5:add_edge')).toEqual(['WetGrass']);
+  });
+});
+
+describe('reducers on their own', () => {
+  const empty: NetworkDoc = { networkId: 'n', version: 0, name: null, nodes: [], edges: [], evidence: {}, defaultTables: [] };
+  const started = applyOp(empty, 'new_network', { name: 'N' }).doc;
+
+  it('refuses ops on a network that is not started, and ops it does not know', () => {
+    expect(applyOp(empty, 'add_node', { name: 'A', states: ['a', 'b'] }).ok).toBe(false);
+    expect(applyOp(started, 'import_network', {}).ok).toBe(false);
+    expect(applyOp(started, 'undo', {}).ok).toBe(false);
+  });
+
+  it('refuses what the action layer refuses: duplicates, cycles, rows that do not sum to 1', () => {
+    let doc = applyOp(started, 'add_node', { name: 'A', states: ['a', 'b'] }).doc;
+    doc = applyOp(doc, 'add_node', { name: 'B', states: ['a', 'b'] }).doc;
+    expect(applyOp(doc, 'add_node', { name: 'A', states: ['x', 'y'] }).ok).toBe(false);
+    doc = applyOp(doc, 'add_edge', { from: 'A', to: 'B' }).doc;
+    expect(applyOp(doc, 'add_edge', { from: 'B', to: 'A' }).ok).toBe(false);
+    expect(applyOp(doc, 'set_cpt', { node: 'A', probabilities: [0.3, 0.3] }).ok).toBe(false);
+    expect(applyOp(doc, 'set_cpt', { node: 'A', probabilities: [3, 1], normalize: true }).doc.nodes[0].table?.rows[0].probabilities).toEqual([0.75, 0.25]);
+  });
+
+  it('leaves the input untouched', () => {
+    const before = JSON.stringify(started);
+    applyOp(started, 'add_node', { name: 'A', states: ['a', 'b'] });
+    expect(JSON.stringify(started)).toBe(before);
+  });
+
+  it('places nodes without a position on the same grid as the server, and orders rows like get_cpt', () => {
+    expect(freePosition(started)).toEqual({ x: 100, y: 80 });
+    let doc = applyOp(started, 'add_node', { name: 'A', states: ['a1', 'a2'] }).doc;
+    expect(freePosition(doc)).toEqual({ x: 260, y: 80 });
+    doc = applyOp(doc, 'add_node', { name: 'B', states: ['b1', 'b2', 'b3'] }).doc;
+    expect(configurations(doc, ['A', 'B']).map((g) => `${g.A}${g.B}`)).toEqual(['a1b1', 'a1b2', 'a1b3', 'a2b1', 'a2b2', 'a2b3']);
+  });
+
+  it('applies a batch all or nothing', () => {
+    const good = applyOp(started, 'batch', { actions: [{ action: 'add_node', args: { name: 'A', states: ['a', 'b'] } }, { action: 'move_node', args: { name: 'A', x: 5, y: 6 } }] });
+    expect(good.ok).toBe(true);
+    expect(good.doc.nodes[0]).toMatchObject({ name: 'A', x: 5, y: 6 });
+    const bad = applyOp(started, 'batch', { actions: [{ action: 'add_node', args: { name: 'A', states: ['a', 'b'] } }, { action: 'add_edge', args: { from: 'A', to: 'Z' } }] });
+    expect(bad.ok).toBe(false);
+    expect(bad.doc).toBe(started);
+  });
+});

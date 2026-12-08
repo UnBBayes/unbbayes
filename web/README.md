@@ -9,6 +9,16 @@ issue #525). Phase 1, the service, is tracked in #715.
   UI text is in English and Portuguese (`src/i18n.ts`). Built with `-Pclient`, it goes into the
   server's jar under `static/`, so one jar serves both (D11); other paths without a file extension
   get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
+  - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
+    (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
+    back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
+    `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
+  - `src/canvas/`: the network canvas on React Flow (#795). Nodes show belief bars; double-click
+    adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
+    selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
+  - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
+    probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
+    probabilities). Each Apply sends one op.
   - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
     open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
     next version, resends answered from the log, `busy` when a network's queue is full
@@ -37,6 +47,17 @@ mvn -q -DskipTests install          # the core, from the repository root
 cd web/server
 mvn -B test                         # the service's tests
 mvn spring-boot:run                 # http://localhost:8080/actuator/health, /api/info, /swagger-ui.html
+```
+
+The editor, on its own or inside the jar:
+
+```sh
+cd web/client
+npm ci && npm test                  # Node 20.19 or later
+npm run dev                         # http://localhost:5173, proxies /api and /ws to localhost:8080
+cd ../server
+mvn -B -Pclient package             # builds the editor into the jar; downloads its own Node
+java -jar target/unbbayes-web-server-0.1.0-SNAPSHOT.jar   # http://localhost:8080/
 ```
 
 The editor, on its own or inside the jar:
