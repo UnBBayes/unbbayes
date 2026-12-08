@@ -74,6 +74,21 @@ export interface Messages {
   exportNet: string;
   exportXml: string;
   exportHint: string;
+  /** Theme switch (#897): the label names the theme it switches to. */
+  switchToDark: string;
+  switchToLight: string;
+  /** App shell (#898). */
+  toolsLabel: string;
+  toolSelect: string;
+  toolChance: string;
+  zoomIn: string;
+  zoomOut: string;
+  fitView: string;
+  exportMenu: string;
+  userGuide: string;
+  userGuideUrl: string;
+  sizeSummary: (nodes: number, arcs: number) => string;
+  dismiss: string;
 }
 
 /** A probability with four significant digits, in the locale's number format. */
@@ -146,6 +161,19 @@ const messages: Record<Locale, Messages> = {
     exportNet: 'Export .net',
     exportXml: 'Export .xml',
     exportHint: 'Downloads the network as the service has it, without evidence.',
+    switchToDark: 'Dark theme',
+    switchToLight: 'Light theme',
+    toolsLabel: 'Tools',
+    toolSelect: 'Select (V)',
+    toolChance: 'Chance node (N): click the canvas to place it',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fitView: 'Fit the network on screen',
+    exportMenu: 'Export',
+    userGuide: 'User guide',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/',
+    sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
+    dismiss: 'Dismiss',
   },
   pt: {
     title: 'UnBBayes',
@@ -211,6 +239,19 @@ const messages: Record<Locale, Messages> = {
     exportNet: 'Exportar .net',
     exportXml: 'Exportar .xml',
     exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
+    switchToDark: 'Tema escuro',
+    switchToLight: 'Tema claro',
+    toolsLabel: 'Ferramentas',
+    toolSelect: 'Selecionar (V)',
+    toolChance: 'Nó de chance (N): clique no canvas para colocá-lo',
+    zoomIn: 'Aproximar',
+    zoomOut: 'Afastar',
+    fitView: 'Ajustar a rede à tela',
+    exportMenu: 'Exportar',
+    userGuide: 'Guia do usuário',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/',
+    sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
+    dismiss: 'Fechar',
   },
 };
 

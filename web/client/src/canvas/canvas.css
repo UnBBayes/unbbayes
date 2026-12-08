@@ -1,49 +1,51 @@
-.editor {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  font-family: system-ui, sans-serif;
-}
-
-.editor-bar {
-  display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid #ddd;
-  font-size: 0.875rem;
-}
-
-.editor-bar h1 {
-  font-size: 1rem;
-  margin: 0;
-}
-
-.editor-notice {
-  color: #a40000;
+/* React Flow in the editor's tokens (#897) */
+.react-flow {
+  --xy-background-color: var(--ub-canvas);
+  --xy-background-pattern-color: var(--ub-grid);
+  --xy-edge-stroke: var(--ub-arc);
+  --xy-edge-stroke-selected: var(--ub-accent);
+  --xy-edge-stroke-width: var(--ub-arc-width);
+  --xy-connectionline-stroke: var(--ub-accent);
+  --xy-handle-background-color: var(--ub-surface);
+  --xy-handle-border-color: var(--ub-accent);
+  --xy-selection-background-color: var(--ub-selection);
+  --xy-selection-border: 1px dotted var(--ub-accent);
+  --xy-controls-button-background-color: var(--ub-surface);
+  --xy-controls-button-background-color-hover: var(--ub-hover);
+  --xy-controls-button-color: var(--ub-muted);
+  --xy-controls-button-color-hover: var(--ub-text);
+  --xy-controls-button-border-color: var(--ub-divider);
+  --xy-attribution-background-color: transparent;
 }
 
 .canvas {
+  position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
+.editor.placing .react-flow__pane {
+  cursor: crosshair;
+}
+
 .belief-node {
-  background: #fff;
-  border: 1px solid #888;
-  border-radius: 6px;
+  background: var(--ub-surface);
+  border: 1px solid var(--ub-node-border);
+  border-radius: var(--ub-card-radius);
+  box-shadow: var(--ub-shadow);
   padding: 6px 8px;
   min-width: 150px;
   font-size: 12px;
 }
 
 .belief-node.selected {
-  border-color: #1a5fb4;
-  box-shadow: 0 0 0 2px #99c1f1;
+  border-color: var(--ub-accent);
+  box-shadow: 0 0 0 4px var(--ub-selection);
 }
 
 .belief-node.observed {
-  background: #fff6d5;
+  background: var(--ub-evidence-tint);
 }
 
 .belief-node-name {
@@ -73,13 +75,13 @@
 
 .belief-track {
   height: 8px;
-  background: #eee;
+  background: var(--ub-track);
 }
 
 .belief-fill {
   display: block;
   height: 100%;
-  background: #3584e4;
+  background: var(--ub-bar-low);
 }
 
 .belief-value {
@@ -88,19 +90,21 @@
 }
 
 .belief-node.stale .belief-fill {
-  background: #b0b0b0;
+  background: var(--ub-muted);
 }
 
 .editor-body {
+  grid-area: body;
   display: flex;
-  flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
 .node-panel {
   width: 460px;
+  background: var(--ub-surface);
   overflow-y: auto;
-  border-left: 1px solid #ddd;
+  border-left: 1px solid var(--ub-divider);
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
 }
@@ -134,11 +138,11 @@
 }
 
 .panel-problem {
-  color: #a40000;
+  color: var(--ub-warning);
 }
 
 .panel-note {
-  color: #555;
+  color: var(--ub-muted);
 }
 
 .cpt-scroll {
@@ -151,13 +155,13 @@
 
 .cpt th,
 .cpt td {
-  border: 1px solid #ddd;
+  border: 1px solid var(--ub-divider);
   padding: 2px 4px;
   text-align: left;
 }
 
 .cpt tr.bad td {
-  background: #fdecea;
+  background: var(--ub-warning-fill);
 }
 
 .cpt-cell {
@@ -165,7 +169,7 @@
 }
 
 .cpt-sum.bad {
-  color: #a40000;
+  color: var(--ub-warning);
   font-weight: 600;
 }
 /* evidence (#798) */
@@ -187,7 +191,7 @@
 
 .belief-state-button:hover,
 .belief-state-button:focus-visible {
-  background: #e8f0fb;
+  background: var(--ub-hover);
 }
 
 .belief-bar.observed .belief-state {
@@ -195,7 +199,7 @@
 }
 
 .belief-bar.observed .belief-fill {
-  background: #c64600;
+  background: var(--ub-evidence);
 }
 
 .belief-bar.ruledOut .belief-state {
@@ -206,19 +210,13 @@
   margin-left: 0.5em;
   font-weight: normal;
   font-style: italic;
-  color: #666;
+  color: var(--ub-muted);
 }
 
 .belief-node.stale .belief-bar .belief-fill {
-  background: #b0b0b0;
+  background: var(--ub-muted);
 }
 
 .belief-node.stale .belief-value {
-  color: #888;
-}
-
-/* export (#800) */
-.editor-export {
-  display: inline-flex;
-  gap: 0.75rem;
+  color: var(--ub-muted);
 }
