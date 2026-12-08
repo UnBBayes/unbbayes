@@ -200,6 +200,8 @@ nav:
       - MCP server design: developer/mcp-server-design.md
       - Assistant evaluation: developer/assistant-evaluation.md
       - Assistant lessons: developer/assistant-lessons.md
+      - Learning benchmark: developer/learning-benchmark.md
+      - Learning benchmark results: developer/learning-benchmark-results.md
       - The agent team: developer/agent-team.md
       - Plug-ins:
           - My first plug-in: wiki/my-first-plug-in.md
@@ -214,6 +216,9 @@ nav:
   - Design:
       - Overview: design/index.md
       - Strategy: design/strategy.md
+      - MCP server: design/mcp-server.md
+      - MCP server prior work: design/mcp-server-prior-work.md
+      - MCP server scenario research: design/mcp-server-scenarios-research.md
       - Template: design/template.md
       - Web platform: design/web-platform.md
   - Research Corner:

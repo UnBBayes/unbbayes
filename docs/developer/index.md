@@ -18,6 +18,8 @@ Using UnBBayes from your own code, writing plug-ins, building and contributing.
 - [Assistant lessons](assistant-lessons.md): how lessons are written and checked, and how to add one.
 - [Assistant evaluation](assistant-evaluation.md): graded tasks that measure how well a model answers
   through the UnBBayes Assistant, and the latest results.
+- [Learning benchmark](learning-benchmark.md): structure learning measured on known networks against
+  pgmpy, with the [latest results](learning-benchmark-results.md).
 
 ## Plug-ins
 

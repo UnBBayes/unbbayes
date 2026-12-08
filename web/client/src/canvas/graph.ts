@@ -66,7 +66,15 @@ export function toFlowEdges(doc: NetworkDoc, previous: FlowEdge[] = []): FlowEdg
   const selected = new Set(previous.filter((e) => e.selected).map((e) => e.id));
   return doc.edges.map((edge) => {
     const id = edgeId(edge);
-    return { id, source: edge.from, target: edge.to, selected: selected.has(id), markerEnd: { type: MarkerType.ArrowClosed } };
+    // straight arcs with a closed head in the arc colour, as the desktop draws them (#899)
+    return {
+      id,
+      source: edge.from,
+      target: edge.to,
+      type: 'straight',
+      selected: selected.has(id),
+      markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: 'var(--ub-arc)' },
+    };
   });
 }
 

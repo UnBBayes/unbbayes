@@ -269,12 +269,21 @@ public class CheckActionsTest extends ActionTestSupport {
 		assertEquals(list("extreme_probability:Disease"), problems());
 		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.002, 0.998]}");
 		assertEquals(list(), problems());
+		// exactly 0.001 on the low side alone (0.001f is a little above 0.001: #881)
+		ok("set_states", "{'name': 'Disease', 'states': ['yes', 'no', 'maybe']}");
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.001, 0.5, 0.499]}");
+		ok("set_cpt", "{'node': 'Test', 'probabilities': [[0.9, 0.1], [0.05, 0.95], [0.5, 0.5]]}");
+		assertEquals(list("extreme_probability:Disease"), problems());
 
 		assertTrue(CheckActions.CheckNetwork.isExtreme(0.0009f));
 		assertTrue(CheckActions.CheckNetwork.isExtreme(0.9999f));
 		assertFalse(CheckActions.CheckNetwork.isExtreme(0f));
 		assertFalse(CheckActions.CheckNetwork.isExtreme(1f));
 		assertFalse(CheckActions.CheckNetwork.isExtreme(0.01f));
+		assertTrue(CheckActions.CheckNetwork.isExtreme(0.001f));
+		assertTrue(CheckActions.CheckNetwork.isExtreme(0.999f));
+		assertFalse(CheckActions.CheckNetwork.isExtreme(0.0011f));
+		assertFalse(CheckActions.CheckNetwork.isExtreme(0.9989f));
 	}
 
 	/** A connected group cut off from the main part is unreachable_nodes (#734). */

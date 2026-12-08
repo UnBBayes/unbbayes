@@ -561,7 +561,8 @@ public class Assistant {
 	/**
 	 * Asks the running turn to stop (issue #723): the tool that is running finishes, the rest of
 	 * the reply's tools do not run (the model is told so), and no more model calls are made. A
-	 * streamed reply is cut off where it is. Changes already made stay. Safe to call from any
+	 * request to the model, streamed or not, is dropped within {@link ChatClient#CANCEL_POLL_MS}
+	 * ms (issue #913). Changes already made stay. Safe to call from any
 	 * thread; does nothing if no turn is running.
 	 */
 	public void stop() {
@@ -1097,7 +1098,15 @@ public class Assistant {
 		// too many rounds: ask the model to answer with what it has, without tools
 		messages.add(new JSONObject().put("role", "user").put("content",
 				LIMIT_NOTE));
-		ChatClient.Reply reply = client.complete(messages, null);
+		ChatClient.Reply reply;
+		try {
+			reply = client.complete(messages, null, progress());
+		} catch (ChatClient.CancelledException e) {
+			// Stop while the last answer was asked for (issue #913)
+			listener.draft("");
+			return stopped(steps, made, sources);
+		}
+		listener.draft("");
 		messages.add(reply.getMessage());
 		return finish(reply.getText(), steps, null, made, sources);
 	}
