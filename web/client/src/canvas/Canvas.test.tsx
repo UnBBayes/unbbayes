@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { messagesFor } from '../i18n';
 import { NetworkStore } from '../protocol/store';
@@ -47,6 +47,8 @@ describe('Canvas', () => {
   let store: NetworkStore;
 
   beforeEach(() => {
+    // these tests click the cards; the evidence panel, which repeats the states, has its own below
+    localStorage.setItem('unbbayes.leftPanel', 'closed');
     let ids = 0;
     store = new NetworkStore({
       networkId: 'n1',
@@ -331,6 +333,72 @@ describe('Canvas', () => {
   function accept(op: Record<string, unknown>, version: number) {
     socket.push({ type: 'accepted', networkId: 'n1', version, clientOpId: op.clientOpId, logged: true, duplicate: false });
   }
+
+  it('rules a state out with Alt-click on a card, and clears it with another', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByLabelText('Observe WetGrass = wet'), { altKey: true });
+    expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { WetGrass: { not: 'wet' } } } });
+    const ruled = screen.getByLabelText('WetGrass = wet is ruled out. Click to observe it instead.');
+    expect(ruled.title).toContain('Alt-click');
+    fireEvent.click(ruled, { altKey: true });
+    expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['WetGrass'] } });
+  });
+
+  describe('evidence panel (#900)', () => {
+    beforeEach(() => localStorage.removeItem('unbbayes.leftPanel'));
+    afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));
+    const panel = () => within(screen.getByRole('complementary', { name: 'Evidence and nodes' }));
+
+    it('lists every node with its beliefs; click observes, Alt-click rules out, Clear all clears', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      expect(panel().getByText('No evidence')).toBeTruthy();
+      expect((panel().getByRole('button', { name: 'Clear all' }) as HTMLButtonElement).disabled).toBe(true);
+      expect(panel().getByLabelText('Observe Rain = no').textContent).toContain('80.0%');
+
+      fireEvent.click(panel().getByLabelText('Observe Rain = yes'));
+      expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { Rain: 'yes' } } });
+      // the card shows it too
+      expect(within(screen.getByTestId('node-Rain')).getByLabelText('Rain = yes is observed. Click to clear it.')).toBeTruthy();
+
+      fireEvent.click(panel().getByLabelText('Observe WetGrass = dry'), { altKey: true });
+      expect(socket.ops()[1]).toMatchObject({ action: 'set_evidence', args: { evidence: { WetGrass: { not: 'dry' } } } });
+      expect(panel().getByLabelText('WetGrass = dry is ruled out. Click to observe it instead.')).toBeTruthy();
+
+      socket.ops().forEach((op, i) => accept(op, 4 + i));
+      socket.push({
+        type: 'beliefs', networkId: 'n1', version: 5, probabilityOfEvidence: 0.07,
+        posteriors: [
+          { node: 'Rain', states: ['yes', 'no'], probabilities: [1, 0] },
+          { node: 'WetGrass', states: ['wet', 'dry'], probabilities: [1, 0] },
+        ],
+      });
+      expect(panel().getByText('P(evidence) = 0.07')).toBeTruthy();
+      fireEvent.click(panel().getByRole('button', { name: 'Clear all' }));
+      expect(socket.ops()[2]).toMatchObject({ action: 'clear_evidence', args: {} });
+    });
+
+    it('filters nodes, finds one from the Nodes outline, and stays hidden once hidden', () => {
+      const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.change(panel().getByLabelText('Filter nodes'), { target: { value: 'wet' } });
+      expect(panel().queryByText('Rain')).toBeNull();
+      fireEvent.click(panel().getByRole('tab', { name: 'Nodes' }));
+      fireEvent.click(panel().getByRole('button', { name: 'WetGrass' }));
+      expect(screen.getByRole('complementary', { name: 'Node WetGrass' })).toBeTruthy();
+      fireEvent.change(panel().getByLabelText('Filter nodes'), { target: { value: 'zzz' } });
+      expect(panel().getByText('No node matches the filter.')).toBeTruthy();
+
+      fireEvent.click(panel().getByRole('button', { name: 'Hide the evidence panel' }));
+      expect(screen.queryByRole('complementary', { name: 'Evidence and nodes' })).toBeNull();
+      unmount();
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      expect(screen.queryByRole('complementary', { name: 'Evidence and nodes' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Show the evidence panel' }));
+      expect(screen.getByRole('complementary', { name: 'Evidence and nodes' })).toBeTruthy();
+    });
+  });
 
   it('observes a clicked state at once, and clears it when clicked again', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);

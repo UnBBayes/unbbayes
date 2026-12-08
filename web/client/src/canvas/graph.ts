@@ -173,14 +173,23 @@ export function takesEvidence(type: string): boolean {
 
 /**
  * The op a click on a state sends: clear the node when that state is already observed, else
- * observe it (which replaces any other finding on the node). Null for an unknown node or state.
+ * observe it (which replaces any other finding on the node). With {@code ruleOut} (an Alt-click,
+ * #900) it rules the state out ({"not": state}) instead, or clears the node if that state is
+ * already ruled out. Null for an unknown node or state.
  */
-export function evidenceOp(doc: NetworkDoc, node: string, state: string): CanvasOp | null {
+export function evidenceOp(doc: NetworkDoc, node: string, state: string, ruleOut = false): CanvasOp | null {
   const target = doc.nodes.find((n) => n.name === node);
   if (!target || !takesEvidence(target.type) || !target.states.includes(state)) {
     return null;
   }
-  if (doc.evidence[node] === state) {
+  const finding = doc.evidence[node];
+  if (ruleOut) {
+    if (finding !== undefined && typeof finding === 'object' && 'not' in finding && finding.not === state) {
+      return { action: 'clear_evidence', args: { nodes: [node] } };
+    }
+    return { action: 'set_evidence', args: { evidence: { [node]: { not: state } } } };
+  }
+  if (finding === state) {
     return { action: 'clear_evidence', args: { nodes: [node] } };
   }
   return { action: 'set_evidence', args: { evidence: { [node]: state } } };

@@ -292,7 +292,9 @@ the op stream changes the network.
   one small VPS running Docker, about $5-15 (cheapest, but we run backups and updates);
   a managed platform with managed Postgres, about $20-50 (less upkeep, cost grows with
   traffic); or an institutional server, $0 in cash (needs an operator and an agreement).
-  One instance is enough for phase 1. Decide before the public deploy.
+  One instance is enough for phase 1. Decide before the public deploy. Before any public
+  deploy, `GET /api/networks` (#904) must list only the caller's networks (login, D10): today it
+  lists every network, which is fine only while the server is local.
 - **Question:** how are old ops replayed after an action changes? Each op stores its
   action schema version.
 - **Question:** what happens to the old server module and its issues (#313, #314, #315,

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -102,6 +103,23 @@ public class NetworkController {
 		byte[] content = file.getBytes();
 		OpResult result = await(call(() -> networks.importNetwork(AUTHOR, fileName, content)));
 		return created(result.networkId(), view(result.networkId(), result));
+	}
+
+	/** The most networks one list returns. */
+	static final int LIST_LIMIT = 200;
+
+	@GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(summary = "List networks",
+			description = "The networks on this server, the most recently changed first: id, name, version (how many "
+					+ "edits), when each was created and last changed. Lists every network while there is no login.")
+	@ApiResponse(responseCode = "200", description = "The networks")
+	public List<NetworkService.Listed> list(
+			@Parameter(description = "At most this many (1 to 200)") @RequestParam(defaultValue = "50") int limit) {
+		if (limit < 1 || limit > LIST_LIMIT) {
+			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "limit must be between 1 and " + LIST_LIMIT,
+					"Send a smaller limit.");
+		}
+		return networks.list(limit);
 	}
 
 	@GetMapping(path = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)

@@ -26,6 +26,10 @@ issue #525). Phase 1, the service, is tracked in #715.
     type dot, azul→verde bars, green ring and check for evidence) or, in the Compact view, pills; double-click
     adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
     selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
+  - `src/home/`: the home page (#904): new network, open or drop a file, the repository's examples
+    (`examples/bn`, bundled as small chunks), and the networks on the server as links.
+  - `src/evidence/`: the left panel (#900): every node with its states and beliefs (click observes,
+    Alt-click rules out, also on the cards), P(evidence), Clear all, and a Nodes outline with a filter.
   - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
     probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
     probabilities). Each Apply sends one op.
@@ -39,6 +43,7 @@ issue #525). Phase 1, the service, is tracked in #715.
 
     | Call | What it does |
     |------|--------------|
+    | `GET /api/networks[?limit=n]` | list networks, latest change first: id, name, version, created, lastChange (#904) |
     | `POST /api/networks` `{"name": "..."}` | create an empty network |
     | `POST /api/networks/import` (multipart `file`) | import a `.net`, `.dne` or `.xml` file |
     | `GET /api/networks/{id}[?version=v]` | read it (as `describe_network`), now or at version `v` |
