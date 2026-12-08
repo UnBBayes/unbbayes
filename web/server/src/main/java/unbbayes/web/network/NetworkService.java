@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,10 +31,13 @@ import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PreDestroy;
 import unbbayes.actions.Action;
+import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.FileAccess;
 import unbbayes.actions.NetworkSession;
+import unbbayes.actions.SessionUndoManager;
+import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.web.CoreSetup;
 
 /**
@@ -84,7 +88,13 @@ public class NetworkService {
 	 * of anyone, while the design (D4) undoes the author's own latest op, with inverse
 	 * actions (#613).
 	 */
-	static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo");
+	static final Set<String> REFUSED = Set.of("open_network", "save_network", "undo", "redo", NetworkService.IMPORT);
+
+	/**
+	 * The op that {@link #importNetwork} logs as a network's first version: the file's name and its
+	 * bytes in base64, so a replay reads the same file again (#747). Clients cannot send it.
+	 */
+	public static final String IMPORT = "import_network";
 
 	/** How many rejected ops each network remembers for resends. */
 	static final int REMEMBERED_REJECTIONS = 1000;
@@ -229,6 +239,82 @@ public class NetworkService {
 			ActionResult result = actions.run(scratch, action, args);
 			return result.isOk() ? OpResult.accepted(net.id, version, null, false, result.toJSON())
 					: OpResult.rejected(net.id, version, null, result);
+		});
+	}
+
+	/**
+	 * Imports a network from a file's bytes as a new network (#747): reads it first, so a file that
+	 * cannot be read creates nothing, then logs it as version 1 ({@link #IMPORT}). The accepted
+	 * result's data is describe_network's, plus the reader's {@code warnings}.
+	 *
+	 * @param author   who imports it; anonymous when null
+	 * @param fileName the client's file name: .net (Hugin), .dne (Netica) or .xml (XMLBIF)
+	 * @param content  the file's bytes
+	 */
+	public CompletableFuture<OpResult> importNetwork(String author, String fileName, byte[] content) {
+		NetworkFiles.Loaded loaded;
+		try {
+			loaded = NetworkFiles.read(fileName, content, new NetworkSession().getMaxNodes());
+		} catch (ActionException e) {
+			return CompletableFuture.completedFuture(
+					OpResult.rejected(null, -1, null, e.getCode(), e.getMessage(), e.getHint()));
+		}
+		String id = create();
+		String by = author == null || author.isBlank() ? ANONYMOUS : author;
+		String clientOpId = "import-" + id;
+		JSONObject args = new JSONObject().put("fileName", fileName).put("content",
+				Base64.getEncoder().encodeToString(content));
+		return onExecutor(id, clientOpId, net -> {
+			if (net.version != 0) {
+				return OpResult.rejected(net.id, net.version, clientOpId, INVALID_OP,
+						"network " + net.id + " is not empty", null);
+			}
+			NetworkSession session = newSession(loaded.network());
+			ActionResult described = actions.run(session, "describe_network", new JSONObject());
+			if (!described.isOk()) {
+				return OpResult.rejected(net.id, net.version, clientOpId, described);
+			}
+			JSONObject result = described.toJSON().put("action", IMPORT);
+			result.getJSONObject("data").put("warnings", loaded.warnings());
+			result.put("summary", "Imported " + fileName + ": " + loaded.network().getNodeCount() + " nodes and "
+					+ loaded.network().getEdges().size() + " arcs.");
+			OpRecord record = new OpRecord(net.id, 1, by, clientOpId, 0, IMPORT, args.toString(), result.toString(),
+					Instant.now());
+			try {
+				oplog.append(record);
+			} catch (RuntimeException e) {
+				log.warn("network {}: the import could not be logged", net.id, e);
+				return OpResult.rejected(net.id, net.version, clientOpId, NOT_COMMITTED,
+						"the import could not be saved", "Import the file again.");
+			}
+			net.session = session;
+			net.version = 1;
+			return OpResult.accepted(net.id, 1, clientOpId, true, result);
+		});
+	}
+
+	/**
+	 * Exports a network's current version as a file (#747). The accepted result's data has the
+	 * file's {@code fileName}, its {@code format} and its bytes in base64 under {@code content};
+	 * the result's version is the version exported. Evidence is not exported.
+	 *
+	 * @param format {@code net} (Hugin) or {@code xml} (XMLBIF)
+	 */
+	public CompletableFuture<OpResult> exportNetwork(String networkId, String format) {
+		return onExecutor(networkId, null, net -> {
+			try {
+				ProbabilisticNetwork network = net.session.requireNetwork();
+				byte[] content = NetworkFiles.write(network, format);
+				String fileName = NetworkFiles.fileName(network, format);
+				JSONObject data = new JSONObject().put("fileName", fileName).put("format", format).put("content",
+						Base64.getEncoder().encodeToString(content));
+				JSONObject result = new JSONObject().put("ok", true).put("action", "export_network")
+						.put("summary", "Exported " + network.getName() + " as " + fileName + ".").put("data", data)
+						.put("undoable", false);
+				return OpResult.accepted(net.id, net.version, null, false, result);
+			} catch (ActionException e) {
+				return OpResult.rejected(net.id, net.version, null, e.getCode(), e.getMessage(), e.getHint());
+			}
 		});
 	}
 
@@ -383,11 +469,28 @@ public class NetworkService {
 	// on a network's executor
 
 	private NetworkSession newSession() {
-		NetworkSession session = new NetworkSession();
+		return newSession(null);
+	}
+
+	/** A session on {@code network} (null for none), with no file and no file access. */
+	private NetworkSession newSession(ProbabilisticNetwork network) {
+		NetworkSession session = new NetworkSession(network, new SessionUndoManager(), null);
 		session.setFileAccess(noFiles);
 		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
 		session.setExactNodeNames(true);
 		return session;
+	}
+
+	/** Reads the network an {@link #IMPORT} op logged. */
+	private NetworkSession imported(OpRecord record) throws LoadException {
+		JSONObject args = new JSONObject(record.args());
+		try {
+			return newSession(NetworkFiles.read(args.getString("fileName"),
+					Base64.getDecoder().decode(args.getString("content")), Integer.MAX_VALUE).network());
+		} catch (ActionException e) {
+			throw new LoadException("network " + record.networkId() + ": the imported file of version "
+					+ record.version() + " no longer reads: " + e.getMessage());
+		}
 	}
 
 	/**
@@ -420,6 +523,10 @@ public class NetworkService {
 		for (OpRecord record : oplog.read(networkId, from)) {
 			if (record.version() > version) {
 				break;
+			}
+			if (IMPORT.equals(record.action())) {
+				session = imported(record);
+				continue;
 			}
 			ActionResult result = actions.run(session, record.action(),
 					record.args() == null ? null : new JSONObject(record.args()));
