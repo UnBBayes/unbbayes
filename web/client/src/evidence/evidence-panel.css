@@ -166,3 +166,8 @@
 .evidence-outline svg {
   color: var(--ub-evidence);
 }
+
+.evidence-value.best {
+  font-weight: 700;
+  color: var(--ub-text);
+}

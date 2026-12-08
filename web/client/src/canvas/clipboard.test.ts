@@ -20,9 +20,10 @@ const doc: NetworkDoc = {
 };
 
 describe('clipboard (#909)', () => {
-  it('copies chance nodes, the arcs between them, and the tables whose parents come along', () => {
+  it('copies the nodes, the arcs between them, and the tables whose parents come along', () => {
     const clip = copyNodes(doc, ['Rain', 'Wet', 'Pick'])!;
-    expect(clip.nodes.map((n) => n.name)).toEqual(['Rain', 'Wet']);
+    expect(clip.nodes.map((n) => n.name)).toEqual(['Rain', 'Wet', 'Pick']);
+    expect(clip.nodes[2]).toEqual({ name: 'Pick', type: 'decision', states: ['a', 'b'], x: 300, y: 20 });
     expect(clip.edges).toEqual([{ from: 'Rain', to: 'Wet' }]);
     expect(clip.nodes[0]).toMatchObject({ description: 'Did it rain?', rows: [{ given: {}, probabilities: [0.2, 0.8] }] });
     expect(clip.nodes[1].rows).toHaveLength(2);
@@ -31,7 +32,25 @@ describe('clipboard (#909)', () => {
     const alone = copyNodes(doc, ['Wet'])!;
     expect(alone.nodes[0].rows).toBeUndefined();
     expect(alone.edges).toEqual([]);
-    expect(copyNodes(doc, ['Pick'])).toBeNull();
+    expect(copyNodes(doc, ['Nope'])).toBeNull();
+  });
+
+  it('pastes decision and utility nodes with their types, and a utility table (#908)', () => {
+    const id: NetworkDoc = {
+      ...doc,
+      nodes: [
+        { name: 'Go', type: 'decision', states: ['yes', 'no'], parents: [], children: ['Pay'], x: 0, y: 0 },
+        { name: 'Pay', type: 'utility', states: ['Utility'], parents: ['Go'], children: [], x: 0, y: 100, table: { rows: [{ given: { Go: 'yes' }, probabilities: [10] }, { given: { Go: 'no' }, probabilities: [-2] }], defaultTable: false } },
+      ],
+      edges: [{ from: 'Go', to: 'Pay' }],
+    };
+    const clip = parseClip(JSON.stringify(copyNodes(id, ['Go', 'Pay'])))!;
+    const actions = (pasteOps(id, clip, { x: 0, y: 0 })!.op.args as { actions: { action: string; args: Record<string, unknown> }[] }).actions;
+    expect(actions[0]).toEqual({ action: 'add_node', args: { name: 'Go_copy', type: 'decision', states: ['yes', 'no'], x: 0, y: 0 } });
+    expect(actions[1]).toEqual({ action: 'add_node', args: { name: 'Pay_copy', type: 'utility', x: 0, y: 100 } });
+    expect(actions[2]).toEqual({ action: 'add_edge', args: { from: 'Go_copy', to: 'Pay_copy' } });
+    expect(actions[3]).toEqual({ action: 'set_cpt', args: { node: 'Pay_copy', rows: [{ given: { Go_copy: 'yes' }, probabilities: [10] }, { given: { Go_copy: 'no' }, probabilities: [-2] }] } });
+    expect(parseClip(JSON.stringify({ ...clip, nodes: [{ ...clip.nodes[0], type: 'banana' }] }))).toBeNull();
   });
 
   it('pastes as one batch with free names, arcs and tables given by the new names', () => {
