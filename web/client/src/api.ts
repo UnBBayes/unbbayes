@@ -25,8 +25,8 @@ export interface NetworkView {
 }
 
 /** The file types the service imports, and the formats it exports. */
-export const IMPORT_EXTENSIONS = ['.net', '.dne', '.xml'];
-export type ExportFormat = 'net' | 'xml';
+export const IMPORT_EXTENSIONS = ['.net', '.net.gz', '.dne', '.xml'];
+export type ExportFormat = 'net' | 'net.gz' | 'xml' | 'dne';
 
 /** A refusal from the service: its {code, message, hint}, and the HTTP status. */
 export class ServiceError extends Error {

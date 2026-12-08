@@ -99,7 +99,7 @@ describe('Home', () => {
     render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
 
     choose(new File(['x'], 'model.bif'));
-    expect((await screen.findByRole('alert')).textContent).toBe('model.bif is not a .net, .dne or .xml file.');
+    expect((await screen.findByRole('alert')).textContent).toBe('model.bif is not a .net, .net.gz, .dne or .xml file.');
     expect(calls).toHaveLength(0);
   });
 

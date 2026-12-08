@@ -39,6 +39,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import unbbayes.actions.ActionException;
+import unbbayes.web.network.NetworkFiles;
 import unbbayes.web.network.NetworkService;
 import unbbayes.web.network.Op;
 import unbbayes.web.network.OpResult;
@@ -65,6 +66,7 @@ public class NetworkController {
 
 	private static final MediaType XML = MediaType.APPLICATION_XML;
 	private static final MediaType NET = new MediaType("text", "plain", StandardCharsets.UTF_8);
+	private static final MediaType GZIP = new MediaType("application", "gzip");
 
 	private final NetworkService networks;
 	private final long timeoutSeconds;
@@ -88,13 +90,13 @@ public class NetworkController {
 	@PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
 			produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(summary = "Import a network from a file",
-			description = "Reads a .net (Hugin) or .xml (XMLBIF) file into a new network and returns it, with any "
+			description = "Reads a .net (Hugin), .net.gz (Hugin, gzipped), .dne (Netica) or .xml (XMLBIF) file into a new network and returns it, with any "
 					+ "warnings from reading the file under data.warnings.")
 	@ApiResponse(responseCode = "201", description = "Imported; Location is the network's URL")
 	@ApiResponse(responseCode = "413", description = "The file or the network is too large",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<NetworkView> importNetwork(
-			@Parameter(description = "A .net or .xml file") @RequestPart("file") MultipartFile file) throws IOException {
+			@Parameter(description = "A .net, .net.gz, .dne or .xml file") @RequestPart("file") MultipartFile file) throws IOException {
 		String fileName = file.getOriginalFilename();
 		if (fileName == null || fileName.isBlank()) {
 			throw ApiException.of(ActionException.INVALID_ARGUMENTS, "the file has no name",
@@ -160,25 +162,32 @@ public class NetworkController {
 	}
 
 	@GetMapping(path = "/{id}/export", produces = { MediaType.TEXT_PLAIN_VALUE, MediaType.APPLICATION_XML_VALUE,
-			MediaType.APPLICATION_JSON_VALUE })
+			"application/gzip", MediaType.APPLICATION_JSON_VALUE })
 	@Operation(summary = "Export a network as a file",
-			description = "The current version as .net (Hugin, the UnBBayes default) or .xml (XMLBIF). Evidence is "
-					+ "not exported. The X-Network-Version header tells which version the file is.")
+			description = "The current version as .net (Hugin, the UnBBayes default), .net.gz (Hugin, gzipped), "
+					+ ".xml (XMLBIF) or .dne (Netica). Evidence is not exported. The X-Network-Version header tells "
+					+ "which version the file is.")
 	@ApiResponse(responseCode = "200", description = "The file, as an attachment")
 	@ApiResponse(responseCode = "404", description = "No network with this id (code unknown_network)",
 			content = @Content(schema = @Schema(implementation = ApiError.class)))
 	public ResponseEntity<byte[]> export(@PathVariable String id,
-			@Parameter(description = "net or xml", schema = @Schema(allowableValues = { "net", "xml" }))
+			@Parameter(description = "net, net.gz, xml or dne",
+					schema = @Schema(allowableValues = { "net", "net.gz", "xml", "dne" }))
 			@RequestParam(defaultValue = "net") String format) {
 		String lower = format.toLowerCase(Locale.ROOT);
-		if (!lower.equals("net") && !lower.equals("xml")) {
+		if (!NetworkFiles.EXPORT_FORMATS.contains(lower)) {
 			throw ApiException.of(ActionException.UNSUPPORTED_FORMAT, "cannot export as " + format,
-					"Use format=net or format=xml.");
+					"Use format=" + String.join(", ", NetworkFiles.EXPORT_FORMATS) + ".");
 		}
 		NetworkView export = view(id, await(call(() -> networks.exportNetwork(id, lower))));
 		String fileName = (String) export.data().get("fileName");
 		byte[] content = Base64.getDecoder().decode((String) export.data().get("content"));
-		return ResponseEntity.ok().contentType(lower.equals("xml") ? XML : NET)
+		MediaType type = switch (lower) {
+		case "xml" -> XML;
+		case "net.gz" -> GZIP;
+		default -> NET;
+		};
+		return ResponseEntity.ok().contentType(type)
 				.header("Content-Disposition",
 						ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
 				.header("X-Network-Version", Long.toString(export.version())).body(content);

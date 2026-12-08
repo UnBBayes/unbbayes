@@ -217,6 +217,8 @@ export interface Messages {
   changedAgo: (when: string, now?: Date) => string;
   exportNet: string;
   exportXml: string;
+  exportNetGz: string;
+  exportDne: string;
   exportHint: string;
   /** Theme switch (#897): the label names the theme it switches to. */
   switchToDark: string;
@@ -455,7 +457,7 @@ const messages: Record<Locale, Messages> = {
     openFile: 'Open a file…',
     openFileHint: 'Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to 5 MB as a new network.',
     working: 'Working…',
-    unsupportedFile: (name: string) => `${name} is not a .net, .dne or .xml file.`,
+    unsupportedFile: (name: string) => `${name} is not a .net, .net.gz, .dne or .xml file.`,
     fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
     serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
@@ -463,7 +465,7 @@ const messages: Record<Locale, Messages> = {
     homeHeading: 'Bayesian networks, in the browser',
     homeLead: 'Build a network, enter evidence and read the beliefs. Same engine and same files as UnBBayes for desktop.',
     newNetworkHint: 'Start from an empty canvas',
-    openFileFormats: '.net (Hugin), .xml (XMLBIF) or .dne (Netica)',
+    openFileFormats: '.net or .net.gz (Hugin), .xml (XMLBIF) or .dne (Netica)',
     dropFile: 'Drop a file here',
     dropFileHint: 'or anywhere on this page',
     examplesHeading: 'Examples',
@@ -483,6 +485,8 @@ const messages: Record<Locale, Messages> = {
     changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'en-US'),
     exportNet: 'Export .net',
     exportXml: 'Export .xml',
+    exportNetGz: 'Export .net.gz',
+    exportDne: 'Export .dne (Netica)',
     exportHint: 'Downloads the network as the service has it, without evidence.',
     switchToDark: 'Dark theme',
     switchToLight: 'Light theme',
@@ -691,7 +695,7 @@ const messages: Record<Locale, Messages> = {
     openFile: 'Abrir um arquivo…',
     openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
     working: 'Processando…',
-    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .dne ou .xml.`,
+    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .net.gz, .dne ou .xml.`,
     fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
     serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
     importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
@@ -699,7 +703,7 @@ const messages: Record<Locale, Messages> = {
     homeHeading: 'Redes bayesianas, no navegador',
     homeLead: 'Monte uma rede, informe evidências e leia as crenças. O mesmo motor e os mesmos arquivos do UnBBayes para desktop.',
     newNetworkHint: 'Comece com uma tela vazia',
-    openFileFormats: '.net (Hugin), .xml (XMLBIF) ou .dne (Netica)',
+    openFileFormats: '.net ou .net.gz (Hugin), .xml (XMLBIF) ou .dne (Netica)',
     dropFile: 'Solte um arquivo aqui',
     dropFileHint: 'ou em qualquer lugar desta página',
     examplesHeading: 'Exemplos',
@@ -719,6 +723,8 @@ const messages: Record<Locale, Messages> = {
     changedAgo: (when: string, now: Date = new Date()) => relativeTime(when, now, 'pt-BR'),
     exportNet: 'Exportar .net',
     exportXml: 'Exportar .xml',
+    exportNetGz: 'Exportar .net.gz',
+    exportDne: 'Exportar .dne (Netica)',
     exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
     switchToDark: 'Tema escuro',
     switchToLight: 'Tema claro',
