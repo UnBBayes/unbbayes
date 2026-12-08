@@ -34,9 +34,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * as they are one call at a time, and each records its usual undoable edit.
  * <p>
  * <b>All or nothing:</b> the spec is first built in a scratch session. Only if that succeeds is
- * the session's network replaced (as {@code new_network} does: its evidence and undo history
- * go) and the network built again there, inside one undo group, so one {@code undo} takes the
- * whole build back to an empty network and {@code redo} builds it again. A spec with an error
+ * the network built again in the session, inside one undo group, so one {@code undo} takes the
+ * whole build back to an empty network and {@code redo} builds it again. Once that build
+ * succeeds the old network is gone, as with {@code new_network} (its evidence and undo history
+ * too); if it fails anyway, the old network, evidence and undo history are put back (#881). A spec with an error
  * (a bad name, a parent not in the spec, a row of the wrong length, a row that doesn't sum to 1
  * without {@code normalize}) changes nothing, and the error says which node it is in.
  * <p>
@@ -121,19 +122,26 @@ final class CreateNetwork extends AbstractAction {
 		scratch.replaceNetwork(new ProbabilisticNetwork(name), null);
 		build(scratch, specs, normalize);
 
-		// 2. build for real, as one undo step
-		session.replaceNetwork(new ProbabilisticNetwork(name), null);
+		// 2. build for real, as one undo step. The old network, its evidence and its undo
+		// history are kept until the build succeeds: if it fails anyway (an unexpected error,
+		// a limit changed since step 1), they are put back and the error is passed on (#881)
+		NetworkSession.Saved before = session.save();
+		session.switchNetwork(new ProbabilisticNetwork(name), null);
 		session.beginGroup(StructureActions.RESOURCES.getString("createNetworkEdit"));
 		Report report;
 		try {
 			report = build(session, specs, normalize);
 		} catch (ActionException e) {
 			session.cancelGroup();
+			session.restore(before);
 			throw e;
 		} catch (RuntimeException e) {
 			session.cancelGroup();
+			session.restore(before);
 			throw e;
 		}
+		// the new network replaces the old one: the old undo history goes, as with new_network
+		session.getUndoManager().discardAllEdits();
 		session.endGroup();
 		session.refresh();
 

@@ -18,9 +18,11 @@ import {
   type OnDelete,
   type OnNodeDrag,
 } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
+import { exportUrl } from '../api';
 import type { Messages } from '../i18n';
+import { NodePanel } from '../panel/NodePanel';
 import type { NetworkStore } from '../protocol/store';
 import { BeliefNode } from './BeliefNode';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
@@ -68,11 +70,21 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
   const [edges, setEdges] = useState<FlowEdge[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  /** A node just renamed from the panel: select it under its new name once it shows. */
+  const renamed = useRef<string | null>(null);
 
   // the store is the source of truth; local state only adds selection and drags in progress
   useEffect(() => {
     if (doc) {
-      setNodes((previous) => toFlowNodes(doc, beliefs, stale, previous));
+      setNodes((previous) => {
+        const next = toFlowNodes(doc, beliefs, stale, previous);
+        const name = renamed.current;
+        if (name && next.some((n) => n.id === name)) {
+          renamed.current = null;
+          return next.map((n) => (n.id === name ? { ...n, selected: true } : n));
+        }
+        return next;
+      });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
   }, [doc, beliefs, stale]);
@@ -153,6 +165,11 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
     [doc, flow, messages, send],
   );
 
+  const selected = nodes.filter((n) => n.selected);
+  const onRenamed = useCallback((name: string) => {
+    renamed.current = name;
+  }, []);
+
   const onState = useCallback(
     (node: string, state: string) => {
       if (doc) {
@@ -188,13 +205,24 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
         <button type="button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
           {messages.clearEvidence}
         </button>
+        {doc && (
+          <span className="editor-export" title={messages.exportHint}>
+            <a href={exportUrl(doc.networkId, 'net')} download>
+              {messages.exportNet}
+            </a>
+            <a href={exportUrl(doc.networkId, 'xml')} download>
+              {messages.exportXml}
+            </a>
+          </span>
+        )}
         {(notice ?? beliefsError) && (
           <span role="alert" className="editor-notice">
             {notice ?? beliefsError}
           </span>
         )}
       </div>
-      <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+      <div className="editor-body">
+        <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
         <EvidenceContext value={evidence}>
           <ReactFlow<BeliefFlowNode, FlowEdge>
             nodes={nodes}
@@ -216,6 +244,8 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
             <Controls />
           </ReactFlow>
         </EvidenceContext>
+        </div>
+        {selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} />}
       </div>
     </div>
   );
