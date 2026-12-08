@@ -161,6 +161,9 @@ export interface Messages {
   scenariosUnknownColumn: (column: string) => string;
   scenariosUnknownState: (row: number, node: string, value: string) => string;
   scenariosMoreProblems: (n: number) => string;
+  scenariosTooMany: (rows: number, max: number) => string;
+  scenariosFileTooLarge: (megabytes: number) => string;
+  scenariosTooBig: string;
   evidenceLoad: string;
   evidenceSave: string;
   evidenceLoaded: (n: number, skipped: string[]) => string;
@@ -439,6 +442,9 @@ const messages: Record<Locale, Messages> = {
     scenariosUnknownColumn: (column: string) => `The column “${column}” is not a chance or decision node of this network.`,
     scenariosUnknownState: (row: number, node: string, value: string) => `Row ${row}: ${node} has no state “${value}”.`,
     scenariosMoreProblems: (n: number) => `…and ${n} more.`,
+    scenariosTooMany: (rows: number, max: number) => `The file has ${rows.toLocaleString('en-US')} scenarios; at most ${max.toLocaleString('en-US')} run at once. Split it into smaller files.`,
+    scenariosFileTooLarge: (megabytes: number) => `The file is larger than ${megabytes} MB, so it was not read.`,
+    scenariosTooBig: 'These scenarios are too large to send at once. Use fewer rows or fewer target nodes.',
     evidenceLoad: 'Load evidence…',
     evidenceSave: 'Save evidence',
     evidenceLoaded: (n: number, skipped: string[]) => `Loaded ${n} ${n === 1 ? 'finding' : 'findings'}.${skipped.length ? ` Skipped: ${skipped.join(', ')}.` : ''}`,
@@ -700,6 +706,9 @@ const messages: Record<Locale, Messages> = {
     scenariosUnknownColumn: (column: string) => `A coluna “${column}” não é um nó de chance ou de decisão desta rede.`,
     scenariosUnknownState: (row: number, node: string, value: string) => `Linha ${row}: ${node} não tem o estado “${value}”.`,
     scenariosMoreProblems: (n: number) => `…e mais ${n}.`,
+    scenariosTooMany: (rows: number, max: number) => `O arquivo tem ${rows.toLocaleString('pt-BR')} cenários; no máximo ${max.toLocaleString('pt-BR')} rodam de uma vez. Divida-o em arquivos menores.`,
+    scenariosFileTooLarge: (megabytes: number) => `O arquivo tem mais de ${megabytes} MB, então não foi lido.`,
+    scenariosTooBig: 'Estes cenários são grandes demais para enviar de uma vez. Use menos linhas ou menos nós-alvo.',
     evidenceLoad: 'Carregar evidências…',
     evidenceSave: 'Salvar evidências',
     evidenceLoaded: (n: number, skipped: string[]) => `${n} ${n === 1 ? 'evidência carregada' : 'evidências carregadas'}.${skipped.length ? ` Ignoradas: ${skipped.join(', ')}.` : ''}`,

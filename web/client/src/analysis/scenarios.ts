@@ -6,11 +6,27 @@
 
 import type { NetworkDoc } from '../protocol/types';
 
+/** The most scenarios one query_scenarios call takes (QueryScenarios.MAX_SCENARIOS on the server). */
+export const MAX_SCENARIOS = 1000;
+/** The most problems kept to show; the rest are only counted. */
+export const MAX_PROBLEMS = 50;
+/** The largest file read at all: far more than 1000 rows of any real network. */
+export const MAX_FILE_BYTES = 5_000_000;
+
 export interface ScenarioFile {
   columns: string[];
   scenarios: Record<string, string>[];
-  /** Why the file can't be used; empty when it can. */
+  /** Why the file can't be used, at most {@link MAX_PROBLEMS} of them; empty when it can. */
   problems: string[];
+  /** How many problems there are in all. */
+  problemCount: number;
+}
+
+export interface ScenarioTexts {
+  unknownColumn: (c: string) => string;
+  unknownState: (row: number, node: string, value: string) => string;
+  noRows: string;
+  tooMany: (rows: number, max: number) => string;
 }
 
 function delimiterOf(header: string): string {
@@ -50,18 +66,29 @@ function cells(line: string, delimiter: string): string[] {
 }
 
 /** Reads the CSV against the network: node columns by name (case ignored), states by name (case ignored). */
-export function parseScenarioCsv(text: string, doc: NetworkDoc, messages: { unknownColumn: (c: string) => string; unknownState: (row: number, node: string, value: string) => string; noRows: string }): ScenarioFile {
+export function parseScenarioCsv(text: string, doc: NetworkDoc, messages: ScenarioTexts): ScenarioFile {
   const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
   const problems: string[] = [];
+  let problemCount = 0;
+  const problem = (p: string) => {
+    problemCount++;
+    if (problems.length < MAX_PROBLEMS) {
+      problems.push(p);
+    }
+  };
   if (lines.length < 2) {
-    return { columns: [], scenarios: [], problems: [messages.noRows] };
+    return { columns: [], scenarios: [], problems: [messages.noRows], problemCount: 1 };
+  }
+  // the server takes at most MAX_SCENARIOS per call: refuse a longer file rather than read it all
+  if (lines.length - 1 > MAX_SCENARIOS) {
+    return { columns: [], scenarios: [], problems: [messages.tooMany(lines.length - 1, MAX_SCENARIOS)], problemCount: 1 };
   }
   const delimiter = delimiterOf(lines[0]);
   const header = cells(lines[0], delimiter);
   const columns = header.map((h) => {
     const node = doc.nodes.find((n) => n.name === h) ?? doc.nodes.find((n) => n.name.toLowerCase() === h.toLowerCase());
     if (!node || node.type === 'utility') {
-      problems.push(messages.unknownColumn(h));
+      problem(messages.unknownColumn(h));
       return null;
     }
     return node;
@@ -77,14 +104,14 @@ export function parseScenarioCsv(text: string, doc: NetworkDoc, messages: { unkn
       }
       const state = node.states.find((s) => s === value) ?? node.states.find((s) => s.toLowerCase() === value.toLowerCase());
       if (state === undefined) {
-        problems.push(messages.unknownState(r + 1, node.name, value));
+        problem(messages.unknownState(r + 1, node.name, value));
       } else {
         scenario[node.name] = state;
       }
     });
     scenarios.push(scenario);
   });
-  return { columns: columns.flatMap((n) => (n ? [n.name] : [])), scenarios, problems };
+  return { columns: columns.flatMap((n) => (n ? [n.name] : [])), scenarios, problems, problemCount };
 }
 
 export interface ScenarioResult {

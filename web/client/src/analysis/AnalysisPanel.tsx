@@ -11,7 +11,8 @@ import type { NetworkStore } from '../protocol/store';
 import type { NetworkDoc } from '../protocol/types';
 import { Icon } from '../shell/Icon';
 import { download } from '../canvas/exportImage';
-import { parseScenarioCsv, resultsCsv, type ScenarioFile, type ScenariosData } from './scenarios';
+import { MAX_FILE_BYTES, parseScenarioCsv, resultsCsv, type ScenarioFile, type ScenariosData } from './scenarios';
+import { MAX_OP_CHARS, opChars } from '../canvas/clipboard';
 import {
   findingText,
   impactTargets,
@@ -406,15 +407,23 @@ function ScenariosTab({ store, doc, messages, enabled }: TabProps) {
   const [targets, setTargets] = useState<string[]>([]);
   const chosen = targets.filter((t) => chance.includes(t));
   const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
-  const runnable = enabled && file !== null && file.parsed.problems.length === 0 && file.parsed.scenarios.length > 0 && chosen.length > 0;
-  const run = () => file && read.start('query_scenarios', { scenarios: file.parsed.scenarios, targets: chosen });
+  const args = file ? { scenarios: file.parsed.scenarios, targets: chosen } : null;
+  // an op over the socket's message limit would close it (and be sent again on reconnect)
+  const tooBig = args !== null && opChars({ action: 'query_scenarios', args }) > MAX_OP_CHARS;
+  const runnable = enabled && file !== null && file.parsed.problemCount === 0 && file.parsed.scenarios.length > 0 && chosen.length > 0 && !tooBig;
+  const run = () => args && !tooBig && read.start('query_scenarios', args);
 
   const load = async (picked: File) => {
-    const parsed = parseScenarioCsv(await picked.text(), doc, {
+    const texts = {
       unknownColumn: messages.scenariosUnknownColumn,
       unknownState: messages.scenariosUnknownState,
       noRows: messages.scenariosNoRows,
-    });
+      tooMany: messages.scenariosTooMany,
+    };
+    const parsed: ScenarioFile =
+      picked.size > MAX_FILE_BYTES
+        ? { columns: [], scenarios: [], problems: [messages.scenariosFileTooLarge(MAX_FILE_BYTES / 1_000_000)], problemCount: 1 }
+        : parseScenarioCsv(await picked.text(), doc, texts);
     setFile({ name: picked.name, parsed });
     read.clear();
     // until chosen, report the nodes the file has no column for
@@ -445,13 +454,18 @@ function ScenariosTab({ store, doc, messages, enabled }: TabProps) {
           }}
         />
       </div>
-      {file && file.parsed.problems.length > 0 && (
+      {file && file.parsed.problemCount > 0 && (
         <ul className="panel-problem" role="alert">
-          {file.parsed.problems.slice(0, 5).map((p) => (
-            <li key={p}>{p}</li>
+          {file.parsed.problems.slice(0, 5).map((p, i) => (
+            <li key={i}>{p}</li>
           ))}
-          {file.parsed.problems.length > 5 && <li>{messages.scenariosMoreProblems(file.parsed.problems.length - 5)}</li>}
+          {file.parsed.problemCount > 5 && <li>{messages.scenariosMoreProblems(file.parsed.problemCount - 5)}</li>}
         </ul>
+      )}
+      {tooBig && file && file.parsed.problemCount === 0 && (
+        <p className="panel-problem" role="alert">
+          {messages.scenariosTooBig}
+        </p>
       )}
       <fieldset className="scenario-targets">
         <legend>{messages.scenariosTargets}</legend>

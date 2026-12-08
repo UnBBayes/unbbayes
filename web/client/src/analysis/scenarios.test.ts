@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { messagesFor } from '../i18n';
 import type { NetworkDoc } from '../protocol/types';
-import { parseScenarioCsv, resultsCsv } from './scenarios';
+import { MAX_PROBLEMS, MAX_SCENARIOS, parseScenarioCsv, resultsCsv } from './scenarios';
 
 const doc = {
   nodes: [
@@ -12,9 +12,20 @@ const doc = {
   ],
 } as unknown as NetworkDoc;
 const en = messagesFor('en');
-const texts = { unknownColumn: en.scenariosUnknownColumn, unknownState: en.scenariosUnknownState, noRows: en.scenariosNoRows };
+const texts = { unknownColumn: en.scenariosUnknownColumn, unknownState: en.scenariosUnknownState, noRows: en.scenariosNoRows, tooMany: en.scenariosTooMany };
 
 describe('scenario CSV (#962)', () => {
+  it('refuses more scenarios than one call takes, and keeps at most MAX_PROBLEMS problems', () => {
+    const rows = (n: number) => 'X\n' + 'yes\n'.repeat(n);
+    expect(parseScenarioCsv(rows(MAX_SCENARIOS), doc, texts).scenarios).toHaveLength(MAX_SCENARIOS);
+    const tooMany = parseScenarioCsv(rows(MAX_SCENARIOS + 1), doc, texts);
+    expect(tooMany.scenarios).toEqual([]);
+    expect(tooMany.problems).toEqual(['The file has 1,001 scenarios; at most 1,000 run at once. Split it into smaller files.']);
+    const bad = parseScenarioCsv('X\n' + 'maybe\n'.repeat(500), doc, texts);
+    expect(bad.problems).toHaveLength(MAX_PROBLEMS);
+    expect(bad.problemCount).toBe(500);
+  });
+
   it('reads the desktop tab-separated form, ? and blanks as unknown, case ignored', () => {
     const file = parseScenarioCsv('x\tSMOKER\nYes\t?\n\tno\n', doc, texts);
     expect(file.problems).toEqual([]);
