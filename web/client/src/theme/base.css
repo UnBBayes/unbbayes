@@ -1,0 +1,59 @@
+/* Page-wide styles on the tokens (#897): type, colours and the controls every view uses. */
+
+html,
+body {
+  margin: 0;
+  background: var(--ub-chrome);
+  color: var(--ub-text);
+  font-family: var(--ub-font);
+  font-size: var(--ub-font-size);
+  line-height: 1.4;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--ub-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ub-accent);
+  outline-offset: 1px;
+}
+
+.ub-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ub-muted);
+  cursor: pointer;
+}
+
+.ub-icon-button:hover {
+  background: var(--ub-hover);
+  color: var(--ub-text);
+}
+
+/* the home page until slice 8 (#904) redesigns it */
+.home {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.home-theme {
+  float: right;
+}

@@ -74,6 +74,9 @@ export interface Messages {
   exportNet: string;
   exportXml: string;
   exportHint: string;
+  /** Theme switch (#897): the label names the theme it switches to. */
+  switchToDark: string;
+  switchToLight: string;
 }
 
 /** A probability with four significant digits, in the locale's number format. */
@@ -146,6 +149,8 @@ const messages: Record<Locale, Messages> = {
     exportNet: 'Export .net',
     exportXml: 'Export .xml',
     exportHint: 'Downloads the network as the service has it, without evidence.',
+    switchToDark: 'Dark theme',
+    switchToLight: 'Light theme',
   },
   pt: {
     title: 'UnBBayes',
@@ -211,6 +216,8 @@ const messages: Record<Locale, Messages> = {
     exportNet: 'Exportar .net',
     exportXml: 'Exportar .xml',
     exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
+    switchToDark: 'Tema escuro',
+    switchToLight: 'Tema claro',
   },
 };
 
