@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import unbbayes.prs.bn.LearningNode;
+
 /**
  * A complete (no missing values) discrete data set: one column per variable, one row per case,
  * each cell the index of a state. The variables and their states are fixed up front, so a state
@@ -98,6 +100,55 @@ public class Dataset {
 	 */
 	public int[][] getRows() {
 		return rows;
+	}
+
+	/**
+	 * Makes a data set from the Learning plug-in's data, as read by
+	 * {@code TextModeConstructionController}: its variable list, its matrix and its row repetitions
+	 * (issue #833). Variables that do not take part ({@code getParticipa()} false) and the repetition
+	 * column are left out; a compacted row is repeated as many times as it says.
+	 *
+	 * @param variables   the variables; {@code getPos()} is each one's column in {@code matrix}.
+	 * @param matrix      the state indexes, one row per (distinct) case.
+	 * @param repetitions how many times each row occurs, used only if {@code compacted}; may be null.
+	 * @param compacted   whether the rows carry a repetition count.
+	 * @throws IllegalArgumentException if a value is missing (state index -1): this data set holds
+	 *                                  complete data only.
+	 */
+	public static Dataset fromLearningData(List<LearningNode> variables, int[][] matrix, int[] repetitions,
+			boolean compacted) {
+		List<LearningNode> used = new ArrayList<LearningNode>();
+		for (LearningNode node : variables) {
+			if (node.getParticipa() && !node.getRep()) {
+				used.add(node);
+			}
+		}
+		String[] names = new String[used.size()];
+		String[][] states = new String[used.size()][];
+		for (int c = 0; c < names.length; c++) {
+			LearningNode node = used.get(c);
+			names[c] = node.getName();
+			states[c] = new String[node.getStatesSize()];
+			for (int s = 0; s < states[c].length; s++) {
+				states[c][s] = node.getStateAt(s);
+			}
+		}
+		List<int[]> rows = new ArrayList<int[]>();
+		for (int r = 0; r < matrix.length; r++) {
+			int[] row = new int[names.length];
+			for (int c = 0; c < names.length; c++) {
+				row[c] = matrix[r][used.get(c).getPos()];
+				if (row[c] < 0) {
+					throw new IllegalArgumentException("case " + (r + 1) + " has no value for " + names[c]
+							+ "; only complete data are supported here");
+				}
+			}
+			int times = compacted && repetitions != null ? repetitions[r] : 1;
+			for (int t = 0; t < times; t++) {
+				rows.add(row);
+			}
+		}
+		return new Dataset(names, states, rows.toArray(new int[rows.size()][]));
 	}
 
 	/** @return a data set with the first {@code n} cases of this one (sharing the rows). */

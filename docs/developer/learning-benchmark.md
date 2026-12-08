@@ -43,6 +43,7 @@ network file (which is usually topological and would help order-based learners).
 | UnBBayes K2 (MDL; true order) | K2 given a topological order of the true network: an upper bound, since no user has that order |
 | UnBBayes B (MDL) | algorithm B (greedy arc additions, no order) |
 | UnBBayes HC (BDeu 10) | hill climbing with add, delete and reverse moves, BDeu with equivalent sample size 10 ([#377](https://github.com/UnBBayes/unbbayes/issues/377)) |
+| UnBBayes Tabu (BIC), bootstrap 50 > 0.5 | the averaged network of tabu search with BIC over 50 bootstrap resamples: the connections found in more than half of them ([#833](https://github.com/UnBBayes/unbbayes/issues/833); see [below](#bootstrap-arc-strength)) |
 | UnBBayes CBL-A (0.01) / CBL-B (0.01) | Cheng, Bell and Liu's mutual-information algorithms, threshold 0.01; CBL-A uses the (random) order, CBL-B leaves some edges undirected |
 | pgmpy HC (BIC) | pgmpy 1.1.2 `HillClimbSearch`, score `bic-d`, its defaults (a tabu list of 100) |
 | pgmpy PC-stable (chi2 0.01) | pgmpy `PC`, variant `stable`, chi-square tests at 0.01, up to 5 conditioning variables |

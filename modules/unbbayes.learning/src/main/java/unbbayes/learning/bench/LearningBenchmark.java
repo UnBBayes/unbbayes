@@ -23,6 +23,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import unbbayes.learning.bootstrap.AveragedNetworkLearner;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 
 /**
@@ -38,7 +39,7 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * LearningBenchmark run    --work DIR [options]   run the learners, score them and the external
  *                                                 results in DIR/external, write CSV and Markdown
  * options: --networks asia,sachs,child,insurance,alarm  --sizes 100,1000,10000  --seeds 1,2,3
- *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,cbl-a,cbl-b  --timeout 600 (seconds per run)
+ *          --learners k2-random,k2-true,b,hc-bdeu,tabu-bdeu,tabu-bic,cbl-a,cbl-b,boot-tabu-bic  --timeout 600 (seconds per run)
  *          --cache DIR (downloaded networks; default DIR/networks)
  *          --csv FILE  --markdown FILE (default DIR/results.csv, DIR/results.md)
  * </pre>
@@ -123,6 +124,9 @@ public class LearningBenchmark {
 		}
 	}
 
+	/** The number of resamples of the bootstrap entry ({@code boot-tabu-bic}, #833). */
+	public static final int BOOTSTRAP_REPLICATES = 50;
+
 	/** @return the learners of the plug-in that the benchmark runs by default, by command-line key. */
 	public static Map<String, StructureLearner> defaultLearners() {
 		Map<String, StructureLearner> ret = new LinkedHashMap<String, StructureLearner>();
@@ -134,6 +138,8 @@ public class LearningBenchmark {
 		ret.put("tabu-bic", UnBBayesLearner.tabuBic());
 		ret.put("cbl-a", UnBBayesLearner.cblA());
 		ret.put("cbl-b", UnBBayesLearner.cblB());
+		// bootstrap model averaging (#833): tabu (BIC) on BOOTSTRAP_REPLICATES resamples, arcs in more than half
+		ret.put("boot-tabu-bic", new AveragedNetworkLearner(UnBBayesLearner.tabuBic(), BOOTSTRAP_REPLICATES, 0.5));
 		return ret;
 	}
 
