@@ -824,7 +824,13 @@ public class NetworkSession {
 		try {
 			jta.run();
 		} catch (RuntimeException e) {
-			throw new ActionException(ActionException.COMPILE_FAILED, "could not compile: " + describe(e), null, e);
+			boolean unordered = net.getNodes().stream().filter(n -> n instanceof DecisionNode).count() > 1
+					&& String.valueOf(describe(e)).contains("ordenation");
+			throw new ActionException(ActionException.COMPILE_FAILED, "could not compile: "
+					+ (unordered ? "the decisions are not in one order" : describe(e)),
+					unordered ? "An influence diagram decides one decision after another: add an arc from "
+							+ "each decision to the next (an informational arc), so every decision is "
+							+ "an ancestor of the later ones." : null, e);
 		}
 		long entries = 0;
 		int cliques = 0;
@@ -948,6 +954,12 @@ public class NetworkSession {
 
 	/** The exception's message, or its class name. */
 	static String describe(Throwable e) {
-		return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+		// a wrapper whose message is just its cause (new RuntimeException(cause)) says nothing more
+		Throwable t = e;
+		while (t.getCause() != null && t.getCause() != t
+				&& (t.getMessage() == null || t.getMessage().equals(t.getCause().toString()))) {
+			t = t.getCause();
+		}
+		return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
 	}
 }

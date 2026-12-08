@@ -127,6 +127,22 @@ public class InfluenceDiagramActionsTest extends ActionTestSupport {
 		fails(ActionException.INVALID_TABLE, "set_cpt", "{'node': 'C', 'probabilities': [3, 4]}");
 	}
 
+	/** Two decisions with no order between them: a plain message and a hint, no Java exception. */
+	@Test
+	public void unorderedDecisionsSayWhatToDo() {
+		ok("new_network", "{'name': 'N'}");
+		ok("add_node", "{'name': 'A', 'type': 'decision', 'states': ['a1', 'a2']}");
+		ok("add_node", "{'name': 'B', 'type': 'decision', 'states': ['b1', 'b2']}");
+		ok("add_node", "{'name': 'U', 'type': 'utility'}");
+		ok("add_edge", "{'from': 'A', 'to': 'U'}");
+		ok("add_edge", "{'from': 'B', 'to': 'U'}");
+		ActionException error = fails(ActionException.COMPILE_FAILED, "expected_utilities", null);
+		assertEquals("could not compile: the decisions are not in one order", error.getMessage());
+		assertTrue(error.getHint(), error.getHint().contains("informational arc"));
+		ok("add_edge", "{'from': 'A', 'to': 'B'}");
+		ok("expected_utilities", null);
+	}
+
 	/** Undo takes back a utility node, its arcs and its table. */
 	@Test
 	public void undoRestoresUtilityTables() {
