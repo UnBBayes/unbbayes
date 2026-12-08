@@ -8,6 +8,7 @@ import { stateMarks, takesEvidence, type BeliefFlowNode } from '../canvas/graph'
 import type { EvidenceHandler } from '../canvas/evidence';
 import type { Messages } from '../i18n';
 import { Icon } from '../shell/Icon';
+import { EVIDENCE_ORDERS, loadEvidenceOrder, orderNodes, saveEvidenceOrder, type EvidenceOrder } from './order';
 import './evidence-panel.css';
 import './soft-evidence.css';
 
@@ -37,7 +38,14 @@ export function EvidencePanel({ nodes, evidence, messages, pEvidence, onClearAll
   const [tab, setTab] = useState<Tab>('evidence');
   const [filter, setFilter] = useState('');
   const query = filter.trim().toLowerCase();
-  const shown = nodes.filter((n) => query === '' || n.data.name.toLowerCase().includes(query));
+  const [order, setOrder] = useState<EvidenceOrder>(loadEvidenceOrder);
+  const shown = orderNodes(nodes, order).filter((n) => query === '' || n.data.name.toLowerCase().includes(query));
+  const orderLabels: Record<EvidenceOrder, string> = {
+    graph: messages.orderGraph,
+    alphabetical: messages.orderAlphabetical,
+    evidenceFirst: messages.orderEvidenceFirst,
+    file: messages.orderFile,
+  };
 
   return (
     <aside className="evidence-panel" aria-label={messages.leftPanelLabel}>
@@ -61,6 +69,23 @@ export function EvidencePanel({ nodes, evidence, messages, pEvidence, onClearAll
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
+      <label className="evidence-order">
+        <span>{messages.evidenceOrder}</span>
+        <select
+          value={order}
+          onChange={(e) => {
+            const next = e.target.value as EvidenceOrder;
+            setOrder(next);
+            saveEvidenceOrder(next);
+          }}
+        >
+          {EVIDENCE_ORDERS.map((o) => (
+            <option key={o} value={o}>
+              {orderLabels[o]}
+            </option>
+          ))}
+        </select>
+      </label>
       {tab === 'evidence' ? (
         <>
           <div className="evidence-summary">

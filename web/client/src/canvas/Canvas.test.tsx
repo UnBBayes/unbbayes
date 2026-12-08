@@ -510,6 +510,22 @@ describe('Canvas', () => {
       expect(panel().getByText('Likelihood of the evidence = 1.4')).toBeTruthy();
     });
 
+    it('orders the tree as chosen and keeps the choice (#963)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      const tree = () => panel().getByRole('tabpanel', { name: 'Evidence' });
+      const order = () => Array.from(tree().querySelectorAll(':scope > li')).map((li) => (li.textContent ?? '').match(/^(Rain|WetGrass)/)?.[1]);
+      const select = panel().getByLabelText('Order') as HTMLSelectElement;
+      expect(select.value).toBe('graph');
+      expect(order()).toEqual(['Rain', 'WetGrass']);
+
+      fireEvent.change(select, { target: { value: 'evidenceFirst' } });
+      fireEvent.click(panel().getByLabelText('Observe WetGrass = dry'));
+      expect(order()).toEqual(['WetGrass', 'Rain']);
+      expect(localStorage.getItem('unbbayes.evidenceOrder')).toBe('evidenceFirst');
+      localStorage.removeItem('unbbayes.evidenceOrder');
+    });
+
     it('filters nodes, finds one from the Nodes outline, and stays hidden once hidden', () => {
       const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
       join();
