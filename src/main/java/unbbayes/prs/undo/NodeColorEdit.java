@@ -1,7 +1,5 @@
 package unbbayes.prs.undo;
 
-import java.awt.Color;
-
 import javax.swing.undo.AbstractUndoableEdit;
 import javax.swing.undo.CannotRedoException;
 import javax.swing.undo.CannotUndoException;
@@ -18,12 +16,12 @@ public class NodeColorEdit extends AbstractUndoableEdit {
 	private static final long serialVersionUID = 1L;
 
 	private final transient Node node;
-	private final Color before;
-	private final Color after;
+	private final Integer before;
+	private final Integer after;
 	private final String name;
 	private final transient Runnable refresh;
 
-	private NodeColorEdit(Node node, Color before, Color after, String name, Runnable refresh) {
+	private NodeColorEdit(Node node, Integer before, Integer after, String name, Runnable refresh) {
 		this.node = node;
 		this.before = before;
 		this.after = after;
@@ -36,12 +34,12 @@ public class NodeColorEdit extends AbstractUndoableEdit {
 	 * did not change.
 	 *
 	 * @param node    the node, already recoloured
-	 * @param before  its colour before
+	 * @param before  its colour before, as {@link Node#getColorRGB()}
 	 * @param name    the edit's name in the Edit menu, e.g. "Node Colour"
 	 * @param refresh run after each undo and redo; may be null
 	 */
-	public static NodeColorEdit between(Node node, Color before, String name, Runnable refresh) {
-		Color after = node.getColor();
+	public static NodeColorEdit between(Node node, Integer before, String name, Runnable refresh) {
+		Integer after = node.getColorRGB();
 		if (after == null ? before == null : after.equals(before)) {
 			return null;
 		}
@@ -65,9 +63,9 @@ public class NodeColorEdit extends AbstractUndoableEdit {
 		apply(after);
 	}
 
-	private void apply(Color color) {
+	private void apply(Integer color) {
 		try {
-			node.setColor(color);
+			node.setColorRGB(color);
 		} finally {
 			if (refresh != null) {
 				refresh.run();

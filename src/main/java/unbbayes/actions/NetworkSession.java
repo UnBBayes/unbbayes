@@ -1,6 +1,5 @@
 package unbbayes.actions;
 
-import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -413,28 +412,17 @@ public class NetworkSession {
 	 * The colour a node of this kind is drawn in until someone picks another (issue #964):
 	 * the desktop's colour for its type, and for an explanation node the explanation colour.
 	 */
-	public static Color defaultColorOf(Node node) {
-		if (node instanceof DecisionNode) {
-			return DecisionNode.getStaticColor();
-		}
-		if (node instanceof UtilityNode) {
-			return UtilityNode.getStaticColor();
-		}
-		if (node instanceof ProbabilisticNode) {
-			ProbabilisticNode chance = (ProbabilisticNode) node;
-			return node.getInformationType() == Node.EXPLANATION_TYPE ? chance.getNodeExplanationColor()
-					: chance.getNodeDescriptionColor();
-		}
-		return Color.white;
+	public static int defaultColorOf(Node node) {
+		return node.getDefaultColorRGB();
 	}
 
 	/** The node's colour as #rrggbb if someone picked one, or null while it has its default colour. */
 	public static String customColorOf(Node node) {
-		Color color = node.getColor();
-		if (color == null || color.getRGB() == defaultColorOf(node).getRGB()) {
+		Integer color = node.getColorRGB();
+		if (color == null || color.intValue() == defaultColorOf(node)) {
 			return null;
 		}
-		return String.format("#%06x", color.getRGB() & 0xffffff);
+		return String.format("#%06x", color.intValue() & 0xffffff);
 	}
 
 	/** {@code chance}, {@code decision}, {@code utility} or {@code other}. */

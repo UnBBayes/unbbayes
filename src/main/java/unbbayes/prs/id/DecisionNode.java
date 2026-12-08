@@ -60,6 +60,12 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
      *	@return The node's color.
      */
     //by young
+	/** The decision or utility colour of the desktop (issue #964). */
+	@Override
+	public int getDefaultColorRGB() {
+		return getStaticColor().getRGB();
+	}
+
      public static Color getStaticColor() 
      {
          return color;

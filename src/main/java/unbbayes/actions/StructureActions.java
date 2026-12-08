@@ -1,6 +1,5 @@
 package unbbayes.actions;
 
-import java.awt.Color;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -499,10 +498,10 @@ public final class StructureActions {
 			session.requireNetwork();
 			Node node = session.node(args.string("name"));
 			String given = args.optString("color");
-			Color color = given == null ? NetworkSession.defaultColorOf(node) : parse(given);
-			Color before = node.getColor();
+			int color = given == null ? NetworkSession.defaultColorOf(node) : parse(given);
+			Integer before = node.getColorRGB();
 			String oldColor = NetworkSession.customColorOf(node);
-			node.setColor(color);
+			node.setColorRGB(color);
 			NodeColorEdit edit = NodeColorEdit.between(node, before, RESOURCES.getString("nodeColorEdit"),
 					session.refreshHook());
 			if (edit != null) {
@@ -515,12 +514,12 @@ public final class StructureActions {
 							.put("color", oldColor == null ? JSONObject.NULL : oldColor));
 		}
 
-		private static Color parse(String text) throws ActionException {
+		private static int parse(String text) throws ActionException {
 			if (!text.matches("#[0-9a-fA-F]{6}")) {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS, "color must look like #rrggbb, not " + text,
 						"Give six hex digits after #, e.g. #ffcc00, or null for the default colour.");
 			}
-			return new Color(Integer.parseInt(text.substring(1), 16));
+			return 0xff000000 | Integer.parseInt(text.substring(1), 16);
 		}
 	}
 }

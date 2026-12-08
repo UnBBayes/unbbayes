@@ -713,6 +713,27 @@ public abstract class Node implements Serializable,
 	public void setColor(Color c) {
 		backColor = c;
 	}
+
+	/**
+	 * The colour as {@link Color#getRGB()} (alpha in the top byte), or null if the node has none:
+	 * for headless code that must not use AWT, such as the action layer (issue #964).
+	 */
+	public Integer getColorRGB() {
+		return backColor == null ? null : Integer.valueOf(backColor.getRGB());
+	}
+
+	/** Sets the colour from {@link Color#getRGB()}, or none if null; see {@link #getColorRGB()}. */
+	public void setColorRGB(Integer rgb) {
+		setColor(rgb == null ? null : new Color(rgb.intValue(), true));
+	}
+
+	/**
+	 * The colour a node of this kind is drawn in until someone picks another (issue #964), as
+	 * {@link Color#getRGB()}: white here; node types with a colour of their own override it.
+	 */
+	public int getDefaultColorRGB() {
+		return Color.white.getRGB();
+	}
 	
 	/**
 	 * Get the node's width.
