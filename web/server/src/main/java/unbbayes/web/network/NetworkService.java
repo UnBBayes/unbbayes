@@ -104,7 +104,8 @@ public class NetworkService {
 	private final SnapshotStore snapshots;
 	private final NetworkSnapshots codec;
 	private final int snapshotEvery;
-	private final ActionRegistry actions = ActionRegistry.standard();
+	/** The core's actions without the refused ones, so not even a batch can reach those (#749). */
+	private final ActionRegistry actions = ActionRegistry.standardWithout(REFUSED);
 	private final int queueCapacity;
 	private final FileAccess noFiles;
 	private final List<Consumer<OpRecord>> listeners = new CopyOnWriteArrayList<>();
@@ -450,6 +451,11 @@ public class NetworkService {
 		}
 	}
 
+	/** For tests: the actions ops can run. */
+	ActionRegistry actions() {
+		return actions;
+	}
+
 	/** For tests: runs {@code work} on the network's executor, as an op would. */
 	CompletableFuture<Void> runOnExecutor(String networkId, Runnable work) {
 		OpenNetwork net = open.computeIfAbsent(networkId, this::openOrNull);
@@ -470,6 +476,8 @@ public class NetworkService {
 	private NetworkSession newSession(ProbabilisticNetwork network) {
 		NetworkSession session = new NetworkSession(network, new SessionUndoManager(), null);
 		session.setFileAccess(noFiles);
+		// ops are logged as sent and replayed later, maybe by newer code: find nodes by exact name only (#749)
+		session.setExactNodeNames(true);
 		return session;
 	}
 

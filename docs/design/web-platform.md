@@ -141,6 +141,12 @@ latest snapshot and replaying the ops after it. This gives history, attribution 
 agent changed this CPT?") and version restore. The desktop formats (`.net`, `.xmlbif`)
 are used only for import and export.
 
+Ops are logged with their arguments as sent. So that a replay under newer code finds the same
+nodes, the service's sessions find nodes **by exact name only** (`NetworkSession.setExactNodeNames`,
+#749): looser lookups that help a model, such as by label (#693), never apply to logged ops.
+Clients take names from `describe_network`. The service's action registry also leaves out the
+actions it refuses (`ActionRegistry.standardWithout`), so not even a `batch` can reach them.
+
 ### Graph editor
 
 React Flow renders each node as an ordinary component, so the UnBBayes node with its
