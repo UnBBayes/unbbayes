@@ -215,6 +215,8 @@ nav:
       - "Template: algorithm note": research/template-algorithm.md
       - Algorithm notes:
           - "The junction tree, from theory to code": research/algorithms/junction-tree.md
+      - Performance studies:
+          - "Where inference spends its time": research/performance/inference-performance.md
   - Project:
       - project/index.md
       - What's new: project/whats-new.md
