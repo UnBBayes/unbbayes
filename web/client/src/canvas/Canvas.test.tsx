@@ -345,6 +345,43 @@ describe('Canvas', () => {
     expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['WetGrass'] } });
   });
 
+  it('enters soft evidence from the inspector and reopens it from the card badge (#906)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    const inspector = within(screen.getByRole('complementary', { name: 'Node Rain' }));
+    expect(inspector.getByText('No evidence on this node.')).toBeTruthy();
+    fireEvent.click(inspector.getByRole('button', { name: 'Soft evidence…' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Soft evidence: Rain' }));
+    fireEvent.change(dialog.getByLabelText('Weight of Rain = yes'), { target: { value: '0.8' } });
+    fireEvent.change(dialog.getByLabelText('Weight of Rain = no'), { target: { value: '0.2' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { Rain: { likelihood: [0.8, 0.2] } } } });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // shown at once: on the card as a badge with the ratios, and in the inspector
+    expect(inspector.getByText('Soft evidence (0.8 : 0.2)')).toBeTruthy();
+    const badge = within(screen.getByTestId('node-Rain')).getByLabelText('Soft evidence on Rain…');
+    expect(badge.textContent).toBe('soft evidence');
+    expect(badge.title).toContain('0.8 : 0.2');
+    fireEvent.click(badge);
+    const again = within(screen.getByRole('dialog', { name: 'Soft evidence: Rain' }));
+    expect((again.getByLabelText('Weight of Rain = yes') as HTMLInputElement).value).toBe('0.8');
+    fireEvent.click(again.getByRole('button', { name: 'Clear' }));
+    expect(socket.ops()[1]).toMatchObject({ action: 'clear_evidence', args: { nodes: ['Rain'] } });
+    expect(inspector.getByText('No evidence on this node.')).toBeTruthy();
+  });
+
+  it('offers no soft evidence while disconnected (#906)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    act(() => store.close());
+    const inspector = within(screen.getByRole('complementary', { name: 'Node Rain' }));
+    expect((inspector.getByRole('button', { name: 'Soft evidence…' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   describe('evidence panel (#900)', () => {
     beforeEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));
@@ -377,6 +414,27 @@ describe('Canvas', () => {
       expect(panel().getByText('P(evidence) = 0.07')).toBeTruthy();
       fireEvent.click(panel().getByRole('button', { name: 'Clear all' }));
       expect(socket.ops()[2]).toMatchObject({ action: 'clear_evidence', args: {} });
+    });
+
+    it('opens the soft evidence dialog from a node in the panel (#906)', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(panel().getByRole('button', { name: 'Soft evidence on WetGrass…' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Soft evidence: WetGrass' }));
+      fireEvent.change(dialog.getByLabelText('Weight of WetGrass = dry'), { target: { value: '3' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+      expect(socket.ops()[0]).toMatchObject({ action: 'set_evidence', args: { evidence: { WetGrass: { likelihood: [1, 3] } } } });
+
+      // the weights are not probabilities, so the service's number is called a likelihood
+      accept(socket.ops()[0], 4);
+      socket.push({
+        type: 'beliefs', networkId: 'n1', version: 4, probabilityOfEvidence: 1.4,
+        posteriors: [
+          { node: 'Rain', states: ['yes', 'no'], probabilities: [0.3, 0.7] },
+          { node: 'WetGrass', states: ['wet', 'dry'], probabilities: [0.2, 0.8] },
+        ],
+      });
+      expect(panel().getByText('Likelihood of the evidence = 1.4')).toBeTruthy();
     });
 
     it('filters nodes, finds one from the Nodes outline, and stays hidden once hidden', () => {

@@ -25,6 +25,7 @@ import { exportUrl } from '../api';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
+import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
 import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
 
@@ -344,8 +345,12 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     [doc, send],
   );
 
+  /** The node whose soft evidence dialog is open (#906). */
+  const [softNode, setSoftNode] = useState<string | null>(null);
+  const softTarget = softNode ? doc?.nodes.find((n) => n.name === softNode) : undefined;
+
   const evidence: EvidenceHandler = useMemo(
-    () => ({ onState, enabled: status !== 'closed', messages }),
+    () => ({ onState, onSoft: setSoftNode, enabled: status !== 'closed', messages }),
     [onState, status, messages],
   );
 
@@ -366,7 +371,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const beliefsError = !stale && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
-      ? messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
+      ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
+        Object.values(doc.evidence).some((f) => typeof f === 'object' && 'likelihood' in f)
+        ? messages.likelihoodOfEvidence(beliefs.probabilityOfEvidence)
+        : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
@@ -511,7 +519,18 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             </div>
           )}
         </div>
-        {selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} />}
+        {selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} />}
+        {softTarget && doc && status !== 'closed' && (
+          <SoftEvidenceDialog
+            key={softTarget.name}
+            node={softTarget.name}
+            states={softTarget.states}
+            finding={doc.evidence[softTarget.name] ?? null}
+            messages={messages}
+            onSend={send}
+            onClose={() => setSoftNode(null)}
+          />
+        )}
       </div>
       <StatusBar
         connection={statusText}
