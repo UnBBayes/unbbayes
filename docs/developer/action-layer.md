@@ -19,7 +19,7 @@ It is useful without any LLM: it is also UnBBayes's scripting layer.
 | **Evidence lives in the session, not in the nodes** | Each query resets the network, enters the findings, propagates, reads and resets. Editing never leaves stale findings behind. |
 | **Compilation is a cache** | A fingerprint of the structure and tables tells whether the junction tree is still good, so edits made in the editor are noticed too. `query` compiles by itself. |
 | **Default tables are flagged** | `add_node`, `add_edge` and state changes leave tables the user did not set. They are flagged until `set_cpt` sets them, and `compile` and `query` warn about them (principle 4 of the plan: ask, don't invent). |
-| **Small Bayesian networks first** (decision 6) | Chance nodes only for editing; decision and utility nodes in opened files are listed. Limits on nodes, states and junction-tree size. |
+| **Small Bayesian networks first** (decision 6) | Chance, decision and utility nodes can be edited (influence diagrams since #908); `create_network` still builds chance nodes only. Limits on nodes, states and junction-tree size. |
 | **Java 8, no new dependency** | The core compiles for Java 8. |
 
 ## Using it from Java
@@ -106,16 +106,16 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `open_network` | `path` | Opens a `.net`, `.dne` or `.xml` (XMLBIF) file. Returns the overview and any load warnings. | — |
 | `save_network` | `path` (optional) | Saves as `.net` or `.xml`, by extension; without a path, to the last file. | — |
 | `describe_network` | — | Nodes (type, states, parents, children), arcs, evidence, default tables, compiled or not, what undo/redo would do. | read-only |
-| `add_node` | `name`, `states`, `description`, `x`, `y` | Adds a chance node with a uniform, flagged table. | yes |
+| `add_node` | `name`, `type`, `states`, `description`, `x`, `y` | Adds a node. `type` is `chance` (the default: a uniform, flagged table), `decision` (`states` are its options; no table) or `utility` (no `states`; a table of zeros, flagged). | yes |
 | `remove_node` | `name` | Removes the node and its arcs; its children's tables shrink. | yes |
 | `rename_node` | `name`, `new_name`, `description` | Renames; arcs, tables and evidence follow. | yes |
-| `set_states` | `name`, `states` | Replaces the states by position: renames keep the tables; adding or removing resizes and flags them. | yes |
-| `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates. The child's table grows and is flagged. | yes |
+| `set_states` | `name`, `states` | Replaces the states of a chance node or the options of a decision by position: renames keep the tables; adding or removing resizes and flags them (a utility child's table goes back to zeros). | yes |
+| `add_edge` | `from`, `to` | Adds an arc; refuses cycles and duplicates, and arcs out of a utility node. The child's table grows and is flagged; an arc into a decision is informational and touches no table. | yes |
 | `remove_edge` | `from`, `to` | Removes the arc; the child's rows are averaged over the parent. | yes |
 | `move_node` | `name`, `x`, `y` | Moves the node on the canvas; nothing else changes. | yes |
 | `set_node_color` | `name`, `color` | Sets the colour the node is drawn in (`#rrggbb`, saved in `.net`); without `color` it gets its type's default again. `describe_network` lists `color` only for nodes with a picked colour. | yes |
-| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. | read-only |
-| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
+| `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. For a utility node, one number per row and `"utility": true`. | read-only |
+| `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. A utility node's rows hold one finite number each, with no sum; `normalize` and `range` are refused. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
 | `suggest_cpt` | `node`, `probabilities` or `rows`, `normalize` | Checks a whole table like `set_cpt` and returns it marked `suggested`, without writing it: the assistant offers numbers this way before asking the user (#919). | read-only |
 | `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
@@ -194,8 +194,7 @@ out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weigh
 
 ## Not yet
 
-- Decision and utility nodes as editing targets (opened influence diagrams can be queried and
-  `expected_utilities` works on them).
+- Decision and utility nodes in `create_network` (the other actions edit them since #908).
 - Learning from data, sensitivity, value of information, most probable explanation (plan
   section 5.2) — as plug-in actions registered with `ActionRegistry.register`.
 - MEBN (decision 6: later).

@@ -10,6 +10,17 @@ export interface Bar {
   state: string;
   /** Between 0 and 1; null when the service has not sent beliefs for this node. */
   probability: number | null;
+  /** A decision's option (#908): its expected utility; the bar then shows its place between the worst and the best. */
+  utility?: number;
+  /** True for the decision's best option. */
+  best?: boolean;
+}
+
+/** One decision's expected utilities, as expected_utilities returns them (#908). */
+export interface DecisionUtilities {
+  options: string[];
+  expectedUtilities: number[];
+  best: string;
 }
 
 /** What a node on the canvas shows. */
@@ -43,13 +54,24 @@ export function edgeId(edge: Edge): string {
  * The network as React Flow nodes. Selection, and the position of a node being dragged, come
  * from {@code previous} so that an update from the service does not drop them.
  */
-export function toFlowNodes(doc: NetworkDoc, beliefs: BeliefsMessage | null, stale: boolean, previous: BeliefFlowNode[] = []): BeliefFlowNode[] {
+export function toFlowNodes(
+  doc: NetworkDoc,
+  beliefs: BeliefsMessage | null,
+  stale: boolean,
+  previous: BeliefFlowNode[] = [],
+  utilities: ReadonlyMap<string, DecisionUtilities> | null = null,
+): BeliefFlowNode[] {
   const before = new Map(previous.map((n) => [n.id, n]));
   const posteriors = new Map((beliefs?.posteriors ?? []).map((p) => [p.node, p]));
   return doc.nodes.map((node) => {
     const posterior = posteriors.get(node.name);
     const matches = posterior && posterior.states.length === node.states.length && posterior.states.every((s, i) => s === node.states[i]);
-    const bars = node.states.map((state, i) => ({ state, probability: matches ? posterior.probabilities[i] : null }));
+    const bars =
+      node.type === 'utility'
+        ? [] // its one state is a placeholder; the table holds the utilities
+        : node.type === 'decision'
+          ? decisionBars(node.states, utilities?.get(node.name))
+          : node.states.map((state, i) => ({ state, probability: matches ? posterior.probabilities[i] : null }));
     const old = before.get(node.name);
     const position = old?.dragging ? old.position : { x: node.x, y: node.y };
     return {
@@ -61,6 +83,47 @@ export function toFlowNodes(doc: NetworkDoc, beliefs: BeliefsMessage | null, sta
       data: { name: node.name, type: node.type, bars, stale, finding: doc.evidence[node.name] ?? null, color: node.color ?? null },
     };
   });
+}
+
+/**
+ * A decision's options with their expected utilities (#908): the bar goes from the worst option
+ * (empty) to the best (full), as the numbers can be any sign and size. No values while the
+ * utilities are not known or are for other options.
+ */
+export function decisionBars(options: string[], eu: DecisionUtilities | undefined): Bar[] {
+  const fits = !!eu && eu.options.length === options.length && eu.options.every((o, i) => o === options[i]);
+  if (!fits) {
+    return options.map((state) => ({ state, probability: null }));
+  }
+  const values = eu.expectedUtilities;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  return options.map((state, i) => ({
+    state,
+    utility: values[i],
+    probability: high === low ? 1 : (values[i] - low) / (high - low),
+    best: state === eu.best,
+  }));
+}
+
+/** The expected_utilities result as decisions by name; null if it isn't one. */
+export function utilitiesOf(data: unknown): Map<string, DecisionUtilities> | null {
+  const decisions = (data as { decisions?: unknown } | null)?.decisions;
+  if (!Array.isArray(decisions)) {
+    return null;
+  }
+  const ret = new Map<string, DecisionUtilities>();
+  for (const d of decisions as { node?: unknown; options?: unknown; expectedUtilities?: unknown; best?: unknown }[]) {
+    if (typeof d?.node === 'string' && Array.isArray(d.options) && Array.isArray(d.expectedUtilities) && typeof d.best === 'string') {
+      ret.set(d.node, { options: d.options as string[], expectedUtilities: d.expectedUtilities as number[], best: d.best });
+    }
+  }
+  return ret;
+}
+
+/** A utility as a card shows it: up to two decimals, no trailing zeros. */
+export function utilityText(value: number): string {
+  return String(Number(value.toFixed(2)));
 }
 
 /** The network's arcs as React Flow edges, keeping which ones are selected. */

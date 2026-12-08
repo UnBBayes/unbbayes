@@ -58,6 +58,18 @@
   box-shadow: 0 0 0 4px var(--ub-selection), var(--ub-shadow);
 }
 
+/* an image export (#909) draws the network, not the selection or an analysis ring */
+.ub-exporting .belief-node.selected,
+.ub-exporting .belief-node.highlighted {
+  border: 1px solid var(--ub-node-border);
+  box-shadow: var(--ub-shadow);
+}
+
+.ub-exporting .belief-node.observed.selected,
+.ub-exporting .belief-node.observed.highlighted {
+  border: 1.5px solid var(--ub-evidence);
+}
+
 .belief-node-name {
   display: flex;
   align-items: center;
@@ -511,4 +523,19 @@ button.belief-soft:hover {
 .cpt-sum.bad {
   color: var(--ub-warning);
   font-weight: 600;
+}
+
+/* influence diagrams (#908): a decision's best option, and a utility card without bars */
+.belief-bar.best .belief-state,
+.belief-bar.best .belief-value {
+  font-weight: 700;
+  color: var(--ub-text);
+}
+
+.belief-node.kind-utility .belief-node-name {
+  border-bottom: 0;
+}
+
+.editor-eu-problem {
+  color: var(--ub-muted);
 }

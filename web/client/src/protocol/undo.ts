@@ -33,10 +33,14 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
       return typeof args.name === 'string' ? [{ action: 'remove_node', args: { name: args.name } }] : null;
     case 'remove_node': {
       const node = find(before, args.name);
-      if (!node || node.type !== 'chance') {
+      if (!node || (node.type !== 'chance' && node.type !== 'decision' && node.type !== 'utility')) {
         return null;
       }
-      const add: Args = { name: node.name, states: node.states, x: node.x, y: node.y };
+      // a utility node takes no states (#908); chance stays the default type
+      const add: Args = node.type === 'utility' ? { name: node.name, type: 'utility', x: node.x, y: node.y } : { name: node.name, states: node.states, x: node.x, y: node.y };
+      if (node.type === 'decision') {
+        add.type = 'decision';
+      }
       if (node.description !== undefined) {
         add.description = node.description;
       }
@@ -114,7 +118,7 @@ function structureBack(before: NetworkDoc, action: string, args: Args): Op[] | n
 function restoreOps(before: NetworkDoc, after: NetworkDoc, staled: string[]): Op[] | null {
   const ops: Op[] = [];
   for (const node of before.nodes) {
-    if (node.type !== 'chance') {
+    if (node.type !== 'chance' && node.type !== 'utility') {
       continue;
     }
     const now = find(after, node.name);

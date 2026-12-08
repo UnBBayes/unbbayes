@@ -79,6 +79,41 @@ describe('reducers on their own', () => {
     expect(applyOp(doc, 'set_cpt', { node: 'A', probabilities: [3, 1], normalize: true }).doc.nodes[0].table?.rows[0].probabilities).toEqual([0.75, 0.25]);
   });
 
+  it('builds influence diagrams as the action layer does (#908)', () => {
+    let doc = applyOp(started, 'add_node', { name: 'D', type: 'decision', states: ['go', 'stay'] }).doc;
+    expect(doc.nodes[0]).not.toHaveProperty('table');
+    expect(doc.defaultTables).toEqual([]);
+    expect(applyOp(doc, 'add_node', { name: 'D2', type: 'decision' }).ok).toBe(false);
+    expect(applyOp(doc, 'add_node', { name: 'U2', type: 'utility', states: ['a', 'b'] }).ok).toBe(false);
+    expect(applyOp(doc, 'add_node', { name: 'X', type: 'banana', states: ['a', 'b'] }).ok).toBe(false);
+    doc = applyOp(doc, 'add_node', { name: 'U', type: 'utility' }).doc;
+    expect(doc.nodes[1]).toMatchObject({ type: 'utility', states: ['Utility'], table: { rows: [{ given: {}, probabilities: [0] }], defaultTable: true } });
+    doc = applyOp(doc, 'add_node', { name: 'C', states: ['a', 'b'] }).doc;
+    // nothing leaves a utility node; an arc into a decision touches no table
+    expect(applyOp(doc, 'add_edge', { from: 'U', to: 'C' }).ok).toBe(false);
+    const informational = applyOp(doc, 'add_edge', { from: 'C', to: 'D' });
+    expect(informational.ok).toBe(true);
+    expect(informational.stale).toEqual([]);
+    const intoUtility = applyOp(doc, 'add_edge', { from: 'D', to: 'U' });
+    expect(intoUtility.stale).toEqual(['U']);
+    doc = intoUtility.doc;
+    // a utility table: one finite number per row, a flat list accepted, no sums, no normalize
+    doc = { ...doc, nodes: doc.nodes.map((n) => (n.name === 'U' ? { ...n, table: { rows: [], defaultTable: true } } : n)) };
+    const set = applyOp(doc, 'set_cpt', { node: 'U', probabilities: [120, -3] });
+    expect(set.ok).toBe(true);
+    expect(set.doc.nodes[1].table?.rows).toEqual([
+      { given: { D: 'go' }, probabilities: [120] },
+      { given: { D: 'stay' }, probabilities: [-3] },
+    ]);
+    expect(set.doc.defaultTables).not.toContain('U');
+    expect(applyOp(doc, 'set_cpt', { node: 'U', probabilities: [1, 2], normalize: true }).ok).toBe(false);
+    expect(applyOp(doc, 'set_cpt', { node: 'U', probabilities: [[1, 2], [3, 4]] }).ok).toBe(false);
+    expect(applyOp(doc, 'set_cpt', { node: 'D', probabilities: [1, 0] }).ok).toBe(false);
+    expect(applyOp(doc, 'set_states', { name: 'U', states: ['a', 'b'] }).ok).toBe(false);
+    // a decision's options resize its utility child's table
+    expect(applyOp(doc, 'set_states', { name: 'D', states: ['go', 'stay', 'wait'] }).stale).toEqual(['U']);
+  });
+
   it('leaves the input untouched', () => {
     const before = JSON.stringify(started);
     applyOp(started, 'add_node', { name: 'A', states: ['a', 'b'] });

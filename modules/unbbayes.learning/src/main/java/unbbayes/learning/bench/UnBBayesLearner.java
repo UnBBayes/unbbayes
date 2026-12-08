@@ -41,6 +41,15 @@ public class UnBBayesLearner implements StructureLearner {
 		return new UnBBayesLearner("UnBBayes K2 (MDL; random order)", new String[] { "Scoring", "K2", "MDL", "" }, false);
 	}
 
+	/**
+	 * K2 with the MDL metric in the order the task presents the variables: the learning window's
+	 * default. {@link unbbayes.learning.bootstrap.BootstrapArcStrength} presents them in the data's
+	 * column order, as the learning window does.
+	 */
+	public static UnBBayesLearner k2() {
+		return new UnBBayesLearner("UnBBayes K2 (MDL)", new String[] { "Scoring", "K2", "MDL", "" }, false);
+	}
+
 	/** K2 with MDL in the true topological order: an upper bound no user gets without the answer. */
 	public static UnBBayesLearner k2TrueOrder() {
 		return new UnBBayesLearner("UnBBayes K2 (MDL; true order)", new String[] { "Scoring", "K2", "MDL", "" }, true);
