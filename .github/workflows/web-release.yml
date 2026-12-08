@@ -31,18 +31,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      # release only reviewed code: the tagged commit must be on main
+      - name: Tag is on main
+        if: github.ref_type == 'tag'
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main; tag a commit of main"
+            exit 1
+          fi
 
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+          # a release build restores no cache that other runs wrote
+          cache: ''
 
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: web/client/package-lock.json
+          cache: ''
 
       # The tag must match web/server/pom.xml (WebVersionTest keeps package.json in step with it).
       - name: Version
@@ -88,12 +99,14 @@ jobs:
 
       - name: Build and smoke-test the image with compose
         working-directory: web
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           docker compose up -d --build
           ../tools/release/web/smoke-test.sh http://127.0.0.1:8080 || { docker compose logs; exit 1; }
           docker compose down -v
-          docker tag unbbayes-web-server "ghcr.io/unbbayes/unbbayes-web:${{ steps.version.outputs.version }}"
-          docker save "ghcr.io/unbbayes/unbbayes-web:${{ steps.version.outputs.version }}" | gzip > "$RUNNER_TEMP/image.tar.gz"
+          docker tag unbbayes-web-server "ghcr.io/unbbayes/unbbayes-web:$VERSION"
+          docker save "ghcr.io/unbbayes/unbbayes-web:$VERSION" | gzip > "$RUNNER_TEMP/image.tar.gz"
 
       - name: Package
         env:
@@ -120,7 +133,10 @@ jobs:
           version = sys.argv[1].replace("-SNAPSHOT", "")
           text = open("web/CHANGELOG.md").read()
           sections = re.split(r"(?m)^## ", text)[1:]
-          pick = next((s for s in sections if s.startswith(version)), None) or next(s for s in sections if s.startswith("Unreleased"))
+          # the whole heading word, so 1.0.0 never picks a 1.0.0-rc1 section
+          def heading(s, name):
+              return re.match(re.escape(name) + r"(\s|$)", s) is not None
+          pick = next((s for s in sections if heading(s, version)), None) or next(s for s in sections if heading(s, "Unreleased"))
           print(pick.split("\n", 1)[1].strip())
           PY
 
@@ -139,8 +155,8 @@ jobs:
           retention-days: 3
 
   publish:
-    # only for a pushed web-v tag; a manual run stops after build
-    if: github.ref_type == 'tag'
+    # only for a pushed web-v tag; a manual run stops after build, even on a tag ref
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'web-v')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -160,8 +176,9 @@ jobs:
         env:
           VERSION: ${{ needs.build.outputs.version }}
           GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
         run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           gunzip -c image.tar.gz | docker load
           docker push "ghcr.io/unbbayes/unbbayes-web:$VERSION"
 
