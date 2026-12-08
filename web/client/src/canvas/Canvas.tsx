@@ -7,7 +7,8 @@ import './canvas.css';
 
 import {
   Background,
-  Controls,
+  BackgroundVariant,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -21,10 +22,15 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { exportUrl } from '../api';
+import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { NodePanel } from '../panel/NodePanel';
+import '../shell/shell.css';
+
+import { Icon } from '../shell/Icon';
+import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import type { NetworkStore } from '../protocol/store';
-import { BeliefNode } from './BeliefNode';
+import { BeliefNode, NodeViewContext, type NodeView } from './BeliefNode';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
 import {
   asOne,
@@ -49,11 +55,33 @@ const deleteKeys = ['Backspace', 'Delete'];
  */
 export const nodeOrigin: [number, number] = [0.5, 0.5];
 
+type Tool = 'select' | 'chance';
+
+const VIEW_KEY = 'unbbayes.nodeView';
+
+function loadView(): NodeView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'compact' ? 'compact' : 'beliefs';
+  } catch {
+    return 'beliefs';
+  }
+}
+
+function saveView(view: NodeView) {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // storage blocked: the view still changes, it is just not kept
+  }
+}
+
 export interface CanvasProps {
   store: NetworkStore;
   messages: Messages;
   /** Zoom to fit the network when it first shows (default true; tests turn it off for a 1:1 view). */
   fitView?: boolean;
+  /** For tests: how the Auto layout button computes positions (default: ELK in a worker). */
+  layouter?: Layouter;
 }
 
 export function Canvas(props: CanvasProps) {
@@ -64,7 +92,7 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
-function Flow({ store, messages, fitView = true }: CanvasProps) {
+function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const { doc, beliefs, stale, status, rejection } = useNetwork(store);
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
@@ -72,6 +100,13 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   const [notice, setNotice] = useState<string | null>(null);
   /** A node just renamed from the panel: select it under its new name once it shows. */
   const renamed = useRef<string | null>(null);
+  /** The rail's tool: with 'chance', the next click on the empty canvas places a node. */
+  const [tool, setTool] = useState<Tool>('select');
+  const [view, setView] = useState<NodeView>(loadView);
+  const chooseView = useCallback((next: NodeView) => {
+    setView(next);
+    saveView(next);
+  }, []);
 
   // the store is the source of truth; local state only adds selection and drags in progress
   useEffect(() => {
@@ -149,14 +184,12 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
     [doc, messages, send],
   );
 
-  const onDoubleClick = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      // only on empty canvas: not on a node, an arc, a handle or the controls
-      const target = event.target as Element;
-      if (!doc || !target.closest?.('.react-flow') || target.closest('.react-flow__node, .react-flow__edge, .react-flow__handle, .react-flow__panel')) {
+  const addNodeAt = useCallback(
+    (clientX: number, clientY: number) => {
+      if (!doc) {
         return;
       }
-      const at = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      const at = flow.screenToFlowPosition({ x: clientX, y: clientY });
       send({
         action: 'add_node',
         args: { name: freeName(doc, messages.newNodeBase), states: messages.newNodeStates, x: Math.round(at.x), y: Math.round(at.y) },
@@ -164,6 +197,78 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
     },
     [doc, flow, messages, send],
   );
+
+  const onDoubleClick = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      // only on empty canvas: not on a node, an arc, a handle or the controls
+      const target = event.target as Element;
+      if (!doc || !target.closest?.('.react-flow') || target.closest('.react-flow__node, .react-flow__edge, .react-flow__handle, .react-flow__panel')) {
+        return;
+      }
+      addNodeAt(event.clientX, event.clientY);
+    },
+    [doc, addNodeAt],
+  );
+
+  const onPaneClick = useCallback(
+    (event: MouseEvent) => {
+      if (tool === 'chance') {
+        if (status !== 'closed') {
+          addNodeAt(event.clientX, event.clientY);
+        }
+        setTool('select');
+      }
+    },
+    [tool, status, addNodeAt],
+  );
+
+  // the chance tool needs a network and a connection, as its rail button does
+  const canPlace = !!doc && status !== 'closed';
+
+  const [layingOut, setLayingOut] = useState(false);
+  /** Lays the network out with ELK and sends it as one step (#903), then fits it on screen. */
+  const autoLayout = useCallback(async () => {
+    if (!doc || layingOut) {
+      return;
+    }
+    setLayingOut(true);
+    try {
+      const measured = new Map(flow.getNodes().map((n) => [n.id, n.measured]));
+      const op = await layoutNetwork(
+        doc.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y, width: measured.get(n.name)?.width, height: measured.get(n.name)?.height })),
+        doc.edges,
+        layouter,
+      );
+      if (op) {
+        send({ action: op.action, args: { ...op.args, name: messages.layoutStep } });
+        requestAnimationFrame(() => void flow.fitView({ padding: 0.2, duration: 200 }));
+      }
+    } catch (error) {
+      setNotice(messages.layoutFailed(error instanceof Error ? error.message : String(error)));
+    } finally {
+      setLayingOut(false);
+    }
+  }, [doc, flow, layingOut, layouter, messages, send]);
+
+  // V and N pick the tool, Escape goes back to select; not while typing
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.metaKey || event.ctrlKey || event.altKey || target?.closest?.('input, textarea, select, [contenteditable="true"]')) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === 'v' || key === 'escape') {
+        setTool('select');
+      } else if (key === 'n' && canPlace) {
+        setTool('chance');
+      } else if (key === 'l' && canPlace) {
+        void autoLayout();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canPlace, autoLayout]);
 
   const selected = nodes.filter((n) => n.selected);
   const onRenamed = useCallback((name: string) => {
@@ -194,59 +299,118 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
+  const connected = status === 'ready';
   return (
-    <div className="editor">
-      <div className="editor-bar">
-        <h1>{doc?.name ?? messages.title}</h1>
-        <span role="status">{statusText}</span>
-        <span className="editor-hint">{messages.canvasHint}</span>
-        {pEvidence && <span className="editor-pe">{pEvidence}</span>}
-        {stale && doc && <span className="editor-updating">{messages.updating}</span>}
-        <button type="button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
-          {messages.clearEvidence}
-        </button>
-        {doc && (
-          <span className="editor-export" title={messages.exportHint}>
-            <a href={exportUrl(doc.networkId, 'net')} download>
-              {messages.exportNet}
-            </a>
-            <a href={exportUrl(doc.networkId, 'xml')} download>
-              {messages.exportXml}
-            </a>
-          </span>
-        )}
-        {(notice ?? beliefsError) && (
-          <span role="alert" className="editor-notice">
-            {notice ?? beliefsError}
-          </span>
-        )}
-      </div>
+    <div className={`editor${tool === 'chance' ? ' placing' : ''}`}>
+      <TopBar
+        messages={messages}
+        title={doc?.name ?? messages.title}
+        exportHint={messages.exportHint}
+        exports={
+          doc
+            ? [
+                { label: messages.exportNet, href: exportUrl(doc.networkId, 'net') },
+                { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
+              ]
+            : undefined
+        }
+        actions={
+          <button type="button" className="ub-button" disabled={!clearAll || status === 'closed'} onClick={() => send(clearAll)}>
+            <Icon name="bn-reset-evidence" />
+            {messages.clearEvidence}
+          </button>
+        }
+      />
+      <ToolRail
+        messages={messages}
+        groups={[
+          [
+            { id: 'select', icon: 'mouse-pointer-2', label: messages.toolSelect, active: tool === 'select', onClick: () => setTool('select') },
+            {
+              id: 'chance',
+              icon: 'bn-node-probabilistic',
+              label: messages.toolChance,
+              active: tool === 'chance',
+              disabled: !canPlace,
+              onClick: () => setTool(tool === 'chance' ? 'select' : 'chance'),
+            },
+          ],
+          [
+            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !canPlace || layingOut || !doc?.nodes.length, onClick: () => void autoLayout() },
+          ],
+          [
+            { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
+            { id: 'zoom-out', icon: 'minus', label: messages.zoomOut, onClick: () => void flow.zoomOut() },
+            { id: 'fit', icon: 'expand', label: messages.fitView, onClick: () => void flow.fitView({ padding: 0.15 }) },
+          ],
+        ]}
+      />
       <div className="editor-body">
         <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
-        <EvidenceContext value={evidence}>
-          <ReactFlow<BeliefFlowNode, FlowEdge>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            isValidConnection={isValidConnection}
-            onDelete={onDelete}
-            onNodeDragStop={onNodeDragStop}
-            deleteKeyCode={deleteKeys}
-            nodeOrigin={nodeOrigin}
-            zoomOnDoubleClick={false}
-            nodesConnectable={status !== 'closed'}
-            fitView={fitView}
-          >
-            <Background />
-            <Controls />
-          </ReactFlow>
-        </EvidenceContext>
+          <NodeViewContext value={view}>
+          <EvidenceContext value={evidence}>
+            <ReactFlow<BeliefFlowNode, FlowEdge>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              isValidConnection={isValidConnection}
+              onDelete={onDelete}
+              onNodeDragStop={onNodeDragStop}
+              onPaneClick={onPaneClick}
+              deleteKeyCode={deleteKeys}
+              nodeOrigin={nodeOrigin}
+              zoomOnDoubleClick={false}
+              nodesConnectable={status !== 'closed'}
+              fitView={fitView}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+              <MiniMap
+                ariaLabel={messages.minimapLabel}
+                pannable
+                zoomable
+                nodeBorderRadius={3}
+                style={{ width: 150, height: 96 }}
+                nodeColor={(n) => ((n as BeliefFlowNode).data.finding !== null ? 'var(--ub-evidence)' : 'var(--ub-node-border)')}
+              />
+            </ReactFlow>
+          </EvidenceContext>
+          </NodeViewContext>
+          <div className="ub-view-switch" role="group" aria-label={messages.viewLabel}>
+            <button type="button" aria-pressed={view === 'beliefs'} onClick={() => chooseView('beliefs')}>
+              {messages.viewBeliefs}
+            </button>
+            <button type="button" aria-pressed={view === 'compact'} onClick={() => chooseView('compact')}>
+              {messages.viewCompact}
+            </button>
+          </div>
+          {(notice ?? beliefsError) && (
+            <div role="alert" className="ub-notice">
+              <Icon name="triangle-alert" />
+              <span>{notice ?? beliefsError}</span>
+              {notice && (
+                <button type="button" className="ub-icon-button" aria-label={messages.dismiss} title={messages.dismiss} onClick={() => setNotice(null)}>
+                  <Icon name="minus" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} />}
       </div>
+      <StatusBar
+        connection={statusText}
+        connected={connected}
+        items={[
+          doc ? messages.sizeSummary(doc.nodes.length, doc.edges.length) : null,
+          pEvidence,
+          stale && doc ? <span className="editor-updating">{messages.updating}</span> : null,
+        ]}
+        trailing={<span className="ub-hint">{messages.canvasHint}</span>}
+      />
     </div>
   );
 }

@@ -9,7 +9,7 @@ import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
 
 /**
- * Runs one of the Learning plug-in's structure learners (K2, B, hill climbing, CBL-A, CBL-B) through
+ * Runs one of the Learning plug-in's structure learners (K2, B, hill climbing, tabu, CBL-A, CBL-B) through
  * {@link AlgorithmController}, the way the learning window and {@code TextModeLearningToolkit} do,
  * and returns the parents it chose (issue #828). Only the structure search is run: no parameter
  * learning, no network object.
@@ -55,6 +55,16 @@ public class UnBBayesLearner implements StructureLearner {
 	public static UnBBayesLearner hillClimbingBdeu() {
 		return new UnBBayesLearner("UnBBayes HC (BDeu 10)", new String[] { "Scoring", "HillClimbing", "BDEU:10", "" },
 				false);
+	}
+
+	/** Tabu search (#829) with BDeu, equivalent sample size 10: hill climbing that goes past local optima. */
+	public static UnBBayesLearner tabuBdeu() {
+		return new UnBBayesLearner("UnBBayes Tabu (BDeu 10)", new String[] { "Scoring", "Tabu", "BDEU:10", "" }, false);
+	}
+
+	/** Tabu search (#829) with BIC in natural logarithms, as bnlearn's {@code tabu} with {@code score = "bic"}. */
+	public static UnBBayesLearner tabuBic() {
+		return new UnBBayesLearner("UnBBayes Tabu (BIC)", new String[] { "Scoring", "Tabu", "BIC", "" }, false);
 	}
 
 	/** CBL-A (Cheng, Bell and Liu, given an order) with mutual-information threshold 0.01. */

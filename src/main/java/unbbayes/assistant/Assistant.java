@@ -55,7 +55,7 @@ public class Assistant {
 	/** Actions the model may run at once: they never change the network or the evidence. */
 	public static final Set<String> READ_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(
 			Arrays.asList("describe_network", "get_cpt", "query", "d_separated", "expected_utilities",
-					"check_network", "evidence_impact")));
+					"check_network", "evidence_impact", "suggest_cpt")));
 	/** Actions that change the network: run at once as a {@link Change}, or proposed with askFirst. */
 	public static final Set<String> EDIT_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays
 			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt",
@@ -153,12 +153,27 @@ public class Assistant {
 		private final JSONObject arguments;
 		private final boolean ok;
 		private final String summary;
+		private final JSONObject data;
 
 		Step(String tool, JSONObject arguments, boolean ok, String summary) {
+			this(tool, arguments, ok, summary, null);
+		}
+
+		/**
+		 * @param data the tool result's data, for the panel to draw (#919: a suggested table);
+		 *             null when the step failed or has nothing to draw
+		 */
+		Step(String tool, JSONObject arguments, boolean ok, String summary, JSONObject data) {
 			this.tool = tool;
 			this.arguments = arguments;
 			this.ok = ok;
 			this.summary = summary;
+			this.data = data;
+		}
+
+		/** The result's data when the step succeeded (a suggested table, for example), or null. */
+		public JSONObject getData() {
+			return data;
 		}
 
 		public String getTool() {
@@ -520,6 +535,18 @@ public class Assistant {
 		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale, askFirst)));
 	}
 
+	/**
+	 * Adds a lesson's context to the instructions (#914), replacing any earlier one; null removes
+	 * it. The panel calls it when a lesson starts, moves to the next step or ends, so the model
+	 * knows what the user is doing without deciding when a step is done.
+	 *
+	 * @param context {@link LessonRun#context(Locale)}, or null when no lesson runs
+	 */
+	public void setLesson(String context) {
+		String base = systemPrompt(locale, askFirst);
+		messages.get(0).put("content", context == null ? base : base + "\n" + context);
+	}
+
 	/** Hears each part of a turn as it happens; null for none. */
 	public void setListener(Listener listener) {
 		this.listener = listener == null ? new Listener() {
@@ -534,7 +561,8 @@ public class Assistant {
 	/**
 	 * Asks the running turn to stop (issue #723): the tool that is running finishes, the rest of
 	 * the reply's tools do not run (the model is told so), and no more model calls are made. A
-	 * streamed reply is cut off where it is. Changes already made stay. Safe to call from any
+	 * request to the model, streamed or not, is dropped within {@link ChatClient#CANCEL_POLL_MS}
+	 * ms (issue #913). Changes already made stay. Safe to call from any
 	 * thread; does nothing if no turn is running.
 	 */
 	public void stop() {
@@ -610,8 +638,8 @@ public class Assistant {
 				+ "3. When the user is learning, use their network as the example, and give a hint before giving "
 				+ "away an answer to an exercise.\n"
 				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "
-				+ "describe_network lists in defaultTables, never invent them, unless the user asked you to "
-				+ "build the network for them (see below). To fill in a table of the user's own model, ask one "
+				+ "describe_network lists in defaultTables. Write only numbers the user gave or agreed to; to "
+				+ "offer your own, run them through suggest_cpt and ask. To fill in a table of the user's own model, ask one "
 				+ "plain question at a time (\"Out of 100 days with rain, on how many is the grass wet?\"), write "
 				+ "each answer at once with set_cpt (rows with partial: true), then ask about the next row. For a "
 				+ "node with 3 or more parents, first offer a shortcut: noisy-OR (one number per parent, the chance "
@@ -629,12 +657,15 @@ public class Assistant {
 								+ "An edit takes the window back to edit mode. ")
 				+ "When the user names a new node, use exactly that name.\n"
 				+ "If the network is empty and the user wants one built, build it in a few steps they can "
-				+ "follow: first the nodes with their states, then the edges, then the tables (realistic "
-				+ "numbers you say are illustrative, which they can change). Give each node x and y so causes "
-				+ "sit above their effects, about 150 pixels apart, and no arrow passes behind a node. "
-				+ "Before each step, explain in plain words why, and how they would do the same by hand in "
-				+ "UnBBayes. Do every step in the same message, without stopping to ask, unless the user asked "
-				+ "you to wait between steps; then show it working with show_in_window.\n"
+				+ "follow: first the nodes with their states, then the edges, without stopping to ask unless "
+				+ "the user asked you to wait between steps. Give each node x and y so causes sit above their "
+				+ "effects, about 150 pixels apart, and no arrow passes behind a node. Before each step, explain "
+				+ "in plain words why, and how they would do the same by hand in UnBBayes. Then the tables: "
+				+ "the numbers are the user's call, so ask for them, with a suggestion. Call suggest_cpt for "
+				+ "every table, all in one reply, with realistic numbers from what you know so far (what the "
+				+ "user said, what the nodes mean); then say in a sentence why each makes sense and ask the "
+				+ "user to accept them or give their own. When they answer, write the agreed numbers with "
+				+ "set_cpt and show it working with show_in_window.\n"
 				+ "6. For questions about using UnBBayes (menus, file formats, plug-ins), call search_docs "
 				+ "and cite the pages you used.\n"
 				// #720: one place, so the sessions editing the other rules don't collide
@@ -1067,7 +1098,15 @@ public class Assistant {
 		// too many rounds: ask the model to answer with what it has, without tools
 		messages.add(new JSONObject().put("role", "user").put("content",
 				LIMIT_NOTE));
-		ChatClient.Reply reply = client.complete(messages, null);
+		ChatClient.Reply reply;
+		try {
+			reply = client.complete(messages, null, progress());
+		} catch (ChatClient.CancelledException e) {
+			// Stop while the last answer was asked for (issue #913)
+			listener.draft("");
+			return stopped(steps, made, sources);
+		}
+		listener.draft("");
 		messages.add(reply.getMessage());
 		return finish(reply.getText(), steps, null, made, sources);
 	}
@@ -1118,6 +1157,7 @@ public class Assistant {
 		String content;
 		boolean ok;
 		String summary;
+		JSONObject data = null;
 		if (SEARCH_DOCS.equals(call.getName()) && docs != null) {
 			String query = call.getArguments().optString("query", "");
 			try {
@@ -1145,12 +1185,13 @@ public class Assistant {
 			content = result.toJSON().toString();
 			ok = result.isOk();
 			summary = summary(result);
+			data = ok ? result.getData() : null;
 		} else {
 			content = error("unknown_tool", "There is no tool named " + call.getName() + " here.");
 			ok = false;
 			summary = "no such tool";
 		}
-		addStep(steps, new Step(call.getName(), call.getArguments(), ok, summary));
+		addStep(steps, new Step(call.getName(), call.getArguments(), ok, summary, data));
 		knownText.add(content);
 		return toolMessage(call, content);
 	}

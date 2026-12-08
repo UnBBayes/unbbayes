@@ -249,21 +249,21 @@
 <!-- 			<dependency> -->
 <!-- 				<groupId>br.unb.cic</groupId> -->
 <!-- 				<artifactId>unbbayes</artifactId> -->
-<!-- 				<version>4.38.66-SNAPSHOT</version> -->
+<!-- 				<version>4.46.66-SNAPSHOT</version> -->
 <!-- 			</dependency> -->
 			
 			<!-- This plugin has a dependency to, unbbayes.learning plugin -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes.learning</artifactId>
-				<version>1.6.10-SNAPSHOT</version>
+				<version>1.10.10-SNAPSHOT</version>
 			</dependency>
 
 			<!-- The core's tests jar: TutorialPage, which DataMiningPageTest uses to read the tutorial pages (#443, #507) -->
 			<dependency>
 				<groupId>br.unb.cic</groupId>
 				<artifactId>unbbayes</artifactId>
-				<version>4.38.66-SNAPSHOT</version>
+				<version>4.46.66-SNAPSHOT</version>
 				<type>test-jar</type>
 				<scope>test</scope>
 			</dependency>
