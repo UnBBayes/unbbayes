@@ -599,6 +599,26 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
+	 * Formats a node name (with {@link #getDefaultNodeNamePrefix()}) to be written in a node or
+	 * potential declaration (#775). Names with a space or other whitespace, a comma, a double
+	 * quote or a backslash are not identifiers, so they are written as a quoted string, with
+	 * {@link #escapeString(String)}, which {@link #readNodeName(StreamTokenizer)} reads back.
+	 * Other names are written as they are.
+	 * @param name : the name of a node
+	 * @return the name, as it should be written in the file
+	 */
+	protected String formatNodeName(String name) {
+		String full = getDefaultNodeNamePrefix() + name;
+		for (int i = 0; i < full.length(); i++) {
+			char c = full.charAt(i);
+			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\') {
+				return "\"" + escapeString(full) + "\"";
+			}
+		}
+		return full;
+	}
+
+	/**
 	 * Reads a node name, starting at the current token (a word), in a node, decision, utility or
 	 * potential declaration (#101).
 	 * <br/>
@@ -613,6 +633,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @see #setUpStreamTokenizer(StreamTokenizer)
 	 */
 	protected String readNodeName(StreamTokenizer st) throws IOException, LoadException {
+		if (st.ttype == '"') {
+			// quoted name (#775), see formatNodeName
+			return st.sval;
+		}
 		StringBuilder name = new StringBuilder(st.sval);
 		if (st.nextToken() != '(') {
 			st.pushBack();
@@ -1296,7 +1320,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			stream.print("utility");
 		}
 
-		stream.println(" " + getDefaultNodeNamePrefix() + node.getName());
+		stream.println(" " + formatNodeName(node.getName()));
 		stream.println("{");
 		
 		this.saveNodeDeclarationBody(stream, node, net);
@@ -1392,7 +1416,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void savePotentialDeclaration(PrintStream stream, Node node, SingleEntityNetwork net) {
 		ArrayList<Node> auxParentList = node.getParents();
 
-		stream.print("potential (" + getDefaultNodeNamePrefix() + node.getName());
+		stream.print("potential (" + formatNodeName(node.getName()));
 
 		int sizeVa = auxParentList.size();
 		if (sizeVa > 0) {
@@ -1409,7 +1433,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				} else {
 					auxNo2 = (Node) auxParentList.get(c2);
 				}
-				stream.print(" " + getDefaultNodeNamePrefix() + auxNo2.getName());
+				stream.print(" " + formatNodeName(auxNo2.getName()));
 			}
 		}
 		
@@ -1448,7 +1472,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 				
 				stream.print(" + " + continuous.getCnNormalDistribution().getConstantAt(i, 0));
-				stream.print(" * " + getDefaultNodeNamePrefix() + continuous.getParents().get(i).getName());
+				stream.print(" * " + formatNodeName(continuous.getParents().get(i).getName()));
 			}
 
 			stream.print(", " + continuous.getCnNormalDistribution().getVariance(0));
