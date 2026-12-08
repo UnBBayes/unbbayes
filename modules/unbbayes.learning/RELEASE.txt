@@ -14,6 +14,7 @@ Number	Request ID	Summary
 10	378		PC-stable structure learning with G-squared or chi-squared tests; returns the equivalence class (CPDAG) or a DAG.
 11	830		Greedy equivalence search (GES) over equivalence classes with any decomposable score and the arc constraints of #737; returns the CPDAG or a DAG.
 12	832		MMHC (max-min hill climbing): a max-min parents-and-children skeleton from G-squared tests, then hill climbing or tabu search limited to it.
+13	833		Bootstrap arc strength and model averaging (unbbayes.learning.bootstrap): how often each arc and direction is learned on resamples of the data, and the averaged network at a threshold.
 14	803		Tools > Learning fills in missing values with ParameterFitter's EM over the whole network instead of a per-family EM; a row with a missing parent now counts by what its known values say.
 
 BUG LIST

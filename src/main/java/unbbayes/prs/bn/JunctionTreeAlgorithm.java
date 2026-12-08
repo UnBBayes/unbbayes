@@ -478,6 +478,15 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 															+ node,
 													e);
 											/*
+											 * The backup plan below cannot handle conditional
+											 * likelihood (it has no table of that size), and
+											 * would fail with an obscure NullPointerException.
+											 * Report the real cause instead.
+											 */
+											if (evidenceNodes.size() > 1) {
+												throw e;
+											}
+											/*
 											 * backup plan: use old routine
 											 * (although it is not entirely
 											 * correct) backup the likelihood

@@ -224,6 +224,37 @@ A caixa **Parameter** recebe opções separadas por vírgulas: `alpha=0.01` defi
 dos testes (0.05 por padrão; menor mantém menos ligações), `maxCond=3` limita quantas variáveis um teste pode
 manter fixas, e `tabu=10` usa a busca tabu em vez do hill climbing. Deixe-a vazia para os padrões.
 
+## Quão certos estão os dados sobre cada arco? (bootstrap)
+
+Uma aprendizagem dá uma rede, mas não diz quanto cada arco depende dos casos que calharam de estar no arquivo.
+O *bootstrap* responde a isso ([#833](https://github.com/UnBBayes/unbbayes/issues/833)): sorteia muitas
+reamostras dos dados (com reposição, do mesmo tamanho do arquivo), aprende uma estrutura de cada uma e conta com
+que frequência cada par de variáveis fica ligado (a *força*) e, quando fica, para que lado aponta o arco (a
+*direção*). A *rede média* guarda as ligações que aparecem em mais da metade das redes. Por enquanto isso é
+feito pela API, em Java, ainda não pela janela: veja
+[How sure is each arc?](../tutorials/learning-api.md#how-sure-is-each-arc-bootstrap-arc-strength) (em inglês).
+
+Com os 1.000 pacientes deste exemplo, o K2 e o MDL em 200 reamostras:
+
+| Arco | Força | Direção |
+|---|---:|---:|
+| Bronquite → Dispneia | 1,00 | 1,00 |
+| Cance → TbOrca | 1,00 | 0,99 |
+| TbOrca → XRay | 1,00 | 0,99 |
+| Fumante → Bronquite | 1,00 | 0,51 |
+| Cance — Fumante | 0,99 | 0,50 |
+| Tuberculose → TbOrca | 0,98 | 1,00 |
+| Cance → Dispneia | 0,56 | 1,00 |
+| TbOrca → Dispneia | 0,43 | 1,00 |
+
+- Força 1,00: todas as 200 redes têm a ligação; os dados têm certeza dela.
+- `Asia → Tuberculose` não aparece (menos de 10 % das redes): 11 visitas à Ásia são poucas demais.
+- O segundo pai de Dispneia é incerto: `Cance → Dispneia` e `TbOrca → Dispneia` dividem as redes entre si. Uma
+  aprendizagem só mostraria um dos dois arcos e esconderia a dúvida.
+- A direção é contada na classe de equivalência de cada rede, então diz o que os *dados* decidem. O K2 sempre põe
+  `Fumante → Bronquite`, porque Fumante vem antes no arquivo, mas a direção 0,51 mostra que os dados não
+  distinguem esse arco de `Bronquite → Fumante`.
+
 ## Problemas conhecidos
 
 - [#491](https://github.com/UnBBayes/unbbayes/issues/491): a janela **Edição da Rede de Aprendizagem** é

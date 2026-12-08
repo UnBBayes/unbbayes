@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import type { Messages } from '../i18n';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { Icon } from './Icon';
+import mark from '../assets/unbbayes-mark.png';
 
 export interface TopBarProps {
   messages: Messages;
@@ -15,7 +16,7 @@ export interface TopBarProps {
   /** Buttons for the network shown, before the export menu. */
   actions?: ReactNode;
   /** Export links; no menu while there is nothing to export. */
-  exports?: { label: string; href: string }[];
+  exports?: ({ label: string; href: string } | { label: string; onSelect: () => void })[];
   exportHint?: string;
   /** Opens the keyboard shortcuts (#905); with it, Help is a menu with the user guide and them. */
   onShortcuts?: () => void;
@@ -24,9 +25,7 @@ export interface TopBarProps {
 export function TopBar({ messages, title, actions, exports, exportHint, onShortcuts }: TopBarProps) {
   return (
     <header className="ub-topbar">
-      <span className="ub-logo" aria-hidden="true">
-        <Icon name="bn-network" size={16} />
-      </span>
+      <img className="ub-logo" src={mark} alt="" width={28} height={28} />
       <h1 className="ub-title">{title}</h1>
       <div className="ub-spacer" />
       {actions}
@@ -39,13 +38,19 @@ export function TopBar({ messages, title, actions, exports, exportHint, onShortc
           </Menu.Trigger>
           <Menu.Portal>
             <Menu.Content className="ub-menu" align="end" sideOffset={4}>
-              {exports.map((e) => (
-                <Menu.Item key={e.href} className="ub-menu-item" asChild>
-                  <a href={e.href} download>
+              {exports.map((e) =>
+                'href' in e ? (
+                  <Menu.Item key={e.label} className="ub-menu-item" asChild>
+                    <a href={e.href} download>
+                      {e.label}
+                    </a>
+                  </Menu.Item>
+                ) : (
+                  <Menu.Item key={e.label} className="ub-menu-item" onSelect={e.onSelect}>
                     {e.label}
-                  </a>
-                </Menu.Item>
-              ))}
+                  </Menu.Item>
+                ),
+              )}
             </Menu.Content>
           </Menu.Portal>
         </Menu.Root>
