@@ -23,6 +23,56 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  /** The node panel (#797). */
+  panelLabel: (node: string) => string;
+  nameLabel: string;
+  saveDetails: string;
+  descriptionLabel: string;
+  /** The node's type ("chance", "decision" or "utility") in words. */
+  nodeKind: (type: string) => string;
+  /** Hint for screen readers on a state chip. */
+  stateMoveHint: string;
+  revert: string;
+  reorderKeepsTables: string;
+  reorderNeedsTables: string;
+  invalidName: string;
+  statesHeading: string;
+  stateLabel: (n: number) => string;
+  removeState: (state: string) => string;
+  addState: string;
+  applyStates: string;
+  /** New states are named newStateBase3, newStateBase4, ... */
+  newStateBase: string;
+  statesTooFew: string;
+  statesEmpty: string;
+  statesInvalid: string;
+  statesDuplicate: string;
+  statesResetTable: string;
+  tableHeading: string;
+  tableOnlyChance: string;
+  tableLoading: string;
+  tableDefault: string;
+  cellLabel: (state: string, row: number) => string;
+  /** A cell in the desktop layout: its state and the parents' states ("" with no parents). */
+  cellGivenLabel: (state: string, given: string) => string;
+  probabilityHeading: string;
+  tableLayout: string;
+  layoutStatesAsRows: string;
+  layoutStatesAsColumns: string;
+  tableFunctions: string;
+  uniform: string;
+  uniformHint: string;
+  normalizeTable: string;
+  normalizeTableHint: string;
+  fillZeros: string;
+  fillZerosHint: string;
+  columnsMustSumToOne: string;
+  sumHeading: string;
+  normalize: string;
+  normalizeRow: (row: number) => string;
+  applyTable: string;
+  resetTable: string;
+  rowsMustSumToOne: string;
   /** Evidence (#798). */
   observe: (node: string, state: string) => string;
   clearFinding: (node: string, state: string) => string;
@@ -32,6 +82,44 @@ export interface Messages {
   updating: string;
   probabilityOfEvidence: (p: number) => string;
   beliefsError: (message: string) => string;
+  /** New network, open a file, export (#800). */
+  newNetwork: string;
+  newNetworkName: string;
+  openFile: string;
+  openFileHint: string;
+  working: string;
+  unsupportedFile: (name: string) => string;
+  fileTooLarge: string;
+  serviceRefused: (message: string, hint: string | null) => string;
+  importWarnings: (fileName: string) => string;
+  openNetwork: string;
+  exportNet: string;
+  exportXml: string;
+  exportHint: string;
+  /** Theme switch (#897): the label names the theme it switches to. */
+  switchToDark: string;
+  switchToLight: string;
+  /** App shell (#898). */
+  toolsLabel: string;
+  toolSelect: string;
+  toolChance: string;
+  zoomIn: string;
+  zoomOut: string;
+  fitView: string;
+  exportMenu: string;
+  userGuide: string;
+  userGuideUrl: string;
+  sizeSummary: (nodes: number, arcs: number) => string;
+  dismiss: string;
+  /** Node view and minimap (#899). */
+  viewLabel: string;
+  viewBeliefs: string;
+  viewCompact: string;
+  minimapLabel: string;
+  /** Auto layout (#903). */
+  autoLayout: string;
+  layoutStep: string;
+  layoutFailed: (message: string) => string;
 }
 
 /** A probability with four significant digits, in the locale's number format. */
@@ -57,6 +145,51 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    panelLabel: (node: string) => `Node ${node}`,
+    nameLabel: 'Name',
+    saveDetails: 'Save',
+    descriptionLabel: 'Description',
+    nodeKind: (type: string) => ({ chance: 'Chance node', decision: 'Decision node', utility: 'Utility node' })[type] ?? type,
+    stateMoveHint: 'Drag, or press Alt with an arrow key, to move this state.',
+    revert: 'Revert',
+    reorderKeepsTables: 'The new order keeps every probability with its state, in this table and in the children\'s.',
+    reorderNeedsTables: 'States can be reordered once every table here and in the children is loaded, and only when all children are chance nodes.',
+    invalidName: 'Use letters, digits and _ only, starting with a letter or _, at most 64 characters.',
+    statesHeading: 'States',
+    stateLabel: (n: number) => `State ${n}`,
+    removeState: (state: string) => `Remove state ${state}`,
+    addState: 'Add state',
+    applyStates: 'Apply states',
+    newStateBase: 'state',
+    statesTooFew: 'A node needs at least two states.',
+    statesEmpty: 'A state needs a name.',
+    statesInvalid: 'State names have at most 64 characters, no double quotes, and no spaces at either end.',
+    statesDuplicate: 'Each state needs a different name.',
+    statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
+    tableHeading: 'Probability table',
+    tableOnlyChance: 'Only chance nodes have a probability table here.',
+    tableLoading: 'Loading the table…',
+    tableDefault: 'This is still the default table: every row is uniform.',
+    cellLabel: (state: string, row: number) => `P(${state}), row ${row}`,
+    cellGivenLabel: (state: string, given: string) => (given ? `P(${state} | ${given})` : `P(${state})`),
+    probabilityHeading: 'Probability',
+    tableLayout: 'Table layout',
+    layoutStatesAsRows: 'States as rows',
+    layoutStatesAsColumns: 'States as columns',
+    tableFunctions: 'Table functions',
+    uniform: 'Uniform',
+    uniformHint: 'Make every column uniform.',
+    normalizeTable: 'Normalize table',
+    normalizeTableHint: 'Divide every column by its sum.',
+    fillZeros: 'Zeros → uniform',
+    fillZerosHint: 'Share what each column lacks to sum to 1 equally among its zero cells.',
+    columnsMustSumToOne: 'Each column must sum to 1 before the table can be applied.',
+    sumHeading: 'Sum',
+    normalize: 'Normalize',
+    normalizeRow: (row: number) => `Normalize row ${row}`,
+    applyTable: 'Apply table',
+    resetTable: 'Reset',
+    rowsMustSumToOne: 'Each row must sum to 1 before the table can be applied.',
     observe: (node: string, state: string) => `Observe ${node} = ${state}`,
     clearFinding: (node: string, state: string) => `${node} = ${state} is observed. Click to clear it.`,
     ruledOut: (node: string, state: string) => `${node} = ${state} is ruled out. Click to observe it instead.`,
@@ -65,6 +198,39 @@ const messages: Record<Locale, Messages> = {
     updating: 'Updating beliefs…',
     probabilityOfEvidence: (p: number) => `P(evidence) = ${formatProbability(p, 'en')}`,
     beliefsError: (message: string) => `Beliefs could not be computed: ${message}`,
+    newNetwork: 'New network',
+    newNetworkName: 'Untitled',
+    openFile: 'Open a file…',
+    openFileHint: 'Opens a .net (Hugin), .dne (Netica) or .xml (XMLBIF) file of up to 5 MB as a new network.',
+    working: 'Working…',
+    unsupportedFile: (name: string) => `${name} is not a .net, .dne or .xml file.`,
+    fileTooLarge: 'The file is too large: the service takes files of up to 5 MB.',
+    serviceRefused: (message: string, hint: string | null) => `The service refused it: ${message}${hint ? ` ${hint}` : ''}`,
+    importWarnings: (fileName: string) => `${fileName} was opened, with these warnings:`,
+    openNetwork: 'Open the network',
+    exportNet: 'Export .net',
+    exportXml: 'Export .xml',
+    exportHint: 'Downloads the network as the service has it, without evidence.',
+    switchToDark: 'Dark theme',
+    switchToLight: 'Light theme',
+    toolsLabel: 'Tools',
+    toolSelect: 'Select (V)',
+    toolChance: 'Chance node (N): click the canvas to place it',
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    fitView: 'Fit the network on screen',
+    exportMenu: 'Export',
+    userGuide: 'User guide',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/',
+    sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
+    dismiss: 'Dismiss',
+    viewLabel: 'Node view',
+    viewBeliefs: 'Beliefs',
+    viewCompact: 'Compact',
+    minimapLabel: 'Overview of the network',
+    autoLayout: 'Auto layout (L)',
+    layoutStep: 'Auto layout',
+    layoutFailed: (message: string) => `The layout failed: ${message}`,
   },
   pt: {
     title: 'UnBBayes',
@@ -83,6 +249,51 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    panelLabel: (node: string) => `Nó ${node}`,
+    nameLabel: 'Nome',
+    saveDetails: 'Salvar',
+    descriptionLabel: 'Descrição',
+    nodeKind: (type: string) => ({ chance: 'Nó de probabilidade', decision: 'Nó de decisão', utility: 'Nó de utilidade' })[type] ?? type,
+    stateMoveHint: 'Arraste, ou pressione Alt com uma seta, para mover este estado.',
+    revert: 'Reverter',
+    reorderKeepsTables: 'A nova ordem mantém cada probabilidade com o seu estado, nesta tabela e nas dos filhos.',
+    reorderNeedsTables: 'Os estados podem ser reordenados quando todas as tabelas daqui e dos filhos estiverem carregadas, e só se todos os filhos forem nós de probabilidade.',
+    invalidName: 'Use apenas letras, dígitos e _, começando com letra ou _, com até 64 caracteres.',
+    statesHeading: 'Estados',
+    stateLabel: (n: number) => `Estado ${n}`,
+    removeState: (state: string) => `Remover o estado ${state}`,
+    addState: 'Adicionar estado',
+    applyStates: 'Aplicar estados',
+    newStateBase: 'estado',
+    statesTooFew: 'Um nó precisa de pelo menos dois estados.',
+    statesEmpty: 'Um estado precisa de um nome.',
+    statesInvalid: 'Nomes de estado têm até 64 caracteres, sem aspas duplas e sem espaços no início ou no fim.',
+    statesDuplicate: 'Cada estado precisa de um nome diferente.',
+    statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
+    tableHeading: 'Tabela de probabilidades',
+    tableOnlyChance: 'Aqui, só nós de chance têm tabela de probabilidades.',
+    tableLoading: 'Carregando a tabela…',
+    tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
+    cellLabel: (state: string, row: number) => `P(${state}), linha ${row}`,
+    cellGivenLabel: (state: string, given: string) => (given ? `P(${state} | ${given})` : `P(${state})`),
+    probabilityHeading: 'Probabilidade',
+    tableLayout: 'Disposição da tabela',
+    layoutStatesAsRows: 'Estados nas linhas',
+    layoutStatesAsColumns: 'Estados nas colunas',
+    tableFunctions: 'Funções da tabela',
+    uniform: 'Uniforme',
+    uniformHint: 'Torna cada coluna uniforme.',
+    normalizeTable: 'Normalizar tabela',
+    normalizeTableHint: 'Divide cada coluna pela sua soma.',
+    fillZeros: 'Zeros → uniforme',
+    fillZerosHint: 'Divide o que falta para cada coluna somar 1 igualmente entre as suas células zeradas.',
+    columnsMustSumToOne: 'Cada coluna precisa somar 1 antes de aplicar a tabela.',
+    sumHeading: 'Soma',
+    normalize: 'Normalizar',
+    normalizeRow: (row: number) => `Normalizar a linha ${row}`,
+    applyTable: 'Aplicar tabela',
+    resetTable: 'Desfazer',
+    rowsMustSumToOne: 'Cada linha precisa somar 1 para aplicar a tabela.',
     observe: (node: string, state: string) => `Observar ${node} = ${state}`,
     clearFinding: (node: string, state: string) => `${node} = ${state} está observado. Clique para limpar.`,
     ruledOut: (node: string, state: string) => `${node} = ${state} está descartado. Clique para observá-lo.`,
@@ -91,6 +302,39 @@ const messages: Record<Locale, Messages> = {
     updating: 'Atualizando crenças…',
     probabilityOfEvidence: (p: number) => `P(evidência) = ${formatProbability(p, 'pt')}`,
     beliefsError: (message: string) => `Não foi possível calcular as crenças: ${message}`,
+    newNetwork: 'Nova rede',
+    newNetworkName: 'Sem título',
+    openFile: 'Abrir um arquivo…',
+    openFileHint: 'Abre um arquivo .net (Hugin), .dne (Netica) ou .xml (XMLBIF) de até 5 MB como uma nova rede.',
+    working: 'Processando…',
+    unsupportedFile: (name: string) => `${name} não é um arquivo .net, .dne ou .xml.`,
+    fileTooLarge: 'O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.',
+    serviceRefused: (message: string, hint: string | null) => `O serviço recusou: ${message}${hint ? ` ${hint}` : ''}`,
+    importWarnings: (fileName: string) => `${fileName} foi aberto, com estes avisos:`,
+    openNetwork: 'Abrir a rede',
+    exportNet: 'Exportar .net',
+    exportXml: 'Exportar .xml',
+    exportHint: 'Baixa a rede como está no serviço, sem as evidências.',
+    switchToDark: 'Tema escuro',
+    switchToLight: 'Tema claro',
+    toolsLabel: 'Ferramentas',
+    toolSelect: 'Selecionar (V)',
+    toolChance: 'Nó de chance (N): clique no canvas para colocá-lo',
+    zoomIn: 'Aproximar',
+    zoomOut: 'Afastar',
+    fitView: 'Ajustar a rede à tela',
+    exportMenu: 'Exportar',
+    userGuide: 'Guia do usuário',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/',
+    sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
+    dismiss: 'Fechar',
+    viewLabel: 'Exibição dos nós',
+    viewBeliefs: 'Crenças',
+    viewCompact: 'Compacta',
+    minimapLabel: 'Visão geral da rede',
+    autoLayout: 'Organizar automaticamente (L)',
+    layoutStep: 'Organizar automaticamente',
+    layoutFailed: (message: string) => `Não foi possível organizar a rede: ${message}`,
   },
 };
 

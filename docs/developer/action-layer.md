@@ -116,6 +116,7 @@ those folders (after resolving symbolic links). `setMaxNodes`, `setMaxStates` an
 | `get_cpt` | `node` | The table as rows: `given` (the parents' states) and `probabilities`, with `provenance` where it was given. | read-only |
 | `set_cpt` | `node`, `probabilities` or `rows`, `normalize`, `partial`, `source`, `reference`, `range` | Sets the whole table, or with `rows` and `partial` only the rows given. Rows must sum to 1 unless `normalize`. `source`, `reference` and `range` say where the numbers come from, for the table or per row. | yes |
 | `set_cpt_noisy_or` | `node`, `state`, `causes`, `leak` | Fills the table of a two-state node with noisy-OR, from one number per cause (a parent in one state) and a leak. | yes |
+| `suggest_cpt` | `node`, `probabilities` or `rows`, `normalize` | Checks a whole table like `set_cpt` and returns it marked `suggested`, without writing it: the assistant offers numbers this way before asking the user (#919). | read-only |
 | `set_cpt_from_counts` | `node`, `counts`, `prior_weight`, `reference` | Sets the table from counts (`{given, state, count}`, e.g. a SQL `GROUP BY`), optionally with pseudo-cases spread as the current table. Records `source: data` and the counts behind each row; lists rows with no counts. | yes |
 | `compile` | — | Checks the network (cycles, tables, size) and builds the junction tree. | read-only |
 | `set_evidence` | `evidence` | Keeps findings for later queries; refuses impossible evidence. | — |
@@ -157,7 +158,8 @@ table; given in a row of `rows`, it overrides the table for that row (a row that
 source, and undo restores it together with the numbers, as one step; `set_cpt_noisy_or` drops it the
 same way. With `partial`, the rows given get the new source and the others keep theirs. These
 actions have no `inverse` (see **Inverse**): they are taken back with `undo`. The `inverse` of
-`add_edge` (`remove_edge`) gives back the table's layout, and with it the provenance. `set_cpt_from_counts` computes each row as
+`add_edge` (`remove_edge`) gives back the table's layout, and with it the provenance.
+`set_cpt_from_counts` computes each row as
 `(count(s) + w * current(s)) / (total + w)`, with `w` = `prior_weight` (default 0); rows without
 counts keep their numbers and their earlier source (`"provenance": null` in `get_cpt` if they had
 none). `describe_network` counts the rows per source for each node (`{"data": 3, "none": 1}`),

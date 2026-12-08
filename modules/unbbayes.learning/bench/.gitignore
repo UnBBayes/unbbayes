@@ -1,0 +1,4 @@
+# downloaded networks, sampled data, external results and the Python environment
+work/
+.venv/
+__pycache__/

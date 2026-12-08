@@ -78,9 +78,15 @@ The next dialog sets how the structure is learned.
 - **Paradigm**: *Scoring* searches for the structure with the best score; *IC* uses tests of conditional
   independence instead (algorithms CBL-A and CBL-B).
 - **Algorithm**: *K2* adds parents to each variable in turn, as long as the score improves; *B* adds the
-  best arc anywhere in the network at each step.
+  best arc anywhere in the network at each step. *HillClimbing* also deletes and reverses arcs and needs no
+  order; *Tabu* goes on past the point where hill climbing stops, accepting a few worse steps to find a
+  better network.
 - **Metric**: the score. *MDL* (minimum description length) rewards fitting the data and penalises
-  complex tables; *GH* and *GHS* are Bayesian scores.
+  complex tables; *GH* and *GHS* are Bayesian scores. *BIC* is MDL in natural logarithms, *AIC* penalises
+  less and keeps more arcs, *BDEU* is a Bayesian score that gives equivalent networks the same score, and
+  *K2* is GH in natural logarithms. The algorithm K2 keeps a parent only if it raises the score by more
+  than 10 to the power of its parameter (1 by default). The natural-log scores are 2.3 times the base-10
+  ones, so the same threshold is easier to pass and K2 may keep more arcs with them than with MDL or GH.
 - **Ordenation** (the list on the left): K2 only lets a variable have parents that come before it in this
   list. Select a variable and click **Up** or **Down** to move it. **Relations** lets you require arcs.
 

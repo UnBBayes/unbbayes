@@ -86,9 +86,16 @@ A janela seguinte define como a estrutura é aprendida.
 - **Paradigm** (paradigma): *Scoring* procura a estrutura com a melhor pontuação; *IC* usa testes de
   independência condicional (algoritmos CBL-A e CBL-B).
 - **Algorithm** (algoritmo): o *K2* acrescenta pais a cada variável, uma de cada vez, enquanto a pontuação
-  melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede.
+  melhora; o *B* acrescenta, a cada passo, o melhor arco em qualquer lugar da rede. O *HillClimbing* também
+  apaga e inverte arcos e não precisa de ordem; o *Tabu* continua depois do ponto em que o hill climbing
+  para, aceitando alguns passos piores para achar uma rede melhor.
 - **Metric** (métrica): a pontuação. *MDL* (comprimento mínimo de descrição) premia o ajuste aos dados e
-  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas.
+  penaliza tabelas complexas; *GH* e *GHS* são pontuações bayesianas. *BIC* é o MDL em logaritmos naturais,
+  *AIC* penaliza menos e mantém mais arcos, *BDEU* é uma pontuação bayesiana que dá a mesma pontuação a
+  redes equivalentes, e *K2* é o GH em logaritmos naturais. O algoritmo K2 só mantém um pai se ele aumenta
+  a pontuação em mais de 10 elevado ao seu parâmetro (1 por padrão). As pontuações em logaritmos naturais
+  valem 2,3 vezes as de base 10, então o mesmo limiar é mais fácil de passar e o K2 pode manter mais arcos
+  com elas do que com o MDL ou o GH.
 - **Ordenation** (a lista à esquerda, a ordem das variáveis): o K2 só deixa uma variável ter pais que vêm
   antes dela nesta lista. Selecione uma variável e clique em **Up** (subir) ou **Down** (descer) para movê-la.
   **Relations** permite exigir arcos.
@@ -173,6 +180,7 @@ Para guardar a rede, escolha **Arquivo > Salvar como...** (*File > Save as...*) 
 ## Próximos passos
 
 - [Learn a network from data with the API](../tutorials/learning-api.md) (em inglês): os mesmos passos em
-  código Java.
+  código Java, e como acrescentar o que você sabe: arcos obrigatórios e proibidos, uma ordem das variáveis,
+  probabilidades *a priori* tiradas de uma rede, tabelas a partir de contagens e valores ausentes (EM).
 - [Learning](../wiki/unbbayes-learning.md) (em inglês): os outros algoritmos, TAN e BAN, valores ausentes e
   arquivos compactados.

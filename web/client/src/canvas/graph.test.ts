@@ -84,6 +84,7 @@ describe('toFlowEdges', () => {
       ['Sprinkler->WetGrass', 'Sprinkler', 'WetGrass'],
       ['WetGrass->Slippery', 'WetGrass', 'Slippery'],
     ]);
+    expect(first.every((e) => e.type === 'straight')).toBe(true);
     const next = toFlowEdges(garden, [{ ...first[2], selected: true }]);
     expect(next.map((e) => e.selected)).toEqual([false, false, true]);
   });

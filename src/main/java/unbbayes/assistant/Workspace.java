@@ -65,4 +65,23 @@ public interface Workspace {
 	 * @return true if it is done again
 	 */
 	boolean redo(UndoableEdit step);
+
+	/**
+	 * What the user sees in the window now, for a lesson's checkpoints (#914): whether the
+	 * network is compiled, and the evidence entered, as {@code {"compiled": bool, "evidence":
+	 * {"Node": "state" or a finding object}}}. This default reads them from describe_network;
+	 * the editor answers from its window instead.
+	 */
+	default JSONObject windowState() {
+		ActionResult described = read("describe_network", new JSONObject());
+		JSONObject ret = new JSONObject().put("compiled", false).put("evidence", new JSONObject());
+		if (described.isOk()) {
+			ret.put("compiled", described.getData().optBoolean("compiled"));
+			JSONObject evidence = described.getData().optJSONObject("evidence");
+			if (evidence != null) {
+				ret.put("evidence", evidence);
+			}
+		}
+		return ret;
+	}
 }

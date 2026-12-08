@@ -19,8 +19,8 @@ import unbbayes.prs.bn.ProbabilisticNode;
 
 /**
  * Actions on conditional probability tables (issue #486): {@code get_cpt},
- * {@code set_cpt}, {@code set_cpt_noisy_or} (issue #721) and {@code set_cpt_from_counts}
- * (issue #735). A table is read and written as rows, one per configuration of the parents,
+ * {@code set_cpt}, {@code set_cpt_noisy_or} (issue #721), {@code suggest_cpt} (issue #919) and
+ * {@code set_cpt_from_counts} (issue #735). A table is read and written as rows, one per configuration of the parents,
  * in the order {@link CptLayout} defines: the last listed parent varies fastest.
  * <p>
  * Tables carry {@link Provenance} (issue #735): where their numbers came from, for the whole
@@ -39,12 +39,23 @@ public final class TableActions {
 		ret.add(new GetCpt());
 		ret.add(new SetCpt());
 		ret.add(new SetCptNoisyOr());
+		ret.add(new SuggestCpt());
 		ret.add(new SetCptFromCounts());
 		return ret;
 	}
 
 	/** The table of a chance node as JSON; shared by get_cpt and set_cpt's result. */
 	static JSONObject tableJSON(NetworkSession session, CptLayout layout) {
+		return tableJSON(session, layout, null);
+	}
+
+	/**
+	 * The table of a chance node as JSON, with the given values instead of the stored ones when
+	 * {@code suggested} is not null (suggest_cpt's result: a table that was not written).
+	 *
+	 * @param suggested one array per row in {@link CptLayout}'s order, or null for the stored table
+	 */
+	static JSONObject tableJSON(NetworkSession session, CptLayout layout, double[][] suggested) {
 		Node node = layout.getNode();
 		JSONObject ret = new JSONObject();
 		ret.put("node", node.getName());
@@ -63,7 +74,8 @@ public final class TableActions {
 		for (int r = 0; r < layout.getRowCount(); r++) {
 			JSONArray values = new JSONArray();
 			for (int s = 0; s < layout.getStateCount(); s++) {
-				values.put(NetworkSession.decimal(layout.get(r, s)));
+				values.put(suggested == null ? NetworkSession.decimal(layout.get(r, s))
+						: NetworkSession.decimal((float) suggested[r][s]));
 			}
 			JSONObject row = new JSONObject().put("given", layout.configuration(r)).put("probabilities", values);
 			if (provenance != null && provenance.hasOwn(r)) {
@@ -232,6 +244,46 @@ public final class TableActions {
 		}
 	}
 
+	/**
+	 * The arguments of set_cpt, shared with suggest_cpt.
+	 *
+	 * @param partial whether to offer 'partial' (set_cpt only: a suggestion is a whole table)
+	 */
+	static Schema cptSchema(boolean partial) {
+		return cptSchema(partial, false);
+	}
+
+	/**
+	 * The arguments of set_cpt, shared with suggest_cpt.
+	 *
+	 * @param partial    whether to offer 'partial' (set_cpt only: a suggestion is a whole table)
+	 * @param provenance whether to offer 'source', 'reference' and 'range', for the table and
+	 *                   in each row (set_cpt only, #735: a suggestion is not written)
+	 */
+	static Schema cptSchema(boolean partial, boolean provenance) {
+		JSONObject rowProperties = new JSONObject()
+				.put("given", Schema.anyObject("Parent name to state name"))
+				.put("probabilities", Schema.list("One number per state", new JSONObject().put("type", "number")));
+		if (provenance) {
+			rowProperties.put("source", sourceSchema()).put("reference", referenceSchema()).put("range", rangeSchema());
+		}
+		Schema ret = Schema.object().required("node", Schema.string("The chance node"))
+				.optional("probabilities", Schema.list(
+						"Numbers (no parents) or one list of numbers per row, in get_cpt's order",
+						new JSONObject()))
+				.optional("rows", Schema.list("Rows keyed by the parents' states",
+						new JSONObject().put("type", "object").put("properties", rowProperties)
+								.put("required", new JSONArray().put("given").put("probabilities"))))
+				.optional("normalize", Schema.bool("Divide each row by its sum instead of refusing rows that do not sum to 1"));
+		if (partial) {
+			ret.optional("partial", Schema.bool("With 'rows': change only the rows given, keep the others"));
+		}
+		if (provenance) {
+			ret.optional("source", sourceSchema()).optional("reference", referenceSchema()).optional("range", rangeSchema());
+		}
+		return ret;
+	}
+
 	/** {@code set_cpt}. */
 	static final class SetCpt extends AbstractAction {
 		SetCpt() {
@@ -244,28 +296,9 @@ public final class TableActions {
 							+ "rows given change and the others keep their values: use it to write one row at a "
 							+ "time as the user answers. Say where the numbers come from with 'source' (data, "
 							+ "literature, llm or user), and optionally 'reference' and 'range', for the whole table "
-							+ "or per row; rows override the table. For the user's own model, use only numbers "
-							+ "the user gave or agreed to; for an example network the user asked you to build, "
-							+ "realistic values are fine if you say they are illustrative.",
-					Schema.object().required("node", Schema.string("The chance node"))
-							.optional("probabilities", Schema.list(
-									"Numbers (no parents) or one list of numbers per row, in get_cpt's order",
-									new JSONObject()))
-							.optional("rows", Schema.list("Rows keyed by the parents' states",
-									new JSONObject().put("type", "object")
-											.put("properties", new JSONObject()
-													.put("given", Schema.anyObject("Parent name to state name"))
-													.put("probabilities", Schema.list("One number per state",
-															new JSONObject().put("type", "number")))
-													.put("source", sourceSchema())
-													.put("reference", referenceSchema())
-													.put("range", rangeSchema()))
-											.put("required", new JSONArray().put("given").put("probabilities"))))
-							.optional("normalize", Schema.bool("Divide each row by its sum instead of refusing rows that do not sum to 1"))
-							.optional("partial", Schema.bool("With 'rows': change only the rows given, keep the others"))
-							.optional("source", sourceSchema())
-							.optional("reference", referenceSchema())
-							.optional("range", rangeSchema()),
+							+ "or per row; rows override the table. Use only numbers the user gave or agreed to: to "
+							+ "offer your own, run them through suggest_cpt first and ask.",
+					cptSchema(true, true),
 					false);
 		}
 
@@ -415,10 +448,18 @@ public final class TableActions {
 		/**
 		 * Reads the 'rows' form, checking no configuration appears twice and, unless
 		 * {@code partial}, that every one appears; a row not given is null.
-		 *
-		 * @param objects filled with each row's object, by row index, for its provenance
 		 */
-		private static double[][] fromRows(CptLayout layout, JSONArray rows, boolean partial, JSONObject[] objects)
+		static double[][] fromRows(CptLayout layout, JSONArray rows, boolean partial) throws ActionException {
+			return fromRows(layout, rows, partial, new JSONObject[layout.getRowCount()]);
+		}
+
+		/**
+		 * Reads the 'rows' form, as {@link #fromRows(CptLayout, JSONArray, boolean)}, and keeps
+		 * each row's object for its provenance.
+		 *
+		 * @param objects filled with each row's object, by row index
+		 */
+		static double[][] fromRows(CptLayout layout, JSONArray rows, boolean partial, JSONObject[] objects)
 				throws ActionException {
 			double[][] ret = new double[layout.getRowCount()][];
 			for (int i = 0; i < rows.length(); i++) {
@@ -494,6 +535,45 @@ public final class TableActions {
 							"Fix the numbers, or pass normalize: true to divide each row by its sum.");
 				}
 			}
+		}
+	}
+
+	/**
+	 * {@code suggest_cpt} (issue #919): checks a whole table the assistant wants to suggest and
+	 * returns it, without writing anything. When it builds a network for the user, the assistant
+	 * asks for the table numbers but offers its own suggestion; running the suggestion through
+	 * this action checks it against the node (rows, states, sums) and makes its numbers tool
+	 * output, so the number check doesn't flag them. The user then accepts or changes them, and
+	 * the agreed numbers are written with set_cpt.
+	 */
+	static final class SuggestCpt extends AbstractAction {
+		SuggestCpt() {
+			super("suggest_cpt",
+					"Checks a table you want to suggest to the user and returns it, without changing the "
+							+ "network. Same arguments as set_cpt (the whole table). Use it to offer numbers "
+							+ "before asking the user to accept or change them; then write the agreed numbers "
+							+ "with set_cpt.",
+					cptSchema(false), true);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			ProbabilisticNode node = StructureActions.chanceNode(session, args.string("node"));
+			CptLayout layout = new CptLayout(node);
+			boolean normalize = args.optBoolean("normalize", false);
+			JSONArray probabilities = args.optArray("probabilities");
+			JSONArray rows = args.optArray("rows");
+			if ((probabilities == null) == (rows == null)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						"suggest_cpt needs exactly one of 'probabilities' and 'rows'");
+			}
+			double[][] values = probabilities != null ? SetCpt.fromProbabilities(layout, probabilities)
+					: SetCpt.fromRows(layout, rows, false);
+			SetCpt.checkAndNormalize(layout, values, normalize);
+			JSONObject table = tableJSON(session, layout, values);
+			table.put("suggested", true);
+			return ok("A suggestion for the table of " + node.getName() + ", not set: show it to the user, ask "
+					+ "them to accept or change it, then call set_cpt with the numbers they agree to.", table, false);
 		}
 	}
 

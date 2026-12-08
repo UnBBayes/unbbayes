@@ -280,7 +280,10 @@ the op stream changes the network.
   clients resend their in-flight ops by `clientOpId`.
 - **Question:** what to monitor. Likely op latency, rejections by code, propagation time
   and timeouts, and reconnects.
-- **Question:** does phase 1 also serve as the hosted MCP endpoint (#444 decision 7)?
+- **Decided (2026-12-08):** the web server is the hosted MCP endpoint (#444 decision 7). It
+  serves `/mcp`, local only for now, with a bearer token from an environment variable until
+  login exists (D10), and depends on the `mcp` module's artifact (D12). Order: #725, a
+  McpServer refactor in `mcp/`, then phase 1 slice 7 (#851).
 - **Question:** who is the first user? Learners in a classroom would match #444
   decision 1.
 - **Question:** which licence for `web/`, and who pays?

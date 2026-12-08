@@ -9,13 +9,23 @@ issue #525). Phase 1, the service, is tracked in #715.
   UI text is in English and Portuguese (`src/i18n.ts`). Built with `-Pclient`, it goes into the
   server's jar under `static/`, so one jar serves both (D11); other paths without a file extension
   get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
+  - `src/theme/`: the design tokens (`tokens.css`, the desktop's `CanvasPalette` as CSS variables,
+    checked by `tokens.test.ts`), light and dark themes (`theme.ts`: the user's choice or the
+    system's), and Inter (design `docs/design/web-editor-ux.md`, #897).
+  - `src/shell/`: the app shell (#898): top bar with the export menu (Radix), the tool rail
+    (select, chance node with N, zoom, fit), the status bar, and `Icon`, which reads the desktop's
+    SVG icons from `src/main/resources/icons/svg` at build time.
   - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
     (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
     back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
     `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
-  - `src/canvas/`: the network canvas on React Flow (#795). Nodes show belief bars; double-click
+  - `src/canvas/`: the network canvas on React Flow (#795). Nodes are the desktop's cards (#899:
+    type dot, azul→verde bars, green ring and check for evidence) or, in the Compact view, pills; double-click
     adds a node, dragging between nodes adds an arc (cycles refused locally), Delete removes the
     selection as one `batch`, and a drop sends `move_node`. Open it with `/?network=<id>`.
+  - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
+    probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
+    probabilities). Each Apply sends one op.
   - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
     open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
     next version, resends answered from the log, `busy` when a network's queue is full
@@ -33,7 +43,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     | `GET /api/networks/{id}/export?format=net\|xml` | download it; `X-Network-Version` says which version |
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
-    args}`, get `accepted` / `rejected` / `busy`; other clients' accepted ops arrive as `op`, and
+    args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
+    whole `state`; other clients' accepted ops arrive as `op`, and
     beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
     server's own origin unless `unbbayes.web.allowed-origins` lists others.
 
@@ -90,6 +101,21 @@ The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself. The `client` job there runs `npm ci`, the tests and the build of
 `web/client` (Rommel gave the go on 2026-12-08, #764).
+
+## Run everything with Docker
+
+To try the whole web version on one computer (the service, the editor and PostgreSQL), with
+only Docker installed:
+
+```sh
+cd web
+docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
+docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
+```
+
+`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
+with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
+local use, not for hosting (#825).
 
 ## Run everything with Docker
 
