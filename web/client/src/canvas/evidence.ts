@@ -15,7 +15,7 @@ export interface EvidenceHandler {
   onSoft?: (node: string) => void;
   /** False while the editor cannot send edits (disconnected). */
   enabled: boolean;
-  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating'>;
+  messages: Pick<Messages, 'observe' | 'clearFinding' | 'ruledOut' | 'ruleOutHint' | 'softEvidence' | 'softEvidenceFor' | 'updating' | 'expectedUtilityOf' | 'bestOption'>;
 }
 
 export const EvidenceContext = createContext<EvidenceHandler | null>(null);

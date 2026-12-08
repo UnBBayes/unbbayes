@@ -406,6 +406,11 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 					.getNetwork() instanceof SingleEntityNetwork)) {
 				SingleEntityNetwork net = (SingleEntityNetwork) algorithm
 						.getNetwork();
+				if (algorithm instanceof JunctionTreeAlgorithm) {
+					// a new likelihood on a node replaces the one entered before (#921)
+					((JunctionTreeAlgorithm) algorithm)
+							.retractOldLikelihoodEvidence();
+				}
 				/*
 				 * Iterate in a new list, because net.getNodes may suffer
 				 * concurrent changes because of virtual nodes.
@@ -3167,6 +3172,72 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 			removeVirtualNodeFromNetwork(virtualNode);
 		}
 		getVirtualNodesToCliquesAndSeparatorsMap().clear();
+	}
+
+	/**
+	 * Removes the virtual nodes that carry an older likelihood (soft) evidence of the nodes
+	 * which have a new likelihood, so that the new one replaces the old one (issue #921), as
+	 * the new finding of a node replaces its older finding in other tools. If something was
+	 * removed, the clique potentials are rebuilt from the prior, with the hard findings and the
+	 * virtual nodes that remain, so that a conditional (Jeffrey) soft evidence computed afterwards
+	 * is relative to a posterior which does not contain the evidence being replaced.
+	 */
+	protected void retractOldLikelihoodEvidence() {
+		if (getNet() == null) {
+			return;
+		}
+		List<TreeVariable> pending = new ArrayList<TreeVariable>();
+		for (Node n : new ArrayList<Node>(getNet().getNodes())) {
+			if (n instanceof TreeVariable && ((TreeVariable) n).hasLikelihood()) {
+				pending.add((TreeVariable) n);
+			}
+		}
+		int removed = 0;
+		for (TreeVariable node : pending) {
+			removed += removeVirtualNodes(node);
+		}
+		if (removed <= 0) {
+			return;
+		}
+		// stash the new likelihoods, because the reset retracts them
+		Map<TreeVariable, float[]> likelihoods = new HashMap<TreeVariable, float[]>();
+		Map<TreeVariable, List<INode>> likelihoodParents = new HashMap<TreeVariable, List<INode>>();
+		for (TreeVariable node : pending) {
+			likelihoods.put(node, node.getLikelihood());
+			likelihoodParents.put(node, new ArrayList<INode>(node.getLikelihoodParents()));
+		}
+		// store the hard findings (virtual nodes included), as the listener does
+		Map<String, Integer> evidenceMap = new HashMap<String, Integer>();
+		Set<String> negative = new HashSet<String>();
+		for (Node n : new ArrayList<Node>(getNet().getNodes())) {
+			if (n instanceof TreeVariable && !pending.contains(n)) {
+				TreeVariable var = (TreeVariable) n;
+				if (var.hasEvidence() && !var.hasLikelihood()) {
+					int index = var.getEvidence();
+					if (var.getMarginalAt(index) == 0) {
+						negative.add(var.getName());
+					}
+					evidenceMap.put(var.getName(), index);
+				}
+			}
+		}
+		beforePropagateDepth++;
+		try {
+			reset();
+		} finally {
+			beforePropagateDepth--;
+		}
+		for (String name : evidenceMap.keySet()) {
+			((TreeVariable) getNet().getNode(name)).addFinding(evidenceMap.get(name), negative.contains(name));
+		}
+		try {
+			getNet().updateEvidences();
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+		for (TreeVariable node : pending) {
+			node.addLikeliHood(likelihoods.get(node), likelihoodParents.get(node));
+		}
 	}
 
 	/**

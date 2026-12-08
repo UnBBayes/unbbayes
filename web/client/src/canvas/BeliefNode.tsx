@@ -11,7 +11,7 @@ import { createContext, useContext, type CSSProperties } from 'react';
 import { Icon } from '../shell/Icon';
 import { likelihoodText } from '../evidence/softEvidence';
 import { EvidenceContext } from './evidence';
-import { stateMarks, takesEvidence, type BeliefFlowNode } from './graph';
+import { stateMarks, takesEvidence, utilityText, type BeliefFlowNode } from './graph';
 
 /** How nodes are drawn: full cards with beliefs, or compact pills for structure work. */
 export type NodeView = 'beliefs' | 'compact';
@@ -97,7 +97,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
           </span>
         )}
       </div>
-      {view === 'beliefs' && (
+      {view === 'beliefs' && data.bars.length > 0 && (
         <ul className="belief-bars">
           {data.bars.map((bar, i) => {
             const mark = marks[i];
@@ -105,7 +105,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
             const row = (
               <>
                 <span className="belief-state">{bar.state}</span>
-                <span className="belief-value">{p === null ? '–' : percent(p)}</span>
+                <span className="belief-value">{bar.utility !== undefined ? utilityText(bar.utility) : p === null ? '–' : percent(p)}</span>
                 <span className="belief-track">
                   <span className="belief-fill" style={{ width: p === null ? 0 : `${p * 100}%`, '--p': p ?? 0 } as CSSProperties} />
                 </span>
@@ -119,7 +119,11 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
                   ? evidence.messages.ruledOut(data.name, bar.state)
                   : evidence.messages.observe(data.name, bar.state));
             return (
-              <li key={bar.state} className={`belief-bar${mark ? ` ${mark}` : ''}`}>
+              <li
+                key={bar.state}
+                className={`belief-bar${mark ? ` ${mark}` : ''}${bar.best ? ' best' : ''}`}
+                title={bar.utility !== undefined && evidence ? evidence.messages.expectedUtilityOf(data.name, bar.state, utilityText(bar.utility)) + (bar.best ? ` (${evidence.messages.bestOption})` : '') : undefined}
+              >
                 {clickable ? (
                   <button
                     type="button"
@@ -143,7 +147,8 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
           })}
         </ul>
       )}
-      <Handle type="source" position={Position.Bottom} />
+      {/* nothing leaves a utility node (#908) */}
+      {data.type !== 'utility' && <Handle type="source" position={Position.Bottom} />}
     </div>
   );
 }

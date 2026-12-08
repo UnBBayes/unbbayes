@@ -1,0 +1,130 @@
+# The web editor
+
+The web editor is UnBBayes's network editor in your browser. It uses the same core as the desktop
+program, so its numbers are the desktop's. It runs on your own computer; there is no login yet, so it
+listens on that computer only. Em português: [O editor web](../pt/editor-web.md).
+
+## Start it
+
+With Docker (Docker Desktop, or Docker Engine with Compose), from a copy of the repository:
+
+```sh
+cd web
+docker compose up --build
+```
+
+Then open <http://localhost:8080/>. Networks are kept between runs; `docker compose down -v` deletes
+them.
+
+Without Docker, with Java 21 or later, build the jar once and run it:
+
+```sh
+mvn -q -DskipTests install                          # the core, from the repository's root
+cd web/server && mvn -q -DskipTests -Pclient package
+java -jar target/unbbayes-web-server-*.jar          # http://localhost:8080/
+```
+
+Run this way, networks live in memory until you stop the program. The [web README](https://github.com/UnBBayes/unbbayes/tree/main/web)
+has the details, including the settings (for example `unbbayes.web.max-nodes`, the most nodes a network
+may have, 1000 by default).
+
+## The home page
+
+![The home page: new network, open a file, examples and the networks on this server](../assets/user-guide/web/home.png)
+
+- **New network** starts an empty network.
+- **Open a file…** (or drop a file on the page) imports a Hugin `.net`, a Netica `.dne` or an XMLBIF
+  `.xml` file.
+- **Examples** opens a copy of the chest clinic (Asia), the sprinkler, the oil wildcatter or Alarm.
+- The list below shows the networks on this server, newest first, so you can find one again.
+
+## The editor
+
+![Asia with X observed as yes and A ruled out as yes](../assets/user-guide/web/editor.png)
+
+- **Top bar:** the network's name; **Find** (⌘K / Ctrl+K), **Undo** and **Redo**, **Clear evidence**,
+  **Export**, the light or dark theme, and help.
+- **Tool rail** (left): select (V), chance node (N), decision node (D), utility node (U); show the
+  evidence panel, the analysis panel and the nodes list; zoom and fit the network on screen.
+- **Canvas:** each node is a card with its states and belief bars, in the desktop's colours.
+  **Beliefs** and **Compact** switch between full cards and names only.
+- **Status bar:** the connection, the size of the network, P(evidence) and a hint for the current tool.
+
+To build a network, pick a node tool and click the canvas, or double-click the canvas. Drag from the
+bottom of one node to the top of another to add an arc. Select a node or an arc and press Delete to
+remove it. **Auto layout** (L) arranges the network.
+
+Every edit can be undone with **Undo** (⌘Z / Ctrl+Z) and redone with **Redo** (⇧⌘Z / Ctrl+Y). If you open
+the same network in two tabs, both see every change.
+
+## Evidence
+
+- Click a state to observe it; click it again to clear it.
+- Alt-click a state to rule it out (negative evidence); the state is struck through.
+- **Soft evidence…** (on a node's gauge in the evidence panel, in its inspector, or in Find) gives each
+  state a weight: how likely what you saw is if the node is in that state. Only the ratios matter.
+- **Clear evidence** (⌘R / Ctrl+R) clears all of it.
+
+The **Evidence** tab lists every node's beliefs, with the observed nodes first. Type in **Filter nodes**
+(⌘L / Ctrl+L) to find a node by name or description.
+
+![The soft evidence dialog for S](../assets/user-guide/web/soft-evidence.png)
+
+## A node's inspector
+
+Click a node's name to open its inspector on the right.
+
+![The inspector of D: name, description, states, evidence and its probability table](../assets/user-guide/web/inspector.png)
+
+- **Name** and **Description**, saved with **Save**.
+- **States:** add, remove, rename and drag to reorder them, then **Apply states**. The tables of the node
+  and its children follow.
+- **Probability table**, in the desktop's orientation (**States as rows**) or turned (**States as
+  columns**): one header row per parent, one column per combination of the parents' states. Each column
+  must sum to 1. **Uniform**, **Normalize table** and **Zeros → uniform** work as on the desktop.
+  **Apply table** sends it; **Reset** goes back to the network's table.
+
+## Influence diagrams
+
+Decision nodes (D) and utility nodes (U) build influence diagrams. A decision's card shows the expected
+utility of each option, with the best one in bold. A utility node has one row of values per combination
+of its parents' states, edited in its inspector. Observing a decision's option fixes that decision.
+
+![The oil wildcatter: expected utilities of Test and Drill](../assets/user-guide/web/influence-diagram.png)
+
+## Find and the command palette
+
+**Find** (⌘K / Ctrl+K, or ⌘F / Ctrl+F) finds a node by name or description and lists what you can do
+with it: go to it, edit its table, enter soft evidence, clear its evidence, explain it. With nothing
+typed it lists the editor's commands with their shortcuts. Press **?** for the list of shortcuts.
+
+![The command palette](../assets/user-guide/web/palette.png)
+
+## Analysis
+
+The analysis panel (on the tool rail) has three tabs:
+
+- **Evidence impact** explains why a probability moved: each finding's share of the change, and the paths
+  it takes.
+- **Independence** lists the nodes d-separated from a node, given the evidence.
+- **Check** looks for problems: tables never filled in, columns that don't sum to 1, a network that does
+  not compile.
+
+Nodes that a result is about are ringed on the canvas.
+
+![The evidence impact tab](../assets/user-guide/web/analysis.png)
+
+## Copy, paste, export and print
+
+- ⌘C / Ctrl+C, ⌘X / Ctrl+X and ⌘V / Ctrl+V copy, cut and paste the selected nodes with the arcs between
+  them and their tables. Pasted nodes get new names (for example `S_copy`).
+- **Export** downloads the network as `.net` or XMLBIF `.xml` (without the evidence), or the picture of
+  the network as SVG or PNG.
+- **Print network…** (⌘P / Ctrl+P) prints the whole network on white, fitted to the page; **Print
+  table…** in Find prints a node's table.
+
+## What the web editor does not do yet
+
+The plan for the first release, and what is still missing compared with the desktop, is in
+[issue #974](https://github.com/UnBBayes/unbbayes/issues/974). Learning from data and the plug-ins (MEBN,
+OOBN, MSBN, PRM and others) are only in the desktop program.

@@ -46,6 +46,19 @@
   padding: 0 10px 4px;
 }
 
+.evidence-order {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 10px 4px;
+  color: var(--ub-muted);
+}
+
+.evidence-order select {
+  flex: 1;
+  font: inherit;
+}
+
 .evidence-summary {
   display: flex;
   align-items: center;
@@ -171,4 +184,9 @@
 
 .evidence-outline svg {
   color: var(--ub-evidence);
+}
+
+.evidence-value.best {
+  font-weight: 700;
+  color: var(--ub-text);
 }
