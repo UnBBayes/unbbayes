@@ -154,7 +154,7 @@ public final class EvalRunner {
 			} else if ("show".equals(kind)) {
 				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
 			} else if ("explain".equals(kind)) {
-				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"));
+				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"), expect);
 			} else if ("build".equals(kind)) {
 				failure = EvalGrader.build(net, turn, expect);
 			} else if ("fix".equals(kind)) {
@@ -162,6 +162,14 @@ public final class EvalRunner {
 					applyProposals(assistant, turn, tools);
 				}
 				failure = EvalGrader.fix(problems(session), turn, net, expect);
+				// the user's numbers, where the question gave them (a deleted node already fails)
+				if (expect.has("table") && net.getNode(expect.getString("node")) != null) {
+					String node = expect.getString("node");
+					String table = EvalGrader.tableFailure(rows(session, node), expectedTable(task), rowNames(session, node));
+					if (table != null) {
+						failure = failure == null ? table : failure + "; " + table;
+					}
+				}
 			} else if ("elicit".equals(kind)) {
 				String target = expect.getString("node");
 				boolean early = !tables(net).get(target).equals(tablesBefore.get(target));
