@@ -611,7 +611,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		String full = getDefaultNodeNamePrefix() + name;
 		for (int i = 0; i < full.length(); i++) {
 			char c = full.charAt(i);
-			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\') {
+			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\' || c == '(' || c == ')') {
 				return "\"" + escapeString(full) + "\"";
 			}
 		}
@@ -685,12 +685,44 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		tokenizer.pushBack();
 	}
 
+	/**
+	 * Line breaks are written as '#' (as before #109). So that a literal '#' (#879) and a literal
+	 * backslash survive, they are written as "\\#" and "\\\\" at this level.
+	 * @see #unformatString(String)
+	 */
 	protected String formatString(String string) {
-		return string.replace('\n', '#');
+		StringBuilder sb = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\n') {
+				sb.append('#');
+			} else if (c == '#' || c == '\\') {
+				sb.append('\\').append(c);
+			} else {
+				sb.append(c);
+			}
+		}
+		return sb.toString();
 	}
 
+	/**
+	 * Reverts {@link #formatString(String)}: '#' is a line break, "\\#" a '#' and "\\\\" a backslash.
+	 * A backslash followed by anything else is kept (files written before #879).
+	 */
 	protected String unformatString(String string) {
-		return string.replace('#', '\n');
+		StringBuilder sb = new StringBuilder(string.length());
+		for (int i = 0; i < string.length(); i++) {
+			char c = string.charAt(i);
+			if (c == '\\' && i + 1 < string.length()
+					&& (string.charAt(i + 1) == '#' || string.charAt(i + 1) == '\\')) {
+				sb.append(string.charAt(++i));
+			} else if (c == '#') {
+				sb.append('\n');
+			} else {
+				sb.append(c);
+			}
+		}
+		return sb.toString();
 	}
 	
 	/**
