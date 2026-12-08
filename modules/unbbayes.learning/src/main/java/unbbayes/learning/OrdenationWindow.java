@@ -37,7 +37,7 @@ public class OrdenationWindow extends JDialog {
 	private String[] paradigms = {AlgorithmController.PARADIGMS.Scoring.name(),AlgorithmController.PARADIGMS.IC.name()};	
 	private String[] scoringAlgorithms = {AlgorithmController.SCORING_ALGORITHMS.K2.name(),AlgorithmController.SCORING_ALGORITHMS.B.name(), AlgorithmController.SCORING_ALGORITHMS.HillClimbing.name(),
 			AlgorithmController.SCORING_ALGORITHMS.Tabu.name(), AlgorithmController.SCORING_ALGORITHMS.GES.name(),
-			AlgorithmController.SCORING_ALGORITHMS.GES_DAG.name()};
+			AlgorithmController.SCORING_ALGORITHMS.GES_DAG.name(), AlgorithmController.SCORING_ALGORITHMS.MMHC.name()};
 	private String[] icAlgorithms = {AlgorithmController.INDEPENDENCE_ALGORITHM_CBLA,AlgorithmController.INDEPENDENCE_ALGORITHM_CBLB,
 			AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE, AlgorithmController.INDEPENDENCE_ALGORITHM_PC_STABLE_DAG};     
     private JPanel northPanel;			

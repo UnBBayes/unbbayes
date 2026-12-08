@@ -478,6 +478,15 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 															+ node,
 													e);
 											/*
+											 * The backup plan below cannot handle conditional
+											 * likelihood (it has no table of that size), and
+											 * would fail with an obscure NullPointerException.
+											 * Report the real cause instead.
+											 */
+											if (evidenceNodes.size() > 1) {
+												throw e;
+											}
+											/*
 											 * backup plan: use old routine
 											 * (although it is not entirely
 											 * correct) backup the likelihood
@@ -3459,11 +3468,14 @@ public class JunctionTreeAlgorithm implements INetworkTranslationAlgorithm,
 						// multiply marginal (or conditional prob) before adding
 						// the finding (if we add finding, the marginals will
 						// have only 0s and 1s)
+						// P(not state k) is the sum of the other states' marginals
+						double sumOfOthers = 0;
 						for (int i = 0; i < clonedNode.getStatesSize(); i++) {
 							if (i != Math.abs(stateIndex + 1)) {
-								ret *= clonedNode.getMarginalAt(i);
+								sumOfOthers += clonedNode.getMarginalAt(i);
 							}
 						}
+						ret *= sumOfOthers;
 					}
 					// this is a finding for "not" this state (i.e. a finding
 					// setting this state as 0%)

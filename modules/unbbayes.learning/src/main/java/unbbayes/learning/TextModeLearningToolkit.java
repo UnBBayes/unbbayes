@@ -610,7 +610,7 @@ for2:       for (int j = 0; j < parentsLength; j++) {
 
 	/**
 	 * Sets background knowledge for the structure search of {@link #buildNet(boolean)} (issue
-	 * #737). Only K2, hill climbing and tabu use it (see {@link #setParadigmAlgorithmMetricParam}); with
+	 * #737). Only K2, hill climbing, tabu and MMHC use it (see {@link #setParadigmAlgorithmMetricParam}); with
 	 * another algorithm or a class variable, {@code buildNet(true)} throws
 	 * {@link IllegalArgumentException}.
 	 *
