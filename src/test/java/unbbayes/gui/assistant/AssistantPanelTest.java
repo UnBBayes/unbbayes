@@ -17,7 +17,13 @@ import java.util.Set;
 
 import javax.swing.SwingUtilities;
 
+import java.util.prefs.Preferences;
+
+import javax.swing.JButton;
+
 import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -39,6 +45,22 @@ public class AssistantPanelTest {
 	private final ScriptedTransport model = new ScriptedTransport();
 	private final ActionRegistry registry = ActionRegistry.standard();
 	private final NetworkSession session = new NetworkSession();
+	private Preferences savedPreferences;
+	private Preferences testPreferences;
+
+	/** Each test gets its own preferences, so the user's "Step by step" choice does not leak in. */
+	@Before
+	public void ownPreferences() {
+		savedPreferences = AssistantWindow.preferences;
+		testPreferences = Preferences.userRoot().node("unbbayes-test/assistant-panel-" + System.nanoTime());
+		AssistantWindow.preferences = testPreferences;
+	}
+
+	@After
+	public void restorePreferences() throws Exception {
+		AssistantWindow.preferences = savedPreferences;
+		testPreferences.removeNode();
+	}
 
 	/** A target on a plain session, always editable. */
 	private AssistantPanel.Targets sessionTarget() {
@@ -491,5 +513,120 @@ public class AssistantPanelTest {
 		assertEquals(new java.awt.Color(50, 100, 125), AssistantPanel.mix(java.awt.Color.BLACK, to, 0.5));
 		assertEquals(to, AssistantPanel.mix(java.awt.Color.BLACK, to, 1));
 		assertEquals(to, AssistantPanel.mix(null, to, 0.3));
+	}
+
+	// ---------------------------------------------------------------------------------------
+	// pacing (issue #723)
+
+	/** Stop, clicked while the model works: the turn ends, the change made stays, the panel says so. */
+	@Test
+	public void stopEndsTheTurnAndKeepsTheChanges() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls("First, the symptom.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls("Now the link.", "add_edge", "{'from': 'Flu', 'to': 'Fever'}").text("Done.").holdAt(1);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build a symptom."));
+		model.awaitHold();
+		final JButton button = panel.sendButtonForTest();
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue("the send button is Stop while busy", button.isEnabled());
+			assertEquals("Stop", button.getAccessibleContext().getAccessibleName());
+			button.doClick();
+			assertEquals("Stopping after the current step...", panel.getStatusForTest());
+			assertFalse("one click", button.isEnabled());
+		});
+		model.release.countDown();
+		settle(panel);
+
+		assertNotNull("the change stays", session.getNetwork().getNode("Fever"));
+		assertTrue("the next reply's edit did not run", session.getNetwork().getNode("Fever").getParents().isEmpty());
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Stopped. The changes made so far stay"));
+		assertTrue("with its Undo", html.contains("href='" + AssistantPanel.LINK + "undo/1'"));
+		assertFalse("no answer", html.contains("Done."));
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals("Send", button.getAccessibleContext().getAccessibleName());
+			assertTrue(button.isEnabled());
+		});
+	}
+
+	/** Step by step: a build pauses after its first change until Next. */
+	@Test
+	public void stepByStepPausesAfterEachChangeUntilNext() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		SwingUtilities.invokeAndWait(() -> {
+			assertFalse("off by default", panel.stepBoxForTest().isSelected());
+			panel.stepBoxForTest().doClick();
+		});
+		assertTrue("remembered", AssistantWindow.preferences.getBoolean(AssistantPanel.STEP_BY_STEP_KEY, false));
+		model.calls("First, the symptom.", "add_node", "{'name': 'Fever', 'states': ['yes', 'no']}")
+				.calls("Now the link.", "add_edge", "{'from': 'Flu', 'to': 'Fever'}").text("Done.");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Build a symptom."));
+		settle(panel);
+
+		assertTrue(panel.isNextShown());
+		assertNotNull(session.getNetwork().getNode("Fever"));
+		assertTrue("paused before the link", session.getNetwork().getNode("Fever").getParents().isEmpty());
+		assertEquals("one model call so far", 1, model.chats);
+		assertTrue(panel.getConversationHtml().contains("First, the symptom."));
+
+		SwingUtilities.invokeAndWait(() -> panel.next());
+		settle(panel);
+		assertTrue("paused after the link", panel.isNextShown());
+		assertEquals(1, session.getNetwork().getNode("Fever").getParents().size());
+
+		SwingUtilities.invokeAndWait(() -> panel.next());
+		settle(panel);
+		assertFalse(panel.isNextShown());
+		assertTrue(panel.getConversationHtml().contains("Done."));
+	}
+
+	/** The box's state is read back from the preferences in a new panel. */
+	@Test
+	public void stepByStepIsRemembered() throws Exception {
+		AssistantWindow.preferences.putBoolean(AssistantPanel.STEP_BY_STEP_KEY, true);
+		AssistantPanel panel = fluPanel(false);
+		assertTrue(panel.stepBoxForTest().isSelected());
+	}
+
+	/** A streamed reply shows as a grey draft while it is written, then as the answer. */
+	@Test
+	public void streamedTextShowsAsADraft() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.streamed("Flu is ", "a node with two states.").holdAt(0);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("What is Flu?"));
+		model.awaitHold();
+		String draft = null;
+		for (int i = 0; i < 500 && draft == null; i++) {
+			final String[] seen = new String[1];
+			SwingUtilities.invokeAndWait(() -> seen[0] = panel.getDraftForTest());
+			draft = seen[0];
+			Thread.sleep(5);
+		}
+		assertEquals("Flu is ", draft);
+		SwingUtilities.invokeAndWait(() -> {
+			assertTrue(panel.getConversationHtml(), panel.getConversationHtml().contains("<div class='draft'>"));
+			assertEquals("Writing...", panel.getStatusForTest());
+		});
+		model.release.countDown();
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertFalse(html, html.contains("class='draft'"));
+		assertTrue(html, html.contains("Flu is a node with two states."));
+	}
+
+	/** Stop while a reply is streamed: it is cut off and not shown. */
+	@Test
+	public void stopCutsAStreamedReplyOff() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.streamed("I will now ", "explain everything.").holdAt(0);
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Explain."));
+		model.awaitHold();
+		SwingUtilities.invokeAndWait(() -> panel.sendButtonForTest().doClick());
+		model.release.countDown();
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Stopped."));
+		assertFalse(html, html.contains("explain everything"));
+		assertFalse(html, html.contains("class='draft'"));
 	}
 }

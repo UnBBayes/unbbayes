@@ -107,6 +107,27 @@ illustrative; change them in the table editor.
 The message box grows as you type, up to ten lines. **Enter** sends; **Shift+Enter** adds a
 line.
 
+## Go at your own speed
+
+The assistant's text appears as it writes it, in grey until the reply is complete; then the
+panel checks its numbers and shows it in full.
+
+**Step by step**, under the message box, makes the assistant pause after each change it makes
+and each result it shows in your window. Look at the window, read the explanation, then click
+**Next** to go on. You can also type a question instead: the assistant answers it and carries
+on from there. UnBBayes remembers the box; it's off at first.
+
+![The assistant added a Fever node and paused; the Next button waits](../assets/user-guide/assistant-step-by-step-light.png#only-light)
+![The assistant added a Fever node and paused; the Next button waits](../assets/user-guide/assistant-step-by-step-dark.png#only-dark)
+
+While the assistant works, the send button becomes **Stop** (a square). It stops after the
+step that is running: the changes made so far stay, each with its **Undo**, and the panel says
+it stopped. A reply still being written is dropped. Your next message tells the assistant it
+was stopped, so it doesn't pick the work back up unless you ask.
+
+![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-light.png#only-light)
+![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-dark.png#only-dark)
+
 ## Good to know
 
 - The card's **Undo** takes back only its own change. If you edited the network after it,

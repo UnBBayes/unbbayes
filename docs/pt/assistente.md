@@ -43,6 +43,20 @@ explica antes de cada passo por que e como fazer à mão. Cada passo tem seu car
 
 ![O assistente fixado à direita, depois de montar a rede do gramado molhado](../assets/user-guide/assistant-docked-pt-light.png)
 
+O texto do assistente aparece enquanto ele escreve, em cinza até a resposta ficar completa;
+então o painel confere os números e mostra a resposta inteira.
+
+**Passo a passo**, embaixo da caixa de mensagem, faz o assistente pausar depois de cada mudança
+e de cada resultado que ele mostra na sua janela. Olhe a janela, leia a explicação e clique em
+**Próximo** para continuar, ou digite uma pergunta. O UnBBayes lembra a sua escolha; de início,
+fica desligado.
+
+![O assistente acrescentou o nó Fever e pausou; o botão Próximo espera](../assets/user-guide/assistant-step-by-step-pt-light.png)
+
+Enquanto o assistente trabalha, o botão de enviar vira **Parar** (um quadrado). Ele para depois
+do passo em andamento: as mudanças feitas até ali ficam, cada uma com seu **Desfazer**, e o
+painel avisa que parou.
+
 Na primeira vez, escolha o serviço:
 
 - o **Ollama** neste computador, gratuito, e a rede não sai do computador (para instalar o
