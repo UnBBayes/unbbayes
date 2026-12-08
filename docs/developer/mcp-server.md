@@ -221,8 +221,16 @@ claude mcp add --transport http unbbayes http://127.0.0.1:8765/mcp \
   --header "Authorization: Bearer $UNBBAYES_MCP_TOKEN"
 ```
 
-**ChatGPT and claude.ai** reach your server from their own computers, so it needs a public
-**HTTPS** address. Put a tunnel in front of it (for example Cloudflare Tunnel, ngrok or Tailscale
+**ChatGPT** can't start a local server itself ("Not directly. ChatGPT connects to remote MCP
+servers", [OpenAI](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta)).
+Where your workspace offers it, OpenAI's
+[Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) is the
+simplest route. Its `tunnel-client` runs on your computer and starts the stdio server itself
+(`--mcp-command "java -Djava.awt.headless=true -jar ... --root ..."`), so you don't need `--http`
+or a public URL.
+
+**claude.ai, and ChatGPT without the tunnel,** reach your server from their own computers, so it
+needs a public **HTTPS** address. Put a tunnel in front of it (for example Cloudflare Tunnel, ngrok or Tailscale
 Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel's URL ending in
 `/mcp` and the token. Before you do:
 

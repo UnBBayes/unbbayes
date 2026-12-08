@@ -12,6 +12,7 @@ import {
 } from './api';
 import { Editor } from './Editor';
 import type { Messages } from './i18n';
+import { ThemeToggle } from './theme/ThemeToggle';
 
 type Status = { kind: 'checking' } | { kind: 'connected'; info: ServiceInfo } | { kind: 'unreachable' };
 
@@ -97,7 +98,10 @@ function Home({ messages, fetcher, open }: { messages: Messages; fetcher: typeof
 
   const busy = work.kind === 'busy';
   return (
-    <main>
+    <main className="home">
+      <div className="home-theme">
+        <ThemeToggle messages={messages} />
+      </div>
       <ServiceStatus messages={messages} fetcher={fetcher} />
       <div className="home-actions">
         <button type="button" onClick={() => void startNew()} disabled={busy}>

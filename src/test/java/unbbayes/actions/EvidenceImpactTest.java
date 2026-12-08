@@ -204,4 +204,63 @@ public class EvidenceImpactTest extends ActionTestSupport {
 				java.util.Collections.<unbbayes.prs.Node>emptySet(), paths);
 		assertEquals("A -> T -> E <- L", EvidenceImpact.describe(paths.get(0)));
 	}
+
+	/**
+	 * The shortest paths are listed even when many longer ones come first in the search (issue
+	 * #913). F has eight children M1..M8, each a parent of N1..N8, each a parent of T: 64 paths of
+	 * three arcs, more than a depth-first search collected before it sorted. F -> S -> T, two
+	 * arcs, is added last, so a depth-first search reaches it last.
+	 */
+	@Test
+	public void listsTheShortestPathsFirstWhenLongOnesComeFirst() {
+		ok("new_network", "{'name': 'Dense'}");
+		for (String name : new String[] { "F", "T", "S" }) {
+			ok("add_node", "{'name': '" + name + "', 'states': ['yes', 'no']}");
+		}
+		for (int i = 1; i <= 8; i++) {
+			ok("add_node", "{'name': 'M" + i + "', 'states': ['yes', 'no']}");
+			ok("add_node", "{'name': 'N" + i + "', 'states': ['yes', 'no']}");
+		}
+		for (int i = 1; i <= 8; i++) {
+			ok("add_edge", "{'from': 'F', 'to': 'M" + i + "'}");
+		}
+		for (int i = 1; i <= 8; i++) {
+			for (int j = 1; j <= 8; j++) {
+				ok("add_edge", "{'from': 'M" + i + "', 'to': 'N" + j + "'}");
+			}
+			ok("add_edge", "{'from': 'N" + i + "', 'to': 'T'}");
+		}
+		ok("add_edge", "{'from': 'F', 'to': 'S'}");
+		ok("add_edge", "{'from': 'S', 'to': 'T'}");
+		unbbayes.prs.Node f = session.getNetwork().getNode("F");
+		unbbayes.prs.Node t = session.getNetwork().getNode("T");
+		List<List<unbbayes.prs.Node>> paths = new ArrayList<List<unbbayes.prs.Node>>();
+		boolean more = EvidenceImpact.activePaths(f, t, new java.util.HashSet<unbbayes.prs.Node>(),
+				java.util.Collections.<unbbayes.prs.Node>emptySet(), paths);
+		assertEquals(EvidenceImpact.MAX_PATHS, paths.size());
+		assertEquals("F -> S -> T", EvidenceImpact.describe(paths.get(0)));
+		for (int i = 1; i < paths.size(); i++) {
+			assertTrue("in order of length", paths.get(i - 1).size() <= paths.get(i).size());
+		}
+		assertTrue("64 more paths of three arcs", more);
+	}
+
+	/** Exactly as many paths as listed: none are said to be left out. */
+	@Test
+	public void saysNothingIsLeftOutWhenAllPathsAreListed() {
+		ok("new_network", "{'name': 'Chain'}");
+		for (String name : new String[] { "A", "B", "C" }) {
+			ok("add_node", "{'name': '" + name + "', 'states': ['yes', 'no']}");
+		}
+		ok("add_edge", "{'from': 'A', 'to': 'B'}");
+		ok("add_edge", "{'from': 'B', 'to': 'C'}");
+		ok("add_edge", "{'from': 'A', 'to': 'C'}");
+		List<List<unbbayes.prs.Node>> paths = new ArrayList<List<unbbayes.prs.Node>>();
+		boolean more = EvidenceImpact.activePaths(session.getNetwork().getNode("A"), session.getNetwork().getNode("C"),
+				new java.util.HashSet<unbbayes.prs.Node>(), java.util.Collections.<unbbayes.prs.Node>emptySet(), paths);
+		assertFalse(more);
+		assertEquals(2, paths.size());
+		assertEquals("A -> C", EvidenceImpact.describe(paths.get(0)));
+		assertEquals("A -> B -> C", EvidenceImpact.describe(paths.get(1)));
+	}
 }
