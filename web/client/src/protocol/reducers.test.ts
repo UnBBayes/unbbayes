@@ -68,6 +68,42 @@ describe('reducers on their own', () => {
     expect(applyOp(doc, 'set_cpt', { node: 'A', probabilities: [3, 1], normalize: true }).doc.nodes[0].table?.rows[0].probabilities).toEqual([0.75, 0.25]);
   });
 
+  describe('conditional findings (#966), as NetworkSession.renameEvidence and pruneEvidence', () => {
+    // Test given Disease, a row per state of Disease
+    const conditional = {
+      conditional: [
+        { given: { Disease: 'yes' }, weights: [0.9, 0.1] },
+        { given: { Disease: 'no' }, weights: [0.2, 0.8] },
+      ],
+    };
+    let base = applyOp(started, 'add_node', { name: 'Disease', states: ['yes', 'no'] }).doc;
+    base = applyOp(base, 'add_node', { name: 'Test', states: ['pos', 'neg'] }).doc;
+    base = applyOp(base, 'add_edge', { from: 'Disease', to: 'Test' }).doc;
+    base = applyOp(base, 'set_evidence', { evidence: { Test: conditional } }).doc;
+
+    it('renames the given node in every row', () => {
+      const doc = applyOp(base, 'rename_node', { name: 'Disease', new_name: 'Illness' }).doc;
+      expect(doc.evidence.Test).toEqual({
+        conditional: [
+          { given: { Illness: 'yes' }, weights: [0.9, 0.1] },
+          { given: { Illness: 'no' }, weights: [0.2, 0.8] },
+        ],
+      });
+      expect(base.evidence.Test).toEqual(conditional);
+    });
+
+    it('drops the finding when its given node is removed', () => {
+      expect(applyOp(base, 'remove_node', { name: 'Disease' }).doc.evidence).toEqual({});
+    });
+
+    it('drops the finding when the given node loses a state the rows use, or gains one they miss', () => {
+      expect(applyOp(base, 'set_states', { name: 'Disease', states: ['yes', 'maybe'] }).doc.evidence).toEqual({});
+      expect(applyOp(base, 'set_states', { name: 'Disease', states: ['yes', 'no', 'maybe'] }).doc.evidence).toEqual({});
+      // renaming nothing the rows use keeps it
+      expect(applyOp(base, 'set_states', { name: 'Test', states: ['positive', 'negative'] }).doc.evidence.Test).toEqual(conditional);
+    });
+  });
+
   it('leaves the input untouched', () => {
     const before = JSON.stringify(started);
     applyOp(started, 'add_node', { name: 'A', states: ['a', 'b'] });
