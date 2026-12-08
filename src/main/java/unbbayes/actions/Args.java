@@ -110,7 +110,7 @@ public final class Args {
 		if (!has(key)) {
 			return null;
 		}
-		Object value = json.get(key);
+		Object value = parsedText(key, json.get(key), '[');
 		List<String> ret = new ArrayList<String>();
 		if (value instanceof String) {
 			ret.add((String) value);
@@ -135,7 +135,7 @@ public final class Args {
 		if (!has(key)) {
 			return null;
 		}
-		Object value = json.get(key);
+		Object value = parsedText(key, json.get(key), '{');
 		if (!(value instanceof JSONObject)) {
 			throw wrongType(key, "an object", value);
 		}
@@ -147,11 +147,34 @@ public final class Args {
 		if (!has(key)) {
 			return null;
 		}
-		Object value = json.get(key);
+		Object value = parsedText(key, json.get(key), '[');
 		if (!(value instanceof JSONArray)) {
 			throw wrongType(key, "a list", value);
 		}
 		return (JSONArray) value;
+	}
+
+	/**
+	 * A list or object sent as JSON text, parsed (issue #651). Language models, small ones
+	 * above all, often write {@code "x": "['A', 'S']"} instead of {@code "x": ["A", "S"]}.
+	 * When {@code value} is a string that starts with {@code open} ('[' or '{'), it is parsed
+	 * (org.json also takes single quotes); any other value is returned as it is.
+	 *
+	 * @throws ActionException if the text starts like a list or object but does not parse
+	 */
+	private Object parsedText(String key, Object value, char open) throws ActionException {
+		if (!(value instanceof String)) {
+			return value;
+		}
+		String text = ((String) value).trim();
+		if (text.isEmpty() || text.charAt(0) != open) {
+			return value;
+		}
+		try {
+			return open == '[' ? new JSONArray(text) : new JSONObject(text);
+		} catch (org.json.JSONException e) {
+			throw wrongType(key, open == '[' ? "a list" : "an object", value);
+		}
 	}
 
 	/**

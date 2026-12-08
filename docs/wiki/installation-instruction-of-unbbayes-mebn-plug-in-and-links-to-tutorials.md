@@ -4,100 +4,129 @@
 > **Source:** [Installation Instruction of UnBBayes-MEBN plug-in and links to tutorials](https://sourceforge.net/p/unbbayes/wiki/Installation%20Instruction%20of%20UnBBayes-MEBN%20plug-in%20and%20links%20to%20tutorials/) on the UnBBayes SourceForge wiki  
 > **Last edited on SourceForge:** 2025-05-27  
 > **Copied:** 2026-12-03  
-> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); see [Changes made here](README.md#changes-made-here).  
+> **Updated here:** for GitHub, git and Maven ([#150](https://github.com/UnBBayes/unbbayes/issues/150)); rewritten around building from source, which was run ([#311](https://github.com/UnBBayes/unbbayes/issues/311)); see [Changes made here](README.md#changes-made-here).  
 > **Licence:** see [the wiki index](README.md#licence).
 <!-- end of import header -->
+
+!!! info "Checked on 2026-12-04"
+    Steps 1 to 4 were run on macOS with Java 21 (Temurin): core 4.22.19-SNAPSHOT (`main` e7f4fa50e) and UnBBayes-MEBN
+    1.19.15-SNAPSHOT from the `modules/` tree (PR #161) were built with `mvn -DskipTests package assembly:single` (the core
+    was already in the local Maven repository, so `mvn install` was not re-run), the
+    plug-in's zip was unzipped into the core's `plugins/` folder, and `unbbayes.sh` started without errors. A small
+    program using the core's plug-in manager (`UnBBayesPluginContextHolder`) found `unbbayes.prs.mebn` 1.19.15 and
+    `unbbayes.io.mebn.UbfIO`, activated the MEBN plug-in and loaded its window class. The "File > New... > MEBN" menu item
+    was checked in code, not clicked. The SourceForge downloads (older releases, PR-OWL 2) were not re-installed.
 
 **Contents**
 
 - [Installation Instruction of UnBBayes-MEBN plug-in](#installation-instruction-of-unbbayes-mebn-plug-in)
-  - [1. Download and install UnBBayes core](#1-download-and-install-unbbayes-core)
-  - [2. Download UnBBayes-MEBN plug-in](#2-download-unbbayes-mebn-plug-in)
+  - [1. Build UnBBayes core](#1-build-unbbayes-core)
+  - [2. Build the UnBBayes-MEBN plug-in](#2-build-the-unbbayes-mebn-plug-in)
   - [3. Install UnBBayes-MEBN plug-in](#3-install-unbbayes-mebn-plug-in)
     - [[Optional] Also install the UnBBayes-PR-OWL2 plug-in to support PR-OWL version 2](#optional-also-install-the-unbbayes-pr-owl2-plug-in-to-support-pr-owl-version-2)
   - [4. Running UnBBayes (with UnBBayes-MEBN plug-in)](#4-running-unbbayes-with-unbbayes-mebn-plug-in)
-    - [Tutorial of UnBBayes-MEBN plug-in](#tutorial-of-unbbayes-mebn-plug-in)
-      - [[Optional] Tutorial of UnBBayes-PR-OWL2 plug-in](#optional-tutorial-of-unbbayes-pr-owl2-plug-in)
+  - [Older releases (binaries on SourceForge)](#older-releases-binaries-on-sourceforge)
+  - [Tutorial of UnBBayes-MEBN plug-in](#tutorial-of-unbbayes-mebn-plug-in)
+    - [[Optional] Tutorial of UnBBayes-PR-OWL2 plug-in](#optional-tutorial-of-unbbayes-pr-owl2-plug-in)
 
 # Installation Instruction of UnBBayes-MEBN plug-in
 
-This document will help you in downloading and installing UnBBayes (core) and UnBBayes-MEBN plug-in (a plug-in for Multi-Entity Bayesian Network).
+This document will help you build and install UnBBayes (core) and the UnBBayes-MEBN plug-in (a plug-in for
+Multi-Entity Bayesian Network). The current code is built from source; the binaries published on SourceForge are older
+(see [Older releases](#older-releases-binaries-on-sourceforge)).
 
-The published binaries are on SourceForge, and the steps below download them from there. To build the core and the plug-in from the source code instead, see [Install and run](../get-started/install.md#option-b-build-from-the-source-code) (core) and [Building a plug-in](building-a-plug-in-with-eclipse.md) (UnBBayes-MEBN, under `modules/unbbayes.prs.mebn` after [PR #144](https://github.com/UnBBayes/unbbayes/pull/144)); the plug-in's zip is then built in its `target/` folder, and you continue with step 3.
+You need [Git](https://git-scm.com/), a JDK and [Maven](https://maven.apache.org/) 3. These steps were run with Java 21.
 
-## 1. Download and install UnBBayes core
+## 1. Build UnBBayes core
 
-1.1. Simply go to the UnBBayes' project page on SourceForge (<https://sourceforge.net/projects/unbbayes/>) and press the
-“Download" button to download the UnBBayes core. 
+```sh
+git clone https://github.com/UnBBayes/unbbayes.git
+cd unbbayes
+mvn -DskipTests install                    # puts the core in your local Maven repository; the plug-in needs it
+mvn -DskipTests package assembly:single    # writes target/unbbayes-<version>-dist.zip
+```
 
-1.2. Extract (unzip) the downloaded file (unbbayes-\<VERSION\>-dist.zip) to some directory in your 
-computer. We suggest you to have full (read/write) permissions in the directory. Make sure there is a directory called
-“plugins” in your UnBBayes installation folder, because plug-ins will be installed there. More details: [Install and run](../get-started/install.md).
+Unzip `target/unbbayes-<version>-dist.zip` to a folder where you have read/write permission. It contains the
+`unbbayes-<version>.jar`, the launchers `unbbayes.sh` and `unbbayes.bat`, and a `plugins` folder, where plug-ins are
+installed. More details: [Install and run](../get-started/install.md#option-b-build-from-the-source-code).
 
+## 2. Build the UnBBayes-MEBN plug-in
 
-## 2. Download UnBBayes-MEBN plug-in
+The plug-in's source is under `modules/unbbayes.prs.mebn` ([PR #144](https://github.com/UnBBayes/unbbayes/pull/144);
+until it is merged, use that pull request's branch).
 
-2.1. Go to UnBBayes' project page on SourceForge (<https://sourceforge.net/projects/unbbayes/>), press “Files”, and then 
-choose “UnBBayes Plugin Framework”, then “Plugins”, then "Probabilistic Networks" and then "MEBN." 
+```sh
+cd modules/unbbayes.prs.mebn
+mvn -DskipTests package assembly:single    # writes target/unbbayes.prs.mebn-<version>-dist.zip
+```
 
-A direct link to this page is: <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/>.
-
-2.2. Choose a folder with the newest version (largest version number). For instance, this wiki assumes you are going to install version 1.18.14 of UnBBayes-MEBN plug-in, therefore, click the "1.18.X" folder.
-
-A direct link to the folder is: <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.18.X/>
-
-2.3. Choose the zip file with the newest version (largest version number). For instance, this wiki assumes you are going to install "unbbayes.prs.mebn-1.18.14-dist.zip." Your download should start in few seconds.
-
-A direct link to the file is: <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.18.X/unbbayes.prs.mebn-1.18.14-dist.zip/download>.
+See [Building a plug-in](building-a-plug-in-with-eclipse.md) for more about building plug-ins.
 
 ## 3. Install UnBBayes-MEBN plug-in
 
-3.1. Extract the zip file (unbbayes.prs.mebn-1.18.14-dist.zip) to the "plugins" folder in your UnBBayes installation folder. Two folders will be created after extracting the zip file: "unbbayes.io.mebn.UbfIO" and "unbbayes.prs.mebn-1.18.14."
+3.1. Extract the zip file (`unbbayes.prs.mebn-<version>-dist.zip`) into the `plugins` folder of your UnBBayes
+installation folder. Two folders are created: `unbbayes.io.mebn.UbfIO` and `unbbayes.prs.mebn-<version>`.
 
-At this point, your "plugins" folder should contain the following folders:
+With core 4.22.19-SNAPSHOT and UnBBayes-MEBN 1.19.15-SNAPSHOT, the `plugins` folder then contains:
 
 * unbbayes.core
 * unbbayes.io.DneIO
+* unbbayes.io.GZIPNetIO
+* unbbayes.io.LibDAIFactorGraphIO
 * unbbayes.io.mebn.UbfIO
 * unbbayes.io.NetIO
 * unbbayes.io.XMLBIFIO
-* unbbayes.prs.mebn-1.18.14
+* unbbayes.prs.mebn-1.19.15-SNAPSHOT
 
-The `plugins` folder of a zip built from the current core (`main`) also has `unbbayes.io.GZIPNetIO` (the zip's content is set by `src/assembly/dist.xml`). A plug-in built from source has the version of its `pom.xml` in its folder name (`unbbayes.prs.mebn-<version>`).
+The plug-in's `plugin.xml` requires the core plug-in `unbbayes.util.extension.core` at the version it was built for
+(4.22.19 here), so build the core and the plug-in from the same checkout.
 
 ### \[Optional\] Also install the UnBBayes-PR-OWL2 plug-in to support PR-OWL version 2
 
 **Optionally**, you may also want to install the *PR-OWL 2 plug-in*, which adds support for the version 2 of [Probabilistic Web Ontology Language](http://pr-owl.org/). This plug-in depends on the UnBBayes-MEBN plug-in, so you'll need to install both UnBBayes-MEBN and PR-OWL 2 plug-in to use them.
-The PR-OWL 2 plug-in is available in the following link, and the same steps you followed for downloading and installing the MEBN plug-in can be also used for downloading and installing the PR-OWL 2 plug-in.
-<https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/PR-OWL2/1.2.X/unofficial_versions/>
 
-If you install the PR-OWL 2 plug-in, then your "plugins" folder should contain the following sub-folders:
+Its source is `modules/unbbayes.gui.mebn.ontology.protege` (1.2.7-SNAPSHOT), but it does not build yet
+([#156](https://github.com/UnBBayes/unbbayes/issues/156)). Until it does, the only binaries are the unofficial versions
+on SourceForge, built for an older UnBBayes-MEBN:
+<https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/PR-OWL2/1.2.X/unofficial_versions/>.
+They are installed like the MEBN plug-in (extract the zip into `plugins`). The old instructions said the `plugins` folder
+then also contains `unbbayes.gui.mebn.ontology.protege-1.2.7` and `unbbayes.io.mebn.UbfIO2`.
 
-* unbbayes.core
-* unbbayes.io.DneIO
-* unbbayes.io.mebn.UbfIO
-* unbbayes.io.NetIO
-* unbbayes.io.XMLBIFIO
-* unbbayes.prs.mebn-1.18.14
-* unbbayes.gui.mebn.ontology.protege-1.2.7
-* unbbayes.io.mebn.UbfIO2
+!!! warning "Not checked"
+    The PR-OWL 2 binaries from SourceForge were not downloaded or installed here, so whether they load with core
+    4.22.19-SNAPSHOT and UnBBayes-MEBN 1.19.15-SNAPSHOT is unknown. For PR-OWL 2 without the GUI, the text-mode plug-in
+    builds from source; see [The "unbbayes.prs.mebn.ontology.prowl2.textmode" plug-in](the-unbbayes-prs-mebn-ontology-prowl2-textmode-plug-in.md).
 
 
 ## 4. Running UnBBayes (with UnBBayes-MEBN plug-in)
 
-We suggest you to run UnBBayes by executing (double-clicking) the "unbbayes.bat" file (in Windows), or by executing the "unbbayes.sh" file in UNIX-like systems (e.g. Linux, Mac from Terminal). These files are placed in your UnBBayes' installation folder, near the main jar file.  On a Mac, you can open from Terminal by using ctrl-click, choosing “Open with…" and browsing to find “Terminal” (usually in the Applications > Utilities folder).
+Run UnBBayes with `unbbayes.sh` (Linux, macOS: `sh unbbayes.sh` in a terminal) or `unbbayes.bat` (Windows), in your
+UnBBayes installation folder. The launchers give Java 1 GB of memory (`-Xmx1024M`); to give more, set `JAVA_OPTS`, for
+example `JAVA_OPTS="-Xmx4G" sh unbbayes.sh`. Double-clicking the jar also works, but then Java may not reserve enough
+memory for some advanced features of UnBBayes-MEBN.
 
-Most systems allow you to execute a Java application simply by double-clicking a jar file, so you may simply double-click the "unbbayes-\<VERSION\>.jar" file (situated in your UnBBayes installation folder). However, if you execute UnBBayes in this way, your Java virtual machine -- by default -- may not reserve enough memory to run some advanced features of UnBBayes-MEBN, so we suggest you to execute the bat or sh file instead.
+Once the UnBBayes window shows up, choose "File > New... > MEBN" in the menu bar to start a new MEBN project.
 
-Once the UnBBayes window shows up, you can go to the menu bar and choose "File > New > MEBN" to start a new MEBN project.
+## Older releases (binaries on SourceForge)
 
-### Tutorial of UnBBayes-MEBN plug-in
+The last published binaries are core 4.22.18 and UnBBayes-MEBN 1.18.14, on SourceForge:
 
-A tutorial on how to use the UnBBayes-MEBN plug-in can be found at <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.14.X/Tutorial_MEBN_SimpleVehicleID.pdf/download>.
+* Core: the "Download" button of <https://sourceforge.net/projects/unbbayes/>; unzip `unbbayes-<VERSION>-dist.zip`.
+* UnBBayes-MEBN: "Files" > "UnBBayes Plugin Framework" > "Plugins" > "Probabilistic Networks" > "MEBN"
+  (<https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/>),
+  then the folder with the largest version, for example
+  [1.18.X](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.18.X/)
+  and [unbbayes.prs.mebn-1.18.14-dist.zip](https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.18.X/unbbayes.prs.mebn-1.18.14-dist.zip/download).
+
+Install them with steps 3 and 4. These links answered on 2026-12-04; the binaries themselves were not re-tested.
+
+## Tutorial of UnBBayes-MEBN plug-in
+
+A tutorial on how to use the UnBBayes-MEBN plug-in (from the 1.14.X folder; the screens may differ in newer versions) can be found at <https://sourceforge.net/projects/unbbayes/files/UnBBayes%20Plugin%20Framework/Plugins/Probabilistic%20Networks/MEBN/1.14.X/Tutorial_MEBN_SimpleVehicleID.pdf/download>.
 
 A tutorial on how to use UnBBayes-MEBN for models with time recursion (those similar to Dynamic Bayesian Networks) can be found at [Dynamic recursive models in UnBBayes-MEBN](dynamic-recursive-models-in-unbbayes-mebn.md)
 
-#### \[Optional\] Tutorial of UnBBayes-PR-OWL2 plug-in 
+### \[Optional\] Tutorial of UnBBayes-PR-OWL2 plug-in 
 
 Similarly, tutorials on how to use the PR-OWL 2 plug-in can also be found in the following links:
 
