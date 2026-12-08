@@ -5,6 +5,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.LearningNode;
@@ -45,6 +47,9 @@ public class PCStable {
 
 	/** The default significance level. */
 	public static final double DEFAULT_ALPHA = 0.05;
+
+	/** Where {@link #learnInto} reports v-structure conflicts and DAG-extension fallbacks. */
+	static final Logger LOGGER = Logger.getLogger(PCStable.class.getName());
 
 	private final ConditionalIndependenceTest test;
 	private final List<String> names;
@@ -322,7 +327,12 @@ public class PCStable {
 		return result;
 	}
 
-	/** @return the edges two v-structures wanted to point both ways; they are left undirected */
+	/**
+	 * The edges two v-structures wanted to point both ways. They are left undirected by the
+	 * v-structure phase; Meek's rules, which run afterwards, may still orient some of them.
+	 *
+	 * @return the conflicting edges of the last run
+	 */
 	public List<String> getConflicts() {
 		return conflicts;
 	}
@@ -377,6 +387,9 @@ public class PCStable {
 	 * Runs PC-stable with a G-squared test on the learning toolkit's data and copies the result onto
 	 * the variables. This is what the "PC-stable" entries of
 	 * {@link unbbayes.learning.AlgorithmController} call.
+	 * <p>
+	 * Callers there see only the nodes, so conflicting v-structures and DAG-extension fallbacks
+	 * (a DAG outside the learned equivalence class) are logged at {@link Level#WARNING}.
 	 *
 	 * @param variables the learning variables; each one's data column is its {@code getPos()}
 	 * @param matrix the data, {@code -1} for missing
@@ -399,9 +412,21 @@ public class PCStable {
 		for (Node node : variables) {
 			names.add(node.getName());
 		}
-		Pdag graph = new PCStable(test, names).setAlpha(alpha).learn();
+		PCStable pc = new PCStable(test, names).setAlpha(alpha);
+		Pdag graph = pc.learn();
+		if (!pc.getConflicts().isEmpty()) {
+			LOGGER.log(Level.WARNING, "PC-stable: conflicting v-structures, edges left undirected: {0}",
+					pc.getConflicts());
+		}
 		if (extendToDag) {
-			graph = graph.toDag().getDag();
+			Pdag.DagExtension extension = graph.toDag();
+			if (!extension.isConsistent()) {
+				LOGGER.log(Level.WARNING,
+						"PC-stable-DAG: the learned graph has no consistent DAG extension, so the DAG is"
+								+ " outside the learned equivalence class: {0}",
+						extension.getWarnings());
+			}
+			graph = extension.getDag();
 		}
 		applyTo(graph, variables);
 		return graph;

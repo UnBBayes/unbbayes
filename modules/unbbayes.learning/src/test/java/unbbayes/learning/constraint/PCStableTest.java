@@ -13,6 +13,9 @@ import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -296,6 +299,74 @@ public class PCStableTest {
 		assertEquals(ASIA_CPDAG.size(), arcs);
 	}
 
+	/**
+	 * Data from the Markov network A - B - C - D - A (A and C independent given B and D, B and D
+	 * given A and C). Its CPDAG is the undirected 4-cycle, which no DAG represents, so
+	 * PC-stable-DAG must fall back and say so in the log.
+	 */
+	@Test
+	public void learnIntoLogsAnInconsistentDagExtension() {
+		String[] names = { "A", "B", "C", "D" };
+		int[][] rows = new int[16][4];
+		int[] counts = new int[16];
+		double[] weights = new double[16];
+		double total = 0;
+		for (int r = 0; r < 16; r++) {
+			int agreements = 0;
+			for (int v = 0; v < 4; v++) {
+				rows[r][v] = (r >> v) & 1;
+			}
+			for (int v = 0; v < 4; v++) {
+				agreements += rows[r][v] == rows[r][(v + 1) % 4] ? 1 : -1;
+			}
+			weights[r] = Math.exp(agreements);
+			total += weights[r];
+		}
+		for (int r = 0; r < 16; r++) {
+			counts[r] = (int) Math.round(1e6 * weights[r] / total);
+		}
+		final List<LogRecord> records = new ArrayList<LogRecord>();
+		Handler handler = new Handler() {
+			@Override
+			public void publish(LogRecord record) {
+				records.add(record);
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() {
+			}
+		};
+		PCStable.LOGGER.addHandler(handler);
+		try {
+			Pdag dag = PCStable.learnInto(binaryNodes(names), rows, counts, rows.length, "0.01",
+					true, true);
+			assertEquals(sorted("A|B", "A|D", "B|C", "C|D"), new ArrayList<String>(skeleton(dag)));
+			assertTrue(dag.isFullyDirected());
+		} finally {
+			PCStable.LOGGER.removeHandler(handler);
+		}
+		assertEquals(1, records.size());
+		assertEquals(Level.WARNING, records.get(0).getLevel());
+		assertTrue(records.get(0).getMessage(), records.get(0).getMessage().contains("PC-stable-DAG"));
+		assertFalse(((List<?>) records.get(0).getParameters()[0]).isEmpty());
+
+		// the CPDAG itself is fine: the undirected 4-cycle, with no conflict to report
+		records.clear();
+		PCStable.LOGGER.addHandler(handler);
+		try {
+			Pdag cpdag = PCStable.learnInto(binaryNodes(names), rows, counts, rows.length, "0.01",
+					true, false);
+			assertEquals(sorted("A -- B", "A -- D", "B -- C", "C -- D"), cpdag.getEdges());
+		} finally {
+			PCStable.LOGGER.removeHandler(handler);
+		}
+		assertTrue(records.isEmpty());
+	}
+
 	@Test(expected = IllegalArgumentException.class)
 	public void aSignificanceLevelOutsideZeroOneIsRejected() {
 		PCStable.parseAlpha("5");
@@ -308,6 +379,19 @@ public class PCStableTest {
 	}
 
 	// ------------------------------------------------------------------ helpers
+
+	private static List<Node> binaryNodes(String... names) {
+		List<Node> list = new ArrayList<Node>();
+		for (int i = 0; i < names.length; i++) {
+			LearningNode node = new LearningNode(names[i], i);
+			node.setPos(i);
+			node.setParticipa(true);
+			node.adicionaEstado("s0");
+			node.adicionaEstado("s1");
+			list.add(node);
+		}
+		return list;
+	}
 
 	private static List<Node> learningNodes(SampledNetwork network) {
 		List<Node> list = new ArrayList<Node>();
