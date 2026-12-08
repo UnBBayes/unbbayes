@@ -191,9 +191,10 @@ modelling. **P2**: advanced. **P3**: leave on desktop for now.
   network.
 - **Risk:** the look work delays features. The plan does the shell and cards first (they touch every
   later slice), then features in small PRs.
-- **Question (Rommel):** approve the direction (D1), the Compact switch (D2), the CPT orientation (D3),
-  Radix (D4, a new dependency) and client-side undo (D5).
-- **Question (Rommel):** the order: look first, then P0 features (recommended), or P0 features first.
+- **Answered (Rommel, 2026-12-08):** he approved the direction in this doc as written, D1 to D6,
+  with no decision changed: the Compact switch (D2), the CPT orientation (D3), Radix (D4, a new
+  dependency) and client-side undo (D5) included.
+- **Answered (Rommel, 2026-12-08):** the order is look first (slices 1 to 3), then the P0 features.
 - **Question:** a server endpoint that lists networks (for the home page). It shows every network on
   the server to anyone who opens the page, which is fine while the server is local only (the
   hosting decision of 2026-12-07); with login it lists only yours.
