@@ -9,6 +9,10 @@ issue #525). Phase 1, the service, is tracked in #715.
   UI text is in English and Portuguese (`src/i18n.ts`). Built with `-Pclient`, it goes into the
   server's jar under `static/`, so one jar serves both (D11); other paths without a file extension
   get its `index.html`, except the service's own (`/api`, `/ws`, `/actuator`, `/v3`, `/swagger-ui`).
+  - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
+    (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
+    back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
+    `reducers.ts` mirrors the action layer and is tested against states recorded from the server.
   - `unbbayes.web.network.NetworkService` runs ops on networks: one single-thread executor per
     open network, each accepted edit appended to the op log (`OpLog`, in memory for now) as the
     next version, resends answered from the log, `busy` when a network's queue is full
