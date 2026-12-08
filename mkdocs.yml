@@ -137,6 +137,7 @@ nav:
           - O Assistente UnBBayes: pt/assistente.md
           - Usar o UnBBayes a partir de um chat com IA: pt/servidor-mcp.md
           - Novidades: pt/novidades.md
+          - De onde vêm os números: pt/procedencia-das-tabelas.md
   - Tutorials:
       - tutorials/index.md
       - Open and save other formats: tutorials/file-formats-tutorial.md

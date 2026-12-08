@@ -141,6 +141,9 @@ um com uma sugestão de correção:
 
 O Assistente do UnBBayes usa a mesma verificação (#720).
 
+`check_network` também conta, para cada nó, as linhas da tabela por fonte (`provenance`), quando o
+modelo registrou de onde vieram os números: veja [De onde vêm os números](procedencia-das-tabelas.md).
+
 ## 5. Por HTTP: ChatGPT, claude.ai e outros aplicativos remotos
 
 Alguns aplicativos não iniciam um programa no seu computador: eles se conectam a um endereço. O

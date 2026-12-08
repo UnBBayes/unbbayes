@@ -58,6 +58,10 @@ import unbbayes.prs.bn.ProbabilisticNode;
  * </ul>
  * Issue #720 wrote the first seven kinds for the Assistant; #734 added the last four for
  * {@code create_network} and the MCP server, so both use this one class.
+ * <p>
+ * The result also has {@code provenance} (#735) when some table has one: for each such node,
+ * how many rows have each source ({@link NetworkSession#provenanceSummary}). It is not a
+ * problem kind, since a network without any provenance (every file made before) is fine.
  */
 public final class CheckActions {
 
@@ -137,7 +141,8 @@ public final class CheckActions {
 							+ "rows that don't sum to 1, parents that make no difference (duplicate rows), "
 							+ "probabilities very close to 0 or 1, states without names, isolated nodes and "
 							+ "parts cut off from the rest, very large tables or cliques, and whether it "
-							+ "compiles. Use it after building a network and when the user asks to check or "
+							+ "compiles. Also counts, per node, the table rows by source (data, literature, llm, "
+							+ "user, none) where set_cpt recorded one. Use it after building a network and when the user asks to check or "
 							+ "fix it, then fix one problem at a time with the edit tools.",
 					Schema.object(), true);
 		}
@@ -161,6 +166,17 @@ public final class CheckActions {
 					.put("compiles", compiles == null ? JSONObject.NULL : (Object) compiles);
 			if (problems.size() > MAX_LISTED) {
 				data.put("notListed", problems.size() - MAX_LISTED);
+			}
+			// where the numbers came from (#735): rows per source, for the tables that have any
+			JSONObject provenance = new JSONObject();
+			for (Node node : net.getNodes()) {
+				JSONObject sources = session.provenanceSummary(node);
+				if (sources != null) {
+					provenance.put(node.getName(), sources);
+				}
+			}
+			if (provenance.length() > 0) {
+				data.put("provenance", provenance);
 			}
 			return ok(summary(problems), data, false);
 		}
