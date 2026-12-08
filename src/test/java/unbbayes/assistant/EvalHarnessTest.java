@@ -476,6 +476,16 @@ public class EvalHarnessTest {
 				EvalRunner.notes(messages));
 	}
 
+	/** Each kind of send-back has its own words in the tools column (#857). */
+	@Test
+	public void notesNameEachKindOfSendBack() {
+		java.util.List<JSONObject> messages = Arrays.asList(
+				new JSONObject().put("role", "user").put("content", Assistant.PROMISE_NOTE),
+				new JSONObject().put("role", "user").put("content", Assistant.NO_TOOLS_NOTE));
+		assertEquals(Arrays.asList("sent back for an announced step", "sent back for no tools", "0 model calls"),
+				EvalRunner.notes(messages));
+	}
+
 	/** Keys come from the environment first, then from the provider's line in the keys file. */
 	@Test
 	public void keysFromEnvironmentOrFile() throws Exception {
