@@ -16,14 +16,16 @@ ten networks (#742); §5.7 ranks the claims by the strength of the evidence.
 
 - **Structure: yes.** Given only variable names and one-line descriptions, Claude Sonnet 5.5
   drew graphs within 0–8 arcs of the truth on ten networks of 8 to 37 nodes, in every run,
-  including two networks written for this evaluation. UnBBayes's own structure learning was 9–67
-  arcs off even with 10,000 rows (§5.2). Haiku's graphs are weaker.
+  including two networks written for this evaluation. On the networks with realistic tables,
+  UnBBayes's own structure learning was 9–67 arcs off even with 10,000 rows. On the perturbed
+  twins, whose random tables make strong dependencies, hill climbing did much better and once
+  beat Sonnet (§5.2). Haiku's graphs are weaker.
 - **Numbers from the model's knowledge: only where common sense pins them.** On Asia it is exact
   because it remembers it. Redraw every table at random (four "perturbed twins") and both Claude
   models are off by 0.25–0.38, whether they answer in text or build a network. Exact inference
   does not fix wrong inputs.
 - **Hybrid works well today.** The model's structure plus data for the numbers comes within 0.01
-  of the true-structure ceiling from 1,000 rows on 7 of 10 networks, and never worse than 0.04.
+  of the true-structure ceiling from 1,000 rows on 8 of 10 networks, and within 0.016 on all.
   With data spread over "business tables" and a read-only SQL tool, Sonnet's networks beat its
   knowledge alone on all 7 networks tested (Haiku on 6). The earlier exception, Ads, was
   run-to-run variance; the arcs the agent loses there follow the layout of the tables (§5.2).
@@ -451,9 +453,14 @@ Ads and 20–28 on Incident.
 What this says:
 
 1. **The model is good at structure, and this holds across runs.** Sonnet's graphs were within
-   0–6 arcs of the truth on every network, with little spread over three runs (0 on Child's 25
-   arcs every time, 4–5 of Insurance's 52, 1–2 of Alarm's 46, 3 on Incident, 3–8 on Ads).
-   UnBBayes's own structure learning with 10,000 rows scored 9–67 on the same networks. Child,
+   0–8 arcs of the truth on every network in every run, with little spread (0 on Child's 25 arcs
+   every time, 4–5 of Insurance's 52, 1–2 of Alarm's 46, 3 on Incident; Ads was the widest, 3, 6
+   and 8). On the networks with realistic tables, UnBBayes's own structure learning with 10,000
+   rows scored 9–67 (Child, Insurance, Alarm, Ads, Incident) and 6–13 on Asia. The perturbed twins
+   tell a different story: hill climbing scored 1 on Asia- and Incident-perturbed, 4 on
+   Child-perturbed and 25 on Insurance-perturbed, and beat Sonnet on Incident-perturbed (1
+   against 3). Random tables make strong dependencies, which data reveals easily; realistic tables
+   have weaker ones, where the learners fail and the model's knowledge pays. Child,
    Insurance and Alarm are public, so their graphs may be partly recalled, but Incident and Ads are
    new and still came out within 3–8 arcs. Haiku is clearly weaker and less stable (SHD 0–13 on Child,
    12–20 on Insurance, 1–3 on Incident).
@@ -463,8 +470,8 @@ What this says:
    so the twins measure "numbers that defy common sense" as much as memorization. Memorization
    proper is clear only on Asia (exactly right). Exact inference does not fix wrong inputs.
 3. **Hybrid is the robust choice, provided the graph is good.** With Sonnet's graph, 1,000 rows
-   reach within 0.01 of the true-structure ceiling on 7 of 10 networks (the others: Ads 0.018,
-   Incident-perturbed 0.025 and Insurance-perturbed 0.036, against 0.008–0.020). Hybrid clearly
+   reach within 0.01 of the true-structure ceiling on 8 of 10 networks, computed from the unrounded
+   means (the others: Incident-perturbed, 0.011 above it, and Insurance-perturbed, 0.016). Hybrid clearly
    beats data alone where structure learning struggles (Asia, Insurance, Alarm: 0.013–0.038
    against 0.039–0.081) and ties it elsewhere. At 100 rows the fixed prior weight helps on all six
    networks whose numbers follow common sense and hurts on all four twins (0.08–0.13 against
@@ -610,7 +617,7 @@ model is a frontier model. Said plainly: for a single textbook question, the gai
   Child and Insurance are less famous than Asia and Alarm, but public. Only Ads and Incident are
   fully new.
 - **Weak baselines for learning.** Data-only structure learning is UnBBayes's K2 and hill
-  climbing; stronger learners (PC, GES, pgmpy) are not compared yet (#742).
+  climbing; stronger learners (PC, GES, pgmpy, causal-learn) are not compared yet (#925).
 
 ### 5.7 What is worth calling out
 
@@ -620,12 +627,16 @@ Ranked by the strength of the evidence, with the caveat that goes with each.
    25–45% right alone, 95–100% with the tool, and much faster (§5.1). The effect is 50 points or
    more on both models. *Caveat:* 20 questions per arm, one run each, given networks; the remaining
    failure is the model not calling the tool.
-2. **An LLM draws far better graphs than UnBBayes's structure learning.** Sonnet: SHD 0–8 on
-   all ten networks in every run, against 9–67 for K2 and hill climbing with 10,000 rows (§5.2).
-   *Caveat:* public graphs may be partly recalled (on the new Ads and Incident, 3–8); the learning
-   baselines are UnBBayes's own, not the best available; Haiku's graphs are clearly worse.
+2. **An LLM draws far better graphs than UnBBayes's structure learning, on realistic tables.**
+   Sonnet: SHD 0–8 on all ten networks in every run. On the five networks with realistic tables
+   and no memorized answer to fall back on (Child, Insurance, Alarm, Ads, Incident), K2 and hill
+   climbing with 10,000 rows were 9–67 off (§5.2). *Caveat:* on the perturbed twins, whose random
+   tables make strong dependencies, hill climbing came close (1–4 arcs on three of them) and beat
+   Sonnet once (Incident-perturbed, 1 against 3); public graphs may be partly recalled (on the new
+   Ads and Incident, 3–8); the learning baselines are UnBBayes's own, not the best available
+   (#925); Haiku's graphs are clearly worse.
 3. **Hybrid (the model's graph, the data's numbers) reaches the ceiling from about 1,000 rows.**
-   Within 0.01 of the true-structure fit on 7 of 10 networks, never worse than 0.04 (§5.2).
+   Within 0.01 of the true-structure fit on 8 of 10 networks, and within 0.016 on all (§5.2).
    *Caveat:* data sampled from the true network; it needs a good graph (Haiku on Insurance stalls),
    and at 100 rows a fixed prior weight hurts whenever the model's numbers are wrong.
 4. **Numbers from the model's knowledge are not reliable on their own.** On every perturbed twin,
@@ -872,7 +883,11 @@ asks what the MCP use cases need from it, and in what order.
 1. **Priors and constraints from the LLM:** required and forbidden arcs and an order in hill
    climbing; Dirichlet priors taken from the current CPTs (the `fit_cpts` of §6.3). This is small
    work in Java (days) and has the most leverage: the literature (§3, findings 5 and 7) and our
-   pilot (§5) point to hybrid as the best route.
+   pilot (§5) point to hybrid as the best route. The evaluation also shows where data-only search
+   is enough: on tables with strong dependencies (the perturbed twins) hill climbing recovered
+   the graph within 1–4 arcs, while on realistic, weaker dependencies it was 9–47 arcs off with
+   10,000 rows. Real domains look like the second case, which is where the LLM's arcs and order
+   are needed.
 2. **Learning from counts and partial tables:** CPTs from aggregate counts (trivial). EM for rows
    with missing values already exists in parameter learning (#363); the work is to expose it
    through `fit_cpts` and test it on partial business tables (days, not weeks).

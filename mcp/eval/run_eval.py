@@ -711,6 +711,10 @@ def setup_build_ads(tasks_path):
 # with every table redrawn, the control for memorized numbers.
 
 BNLEARN_URL = "https://www.bnlearn.com/bnrepository/%s/%s.net.gz"
+# SHA-256 of the decompressed files as downloaded for #742; a changed file fails instead of
+# silently changing the experiment
+BNLEARN_SHA256 = {"child": "7baa8ffe6a52154ce4a3e5dbdbdc1202daba1079f2117d2fb536381d3c5e8fa3",
+                  "insurance": "c9e3bb9b0a144e784cf6f35b56e2703361b2beedac2b260ec86840c8ded0e651"}
 
 # state names renamed in the downloaded copy: the MCP tools take letters, digits and _ only, and the
 # Learning plug-in's data reader splits a value that starts with a digit ("5to12" -> 5, "to12")
@@ -804,11 +808,16 @@ INCIDENT_NETWORK = [
 def fetch_bnlearn(name):
     """Downloads a bnlearn network (Hugin .net) once and renames states the MCP tools reject."""
     import gzip
+    import hashlib
     path = os.path.join(NETS, "true-%s.net" % name)
     if os.path.exists(path):
         return path
     with urllib.request.urlopen(BNLEARN_URL % (name, name), timeout=60) as resp:
-        text = gzip.decompress(resp.read()).decode("utf-8")
+        raw = gzip.decompress(resp.read())
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != BNLEARN_SHA256[name]:
+        raise RuntimeError("%s.net from bnlearn has SHA-256 %s, expected %s" % (name, digest, BNLEARN_SHA256[name]))
+    text = raw.decode("utf-8")
     for old, new in STATE_RENAMES.items():
         text = text.replace('"%s"' % old, '"%s"' % new)
     with open(path, "w") as f:
@@ -1075,6 +1084,7 @@ def make_business_db(name, task, seed=5):
     path = os.path.join(WORK, "business-%s.db" % name)
     if os.path.exists(path):
         return path
+    final, path = path, path + ".%d.tmp" % os.getpid()  # written aside, then moved into place
     rng = random.Random(seed)
     with open(task["data"]["10000"] if "10000" in task["data"] else task["data"][10000]) as f:
         rows = [line.rstrip("\n").split("\t") for line in f if line.strip()]
@@ -1106,7 +1116,8 @@ def make_business_db(name, task, seed=5):
             db.execute("INSERT INTO variable_rates VALUES (?,?,?)", (v, st, round(100.0 * col.count(st) / len(col), 1)))
     db.commit()
     db.close()
-    return path
+    os.replace(path, final)  # atomic: a parallel run never opens a half-written file
+    return final
 
 
 def run_build_messy(model, name, task, rep=1):
@@ -1270,8 +1281,11 @@ def run_conversation(model, name, task, setting, arm, rep=1):
     kind, m = model.split(":", 1)
     use_tools = arm == "tool"
     messages = []
-    mcp = Mcp() if (kind == "ollama" and use_tools) else None
-    chat = ClaudeConversation(m, NETS if use_tools else None) if kind == "claude" else None
+    # given: the network is in work/nets; knowledge: an empty folder of its own, so the true
+    # networks (the answer keys) are out of reach by construction
+    root = NETS if setting == "given" else tempfile.mkdtemp(prefix="converse-", dir=WORK)
+    mcp = Mcp(root) if (kind == "ollama" and use_tools) else None
+    chat = ClaudeConversation(m, root if use_tools else None) if kind == "claude" else None
     answers, turns, usage = [], [], {}
     try:
         for i, (var, state, ev) in enumerate(qs):
