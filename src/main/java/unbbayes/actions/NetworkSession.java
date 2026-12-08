@@ -787,6 +787,22 @@ public class NetworkSession {
 	}
 
 	/**
+	 * Compiles with the network's compilation log on, as the desktop does when its "create log"
+	 * option is set (issue #965), and returns the log. The option is put back afterwards.
+	 */
+	public String compileWithLog() throws ActionException {
+		ProbabilisticNetwork net = requireNetwork();
+		boolean before = net.isCreateLog();
+		net.setCreateLog(true);
+		try {
+			compile();
+			return net.getLog();
+		} finally {
+			net.setCreateLog(before);
+		}
+	}
+
+	/**
 	 * Compiles the network into a junction tree now, after checking it can be: at least one
 	 * node, no cycle, every chance node's table valid, within the limits.
 	 */

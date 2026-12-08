@@ -149,6 +149,14 @@ export interface Messages {
   impactTab: string;
   separationTab: string;
   checkTab: string;
+  treeTab: string;
+  treeHint: string;
+  treeRun: string;
+  treeSummary: (cliques: number, separators: number) => string;
+  treeClique: (index: number, nodes: string, entries: number) => string;
+  treeSeparator: string;
+  treeLog: string;
+  treeLogTruncated: string;
   analysisRunning: string;
   analysisFailed: (error: string) => string;
   analysisOutdated: string;
@@ -411,6 +419,14 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Evidence impact',
     separationTab: 'Independence',
     checkTab: 'Check',
+    treeTab: 'Junction tree',
+    treeHint: 'Compiles the network and shows its junction tree and the compilation log, as the desktop does. Click a clique to ring its nodes.',
+    treeRun: 'Compile and show',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separator' : 'separators'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entries)`,
+    treeSeparator: 'Separator: the nodes this clique shares with the one above',
+    treeLog: 'Compilation log',
+    treeLogTruncated: 'The log is cut here; it lists every table value of a large network.',
     analysisRunning: 'Working…',
     analysisFailed: (error: string) => `The service could not answer: ${error}`,
     analysisOutdated: 'The network changed since this ran.',
@@ -656,6 +672,14 @@ const messages: Record<Locale, Messages> = {
     impactTab: 'Impacto da evidência',
     separationTab: 'Independência',
     checkTab: 'Verificar',
+    treeTab: 'Árvore de junção',
+    treeHint: 'Compila a rede e mostra a árvore de junção e o log de compilação, como no desktop. Clique num clique para destacar os nós dele.',
+    treeRun: 'Compilar e mostrar',
+    treeSummary: (cliques: number, separators: number) => `${cliques} ${cliques === 1 ? 'clique' : 'cliques'}, ${separators} ${separators === 1 ? 'separador' : 'separadores'}.`,
+    treeClique: (index: number, nodes: string, entries: number) => `Clique ${index}: ${nodes} (${entries} entradas)`,
+    treeSeparator: 'Separador: os nós que este clique compartilha com o de cima',
+    treeLog: 'Log de compilação',
+    treeLogTruncated: 'O log foi cortado aqui; ele lista todos os valores das tabelas de uma rede grande.',
     analysisRunning: 'Calculando…',
     analysisFailed: (error: string) => `O serviço não conseguiu responder: ${error}`,
     analysisOutdated: 'A rede mudou depois desta análise.',

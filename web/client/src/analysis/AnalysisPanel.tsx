@@ -10,6 +10,7 @@ import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
 import type { NetworkDoc } from '../protocol/types';
 import { Icon } from '../shell/Icon';
+import { treeRows, type JunctionTreeData } from './junctionTree';
 import {
   findingText,
   impactTargets,
@@ -26,7 +27,7 @@ import {
 } from './analysis';
 import './analysis.css';
 
-export type AnalysisTab = 'impact' | 'separation' | 'check';
+export type AnalysisTab = 'impact' | 'separation' | 'check' | 'tree';
 
 export interface AnalysisPanelProps {
   store: NetworkStore;
@@ -81,6 +82,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
     ['impact', messages.impactTab],
     ['separation', messages.separationTab],
     ['check', messages.checkTab],
+    ['tree', messages.treeTab],
   ];
   return (
     <aside className="analysis-panel" aria-label={messages.analysisLabel}>
@@ -99,6 +101,7 @@ export function AnalysisPanel({ store, doc, messages, enabled, onFind, onHighlig
         {tab === 'impact' && <ImpactTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'separation' && <SeparationTab key={key} node={node} store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
         {tab === 'check' && <CheckTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
+        {tab === 'tree' && <TreeTab store={store} doc={doc} messages={messages} enabled={enabled} onFind={onFind} onHighlight={onHighlight} />}
       </div>
     </aside>
   );
@@ -384,6 +387,59 @@ function CheckTab({ store, doc, messages, enabled, onFind, onHighlight }: TabPro
             ))}
           </ul>
           {result.notListed > 0 && <p className="ub-hint">{messages.checkMore(result.notListed)}</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * The junction tree and the desktop's compilation log (#965): the cliques as a tree, linked by
+ * their separators; clicking a clique rings its nodes on the canvas.
+ */
+function TreeTab({ store, doc, messages, onHighlight }: TabProps) {
+  const read = useRead<JunctionTreeData>(store, doc);
+  const run = () => read.start('junction_tree', null);
+  const result = read.run?.outcome?.ok ? read.run.outcome.data : null;
+  const [picked, setPicked] = useState<number | null>(null);
+  const rows = result ? treeRows(result) : [];
+  useEffect(() => {
+    const clique = result?.cliques.find((c) => c.index === picked);
+    onHighlight(clique ? clique.nodes : []);
+  }, [result, picked, onHighlight]);
+
+  return (
+    <>
+      <p className="ub-hint">{messages.treeHint}</p>
+      <div className="panel-row">
+        <button type="button" className="ub-button primary" disabled={doc.nodes.length === 0} onClick={() => { setPicked(null); run(); }}>
+          {messages.treeRun}
+        </button>
+      </div>
+      <Status run={read.run} outdated={read.outdated} messages={messages} onRerun={run} />
+      {result && (
+        <div className="analysis-result">
+          <p className="analysis-headline">{messages.treeSummary(result.cliques.length, result.separators.length)}</p>
+          <ul className="junction-tree" aria-label={messages.treeTab}>
+            {rows.map(({ clique, depth, separator }) => (
+              <li key={clique.index} style={{ paddingLeft: `${depth * 16}px` }}>
+                {separator && <span className="junction-separator" title={messages.treeSeparator}>{`[${separator.nodes.join(', ')}]`}</span>}
+                <button
+                  type="button"
+                  className="analysis-node"
+                  aria-pressed={picked === clique.index}
+                  onClick={() => setPicked((p) => (p === clique.index ? null : clique.index))}
+                >
+                  {messages.treeClique(clique.index, clique.nodes.join(', '), clique.entries)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <details className="junction-log">
+            <summary>{messages.treeLog}</summary>
+            <pre>{result.log}</pre>
+            {result.logTruncated && <p className="ub-hint">{messages.treeLogTruncated}</p>}
+          </details>
         </div>
       )}
     </>

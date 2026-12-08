@@ -32,6 +32,7 @@ public final class InferenceActions {
 	public static List<Action> all() {
 		List<Action> ret = new ArrayList<Action>();
 		ret.add(new Compile());
+		ret.add(new JunctionTreeView());
 		ret.add(new SetEvidence());
 		ret.add(new ClearEvidence());
 		ret.add(new Query());
