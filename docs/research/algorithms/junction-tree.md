@@ -1,6 +1,6 @@
 # The junction tree, from theory to code
 
-**Status:** Draft — **Issue:** [#805](https://github.com/UnBBayes/unbbayes/issues/805) (part of
+**Status:** Reviewed — **Issue:** [#805](https://github.com/UnBBayes/unbbayes/issues/805) (part of
 [#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-06 —
 **Code:** [`JunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java),
 [`JunctionTree`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java),

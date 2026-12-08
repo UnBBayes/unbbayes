@@ -25,7 +25,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 
 | Note | Status | Issue |
 |---|---|---|
-| [The junction tree, from theory to code](algorithms/junction-tree.md) | Draft | [#805](https://github.com/UnBBayes/unbbayes/issues/805) |
+| [The junction tree, from theory to code](algorithms/junction-tree.md) | Reviewed | [#805](https://github.com/UnBBayes/unbbayes/issues/805) |
 
 ## Performance studies
 
