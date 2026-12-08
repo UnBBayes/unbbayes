@@ -78,6 +78,52 @@ without a model.
 
 ## Results
 
+### All 39 tasks on main (2026-12-07)
+
+The first run of every task on one build: main after the assistant stack (#823) and the stricter fix
+and explain graders (#834). Three runs per model, locally on an Apple-silicon Mac (Ollama), with
+`-Dunbbayes.eval.runs=3`. Other evaluations shared the Ollama server part of the time, so the times
+are only a rough guide. The sections after this one are older, per-feature runs; where they differ,
+these numbers replace them. Their fix and explain scores came from the looser graders.
+
+| Kind | qwen3.5:9b | nemotron-3.5-lightning:30b |
+|---|---|---|
+| Probabilities | 8 / 8 | 8 / 8 |
+| D-separation | 5-6 / 6 | 4-6 / 6 |
+| Docs | 6 / 6 | 6 / 6 |
+| Edits | 3-4 / 4 | 4 / 4 |
+| Show | 1-3 / 3 | 2-3 / 3 |
+| Build | 1-2 / 3 | 2-3 / 3 |
+| Fix | 2-3 / 3 | 2-3 / 3 |
+| Explain | 2-3 / 3 | 2-3 / 3 |
+| Elicit | 2-3 / 3 | 1-2 / 3 |
+| **All, per run (min-max)** | **33-36 / 39** | **34-37 / 39** |
+| Median time per task (run 1) | 5 s | 20 s |
+
+The two models are within a task or two of each other, which three runs can't separate. qwen3.5:9b
+stays the suggested model: about four times faster for the same score.
+
+What the failures show:
+
+- **qwen3.5:9b announces a step, then stops.** Its typical failure is a reply that says what it will do
+  next ("Now I'll add the next node, Bronchitis:"; "I'll set the evidence, then ... evidence_impact")
+  and ends there without the tool call. All four failures of the run the report details (an edit, a
+  show, a build and an explanation) are this; the report doesn't quote the answers of the other runs.
+  The send-back notes don't catch this case, because the reply has no numbers and the network is not
+  empty.
+- **nemotron-3.5-lightning:30b asks instead of acting.** In hands-fix-2 it found the isolated node,
+  then asked whether to connect it, although the question had said what Fever is and given the
+  numbers. In two d-separation failures it reasoned about the graph and called `d_separated` with other
+  arguments than the question's.
+- **nemotron on hands-elicit-2: no run passed.** It called `set_cpt_noisy_or` after the user's
+  numbers, but the table's first row came out at 0.988 where the user's numbers give 0.987. 0.988 is
+  exactly what the three causes give with no leak (1 - 0.6 x 0.2 x 0.1), so it most likely left the
+  user's 5% leak out. The grader is right to fail it; the report shows only the first wrong row.
+- **Both:** every probability and docs task passed in every run; the hands-on kinds are where the
+  models still differ from run to run.
+
+### Earlier per-feature runs
+
 The models ran locally on an Apple-silicon Mac (Ollama), on 2026-12-05, with the lenient-arguments
 fix (#651).
 
