@@ -12,6 +12,9 @@ issue #525). Phase 1, the service, is tracked in #715.
   - `src/theme/`: the design tokens (`tokens.css`, the desktop's `CanvasPalette` as CSS variables,
     checked by `tokens.test.ts`), light and dark themes (`theme.ts`: the user's choice or the
     system's), and Inter (design `docs/design/web-editor-ux.md`, #897).
+  - `src/shell/`: the app shell (#898): top bar with the export menu (Radix), the tool rail
+    (select, chance node with N, zoom, fit), the status bar, and `Icon`, which reads the desktop's
+    SVG icons from `src/main/resources/icons/svg` at build time.
   - `src/protocol/`: the editing protocol's client. `NetworkStore` keeps the confirmed network
     (the server's `state` plus accepted ops), this client's pending ops shown at once and rolled
     back when rejected, and beliefs by version; it reconnects and resends edits and reads by `clientOpId`, reads stale tables again, and settles what is waiting when closed.
