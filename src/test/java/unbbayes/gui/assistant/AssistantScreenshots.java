@@ -61,6 +61,10 @@ public class AssistantScreenshots {
 		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
 			elicit(theme, new File(out, "assistant-elicit-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
 		}
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			lesson(theme, Locale.ENGLISH, new File(out, "assistant-lesson-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
+		lesson(Theme.LIGHT, new Locale("pt", "BR"), new File(out, "assistant-lesson-pt-light.png"));
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -499,6 +503,41 @@ public class AssistantScreenshots {
 			AssistantWindow.preferences = saved;
 			node.removeNode();
 		}
+	}
+
+	/**
+	 * A lesson (issue #914): "Your first network" started from the Lessons list opens asia, the
+	 * user read step 1 and pressed Next, pressed Check on step 2 before compiling, and asked
+	 * for the hint. The lesson bar is above the message box.
+	 */
+	private static void lesson(Theme theme, Locale locale, File file) throws Exception {
+		Object[] opened = openAsia(theme, locale, new ScriptedTransport());
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		AssistantPanel panel = assistant.getPanel();
+		SwingUtilities.invokeAndWait(() -> {
+			for (javax.swing.JInternalFrame w : frame.getDesktop().getAllFrames()) {
+				w.dispose(); // the lesson opens its own copy of asia
+			}
+			panel.showLessons();
+			panel.clickLinkForTest(AssistantPanel.LINK + "lesson/first-network");
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				frame.getDesktop().getSelectedFrame().setMaximum(true);
+			} catch (java.beans.PropertyVetoException e) {
+				throw new RuntimeException(e);
+			}
+			panel.checkLesson(); // step 1 only asks to look: Next
+			panel.checkLesson(); // step 2 before compiling: not yet
+			panel.lessonHint();
+		});
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(panel::scrollToEnd);
+		Thread.sleep(200);
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
 	}
 
 	/** Opens the main window with asia maximized and the assistant docked; returns {frame, assistant}. */

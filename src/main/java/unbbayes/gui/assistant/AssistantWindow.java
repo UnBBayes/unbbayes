@@ -82,6 +82,32 @@ public class AssistantWindow {
 				frame.new OpenFileUsingModulesActionListener(null).actionPerformed(null);
 				return true;
 			}
+
+			/**
+			 * Copies the lesson's network to ~/.unbbayes/lessons, so the user can save their own
+			 * copy, and opens it in a new window (#914).
+			 */
+			public AssistantPanel.Target openLesson(String resource) {
+				try {
+					java.io.File file = lessonFile(resource);
+					if (file == null) {
+						return null;
+					}
+					// as File > Open does with the network module: it reads the file into a new window
+					unbbayes.util.extension.UnBBayesModule window = frame.getController().loadNet(file,
+							new unbbayes.gui.NetworkWindow(new unbbayes.prs.bn.ProbabilisticNetwork("lesson")));
+					if (window == null) {
+						return null;
+					}
+					window.setFile(file);
+					frame.addWindow(window);
+					window.setVisible(true);
+					window.setSelected(true);
+					return selected(frame, registry);
+				} catch (java.io.IOException | java.beans.PropertyVetoException e) {
+					return null;
+				}
+			}
 		};
 		panel = new AssistantPanel(targets, settingsFolder, transport, locale);
 		panel.setMinimumSize(new Dimension(320, 300));
@@ -99,6 +125,30 @@ public class AssistantWindow {
 				hide();
 			}
 		});
+	}
+
+	/**
+	 * A lesson's network, copied from the lessons folder on the classpath to
+	 * {@code ~/.unbbayes/lessons/} (#914).
+	 *
+	 * @param resource a file name in {@link unbbayes.assistant.Lesson#FOLDER}
+	 * @return the copy, or null if there is no such file
+	 */
+	static java.io.File lessonFile(String resource) throws java.io.IOException {
+		if (!resource.matches("[A-Za-z0-9_.-]+")) {
+			return null;
+		}
+		try (java.io.InputStream in = AssistantWindow.class
+				.getResourceAsStream(unbbayes.assistant.Lesson.FOLDER + resource)) {
+			if (in == null) {
+				return null;
+			}
+			java.io.File folder = new java.io.File(System.getProperty("user.home"), ".unbbayes/lessons");
+			folder.mkdirs();
+			java.io.File file = new java.io.File(folder, resource);
+			java.nio.file.Files.copy(in, file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			return file;
+		}
 	}
 
 	/** The selected editor window as a target, or null if it is not a supported network. */

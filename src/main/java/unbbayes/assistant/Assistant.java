@@ -535,6 +535,18 @@ public class Assistant {
 		messages.add(new JSONObject().put("role", "system").put("content", systemPrompt(this.locale, askFirst)));
 	}
 
+	/**
+	 * Adds a lesson's context to the instructions (#914), replacing any earlier one; null removes
+	 * it. The panel calls it when a lesson starts, moves to the next step or ends, so the model
+	 * knows what the user is doing without deciding when a step is done.
+	 *
+	 * @param context {@link LessonRun#context(Locale)}, or null when no lesson runs
+	 */
+	public void setLesson(String context) {
+		String base = systemPrompt(locale, askFirst);
+		messages.get(0).put("content", context == null ? base : base + "\n" + context);
+	}
+
 	/** Hears each part of a turn as it happens; null for none. */
 	public void setListener(Listener listener) {
 		this.listener = listener == null ? new Listener() {

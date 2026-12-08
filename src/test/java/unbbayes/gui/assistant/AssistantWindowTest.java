@@ -150,4 +150,52 @@ public class AssistantWindowTest {
 			}
 		});
 	}
+
+	/**
+	 * A lesson's network is copied out of the lessons folder into ~/.unbbayes/lessons (#914);
+	 * names that are not plain file names, and files that aren't there, give null.
+	 */
+	@Test
+	public void lessonNetworksAreCopiedToTheUsersFolder() throws Exception {
+		String home = System.getProperty("user.home");
+		java.io.File fake = java.nio.file.Files.createTempDirectory("home").toFile();
+		System.setProperty("user.home", fake.getPath());
+		try {
+			java.io.File file = AssistantWindow.lessonFile("asia.net");
+			assertNotNull(file);
+			assertEquals(new java.io.File(fake, ".unbbayes/lessons/asia.net"), file);
+			assertTrue(new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8").contains("node"));
+			assertNull(AssistantWindow.lessonFile("../index.json"));
+			assertNull(AssistantWindow.lessonFile("missing.net"));
+		} finally {
+			System.setProperty("user.home", home);
+		}
+	}
+
+	/** Starting a lesson that begins with asia opens asia in a new, selected window (#914). */
+	@Test
+	public void aLessonOpensItsNetworkInTheMainWindow() throws Throwable {
+		final String home = System.getProperty("user.home");
+		System.setProperty("user.home", java.nio.file.Files.createTempDirectory("home").toString());
+		try {
+			EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+				public void run() {
+					AssistantWindow.open(frame);
+					AssistantWindow.current().getPanel()
+							.clickLinkForTest(AssistantPanel.LINK + "lesson/first-network");
+				}
+			});
+			EdtTestSupport.settle();
+			EdtTestSupport.runOnEdt(new EdtTestSupport.EdtTask() {
+				public void run() {
+					JInternalFrame selected = frame.getDesktop().getSelectedFrame();
+					assertTrue(String.valueOf(selected), selected instanceof NetworkWindow);
+					assertNotNull(((NetworkWindow) selected).getNet().getNode("X"));
+					assertNotNull(AssistantWindow.current().getPanel().getLessonForTest());
+				}
+			});
+		} finally {
+			System.setProperty("user.home", home);
+		}
+	}
 }

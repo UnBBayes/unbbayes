@@ -174,6 +174,36 @@ was stopped, so it doesn't pick the work back up unless you ask.
 ![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-light.png#only-light)
 ![While the assistant writes its next step, the send button is the Stop button](../assets/user-guide/assistant-stop-dark.png#only-dark)
 
+## Learn with a lesson
+
+**Lessons**, at the top of the panel, lists short lessons built from the tutorials:
+
+- **Your first network**: open chest-clinic, compile it, enter evidence, and watch one
+  explanation explain another away.
+- **Build it yourself**: a two-node network by hand, from nodes to a question.
+- **Big tables with noisy-OR**: fill an 8-row table from four numbers.
+- **Meet the assistant**: what the assistant does in your window.
+
+Click one to start. The lesson opens the network it needs (a copy of an example is saved in
+`~/.unbbayes/lessons`, or a new network) and posts its first step. The lesson bar, above the
+message box, shows where you are:
+
+- **Check** looks at your network and window. If the step is done, the next one appears; if
+  not, it says what is still missing, for example "The network isn't compiled yet."
+  Steps that only ask you to look have **Next** instead.
+- **Hint** gives a nudge for the step.
+- **End** stops the lesson. The network and the conversation stay.
+
+Ask the assistant anything along the way: it knows which step you are on, explains why it
+matters, and gives a hint before doing it for you. It does the step with its tools only if you
+ask. It never decides whether a step is done: **Check** does, in code, so a lesson goes the
+same with any model, or with none.
+
+![A lesson: step 2 asks to compile; Check says the network isn't compiled yet, and the hint
+follows](../assets/user-guide/assistant-lesson-light.png#only-light)
+![A lesson: step 2 asks to compile; Check says the network isn't compiled yet, and the hint
+follows](../assets/user-guide/assistant-lesson-dark.png#only-dark)
+
 ## Good to know
 
 - The card's **Undo** takes back only its own change. If you edited the network after it,
