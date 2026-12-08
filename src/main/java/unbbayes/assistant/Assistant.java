@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.swing.undo.UndoableEdit;
 
@@ -99,6 +100,33 @@ public class Assistant {
 			+ "again.)";
 	/** Shorter text answers than this on an empty network are let through: a greeting or a redirect. */
 	static final int NO_TOOLS_MIN_LENGTH = 160;
+	/**
+	 * Sent once per message when a text-only reply ends by saying what the model will do next
+	 * (#857). In the evaluation on main, all four of qwen3.5:9b's failures in one run were
+	 * replies like "Now I'll add the next node, Bronchitis:" with no tool call, so the turn
+	 * ended halfway. See {@link #announcesNextStep(String)}.
+	 */
+	static final String PROMISE_NOTE = "(UnBBayes: your reply was not shown to the user. It ends by saying "
+			+ "what you will do next, but you made no tool call, so nothing happened. Do that step now with the "
+			+ "tools. If the work is already done, say so plainly instead.)";
+	/** How much of the end of a reply {@link #announcesNextStep(String)} looks at, in characters. */
+	static final int PROMISE_TAIL = 400;
+	/**
+	 * Words near the end of a reply that mean it hands over to the user (an offer, a question or a
+	 * request such as "please tell me how likely..."), so a promise before them is not a step left
+	 * undone. English and Portuguese, lower case.
+	 */
+	private static final Pattern HANDS_OVER = Pattern.compile(
+			"let me know|would you like|do you want|if you(?:'d| would)? like|if you want|shall i|should i"
+					+ "|want me to|tell me|please|quer que|gostaria|se quiser|se preferir|me avise|me diga|diga-me"
+					+ "|por favor|informe|posso\\b");
+	/**
+	 * A promise of a next step: "I'll", "let me", "now I", "next, I", "I need to", "let's", and
+	 * in Portuguese "vou" (as in "agora vou"), "vamos", "preciso".
+	 */
+	private static final Pattern PROMISE = Pattern.compile(
+			"\\b(?:i'll|i will|i'm going to|i am going to|let me|let's|i need to|now i|next,? i|then i"
+					+ "|first,? i|vou|vamos|preciso)\\b");
 	/** What {@link Workspace#SHOW} does, for the model. */
 	static final String SHOW_DESCRIPTION = "Works in the user's window, so they watch it happen: compiles the "
 			+ "network if needed (the window switches to run mode with probability bars), removes the evidence in "
@@ -990,6 +1018,12 @@ public class Assistant {
 					messages.add(new JSONObject().put("role", "user").put("content", NO_TOOLS_NOTE));
 					continue;
 				}
+				if (!sentBack && round < MAX_ROUNDS - 1 && announcesNextStep(reply.getText())) {
+					// said what it would do next, then stopped (#857): once per message, back to the tools
+					sentBack = true;
+					messages.add(new JSONObject().put("role", "user").put("content", PROMISE_NOTE));
+					continue;
+				}
 				return finish(reply.getText(), steps, null, made, sources);
 			}
 			if (!askFirst) {
@@ -1198,6 +1232,32 @@ public class Assistant {
 	 * True if the workspace's network has no nodes. Asked of the workspace directly, so the
 	 * conversation and the known numbers do not change; false if it cannot tell.
 	 */
+	/**
+	 * Whether a reply ends by announcing a step it did not take (#857): it ends with a colon
+	 * ("Now I'll add the next node, Bronchitis:"), or its last {@value #PROMISE_TAIL} characters
+	 * promise one ("I'll set the evidence, then ... evidence_impact"). A reply that ends with a
+	 * question, or hands over to the user near its end ("let me know", "would you like", "se
+	 * quiser"), is not one: the user has the next move.
+	 *
+	 * @param text the reply's text, may be null
+	 * @return true when the reply promises a next step and should go back to the tools
+	 */
+	static boolean announcesNextStep(String text) {
+		if (text == null) {
+			return false;
+		}
+		String t = text.trim();
+		if (t.isEmpty() || t.endsWith("?")) {
+			return false;
+		}
+		String tail = t.substring(Math.max(0, t.length() - PROMISE_TAIL)).toLowerCase(Locale.ROOT)
+				.replace('\u2019', '\''); // a curly apostrophe, as in "I\u2019ll"
+		if (HANDS_OVER.matcher(tail).find()) {
+			return false;
+		}
+		return t.endsWith(":") || PROMISE.matcher(tail).find();
+	}
+
 	private boolean networkIsEmpty() {
 		try {
 			ActionResult r = workspace.read("describe_network", new JSONObject());
