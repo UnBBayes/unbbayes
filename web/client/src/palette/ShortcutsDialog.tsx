@@ -23,6 +23,8 @@ export function shortcutList(messages: Messages): [string, string][] {
     ['Delete', messages.shortcutDelete],
     ['V', messages.toolSelect],
     ['N', messages.toolChance],
+    ['D', messages.toolDecision],
+    ['U', messages.toolUtility],
     ['L', messages.autoLayout],
     ['Escape', messages.shortcutEscape],
     ['Alt+click', messages.shortcutRuleOut],

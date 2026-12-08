@@ -49,7 +49,22 @@ export interface Messages {
   statesDuplicate: string;
   statesResetTable: string;
   tableHeading: string;
-  tableOnlyChance: string;
+  /** Influence diagrams (#908). */
+  utilityTableHeading: string;
+  decisionNoTable: string;
+  utilityDefault: string;
+  utilityHeading: string;
+  utilityCellLabel: (row: number) => string;
+  utilityMustBeNumber: string;
+  optionsHeading: string;
+  toolDecision: string;
+  toolUtility: string;
+  newDecisionBase: string;
+  newUtilityBase: string;
+  utilityNoChildren: (name: string) => string;
+  expectedUtilityOf: (node: string, option: string, value: string) => string;
+  bestOption: string;
+  noExpectedUtilities: (error: string) => string;
   tableLoading: string;
   tableDefault: string;
   cellLabel: (state: string, row: number) => string;
@@ -87,6 +102,11 @@ export interface Messages {
   clearAll: string;
   evidenceHint: string;
   noMatch: string;
+  evidenceOrder: string;
+  orderGraph: string;
+  orderAlphabetical: string;
+  orderEvidenceFirst: string;
+  orderFile: string;
   showLeftPanel: string;
   hideLeftPanel: string;
   softEvidence: string;
@@ -322,7 +342,21 @@ const messages: Record<Locale, Messages> = {
     statesDuplicate: 'Each state needs a different name.',
     statesResetTable: 'Adding or removing states resizes this table and the tables of its children; set them again afterwards.',
     tableHeading: 'Probability table',
-    tableOnlyChance: 'Only chance nodes have a probability table here.',
+    utilityTableHeading: 'Utility table',
+    decisionNoTable: 'A decision has no table: its options are chosen, and the expected utilities show which is best.',
+    utilityDefault: 'Every utility is still 0: type the payoff for each combination.',
+    utilityHeading: 'Utility',
+    utilityCellLabel: (row: number) => `Utility, row ${row}`,
+    utilityMustBeNumber: 'Each utility must be a number (negative values are fine).',
+    optionsHeading: 'Options',
+    toolDecision: 'Decision node (D): click the canvas to place it',
+    toolUtility: 'Utility node (U): click the canvas to place it',
+    newDecisionBase: 'Decision',
+    newUtilityBase: 'Utility',
+    utilityNoChildren: (name: string) => `${name} is a utility node: arcs can go into it, not out of it.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Expected utility of ${node} = ${option}: ${value}`,
+    bestOption: 'best',
+    noExpectedUtilities: (error: string) => `No expected utilities yet: ${error}`,
     tableLoading: 'Loading the table…',
     tableDefault: 'This is still the default table: every row is uniform.',
     cellLabel: (state: string, row: number) => `P(${state}), row ${row}`,
@@ -357,6 +391,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Clear all',
     evidenceHint: 'Click a state to observe it, Alt-click to rule it out; click again to clear.',
     noMatch: 'No node matches the filter.',
+    evidenceOrder: 'Order',
+    orderGraph: 'Graph position',
+    orderAlphabetical: 'Alphabetical',
+    orderEvidenceFirst: 'Evidence first',
+    orderFile: 'File order',
     showLeftPanel: 'Show the evidence panel',
     hideLeftPanel: 'Hide the evidence panel',
     softEvidence: 'soft evidence',
@@ -520,7 +559,7 @@ const messages: Record<Locale, Messages> = {
     fitView: 'Fit the network on screen',
     exportMenu: 'Export',
     userGuide: 'User guide',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/user-guide/web-editor/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
     dismiss: 'Dismiss',
     viewLabel: 'Node view',
@@ -570,7 +609,21 @@ const messages: Record<Locale, Messages> = {
     statesDuplicate: 'Cada estado precisa de um nome diferente.',
     statesResetTable: 'Adicionar ou remover estados redimensiona esta tabela e as tabelas dos filhos; defina-as de novo depois.',
     tableHeading: 'Tabela de probabilidades',
-    tableOnlyChance: 'Aqui, só nós de chance têm tabela de probabilidades.',
+    utilityTableHeading: 'Tabela de utilidades',
+    decisionNoTable: 'Uma decisão não tem tabela: suas opções são escolhidas, e as utilidades esperadas mostram a melhor.',
+    utilityDefault: 'Todas as utilidades ainda são 0: digite o retorno de cada combinação.',
+    utilityHeading: 'Utilidade',
+    utilityCellLabel: (row: number) => `Utilidade, linha ${row}`,
+    utilityMustBeNumber: 'Cada utilidade deve ser um número (valores negativos são aceitos).',
+    optionsHeading: 'Opções',
+    toolDecision: 'Nó de decisão (D): clique no canvas para colocá-lo',
+    toolUtility: 'Nó de utilidade (U): clique no canvas para colocá-lo',
+    newDecisionBase: 'Decisao',
+    newUtilityBase: 'Utilidade',
+    utilityNoChildren: (name: string) => `${name} é um nó de utilidade: arcos podem entrar nele, não sair.`,
+    expectedUtilityOf: (node: string, option: string, value: string) => `Utilidade esperada de ${node} = ${option}: ${value}`,
+    bestOption: 'melhor',
+    noExpectedUtilities: (error: string) => `Ainda sem utilidades esperadas: ${error}`,
     tableLoading: 'Carregando a tabela…',
     tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
     cellLabel: (state: string, row: number) => `P(${state}), linha ${row}`,
@@ -605,6 +658,11 @@ const messages: Record<Locale, Messages> = {
     clearAll: 'Limpar tudo',
     evidenceHint: 'Clique num estado para observá-lo, Alt+clique para descartá-lo; clique de novo para limpar.',
     noMatch: 'Nenhum nó corresponde ao filtro.',
+    evidenceOrder: 'Ordem',
+    orderGraph: 'Posição no grafo',
+    orderAlphabetical: 'Alfabética',
+    orderEvidenceFirst: 'Evidências primeiro',
+    orderFile: 'Ordem do arquivo',
     showLeftPanel: 'Mostrar o painel de evidências',
     hideLeftPanel: 'Ocultar o painel de evidências',
     softEvidence: 'evidência suave',
@@ -768,7 +826,7 @@ const messages: Record<Locale, Messages> = {
     fitView: 'Ajustar a rede à tela',
     exportMenu: 'Exportar',
     userGuide: 'Guia do usuário',
-    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/',
+    userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/editor-web/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
     dismiss: 'Fechar',
     viewLabel: 'Exibição dos nós',

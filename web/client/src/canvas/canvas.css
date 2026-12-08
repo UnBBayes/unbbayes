@@ -513,3 +513,18 @@ button.belief-soft:hover {
   color: var(--ub-warning);
   font-weight: 600;
 }
+
+/* influence diagrams (#908): a decision's best option, and a utility card without bars */
+.belief-bar.best .belief-state,
+.belief-bar.best .belief-value {
+  font-weight: 700;
+  color: var(--ub-text);
+}
+
+.belief-node.kind-utility .belief-node-name {
+  border-bottom: 0;
+}
+
+.editor-eu-problem {
+  color: var(--ub-muted);
+}
