@@ -16,6 +16,9 @@ import { stateMarks, takesEvidence, type BeliefFlowNode } from './graph';
 export type NodeView = 'beliefs' | 'compact';
 export const NodeViewContext = createContext<NodeView>('beliefs');
 
+/** Nodes an analysis result is about (#907), drawn with a ring. */
+export const HighlightContext = createContext<ReadonlySet<string>>(new Set());
+
 function percent(p: number): string {
   // as the desktop's cards: whole numbers at the ends, one decimal elsewhere
   if (p >= 0.99995) {
@@ -35,6 +38,7 @@ function kind(type: string): 'chance' | 'decision' | 'utility' {
 export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
   const evidence = useContext(EvidenceContext);
   const view = useContext(NodeViewContext);
+  const highlighted = useContext(HighlightContext).has(data.name);
   const observed = data.finding !== null;
   const soft = data.finding !== null && typeof data.finding === 'object' && 'likelihood' in data.finding;
   const hard = observed && !soft && typeof data.finding === 'string';
@@ -50,6 +54,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
     selected ? 'selected' : '',
     data.stale ? 'stale' : '',
     observed ? 'observed' : '',
+    highlighted ? 'highlighted' : '',
   ]
     .filter(Boolean)
     .join(' ');

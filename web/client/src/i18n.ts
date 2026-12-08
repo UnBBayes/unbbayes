@@ -91,6 +91,47 @@ export interface Messages {
   hideLeftPanel: string;
   softEvidence: string;
   clearEvidence: string;
+  /** Analysis panel (#907). */
+  analysisLabel: string;
+  showAnalysis: string;
+  hideAnalysis: string;
+  impactTab: string;
+  separationTab: string;
+  checkTab: string;
+  analysisRunning: string;
+  analysisFailed: (error: string) => string;
+  analysisOutdated: string;
+  analysisRerun: string;
+  impactHint: string;
+  impactNoTarget: string;
+  impactTarget: string;
+  impactState: string;
+  impactRun: string;
+  impactHeadline: (target: string, state: string, withAll: string, prior: string) => string;
+  impactNoEvidence: string;
+  impactFinding: string;
+  impactWithout: string;
+  impactChange: string;
+  impactSeparated: string;
+  percentagePoints: (value: string) => string;
+  separationHint: string;
+  nodeHeading: string;
+  separationRole: (role: 'x' | 'y' | 'z') => string;
+  separationRoleOf: (node: string, role: 'x' | 'y' | 'z') => string;
+  separationRun: string;
+  separationNeedsX: string;
+  separationYes: (x: string, y: string, z: string) => string;
+  separationNo: (x: string, y: string, z: string) => string;
+  separationFromX: (x: string) => string;
+  separationNone: string;
+  checkHint: string;
+  checkRun: string;
+  checkClean: string;
+  checkFound: (count: number) => string;
+  checkCompiles: string;
+  checkDoesNotCompile: string;
+  problemKind: (kind: string) => string;
+  checkMore: (count: number) => string;
   undo: string;
   redo: string;
   undoHint: string;
@@ -263,6 +304,60 @@ const messages: Record<Locale, Messages> = {
     hideLeftPanel: 'Hide the evidence panel',
     softEvidence: 'soft evidence',
     clearEvidence: 'Clear evidence',
+    analysisLabel: 'Analysis',
+    showAnalysis: 'Show the analysis panel',
+    hideAnalysis: 'Hide the analysis panel',
+    impactTab: 'Evidence impact',
+    separationTab: 'Independence',
+    checkTab: 'Check',
+    analysisRunning: 'Working…',
+    analysisFailed: (error: string) => `The service could not answer: ${error}`,
+    analysisOutdated: 'The network changed since this ran.',
+    analysisRerun: 'Run again',
+    impactHint: 'Why a probability moved: each finding’s share of the change, and the paths it takes.',
+    impactNoTarget: 'Every chance node has evidence, so there is nothing to explain.',
+    impactTarget: 'Target',
+    impactState: 'State',
+    impactRun: 'Explain',
+    impactHeadline: (target: string, state: string, withAll: string, prior: string) =>
+      `P(${target} = ${state} | evidence) = ${withAll}, prior ${prior}.`,
+    impactNoEvidence: 'There is no evidence, so nothing moved it.',
+    impactFinding: 'Finding',
+    impactWithout: 'Without it',
+    impactChange: 'Change',
+    impactSeparated: 'd-separated: no effect',
+    percentagePoints: (value: string) => `${value} pp`,
+    separationHint: 'Which nodes are independent given the observed ones, from the graph alone. Mark X, and optionally Y and the given nodes Z.',
+    nodeHeading: 'Node',
+    separationRole: (role: 'x' | 'y' | 'z') => (role === 'x' ? 'The nodes asked about' : role === 'y' ? 'The nodes to test against X' : 'The observed (given) nodes'),
+    separationRoleOf: (node: string, role: 'x' | 'y' | 'z') => `${node} in ${role.toUpperCase()}`,
+    separationRun: 'Test',
+    separationNeedsX: 'Mark at least one node as X.',
+    separationYes: (x: string, y: string, z: string) => `${x} and ${y} are d-separated${z ? ` given ${z}` : ''}.`,
+    separationNo: (x: string, y: string, z: string) => `${x} and ${y} are not d-separated${z ? ` given ${z}` : ''}.`,
+    separationFromX: (x: string) => `Nodes d-separated from ${x}:`,
+    separationNone: 'None.',
+    checkHint: 'Looks for tables left at their defaults, rows that don’t sum to 1, unnamed states, isolated nodes and more. Changes nothing.',
+    checkRun: 'Check network',
+    checkClean: 'No problems found.',
+    checkFound: (count: number) => (count === 1 ? '1 problem found.' : `${count} problems found.`),
+    checkCompiles: 'It compiles.',
+    checkDoesNotCompile: 'It does not compile.',
+    problemKind: (kind: string) =>
+      ({
+        default_table: 'Table never filled in',
+        uniform_table: 'Uniform table',
+        rows_not_summing: 'Rows that don’t sum to 1',
+        unnamed_state: 'States without names',
+        isolated_node: 'Isolated node',
+        large_table: 'Very large table',
+        does_not_compile: 'Does not compile',
+        duplicate_rows: 'Parent with no effect',
+        extreme_probability: 'Probability near 0 or 1',
+        unreachable_nodes: 'Disconnected part',
+        large_clique: 'Very large clique',
+      })[kind] ?? kind,
+    checkMore: (count: number) => `${count} more not listed.`,
     undo: 'Undo',
     redo: 'Redo',
     undoHint: 'Undo (⌘Z / Ctrl+Z)',
@@ -405,6 +500,60 @@ const messages: Record<Locale, Messages> = {
     hideLeftPanel: 'Ocultar o painel de evidências',
     softEvidence: 'evidência suave',
     clearEvidence: 'Limpar evidências',
+    analysisLabel: 'Análise',
+    showAnalysis: 'Mostrar o painel de análise',
+    hideAnalysis: 'Ocultar o painel de análise',
+    impactTab: 'Impacto da evidência',
+    separationTab: 'Independência',
+    checkTab: 'Verificar',
+    analysisRunning: 'Calculando…',
+    analysisFailed: (error: string) => `O serviço não conseguiu responder: ${error}`,
+    analysisOutdated: 'A rede mudou depois desta análise.',
+    analysisRerun: 'Rodar de novo',
+    impactHint: 'Por que uma probabilidade mudou: a parte de cada achado na mudança e os caminhos que ele percorre.',
+    impactNoTarget: 'Todo nó de chance tem evidência, então não há o que explicar.',
+    impactTarget: 'Alvo',
+    impactState: 'Estado',
+    impactRun: 'Explicar',
+    impactHeadline: (target: string, state: string, withAll: string, prior: string) =>
+      `P(${target} = ${state} | evidências) = ${withAll}, a priori ${prior}.`,
+    impactNoEvidence: 'Não há evidências, então nada a mudou.',
+    impactFinding: 'Achado',
+    impactWithout: 'Sem ele',
+    impactChange: 'Mudança',
+    impactSeparated: 'd-separado: sem efeito',
+    percentagePoints: (value: string) => `${value} p.p.`,
+    separationHint: 'Quais nós são independentes dados os observados, só pelo grafo. Marque X e, se quiser, Y e os nós dados Z.',
+    nodeHeading: 'Nó',
+    separationRole: (role: 'x' | 'y' | 'z') => (role === 'x' ? 'Os nós perguntados' : role === 'y' ? 'Os nós a testar contra X' : 'Os nós observados (dados)'),
+    separationRoleOf: (node: string, role: 'x' | 'y' | 'z') => `${node} em ${role.toUpperCase()}`,
+    separationRun: 'Testar',
+    separationNeedsX: 'Marque pelo menos um nó como X.',
+    separationYes: (x: string, y: string, z: string) => `${x} e ${y} são d-separados${z ? ` dado ${z}` : ''}.`,
+    separationNo: (x: string, y: string, z: string) => `${x} e ${y} não são d-separados${z ? ` dado ${z}` : ''}.`,
+    separationFromX: (x: string) => `Nós d-separados de ${x}:`,
+    separationNone: 'Nenhum.',
+    checkHint: 'Procura tabelas deixadas no padrão, linhas que não somam 1, estados sem nome, nós isolados e mais. Não muda nada.',
+    checkRun: 'Verificar a rede',
+    checkClean: 'Nenhum problema encontrado.',
+    checkFound: (count: number) => (count === 1 ? '1 problema encontrado.' : `${count} problemas encontrados.`),
+    checkCompiles: 'Ela compila.',
+    checkDoesNotCompile: 'Ela não compila.',
+    problemKind: (kind: string) =>
+      ({
+        default_table: 'Tabela nunca preenchida',
+        uniform_table: 'Tabela uniforme',
+        rows_not_summing: 'Linhas que não somam 1',
+        unnamed_state: 'Estados sem nome',
+        isolated_node: 'Nó isolado',
+        large_table: 'Tabela muito grande',
+        does_not_compile: 'Não compila',
+        duplicate_rows: 'Pai sem efeito',
+        extreme_probability: 'Probabilidade perto de 0 ou 1',
+        unreachable_nodes: 'Parte desconectada',
+        large_clique: 'Clique muito grande',
+      })[kind] ?? kind,
+    checkMore: (count: number) => `Mais ${count} não listados.`,
     undo: 'Desfazer',
     redo: 'Refazer',
     undoHint: 'Desfazer (⌘Z / Ctrl+Z)',

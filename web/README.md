@@ -30,6 +30,9 @@ issue #525). Phase 1, the service, is tracked in #715.
     (`examples/bn`, bundled as small chunks), and the networks on the server as links.
   - `src/evidence/`: the left panel (#900): every node with its states and beliefs (click observes,
     Alt-click rules out, also on the cards), P(evidence), Clear all, and a Nodes outline with a filter.
+  - `src/analysis/`: the analysis panel (#907), opened from the rail: evidence impact
+    (`evidence_impact`), independence (`d_separated`) and the network check (`check_network`), run
+    as reads; node names find the node and the nodes a result is about are ringed on the canvas.
   - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
     probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
     probabilities). Each Apply sends one op.

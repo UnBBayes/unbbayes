@@ -31,7 +31,8 @@ import '../shell/shell.css';
 import { Icon } from '../shell/Icon';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import type { NetworkStore } from '../protocol/store';
-import { BeliefNode, NodeViewContext, type NodeView } from './BeliefNode';
+import { BeliefNode, HighlightContext, NodeViewContext, type NodeView } from './BeliefNode';
+import { AnalysisPanel } from '../analysis/AnalysisPanel';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
 import {
   asOne,
@@ -344,6 +345,13 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     [doc, send],
   );
 
+  /** The analysis panel (#907) and the nodes its result is about. */
+  const [analysis, setAnalysis] = useState(false);
+  const [highlight, setHighlight] = useState<ReadonlySet<string>>(new Set());
+  const onHighlight = useCallback((names: string[]) => {
+    setHighlight((current) => (names.length === 0 && current.size === 0 ? current : new Set(names)));
+  }, []);
+
   const evidence: EvidenceHandler = useMemo(
     () => ({ onState, enabled: status !== 'closed', messages }),
     [onState, status, messages],
@@ -437,6 +445,14 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
               active: leftPanel,
               onClick: toggleLeftPanel,
             },
+            {
+              id: 'analysis',
+              icon: 'scan-eye',
+              label: analysis ? messages.hideAnalysis : messages.showAnalysis,
+              active: analysis,
+              disabled: !doc,
+              onClick: () => setAnalysis((a) => !a),
+            },
             { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !canPlace || layingOut || !doc?.nodes.length, onClick: () => void autoLayout() },
           ],
           [
@@ -459,6 +475,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
           />
         )}
         <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+          <HighlightContext value={highlight}>
           <NodeViewContext value={view}>
           <EvidenceContext value={evidence}>
             <ReactFlow<BeliefFlowNode, FlowEdge>
@@ -491,6 +508,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             </ReactFlow>
           </EvidenceContext>
           </NodeViewContext>
+          </HighlightContext>
           <div className="ub-view-switch" role="group" aria-label={messages.viewLabel}>
             <button type="button" aria-pressed={view === 'beliefs'} onClick={() => chooseView('beliefs')}>
               {messages.viewBeliefs}
@@ -511,7 +529,17 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             </div>
           )}
         </div>
-        {selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} />}
+        {analysis && doc ? (
+          <AnalysisPanel
+            store={store}
+            doc={doc}
+            messages={messages}
+            enabled={status !== 'closed'}
+            onFind={findNode}
+            onHighlight={onHighlight}
+            onClose={() => setAnalysis(false)}
+          />
+        ) : selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} />}
       </div>
       <StatusBar
         connection={statusText}
