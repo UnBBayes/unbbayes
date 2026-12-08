@@ -26,7 +26,15 @@ export interface Messages {
   /** The node panel (#797). */
   panelLabel: (node: string) => string;
   nameLabel: string;
-  rename: string;
+  saveDetails: string;
+  descriptionLabel: string;
+  /** The node's type ("chance", "decision" or "utility") in words. */
+  nodeKind: (type: string) => string;
+  /** Hint for screen readers on a state chip. */
+  stateMoveHint: string;
+  revert: string;
+  reorderKeepsTables: string;
+  reorderNeedsTables: string;
   invalidName: string;
   statesHeading: string;
   stateLabel: (n: number) => string;
@@ -45,6 +53,20 @@ export interface Messages {
   tableLoading: string;
   tableDefault: string;
   cellLabel: (state: string, row: number) => string;
+  /** A cell in the desktop layout: its state and the parents' states ("" with no parents). */
+  cellGivenLabel: (state: string, given: string) => string;
+  probabilityHeading: string;
+  tableLayout: string;
+  layoutStatesAsRows: string;
+  layoutStatesAsColumns: string;
+  tableFunctions: string;
+  uniform: string;
+  uniformHint: string;
+  normalizeTable: string;
+  normalizeTableHint: string;
+  fillZeros: string;
+  fillZerosHint: string;
+  columnsMustSumToOne: string;
   sumHeading: string;
   normalize: string;
   normalizeRow: (row: number) => string;
@@ -121,7 +143,13 @@ const messages: Record<Locale, Messages> = {
     moveStep: 'Move nodes',
     panelLabel: (node: string) => `Node ${node}`,
     nameLabel: 'Name',
-    rename: 'Rename',
+    saveDetails: 'Save',
+    descriptionLabel: 'Description',
+    nodeKind: (type: string) => ({ chance: 'Chance node', decision: 'Decision node', utility: 'Utility node' })[type] ?? type,
+    stateMoveHint: 'Drag, or press Alt with an arrow key, to move this state.',
+    revert: 'Revert',
+    reorderKeepsTables: 'The new order keeps every probability with its state, in this table and in the children\'s.',
+    reorderNeedsTables: 'States can be reordered once every table here and in the children is loaded, and only when all children are chance nodes.',
     invalidName: 'Use letters, digits and _ only, starting with a letter or _, at most 64 characters.',
     statesHeading: 'States',
     stateLabel: (n: number) => `State ${n}`,
@@ -139,6 +167,19 @@ const messages: Record<Locale, Messages> = {
     tableLoading: 'Loading the table…',
     tableDefault: 'This is still the default table: every row is uniform.',
     cellLabel: (state: string, row: number) => `P(${state}), row ${row}`,
+    cellGivenLabel: (state: string, given: string) => (given ? `P(${state} | ${given})` : `P(${state})`),
+    probabilityHeading: 'Probability',
+    tableLayout: 'Table layout',
+    layoutStatesAsRows: 'States as rows',
+    layoutStatesAsColumns: 'States as columns',
+    tableFunctions: 'Table functions',
+    uniform: 'Uniform',
+    uniformHint: 'Make every column uniform.',
+    normalizeTable: 'Normalize table',
+    normalizeTableHint: 'Divide every column by its sum.',
+    fillZeros: 'Zeros → uniform',
+    fillZerosHint: 'Share what each column lacks to sum to 1 equally among its zero cells.',
+    columnsMustSumToOne: 'Each column must sum to 1 before the table can be applied.',
     sumHeading: 'Sum',
     normalize: 'Normalize',
     normalizeRow: (row: number) => `Normalize row ${row}`,
@@ -203,7 +244,13 @@ const messages: Record<Locale, Messages> = {
     moveStep: 'Mover nós',
     panelLabel: (node: string) => `Nó ${node}`,
     nameLabel: 'Nome',
-    rename: 'Renomear',
+    saveDetails: 'Salvar',
+    descriptionLabel: 'Descrição',
+    nodeKind: (type: string) => ({ chance: 'Nó de probabilidade', decision: 'Nó de decisão', utility: 'Nó de utilidade' })[type] ?? type,
+    stateMoveHint: 'Arraste, ou pressione Alt com uma seta, para mover este estado.',
+    revert: 'Reverter',
+    reorderKeepsTables: 'A nova ordem mantém cada probabilidade com o seu estado, nesta tabela e nas dos filhos.',
+    reorderNeedsTables: 'Os estados podem ser reordenados quando todas as tabelas daqui e dos filhos estiverem carregadas, e só se todos os filhos forem nós de probabilidade.',
     invalidName: 'Use apenas letras, dígitos e _, começando com letra ou _, com até 64 caracteres.',
     statesHeading: 'Estados',
     stateLabel: (n: number) => `Estado ${n}`,
@@ -221,6 +268,19 @@ const messages: Record<Locale, Messages> = {
     tableLoading: 'Carregando a tabela…',
     tableDefault: 'Esta ainda é a tabela padrão: todas as linhas são uniformes.',
     cellLabel: (state: string, row: number) => `P(${state}), linha ${row}`,
+    cellGivenLabel: (state: string, given: string) => (given ? `P(${state} | ${given})` : `P(${state})`),
+    probabilityHeading: 'Probabilidade',
+    tableLayout: 'Disposição da tabela',
+    layoutStatesAsRows: 'Estados nas linhas',
+    layoutStatesAsColumns: 'Estados nas colunas',
+    tableFunctions: 'Funções da tabela',
+    uniform: 'Uniforme',
+    uniformHint: 'Torna cada coluna uniforme.',
+    normalizeTable: 'Normalizar tabela',
+    normalizeTableHint: 'Divide cada coluna pela sua soma.',
+    fillZeros: 'Zeros → uniforme',
+    fillZerosHint: 'Divide o que falta para cada coluna somar 1 igualmente entre as suas células zeradas.',
+    columnsMustSumToOne: 'Cada coluna precisa somar 1 antes de aplicar a tabela.',
     sumHeading: 'Soma',
     normalize: 'Normalizar',
     normalizeRow: (row: number) => `Normalizar a linha ${row}`,
