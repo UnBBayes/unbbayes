@@ -112,6 +112,9 @@ function fits(finding: Finding, states: string[]): boolean {
   if ('not' in finding) {
     return states.includes(finding.not);
   }
+  if ('conditional' in finding) {
+    return finding.conditional.every((r) => r.weights.length === states.length);
+  }
   return finding.likelihood.length === states.length;
 }
 

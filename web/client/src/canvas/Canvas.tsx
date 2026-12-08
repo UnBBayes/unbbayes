@@ -26,6 +26,8 @@ import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
 import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
+import { ConditionalLikelihoodDialog } from '../evidence/ConditionalLikelihoodDialog';
+import { isSoft } from '../evidence/softEvidence';
 import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
 
@@ -408,6 +410,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   /** The node whose soft evidence dialog is open (#906). */
   const [softNode, setSoftNode] = useState<string | null>(null);
   const softTarget = softNode ? doc?.nodes.find((n) => n.name === softNode) : undefined;
+  const [conditionalNode, setConditionalNode] = useState<string | null>(null);
+  const conditionalTarget = conditionalNode ? doc?.nodes.find((n) => n.name === conditionalNode) : undefined;
 
   /** The analysis panel (#907) and the nodes its result is about. */
   const [analysis, setAnalysis] = useState(false);
@@ -447,7 +451,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
       ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
-        Object.values(doc.evidence).some((f) => typeof f === 'object' && 'likelihood' in f)
+        Object.values(doc.evidence).some((f) => isSoft(f))
         ? messages.likelihoodOfEvidence(beliefs.probabilityOfEvidence)
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
@@ -580,6 +584,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         findNode(n.name);
       });
       node('soft', messages.softEvidenceOpen, () => setSoftNode(n.name), editing && evidenceNode);
+      node('conditional', messages.conditionalOpen, () => setConditionalNode(n.name), editing && evidenceNode);
       node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
       node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), n.type === 'chance' && doc.evidence[n.name] === undefined);
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
@@ -760,7 +765,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
           />
         ) : (
           selected.length === 1 && (
-            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} />
+            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} onConditional={status !== 'closed' ? setConditionalNode : undefined} />
           )
         )}
         {palette && <CommandPalette commands={commands} messages={messages} onClose={() => setPalette(false)} />}
@@ -774,6 +779,16 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             messages={messages}
             onSend={send}
             onClose={() => setSoftNode(null)}
+          />
+        )}
+        {conditionalTarget && doc && status !== 'closed' && (
+          <ConditionalLikelihoodDialog
+            key={conditionalTarget.name}
+            doc={doc}
+            node={conditionalTarget}
+            messages={messages}
+            onSend={send}
+            onClose={() => setConditionalNode(null)}
           />
         )}
       </div>

@@ -18,11 +18,13 @@ import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONObject;
 
+import unbbayes.prs.INode;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
 import unbbayes.prs.bn.JunctionTreeAlgorithm;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
+import unbbayes.prs.bn.TreeVariable;
 import unbbayes.prs.id.DecisionNode;
 import unbbayes.prs.id.UtilityNode;
 
@@ -690,6 +692,9 @@ public class NetworkSession {
 			} else {
 				try {
 					entry.getValue().check(node);
+					if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+						entry.getValue().conditionalTable(node, givenNodes(node, entry.getValue()));
+					}
 				} catch (ActionException e) {
 					why = e.getMessage();
 				}
@@ -704,12 +709,10 @@ public class NetworkSession {
 
 	/** Renames the key of a finding after a node was renamed. */
 	void renameEvidence(String from, String to) {
-		if (!evidence.containsKey(from)) {
-			return;
-		}
 		LinkedHashMap<String, Finding> copy = new LinkedHashMap<String, Finding>();
 		for (Map.Entry<String, Finding> entry : evidence.entrySet()) {
-			copy.put(entry.getKey().equals(from) ? to : entry.getKey(), entry.getValue());
+			// a conditional likelihood names its given nodes too (#966)
+			copy.put(entry.getKey().equals(from) ? to : entry.getKey(), entry.getValue().renameGiven(from, to));
 		}
 		evidence.clear();
 		evidence.putAll(copy);
@@ -886,7 +889,11 @@ public class NetworkSession {
 		try {
 			algorithm.reset();
 			for (Map.Entry<Node, Finding> entry : apply.entrySet()) {
-				entry.getValue().apply(entry.getKey());
+				if (entry.getValue().getKind() == Finding.Kind.CONDITIONAL) {
+					applyConditional(entry.getKey(), entry.getValue());
+				} else {
+					entry.getValue().apply(entry.getKey());
+				}
 			}
 			try {
 				algorithm.propagate();
@@ -908,6 +915,43 @@ public class NetworkSession {
 				invalidate();
 			}
 		}
+	}
+
+	/** The given nodes of a conditional likelihood, in its order; fails if one is missing or takes no evidence. */
+	List<Node> givenNodes(Node node, Finding finding) throws ActionException {
+		List<Node> ret = new ArrayList<Node>();
+		for (String name : finding.getGiven()) {
+			Node given = node(name);
+			if (!(given instanceof TreeVariable) || given instanceof UtilityNode) {
+				throw new ActionException(ActionException.UNSUPPORTED_NODE,
+						"the conditional likelihood of " + node.getName() + " is given " + name
+								+ ", which is not a chance or decision node");
+			}
+			ret.add(given);
+		}
+		return ret;
+	}
+
+	/**
+	 * Enters a conditional likelihood (issue #966) as the desktop's dialog does: the flat table
+	 * and the given nodes go to {@link TreeVariable#addLikeliHood(float[], List)}, and the
+	 * propagation adds a virtual node whose parents are the node and the given nodes. Those must
+	 * share a clique of the junction tree, as the desktop requires too.
+	 */
+	private void applyConditional(Node node, Finding finding) throws ActionException {
+		List<Node> given = givenNodes(node, finding);
+		float[] table = finding.conditionalTable(node, given);
+		List<INode> all = new ArrayList<INode>();
+		all.add(node);
+		all.addAll(given);
+		if (network.getJunctionTree() == null
+				|| network.getJunctionTree().getCliquesContainingAllNodes(all, 1).isEmpty()) {
+			throw new ActionException(ActionException.INVALID_EVIDENCE,
+					"the conditional likelihood of " + node.getName() + " is given " + finding.getGiven()
+							+ ", but those nodes and " + node.getName() + " are not in one clique of the junction tree",
+					"Condition on nodes close to it, such as its parents.");
+		}
+		((TreeVariable) node).addLikeliHood(table, new ArrayList<INode>(given));
 	}
 
 	/** True if the network has a decision node (an influence diagram). */

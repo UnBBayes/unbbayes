@@ -183,7 +183,12 @@ over 8 MiB is not read. When an arc or a state changed since a table's provenanc
 `save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
 
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
-out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).
+out (`{"not": "yes"}`), soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state), or a
+conditional likelihood (#966): `{"conditional": [{"given": {"Disease": "yes"}, "weights": [0.9, 0.1]},
+{"given": {"Disease": "no"}, "weights": [0.3, 0.7]}]}`, one row per combination of the given nodes'
+states. As in the desktop's dialog, it becomes a virtual node whose parents are the node and the
+given nodes, so they must share a clique of the junction tree (e.g. the node's parents); weights
+above 1 are divided by their sum.
 
 **Error codes**: `invalid_arguments`, `unknown_action`, `no_network`, `unknown_node`,
 `unknown_state`, `duplicate_name`, `arc_exists`, `unknown_arc`, `would_create_cycle`,
