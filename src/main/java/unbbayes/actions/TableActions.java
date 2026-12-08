@@ -86,6 +86,9 @@ public final class TableActions {
 		}
 		ret.put("rows", rows);
 		ret.put("defaultTable", session.hasDefaultTable(node));
+		if (layout.isUtility()) {
+			ret.put("utility", true); // one number per row, the utility
+		}
 		return ret;
 	}
 
@@ -229,15 +232,16 @@ public final class TableActions {
 			super("get_cpt",
 					"Reads the conditional probability table of a chance node: one row per combination "
 							+ "of its parents' states (the last listed parent varies fastest), each with one "
-							+ "probability per state of the node. Says whether it is still a default table, and "
+							+ "probability per state of the node. For a utility node, the utility table: the "
+							+ "same rows, each with one number, the utility ('utility': true). Says whether it is still a default table, and "
 							+ "where the numbers came from ('provenance': source, reference, range, and the counts "
 							+ "behind each row), for the table and for rows that differ from it.",
-					Schema.object().required("node", Schema.string("The chance node")), true);
+					Schema.object().required("node", Schema.string("The chance or utility node")), true);
 		}
 
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
-			ProbabilisticNode node = StructureActions.chanceNode(session, args.string("node"));
+			Node node = StructureActions.nodeOf(session, args.string("node"), "get_cpt", "chance", "utility");
 			CptLayout layout = new CptLayout(node);
 			return ok("The table of " + node.getName() + " has " + layout.getRowCount() + " row"
 					+ (layout.getRowCount() == 1 ? "" : "s") + ".", tableJSON(session, layout), false);
@@ -304,9 +308,14 @@ public final class TableActions {
 
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
-			ProbabilisticNode node = StructureActions.chanceNode(session, args.string("node"));
+			Node node = StructureActions.nodeOf(session, args.string("node"), "set_cpt", "chance", "utility");
 			CptLayout layout = new CptLayout(node);
 			boolean normalize = args.optBoolean("normalize", false);
+			if (layout.isUtility() && normalize) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						node.getName() + " is a utility node: its values are utilities, which are not normalised",
+						"Leave out 'normalize'.");
+			}
 			JSONArray probabilities = args.optArray("probabilities");
 			JSONArray rows = args.optArray("rows");
 			if ((probabilities == null) == (rows == null)) {
@@ -332,7 +341,11 @@ public final class TableActions {
 					}
 				}
 			}
-			checkAndNormalize(layout, values, normalize);
+			if (layout.isUtility()) {
+				checkUtilities(layout, args.json(), rows);
+			} else {
+				checkAndNormalize(layout, values, normalize);
+			}
 			Provenance after = provenance(session, layout, args, objects, given, values);
 
 			write(session, layout, values, after);
@@ -359,6 +372,12 @@ public final class TableActions {
 				if (given[r]) {
 					continue;
 				}
+				if (layout.isUtility()) { // a utility table's default is 0
+					if (layout.get(r, 0) == 0f) {
+						return true;
+					}
+					continue;
+				}
 				boolean uniform = true;
 				for (int s = 1; s < layout.getStateCount(); s++) {
 					uniform &= Math.abs(layout.get(r, s) - layout.get(r, 0)) < 1e-6;
@@ -370,9 +389,35 @@ public final class TableActions {
 			return false;
 		}
 
+		/**
+		 * Checks a utility table (#908): no 'range', since a range bounds a probability, and only
+		 * finite numbers (Args already refuses anything else).
+		 */
+		private static void checkUtilities(CptLayout layout, JSONObject json, JSONArray rows) throws ActionException {
+			boolean range = json.has("range");
+			for (int i = 0; rows != null && i < rows.length() && !range; i++) {
+				Object row = rows.get(i);
+				range = row instanceof JSONObject && ((JSONObject) row).has("range");
+			}
+			if (range) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS,
+						layout.getNode().getName() + " is a utility node: 'range' bounds a probability",
+						"Leave out 'range'; 'source' and 'reference' still apply.");
+			}
+		}
+
 		/** Reads the 'probabilities' form into one array per row. */
 		private static double[][] fromProbabilities(CptLayout layout, JSONArray probabilities) throws ActionException {
 			int rows = layout.getRowCount();
+			// a utility table may be one flat list, one utility per row
+			if (layout.isUtility() && rows > 1 && probabilities.length() == rows
+					&& !(probabilities.get(0) instanceof JSONArray)) {
+				double[][] ret = new double[rows][];
+				for (int r = 0; r < rows; r++) {
+					ret[r] = new double[] { Args.number(probabilities.get(r), "probabilities[" + r + "]") };
+				}
+				return ret;
+			}
 			// a flat list is accepted for a node without parents
 			if (rows == 1 && probabilities.length() > 0 && !(probabilities.get(0) instanceof JSONArray)) {
 				return new double[][] { row(layout, probabilities, "probabilities") };
