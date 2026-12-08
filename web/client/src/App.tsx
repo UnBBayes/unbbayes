@@ -1,12 +1,31 @@
 import { useEffect, useState } from 'react';
 
 import { fetchInfo, type ServiceInfo } from './api';
+import { Editor } from './Editor';
 import type { Messages } from './i18n';
 
 type Status = { kind: 'checking' } | { kind: 'connected'; info: ServiceInfo } | { kind: 'unreachable' };
 
-/** The editor's shell. For now it shows whether the service answers; the canvas comes with slice 4. */
-export function App({ messages, fetcher = fetch }: { messages: Messages; fetcher?: typeof fetch }) {
+export interface AppProps {
+  messages: Messages;
+  fetcher?: typeof fetch;
+  /** The network to edit (the page's ?network= parameter); without one the page shows the service's status. */
+  networkId?: string | null;
+  author?: string;
+}
+
+/**
+ * The editor's shell. With a network it shows the canvas; without one it shows whether the
+ * service answers (choosing or importing a network comes with slice 7 of #764).
+ */
+export function App({ messages, fetcher = fetch, networkId, author = 'web' }: AppProps) {
+  if (networkId) {
+    return <Editor networkId={networkId} author={author} messages={messages} />;
+  }
+  return <ServiceStatus messages={messages} fetcher={fetcher} />;
+}
+
+function ServiceStatus({ messages, fetcher }: { messages: Messages; fetcher: typeof fetch }) {
   const [status, setStatus] = useState<Status>({ kind: 'checking' });
 
   useEffect(() => {

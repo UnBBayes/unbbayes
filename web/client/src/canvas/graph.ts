@@ -1,0 +1,143 @@
+// The canvas's pure parts (issue #795): the network document as React Flow nodes and edges, the
+// local cycle check, and the ops a canvas gesture sends. No React here, so it is tested alone.
+
+import { MarkerType, type Edge as FlowEdge, type Node as FlowNode } from '@xyflow/react';
+
+import type { BeliefsMessage, Edge, Finding, NetworkDoc } from '../protocol/types';
+
+/** One state of a node as its belief bar shows it. */
+export interface Bar {
+  state: string;
+  /** Between 0 and 1; null when the service has not sent beliefs for this node. */
+  probability: number | null;
+}
+
+/** What a node on the canvas shows. */
+export type BeliefNodeData = {
+  name: string;
+  type: string;
+  bars: Bar[];
+  /** True while the bars are from an older version than the network shown. */
+  stale: boolean;
+  /** The finding on this node, if any. */
+  finding: Finding | null;
+  [key: string]: unknown;
+};
+
+export type BeliefFlowNode = FlowNode<BeliefNodeData, 'belief'>;
+
+/** An op as NetworkStore.edit takes it. */
+export interface CanvasOp {
+  action: string;
+  args: Record<string, unknown>;
+}
+
+/** The React Flow id of the arc from {@code from} to {@code to}. */
+export function edgeId(edge: Edge): string {
+  return `${edge.from}->${edge.to}`;
+}
+
+/**
+ * The network as React Flow nodes. Selection, and the position of a node being dragged, come
+ * from {@code previous} so that an update from the service does not drop them.
+ */
+export function toFlowNodes(doc: NetworkDoc, beliefs: BeliefsMessage | null, stale: boolean, previous: BeliefFlowNode[] = []): BeliefFlowNode[] {
+  const before = new Map(previous.map((n) => [n.id, n]));
+  const posteriors = new Map((beliefs?.posteriors ?? []).map((p) => [p.node, p]));
+  return doc.nodes.map((node) => {
+    const posterior = posteriors.get(node.name);
+    const matches = posterior && posterior.states.length === node.states.length && posterior.states.every((s, i) => s === node.states[i]);
+    const bars = node.states.map((state, i) => ({ state, probability: matches ? posterior.probabilities[i] : null }));
+    const old = before.get(node.name);
+    const position = old?.dragging ? old.position : { x: node.x, y: node.y };
+    return {
+      id: node.name,
+      type: 'belief',
+      position,
+      selected: old?.selected ?? false,
+      dragging: old?.dragging,
+      data: { name: node.name, type: node.type, bars, stale, finding: doc.evidence[node.name] ?? null },
+    };
+  });
+}
+
+/** The network's arcs as React Flow edges, keeping which ones are selected. */
+export function toFlowEdges(doc: NetworkDoc, previous: FlowEdge[] = []): FlowEdge[] {
+  const selected = new Set(previous.filter((e) => e.selected).map((e) => e.id));
+  return doc.edges.map((edge) => {
+    const id = edgeId(edge);
+    return { id, source: edge.from, target: edge.to, selected: selected.has(id), markerEnd: { type: MarkerType.ArrowClosed } };
+  });
+}
+
+/** True if an arc from {@code from} to {@code to} would close a directed cycle (or is a loop). */
+export function wouldCycle(doc: NetworkDoc, from: string, to: string): boolean {
+  if (from === to) {
+    return true;
+  }
+  // a cycle exists if `from` can already be reached from `to`
+  const children = new Map<string, string[]>();
+  for (const e of doc.edges) {
+    children.set(e.from, [...(children.get(e.from) ?? []), e.to]);
+  }
+  const seen = new Set<string>();
+  const queue = [to];
+  while (queue.length > 0) {
+    const name = queue.pop()!;
+    if (name === from) {
+      return true;
+    }
+    if (!seen.has(name)) {
+      seen.add(name);
+      queue.push(...(children.get(name) ?? []));
+    }
+  }
+  return false;
+}
+
+/** The first of base1, base2, ... that no node has. */
+export function freeName(doc: NetworkDoc, base: string): string {
+  const taken = new Set(doc.nodes.map((n) => n.name));
+  for (let i = 1; ; i++) {
+    if (!taken.has(`${base}${i}`)) {
+      return `${base}${i}`;
+    }
+  }
+}
+
+/** Sends {@code ops} as they are: nothing, one op, or one batch (one undo step, all or nothing). */
+export function asOne(ops: CanvasOp[], name?: string): CanvasOp | null {
+  if (ops.length === 0) {
+    return null;
+  }
+  if (ops.length === 1) {
+    return ops[0];
+  }
+  return { action: 'batch', args: { actions: ops, ...(name ? { name } : {}) } };
+}
+
+/**
+ * The ops that delete these nodes and arcs. Arcs that touch a deleted node go with it, so only
+ * the others are removed one by one.
+ */
+export function deleteOps(nodes: string[], edges: Edge[]): CanvasOp[] {
+  const gone = new Set(nodes);
+  const ops: CanvasOp[] = edges
+    .filter((e) => !gone.has(e.from) && !gone.has(e.to))
+    .map((e) => ({ action: 'remove_edge', args: { from: e.from, to: e.to } }));
+  return ops.concat(nodes.map((name) => ({ action: 'remove_node', args: { name } })));
+}
+
+/** The move_node ops for nodes dropped at new positions (rounded; unmoved nodes send nothing). */
+export function moveOps(doc: NetworkDoc, dropped: { id: string; position: { x: number; y: number } }[]): CanvasOp[] {
+  const ops: CanvasOp[] = [];
+  for (const d of dropped) {
+    const node = doc.nodes.find((n) => n.name === d.id);
+    const x = Math.round(d.position.x);
+    const y = Math.round(d.position.y);
+    if (node && (node.x !== x || node.y !== y)) {
+      ops.push({ action: 'move_node', args: { name: d.id, x, y } });
+    }
+  }
+  return ops;
+}
