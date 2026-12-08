@@ -42,6 +42,13 @@ digest at 18:07, and the hours will be extended towards 24/7 once the numbers su
 
 No run starts between 06:00 and 09:00 Pacific, when scheduled runs are often delayed.
 
+### Hand-offs happen now
+
+An agent whose step is done starts or messages the next agent straight away (AGENTS.md rule 12):
+the worker that owns a PR when a review asks for changes, the workers of stacked PRs when the PR
+under them merges, and the review run when a PR is ready (below). Schedules are a fallback for
+when nobody is there to hand off, not a queue to wait in.
+
 ### Review on demand
 
 The hourly slot is the fallback, not the only way in (AGENTS.md rule 11). As soon as a PR is
