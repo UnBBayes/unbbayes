@@ -46,5 +46,8 @@ class WebServerApplicationTest {
 		assertTrue(actions.toList().contains("query"), actions.toString());
 		assertTrue(actions.toList().contains("set_evidence"), actions.toString());
 		assertTrue(info.getBoolean("staticBuffersOff"));
+		// the versions come from META-INF/build-info.properties (#973)
+		assertEquals(WebVersionTest.pomVersion(), info.getString("version"));
+		assertTrue(info.getString("coreVersion").startsWith("4."), info.toString());
 	}
 }
