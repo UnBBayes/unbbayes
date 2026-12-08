@@ -71,7 +71,7 @@ public class AlgorithmController{
 	public AlgorithmController(List<Node> variables,int[][] matrix, int[] vector,
 	        long caseNumber, String[] pamp, boolean compacted, StructureConstraints constraints){
 	        if (constraints != null && !constraints.isEmpty() && !supportsConstraints(pamp)) {
-	        	throw new IllegalArgumentException("Structure constraints are used by Tabu, K2, HillClimbing and GES only, not by "
+	        	throw new IllegalArgumentException("Structure constraints are used by Tabu, GES, GES_DAG, K2 and HillClimbing only, not by "
 	        			+ pamp[0] + " " + pamp[1]);
 	        }
 	        if(pamp[0].equalsIgnoreCase(PARADIGMS.Scoring.name())){
