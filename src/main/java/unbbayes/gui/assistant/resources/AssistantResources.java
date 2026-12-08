@@ -70,6 +70,8 @@ public class AssistantResources extends ListResourceBundle {
 			{ "floatHint", "Show the assistant in a window of its own" },
 			{ "ran", "Ran {0}" },
 			{ "failed", "{0} failed" },
+			{ "suggestedTable", "Suggested numbers for {0}, not set yet" },
+			{ "suggestedGiven", "Given" },
 			{ "unsupportedNumbers", "Not from UnBBayes: {0}. Check these with a query before relying on them." },
 			{ "sources", "Sources" },
 			{ "proposalTitle", "Proposed changes (nothing has changed yet)" },

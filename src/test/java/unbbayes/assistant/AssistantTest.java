@@ -446,8 +446,41 @@ public class AssistantTest {
 		assertTrue(prompt, prompt.contains("ask one plain question at a time"));
 		assertTrue(prompt, prompt.contains("3 or more parents"));
 		assertTrue(prompt, prompt.contains("set_cpt_noisy_or"));
-		assertTrue(prompt, prompt.contains("illustrative")); // example networks keep illustrative numbers
 		assertTrue(Assistant.EDIT_TOOLS.contains("set_cpt_noisy_or"));
+	}
+
+	/**
+	 * When building, the prompt asks for the table numbers with a suggestion run through
+	 * suggest_cpt, a read tool (#919), instead of filling in illustrative numbers.
+	 */
+	@Test
+	public void promptSuggestsTableNumbersAndAsks() {
+		String prompt = Assistant.systemPrompt(Locale.ENGLISH, false);
+		assertTrue(prompt, prompt.contains("Call suggest_cpt for every table"));
+		assertTrue(prompt, prompt.contains("ask the user to accept them or give their own"));
+		assertFalse(prompt, prompt.contains("illustrative"));
+		assertTrue(Assistant.READ_TOOLS.contains("suggest_cpt"));
+	}
+
+	/**
+	 * A suggestion's numbers come from a tool, so a reply that repeats them isn't flagged or sent
+	 * back, and the network is unchanged until set_cpt (#919).
+	 */
+	@Test
+	public void suggestedNumbersAreToolOutputAndChangeNothing() throws Exception {
+		NetworkSession session = new NetworkSession(new unbbayes.prs.bn.ProbabilisticNetwork("NewBN"),
+				new javax.swing.undo.UndoManager(), null);
+		registry.run(session, "add_node", new JSONObject().put("name", "Rain").put("states", new JSONArray().put("yes").put("no")));
+		FakeTransport m = new FakeTransport();
+		Assistant a = new Assistant(new ChatClient(AssistantSettings.of(Provider.OLLAMA, null), m),
+				new SessionWorkspace(session, registry), registry, null, Locale.ENGLISH, false);
+		m.calls(null, "suggest_cpt", "{'node': 'Rain', 'probabilities': [0.2, 0.8]}")
+				.text("I suggest 0.2 for rain. Shall I use it, or would you give me your own?");
+		Assistant.Turn turn = a.ask("Fill in Rain with me.");
+		assertTrue(turn.getUnsupportedNumbers().toString(), turn.getUnsupportedNumbers().isEmpty());
+		assertTrue(turn.getChanges().isEmpty());
+		assertEquals(2, m.requests.size()); // not sent back
+		assertTrue(session.hasDefaultTable((unbbayes.prs.bn.ProbabilisticNode) session.getNetwork().getNode("Rain")));
 	}
 
 	@Test

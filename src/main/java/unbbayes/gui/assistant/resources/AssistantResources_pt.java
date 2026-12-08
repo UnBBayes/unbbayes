@@ -70,6 +70,8 @@ public class AssistantResources_pt extends ListResourceBundle {
 			{ "floatHint", "Mostrar o assistente em uma janela própria" },
 			{ "ran", "Executou {0}" },
 			{ "failed", "{0} falhou" },
+			{ "suggestedTable", "Números sugeridos para {0}, ainda não aplicados" },
+			{ "suggestedGiven", "Dado" },
 			{ "unsupportedNumbers", "Não vieram do UnBBayes: {0}. Confira com uma consulta antes de confiar neles." },
 			{ "sources", "Fontes" },
 			{ "proposalTitle", "Mudanças propostas (nada mudou ainda)" },
