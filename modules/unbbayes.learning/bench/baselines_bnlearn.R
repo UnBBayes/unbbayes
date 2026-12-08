@@ -31,7 +31,7 @@ learners <- list(
 
 for (i in seq_len(nrow(runs))) {
   run <- runs[i, ]
-  data <- read.csv(file.path(work, run$file), colClasses = "character")
+  data <- read.csv(file.path(work, run$file), colClasses = "character", na.strings = character(0))
   data[] <- lapply(data, factor)
   for (key in names(learners)) {
     target <- file.path(out_dir, sprintf("%s_%s_n%d_s%d.txt", key, run$network, run$size, run$seed))

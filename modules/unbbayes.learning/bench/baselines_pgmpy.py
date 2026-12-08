@@ -38,7 +38,8 @@ def learn(learner, path):
     import pandas as pd
     from pgmpy.estimators import PC as PCEstimator, HillClimbSearch
 
-    data = pd.read_csv(path, dtype=str).astype("category")
+    # keep_default_na=False: state names such as "None" (Child, Insurance) are states, not missing values
+    data = pd.read_csv(path, dtype=str, keep_default_na=False, na_filter=False).astype("category")
     start = time.perf_counter()
     if learner == HC:
         dag = HillClimbSearch(data).estimate(scoring_method="bic-d", show_progress=False)
