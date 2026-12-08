@@ -1,7 +1,7 @@
 # The junction tree, from theory to code
 
-**Status:** Reviewed — **Issue:** [#805](https://github.com/UnBBayes/unbbayes/issues/805) (part of
-[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-06 —
+**Status:** Draft — **Issue:** [#805](https://github.com/UnBBayes/unbbayes/issues/805) (part of
+[#804](https://github.com/UnBBayes/unbbayes/issues/804)) — **Updated:** 2026-12-07 —
 **Code:** [`JunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java),
 [`JunctionTree`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java),
 [`Clique`](../../../src/main/java/unbbayes/prs/bn/Clique.java),
@@ -24,8 +24,12 @@ In UnBBayes it is the default algorithm: **Compile** and **Propagate** in the ed
 without `-a`, run
 [`JunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java). It uses
 the **Hugin** architecture: separators store tables, and messages divide by the old separator table.
-This note explains the method, works it on the Asia network with numbers from real runs, follows each
-step into the code, and ends with the known issues found on the way.
+
+How to read this note: [The theory](#the-theory) walks through the algorithm on the Asia network, one
+step at a time, each with a picture of the structure before and after, then the math, the pseudocode
+and the UnBBayes code that does it. [A worked example](#a-worked-example) runs the numbers for one
+query. [From theory to code](#from-theory-to-code) is the map of the classes, and
+[Known issues](#known-issues-in-the-code) lists what we found on the way.
 
 !!! info "Where the numbers come from"
     Every number below comes from a run on UnBBayes 4.38.64-SNAPSHOT (Temurin 21): **text mode**;
@@ -33,162 +37,764 @@ step into the code, and ends with the known issues found on the way.
     this note that prints what compilation built (elimination order, fill-ins, cliques, tables) without
     changing the algorithm; and **[`asia_enumeration.py`](junction-tree/asia_enumeration.py)**, which sums
     the full joint of Asia in Python as an independent check. Hand calculations agree with the runs to 6
-    or 7 digits. The commands are in [Appendix A](#a-run-it-yourself).
+    or 7 digits. The commands are in [Appendix A](#a-run-it-yourself). Code excerpts are copied from the
+    source; `// …` marks lines left out.
 
 ## The problem
 
-A Bayesian network over variables X₁, …, Xₙ is a directed acyclic graph with one conditional
-probability table (CPT) per node, P(Xᵢ | pa(Xᵢ)), where pa(Xᵢ) are the parents of Xᵢ. The joint
-distribution is the product of the CPTs:
+A Bayesian network over variables $X_1, \dots, X_n$ is a directed acyclic graph with one conditional
+probability table (CPT) per node, $P(X_i \mid \mathrm{pa}(X_i))$, where $\mathrm{pa}(X_i)$ are the
+parents of $X_i$. The joint distribution is the product of the CPTs:
 
-```text
-P(X₁, …, Xₙ) = ∏ᵢ P(Xᵢ | pa(Xᵢ))
-```
+$$
+P(X_1, \dots, X_n) = \prod_{i=1}^{n} P(X_i \mid \mathrm{pa}(X_i))
+$$
 
-**Evidence** e is what we observe. A *hard finding* fixes a variable to one state ("the X-ray is
-positive"). A *likelihood finding* gives a weight λ(x) to each state x, as when a test is uncertain. We
-want, for every variable X:
+**Evidence** $e$ is what we observe. A *hard finding* fixes a variable to one state ("the X-ray is
+positive"). A *likelihood finding* gives a weight $\lambda(x)$ to each state $x$, as when a test is
+uncertain. We want, for every variable $X$:
 
-```text
-P(X | e) = P(X, e) / P(e)
-```
+$$
+P(X \mid e) = \frac{P(X, e)}{P(e)}
+$$
 
-Summing the joint is easy to write and hopeless to run: n binary variables give 2ⁿ cells. The junction
-tree never builds the joint. It splits the product of CPTs into small overlapping pieces, the cliques,
-and gets every marginal by local sums and products. Exact inference is NP-hard in general (Cooper,
-1990), so no method is fast on every network; the junction tree makes the cost depend on one structural
-number, the size of the largest clique.
+Summing the joint is easy to write and hopeless to run: $n$ binary variables give $2^n$ cells. The
+junction tree never builds the joint. It splits the product of CPTs into small overlapping pieces, the
+cliques, and gets every marginal by local sums and products. Exact inference is NP-hard in general
+(Cooper, 1990), so no method is fast on every network; the junction tree makes the cost depend on one
+structural number, the size of the largest clique.
 
-Notation: a *potential* φ(V) is a table with one non-negative number per configuration of the variables
-V (a CPT is one). Multiplying potentials multiplies matching cells; *marginalising* φ(V) onto W ⊂ V
-sums out V \ W. φ_C is the table of clique C.
+Notation: a *potential* $\phi(V)$ is a table with one non-negative number per configuration of the
+variables $V$ (a CPT is one). Multiplying potentials multiplies matching cells; *marginalising*
+$\phi(V)$ onto $W \subset V$ sums out $V \setminus W$. $\phi_C$ is the table of clique $C$ and
+$\phi_S$ the table of separator $S$.
 
 ## The theory
 
 The method is due to Lauritzen and Spiegelhalter (1988). The variant with separator tables and
 division, used by Hugin and by UnBBayes, is due to Jensen, Lauritzen and Olesen (1990) and Jensen,
 Olesen and Andersen (1990). Jensen and Nielsen (2007, ch. 4) and Koller and Friedman (2009, ch. 9–10)
-give the proofs; this section gives the ideas.
+give the proofs; this section gives the ideas, the pictures and the code.
+
+```mermaid
+graph LR
+    subgraph comp ["Compilation: once per network"]
+        M[1. moralise] --> T[2. triangulate] --> K[3. cliques] --> J[4. junction tree] --> I[5. initialise]
+    end
+    subgraph prop ["Propagation: once per set of evidence"]
+        V[6. enter evidence] --> A[7. collect and distribute] --> R[8. read marginals]
+    end
+    I --> V
+```
+
+### The running example: Asia
+
+The Asia network ("chest clinic") was introduced by Lauritzen and Spiegelhalter (1988); the UnBBayes copy
+is [`examples/bn/net/asia.net`](../../../examples/bn/net/asia.net). Eight binary variables: A (visit to
+Asia), S (smoker), T (tuberculosis), L (lung cancer), B (bronchitis), E (T or L), X (positive X-ray),
+D (dyspnoea). Its CPTs are in [the worked example](#a-worked-example).
+
+```mermaid
+graph TD
+    A --> T
+    S --> L
+    S --> B
+    T --> E
+    L --> E
+    E --> X
+    E --> D
+    B --> D
+```
 
 ### 1. Moralise
 
 Each CPT involves a node and its parents, so they must end up together in some clique. The **moral
 graph** makes that a graph property: connect ("marry") every pair of parents of a common child, then
-drop the arrow directions. Every family of the network is now fully connected.
+drop the arrow directions. In Asia, E has parents T and L, and D has parents B and E, so moralisation
+adds **T–L** and **B–E** (thick edges; the married parents are highlighted):
+
+```mermaid
+graph LR
+    A --- T
+    T --- E
+    L --- E
+    S --- L
+    S --- B
+    E --- X
+    E --- D
+    B --- D
+    T === L
+    B === E
+    classDef married fill:#ffe0a3,stroke:#c77700
+    class T,L,B,E married
+```
+
+**Math.** For a DAG $G = (V, A)$, the moral graph $G^m = (V, E^m)$ has the edges
+
+$$
+E^m = \bigl\{\{u, v\} : u \to v \in A\bigr\} \;\cup\; \bigl\{\{u, w\} : u, w \in \mathrm{pa}(v),\ u \neq w,\ v \in V\bigr\}
+$$
+
+**Pseudocode.**
+
+```text
+moralise(G):
+    E_m ← undirected copy of the arcs of G
+    for each node v:
+        for each pair u, w of distinct parents of v:
+            if {u, w} not in E_m: add {u, w} to E_m
+    return E_m
+```
+
+**UnBBayes.** [`JunctionTreeAlgorithm.moralize`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java):
+
+```java
+for (int n = 0; n < sizeNos; n++) {
+    Node currentNode = net.getNodes().get(n);
+    if (!(currentNode.getType() == Node.DECISION_NODE_TYPE)
+            && currentNode.getParents().size() > 1) {
+        int sizePais = currentNode.getParents().size();
+        for (int j = 0; j < sizePais - 1; j++) {
+            Node parent1 = currentNode.getParents().get(j);
+            for (int k = j + 1; k < sizePais; k++) {
+                Node parent2 = currentNode.getParents().get(k);
+                if ((net.hasEdge(parent1, parent2,
+                        net.getEdgesCopy()) < 0)
+                        && (net.hasEdge(parent1, parent2,
+                                net.getMarkovArcs()) < 0)) {
+                    Edge moralizationEdge = new Edge(parent1, parent2);
+                    // …
+                    net.getMarkovArcs().add(moralizationEdge);
+```
+
+*Departs:* the network's arcs are left alone; the new edges go to a separate list, `getMarkovArcs()`,
+and `makeAdjacents` builds the undirected working graph from both. Parents of a decision node are not
+married, as influence diagrams require (Jensen, Jensen and Dittmer, 1994).
 
 ### 2. Triangulate
 
-A graph is **triangulated** (**chordal**) if every cycle of four or more nodes has a *chord*, an edge
-between two nodes that are not neighbours on the cycle. The moral graph usually is not, so we add
-**fill-in** edges until it is. Exactly the chordal graphs have a junction tree of their cliques (step
-4). Intuitively, a chordless cycle A–B–C–D–A lets information about A and C travel round a loop that a
-tree cannot represent; the chord A–C (or B–D) splits it into triangles.
+A graph is **triangulated** (**chordal**) if every cycle of four or more nodes has a *chord*. Exactly the
+chordal graphs have a junction tree of their cliques (step 4): a chordless cycle lets information travel
+round a loop that a tree cannot represent. The Asia moral graph has one chordless cycle, **S–L–E–B–S**.
 
 The standard way to triangulate is **node elimination**: pick a node, connect its remaining neighbours
-pairwise (the fill-ins), remove the node, repeat. The graph plus the fill-ins is chordal for any order.
-Conversely, a graph is chordal exactly when some order eliminates every node without adding an edge, a
-*perfect elimination order* (Fulkerson and Gross, 1965; Rose, 1970); Rose, Tarjan and Lueker (1976)
-give efficient algorithms for elimination orderings. Each step also yields a candidate clique: the node
-and its neighbours when it is removed. The **elimination order** decides everything that follows.
+pairwise (the *fill-ins*), remove it, repeat. The graph plus the fill-ins is chordal for any order, and a
+graph is chordal exactly when some order needs no fill-in at all, a *perfect elimination order*
+(Fulkerson and Gross, 1965; Rose, 1970; algorithms in Rose, Tarjan and Lueker, 1976). Each step also
+yields a candidate clique: the node and its neighbours when it is removed. A node is **simplicial** if
+its neighbours are already pairwise connected, so removing it adds nothing. Finding the order with the
+fewest fill-ins is NP-complete (Yannakakis, 1981), and so is deciding whether the treewidth is at most
+$k$ (Arnborg, Corneil and Proskurowski, 1987), so implementations are greedy. UnBBayes removes simplicial
+nodes first, then the node of **minimum weight** (Kjærulff, 1990, studies heuristics of this kind).
 
-A node is **simplicial** if its neighbours are already pairwise connected; removing it adds no fill-in,
-so good algorithms remove such nodes first. For the others the choice matters, and the best choice is
-hard to find: minimum fill-in is NP-complete (Yannakakis, 1981), and so is deciding whether the
-*treewidth* is at most k, that is, whether a triangulation exists whose cliques have at most k + 1 nodes
-(Arnborg, Corneil and Proskurowski, 1987). Implementations use greedy heuristics:
+**Picture, Asia.** First the four simplicial nodes A, D, X and T go (highlighted), each leaving a clique
+and no fill-in:
 
-| Heuristic | Eliminate next the node that… |
-|---|---|
-| min-fill | adds the fewest fill-in edges |
-| min-size (min-degree) | has the fewest neighbours |
-| **min-weight** | creates the smallest clique table: the product of the state counts of the node and its neighbours |
+```mermaid
+graph LR
+    A --- T
+    T --- E
+    L --- E
+    S --- L
+    S --- B
+    E --- X
+    E --- D
+    B --- D
+    T --- L
+    B --- E
+    classDef gone fill:#eeeeee,stroke:#999999,stroke-dasharray: 4 3,color:#999999
+    class A,D,X,T gone
+```
 
-Min-weight targets what costs time and memory, the table sizes; UnBBayes uses it. Kjærulff (1990)
-studies heuristics of this kind.
+What is left is the 4-cycle S–L–E–B. No node is simplicial, and all four have weight $2 \cdot 2 \cdot 2 =
+8$. The tie goes to E; eliminating it adds the **fill-in L–B** (dashed) and creates the clique {B, E, L}:
+
+```mermaid
+graph LR
+    S --- L
+    L --- E
+    E --- B
+    B --- S
+    L -.- B
+    classDef chosen fill:#ffd0d0,stroke:#c00000
+    class E chosen
+```
+
+Then L, S and B are simplicial and go in turn. The triangulated graph is the moral graph plus L–B. The
+full order, with every candidate clique, is the table in the [worked example](#step-2-triangulation).
+
+**Math.** With $\mathrm{nb}(v)$ the neighbours of $v$ in the current graph and $|\Omega_v|$ its number
+of states, eliminating $v$ adds the fill-ins $F(v)$ and creates a table of size $w(v)$:
+
+$$
+F(v) = \bigl\{\{u, u'\} : u, u' \in \mathrm{nb}(v),\ \{u, u'\} \notin E\bigr\},
+\qquad
+w(v) = |\Omega_v| \prod_{u \in \mathrm{nb}(v)} |\Omega_u|
+$$
+
+Simplicial nodes have $F(v) = \emptyset$. Otherwise the next node is $v^\ast = \arg\min_v w(v)$; the code
+compares $\log w(v) = \log|\Omega_v| + \sum_{u \in \mathrm{nb}(v)} \log|\Omega_u|$.
+
+**Pseudocode.**
+
+```text
+triangulate(G):
+    order ← []
+    while G has nodes:
+        if some v has F(v) = ∅:  v ← that node        # simplicial first
+        else:                    v ← argmin_v w(v)     # minimum weight
+        add F(v) to G;  append v to order;  remove v from G
+    return order
+```
+
+**UnBBayes.** [`JunctionTreeAlgorithm.getMinWeightNode`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java)
+computes $\log w(v)$; `addChordAndEliminateNode` adds $F(v)$:
+
+```java
+for (int i = nodes.size() - 1; i >= 0; i--) {
+    auxNode = nodes.get(i);
+    p = Math.log(auxNode.getStatesSize());
+
+    for (int j = auxNode.getAdjacents().size() - 1; j >= 0; j--) {
+        v = auxNode.getAdjacents().get(j);
+        p += Math.log(v.getStatesSize());
+    }
+    if (p < pmin) {
+        pmin = p;
+        noMin = auxNode;
+    }
+}
+```
+
+```java
+for (int i = node.getAdjacents().size() - 1; i > 0; i--) {
+    Node auxNode1 = node.getAdjacents().get(i);
+
+    for (int j = i - 1; j >= 0; j--) {
+        Node auxNode2 = node.getAdjacents().get(j);
+        if (!auxNode2.getAdjacents().contains(auxNode1)) {
+            Edge auxArco = new Edge(auxNode1, auxNode2);
+            // …
+            net.getMarkovArcs().add(auxArco);
+            auxNode1.getAdjacents().add(auxNode2);
+            auxNode2.getAdjacents().add(auxNode1);
+```
+
+*Departs:* the scan runs from the end of the node list with a strict `<`, so ties go to the node that
+comes **last in the file** (E in `asia.net`); a different file order could give the fill-in S–E instead,
+with different cliques and the same probabilities. Because weights are sums of logarithms, equal products
+(2·6 and 3·4) can compare unequal by rounding. `minimumWeightElimination` removes simplicial nodes in
+repeated scans before each minimum-weight choice, and `triangulate` eliminates decision nodes and their
+parents last.
 
 ### 3. Find the cliques
 
 A **clique** is a maximal set of pairwise connected nodes of the triangulated graph. Each candidate from
-elimination is a maximal clique or a subset of one, so we keep the candidates not contained in another.
+elimination is a maximal clique or a subset of one. In Asia the candidates {B, S} and {B} lie inside
+{B, L, S}, so six cliques remain, 40 cells in all against 256 for the joint:
+
+```mermaid
+graph LR
+    C0["C0: B L S"]
+    C1["C1: B E L"]
+    C2["C2: E L T"]
+    C3["C3: E X"]
+    C4["C4: B D E"]
+    C5["C5: A T"]
+    X1["B S, dropped"]
+    X2["B, dropped"]
+    X1 -.->|inside| C0
+    X2 -.->|inside| C0
+    classDef dropped fill:#eeeeee,stroke:#999999,color:#999999
+    class X1,X2 dropped
+```
+
+**Math.** With $\sigma(v)$ the position of $v$ in the elimination order and $\mathrm{nb}^+$ the
+neighbours in the triangulated graph,
+
+$$
+K(v) = \{v\} \cup \{u \in \mathrm{nb}^+(v) : \sigma(u) > \sigma(v)\},
+\qquad
+\mathcal{C} = \{K(v) : \text{no } K(u) \supsetneq K(v)\}
+$$
+
+**Pseudocode.**
+
+```text
+cliques(G+, order):
+    candidates ← [ {v} ∪ {u ∈ nb(v) : σ(u) > σ(v)}  for v in nodes ]
+    sort candidates by size
+    return [ K in candidates : no later candidate contains K ]
+```
+
+**UnBBayes.** [`JunctionTreeAlgorithm.cliques`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java):
+
+```java
+for (Node node : net.getNodesCopy()) {
+    int eliminationOrderIndex = nodeEliminationOrder.indexOf(node);
+    Clique newClique = new Clique();
+    newClique.getNodesList().add(node);
+
+    for (Node adjacentNode : node.getAdjacents()) {
+        if (nodeEliminationOrder
+                .indexOf(adjacentNode) > eliminationOrderIndex) {
+            newClique.getNodesList().add(adjacentNode);
+        }
+    }
+    generatedCliques.add(newClique);
+}
+// … sort by size, then:
+for1: for (int i = 0; i < numCliques; i++) {
+    Clique clique1 = generatedCliques.get(i);
+    for (int j = i + 1; j < numCliques; j++) {
+        Clique clique2 = generatedCliques.get(j);
+
+        if (clique2.getNodesList()
+                .containsAll(clique1.getNodesList())) {
+            continue for1;
+        }
+    }
+    junctionTree.getCliques().add(clique1);
+}
+```
+
+*Departs:* nothing; this is the textbook step.
 
 ### 4. Build the junction tree
 
-Connect the cliques into a tree with the **running intersection property** (RIP): for every variable,
-the cliques that contain it form a connected subtree. On each edge sits a **separator**, S = Cᵢ ∩ Cⱼ.
-RIP is what makes local messages enough: whatever one clique learns about a variable reaches every
-other clique that holds it.
+Connect the cliques into a tree with the **running intersection property** (RIP): for every variable, the
+cliques that contain it form a connected subtree. On each edge sits a **separator**, $S = C_i \cap C_j$.
+RIP is what makes local messages enough: whatever one clique learns about a variable reaches every other
+clique that holds it. Two classic constructions: a **maximum-weight spanning tree** of the clique graph,
+with $|C_i \cap C_j|$ as weights, has RIP for chordal graphs (Jensen and Jensen, 1994); or, as UnBBayes
+does, connect cliques **along the elimination order** (Lauritzen and Spiegelhalter, 1988; Tarjan and
+Yannakakis, 1984).
 
-Two classic constructions:
+**Picture, Asia.** The tree UnBBayes builds, with the separators on the edges. The cliques that contain E
+are highlighted: they are connected, through C1, as RIP requires.
 
-- **Maximum-weight spanning tree** of the clique graph, with |Cᵢ ∩ Cⱼ| as weights; for a chordal
-  graph every such tree has RIP (Jensen and Jensen, 1994).
-- **From the elimination order.** Number the cliques backwards along the elimination order, and connect
-  each clique Cₖ to an earlier clique that contains Cₖ ∩ (C₁ ∪ … ∪ Cₖ₋₁) (Lauritzen and Spiegelhalter,
-  1988; Tarjan and Yannakakis, 1984). UnBBayes does this.
-
-### 5. Initialise
-
-Give each clique a table of ones, multiply each CPT into one clique that holds its whole family, and
-give each separator a table of ones. Then the joint is
-
-```text
-P(U) = ∏_C φ_C / ∏_S φ_S        (U = all variables)
+```mermaid
+graph TD
+    C0["C0: B L S"]
+    C1["C1: B E L"]
+    C2["C2: E L T"]
+    C3["C3: E X"]
+    C4["C4: B D E"]
+    C5["C5: A T"]
+    C0 ---|"B L"| C1
+    C1 ---|"E L"| C2
+    C1 ---|"E"| C3
+    C1 ---|"B E"| C4
+    C2 ---|"T"| C5
+    classDef hasE fill:#d6ecff,stroke:#1f6fb2
+    class C1,C2,C3,C4 hasE
 ```
 
-This **invariant** holds after every operation of propagation.
+**Math.** Order the cliques $C_1, \dots, C_m$ backwards along the elimination order. The order has the
+running intersection property if, for every $k \ge 2$,
+
+$$
+S_k = C_k \cap \bigl(C_1 \cup \dots \cup C_{k-1}\bigr) \subseteq C_{j(k)} \quad \text{for some } j(k) < k,
+$$
+
+and the tree joins $C_k$ to $C_{j(k)}$ with separator $S_k$.
+
+**Pseudocode.**
+
+```text
+tree(C_1 … C_m):
+    U ← C_1                                  # C_1 is the root
+    for k = 2 … m:
+        S ← C_k ∩ U
+        j ← first index < k with S ⊆ C_j
+        add separator S between parent C_j and child C_k
+        U ← U ∪ C_k
+```
+
+**UnBBayes.** [`JunctionTreeAlgorithm.strongTreeMethod`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java),
+after sorting the cliques with `getCliqueIndexFromAlphaOrder`:
+
+```java
+auxClique = (Clique) junctionTree.getCliques().get(0);
+uni = SetToolkit.clone(auxClique.getNodesList());
+
+int sizeCliques1 = junctionTree.getCliques().size();
+for (int i = 1; i < sizeCliques1; i++) {
+    auxClique = (Clique) junctionTree.getCliques().get(i);
+    inter = SetToolkit.intersection(auxClique.getNodesList(), uni);
+    for (int j = 0; j < i; j++) {
+        auxClique2 = (Clique) junctionTree.getCliques().get(j);
+
+        if (!auxClique2.getNodesList().containsAll(inter)) {
+            continue;
+        }
+
+        sep = new Separator(auxClique2, auxClique);
+        sep.setNodes(inter);
+        junctionTree.addSeparator(sep);
+        // …
+        break;
+    }
+}
+```
+
+*Departs:* a disconnected network gives an empty `inter`, so its parts hang from the root through empty
+separators, which propagation skips; if no earlier clique contained `inter`, the clique would silently
+stay unconnected (impossible after a correct triangulation; the probe found no RIP violation on the 29
+`.net` files of `examples/bn/net/` and `src/test/resources/`). The name refers to the *strong* junction
+trees of influence diagrams (Jensen, Jensen and Dittmer, 1994).
+
+### 5. Initialise the potentials
+
+Give each clique a table of ones and multiply each CPT into one clique that holds its whole family; give
+each separator a table of ones.
+
+**Picture, Asia.** Where the CPTs go (the probe's `CPTs=` output). C1 gets none: it exists only because
+of the fill-in.
+
+```mermaid
+graph TD
+    C0["C0: B L S<br/>CPTs of S, B, L"]
+    C1["C1: B E L<br/>no CPT, all ones"]
+    C2["C2: E L T<br/>CPT of E"]
+    C3["C3: E X<br/>CPT of X"]
+    C4["C4: B D E<br/>CPT of D"]
+    C5["C5: A T<br/>CPTs of A, T"]
+    C0 ---|"ones"| C1
+    C1 ---|"ones"| C2
+    C1 ---|"ones"| C3
+    C1 ---|"ones"| C4
+    C2 ---|"ones"| C5
+```
+
+**Math.** With $\alpha(v)$ the clique chosen for the CPT of $v$:
+
+$$
+\phi_C = \prod_{v \,:\, \alpha(v) = C} P(v \mid \mathrm{pa}(v)),
+\qquad
+\phi_S = 1,
+\qquad
+P(U) = \frac{\prod_{C} \phi_C}{\prod_{S} \phi_S}
+$$
+
+The last identity, the **invariant**, holds after every operation of propagation.
+
+**Pseudocode.**
+
+```text
+initialise(tree):
+    for each clique C:    φ_C ← 1
+    for each node v:      C ← smallest clique ⊇ {v} ∪ pa(v);  φ_C ← φ_C · P(v | pa(v))
+    for each separator S: φ_S ← 1
+```
+
+**UnBBayes.** [`JunctionTree.initBelief(Clique)`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java);
+the assignment $\alpha$ is made by `JunctionTreeAlgorithm.associateCliques`:
+
+```java
+int tableSize = auxTabPot.tableSize();
+for (int c = 0; c < tableSize; c++) {
+    auxTabPot.setValue(c, 1);
+}
+
+ProbabilisticNode auxVP;
+int sizeAssociados = clique.getAssociatedProbabilisticNodes().size();
+for (int c = 0; c < sizeAssociados; c++) {
+    auxVP = (ProbabilisticNode) clique.getAssociatedProbabilisticNodes().get(c);
+    auxTabPot.opTab(auxVP.getProbabilityFunction(), PotentialTable.PRODUCT_OPERATOR);
+}
+```
+
+*Departs:* `initBeliefs()` then runs one collect and distribute **without evidence** and saves every table
+(`copyTableData`), so UnBBayes keeps a *calibrated prior*; each later propagation starts by copying it
+back.
 
 ### 6. Enter evidence
 
-A **hard finding** X = x multiplies a table containing X by an indicator (1 where X = x, 0 elsewhere); a
-**negative finding** X ≠ x by the opposite indicator; a **likelihood finding** by λ(X). The product of
-tables then equals P(U, e), whose sum is P(e).
+A **hard finding** $X = x$ multiplies a table that contains $X$ by an indicator; a **negative finding**
+by the opposite indicator; a **likelihood finding** by $\lambda(X)$. The product of tables then equals
+$P(U, e)$, whose sum is $P(e)$. Likelihood evidence is often entered as **virtual evidence** (Pearl, 1988):
+a new binary child $V$ of $X$ with $P(V = v \mid X = x) \propto \lambda(x)$ and the hard finding $V = v$.
+*Soft evidence*, where the user gives the wanted posterior, is first turned into a likelihood (Chan and
+Darwiche, 2005).
 
-Likelihood evidence is often entered as **virtual evidence** (Pearl, 1988): a new binary child V of X
-with P(V = v | X = x) ∝ λ(x), and the hard finding V = v. *Soft evidence*, where the user gives the
-wanted posterior, is turned into a likelihood first by dividing the wanted distribution by the current
-one (Chan and Darwiche, 2005, explain the difference).
+**Picture, Asia, X = yes.** The finding goes into C3 = {E, X}, the only clique with X; the cells with
+X = no become 0 (cells from the probe, calibrated prior):
 
-### 7. Pass messages: collect and distribute
+| E | X | $\phi_{C3}$ before | $\lambda_X$ | $\phi_{C3}$ after |
+|---|---|---|---|---|
+| yes | yes | 0.06353145 | 1 | 0.06353145 |
+| no | yes | 0.046758603 | 1 | 0.046758603 |
+| yes | no | 0.0012965602 | 0 | 0 |
+| no | no | 0.8884134 | 0 | 0 |
 
-Pick a root. **Collect** sends messages towards the root, leaves first; **distribute** sends them back.
-Afterwards the tree is *calibrated*: each clique table is proportional to P(C, e) and each separator to
-P(S, e).
+**Math.**
 
-**Hugin** (Jensen, Lauritzen and Olesen, 1990). The separator keeps a table; a message from Cⱼ to Cᵢ
-over S, called **absorption**, is
+$$
+\phi_T \leftarrow \phi_T \cdot \lambda_X,
+\qquad
+\lambda_X(x') = \begin{cases} 1 & x' = x \\ 0 & x' \neq x \end{cases}
+\quad\text{(hard finding } X = x\text{)}
+$$
+
+for one table $T$ that contains $X$.
+
+**Pseudocode.**
 
 ```text
-φ_S*  = Σ_{Cⱼ \ S} φ_Cⱼ        (marginalise the sender onto the separator)
-φ_Cᵢ ← φ_Cᵢ · φ_S* / φ_S       (multiply the receiver by new / old)
-φ_S  ← φ_S*                    (store the new separator table)
+enter_finding(X, λ):
+    T ← a table (clique) that contains X
+    for each cell c of T:  φ_T[c] ← φ_T[c] · λ[state of X in c]
 ```
 
-It keeps the invariant. In a correct Hugin run, a zero in the old separator always meets a zero in the
-new one, and the textbooks define 0/0 = 0.
+**UnBBayes.** [`TreeVariable.updateEvidences`](../../../src/main/java/unbbayes/prs/bn/TreeVariable.java)
+calls [`PotentialTable.updateEvidences`](../../../src/main/java/unbbayes/prs/bn/PotentialTable.java):
 
-**Shafer–Shenoy** (Shafer and Shenoy, 1990). No separator tables and no division: each edge carries two
-messages, one per direction, built from the sender's original potential and the messages from its other
-neighbours. Retraction is easy, at the cost of more multiplications. Lepar and Shenoy (1998) compare
-the architectures.
+```java
+PotentialTable auxTab = (PotentialTable)cliqueAssociado.getProbabilityFunction();
+int index = auxTab.indexOfVariable(this);
+// …
+auxTab.updateEvidences(marginalList, index);
+```
 
-### 8. Read the answers
+```java
+this.computeFactors();
+// …
+int numStates = this.variableList.get(index).getStatesSize();
+int factor = factorsPT[index];
+for (int linear = 0; linear < this.dataPT.size; linear++) {
+    this.dataPT.data[linear] *= marginalList[(linear/factor) % numStates];
+}
+```
 
-After collect the root sums to P(e) (or, if cliques are normalised on the way, P(e) is the product of
-the constants). After distribute, P(X | e) is the normalised sum of any table that contains X.
+*Departs:* `cliqueAssociado` is the **smallest table containing the node, and a separator is preferred**
+(`associateCliques`). In Asia, findings on E, T, B and L go into separators. That divides the represented
+joint by $\lambda$ (separators are in the denominator of the invariant) and works for 0/1 vectors only,
+thanks to the division rule of step 7. Likelihoods normally go through a virtual node instead; see
+[From theory to code](#likelihood-evidence-virtual-nodes-and-the-fallback).
+
+### 7. Pass messages: absorption, collect and distribute
+
+**Absorption** moves information from a clique $C$ to a neighbour $D$ through their separator $S$
+(Hugin; Jensen, Lauritzen and Olesen, 1990): marginalise the sender onto the separator, multiply the
+receiver by new over old, store the new separator. It keeps the invariant. **Shafer–Shenoy** (Shafer and
+Shenoy, 1990) has no separator tables and no division: two messages per edge, one per direction, at the
+cost of more multiplications (Lepar and Shenoy, 1998, compare the architectures).
+
+Pick a root. **Collect** sends messages towards the root, leaves first; **distribute** sends them back.
+Afterwards the tree is *calibrated*: each clique table is proportional to $P(C, e)$ and each separator to
+$P(S, e)$.
+
+**Picture, Asia: the order of the messages.** UnBBayes visits the tree depth-first from the root C0, the
+children of C1 in the order C2, C3, C4. Collect, arrows numbered in order:
+
+```mermaid
+graph BT
+    C5["C5: A T"] -->|1| C2["C2: E L T"]
+    C2 -->|2| C1["C1: B E L"]
+    C3["C3: E X"] -->|3| C1
+    C4["C4: B D E"] -->|4| C1
+    C1 -->|5| C0["C0: B L S, root"]
+    classDef root fill:#d9f2d9,stroke:#2e7d32
+    class C0 root
+```
+
+Distribute, continuing the numbering:
+
+```mermaid
+graph TD
+    C0["C0: B L S, root"] -->|6| C1["C1: B E L"]
+    C1 -->|7| C2["C2: E L T"]
+    C2 -->|8| C5["C5: A T"]
+    C1 -->|9| C3["C3: E X"]
+    C1 -->|10| C4["C4: B D E"]
+    classDef root fill:#d9f2d9,stroke:#2e7d32
+    class C0 root
+```
+
+**Picture, Asia: one absorption.** Message 3, C1 absorbs from C3 over $S = \{E\}$, with X = yes. C3 has
+just been normalised (its sum, 0.11029004, is P(e)). First the separator:
+
+| E | old $\phi_S$ | new $\phi_S^\ast = \sum_X \phi_{C3}$ | ratio $\phi_S^\ast / \phi_S$ |
+|---|---|---|---|
+| yes | 0.064828 | 0.576040 | 8.885662 |
+| no | 0.935172 | 0.423960 | 0.453350 |
+
+Then the receiver: every cell of $\phi_{C1}$ is multiplied by the ratio for its value of E (B varies
+fastest, then E, then L; "after" is from the probe):
+
+| B | E | L | $\phi_{C1}$ before | × ratio | $\phi_{C1}$ after |
+|---|---|---|---|---|---|
+| yes | yes | yes | 0.0315 | × 8.885662 | 0.2798983 |
+| no | yes | yes | 0.0235 | × 8.885662 | 0.20881304 |
+| yes | no | yes | 0 | × 0.453350 | 0.0 |
+| no | no | yes | 0 | × 0.453350 | 0.0 |
+| yes | yes | no | 0.0043524 | × 8.885662 | 0.038673956 |
+| no | yes | no | 0.0054756 | × 8.885662 | 0.048654325 |
+| yes | no | no | 0.41414762 | × 0.453350 | 0.18775392 |
+| no | no | no | 0.5210244 | × 0.453350 | 0.23620644 |
+
+**Math.** Clique $C$ sends to clique $D$ over $S = C \cap D$:
+
+$$
+\phi_S^\ast = \sum_{C \setminus S} \phi_C,
+\qquad
+\phi_D^\ast = \phi_D \, \frac{\phi_S^\ast}{\phi_S},
+\qquad
+\phi_S \leftarrow \phi_S^\ast
+$$
+
+with $0/0 = 0$. Collect and distribute apply it to every edge, towards the root and back.
+
+**Pseudocode.**
+
+```text
+absorb(D, C):                       # D receives from C
+    S ← separator(C, D)
+    new ← sum φ_C over C \ S
+    φ_D ← φ_D · new / φ_S
+    φ_S ← new
+
+collect(C):    for each child K of C: collect(K); absorb(C, K)
+distribute(C): for each child K of C: absorb(K, C); distribute(K)
+```
+
+**UnBBayes.** [`JunctionTree.absorb(clique1, clique2)`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java),
+where `clique1` is $D$ and `clique2` is $C$:
+
+```java
+Separator sep = getSeparator(clique1, clique2);
+// …
+PotentialTable sepTab = sep.getProbabilityFunction();
+// …
+    nodesInClique2NotInSeparator = singletonListForAbsorb;
+    nodesInClique2NotInSeparator.clear();
+    nodesInClique2NotInSeparator.addAll(clique2.getNodesList());
+    nodesInClique2NotInSeparator.removeAll(sep.getNodes());
+    dummyTable = (PotentialTable) clique2.getProbabilityFunction().getTemporaryClone();
+// …
+for (Node nodeToRemove : nodesInClique2NotInSeparator) {
+    dummyTable.removeVariable(nodeToRemove);
+}
+// …
+PotentialTable originalSeparatorTable = (PotentialTable) sepTab.getTemporaryClone();
+// …
+    System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize());
+// …
+dummyTable.directOpTab(
+    originalSeparatorTable,
+    PotentialTable.DIVISION_OPERATOR);
+
+clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+```
+
+and [`JunctionTree.collectEvidence`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java) /
+`distributeEvidences`:
+
+```java
+for (Clique auxClique : clique.getChildren()) {
+    if (isToContinueOnEmptySep) {
+        // call recursive regardless of separator
+        this.collectEvidence(auxClique,isToContinueOnEmptySep, isInitialization);
+        absorb(clique, auxClique);
+// …
+if (!isInitialization) {
+    totalEstimatedProb *= clique.normalize();
+```
+
+```java
+for (Clique auxClique : clique.getChildren()) {
+
+    absorb(auxClique, clique);
+
+    if (isToContinueOnEmptySep) {
+        // call recursive regardless of separator
+        distributeEvidences(auxClique,isToContinueOnEmptySep);
+```
+
+*Departs:* the division in `directOpTab` sets the result to 0 whenever the divisor is 0, **for every
+numerator: $x/0 = 0$**, broader than the textbook's $0/0 = 0$. Findings entered into separators (step 6)
+rely on it: there a non-zero new value meets a zero old one, and the 0 is what applies the finding. Each
+clique is also **normalised during collect**, and the product of the constants is kept (next step).
+
+### 8. Read the marginals and P(e)
+
+After distribute, the marginal of $X$ is the normalised sum of any table that contains it. If cliques are
+normalised during collect, $P(e)$ is the product of the constants.
+
+**Picture, Asia.** P(L = yes | X = yes) from C1 after the absorption above: sum the cells with L = yes,
+0.2798983 + 0.20881304 + 0 + 0 = 0.48871134 (text mode: 0.48871133). The [worked
+example](#step-8-the-posteriors) lists the others.
+
+**Math.** For a calibrated table $T \ni X$ and the normalising constants $Z_C$ met during collect:
+
+$$
+P(X = x \mid e) = \frac{\sum_{T \setminus \{X\}} \phi_T(x, \cdot)}{\sum_{T} \phi_T},
+\qquad
+Z_C = \sum_{C} \phi_C,
+\qquad
+P(e) = \prod_{C} Z_C
+$$
+
+**Pseudocode.**
+
+```text
+marginal(X):
+    T ← smallest calibrated table containing X
+    m ← sum φ_T over T \ {X}
+    return m / sum(m)
+```
+
+**UnBBayes.** [`ProbabilisticNode.marginal`](../../../src/main/java/unbbayes/prs/bn/ProbabilisticNode.java)
+and [`PotentialTable.normalize`](../../../src/main/java/unbbayes/prs/bn/PotentialTable.java):
+
+```java
+PotentialTable auxTab = (PotentialTable) ((PotentialTable) cliqueAssociado.getProbabilityFunction()).getTemporaryClone();
+int index = auxTab.indexOfVariable(this);
+int size = cliqueAssociado.getProbabilityFunction().variableCount();
+for (int i = 0; i < size; i++) {
+    if (i != index) {
+        auxTab.removeVariable(cliqueAssociado.getProbabilityFunction().getVariableAt(i));
+    }
+}
+// …
+        marginalList[i] = auxTab.getValue(i);
+```
+
+```java
+for (int c = 0; c < dataSize; c++) {
+    n += this.getValue(c);
+}
+if (Math.abs(n - 1.0) > 0.00005) {	// if precision is 4 digits, error margin is half of precision (i.e. 0.00005)
+    for (int c = 0; c < dataSize; c++) {
+        valor = this.getValue(c);
+        // …
+        valor /= n;
+        this.setValue(c, valor);
+    }
+}
+return n;
+```
+
+*Departs:* the marginal is read without a final division, since the tables are already normalised;
+`normalize` skips the division when the sum is within 0.00005 of 1, and returns the sum either way, which
+`collectEvidence` multiplies into `JunctionTree.getN()` (shown in the editor's status bar as the
+probability of the evidence). Everything is single precision, which is why P(e) prints as 0.11029002
+where the enumeration gives 0.11029004.
 
 ### Correctness and cost
 
 Every absorption keeps the invariant, and a calibrated tree with RIP has correct marginals in every
-clique (Jensen and Nielsen, 2007, ch. 4). A clique over variables with k₁, …, kₘ states has k₁·…·kₘ
-cells, and one propagation does a constant amount of work per cell of every clique and separator. So the
-cost is linear in the total table size and exponential in the largest clique: with binary variables,
-2^(w+1) cells, where w is the width of the triangulation found, never less than the treewidth.
+clique (Jensen and Nielsen, 2007, ch. 4). A clique over variables with $k_1, \dots, k_m$ states has
+$k_1 \cdots k_m$ cells, and one propagation does a constant amount of work per cell of every clique and
+separator. So the cost is linear in the total table size and exponential in the largest clique: with
+binary variables, $2^{w+1}$ cells, where $w$ is the width of the triangulation found, never less than
+the treewidth.
 
 ## A worked example
 
-The Asia network ("chest clinic") was introduced by Lauritzen and Spiegelhalter (1988). The UnBBayes copy is
-[`examples/bn/net/asia.net`](../../../examples/bn/net/asia.net). All eight variables have the states
-`yes` and `no`.
+Asia, with its numbers. The CPTs of [`asia.net`](../../../examples/bn/net/asia.net), all variables
+`yes`/`no`:
 
 | Node | Meaning | Parents | CPT (P(yes \| …)) |
 |---|---|---|---|
@@ -201,50 +807,23 @@ The Asia network ("chest clinic") was introduced by Lauritzen and Spiegelhalter 
 | X | Positive X-ray? | E | 0.98 if E = yes, 0.05 if E = no |
 | D | Dyspnoea? | B, E | 0.9 (B, E yes), 0.8 (B yes, E no), 0.7 (B no, E yes), 0.1 (both no) |
 
-```mermaid
-graph TD
-    A[A: visit to Asia] --> T[T: tuberculosis]
-    S[S: smoker] --> L[L: lung cancer]
-    S --> B[B: bronchitis]
-    T --> E[E: T or L]
-    L --> E
-    E --> X[X: positive X-ray]
-    E --> D[D: dyspnoea]
-    B --> D
-```
-
 The question: **a patient's X-ray is positive (X = yes). How likely are tuberculosis, lung cancer and
 bronchitis?**
 
 ### Step 1: the moral graph
 
 Two nodes have more than one parent: E (parents T and L) and D (parents B and E). Moralisation adds the
-edges **T–L** and **B–E**. The probe reports exactly these two
+edges **T–L** and **B–E** ([picture](#1-moralise)). The probe reports exactly these two
 (`undirected edges added (moral + fill-in): B-E T-L L-B`; the third one, L–B, is the fill-in of the
 next step).
-
-```mermaid
-graph LR
-    A --- T
-    T --- E
-    L --- E
-    S --- L
-    S --- B
-    E --- X
-    E --- D
-    B --- D
-    T ===|moral| L
-    B ===|moral| E
-```
 
 ### Step 2: triangulation
 
 The moral graph has one chordless cycle of length four: **S–L–E–B–S**. (T–L–E is a triangle thanks to the
 moral edge, and B–E–D too.) So one fill-in, L–B or S–E, is needed.
 
-This is the elimination UnBBayes performs. The order is the probe's output
-(`elimination order: {A,D,X,T,E,L,S,B}`); the reasons in the last column come from reading the code
-([below](#2-triangulation-simplicial-nodes-then-minimum-weight)).
+This is the elimination UnBBayes performs ([pictures](#2-triangulate)). The order is the probe's output
+(`elimination order: {A,D,X,T,E,L,S,B}`); the reasons in the last column come from reading the code.
 
 | Step | Eliminated | Its neighbours then | Why this node | Fill-in | Candidate clique |
 |---|---|---|---|---|---|
@@ -260,21 +839,6 @@ This is the elimination UnBBayes performs. The order is the probe's output
 After step 4 the remaining graph is the 4-cycle S–L–E–B, so every choice costs one fill-in edge and a
 table of 8 cells. The heuristic cannot do better or worse here; it only breaks the tie.
 
-```mermaid
-graph LR
-    A --- T
-    T --- E
-    L --- E
-    S --- L
-    S --- B
-    E --- X
-    E --- D
-    B --- D
-    T --- L
-    B --- E
-    L -.-|fill-in| B
-```
-
 ### Step 3: the cliques
 
 Candidates {B, S} and {B} are inside {B, L, S}, so they are dropped. Six cliques remain, each with a
@@ -284,34 +848,16 @@ table of 2³ = 8 or 2² = 4 cells, **40 cells in all**, against 256 for the full
 
 Text mode writes the structure with `-json` (the full output is in
 [Appendix B](#b-the-json-structure-of-asia)). It names the cliques C0 to C5 and a separator `Ci_Cj`
-between clique `Ci` (the parent, nearer the root) and `Cj`. The root is C0 = {B, L, S}; the boxes show
-which CPTs each clique received (the probe's `CPTs=` output):
-
-```mermaid
-graph TD
-    C0["C0: B, L, S<br/>CPTs of S, B, L"]
-    C1["C1: B, E, L<br/>no CPT"]
-    C2["C2: E, L, T<br/>CPT of E"]
-    C3["C3: E, X<br/>CPT of X"]
-    C4["C4: B, D, E<br/>CPT of D"]
-    C5["C5: A, T<br/>CPTs of A, T"]
-    C0 ---|"B, L"| C1
-    C1 ---|"E, L"| C2
-    C1 ---|"E"| C3
-    C1 ---|"B, E"| C4
-    C2 ---|"T"| C5
-```
-
-Check RIP for one variable: E is in C1, C2, C3 and C4, all connected through C1. The probe checks every
-variable (`running intersection property violated by 0 node(s)`). C1 gets no CPT: it exists only
-because of the fill-in edge.
+between clique `Ci` (the parent, nearer the root) and `Cj`. The root is C0 = {B, L, S}
+([picture](#4-build-the-junction-tree)). The probe checks RIP for every variable
+(`running intersection property violated by 0 node(s)`).
 
 ### Step 5: initialisation and the calibrated prior
 
-Each clique starts as the product of its CPTs, for example φ_C3 = P(X | E) and φ_C1 = 1. Then UnBBayes
-runs one collect and one distribute without evidence, so each table holds the prior marginal of its
-variables. Two of them, from the probe (first variable fastest, see
-[below](#potential-tables-layout-marginalisation-and-division-by-zero)):
+Each clique starts as the product of its CPTs, for example $\phi_{C3} = P(X \mid E)$ and
+$\phi_{C1} = 1$. Then UnBBayes runs one collect and one distribute without evidence, so each table holds
+the prior marginal of its variables. Two of them, from the probe (first variable fastest, see
+[below](#potential-tables-layout-and-precision)):
 
 | Table | Cells (yes/no, first variable fastest) | By hand |
 |---|---|---|
@@ -333,11 +879,12 @@ X is in one clique only, C3, and the probe confirms the finding goes there
 
 ### Step 7: collect and distribute
 
-**Collect.** UnBBayes visits the tree depth-first from the root. First C5 sends to C2, then C2 sends to
-C1; no evidence is below them, so both ratios are all ones. Then C3, a leaf, is normalised: it is divided
-by its sum, 0.11029004. That constant is P(e). UnBBayes keeps it, and the probe prints it in single
-precision as `product of normalisation constants (P(e) for hard findings) = 0.11029002`. Then C1 absorbs
-from C3 over the separator {E}:
+**Collect.** UnBBayes visits the tree depth-first from the root ([picture](#7-pass-messages-absorption-collect-and-distribute)).
+First C5 sends to C2, then C2 sends to C1; no evidence is below them, so both ratios are all ones. Then
+C3, a leaf, is normalised: it is divided by its sum, 0.11029004. That constant is P(e). UnBBayes keeps
+it, and the probe prints it in single precision as
+`product of normalisation constants (P(e) for hard findings) = 0.11029002`. Then C1 absorbs from C3 over
+the separator {E}:
 
 ```text
 new φ_{E}  = Σ_X φ_C3 = (0.576040, 0.423960)
@@ -388,134 +935,131 @@ more evidence sets, including findings that UnBBayes enters into a separator, ar
 
 ## From theory to code
 
-The entry point is
-[`JunctionTreeAlgorithm.run()`](../../../src/main/java/unbbayes/prs/bn/JunctionTreeAlgorithm.java):
+### The classes
 
-```java
-this.verifyConsistency(getNet());   // cycles, CPTs that do not sum to 1, decision order
-this.moralize(getNet());
-List<INode> nodeEliminationOrder = this.triangulate(getNet());
-IJunctionTree junctionTree = this.buildJunctionTree(getNet(), nodeEliminationOrder);
+```mermaid
+classDiagram
+    class JunctionTreeAlgorithm {
+        +run()
+        +propagate()
+        +moralize(net)
+        +triangulate(net) List
+        #buildJunctionTree(net, order) IJunctionTree
+        #cliques(net, order, tree)
+        #strongTreeMethod(net, order, tree)
+        #associateCliques(net, tree)
+        +addVirtualNode(graph, parents) INode
+    }
+    class IJunctionTreeBuilder {
+        <<interface>>
+        +buildJunctionTree(graph) IJunctionTree
+    }
+    class DefaultJunctionTreeBuilder
+    class IJunctionTree {
+        <<interface>>
+    }
+    class JunctionTree {
+        +initBeliefs()
+        +consistency()
+        #collectEvidence(clique, ...)
+        #distributeEvidences(clique, ...)
+        #absorb(clique1, clique2)
+        +getN() float
+    }
+    class Clique {
+        +normalize() float
+        +getChildren() List
+    }
+    class Separator {
+        +getClique1() Clique
+        +getClique2() Clique
+    }
+    class PotentialTable {
+        <<abstract>>
+        +opTab(tab, operator)
+        +directOpTab(tab, operator)
+        +updateEvidences(marginals, index)
+        +normalize() float
+    }
+    class ProbabilisticTable {
+        +removeVariable(node)
+        +getTemporaryClone() PotentialTable
+    }
+    class TreeVariable {
+        <<abstract>>
+        +addFinding(state)
+        +addLikeliHood(likelihood)
+        #updateEvidences()
+    }
+    class ProbabilisticNode {
+        #marginal()
+    }
+    JunctionTreeAlgorithm --> IJunctionTreeBuilder : uses
+    IJunctionTreeBuilder <|.. DefaultJunctionTreeBuilder
+    DefaultJunctionTreeBuilder ..> JunctionTree : creates
+    IJunctionTree <|.. JunctionTree
+    JunctionTree "1" *-- "many" Clique
+    JunctionTree "1" *-- "many" Separator
+    Separator --> Clique : joins two
+    Clique --> PotentialTable : probability and utility tables
+    Separator --> PotentialTable : probability and utility tables
+    PotentialTable <|-- ProbabilisticTable
+    TreeVariable <|-- ProbabilisticNode
+    TreeVariable --> Clique : associated clique or separator
 ```
 
-`buildJunctionTree` calls, in order, `cliques`, `strongTreeMethod`, `sortCliqueNodes`,
-`addVariablesToCliqueAndSeparatorTables`, `associateCliques` and `JunctionTree.initBeliefs()`.
-`propagate()` handles evidence. The classes live in
-[`unbbayes.prs.bn`](../../../src/main/java/unbbayes/prs/bn/), with
-[`TreeVariable`](../../../src/main/java/unbbayes/prs/bn/TreeVariable.java) and
-[`SingleEntityNetwork`](../../../src/main/java/unbbayes/prs/bn/SingleEntityNetwork.java) for evidence.
+`JunctionTreeAlgorithm` runs both phases; the tree it builds is a `JunctionTree` made of `Clique`s and
+`Separator`s, each holding a `PotentialTable` (in practice a `ProbabilisticTable`) and a utility table.
+Nodes are `TreeVariable`s; each knows the table where its findings go and its marginal is read.
 
-### 1. Moralisation
+### Who calls whom
 
-`moralize` does not change the network's arcs. It fills `net.getMarkovArcs()` with one undirected edge
-per unmarried pair of parents of each non-decision node, and `makeAdjacents` builds the adjacency lists,
-the working graph of the next steps, from those edges plus the original arcs. Parents of a decision node
-are not married, as the theory for influence diagrams requires (Jensen, Jensen and Dittmer, 1994).
+```mermaid
+sequenceDiagram
+    participant U as caller
+    participant A as JunctionTreeAlgorithm
+    participant B as DefaultJunctionTreeBuilder
+    participant J as JunctionTree
+    participant N as SingleEntityNetwork
+    participant V as TreeVariable
+    U->>A: run()
+    A->>A: verifyConsistency, moralize, triangulate
+    A->>A: buildJunctionTree(net, order)
+    A->>B: buildJunctionTree(net)
+    B-->>A: empty JunctionTree
+    A->>A: cliques, strongTreeMethod, sortCliqueNodes
+    A->>A: addVariablesToCliqueAndSeparatorTables, associateCliques
+    A->>J: initBeliefs()
+    J->>J: initBelief per clique and separator, initConsistency, copyTableData
+    U->>V: addFinding(state)
+    U->>A: propagate()
+    A->>A: onBeforePropagate: virtual nodes, reset, findings again
+    A->>N: updateEvidences()
+    N->>V: updateEvidences() for each node with a finding
+    N->>J: consistency()
+    J->>J: collectEvidence(root), absorb, normalize
+    J->>J: distributeEvidences(root), absorb
+    N->>V: marginal() for each node
+```
 
-### 2. Triangulation: simplicial nodes, then minimum weight
-
-`triangulate` skips utility nodes and holds back decision nodes and their parents, which are eliminated
-last, in reverse decision order. It then calls `minimumWeightElimination` until it returns false. Each
-call:
-
-1. **Removes simplicial nodes.** It scans the remaining nodes from the end of the list to the start
-   and removes every node for which `isNeedingMoreArc` is false (neighbours pairwise adjacent; fewer
-   than two neighbours counts too), repeating the scan until a pass removes nothing.
-2. **Removes one minimum-weight node.** `getMinWeightNode` computes, for each remaining node,
-
-    ```java
-    p = Math.log(auxNode.getStatesSize());
-    for (... v : auxNode.getAdjacents()) p += Math.log(v.getStatesSize());
-    ```
-
-    the log of the table size the elimination would create, and keeps the smallest with a strict
-    `p < pmin`, scanning from the end of the list. `addChordAndEliminateNode` adds the fill-ins and
-    removes the node.
-
-So ties go to the node that comes **last in the network's node list**: in Asia, E wins the four-way tie
-only because it is the last node of `asia.net`. With another node order the fill-in could be S–E: the
-cliques would change, the probabilities would not. One caveat: weights are compared as sums of
-logarithms, so two equal products (say 2·6 and 3·4) can compare unequal by rounding, and then the list
-order does not decide. Comparing integer products would be exact.
-
-[`EqualWeightHeuristicsJunctionTreeAlgorithm`](../../../src/main/java/unbbayes/prs/bn/EqualWeightHeuristicsJunctionTreeAlgorithm.java)
-overrides only `getMinWeightNode`, to prefer nodes whose neighbours have similar numbers of states. On
-Asia it builds the same six cliques.
-
-### 3. Cliques
-
-`cliques` follows the theory: for each node, {node} ∪ {neighbours eliminated later} in the triangulated
-graph, sorted by size, keeping those not contained in a larger one.
-
-### 4. The tree: `strongTreeMethod`
-
-This is the elimination-order construction of [theory step 4](#4-build-the-junction-tree). `alpha` is
-the reverse elimination order; `getCliqueIndexFromAlphaOrder` gives each clique an index, and the
-cliques are sorted by it; the first one is the **root**. For each later clique i, `inter` = clique i ∩
-(union of the earlier cliques), and the first earlier clique that contains `inter` becomes its parent
-through `new Separator(parent, clique_i)`, whose constructor also sets the parent and child links. The
-name refers to the *strong* junction trees that influence diagrams need (Jensen, Jensen and Dittmer,
-1994).
-
-Parts of a disconnected network get an empty `inter`, so they hang from the root through *empty
-separators*, which propagation skips. The probe found no RIP violation on any of the 29 `.net` files in
-`examples/bn/net/` and `src/test/resources/`.
-
-`sortCliqueNodes` then sorts the variables of every clique and separator **by name** for Bayesian
-networks (by elimination order for influence diagrams). That is why the JSON lists `["B","L","S"]`.
-
-### 5. CPT assignment and initialisation
-
-`associateCliques` does two things. Each CPT goes to the smallest clique (by table size) that contains
-the node and its parents; in Asia the root gets P(S), P(B | S) and P(L | S). And each node gets one
-`associatedClique`: the **smallest separator** containing it, or else the smallest clique. That table is
-where its marginal is read and where its findings are entered.
-
-`JunctionTree.initBeliefs()` multiplies the CPTs into tables of ones, sets separators to 1, and calls
-`initConsistency()`, a collect and distribute with **no evidence**. Unlike the textbook, UnBBayes thus
-stores a *calibrated* prior, and `copyTableData()` saves it, so that a reset only copies arrays back.
-
-### Potential tables: layout, marginalisation and division by zero
+### Potential tables: layout and precision
 
 [`PotentialTable`](../../../src/main/java/unbbayes/prs/bn/PotentialTable.java) stores the cells in one
 `float` array, with the **first variable varying fastest** (`computeFactors`). A CPT has the child as
-variable 0. The Asia tables above follow this layout: {E, X} is (E=y X=y, E=n X=y, E=y X=n, E=n X=n).
+variable 0; `sortCliqueNodes` sorts the variables of cliques and separators **by name** for Bayesian
+networks, which is why the JSON lists `["B","L","S"]`. `opTab` combines a table with one over a subset of
+its variables, in any order; `directOpTab` works cell by cell and assumes the same variables in the same
+order. Everything is single precision, which is why the runs print 0.009999999 for 0.01.
 
-- `opTab` multiplies by a table over a subset of the variables, walking both with their strides, so
-  the variable orders may differ.
-- `directOpTab` works cell by cell and assumes both tables list the same variables in the same order.
-- `ProbabilisticTable.removeVariable` marginalises in place (`PotentialTable.sum`, recursive).
-- `PotentialTable.normalize` divides by the sum unless it is within 0.00005 of 1, and returns the sum.
+### Likelihood evidence: virtual nodes and the fallback
 
-**Division by zero.** `directOpTab(…, DIVISION_OPERATOR)` sets the result to 0 whenever the divisor is 0,
-**whatever the numerator: x/0 = 0 for every x**. This is broader than the textbook's 0/0 = 0, and the
-code depends on it: findings entered into separators (below) produce non-zero/0 divisions, and the 0 is
-what applies the finding. Changing the rule to 0/0 only, or letting it produce infinities, would break
-every finding on a node whose table is a separator.
-
-Everything is single precision, which is why the runs print 0.009999999 for 0.01, and P(e) = 0.11029002
-where the enumeration gives 0.11029004.
-
-### 6. Evidence
-
-`TreeVariable.addFinding(state)` records a finding by setting the node's marginal to the indicator. At
-propagation time, `SingleEntityNetwork.updateEvidences()` calls `TreeVariable.updateEvidences()`, which
-multiplies the node's `associatedClique` table by that vector (`PotentialTable.updateEvidences`).
-
-**Findings into separators.** In Asia, findings on E, T, B and L go into separators. Multiplying a
-separator by λ divides the represented joint by λ, since separators are in the denominator of the
-invariant. For a **0/1 vector** this still works, because of the x/0 = 0 rule: in the next absorption
-across the separator, cells where λ = 0 divide by 0 and become 0 in the receiving clique, and cells where
-λ = 1 are unchanged, so the receiver ends up multiplied by λ; the other side gets it on the way back.
-Appendix C checks this numerically. **For any other vector the effect is 1/λ**, which is wrong.
-
-**Likelihood evidence: virtual nodes.** `TreeVariable.addLikeliHood(float[])` records a likelihood.
-Before each propagation, `DEFAULT_INFERENCE_ALGORITHM_LISTENER.onBeforePropagate` calls
-`addVirtualNode`, which adds a two-state child with CPT column (λᵢ, 1 − λᵢ) for parent state i, gives it
-a hard finding on its first state, and hangs a clique {virtual node, parents} below the smallest clique
-that holds the parents (`createCliqueAndSeparatorForVirtualNode`), without recompiling. This is Pearl's
-virtual evidence. Scaling λ does not change the posteriors (the probe gives the same marginals for
-λ = (0.8, 0.2) and (4, 1)). The default
+`TreeVariable.addLikeliHood(float[])` records a likelihood. Before each propagation,
+`DEFAULT_INFERENCE_ALGORITHM_LISTENER.onBeforePropagate` calls `addVirtualNode`, which adds a two-state
+child with CPT column (λᵢ, 1 − λᵢ) for parent state i, gives it a hard finding on its first state, and
+hangs a clique {virtual node, parents} below the smallest clique that holds the parents
+(`createCliqueAndSeparatorForVirtualNode`), without recompiling. This is Pearl's virtual evidence.
+Scaling λ does not change the posteriors (the probe gives the same marginals for λ = (0.8, 0.2) and
+(4, 1)). The default
 [`LikelihoodExtractor`](../../../src/main/java/unbbayes/prs/bn/LikelihoodExtractor.java) uses λ as given;
 with **Use soft evidence instead of likelihood evidence**,
 [`JeffreyRuleLikelihoodExtractor`](../../../src/main/java/unbbayes/prs/bn/JeffreyRuleLikelihoodExtractor.java)
@@ -528,50 +1072,28 @@ back to the old routine: it gives the node a finding and then sets its marginal 
 all its conditioning nodes. When the associated table is a separator, the fallback applies **1/λ**. A run
 that forces the fallback on Asia with λ = (0.8, 0.2) on E gives P(E = yes) = 0.017035272, the
 enumeration's answer for λ = (1.25, 5), instead of 0.21709125 (enumeration 0.2170912). This is
-[#814](https://github.com/UnBBayes/unbbayes/issues/814).
+[#814](https://github.com/UnBBayes/unbbayes/issues/814); a fix is proposed in
+[PR #860](https://github.com/UnBBayes/unbbayes/pull/860).
 
-**Every propagation starts from the prior.** `onBeforePropagate` stores the current findings, calls
-`reset()` (which restores the calibrated prior and removes virtual nodes), enters all findings again,
-and runs a full collect and distribute. Retracting or changing a finding is therefore simple, at the
-price of a full propagation every time.
+### Every propagation starts from the prior
 
-### 7. Collect and distribute: Hugin absorption
+`onBeforePropagate` stores the current findings, calls `reset()` (which restores the calibrated prior and
+removes virtual nodes), enters all findings again, and runs a full collect and distribute. Retracting or
+changing a finding is therefore simple, at the price of a full propagation every time.
 
-[`JunctionTree.consistency()`](../../../src/main/java/unbbayes/prs/bn/JunctionTree.java) calls
-`collectEvidence(root)` then `distributeEvidences(root)`, both recursive over `Clique.getChildren()`.
-Collect absorbs each child after collecting it, then normalises the clique and multiplies the constant
-into `totalEstimatedProb`; distribute absorbs into each child, then recurses. `absorb(clique1, clique2)`
-moves information from `clique2` to `clique1`; shortened:
+### Variable order in `absorb`
 
-```java
-dummyTable = clique2.getProbabilityFunction().getTemporaryClone();
-for (Node nodeToRemove : nodesInClique2NotInSeparator) dummyTable.removeVariable(nodeToRemove);
-PotentialTable originalSeparatorTable = sepTab.getTemporaryClone();          // old separator
-System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize()); // new
-dummyTable.directOpTab(originalSeparatorTable, PotentialTable.DIVISION_OPERATOR);      // new / old
-clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
-```
-
-That is the Hugin update, line for line. There is one message per edge and direction, applied in place,
-so it is not Shafer–Shenoy.
-
-The `System.arraycopy` and the cell-by-cell division assume that the summed clique table and the
-separator list their variables in the same order. With `JunctionTree.isUsingSafeOrdering()` set to
+The `System.arraycopy` and the cell-by-cell division in `absorb` assume that the summed clique table and
+the separator list their variables in the same order. With `JunctionTree.isUsingSafeOrdering()` set to
 `true`, the default, the code relies on `sortCliqueNodes` for that. With `false`, it compares the orders
 and, when they differ, fills the separator with 1 and multiplies by the summed table with `directOpTab`;
 but `directOpTab` is also cell by cell, so neither that product nor the division that follows reorders
 anything ([#815](https://github.com/UnBBayes/unbbayes/issues/815)).
 
-Normalising every clique during collect keeps numbers from underflowing, and the product of the constants
-is P(e): `JunctionTree.getN()`, shown in the editor's status bar as the probability of the evidence
-(`SingleEntityNetwork.PET()`). Influence diagrams use a subclass,
-[`JunctionTreeID`](../../../src/main/java/unbbayes/prs/id/JunctionTreeID.java); see
-[Appendix D](#d-influence-diagrams).
-
-### 8. Marginals
-
-`ProbabilisticNode.marginal()` copies the node's `associatedClique` table, sums out every other
-variable and reads the cells; the smallest table that holds the node is the cheapest to sum.
+Influence diagrams use a subclass, [`JunctionTreeID`](../../../src/main/java/unbbayes/prs/id/JunctionTreeID.java);
+see [Appendix D](#d-influence-diagrams). Other algorithms built on the junction tree (second-order
+networks, incremental compilation, MAP/MPE, noisy-MAX) are listed on
+[Inference and learning algorithms](../../reference/algorithms.md).
 
 ## Complexity and limits in practice
 
@@ -591,16 +1113,13 @@ a GPU would help are the subject of the performance study,
 [#807](https://github.com/UnBBayes/unbbayes/issues/807); [Appendix E](#e-memory-per-cell) has the memory
 accounting from reading the code.
 
-Other algorithms built on the junction tree (second-order networks, incremental compilation, MAP/MPE,
-noisy-MAX) are listed on [Inference and learning algorithms](../../reference/algorithms.md).
-
 ## Known issues in the code
 
 Found while writing this note. "Run" means reproduced; "reading" means seen in the code only.
 
 | Severity | Issue | How found | Issue |
 |---|---|---|---|
-| High | The likelihood fallback in `onBeforePropagate` multiplies λ into a separator, which applies 1/λ: wrong posteriors (always on the path for influence diagrams) | run | [#814](https://github.com/UnBBayes/unbbayes/issues/814) |
+| High | The likelihood fallback in `onBeforePropagate` multiplies λ into a separator, which applies 1/λ: wrong posteriors (always on the path for influence diagrams); fix proposed in [PR #860](https://github.com/UnBBayes/unbbayes/pull/860) | run | [#814](https://github.com/UnBBayes/unbbayes/issues/814) |
 | Medium | With `isUsingSafeOrdering == false`, `absorb` uses cell-by-cell `directOpTab` and does not reorder variables (latent: the flag defaults to `true`) | reading | [#815](https://github.com/UnBBayes/unbbayes/issues/815) |
 | Medium | Three static temporaries make concurrent propagations in one JVM unsafe, even on different networks: `ProbabilisticTable.getTemporaryClone` singletons, `JunctionTree.singletonListForAbsorb`, and `PotentialTable`'s removed-cell array (`isToUseSingletonArrayOfRemovedCellInDataPT`) | reading | [#816](https://github.com/UnBBayes/unbbayes/issues/816) |
 | Low | Every clique and separator of a Bayesian network also allocates a full-size utility table, about doubling table memory (Pathfinder: 178,741 utility cells) | run | — |
@@ -615,8 +1134,9 @@ No answers here: try them, then compare with a colleague or open a discussion.
 
 1. **Trace a hard finding through `absorb`.** Enter E = yes on Asia; the probe says it goes into the
    separator {E} between C1 and C3. Write down the three tables before propagation, follow each `absorb`
-   of collect and distribute, and check that C1 and C3 end with E = no cells at 0. *Hint:* the step
-   that matters is `directOpTab(…, DIVISION_OPERATOR)` with a zero divisor and a non-zero numerator.
+   of collect and distribute (messages 1 to 10 in the pictures), and check that C1 and C3 end with
+   E = no cells at 0. *Hint:* the step that matters is `directOpTab(…, DIVISION_OPERATOR)` with a zero
+   divisor and a non-zero numerator.
 2. **Prove the ratio.** In the worked example the ratio sent over {E} was (8.885662, 0.453350). Show that
    for a single hard finding X = x in a leaf clique {E, X}, the first message is P(X = x | E) / P(X = x).
    *Hint:* start from the calibrated prior P(E, X) and the normalisation the code does before absorbing.
