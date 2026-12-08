@@ -9,12 +9,16 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { createContext, useContext, type CSSProperties } from 'react';
 
 import { Icon } from '../shell/Icon';
+import { likelihoodText } from '../evidence/softEvidence';
 import { EvidenceContext } from './evidence';
 import { stateMarks, takesEvidence, type BeliefFlowNode } from './graph';
 
 /** How nodes are drawn: full cards with beliefs, or compact pills for structure work. */
 export type NodeView = 'beliefs' | 'compact';
 export const NodeViewContext = createContext<NodeView>('beliefs');
+
+/** Nodes an analysis result is about (#907), drawn with a ring. */
+export const HighlightContext = createContext<ReadonlySet<string>>(new Set());
 
 function percent(p: number): string {
   // as the desktop's cards: whole numbers at the ends, one decimal elsewhere
@@ -35,6 +39,7 @@ function kind(type: string): 'chance' | 'decision' | 'utility' {
 export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
   const evidence = useContext(EvidenceContext);
   const view = useContext(NodeViewContext);
+  const highlighted = useContext(HighlightContext).has(data.name);
   const observed = data.finding !== null;
   const soft = data.finding !== null && typeof data.finding === 'object' && 'likelihood' in data.finding;
   const hard = observed && !soft && typeof data.finding === 'string';
@@ -50,6 +55,7 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
     selected ? 'selected' : '',
     data.stale ? 'stale' : '',
     observed ? 'observed' : '',
+    highlighted ? 'highlighted' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -65,7 +71,26 @@ export function BeliefNode({ data, selected }: NodeProps<BeliefFlowNode>) {
       <div className="belief-node-name">
         <span className="belief-dot" aria-hidden="true" />
         <span className="belief-title">{data.name}</span>
-        {soft && evidence && <span className="belief-soft">{evidence.messages.softEvidence}</span>}
+        {soft && evidence &&
+          (clickable && evidence.onSoft ? (
+            <button
+              type="button"
+              className="belief-soft nodrag"
+              aria-label={evidence.messages.softEvidenceFor(data.name)}
+              title={`${likelihoodText(data.finding)} · ${evidence.messages.softEvidenceFor(data.name)}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                evidence.onSoft?.(data.name);
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            >
+              {evidence.messages.softEvidence}
+            </button>
+          ) : (
+            <span className="belief-soft" title={likelihoodText(data.finding) ?? undefined}>
+              {evidence.messages.softEvidence}
+            </span>
+          ))}
         {hard && (
           <span className="belief-check" aria-hidden="true">
             <Icon name="check" size={10} />

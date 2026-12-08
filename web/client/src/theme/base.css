@@ -91,6 +91,11 @@ button:not([class]):disabled,
   color: var(--ub-on-accent);
 }
 
+/* the hover above would turn a primary button's fill pale under its light text */
+.ub-button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ub-accent) 85%, var(--ub-text));
+}
+
 input[type='text'],
 input[type='number'],
 input:not([type]),
@@ -114,4 +119,55 @@ textarea:focus-visible {
 
 a.ub-icon-button {
   text-decoration: none;
+}
+
+/* modal dialogs (#906, #905): a frame over a dimmed page */
+.ub-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(16, 24, 40, 0.32);
+}
+
+.ub-dialog {
+  min-width: 340px;
+  max-width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 10px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.24);
+}
+
+.ub-dialog h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.ub-dialog .ub-hint {
+  margin: 0 0 12px;
+  color: var(--ub-muted);
+  white-space: normal;
+}
+
+.ub-dialog-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--ub-node-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--ub-chrome);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
 }

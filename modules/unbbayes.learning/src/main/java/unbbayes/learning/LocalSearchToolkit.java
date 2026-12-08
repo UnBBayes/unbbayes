@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import unbbayes.learning.constraint.ContingencyTest;
+import unbbayes.learning.constraint.MaxMinParentsChildren;
+import unbbayes.learning.constraint.PCStable;
 import unbbayes.learning.score.CachedDecomposableScore;
 import unbbayes.learning.search.HillClimbingSearch;
 import unbbayes.learning.search.LocalSearch;
@@ -58,7 +61,18 @@ public class LocalSearchToolkit {
 	 */
 	public LocalSearchToolkit(boolean tabu, List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
 			String metric, String param, boolean compacted, StructureConstraints constraints) {
-		Map<String, Long> options = parseOptions(param);
+		this(tabu, variables, dataBase, vector, caseNumber, metric, parseOptions(param), compacted, constraints, null);
+	}
+
+	/**
+	 * Runs a search limited to candidate parents, e.g. MMHC's skeleton.
+	 *
+	 * @param candidates {@code candidates[from][to]}: whether the search may add the arc; null for all.
+	 * @see #LocalSearchToolkit(boolean, List, int[][], int[], long, String, String, boolean, StructureConstraints)
+	 */
+	private LocalSearchToolkit(boolean tabu, List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
+			String metric, Map<String, Long> options, boolean compacted, StructureConstraints constraints,
+			boolean[][] candidates) {
 		ToolkitScore score = new ToolkitScore(variables, dataBase, vector, caseNumber, metric, compacted);
 		LocalSearch<?> search;
 		if (tabu) {
@@ -101,7 +115,7 @@ public class LocalSearchToolkit {
 				start[i][p] = index;
 			}
 		}
-		search.setStart(start).setConstraints(constraints);
+		search.setStart(start).setConstraints(constraints).setCandidateParents(candidates);
 		result = search.search();
 		int[][] learned = result.getParents();
 		for (int i = 0; i < variables.size(); i++) {
@@ -111,6 +125,64 @@ public class LocalSearchToolkit {
 				parents.add(variables.get(parent));
 			}
 		}
+	}
+
+	/**
+	 * Runs MMHC (issue #832) on the toolkit's data and stores the result in the variables' parent
+	 * lists: the {@link MaxMinParentsChildren} skeleton from G-squared tests, then hill climbing (or
+	 * tabu search) with the metric, limited to the skeleton. The parameter takes {@code alpha=0.05}
+	 * (the tests' significance level) and {@code maxCond=N} (the largest conditioning set) besides
+	 * the search options of this class; {@code tabu} or {@code maxNoImprovement} choose tabu search.
+	 * As in the other toolkit searches, the score counts missing values the toolkit's way; the tests
+	 * leave out, test by test, the rows missing a tested value.
+	 *
+	 * @param variables the variables; their parent lists hold the start and receive the result.
+	 * @param dataBase the data, one row per case; each variable's column is its position.
+	 * @param vector how many times each row repeats, if compacted.
+	 * @param caseNumber number of cases.
+	 * @param metric a {@link AlgorithmController.METRICS} name.
+	 * @param param the options, e.g. {@code "alpha=0.01, tabu=10"}; null or empty for the defaults.
+	 * @param compacted whether {@code vector} holds row counts.
+	 * @param constraints required and forbidden arcs and an order; null for none.
+	 * @return the search, with its result and the skeleton's size.
+	 * @throws IllegalArgumentException if an option or the constraints are invalid.
+	 */
+	public static LocalSearchToolkit mmhc(List<Node> variables, int[][] dataBase, int[] vector, long caseNumber,
+			String metric, String param, boolean compacted, StructureConstraints constraints) {
+		double alpha = MaxMinParentsChildren.DEFAULT_ALPHA;
+		int maxConditioningSize = -1;
+		List<String> rest = new ArrayList<String>();
+		if (param != null && !param.trim().matches("[-+0-9.eE]*")) {
+			for (String option : param.trim().split("[,;\\s]+")) {
+				String key = option.contains("=") ? option.substring(0, option.indexOf('=')).trim() : option;
+				String value = option.substring(option.indexOf('=') + 1).trim();
+				if (key.equalsIgnoreCase("alpha")) {
+					alpha = PCStable.parseAlpha(value);
+				} else if (key.equalsIgnoreCase("maxCond")) {
+					try {
+						maxConditioningSize = Integer.parseInt(value);
+					} catch (NumberFormatException e) {
+						throw new IllegalArgumentException("Not a whole number in search option " + option, e);
+					}
+				} else {
+					rest.add(option);
+				}
+			}
+		}
+		Map<String, Long> options = parseOptions(String.join(", ", rest));
+		int rows = (int) Math.min(caseNumber, dataBase.length);
+		int[][] data = rows == dataBase.length ? dataBase : Arrays.copyOf(dataBase, rows);
+		ContingencyTest test = ContingencyTest.fromNodes(variables, data, compacted ? vector : null,
+				ContingencyTest.Statistic.G_SQUARED);
+		List<String> names = new ArrayList<String>();
+		for (Node variable : variables) {
+			names.add(variable.getName());
+		}
+		boolean[][] skeleton = new MaxMinParentsChildren(test, names).setAlpha(alpha)
+				.setMaxConditioningSize(maxConditioningSize).skeleton();
+		boolean tabu = options.containsKey("tabu") || options.containsKey("maxnoimprovement");
+		return new LocalSearchToolkit(tabu, variables, dataBase, vector, caseNumber, metric, options, compacted,
+				constraints, skeleton);
 	}
 
 	/** @return what the search found, with its score trace. */

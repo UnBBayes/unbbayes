@@ -1,0 +1,46 @@
+/* the soft evidence dialog (#906); its frame, .ub-dialog, is in base.css */
+.soft-evidence-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.soft-evidence-table th,
+.soft-evidence-table td {
+  padding: 3px 6px;
+  text-align: left;
+  font-weight: normal;
+}
+
+.soft-evidence-table thead th {
+  color: var(--ub-muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--ub-divider);
+}
+
+.soft-evidence-table tbody th {
+  font-weight: 500;
+}
+
+.soft-evidence-table input {
+  width: 90px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.soft-evidence-table input[aria-invalid='true'] {
+  border-color: var(--ub-warning);
+}
+
+.soft-evidence-share {
+  display: grid;
+  grid-template-columns: 90px 48px;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* the soft evidence buttons in the inspector and the evidence panel */
+.soft-evidence-open {
+  margin-left: auto;
+}

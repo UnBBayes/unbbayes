@@ -25,13 +25,18 @@ import { exportUrl } from '../api';
 import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
+import { SoftEvidenceDialog } from '../evidence/SoftEvidenceDialog';
 import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
 
 import { Icon } from '../shell/Icon';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import type { NetworkStore } from '../protocol/store';
-import { BeliefNode, NodeViewContext, type NodeView } from './BeliefNode';
+import { BeliefNode, HighlightContext, NodeViewContext, type NodeView } from './BeliefNode';
+import { AnalysisPanel, type AnalysisFocus, type AnalysisTab } from '../analysis/AnalysisPanel';
+import { CommandPalette } from '../palette/CommandPalette';
+import { ShortcutsDialog } from '../palette/ShortcutsDialog';
+import { keys, type Command } from '../palette/commands';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
 import {
   asOne,
@@ -301,15 +306,53 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     }
   }, [doc, flow, layingOut, layouter, messages, send]);
 
+  const clearEvidence = useCallback(() => {
+    if (doc && status !== 'closed') {
+      send(clearAllOp(doc));
+    }
+  }, [doc, status, send]);
+  /** Ctrl+L: the evidence panel's filter, opening the panel if needed (#905). */
+  const filterNodes = useCallback(() => {
+    setLeftPanel(true);
+    saveLeftPanel(true);
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.evidence-filter')?.focus());
+  }, []);
+
   // V and N pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
   // ⇧⌘Z / Ctrl+Y redo. Not while typing, where the field keeps its own undo.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) {
+      const key = event.key.toLowerCase();
+      const mod = (event.metaKey || event.ctrlKey) && !event.altKey;
+      // ⌘K opens the palette from anywhere, even a field
+      if (mod && key === 'k') {
+        event.preventDefault();
+        setPalette(true);
         return;
       }
-      const key = event.key.toLowerCase();
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
+        return;
+      }
+      // the desktop's shortcuts (#905): find, filter, clear evidence, select all
+      if (mod && !event.shiftKey && (key === 'f' || key === 'l' || key === 'r' || key === 'a')) {
+        event.preventDefault();
+        if (key === 'f') {
+          setPalette(true);
+        } else if (key === 'l') {
+          filterNodes();
+        } else if (key === 'r') {
+          clearEvidence();
+        } else {
+          setNodes((ns) => ns.map((n) => (n.selected ? n : { ...n, selected: true })));
+        }
+        return;
+      }
+      if (event.key === '?' && !mod) {
+        event.preventDefault();
+        setShortcuts(true);
+        return;
+      }
       if ((event.metaKey || event.ctrlKey) && !event.altKey && (key === 'z' || (key === 'y' && event.ctrlKey))) {
         event.preventDefault();
         undo(key === 'y' || event.shiftKey);
@@ -328,7 +371,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canPlace, undo, autoLayout]);
+  }, [canPlace, undo, autoLayout, filterNodes, clearEvidence]);
 
   const selected = nodes.filter((n) => n.selected);
   const onRenamed = useCallback((name: string) => {
@@ -344,8 +387,27 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     [doc, send],
   );
 
+  /** The node whose soft evidence dialog is open (#906). */
+  const [softNode, setSoftNode] = useState<string | null>(null);
+  const softTarget = softNode ? doc?.nodes.find((n) => n.name === softNode) : undefined;
+
+  /** The analysis panel (#907) and the nodes its result is about. */
+  const [analysis, setAnalysis] = useState(false);
+  const [analysisFocus, setAnalysisFocus] = useState<AnalysisFocus | undefined>(undefined);
+  const openAnalysis = useCallback((tab: AnalysisTab, node?: string) => {
+    setAnalysis(true);
+    setAnalysisFocus((f) => ({ tab, node, seq: (f?.seq ?? 0) + 1 }));
+  }, []);
+  /** The command palette and the shortcuts dialog (#905). */
+  const [palette, setPalette] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [highlight, setHighlight] = useState<ReadonlySet<string>>(new Set());
+  const onHighlight = useCallback((names: string[]) => {
+    setHighlight((current) => (names.length === 0 && current.size === 0 ? current : new Set(names)));
+  }, []);
+
   const evidence: EvidenceHandler = useMemo(
-    () => ({ onState, enabled: status !== 'closed', messages }),
+    () => ({ onState, onSoft: setSoftNode, enabled: status !== 'closed', messages }),
     [onState, status, messages],
   );
 
@@ -366,8 +428,57 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const beliefsError = !stale && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
   const pEvidence =
     !stale && doc && Object.keys(doc.evidence).length > 0 && typeof beliefs?.probabilityOfEvidence === 'number'
-      ? messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
+      ? // with soft evidence the weights are not probabilities, so the number is a likelihood (#906)
+        Object.values(doc.evidence).some((f) => typeof f === 'object' && 'likelihood' in f)
+        ? messages.likelihoodOfEvidence(beliefs.probabilityOfEvidence)
+        : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
+
+  // what the command palette offers (#905): the editor's commands, then each node's
+  const commands = useMemo<Command[]>(() => {
+    if (!doc) {
+      return [];
+    }
+    const editing = status !== 'closed';
+    const list: Command[] = [];
+    const add = (id: string, label: string, run: () => void, shortcut?: string, when = true) => {
+      if (when) {
+        list.push({ id, label, node: null, shortcut, run });
+      }
+    };
+    add('layout', messages.autoLayout, () => void autoLayout(), 'L', editing && doc.nodes.length > 0);
+    add('clear-all', messages.clearEvidence, clearEvidence, 'Mod+R', editing && Object.keys(doc.evidence).length > 0);
+    add('undo', messages.undo, () => undo(false), 'Mod+Z', editing && history.undoReady);
+    add('redo', messages.redo, () => undo(true), 'Mod+Shift+Z', editing && history.redoReady);
+    add('impact', messages.impactTab, () => openAnalysis('impact'));
+    add('separation', messages.separationTab, () => openAnalysis('separation'));
+    add('check', messages.checkRun, () => openAnalysis('check'));
+    add('left-panel', leftPanel ? messages.hideLeftPanel : messages.showLeftPanel, toggleLeftPanel);
+    add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
+    add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
+    add('fit', messages.fitView, () => void flow.fitView({ padding: 0.15 }));
+    add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
+    add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
+    for (const n of doc.nodes) {
+      const description = n.description && n.description !== n.name ? n.description : undefined;
+      const node = (id: string, label: string, run: () => void, when = true) => {
+        if (when) {
+          list.push({ id: `${id}:${n.name}`, label, node: n.name, description, run });
+        }
+      };
+      const evidenceNode = n.type === 'chance' || n.type === 'decision';
+      node('goto', messages.cmdGoTo, () => findNode(n.name));
+      node('edit', messages.cmdEditTable, () => {
+        setAnalysis(false);
+        findNode(n.name);
+      });
+      node('soft', messages.softEvidenceOpen, () => setSoftNode(n.name), editing && evidenceNode);
+      node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
+      node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), n.type === 'chance' && doc.evidence[n.name] === undefined);
+      node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
+    }
+    return list;
+  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
@@ -376,6 +487,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     <div className={`editor${tool === 'chance' ? ' placing' : ''}`}>
       <TopBar
         messages={messages}
+        onShortcuts={() => setShortcuts(true)}
         title={doc?.name ?? messages.title}
         exportHint={messages.exportHint}
         exports={
@@ -388,6 +500,11 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         }
         actions={
           <>
+            <button type="button" className="ub-button palette-open" disabled={!doc} onClick={() => setPalette(true)} title={messages.paletteLabel}>
+              <Icon name="search" />
+              {messages.paletteOpen}
+              <kbd>{keys('Mod+K')}</kbd>
+            </button>
             <button
               type="button"
               className="ub-icon-button"
@@ -437,6 +554,14 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
               active: leftPanel,
               onClick: toggleLeftPanel,
             },
+            {
+              id: 'analysis',
+              icon: 'scan-eye',
+              label: analysis ? messages.hideAnalysis : messages.showAnalysis,
+              active: analysis,
+              disabled: !doc,
+              onClick: () => setAnalysis((a) => !a),
+            },
             { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !canPlace || layingOut || !doc?.nodes.length, onClick: () => void autoLayout() },
           ],
           [
@@ -459,6 +584,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
           />
         )}
         <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+          <HighlightContext value={highlight}>
           <NodeViewContext value={view}>
           <EvidenceContext value={evidence}>
             <ReactFlow<BeliefFlowNode, FlowEdge>
@@ -491,6 +617,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             </ReactFlow>
           </EvidenceContext>
           </NodeViewContext>
+          </HighlightContext>
           <div className="ub-view-switch" role="group" aria-label={messages.viewLabel}>
             <button type="button" aria-pressed={view === 'beliefs'} onClick={() => chooseView('beliefs')}>
               {messages.viewBeliefs}
@@ -511,7 +638,35 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             </div>
           )}
         </div>
-        {selected.length === 1 && <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} />}
+        {analysis && doc ? (
+          <AnalysisPanel
+            store={store}
+            doc={doc}
+            messages={messages}
+            enabled={status !== 'closed'}
+            onFind={findNode}
+            onHighlight={onHighlight}
+            onClose={() => setAnalysis(false)}
+            focus={analysisFocus}
+          />
+        ) : (
+          selected.length === 1 && (
+            <NodePanel store={store} messages={messages} node={selected[0].id} onRenamed={onRenamed} onSoftEvidence={status !== 'closed' ? setSoftNode : undefined} />
+          )
+        )}
+        {palette && <CommandPalette commands={commands} messages={messages} onClose={() => setPalette(false)} />}
+        {shortcuts && <ShortcutsDialog messages={messages} onClose={() => setShortcuts(false)} />}
+        {softTarget && doc && status !== 'closed' && (
+          <SoftEvidenceDialog
+            key={softTarget.name}
+            node={softTarget.name}
+            states={softTarget.states}
+            finding={doc.evidence[softTarget.name] ?? null}
+            messages={messages}
+            onSend={send}
+            onClose={() => setSoftNode(null)}
+          />
+        )}
       </div>
       <StatusBar
         connection={statusText}
