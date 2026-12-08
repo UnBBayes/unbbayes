@@ -112,6 +112,16 @@ export interface Messages {
   findingSoft: (weights: string) => string;
   /** Command palette and shortcuts (#905). */
   paletteLabel: string;
+  /** Copy, cut, paste and image export (#909). */
+  exportSvg: string;
+  exportPng: string;
+  imageFailed: (error: string) => string;
+  cutStep: string;
+  pasteStep: string;
+  pasteTooLarge: string;
+  shortcutCopy: string;
+  shortcutCut: string;
+  shortcutPaste: string;
   paletteOpen: string;
   palettePlaceholder: string;
   paletteNothing: string;
@@ -366,6 +376,15 @@ const messages: Record<Locale, Messages> = {
     findingRuledOut: (state: string) => `Ruled out: ${state}`,
     findingSoft: (weights: string) => `Soft evidence (${weights})`,
     paletteLabel: 'Command palette',
+    exportSvg: 'Export image (.svg)',
+    exportPng: 'Export image (.png)',
+    imageFailed: (error: string) => `The image could not be made: ${error}`,
+    cutStep: 'Cut',
+    pasteStep: 'Paste',
+    pasteTooLarge: 'Too much to paste at once: paste fewer nodes, or open the network as a file.',
+    shortcutCopy: 'Copy the selected nodes and the arcs between them',
+    shortcutCut: 'Cut the selected nodes',
+    shortcutPaste: 'Paste nodes, with their arcs and tables',
     paletteOpen: 'Find',
     palettePlaceholder: 'Find a node or a command…',
     paletteNothing: 'No node or command matches.',
@@ -602,6 +621,15 @@ const messages: Record<Locale, Messages> = {
     findingRuledOut: (state: string) => `Descartado: ${state}`,
     findingSoft: (weights: string) => `Evidência suave (${weights})`,
     paletteLabel: 'Paleta de comandos',
+    exportSvg: 'Exportar imagem (.svg)',
+    exportPng: 'Exportar imagem (.png)',
+    imageFailed: (error: string) => `Não foi possível gerar a imagem: ${error}`,
+    cutStep: 'Recortar',
+    pasteStep: 'Colar',
+    pasteTooLarge: 'É muito para colar de uma vez: cole menos nós ou abra a rede como arquivo.',
+    shortcutCopy: 'Copiar os nós selecionados e os arcos entre eles',
+    shortcutCut: 'Recortar os nós selecionados',
+    shortcutPaste: 'Colar nós, com seus arcos e tabelas',
     paletteOpen: 'Buscar',
     palettePlaceholder: 'Encontre um nó ou um comando…',
     paletteNothing: 'Nenhum nó ou comando corresponde.',
