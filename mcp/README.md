@@ -89,9 +89,13 @@ java -Djava.awt.headless=true -jar target/unbbayes-mcp.jar --root /path/to/netwo
 stdout carries only JSON-RPC messages, one per line. Logs, the core's console output and `--debug`
 output go to stderr.
 
-**Time limit:** the core cannot cancel an inference. A call that times out is reported as a
-`timeout` error; the network it ran on is closed (the abandoned thread may still be using it) and
-later calls run on a new thread.
+**Time limit:** the limit applies to every tool call. The core cannot cancel an inference, so a call
+that times out is reported as a `timeout` error, the network it ran on is closed (the abandoned
+thread may still be using it), and until that thread ends every call, on any network, is refused
+with a `busy` error: junction-tree propagation shares buffers within the process, so two inferences
+at once could corrupt each other's results (issue #812). Retry later; if `busy` persists, restart
+the server (most MCP clients restart it when it exits or on reconnect) and use a smaller network or
+a longer `--timeout-seconds`.
 
 **Start-up:** on an Apple silicon Mac (Java 21), `initialize` answers about 0.08 s after the
 process starts, and opening asia.net plus the first query take 0.03 s more (3 runs, measured with a
