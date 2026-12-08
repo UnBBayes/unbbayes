@@ -11,10 +11,10 @@ import unbbayes.prs.Edge;
 public class ChangeLikelihoodHuntTest {
 
 	/**
-	 * Single binary node A with prior (0.3, 0.7). Likelihood [1, 0] is entered and propagated, then replaced
-	 * by [0, 1] and propagated again (the same way hard evidence can be replaced by a new addFinding).
-	 * Expected: P(A) = (0, 1), because only the last likelihood is in force.
-	 * Actual on main: see the assertion message (the first likelihood is still in force as well).
+	 * Binary node A with prior (0.3, 0.7) and an uninformative binary child B. Likelihood [1, 0.5] is entered
+	 * and propagated, then replaced by [0.5, 1] and propagated again (the same way hard evidence can be
+	 * replaced by a new addFinding). Expected: P(A) = (0.15, 0.7) / 0.85, because only the last likelihood is
+	 * in force. Actual on main: P(A=x) = 0.30, i.e. (0.15, 0.35) / 0.50, both likelihoods applied.
 	 */
 	@Ignore("#921")
 	@Test
