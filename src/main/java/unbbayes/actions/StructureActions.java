@@ -15,6 +15,7 @@ import org.json.JSONObject;
 
 import unbbayes.prs.undo.NodeEdit;
 import unbbayes.prs.undo.NodeGroupEdit;
+import unbbayes.prs.undo.NodePositionEdit;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
 import unbbayes.prs.bn.NodeGroupSnapshot;
@@ -47,6 +48,7 @@ public final class StructureActions {
 		ret.add(new SetStates());
 		ret.add(new AddEdge());
 		ret.add(new RemoveEdge());
+		ret.add(new MoveNode());
 		return ret;
 	}
 
@@ -176,7 +178,8 @@ public final class StructureActions {
 			JSONObject data = new JSONObject().put("name", name).put("states", new JSONArray(states))
 					.put("x", position[0]).put("y", position[1]).put("defaultTable", true);
 			return ok("Added node " + name + " with states " + String.join(", ", states)
-					+ "; its table is uniform until set_cpt sets it.", data, true);
+					+ "; its table is uniform until set_cpt sets it.", data, true)
+							.withInverse("remove_node", new JSONObject().put("name", name));
 		}
 
 		/** The position given, or the first free cell of a grid, left to right, top to bottom. */
@@ -234,6 +237,15 @@ public final class StructureActions {
 		}
 	}
 
+	/** The arguments that rename a node back; the description is left out if it was null. */
+	private static JSONObject renameBack(String newName, String oldName, String oldDescription) {
+		JSONObject back = new JSONObject().put("name", newName).put("new_name", oldName);
+		if (oldDescription != null) {
+			back.put("description", oldDescription);
+		}
+		return back;
+	}
+
 	/** {@code rename_node}. */
 	static final class RenameNode extends AbstractAction {
 		RenameNode() {
@@ -258,6 +270,7 @@ public final class StructureActions {
 				throw new ActionException(ActionException.DUPLICATE_NAME, "there is already a node named " + newName);
 			}
 			String description = args.optString("description");
+			String oldDescription = node.getDescription();
 			NodeEdit.State before = NodeEdit.capture(net, node);
 			node.setName(newName);
 			if (description != null) {
@@ -270,7 +283,8 @@ public final class StructureActions {
 					session.refreshHook()));
 			session.renameEvidence(oldName, newName);
 			return ok("Renamed " + oldName + " to " + newName + ".",
-					new JSONObject().put("name", newName).put("oldName", oldName), true);
+					new JSONObject().put("name", newName).put("oldName", oldName), true)
+							.withInverse("rename_node", renameBack(newName, oldName, oldDescription));
 		}
 	}
 
@@ -386,7 +400,8 @@ public final class StructureActions {
 					.put("rows", layout.getRowCount());
 			return ok("Added an arc from " + from.getName() + " to " + to.getName() + ". The table of "
 					+ to.getName() + " now has " + layout.getRowCount()
-					+ " rows (copies of the old one); set it with set_cpt.", data, true);
+					+ " rows (copies of the old one); set it with set_cpt.", data, true)
+							.withInverse("remove_edge", new JSONObject().put("from", from.getName()).put("to", to.getName()));
 		}
 	}
 
@@ -423,6 +438,43 @@ public final class StructureActions {
 					session.refreshHook()));
 			return ok("Removed the arc from " + from.getName() + " to " + to.getName() + ".",
 					new JSONObject().put("from", from.getName()).put("to", to.getName()), true);
+		}
+	}
+
+	/** {@code move_node}. */
+	static final class MoveNode extends AbstractAction {
+		MoveNode() {
+			super("move_node",
+					"Moves a node to a new position on the canvas, in pixels. Nothing else about the node "
+							+ "changes. Undo moves it back.",
+					Schema.object().required("name", Schema.string("The node to move"))
+							.required("x", Schema.number("New horizontal position, in pixels"))
+							.required("y", Schema.number("New vertical position, in pixels")),
+					false);
+		}
+
+		@Override
+		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
+			session.requireNetwork();
+			Node node = session.node(args.string("name"));
+			double x = args.optNumber("x", Double.NaN);
+			double y = args.optNumber("y", Double.NaN);
+			if (!args.has("x") || !args.has("y") || Double.isNaN(x) || Double.isNaN(y)
+					|| Double.isInfinite(x) || Double.isInfinite(y)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "move_node needs a finite x and y",
+						"Give both x and y, in pixels.");
+			}
+			double oldX = node.getPosition().getX();
+			double oldY = node.getPosition().getY();
+			node.setPosition(x, y);
+			NodePositionEdit edit = NodePositionEdit.between(node, oldX, oldY, RESOURCES.getString("moveNodeEdit"),
+					session.refreshHook());
+			if (edit != null) {
+				session.record(edit);
+			}
+			return ok("Moved " + node.getName() + " to (" + x + ", " + y + ").",
+					new JSONObject().put("name", node.getName()).put("x", x).put("y", y), edit != null)
+							.withInverse("move_node", new JSONObject().put("name", node.getName()).put("x", oldX).put("y", oldY));
 		}
 	}
 }
