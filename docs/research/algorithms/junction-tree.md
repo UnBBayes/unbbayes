@@ -520,7 +520,7 @@ a new binary child $V$ of $X$ with $P(V = v \mid X = x) \propto \lambda(x)$ and 
 Darwiche, 2005).
 
 **Picture, Asia, X = yes.** The finding goes into C3 = {E, X}, the only clique with X; its two cells with
-X = no become 0 ([the numbers](#step-6-evidence-x-yes)).
+X = no become 0 ([the numbers](#step-6-evidence-on-x)).
 
 **Math.**
 
@@ -848,7 +848,7 @@ T and L are independent a priori (their only common descendant is E), so P(T = n
 product of P(T = no) = 1 − (0.01·0.05 + 0.99·0.01) = 0.9896 and P(L = no) = 1 − (0.5·0.1 + 0.5·0.01) =
 0.945.
 
-### Step 6: evidence X = yes
+### Step 6: evidence on X
 
 X is in one clique only, C3, and the probe confirms the finding goes there
 (`finding on X is multiplied into clique {E,X}`). The two cells with X = no become 0:
@@ -892,10 +892,10 @@ The first cell can be checked by hand: L = yes forces E = yes, so φ_C1(y, y, y)
 is 1. C4 then sends a ratio of ones, and C1 sends its message over {B, L} to the root.
 
 **Distribute.** The root sends back over {B, L} (message 6). `distributeEvidences` then recurses depth
-first: C1 sends to C2 (7), C2 to C5 (8), and only then C1 to C3 (9) and C4 (10). For example, C2 = {E, L, T} receives over {E, L}: the new separator is (0.488711, 0, 0.087328, 0.423960)
-(E fastest, then L) and the old one (0.055, 0, 0.009828, 0.935172), so every E = yes cell of C2 is
-again multiplied by 8.885662 and every E = no cell by 0.453350. The cell with E = no and L = yes is
-0/0, which is set to 0.
+first: C1 sends to C2 (7), C2 to C5 (8), and only then C1 to C3 (9) and C4 (10). For example, C2 = {E, L,
+T} receives over {E, L}: the new separator is (0.488711, 0, 0.087328, 0.423960) (E fastest, then L) and
+the old one (0.055, 0, 0.009828, 0.935172), so every E = yes cell of C2 is again multiplied by 8.885662
+and every E = no cell by 0.453350. The cell with E = no and L = yes is 0/0, which is set to 0.
 
 ### Step 8: the posteriors
 
