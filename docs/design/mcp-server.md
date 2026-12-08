@@ -743,6 +743,12 @@ small. Use pgmpy and causal-learn **only inside `mcp/eval/`**, as reference base
 us how far UnBBayes's search is behind. Leave item 3 to the roadmap's learning effort, and let the
 evaluation decide which algorithm to port first.
 
+**Decision (Rommel, 2026-12-07):** modernize learning in Java (option A), and do it **before**
+the MCP data tools (#736), not only items 1–2. The order: a benchmark first (#828), then
+pluggable scores and tabu search (#829), PC-stable with CPDAG output (#378), GES (#830), MMHC
+(#832) and bootstrap arc strength (#833), on top of the constraints and priors of #737. pgmpy,
+bnlearn and causal-learn stay outside the product, as baselines in the benchmark.
+
 ## 7. Key decisions
 
 - **D1. Tools are action-layer actions; no MCP-only tools.** One surface for the Assistant, the
@@ -754,6 +760,10 @@ evaluation decide which algorithm to port first.
   (ChatGPT: OpenAI's Secure MCP Tunnel first). Multi-user hosting is the web platform's job.
 - **D4. Keep the hand-written protocol code until the Java SDK reaches 3.0** (#728).
 - **D5. Every new tool is justified by the evaluation** (§5), not by guessing.
+- **D6. Learning is modernized in Java first** (Rommel, 2026-12-07; §6.9), before `load_data`,
+  `learn_network` and `fit_cpts` are exposed (#736).
+- **D7. Provenance lives in a side file** next to the network (`name.provenance.json`), not in
+  the `.net` file, whose format belongs to the community (Rommel, 2026-12-07; #735).
 
 ## 8. Risks and open questions
 
@@ -784,9 +794,10 @@ this design.
 |---|---|---|
 | 0. Land what exists | `.mcpb` extension (PR #680), HTTP transport (PR #725), this design (#730) | #679, #724, #730 |
 | 1. Build on the fly | `create_network` and `check_network`; provenance and counts; the medical demo | #734, #735, #741 |
-| 2. Data and hybrid | Learning constraints and priors, EM exposed; `load_data`, `learn_network`, `fit_cpts`; `sensitivity`; "why" tools | #737, #736, #738, #729 |
-| 3. Reach | install without Maven or Java; ChatGPT and claude.ai guide; protocol 2026-07-28; SDK decision | #739, #727, #726, #728 |
-| 4. Headline study | coherent networks over prediction markets, Brier evaluation | #740 |
+| 2. Learning in Java | benchmark; constraints and priors, EM exposed; scores and tabu; PC-stable; GES; MMHC; bootstrap arc strength | #828, #737, #829, #378, #830, #832, #833 |
+| 3. Data and hybrid tools | `load_data`, `learn_network`, `fit_cpts`; `sensitivity`; "why" tools | #736, #738, #729 |
+| 4. Reach | install without Maven or Java; ChatGPT and claude.ai guide; protocol 2026-07-28; SDK decision | #739, #727, #726, #728 |
+| 5. Headline study | coherent networks over prediction markets, Brier evaluation | #740 |
 | Throughout | finish and repeat the evaluation runs | #742 |
 
 Better structure search (tabu, PC-stable, GES) stays in the roadmap's learning effort
