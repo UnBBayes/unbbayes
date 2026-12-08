@@ -85,6 +85,21 @@ describe('inverseOf', () => {
     expect(inverseOf(garden, { action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } })).toEqual({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } });
   });
 
+  it('takes back a colour, to the default when there was none (#964)', () => {
+    expect(inverseOf(garden, { action: 'set_node_color', args: { name: 'Rain', color: '#336699' } })).toEqual({
+      action: 'set_node_color',
+      args: { name: 'Rain', color: null },
+    });
+    const coloured = { ...garden, nodes: [{ ...garden.nodes[0], color: '#112233' }, garden.nodes[1]] };
+    expect(inverseOf(coloured, { action: 'set_node_color', args: { name: 'Rain' } })).toEqual({
+      action: 'set_node_color',
+      args: { name: 'Rain', color: '#112233' },
+    });
+    // a removed node gets its colour back
+    const inverse = inverseOf(coloured, { action: 'remove_node', args: { name: 'Rain' } })!;
+    expect((inverse.args.actions as Op[])[1]).toEqual({ action: 'set_node_color', args: { name: 'Rain', color: '#112233' } });
+  });
+
   it('gives up on what it cannot take back', () => {
     expect(inverseOf(garden, { action: 'compile', args: {} })).toBeNull();
     expect(inverseOf(garden, { action: 'remove_node', args: { name: 'Nope' } })).toBeNull();

@@ -23,6 +23,10 @@ export interface Messages {
   /** Undo step names for gestures sent as one batch. */
   deleteStep: string;
   moveStep: string;
+  colourHeading: string;
+  colourLabel: string;
+  colourApply: string;
+  colourDefault: string;
   /** The node panel (#797). */
   panelLabel: (node: string) => string;
   nameLabel: string;
@@ -286,6 +290,10 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `The service refused ${action}: ${message}`,
     deleteStep: 'Delete',
     moveStep: 'Move nodes',
+    colourHeading: 'Color',
+    colourLabel: 'Node color',
+    colourApply: 'Apply color',
+    colourDefault: 'Default color',
     panelLabel: (node: string) => `Node ${node}`,
     nameLabel: 'Name',
     saveDetails: 'Save',
@@ -522,6 +530,10 @@ const messages: Record<Locale, Messages> = {
     rejected: (action: string, message: string) => `O serviço recusou ${action}: ${message}`,
     deleteStep: 'Remover',
     moveStep: 'Mover nós',
+    colourHeading: 'Cor',
+    colourLabel: 'Cor do nó',
+    colourApply: 'Aplicar cor',
+    colourDefault: 'Cor padrão',
     panelLabel: (node: string) => `Nó ${node}`,
     nameLabel: 'Nome',
     saveDetails: 'Salvar',

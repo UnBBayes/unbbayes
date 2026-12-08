@@ -326,6 +326,19 @@ export function applyOp(doc: NetworkDoc, action: string, rawArgs: Args | null | 
       target.y = y;
       return ok();
     }
+    case 'set_node_color': {
+      const target = node(next, args.name);
+      const color = args.color;
+      if (!target || (color !== undefined && color !== null && (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)))) {
+        return fail(doc);
+      }
+      if (typeof color === 'string') {
+        target.color = color.toLowerCase();
+      } else {
+        delete target.color;
+      }
+      return ok();
+    }
     case 'set_evidence': {
       const findings = args.evidence as Record<string, Finding> | undefined;
       if (!findings || typeof findings !== 'object' || Object.keys(findings).length === 0) {
