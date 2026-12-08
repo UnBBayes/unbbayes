@@ -8,6 +8,7 @@ import './canvas.css';
 import {
   Background,
   BackgroundVariant,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -28,7 +29,7 @@ import '../shell/shell.css';
 import { Icon } from '../shell/Icon';
 import { StatusBar, ToolRail, TopBar } from '../shell/Shell';
 import type { NetworkStore } from '../protocol/store';
-import { BeliefNode } from './BeliefNode';
+import { BeliefNode, NodeViewContext, type NodeView } from './BeliefNode';
 import { EvidenceContext, type EvidenceHandler } from './evidence';
 import {
   asOne,
@@ -55,6 +56,24 @@ export const nodeOrigin: [number, number] = [0.5, 0.5];
 
 type Tool = 'select' | 'chance';
 
+const VIEW_KEY = 'unbbayes.nodeView';
+
+function loadView(): NodeView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'compact' ? 'compact' : 'beliefs';
+  } catch {
+    return 'beliefs';
+  }
+}
+
+function saveView(view: NodeView) {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // storage blocked: the view still changes, it is just not kept
+  }
+}
+
 export interface CanvasProps {
   store: NetworkStore;
   messages: Messages;
@@ -80,6 +99,11 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   const renamed = useRef<string | null>(null);
   /** The rail's tool: with 'chance', the next click on the empty canvas places a node. */
   const [tool, setTool] = useState<Tool>('select');
+  const [view, setView] = useState<NodeView>(loadView);
+  const chooseView = useCallback((next: NodeView) => {
+    setView(next);
+    saveView(next);
+  }, []);
 
   // the store is the source of truth; local state only adds selection and drags in progress
   useEffect(() => {
@@ -186,12 +210,17 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   const onPaneClick = useCallback(
     (event: MouseEvent) => {
       if (tool === 'chance') {
-        addNodeAt(event.clientX, event.clientY);
+        if (status !== 'closed') {
+          addNodeAt(event.clientX, event.clientY);
+        }
         setTool('select');
       }
     },
-    [tool, addNodeAt],
+    [tool, status, addNodeAt],
   );
+
+  // the chance tool needs a network and a connection, as its rail button does
+  const canPlace = !!doc && status !== 'closed';
 
   // V and N pick the tool, Escape goes back to select; not while typing
   useEffect(() => {
@@ -203,13 +232,13 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
       const key = event.key.toLowerCase();
       if (key === 'v' || key === 'escape') {
         setTool('select');
-      } else if (key === 'n') {
+      } else if (key === 'n' && canPlace) {
         setTool('chance');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [canPlace]);
 
   const selected = nodes.filter((n) => n.selected);
   const onRenamed = useCallback((name: string) => {
@@ -272,7 +301,7 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
               icon: 'bn-node-probabilistic',
               label: messages.toolChance,
               active: tool === 'chance',
-              disabled: !doc || status === 'closed',
+              disabled: !canPlace,
               onClick: () => setTool(tool === 'chance' ? 'select' : 'chance'),
             },
           ],
@@ -285,6 +314,7 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
       />
       <div className="editor-body">
         <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
+          <NodeViewContext value={view}>
           <EvidenceContext value={evidence}>
             <ReactFlow<BeliefFlowNode, FlowEdge>
               nodes={nodes}
@@ -305,8 +335,25 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
               proOptions={{ hideAttribution: true }}
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+              <MiniMap
+                ariaLabel={messages.minimapLabel}
+                pannable
+                zoomable
+                nodeBorderRadius={3}
+                style={{ width: 150, height: 96 }}
+                nodeColor={(n) => ((n as BeliefFlowNode).data.finding !== null ? 'var(--ub-evidence)' : 'var(--ub-node-border)')}
+              />
             </ReactFlow>
           </EvidenceContext>
+          </NodeViewContext>
+          <div className="ub-view-switch" role="group" aria-label={messages.viewLabel}>
+            <button type="button" aria-pressed={view === 'beliefs'} onClick={() => chooseView('beliefs')}>
+              {messages.viewBeliefs}
+            </button>
+            <button type="button" aria-pressed={view === 'compact'} onClick={() => chooseView('compact')}>
+              {messages.viewCompact}
+            </button>
+          </div>
           {(notice ?? beliefsError) && (
             <div role="alert" className="ub-notice">
               <Icon name="triangle-alert" />

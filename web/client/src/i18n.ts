@@ -89,6 +89,11 @@ export interface Messages {
   userGuideUrl: string;
   sizeSummary: (nodes: number, arcs: number) => string;
   dismiss: string;
+  /** Node view and minimap (#899). */
+  viewLabel: string;
+  viewBeliefs: string;
+  viewCompact: string;
+  minimapLabel: string;
 }
 
 /** A probability with four significant digits, in the locale's number format. */
@@ -174,6 +179,10 @@ const messages: Record<Locale, Messages> = {
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'node' : 'nodes'} · ${arcs} ${arcs === 1 ? 'arc' : 'arcs'}`,
     dismiss: 'Dismiss',
+    viewLabel: 'Node view',
+    viewBeliefs: 'Beliefs',
+    viewCompact: 'Compact',
+    minimapLabel: 'Overview of the network',
   },
   pt: {
     title: 'UnBBayes',
@@ -252,6 +261,10 @@ const messages: Record<Locale, Messages> = {
     userGuideUrl: 'https://unbbayes.github.io/unbbayes/pt/',
     sizeSummary: (nodes: number, arcs: number) => `${nodes} ${nodes === 1 ? 'nó' : 'nós'} · ${arcs} ${arcs === 1 ? 'arco' : 'arcos'}`,
     dismiss: 'Fechar',
+    viewLabel: 'Exibição dos nós',
+    viewBeliefs: 'Crenças',
+    viewCompact: 'Compacta',
+    minimapLabel: 'Visão geral da rede',
   },
 };
 
