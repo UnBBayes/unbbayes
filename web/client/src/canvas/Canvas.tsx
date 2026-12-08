@@ -52,6 +52,8 @@ import {
   type CanvasOp,
 } from './graph';
 import { useNetwork } from './useNetwork';
+import { copyNodes, parseClip, pasteOps } from './clipboard';
+import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
 
 const nodeTypes = { belief: BeliefNode };
 const deleteKeys = ['Backspace', 'Delete'];
@@ -125,6 +127,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const [notice, setNotice] = useState<string | null>(null);
   /** A node just renamed from the panel: select it under its new name once it shows. */
   const renamed = useRef<string | null>(null);
+  /** Nodes just pasted (#909): select them once they show. */
+  const pastedNames = useRef<string[] | null>(null);
+  /** How many times the clipboard was pasted since the last copy, to place each paste further. */
+  const pastes = useRef(0);
   /** The rail's tool: with 'chance', the next click on the empty canvas places a node. */
   const [tool, setTool] = useState<Tool>('select');
   const [view, setView] = useState<NodeView>(loadView);
@@ -143,14 +149,26 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   // the store is the source of truth; local state only adds selection and drags in progress
   useEffect(() => {
     if (doc) {
+      // nodes to select once they show: pasted ones (#909), or one just renamed. Read here, not
+      // in the updater, which StrictMode runs twice.
+      const has = (name: string) => doc.nodes.some((n) => n.name === name);
+      let select: string[] | null = null;
+      let only = false;
+      if (pastedNames.current && pastedNames.current.every(has)) {
+        select = pastedNames.current;
+        only = true;
+        pastedNames.current = null;
+      } else if (renamed.current && has(renamed.current)) {
+        select = [renamed.current];
+        renamed.current = null;
+      }
       setNodes((previous) => {
         const next = toFlowNodes(doc, beliefs, stale, previous);
-        const name = renamed.current;
-        if (name && next.some((n) => n.id === name)) {
-          renamed.current = null;
-          return next.map((n) => (n.id === name ? { ...n, selected: true } : n));
+        if (select === null) {
+          return next;
         }
-        return next;
+        // a paste selects just the copies; a rename keeps the selection and adds the new name
+        return next.map((n) => (select.includes(n.id) ? { ...n, selected: true } : only && n.selected ? { ...n, selected: false } : n));
       });
       setEdges((previous) => toFlowEdges(doc, previous));
     }
@@ -434,6 +452,79 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         : messages.probabilityOfEvidence(beliefs.probabilityOfEvidence)
       : null;
 
+  // copy, cut and paste of the selected nodes with the arcs between them (#909), through the
+  // system clipboard; not while typing in a field or a dialog, which keep their own
+  const selectedNames = useMemo(() => nodes.filter((n) => n.selected).map((n) => n.id), [nodes]);
+  const copySelection = useCallback(
+    (data: DataTransfer | null, cut: boolean) => {
+      const clip = doc ? copyNodes(doc, selectedNames) : null;
+      if (!clip || !data) {
+        return false;
+      }
+      data.setData('text/plain', JSON.stringify(clip));
+      pastes.current = 0;
+      if (cut && status !== 'closed') {
+        send(asOne(deleteOps(clip.nodes.map((n) => n.name), []), messages.cutStep));
+      }
+      return true;
+    },
+    [doc, selectedNames, status, send, messages],
+  );
+  const pasteClip = useCallback(
+    (text: string | null | undefined) => {
+      const clip = parseClip(text);
+      if (!doc || !clip || status === 'closed') {
+        return false;
+      }
+      pastes.current += 1;
+      const pasted = pasteOps(doc, clip, { x: 40 * pastes.current, y: 40 * pastes.current }, messages.pasteStep);
+      if (pasted) {
+        pastedNames.current = pasted.names;
+        send(pasted.op);
+      }
+      return true;
+    },
+    [doc, status, send, messages],
+  );
+  useEffect(() => {
+    const inField = (event: Event) => (event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]');
+    const onCopy = (event: ClipboardEvent) => {
+      if (!inField(event) && copySelection(event.clipboardData, event.type === 'cut')) {
+        event.preventDefault();
+      }
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      if (!inField(event) && pasteClip(event.clipboardData?.getData('text/plain'))) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('copy', onCopy);
+    window.addEventListener('cut', onCopy);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('copy', onCopy);
+      window.removeEventListener('cut', onCopy);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [copySelection, pasteClip]);
+
+  /** Saves the canvas as SVG or PNG (#909). */
+  const exportImage = useCallback(
+    async (format: ImageFormat) => {
+      const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
+      const shown = flow.getNodes();
+      if (!doc || !viewport || shown.length === 0) {
+        return;
+      }
+      try {
+        download(await renderImage(viewport, flow.getNodesBounds(shown), format), imageFileName(doc.name ?? '', format));
+      } catch (error) {
+        setNotice(messages.imageFailed(error instanceof Error ? error.message : String(error)));
+      }
+    },
+    [doc, flow, messages],
+  );
+
   // what the command palette offers (#905): the editor's commands, then each node's
   const commands = useMemo<Command[]>(() => {
     if (!doc) {
@@ -456,6 +547,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     add('left-panel', leftPanel ? messages.hideLeftPanel : messages.showLeftPanel, toggleLeftPanel);
     add('filter', messages.shortcutFilter, filterNodes, 'Mod+L');
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
+    add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
+    add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
     add('fit', messages.fitView, () => void flow.fitView({ padding: 0.15 }));
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
@@ -478,7 +571,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
     }
     return list;
-  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send]);
+  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, exportImage]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
@@ -495,6 +588,8 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
             ? [
                 { label: messages.exportNet, href: exportUrl(doc.networkId, 'net') },
                 { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
+                { label: messages.exportSvg, onSelect: () => void exportImage('svg') },
+                { label: messages.exportPng, onSelect: () => void exportImage('png') },
               ]
             : undefined
         }

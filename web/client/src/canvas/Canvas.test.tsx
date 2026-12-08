@@ -455,6 +455,68 @@ describe('Canvas', () => {
     });
   });
 
+  describe('copy, cut and paste (#909)', () => {
+    /** A clipboard event with its own data, as the browser gives one. */
+    function clipboardEvent(type: 'copy' | 'cut' | 'paste', text = '') {
+      const store: Record<string, string> = { 'text/plain': text };
+      const event = new Event(type, { bubbles: true, cancelable: true }) as ClipboardEvent;
+      Object.defineProperty(event, 'clipboardData', {
+        value: { setData: (k: string, v: string) => (store[k] = v), getData: (k: string) => store[k] ?? '' },
+      });
+      act(() => {
+        window.dispatchEvent(event);
+      });
+      return { event, text: () => store['text/plain'] };
+    }
+
+    it('copies the selected nodes with the arcs between them and pastes them as one batch, selected', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      const copy = clipboardEvent('copy');
+      expect(copy.event.defaultPrevented).toBe(true);
+      expect(JSON.parse(copy.text())).toMatchObject({ kind: 'unbbayes/nodes', edges: [{ from: 'Rain', to: 'WetGrass' }] });
+
+      const paste = clipboardEvent('paste', copy.text());
+      expect(paste.event.defaultPrevented).toBe(true);
+      const op = socket.ops().at(-1)!;
+      expect(op).toMatchObject({ action: 'batch', args: { name: 'Paste' } });
+      const actions = (op.args as { actions: { action: string; args: Record<string, unknown> }[] }).actions;
+      expect(actions.map((a) => a.action)).toEqual(['add_node', 'add_node', 'add_edge']);
+      expect(actions[0].args).toMatchObject({ name: 'Rain_copy', x: 140, y: 120 });
+      expect(actions[2].args).toEqual({ from: 'Rain_copy', to: 'WetGrass_copy' });
+
+      // the copies show at once, selected, and the originals are not
+      expect(screen.getByTestId('node-Rain_copy').className).toContain('selected');
+      expect(screen.getByTestId('node-WetGrass_copy').className).toContain('selected');
+      expect(screen.getByTestId('node-Rain').className).not.toContain('selected');
+    });
+
+    it('cuts as one delete step, and ignores clipboard text that is not nodes', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      clipboardEvent('cut');
+      expect(socket.ops().at(-1)).toMatchObject({ action: 'remove_node', args: { name: 'Rain' } });
+      const sent = socket.ops().length;
+      expect(clipboardEvent('paste', 'hello').event.defaultPrevented).toBe(false);
+      expect(socket.ops()).toHaveLength(sent);
+    });
+
+    it('leaves copy and paste to a field being typed in', () => {
+      render(<Canvas store={store} messages={messagesFor('en')} />);
+      join();
+      fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+      const field = screen.getByLabelText('Name');
+      const event = new Event('copy', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { setData: () => {}, getData: () => '' } });
+      act(() => {
+        field.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(false);
+    });
+  });
+
   describe('evidence panel (#900)', () => {
     beforeEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));

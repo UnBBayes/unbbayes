@@ -37,6 +37,9 @@ issue #525). Phase 1, the service, is tracked in #715.
     as reads; node names find the node and the nodes a result is about are ringed on the canvas.
   - `src/palette/`: the command palette (#905, ⌘K / Ctrl+K or Ctrl+F) finds nodes by name or
     description and lists their commands, and the keyboard shortcuts dialog (`?`, or Help).
+  - `src/canvas/clipboard.ts` copies, cuts and pastes nodes with the arcs between them and their
+    tables (#909) through the system clipboard; `exportImage.ts` saves the canvas as SVG or PNG
+    with html-to-image (MIT).
   - `src/panel/`: the panel of the selected node (#797): rename it, edit its states, and edit its
     probability table in a TanStack Table grid (rows must sum to 1; Normalize turns weights into
     probabilities). Each Apply sends one op.
