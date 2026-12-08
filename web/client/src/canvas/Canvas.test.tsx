@@ -300,6 +300,36 @@ describe('Canvas', () => {
     expect(screen.getByLabelText('Observe Rain = yes')).toBeTruthy();
   });
 
+  it('draws an observed node as the desktop does: green ring and check, bars on the ramp (#899)', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const rain = screen.getByTestId('node-Rain');
+    expect(rain.className).toContain('kind-chance');
+    expect(rain.querySelector('.belief-check')).toBeNull();
+    // the fill carries its probability for the azul→verde ramp
+    expect((rain.querySelector('.belief-fill') as HTMLElement).style.getPropertyValue('--p')).toBe('0.2');
+
+    fireEvent.click(screen.getByLabelText('Observe Rain = yes'));
+    expect(screen.getByTestId('node-Rain').className).toContain('observed');
+    expect(screen.getByTestId('node-Rain').querySelector('.belief-check')).toBeTruthy();
+  });
+
+  it('switches to the compact view without beliefs and keeps the choice (#899)', () => {
+    localStorage.removeItem('unbbayes.nodeView');
+    const { unmount } = render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    expect(screen.getByTestId('node-Rain').className).toContain('compact');
+    expect(screen.getByTestId('node-Rain').textContent).not.toContain('20.0%');
+    expect(localStorage.getItem('unbbayes.nodeView')).toBe('compact');
+    unmount();
+
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    expect(screen.getByRole('button', { name: 'Compact' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Beliefs' }));
+    localStorage.removeItem('unbbayes.nodeView');
+  });
+
   it('rolls back refused evidence and says why', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();
