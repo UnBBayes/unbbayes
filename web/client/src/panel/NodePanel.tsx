@@ -1,5 +1,7 @@
-// The panel for the selected node (issue #797, phase 2 slice 5 of #764): its name, its states
-// and its probability table. Changes are drafts until applied; applying sends one op through
+// The inspector for the selected node (issues #797 and #901): its name and description, its states
+// as chips (drag or Alt+arrow to reorder) and its probability table, in the desktop's layout
+// (states as rows, parent combinations as columns) or one row per combination, with the desktop's
+// table functions. Changes are drafts until applied; applying sends one op through
 // NetworkStore.edit, so it shows at once and rolls back if the service refuses it.
 
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
@@ -7,23 +9,52 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { Messages } from '../i18n';
 import type { NetworkStore } from '../protocol/store';
-import type { NetworkNode, NodeTable } from '../protocol/types';
+import type { NetworkDoc, NetworkNode, NodeTable } from '../protocol/types';
 import { useNetwork } from '../canvas/useNetwork';
 import {
   changed,
+  descriptionOf,
   draftOf,
+  draftStatesOf,
+  fillZerosTable,
+  isReorder,
+  moveState,
   normalizeRow,
+  normalizeTable,
+  parentHeaders,
   renameOp,
   rowOk,
   rowSum,
   setCell,
   setCptOp,
-  setStatesOp,
+  statesOps,
   statesProblem,
+  uniformTable,
   validName,
   type DraftRow,
+  type DraftState,
   type StatesProblem,
 } from './nodeEdit';
+
+/** How the table is laid out: the desktop's (states as rows) or one row per parent combination. */
+export type CptLayout = 'desktop' | 'rows';
+const LAYOUT_KEY = 'unbbayes.cptLayout';
+
+function loadLayout(): CptLayout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'rows' ? 'rows' : 'desktop';
+  } catch {
+    return 'desktop';
+  }
+}
+
+function saveLayout(layout: CptLayout) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, layout);
+  } catch {
+    // private mode: the choice lasts until the page closes
+  }
+}
 
 export interface NodePanelProps {
   store: NetworkStore;
@@ -36,22 +67,29 @@ export interface NodePanelProps {
 export function NodePanel({ store, messages, node: name, onRenamed }: NodePanelProps) {
   const { doc } = useNetwork(store);
   const node = doc?.nodes.find((n) => n.name === name);
-  if (!node) {
+  if (!doc || !node) {
     return null;
   }
   // a new key per node, so drafts never leak from one node to another
-  return <Panel key={node.name} store={store} messages={messages} node={node} onRenamed={onRenamed} />;
+  return <Panel key={node.name} store={store} messages={messages} doc={doc} node={node} onRenamed={onRenamed} />;
 }
 
-function Panel({ store, messages, node, onRenamed }: { store: NetworkStore; messages: Messages; node: NetworkNode; onRenamed?: (n: string) => void }) {
+function Panel({ store, messages, doc, node, onRenamed }: { store: NetworkStore; messages: Messages; doc: NetworkDoc; node: NetworkNode; onRenamed?: (n: string) => void }) {
   const send = (op: { action: string; args: Record<string, unknown> }) => void store.edit(op.action, op.args);
   return (
     <aside className="node-panel" aria-label={messages.panelLabel(node.name)}>
-      <NameSection node={node} messages={messages} onRename={(newName) => {
-        send(renameOp(node, newName));
-        onRenamed?.(newName);
+      <header className={`panel-head kind-${node.type}`}>
+        <span className="belief-dot" aria-hidden="true" />
+        <span className="panel-title">{node.name}</span>
+        <span className="panel-kind">{messages.nodeKind(node.type)}</span>
+      </header>
+      <DetailsSection node={node} messages={messages} onSave={(newName, description) => {
+        send(renameOp(node, newName, description));
+        if (newName !== node.name) {
+          onRenamed?.(newName);
+        }
       }} />
-      <StatesSection node={node} messages={messages} onApply={(states) => send(setStatesOp(node, states))} />
+      <StatesSection doc={doc} node={node} messages={messages} onApply={send} />
       <section>
         <h2>{messages.tableHeading}</h2>
         {node.type !== 'chance' ? (
@@ -66,27 +104,38 @@ function Panel({ store, messages, node, onRenamed }: { store: NetworkStore; mess
   );
 }
 
-function NameSection({ node, messages, onRename }: { node: NetworkNode; messages: Messages; onRename: (name: string) => void }) {
-  const [draft, setDraft] = useState(node.name);
-  const ok = validName(draft);
+function DetailsSection({ node, messages, onSave }: { node: NetworkNode; messages: Messages; onSave: (name: string, description: string) => void }) {
+  const [name, setName] = useState(node.name);
+  const [description, setDescription] = useState(descriptionOf(node));
+  // a description changed on the service (by anyone) shows at once
+  const current = descriptionOf(node);
+  useEffect(() => setDescription(current), [current]);
+  const ok = validName(name);
+  const dirty = name !== node.name || description !== current;
   return (
     <section>
       <form
-        className="panel-row"
+        className="panel-details"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ok && draft !== node.name) {
-            onRename(draft);
+          if (ok && dirty) {
+            onSave(name, description);
           }
         }}
       >
         <label>
           {messages.nameLabel}
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} aria-invalid={!ok} />
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!ok} />
         </label>
-        <button type="submit" disabled={!ok || draft === node.name}>
-          {messages.rename}
-        </button>
+        <label>
+          {messages.descriptionLabel}
+          <textarea rows={2} value={description} placeholder={node.name} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <div className="panel-row">
+          <button type="submit" disabled={!ok || !dirty}>
+            {messages.saveDetails}
+          </button>
+        </div>
       </form>
       {!ok && <p className="panel-problem">{messages.invalidName}</p>}
     </section>
@@ -106,48 +155,87 @@ function problemText(messages: Messages, problem: StatesProblem): string {
   }
 }
 
-function StatesSection({ node, messages, onApply }: { node: NetworkNode; messages: Messages; onApply: (states: string[]) => void }) {
-  const [draft, setDraft] = useState(node.states);
+function StatesSection({ doc, node, messages, onApply }: { doc: NetworkDoc; node: NetworkNode; messages: Messages; onApply: (op: { action: string; args: Record<string, unknown> }) => void }) {
+  const [draft, setDraft] = useState<DraftState[]>(() => draftStatesOf(node.states));
+  const [dragged, setDragged] = useState<number | null>(null);
   // the states changed on the service (by anyone): start again from them. Keyed by content,
   // since every op hands out new objects even where nothing changed.
   const statesKey = JSON.stringify(node.states);
-  useEffect(() => setDraft(JSON.parse(statesKey) as string[]), [statesKey]);
-  const problem = statesProblem(draft);
-  const same = draft.length === node.states.length && draft.every((s, i) => s === node.states[i]);
+  useEffect(() => setDraft(draftStatesOf(JSON.parse(statesKey) as string[])), [statesKey]);
+  const names = draft.map((s) => s.name);
+  const problem = statesProblem(names);
+  const same = draft.length === node.states.length && draft.every((s, i) => s.from === i && s.name === node.states[i]);
+  const op = problem === null && !same ? statesOps(doc, node, draft) : null;
+  const reorder = isReorder(draft, node.states.length);
   const fresh = () => {
     for (let i = draft.length + 1; ; i++) {
       const candidate = `${messages.newStateBase}${i}`;
-      if (!draft.includes(candidate)) {
+      if (!names.includes(candidate)) {
         return candidate;
       }
     }
   };
+  const move = (from: number, to: number) => setDraft((d) => moveState(d, from, to));
   return (
     <section>
       <h2>{messages.statesHeading}</h2>
-      <ol className="panel-states">
+      <ol className="state-chips">
         {draft.map((state, i) => (
-          <li key={i}>
+          <li
+            key={i}
+            className={dragged === i ? 'state-chip dragging' : 'state-chip'}
+            draggable
+            onDragStart={(e) => {
+              setDragged(i);
+              e.dataTransfer?.setData('text/plain', String(i));
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragged !== null) {
+                move(dragged, i);
+              }
+              setDragged(null);
+            }}
+            onDragEnd={() => setDragged(null)}
+          >
+            <span className="chip-grip" aria-hidden="true">⠿</span>
             <input
               aria-label={messages.stateLabel(i + 1)}
-              value={state}
-              onChange={(e) => setDraft(draft.map((s, j) => (j === i ? e.target.value : s)))}
+              aria-description={messages.stateMoveHint}
+              value={state.name}
+              size={Math.max(3, state.name.length)}
+              onChange={(e) => setDraft(draft.map((s, j) => (j === i ? { ...s, name: e.target.value } : s)))}
+              onKeyDown={(e) => {
+                if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) {
+                  e.preventDefault();
+                  move(i, i - 1);
+                } else if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) {
+                  e.preventDefault();
+                  move(i, i + 1);
+                }
+              }}
             />
-            <button type="button" aria-label={messages.removeState(state)} disabled={draft.length <= 2} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>
+            <button type="button" className="chip-remove" aria-label={messages.removeState(state.name)} disabled={draft.length <= 2} onClick={() => setDraft(draft.filter((_, j) => j !== i))}>
               ×
             </button>
           </li>
         ))}
       </ol>
       <div className="panel-row">
-        <button type="button" onClick={() => setDraft([...draft, fresh()])}>
+        <button type="button" onClick={() => setDraft([...draft, { name: fresh(), from: null }])}>
           {messages.addState}
         </button>
-        <button type="button" disabled={problem !== null || same} onClick={() => onApply(draft)}>
+        <button type="button" disabled={op === null} onClick={() => op && onApply(op)}>
           {messages.applyStates}
+        </button>
+        <button type="button" disabled={same} onClick={() => setDraft(draftStatesOf(node.states))}>
+          {messages.revert}
         </button>
       </div>
       {problem && <p className="panel-problem">{problemText(messages, problem)}</p>}
+      {problem === null && reorder && op === null && <p className="panel-note">{messages.reorderNeedsTables}</p>}
+      {problem === null && reorder && op !== null && <p className="panel-note">{messages.reorderKeepsTables}</p>}
       {draft.length !== node.states.length && problem === null && <p className="panel-note">{messages.statesResetTable}</p>}
     </section>
   );
@@ -205,37 +293,67 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
   );
 
   const grid = useTable<typeof features, DraftRow>({ features, columns, data: draft });
+  const [layout, setLayout] = useState<CptLayout>(loadLayout);
   const allOk = draft.every(rowOk);
   const dirty = changed(draft, table);
+  const choose = (next: CptLayout) => {
+    setLayout(next);
+    saveLayout(next);
+  };
 
   return (
     <>
       {table.defaultTable && <p className="panel-note">{messages.tableDefault}</p>}
+      <div className="panel-row table-tools">
+        <div className="segmented" role="group" aria-label={messages.tableLayout}>
+          <button type="button" aria-pressed={layout === 'desktop'} onClick={() => choose('desktop')}>
+            {messages.layoutStatesAsRows}
+          </button>
+          <button type="button" aria-pressed={layout === 'rows'} onClick={() => choose('rows')}>
+            {messages.layoutStatesAsColumns}
+          </button>
+        </div>
+      </div>
+      <div className="panel-row table-tools" role="group" aria-label={messages.tableFunctions}>
+        <button type="button" title={messages.uniformHint} onClick={() => setDraft(uniformTable)}>
+          {messages.uniform}
+        </button>
+        <button type="button" title={messages.normalizeTableHint} onClick={() => setDraft(normalizeTable)}>
+          {messages.normalizeTable}
+        </button>
+        <button type="button" title={messages.fillZerosHint} onClick={() => setDraft(fillZerosTable)}>
+          {messages.fillZeros}
+        </button>
+      </div>
       <div className="cpt-scroll">
-        <table className="cpt">
-          <thead>
-            {grid.getHeaderGroups().map((group) => (
-              <tr key={group.id}>
-                {group.headers.map((header) => (
-                  <th key={header.id}>
-                    <grid.FlexRender header={header} />
-                  </th>
-                ))}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            {grid.getRowModel().rows.map((row) => (
-              <tr key={row.id} className={rowOk(row.original) ? undefined : 'bad'}>
-                {row.getAllCells().map((cell) => (
-                  <td key={cell.id}>
-                    <grid.FlexRender cell={cell} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {layout === 'desktop' ? (
+          <DesktopTable node={node} draft={draft} messages={messages} setDraft={setDraft} />
+        ) : (
+          <table className="cpt">
+            <thead>
+              {grid.getHeaderGroups().map((group) => (
+                <tr key={group.id}>
+                  {group.headers.map((header) => (
+                    <th key={header.id}>
+                      <grid.FlexRender header={header} />
+                    </th>
+                  ))}
+                </tr>
+              ))}
+            </thead>
+            <tbody>
+              {grid.getRowModel().rows.map((row) => (
+                <tr key={row.id} className={rowOk(row.original) ? undefined : 'bad'}>
+                  {row.getAllCells().map((cell) => (
+                    <td key={cell.id}>
+                      <grid.FlexRender cell={cell} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
       <div className="panel-row">
         <button type="button" disabled={!allOk || !dirty} onClick={() => onApply(draft)}>
@@ -245,7 +363,68 @@ function TableSection({ node, table, messages, onApply }: { node: NetworkNode; t
           {messages.resetTable}
         </button>
       </div>
-      {!allOk && <p className="panel-problem">{messages.rowsMustSumToOne}</p>}
+      {!allOk && <p className="panel-problem">{layout === 'desktop' ? messages.columnsMustSumToOne : messages.rowsMustSumToOne}</p>}
     </>
+  );
+}
+
+/**
+ * The table as the desktop shows it: one header row per parent (neighbouring cells with the same
+ * states merged), then one row per state with a column per parent combination, then the sums.
+ */
+function DesktopTable({ node, draft, messages, setDraft }: { node: NetworkNode; draft: DraftRow[]; messages: Messages; setDraft: (update: (d: DraftRow[]) => DraftRow[]) => void }) {
+  const headers = parentHeaders(node.parents, draft);
+  return (
+    <table className="cpt cpt-desktop">
+      <thead>
+        {headers.map((h) => (
+          <tr key={h.parent}>
+            <th scope="row">{h.parent}</th>
+            {h.cells.map((c, i) => (
+              <th key={i} scope="col" colSpan={c.span}>
+                {c.state}
+              </th>
+            ))}
+          </tr>
+        ))}
+        {headers.length === 0 && (
+          <tr>
+            <th scope="row">{node.name}</th>
+            <th scope="col">{messages.probabilityHeading}</th>
+          </tr>
+        )}
+      </thead>
+      <tbody>
+        {node.states.map((state, j) => (
+          <tr key={j}>
+            <th scope="row">{state}</th>
+            {draft.map((row, i) => (
+              <td key={i} className={rowOk(row) ? undefined : 'bad'}>
+                <input
+                  className="cpt-cell"
+                  inputMode="decimal"
+                  aria-label={messages.cellGivenLabel(state, node.parents.map((p) => `${p} = ${row.given[p]}`).join(', '))}
+                  value={row.cells[j]}
+                  onChange={(e) => setDraft((d) => setCell(d, i, j, e.target.value))}
+                />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th scope="row">{messages.sumHeading}</th>
+          {draft.map((row, i) => {
+            const sum = rowSum(row);
+            return (
+              <td key={i} className={rowOk(row) ? 'cpt-sum ok' : 'cpt-sum bad'}>
+                {sum === null ? '–' : sum.toFixed(4)}
+              </td>
+            );
+          })}
+        </tr>
+      </tfoot>
+    </table>
   );
 }

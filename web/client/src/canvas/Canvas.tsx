@@ -22,6 +22,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { exportUrl } from '../api';
+import { layoutNetwork, type Layouter } from '../layout/runLayout';
 import type { Messages } from '../i18n';
 import { EvidencePanel } from '../evidence/EvidencePanel';
 import { NodePanel } from '../panel/NodePanel';
@@ -80,6 +81,8 @@ export interface CanvasProps {
   messages: Messages;
   /** Zoom to fit the network when it first shows (default true; tests turn it off for a 1:1 view). */
   fitView?: boolean;
+  /** For tests: how the Auto layout button computes positions (default: ELK in a worker). */
+  layouter?: Layouter;
 }
 
 export function Canvas(props: CanvasProps) {
@@ -109,7 +112,7 @@ function saveLeftPanel(open: boolean) {
   }
 }
 
-function Flow({ store, messages, fitView = true }: CanvasProps) {
+function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
   const { doc, beliefs, stale, status, rejection } = useNetwork(store);
   const flow = useReactFlow();
   const [nodes, setNodes] = useState<BeliefFlowNode[]>([]);
@@ -249,6 +252,31 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   // the chance tool needs a network and a connection, as its rail button does
   const canPlace = !!doc && status !== 'closed';
 
+  const [layingOut, setLayingOut] = useState(false);
+  /** Lays the network out with ELK and sends it as one step (#903), then fits it on screen. */
+  const autoLayout = useCallback(async () => {
+    if (!doc || layingOut) {
+      return;
+    }
+    setLayingOut(true);
+    try {
+      const measured = new Map(flow.getNodes().map((n) => [n.id, n.measured]));
+      const op = await layoutNetwork(
+        doc.nodes.map((n) => ({ name: n.name, x: n.x, y: n.y, width: measured.get(n.name)?.width, height: measured.get(n.name)?.height })),
+        doc.edges,
+        layouter,
+      );
+      if (op) {
+        send({ action: op.action, args: { ...op.args, name: messages.layoutStep } });
+        requestAnimationFrame(() => void flow.fitView({ padding: 0.2, duration: 200 }));
+      }
+    } catch (error) {
+      setNotice(messages.layoutFailed(error instanceof Error ? error.message : String(error)));
+    } finally {
+      setLayingOut(false);
+    }
+  }, [doc, flow, layingOut, layouter, messages, send]);
+
   // V and N pick the tool, Escape goes back to select; not while typing
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -261,11 +289,13 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
         setTool('select');
       } else if (key === 'n' && canPlace) {
         setTool('chance');
+      } else if (key === 'l' && canPlace) {
+        void autoLayout();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canPlace]);
+  }, [canPlace, autoLayout]);
 
   const selected = nodes.filter((n) => n.selected);
   const onRenamed = useCallback((name: string) => {
@@ -352,6 +382,7 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
               active: leftPanel,
               onClick: toggleLeftPanel,
             },
+            { id: 'layout', icon: 'list-tree', label: messages.autoLayout, disabled: !canPlace || layingOut || !doc?.nodes.length, onClick: () => void autoLayout() },
           ],
           [
             { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },

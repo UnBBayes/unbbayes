@@ -115,6 +115,12 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 	/**
 	 * Normalizes a clique in a junction tree.
 	 * Note: this may not normalize to 1 on decision nodes.
+	 * <p>
+	 * In a clique with decision nodes the chance part is normalised once per combination
+	 * of decisions. Decisions with a finding are fixed to that state; the others are
+	 * weighted uniformly, the same weighting the engine uses for the chance marginals.
+	 * The value returned is then the mean of the constants over those combinations,
+	 * counting combinations where the evidence is impossible as 0 (#193).
 	 *
 	 * @return normalization ratio
 	 */
@@ -136,16 +142,21 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 		for (int i = 0; i < decisionNodeIndexes.length; i++) {
 			decisionNodeIndexes[i] = nodes.indexOf(decisoes.get(i));
 		}
-		normalizeID(0, decisoes, fixo, decisionNodeIndexes, new int[nodes.size()]);
-		/** @todo retornar a constante de normalizacao correta */
-		return 0;
+		// acc[0] = sum of the normalisation constants, acc[1] = how many were summed
+		float[] acc = new float[2];
+		normalizeID(0, decisoes, fixo, decisionNodeIndexes, new int[nodes.size()], acc);
+		// Mean constant over all decision combinations, impossible ones counted as 0,
+		// so that it matches the uniformly weighted chance marginals (#193).
+		return acc[1] == 0 ? 0 : acc[0] / acc[1];
 	}
 
 	private void normalizeID(int control, ArrayList<Node> decisoes,
-			boolean[] fixo, int[] index, int[] coord) throws Exception {
+			boolean[] fixo, int[] index, int[] coord, float[] acc) throws Exception {
 
 		if (control == decisoes.size()) {
 			float soma = sum(0, fixo, coord);
+			// count every combination, also those where the evidence is impossible
+			acc[1]++;
 			if (soma == 0.0) {
 				if (Debug.isDebugMode()) {
 					for (int k = 0; k < decisoes.size(); k++) {
@@ -156,6 +167,7 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 				return;
 			}
 			div(0, fixo, coord, soma);
+			acc[0] += soma;
 			return;
 		}
 
@@ -163,13 +175,13 @@ public class Clique implements IRandomVariable, java.io.Serializable, Cloneable 
 
 		if (node.hasEvidence()) {
 			coord[index[control]] = node.getEvidence();
-			normalizeID(control + 1, decisoes, fixo, index, coord);
+			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
 			return;
 		}
 
 		for (int i = 0; i < node.getStatesSize(); i++) {
 			coord[index[control]] = i;
-			normalizeID(control + 1, decisoes, fixo, index, coord);
+			normalizeID(control + 1, decisoes, fixo, index, coord, acc);
 		}
 	}
 
