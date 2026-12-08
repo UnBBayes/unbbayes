@@ -70,50 +70,198 @@ one action-layer action", stored in an op log and replayed.
 
 ```mermaid
 flowchart TB
-    subgraph Clients
+    subgraph FE["Front ends"]
         ED["Swing editor<br/>GraphPane, SENController"]
-        AS["UnBBayes Assistant<br/>Assistant → EditorWorkspace"]
-        MCP["MCP server<br/>McpServer → McpTools"]
-        WEB["Web platform (open PRs)<br/>NetworkService"]
+        AS["UnBBayes Assistant<br/>Assistant, EditorWorkspace"]
+        MCP["MCP server<br/>McpServer, McpTools"]
+        WEB["Web platform<br/>NetworkService, open PRs"]
         SC["Scripts and tests"]
     end
-    subgraph AL["Action layer · unbbayes.actions"]
-        REG["ActionRegistry<br/>name → Action, run() never throws"]
-        ACT["Actions<br/>Network/Structure/Table/<br/>Inference/Analysis/History"]
-        SES["NetworkSession<br/>evidence · default-table flags ·<br/>compiled cache · undo manager"]
-        RES["ActionResult / ActionException<br/>summary + data, or code + message + hint"]
+    subgraph AL["Action layer: unbbayes.actions"]
+        REG["ActionRegistry.run<br/>never throws"]
+        ACT["Actions<br/>validate, change, record"]
+        SES["NetworkSession<br/>evidence, default flags,<br/>compiled cache, undo manager"]
     end
-    UNDO["unbbayes.prs.undo<br/>NodeEdit · NodeGroupEdit · NodePositionEdit"]
-    CORE["Core model and inference<br/>ProbabilisticNetwork · JunctionTreeAlgorithm"]
+    UNDO["Undo records: unbbayes.prs.undo<br/>NodeEdit, NodeGroupEdit, NodePositionEdit"]
+    subgraph CORE["Core"]
+        MODEL["Model<br/>ProbabilisticNetwork, nodes, tables"]
+        JT["Junction tree<br/>JunctionTreeAlgorithm"]
+    end
 
     AS --> REG
     MCP --> REG
     WEB --> REG
     SC --> REG
     REG --> ACT --> SES
-    ACT --> RES
-    SES --> CORE
+    ACT --> MODEL
     ACT --> UNDO
-    UNDO --> CORE
-    ED -. "mouse edits: model calls,<br/>then the same edit records" .-> UNDO
-    ED -.-> CORE
+    SES --> JT
+    UNDO --> MODEL
+    JT --> MODEL
+    ED == "BYPASS: mouse and menu edits" ==> MODEL
+    ED -. "records the same edit types" .-> UNDO
+    ED == "BYPASS: compile mode" ==> JT
 ```
 
-Solid arrows are calls through the layer. The dotted arrows matter: the editor's own mouse and
-keyboard edits **do not** go through the action layer. They call the 2003-era controllers and then
-record the same `UndoableEdit` types (see [Key decision 1](#1-command-objects-or-direct-model-calls)).
+Thin arrows are calls through the layer. The thick **BYPASS** arrows are the editor's own mouse,
+menu and compile paths: they call the 2003-era controllers directly and only share the undo record
+types (see [Key decision 1](#1-command-objects-or-direct-model-calls)).
 
 ### The parts
 
 | Part | Owns | Code |
 |---|---|---|
-| `Action`, `AbstractAction` | A name, a one-paragraph description written for an LLM, a JSON Schema for the arguments, a read-only flag. `execute` rejects unknown argument names, then calls `run`. | [`Action.java`](../../../src/main/java/unbbayes/actions/Action.java), [`AbstractAction.java`](../../../src/main/java/unbbayes/actions/AbstractAction.java) |
-| `ActionRegistry` | The actions by name; `standard()` registers all 22, `batch` included (it is defined here); `run(session, name, args)` synchronises on the session, catches everything and returns a result; `toolDefinitions()` gives MCP's `tools/list`. | [`ActionRegistry.java`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) |
-| `NetworkSession` | One network, its file, the evidence (by node name), the default-table flags, the compiled junction tree (a cache keyed by a fingerprint), the undo manager and an open undo group, the limits and the file sandbox. | [`NetworkSession.java`](../../../src/main/java/unbbayes/actions/NetworkSession.java) |
-| Action groups | `NetworkActions` (new, open, save, describe), `StructureActions` (nodes, states, arcs, moves), `TableActions` (`get_cpt`, `set_cpt`), `InferenceActions` (compile, evidence, query), `AnalysisActions` (d-separation, expected utilities), [`HistoryActions`](../../../src/main/java/unbbayes/actions/HistoryActions.java) (undo, redo). | [`unbbayes/actions/`](../../../src/main/java/unbbayes/actions/) |
-| `ActionResult`, `ActionException` | The wire form: `{ok, action, summary, data, undoable}` or `{ok: false, action, error: {code, message, hint}}`. Twenty stable error codes. | [`ActionResult.java`](../../../src/main/java/unbbayes/actions/ActionResult.java), [`ActionException.java`](../../../src/main/java/unbbayes/actions/ActionException.java) |
-| `CanonicalJson` | One text per action call (RFC 8785, narrowed to doubles up to 2^53), so the web server can hash and replay ops byte for byte. | [`CanonicalJson.java`](../../../src/main/java/unbbayes/actions/CanonicalJson.java) |
-| Undo backend | `NodeEdit`, `NodeGroupEdit`, `NodePositionEdit`: model-only edits that redraw through a `Runnable` hook. Moved out of `unbbayes.gui.undo` by #592 so the layer has no GUI import. | [`unbbayes/prs/undo/`](../../../src/main/java/unbbayes/prs/undo/) |
+| `Action`, `AbstractAction` | Name, LLM-facing description, JSON Schema, read-only flag. | [`Action.java`](../../../src/main/java/unbbayes/actions/Action.java), [`AbstractAction.java`](../../../src/main/java/unbbayes/actions/AbstractAction.java) |
+| `ActionRegistry` | The 22 actions by name, `batch` included (defined here); the one `run` entry point. | [`ActionRegistry.java`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) |
+| `NetworkSession` | Network, file, evidence, default flags, compiled cache, undo manager and group, limits, file sandbox. | [`NetworkSession.java`](../../../src/main/java/unbbayes/actions/NetworkSession.java) |
+| Action groups | `NetworkActions`, `StructureActions`, `TableActions`, `InferenceActions`, `AnalysisActions`, [`HistoryActions`](../../../src/main/java/unbbayes/actions/HistoryActions.java). | [`unbbayes/actions/`](../../../src/main/java/unbbayes/actions/) |
+| `ActionResult`, `ActionException` | The wire form, `{ok, action, summary, data, undoable}` or `{ok: false, action, error: {code, message, hint}}`; twenty error codes. | [`ActionResult.java`](../../../src/main/java/unbbayes/actions/ActionResult.java), [`ActionException.java`](../../../src/main/java/unbbayes/actions/ActionException.java) |
+| `CanonicalJson` | One text per action call (RFC 8785, doubles up to 2^53), for hashing and replay on the web. | [`CanonicalJson.java`](../../../src/main/java/unbbayes/actions/CanonicalJson.java) |
+| Undo records | Model-only edits that redraw through a `Runnable` hook; GUI-free since #592. | [`unbbayes/prs/undo/`](../../../src/main/java/unbbayes/prs/undo/) |
+
+The main types, with only the members that matter here. First the layer itself:
+
+```mermaid
+classDiagram
+    direction TB
+    class Action {
+        <<interface>>
+        +getName() String
+        +getInputSchema() JSONObject
+        +isReadOnly() boolean
+        +execute(session, args) ActionResult
+    }
+    class AbstractAction {
+        <<abstract>>
+        +execute(session, args) ActionResult
+        #run(session, args)* ActionResult
+        #ok(summary, data, undoable) ActionResult
+    }
+    class StructureActions {
+        +all()$ List~Action~
+    }
+    class AddNode
+    class Batch
+    class ActionRegistry {
+        -actions Map
+        +standard()$ ActionRegistry
+        +register(action)
+        +run(session, name, args) ActionResult
+        +toolDefinitions() JSONArray
+    }
+    class NetworkSession {
+        -evidence Map
+        -defaultTables Set
+        -algorithm JunctionTreeAlgorithm
+        -compiledFingerprint String
+        -undoManager UndoManager
+        -group CompoundEdit
+        record(edit)
+        invalidate()
+        +beginGroup(name)
+        +endGroup() boolean
+        +cancelGroup()
+        +ensureCompiled() boolean
+    }
+    class ActionResult {
+        +ok(action, summary, data, undoable)$ ActionResult
+        +failed(action, error)$ ActionResult
+        +isOk() boolean
+        +isUndoable() boolean
+        +toJSON() JSONObject
+    }
+    class ActionException {
+        +getCode() String
+        +getHint() String
+        +toJSON() JSONObject
+    }
+    Action <|.. AbstractAction
+    AbstractAction <|-- AddNode
+    AbstractAction <|-- Batch
+    StructureActions ..> AddNode : creates
+    ActionRegistry o-- Action : by name
+    Batch --> ActionRegistry : runs each call
+    AbstractAction ..> NetworkSession : acts on
+    ActionRegistry ..> ActionResult : returns
+    ActionResult o-- ActionException : error
+```
+
+`AddNode` stands for every action class; each group (`NetworkActions`, `StructureActions`,
+`TableActions`, `InferenceActions`, `AnalysisActions`, `HistoryActions`) has an `all()` that
+`standard()` registers. `ActionException` is a checked `Exception`.
+
+Then the undo records and the adapters that use the layer:
+
+```mermaid
+classDiagram
+    direction TB
+    class UndoableEdit {
+        <<interface>>
+        +undo()
+        +redo()
+        +getPresentationName() String
+    }
+    class UndoManager
+    class SessionUndoManager {
+        +getUndoName() String
+    }
+    class CompoundEdit
+    class NodeEdit {
+        +capture(network, node)$ NodeEditState
+        +between(before, name, burstKey, refresh)$ NodeEdit
+    }
+    class NodeEditState
+    class NodeGroupEdit
+    class NodePositionEdit {
+        +between(node, oldX, oldY, name, refresh)$ NodePositionEdit
+    }
+    class NodeGroupSnapshot {
+        +capture(network, nodes, edges)$ NodeGroupSnapshot
+        +captureTables(owners)$ TableState
+        +removeFrom(network)
+        +restoreInto(network)
+    }
+    class NetworkSession
+    class ActionRegistry
+    class McpTools {
+        -sessions LinkedHashMap
+        +call(name, arguments) JSONObject
+        +definitions() JSONArray
+    }
+    class Workspace {
+        <<interface>>
+        +read(action, args) ActionResult
+        +apply(calls, stepName) ActionResult
+    }
+    class EditorWorkspace
+    class SessionWorkspace
+    class Assistant {
+        +READ_TOOLS$ Set
+        +EDIT_TOOLS$ Set
+        +ask(text) Turn
+        +apply() Turn
+    }
+    UndoableEdit <|.. CompoundEdit
+    UndoableEdit <|.. NodeEdit
+    UndoableEdit <|.. NodeGroupEdit
+    UndoableEdit <|.. NodePositionEdit
+    CompoundEdit <|-- UndoManager
+    UndoManager <|-- SessionUndoManager
+    CompoundEdit o-- UndoableEdit : edits
+    NodeEdit *-- NodeEditState : before, after
+    NodeGroupEdit *-- NodeGroupSnapshot
+    NetworkSession o-- UndoManager
+    McpTools o-- NetworkSession : one per network id
+    McpTools --> ActionRegistry
+    Workspace <|.. EditorWorkspace
+    Workspace <|.. SessionWorkspace
+    Assistant --> Workspace
+    EditorWorkspace --> ActionRegistry
+    SessionWorkspace --> ActionRegistry
+```
+
+`NodeEditState` is `NodeEdit.State`. The three edit classes extend Swing's `AbstractUndoableEdit`;
+`UndoManager` really is a `CompoundEdit`, as the diagram shows.
 
 Size, from `wc -l src/main/java/unbbayes/actions/*.java src/test/java/unbbayes/actions/*.java` on
 `main` at `1efe0a42d`: 3,907 lines of main code in 19 files (`NetworkSession` alone is 727), and
@@ -147,40 +295,53 @@ rest depend on the author knowing the list.
 The user asks Claude, through the MCP server, to model a disease test. The model sends
 `tools/call` for `add_node` with `{"name": "Disease", "states": ["yes", "no"]}`.
 
-1. **Transport.** [`McpServer.serve`](../../../mcp/src/main/java/unbbayes/mcp/McpServer.java)
-   reads stdin one line at a time and answers each before reading the next. `handleLine`
-   dispatches `tools/call` to `callTool`, which calls `McpTools.call("add_node", args)`.
-2. **Session by id.** [`McpTools.call`](../../../mcp/src/main/java/unbbayes/mcp/McpTools.java)
-   removes the optional `network` argument (an id like `n1`; without it, the network used last)
-   and finds that `NetworkSession`. The MCP server, not the layer, owns several sessions and closes
-   the least recently used one past `--max-networks`.
-3. **Time limit.** `McpTools.run` submits the call to a single worker thread and waits up to
-   `--timeout-seconds`, for every tool. On a timeout it calls `shutdownNow`, closes that network and
-   starts a new worker. The old thread is not stopped: the core's inference does not check for
-   interruption.
-4. **Registry.** `ActionRegistry.run(session, "add_node", args)` finds the action, takes the
-   session's lock, wraps the arguments in [`Args`](../../../src/main/java/unbbayes/actions/Args.java)
-   and calls `execute`.
-5. **Argument names.** `AbstractAction.execute` calls `args.allowOnly(schema.names())`, so a
-   misspelt argument (`state` instead of `states`) fails as `invalid_arguments` instead of being
-   ignored.
-6. **Validation.** `StructureActions.AddNode.run` checks, before changing anything: a network is
-   open; the name is an identifier (`NetworkActions.checkName`); no node has that name; the states
-   pass `checkStates` (at least two, no repeats, no double quotes, at most `maxStates`); the network
-   is under `maxNodes`.
-7. **Change.** It builds a `ProbabilisticNode`, appends the states, puts the node first in its own
-   table, picks a free grid cell if no `x`/`y` was given, calls `net.addNode`, makes the table
-   uniform with `CptLayout.setUniform`, and marks it with `session.markDefaultTable`.
-8. **Record.** It captures a `NodeGroupSnapshot` of the new node and calls
-   `session.record(new NodeGroupEdit(...))`. `record` calls `invalidate()` (drop the compiled
-   tree), adds the edit to the open group or to the undo manager, and runs the refresh hook.
-9. **Result.** It returns `ActionResult.ok` with the summary "Added node Disease with states yes,
-   no; its table is uniform until set_cpt sets it." and `data` with the position and
-   `defaultTable: true`.
-10. **Back on the wire.** `callTool` puts `result.toJSON()` into `structuredContent`, a text copy
-    into `content`, and `isError: !ok`, as the
-    [MCP tools specification](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
-    asks for tool execution errors.
+```mermaid
+sequenceDiagram
+    participant C as MCP client
+    participant S as McpServer
+    participant T as McpTools
+    participant W as Worker thread
+    participant R as ActionRegistry
+    participant A as AddNode
+    participant M as ProbabilisticNetwork
+    participant N as NetworkSession
+    participant U as UndoManager
+    C->>S: tools/call add_node (one stdin line)
+    S->>T: call("add_node", args)
+    T->>T: pick the session by network id
+    T->>W: submit, wait up to the time limit
+    W->>R: run(session, "add_node", args)
+    Note over R: synchronized on the session
+    R->>A: execute(session, args)
+    A->>A: allowOnly(schema names)
+    A->>A: run: check name, states, limits
+    A->>M: addNode(node), uniform table
+    A->>N: markDefaultTable(node)
+    A->>N: record(NodeGroupEdit)
+    N->>N: invalidate(), drops the compiled tree
+    N->>U: addEdit(edit)
+    A-->>R: ActionResult.ok(summary, data, undoable)
+    R-->>W: result
+    W-->>T: result
+    T-->>S: toJSON() plus network id
+    S-->>C: structuredContent, isError false
+```
+
+Notes on the steps the diagram compresses:
+
+- **Transport.** [`McpServer.serve`](../../../mcp/src/main/java/unbbayes/mcp/McpServer.java) reads
+  stdin one line at a time and answers each before reading the next.
+- **Time limit.** In [`McpTools`](../../../mcp/src/main/java/unbbayes/mcp/McpTools.java), which
+  also owns the sessions by id, it applies to every tool. On a timeout, `McpTools.run` calls `shutdownNow`,
+  closes that network and starts a new worker. The old thread is not stopped: inference does not
+  check for interruption.
+- **Validation** in `StructureActions.AddNode.run` comes before the first change (name, duplicate,
+  states, limits); `allowOnly` makes a misspelt argument fail as `invalid_arguments`.
+- **The result** carries the summary "Added node Disease with states yes, no; its table is uniform
+  until set_cpt sets it." and `data` with `defaultTable: true`. Failures come back as
+  `isError: true`, as the
+  [MCP tools specification](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
+  asks for tool execution errors.
 
 Then `set_cpt` takes the same path into `TableActions.SetCpt.run`: it parses the rows against a
 [`CptLayout`](../../../src/main/java/unbbayes/actions/CptLayout.java) (last listed parent varies
@@ -188,6 +349,41 @@ fastest, as in Hugin `.net` files), checks the sums, captures `NodeEdit.capture`
 clears the default flag and records `NodeEdit.between`. A later `query` compiles through
 `ensureCompiled()`, enters the session's findings plus any what-if ones, propagates, reads and
 resets, so evidence never stays in the nodes between calls.
+
+### When a call fails
+
+A single action that fails validation throws `ActionException` before its first change, and
+`ActionRegistry.run` turns it into a failed result: nothing to restore. A `batch` is the
+interesting case, because earlier steps have already changed the network:
+
+```mermaid
+sequenceDiagram
+    participant R as ActionRegistry
+    participant B as Batch
+    participant N as NetworkSession
+    participant P as set_cpt A
+    participant Q as add_edge A to Nope
+    R->>B: execute(batch)
+    B->>B: check every call: known name, not batch, new, open, undo or redo
+    B->>N: copy evidence, beginGroup(name)
+    B->>R: run(set_cpt)
+    R->>P: execute
+    P->>N: write table, markTableSet(A)
+    P->>N: record(NodeEdit), into the open group
+    P-->>B: ok
+    B->>R: run(add_edge)
+    R->>Q: execute
+    Q-->>B: failed, unknown_node, nothing changed
+    B->>N: cancelGroup(): undo the group's edits, invalidate()
+    B->>N: put the copied evidence back
+    Note over N: Restored: tables, nodes, arcs, evidence.<br/>Not restored: the default flag of A, issue 810.
+    B-->>R: ActionException "actions[1] (add_edge) failed, so nothing was changed"
+    R-->>R: ActionResult.failed
+```
+
+Two limits follow from the picture. State outside the undo records (the flags) is not restored.
+And an unexpected `RuntimeException` *inside* a step is reported as `internal`, but the half-done
+step recorded no edit, so `cancelGroup()` cannot take it back (decision 2).
 
 ### The same request from the editor
 
@@ -207,6 +403,36 @@ There are two editor paths, and only one uses the layer.
   [`GraphPane`](../../../src/main/java/unbbayes/gui/GraphPane.java)`.recordAddedNode` records the same `NodeGroupEdit` type that `add_node` records. Drawing
   an arc runs `GraphPane.onDrawConnectLineReleased` → `insertEdge` → `recordAddedArc`. So the
   undo records are shared, but the validation, the defaults and the messages are not.
+
+## Design patterns
+
+The layer is built from a few well-known patterns. Each was checked against the code; the table
+says where it is, which decision it explains, and what it costs. "Deviation" marks where the code
+differs from the textbook form.
+
+| Pattern (source) | Where | Why it fits here | Cost, and deviation |
+|---|---|---|---|
+| **Command** (Gamma et al. 1994) | Each [`Action`](../../../src/main/java/unbbayes/actions/Action.java) is a named, parameterised operation run by `execute(session, args)`. | Requests become data: an LLM tool call, a proposal card, a batch step or (on the web) an op-log entry is just a name and JSON arguments. Decisions 1 and 3. | **Deviation:** the textbook command also undoes itself. Here the action is *not* what the history stores; it records a separate `UndoableEdit`. So the object that knows about evidence and flags is not the one undo calls (trade-off 2). |
+| **Command with undo** (Gamma et al. 1994), on `javax.swing.undo` | [`NodeEdit`, `NodeGroupEdit`, `NodePositionEdit`](../../../src/main/java/unbbayes/prs/undo/) in an `UndoManager` | The editor already had these (ADR-002), so actions and mouse edits share one history. Decision 5. | Swing's undo types in the core, and a second undo model growing for the web (#623). |
+| **Memento** (Gamma et al. 1994) | `NodeEdit.State` (`NodeEdit.capture`) and [`NodeGroupSnapshot`](../../../src/main/java/unbbayes/prs/bn/NodeGroupSnapshot.java) | Undo restores the same node objects, so selections and plug-in references survive (ADR-002 rejected whole-network snapshots). | **Deviation:** the snapshot is taken from outside through public getters, not by the model object itself, because the 20-year-old model classes cannot be changed for it. It holds only model state, not session state. |
+| **Composite** (Gamma et al. 1994) | `CompoundEdit` (a group, and `UndoManager` itself) holds edits and is one; [`Batch`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) is an action made of actions | A batch or an applied proposal is one undo step and one result. Decisions 3 and 5. | **Deviation:** `Batch` holds call *descriptions* (name + args) and re-dispatches through the registry, not `Action` children, so a nested batch is refused rather than composed. |
+| **Template Method** (Gamma et al. 1994) | [`AbstractAction.execute`](../../../src/main/java/unbbayes/actions/AbstractAction.java) is `final`: it checks argument names, then calls the abstract `run` | Every action rejects unknown arguments the same way. | **Deviation:** the skeleton stops there. "Validate before change", `record(...)` and the session bookkeeping are left to each `run`, which is why most rows of the [checklist](#adding-an-action) say "Nothing". |
+| **Facade** (Gamma et al. 1994) and **Service Layer** (Fowler 2002) | [`ActionRegistry.run`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) and the actions | One entry point, one set of operations, over the network classes, `JunctionTreeAlgorithm`, the file readers and undo. Front ends need not know any of them. Decisions 1 and 2. | The desktop editor does not use it yet (trade-off 1). |
+| **Registry** (Fowler 2002) | `ActionRegistry`: actions found by name | The MCP tool list, the assistant's tools and `batch` all look actions up by name. | **Deviation:** not a global; each client builds or receives one (`standard()`). It has no plug-in discovery (trade-off 8). |
+| **Server Session State** (Fowler 2002) | [`NetworkSession`](../../../src/main/java/unbbayes/actions/NetworkSession.java): one network, its evidence, flags, compiled tree and undo history, kept between calls | MCP and the web need state across stateless calls; the session holds it, by id in `McpTools`. Decisions 6 and 7. | State beside the model has to be reconciled by hand (trade-offs 2 and 3). |
+| **Ports and adapters** (Cockburn 2005) | The assistant's [`Workspace`](../../../src/main/java/unbbayes/assistant/Workspace.java) port, with `EditorWorkspace` and `SessionWorkspace` adapters; `McpTools` adapts MCP to the registry | The same assistant runs in the editor and in tests; the same actions serve stdio MCP and (later) HTTP and the web. | **Partial:** only the driving side. The actions call the core and the file readers directly, with no driven ports, except `FileAccess`. |
+| **Result object** (no single standard source) | [`ActionResult`](../../../src/main/java/unbbayes/actions/ActionResult.java), with `ActionException` as the error part | Any outcome can be handed to a model unchanged. Decision 3. | Inside the layer actions still throw a checked exception; `ActionRegistry.run` is the one place that converts. Only the first error is reported. |
+| **Validated cache** (no single standard source) | `NetworkSession.invalidate`, `ensureCompiled`, `fingerprint` | Callers never say "compile", and edits made outside the actions are caught. Decision 6. | Invalidation must reach every copy of compiled state (#789); layout edits pay a recompile (#633). |
+
+**Checked and not present.**
+
+- **Unit of Work** (Fowler 2002). Actions change the model at once; nothing is deferred to a
+  commit. A batch "rolls back" by undoing what it did (compensation), which is why state outside
+  the undo records is not restored.
+- **Plug-in lookup.** `ActionRegistry.register` exists, but no plug-in or JPF extension point calls
+  it.
+- **Observer.** Redraws go through one `Runnable` refresh hook per session, not a list of listeners.
+- **Notification** (collecting all validation errors). Actions stop at the first error.
 
 ## Key decisions
 
@@ -290,9 +516,8 @@ and mouse edits share one history. `batch` and `beginGroup`/`endGroup` wrap seve
 | Snapshot per action | Exact by construction. | Memory and identity costs (ADR-002, option A). |
 | Inverse actions (`add_node` ↔ `remove_node`) | Fits an op log and per-author undo on the web (design D4); one kind of thing in the log. | Not every action has an exact inverse from public actions: `remove_node`, `remove_edge`, `set_states` and `set_cpt` destroy data (PR [#623](https://github.com/UnBBayes/unbbayes/pull/623), open). |
 
-**Why:** it was there, tested, and the editor needed a shared history. **Cost:** two undo models
-are now growing in parallel: `UndoableEdit` for the desktop and MCP, inverse actions for the web
-(#623). The #592 split kept the first one GUI-free.
+**Cost:** two undo models now grow in parallel: `UndoableEdit` for the desktop and MCP, inverse
+actions for the web (#623).
 
 ### 6. Compiled state: a cache, invalidated on every edit
 
@@ -306,6 +531,19 @@ noticed. `query` compiles by itself.
 | **Cache + invalidate on edit + fingerprint** | The caller never says "compile"; an edit can never leave a stale tree used for numbers. Edits made directly to the model are caught by the fingerprint. | Must drop *every* piece of compiled state, including what the core keeps on the network itself (#789). Every edit, even a move, costs a full recompile ([#633](https://github.com/UnBBayes/unbbayes/issues/633)). The fingerprint walks every table cell on each check. |
 | Explicit compile and edit modes, as the desktop | Matches the desktop; the user sees the mode. | LLMs forget to compile; an agent would need to track the mode. |
 | Incremental update of the junction tree | Fast edits on big networks. | Hard, and risky in a 20-year-old engine. |
+
+```mermaid
+stateDiagram-v2
+    [*] --> Uncompiled
+    Uncompiled --> Compiled: compile, or query via ensureCompiled
+    Compiled --> Compiled: query, fingerprint unchanged
+    Compiled --> Uncompiled: action edit, undo or redo, record calls invalidate
+    Compiled --> Stale: model changed outside the actions
+    Stale --> Compiled: isCompiled sees a new fingerprint, compiles again
+```
+
+`invalidate()` must clear *all* compiled state. Before PR #794 it forgot the junction tree held by
+the network itself, so "Uncompiled" was not quite uncompiled:
 
 **Evidence: bug #789.** While recording fixtures for the web client, an agent found that this
 sequence failed: build a 3-node network, `set_evidence` (which compiles), `rename_node`,
@@ -426,9 +664,8 @@ extension point for actions (`grep -rn "\.register(" src/main/java mcp/src/main`
 language server over JSON-RPC, so that, in its overview's words, "a single Language Server can be
 re-used in multiple development tools"
 ([LSP overview](https://microsoft.github.io/language-server-protocol/overviews/lsp/overview/)).
-That is the action layer's goal. The difference: an LSP server is always out of process and the
-protocol *is* the contract. Our desktop calls the Java API in process, and only MCP and the web see
-JSON. *Lesson:* treat the JSON wire form as the contract, versioned, as `CanonicalJson.VERSION`
+That is the action layer's goal, but an LSP server is out of process and the protocol *is* the
+contract. *Lesson:* treat the JSON wire form as the contract, versioned, as `CanonicalJson.VERSION`
 already does for calls; results (`ActionResult.toJSON`) have no version yet. *(The LSP point is
 verified from the overview page; the lesson is our opinion.)*
 
@@ -450,12 +687,6 @@ pyAgrum makes the cache invalidation explicit and the caller's job; we made it a
 fingerprint), which suits LLM callers that will not remember. *(Verified from the reference page;
 the page does not say what happens if the structure changes after the engine is built, so we
 don't claim it.)*
-
-**The command pattern and `javax.swing.undo`.** Our edits are the classic command-with-undo design
-(Gamma et al., *Design Patterns*, 1994, "Command"), on Java's own `UndoManager` and `CompoundEdit`.
-The actions themselves are *not* the commands that get undone; the `UndoableEdit` records are. This
-is why an action and its undo can disagree about session state (trade-off 2): the command that
-knows about flags and evidence is not the one stored in the history.
 
 ## Improvements
 
@@ -553,4 +784,8 @@ Ranked by value for cost. Each has a check that would show it worked.
   (`LazyPropagation`).
 - Model Context Protocol, [tools specification, 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/server/tools).
 - E. Gamma, R. Helm, R. Johnson, J. Vlissides, *Design Patterns: Elements of Reusable
-  Object-Oriented Software*, Addison-Wesley, 1994 (Command).
+  Object-Oriented Software*, Addison-Wesley, 1994 (Command, Memento, Composite, Template Method,
+  Facade).
+- M. Fowler, *Patterns of Enterprise Application Architecture*, Addison-Wesley, 2002 (Service
+  Layer, Registry, Server Session State, Unit of Work).
+- A. Cockburn, "Hexagonal architecture" (ports and adapters), 2005.
