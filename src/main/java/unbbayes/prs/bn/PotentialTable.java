@@ -91,8 +91,14 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	private ISumOperation sumOperation;
 	private boolean isRemovedCellInDataPT[] = null;
 	
-	/** This is the singleton value enabled when {@link #isToUseSingletonArrayOfRemovedCellInDataPT()} is true */
-	private static boolean[] singletonArrayOfRemovedCellInDataPT;
+	/**
+	 * The reusable array used by {@link #sum(int)} when
+	 * {@link #isToUseSingletonArrayOfRemovedCellInDataPT()} is true: one per thread.
+	 * It used to be one static array shared by every thread, so two sum-outs running at the
+	 * same time (e.g. two propagations on different networks) marked and compacted each
+	 * other's cells (#816). It only grows; {@link #sum(int)} clears the cells it uses (#838).
+	 */
+	private static final ThreadLocal<boolean[]> removedCellBuffers = new ThreadLocal<boolean[]>();
 	
 	private static boolean isToUseSingletonArrayOfRemovedCellInDataPT = true;
 	
@@ -487,26 +493,19 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 */
 	protected void sum(int index) {
 		if (isToUseSingletonArrayOfRemovedCellInDataPT) {
-			// use singleton instance of isRemovedCellInDataPT to avoid garbage
-			if (singletonArrayOfRemovedCellInDataPT == null) {
-				// instantiate new object
-				synchronized(PotentialTable.class) {	// double checking avoids race condition
-					if (singletonArrayOfRemovedCellInDataPT == null) {
-						singletonArrayOfRemovedCellInDataPT = new boolean[dataPT.size];
-					}
-				}
-			} 
-			// check size (doble check - do not include in else clause of previous if - in case of race condition)
-			if (singletonArrayOfRemovedCellInDataPT.length < dataPT.size) {
-				singletonArrayOfRemovedCellInDataPT = new boolean[dataPT.size];	
+			// reuse the current thread's array to avoid garbage; no other thread touches it (#816)
+			boolean[] buffer = removedCellBuffers.get();
+			if (buffer == null || buffer.length < dataPT.size) {
+				buffer = new boolean[dataPT.size];
+				removedCellBuffers.set(buffer);
 			} else {
 				// Guarantee that the cells this call uses start as false. Clear only the first
 				// dataPT.size cells: sumAux and the compaction loop below never read past them, and
-				// the shared array only grows, so clearing its whole length made every later call
-				// as slow as the largest table ever summed in this JVM (#838).
-				Arrays.fill(singletonArrayOfRemovedCellInDataPT, 0, dataPT.size, false);
+				// the array only grows, so clearing its whole length made every later call
+				// as slow as the largest table ever summed on this thread (#838).
+				Arrays.fill(buffer, 0, dataPT.size, false);
 			}
-			isRemovedCellInDataPT = singletonArrayOfRemovedCellInDataPT;
+			isRemovedCellInDataPT = buffer;
 		} else {
 			// do not use singleton instance of isRemovedCellInDataPT
 			if (isRemovedCellInDataPT == null || isRemovedCellInDataPT.length < dataPT.size) {
@@ -1199,23 +1198,31 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	}
 
 	/**
-	 * If true, {@link #sum(int)} will use a singleton boolean array in order to trace
+	 * If true, {@link #sum(int)} will reuse a boolean array (one per thread) in order to trace
 	 * the cells in {@link #dataPT} removed during the marginalize-out operation.
-	 * This value is true, by default, so set this to false if parallel sum-out is necessary.
+	 * This value is true, by default.
 	 * @return the isToUseSingletonArrayOfRemovedCellInDataPT
 	 * @see #isRemovedCellInDataPT()
+	 * @deprecated the reused array is no longer shared between threads (#816), so switching
+	 * it off is no longer needed for parallel sum-outs. The switch still works (false makes
+	 * each table keep its own array).
 	 */
+	@Deprecated
 	public static boolean isToUseSingletonArrayOfRemovedCellInDataPT() {
 		return isToUseSingletonArrayOfRemovedCellInDataPT;
 	}
 
 	/**
-	 * If true, {@link #sum(int)} will use a singleton boolean array in order to trace
+	 * If true, {@link #sum(int)} will reuse a boolean array (one per thread) in order to trace
 	 * the cells in {@link #dataPT} removed during the marginalize-out operation.
-	 * This value is true, by default, so set this to false if parallel sum-out is necessary.
+	 * This value is true, by default.
 	 * @param isToUseSingletonArrayOfRemovedCellInDataPT the isToUseSingletonArrayOfRemovedCellInDataPT to set
 	 * @see #isRemovedCellInDataPT()
+	 * @deprecated the reused array is no longer shared between threads (#816), so switching
+	 * it off is no longer needed for parallel sum-outs. The switch still works (false makes
+	 * each table keep its own array).
 	 */
+	@Deprecated
 	public static void setToUseSingletonArrayOfRemovedCellInDataPT(
 			boolean isToUseSingletonArrayOfRemovedCellInDataPT) {
 		PotentialTable.isToUseSingletonArrayOfRemovedCellInDataPT = isToUseSingletonArrayOfRemovedCellInDataPT;

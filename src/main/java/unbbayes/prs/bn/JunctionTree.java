@@ -46,10 +46,15 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	private static boolean isToUseSingletonListsInAbsorb = true;
 	
 	/** 
-	 * This is the singleton temporary list used by {@link #absorb(Clique, Clique)} when {@link #isToUseSingletonListsInAbsorb()} == true.
+	 * The temporary list reused by {@link #absorb(Clique, Clique)} when {@link #isToUseSingletonListsInAbsorb()} == true.
+	 * It belongs to this tree: it used to be one static list shared by every tree, so two
+	 * propagations running at the same time on different networks overwrote each other's
+	 * list (#816). A tree is propagated by one thread at a time, so a per-tree list is safe
+	 * and costs nothing.
 	 * It is cleared at the end of {@link #absorb(Clique, Clique)}, so that it does not keep nodes (and their network) alive (#53).
+	 * Transient and lazily created, so a deserialized tree gets a new one.
 	 */
-	private static List<Node> singletonListForAbsorb = new ArrayList<Node>(7);
+	private transient List<Node> reusableListForAbsorb = null;
 
 //	/**
 //	 * Pre-calculated coordinates for optimizing the method absorb
@@ -319,7 +324,10 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		List<Node> nodesInClique2NotInSeparator = null;
 		PotentialTable dummyTable = null;
 		if (isToUseSingletonListsInAbsorb) {
-			nodesInClique2NotInSeparator = singletonListForAbsorb;
+			if (reusableListForAbsorb == null) {
+				reusableListForAbsorb = new ArrayList<Node>(7);
+			}
+			nodesInClique2NotInSeparator = reusableListForAbsorb;
 			nodesInClique2NotInSeparator.clear();
 			nodesInClique2NotInSeparator.addAll(clique2.getNodesList());
 			nodesInClique2NotInSeparator.removeAll(sep.getNodes());
@@ -337,7 +345,7 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 		
 
 //		PotentialTable originalSeparatorTable = (PotentialTable) sepTab.clone();
-		// TODO the following only works because PotentialTable#getTemporaryClone() returns 2 different singleton instances alternately
+		// TODO the following only works because PotentialTable#getTemporaryClone() returns 2 different reusable instances alternately (per thread, #816)
 		PotentialTable originalSeparatorTable = (PotentialTable) sepTab.getTemporaryClone();
 		if (originalSeparatorTable == dummyTable) {
 			// PotentialTable#getTemporaryClone() stopped working as desired. Use normal clone, instead of temporary clones.
@@ -385,11 +393,12 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 
 		clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
 		
-		// The static singleton list and the singleton temporary clones would otherwise keep
+		// The reused list and the reusable temporary clones would otherwise keep
 		// the nodes of the last absorbed cliques, hence their network (and the GUI objects
-		// the network references, such as a closed NetworkWindow), reachable forever (#53).
-		if (isToUseSingletonListsInAbsorb) {
-			singletonListForAbsorb.clear();
+		// the network references, such as a closed NetworkWindow), reachable for as long as
+		// the tree or the thread lives (#53).
+		if (isToUseSingletonListsInAbsorb && reusableListForAbsorb != null) {
+			reusableListForAbsorb.clear();
 		}
 		ProbabilisticTable.releaseTemporaryClone(dummyTable);
 		ProbabilisticTable.releaseTemporaryClone(originalSeparatorTable);
@@ -1013,19 +1022,25 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 	}
 
 	/**
-	 * If true, {@link #absorb(Clique, Clique)} will use singleton temporary lists in order to reduce garbage
-	 * Turn this to false in concurrent calls of {@link #absorb(Clique, Clique)}
+	 * If true, {@link #absorb(Clique, Clique)} will reuse a temporary list (one per tree) in order to reduce garbage
 	 * @return the isToUseSingletonListsInAbsorb
+	 * @deprecated the reused list is no longer shared between trees (#816), so switching it
+	 * off is no longer needed to propagate different networks concurrently. The switch still
+	 * works (false makes each absorption allocate its own list).
 	 */
+	@Deprecated
 	public static boolean isToUseSingletonListsInAbsorb() {
 		return isToUseSingletonListsInAbsorb;
 	}
 
 	/**
-	 * If true, {@link #absorb(Clique, Clique)} will use singleton temporary lists in order to reduce garbage.
-	 * Turn this to false in concurrent calls of {@link #absorb(Clique, Clique)}
+	 * If true, {@link #absorb(Clique, Clique)} will reuse a temporary list (one per tree) in order to reduce garbage.
 	 * @param isToUseSingletonListsInAbsorb the isToUseSingletonListsInAbsorb to set
+	 * @deprecated the reused list is no longer shared between trees (#816), so switching it
+	 * off is no longer needed to propagate different networks concurrently. The switch still
+	 * works (false makes each absorption allocate its own list).
 	 */
+	@Deprecated
 	public static void setToUseSingletonListsInAbsorb(
 			boolean isToUseSingletonListsInAbsorb) {
 		JunctionTree.isToUseSingletonListsInAbsorb = isToUseSingletonListsInAbsorb;
