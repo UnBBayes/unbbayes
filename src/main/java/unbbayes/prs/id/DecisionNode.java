@@ -1,8 +1,12 @@
 package unbbayes.prs.id;
 
 import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
 
+import unbbayes.prs.Node;
 import unbbayes.prs.bn.Clique;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.TreeVariable;
 import unbbayes.util.SetToolkit;
@@ -53,6 +57,70 @@ public class DecisionNode extends TreeVariable implements java.io.Serializable, 
     
     public int getType() {
     	return DECISION_NODE_TYPE;    	
+    }
+
+    /**
+     * Adds an option and resizes the tables of the children that have one (utility and chance
+     * nodes), as ProbabilisticNode.updateState does for a chance node (#908). Without this a
+     * child's table keeps the old size, so its rows no longer match this node's options.
+     * The resized cells hold copies of old ones: callers set them (the action layer resets them,
+     * undo puts the saved values back).
+     */
+    public void appendState(String state) {
+        List<Object[]> detached = detachFromChildTables();
+        super.appendState(state);
+        reattach(detached);
+    }
+
+    /** Removes the last option and resizes the children's tables, as {@link #appendState(String)}. */
+    public void removeLastState() {
+        if (getStatesSize() <= 1) {
+            return;
+        }
+        List<Object[]> detached = detachFromChildTables();
+        super.removeLastState();
+        reattach(detached);
+    }
+
+    /**
+     * Takes this node and the variables after it out of each child's table, to be put back in
+     * the same order by {@link #reattach(List)} once the states have changed.
+     *
+     * @return for each child table, the table and the variables taken out
+     */
+    private List<Object[]> detachFromChildTables() {
+        List<Object[]> ret = new ArrayList<Object[]>();
+        for (Node child : getChildren()) {
+            if (!(child instanceof IRandomVariable)
+                    || !(((IRandomVariable) child).getProbabilityFunction() instanceof PotentialTable)) {
+                continue;
+            }
+            PotentialTable table = (PotentialTable) ((IRandomVariable) child).getProbabilityFunction();
+            int index = table.indexOfVariable(this);
+            if (index < 0) {
+                continue;
+            }
+            List<Node> removed = new ArrayList<Node>();
+            for (int i = index; i < table.getVariablesSize(); i++) {
+                removed.add((Node) table.getVariableAt(i));
+            }
+            for (int i = removed.size() - 1; i >= 0; i--) {
+                table.removeVariable(removed.get(i), true);
+            }
+            ret.add(new Object[] { table, removed });
+        }
+        return ret;
+    }
+
+    /** Puts back what {@link #detachFromChildTables()} took out. */
+    @SuppressWarnings("unchecked")
+    private static void reattach(List<Object[]> detached) {
+        for (Object[] entry : detached) {
+            PotentialTable table = (PotentialTable) entry[0];
+            for (Node variable : (List<Node>) entry[1]) {
+                table.addVariable(variable);
+            }
+        }
     }
 
     /**

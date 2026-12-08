@@ -271,7 +271,7 @@ public final class TableActions {
 		if (provenance) {
 			rowProperties.put("source", sourceSchema()).put("reference", referenceSchema()).put("range", rangeSchema());
 		}
-		Schema ret = Schema.object().required("node", Schema.string("The chance node"))
+		Schema ret = Schema.object().required("node", Schema.string("The chance node (or, for set_cpt, utility node)"))
 				.optional("probabilities", Schema.list(
 						"Numbers (no parents) or one list of numbers per row, in get_cpt's order",
 						new JSONObject()))
@@ -292,7 +292,9 @@ public final class TableActions {
 	static final class SetCpt extends AbstractAction {
 		SetCpt() {
 			super("set_cpt",
-					"Sets the whole conditional probability table of a chance node. Give either "
+					"Sets the whole conditional probability table of a chance node, or the utility table "
+							+ "of a utility node (one number per row, the utility, any finite value: no sum, "
+							+ "and 'normalize' and 'range' are refused). Give either "
 							+ "'probabilities' (for a node without parents, one number per state; otherwise "
 							+ "one list per row in get_cpt's row order) or 'rows' (each with 'given', the "
 							+ "parents' states, and 'probabilities'; every combination exactly once). Each row "
