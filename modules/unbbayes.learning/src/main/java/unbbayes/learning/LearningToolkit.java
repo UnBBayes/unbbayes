@@ -4,10 +4,12 @@ package unbbayes.learning;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import unbbayes.io.CountCompatibleNetIO;
+import unbbayes.prs.Edge;
 import unbbayes.prs.INode;
 import unbbayes.prs.Network;
 import unbbayes.prs.Node;
@@ -87,7 +89,8 @@ public abstract class LearningToolkit{
 		List<List<Integer>> instanceVector;
 		List<Integer> instance = new ArrayList<>();
 		float probability;
-		int nij;
+		// a float: expected counts from EM are fractional (#803)
+		float nij;
 		int ri = getStateSize(variable);
 		int nijLength = getTotalParentStateSize(variable.getPais());
 		instanceVector = getInstancesAsNodes(variable.getPais());
@@ -457,6 +460,197 @@ public abstract class LearningToolkit{
 			arrayNijk = getProbability(arrayNijkMissing, arrayNijk, variable);
 		} 
 		
+		return arrayNijk;
+	}
+
+	/**
+	 * Counts for parameter learning, as {@link #getFrequencies(LearningNode, List)} gives them, but
+	 * taken from {@code expected} when it has the variable (issue #803). The counts are recorded for
+	 * the next data set, as {@link #getFrequencies(LearningNode, List)} records them.
+	 *
+	 * @param variable the variable whose table is learned.
+	 * @param parents its parents.
+	 * @param expected the result of {@link #getExpectedCounts(List)}, or null.
+	 * @return the counts, {@code [state][parent configuration]}.
+	 */
+	protected float[][] getFrequencies(LearningNode variable, List<Node> parents,
+			Map<LearningNode, float[][]> expected) {
+		float[][] counts = expected == null ? null : expected.get(variable);
+		if (counts == null) {
+			return getFrequencies(variable, parents);
+		}
+		dataBaseForEachRV.put(variable, counts);
+		List<String> parentNames = new ArrayList<String>();
+		if (parents != null) {
+			for (Node parent : parents) {
+				parentNames.add(parent.getName());
+			}
+		}
+		parentsForEachRV.put(variable, parentNames);
+		return counts;
+	}
+
+	/**
+	 * Expected counts of every variable's family by EM over the whole network, for parameter
+	 * learning with missing values (issue #803). This is the EM of {@link ParameterFitter}: each
+	 * iteration propagates every distinct incomplete row through the network (junction tree) and
+	 * adds each family's posterior, so a row with a missing parent still tells what its known
+	 * values say about it. The per-family EM inside {@link #getFrequencies(LearningNode, List)}
+	 * instead spreads such a row uniformly over the parent configurations and drops the child's
+	 * known value; it is kept only for the structure scores.
+	 * <p>
+	 * EM runs on a copy of the structure, so the variables and their tables are not changed. It
+	 * uses add-one smoothing, as {@link #getProbability(float[][], LearningNode)} does, so the
+	 * tables made from these counts are EM's fixed point. A parent that is not a
+	 * {@link LearningNode} (a node of {@link #getEmptyNet()} without data) is hidden: it has no
+	 * column, and its table, and the tables of its own parents, start from the node's current
+	 * numbers.
+	 *
+	 * @param variables the variables to learn; their parents are taken as they are.
+	 * @return the counts of each {@link LearningNode} of {@code variables},
+	 *         {@code [state][parent configuration]} with the last parent changing fastest, as
+	 *         {@link #getFrequencies(LearningNode, List)} makes them; or null when no family has a
+	 *         missing value or a parent without data, since plain counting then gives the same counts.
+	 */
+	protected Map<LearningNode, float[][]> getExpectedCounts(List<? extends Node> variables) {
+		List<LearningNode> learned = new ArrayList<LearningNode>();
+		for (Node node : variables) {
+			if (node instanceof LearningNode) {
+				learned.add((LearningNode) node);
+			}
+		}
+		if (!hasMissingFamilyValue(learned)) {
+			return null;
+		}
+
+		// a copy of the structure: the variables and every ancestor
+		ProbabilisticNetwork copy = new ProbabilisticNetwork("EM");
+		Map<Node, ProbabilisticNode> copies = new LinkedHashMap<Node, ProbabilisticNode>();
+		List<Node> queue = new ArrayList<Node>(learned);
+		for (int i = 0; i < queue.size(); i++) {
+			Node node = queue.get(i);
+			if (copies.containsKey(node)) {
+				continue;
+			}
+			ProbabilisticNode nodeCopy = new ProbabilisticNode();
+			nodeCopy.setName(node.getName());
+			for (int s = 0; s < getStateSize(node); s++) {
+				nodeCopy.appendState(node.getStateAt(s));
+			}
+			nodeCopy.getProbabilityFunction().addVariable(nodeCopy);
+			copy.addNode(nodeCopy);
+			copies.put(node, nodeCopy);
+			queue.addAll(node.getParents());
+		}
+		for (Map.Entry<Node, ProbabilisticNode> entry : copies.entrySet()) {
+			for (Node parent : entry.getKey().getParents()) {
+				try {
+					copy.addEdge(new Edge(copies.get(parent), entry.getValue()));
+				} catch (Exception e) {
+					throw new IllegalStateException("Could not copy the arc " + parent.getName() + " -> "
+							+ entry.getKey().getName() + " for EM", e);
+				}
+			}
+			startTable(entry.getKey(), entry.getValue());
+		}
+
+		// the data columns: the copies of the learning nodes
+		List<INode> columns = new ArrayList<INode>();
+		List<Integer> positions = new ArrayList<Integer>();
+		for (Map.Entry<Node, ProbabilisticNode> entry : copies.entrySet()) {
+			if (entry.getKey() instanceof LearningNode) {
+				columns.add(entry.getValue());
+				positions.add(getPosInData((LearningNode) entry.getKey()));
+			}
+		}
+		int rows = (int) caseNumber;
+		int[][] matrix = new int[rows][columns.size()];
+		for (int r = 0; r < rows; r++) {
+			for (int c = 0; c < columns.size(); c++) {
+				matrix[r][c] = dataBase[r][positions.get(c)];
+			}
+		}
+		int[] counts = compacted ? Arrays.copyOf(vector, rows) : null;
+		ParameterFitter.Report report = new ParameterFitter(copy).fit(columns, matrix, counts);
+		Debug.println(getClass(), "Parameter learning with missing values: " + report);
+
+		Map<LearningNode, float[][]> expected = new HashMap<LearningNode, float[][]>();
+		for (LearningNode variable : learned) {
+			expected.put(variable, toArrayNijk(variable, copies.get(variable), report.getCounts(variable.getName())));
+		}
+		return expected;
+	}
+
+	/** Whether a family of {@code variables} has a missing value or a parent without data. */
+	private boolean hasMissingFamilyValue(List<LearningNode> variables) {
+		List<Integer> positions = new ArrayList<Integer>();
+		for (LearningNode variable : variables) {
+			positions.add(getPosInData(variable));
+			for (Node parent : variable.getParents()) {
+				if (!(parent instanceof LearningNode)) {
+					return true;
+				}
+				positions.add(getPosInData((LearningNode) parent));
+			}
+		}
+		for (int r = 0; r < caseNumber; r++) {
+			for (int position : positions) {
+				if (dataBase[r][position] < 0) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Sets the table EM starts from: the node's current table when it is for the same parents in
+	 * the same order, else uniform.
+	 */
+	private static void startTable(Node node, ProbabilisticNode copy) {
+		PotentialTable table = copy.getProbabilityFunction();
+		PotentialTable current = node instanceof ProbabilisticNode
+				? ((ProbabilisticNode) node).getProbabilityFunction()
+				: null;
+		boolean same = current != null && current.getVariablesSize() == table.getVariablesSize()
+				&& current.tableSize() == table.tableSize();
+		for (int v = 0; same && v < table.getVariablesSize(); v++) {
+			same = current.getVariableAt(v).getName().equals(table.getVariableAt(v).getName());
+		}
+		for (int cell = 0; cell < table.tableSize(); cell++) {
+			table.setValue(cell, same ? current.getValue(cell) : 1f / copy.getStatesSize());
+		}
+	}
+
+	/**
+	 * Turns counts in the order of a table's cells into {@code [state][parent configuration]},
+	 * the last parent changing fastest, as {@link #getFrequencies(LearningNode, List)} makes them.
+	 */
+	private float[][] toArrayNijk(LearningNode variable, ProbabilisticNode copy, double[] cellCounts) {
+		List<Node> parents = variable.getParents();
+		int[] parentStates = new int[parents.size()];
+		for (int p = 0; p < parentStates.length; p++) {
+			parentStates[p] = getStateSize(parents.get(p));
+		}
+		PotentialTable table = copy.getProbabilityFunction();
+		// table variable index of each parent
+		int[] parentInTable = new int[parents.size()];
+		for (int p = 0; p < parentInTable.length; p++) {
+			for (int v = 1; v < table.getVariablesSize(); v++) {
+				if (table.getVariableAt(v).getName().equals(parents.get(p).getName())) {
+					parentInTable[p] = v;
+				}
+			}
+		}
+		float[][] arrayNijk = new float[getStateSize(variable)][getTotalParentStateSize(parents)];
+		int[] parentCoord = new int[parents.size()];
+		for (int cell = 0; cell < cellCounts.length; cell++) {
+			int[] coord = table.getMultidimensionalCoord(cell);
+			for (int p = 0; p < parentCoord.length; p++) {
+				parentCoord[p] = coord[parentInTable[p]];
+			}
+			arrayNijk[coord[0]][getJ(parentStates, parentCoord)] += (float) cellCounts[cell];
+		}
 		return arrayNijk;
 	}
 
