@@ -16,7 +16,7 @@ public class ChangeLikelihoodHuntTest {
 	 * replaced by a new addFinding). Expected: P(A) = (0.15, 0.7) / 0.85, because only the last likelihood is
 	 * in force. Actual on main: P(A=x) = 0.30, i.e. (0.15, 0.35) / 0.50, both likelihoods applied.
 	 */
-	@Ignore("#921")
+	
 	@Test
 	public void replacingLikelihoodReplacesOldOne() throws Exception {
 		ProbabilisticNetwork net = new ProbabilisticNetwork("t");
