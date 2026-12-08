@@ -209,6 +209,8 @@ nav:
       - research/index.md
       - "Template: design deep dive": research/template-design.md
       - "Template: algorithm note": research/template-algorithm.md
+      - Performance studies:
+          - "Where inference spends its time": research/performance/inference-performance.md
   - Project:
       - project/index.md
       - What's new: project/whats-new.md

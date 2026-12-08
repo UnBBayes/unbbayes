@@ -31,7 +31,7 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 
 | Note | Status | Issue |
 |---|---|---|
-| *Where inference spends its time, and what a GPU would buy* | Draft | [#807](https://github.com/UnBBayes/unbbayes/issues/807) |
+| [Where inference spends its time, and what a GPU would buy](performance/inference-performance.md) | Draft | [#807](https://github.com/UnBBayes/unbbayes/issues/807) |
 
 ## How a note is written
 
