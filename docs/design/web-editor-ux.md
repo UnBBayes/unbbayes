@@ -200,7 +200,7 @@ modelling. **P2**: advanced. **P3**: leave on desktop for now.
 
 ## Plan
 
-Each row is one issue and one small PR, filed when this doc is approved.
+Each row is one issue and one small PR: slices 1 to 13 are #897 to #909.
 
 | # | Slice | Priority | Done when |
 |---|---|---|---|
