@@ -283,7 +283,8 @@ for (int i = node.getAdjacents().size() - 1; i > 0; i--) {
 *Departs:* the scan runs from the end of the node list with a strict `<`, so ties go to the node that
 comes **last in the file** (E in `asia.net`); a different file order could give the fill-in S–E instead,
 with different cliques and the same probabilities. Because weights are sums of logarithms, equal products
-(2·6 and 3·4) can compare unequal by rounding. `minimumWeightElimination` removes simplicial nodes in
+can compare unequal by rounding: in Java, `Math.log(2) + Math.log(9)` and `Math.log(3) + Math.log(6)`
+(both log 18) differ by one ulp. `minimumWeightElimination` removes simplicial nodes in
 repeated scans before each minimum-weight choice, and `triangulate` eliminates decision nodes and their
 parents last.
 
@@ -518,15 +519,8 @@ a new binary child $V$ of $X$ with $P(V = v \mid X = x) \propto \lambda(x)$ and 
 *Soft evidence*, where the user gives the wanted posterior, is first turned into a likelihood (Chan and
 Darwiche, 2005).
 
-**Picture, Asia, X = yes.** The finding goes into C3 = {E, X}, the only clique with X; the cells with
-X = no become 0 (cells from the probe, calibrated prior):
-
-| E | X | $\phi_{C3}$ before | $\lambda_X$ | $\phi_{C3}$ after |
-|---|---|---|---|---|
-| yes | yes | 0.06353145 | 1 | 0.06353145 |
-| no | yes | 0.046758603 | 1 | 0.046758603 |
-| yes | no | 0.0012965602 | 0 | 0 |
-| no | no | 0.8884134 | 0 | 0 |
+**Picture, Asia, X = yes.** The finding goes into C3 = {E, X}, the only clique with X; its two cells with
+X = no become 0 ([the numbers](#step-6-evidence-x-yes)).
 
 **Math.**
 
@@ -612,27 +606,10 @@ graph TD
     class C0 root
 ```
 
-**Picture, Asia: one absorption.** Message 3, C1 absorbs from C3 over $S = \lbrace E\rbrace$, with X = yes. C3 has
-just been normalised (its sum, 0.11029004, is P(e)). First the separator:
-
-| E | old $\phi_S$ | new $\phi_S^\ast = \sum_X \phi_{C3}$ | ratio $\phi_S^\ast / \phi_S$ |
-|---|---|---|---|
-| yes | 0.064828 | 0.576040 | 8.885662 |
-| no | 0.935172 | 0.423960 | 0.453350 |
-
-Then the receiver: every cell of $\phi_{C1}$ is multiplied by the ratio for its value of E (B varies
-fastest, then E, then L; "after" is from the probe):
-
-| B | E | L | $\phi_{C1}$ before | × ratio | $\phi_{C1}$ after |
-|---|---|---|---|---|---|
-| yes | yes | yes | 0.0315 | × 8.885662 | 0.2798983 |
-| no | yes | yes | 0.0235 | × 8.885662 | 0.20881304 |
-| yes | no | yes | 0 | × 0.453350 | 0.0 |
-| no | no | yes | 0 | × 0.453350 | 0.0 |
-| yes | yes | no | 0.0043524 | × 8.885662 | 0.038673956 |
-| no | yes | no | 0.0054756 | × 8.885662 | 0.048654325 |
-| yes | no | no | 0.41414762 | × 0.453350 | 0.18775392 |
-| no | no | no | 0.5210244 | × 0.453350 | 0.23620644 |
+**Picture, Asia: one absorption.** Message 3, C1 absorbs from C3 over $S = \lbrace E\rbrace$ with
+X = yes. The separator goes from (0.064828, 0.935172) to (0.576040, 0.423960), so the ratio is
+(8.885662, 0.453350), and every cell of $\phi_{C1}$ is multiplied by the ratio for its value of E. The
+[worked example](#step-7-collect-and-distribute) has both tables, before and after.
 
 **Math.** Clique $C$ sends to clique $D$ over $S = C \cap D$:
 
@@ -722,11 +699,14 @@ clique is also **normalised during collect**, and the product of the constants i
 After distribute, the marginal of $X$ is the normalised sum of any table that contains it. If cliques are
 normalised during collect, $P(e)$ is the product of the constants.
 
-**Picture, Asia.** P(L = yes | X = yes) from C1 after the absorption above: sum the cells with L = yes,
-0.2798983 + 0.20881304 + 0 + 0 = 0.48871134 (text mode: 0.48871133). The [worked
+**Picture, Asia.** P(L = yes | X = yes) from C1 after message 3: sum the cells with L = yes,
+0.2798983 + 0.20881304 + 0 + 0 = 0.48871134 (text mode: 0.48871133). It is already final: the only
+finding is below C1, and every later message into C1 (message 4 from C4, message 6 from the root)
+carries a ratio of ones, so C1 does not change again. The [worked
 example](#step-8-the-posteriors) lists the others.
 
-**Math.** For a calibrated table $T \ni X$ and the normalising constants $Z_C$ met during collect:
+**Math.** For a calibrated table $T \ni X$, and with $Z_C$ the sum of $\phi_C$ at the moment collect
+normalises $C$ (after $C$ has absorbed from all its children, not the calibrated table):
 
 $$
 P(X = x \mid e) = \frac{\sum_{T \setminus \lbrace X\rbrace } \phi_T(x, \cdot)}{\sum_{T} \phi_T},
@@ -911,8 +891,8 @@ The first cell can be checked by hand: L = yes forces E = yes, so φ_C1(y, y, y)
 0.5·0.6·0.1 + 0.5·0.3·0.01 = 0.0315. The new table sums to 1 (to 8 digits), so its normalising constant
 is 1. C4 then sends a ratio of ones, and C1 sends its message over {B, L} to the root.
 
-**Distribute.** The root sends back over {B, L}, then C1 sends to C2, C3 and C4, then C2 to C5. For
-example, C2 = {E, L, T} receives over {E, L}: the new separator is (0.488711, 0, 0.087328, 0.423960)
+**Distribute.** The root sends back over {B, L} (message 6). `distributeEvidences` then recurses depth
+first: C1 sends to C2 (7), C2 to C5 (8), and only then C1 to C3 (9) and C4 (10). For example, C2 = {E, L, T} receives over {E, L}: the new separator is (0.488711, 0, 0.087328, 0.423960)
 (E fastest, then L) and the old one (0.055, 0, 0.009828, 0.935172), so every E = yes cell of C2 is
 again multiplied by 8.885662 and every E = no cell by 0.453350. The cell with E = no and L = yes is
 0/0, which is set to 0.
