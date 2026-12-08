@@ -363,35 +363,49 @@ public class JunctionTree implements java.io.Serializable, IJunctionTree {
 //			sepTab.setValue(i, dummyTable.getValue(i));
 //		}
 		// the above loop was substituted with the following code, in order to keep safety regarding the order of variables
-		if (isUsingSafeOrdering) {
-			// assume we will not have problems regarding ordering of variables, so use unsafe (but fast) copy
-			System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize());
-		} else {
+		boolean isSameOrder = isUsingSafeOrdering;	// if true, assume we will not have problems regarding ordering of variables
+		if (!isSameOrder) {
 			// we may have cliques with variables not ordered in same way, so we need to check such ordering
-			boolean isOrdered = true; // becomes false if there is any variable not in the same order
+			isSameOrder = true; // becomes false if there is any variable not in the same order
 			int numVars = sepTab.variableCount();
 			// check if dummyTable and sepTab has same ordering of variables
 			for (int i = 0; i < numVars; i++) {
 				if (!sepTab.getVariableAt(i).equals(dummyTable.getVariableAt(i))) {
-					isOrdered = false;
+					isSameOrder = false;
 					break;
 				}
 			}
-			if (isOrdered) {
-				// just use fast copy of table data
-				System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize());
-			} else {
-				// filling table with 1 (neutral value in products) and then multiplying with dummyTable is equivalent to copying the content of dummyTable to sepTab
-				sepTab.fillTable(1f);
-				sepTab.directOpTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);	// this operation is supposedly safe (regarding the order of variables).
-			}
 		}
-
-		dummyTable.directOpTab(
-			originalSeparatorTable,
-			PotentialTable.DIVISION_OPERATOR);
-
-		clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+		if (isSameOrder) {
+			// same order of variables: cell k of one table is cell k of the other, so use the fast cell-by-cell operations
+			System.arraycopy(dummyTable.getValues(), 0, sepTab.getValues(), 0, sepTab.tableSize());
+			
+			// message = new separator / old separator (directOpTab maps x/0 to 0)
+			dummyTable.directOpTab(
+					originalSeparatorTable,
+					PotentialTable.DIVISION_OPERATOR);
+			
+			clique1.getProbabilityFunction().opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+		} else {
+			// The separator lists its variables in another order than clique2 (and dummyTable), so
+			// cell k of one table is not cell k of the other: directOpTab, which works cell by
+			// cell, would mix up the cells (#815). opTab matches cells by variable and state.
+			
+			// filling the separator with 1 (neutral value in products) and then multiplying with dummyTable
+			// copies dummyTable into it, in the separator's own order
+			sepTab.fillTable(1f);
+			sepTab.opTab(dummyTable, PotentialTable.PRODUCT_OPERATOR);
+			
+			// message = new separator / old separator. Both are now in the separator's order, so the division
+			// can stay cell by cell, which keeps directOpTab's rule x/0 = 0: a cell that evidence set to 0
+			// stays 0. opTab's division has no such rule and would give 0/0 = NaN.
+			// This branch is only taken when isUsingSafeOrdering is false and the orders differ, so the
+			// allocation of the clone is acceptable.
+			PotentialTable message = (PotentialTable) sepTab.clone();
+			message.directOpTab(originalSeparatorTable, PotentialTable.DIVISION_OPERATOR);
+			
+			clique1.getProbabilityFunction().opTab(message, PotentialTable.PRODUCT_OPERATOR);
+		}
 		
 		// The reused list and the reusable temporary clones would otherwise keep
 		// the nodes of the last absorbed cliques, hence their network (and the GUI objects
