@@ -187,6 +187,26 @@ public class AssistantPanelTest {
 		assertTrue(html, html.contains("Not from UnBBayes: 0.37"));
 	}
 
+	/**
+	 * A suggested table (suggest_cpt, #919) is drawn as a table the user can read, marked as not
+	 * set yet, instead of a "Ran" line; the network doesn't change.
+	 */
+	@Test
+	public void aSuggestedTableIsShownAsATable() throws Exception {
+		AssistantPanel panel = fluPanel(false);
+		model.calls(null, "suggest_cpt", "{'node': 'Flu', 'probabilities': [0.125, 0.875]}")
+				.text("Shall I use these, or would you give me your own?");
+		SwingUtilities.invokeAndWait(() -> panel.sendForTest("Help me fill in Flu."));
+		settle(panel);
+		String html = panel.getConversationHtml();
+		assertTrue(html, html.contains("Suggested numbers for Flu, not set yet"));
+		assertTrue(html, html.contains("12.5%"));
+		assertTrue(html, html.contains("87.5%"));
+		assertTrue(html, html.contains("<table class='md'"));
+		assertFalse(html, html.contains("Ran suggest_cpt"));
+		assertFalse(html, html.contains("Changed your network"));
+	}
+
 	/** Live mode (the default): the change happens at once and shows as a card with Undo (#702). */
 	@Test
 	public void changesHappenAtOnceWithAnUndoLink() throws Exception {

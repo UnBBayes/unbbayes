@@ -153,12 +153,27 @@ public class Assistant {
 		private final JSONObject arguments;
 		private final boolean ok;
 		private final String summary;
+		private final JSONObject data;
 
 		Step(String tool, JSONObject arguments, boolean ok, String summary) {
+			this(tool, arguments, ok, summary, null);
+		}
+
+		/**
+		 * @param data the tool result's data, for the panel to draw (#919: a suggested table);
+		 *             null when the step failed or has nothing to draw
+		 */
+		Step(String tool, JSONObject arguments, boolean ok, String summary, JSONObject data) {
 			this.tool = tool;
 			this.arguments = arguments;
 			this.ok = ok;
 			this.summary = summary;
+			this.data = data;
+		}
+
+		/** The result's data when the step succeeded (a suggested table, for example), or null. */
+		public JSONObject getData() {
+			return data;
 		}
 
 		public String getTool() {
@@ -1121,6 +1136,7 @@ public class Assistant {
 		String content;
 		boolean ok;
 		String summary;
+		JSONObject data = null;
 		if (SEARCH_DOCS.equals(call.getName()) && docs != null) {
 			String query = call.getArguments().optString("query", "");
 			try {
@@ -1148,12 +1164,13 @@ public class Assistant {
 			content = result.toJSON().toString();
 			ok = result.isOk();
 			summary = summary(result);
+			data = ok ? result.getData() : null;
 		} else {
 			content = error("unknown_tool", "There is no tool named " + call.getName() + " here.");
 			ok = false;
 			summary = "no such tool";
 		}
-		addStep(steps, new Step(call.getName(), call.getArguments(), ok, summary));
+		addStep(steps, new Step(call.getName(), call.getArguments(), ok, summary, data));
 		knownText.add(content);
 		return toolMessage(call, content);
 	}

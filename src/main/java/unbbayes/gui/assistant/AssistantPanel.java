@@ -866,6 +866,11 @@ public class AssistantPanel extends JPanel {
 			}
 
 			public void step(final Assistant.Step step) {
+				if (step.isOk() && "suggest_cpt".equals(step.getTool()) && step.getData() != null) {
+					// #919: the user decides on these numbers, so they see the table, not a tool line
+					later(() -> parts.add(suggestion(step.getData())));
+					return;
+				}
 				later(() -> parts.add("<div class='steps'><div class='step'>" + (step.isOk() ? "&#10003; " : "&#10007; ")
 						+ escape(step.isOk() ? text("ran", step.getTool()) : text("failed", step.getTool()))
 						+ " &middot; " + escape(step.getSummary()) + "</div></div>"));
@@ -1089,6 +1094,53 @@ public class AssistantPanel extends JPanel {
 		return "<table class='pill' cellspacing='0' cellpadding='1' bgcolor='" + hex(frame, "#bbbbbb")
 				+ "'><tr><td><table cellspacing='0' cellpadding='2' bgcolor='" + hex(background, "#ffffff")
 				+ "'><tr><td>&nbsp;<a href='" + href + "'>" + escape(label) + "</a>&nbsp;</td></tr></table></td></tr></table>";
+	}
+
+	/**
+	 * A table the assistant suggests (suggest_cpt, #919), as the user reads it before deciding:
+	 * a heading that says it is not set yet, then one row per combination of the parents' states
+	 * with each state's probability in percent, drawn like a Markdown table.
+	 *
+	 * @param table suggest_cpt's data: node, states, parents and rows (given, probabilities)
+	 */
+	String suggestion(JSONObject table) {
+		org.json.JSONArray states = table.getJSONArray("states");
+		org.json.JSONArray rows = table.getJSONArray("rows");
+		boolean parents = table.optJSONArray("parents") != null && table.getJSONArray("parents").length() > 0;
+		StringBuilder md = new StringBuilder("|");
+		md.append(parents ? " " + text("suggestedGiven") + " |" : "");
+		for (int s = 0; s < states.length(); s++) {
+			md.append(' ').append(table.getString("node")).append(" = ").append(states.getString(s)).append(" |");
+		}
+		md.append("\n|").append(parents ? "---|" : "");
+		for (int s = 0; s < states.length(); s++) {
+			md.append("---:|");
+		}
+		for (int r = 0; r < rows.length(); r++) {
+			JSONObject row = rows.getJSONObject(r);
+			md.append("\n|");
+			if (parents) {
+				List<String> given = new ArrayList<String>();
+				JSONObject config = row.getJSONObject("given");
+				for (Object parent : table.getJSONArray("parents")) {
+					given.add(parent + " = " + config.get(String.valueOf(parent)));
+				}
+				md.append(' ').append(String.join(", ", given)).append(" |");
+			}
+			org.json.JSONArray p = row.getJSONArray("probabilities");
+			for (int s = 0; s < p.length(); s++) {
+				md.append(' ').append(percent(p.getDouble(s))).append(" |");
+			}
+		}
+		return "<div class='msg'><b>" + escape(text("suggestedTable", table.getString("node"))) + "</b>"
+				+ markdown(md.toString()) + "</div>";
+	}
+
+	/** A probability in percent with at most one decimal, in the panel's language ("12.5%", "12,5%"). */
+	String percent(double p) {
+		java.text.NumberFormat f = java.text.NumberFormat.getNumberInstance(locale);
+		f.setMaximumFractionDigits(1);
+		return f.format(p * 100) + "%";
 	}
 
 	/** A flagged number (or other warning) in a tinted box, harder to miss than red text (issue #718). */
