@@ -58,6 +58,8 @@ public class NetworkSession {
 	private ProbabilisticNetwork network;
 	private File file;
 	private final UndoManager undoManager;
+	/** The step the last group recorded; see {@link #getLastStep()}. */
+	private UndoableEdit lastStep;
 	private Runnable refresh;
 	private FileAccess files = FileAccess.unrestricted();
 	private int maxNodes = DEFAULT_MAX_NODES;
@@ -232,21 +234,83 @@ public class NetworkSession {
 	}
 
 	/**
-	 * The node named {@code name}.
+	 * The node {@code name} refers to. Models and people often say a node's description, which
+	 * .net files call its label ("Has bronchitis", "bronchitis", "lung_cancer"), where they mean
+	 * its name ("B", "L"), so after the
+	 * exact name this tries, in order, and takes a match only when it is the only one:
+	 * <ol>
+	 * <li>the name, ignoring case;</li>
+	 * <li>the description, ignoring case, spaces, '_' and '-' (see {@link #normalized(String)});</li>
+	 * <li>the description's last words ("lung cancer" for "Has lung cancer").</li>
+	 * </ol>
+	 * Results and summaries then use the node's real name, so the caller learns it.
 	 *
 	 * @throws ActionException {@link ActionException#UNKNOWN_NODE}, with the node names in the
-	 *                         hint
+	 *                         hint, or the candidates if {@code name} fits several nodes
 	 */
 	public Node node(String name) throws ActionException {
 		ProbabilisticNetwork net = requireNetwork();
 		Node node = name == null ? null : net.getNode(name);
-		if (node == null || !net.getNodes().contains(node)) {
-			List<String> names = names(net.getNodes());
-			throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
-					names.isEmpty() ? "The network has no nodes yet; add one with add_node."
-							: "The nodes are " + abbreviate(names) + ".");
+		if (node != null && net.getNodes().contains(node)) {
+			return node;
 		}
-		return node;
+		List<Node> candidates = name == null ? Collections.<Node>emptyList() : resolve(net.getNodes(), name);
+		if (candidates.size() == 1) {
+			return candidates.get(0);
+		}
+		if (candidates.size() > 1) {
+			List<String> which = new ArrayList<String>();
+			for (Node candidate : candidates) {
+				which.add(candidate.getName() + " (" + candidate.getDescription() + ")");
+			}
+			throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
+					"'" + name + "' fits " + which + "; use the node's name.");
+		}
+		List<String> names = names(net.getNodes());
+		throw new ActionException(ActionException.UNKNOWN_NODE, "no node named " + name,
+				names.isEmpty() ? "The network has no nodes yet; add one with add_node."
+						: "The nodes are " + abbreviate(names) + ".");
+	}
+
+	/**
+	 * The nodes {@code name} may mean when it is not a node's exact name: the first of the rules
+	 * of {@link #node(String)} that matches anything gives the candidates.
+	 */
+	static List<Node> resolve(List<Node> nodes, String name) {
+		List<Node> ret = new ArrayList<Node>();
+		for (Node node : nodes) {
+			if (node.getName().equalsIgnoreCase(name)) {
+				ret.add(node);
+			}
+		}
+		String wanted = normalized(name);
+		if (!ret.isEmpty() || wanted.isEmpty()) {
+			return ret;
+		}
+		for (Node node : nodes) {
+			if (wanted.equals(normalized(node.getDescription()))) {
+				ret.add(node);
+			}
+		}
+		if (!ret.isEmpty()) {
+			return ret;
+		}
+		for (Node node : nodes) {
+			String label = normalized(node.getDescription());
+			if (label.endsWith(" " + wanted)) {
+				ret.add(node);
+			}
+		}
+		return ret;
+	}
+
+	/** Lower case, '_' and '-' as spaces, no punctuation, single spaces: "Positive X-ray?" is "positive x ray". */
+	static String normalized(String text) {
+		if (text == null) {
+			return "";
+		}
+		return text.toLowerCase(java.util.Locale.ROOT).replaceAll("[_\\-]", " ").replaceAll("[^\\p{L}\\p{N} ]", "")
+				.replaceAll("\\s+", " ").trim();
 	}
 
 	/** The index of {@code state} in {@code node}, or {@link ActionException#UNKNOWN_STATE}. */
@@ -303,8 +367,11 @@ public class NetworkSession {
 	// ------------------------------------------------------------------------------------
 	// default tables (principle 4 of the plan: ask, don't invent)
 
-	/** Marks a node's table as a default nobody has set yet. */
-	void markDefaultTable(Node node) {
+	/**
+	 * Marks a node's table as a default nobody has set yet. Public so a workspace that builds a
+	 * new session for each call (the editor's) can carry the marks over from the last one.
+	 */
+	public void markDefaultTable(Node node) {
 		defaultTables.add(node);
 	}
 
@@ -363,15 +430,7 @@ public class NetworkSession {
 		if (group != null) {
 			throw new IllegalStateException("a group is already open: " + groupName);
 		}
-		final String presentation = name;
-		group = new CompoundEdit() {
-			private static final long serialVersionUID = 1L;
-
-			@Override
-			public String getPresentationName() {
-				return presentation;
-			}
-		};
+		group = new Step(name);
 		groupName = name;
 	}
 
@@ -392,7 +451,74 @@ public class NetworkSession {
 			return false;
 		}
 		undoManager.addEdit(done);
+		lastStep = done;
 		return true;
+	}
+
+	/**
+	 * A group of edits recorded as one undo step. It remembers whether it was undone when the
+	 * history dropped it ({@link #die()}), so the assistant's change card still knows the change
+	 * is gone after an edit made since cleared the redo list (issue #702).
+	 */
+	public static final class Step extends CompoundEdit {
+		private static final long serialVersionUID = 1L;
+		private final String name;
+		private boolean diedUndone;
+
+		Step(String name) {
+			this.name = name;
+		}
+
+		@Override
+		public String getPresentationName() {
+			return name;
+		}
+
+		@Override
+		public void die() {
+			diedUndone = canRedo();
+			super.die();
+		}
+
+		/** True if the step is undone, or was undone when the history dropped it. */
+		public boolean isUndone() {
+			return canRedo() || diedUndone;
+		}
+	}
+
+	/**
+	 * The undo step the last {@link #endGroup()} recorded, or null if none. The assistant keeps
+	 * it so its "Undo" button takes back exactly this step (issue #702).
+	 */
+	public UndoableEdit getLastStep() {
+		return lastStep;
+	}
+
+	/**
+	 * Undoes {@code step} if it is the next edit this session's history would undo
+	 * ({@link StepUndo#undo}); the compiled tree is dropped if it was.
+	 *
+	 * @return true if the step is now undone
+	 */
+	public boolean undoStep(UndoableEdit step) {
+		boolean ret = StepUndo.undo(undoManager, step);
+		if (ret) {
+			invalidate();
+		}
+		return ret;
+	}
+
+	/**
+	 * Redoes {@code step} if it is the next edit this session's history would redo.
+	 *
+	 * @return true if the step is done again
+	 */
+	public boolean redoStep(UndoableEdit step) {
+		boolean ret = StepUndo.redo(undoManager, step);
+		if (ret) {
+			invalidate();
+		}
+		return ret;
 	}
 
 	/**
@@ -632,9 +758,20 @@ public class NetworkSession {
 	 *                         probability 0
 	 */
 	<T> T withEvidence(Map<String, Finding> extra, Work<T> read) throws ActionException {
-		ensureCompiled();
 		Map<String, Finding> all = new LinkedHashMap<String, Finding>(evidence);
 		all.putAll(extra);
+		return withFindings(all, read);
+	}
+
+	/**
+	 * As {@link #withEvidence}, but with exactly the findings in {@code all}: the session's own
+	 * evidence is not added. {@code evidence_impact} (issue #722) uses it to leave one finding
+	 * out. The session's evidence is not changed.
+	 *
+	 * @param all every finding to enter, by node name; may be empty
+	 */
+	<T> T withFindings(Map<String, Finding> all, Work<T> read) throws ActionException {
+		ensureCompiled();
 		// check everything before touching the network
 		Map<Node, Finding> apply = new LinkedHashMap<Node, Finding>();
 		for (Map.Entry<String, Finding> entry : all.entrySet()) {

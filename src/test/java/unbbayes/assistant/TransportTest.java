@@ -43,6 +43,13 @@ public class TransportTest {
 			send(exchange, 200, reply);
 		});
 		server.createContext("/denied", exchange -> send(exchange, 401, "{\"error\": \"no\"}"));
+		server.createContext("/events", exchange -> {
+			exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+			exchange.sendResponseHeaders(200, 0); // chunked
+			OutputStream out = exchange.getResponseBody();
+			out.write("data: one\n\ndata: dois ação\n\n".getBytes(StandardCharsets.UTF_8));
+			out.close();
+		});
 		server.start();
 		base = "http://127.0.0.1:" + server.getAddress().getPort();
 	}
@@ -89,5 +96,26 @@ public class TransportTest {
 		} catch (IOException e) {
 			assertTrue(e.getMessage() != null);
 		}
+	}
+
+	/** A text/event-stream answer goes line by line to the reader (issue #723). */
+	@Test
+	public void streamsEventLines() throws IOException {
+		final java.util.List<String> lines = new java.util.ArrayList<String>();
+		Transport.Response response = Transport.DEFAULT.stream("POST", base + "/events",
+				Collections.<String, String>emptyMap(), "{}", 5000, lines::add);
+		assertEquals(200, response.getStatus());
+		assertEquals(null, response.getBody());
+		assertEquals(java.util.Arrays.asList("data: one", "", "data: dois ação", ""), lines);
+	}
+
+	/** Anything else is read whole, as by send. */
+	@Test
+	public void plainAnswersAreNotStreamed() throws IOException {
+		final java.util.List<String> lines = new java.util.ArrayList<String>();
+		Transport.Response response = Transport.DEFAULT.stream("POST", base + "/echo",
+				Collections.<String, String>emptyMap(), "{}", 5000, lines::add);
+		assertTrue(response.getBody().startsWith("POST|"));
+		assertTrue(lines.isEmpty());
 	}
 }
