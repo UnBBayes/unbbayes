@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 
 import { exportUrl } from '../api';
 import type { Messages } from '../i18n';
+import { EvidencePanel } from '../evidence/EvidencePanel';
 import { NodePanel } from '../panel/NodePanel';
 import '../shell/shell.css';
 
@@ -89,6 +90,25 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
+const LEFT_PANEL_KEY = 'unbbayes.leftPanel';
+
+/** The evidence panel is open unless it was closed (kept per browser). */
+function loadLeftPanel(): boolean {
+  try {
+    return localStorage.getItem(LEFT_PANEL_KEY) !== 'closed';
+  } catch {
+    return true;
+  }
+}
+
+function saveLeftPanel(open: boolean) {
+  try {
+    localStorage.setItem(LEFT_PANEL_KEY, open ? 'open' : 'closed');
+  } catch {
+    // private mode: the choice lasts until the page closes
+  }
+}
+
 function Flow({ store, messages, fitView = true }: CanvasProps) {
   const { doc, beliefs, stale, status, rejection } = useNetwork(store);
   const flow = useReactFlow();
@@ -100,6 +120,13 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   /** The rail's tool: with 'chance', the next click on the empty canvas places a node. */
   const [tool, setTool] = useState<Tool>('select');
   const [view, setView] = useState<NodeView>(loadView);
+  const [leftPanel, setLeftPanel] = useState<boolean>(loadLeftPanel);
+  const toggleLeftPanel = useCallback(() => {
+    setLeftPanel((open) => {
+      saveLeftPanel(!open);
+      return !open;
+    });
+  }, []);
   const chooseView = useCallback((next: NodeView) => {
     setView(next);
     saveView(next);
@@ -246,9 +273,9 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   }, []);
 
   const onState = useCallback(
-    (node: string, state: string) => {
+    (node: string, state: string, ruleOut = false) => {
       if (doc) {
-        send(evidenceOp(doc, node, state));
+        send(evidenceOp(doc, node, state, ruleOut));
       }
     },
     [doc, send],
@@ -260,6 +287,18 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
   );
 
   const clearAll = doc ? clearAllOp(doc) : null;
+
+  /** Selects a node and brings it to the middle of the view (the Nodes outline, #900). */
+  const findNode = useCallback(
+    (name: string) => {
+      setNodes((ns) => ns.map((n) => (n.selected === (n.id === name) ? n : { ...n, selected: n.id === name })));
+      const node = flow.getNode(name);
+      if (node) {
+        void flow.setCenter(node.position.x, node.position.y, { zoom: Math.max(flow.getZoom(), 0.8), duration: 200 });
+      }
+    },
+    [flow],
+  );
   // what the beliefs say about the evidence, only when they are for the network shown
   const beliefsError = !stale && beliefs?.error ? messages.beliefsError(beliefs.error.message) : null;
   const pEvidence =
@@ -306,6 +345,15 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
             },
           ],
           [
+            {
+              id: 'left-panel',
+              icon: 'columns-2',
+              label: leftPanel ? messages.hideLeftPanel : messages.showLeftPanel,
+              active: leftPanel,
+              onClick: toggleLeftPanel,
+            },
+          ],
+          [
             { id: 'zoom-in', icon: 'plus', label: messages.zoomIn, onClick: () => void flow.zoomIn() },
             { id: 'zoom-out', icon: 'minus', label: messages.zoomOut, onClick: () => void flow.zoomOut() },
             { id: 'fit', icon: 'expand', label: messages.fitView, onClick: () => void flow.fitView({ padding: 0.15 }) },
@@ -313,6 +361,17 @@ function Flow({ store, messages, fitView = true }: CanvasProps) {
         ]}
       />
       <div className="editor-body">
+        {leftPanel && doc && (
+          <EvidencePanel
+            nodes={nodes}
+            evidence={evidence}
+            messages={messages}
+            pEvidence={pEvidence}
+            onClearAll={clearAll && status !== 'closed' ? () => send(clearAll) : null}
+            onFind={findNode}
+            onClose={toggleLeftPanel}
+          />
+        )}
         <div className="canvas" aria-label={messages.canvasLabel} onDoubleClick={onDoubleClick}>
           <NodeViewContext value={view}>
           <EvidenceContext value={evidence}>
