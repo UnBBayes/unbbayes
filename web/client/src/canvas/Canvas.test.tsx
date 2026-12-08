@@ -157,6 +157,35 @@ describe('Canvas', () => {
     expect(socket.ops()).toHaveLength(0);
   });
 
+  it('undoes and redoes with the top bar buttons and with Ctrl+Z / Ctrl+Y, and says when it can not', () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement;
+    const redo = screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+    expect(redo.disabled).toBe(true);
+
+    act(() => void store.edit('move_node', { name: 'Rain', x: 5, y: 6 }));
+    expect(undo.disabled).toBe(false);
+    fireEvent.click(undo);
+    expect(socket.ops()[1]).toEqual(expect.objectContaining({ action: 'move_node', args: { name: 'Rain', x: 100, y: 80 } }));
+    expect(redo.disabled).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
+    expect(socket.ops()[2]).toEqual(expect.objectContaining({ action: 'move_node', args: { name: 'Rain', x: 5, y: 6 } }));
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(socket.ops()).toHaveLength(4);
+    fireEvent.keyDown(window, { key: 'Z', metaKey: true, shiftKey: true });
+    expect(socket.ops()).toHaveLength(5);
+
+    // the service takes our five ops, then someone else moves Rain: undoing our move would overwrite theirs
+    socket.ops().forEach((op, i) => socket.answer('accepted', op, 4 + i));
+    socket.push({ type: 'op', networkId: 'n1', version: 9, author: 'bob', clientOpId: 'b1', action: 'move_node', args: { name: 'Rain', x: 7, y: 7 } });
+    fireEvent.click(undo);
+    expect(socket.ops()).toHaveLength(5);
+    expect(screen.getByRole('alert').textContent).toContain('Rain was changed by someone else');
+  });
+
   it('opens the panel of the one selected node, and keeps it open across a rename', () => {
     render(<Canvas store={store} messages={messagesFor('en')} />);
     join();

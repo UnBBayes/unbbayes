@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 
-import type { NetworkStore, Rejection, StoreStatus } from '../protocol/store';
+import type { NetworkStore, Rejection, StoreStatus, UndoCounts } from '../protocol/store';
 import type { BeliefsMessage, NetworkDoc } from '../protocol/types';
 
 export interface NetworkSnapshot {
@@ -12,6 +12,8 @@ export interface NetworkSnapshot {
   stale: boolean;
   status: StoreStatus;
   rejection: Rejection | null;
+  /** How many edits this tab can undo and redo. */
+  history: UndoCounts;
 }
 
 export function useNetwork(store: NetworkStore): NetworkSnapshot {
@@ -24,6 +26,7 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       stale: store.beliefsStale(),
       status: store.status,
       rejection: store.lastRejection,
+      history: store.history,
     };
     const old = cache.current;
     if (
@@ -32,7 +35,8 @@ export function useNetwork(store: NetworkStore): NetworkSnapshot {
       old.beliefs === next.beliefs &&
       old.stale === next.stale &&
       old.status === next.status &&
-      old.rejection === next.rejection
+      old.rejection === next.rejection &&
+      old.history === next.history
     ) {
       return old;
     }
