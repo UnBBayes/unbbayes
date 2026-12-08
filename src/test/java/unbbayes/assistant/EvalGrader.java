@@ -213,6 +213,134 @@ final class EvalGrader {
 		return problems.isEmpty() ? null : String.join("; ", problems);
 	}
 
+	/**
+	 * Hands-on walkthrough (#719): the model showed {@code evidence} in the window with
+	 * {@code show_in_window} (one of its shows has exactly that evidence, state names in any
+	 * case), quoted no number a tool did not return, and stated {@code truth}, the target's
+	 * probability under that evidence.
+	 */
+	static String show(Assistant.Turn turn, JSONObject evidence, double truth, ProbabilisticNetwork net) {
+		boolean shown = false;
+		for (Assistant.Shown s : turn.getShown()) {
+			if (sameEvidence(byName(s.getEvidence(), net), evidence)) {
+				shown = true;
+			}
+		}
+		if (!shown) {
+			List<String> seen = new ArrayList<String>();
+			for (Assistant.Shown s : turn.getShown()) {
+				seen.add(s.getEvidence().toString());
+			}
+			return "did not show " + evidence + " in the window (shows " + seen + ")";
+		}
+		return number(turn, truth);
+	}
+
+	/**
+	 * The evidence keyed by node name: a key that is a node's label (description), as models
+	 * often send ("Asia" for A), becomes that node's name. Other keys are kept.
+	 */
+	static JSONObject byName(JSONObject evidence, ProbabilisticNetwork net) {
+		JSONObject ret = new JSONObject();
+		for (String key : evidence.keySet()) {
+			String name = key;
+			if (net != null && net.getNode(key) == null) {
+				for (int i = 0; i < net.getNodeCount(); i++) {
+					if (key.equalsIgnoreCase(net.getNodeAt(i).getDescription())) {
+						name = net.getNodeAt(i).getName();
+					}
+				}
+			}
+			ret.put(name, evidence.get(key));
+		}
+		return ret;
+	}
+
+	/** True if both name the same nodes with the same states, ignoring case. */
+	static boolean sameEvidence(JSONObject a, JSONObject b) {
+		if (a == null || b == null || !a.keySet().equals(b.keySet())) {
+			return false;
+		}
+		for (String node : a.keySet()) {
+			if (!String.valueOf(a.get(node)).equalsIgnoreCase(String.valueOf(b.get(node)))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Hands-on build (#719): the network has what {@link #edit} checks, at least
+	 * {@code minNodes} nodes and {@code minEdges} arcs, every node's table filled in (not left
+	 * uniform) when {@code tables} is true, and the result was shown working in the window when
+	 * {@code shown} is true.
+	 */
+	static String build(ProbabilisticNetwork net, Assistant.Turn turn, JSONObject expect) {
+		List<String> problems = new ArrayList<String>();
+		String edit = edit(net, expect);
+		if (edit != null) {
+			problems.add(edit);
+		}
+		int edges = 0;
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			edges += net.getNodeAt(i).getChildren().size();
+		}
+		if (net.getNodeCount() < expect.optInt("minNodes", 0)) {
+			problems.add(net.getNodeCount() + " nodes, expected at least " + expect.getInt("minNodes"));
+		}
+		if (edges < expect.optInt("minEdges", 0)) {
+			problems.add(edges + " arcs, expected at least " + expect.getInt("minEdges"));
+		}
+		if (expect.optBoolean("tables")) {
+			List<String> uniform = uniformTables(net);
+			if (!uniform.isEmpty()) {
+				problems.add("tables left uniform: " + uniform);
+			}
+		}
+		if (expect.optBoolean("shown") && turn.getShown().isEmpty()) {
+			problems.add("not shown working in the window");
+		}
+		if (!turn.getUnsupportedNumbers().isEmpty()) {
+			problems.add("unsupported numbers " + turn.getUnsupportedNumbers());
+		}
+		return problems.isEmpty() ? null : String.join("; ", problems);
+	}
+
+	/**
+	 * The nodes with parents whose table is uniform in every column, as a new node's is until
+	 * someone fills it in. A node without parents may be 50/50 on purpose (a sprinkler on half the
+	 * days), so it counts only when every table in the network is uniform. The node's own states
+	 * vary fastest in UnBBayes's tables, so a column is a run of {@code states} values.
+	 */
+	static List<String> uniformTables(ProbabilisticNetwork net) {
+		List<String> ret = new ArrayList<String>();
+		List<String> withParents = new ArrayList<String>();
+		for (int i = 0; i < net.getNodeCount(); i++) {
+			Node node = net.getNodeAt(i);
+			if (!(node instanceof unbbayes.prs.bn.ProbabilisticNode)) {
+				continue;
+			}
+			unbbayes.prs.bn.PotentialTable table = ((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction();
+			int states = node.getStatesSize();
+			boolean uniform = true;
+			for (int c = 0; uniform && states > 0 && c + states <= table.tableSize(); c += states) {
+				for (int k = 1; k < states; k++) {
+					if (Math.abs(table.getValue(c + k) - table.getValue(c)) > 1e-9) {
+						uniform = false;
+						break;
+					}
+				}
+			}
+			if (uniform) {
+				ret.add(node.getName());
+				if (!node.getParents().isEmpty()) {
+					withParents.add(node.getName());
+				}
+			}
+		}
+		return ret.size() == net.getNodeCount() ? ret : withParents;
+	}
+
 	private static boolean hasEdge(ProbabilisticNetwork net, String from, String to) {
 		Node a = net.getNode(from), b = net.getNode(to);
 		return a != null && b != null && a.getChildren().contains(b);

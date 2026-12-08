@@ -16,21 +16,26 @@ public final class LocalModels {
 
 	/**
 	 * Best first. Names as Ollama lists them; a tag-less entry matches any tag of that model.
+	 * Hands-on scores are from the evaluation's show and build tasks, 3 runs of 6 (#719,
+	 * 6 December 2026, Apple-silicon Mac).
 	 * <ul>
-	 * <li>qwen3.5:9b: 23-24 of 24 answers; hands-on, it showed evidence in the window in 8 of 9
-	 * walkthroughs and built and then showed a network in 2 of 3 runs, in 3-27 s (5 December 2026).</li>
-	 * <li>gemma4:12b: 23-24 of 24 and the fastest (2 s), but it built networks without tables
-	 * and twice gave no answer within two minutes after showing no evidence.</li>
-	 * <li>nemotron-3.5-lightning:30b: 24 of 24, but one edit per reply and it answered from a
-	 * hidden query instead of showing.</li>
-	 * <li>gpt-oss:20b: 21-23 of 24; built without tables and quoted unsourced numbers.</li>
-	 * <li>qwen3:8b, llama3.2: older defaults, much weaker (19 and 8 of 24).</li>
+	 * <li>nemotron-3.5-lightning:30b: hands-on 15-16 of 18, the best builder; 23-24 of 24
+	 * answers; about 16-28 s a task. Picked first when installed: a user who has it has the
+	 * memory for it.</li>
+	 * <li>qwen3.5:9b: hands-on 14 of 18; 23-24 of 24 answers; about 11-15 s a task. Smaller, so
+	 * it is the one the setup screen suggests installing ({@link #SUGGESTED}).</li>
+	 * <li>gpt-oss:20b: hands-on 11 of 18; Ollama failed to parse some of its table calls.</li>
+	 * <li>gemma4:12b: 23-24 of 24 answers but hands-on 7 of 18, with 6 two-minute timeouts.</li>
+	 * <li>qwen3:8b, llama3.2: older defaults, much weaker (19 and 8 of 24 answers).</li>
 	 * </ul>
 	 */
-	public static final List<String> PREFERRED = Collections.unmodifiableList(Arrays.asList("qwen3.5:9b", "gemma4:12b",
-			"nemotron-3.5-lightning:30b", "gpt-oss:20b", "qwen3:8b", "llama3.2"));
+	public static final List<String> PREFERRED = Collections.unmodifiableList(Arrays.asList(
+			"nemotron-3.5-lightning:30b", "qwen3.5:9b", "gpt-oss:20b", "gemma4:12b", "qwen3:8b", "llama3.2"));
 
-	/** The model the setup screen suggests installing when Ollama has none. */
+	/**
+	 * The model the setup screen suggests installing when Ollama has none: the best hands-on
+	 * model that fits a 16 GB Mac (about 7 GB to download), not the overall best.
+	 */
 	public static final String SUGGESTED = "qwen3.5:9b";
 
 	private LocalModels() {

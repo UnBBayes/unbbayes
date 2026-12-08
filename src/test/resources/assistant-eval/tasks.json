@@ -75,6 +75,27 @@
      "expect": {"nodes": ["Dyspnoea"], "noNodes": ["D"]}},
     {"id": "edit-4", "kind": "edit", "network": "examples/bn/net/asia.net",
      "question": "Add a node Cough with states yes and no, caused by both bronchitis (B) and lung cancer (L).",
-     "expect": {"nodes": ["Cough"], "edges": [["B", "Cough"], ["L", "Cough"]]}}
+     "expect": {"nodes": ["Cough"], "edges": [["B", "Cough"], ["L", "Cough"]]}},
+
+    {"id": "hands-show-1", "kind": "show", "network": "examples/bn/net/asia.net",
+     "question": "If the X-ray is abnormal, how likely is lung cancer? Show me.",
+     "expect": {"evidence": {"X": "yes"}, "node": "L", "state": "yes"}},
+    {"id": "hands-show-2", "kind": "show", "network": "examples/bn/net/asia.net",
+     "question": "Show me how being a smoker changes the chance of bronchitis.",
+     "expect": {"evidence": {"S": "yes"}, "node": "B", "state": "yes"}},
+    {"id": "hands-show-3", "kind": "show", "network": "examples/bn/net/asia.net",
+     "question": "Walk me through a patient who visited Asia and has dyspnoea: how likely is tuberculosis?",
+     "expect": {"evidence": {"A": "yes", "D": "yes"}, "node": "T", "state": "yes"}},
+    {"id": "hands-build-1", "kind": "build", "network": "empty",
+     "question": "Build this with me, step by step: Rain and Sprinkler both cause WetGrass, each with states yes and no. Fill in the tables, then show me it working.",
+     "expect": {"nodes": ["Rain", "Sprinkler", "WetGrass"], "edges": [["Rain", "WetGrass"], ["Sprinkler", "WetGrass"]],
+                "states": {"Rain": ["yes", "no"], "Sprinkler": ["yes", "no"], "WetGrass": ["yes", "no"]},
+                "tables": true, "shown": true}},
+    {"id": "hands-build-2", "kind": "build", "network": "empty",
+     "question": "Build a small network with me, step by step, then show me it working.",
+     "expect": {"minNodes": 2, "minEdges": 1, "tables": true, "shown": true}},
+    {"id": "hands-build-3", "kind": "build", "network": "empty",
+     "question": "Create a moderate network for me, like a live tutorial: explain each step as you build it, then show me how it works.",
+     "expect": {"minNodes": 4, "minEdges": 3, "tables": true, "shown": true}}
   ]
 }

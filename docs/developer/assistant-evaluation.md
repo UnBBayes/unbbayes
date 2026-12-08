@@ -15,10 +15,19 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `number` | Give a probability, such as P(L = yes \| X = yes) on Asia | The answer states the value the `query` action returns, as a decimal or percent within 0.006, and the [number check](../user-guide/assistant.md) finds no number that no tool returned |
 | `dsep` | Say whether two nodes are independent given others | The model called `d_separated` on the right sets, and the answer's verdict matches |
 | `docs` | Answer a question about UnBBayes from the docs | The answer links the expected tutorial page |
-| `edit` | Change the network ("add Fever caused by bronchitis") | After applying the proposal, the network has the expected nodes, arcs and states |
+| `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
+| `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
+| `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
 
-There are 24 tasks today: 8 probabilities, 6 d-separations, 6 docs questions and 4 edits, all on
-`examples/bn/net/asia.net`. The plan asks for 30 to 50 per kind, so more will be added from the verified
+The `show` and `build` kinds are hands-on (issue #719). They grade the work the assistant does in the
+window, which is its job, not only the final text. Edits run live, as in the app; add
+`-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
+afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
+when it reached the round limit, and how many model calls the task took.
+
+There are 30 tasks today: 8 probabilities, 6 d-separations, 6 docs questions, 4 edits, 3 shows and
+3 builds. Ids start with the kind (`num-`, `dsep-`, `docs-`, `edit-`) or with `hands-` for the hands-on
+ones. All but the builds use `examples/bn/net/asia.net`; the builds start from an empty network. The plan asks for 30 to 50 per kind, so more will be added from the verified
 tutorials and from other textbook networks.
 
 ## Run it
@@ -76,3 +85,43 @@ What the failures show:
   graph by itself, so all six fail the "right tool" rule. It also forgot arcs in edits.
 - Both models sometimes answered a docs question without calling `search_docs`.
 - Results vary from run to run, so compare models and changes over at least two runs.
+
+### Hands-on (issue #719)
+
+The six hands-on tasks (3 shows, 3 builds), 3 runs each, so 18 per model. Ollama on an Apple-silicon Mac,
+6 December 2026.
+
+| Model | First run | After the fixes below | Show (of 9) | Build (of 9) | Median time per task |
+|---|---|---|---|---|---|
+| nemotron-3.5-lightning:30b | 13 | **15-16** | 8 | 7-8 | 16-28 s |
+| qwen3.5:9b | 10 | **14** | 7-8 | 6-7 | 11-15 s |
+| gpt-oss:20b | 9 | 11 | 8 | 3 | 35 s |
+| gemma4:12b | 7 | 7 | 6 | 1 | 40 s (6 two-minute timeouts) |
+
+All 30 tasks with qwen3.5:9b, 3 runs: **26-28 / 30** (probabilities 8/8, d-separation 5-6/6, docs 6/6,
+edits 4/4, shows 2-3/3, builds 0-2/3). The question-answering tasks did not get worse with the hands-on
+changes. nemotron's first run of the 24 question-answering tasks: 23 / 24.
+
+The first run found four problems, fixed in this branch:
+
+- **The grading was too strict.** A 50/50 table on a node without parents can be a real choice, so only
+  uniform tables on nodes with parents fail (or every table uniform). "Small" and "moderate" networks now
+  mean at least 2 and 4 nodes. Evidence written with node labels ("Asia" for A) counts.
+- **Our instructions contradicted each other.** `set_cpt` said "use only numbers the user gave", so
+  nemotron refused to fill in the tables of an example network it was asked to build. Illustrative numbers
+  are now allowed for an example network the user asked for, said as such.
+- **Builds stopped halfway.** The prompt now says to finish a requested build in the same message unless
+  the user asked to wait between steps.
+- **Networks described, not built.** On an empty network, a long answer that built and showed nothing is
+  sent back to the tools once (qwen3.5:9b answered "the user will ask me to proceed").
+
+What is left:
+
+- qwen3.5:9b still stops some builds after one or two nodes. A Next button and an explicit step-by-step mode
+  (#723) should make "with me, step by step" unambiguous.
+- Ollama could not parse some of gpt-oss:20b's `set_cpt` calls (error 500, "error parsing tool call").
+- gemma4:12b timed out (no answer in two minutes) in 6 of 18 tasks.
+
+The setup screen's order of local models follows these results (`LocalModels`): nemotron when installed,
+then qwen3.5:9b, which is also the model it suggests installing because it fits a 16 GB Mac.
+

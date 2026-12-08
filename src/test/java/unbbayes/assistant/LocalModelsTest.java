@@ -16,6 +16,9 @@ public class LocalModelsTest {
 	public void picksTheBestInstalled() {
 		assertEquals("qwen3.5:9b", LocalModels.pick(Arrays.asList("llama3.2:latest", "gemma4:12b", "qwen3.5:9b")));
 		assertEquals("gemma4:12b", LocalModels.pick(Arrays.asList("llama3.2:latest", "gemma4:12b")));
+		// the hands-on evaluation's best, when installed (#719)
+		assertEquals("nemotron-3.5-lightning:30b",
+				LocalModels.pick(Arrays.asList("qwen3.5:9b", "nemotron-3.5-lightning:30b")));
 	}
 
 	@Test
@@ -31,6 +34,6 @@ public class LocalModelsTest {
 		assertEquals("mistral:7b", LocalModels.pick(Arrays.asList("mistral:7b", "phi4:14b")));
 		assertNull(LocalModels.pick(Collections.<String>emptyList()));
 		assertNull(LocalModels.pick(null));
-		assertEquals(LocalModels.SUGGESTED, LocalModels.PREFERRED.get(0));
+		assertTrue(LocalModels.PREFERRED.contains(LocalModels.SUGGESTED));
 	}
 }

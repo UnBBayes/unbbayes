@@ -58,11 +58,12 @@ The first time, pick the model service:
 | **OpenAI**, **Anthropic** or another compatible service | your paid key | that service |
 
 UnBBayes selects Ollama when it's running and has a model. To install one, run
-`ollama pull qwen3.5:9b` in a terminal. It's the default because, in our tests on hands-on
-tasks, it was the model that most often showed results in the window and built complete
-networks, at a few seconds per answer. If several models are installed, UnBBayes picks the
-first of qwen3.5:9b, gemma4:12b, nemotron-3.5-lightning:30b, gpt-oss:20b, qwen3:8b and
-llama3.2. Without a model, Gemini is selected; click **Get a key**
+`ollama pull qwen3.5:9b` in a terminal (about 7 GB; it runs on a 16 GB Mac). In our
+[evaluation](../developer/assistant-evaluation.md) it showed results in the window and built
+networks well, at about 10 seconds per task. If you have the memory for it,
+nemotron-3.5-lightning:30b built networks a little better but takes two to three times as long.
+If several models are installed, UnBBayes picks the first of nemotron-3.5-lightning:30b,
+qwen3.5:9b, gpt-oss:20b, gemma4:12b, qwen3:8b and llama3.2. Without a model, Gemini is selected; click **Get a key**
 to get a free one.
 
 Your key is saved only on your computer, in `~/.unbbayes/assistant.properties`, and only you

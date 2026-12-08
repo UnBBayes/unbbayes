@@ -64,7 +64,7 @@ public class SessionWorkspace implements Workspace {
 		}
 		JSONObject evidence = args.optJSONObject("evidence");
 		if (evidence != null && evidence.length() > 0) {
-			ActionResult r = registry.run(session, "set_evidence", new JSONObject().put("evidence", evidence));
+			ActionResult r = registry.run(session, "set_evidence", new JSONObject().put("evidence", stateCase(evidence)));
 			if (!r.isOk()) {
 				return relabel(r);
 			}
@@ -81,6 +81,29 @@ public class SessionWorkspace implements Workspace {
 		return ActionResult.ok(Workspace.SHOW, "Shown: " + r.getSummary(), new JSONObject()
 				.put("evidence", data.optJSONObject("evidence")).put("posteriors", data.optJSONArray("posteriors"))
 				.put("compiledNow", data.optBoolean("compiledNow")), false);
+	}
+
+	/**
+	 * The evidence with each state written as the node names it, so "YES" finds "yes", as the
+	 * editor's show does (#719: the evaluation and the editor gave different results for the
+	 * same call). Unknown nodes and states are left as they are, for set_evidence to report.
+	 */
+	JSONObject stateCase(JSONObject evidence) {
+		JSONObject ret = new JSONObject();
+		for (String name : evidence.keySet()) {
+			Object value = evidence.get(name);
+			unbbayes.prs.Node node = session.getNetwork() == null ? null : session.getNetwork().getNode(name);
+			if (node != null && value instanceof String) {
+				for (int i = 0; i < node.getStatesSize(); i++) {
+					if (node.getStateAt(i).equalsIgnoreCase((String) value)) {
+						value = node.getStateAt(i);
+						break;
+					}
+				}
+			}
+			ret.put(name, value);
+		}
+		return ret;
 	}
 
 	/** A failed core action, reported as the show step's failure. */
