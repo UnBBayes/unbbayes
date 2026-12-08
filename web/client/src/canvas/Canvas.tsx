@@ -54,6 +54,7 @@ import {
 import { useNetwork } from './useNetwork';
 import { MAX_OP_CHARS, copyNodes, isOversizedClip, opChars, parseClip, pasteOps } from './clipboard';
 import { download, imageFileName, renderImage, type ImageFormat } from './exportImage';
+import { inLightTheme, networkHtml, printHtml, tableHtml } from '../print/print';
 
 const nodeTypes = { belief: BeliefNode };
 const deleteKeys = ['Backspace', 'Delete'];
@@ -336,6 +337,9 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.evidence-filter')?.focus());
   }, []);
 
+  // ⌘P prints the network (#958); set once printNetwork exists, further down
+  const printRef = useRef<() => void>(() => {});
+
   // V and N pick the tool, L lays out, Escape goes back to select; ⌘Z / Ctrl+Z undo,
   // ⇧⌘Z / Ctrl+Y redo. Not while typing, where the field keeps its own undo.
   useEffect(() => {
@@ -353,9 +357,11 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
         return;
       }
       // the desktop's shortcuts (#905): find, filter, clear evidence, select all
-      if (mod && !event.shiftKey && (key === 'f' || key === 'l' || key === 'r' || key === 'a')) {
+      if (mod && !event.shiftKey && (key === 'f' || key === 'l' || key === 'r' || key === 'a' || key === 'p')) {
         event.preventDefault();
-        if (key === 'f') {
+        if (key === 'p') {
+          printRef.current();
+        } else if (key === 'f') {
           setPalette(true);
         } else if (key === 'l') {
           filterNodes();
@@ -539,6 +545,39 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     [doc, flow, messages],
   );
 
+  /** Prints the whole network, fitted to the page, in the light theme (#958). */
+  const printNetwork = useCallback(async () => {
+    const viewport = document.querySelector<HTMLElement>('.editor .react-flow__viewport');
+    const shown = flow.getNodes();
+    if (!doc || !viewport || shown.length === 0) {
+      return;
+    }
+    try {
+      const bounds = flow.getNodesBounds(shown);
+      const image = await inLightTheme(() => renderImage(viewport, bounds, 'svg', true));
+      const url = URL.createObjectURL(image);
+      await printHtml(networkHtml(doc.name ?? '', url), bounds.width > bounds.height, () => URL.revokeObjectURL(url));
+    } catch (error) {
+      setNotice(messages.printFailed(error instanceof Error ? error.message : String(error)));
+    }
+  }, [doc, flow, messages]);
+
+  useEffect(() => {
+    printRef.current = () => void printNetwork();
+  }, [printNetwork]);
+
+  /** Prints a chance node's table in the desktop's orientation (#958). */
+  const printTable = useCallback(
+    (name: string) => {
+      const node = doc?.nodes.find((n) => n.name === name);
+      const html = node && tableHtml(node, { probability: messages.probabilityHeading });
+      if (html) {
+        void printHtml(html, (node.table?.rows.length ?? 0) > 8);
+      }
+    },
+    [doc, messages],
+  );
+
   // what the command palette offers (#905): the editor's commands, then each node's
   const commands = useMemo<Command[]>(() => {
     if (!doc) {
@@ -563,6 +602,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
     add('view', view === 'beliefs' ? messages.cmdCompactView : messages.cmdBeliefsView, () => chooseView(view === 'beliefs' ? 'compact' : 'beliefs'));
     add('export-svg', messages.exportSvg, () => void exportImage('svg'), undefined, doc.nodes.length > 0);
     add('export-png', messages.exportPng, () => void exportImage('png'), undefined, doc.nodes.length > 0);
+    add('print', messages.printNetwork, () => void printNetwork(), 'Mod+P', doc.nodes.length > 0);
     add('fit', messages.fitView, () => void flow.fitView({ padding: 0.15 }));
     add('shortcuts', messages.shortcutsTitle, () => setShortcuts(true), '?');
     add('guide', messages.userGuide, () => window.open(messages.userGuideUrl, '_blank', 'noreferrer'));
@@ -583,9 +623,10 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
       node('clear', messages.cmdClearNode, () => send({ action: 'clear_evidence', args: { nodes: [n.name] } }), editing && doc.evidence[n.name] !== undefined);
       node('impact', messages.cmdImpact, () => openAnalysis('impact', n.name), n.type === 'chance' && doc.evidence[n.name] === undefined);
       node('separation', messages.cmdSeparation, () => openAnalysis('separation', n.name));
+      node('print-table', messages.printTable, () => printTable(n.name), n.type === 'chance' && !!n.table && n.table.rows.length > 0);
     }
     return list;
-  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, exportImage]);
+  }, [doc, status, messages, history, leftPanel, view, autoLayout, clearEvidence, undo, openAnalysis, toggleLeftPanel, filterNodes, chooseView, flow, findNode, send, exportImage, printNetwork, printTable]);
 
   const statusText = status === 'ready' ? messages.statusReady : status === 'closed' ? messages.statusClosed : messages.statusConnecting;
 
@@ -604,6 +645,7 @@ function Flow({ store, messages, fitView = true, layouter }: CanvasProps) {
                 { label: messages.exportXml, href: exportUrl(doc.networkId, 'xml') },
                 { label: messages.exportSvg, onSelect: () => void exportImage('svg') },
                 { label: messages.exportPng, onSelect: () => void exportImage('png') },
+                { label: messages.printNetwork, onSelect: () => void printNetwork() },
               ]
             : undefined
         }

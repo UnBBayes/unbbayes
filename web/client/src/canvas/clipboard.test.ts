@@ -124,4 +124,11 @@ describe('image export (#909)', () => {
     expect(blob.type).toBe('image/svg+xml');
     expect(await blob.text()).toBe('<svg a="%"/>');
   });
+
+  it('puts the background under the whole SVG, not on the moved viewport (#958)', async () => {
+    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg width="10"><foreignObject/></svg>');
+    expect(await svgBlob(url, '#F6F7F9').text()).toBe('<svg width="10"><rect width="100%" height="100%" fill="#F6F7F9"/><foreignObject/></svg>');
+    expect(await svgBlob(url, 'rgb(1, 2, 3)"/><script>').text()).toContain('fill="rgb(1, 2, 3)script"');
+    expect(await svgBlob(url).text()).toBe('<svg width="10"><foreignObject/></svg>');
+  });
 });

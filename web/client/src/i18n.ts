@@ -116,6 +116,10 @@ export interface Messages {
   exportSvg: string;
   exportPng: string;
   imageFailed: (error: string) => string;
+  /** Printing (#958). */
+  printNetwork: string;
+  printTable: string;
+  printFailed: (error: string) => string;
   cutStep: string;
   pasteStep: string;
   pasteTooLarge: string;
@@ -379,6 +383,9 @@ const messages: Record<Locale, Messages> = {
     exportSvg: 'Export image (.svg)',
     exportPng: 'Export image (.png)',
     imageFailed: (error: string) => `The image could not be made: ${error}`,
+    printNetwork: 'Print network…',
+    printTable: 'Print table…',
+    printFailed: (error: string) => `The network could not be printed: ${error}`,
     cutStep: 'Cut',
     pasteStep: 'Paste',
     pasteTooLarge: 'Too much to paste at once: paste fewer nodes, or open the network as a file.',
@@ -624,6 +631,9 @@ const messages: Record<Locale, Messages> = {
     exportSvg: 'Exportar imagem (.svg)',
     exportPng: 'Exportar imagem (.png)',
     imageFailed: (error: string) => `Não foi possível gerar a imagem: ${error}`,
+    printNetwork: 'Imprimir rede…',
+    printTable: 'Imprimir tabela…',
+    printFailed: (error: string) => `Não foi possível imprimir a rede: ${error}`,
     cutStep: 'Recortar',
     pasteStep: 'Colar',
     pasteTooLarge: 'É muito para colar de uma vez: cole menos nós ou abra a rede como arquivo.',

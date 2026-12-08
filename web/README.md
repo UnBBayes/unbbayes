@@ -37,6 +37,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     as reads; node names find the node and the nodes a result is about are ringed on the canvas.
   - `src/palette/`: the command palette (#905, ⌘K / Ctrl+K or Ctrl+F) finds nodes by name or
     description and lists their commands, and the keyboard shortcuts dialog (`?`, or Help).
+  - `src/print/`: printing (#958): the network (⌘P / Ctrl+P, or Export > Print network) on white,
+    fitted to the page, and a node's table in the desktop's orientation (the command palette).
   - `src/canvas/clipboard.ts` copies, cuts and pastes nodes with the arcs between them and their
     tables (#909) through the system clipboard; `exportImage.ts` saves the canvas as SVG or PNG
     with html-to-image (MIT).
