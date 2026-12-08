@@ -1092,13 +1092,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
         float valor;
 
         int dataSize = this.tableSize();
-        // Accumulate in double, keep float storage (#847). A float running sum over a whole clique
-        // loses the small cells: once the sum nears 1, a cell smaller than half a float ulp of it
-        // (about 6e-8) is lost, and a slightly larger one is rounded, all in the same direction when
-        // the cells are alike. A clique of 3^15 (14 million) cells has cells of about 7e-8, so the
-        // normalising constant came out wrong and every marginal read from the clique was off by
-        // the same factor: 0.034 from an all-double reference on a network of 10^8 clique cells,
-        // 3.6e-7 with this double sum. Same speed: the loop is bound by reading the cells.
+        // Accumulate in double, keep float cells (#847): a float running sum over a large clique
+        // rounds away its small cells and skews every marginal read from it.
         double sum = 0;
         for (int c = 0; c < dataSize; c++) {
             sum += this.getValue(c);

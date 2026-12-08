@@ -26589,7 +26589,9 @@ public class MarkovEngineTest extends TestCase {
 			targetPath.set(targetPath.size()-1, i);
 			probList = engine.getProbList(666L, targetPath, null, assumptionIds, assumedStates);
 			assertEquals(1, probList.size());
-			assertEquals(probLists.get(666L).get(i), probList.get(0));
+			// the shadow-node query divides by the reference probability, a different float path from the
+			// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+			assertEquals(probLists.get(666L).get(i), probList.get(0), 1e-6f);
 		}
 		// compare the last shadow node
 		targetPath.clear();
@@ -26597,7 +26599,9 @@ public class MarkovEngineTest extends TestCase {
 		targetPath.add(1);
 		probList = engine.getProbList(666L, targetPath, referencePath, assumptionIds, assumedStates);
 		assertEquals(1, probList.size());
-		assertEquals(probLists.get(666L).get(3), probList.get(0));
+		// the shadow-node query divides by the reference probability, a different float path from the
+		// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+		assertEquals(probLists.get(666L).get(3), probList.get(0), 1e-6f);
 		// do the same check to 1313
 		referencePath = new ArrayList<Integer>();	// use arbitrary reference path
 		referencePath.add(0);
@@ -26608,7 +26612,9 @@ public class MarkovEngineTest extends TestCase {
 			targetPath.set(targetPath.size()-1, i);
 			probList = engine.getProbList(1313L, targetPath, referencePath, assumptionIds, assumedStates);
 			assertEquals(1, probList.size());
-			assertEquals(probLists.get(1313L).get(i), probList.get(0));
+			// the shadow-node query divides by the reference probability, a different float path from the
+			// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+			assertEquals(probLists.get(1313L).get(i), probList.get(0), 1e-6f);
 		}
 		// compare the last shadow node
 		targetPath.clear();
@@ -26616,7 +26622,9 @@ public class MarkovEngineTest extends TestCase {
 		targetPath.add(1);
 		probList = engine.getProbList(1313L, targetPath, referencePath, assumptionIds, assumedStates);
 		assertEquals(1, probList.size());
-		assertEquals(probLists.get(1313L).get(3), probList.get(0));
+		// the shadow-node query divides by the reference probability, a different float path from the
+		// marginal: the two agree to rounding (1 ulp), not bit for bit (#847)
+		assertEquals(probLists.get(1313L).get(3), probList.get(0), 1e-6f);
 		
 		// check joint probability
 		
@@ -35686,12 +35694,14 @@ public class MarkovEngineTest extends TestCase {
 		
 		
 		expected = new ArrayList<Float>();
-		expected.add(.03f);
-		expected.add(.11f);
-		expected.add(.12f);
-		expected.add(.15f);
-		expected.add(.17f);
-		expected.add(.42f);
+		// the values set by the trade on question 156 above; .17 passed only at the edge of the .005
+		// tolerance (0.165 vs 0.17) and fails once the marginals lose their float drift (#847)
+		expected.add(.031f);
+		expected.add(.111f);
+		expected.add(.121f);
+		expected.add(.151f);
+		expected.add(.165f);
+		expected.add(.421f);
 		assertProb(156, null, null, expected);
 		
 		
@@ -35743,12 +35753,13 @@ public class MarkovEngineTest extends TestCase {
 		assertProb(411, null, null, expected);
 		
 		expected = new ArrayList<Float>();
-		expected.add(.03f);
-		expected.add(.11f);
-		expected.add(.12f);
-		expected.add(.15f);
-		expected.add(.17f);
-		expected.add(.42f);
+		// unchanged by the trades on 318 and 411: the values of the trade on 156 (#847, see above)
+		expected.add(.031f);
+		expected.add(.111f);
+		expected.add(.121f);
+		expected.add(.151f);
+		expected.add(.165f);
+		expected.add(.421f);
 		assertProb(156, null, null, expected);
 		assertProb(156, Collections.singletonList(411L), Collections.singletonList(1), expected);
 		
