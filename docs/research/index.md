@@ -19,13 +19,13 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 
 | Note | Status | Issue |
 |---|---|---|
-| *The action layer* | Draft | [#806](https://github.com/UnBBayes/unbbayes/issues/806) |
+| [The action layer](design/action-layer.md) | Reviewed | [#806](https://github.com/UnBBayes/unbbayes/issues/806) |
 
 ## Algorithm notes
 
 | Note | Status | Issue |
 |---|---|---|
-| *The junction tree, from theory to code* | Draft | [#805](https://github.com/UnBBayes/unbbayes/issues/805) |
+| [The junction tree, from theory to code](algorithms/junction-tree.md) | Reviewed | [#805](https://github.com/UnBBayes/unbbayes/issues/805) |
 
 ## Performance studies
 
