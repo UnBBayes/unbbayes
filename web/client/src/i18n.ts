@@ -94,6 +94,10 @@ export interface Messages {
   viewBeliefs: string;
   viewCompact: string;
   minimapLabel: string;
+  /** Auto layout (#903). */
+  autoLayout: string;
+  layoutStep: string;
+  layoutFailed: (message: string) => string;
 }
 
 /** A probability with four significant digits, in the locale's number format. */
@@ -183,6 +187,9 @@ const messages: Record<Locale, Messages> = {
     viewBeliefs: 'Beliefs',
     viewCompact: 'Compact',
     minimapLabel: 'Overview of the network',
+    autoLayout: 'Auto layout (L)',
+    layoutStep: 'Auto layout',
+    layoutFailed: (message: string) => `The layout failed: ${message}`,
   },
   pt: {
     title: 'UnBBayes',
@@ -265,6 +272,9 @@ const messages: Record<Locale, Messages> = {
     viewBeliefs: 'Crenças',
     viewCompact: 'Compacta',
     minimapLabel: 'Visão geral da rede',
+    autoLayout: 'Organizar automaticamente (L)',
+    layoutStep: 'Organizar automaticamente',
+    layoutFailed: (message: string) => `Não foi possível organizar a rede: ${message}`,
   },
 };
 
