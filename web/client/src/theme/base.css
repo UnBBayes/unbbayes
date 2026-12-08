@@ -57,3 +57,62 @@ a {
 .home-theme {
   float: right;
 }
+
+/* buttons and fields (#898): every view uses these, so no browser-default control shows */
+button:not([class]),
+.ub-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 7px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:not([class]):hover:not(:disabled),
+.ub-button:hover:not(:disabled) {
+  background: var(--ub-hover);
+}
+
+button:not([class]):disabled,
+.ub-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ub-button.primary {
+  border-color: var(--ub-accent);
+  background: var(--ub-accent);
+  color: var(--ub-on-accent);
+}
+
+input[type='text'],
+input[type='number'],
+input:not([type]),
+select,
+textarea {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--ub-node-border);
+  border-radius: 6px;
+  background: var(--ub-surface);
+  color: var(--ub-text);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--ub-accent);
+  box-shadow: 0 0 0 3px var(--ub-selection);
+}
+
+a.ub-icon-button {
+  text-decoration: none;
+}
