@@ -213,7 +213,7 @@ public class MaxProductJunctionTree extends JunctionTree implements IPropagation
 	public List<Map<INode, Integer>> calculateExplanation(Graph graph,
 			IInferenceAlgorithm algorithm) {
 		// TODO return more than 1 MPE
-		System.err.println("Current version returns only 1 MPE");
+		Debug.println("Current version returns only 1 MPE");
 		Map<INode, Integer> stateMap = new HashMap<INode, Integer>();
 		Map<INode, Float> valueMap = new HashMap<INode, Float>();
 		for (Clique clique : this.getCliques()) {

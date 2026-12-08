@@ -1,13 +1,21 @@
 package unbbayes.gui.assistant;
 
+import java.awt.Cursor;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.SwingUtilities;
 import javax.swing.undo.UndoManager;
+import javax.swing.undo.UndoableEdit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -16,11 +24,15 @@ import unbbayes.actions.ActionException;
 import unbbayes.actions.ActionRegistry;
 import unbbayes.actions.ActionResult;
 import unbbayes.actions.NetworkSession;
+import unbbayes.actions.StepUndo;
+import unbbayes.prs.Node;
 import unbbayes.assistant.Workspace;
 import unbbayes.gui.GraphPane;
 import unbbayes.gui.NetworkWindow;
 import unbbayes.io.NetIO;
+import unbbayes.controller.SENController;
 import unbbayes.prs.bn.ProbabilisticNetwork;
+import unbbayes.prs.bn.TreeVariable;
 
 /**
  * The assistant's tools on the network open in an editor window (issue #489).
@@ -34,8 +46,19 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  */
 public class EditorWorkspace implements Workspace {
 
+	private static final String SHOW = Workspace.SHOW;
+
 	private final NetworkWindow window;
 	private final ActionRegistry registry;
+	private UndoableEdit lastApplied;
+	/**
+	 * Tables still at the default add_node or add_edge made (principle 4: ask, don't invent), by
+	 * node name, with the values they had then. Each call runs on a new {@link NetworkSession},
+	 * which forgets its marks, so they are kept here and given to the next session for the nodes
+	 * whose table still has those values: a table the user then filled in by hand, or set
+	 * through the assistant, no longer matches, and one put back by Undo matches again.
+	 */
+	private final Map<String, List<Float>> defaultTables = new LinkedHashMap<String, List<Float>>();
 
 	/**
 	 * @param window   the editor window; its network must be a {@link ProbabilisticNetwork}
@@ -57,34 +80,163 @@ public class EditorWorkspace implements Workspace {
 		return window;
 	}
 
-	/** True if the window is in edit mode, where applied changes are allowed. */
+	/**
+	 * True: changes are always allowed. In run mode, an edit or an undo first switches the window
+	 * back to edit mode (issue #711).
+	 */
 	public boolean isEditable() {
-		return !window.isCompiled();
+		return true;
 	}
 
+	/** The read that explains a change (issue #722): it sees the window's evidence and selects its path. */
+	static final String EVIDENCE_IMPACT = "evidence_impact";
+
+	/**
+	 * Runs a read-only action on a copy of the window's network. The copy has no evidence, so
+	 * {@code evidence_impact} gets the evidence shown in the window (hard findings, in run mode)
+	 * added to its {@code evidence} argument, which wins for the same node; when it succeeds, the
+	 * nodes on the paths of the biggest mover are selected on the canvas ({@link #highlight}).
+	 */
 	public ActionResult read(String action, JSONObject args) {
+		final boolean impact = EVIDENCE_IMPACT.equals(action);
 		final ProbabilisticNetwork copy;
+		final JSONObject shown;
 		try {
 			copy = onSwingThread(new Callable<ProbabilisticNetwork>() {
 				public ProbabilisticNetwork call() throws Exception {
 					return copy((ProbabilisticNetwork) window.getNet());
 				}
 			});
+			shown = impact ? onSwingThread(() -> windowEvidence()) : null;
 		} catch (Exception e) {
 			return ActionResult.failed(action, new ActionException(ActionException.INTERNAL,
 					"could not copy the network to read it: " + e.getMessage(), null, e));
 		}
-		return registry.run(new NetworkSession(copy, new UndoManager(), null), action, args);
+		if (impact && shown.length() > 0) {
+			JSONObject merged = new JSONObject(shown.toString());
+			JSONObject given = args == null ? null : args.optJSONObject("evidence");
+			if (given != null) {
+				for (String key : given.keySet()) {
+					merged.put(key, given.get(key));
+				}
+			}
+			args = new JSONObject(args == null ? "{}" : args.toString()).put("evidence", merged);
+		}
+		NetworkSession reading = new NetworkSession(copy, new UndoManager(), null);
+		markDefaults(reading);
+		ActionResult result = registry.run(reading, action, args);
+		if (impact && result.isOk() && !skippedEvidence.isEmpty()) {
+			result.getData().put("windowEvidenceLeftOut", new JSONArray(skippedEvidence));
+		}
+		if (impact && result.isOk()) {
+			JSONArray nodes = result.getData().optJSONArray("pathNodes");
+			Set<String> names = new LinkedHashSet<String>();
+			for (int i = 0; nodes != null && i < nodes.length(); i++) {
+				names.add(nodes.getString(i));
+			}
+			highlight(names);
+		}
+		return result;
+	}
+
+	/**
+	 * The findings in the window; empty in edit mode. Must run on the Swing thread. A hard
+	 * finding is {@code "Node": "state"}; soft evidence, and a "not" finding (which the window
+	 * keeps as a likelihood with a 0), is {@code "Node": {"likelihood": [...]}}, so
+	 * evidence_impact's numbers match the window's (review of #784). A likelihood that depends on
+	 * other nodes' states can't be given that way: it is left out, and its node named in
+	 * {@link #skippedEvidence}.
+	 */
+	JSONObject windowEvidence() {
+		JSONObject ret = new JSONObject();
+		skippedEvidence.clear();
+		if (!window.isCompiled()) {
+			return ret;
+		}
+		for (Node node : window.getNet().getNodes()) {
+			if (!(node instanceof TreeVariable)) {
+				continue;
+			}
+			TreeVariable variable = (TreeVariable) node;
+			if (variable.hasLikelihood()) {
+				float[] weights = variable.getLikelihood();
+				if ((variable.getLikelihoodParents() != null && !variable.getLikelihoodParents().isEmpty())
+						|| weights.length != node.getStatesSize()) {
+					skippedEvidence.add(node.getName());
+					continue;
+				}
+				JSONArray likelihood = new JSONArray();
+				for (float w : weights) {
+					likelihood.put((double) w);
+				}
+				ret.put(node.getName(), new JSONObject().put("likelihood", likelihood));
+			} else if (variable.hasEvidence()) {
+				ret.put(node.getName(), node.getStateAt(variable.getEvidence()));
+			}
+		}
+		return ret;
+	}
+
+	/** Nodes whose window evidence the last {@link #windowEvidence()} could not pass on. */
+	private final List<String> skippedEvidence = new ArrayList<String>();
+
+	/**
+	 * Marks, in a new session on the window's network or a copy of it, the tables that are still
+	 * the defaults {@link #rememberDefaults} saw (same node name, same values).
+	 */
+	void markDefaults(NetworkSession session) {
+		for (Map.Entry<String, List<Float>> e : defaultTables.entrySet()) {
+			Node node = session.getNetwork().getNode(e.getKey());
+			if (node != null && e.getValue().equals(tableValues(node))) {
+				session.markDefaultTable(node);
+			}
+		}
+	}
+
+	/** Saves the default tables of a session that just applied edits, with their values now. */
+	void rememberDefaults(NetworkSession session) {
+		for (String name : session.nodesWithDefaultTables()) {
+			defaultTables.put(name, tableValues(session.getNetwork().getNode(name)));
+		}
+	}
+
+	/** A chance node's table values, or null for other nodes. */
+	static List<Float> tableValues(Node node) {
+		if (!(node instanceof unbbayes.prs.bn.ProbabilisticNode)) {
+			return null;
+		}
+		unbbayes.prs.bn.PotentialTable table = ((unbbayes.prs.bn.ProbabilisticNode) node).getProbabilityFunction();
+		List<Float> ret = new ArrayList<Float>(table.tableSize());
+		for (int i = 0; i < table.tableSize(); i++) {
+			ret.add(table.getValue(i));
+		}
+		return ret;
+	}
+
+	/**
+	 * Selects exactly the named nodes on the canvas, so the user sees a path the assistant is
+	 * explaining (issue #722): the selection is cleared first, so with no names (no finding moved
+	 * the target) an earlier explanation's path doesn't stay selected. It uses the canvas's own
+	 * selection, in edit or run mode, and leaves the network and its evidence alone.
+	 */
+	public void highlight(final Set<String> names) {
+		try {
+			onSwingThread(() -> {
+				window.getNetworkController().unselectAll();
+				select(names);
+				return null;
+			});
+		} catch (Exception e) {
+			// a selection is only a hint; the explanation stands without it
+		}
 	}
 
 	public ActionResult apply(final JSONArray calls, final String stepName) {
 		try {
 			return onSwingThread(new Callable<ActionResult>() {
 				public ActionResult call() {
-					if (!isEditable()) {
-						return ActionResult.failed("batch", new ActionException(ActionException.INVALID_ARGUMENTS,
-								"the network is compiled; switch to edit mode to change it"));
-					}
+					// hands-on (#711): an edit after a walkthrough takes the window back to edit mode
+					editMode();
 					final GraphPane canvas = window.getGraphPane();
 					Runnable redraw = new Runnable() {
 						public void run() {
@@ -95,17 +247,276 @@ public class EditorWorkspace implements Workspace {
 					};
 					NetworkSession session = new NetworkSession((ProbabilisticNetwork) window.getNet(),
 							canvas.getUndoManager(), redraw);
+					markDefaults(session);
 					JSONObject args = new JSONObject().put("actions", calls);
 					if (stepName != null) {
 						args.put("name", stepName);
 					}
-					return registry.run(session, "batch", args);
+					ActionResult result = registry.run(session, "batch", args);
+					if (result.isOk()) {
+						rememberDefaults(session);
+					}
+					lastApplied = result.isOk() ? session.getLastStep() : null;
+					if (result.isOk()) {
+						select(touchedNodes(result));
+					}
+					return result;
 				}
 			});
 		} catch (Exception e) {
 			return ActionResult.failed("batch",
 					new ActionException(ActionException.INTERNAL, "could not apply: " + e.getMessage(), null, e));
 		}
+	}
+
+	/**
+	 * Shows evidence and its effect in the user's window (issue #711): compiles the window if it
+	 * is in edit mode (as its Compile button does, without the error dialog: a failure is the
+	 * result), then rebuilds the evidence (what was there, minus what is cleared, plus the new
+	 * findings), propagates, and redraws the evidence tree and the canvas. Hard evidence only;
+	 * soft evidence already in the window is dropped when the evidence is rebuilt.
+	 */
+	public ActionResult show(final JSONObject args) {
+		final SENController sen = window.getNetworkController().getSENController();
+		if (sen == null) {
+			return ActionResult.failed(SHOW, new ActionException(ActionException.INVALID_ARGUMENTS,
+					"this window cannot run inference"));
+		}
+		try {
+			boolean compiledNow = false;
+			if (!onSwingThread(() -> window.isCompiled())) {
+				ActionResult failed = compile(sen);
+				if (failed != null) {
+					return failed;
+				}
+				compiledNow = true;
+			}
+			final boolean compiled = compiledNow;
+			return onSwingThread(() -> evidence(sen, args, compiled));
+		} catch (ActionException e) {
+			return ActionResult.failed(SHOW, e);
+		} catch (Exception e) {
+			return ActionResult.failed(SHOW,
+					new ActionException(ActionException.INTERNAL, "could not show it: " + e.getMessage(), null, e));
+		}
+	}
+
+	/**
+	 * Compiles the window's network and switches it to run mode: the steps of the Compile
+	 * button's {@link unbbayes.controller.CompilationThread}, with the junction tree built on
+	 * the calling thread and Swing work on the Swing thread.
+	 *
+	 * @return null if it worked, else the failure
+	 */
+	private ActionResult compile(final SENController sen) throws Exception {
+		boolean busy = onSwingThread(() -> {
+			if (window.isCompiling()) {
+				return true;
+			}
+			window.setCompiling(true);
+			sen.prepareCompilation();
+			return false;
+		});
+		if (busy) {
+			return ActionResult.failed(SHOW, new ActionException(ActionException.INVALID_ARGUMENTS,
+					"the window is already compiling; try again when it is done"));
+		}
+		final long start = System.currentTimeMillis();
+		try {
+			sen.runCompilation();
+		} catch (final Exception e) {
+			onSwingThread(() -> {
+				window.setCursor(Cursor.getDefaultCursor());
+				window.setCompiling(false);
+				return null;
+			});
+			return ActionResult.failed(SHOW, new ActionException(ActionException.INVALID_ARGUMENTS,
+					"the network does not compile: " + e.getMessage(),
+					"Fix the network first (for example a cycle or a table that does not sum to 1).", e));
+		}
+		onSwingThread(() -> {
+			sen.compilationSucceeded(start);
+			window.changeToPNCompilationPane();
+			window.setCompiling(false);
+			return null;
+		});
+		return null;
+	}
+
+	/** The evidence step of {@link #show}, on the Swing thread, in run mode. */
+	private ActionResult evidence(SENController sen, JSONObject args, boolean compiledNow) throws ActionException {
+		ProbabilisticNetwork net = (ProbabilisticNetwork) window.getNet();
+		NetworkSession names = new NetworkSession(net, new UndoManager(), null); // label and case resolution
+		Map<Node, Integer> findings = new LinkedHashMap<Node, Integer>();
+		for (Node node : net.getNodes()) {
+			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()
+					&& !((TreeVariable) node).hasLikelihood()) {
+				findings.put(node, ((TreeVariable) node).getEvidence());
+			}
+		}
+		List<String> cleared = new ArrayList<String>();
+		if (args.optBoolean("clear_all")) {
+			for (Node node : findings.keySet()) {
+				cleared.add(node.getName());
+			}
+			findings.clear();
+		}
+		JSONArray clear = args.optJSONArray("clear");
+		for (int i = 0; clear != null && i < clear.length(); i++) {
+			Node node = names.node(clear.getString(i));
+			if (findings.remove(node) != null) {
+				cleared.add(node.getName());
+			}
+		}
+		JSONObject evidence = args.optJSONObject("evidence");
+		if (evidence != null) {
+			for (String key : evidence.keySet()) {
+				Node node = names.node(key);
+				if (!(node instanceof TreeVariable)) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS, node.getName() + " cannot take evidence");
+				}
+				findings.put(node, state(node, String.valueOf(evidence.get(key))));
+			}
+		}
+		// rebuild: back to the priors, then every finding, then one propagation
+		sen.getInferenceAlgorithm().reset();
+		for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
+			((TreeVariable) finding.getKey()).addFinding(finding.getValue());
+		}
+		try {
+			sen.getInferenceAlgorithm().propagate();
+		} catch (Exception e) {
+			sen.getInferenceAlgorithm().reset(); // leave the window at the priors, not half-propagated
+			window.getEvidenceTree().updateTree(true);
+			throw new ActionException(ActionException.INVALID_ARGUMENTS,
+					"this evidence is impossible in the network: " + e.getMessage(),
+					"Its probability is 0; choose other states.", e);
+		}
+		window.getEvidenceTree().updateTree(false);
+		window.getGraphPane().repaint();
+
+		JSONObject shown = new JSONObject();
+		StringBuilder summary = new StringBuilder();
+		for (Map.Entry<Node, Integer> finding : findings.entrySet()) {
+			String state = finding.getKey().getStateAt(finding.getValue());
+			shown.put(finding.getKey().getName(), state);
+			summary.append(summary.length() == 0 ? "" : ", ").append(finding.getKey().getName()).append(" = ").append(state);
+		}
+		JSONArray posteriors = new JSONArray();
+		JSONArray targets = args.optJSONArray("targets");
+		List<Node> nodes = new ArrayList<Node>();
+		if (targets != null && targets.length() > 0) {
+			for (int i = 0; i < targets.length(); i++) {
+				nodes.add(names.node(targets.getString(i)));
+			}
+		} else {
+			nodes.addAll(net.getNodes());
+		}
+		for (Node node : nodes) {
+			if (!(node instanceof TreeVariable)) {
+				continue;
+			}
+			JSONArray p = new JSONArray();
+			for (int i = 0; i < node.getStatesSize(); i++) {
+				p.put(((TreeVariable) node).getMarginalAt(i));
+			}
+			posteriors.put(new JSONObject().put("node", node.getName())
+					.put("states", new JSONArray(NetworkSession.states(node))).put("probabilities", p));
+		}
+		return ActionResult.ok(SHOW,
+				(summary.length() == 0 ? "No evidence" : "Evidence " + summary) + " shown in the window, propagated.",
+				new JSONObject().put("evidence", shown).put("cleared", new JSONArray(cleared))
+						.put("posteriors", posteriors).put("compiledNow", compiledNow),
+				false);
+	}
+
+	/** The index of a state by name, ignoring case if no state matches exactly. */
+	private static int state(Node node, String state) throws ActionException {
+		for (int i = 0; i < node.getStatesSize(); i++) {
+			if (node.getStateAt(i).equalsIgnoreCase(state.trim())) {
+				return i;
+			}
+		}
+		return NetworkSession.stateIndex(node, state); // throws, listing the states
+	}
+
+	public UndoableEdit lastApplied() {
+		return lastApplied;
+	}
+
+	public boolean undo(final UndoableEdit step) {
+		return history(step, true);
+	}
+
+	public boolean redo(final UndoableEdit step) {
+		return history(step, false);
+	}
+
+	/** Undoes or redoes {@code step} in the canvas's history, on the Swing thread, and redraws. */
+	private boolean history(final UndoableEdit step, final boolean undo) {
+		try {
+			return onSwingThread(new Callable<Boolean>() {
+				public Boolean call() {
+					editMode(); // the canvas's history belongs to edit mode
+					GraphPane canvas = window.getGraphPane();
+					boolean ret = undo ? StepUndo.undo(canvas.getUndoManager(), step)
+							: StepUndo.redo(canvas.getUndoManager(), step);
+					canvas.update();
+					canvas.repaint();
+					return ret;
+				}
+			});
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Switches the window to edit mode if it is compiled, as its Edit button does; the evidence
+	 * shown in run mode goes with it. Must run on the Swing thread.
+	 */
+	private void editMode() {
+		if (window.isCompiled()) {
+			window.changeToPNEditionPane();
+		}
+	}
+
+	/**
+	 * The nodes a batch created or changed, by their real names, from its results: a node's
+	 * {@code name}, an edge's {@code from} and {@code to}, a table's {@code node}. Removed nodes
+	 * are gone, so they are left out by {@link #select}.
+	 */
+	static Set<String> touchedNodes(ActionResult batch) {
+		Set<String> ret = new LinkedHashSet<String>();
+		JSONArray results = batch.getData() == null ? null : batch.getData().optJSONArray("results");
+		for (int i = 0; results != null && i < results.length(); i++) {
+			JSONObject data = results.getJSONObject(i).optJSONObject("data");
+			if (data == null) {
+				continue;
+			}
+			for (String key : new String[] { "name", "from", "to", "node" }) {
+				Object value = data.opt(key);
+				if (value instanceof String) {
+					ret.add((String) value);
+				}
+			}
+		}
+		return ret;
+	}
+
+	/**
+	 * Selects the named nodes on the canvas, so the user sees what the assistant changed (issue
+	 * #702). Must run on the Swing thread, after the canvas has its shapes.
+	 */
+	private void select(Set<String> names) {
+		GraphPane canvas = window.getGraphPane();
+		for (String name : names) {
+			Node node = window.getNet().getNode(name);
+			if (node != null && canvas.getNodeUShape(node) != null) {
+				canvas.selectNode(node);
+			}
+		}
+		canvas.repaint();
 	}
 
 	/** A copy of {@code network}, through a temporary Hugin .net file (names, states, tables). */
