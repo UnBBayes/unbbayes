@@ -198,6 +198,49 @@ suggested fix:
 
 The UnBBayes Assistant runs the same check (#720).
 
+## 5. Over HTTP: ChatGPT, claude.ai and other remote clients
+
+Some apps don't start a program on your computer: they connect to a URL. ChatGPT ("Add custom MCP
+server") and claude.ai custom connectors are like that. For them, start the server with `--http`:
+it then serves MCP's Streamable HTTP transport at `http://127.0.0.1:PORT/mcp` instead of stdio.
+
+```sh
+export UNBBAYES_MCP_TOKEN="$(openssl rand -hex 24)"   # a long random token; keep it secret
+java -Djava.awt.headless=true -jar /absolute/path/to/unbbayes-mcp.jar \
+  --root /absolute/path/to/bayes-networks --http 8765
+```
+
+The server prints its address on stderr. Every request must carry the header
+`Authorization: Bearer <token>`. Without `UNBBAYES_MCP_TOKEN` or `--token`, the server makes a
+token and prints it. It listens on this computer only (`127.0.0.1`) unless you give `--host`.
+
+**Claude Code** can use it directly:
+
+```sh
+claude mcp add --transport http unbbayes http://127.0.0.1:8765/mcp \
+  --header "Authorization: Bearer $UNBBAYES_MCP_TOKEN"
+```
+
+**ChatGPT and claude.ai** reach your server from their own computers, so it needs a public
+**HTTPS** address. Put a tunnel in front of it (for example Cloudflare Tunnel, ngrok or Tailscale
+Funnel; ChatGPT also offers its own secure tunnel), and give the app the tunnel's URL ending in
+`/mcp` and the token. Before you do:
+
+- Use a folder with only the networks you want to share as `--root`: whoever has the URL and the
+  token can open every network in it.
+- Add `--read-only` unless the model must build or save networks.
+- Stop the server (Ctrl-C) when you are done.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--http PORT` | off (stdio) | serve Streamable HTTP on this port; `0` picks a free one |
+| `--host HOST` | `127.0.0.1` | address to listen on; `0.0.0.0` lets other computers connect |
+| `--token TOKEN` | `UNBBAYES_MCP_TOKEN`, else a new one | bearer token, at least 16 characters |
+| `--no-auth` | off | no token; only allowed when the host is a loopback address. Never combine it with a tunnel: a tunnel forwards to `127.0.0.1`, so anyone with its address could use the server |
+| `--allow-origin ORIGIN` | loopback origins only | a browser origin to accept (repeatable); others get 403 |
+
+How it is built, and the decisions behind it, are in the [design](mcp-server-design.md).
+
 ## Tools
 
 The tools are the actions of the [action layer](action-layer.md), one each, with an optional
@@ -218,6 +261,10 @@ limits and protocol details.
   `server/unbbayes-mcp --help`.
 - **`path_not_allowed`.** The file is outside the `--root` folders. Move it in, or add another
   `--root`.
+- **`401` over HTTP.** The token is missing or wrong: the header must be exactly
+  `Authorization: Bearer <token>`.
+- **`403` over HTTP.** The request came from a web page on another site (its `Origin` header).
+  Add that origin with `--allow-origin` if you trust it.
 - **`timeout`.** The network is too big for the time limit (`--timeout-seconds`, 30 by default).
 
 ## Making the downloads
