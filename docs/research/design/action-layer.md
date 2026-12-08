@@ -190,7 +190,7 @@ classDiagram
 `TableActions`, `InferenceActions`, `AnalysisActions`, `HistoryActions`) has an `all()` that
 `standard()` registers. `ActionException` is a checked `Exception`.
 
-Then the undo records and the adapters that use the layer:
+Then the undo records the actions create:
 
 ```mermaid
 classDiagram
@@ -199,11 +199,6 @@ classDiagram
         <<interface>>
         +undo()
         +redo()
-        +getPresentationName() String
-    }
-    class UndoManager
-    class SessionUndoManager {
-        +getUndoName() String
     }
     class CompoundEdit
     class NodeEdit {
@@ -217,51 +212,22 @@ classDiagram
     }
     class NodeGroupSnapshot {
         +capture(network, nodes, edges)$ NodeGroupSnapshot
-        +captureTables(owners)$ TableState
         +removeFrom(network)
         +restoreInto(network)
     }
     class NetworkSession
-    class ActionRegistry
-    class McpTools {
-        -sessions LinkedHashMap
-        +call(name, arguments) JSONObject
-        +definitions() JSONArray
-    }
-    class Workspace {
-        <<interface>>
-        +read(action, args) ActionResult
-        +apply(calls, stepName) ActionResult
-    }
-    class EditorWorkspace
-    class SessionWorkspace
-    class Assistant {
-        +READ_TOOLS$ Set
-        +EDIT_TOOLS$ Set
-        +ask(text) Turn
-        +apply() Turn
-    }
     UndoableEdit <|.. CompoundEdit
     UndoableEdit <|.. NodeEdit
     UndoableEdit <|.. NodeGroupEdit
     UndoableEdit <|.. NodePositionEdit
-    CompoundEdit <|-- UndoManager
-    UndoManager <|-- SessionUndoManager
-    CompoundEdit o-- UndoableEdit : edits
+    CompoundEdit o-- UndoableEdit : a group or batch
     NodeEdit *-- NodeEditState : before, after
     NodeGroupEdit *-- NodeGroupSnapshot
-    NetworkSession o-- UndoManager
-    McpTools o-- NetworkSession : one per network id
-    McpTools --> ActionRegistry
-    Workspace <|.. EditorWorkspace
-    Workspace <|.. SessionWorkspace
-    Assistant --> Workspace
-    EditorWorkspace --> ActionRegistry
-    SessionWorkspace --> ActionRegistry
+    NetworkSession ..> UndoableEdit : record(edit)
 ```
 
-`NodeEditState` is `NodeEdit.State`. The three edit classes extend Swing's `AbstractUndoableEdit`;
-`UndoManager` really is a `CompoundEdit`, as the diagram shows.
+`NodeEditState` is `NodeEdit.State`. The adapters (`McpTools`, the assistant's `Workspace` and its
+`EditorWorkspace` and `SessionWorkspace`) appear in the layer diagram and the patterns table.
 
 Size, from `wc -l src/main/java/unbbayes/actions/*.java src/test/java/unbbayes/actions/*.java` on
 `main` at `1efe0a42d`: 3,907 lines of main code in 19 files (`NetworkSession` alone is 727), and
@@ -321,7 +287,7 @@ sequenceDiagram
     N->>N: invalidate(), drops the compiled tree
     N->>U: addEdit(edit)
     A-->>R: ActionResult.ok(summary, data, undoable)
-    R-->>W: result
+    R-->>W: ActionResult, never an exception
     W-->>T: result
     T-->>S: toJSON() plus network id
     S-->>C: structuredContent, isError false
@@ -418,11 +384,12 @@ differs from the textbook form.
 | **Composite** (Gamma et al. 1994) | `CompoundEdit` (a group, and `UndoManager` itself) holds edits and is one; [`Batch`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) is an action made of actions | A batch or an applied proposal is one undo step and one result. Decisions 3 and 5. | **Deviation:** `Batch` holds call *descriptions* (name + args) and re-dispatches through the registry, not `Action` children, so a nested batch is refused rather than composed. |
 | **Template Method** (Gamma et al. 1994) | [`AbstractAction.execute`](../../../src/main/java/unbbayes/actions/AbstractAction.java) is `final`: it checks argument names, then calls the abstract `run` | Every action rejects unknown arguments the same way. | **Deviation:** the skeleton stops there. "Validate before change", `record(...)` and the session bookkeeping are left to each `run`, which is why most rows of the [checklist](#adding-an-action) say "Nothing". |
 | **Facade** (Gamma et al. 1994) and **Service Layer** (Fowler 2002) | [`ActionRegistry.run`](../../../src/main/java/unbbayes/actions/ActionRegistry.java) and the actions | One entry point, one set of operations, over the network classes, `JunctionTreeAlgorithm`, the file readers and undo. Front ends need not know any of them. Decisions 1 and 2. | The desktop editor does not use it yet (trade-off 1). |
-| **Registry** (Fowler 2002) | `ActionRegistry`: actions found by name | The MCP tool list, the assistant's tools and `batch` all look actions up by name. | **Deviation:** not a global; each client builds or receives one (`standard()`). It has no plug-in discovery (trade-off 8). |
 | **Server Session State** (Fowler 2002) | [`NetworkSession`](../../../src/main/java/unbbayes/actions/NetworkSession.java): one network, its evidence, flags, compiled tree and undo history, kept between calls | MCP and the web need state across stateless calls; the session holds it, by id in `McpTools`. Decisions 6 and 7. | State beside the model has to be reconciled by hand (trade-offs 2 and 3). |
-| **Ports and adapters** (Cockburn 2005) | The assistant's [`Workspace`](../../../src/main/java/unbbayes/assistant/Workspace.java) port, with `EditorWorkspace` and `SessionWorkspace` adapters; `McpTools` adapts MCP to the registry | The same assistant runs in the editor and in tests; the same actions serve stdio MCP and (later) HTTP and the web. | **Partial:** only the driving side. The actions call the core and the file readers directly, with no driven ports, except `FileAccess`. |
-| **Result object** (no single standard source) | [`ActionResult`](../../../src/main/java/unbbayes/actions/ActionResult.java), with `ActionException` as the error part | Any outcome can be handed to a model unchanged. Decision 3. | Inside the layer actions still throw a checked exception; `ActionRegistry.run` is the one place that converts. Only the first error is reported. |
-| **Validated cache** (no single standard source) | `NetworkSession.invalidate`, `ensureCompiled`, `fingerprint` | Callers never say "compile", and edits made outside the actions are caught. Decision 6. | Invalidation must reach every copy of compiled state (#789); layout edits pay a recompile (#633). |
+| **Ports and adapters** (Cockburn 2005) | The assistant's [`Workspace`](../../../src/main/java/unbbayes/assistant/Workspace.java) port, with `EditorWorkspace` and `SessionWorkspace` adapters; `McpTools` adapts MCP to the registry | The same assistant runs in the editor and in tests; the same actions serve stdio MCP and (later) HTTP and the web. | **Partial:** only the driving side. The actions call the core and the file readers directly, with no driven ports; `FileAccess` is a sandbox class, not a port. |
+
+Three more are covered by the decisions: a **Registry** (Fowler 2002) of actions by name
+(decision 1), a **result object** instead of exceptions (decision 3), and a **validated cache** for
+the compiled tree (decision 6).
 
 **Checked and not present.**
 
@@ -465,10 +432,8 @@ plus a generic check of argument names in `AbstractAction.execute`.
 | In the model classes | One place for every caller, the editor included. | The model is 20 years old and changed directly in many places; many setters cannot refuse. |
 | Snapshot before each action, restore on any failure | A real transaction, even for bugs. | A copy of the network per call; the editor's object identity (selections, open panels) breaks on restore. ADR-002 rejected this for undo. |
 
-**Why:** the actions know the network and can write the hint. **Cost:** the guarantee holds for
-the cases the authors foresaw. For a `RuntimeException`, `ActionRegistry.run` returns `internal`
-but undoes nothing. Inside a `batch`, `cancelGroup()` undoes the earlier actions' recorded edits,
-not a half-done current one.
+**Why:** the actions know the network and can write the hint. **Cost:** the guarantee holds only
+for foreseen failures (see [When a call fails](#when-a-call-fails)).
 
 ### 3. How results and errors are reported
 
@@ -537,12 +502,14 @@ stateDiagram-v2
     [*] --> Uncompiled
     Uncompiled --> Compiled: compile, or query via ensureCompiled
     Compiled --> Compiled: query, fingerprint unchanged
-    Compiled --> Uncompiled: action edit, undo or redo, record calls invalidate
+    Compiled --> Uncompiled: action edit, record calls invalidate
+    Compiled --> Uncompiled: undo or redo, HistoryActions.done calls invalidate
     Compiled --> Stale: model changed outside the actions
-    Stale --> Compiled: isCompiled sees a new fingerprint, compiles again
+    Stale --> Compiled: next compile or query, ensureCompiled compiles again
 ```
 
-`invalidate()` must clear *all* compiled state. Before PR #794 it forgot the junction tree held by
+`isCompiled()` only detects the stale state, by comparing fingerprints; `ensureCompiled()` acts on
+it. `invalidate()` must clear *all* compiled state. Before PR #794 it forgot the junction tree held by
 the network itself, so "Uncompiled" was not quite uncompiled:
 
 **Evidence: bug #789.** While recording fixtures for the web client, an agent found that this
@@ -589,8 +556,7 @@ types. The two paths differ in validation (the editor shows a `JOptionPane` for 
 gets 1 in its first table cell; `add_node` gets a uniform, flagged table). The strategy page says
 "every interface changes networks through `unbbayes.actions`"
 ([`strategy.md`](../../design/strategy.md)); for the desktop's own menus that is a goal, not yet the
-code. *(Opinion: this is the right order — prove the layer on new clients first — but the gap
-should be written down where readers of the strategy will see it.)*
+code. *(Opinion: the right order, but the strategy page should say so.)*
 
 **2. Session state drifts on undo, redo and failed batches**
 ([#810](https://github.com/UnBBayes/unbbayes/issues/810)). Reproduced on `main` at `1efe0a42d`
@@ -653,10 +619,8 @@ extension point for actions (`grep -rn "\.register(" src/main/java mcp/src/main`
 
 - One schema serves MCP and the assistant; the MCP server is 841 lines of Java around it
   (`wc -l mcp/src/main/java/unbbayes/mcp/*.java`).
-- Bugs found by one client were fixed once for all: #789 was found by the web client's fixtures and
-  fixed in `NetworkSession`, which MCP and the assistant share.
-- The `internal` catch-all turned the #789 crash into a clean error for the client instead of a
-  dead MCP server.
+- #789, found by the web client's fixtures, was fixed once in `NetworkSession` for every client,
+  and the `internal` catch-all had turned the crash into a clean error, not a dead server.
 
 ## How others do it
 
@@ -671,22 +635,18 @@ verified from the overview page; the lesson is our opinion.)*
 
 **The HUGIN API: edits uncompile the domain.** The HUGIN API reference manual (version 9.8, §7.5
 "Uncompilation") says that many editing functions "automatically perform an 'uncompile' operation"
-when a change invalidates the compiled structure, and that references to cliques and junction trees
-become invalid after it. §9 adds that an uncompile does not remove evidence already entered. That
-is our decision 6, with one difference: HUGIN's uncompile is part of each editing function, so no
-caller can forget it, while ours lives in `record()` and had to be extended after #789 to drop the
-network's tree too. HUGIN keeps evidence across uncompiles in the domain; we keep it in the session.
-*(Verified in the manual's text; we did not test HUGIN.)*
+when a change invalidates the compiled structure; §9 adds that evidence survives an uncompile.
+That is our decision 6, except that HUGIN's uncompile is inside each editing function, so no caller
+can forget it, while ours lives in `record()` and missed the network's tree until #789.
+*(Verified in the manual; we did not test HUGIN.)*
 
 **pyAgrum: the inference engine is a separate object.** In pyAgrum, `LazyPropagation(bn)` is built
 from a Bayesian network, and evidence is entered on the engine (`addEvidence`,
 `eraseAllEvidence`), not on the network. The engine also has `invalidateTensors()`, to tell it "that
 the values of tensors of its model changed in place"
 ([pyAgrum inference reference](https://pyagrum.readthedocs.io/en/latest/BNInference.html)). So
-pyAgrum makes the cache invalidation explicit and the caller's job; we made it automatic (record +
-fingerprint), which suits LLM callers that will not remember. *(Verified from the reference page;
-the page does not say what happens if the structure changes after the engine is built, so we
-don't claim it.)*
+pyAgrum makes invalidation the caller's job; we made it automatic, which suits LLM callers that
+will not remember. *(Verified from the reference page, which is silent on structure changes.)*
 
 ## Improvements
 
