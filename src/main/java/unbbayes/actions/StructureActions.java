@@ -18,11 +18,14 @@ import unbbayes.prs.undo.NodeGroupEdit;
 import unbbayes.prs.undo.NodePositionEdit;
 import unbbayes.prs.Edge;
 import unbbayes.prs.Node;
+import unbbayes.prs.bn.IRandomVariable;
 import unbbayes.prs.bn.NodeGroupSnapshot;
 import unbbayes.prs.bn.PotentialTable;
 import unbbayes.prs.bn.ProbabilisticNetwork;
 import unbbayes.prs.bn.ProbabilisticNode;
 import unbbayes.prs.exception.InvalidParentException;
+import unbbayes.prs.id.DecisionNode;
+import unbbayes.prs.id.UtilityNode;
 
 /**
  * Actions that change the network's structure (issue #486): {@code add_node},
@@ -84,6 +87,28 @@ public final class StructureActions {
 		}
 	}
 
+	/**
+	 * The node, which must be of one of {@code types} ("chance", "decision", "utility"), or
+	 * {@link ActionException#UNSUPPORTED_NODE} saying what {@code action} works on.
+	 */
+	static Node nodeOf(NetworkSession session, String name, String action, String... types) throws ActionException {
+		Node node = session.node(name);
+		String type = NetworkSession.typeOf(node);
+		for (String t : types) {
+			if (t.equals(type)) {
+				return node;
+			}
+		}
+		throw new ActionException(ActionException.UNSUPPORTED_NODE,
+				name + " is a " + type + " node; " + action + " works on " + String.join(" and ", types) + " nodes");
+	}
+
+	/** True for the nodes that have a table: chance and utility nodes (#908). */
+	static boolean hasTable(Node node) {
+		String type = NetworkSession.typeOf(node);
+		return "chance".equals(type) || "utility".equals(type);
+	}
+
 	/** The node, which must be a chance node, or {@link ActionException#UNSUPPORTED_NODE}. */
 	static ProbabilisticNode chanceNode(NetworkSession session, String name) throws ActionException {
 		Node node = session.node(name);
@@ -125,14 +150,19 @@ public final class StructureActions {
 	static final class AddNode extends AbstractAction {
 		AddNode() {
 			super("add_node",
-					"Adds a chance node (a random variable) with the given states. Its table starts "
-							+ "uniform and is flagged as a default until set_cpt sets it; never leave a "
-							+ "default table in a model the user relies on, ask them for the numbers. Add "
-							+ "the node's parents afterwards with add_edge.",
+					"Adds a node: by default a chance node (a random variable) with the given states, "
+							+ "whose table starts uniform and is flagged as a default until set_cpt sets it; "
+							+ "never leave a default table in a model the user relies on, ask them for the "
+							+ "numbers. For an influence diagram, type 'decision' adds a decision whose states "
+							+ "are its options (no table), and type 'utility' adds a utility node (no states; "
+							+ "its table, one utility per combination of its parents, starts at 0 and is set "
+							+ "with set_cpt). Add the node's parents afterwards with add_edge.",
 					Schema.object()
 							.required("name", Schema.string(
 									"The node's name: letters, digits and _, starting with a letter (e.g. Has_Fever)"))
-							.required("states", Schema.strings("Its states, at least two, e.g. [\"yes\", \"no\"]"))
+							.optional("states", Schema.strings("Its states (a decision's options), at least two, "
+									+ "e.g. [\"yes\", \"no\"]; required except for a utility node"))
+							.optional("type", Schema.string("chance (the default), decision or utility"))
 							.optional("description", Schema.string("A readable label or explanation"))
 							.optional("x", Schema.number("Position on the canvas, in pixels; placed automatically if omitted"))
 							.optional("y", Schema.number("Position on the canvas, in pixels")),
@@ -148,37 +178,64 @@ public final class StructureActions {
 				throw new ActionException(ActionException.DUPLICATE_NAME, "there is already a node named " + name,
 						"Pick another name, or edit the existing node with set_states.");
 			}
-			List<String> states = args.strings("states");
-			checkStates(session, name, states);
+			String type = args.optString("type");
+			type = type == null ? "chance" : type;
+			if (!"chance".equals(type) && !"decision".equals(type) && !"utility".equals(type)) {
+				throw new ActionException(ActionException.INVALID_ARGUMENTS, "\"" + type + "\" is not a node type",
+						"Use chance, decision or utility.");
+			}
+			List<String> states;
+			if ("utility".equals(type)) {
+				if (args.has("states")) {
+					throw new ActionException(ActionException.INVALID_ARGUMENTS, "a utility node has no states",
+							"Leave 'states' out; give its parents with add_edge and its utilities with set_cpt.");
+				}
+				states = Collections.emptyList();
+			} else {
+				states = args.strings("states");
+				checkStates(session, name, states);
+			}
 			if (net.getNodeCount() >= session.getMaxNodes()) {
 				throw new ActionException(ActionException.TOO_LARGE,
 						"the network already has " + net.getNodeCount() + " nodes, the limit here");
 			}
 			String description = args.optString("description");
 
-			ProbabilisticNode node = new ProbabilisticNode();
+			// as SENController's insertProbabilisticNode, insertDecisionNode and insertUtilityNode
+			Node node = "decision".equals(type) ? new DecisionNode()
+					: "utility".equals(type) ? new UtilityNode() : new ProbabilisticNode();
 			node.setName(name);
 			node.setDescription(description == null ? name : description);
 			for (String state : states) {
 				node.appendState(state);
 			}
-			// the table's first variable is the node itself (as SENController does)
-			PotentialTable table = node.getProbabilityFunction();
-			table.addVariable(node);
+			if (!"decision".equals(type)) {
+				// the table's first variable is the node itself
+				PotentialTable table = (PotentialTable) ((IRandomVariable) node).getProbabilityFunction();
+				table.addVariable(node);
+			}
 			double[] position = position(net, args);
 			node.setPosition(position[0], position[1]);
 			net.addNode(node);
-			new CptLayout(node).setUniform();
-			session.markDefaultTable(node);
+			if (hasTable(node)) {
+				new CptLayout(node).setUniform();
+				session.markDefaultTable(node);
+			}
 
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.singletonList(node),
 					Collections.<Edge>emptyList());
 			session.record(new NodeGroupEdit(snapshot, net, false, RESOURCES.getString("addNodeEdit"),
 					session.refreshHook()));
-			JSONObject data = new JSONObject().put("name", name).put("states", new JSONArray(states))
-					.put("x", position[0]).put("y", position[1]).put("defaultTable", true);
-			return ok("Added node " + name + " with states " + String.join(", ", states)
-					+ "; its table is uniform until set_cpt sets it.", data, true)
+			JSONObject data = new JSONObject().put("name", name).put("type", type)
+					.put("states", new JSONArray(NetworkSession.states(node))).put("x", position[0])
+					.put("y", position[1]).put("defaultTable", hasTable(node));
+			String summary = "decision".equals(type)
+					? "Added decision " + name + " with options " + String.join(", ", states) + "."
+					: "utility".equals(type)
+							? "Added utility node " + name + "; its utilities are 0 until set_cpt sets them."
+							: "Added node " + name + " with states " + String.join(", ", states)
+									+ "; its table is uniform until set_cpt sets it.";
+			return ok(summary, data, true)
 							.withInverse("remove_node", new JSONObject().put("name", name));
 		}
 
@@ -220,8 +277,7 @@ public final class StructureActions {
 					Collections.<Edge>emptyList());
 			snapshot.removeFrom(net);
 			for (Node child : new ArrayList<Node>(net.getNodes())) {
-				if (children.contains(child.getName()) && child instanceof ProbabilisticNode
-						&& !(child instanceof unbbayes.prs.id.DecisionNode)) {
+				if (children.contains(child.getName()) && hasTable(child)) {
 					new CptLayout(child).repairRows();
 				}
 			}
@@ -292,7 +348,7 @@ public final class StructureActions {
 	static final class SetStates extends AbstractAction {
 		SetStates() {
 			super("set_states",
-					"Replaces a chance node's list of states. States are matched by position: the "
+					"Replaces the states of a chance node or the options of a decision node. States are matched by position: the "
 							+ "first stays the first, renamed if its name changed; extra states are added "
 							+ "or removed at the end. Renaming keeps the tables; adding or removing states "
 							+ "resizes the node's table and its children's, which are then flagged as "
@@ -305,7 +361,7 @@ public final class StructureActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
-			ProbabilisticNode node = chanceNode(session, args.string("name"));
+			Node node = nodeOf(session, args.string("name"), "set_states", "chance", "decision");
 			List<String> states = args.strings("states");
 			checkStates(session, node.getName(), states);
 			List<String> old = NetworkSession.states(node);
@@ -331,8 +387,13 @@ public final class StructureActions {
 				owners.add(node);
 				owners.addAll(node.getChildren());
 				for (Node owner : owners) {
-					if ("chance".equals(NetworkSession.typeOf(owner))) {
-						new CptLayout(owner).repairRows();
+					if (hasTable(owner)) {
+						CptLayout layout = new CptLayout(owner);
+						if (layout.isUtility()) {
+							layout.setUniform(); // the resized cells are copies: start again from 0
+						} else {
+							layout.repairRows();
+						}
 						session.markDefaultTable(owner);
 						review.add(owner.getName());
 					}
@@ -366,8 +427,10 @@ public final class StructureActions {
 		@Override
 		protected ActionResult run(NetworkSession session, Args args) throws ActionException {
 			ProbabilisticNetwork net = session.requireNetwork();
-			ProbabilisticNode from = chanceNode(session, args.string("from"));
-			ProbabilisticNode to = chanceNode(session, args.string("to"));
+			// in an influence diagram a utility node has no children (#908); an arc into a decision
+			// is informational and gives it no table
+			Node from = nodeOf(session, args.string("from"), "an arc from a node", "chance", "decision");
+			Node to = nodeOf(session, args.string("to"), "an arc into a node", "chance", "decision", "utility");
 			if (from == to) {
 				throw new ActionException(ActionException.WOULD_CREATE_CYCLE, "a node cannot be its own parent");
 			}
@@ -389,14 +452,22 @@ public final class StructureActions {
 				throw new ActionException(ActionException.INVALID_ARGUMENTS,
 						"cannot add the arc: " + NetworkSession.describe(e), null, e);
 			}
-			session.markDefaultTable(to);
+			if (hasTable(to)) {
+				session.markDefaultTable(to);
+			}
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
 					Collections.singletonList(edge));
 			session.record(new NodeGroupEdit(snapshot, net, false, RESOURCES.getString("addEdgeEdit"),
 					session.refreshHook(), childBefore));
-			CptLayout layout = new CptLayout(to);
 			JSONObject data = new JSONObject().put("from", from.getName()).put("to", to.getName())
-					.put("parentsOfChild", new JSONArray(NetworkSession.names(layout.getParents())))
+					.put("parentsOfChild", new JSONArray(NetworkSession.names(to.getParents())));
+			if (!hasTable(to)) {
+				return ok("Added an arc from " + from.getName() + " to the decision " + to.getName()
+						+ ": " + from.getName() + " is known when " + to.getName() + " is decided.", data, true)
+								.withInverse("remove_edge", new JSONObject().put("from", from.getName()).put("to", to.getName()));
+			}
+			CptLayout layout = new CptLayout(to);
+			data.put("parentsOfChild", new JSONArray(NetworkSession.names(layout.getParents())))
 					.put("rows", layout.getRowCount());
 			return ok("Added an arc from " + from.getName() + " to " + to.getName() + ". The table of "
 					+ to.getName() + " now has " + layout.getRowCount()
@@ -431,7 +502,7 @@ public final class StructureActions {
 			NodeGroupSnapshot snapshot = NodeGroupSnapshot.capture(net, Collections.<Node>emptyList(),
 					Collections.singletonList(edge));
 			snapshot.removeFrom(net);
-			if ("chance".equals(NetworkSession.typeOf(to))) {
+			if (hasTable(to)) {
 				new CptLayout(to).repairRows();
 			}
 			session.record(new NodeGroupEdit(snapshot, net, true, RESOURCES.getString("removeEdgeEdit"),
