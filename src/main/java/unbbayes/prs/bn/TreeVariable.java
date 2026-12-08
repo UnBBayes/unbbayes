@@ -240,6 +240,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
     
     /**
      * This is the same of {@link #addLikeliHood(float[], null)}
+     * The new likelihood replaces the likelihood evidence entered before in this node, even if the
+     * older one was already propagated (issue #921). With the Jeffrey rule extractor, the new target
+     * is relative to the posterior without the evidence being replaced.
      * @param likelihood
      * @see #addLikeliHood(float[], List)
      */
@@ -249,6 +252,9 @@ public abstract class TreeVariable extends Node implements java.io.Serializable 
 
     /**
      * Add likelihood to the variable.
+     * The new likelihood replaces the likelihood evidence entered before in this node, even if the
+     * older one was already propagated (issue #921). With the Jeffrey rule extractor, the new target
+     * is relative to the posterior without the evidence being replaced.
      *
      * @param likelihood : the likelihood ratio.
      * @param dependencies : if the likelihood is a function of other variables, add

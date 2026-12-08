@@ -820,6 +820,7 @@ public class NetworkSession {
 		// as the desktop does on compile: otherwise the first reset puts back the marginals
 		// saved by the previous compile, which are the wrong size after set_states (#789)
 		net.setFirstInitialization(true);
+		checkDecisionOrder(net);
 		JunctionTreeAlgorithm jta = new JunctionTreeAlgorithm(net);
 		try {
 			jta.run();
@@ -946,8 +947,46 @@ public class NetworkSession {
 		return Math.round(value * 1e6) / 1e6;
 	}
 
-	/** The exception's message, or its class name. */
+	/**
+	 * Refuses an influence diagram whose decisions are not in one order (#908): the junction tree
+	 * needs a directed path through every decision, and otherwise fails with a message in the
+	 * resource bundle's words. Checked here by structure, so the message and hint don't depend on
+	 * the locale.
+	 */
+	private static void checkDecisionOrder(ProbabilisticNetwork net) throws ActionException {
+		List<Node> decisions = new ArrayList<Node>();
+		for (Node node : net.getNodes()) {
+			if (node instanceof DecisionNode) {
+				decisions.add(node);
+			}
+		}
+		for (int i = 0; i < decisions.size(); i++) {
+			for (int j = i + 1; j < decisions.size(); j++) {
+				Node a = decisions.get(i);
+				Node b = decisions.get(j);
+				if (!StructureActions.reaches(a, b) && !StructureActions.reaches(b, a)) {
+					throw new ActionException(ActionException.COMPILE_FAILED,
+							"could not compile: the decisions " + a.getName() + " and " + b.getName()
+									+ " are not in one order",
+							"An influence diagram decides one decision after another: add an arc from "
+									+ "each decision to the next (an informational arc), so every decision is "
+									+ "an ancestor of the later ones.");
+				}
+			}
+		}
+	}
+
+	/**
+	 * The exception's message, or its class name; a wrapper whose message is only its cause's
+	 * toString() gives the cause's message instead.
+	 */
 	static String describe(Throwable e) {
-		return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+		// a wrapper whose message is just its cause (new RuntimeException(cause)) says nothing more
+		Throwable t = e;
+		while (t.getCause() != null && t.getCause() != t
+				&& (t.getMessage() == null || t.getMessage().equals(t.getCause().toString()))) {
+			t = t.getCause();
+		}
+		return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
 	}
 }
