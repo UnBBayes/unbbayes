@@ -20,7 +20,9 @@ public class ActionResources_pt extends ListResourceBundle {
 		{"setStatesEdit", "Editar Estados"},
 		{"addEdgeEdit", "Adicionar Arco"},
 		{"removeEdgeEdit", "Excluir Arco"},
+		{"moveNodeEdit", "Mover N\u00f3"},
 		{"setTableEdit", "Editar Tabela"},
 		{"batchEdit", "Assistente"},
+		{"createNetworkEdit", "Criar Rede"},
 	};
 }

@@ -51,6 +51,10 @@ unbbayes.prs.undo.NodeEdit -> javax.swing.undo.UndoableEdit
 unbbayes.prs.undo.NodeGroupEdit -> javax.swing.undo.AbstractUndoableEdit
 unbbayes.prs.undo.NodeGroupEdit -> javax.swing.undo.CannotRedoException
 unbbayes.prs.undo.NodeGroupEdit -> javax.swing.undo.CannotUndoException
+unbbayes.prs.undo.NodePositionEdit -> java.awt.geom.Point2D
+unbbayes.prs.undo.NodePositionEdit -> javax.swing.undo.AbstractUndoableEdit
+unbbayes.prs.undo.NodePositionEdit -> javax.swing.undo.CannotRedoException
+unbbayes.prs.undo.NodePositionEdit -> javax.swing.undo.CannotUndoException
 unbbayes.util.GeometricUtil -> java.awt.geom.Point2D
 unbbayes.util.GraphPaperLayout -> java.awt.Component
 unbbayes.util.GraphPaperLayout -> java.awt.Container

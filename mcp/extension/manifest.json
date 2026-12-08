@@ -1,0 +1,83 @@
+{
+  "manifest_version": "0.3",
+  "name": "unbbayes",
+  "display_name": "UnBBayes",
+  "version": "0.2.0",
+  "description": "Build, open, query and save Bayesian networks with UnBBayes. Every probability comes from exact inference, not from the model.",
+  "long_description": "UnBBayes is an open-source Java library and studio for Bayesian networks and influence diagrams. This extension runs its MCP server on your computer, so Claude can open the networks in a folder you choose, describe them, set evidence, compute exact posterior probabilities with the junction tree algorithm, check d-separation, compute expected utilities, and build or edit networks (with undo and redo). The server makes no network calls and calls no language model: the numbers come from UnBBayes. It needs Java 17 or later on your computer.",
+  "author": {
+    "name": "UnBBayes contributors",
+    "url": "https://github.com/UnBBayes/unbbayes"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/UnBBayes/unbbayes"
+  },
+  "homepage": "https://unbbayes.github.io/unbbayes/",
+  "documentation": "https://unbbayes.github.io/unbbayes/developer/mcp-server/",
+  "support": "https://github.com/UnBBayes/unbbayes/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/unbbayes-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/server/unbbayes-mcp",
+      "args": ["--root", "${user_config.networks_folder}"],
+      "env": {
+        "UNBBAYES_MCP_READ_ONLY": "${user_config.read_only}"
+      },
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/unbbayes-mcp.cmd"
+        }
+      }
+    }
+  },
+  "tools": [
+    { "name": "new_network", "description": "Create an empty Bayesian network." },
+    { "name": "create_network", "description": "Build a whole network (nodes, parents, tables) from one spec, with a check report." },
+    { "name": "open_network", "description": "Open a network file (.net, .xml, .ubf) from the networks folder." },
+    { "name": "save_network", "description": "Save a network to a file in the networks folder." },
+    { "name": "describe_network", "description": "List the nodes, states, parents and tables of a network." },
+    { "name": "add_node", "description": "Add a chance, decision or utility node." },
+    { "name": "remove_node", "description": "Remove a node and its edges." },
+    { "name": "rename_node", "description": "Change a node's name or label." },
+    { "name": "set_states", "description": "Set the states of a node." },
+    { "name": "add_edge", "description": "Add an edge from a parent to a child." },
+    { "name": "remove_edge", "description": "Remove an edge." },
+    { "name": "move_node", "description": "Move a node on the canvas." },
+    { "name": "get_cpt", "description": "Read a node's probability or utility table." },
+    { "name": "set_cpt", "description": "Write a node's probability or utility table." },
+    { "name": "compile", "description": "Compile the network into a junction tree." },
+    { "name": "set_evidence", "description": "Set findings (hard or soft evidence) on nodes." },
+    { "name": "clear_evidence", "description": "Remove findings." },
+    { "name": "query", "description": "Compute exact posterior probabilities given the evidence." },
+    { "name": "d_separated", "description": "Check whether two sets of nodes are d-separated given a third." },
+    { "name": "expected_utilities", "description": "Compute the expected utility of each decision option." },
+    { "name": "check_network", "description": "List problems in a network (default tables, extreme probabilities, cut-off nodes, ...) with a fix for each." },
+    { "name": "undo", "description": "Undo the last change to a network." },
+    { "name": "redo", "description": "Redo the last undone change." },
+    { "name": "batch", "description": "Run several actions as one step that undo reverts at once." }
+  ],
+  "keywords": ["bayesian networks", "probabilistic reasoning", "inference", "influence diagrams", "causality"],
+  "license": "LGPL-3.0",
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"]
+  },
+  "user_config": {
+    "networks_folder": {
+      "type": "directory",
+      "title": "Networks folder",
+      "description": "The folder UnBBayes may open networks from and save them to. Files outside it are refused.",
+      "required": true,
+      "default": "${HOME}/Documents"
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read-only",
+      "description": "Offer only the tools that change no network and write no file (open, describe, query).",
+      "required": false,
+      "default": false
+    }
+  }
+}

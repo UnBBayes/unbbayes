@@ -1,6 +1,7 @@
 package unbbayes.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -55,5 +56,22 @@ public class DocsSearchTest {
 		} catch (IOException e) {
 			assertTrue(e.getMessage().contains("404"));
 		}
+	}
+
+	/** An English reader gets the English page first, a Portuguese one the pt/ copy (#661). */
+	@Test
+	public void pagesInTheReadersLanguageComeFirst() throws IOException {
+		String index = "{\"docs\": ["
+				+ "{\"location\": \"pt/tabela-noisy-max/\", \"title\": \"Noisy-MAX noisy-max\", \"text\": \"noisy-max noisy-max noisy-max\"},"
+				+ "{\"location\": \"tutorials/noisy-max/\", \"title\": \"Noisy-MAX\", \"text\": \"noisy-max\"}]}";
+		DocsSearch docs = new DocsSearch("https://example.org/docs/", new FakeTransport().reply(200, index));
+		// without a language the Portuguese page, with more matches, wins
+		assertEquals("https://example.org/docs/pt/tabela-noisy-max/", docs.search("noisy-max", 2).get(0).getUrl());
+		assertEquals("https://example.org/docs/tutorials/noisy-max/",
+				docs.search("noisy-max", 2, java.util.Locale.ENGLISH).get(0).getUrl());
+		assertEquals("https://example.org/docs/pt/tabela-noisy-max/",
+				docs.search("noisy-max", 2, new java.util.Locale("pt", "BR")).get(0).getUrl());
+		assertTrue(DocsSearch.isPortuguese("pt/mebn/"));
+		assertFalse(DocsSearch.isPortuguese("tutorials/mebn/"));
 	}
 }

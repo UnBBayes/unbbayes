@@ -31,6 +31,11 @@ public class AnalysisActionsTest extends ActionTestSupport {
 		assertTrue(ok("d_separated", "{'x': ['A']}").isNull("dSeparated"));
 		fails(ActionException.INVALID_ARGUMENTS, "d_separated", "{'x': ['A'], 'z': ['A']}");
 		fails(ActionException.UNKNOWN_NODE, "d_separated", "{'x': ['Nope']}");
+		// lists sent as text, as llama3.2 did in the first live run (issue #651)
+		JSONObject asText = new JSONObject().put("x", "['A']").put("y", "['S']").put("z", "[]");
+		ActionResult result = actions.run(session, "d_separated", asText);
+		assertTrue(result.toString(), result.isOk());
+		assertTrue(result.getData().getBoolean("dSeparated"));
 	}
 
 	/** Explaining away on a built network: two causes become dependent given the effect. */
