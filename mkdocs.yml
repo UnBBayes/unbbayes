@@ -92,6 +92,13 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
+  # Formulas ($...$, $$...$$) in the Research Corner notes, rendered by MathJax.
+  - pymdownx.arithmatex:
+      generic: true
+
+extra_javascript:
+  - assets/javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
 
 extra:
   # Branch that the "source" links made by tools/mkdocs/repo_links.py point to.

@@ -41,7 +41,8 @@ The whole series is tracked in [#804](https://github.com/UnBBayes/unbbayes/issue
 3. **Every number is reproduced.** A probability, a timing or a count in a note comes from a run
    whose command or test is named in the note. Claims about other tools or papers carry a citation.
 4. **Show, then tell.** Design deep dives carry class, sequence and component diagrams (Mermaid)
-   and name the design patterns they follow; algorithm notes draw the graphs they discuss.
+   and name the design patterns they follow; algorithm notes draw each step's structures and take
+   each core step from the math to pseudocode to a short excerpt of the real code.
 5. **Every code reference is a link** to a file on `main`, so a note can be checked against the code
    and goes stale visibly when the code moves.
 6. **Review.** The persona for the series reviews the pull request; its findings and the author's
