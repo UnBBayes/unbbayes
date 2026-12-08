@@ -44,6 +44,15 @@ e avisa (com o código `provenance`) as partes que não batem mais com a rede. S
 nenhuma procedência apaga o arquivo de procedência antigo, que descreveria números velhos. O
 editor gráfico ainda não lê nem grava esse arquivo.
 
+O arquivo de procedência guarda também os números de cada tabela. Se outro programa (o editor, o
+Hugin, um editor de texto) mudou uma linha depois de salvar, `open_network` tira a fonte dessa
+linha e avisa: um registro errado é pior do que nenhum. O arquivo precisa ser um arquivo comum
+dentro das pastas permitidas; um link simbólico nunca é seguido, então `save_network` o recusa
+(`path_not_allowed`, depois de já ter salvado a rede) e `open_network` o ignora com um aviso
+`provenance`. Um arquivo de procedência com mais de 8 MiB não é lido. Quando um arco ou um estado
+mudou depois de registrada a procedência de uma tabela, `save_network` não a salva e lista esses
+nós em `provenanceNotSaved`.
+
 ## Experimente
 
 "Monte uma rede para a taxa de cliques por dispositivo. As contagens por dispositivo e clique são:

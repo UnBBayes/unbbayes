@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -53,7 +55,10 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * <b>Persistence</b> is a side file next to the network file, {@code <file>.provenance.json}
  * (e.g. {@code asia.net.provenance.json}), written by {@code save_network} and read by
  * {@code open_network}. The network file itself is unchanged, so other tools and older versions
- * of UnBBayes read it as before. Rows are keyed there by their parents' states, not by position.
+ * of UnBBayes read it as before. Rows are keyed there by their parents' states, not by position,
+ * and each table's numbers are saved with it, so rows another program changed since lose their
+ * source on open instead of keeping a wrong one. The side file must be a regular file inside the
+ * session's allowed folders, never a symbolic link ({@link #checkedSideFile}).
  * <p>
  * Instances are immutable; the session swaps whole objects, which is what undo needs.
  */
@@ -304,69 +309,150 @@ final class Provenance {
 	// ------------------------------------------------------------------------------------
 	// the side file
 
+	/** The largest side file open_network reads, in bytes, a guard like the network size limit. */
+	static final long MAX_SIDE_FILE_BYTES = 8L * 1024 * 1024;
+	/** A saved row whose numbers differ from the table's by more than this has changed since. */
+	static final double DRIFT_TOLERANCE = 1e-4;
+
 	/** The side file of a network file: {@code <file>.provenance.json}. */
 	static File sideFile(File networkFile) {
 		return new File(networkFile.getPath() + SIDE_FILE_SUFFIX);
 	}
 
 	/**
-	 * Writes the provenance of the session's network next to {@code networkFile}. If no table
-	 * has provenance, removes a side file left from an earlier save instead, because it would
-	 * describe numbers that may have changed.
+	 * The side file of {@code networkFile}, checked like the network file itself: it must be
+	 * inside the session's allowed folders ({@link FileAccess#resolve}, which resolves links),
+	 * and it must not be a symbolic link at all. Otherwise a link planted next to a network
+	 * (by an archive or a cloned repository) would make save_network overwrite, or
+	 * open_network read, a file outside the folders (review of #735).
 	 *
-	 * @return the side file written, or null if none was
-	 * @throws IOException if it cannot be written or the stale one removed
+	 * @param mustExist as in {@link FileAccess#resolve}
+	 * @throws ActionException {@link ActionException#PATH_NOT_ALLOWED} for a link or a path
+	 *                         outside the folders
 	 */
-	static File write(NetworkSession session, File networkFile) throws IOException {
+	static File checkedSideFile(NetworkSession session, File networkFile, boolean mustExist) throws ActionException {
+		File side = sideFile(networkFile);
+		if (Files.isSymbolicLink(side.toPath())) {
+			throw new ActionException(ActionException.PATH_NOT_ALLOWED,
+					side.getName() + " is a symbolic link; provenance is only kept in a regular file",
+					"Remove the link, or save the network under another name.");
+		}
+		return session.getFileAccess().resolve(side.getPath(), mustExist);
+	}
+
+	/** What {@link #write} did. */
+	static final class Saved {
+		/** The side file written; null if none was (no table has provenance). */
+		final File file;
+		/**
+		 * Nodes whose provenance was not saved because it no longer fits their table (an arc or
+		 * a state was added or removed since it was recorded).
+		 */
+		final List<String> notSaved;
+
+		Saved(File file, List<String> notSaved) {
+			this.file = file;
+			this.notSaved = notSaved;
+		}
+	}
+
+	/**
+	 * Writes the provenance of the session's network next to {@code networkFile}, with each
+	 * table's numbers, so open_network can tell rows changed since by another program. If no
+	 * table has provenance, removes a side file left from an earlier save instead, because it
+	 * would describe numbers that may have changed. The side file is checked with
+	 * {@link #checkedSideFile} and written without following links.
+	 *
+	 * @return the file written, if any, and the nodes whose provenance was left out
+	 * @throws IOException     if it cannot be written or the stale one removed
+	 * @throws ActionException if the side file is a link or outside the allowed folders
+	 */
+	static Saved write(NetworkSession session, File networkFile) throws IOException, ActionException {
 		ProbabilisticNetwork net = session.getNetwork();
 		JSONObject nodes = new JSONObject();
+		List<String> notSaved = new ArrayList<String>();
 		for (Node node : net.getNodes()) {
 			CptLayout layout = layoutOrNull(node);
 			Provenance provenance = layout == null ? null : session.provenance(layout);
 			if (provenance == null) {
+				if (layout != null && session.getProvenance(node) != null) {
+					notSaved.add(node.getName());
+				}
 				continue;
 			}
 			JSONObject entry = new JSONObject();
 			entry.put("provenance", provenance.table == null ? JSONObject.NULL : provenance.table());
 			JSONArray rows = new JSONArray();
+			JSONArray probabilities = new JSONArray();
 			for (int r = 0; r < layout.getRowCount(); r++) {
 				if (provenance.hasOwn(r)) {
 					JSONObject own = provenance.own(r);
 					rows.put(new JSONObject().put("given", layout.configuration(r))
 							.put("provenance", own == null ? JSONObject.NULL : own));
 				}
+				JSONArray values = new JSONArray();
+				for (int s = 0; s < layout.getStateCount(); s++) {
+					values.put(NetworkSession.decimal(layout.get(r, s)));
+				}
+				probabilities.put(values);
 			}
 			entry.put("rows", rows);
+			entry.put("probabilities", probabilities);
 			nodes.put(node.getName(), entry);
 		}
-		File side = sideFile(networkFile);
+		File side = checkedSideFile(session, networkFile, false);
 		if (nodes.length() == 0) {
 			Files.deleteIfExists(side.toPath());
-			return null;
+			return new Saved(null, notSaved);
 		}
 		JSONObject doc = new JSONObject().put("format", FORMAT).put("version", VERSION).put("network", net.getName())
 				.put("nodes", nodes);
-		Files.write(side.toPath(), (doc.toString(2) + "\n").getBytes(StandardCharsets.UTF_8));
-		return side;
+		Files.write(side.toPath(), (doc.toString(2) + "\n").getBytes(StandardCharsets.UTF_8),
+				StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE,
+				LinkOption.NOFOLLOW_LINKS);
+		return new Saved(side, notSaved);
+	}
+
+	/** True if {@code networkFile} has a side file: a regular file, not a link. */
+	static boolean hasSideFile(File networkFile) {
+		return Files.isRegularFile(sideFile(networkFile).toPath(), LinkOption.NOFOLLOW_LINKS);
 	}
 
 	/**
 	 * Reads the side file of {@code networkFile}, if there is one, into the session's network.
-	 * Nothing in it stops the network from opening: parts that do not fit (an unknown node, a
-	 * row naming states the node's parents do not have, a malformed entry) are skipped and
-	 * reported.
+	 * Nothing in it stops the network from opening: a side file that is a link, outside the
+	 * allowed folders or larger than {@link #MAX_SIDE_FILE_BYTES} is not read, and parts that do
+	 * not fit (an unknown node, a row naming states the node's parents do not have, a malformed
+	 * entry, rows whose numbers changed since the save) are skipped. Each is reported.
 	 *
 	 * @return the problems found, one sentence each; empty if none or if there is no side file
 	 */
 	static List<String> read(NetworkSession session, File networkFile) {
 		List<String> warnings = new ArrayList<String>();
 		File side = sideFile(networkFile);
-		if (!side.isFile()) {
+		if (!Files.exists(side.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+			return warnings;
+		}
+		File checked;
+		try {
+			checked = checkedSideFile(session, networkFile, true);
+		} catch (ActionException e) {
+			warnings.add("did not read " + side.getName() + ": " + e.getMessage());
 			return warnings;
 		}
 		JSONObject doc;
 		try {
-			doc = new JSONObject(new String(Files.readAllBytes(side.toPath()), StandardCharsets.UTF_8));
+			if (!Files.isRegularFile(checked.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+				warnings.add("did not read " + side.getName() + ": it is not a regular file");
+				return warnings;
+			}
+			long size = Files.size(checked.toPath());
+			if (size > MAX_SIDE_FILE_BYTES) {
+				warnings.add("did not read " + side.getName() + ": it has " + size + " bytes; the limit is "
+						+ MAX_SIDE_FILE_BYTES);
+				return warnings;
+			}
+			doc = new JSONObject(new String(Files.readAllBytes(checked.toPath()), StandardCharsets.UTF_8));
 		} catch (IOException e) {
 			warnings.add("could not read " + side.getName() + ": " + NetworkSession.describe(e));
 			return warnings;
@@ -404,6 +490,12 @@ final class Provenance {
 			warnings.add("provenance of " + name + " skipped: the network has no chance node named " + name);
 			return;
 		}
+		JSONArray saved = entry.optJSONArray("probabilities");
+		if (saved != null && saved.length() != layout.getRowCount()) {
+			warnings.add("provenance of " + name + " skipped: it was saved for a table of " + saved.length()
+					+ " rows; the table now has " + layout.getRowCount());
+			return;
+		}
 		JSONObject table = stored(name, entry.opt("provenance"), null, layout);
 		JSONObject[] rows = new JSONObject[layout.getRowCount()];
 		JSONArray listed = entry.optJSONArray("rows");
@@ -428,7 +520,41 @@ final class Provenance {
 			rows[index] = value == null || value == JSONObject.NULL ? UNSOURCED
 					: stored(name + ".rows[" + i + "]", value, null, layout);
 		}
-		session.putProvenance(node, new Provenance(layout, table, rows));
+		// rows another program changed since the save: a wrong record is worse than none
+		List<String> changed = new ArrayList<String>();
+		for (int r = 0; saved != null && r < rows.length; r++) {
+			if (drifted(layout, r, saved.optJSONArray(r))) {
+				rows[r] = UNSOURCED;
+				changed.add(layout.describeRow(r));
+			}
+		}
+		if (!changed.isEmpty()) {
+			warnings.add("provenance of " + name + ": " + changed.size() + " of " + rows.length + " row"
+					+ (rows.length == 1 ? "" : "s") + " changed since it was saved, so their source was dropped ("
+					+ String.join("; ", changed) + ")");
+		}
+		Provenance read = new Provenance(layout, table, rows);
+		boolean any = false;
+		for (int r = 0; r < rows.length; r++) {
+			any |= read.sourceOf(r) != null;
+		}
+		if (any) {
+			session.putProvenance(node, read);
+		}
+	}
+
+	/** True if row {@code r} of the table differs from the numbers saved with its provenance. */
+	private static boolean drifted(CptLayout layout, int r, JSONArray saved) {
+		if (saved == null || saved.length() != layout.getStateCount()) {
+			return true;
+		}
+		for (int s = 0; s < layout.getStateCount(); s++) {
+			double value = saved.optDouble(s, Double.NaN);
+			if (!(Math.abs(value - layout.get(r, s)) <= DRIFT_TOLERANCE)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** An entry as stored in the side file, checked like arguments; counts are kept as they are. */

@@ -134,8 +134,8 @@ public final class NetworkActions {
 				warnings.put(new JSONObject().put("code", "provenance").put("message", warning));
 			}
 			data.put("warnings", warnings);
-			File side = Provenance.sideFile(file);
-			data.put("provenanceFile", side.isFile() ? side.getPath() : JSONObject.NULL);
+			data.put("provenanceFile", Provenance.hasSideFile(file) ? Provenance.sideFile(file).getPath()
+					: JSONObject.NULL);
 			return ok("Opened " + file.getName() + ": " + net.getNodeCount() + " nodes and "
 					+ net.getEdges().size() + " arcs. " + tablesSentence(session), data, false);
 		}
@@ -186,9 +186,12 @@ public final class NetworkActions {
 				throw new ActionException(ActionException.IO_ERROR,
 						"could not save " + file.getName() + ": " + NetworkSession.describe(e), null, e);
 			}
-			File side;
+			Provenance.Saved side;
 			try {
 				side = Provenance.write(session, file);
+			} catch (ActionException e) {
+				throw new ActionException(e.getCode(), "saved " + file.getName() + " but did not write "
+						+ Provenance.sideFile(file).getName() + ": " + e.getMessage(), e.getHint(), e);
 			} catch (Exception e) {
 				throw new ActionException(ActionException.IO_ERROR, "saved " + file.getName()
 						+ " but could not write " + Provenance.sideFile(file).getName() + ": "
@@ -197,10 +200,14 @@ public final class NetworkActions {
 			session.setFile(file);
 			List<String> defaults = session.nodesWithDefaultTables();
 			JSONObject data = new JSONObject().put("path", file.getPath()).put("nodeCount", net.getNodeCount());
-			data.put("provenanceFile", side == null ? JSONObject.NULL : side.getPath());
+			data.put("provenanceFile", side.file == null ? JSONObject.NULL : side.file.getPath());
+			data.put("provenanceNotSaved", new JSONArray(side.notSaved));
 			data.put("defaultTables", new JSONArray(defaults));
 			return ok("Saved " + net.getName() + " to " + file.getName() + "."
-					+ (defaults.isEmpty() ? "" : " Tables still at their defaults: " + defaults + "."), data, false);
+					+ (defaults.isEmpty() ? "" : " Tables still at their defaults: " + defaults + ".")
+					+ (side.notSaved.isEmpty() ? "" : " The provenance of " + side.notSaved + " was not saved: "
+							+ "an arc or a state changed since it was recorded, so it no longer fits the table."),
+					data, false);
 		}
 	}
 

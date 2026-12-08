@@ -172,6 +172,14 @@ when it is there and reports parts that no longer fit as warnings with the code 
 save without any provenance removes an earlier side file, which would describe old numbers. The
 editor does not read or write the side file yet.
 
+The side file also keeps each table's numbers. If another program (the editor, Hugin, a text
+editor) changed a row since the save, `open_network` drops that row's source and says so, since a
+wrong record is worse than none. The side file must be a regular file inside the allowed folders:
+a symbolic link is never followed, so `save_network` refuses it (`path_not_allowed`, after the
+network itself was saved) and `open_network` skips it with a `provenance` warning. A side file
+over 8 MiB is not read. When an arc or a state changed since a table's provenance was recorded,
+`save_network` leaves that provenance out and names the nodes in `provenanceNotSaved`.
+
 **Evidence** (`set_evidence`, and `evidence` in `query`): a state name (`"yes"`), a state ruled
 out (`{"not": "yes"}`) or soft evidence (`{"likelihood": [0.8, 0.2]}`, one weight per state).
 

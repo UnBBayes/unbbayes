@@ -8,9 +8,12 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.io.IOException;
+import java.util.Collections;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -445,5 +448,104 @@ public class ProvenanceTest extends ActionTestSupport {
 		JSONObject after = ok("check_network", null);
 		assertEquals(2, after.getJSONObject("provenance").getJSONObject("Test").getInt("llm"));
 		assertEquals(before.getInt("count"), after.getInt("count"));
+	}
+
+	/**
+	 * Review of #735: a side file that is a symbolic link pointing outside the allowed folder is
+	 * neither written (save_network refuses, the target is untouched, a dangling link creates no
+	 * file) nor read (open_network warns and opens the network without it).
+	 */
+	@Test
+	public void sideFileLinkOutsideTheFolderIsNeitherWrittenNorRead() throws Exception {
+		File allowed = folder.newFolder("allowed");
+		File outside = folder.newFolder("outside");
+		File victim = new File(outside, "victim.json");
+		Files.write(victim.toPath(), "keep me".getBytes(StandardCharsets.UTF_8));
+		File link = new File(allowed, "d.net" + Provenance.SIDE_FILE_SUFFIX);
+		try {
+			Files.createSymbolicLink(link.toPath(), victim.toPath());
+		} catch (UnsupportedOperationException | IOException | SecurityException e) {
+			Assume.assumeNoException("symbolic links cannot be made here", e);
+		}
+		session.setFileAccess(FileAccess.within(Collections.singletonList(allowed)));
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.01, 0.99], 'source': 'user'}");
+		ActionException refused = fails(ActionException.PATH_NOT_ALLOWED, "save_network",
+				"{'path': '" + new File(allowed, "d.net").getPath() + "'}");
+		assertTrue(refused.getMessage(), refused.getMessage().contains("did not write"));
+		assertEquals("keep me", new String(Files.readAllBytes(victim.toPath()), StandardCharsets.UTF_8));
+
+		// a save without provenance must not delete through the link either
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.01, 0.99]}");
+		fails(ActionException.PATH_NOT_ALLOWED, "save_network", "{'path': '" + new File(allowed, "d.net").getPath() + "'}");
+		assertTrue(victim.isFile());
+		assertTrue(Files.isSymbolicLink(link.toPath()));
+
+		// reading: the target holds valid provenance, yet it is not read
+		JSONObject planted = new JSONObject().put("format", Provenance.FORMAT).put("version", 1).put("nodes",
+				new JSONObject().put("Disease", new JSONObject().put("provenance", new JSONObject().put("source", "data"))));
+		Files.write(victim.toPath(), planted.toString().getBytes(StandardCharsets.UTF_8));
+		JSONObject opened = ok("open_network", "{'path': '" + new File(allowed, "d.net").getPath() + "'}");
+		assertTrue(opened.getJSONArray("warnings").toString(), opened.getJSONArray("warnings").toString().contains("did not read"));
+		assertTrue(opened.isNull("provenanceFile"));
+		assertFalse(ok("get_cpt", "{'node': 'Disease'}").has("provenance"));
+
+		// a dangling link: saving must not create its target
+		File missing = new File(outside, "created.json");
+		File dangling = new File(allowed, "e.net" + Provenance.SIDE_FILE_SUFFIX);
+		Files.createSymbolicLink(dangling.toPath(), missing.toPath());
+		ok("set_cpt", "{'node': 'Disease', 'probabilities': [0.01, 0.99], 'source': 'user'}");
+		fails(ActionException.PATH_NOT_ALLOWED, "save_network", "{'path': '" + new File(allowed, "e.net").getPath() + "'}");
+		assertFalse(missing.exists());
+	}
+
+	/** Rows another program changed after the save lose their source on open, with a warning. */
+	@Test
+	public void rowsChangedSinceTheSaveLoseTheirSource() throws Exception {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Test', 'source': 'literature', 'probabilities': [[0.9, 0.1], [0.05, 0.95]]}");
+		File file = new File(folder.getRoot(), "drift.net");
+		ok("save_network", "{'path': '" + file.getPath() + "'}");
+		// another program (here NetIO directly, as the editor would) changes one row and keeps the side file
+		NetworkSession other = new NetworkSession();
+		assertTrue(actions.run(other, "open_network", json("{'path': '" + file.getPath() + "'}")).isOk());
+		assertTrue(actions.run(other, "set_cpt", json("{'node': 'Test', 'probabilities': [[0.9, 0.1], [0.2, 0.8]]}")).isOk());
+		new unbbayes.io.NetIO().save(file, other.getNetwork());
+		assertTrue(Provenance.hasSideFile(file));
+
+		JSONObject opened = ok("open_network", "{'path': '" + file.getPath() + "'}");
+		String warnings = opened.getJSONArray("warnings").toString();
+		assertTrue(warnings, warnings.contains("changed since it was saved"));
+		JSONObject test = ok("get_cpt", "{'node': 'Test'}");
+		assertEquals("literature", test.getJSONObject("provenance").getString("source"));
+		assertTrue(test.getJSONArray("rows").getJSONObject(1).isNull("provenance"));
+		assertFalse(test.getJSONArray("rows").getJSONObject(0).has("provenance"));
+	}
+
+	/** save_network names the tables whose provenance no longer fits and was left out. */
+	@Test
+	public void saveNamesProvenanceNotSaved() throws Exception {
+		buildDiseaseTest();
+		ok("set_cpt", "{'node': 'Test', 'source': 'literature', 'probabilities': [[0.9, 0.1], [0.05, 0.95]]}");
+		ok("add_node", "{'name': 'Age', 'states': ['young', 'old']}");
+		ok("add_edge", "{'from': 'Age', 'to': 'Test'}");
+		ActionResult saved = actions.run(session, "save_network",
+				json("{'path': '" + new File(folder.getRoot(), "n.net").getPath() + "'}"));
+		assertTrue(saved.toString(), saved.isOk());
+		assertEquals("[\"Test\"]", saved.getData().getJSONArray("provenanceNotSaved").toString());
+		assertTrue(saved.getSummary(), saved.getSummary().contains("was not saved"));
+	}
+
+	/** A side file over the size limit is not read; the network still opens. */
+	@Test
+	public void oversizedSideFileIsNotRead() throws Exception {
+		buildDiseaseTest();
+		File file = new File(folder.getRoot(), "big.net");
+		ok("save_network", "{'path': '" + file.getPath() + "'}");
+		byte[] big = new byte[(int) Provenance.MAX_SIDE_FILE_BYTES + 1];
+		java.util.Arrays.fill(big, (byte) ' ');
+		Files.write(Provenance.sideFile(file).toPath(), big);
+		JSONObject opened = ok("open_network", "{'path': '" + file.getPath() + "'}");
+		assertTrue(opened.getJSONArray("warnings").toString(), opened.getJSONArray("warnings").toString().contains("the limit is"));
 	}
 }
