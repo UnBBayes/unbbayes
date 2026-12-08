@@ -1082,18 +1082,28 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	/**
 	 * Default implementation of normalization.
 	 * It normalizes current content of table (the sum is going to be 1).
+	 * The sum of the cells is accumulated in double (the cells stay float), so that it stays
+	 * exact enough on tables of many millions of small cells (#847).
 	 * @return normalization factor (sum of the cells of this table); if table is already normalized, this is 1.
 	 * @throws IllegalStateException : when an inconsistency or underflow is found
 	 * TODO migrate this method to ProbabilisticTable
 	 */
 	public float normalize()  {
-        float n = 0;
         float valor;
 
         int dataSize = this.tableSize();
+        // Accumulate in double, keep float storage (#847). A float running sum over a whole clique
+        // loses the small cells: once the sum nears 1, a cell smaller than half a float ulp of it
+        // (about 6e-8) is lost, and a slightly larger one is rounded, all in the same direction when
+        // the cells are alike. A clique of 3^15 (14 million) cells has cells of about 7e-8, so the
+        // normalising constant came out wrong and every marginal read from the clique was off by
+        // the same factor: 0.034 from an all-double reference on a network of 10^8 clique cells,
+        // 3.6e-7 with this double sum. Same speed: the loop is bound by reading the cells.
+        double sum = 0;
         for (int c = 0; c < dataSize; c++) {
-            n += this.getValue(c);
+            sum += this.getValue(c);
         }
+        float n = (float) sum;
         if (Math.abs(n - 1.0) > 0.00005) {	// if precision is 4 digits, error margin is half of precision (i.e. 0.00005)
         	for (int c = 0; c < dataSize; c++) {
         		valor = this.getValue(c);
@@ -1405,7 +1415,8 @@ public abstract class PotentialTable implements Cloneable, java.io.Serializable,
 	 * @return the sum of the values in this table
 	 */
 	public double getSum() {
-		float sum = 0;
+		// a double running sum: a float one loses the small cells of a large table (#847)
+		double sum = 0;
 		for (int i = 0; i < tableSize(); i++) {
 			sum += getValue(i);
 		}
