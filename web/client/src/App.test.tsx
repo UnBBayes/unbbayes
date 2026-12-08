@@ -26,7 +26,8 @@ describe('App', () => {
     const failing = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
     render(<App messages={messagesFor('pt')} fetcher={failing} />);
 
-    expect(screen.getByRole('heading').textContent).toBe('UnBBayes');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('UnBBayes');
+    expect(screen.getByRole('heading', { name: 'Redes bayesianas, no navegador' })).toBeTruthy();
     expect(await screen.findByText(/Não foi possível acessar o serviço/)).toBeTruthy();
   });
 });
@@ -34,12 +35,18 @@ describe('App', () => {
 describe('Home', () => {
   const info = { service: 'unbbayes-web-server', actions: ['query'], staticBuffersOff: true };
 
-  /** A fetch that answers /api/info, and {@code other} for every other call, which it records. */
-  function service(other: () => Response) {
+  /**
+   * A fetch that answers /api/info and the list of networks, and {@code other} for every other
+   * call, which it records.
+   */
+  function service(other: () => Response, networks: () => Response = () => Response.json([])) {
     const calls: { url: string; init?: RequestInit }[] = [];
     const fetcher = ((url: string, init?: RequestInit) => {
       if (url === '/api/info') {
         return Promise.resolve(Response.json(info));
+      }
+      if (url.startsWith('/api/networks?')) {
+        return Promise.resolve(networks());
       }
       calls.push({ url, init });
       return Promise.resolve(other());
@@ -109,5 +116,60 @@ describe('Home', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe('O arquivo é grande demais: o serviço aceita arquivos de até 5 MB.'),
     );
+  });
+
+  it('lists the networks on the server, each a link to its editor', async () => {
+    const listed = [
+      { id: 'a b', name: 'Chest-clinic', version: 12, created: '2026-12-08T09:00:00Z', lastChange: new Date(Date.now() - 3 * 60_000).toISOString() },
+      { id: 'n2', name: null, version: 1, created: '2026-12-01T09:00:00Z', lastChange: '2026-12-01T09:00:00Z' },
+    ];
+    const { fetcher } = service(() => Response.json({}), () => Response.json(listed));
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={vi.fn()} />);
+
+    const first = await screen.findByRole('link', { name: /Chest-clinic/ });
+    expect(first.getAttribute('href')).toBe('?network=a%20b');
+    expect(first.textContent).toContain('12 edits');
+    expect(first.textContent).toContain('3 minutes ago');
+    expect(screen.getByRole('link', { name: /Untitled/ }).textContent).toContain('1 edit');
+  });
+
+  it('says when there are no networks yet, or the list cannot be read', async () => {
+    const empty = service(() => Response.json({}));
+    const { unmount } = render(<App messages={messagesFor('en')} fetcher={empty.fetcher} open={vi.fn()} />);
+    expect(await screen.findByText(/No networks yet/)).toBeTruthy();
+    unmount();
+
+    const down = service(() => Response.json({}), () => new Response('', { status: 500 }));
+    render(<App messages={messagesFor('pt')} fetcher={down.fetcher} open={vi.fn()} />);
+    expect(await screen.findByText('Não foi possível ler a lista de redes.')).toBeTruthy();
+  });
+
+  it('opens an example by importing its file from the repository', async () => {
+    const { calls, fetcher } = service(() => Response.json({ id: 'asia', version: 1, data: { warnings: [] } }, { status: 201 }));
+    const open = vi.fn();
+    render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
+
+    expect(screen.getByText('37 nodes · monitoring')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Chest clinic (Asia)' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith('asia'));
+    expect(calls[0].url).toBe('/api/networks/import');
+    const file = (calls[0].init!.body as FormData).get('file') as File;
+    expect(file.name).toBe('asia.net');
+    expect(await file.text()).toContain('Dyspnoea');
+  });
+
+  it('imports a file dropped anywhere on the page', async () => {
+    const { calls, fetcher } = service(() => Response.json({ id: 'w', version: 1, data: { warnings: [] } }, { status: 201 }));
+    const open = vi.fn();
+    const { container } = render(<App messages={messagesFor('en')} fetcher={fetcher} open={open} />);
+
+    const page = container.querySelector('.home-page')!;
+    const file = new File(['net {}'], 'WetGrass.xml');
+    fireEvent.dragOver(page, { dataTransfer: { files: [file] } });
+    expect(page.className).toContain('dropping');
+    fireEvent.drop(page, { dataTransfer: { files: [file] } });
+    await waitFor(() => expect(open).toHaveBeenCalledWith('w'));
+    expect(calls[0].url).toBe('/api/networks/import');
+    expect(page.className).not.toContain('dropping');
   });
 });
