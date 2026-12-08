@@ -1,0 +1,71 @@
+[INFO] Reactor Build Order:
+[ERROR] Tests run: 10, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.127 s <<< FAILURE! -- in unbbayes.learning.LearningAlgorithmsGoldenTest
+[ERROR] unbbayes.learning.LearningAlgorithmsGoldenTest.bWithMdl -- Time elapsed: 0.009 s <<< FAILURE!
+[WARNING] Tests run: 9, Failures: 0, Errors: 0, Skipped: 4, Time elapsed: 2.248 s -- in unbbayes.learning.TextModeLearningToolkitTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.035 s -- in unbbayes.learning.bench.DiscreteBayesNetTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.154 s -- in unbbayes.learning.bench.LearningBenchmarkTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.learning.bench.StructureMetricsTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.learning.LearningToolkitEMTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in unbbayes.learning.virtualevidence.CSVLikelihoodEvidenceParameterLearningTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in unbbayes.learning.TanWithoutBSearchTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in unbbayes.learning.ParameterLearningParentsChangeTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.learning.LearningToolkitMissingDataTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.240 s -- in unbbayes.learning.HillClimbingBDeuTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in unbbayes.learning.ConstructionControllerLoadErrorTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in unbbayes.learning.CLTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in unbbayes.docs.LearningPageTest
+[ERROR] Tests run: 69, Failures: 1, Errors: 0, Skipped: 4
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.090 s -- in unbbayes.prm.util.DynamicTableHelperTest
+[ERROR] Tests run: 4, Failures: 0, Errors: 4, Skipped: 0, Time elapsed: 0.059 s <<< FAILURE! -- in unbbayes.prm.util.PathFinderTest
+[ERROR] unbbayes.prm.util.PathFinderTest.testInversePath -- Time elapsed: 0.053 s <<< ERROR!
+[ERROR] unbbayes.prm.util.PathFinderTest.testDirectPath -- Time elapsed: 0.002 s <<< ERROR!
+[ERROR] unbbayes.prm.util.PathFinderTest.testDoubleReferenceToSameTable -- Time elapsed: 0.001 s <<< ERROR!
+[ERROR] unbbayes.prm.util.PathFinderTest.testIndirectPath -- Time elapsed: 0.001 s <<< ERROR!
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.588 s -- in unbbayes.prm.controller.dao.imp.DBControllerImpUrlTest
+[ERROR] Tests run: 9, Failures: 9, Errors: 0, Skipped: 0, Time elapsed: 0.016 s <<< FAILURE! -- in unbbayes.prm.controller.prm.PrmCompilerTest
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testSimpleFKtoFKChildRelationship -- Time elapsed: 0.002 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testParentRoute -- Time elapsed: 0.002 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testRouteMultiParents -- Time elapsed: 0.001 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testChildRoute -- Time elapsed: 0.001 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testInverseChildRoute -- Time elapsed: 0.001 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testIntrinsicRel -- Time elapsed: 0.002 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testHasTerroristCrew -- Time elapsed: 0.001 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testSimpleFKtoFKParentRelationship -- Time elapsed: 0.002 s <<< FAILURE!
+[ERROR] unbbayes.prm.controller.prm.PrmCompilerTest.testRelatedPerson -- Time elapsed: 0.001 s <<< FAILURE!
+[ERROR] Tests run: 22, Failures: 9, Errors: 4, Skipped: 0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s -- in unbbayes.learning.incrementalLearning.util.ILToolkitTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in unbbayes.learning.incrementalLearning.io.ILIOSerializationFilterTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.310 s -- in unbbayes.learning.incrementalLearning.io.ILIOSaveTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.learning.incrementalLearning.controller.ILControllerTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in unbbayes.learning.incrementalLearning.gui.extension.IncrementalLearningModuleNameTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.111 s -- in unbbayes.docs.IncrementalLearningPageTest
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.209 s -- in unbbayes.datamining.utils.ModelObjectInputTest
+[WARNING] Tests run: 11, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 12.55 s -- in unbbayes.datamining.discretize.DiscretizationTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.datamining.gui.UnBMinerTextsTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0 s -- in unbbayes.datamining.evaluation.EvaluationOutputTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in unbbayes.datamining.classifiers.NaiveBayesLaplaceTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in unbbayes.docs.DataMiningPageTest
+[WARNING] Tests run: 31, Failures: 0, Errors: 0, Skipped: 1
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.272 s - in unbbayes.prs.sbn.IterativeJunctionTreeSBNAlgorithmTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s - in unbbayes.prs.sbn.MarginalOpinionEstimatorImplTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s - in unbbayes.prs.sbn.sensitivity.WhatIfSBNSensitivityAnalysisTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s - in unbbayes.prs.sbn.OpinionTableBuilderTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.095 s - in unbbayes.docs.SbnPageTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.159 s - in unbbayes.prs.sbn.RunnableSBNParameterLearningTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.171 s - in unbbayes.prs.sbn.MainTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s - in unbbayes.learning.preprocessor.NodeNamePreprocessorTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.822 s - in unbbayes.web.sbn.springframework.boot.SBNRestControllerTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Reactor Summary:
+[INFO] UnBBayes Learning 1.5.10-SNAPSHOT .................. SUCCESS [  5.218 s]
+[INFO] Probabilistic Relational Model with Reference Uncertainty 0.2.4-SNAPSHOT SUCCESS [  1.330 s]
+[INFO] UnBBayes Incremental Learning 1.2.5-SNAPSHOT ....... SUCCESS [  0.916 s]
+[INFO] UnBMiner 1.2.8-SNAPSHOT ............................ SUCCESS [ 13.863 s]
+[INFO] UnBBayes-SBN Parent project 0.1.3-SNAPSHOT ......... SUCCESS [  0.002 s]
+[INFO] UnBBayes-SBN plug-in 0.1.3-SNAPSHOT ................ SUCCESS [  1.365 s]
+[INFO] UnBBayes-SBN CLI 0.1.3-SNAPSHOT .................... SUCCESS [  8.177 s]
+[INFO] UnBBayes-SBN server 0.1.3-SNAPSHOT ................. SUCCESS [  3.368 s]
+[INFO] BUILD SUCCESS

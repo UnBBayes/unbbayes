@@ -1,0 +1,28 @@
+Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.195 s -- in unbbayes.docs.FileFormatsPageTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in unbbayes.docs.FirstNetworkPageTest
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in unbbayes.docs.InfluenceDiagramPageTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in unbbayes.docs.TutorialPageTest
+BUILD SUCCESS
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.268 s -- in unbbayes.docs.LearningPageTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.787 s -- in unbbayes.docs.MetaphorPageTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.609 s -- in unbbayes.docs.AfinMetaphorPageTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.328 s -- in unbbayes.docs.IncrementalJunctionTreePageTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.141 s -- in unbbayes.docs.NoisyMaxPageTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.179 s -- in unbbayes.docs.MSBNPageTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.642 s -- in unbbayes.docs.MebnPageTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.122 s -- in unbbayes.docs.PrmPageTest
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.654 s -- in unbbayes.docs.MlnPageTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.124 s -- in unbbayes.docs.UmpstPageTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.333 s -- in unbbayes.docs.IncrementalLearningPageTest
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.495 s -- in unbbayes.docs.DataMiningPageTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.51 s - in unbbayes.docs.SbnPageTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.154 s -- in unbbayes.docs.OOBNPageTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.844 s -- in unbbayes.docs.ApproximateInferencePageTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.149 s -- in unbbayes.docs.MostProbableExplanationPageTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.503 s -- in unbbayes.docs.MebnNoisyMaxPageTest
+Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.911 s -- in unbbayes.docs.Prowl2PageTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 16.03 s -- in unbbayes.docs.MebnGibbsPageTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 62.88 s -- in unbbayes.docs.Prowl2ProtegePageTest
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 6.925 s -- in unbbayes.docs.MedgPageTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.51 s -- in unbbayes.docs.Prowl2RlPageTest
+BUILD SUCCESS

@@ -1,0 +1,37 @@
+== Building the core download and the modules
+== Packaging each module's ZIP
+  no ZIP for unbbayes.server.springframework.boot: No assembly descriptors found. -> [Help 1]
+  no ZIP for unbbayes.sample.helloworld: Error reading assemblies: Error locating assembly descriptor: dist.xml
+  no ZIP for unbbayes.prs.sbn/cli: No assembly descriptors found. -> [Help 1]
+  no ZIP for unbbayes.prs.sbn/server: No assembly descriptors found. -> [Help 1]
+== Summary
+OK   unbbayes.datamining-1.2.8-SNAPSHOT-dist (with unbbayes.learning-1.5.10-SNAPSHOT-dist)
+OK   unbbayes.gui.mebn.ontology.protege-1.2.12-SNAPSHOT-dist (with unbbayes.prs.mebn-1.20.19-SNAPSHOT-dist)
+OK   unbbayes.gui.mebn.prowl2rl-1.0.8-SNAPSHOT-dist (with unbbayes.prs.mebn-1.20.19-SNAPSHOT-dist unbbayes.gui.mebn.ontology.protege-1.2.12-SNAPSHOT-dist)
+OK   unbbayes.learning-1.5.10-SNAPSHOT-dist
+OK   unbbayes.learning.incrementalLearning-1.2.5-SNAPSHOT-dist (with unbbayes.learning-1.5.10-SNAPSHOT-dist)
+OK   unbbayes.metaphor-1.2.2-SNAPSHOT-dist
+OK   unbbayes.metaphor.afin-1.2.1-SNAPSHOT-dist
+OK   unbbayes.model.umpst-1.1.6-SNAPSHOT-dist
+OK   unbbayes.oobn.resources.ja-1.1.0-SNAPSHOT-dist (with unbbayes.prs.oobn-1.3.5-SNAPSHOT-dist unbbayes.prs.msbn-1.1.4-SNAPSHOT-dist)
+OK   unbbayes.plugin.module.stub-1.0.0-dist
+OK   unbbayes.prs.bn.incrementalJT-1.0.4-SNAPSHOT-dist
+OK   unbbayes.prs.bn.inference.extension.JunctionTreeLPEAlgorithm-2.0.2-SNAPSHOT-dist (with unbbayes.prs.bn.incrementalJT-1.0.4-SNAPSHOT-dist)
+OK   unbbayes.prs.bn.inference.extension.NoisyMax-0.1.3-SNAPSHOT-dist
+OK   unbbayes.prs.mebn-1.20.19-SNAPSHOT-dist
+OK   unbbayes.prs.mebn.ontology.prowl2.textmode-1.0.3-SNAPSHOT-dist (with unbbayes.prs.mebn-1.20.19-SNAPSHOT-dist)
+OK   unbbayes.prs.mebn.simulation.sampling.GibbsSampling-0.1.4-SNAPSHOT-dist (with unbbayes.prs.mebn-1.20.19-SNAPSHOT-dist unbbayes.simulation.sampling.GibbsSampling-1.3.3-SNAPSHOT-dist unbbayes.simulation.montecarlo.sampling-1.1.2-SNAPSHOT-dist)
+OK   unbbayes.prs.mebn.ssbn.noisymax-0.0.3-SNAPSHOT-dist (with unbbayes.prs.mebn-1.20.19-SNAPSHOT-dist unbbayes.prs.bn.inference.extension.NoisyMax-0.1.3-SNAPSHOT-dist)
+SKIP unbbayes.prs.mebn.ssbn.ssmsbn-1.0.0-dist (no plugin.xml: not a plug-in)
+OK   unbbayes.prs.medg-0.0.5-SNAPSHOT-dist (with unbbayes.prs.mebn-1.20.19-SNAPSHOT-dist unbbayes.gui.mebn.ontology.protege-1.2.12-SNAPSHOT-dist)
+OK   unbbayes.prs.mln-1.0.6-SNAPSHOT-dist
+OK   unbbayes.prs.msbn-1.1.4-SNAPSHOT-dist
+OK   unbbayes.prs.oobn-1.3.5-SNAPSHOT-dist (with unbbayes.prs.msbn-1.1.4-SNAPSHOT-dist)
+OK   unbbayes.prs.prm-0.1.1-SNAPSHOT-dist
+OK   unbbayes.prs.prm2-0.2.4-SNAPSHOT-dist
+OK   unbbayes.prs.sbn.plugin-0.1.3-SNAPSHOT-dist (with unbbayes.learning-1.5.10-SNAPSHOT-dist)
+OK   unbbayes.simulation.likelihoodweighting.inference-1.2.0-SNAPSHOT-dist (with unbbayes.simulation.montecarlo.sampling-1.1.2-SNAPSHOT-dist)
+OK   unbbayes.simulation.montecarlo.sampling-1.1.2-SNAPSHOT-dist
+OK   unbbayes.simulation.sampling.GibbsSampling-1.3.3-SNAPSHOT-dist (with unbbayes.simulation.montecarlo.sampling-1.1.2-SNAPSHOT-dist)
+ok=27 failed=0 known=0 skipped=1
+tools/plugin-check/check-plugins.sh  308.78s user 34.80s system 643% cpu 53.422 total

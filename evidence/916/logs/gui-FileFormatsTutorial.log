@@ -1,0 +1,10 @@
+Note: <repo>/tools/docs-screenshots/MebnTutorial.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+wrote <repo>/target/916-shots/FileFormatsTutorial/light/01-open.png
+wrote <repo>/target/916-shots/FileFormatsTutorial/light/02-compiled.png
+wrote <repo>/target/916-shots/FileFormatsTutorial/light/03-save-as.png
+wrote <repo>/target/916-shots/FileFormatsTutorial/light/04-saved.png
+wrote <repo>/target/916-shots/FileFormatsTutorial/light/05-dne-refused.png
+wrote <repo>/target/916-shots/FileFormatsTutorial/light/06-xml.png
+wrote <repo>/target/916-shots/FileFormatsTutorial/light/07-gz.png
+660K	<repo>/target/916-shots/FileFormatsTutorial/light

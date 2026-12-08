@@ -1,0 +1,12 @@
+Note: <repo>/tools/docs-screenshots/MebnTutorial.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/01-network-file.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/02-frontier-set.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/03-training-set.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/04-structure.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/05-save-network.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/06-save-frontier-set.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/07-structure.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/08-updated.png
+wrote <repo>/target/916-shots/IncrementalLearningTutorial/light/09-visit.png
+460K	<repo>/target/916-shots/IncrementalLearningTutorial/light

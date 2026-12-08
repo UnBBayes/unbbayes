@@ -1,0 +1,7 @@
+Picked up JAVA_TOOL_OPTIONS: 
+log4j:WARN No appenders could be found for logger (org.java.plugin.ObjectFactory).
+log4j:WARN Please initialize the log4j system properly.
+log4j:WARN See http://logging.apache.org/log4j/1.2/faq.html#noconfig for more info.
+T=0.092410885,0.9075891
+L=0.48871133,0.51128864
+B=0.50632614,0.4936738

@@ -1,0 +1,9 @@
+Note: <repo>/tools/docs-screenshots/MebnTutorial.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+wrote <repo>/target/916-shots/ApproximateInferenceTutorial/light/01-sample-size.png
+wrote <repo>/target/916-shots/ApproximateInferenceTutorial/light/02-saved.png
+wrote <repo>/target/916-shots/ApproximateInferenceTutorial/light/03-options-lw.png
+wrote <repo>/target/916-shots/ApproximateInferenceTutorial/light/04-lw.png
+wrote <repo>/target/916-shots/ApproximateInferenceTutorial/light/05-options-gibbs.png
+wrote <repo>/target/916-shots/ApproximateInferenceTutorial/light/06-gibbs.png
+252K	<repo>/target/916-shots/ApproximateInferenceTutorial/light
