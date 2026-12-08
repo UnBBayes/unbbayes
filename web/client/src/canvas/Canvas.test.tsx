@@ -382,6 +382,29 @@ describe('Canvas', () => {
     expect((inspector.getByRole('button', { name: 'Soft evidence…' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('opens the analysis panel from the rail in place of the inspector, and rings the nodes a result is about (#907)', async () => {
+    render(<Canvas store={store} messages={messagesFor('en')} />);
+    join();
+    fireEvent.click(screen.getByTestId('node-Rain').querySelector('.belief-title')!);
+    expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show the analysis panel' }));
+    expect(screen.queryByRole('complementary', { name: 'Node Rain' })).toBeNull();
+    const panel = within(screen.getByRole('complementary', { name: 'Analysis' }));
+
+    fireEvent.click(panel.getByRole('tab', { name: 'Check' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Check network' }));
+    const op = socket.sent.filter((m) => m.action === 'check_network').at(-1)!;
+    await act(async () =>
+      socket.answer('accepted', op, 3, { logged: false, result: { ok: true, action: 'check_network', data: { count: 1, compiles: true, notListed: 0, problems: [{ node: 'WetGrass', kind: 'default_table', problem: 'p', fix: 'f' }] } } }),
+    );
+    expect(screen.getByTestId('node-WetGrass').className).toContain('highlighted');
+    expect(screen.getByTestId('node-Rain').className).not.toContain('highlighted');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide the analysis panel', pressed: true }));
+    expect(screen.getByTestId('node-WetGrass').className).not.toContain('highlighted');
+    expect(screen.getByRole('complementary', { name: 'Node Rain' })).toBeTruthy();
+  });
+
   describe('evidence panel (#900)', () => {
     beforeEach(() => localStorage.removeItem('unbbayes.leftPanel'));
     afterEach(() => localStorage.removeItem('unbbayes.leftPanel'));

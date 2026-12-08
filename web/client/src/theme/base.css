@@ -91,6 +91,11 @@ button:not([class]):disabled,
   color: var(--ub-on-accent);
 }
 
+/* the hover above would turn a primary button's fill pale under its light text */
+.ub-button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ub-accent) 85%, var(--ub-text));
+}
+
 input[type='text'],
 input[type='number'],
 input:not([type]),
