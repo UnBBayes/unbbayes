@@ -11,7 +11,8 @@ issue #525). Phase 1, the service, is tracked in #715.
     (`unbbayes.web.queue-capacity`, 64 by default). A network is reloaded by replaying its log.
   - `ws://host/ws/networks/{id}?since=v&author=a` is the editing protocol
     (`unbbayes.web.editing.EditingHandler`): send `{type: "op", clientOpId, baseVersion, action,
-    args}`, get `accepted` / `rejected` / `busy`; other clients' accepted ops arrive as `op`, and
+    args}`, get `accepted` / `rejected` / `busy`. A client joining with `since` 0 first gets the network's
+    whole `state`; other clients' accepted ops arrive as `op`, and
     beliefs as `beliefs` with the version they were computed for. Browsers may connect from the
     server's own origin unless `unbbayes.web.allowed-origins` lists others.
 
@@ -45,5 +46,20 @@ The PostgreSQL tests use Testcontainers, so `mvn test` needs Docker.
 
 CI builds `web/` in the Web workflow (`.github/workflows/web.yml`), only when a push or PR changes
 `web/`, the core's sources, the root `pom.xml` or the workflow itself.
+
+## Run everything with Docker
+
+To try the whole web version on one computer (the service, the editor and PostgreSQL), with
+only Docker installed:
+
+```sh
+cd web
+docker compose up --build           # first build takes a few minutes; then http://localhost:8080/
+docker compose down                 # stop; networks stay in the "db" volume (down -v deletes them)
+```
+
+`compose.yaml` builds the image from `Dockerfile` (core, service and editor in one jar) and runs it
+with the `postgres` profile. There is no login yet, so it listens on localhost only. It is for
+local use, not for hosting (#825).
 
 The licence of `web/` is not decided yet (see the design's open questions).

@@ -19,6 +19,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -256,18 +257,37 @@ public class NetworkService {
 		listeners.add(listener);
 	}
 
+	/** What {@link #atCurrentVersion} runs between two ops. */
+	public interface AtVersion {
+		/**
+		 * @param version the network's current version
+		 * @param state   computes the network's state ({@link #state}) at that version, if needed
+		 */
+		void run(long version, Supplier<JSONObject> state);
+	}
+
 	/**
 	 * Runs {@code work} on the network's executor, between two ops, with the network's current
-	 * version. Nothing is accepted on the network while it runs, so work that reads the log up
-	 * to that version and then starts listening misses no op and sees none twice. It must be
-	 * quick and never block. Busy, unknown and closing networks come back as the {@link OpResult}
-	 * of a rejected or busy op; otherwise an accepted, unlogged result with the version.
+	 * version. Nothing is accepted on the network while it runs, so work that reads the log or
+	 * the state up to that version and then starts listening misses no op and sees none twice.
+	 * It must be quick and never block. Busy, unknown and closing networks come back as the
+	 * {@link OpResult} of a rejected or busy op; otherwise an accepted, unlogged result with the
+	 * version.
 	 */
-	public CompletableFuture<OpResult> atCurrentVersion(String networkId, java.util.function.LongConsumer work) {
+	public CompletableFuture<OpResult> atCurrentVersion(String networkId, AtVersion work) {
 		return onExecutor(networkId, null, net -> {
-			work.accept(net.version);
+			work.run(net.version, () -> NetworkState.of(actions, net.session, net.id, net.version));
 			return OpResult.accepted(net.id, net.version, null, false, null);
 		});
+	}
+
+	/**
+	 * The network's whole state at its current version, as one JSON document (see
+	 * {@link NetworkState}), in the result of an accepted, unlogged op.
+	 */
+	public CompletableFuture<OpResult> state(String networkId) {
+		return onExecutor(networkId, null, net -> OpResult.accepted(net.id, net.version, null, false,
+				NetworkState.of(actions, net.session, net.id, net.version)));
 	}
 
 	/** True if the network is open (loaded in memory). */

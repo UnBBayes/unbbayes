@@ -44,6 +44,7 @@ public class IoResources extends ListResourceBundle {
 		{"errorNet","This file do not conform with the NET specification."},
 		{"errorDne","This file do not conform with the DNE specification."},
 		{"LoadException"," Missing 'net'"},
+		{"netUnexpectedEof"," Unexpected end of file."},
 		{"LoadException2",": Unknown statement: "},
 		{"LoadException3",": Missing '{'"},
 		{"LoadException4",": Decision variable cannot have a table"},
