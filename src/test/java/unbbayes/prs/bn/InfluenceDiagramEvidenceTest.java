@@ -41,4 +41,32 @@ public class InfluenceDiagramEvidenceTest extends TestCase {
 			}
 		}
 	}
+
+	/**
+	 * C5 depends on a decision, so the evidence is impossible under some decisions.
+	 * P(evidence) must still match the engine's own prior marginal, which weights the
+	 * undecided decisions uniformly.
+	 */
+	public void testDecisionDependentEvidenceMatchesPriorMarginal() throws Exception {
+		ProbabilisticNetwork net = load();
+		JunctionTreeAlgorithm algorithm = new JunctionTreeAlgorithm(net);
+		algorithm.run();
+		ProbabilisticNode c5 = (ProbabilisticNode) net.getNode("C5");
+		int states = c5.getStatesSize();
+		float[] prior = new float[states];
+		for (int i = 0; i < states; i++) {
+			prior[i] = c5.getMarginalAt(i);
+		}
+		for (int i = 0; i < states; i++) {
+			if (prior[i] <= 0) {
+				continue;
+			}
+			net = load();
+			algorithm = new JunctionTreeAlgorithm(net);
+			algorithm.run();
+			((ProbabilisticNode) net.getNode("C5")).addFinding(i);
+			algorithm.propagate();
+			assertEquals("P(C5=" + c5.getStateAt(i) + ")", prior[i], net.PET(), 1e-4);
+		}
+	}
 }

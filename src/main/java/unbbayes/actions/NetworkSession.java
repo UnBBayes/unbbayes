@@ -879,7 +879,9 @@ public class NetworkSession {
 
 	/**
 	 * After propagation: true if the evidence entered is possible, that is P(evidence) &gt; 0.
-	 * In an influence diagram that is the probability over the chance part of the diagram (#193).
+	 * In an influence diagram, P(evidence) fixes decisions that have a finding and weights the
+	 * other decisions uniformly, as the chance marginals do; so this is true when the evidence
+	 * is possible under at least one decision (#193).
 	 */
 	boolean evidenceIsPossible() {
 		return network.PET() > 0;
