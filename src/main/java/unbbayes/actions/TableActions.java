@@ -63,8 +63,11 @@ public final class TableActions {
 	 * Shared by set_cpt and set_cpt_noisy_or.
 	 *
 	 * @param values one array per row, in {@link CptLayout}'s order, one value per state
+	 * @return true if an undo step was recorded; false if the table already held these values and
+	 *         was not a default (then undo must not be offered, or it would take back the edit
+	 *         before, #861)
 	 */
-	static void write(NetworkSession session, CptLayout layout, double[][] values) throws ActionException {
+	static boolean write(NetworkSession session, CptLayout layout, double[][] values) throws ActionException {
 		Node node = layout.getNode();
 		NodeEdit.State before = NodeEdit.capture(session.requireNetwork(), node);
 		for (int r = 0; r < values.length; r++) {
@@ -80,7 +83,9 @@ public final class TableActions {
 			// a default table set to the values it already had changes only the flag: still a
 			// step, so undo (of it, or of a batch around it) flags the table again (#810)
 			session.record(new DefaultFlagEdit(edit, session, node, wasDefault));
+			return true;
 		}
+		return false;
 	}
 
 	/**
@@ -217,7 +222,7 @@ public final class TableActions {
 			}
 			checkAndNormalize(layout, values, normalize);
 
-			write(session, layout, values);
+			boolean recorded = write(session, layout, values);
 			if (partial && wasDefault && someRowStillUniform(layout, given)) {
 				session.markDefaultTable(node); // rows nobody gave yet: still ask for them
 			}
@@ -228,7 +233,7 @@ public final class TableActions {
 			return ok((partial ? "Set " + count + " of the " + layout.getRowCount() + " rows of " : "Set the table of ")
 					+ node.getName() + (partial ? "." : " (" + layout.getRowCount() + " row"
 							+ (layout.getRowCount() == 1 ? "" : "s") + ")."),
-					tableJSON(session, layout), true);
+					tableJSON(session, layout), recorded);
 		}
 
 		/**
@@ -437,10 +442,10 @@ public final class TableActions {
 				values[r][present] = 1 - none;
 				values[r][1 - present] = none;
 			}
-			write(session, layout, values);
+			boolean recorded = write(session, layout, values);
 			return ok("Set the table of " + node.getName() + " (" + values.length + " rows) with noisy-OR from "
 					+ args.optArray("causes").length() + " cause" + (args.optArray("causes").length() == 1 ? "" : "s")
-					+ (leak > 0 ? " and a leak" : "") + ".", tableJSON(session, layout), true);
+					+ (leak > 0 ? " and a leak" : "") + ".", tableJSON(session, layout), recorded);
 		}
 
 		/**

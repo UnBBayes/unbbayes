@@ -281,11 +281,14 @@ public final class StructureActions {
 				// the description was just the name (the editor's default): keep it in step
 				node.setDescription(newName);
 			}
-			session.record(NodeEdit.between(before, RESOURCES.getString("renameNodeEdit"), null,
-					session.refreshHook()));
+			NodeEdit edit = NodeEdit.between(before, RESOURCES.getString("renameNodeEdit"), null,
+					session.refreshHook());
+			session.record(edit);
 			session.renameEvidence(oldName, newName);
+			// undoable only if a step was recorded: renaming a node to its own name records none,
+			// and an undo after it would take back the edit before (#861)
 			return ok("Renamed " + oldName + " to " + newName + ".",
-					new JSONObject().put("name", newName).put("oldName", oldName), true)
+					new JSONObject().put("name", newName).put("oldName", oldName), edit != null)
 							.withInverse("rename_node", renameBack(newName, oldName, oldDescription));
 		}
 	}
