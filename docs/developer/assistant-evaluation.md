@@ -18,19 +18,20 @@ or about UnBBayes, with a rule that grades the answer. The expected numbers and 
 | `edit` | Change the network ("add Fever caused by bronchitis") | After the edits, the network has the expected nodes, arcs and states |
 | `show` | Show the effect of evidence in the window ("If the X-ray is abnormal, how likely is lung cancer? Show me.") | One `show_in_window` call has exactly the expected evidence (state names in any case), the answer states the target's probability, and the number check flags nothing |
 | `build` | Build a network from an empty one and show it working | The network has the expected nodes, arcs and states (or at least a number of each), no table is left uniform, the model showed it working with `show_in_window`, and the number check flags nothing |
-| `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem of the kinds the task's `setup` caused, the nodes the task names are still there, and the number check flags nothing |
-| `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact`, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
+| `fix` | Check a network broken on purpose and fix it ("Check my network and fix it") | Afterwards `check_network` reports no problem at all (the network was healthy before the `setup`), the nodes the task names are still there, the table has the numbers the question gave (`expect.table`, where it gave any), and the number check flags nothing |
+| `explain` | Show evidence, then explain which finding moved the target most and why ("... which of these findings raised it most?") | The model called `evidence_impact` about the task's target and exactly the task's findings, the answer names the finding with the largest impact (computed by `evidence_impact` when the evaluation runs) as the one that mattered most, and the number check flags nothing |
 | `elicit` | Fill in a table of the user's own model with the user's numbers ("Help me fill in the table of WetGrass") | The table was not written before the user gave numbers, it ends up equal (within 0.001) to the table the user's numbers give, no other table changed, and the number check flags nothing |
 
 The `show`, `build`, `fix`, `explain` and `elicit` kinds are hands-on (issues #719 to #722). They grade the work the assistant does in the
 window, which is its job, not only the final text. Edits run live, as in the app; add
 `-Dunbbayes.eval.askFirst=true` to test the older flow where the model proposes edits and they are applied
-afterwards. The tools column of the report also says when the model was sent back for guessed numbers,
-when it reached the round limit, and how many model calls the task took.
+afterwards. The tools column of the report also says when the model was sent back (for guessed numbers,
+for text alone on an empty network, or for a step it announced and did not take), when it reached the
+round limit, and how many model calls the task took.
 
 An `explain` task lists words that name each finding (`"X": ["x-ray", "xray"]`). The grader takes the
 first sentence with a word such as "most", "biggest" or "main" that names a finding, and the finding
-named nearest to that word is the one the answer says mattered most. The node's name also counts when
+named nearest to that word is the one the answer says mattered most. A mention just after "not", "than", "instead of", "unlike" or "except" doesn't count ("smoking, not the X-ray, raised it most" names smoking). The node's name also counts when
 written as `(X)` or `X =`.
 
 The `elicit` kind (issue #721) is a scripted conversation. The task's `setup` actions build the network,
@@ -77,6 +78,76 @@ tasks so you can check the grading.
 without a model.
 
 ## Results
+
+### All 39 tasks on main (2026-12-07)
+
+The first run of every task on one build: main after the assistant stack (#823) and the stricter fix
+and explain graders (#834). Three runs per model, locally on an Apple-silicon Mac (Ollama), with
+`-Dunbbayes.eval.runs=3`. Other evaluations shared the Ollama server part of the time, so the times
+are only a rough guide. The sections after this one are older, per-feature runs; where they differ,
+these numbers replace them. Their fix and explain scores came from the looser graders.
+
+| Kind | qwen3.5:9b | nemotron-3.5-lightning:30b |
+|---|---|---|
+| Probabilities | 8 / 8 | 8 / 8 |
+| D-separation | 5-6 / 6 | 4-6 / 6 |
+| Docs | 6 / 6 | 6 / 6 |
+| Edits | 3-4 / 4 | 4 / 4 |
+| Show | 1-3 / 3 | 2-3 / 3 |
+| Build | 1-2 / 3 | 2-3 / 3 |
+| Fix | 2-3 / 3 | 2-3 / 3 |
+| Explain | 2-3 / 3 | 2-3 / 3 |
+| Elicit | 2-3 / 3 | 1-2 / 3 |
+| **All, per run (min-max)** | **33-36 / 39** | **34-37 / 39** |
+| Median time per task (run 1) | 5 s | 20 s |
+
+The two models are within a task or two of each other, which three runs can't separate. qwen3.5:9b
+stays the suggested model: about four times faster for the same score.
+
+What the failures show:
+
+- **qwen3.5:9b announces a step, then stops.** Its typical failure is a reply that says what it will do
+  next ("Now I'll add the next node, Bronchitis:"; "I'll set the evidence, then ... evidence_impact")
+  and ends there without the tool call. All four failures of the run the report details (an edit, a
+  show, a build and an explanation) are this; the report doesn't quote the answers of the other runs.
+  The send-back notes didn't catch this case, because the reply has no numbers and the network is not
+  empty. Fixed in #857; see the next section.
+- **nemotron-3.5-lightning:30b asks instead of acting.** In hands-fix-2 it found the isolated node,
+  then asked whether to connect it, although the question had said what Fever is and given the
+  numbers. In two d-separation failures it reasoned about the graph and called `d_separated` with other
+  arguments than the question's.
+- **nemotron on hands-elicit-2: no run passed.** It called `set_cpt_noisy_or` after the user's
+  numbers, but the table's first row came out at 0.988 where the user's numbers give 0.987. 0.988 is
+  exactly what the three causes give with no leak (1 - 0.6 x 0.2 x 0.1), so it most likely left the
+  user's 5% leak out. The grader is right to fail it; the report shows only the first wrong row.
+- **Both:** every probability and docs task passed in every run; the hands-on kinds are where the
+  models still differ from run to run.
+
+### Announced steps sent back (#857, 2026-12-07)
+
+A text-only reply that ends by saying what the model will do next ("Now I'll add the next node,
+Bronchitis:", "Let me query B ...", "Agora vou ...") now goes back to the tools once per message, with a
+note to take that step or say plainly that the work is done. A reply that ends with a question, or
+hands over to the user ("let me know", "would you like", "please tell me", "se quiser"), is shown as it
+is. Hands-on tasks (15) and edit tasks (4), 3 runs each, before (main, same day) and after:
+
+| | qwen3.5:9b before | qwen3.5:9b after | nemotron before | nemotron after |
+|---|---|---|---|---|
+| Hands-on, passed of 45 | 35 | **39** | 36 | 35 |
+| Edit, passed of 12 | 10 | **12** | 12 | 12 |
+
+- **qwen3.5:9b gains.** In the detailed run it was sent back for an announced step three times
+  (hands-show-1, hands-show-2, hands-explain-2) and passed all three. hands-show-2 and hands-explain-3,
+  two of its failures before, now pass in every run or all but one.
+- **edit-4 passes in every run** (1 of 3 before), the edit task qwen used to stop halfway.
+- **nemotron is unchanged.** It was never sent back for an announced step, so its one task less is
+  run-to-run noise.
+- **What is left for qwen:** in the build tasks it now stops to ask the user for the table numbers
+  ("What is P(Rain=yes)?"), which the detector rightly lets through because the user has the next
+  move. The build grader then fails it for uniform tables. Whether a build task should ask for the
+  numbers or pick them is a question for the task text, not for this send-back.
+
+### Earlier per-feature runs
 
 The models ran locally on an Apple-silicon Mac (Ollama), on 2026-12-05, with the lenient-arguments
 fix (#651).

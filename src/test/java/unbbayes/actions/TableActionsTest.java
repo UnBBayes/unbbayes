@@ -275,6 +275,15 @@ public class TableActionsTest extends ActionTestSupport {
 		assertTrue(ok("get_cpt", "{'node': 'Fever'}").getBoolean("defaultTable"));
 	}
 
+	/** A cause repeated with the leak's own probability is still a repeat (review of #785). */
+	@Test
+	public void noisyOrRepeatAtTheLeak() {
+		buildFever();
+		fails(ActionException.INVALID_TABLE, "set_cpt_noisy_or", "{'node': 'Fever', 'state': 'yes', 'leak': 0.05, "
+				+ "'causes': [{'parent': 'Cold', 'state': 'yes', 'probability': 0.05},"
+				+ " {'parent': 'Cold', 'state': 'yes', 'probability': 0.05}]}");
+	}
+
 	/** One undo gives back the default table and its flag. */
 	@Test
 	public void noisyOrUndo() {

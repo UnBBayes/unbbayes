@@ -42,3 +42,16 @@ flaky: see "Known failures" in the agent-team page. Don't "fix" those by changin
 9. **Keep each file's line endings** (CRLF or LF); see CONTRIBUTING.md.
 10. Don't change `modules/unbbayes.server.springframework.boot` (its owner is working on it) or
     SVN.
+11. **Call the review when a PR is ready; don't wait for the next scheduled slot.** A PR is ready when CI
+    is green, the body is complete (rule 4) and nothing is left to push. Its author, or the session
+    coordinating it, may then start the "review and merge" task straight away (run the scheduled
+    task now, e.g. `RemoteTrigger` `run` or `/schedule`). That run's reviewer reviews every ready PR,
+    and the Uber TL only the `gate:tl` ones. Rules: say so in a PR comment ("Review run requested
+    — <session>"); don't start one while another run is going or within 15 minutes of the next
+    hourly slot; batch PRs that are ready together into one run; never review your own PR
+    yourself, as the Uber TL or otherwise. Details in the agent-team page.
+12. **Save tokens.** Start every scheduled run with the lock step, and exit if another run of the
+    same kind is live. Skip PRs with no new commits since their last verdict. Use Sonnet for
+    every subagent except the Uber TL (Opus, `gate:tl` PRs only), and never run a second reviewer
+    pass. Resolve your thread once your PRs merge. See "Keeping token use down" in the
+    agent-team page.

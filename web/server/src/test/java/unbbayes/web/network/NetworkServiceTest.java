@@ -1,0 +1,459 @@
+package unbbayes.web.network;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import unbbayes.web.CoreSetup;
+
+/** {@link NetworkService}: ordering, idempotency, busy, refusals and reload from the log (#745). */
+class NetworkServiceTest {
+
+	private final List<NetworkService> services = new ArrayList<>();
+	private int nextOp;
+
+	@AfterEach
+	void shutDown() {
+		services.forEach(NetworkService::shutdown);
+	}
+
+	private NetworkService service(OpLog log, int queueCapacity) {
+		NetworkService service = new NetworkService(log, new CoreSetup(), queueCapacity);
+		services.add(service);
+		return service;
+	}
+
+	private static JSONObject json(String text) {
+		return new JSONObject(text);
+	}
+
+	private static OpResult await(CompletableFuture<OpResult> future) throws Exception {
+		return future.get(30, TimeUnit.SECONDS);
+	}
+
+	/** Sends an edit with a new client op id, based on the latest version. */
+	private OpResult edit(NetworkService service, String id, String action, String args) throws Exception {
+		return await(service.submit(id,
+				new Op("ana", "op-" + (++nextOp), service.version(id), action, args == null ? null : json(args))));
+	}
+
+	private static OpResult read(NetworkService service, String id, String action, String args) throws Exception {
+		return await(service.submit(id, new Op(null, null, 0, action, args == null ? null : json(args))));
+	}
+
+	private static void assertAccepted(OpResult result) {
+		assertTrue(result.isAccepted(), result.toJSON().toString());
+	}
+
+	/** Builds Rain -> WetGrass with real tables: the version is 4 afterwards. */
+	private void buildRain(NetworkService service, String id) throws Exception {
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Garden\"}"));
+		assertAccepted(edit(service, id, "batch", "{\"actions\":["
+				+ "{\"action\":\"add_node\",\"args\":{\"name\":\"Rain\",\"states\":[\"yes\",\"no\"]}},"
+				+ "{\"action\":\"add_node\",\"args\":{\"name\":\"WetGrass\",\"states\":[\"yes\",\"no\"]}},"
+				+ "{\"action\":\"add_edge\",\"args\":{\"from\":\"Rain\",\"to\":\"WetGrass\"}}]}"));
+		assertAccepted(edit(service, id, "set_cpt", "{\"node\":\"Rain\",\"probabilities\":[0.2,0.8]}"));
+		assertAccepted(edit(service, id, "set_cpt",
+				"{\"node\":\"WetGrass\",\"probabilities\":[[0.9,0.1],[0.25,0.75]]}"));
+	}
+
+	private static JSONArray posteriors(OpResult query) {
+		return query.result().getJSONObject("data").getJSONArray("posteriors");
+	}
+
+	@Test
+	void editsGetConsecutiveVersionsAndQueriesAreNotLogged() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService service = service(log, 64);
+		String id = service.create();
+		assertEquals(0, service.version(id));
+
+		buildRain(service, id);
+		assertEquals(4, service.version(id));
+		List<OpRecord> ops = log.read(id, 0);
+		assertEquals(List.of(1L, 2L, 3L, 4L), ops.stream().map(OpRecord::version).toList());
+		assertEquals("ana", ops.get(0).author());
+
+		OpResult query = read(service, id, "query", "{\"targets\":[\"WetGrass\"]}");
+		assertAccepted(query);
+		assertFalse(query.logged());
+		assertEquals(4, query.version());
+		// P(WetGrass = yes) = 0.2 * 0.9 + 0.8 * 0.25 = 0.38
+		assertEquals(0.38, posteriors(query).getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-4);
+		assertEquals(4, service.version(id));
+		assertEquals(4, log.read(id, 0).size());
+	}
+
+	@Test
+	void aResentOpReturnsItsFirstAnswer() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService service = service(log, 64);
+		String id = service.create();
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Net\"}"));
+
+		Op add = new Op("ana", "add-a", 1, "add_node", json("{\"name\":\"A\",\"states\":[\"a1\",\"a2\"]}"));
+		OpResult first = await(service.submit(id, add));
+		OpResult again = await(service.submit(id, add));
+		assertAccepted(first);
+		assertFalse(first.duplicate());
+		assertAccepted(again);
+		assertTrue(again.duplicate());
+		assertEquals(first.version(), again.version());
+		assertEquals(2, log.read(id, 0).size());
+
+		// the same client op id from another author is another op (and A exists now)
+		OpResult bob = await(service.submit(id,
+				new Op("bob", "add-a", 2, "add_node", json("{\"name\":\"A\",\"states\":[\"a1\",\"a2\"]}"))));
+		assertEquals(OpResult.Status.REJECTED, bob.status());
+		assertEquals("duplicate_name", bob.code());
+
+		// a rejected op resent gets its first answer, even once it would succeed
+		Op arc = new Op("ana", "arc", 2, "add_edge", json("{\"from\":\"B\",\"to\":\"A\"}"));
+		OpResult refused = await(service.submit(id, arc));
+		assertEquals("unknown_node", refused.code());
+		assertAccepted(edit(service, id, "add_node", "{\"name\":\"B\",\"states\":[\"b1\",\"b2\"]}"));
+		OpResult refusedAgain = await(service.submit(id, arc));
+		assertEquals("unknown_node", refusedAgain.code());
+		assertTrue(refusedAgain.duplicate());
+		assertEquals(3, service.version(id));
+	}
+
+	@Test
+	void aRejectedOpLeavesNoTrace() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService service = service(log, 64);
+		String id = service.create();
+		buildRain(service, id);
+		JSONObject before = read(service, id, "describe_network", null).result().getJSONObject("data");
+
+		OpResult cycle = edit(service, id, "add_edge", "{\"from\":\"WetGrass\",\"to\":\"Rain\"}");
+		assertEquals(OpResult.Status.REJECTED, cycle.status());
+		assertEquals("would_create_cycle", cycle.code());
+		assertNotNull(cycle.message());
+		assertEquals(4, cycle.version());
+		assertFalse(cycle.logged());
+
+		assertEquals(4, service.version(id));
+		assertEquals(4, log.read(id, 0).size());
+		JSONObject after = read(service, id, "describe_network", null).result().getJSONObject("data");
+		assertEquals(before.toString(), after.toString());
+	}
+
+	@Test
+	void malformedOpsAndUnknownNetworksAreRejected() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Net\"}"));
+
+		assertEquals(NetworkService.UNKNOWN_NETWORK, read(service, "no-such-network", "describe_network", null).code());
+		assertEquals(NetworkService.INVALID_OP,
+				await(service.submit(id, new Op("ana", null, 1, "add_node", json("{\"name\":\"A\",\"states\":[\"x\",\"y\"]}"))))
+						.code());
+		assertEquals(NetworkService.INVALID_OP,
+				await(service.submit(id, new Op("ana", "future", 7, "add_node", json("{\"name\":\"A\",\"states\":[\"x\",\"y\"]}"))))
+						.code());
+		assertEquals(NetworkService.INVALID_OP, await(service.submit(id, new Op("ana", "none", 1, null, null))).code());
+		assertEquals("unknown_action", edit(service, id, "fly", null).code());
+		assertEquals(1, service.version(id));
+	}
+
+	@Test
+	void fileActionsAndSessionUndoAreRefused() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		buildRain(service, id);
+
+		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "open_network", "{\"path\":\"/etc/hosts\"}").code());
+		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "save_network", "{\"path\":\"/tmp/x.net\"}").code());
+		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "batch",
+				"{\"actions\":[{\"action\":\"save_network\",\"args\":{\"path\":\"/tmp/x.net\"}}]}").code());
+		// the list as JSON text, which the core's Args may accept (#656), is refused outright
+		OpResult asText = edit(service, id, "batch", new JSONObject().put("actions",
+				"[{\"action\":\"undo\"}]").toString());
+		assertEquals(NetworkService.INVALID_OP, asText.code());
+		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "undo", null).code());
+		assertEquals(NetworkService.NOT_ALLOWED, edit(service, id, "redo", null).code());
+		assertEquals(4, service.version(id));
+	}
+
+	/** The fence behind the refusals: the service's registry has no refused action, so no batch reaches one (#749). */
+	@Test
+	void theRegistryHasNoRefusedAction() {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		for (String refused : NetworkService.REFUSED) {
+			assertNull(service.actions().get(refused), refused);
+		}
+		assertNotNull(service.actions().get("batch"));
+		assertNotNull(service.actions().get("query"));
+	}
+
+	/** Ops find nodes by exact name only, so a replay under newer code finds the same nodes (#749). */
+	@Test
+	void nodesAreFoundByExactNameOnly() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Clinic\"}"));
+		assertAccepted(edit(service, id, "add_node",
+				"{\"name\":\"L\",\"states\":[\"yes\",\"no\"],\"description\":\"Has lung cancer\"}"));
+
+		assertAccepted(read(service, id, "query", "{\"targets\":[\"L\"]}"));
+		assertEquals("unknown_node", read(service, id, "query", "{\"targets\":[\"Has lung cancer\"]}").code());
+		assertEquals("unknown_node", read(service, id, "query", "{\"targets\":[\"l\"]}").code());
+		assertEquals("unknown_node", await(service.readAt(id, 2, "query", json("{\"targets\":[\"l\"]}"))).code());
+	}
+
+	@Test
+	void aFullQueueAnswersBusy() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 1);
+		String id = service.create();
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Net\"}"));
+
+		CountDownLatch running = new CountDownLatch(1);
+		CountDownLatch release = new CountDownLatch(1);
+		CompletableFuture<Void> blocker = service.runOnExecutor(id, () -> {
+			running.countDown();
+			try {
+				release.await(30, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		assertTrue(running.await(30, TimeUnit.SECONDS));
+
+		CompletableFuture<OpResult> queued = service.submit(id,
+				new Op("ana", "queued", 1, "add_node", json("{\"name\":\"A\",\"states\":[\"x\",\"y\"]}")));
+		OpResult busy = await(service.submit(id,
+				new Op("ana", "too-many", 1, "add_node", json("{\"name\":\"B\",\"states\":[\"x\",\"y\"]}"))));
+		assertEquals(OpResult.Status.BUSY, busy.status());
+		assertEquals(NetworkService.BUSY, busy.code());
+
+		release.countDown();
+		blocker.get(30, TimeUnit.SECONDS);
+		assertAccepted(await(queued));
+		assertEquals(2, service.version(id));
+		// busy is not remembered: the same op goes through once there is room
+		assertAccepted(await(service.submit(id,
+				new Op("ana", "too-many", 2, "add_node", json("{\"name\":\"B\",\"states\":[\"x\",\"y\"]}")))));
+	}
+
+	@Test
+	void concurrentEditsGetEveryVersionOnce() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService service = service(log, 1000);
+		String id = service.create();
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Net\"}"));
+
+		int threads = 8;
+		int perThread = 25;
+		ExecutorService clients = Executors.newFixedThreadPool(threads);
+		List<CompletableFuture<OpResult>> results = new ArrayList<>();
+		CountDownLatch start = new CountDownLatch(1);
+		List<CompletableFuture<List<CompletableFuture<OpResult>>>> sent = new ArrayList<>();
+		for (int t = 0; t < threads; t++) {
+			int thread = t;
+			sent.add(CompletableFuture.supplyAsync(() -> {
+				List<CompletableFuture<OpResult>> mine = new ArrayList<>();
+				try {
+					start.await();
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+				for (int i = 0; i < perThread; i++) {
+					String name = "N" + thread + "_" + i;
+					mine.add(service.submit(id, new Op("client" + thread, name, 1, "add_node",
+							json("{\"name\":\"" + name + "\",\"states\":[\"x\",\"y\"]}"))));
+				}
+				return mine;
+			}, clients));
+		}
+		start.countDown();
+		for (CompletableFuture<List<CompletableFuture<OpResult>>> batch : sent) {
+			results.addAll(batch.get(60, TimeUnit.SECONDS));
+		}
+		clients.shutdown();
+
+		Set<Long> versions = new HashSet<>();
+		for (CompletableFuture<OpResult> future : results) {
+			OpResult result = await(future);
+			assertAccepted(result);
+			assertTrue(versions.add(result.version()), "version given twice: " + result.version());
+		}
+		int edits = threads * perThread;
+		assertEquals(edits, versions.size());
+		for (long v = 2; v <= edits + 1; v++) {
+			assertTrue(versions.contains(v), "missing version " + v);
+		}
+		assertEquals(edits + 1, log.read(id, 0).size());
+		assertEquals(edits, read(service, id, "describe_network", null).result().getJSONObject("data")
+				.getJSONArray("nodes").length());
+	}
+
+	@Test
+	void aRestartRebuildsTheNetworkFromTheLog() throws Exception {
+		InMemoryOpLog log = new InMemoryOpLog();
+		NetworkService first = service(log, 64);
+		String id = first.create();
+		buildRain(first, id);
+		assertAccepted(edit(first, id, "set_evidence", "{\"evidence\":{\"WetGrass\":\"yes\"}}"));
+		JSONArray before = posteriors(read(first, id, "query", null));
+		first.shutdown();
+
+		NetworkService second = service(log, 64);
+		assertFalse(second.isOpen(id));
+		OpResult query = read(second, id, "query", null);
+		assertAccepted(query);
+		assertEquals(5, query.version());
+		assertEquals(before.toString(), posteriors(query).toString());
+		// P(Rain = yes | WetGrass = yes) = 0.18 / 0.38
+		assertEquals(0.18 / 0.38, posteriors(query).getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-4);
+
+		// an op acknowledged before the restart is still recognised when resent
+		OpRecord logged = log.read(id, 0).get(1);
+		OpResult resent = await(second.submit(id, new Op(logged.author(), logged.clientOpId(), 1, logged.action(),
+				json(logged.args()))));
+		assertTrue(resent.duplicate());
+		assertEquals(2, resent.version());
+		assertEquals(5, second.version(id));
+	}
+
+	@Test
+	void theStateHoldsWhatTheOpsBuilt() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		JSONObject empty = await(service.state(id)).result();
+		assertEquals(0, empty.getLong("version"));
+		assertTrue(empty.isNull("name"));
+		assertEquals(0, empty.getJSONArray("nodes").length());
+
+		buildRain(service, id);
+		assertAccepted(edit(service, id, "add_node", "{\"name\":\"Sprinkler\",\"states\":[\"on\",\"off\"],\"x\":300,\"y\":40,\"description\":\"Garden sprinkler\"}"));
+		assertAccepted(edit(service, id, "set_evidence", "{\"evidence\":{\"WetGrass\":\"yes\"}}"));
+		OpResult result = await(service.state(id));
+		assertAccepted(result);
+		assertFalse(result.logged());
+		JSONObject state = result.result();
+		assertEquals(6, state.getLong("version"));
+		assertEquals(id, state.getString("networkId"));
+		assertEquals("Garden", state.getString("name"));
+
+		JSONArray nodes = state.getJSONArray("nodes");
+		assertEquals(3, nodes.length());
+		JSONObject wet = nodes.getJSONObject(1);
+		assertEquals("WetGrass", wet.getString("name"));
+		assertEquals("[\"Rain\"]", wet.getJSONArray("parents").toString());
+		JSONArray rows = wet.getJSONObject("table").getJSONArray("rows");
+		assertEquals(2, rows.length());
+		assertEquals("yes", rows.getJSONObject(0).getJSONObject("given").getString("Rain"));
+		assertEquals(0.9, rows.getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertEquals(0.25, rows.getJSONObject(1).getJSONArray("probabilities").getDouble(0), 1e-6);
+		assertFalse(wet.getJSONObject("table").getBoolean("defaultTable"));
+
+		JSONObject sprinkler = nodes.getJSONObject(2);
+		assertEquals(300, sprinkler.getDouble("x"), 1e-9);
+		assertEquals(40, sprinkler.getDouble("y"), 1e-9);
+		assertEquals("Garden sprinkler", sprinkler.getString("description"));
+		assertTrue(sprinkler.getJSONObject("table").getBoolean("defaultTable"));
+
+		assertEquals("[{\"from\":\"Rain\",\"to\":\"WetGrass\"}]", state.getJSONArray("edges").toString());
+		assertEquals("yes", state.getJSONObject("evidence").get("WetGrass").toString());
+		assertFalse(state.has("file"));
+		assertEquals(6, service.version(id));
+	}
+
+	@Test
+	void readAtShowsAnEarlierVersion() throws Exception {
+		NetworkService service = service(new InMemoryOpLog(), 64);
+		String id = service.create();
+		buildRain(service, id);
+
+		// at version 3 WetGrass still has its default (copied, uniform) table
+		OpResult atThree = await(service.readAt(id, 3, "query", json("{\"targets\":[\"WetGrass\"]}")));
+		assertAccepted(atThree);
+		assertEquals(3, atThree.version());
+		assertEquals(0.5, posteriors(atThree).getJSONObject(0).getJSONArray("probabilities").getDouble(0), 1e-4);
+		OpResult atOne = await(service.readAt(id, 1, "describe_network", null));
+		assertEquals(0, atOne.result().getJSONObject("data").getJSONArray("nodes").length());
+
+		assertEquals(NetworkService.INVALID_OP, await(service.readAt(id, 9, "query", null)).code());
+		assertEquals(NetworkService.INVALID_OP,
+				await(service.readAt(id, 2, "add_node", json("{\"name\":\"X\",\"states\":[\"x\",\"y\"]}"))).code());
+		assertEquals(0.38, posteriors(read(service, id, "query", "{\"targets\":[\"WetGrass\"]}")).getJSONObject(0)
+				.getJSONArray("probabilities").getDouble(0), 1e-4);
+	}
+
+	@Test
+	void anOpThatCannotBeLoggedIsTakenBack() throws Exception {
+		AtomicBoolean down = new AtomicBoolean();
+		InMemoryOpLog store = new InMemoryOpLog();
+		OpLog flaky = new OpLog() {
+			@Override
+			public void create(String networkId) {
+				store.create(networkId);
+			}
+
+			@Override
+			public boolean exists(String networkId) {
+				return store.exists(networkId);
+			}
+
+			@Override
+			public void append(OpRecord record) {
+				if (down.get()) {
+					throw new OpLogException("database down");
+				}
+				store.append(record);
+			}
+
+			@Override
+			public List<OpRecord> read(String networkId, long afterVersion) {
+				return store.read(networkId, afterVersion);
+			}
+
+			@Override
+			public java.util.Optional<OpRecord> find(String networkId, String author, String clientOpId) {
+				return store.find(networkId, author, clientOpId);
+			}
+
+			@Override
+			public long latestVersion(String networkId) {
+				return store.latestVersion(networkId);
+			}
+		};
+		NetworkService service = service(flaky, 64);
+		String id = service.create();
+		assertAccepted(edit(service, id, "new_network", "{\"name\":\"Net\"}"));
+
+		down.set(true);
+		Op add = new Op("ana", "add-a", 1, "add_node", json("{\"name\":\"A\",\"states\":[\"x\",\"y\"]}"));
+		OpResult failed = await(service.submit(id, add));
+		assertEquals(NetworkService.NOT_COMMITTED, failed.code());
+		assertEquals(1, service.version(id));
+
+		down.set(false);
+		assertEquals(0, read(service, id, "describe_network", null).result().getJSONObject("data")
+				.getJSONArray("nodes").length());
+		// not remembered as rejected: the resend is applied
+		OpResult resent = await(service.submit(id, add));
+		assertAccepted(resent);
+		assertFalse(resent.duplicate());
+		assertEquals(2, resent.version());
+	}
+}

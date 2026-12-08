@@ -65,6 +65,7 @@ public class NetworkSession {
 	private int maxNodes = DEFAULT_MAX_NODES;
 	private int maxStates = DEFAULT_MAX_STATES;
 	private long maxCliqueEntries = DEFAULT_MAX_CLIQUE_ENTRIES;
+	private boolean exactNodeNames;
 
 	private final LinkedHashMap<String, Finding> evidence = new LinkedHashMap<String, Finding>();
 	/** Chance nodes whose table is still the default made by add_node or a resize. */
@@ -177,6 +178,20 @@ public class NetworkSession {
 		this.maxCliqueEntries = maxCliqueEntries;
 	}
 
+	/**
+	 * True if actions find nodes by their exact name only. A session whose calls are logged
+	 * and replayed later (the web service, #749) sets it, so a replay under newer code finds
+	 * the same nodes: any looser lookup, such as by label, must not apply when this is true.
+	 */
+	public boolean isExactNodeNames() {
+		return exactNodeNames;
+	}
+
+	/** @see #isExactNodeNames() */
+	public void setExactNodeNames(boolean exactNodeNames) {
+		this.exactNodeNames = exactNodeNames;
+	}
+
 	/** Sets what runs after each edit and undo/redo; may be null. */
 	public void setRefresh(Runnable refresh) {
 		this.refresh = refresh;
@@ -209,14 +224,58 @@ public class NetworkSession {
 	 * tree and the undo history, which belonged to the old network.
 	 */
 	void replaceNetwork(ProbabilisticNetwork network, File file) {
+		switchNetwork(network, file);
+		undoManager.discardAllEdits();
+		group = null;
+		groupName = null;
+	}
+
+	/**
+	 * Puts {@code network} in place of the current one and forgets the evidence, default-table
+	 * marks and compiled tree, but keeps the undo history, so that a replacement that fails
+	 * can be taken back with {@link #restore(Saved)} (create_network, #881).
+	 */
+	void switchNetwork(ProbabilisticNetwork network, File file) {
 		this.network = network;
 		this.file = file;
 		evidence.clear();
 		defaultTables.clear();
 		invalidate();
-		undoManager.discardAllEdits();
-		group = null;
-		groupName = null;
+	}
+
+	/** The network, file, evidence and default-table marks, as {@link #save()} took them. */
+	static final class Saved {
+		private final ProbabilisticNetwork network;
+		private final File file;
+		private final LinkedHashMap<String, Finding> evidence;
+		private final List<Node> defaultTables;
+
+		private Saved(NetworkSession session) {
+			network = session.network;
+			file = session.file;
+			evidence = new LinkedHashMap<String, Finding>(session.evidence);
+			defaultTables = new ArrayList<Node>(session.defaultTables);
+		}
+	}
+
+	/** What {@link #switchNetwork} would forget, to put back with {@link #restore(Saved)}. */
+	Saved save() {
+		return new Saved(this);
+	}
+
+	/**
+	 * Puts back the network, file, evidence and default-table marks of {@code saved}, drops the
+	 * compiled tree and runs the refresh hook. The undo history is not touched.
+	 */
+	void restore(Saved saved) {
+		network = saved.network;
+		file = saved.file;
+		evidence.clear();
+		evidence.putAll(saved.evidence);
+		defaultTables.clear();
+		defaultTables.addAll(saved.defaultTables);
+		invalidate();
+		refresh();
 	}
 
 	/** Sets the file the network was saved to. */
@@ -243,7 +302,8 @@ public class NetworkSession {
 	 * <li>the description, ignoring case, spaces, '_' and '-' (see {@link #normalized(String)});</li>
 	 * <li>the description's last words ("lung cancer" for "Has lung cancer").</li>
 	 * </ol>
-	 * Results and summaries then use the node's real name, so the caller learns it.
+	 * Results and summaries then use the node's real name, so the caller learns it. With
+	 * {@link #isExactNodeNames()} on, only the exact name is tried (#749).
 	 *
 	 * @throws ActionException {@link ActionException#UNKNOWN_NODE}, with the node names in the
 	 *                         hint, or the candidates if {@code name} fits several nodes
@@ -254,7 +314,8 @@ public class NetworkSession {
 		if (node != null && net.getNodes().contains(node)) {
 			return node;
 		}
-		List<Node> candidates = name == null ? Collections.<Node>emptyList() : resolve(net.getNodes(), name);
+		List<Node> candidates = name == null || exactNodeNames ? Collections.<Node>emptyList()
+				: resolve(net.getNodes(), name);
 		if (candidates.size() == 1) {
 			return candidates.get(0);
 		}

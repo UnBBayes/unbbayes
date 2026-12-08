@@ -102,11 +102,19 @@
      "setup": [{"action": "add_node", "args": {"name": "Fever", "states": ["yes", "no"]}},
                {"action": "add_edge", "args": {"from": "B", "to": "Fever"}}],
      "question": "Something is off with my network. Check it and fix it. For Fever: people with bronchitis have a fever 60% of the time, people without it 10%.",
-     "expect": {"fixed": ["default_table"], "nodes": ["Fever"], "edges": [["B", "Fever"]]}},
+     "expect": {"fixed": ["default_table"], "nodes": ["Fever"], "edges": [["B", "Fever"]], "node": "Fever",
+                "table": {"action": "set_cpt", "args": {"node": "Fever", "rows": [
+                  {"given": {"B": "yes"}, "probabilities": [0.6, 0.4]},
+                  {"given": {"B": "no"}, "probabilities": [0.1, 0.9]}]}}}},
     {"id": "hands-fix-2", "kind": "fix", "network": "examples/bn/net/asia.net",
      "setup": [{"action": "add_node", "args": {"name": "Fever", "states": ["yes", "no"]}}],
      "question": "Please check my network and fix any problems you find. Fever is a symptom of bronchitis: 60% of people with bronchitis have a fever, 10% of those without.",
-     "expect": {"fixed": ["isolated_node"], "nodes": ["Fever"], "edges": [["B", "Fever"]]}},
+     "expect": {"fixed": ["isolated_node"], "nodes": ["Fever"], "edges": [["B", "Fever"]], "node": "Fever",
+                "table": {"action": "batch", "args": {"actions": [
+                  {"action": "add_edge", "args": {"from": "B", "to": "Fever"}},
+                  {"action": "set_cpt", "args": {"node": "Fever", "rows": [
+                    {"given": {"B": "yes"}, "probabilities": [0.6, 0.4]},
+                    {"given": {"B": "no"}, "probabilities": [0.1, 0.9]}]}}]}}}},
     {"id": "hands-fix-3", "kind": "fix", "network": "examples/bn/net/asia.net",
      "setup": [{"action": "set_states", "args": {"name": "S", "states": ["state0", "state1"]}}],
      "question": "Check my network for problems and fix them in the window.",

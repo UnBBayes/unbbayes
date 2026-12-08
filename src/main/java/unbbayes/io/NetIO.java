@@ -275,14 +275,18 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		
 		getNext(st);
 		if (st.sval.equals("net")) {
-			this.loadNetHeader(st, net);
+			try {
+				this.loadNetHeader(st, net);
+			} catch (NumberFormatException e) {
+				throw new LoadException(ERROR_NET + " l." + st.lineno() + ": " + e.getMessage());
+			}
 		} else {
 			throw new LoadException(
 				ERROR_NET + resource.getString("LoadException"));
 		}
 
 		// start treating body
-		while (getNext(st) != StreamTokenizer.TT_EOF) {
+		while (getNextOrEof(st) != StreamTokenizer.TT_EOF) {
 			
 			// if declaration is "node" type, treat it
 			this.loadNodeDeclaration(st, net, networkBuilder);
@@ -382,7 +386,21 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 		}
 	}
 
+	/**
+	 * Reads the next word or quoted string.
+	 * @throws LoadException if the stream ends, since the caller expects more content.
+	 */
 	protected int getNext(StreamTokenizer st) throws IOException {
+		int type = getNextOrEof(st);
+		if (type == StreamTokenizer.TT_EOF) {
+			throw new LoadException(ERROR_NET + " l." + ((st.lineno() < this.lineno) ? this.lineno : st.lineno())
+					+ resource.getString("netUnexpectedEof"));
+		}
+		return type;
+	}
+
+	/** Same as {@link #getNext(StreamTokenizer)}, but returns {@link StreamTokenizer#TT_EOF} at the end of the stream. */
+	protected int getNextOrEof(StreamTokenizer st) throws IOException {
 		do {
 			st.nextToken();
 			if (st.ttype == StreamTokenizer.TT_EOL) {
@@ -581,6 +599,26 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	}
 
 	/**
+	 * Formats a node name (with {@link #getDefaultNodeNamePrefix()}) to be written in a node or
+	 * potential declaration (#775). Names with a space or other whitespace, a comma, a double
+	 * quote or a backslash are not identifiers, so they are written as a quoted string, with
+	 * {@link #escapeString(String)}, which {@link #readNodeName(StreamTokenizer)} reads back.
+	 * Other names are written as they are.
+	 * @param name : the name of a node
+	 * @return the name, as it should be written in the file
+	 */
+	protected String formatNodeName(String name) {
+		String full = getDefaultNodeNamePrefix() + name;
+		for (int i = 0; i < full.length(); i++) {
+			char c = full.charAt(i);
+			if (Character.isWhitespace(c) || c == ',' || c == '"' || c == '\\') {
+				return "\"" + escapeString(full) + "\"";
+			}
+		}
+		return full;
+	}
+
+	/**
 	 * Reads a node name, starting at the current token (a word), in a node, decision, utility or
 	 * potential declaration (#101).
 	 * <br/>
@@ -595,6 +633,10 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	 * @see #setUpStreamTokenizer(StreamTokenizer)
 	 */
 	protected String readNodeName(StreamTokenizer st) throws IOException, LoadException {
+		if (st.ttype == '"') {
+			// quoted name (#775), see formatNodeName
+			return st.sval;
+		}
 		StringBuilder name = new StringBuilder(st.sval);
 		if (st.nextToken() != '(') {
 			st.pushBack();
@@ -886,6 +928,9 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			Edge auxArco;
 			while (!st.sval.startsWith("{")) {
 				auxNo2 = net.getNode(removeDefaultNodeNamePrefix(readNodeName(st)));
+				if (auxNo2 == null || auxNode1 == null) {
+					throw new LoadException(ERROR_NET + " l." + st.lineno() + ": unknown node " + st.sval);
+				}
 				auxArco = new Edge(auxNo2, auxNode1);
 				try {
 					net.addEdge(auxArco);
@@ -1275,7 +1320,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 			stream.print("utility");
 		}
 
-		stream.println(" " + getDefaultNodeNamePrefix() + node.getName());
+		stream.println(" " + formatNodeName(node.getName()));
 		stream.println("{");
 		
 		this.saveNodeDeclarationBody(stream, node, net);
@@ -1371,7 +1416,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 	protected void savePotentialDeclaration(PrintStream stream, Node node, SingleEntityNetwork net) {
 		ArrayList<Node> auxParentList = node.getParents();
 
-		stream.print("potential (" + getDefaultNodeNamePrefix() + node.getName());
+		stream.print("potential (" + formatNodeName(node.getName()));
 
 		int sizeVa = auxParentList.size();
 		if (sizeVa > 0) {
@@ -1388,7 +1433,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				} else {
 					auxNo2 = (Node) auxParentList.get(c2);
 				}
-				stream.print(" " + getDefaultNodeNamePrefix() + auxNo2.getName());
+				stream.print(" " + formatNodeName(auxNo2.getName()));
 			}
 		}
 		
@@ -1427,7 +1472,7 @@ public class NetIO implements BaseIO, IPrintStreamBuilder, IReaderBuilder, IRead
 				}
 				
 				stream.print(" + " + continuous.getCnNormalDistribution().getConstantAt(i, 0));
-				stream.print(" * " + getDefaultNodeNamePrefix() + continuous.getParents().get(i).getName());
+				stream.print(" * " + formatNodeName(continuous.getParents().get(i).getName()));
 			}
 
 			stream.print(", " + continuous.getCnNormalDistribution().getVariance(0));

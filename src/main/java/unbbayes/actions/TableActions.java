@@ -446,9 +446,11 @@ public final class TableActions {
 			List<Node> parents = layout.getParents();
 			double[][] ret = new double[parents.size()][];
 			int[] listed = new int[parents.size()];
+			boolean[][] seen = new boolean[parents.size()][]; // a repeat can't be told by value
 			for (int i = 0; i < parents.size(); i++) {
 				ret[i] = new double[parents.get(i).getStatesSize()];
 				Arrays.fill(ret[i], 1);
+				seen[i] = new boolean[ret[i].length];
 			}
 			for (int c = 0; c < causes.length(); c++) {
 				Object item = causes.get(c);
@@ -467,10 +469,11 @@ public final class TableActions {
 							"The parents are " + NetworkSession.names(parents) + ".");
 				}
 				int s = NetworkSession.stateIndex(parents.get(p), cause.optString("state", ""));
-				if (ret[p][s] != 1) {
+				if (seen[p][s]) {
 					throw new ActionException(ActionException.INVALID_TABLE,
 							where + " repeats " + parents.get(p).getName() + "=" + cause.optString("state"));
 				}
+				seen[p][s] = true;
 				double probability = Args.number(cause.opt("probability"), where + ".probability");
 				if (probability < leak || probability > 1) {
 					throw new ActionException(ActionException.INVALID_TABLE,

@@ -125,6 +125,9 @@ public class EditorWorkspace implements Workspace {
 		NetworkSession reading = new NetworkSession(copy, new UndoManager(), null);
 		markDefaults(reading);
 		ActionResult result = registry.run(reading, action, args);
+		if (impact && result.isOk() && !skippedEvidence.isEmpty()) {
+			result.getData().put("windowEvidenceLeftOut", new JSONArray(skippedEvidence));
+		}
 		if (impact && result.isOk()) {
 			JSONArray nodes = result.getData().optJSONArray("pathNodes");
 			Set<String> names = new LinkedHashSet<String>();
@@ -137,22 +140,45 @@ public class EditorWorkspace implements Workspace {
 	}
 
 	/**
-	 * The hard findings in the window, {@code {"Node": "state"}}; empty in edit mode. Must run on
-	 * the Swing thread.
+	 * The findings in the window; empty in edit mode. Must run on the Swing thread. A hard
+	 * finding is {@code "Node": "state"}; soft evidence, and a "not" finding (which the window
+	 * keeps as a likelihood with a 0), is {@code "Node": {"likelihood": [...]}}, so
+	 * evidence_impact's numbers match the window's (review of #784). A likelihood that depends on
+	 * other nodes' states can't be given that way: it is left out, and its node named in
+	 * {@link #skippedEvidence}.
 	 */
 	JSONObject windowEvidence() {
 		JSONObject ret = new JSONObject();
+		skippedEvidence.clear();
 		if (!window.isCompiled()) {
 			return ret;
 		}
 		for (Node node : window.getNet().getNodes()) {
-			if (node instanceof TreeVariable && ((TreeVariable) node).hasEvidence()
-					&& !((TreeVariable) node).hasLikelihood()) {
-				ret.put(node.getName(), node.getStateAt(((TreeVariable) node).getEvidence()));
+			if (!(node instanceof TreeVariable)) {
+				continue;
+			}
+			TreeVariable variable = (TreeVariable) node;
+			if (variable.hasLikelihood()) {
+				float[] weights = variable.getLikelihood();
+				if ((variable.getLikelihoodParents() != null && !variable.getLikelihoodParents().isEmpty())
+						|| weights.length != node.getStatesSize()) {
+					skippedEvidence.add(node.getName());
+					continue;
+				}
+				JSONArray likelihood = new JSONArray();
+				for (float w : weights) {
+					likelihood.put((double) w);
+				}
+				ret.put(node.getName(), new JSONObject().put("likelihood", likelihood));
+			} else if (variable.hasEvidence()) {
+				ret.put(node.getName(), node.getStateAt(variable.getEvidence()));
 			}
 		}
 		return ret;
 	}
+
+	/** Nodes whose window evidence the last {@link #windowEvidence()} could not pass on. */
+	private final List<String> skippedEvidence = new ArrayList<String>();
 
 	/**
 	 * Marks, in a new session on the window's network or a copy of it, the tables that are still

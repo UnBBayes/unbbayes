@@ -11,7 +11,9 @@ What's new pages, in English and Portuguese, and the post links to them.
 
 The release notes, the what's-new pages and the news post are **rendered from templates**. Every number in
 them (the core version, the feature and bug counts, plug-in versions, the plug-in table) comes from
-`tools/release/versions.txt`, so they stay right when a release candidate's fixes raise the version.
+`released-versions.txt` in this folder: a copy of `tools/release/versions.txt` as it was when the last release
+was published (#781). `versions.txt` moves on to the next release as soon as a fix lands, but the published
+pages must keep naming the release people can download, so a version bump alone changes no page.
 
 | Template (`templates/`) | Rendered file | Used how |
 |---|---|---|
@@ -29,8 +31,8 @@ python3 tools/release/announce/render.py --check   # exit 1 if one is out of dat
 python3 -m unittest discover tools/release/announce
 ```
 
-The Docs workflow runs `--check` (without `--site`) and the tests, so a version bump in `versions.txt` without a render fails
-CI. Placeholders are listed at the top of `render.py`: `{{core}}`, `{{plugin:<artifactId>}}`,
+The Docs workflow runs `--check` (without `--site`) and the tests, so a change to a template or to
+`released-versions.txt` without a render fails CI. Placeholders are listed at the top of `render.py`: `{{core}}`, `{{plugin:<artifactId>}}`,
 `{{features}}`/`{{feature_first}}`/`{{feature_last}}`, the same for `bugs`, `{{previous}}` and
 `{{plugin_table}}`, whose rows (tier, plug-ins it also needs) are in `plugins.tsv`. An unknown placeholder or
 plug-in fails the render.
@@ -43,7 +45,9 @@ Merge the PR when the release is published, so the site and the release go live 
 
 ## Before publishing
 
-- [ ] **Render** after the last version bump (`render.py`), and commit the result.
+- [ ] **Pin the versions and render.** After the last version bump, copy `tools/release/versions.txt` to
+      `tools/release/announce/released-versions.txt`, run `render.py`, and commit both (#781). For a release
+      candidate, render with `--versions tools/release/versions.txt` to preview without pinning.
 - [ ] **Text that is not a number.** Fixes found in the last candidate may need a line in the templates
       ("What's new" lists, plug-in "main changes" tables). Known issues: check the list in the notes against #500 and #681.
 - [ ] **Tutorials.** The notes say every supported plug-in has a tested tutorial (#408). Check

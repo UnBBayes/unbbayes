@@ -58,3 +58,33 @@ jobs:
           path: web/server/target/surefire-reports
           if-no-files-found: ignore
           retention-days: 14
+
+  client:
+    # Same rule as the server job: a same-repository PR is built by its push event.
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/client/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: web/client
+
+      - name: Test
+        run: npm test
+        working-directory: web/client
+
+      - name: Build
+        run: npm run build
+        working-directory: web/client

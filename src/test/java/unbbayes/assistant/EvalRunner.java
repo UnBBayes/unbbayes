@@ -49,7 +49,8 @@ import unbbayes.prs.bn.ProbabilisticNetwork;
  * pass when {@code check_network} no longer reports the kinds of problem the setup caused;
  * {@code explain} (#722) checks that the model called {@code evidence_impact} and named the
  * finding UnBBayes finds moved the target most. The tools column also says when the model was
- * sent back for guessed numbers or ran out of rounds.
+ * sent back (for guessed numbers, for text alone on an empty network or for an announced step)
+ * or ran out of rounds.
  * <p>
  * {@code elicit} tasks (#721) are a scripted conversation about filling in a table of the user's
  * own model: the task's {@code setup} builds the network (the target's table left as a default),
@@ -154,7 +155,7 @@ public final class EvalRunner {
 			} else if ("show".equals(kind)) {
 				failure = EvalGrader.show(turn, expect.getJSONObject("evidence"), truth(network, expect), net);
 			} else if ("explain".equals(kind)) {
-				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"));
+				failure = EvalGrader.explain(turn, biggest(network, expect), expect.getJSONObject("names"), expect);
 			} else if ("build".equals(kind)) {
 				failure = EvalGrader.build(net, turn, expect);
 			} else if ("fix".equals(kind)) {
@@ -162,6 +163,14 @@ public final class EvalRunner {
 					applyProposals(assistant, turn, tools);
 				}
 				failure = EvalGrader.fix(problems(session), turn, net, expect);
+				// the user's numbers, where the question gave them (a deleted node already fails)
+				if (expect.has("table") && net.getNode(expect.getString("node")) != null) {
+					String node = expect.getString("node");
+					String table = EvalGrader.tableFailure(rows(session, node), expectedTable(task), rowNames(session, node));
+					if (table != null) {
+						failure = failure == null ? table : failure + "; " + table;
+					}
+				}
 			} else if ("elicit".equals(kind)) {
 				String target = expect.getString("node");
 				boolean early = !tables(net).get(target).equals(tablesBefore.get(target));
@@ -334,7 +343,9 @@ public final class EvalRunner {
 
 	/**
 	 * What the conversation says about how it went: the model was sent back for numbers no
-	 * tool gave ({@link Assistant#TOOLS_NOTE}), or it reached the round limit.
+	 * tool gave ({@link Assistant#TOOLS_NOTE}), for text alone on an empty network
+	 * ({@link Assistant#NO_TOOLS_NOTE}) or for a step it announced and did not take
+	 * ({@link Assistant#PROMISE_NOTE}), or it reached the round limit.
 	 */
 	static List<String> notes(List<JSONObject> messages) {
 		List<String> ret = new ArrayList<String>();
@@ -343,6 +354,10 @@ public final class EvalRunner {
 			String content = m.optString("content", "");
 			if ("assistant".equals(m.optString("role"))) {
 				rounds++;
+			} else if (content.equals(Assistant.PROMISE_NOTE)) {
+				ret.add("sent back for an announced step");
+			} else if (content.equals(Assistant.NO_TOOLS_NOTE)) {
+				ret.add("sent back for no tools");
 			} else if (content.startsWith("(UnBBayes: your reply was not shown")) {
 				ret.add("sent back for guessed numbers");
 			} else if (content.equals(Assistant.LIMIT_NOTE)) {
