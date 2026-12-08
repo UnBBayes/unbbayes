@@ -55,6 +55,9 @@ public class AssistantScreenshots {
 			pacing(theme, Locale.ENGLISH, true, new File(out, "assistant-stop-" + suffix + ".png"));
 		}
 		pacing(Theme.LIGHT, new Locale("pt", "BR"), false, new File(out, "assistant-step-by-step-pt-light.png"));
+		for (Theme theme : new Theme[] { Theme.LIGHT, Theme.DARK }) {
+			explain(theme, new File(out, "assistant-explain-" + (theme == Theme.DARK ? "dark" : "light") + ".png"));
+		}
 		System.out.println("Screenshots in " + out.getAbsolutePath());
 		System.exit(0);
 	}
@@ -325,6 +328,44 @@ public class AssistantScreenshots {
 			}
 			frame[0].dispose();
 		});
+	}
+
+	/**
+	 * Why a probability changed (issue #722): after a walkthrough of a smoker with an abnormal
+	 * X-ray and dyspnoea, the user asks why lung cancer rose; the assistant calls
+	 * evidence_impact, names the biggest mover and its path, and the path's nodes are selected
+	 * on the canvas. The numbers are UnBBayes's, from the same action.
+	 */
+	private static void explain(Theme theme, File file) throws Exception {
+		final ActionRegistry registry = ActionRegistry.standard();
+		final NetworkSession session = new NetworkSession();
+		registry.run(session, "open_network", new JSONObject().put("path", new File("examples/bn/net/asia.net").getAbsolutePath()));
+		JSONObject evidence = new JSONObject().put("S", "yes").put("X", "yes").put("D", "yes");
+		JSONObject impact = registry.run(session, "evidence_impact",
+				new JSONObject().put("target", "L").put("state", "yes").put("evidence", evidence)).getData();
+		JSONObject first = impact.getJSONArray("impacts").getJSONObject(0);
+		JSONObject second = impact.getJSONArray("impacts").getJSONObject(1);
+		ScriptedTransport model = new ScriptedTransport();
+		model.calls("I'll enter the three findings in your window and propagate.",
+				"show_in_window", "{'evidence': {'S': 'yes', 'X': 'yes', 'D': 'yes'}, 'targets': ['L']}");
+		model.text(String.format(Locale.ROOT, "With all three findings, lung cancer is at **%.1f%%**.",
+				impact.getDouble("with") * 100));
+		model.calls(null, "evidence_impact", "{'target': 'L', 'state': 'yes'}");
+		model.text(String.format(Locale.ROOT, "The **X-ray** moved it most: without it, lung cancer would be %.1f%%, "
+				+ "so it adds %.1f points. It acts along **%s** (selected in your window): an abnormal X-ray "
+				+ "points to tuberculosis-or-cancer, and through it to cancer. Smoking comes next (%.1f points), "
+				+ "directly through S -> L.", first.getDouble("without") * 100, first.getDouble("absoluteDifference") * 100,
+				first.getJSONArray("paths").getJSONObject(0).getString("text"), second.getDouble("absoluteDifference") * 100));
+		Object[] opened = openAsia(theme, Locale.ENGLISH, model);
+		unbbayes.gui.UnBBayesFrame frame = (unbbayes.gui.UnBBayesFrame) opened[0];
+		AssistantWindow assistant = (AssistantWindow) opened[1];
+		ask(assistant.getPanel(), "Show me a smoker with an abnormal X-ray and dyspnoea. How likely is lung cancer?");
+		ask(assistant.getPanel(), "Why did it go up so much?");
+		Thread.sleep(300);
+		SwingUtilities.invokeAndWait(assistant.getPanel()::scrollToEnd);
+		Thread.sleep(200);
+		capture(frame, assistant, file);
+		capture(frame, assistant, null);
 	}
 
 	/**

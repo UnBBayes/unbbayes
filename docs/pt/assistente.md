@@ -77,4 +77,15 @@ A chave fica só no seu computador, em `~/.unbbayes/assistant.properties`.
 
 *Captura com respostas de modelo roteirizadas. Os números vêm de consultas reais do UnBBayes.*
 
+## Pergunte por quê
+
+Depois de o assistente mostrar evidências na sua janela, pergunte por quê, por exemplo: "Por que
+a chance de câncer de pulmão subiu tanto?" Ele pede ao UnBBayes o efeito de cada achado: a
+probabilidade com todas as evidências, sem aquele achado, e a diferença. Então diz qual achado
+mais mudou o resultado e o caminho por onde ele age, como X <- E <- L (o raio X anormal indica
+"tuberculose ou câncer" e, por meio disso, câncer). Os nós desse caminho ficam selecionados na
+janela, e suas evidências continuam como estavam.
+
+![O assistente explica que o raio X foi o achado que mais mudou o câncer de pulmão, pelo caminho X <- E <- L](../assets/user-guide/assistant-explain-light.png)
+
 Mais detalhes na [página em inglês](../user-guide/assistant.md).

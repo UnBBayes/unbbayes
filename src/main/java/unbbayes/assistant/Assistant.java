@@ -54,7 +54,7 @@ public class Assistant {
 	/** Actions the model may run at once: they never change the network or the evidence. */
 	public static final Set<String> READ_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(
 			Arrays.asList("describe_network", "get_cpt", "query", "d_separated", "expected_utilities",
-					"check_network")));
+					"check_network", "evidence_impact")));
 	/** Actions that change the network: run at once as a {@link Change}, or proposed with askFirst. */
 	public static final Set<String> EDIT_TOOLS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays
 			.asList("add_node", "remove_node", "rename_node", "set_states", "add_edge", "remove_edge", "set_cpt")));
@@ -574,7 +574,9 @@ public class Assistant {
 				+ "tool, then explain what changed using the posteriors it returned. To compare cases, show one, "
 				+ "explain, then change or clear the evidence and show the next. For a probability with no "
 				+ "evidence, call query; it leaves the window alone, as do describe_network, get_cpt, "
-				+ "d_separated and expected_utilities.\n"
+				+ "d_separated and expected_utilities. When the user asks why a probability changed, call "
+				+ "evidence_impact on the target: name the finding with the biggest difference and the path it "
+				+ "acts along, quoting only its numbers.\n"
 				+ "3. When the user is learning, use their network as the example, and give a hint before giving "
 				+ "away an answer to an exercise.\n"
 				+ "4. Tables loaded with the network are set. Ask the user for numbers only for the tables "

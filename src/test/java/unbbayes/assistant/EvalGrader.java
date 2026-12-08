@@ -372,6 +372,83 @@ final class EvalGrader {
 		return failures.isEmpty() ? null : String.join("; ", failures);
 	}
 
+	/**
+	 * Explain (#722): after a walkthrough, the model called {@code evidence_impact}, quoted no
+	 * number a tool did not return, and named {@code biggest} (the finding with the largest
+	 * impact, computed by UnBBayes at run time) as the one that moved the target most.
+	 *
+	 * @param names for each finding's node, words that name it in an answer ("x-ray"); the node's
+	 *              name also counts when written as "(X)" or "X ="
+	 */
+	static String explain(Assistant.Turn turn, String biggest, JSONObject names) {
+		boolean called = false;
+		for (Assistant.Step step : turn.getSteps()) {
+			called |= "evidence_impact".equals(step.getTool()) && step.isOk();
+		}
+		if (!called) {
+			return "no evidence_impact call";
+		}
+		if (!turn.getUnsupportedNumbers().isEmpty()) {
+			return "unsupported numbers " + turn.getUnsupportedNumbers();
+		}
+		String named = biggestNamed(turn.getText(), names);
+		if (named == null) {
+			return "does not say which finding moved it most (expected " + biggest + ")";
+		}
+		return named.equals(biggest) ? null : "names " + named + " as the biggest mover, UnBBayes says " + biggest;
+	}
+
+	/** Words that say a finding mattered most. */
+	private static final Pattern MOST = Pattern.compile(
+			"\\b(most|biggest|largest|greatest|strongest|main|mainly|dominant|primary|chief|chiefly|key|top)\\b",
+			Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * The finding the answer says mattered most: in the first sentence with a word like "most"
+	 * or "biggest" that names a finding, the finding named nearest to that word. Null if none.
+	 */
+	static String biggestNamed(String text, JSONObject names) {
+		for (String sentence : (text == null ? "" : text).split("(?<=[.!?])\\s+|\\n+")) {
+			Matcher cue = MOST.matcher(sentence);
+			String best = null;
+			int bestDistance = Integer.MAX_VALUE;
+			while (cue.find()) {
+				for (String node : names.keySet()) {
+					for (int at : mentions(sentence, node, names.getJSONArray(node))) {
+						int distance = Math.abs(at - cue.start());
+						if (distance < bestDistance) {
+							bestDistance = distance;
+							best = node;
+						}
+					}
+				}
+			}
+			if (best != null) {
+				return best;
+			}
+		}
+		return null;
+	}
+
+	/** Where {@code sentence} names {@code node}: one of its words, or "(X)", "X =". */
+	private static List<Integer> mentions(String sentence, String node, JSONArray words) {
+		List<Integer> ret = new ArrayList<Integer>();
+		// "X‑ray" with a non-breaking hyphen (nemotron writes it so) is "x-ray"; same length, same positions
+		String lower = sentence.toLowerCase(Locale.ROOT).replaceAll("[\\u2010-\\u2015\\u2212]", "-");
+		for (int i = 0; i < words.length(); i++) {
+			String word = words.getString(i).toLowerCase(Locale.ROOT);
+			for (int at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + 1)) {
+				ret.add(at);
+			}
+		}
+		Matcher m = Pattern.compile("\\(" + Pattern.quote(node) + "\\)|(?<![\\w-])" + Pattern.quote(node) + "\\s?=")
+				.matcher(sentence);
+		while (m.find()) {
+			ret.add(m.start());
+		}
+		return ret;
+	}
+
 	private static boolean hasEdge(ProbabilisticNetwork net, String from, String to) {
 		Node a = net.getNode(from), b = net.getNode(to);
 		return a != null && b != null && a.getChildren().contains(b);

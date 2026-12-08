@@ -755,9 +755,20 @@ public class NetworkSession {
 	 *                         probability 0
 	 */
 	<T> T withEvidence(Map<String, Finding> extra, Work<T> read) throws ActionException {
-		ensureCompiled();
 		Map<String, Finding> all = new LinkedHashMap<String, Finding>(evidence);
 		all.putAll(extra);
+		return withFindings(all, read);
+	}
+
+	/**
+	 * As {@link #withEvidence}, but with exactly the findings in {@code all}: the session's own
+	 * evidence is not added. {@code evidence_impact} (issue #722) uses it to leave one finding
+	 * out. The session's evidence is not changed.
+	 *
+	 * @param all every finding to enter, by node name; may be empty
+	 */
+	<T> T withFindings(Map<String, Finding> all, Work<T> read) throws ActionException {
+		ensureCompiled();
 		// check everything before touching the network
 		Map<Node, Finding> apply = new LinkedHashMap<Node, Finding>();
 		for (Map.Entry<String, Finding> entry : all.entrySet()) {

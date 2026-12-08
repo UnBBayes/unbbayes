@@ -64,6 +64,9 @@ public class EvalHarnessTest {
 				assertTrue(t.getString("id") + ": " + p, p > 0 && p < 1);
 			} else if ("dsep".equals(t.getString("kind"))) {
 				runner.dSeparated(t.getString("network"), t.getJSONObject("expect"));
+			} else if ("explain".equals(t.getString("kind"))) {
+				String biggest = runner.biggest(t.getString("network"), t.getJSONObject("expect"));
+				assertTrue(t.getString("id") + ": " + biggest, t.getJSONObject("expect").getJSONObject("names").has(biggest));
 			}
 		}
 	}
@@ -186,6 +189,46 @@ public class EvalHarnessTest {
 		model.calls(null, "query", "{'targets': ['L'], 'evidence': {'X': 'yes'}}").text("It is 0.4887.");
 		EvalRunner.Result r = runner.run(task("hands-show-1"));
 		assertTrue(r.failure, r.failure.startsWith("did not show {\"X\":\"yes\"}"));
+	}
+
+	/**
+	 * Explain (#722): the biggest mover comes from UnBBayes at run time; an answer that calls
+	 * evidence_impact and names it, quoting its numbers, passes.
+	 */
+	@Test
+	public void explainTaskPasses() throws Exception {
+		assertEquals("X", runner.biggest("examples/bn/net/asia.net", task("hands-explain-1").getJSONObject("expect")));
+		model.calls(null, "show_in_window", "{'evidence': {'S': 'yes', 'X': 'yes', 'D': 'yes'}, 'targets': ['L']}")
+				.calls(null, "evidence_impact", "{'target': 'L', 'state': 'yes'}")
+				.text("Lung cancer is 72.4%. The abnormal X-ray raised it most: without it, it would be 14.8%. "
+						+ "It acts along X <- E <- L. Smoking comes next.");
+		EvalRunner.Result r = runner.run(task("hands-explain-1"));
+		assertNull(r.failure, r.failure);
+	}
+
+	/** Explain fails without the tool, and when it names the wrong finding as the biggest mover. */
+	@Test
+	public void explainTaskFails() throws Exception {
+		model.calls(null, "show_in_window", "{'evidence': {'S': 'yes', 'X': 'yes', 'D': 'yes'}}")
+				.text("Smoking is the main reason.");
+		assertEquals("no evidence_impact call", runner.run(task("hands-explain-1")).failure);
+		model.calls(null, "evidence_impact", "{'target': 'L', 'evidence': {'S': 'yes', 'X': 'yes', 'D': 'yes'}}")
+				.text("Smoking is the main reason; the X-ray matters less.");
+		String failure = runner.run(task("hands-explain-1")).failure;
+		assertTrue(failure, failure.startsWith("names S as the biggest mover"));
+	}
+
+	/** The finding nearest to "most" in the first such sentence; labels or "(X)" both name it. */
+	@Test
+	public void biggestNamed() {
+		JSONObject names = new JSONObject("{\"S\": [\"smok\"], \"X\": [\"x-ray\"], \"D\": [\"dyspn\"]}");
+		assertEquals("X", EvalGrader.biggestNamed("With smoking and dyspnoea observed, it rose. The X-ray moved it most.", names));
+		assertEquals("X", EvalGrader.biggestNamed("Smoking matters, but the X-ray matters most.", names));
+		assertEquals("D", EvalGrader.biggestNamed("The biggest mover is (D), then the X-ray.", names));
+		assertEquals("S", EvalGrader.biggestNamed("The key finding is S = yes.", names));
+		assertNull(EvalGrader.biggestNamed("Smoking and the X-ray both raise it.", names));
+		// a non-breaking hyphen, as nemotron-3.5-lightning writes "X‑ray"
+		assertEquals("X", EvalGrader.biggestNamed("The positive X\u2011ray is the single strongest driver.", names));
 	}
 
 	/** A build with the right structure, filled tables and a show passes. */
